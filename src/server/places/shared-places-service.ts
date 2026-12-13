@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -6,9 +7,13 @@ import type { EnvironmentId } from '../../../packages/studio-protocol/src/enviro
 import { STUDIO_SHARED_PLACES_CAPABILITY } from '../../../packages/studio-protocol/src/handshake'
 import {
   readSharedPlaceList,
+  readSharedPlaceRecord,
   readSharedPlaces,
   type SharedPlaceEntry,
   type SharedPlaceList,
+  type SharedPlaceRecord,
+  type SharedPlaceRecordKind,
+  type SharedPlaceRevoke,
   type SharedPlaces,
 } from '../../../packages/studio-protocol/src/places'
 import { mergeSharedPlaces } from '../../shared/shared-places'
@@ -30,6 +35,14 @@ import type { Introductions } from './introductions'
 // reached and each time it is reached again, and merged by owner
 // (`shared-places.ts`). A list that names this machine as its owner is never
 // taken from another machine: this machine is the only one that writes it.
+//
+// Records (a revoked device, a forgotten place) are written on the machine
+// where the owner acted, and acted on there and on every machine that first
+// hears them (`act`). The machine where one is written tells every paired
+// machine that it can reach at once (`places.record`), and each other machine
+// when it is next reached, until that machine holds it. It keeps which
+// machines hold each revoke for the list of devices. The rest hear a record as
+// the list spreads.
 //
 // Everything is kept in `shared-places.json` in the data folder. It is a
 // cache: what a machine says replaces it, and nothing here is the only copy
@@ -74,6 +87,8 @@ export type SharedPlacesServiceOptions = {
   peers?: () => SharedPlacesPeers | null
   /** Introductions to and from the paired machines (introductions.ts), served beside the list. */
   introductions?: Introductions
+  /** What a record does on this machine, once, when it is written here or first heard. */
+  act?: (record: SharedPlaceRecord) => void
   now?: () => number
   log?: (message: string) => void
 }
@@ -87,6 +102,18 @@ export type SharedPlacesService = {
   whenLoaded(): Promise<void>
   /** Ask the paired machines (or one) what they know now. */
   askPeers(connectionId?: string): Promise<void>
+  /**
+   * Write a record here and act on it. `spread` is for a record that the owner
+   * wrote here: each paired machine is told it, now or when it is next reached.
+   * `at` keeps the time of a record that another machine wrote.
+   */
+  record(
+    kind: SharedPlaceRecordKind,
+    id: string,
+    options: { spread: boolean; at?: number; name?: string },
+  ): Promise<SharedPlaces>
+  /** The revokes written here, and which paired machines hold each. */
+  revokes(): SharedPlaceRevoke[]
   /** Every change to `list()`. Returns the unsubscriber. */
   onChanged(listener: (shared: SharedPlaces) => void): () => void
   /** Ask the paired machines now, and each time one is reached. */
@@ -96,13 +123,21 @@ export type SharedPlacesService = {
   introductions?: Introductions
 }
 
-type Kept = { own: SharedPlaceList | null; learned: SharedPlaces }
+/** A record that the owner wrote on this machine, which this machine tells the others. */
+type Written = { kind: SharedPlaceRecordKind; id: string; at: number; name: string | null }
+type Kept = { own: SharedPlaceList | null; learned: SharedPlaces; written: Written[] }
+
+/** The most records that this machine keeps telling the others. */
+const MAX_WRITTEN = 256
 
 export function createSharedPlacesService(options: SharedPlacesServiceOptions): SharedPlacesService {
   const now = options.now ?? Date.now
   const listeners = new Set<(shared: SharedPlaces) => void>()
   const file = () => join(options.dataDir(), SHARED_PLACES_FILE)
-  let kept: Kept = { own: null, learned: { lists: [], records: [] } }
+  let kept: Kept = { own: null, learned: { lists: [], records: [] }, written: [] }
+  // The paired machines that hold each record written here, by record: learned
+  // from what each answers, so it is not kept across a restart.
+  const held = new Map<string, Set<string>>()
   let loading: Promise<void> | null = null
   // Every change is made in turn, after the cache was read, and written in the same turn.
   let queue: Promise<void> = Promise.resolve()
@@ -169,7 +204,33 @@ export function createSharedPlacesService(options: SharedPlacesServiceOptions): 
     })
   }
 
-  function hear(answer: unknown): Promise<void> {
+  /** Act on each record that is newer in `next` than in `before`. */
+  function actOnNew(before: SharedPlaces, next: SharedPlaces): void {
+    const known = new Map(before.records.map((entry) => [keyOf(entry), entry.at]))
+    for (const entry of next.records) {
+      if ((known.get(keyOf(entry)) ?? 0) >= entry.at) continue
+      try {
+        options.act?.(entry)
+      } catch (error) {
+        options.log?.(`A ${entry.kind} record could not be acted on: ${message(error)}`)
+      }
+    }
+  }
+
+  /** Note that a machine holds each written record that its answer holds; true when that is news. */
+  function noteHeld(peerId: string, records: readonly SharedPlaceRecord[]): boolean {
+    let changed = false
+    for (const written of kept.written) {
+      if (!records.some((entry) => keyOf(entry) === keyOf(written) && entry.at >= written.at)) continue
+      const holders = held.get(keyOf(written)) ?? new Set<string>()
+      if (holders.has(peerId)) continue
+      held.set(keyOf(written), holders.add(peerId))
+      changed = true
+    }
+    return changed
+  }
+
+  function hear(answer: unknown, peerId?: string): Promise<void> {
     return inTurn(async () => {
       const self = options.environmentId()
       const heard = readSharedPlaces(answer)
@@ -184,8 +245,13 @@ export function createSharedPlacesService(options: SharedPlacesServiceOptions): 
         records: heard.records.filter((entry) => entry.at <= latest),
       }
       const learned = mergeSharedPlaces(current.learned, others)
-      if (JSON.stringify(learned) === JSON.stringify(current.learned)) return
+      const nowHeld = peerId !== undefined && noteHeld(peerId, others.records)
+      if (JSON.stringify(learned) === JSON.stringify(current.learned)) {
+        if (nowHeld) emit()
+        return
+      }
       await write({ ...current, learned })
+      actOnNew(current.learned, learned)
       emit()
     })
   }
@@ -198,11 +264,86 @@ export function createSharedPlacesService(options: SharedPlacesServiceOptions): 
         // A BuildDog from before the shared list knows nothing to share.
         client.supports(STUDIO_SHARED_PLACES_CAPABILITY) ? client.request('places.list', {}) : null,
       )
-      if (answer) await hear(answer)
+      if (answer) await hear(answer, peer.id)
+      // What the owner wrote here and the machine does not hold yet, it is told now.
+      for (const written of kept.written) if (!held.get(keyOf(written))?.has(peer.id)) await tell(peer, reach, written)
     } catch (error) {
       // Away, or refused: what was heard before stands until it answers again.
       options.log?.(`Could not ask ${peer.machineName} for its places: ${message(error)}`)
     }
+  }
+
+  /** Tell one machine a record written here; it holds the record once it answers. */
+  async function tell(peer: SharedPlacesPeer, reach: SharedPlacesPeers, written: Written): Promise<void> {
+    const answered = await reach.ask(peer.id, async (client) =>
+      client.supports(STUDIO_SHARED_PLACES_CAPABILITY)
+        ? client.request('places.record', {
+            commandId: randomUUID(),
+            kind: written.kind,
+            id: written.id,
+            at: written.at,
+          })
+        : null,
+    )
+    if (answered && noteHeld(peer.id, [{ ...written, by: options.environmentId() }])) emit()
+  }
+
+  function record(
+    kind: SharedPlaceRecordKind,
+    id: string,
+    given: { spread: boolean; at?: number; name?: string },
+  ): Promise<SharedPlaces> {
+    let written: Written | null = null
+    return inTurn(async () => {
+      const at = given.at ?? now()
+      // A time far ahead of this clock would beat every record after it.
+      if (at > now() + SHARED_PLACES_CLOCK_SKEW_MS) return
+      const entry = readSharedPlaceRecord({ kind, id, at, by: options.environmentId() })
+      if (!entry) return
+      const current = kept
+      const learned = mergeSharedPlaces(current.learned, { lists: [], records: [entry] })
+      if (given.spread) written = { kind, id, at, name: given.name ?? null }
+      const next = written
+        ? [...current.written.filter((other) => keyOf(other) !== keyOf(entry)), written].slice(-MAX_WRITTEN)
+        : current.written
+      if (JSON.stringify(learned) === JSON.stringify(current.learned) && next === current.written) return
+      held.delete(keyOf(entry))
+      await write({ ...current, learned, written: next })
+      actOnNew(current.learned, learned)
+      emit()
+    })
+      .then(async () => {
+        // Every machine that can be reached now is told at once; the rest when each is next reached.
+        const reach = options.peers?.()
+        const told = written
+        if (!reach || !told) return
+        await Promise.all(
+          reach
+            .list()
+            .filter((peer) => tailnetDeviceIsOwners(peer.scopes))
+            .map((peer) =>
+              tell(peer, reach, told).catch((error: unknown) =>
+                options.log?.(`Could not tell ${peer.machineName} of a ${told.kind}: ${message(error)}`),
+              ),
+            ),
+        )
+      })
+      .then(list)
+  }
+
+  function revokes(): SharedPlaceRevoke[] {
+    const peers = (options.peers?.()?.list() ?? []).filter((peer) => tailnetDeviceIsOwners(peer.scopes))
+    return kept.written
+      .filter((written) => written.kind === 'revoke')
+      .map((written) => ({
+        id: written.id,
+        name: written.name ?? written.id,
+        at: written.at,
+        machines: peers.map((peer) => ({
+          name: peer.machineName,
+          held: held.get(keyOf(written))?.has(peer.id) ?? false,
+        })),
+      }))
   }
 
   async function askPeers(connectionId?: string): Promise<void> {
@@ -216,6 +357,8 @@ export function createSharedPlacesService(options: SharedPlacesServiceOptions): 
     list,
     setOwn,
     askPeers,
+    record,
+    revokes,
     onChanged(listener) {
       listeners.add(listener)
       return () => listeners.delete(listener)
@@ -244,9 +387,24 @@ async function readText(path: string, log?: (message: string) => void): Promise<
   }
 }
 
+function keyOf(entry: Pick<SharedPlaceRecord, 'kind' | 'id'>): string {
+  return `${entry.kind}:${entry.id}`
+}
+
+/** The records written here, as the cache kept them: what does not read is dropped. */
+function readWritten(value: unknown): Written[] {
+  if (!Array.isArray(value)) return []
+  return value.slice(-MAX_WRITTEN).flatMap((entry: unknown) => {
+    const read = readSharedPlaceRecord({ ...(entry as object), by: 'self' })
+    if (!read) return []
+    const name = (entry as { name?: unknown }).name
+    return [{ kind: read.kind, id: read.id, at: read.at, name: typeof name === 'string' ? name.slice(0, 200) : null }]
+  })
+}
+
 /** The cache as any build wrote it: what does not read is dropped, and a list that is not this machine's is not its own. */
 function parseKept(text: string | null, self: EnvironmentId): Kept {
-  const empty: Kept = { own: null, learned: { lists: [], records: [] } }
+  const empty: Kept = { own: null, learned: { lists: [], records: [] }, written: [] }
   if (text === null) return empty
   let parsed: unknown
   try {
@@ -255,12 +413,13 @@ function parseKept(text: string | null, self: EnvironmentId): Kept {
     return empty
   }
   if (typeof parsed !== 'object' || parsed === null) return empty
-  const value = parsed as { own?: unknown; learned?: unknown }
+  const value = parsed as { own?: unknown; learned?: unknown; written?: unknown }
   const own = value.own ? readSharedPlaceList(value.own) : null
   const learned = readSharedPlaces(value.learned)
   return {
     own: own && own.addedBy === self ? own : null,
     learned: mergeSharedPlaces({ ...learned, lists: learned.lists.filter((entry) => entry.addedBy !== self) }),
+    written: readWritten(value.written),
   }
 }
 

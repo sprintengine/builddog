@@ -294,6 +294,12 @@ export const SERVER_EVENTS = {
    */
   learnedContainers: 'places.learned-containers',
   /**
+   * Server → shell: the environment id of a place that the owner forgot, once,
+   * when the record is written here or first heard. The shell forgets the SSH
+   * machine that it keeps for that place.
+   */
+  forgottenPlace: 'places.forgotten',
+  /**
    * Server → shell: `{ machine }`, a paired device has the chat of this chat
    * container open, through a socket that this desktop carries: it counts as
    * used, as a window that has the chat open does, so it is not stopped under

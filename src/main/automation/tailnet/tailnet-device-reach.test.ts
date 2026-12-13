@@ -315,6 +315,8 @@ const REFUSED_TO_DEVICES: Readonly<Record<string, string>> = {
   'places.changed': 'every place that the owner’s machines know, pushed to the owner’s own devices only',
   'places.introduce': 'lets one of the owner’s own devices into another machine: the owner’s own device asks',
   'places.admit': 'mints a device here for one that another machine introduces: that machine’s own device asks',
+  'places.record': 'revokes the owner’s devices or forgets the owner’s places on every machine: the owner’s own only',
+  'places.revokes': 'where the owner’s revokes have reached, for the owner’s own devices only',
 }
 
 /**

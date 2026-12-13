@@ -63,6 +63,7 @@ import { createIntroductions } from '../places/introductions'
 import { createIntroductionDriver } from '../places/introduction-driver'
 import { createSharedPlacesService, type OwnSharedPlace } from '../places/shared-places-service'
 import { readStudioEnvironmentId } from '../environment/environment-id'
+import { isEnvironmentId, type EnvironmentId } from '../../../packages/studio-protocol/src/environment'
 import type { SharedPlaces } from '../../../packages/studio-protocol/src/places'
 
 // The Studio RPC over a core: the owner socket in `<dataDir>/run` that local
@@ -113,6 +114,8 @@ export function createStudioRpc(
     ownPlaces?: (listener: (places: OwnSharedPlace[]) => void) => () => void
     /** Told the shared list whole, once its cache is read and on every change: for the shell that reaches its places. */
     learnedPlaces?: (shared: SharedPlaces) => void
+    /** Told each place that the owner forgot, once: for the shell, which drops its own saved route to it. */
+    forgottenPlace?: (placeId: EnvironmentId) => void
   } = {},
 ): StudioRpcService {
   // The dev servers this machine publishes on the tailnet: Settings and the
@@ -179,6 +182,22 @@ export function createStudioRpc(
             }),
             mesh: () => gateway.mesh(),
           }),
+          // What a record does here. A revoke revokes the devices bound to the
+          // node that were paired before it, with what each introduced. A
+          // forget drops this machine's pairing with the place, made before it,
+          // and the shell's own saved route to it.
+          act: (record) => {
+            if (record.kind === 'revoke') {
+              gateway.revokeTailnetNode(record.id, record.at)
+              return
+            }
+            if (!isEnvironmentId(record.id)) return
+            const mesh = gateway.mesh()
+            for (const connection of mesh.listConnections())
+              if (connection.environmentId === record.id && Date.parse(connection.pairedAt) < record.at)
+                mesh.forget(connection.id)
+            options.forgottenPlace?.(record.id)
+          },
           log: (message) =>
             void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Shared places', message }),
         })
@@ -272,7 +291,15 @@ export function createStudioRpc(
     // Who reaches this machine over the tailnet, and the machines it drives
     // (`tailnet`): the gateway's listener and mesh, the same service the
     // agents' local-socket `tailnet.*` tools call.
-    tailnet: createStudioTailnetDomain(gateway, shares),
+    tailnet: createStudioTailnetDomain(gateway, shares, (deviceId) => {
+      // A revoke made here is written into the shared list by the tailnet node
+      // that the device is bound to, which every machine can match to its own
+      // pairing for the device, and told to every machine that is on.
+      const found = gateway.tailnetIntroductionOf(deviceId)
+      const node = found?.node?.stableNodeId
+      if (!node || !sharedPlaces) return
+      void sharedPlaces.record('revoke', node, { spread: true, name: found.device.name })
+    }),
     backend: () =>
       createStudioConversationBackend({
         // Listed as `conversation-lifecycle` promises, which this socket
@@ -461,7 +488,12 @@ export function createStudioRpc(
 }
 
 /** The tailnet family's domain over the gateway's listener and mesh, and this machine's shared dev servers. */
-export function createStudioTailnetDomain(gateway: StudioGateway, shares: TailnetShareService): StudioTailnetDomain {
+export function createStudioTailnetDomain(
+  gateway: StudioGateway,
+  shares: TailnetShareService,
+  /** Told before a device is revoked here, while it is still listed. */
+  beforeRevoke?: (deviceId: string) => void,
+): StudioTailnetDomain {
   return {
     status: () => gateway.getTailnetStatus(),
     liveState: () => gateway.getTailnetLiveState(),
@@ -473,7 +505,10 @@ export function createStudioTailnetDomain(gateway: StudioGateway, shares: Tailne
     // may approve an MCP client's sign-in, and that the service audits.
     approvePairRequest: (input) => gateway.approveTailnetPairRequest({ ...input, via: 'window' }),
     denyPairRequest: (id, via) => gateway.denyTailnetPairRequest(id, via),
-    revokeDevice: (id) => gateway.revokeTailnetDevice(id),
+    revokeDevice: (id) => {
+      beforeRevoke?.(id)
+      return gateway.revokeTailnetDevice(id)
+    },
     updateDeviceScopes: (id, scopes) => gateway.updateTailnetDeviceScopes(id, scopes),
     forgetMachine: (input) => gateway.forgetTailnetMachine(input),
     resetMcpRegistrations: () => gateway.resetTailnetMcpRegistrations(),

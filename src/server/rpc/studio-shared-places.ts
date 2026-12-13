@@ -26,7 +26,7 @@ type Answer<T, C extends string> = { ok: true; result: T } | { ok: false; error:
 
 export function createStudioSharedPlacesHandlers<A extends Asking>(options: {
   /** The shared list on this machine; without it, `places.list` is answered `unavailable`. */
-  places?: Pick<SharedPlacesService, 'list'>
+  places?: Pick<SharedPlacesService, 'list' | 'record' | 'revokes'>
   /** Introductions on this machine; without them, both halves are answered `unavailable`. */
   introductions?: Introductions
   /** The first answer to a command id, for every retry of it; new work otherwise. */
@@ -53,6 +53,21 @@ export function createStudioSharedPlacesHandlers<A extends Asking>(options: {
       return options.kept('places.admit', asking, commandId, async () =>
         introductions.admit(asking.grant, { deviceName, node }),
       )
+    },
+    'places.record': ({ commandId, kind, id, at }, asking) => {
+      const places = options.places
+      if (!places) return unserved
+      // A window or an owner's browser tab is the owner acting here, so the
+      // other machines are told; a paired machine telling this one is not.
+      const spread = !asking.grant.clientId.startsWith('tailnet:')
+      return options.kept('places.record', asking, commandId, async () => ({
+        ok: true as const,
+        result: await places.record(kind, id, { spread, ...(at !== undefined ? { at } : {}) }),
+      }))
+    },
+    'places.revokes': () => {
+      if (!options.places) return unserved
+      return { ok: true, result: { revokes: options.places.revokes() } }
     },
   }
 }

@@ -138,3 +138,15 @@ test('an introduction is kept for the device that asked: another owner’s conne
   assert.equal(JSON.stringify(replayed).includes(token), false)
   assert.deepEqual(asked, ['tailnet:tnd_laptop', 'owner'])
 })
+
+test('the owner writes a forget, and a read-only pairing may not', async () => {
+  const shared = places()
+  await shared.setOwn([sshBox])
+  const started = await serverWith(shared)
+  const phone = await client(started.path, pairFakeClient(started.auth, 'phone', ['conversation:read']))
+  const forget = { kind: 'forget', id: 'env-build-box' }
+  assert.equal(codeOf(await phone.request('places.record', { commandId: 'c1', ...forget })), 'owner_required')
+  const owner = await client(started.path, OWNER_TOKEN)
+  const after = resultOf<SharedPlaces>(await owner.request('places.record', { commandId: 'c2', ...forget }))
+  assert.deepEqual(after?.records, [{ ...forget, at: 1000, by: 'env-desk' }])
+})
