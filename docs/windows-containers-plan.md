@@ -1,6 +1,7 @@
 # Containers on Windows
 
-Implementation plan, 2026-12-13. Status: proposed, waiting for the owner.
+Implementation plan, 2026-12-13. Status: approved by the owner on 2026-12-13,
+to be built on the feature branch `feat/windows-containers`.
 
 ## Decision
 
@@ -178,9 +179,16 @@ The work is a feature branch, with each piece as its own pull request into it:
   Windows. A setting can come later if someone needs the other one.
 - **Windows containers**, as opposed to Linux containers on Windows.
 
-## Questions for the owner
+## The owner's answers
+
+The owner's first idea was that BuildDog should use the person's own Docker
+on Windows in every case, and should not depend on WSL. The pushback was that
+an engine installed only inside a WSL distribution has to be reached there,
+and that direct `docker.exe` calls mean a second way to drive Docker, which
+has to be kept in step with the scripts. The owner settled on this plan, which
+covers both cases.
 
 - When both a Docker on Windows and a Docker in WSL answer, use the one on
-  Windows? Recommended: yes.
+  Windows? Recommended: yes. **Owner: yes.**
 - Offer Start for a stopped Docker Desktop, as the row does for Colima?
-  Recommended: yes.
+  Recommended: yes. **Owner: yes.**
