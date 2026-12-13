@@ -18,6 +18,7 @@ import type { ThemePreferenceStore } from "../theme/ThemeProvider";
 export interface SecureSessionListStore {
   getSessionList(): Promise<StoredSessionList>;
   upsertSession(session: MobileSession): Promise<StoredSessionList>;
+  addSession(session: MobileSession): Promise<StoredSessionList>;
   updateSession(session: MobileSession): Promise<StoredSessionList>;
   removeSession(deviceId: string): Promise<StoredSessionList>;
   setActiveSession(deviceId: string): Promise<StoredSessionList>;

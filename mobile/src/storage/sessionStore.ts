@@ -445,6 +445,15 @@ export const createSessionListStore = (
         activeDeviceId: session.deviceId,
       });
     },
+    /** Keep a pairing that the phone was introduced to, and leave the desktop in front as it was. */
+    async addSession(session: MobileSession) {
+      const list = await load();
+      return persist({
+        schemaVersion: 3,
+        sessions: upsertSessionIntoList(list.sessions, session),
+        activeDeviceId: list.activeDeviceId ?? session.deviceId,
+      });
+    },
     async updateSession(session: MobileSession) {
       const list = await load();
       return persist({
@@ -572,6 +581,7 @@ export function isStoredSession(value: unknown): value is MobileSession {
     (session.tailnetTransportVersion === undefined || Number.isInteger(session.tailnetTransportVersion)) &&
     (session.machineMark === undefined || isStoredMachineMark(session.machineMark)) &&
     (session.environmentId === undefined || isLinkId(session.environmentId)) &&
+    (session.introducedBy === undefined || isLinkId(session.introducedBy)) &&
     (session.status === undefined || sessionStatuses.includes(session.status)) &&
     (session.lastSeenAt === undefined || typeof session.lastSeenAt === "string") &&
     (session.revokedAt === undefined || typeof session.revokedAt === "string")

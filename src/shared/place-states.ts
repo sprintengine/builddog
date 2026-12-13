@@ -1,5 +1,6 @@
 import type { EnvironmentId } from '../../packages/studio-protocol/src/environment'
 import { SHARED_PLACE_KINDS, type SharedPlace, type SharedPlaces } from '../../packages/studio-protocol/src/places'
+import { copy } from './copy'
 import { sharedPlacesOf } from './shared-places'
 import { tailnetDeviceIsOwners } from './tailnet'
 import type { MeshConnection } from './tailnet-mesh'
@@ -22,7 +23,9 @@ import type { MeshConnection } from './tailnet-mesh'
 //   the container as a machine, so it is left to that row;
 // - a WSL distribution is opened only by the machine that runs it.
 // A browser tab reaches only the server that it is on, so every other place
-// is one that it cannot open.
+// is one that it cannot open. A phone has no SSH, and opens chats only on the
+// machines that it is paired with, so it opens the tailnet machines alone:
+// those that it is paired with, and those that it is introduced to.
 
 /** Why a device cannot open a place. */
 export type PlaceUnreachable =
@@ -52,10 +55,13 @@ export type PlaceView = {
   here: PlaceHere
 }
 
-type Pairing = Pick<MeshConnection, 'environmentId' | 'endpoint' | 'scopes' | 'pairedVia' | 'machineName'>
+/** One of this device's pairings with another machine: a desktop's in its mesh, a phone's in its saved list. */
+export type Pairing = Pick<MeshConnection, 'environmentId' | 'endpoint' | 'pairedVia' | 'machineName'> & {
+  scopes: readonly string[]
+}
 
 /** A pairing through which an introduction may be asked: a direct one, as the owner's own (`canIntroduceThrough`). */
-function mayIntroduce(pairing: Pairing): boolean {
+export function mayIntroduce(pairing: Pairing): boolean {
   return pairing.pairedVia !== 'introduction' && tailnetDeviceIsOwners(pairing.scopes)
 }
 
@@ -67,8 +73,8 @@ export function placeViews(input: {
   known: (id: EnvironmentId) => boolean
   /** This device's pairings with other machines; none in a browser tab. */
   pairings: readonly Pairing[]
-  /** A desktop client opens places itself; a browser tab only through its own server. */
-  client: 'desktop' | 'browser'
+  /** A desktop client opens places itself, a phone the tailnet machines alone, a browser tab only its own server. */
+  client: 'desktop' | 'phone' | 'browser'
   /** What this device calls a machine, when it has a name for it. */
   nameOf: (id: EnvironmentId) => string | null
 }): PlaceView[] {
@@ -103,8 +109,9 @@ export function placeViews(input: {
         return view(introducers || reached ? { kind: 'introducing' } : { kind: 'cannot-open', why: 'pair' })
       }
       case 'ssh':
-        return view({ kind: 'needs-set-up' })
+        return view(input.client === 'phone' ? { kind: 'cannot-open', why: 'ssh' } : { kind: 'needs-set-up' })
       case 'container':
+        if (input.client === 'phone') return view({ kind: 'cannot-open', why: 'elsewhere' })
         // The container of a paired machine is listed among this device's
         // machines as soon as the shell hears of it, so it is left to that row.
         return pairedWith(place.addedBy) ? [] : view({ kind: 'cannot-open', why: 'through' })
@@ -112,4 +119,45 @@ export function placeViews(input: {
         return view({ kind: 'cannot-open', why: 'elsewhere' })
     }
   })
+}
+
+const words = copy.places.learnedPlaces
+
+/** The words that follow a known place's state: the machine that added it, when another one did. */
+export function addedByWords(view: PlaceView | undefined): string | null {
+  if (!view || (view.addedByKnown && view.addedBy === null)) return null
+  return words.addedBy(view.addedBy ?? words.someone.toLowerCase())
+}
+
+/** A machine's state, and then the machine that added it when another one did. */
+export function withAddedBy(state: string, addedBy: string | null): string {
+  if (!addedBy) return state
+  return /[.…!?]$/u.test(state) ? `${state} ${addedBy}` : `${state}. ${addedBy}`
+}
+
+/** What a place that this device does not list says about itself, in one or two sentences. */
+export function placeSentence(view: PlaceView): string {
+  const by = view.addedBy ?? (view.addedByKnown ? null : words.someone)
+  const named = by ?? words.someone
+  switch (view.here.kind) {
+    case 'known':
+      return ''
+    case 'introducing':
+      return words.introducing(named)
+    case 'needs-set-up':
+      return words.needsSetUp(named)
+    case 'cannot-open':
+      switch (view.here.why) {
+        case 'pair':
+          return words.pair(named)
+        case 'through':
+          return words.through(named)
+        case 'elsewhere':
+          return words.elsewhere(named)
+        case 'ssh':
+          return words.ssh(by)
+        case 'browser':
+          return words.browser(by)
+      }
+  }
 }
