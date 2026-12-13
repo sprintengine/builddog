@@ -7,6 +7,9 @@ import { expect, test } from 'vitest'
 
 import { copy } from '../../../shared/copy'
 import { ContainerMachines, type ContainerMachinesStore } from './container-machines'
+import { shellDocker } from './docker-driver'
+import { parseDockerStatus } from './container-scripts'
+import type { HostRunner } from './docker-host'
 
 // Docker on the host answers as Colima's does; the script asked for is not run.
 const colimaAnswers = () => spawn('/bin/sh', ['-c', 'printf "@@docker ready 29.2.1\\n@@context colima\\n"'])
@@ -17,7 +20,7 @@ function machines(hasServer: boolean) {
   const store = {
     get: () => null,
     list: () => [],
-    hostRunner: () => colimaAnswers,
+    docker: () => shellDocker(colimaAnswers as unknown as HostRunner),
     readyToAsk: () => Promise.resolve(),
     addContainer: (entry: { id: string }) => added.push(entry.id),
     updateContainer: () => undefined,
@@ -60,12 +63,11 @@ test('a build with the server asks nothing more of Docker', async () => {
 test('a quiet status on an SSH machine asks the person nothing', async () => {
   const asks: { readied: number; interactive: unknown[] } = { readied: 0, interactive: [] }
   const store = {
-    hostRunner:
-      () =>
-      (_script: string, options: { interactive?: boolean } = {}) => {
-        asks.interactive.push(options.interactive)
+    docker: (_host: unknown, _engine: unknown, options: { interactive?: boolean } = {}) =>
+      shellDocker((_script, given = {}) => {
+        asks.interactive.push(given.interactive)
         return colimaAnswers()
-      },
+      }, options),
     readyToAsk: () => ((asks.readied += 1), Promise.resolve()),
   } as unknown as ContainerMachinesStore
   const containers = new ContainerMachines({
@@ -92,7 +94,7 @@ function installHost(status: () => string, other: { out: string; code: number })
   const store = {
     get: () => null,
     list: () => [],
-    hostRunner: () => runner,
+    docker: () => shellDocker(runner as unknown as HostRunner),
     readyToAsk: () => Promise.resolve(),
   } as unknown as ContainerMachinesStore
   const containers = new ContainerMachines({
@@ -155,7 +157,7 @@ test('the check before Delete counts every chat in the container, not only the r
       container: { host: { kind: 'local' }, name: 'sprintengine-0123456789abcdef', context: null },
     }),
     list: () => [],
-    hostRunner: () => runner,
+    docker: () => shellDocker(runner as unknown as HostRunner),
     readyToAsk: () => Promise.resolve(),
     // A chat whose start was cut short sits in a phase that is not running.
     connection: () => ({
@@ -196,10 +198,11 @@ test('on Windows, a container is made with the Docker in the distribution that a
   const store = {
     get: () => null,
     list: () => [],
-    hostRunner: (_host: unknown, distro?: string | null) => () => {
-      ran.push(distro)
-      return spawn('/bin/sh', ['-c', 'exit 0'])
-    },
+    docker: (_host: unknown, engine?: { wslDistro?: string | null } | null) =>
+      shellDocker(() => {
+        ran.push(engine?.wslDistro)
+        return spawn('/bin/sh', ['-c', 'exit 0'])
+      }),
     readyToAsk: () => Promise.resolve(),
     addContainer: (entry: { container: { wslDistro?: string | null } }) => saved.push(entry),
     updateContainer: () => undefined,
@@ -218,10 +221,9 @@ test('on Windows, a container is made with the Docker in the distribution that a
       dockerExe: async () => null,
       runDockerExe: () => Promise.reject(new Error('there is no docker.exe')),
       distros: async () => [{ name: 'Ubuntu', isDefault: true, running: false }],
-      runInDistro: async () => ({
-        code: 0,
-        stdout: '@@docker ready 29.1.3\n@@context default\n@@image present\n',
-        stderr: '',
+      statusInDistro: async (_distro, input) => ({
+        status: parseDockerStatus('@@docker ready 29.1.3\n@@context default\n@@image present\n', input.where),
+        said: '',
       }),
     },
   })

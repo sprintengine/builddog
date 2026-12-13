@@ -11,6 +11,7 @@ import type { ThirdPartyModuleView } from '../../../../packages/studio-protocol/
 import { unpackExtensionArchive } from '../../modules/extension-archive'
 import { carriedExtensions, ContainerExtensions, planCarry, type CarriedExtension } from './container-extensions'
 import type { HostProcess, HostRunner } from './docker-host'
+import { shellDocker } from './docker-driver'
 
 // A chat's container is given the desktop's extensions: those installed there,
 // switched on and approved (or needing no approval), and never a development
@@ -196,7 +197,7 @@ function setup(
           carriedExtensions: options.carriedBefore ?? ['local.old'],
         },
       }),
-      hostRunner: () => runner,
+      docker: () => shellDocker(runner),
       updateContainer: (_id, patch) => remembered.push(patch.carriedExtensions),
       ownerClient: async () => ({ ok: true, client: container as never }),
     },
@@ -287,7 +288,7 @@ test("a desktop whose server is not connected carries nothing, and the container
     moduleRoot: () => '/Users/dev/.builddog/extensions',
     machines: {
       get: () => ({ container: { host: { kind: 'local' }, name: 'sprintengine-0123456789abcdef' } }),
-      hostRunner: () => {
+      docker: () => {
         throw new Error('not reached')
       },
       updateContainer: () => undefined,

@@ -933,13 +933,13 @@ export function parseUnpushed(stdout: string): Omit<ContainerWork, 'chats'> | nu
   return work
 }
 
-/** What `removeContainerScript` said, in words: `ok` only when the container is gone. */
+/** What removing a container said (docker-driver.ts's `RemoveEnd`), in words: `ok` only when the container is gone. */
 export function removalOutcome(
-  result: { stdout: string; stderr: string; code: number | null },
+  end: { removed: string | null; timedOut: boolean; said: string },
   name: string,
   where: string,
 ): { ok: true } | { ok: false; message: string } {
-  const said = /^@@removed (\S+)/mu.exec(result.stdout)?.[1]
+  const said = end.removed
   if (said === 'yes' || said === 'absent') return { ok: true }
   if (said === 'not-ours')
     return { ok: false, message: copy.main.environments.container.containerScripts.isNotAContainerBuildDog(name) }
@@ -950,14 +950,18 @@ export function removalOutcome(
       ok: false,
       message: copy.main.environments.container.containerScripts.dockerIsNotRunningOn(where, name, after),
     }
-  const last = result.stderr.trim().split('\n').filter(Boolean).pop()?.trim()
-  if (result.code === null)
+  if (end.timedOut)
     return {
       ok: false,
       message: copy.main.environments.container.containerScripts.didNotAnswerInTime(where, name, after),
     }
   return {
     ok: false,
-    message: copy.main.environments.container.containerScripts.couldNotBeRemovedOn(name, where, last, after),
+    message: copy.main.environments.container.containerScripts.couldNotBeRemovedOn(
+      name,
+      where,
+      end.said || undefined,
+      after,
+    ),
   }
 }

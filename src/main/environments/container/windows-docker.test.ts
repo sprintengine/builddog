@@ -8,6 +8,7 @@ import type { WslRunner } from '../../hosts/wsl-runner'
 import type { WslStdioProcess } from '../../hosts/wsl-process'
 import type { RunOutcome } from '../../process-run'
 import { runOnHost, wslHostRunner } from './docker-host'
+import { shellDocker } from './docker-driver'
 import {
   distrosToAsk,
   findDockerExe,
@@ -118,7 +119,8 @@ function probe(options: {
       options.distros?.map((each) =>
         typeof each === 'string' ? { name: each, isDefault: false, running: true } : each,
       ) ?? null,
-    runInDistro: (name, script, timeoutMs) => runOnHost(wslHostRunner(name, options.runner), script, { timeoutMs }),
+    statusInDistro: (name, input, timeoutMs) =>
+      shellDocker(wslHostRunner(name, options.runner)).status(input, { timeoutMs }),
   }
 }
 

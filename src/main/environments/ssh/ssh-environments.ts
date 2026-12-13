@@ -44,23 +44,16 @@ import {
 } from './ssh-command'
 import { SshEnvironment, type SshServerConnection } from './ssh-environment'
 import type { ContainerHost } from '../../../shared/containers'
-import {
-  dockerCommand,
-  EXEC_READY_MARKER,
-  execSessionScript,
-  removalOutcome,
-  removeContainerScript,
-  stopContainerScript,
-} from '../container/container-scripts'
+import { dockerCommand, removalOutcome } from '../container/container-scripts'
 import {
   holdStdinUntil,
   localHostRunner,
-  runOnHost,
   sshScriptBody,
   wslHostRunner,
   type HostProcess,
   type HostRunner,
 } from '../container/docker-host'
+import { shellDocker, type DockerDriver, type DockerEngine } from '../container/docker-driver'
 import { ensureNodeBinary, serverTreeDigest, type NodeBinary } from './ssh-install'
 import { SERVER_BASE } from '../container/container-image'
 import type { RemoteNodeTarget } from '../../hosts/wsl-node-runtime'
@@ -312,6 +305,16 @@ export class SshEnvironments {
     }
   }
 
+  /**
+   * The steps that a container's host takes (container/docker-driver.ts):
+   * today's scripts, run as `hostRunner` runs them. On Windows, `engine`
+   * names the Docker that they use. `interactive` lets an SSH machine ask
+   * through Studio's dialogs.
+   */
+  docker(host: ContainerHost, engine?: DockerEngine | null, options: { interactive?: boolean } = {}): DockerDriver {
+    return shellDocker(this.hostRunner(host, engine?.wslDistro), options)
+  }
+
   /** Make sure the dialogs ssh asks through are listening before an interactive host script runs. */
   async readyToAsk(): Promise<void> {
     await this.askpass()
@@ -463,12 +466,12 @@ export class SshEnvironments {
       },
       spawn: ({ interactive }) => {
         const entry = this.get(id) ?? saved
-        // A container's exec channel is a script on its host: `docker exec -i … sh -s`.
+        // A container's exec channel is a step on its host: `docker exec -i … sh -s`.
         if (entry.container) {
-          return this.hostRunner(entry.container.host, entry.container.wslDistro)(
-            execSessionScript(entry.container.name, { context: entry.container.context ?? null }),
-            { interactive, holdUntil: EXEC_READY_MARKER },
-          ) as unknown as SessionProcess
+          return this.docker(entry.container.host, entry.container, { interactive }).execChannel(
+            entry.container.name,
+            entry.container.context ?? null,
+          )
         }
         return spawnSshSession({
           ssh: this.ssh(),
@@ -972,15 +975,15 @@ export class SshEnvironments {
         saved.container.host.kind === 'local'
           ? copy.main.environments.ssh.sshEnvironments.thisComputer
           : (this.get(saved.container.host.machine)?.label ?? copy.main.environments.ssh.sshEnvironments.itsMachine)
-      const removed = await runOnHost(
-        this.hostRunner(saved.container.host, saved.container.wslDistro),
-        removeContainerScript(saved.container.name, saved.container.context ?? null),
-        { timeoutMs: 120_000, interactive: saved.container.host.kind === 'ssh' },
-      ).catch((error: unknown) => ({
-        code: 1,
-        stdout: '',
-        stderr: error instanceof Error ? error.message : String(error),
-      }))
+      const removed = await this.docker(saved.container.host, saved.container, {
+        interactive: saved.container.host.kind === 'ssh',
+      })
+        .remove(saved.container.name, saved.container.context ?? null, { timeoutMs: 120_000 })
+        .catch((error: unknown) => ({
+          removed: null,
+          timedOut: false,
+          said: error instanceof Error ? error.message : String(error),
+        }))
       const outcome = removalOutcome(removed, saved.container.name, where)
       if (!outcome.ok) return outcome
     } else if (options.stopServer) {
@@ -1009,19 +1012,13 @@ export class SshEnvironments {
     this.updateContainer(id, { stopped: true })
     this.machines.get(id)?.rest()
     const where = this.hostWords(saved.container.host)
-    const result = await runOnHost(
-      this.hostRunner(saved.container.host, saved.container.wslDistro),
-      stopContainerScript(saved.container.name, saved.container.context ?? null),
-      // In the background: an SSH machine that would ask a question is left as it is.
-      { timeoutMs: 60_000, interactive: false },
-    ).catch((error: unknown) => ({
-      code: 1,
-      stdout: '',
-      stderr: error instanceof Error ? error.message : String(error),
-    }))
-    const said = /^@@stopped (\S+)/mu.exec(result.stdout)?.[1]
+    // In the background: an SSH machine that would ask a question is left as it is.
+    const result = await this.docker(saved.container.host, saved.container, { interactive: false })
+      .stop(saved.container.name, saved.container.context ?? null, { timeoutMs: 60_000 })
+      .catch((error: unknown) => ({ stopped: null, said: error instanceof Error ? error.message : String(error) }))
+    const said = result.stopped
     if (said === 'yes' || said === 'absent') return { ok: true }
-    const last = result.stderr.trim().split('\n').filter(Boolean).pop()?.trim() ?? ''
+    const last = result.said
     this.log(`The container ${saved.container.name} on ${where} was not stopped (${said ?? 'no answer'}): ${last}`)
     return { ok: false, message: copy.main.environments.ssh.sshEnvironments.theContainerWasNotStopped(where, last) }
   }
