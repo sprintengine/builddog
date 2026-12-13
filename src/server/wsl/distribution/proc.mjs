@@ -24,7 +24,9 @@ import { lstatSync, readdirSync, readFileSync, readlinkSync, rmSync } from 'node
 import { join } from 'node:path'
 
 export const BUSY_CPU_PERCENT = 15
-export const CLAUDE_TOOL_SHELL_SIGNATURE = '.claude/shell-snapshots/'
+// A shell that Claude Code's Bash tool runs sources a snapshot file from the
+// `shell-snapshots` folder in Claude's config folder, wherever that folder is.
+export const CLAUDE_TOOL_SHELL_SIGNATURE = '/shell-snapshots/snapshot-'
 // Linux reports process times in clock ticks, 100 a second on every kernel
 // WSL ships.
 const CLOCK_TICKS_PER_SECOND = 100

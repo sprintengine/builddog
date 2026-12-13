@@ -2,6 +2,12 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'fs'
 import { homedir } from 'os'
 import { join, relative } from 'path'
 
+import {
+  globalAgentConfigDir,
+  globalClaudeStateFile,
+  localAgentConfigContext,
+} from '../server/platform/agent-config-dirs'
+
 import type {
   AgentConfigAdoptInput,
   AgentConfigAdoptResult,
@@ -230,22 +236,22 @@ async function discoverExistingAgentConfig(
  * the decision to settle before this list is derived rather than written.
  */
 function sourceConfigs(home: string): SourceConfig[] {
+  // What the person set up for their own agents, outside BuildDog.
+  const context = localAgentConfigContext(home)
+  const codex = globalAgentConfigDir('codex', context)
+  const claude = globalAgentConfigDir('claude', context)
   return [
     {
       source: 'codex',
       client: 'codex',
-      mcpConfigPaths: [join(home, '.codex', 'config.toml')],
-      skillsDir: join(home, '.codex', 'skills'),
+      mcpConfigPaths: [join(codex, 'config.toml')],
+      skillsDir: join(codex, 'skills'),
     },
     {
       source: 'claude-code',
       client: 'claude-code',
-      mcpConfigPaths: [
-        join(home, '.claude', '.mcp.json'),
-        join(home, '.claude', 'mcp.json'),
-        join(home, '.claude.json'),
-      ],
-      skillsDir: join(home, '.claude', 'skills'),
+      mcpConfigPaths: [join(claude, '.mcp.json'), join(claude, 'mcp.json'), globalClaudeStateFile(context)],
+      skillsDir: join(claude, 'skills'),
     },
   ]
 }

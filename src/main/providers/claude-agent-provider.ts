@@ -101,7 +101,7 @@ export { summarizeToolInput } from '../../shared/conversation/approvalSummary'
 import { cliStderrSummary, LOOKUP_TOOL_KINDS } from '../../shared/conversation/permissionModes'
 import { withMacosPrivacyFolderHint } from '../../shared/conversation/macosPrivacyFolders'
 import { wslShareSafeDirectoryEnv } from '../git-run'
-import { resolveClaudeConfigDir } from '../claude-config-dir'
+import { agentConfigDir, localAgentConfigContext } from '../../server/platform/agent-config-dirs'
 import { contextBreakdownFromSdk } from './claude-context-usage'
 import { ensureResumableTranscript, transcriptCheckNote } from './claude-transcript-integrity'
 import { claudeTaskOutputRoot, createClaudeCommandOutput, type ClaudeCommandOutput } from './claude-command-output'
@@ -1236,7 +1236,7 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     // crash left in it would bring back only the messages after the gap.
     let savedCostUsd = 0
     if (state.providerSessionId) {
-      const configDir = resolveClaudeConfigDir(homedir(), env)
+      const configDir = agentConfigDir('claude', localAgentConfigContext(homedir(), env))
       const check = await ensureResumableTranscript(configDir, state.workspaceRoot, state.providerSessionId)
       state.resumeNote = transcriptCheckNote(check)
       if ((check.kind === 'ok' || check.kind === 'repaired') && check.savedCostUsd) savedCostUsd = check.savedCostUsd
@@ -2716,6 +2716,7 @@ async function attachedSkillSource(workspaceRoot: string, id: string): Promise<s
     }
     if (shipped && (await isOwnSkillEntry(join(shipped, 'SKILL.md')))) return shipped
   }
+  // agent-config-dir-allow: a skill installed in the project.
   const dir = join(workspaceRoot, '.claude', 'skills', id)
   if (!(await skillDirStaysInRoot(workspaceRoot, dir)))
     throw new Error(copy.main.providers.claudeAgentProvider.attachedSkillIsReachedThrough(id))
@@ -2771,6 +2772,7 @@ function isRunning(pid: number): boolean {
 // The project instructions Claude Code would read from a trusted checkout. The
 // project setting source is off (see ensureQuery), so they are read here and
 // appended to the system prompt: instructions only, never settings.
+// agent-config-dir-allow: a project's own instructions.
 const INSTRUCTION_FILES = ['CLAUDE.md', join('.claude', 'CLAUDE.md')]
 const INSTRUCTION_BYTES = 64 * 1024
 

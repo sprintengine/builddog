@@ -14,6 +14,20 @@ for (const name of Object.keys(process.env)) {
   if (name.startsWith('SPRINTENGINE_') || name.startsWith('SPRINTENGINE_')) delete process.env[name]
 }
 
+// The variables that move an agent runtime's config folder, which BuildDog
+// sets in every agent that it starts. A suite run by one of those agents
+// must not look for the runtimes' folders where that agent's are.
+for (const name of [
+  'CLAUDE_CONFIG_DIR',
+  'CODEX_HOME',
+  'OPENCODE_CONFIG_DIR',
+  'CURSOR_CONFIG_DIR',
+  'GROK_HOME',
+  'KIMI_CODE_HOME',
+]) {
+  delete process.env[name]
+}
+
 // Every `tmpdir()` the file makes lands in a scratch folder of its own, which
 // is removed once the file is done, passed or failed (tests/temp-folders.ts).
 // Registered first, this `afterAll` runs after the file's own, so the servers

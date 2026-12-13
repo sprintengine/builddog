@@ -13,8 +13,7 @@ import type {
   UsageQueryResult,
   UsageSource,
 } from '../../shared/modules/activity-service'
-import { resolveClaudeConfigDir } from '../claude-config-dir'
-import { codexHomeDir } from '../conversation-import/codex-sessions'
+import { agentConfigDir, localAgentConfigContext } from '../../server/platform/agent-config-dirs'
 import { conversationStorageSegment } from '../conversation-index'
 import { chatKey } from '../../server/db/chat-logs'
 import { STUDIO_DATABASE_FILENAME } from '../../server/db/database'
@@ -194,12 +193,13 @@ export function createUsageService(deps: UsageServiceDeps): UsageService {
   function roots(): UsageScanRoots {
     const home = deps.homeDir?.() ?? homedir()
     const env = deps.env?.() ?? process.env
+    const context = localAgentConfigContext(home, env)
     return {
-      claudeProjects: join(resolveClaudeConfigDir(home, env), 'projects'),
-      codexHome: codexHomeDir(home, env),
+      claudeProjects: join(agentConfigDir('claude', context), 'projects'),
+      codexHome: agentConfigDir('codex', context),
       opencodeData: opencodeDataDir(home, env),
-      geminiHome: join(home, '.gemini'),
-      grokHome: env.GROK_HOME?.trim() || join(home, '.grok'),
+      geminiHome: agentConfigDir('gemini', context),
+      grokHome: agentConfigDir('grok', context),
       studioDirs: studioDirs(deps.getWorkspaces()),
       studioDatabase: join(deps.dataDir(), STUDIO_DATABASE_FILENAME),
     }

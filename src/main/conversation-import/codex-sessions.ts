@@ -1,6 +1,7 @@
 import { readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
+import { globalAgentConfigDir, localAgentConfigContext } from '../../server/platform/agent-config-dirs'
 import { inferConversationToolKind } from '../../shared/conversation/toolKind'
 import type { ConversationJsonValue } from '../../shared/conversation-runtime'
 import { asRecord } from '../../shared/records'
@@ -16,9 +17,9 @@ import { newestRecordTime, readJsonLines, readJsonLinesWindow, stringField, type
 // injects (the environment, AGENTS.md), so the event is the one read whenever
 // the file has it. Session titles live apart, in `session_index.jsonl`.
 
-/** Where Codex keeps its state on this machine. */
+/** Where Codex keeps the sessions that a person had outside BuildDog, on this machine. */
 export function codexHomeDir(homeDir: string, env: NodeJS.ProcessEnv): string {
-  return env.CODEX_HOME?.trim() || join(homeDir, '.codex')
+  return globalAgentConfigDir('codex', localAgentConfigContext(homeDir, env))
 }
 
 // The session meta carries Codex's whole system prompt, so the opening read

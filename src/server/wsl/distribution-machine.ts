@@ -67,7 +67,9 @@ export function createDistributionMachine(
       const vars = env()
       const absolute = (value: string | undefined) => (value && value.startsWith('/') ? value : undefined)
       // Claude Code takes a comma-separated list; the first is the one it writes.
+      // agent-config-dir-allow: passes the distribution's own variables to the desktop, which resolves the folders from them.
       const claude = absolute(vars.CLAUDE_CONFIG_DIR?.split(',')[0])
+      // agent-config-dir-allow: passes the distribution's own variables to the desktop, which resolves the folders from them.
       const codex = absolute(vars.CODEX_HOME)
       const xdg = absolute(vars.XDG_CONFIG_HOME)
       const home = absolute(vars.HOME) ?? homedir()

@@ -380,6 +380,11 @@ name is the person's own choice and is not synced): the identity, the stored ove
 `src/shared/machine-identity.test.ts`, `src/renderer/src/components/remote/MachineRow.test.tsx`,
 `src/main/automation/tailnet/tailnet-conversation-machine.test.ts`.
 
+**Where each agent runtime keeps its config folder**: `src/server/platform/agent-config-dirs.ts` answers it for
+every runtime that BuildDog starts, both for the agents that BuildDog starts and for the person's own global folder,
+from a home, an environment and a platform. `scripts/lint-agent-config-dirs.mjs`, run by `npm run lint`, refuses a
+path into one of those folders that is built anywhere else. Tests: `src/server/platform/agent-config-dirs.test.ts`.
+
 **Agent instructions kept the same across paired machines** (each agent runtime's global instructions file, off
 until a machine turns it on in Settings ▸ Agents): the service that takes checksums, keeps versions and applies
 updates in `src/server/agent-sync/` (`agent-sync-service.ts`, `instruction-files.ts` for where each runtime's file

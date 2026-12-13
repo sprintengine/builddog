@@ -3,7 +3,7 @@ import { basename, join } from 'node:path'
 
 import { asRecord } from '../../shared/records'
 import type { ConversationToolOutputPayload, ConversationToolStartedPayload } from '../../shared/conversation-runtime'
-import { resolveClaudeConfigDir } from '../claude-config-dir'
+import { globalAgentConfigDir, localAgentConfigContext } from '../../server/platform/agent-config-dirs'
 import { mapSdkMessage } from '../providers/claude-agent-provider'
 import { ImportedTranscriptBuilder, recordTime, type ImportedConversation } from './imported-transcript'
 import { newestRecordTime, readJsonLines, readJsonLinesWindow, stringField, type ScannedSession } from './session-files'
@@ -18,7 +18,7 @@ import { newestRecordTime, readJsonLines, readJsonLinesWindow, stringField, type
 
 /** Where Claude Code keeps its sessions on this machine. */
 export function claudeCodeProjectsDir(homeDir: string, env: NodeJS.ProcessEnv): string {
-  return join(resolveClaudeConfigDir(homeDir, env), 'projects')
+  return join(globalAgentConfigDir('claude', localAgentConfigContext(homeDir, env)), 'projects')
 }
 
 // A session's opening carries its folder, its first message and (mostly) its

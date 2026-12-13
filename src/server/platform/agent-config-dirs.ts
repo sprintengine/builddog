@@ -1,0 +1,213 @@
+import { homedir } from 'node:os'
+import { posix, win32 } from 'node:path'
+
+import { studioHomeDirName } from '../../main/studio-home'
+
+// Where each agent runtime that BuildDog starts keeps its config folder.
+//
+// This module is the one place that knows a runtime's folder. Every part of
+// the app that reads or writes in one asks here, and
+// `scripts/lint-agent-config-dirs.mjs` refuses a new path that is built
+// another way. That keeps every runtime moving together when the folder
+// changes.
+//
+// Two questions are answered:
+//
+// - `agentConfigDir`: the folder for agents that BuildDog starts. It is the
+//   one that almost every caller wants.
+// - `globalAgentConfigDir`: the person's own folder, which the runtime uses
+//   when it is started outside BuildDog (`~/.claude`, `~/.codex` and the
+//   rest). Only code that reads the person's own setup, such as an import of
+//   their history or their MCP servers, asks for it.
+//
+// Today both answers are the same, so nothing changes for anyone. BuildDog
+// will soon give each runtime a folder of its own in `~/.builddog/agents/`
+// (`builddogAgentConfigDir`) and set the runtime's variable at launch, and
+// then `agentConfigDir` returns that folder instead.
+//
+// Every answer is worked out from a context of home folder, environment and
+// platform rather than from this process, so the same code answers for a WSL
+// distribution, an SSH machine or a container as well as for this machine.
+
+/** The runtimes whose config folder BuildDog knows, named as their folders in `~/.builddog/agents/` are. */
+export const AGENT_CONFIG_RUNTIMES = [
+  'claude',
+  'codex',
+  'opencode',
+  'cursor',
+  'grok',
+  'kimi',
+  'gemini',
+  'antigravity',
+] as const
+
+export type AgentConfigRuntime = (typeof AGENT_CONFIG_RUNTIMES)[number]
+
+/** What a folder is worked out against: the user and system of the machine that the runtime runs on. */
+export type AgentConfigContext = {
+  home: string
+  env: Readonly<Record<string, string | undefined>>
+  platform: NodeJS.Platform
+}
+
+type FolderRule = {
+  /**
+   * The variable that the runtime reads for its config folder, which BuildDog
+   * will set at launch. Null while it is not known.
+   */
+  variable: string | null
+  /** The folder in the home that the runtime uses when nothing in the environment moves it. */
+  inHome: readonly string[]
+  /**
+   * Where the runtime's global folder is, given the person's own environment.
+   * Absent for the runtimes whose variable moves the folder outright: for
+   * those, a value of the variable is the folder, and otherwise it is `inHome`.
+   */
+  global?: (context: AgentConfigContext, path: typeof posix) => string
+}
+
+const FOLDERS: Readonly<Record<AgentConfigRuntime, FolderRule>> = {
+  // Also the folder of the kimi-claude and zai runtimes, which run the same
+  // `claude` binary against another endpoint.
+  claude: { variable: 'CLAUDE_CONFIG_DIR', inHome: ['.claude'] },
+  codex: { variable: 'CODEX_HOME', inHome: ['.codex'] },
+  // OpenCode's variable may add its folder to the global one rather than
+  // replace it, so a value of it in the person's environment does not move
+  // their global folder. That folder follows `XDG_CONFIG_HOME`, as OpenCode
+  // reads it.
+  opencode: {
+    variable: 'OPENCODE_CONFIG_DIR',
+    inHome: ['.config', 'opencode'],
+    global: ({ home, env }, path) =>
+      path.join(setting(env, 'XDG_CONFIG_HOME') ?? path.join(home, '.config'), 'opencode'),
+  },
+  // The folder where Cursor's agent keeps its hooks, MCP servers and skills.
+  cursor: { variable: 'CURSOR_CONFIG_DIR', inHome: ['.cursor'] },
+  grok: { variable: 'GROK_HOME', inHome: ['.grok'] },
+  kimi: { variable: 'KIMI_CODE_HOME', inHome: ['.kimi-code'] },
+  // Neither runtime's variable for its config folder is known yet: neither
+  // was installed on the machine that this was checked on. Gemini CLI and
+  // Antigravity both keep their global files in `~/.gemini`.
+  gemini: { variable: null, inHome: ['.gemini'] },
+  antigravity: { variable: null, inHome: ['.gemini'] },
+}
+
+// The id of each agent CLI and provider that BuildDog starts
+// (`resources/plugins/*/plugin.json`), and the runtime whose folder it uses.
+// Muse is left out because BuildDog does not start it yet: it declares no
+// agent state, and its config folder is not documented.
+const RUNTIME_OF_CLI: Readonly<Record<string, AgentConfigRuntime>> = {
+  'claude-code': 'claude',
+  'claude-agent': 'claude',
+  'kimi-claude': 'claude',
+  zai: 'claude',
+  codex: 'codex',
+  'codex-agent': 'codex',
+  opencode: 'opencode',
+  'opencode-agent': 'opencode',
+  cursor: 'cursor',
+  'cursor-agent': 'cursor',
+  grok: 'grok',
+  'grok-agent': 'grok',
+  'kimi-code': 'kimi',
+  'kimi-code-agent': 'kimi',
+  antigravity: 'antigravity',
+  'antigravity-agent': 'antigravity',
+}
+
+function pathsFor(platform: NodeJS.Platform): typeof posix {
+  return platform === 'win32' ? win32 : posix
+}
+
+function setting(env: AgentConfigContext['env'], name: string): string | null {
+  const value = env[name]?.trim()
+  return value ? value : null
+}
+
+/** Whether a name, such as a skill harness's id, is one of the runtimes here. */
+export function isAgentConfigRuntime(name: string): name is AgentConfigRuntime {
+  return (AGENT_CONFIG_RUNTIMES as readonly string[]).includes(name)
+}
+
+/** The runtime whose config folder an agent CLI or provider uses, or null for one that has none. */
+export function agentConfigRuntimeOfCli(cli: string): AgentConfigRuntime | null {
+  return Object.hasOwn(RUNTIME_OF_CLI, cli) ? RUNTIME_OF_CLI[cli] : null
+}
+
+/** The variable that moves a runtime's config folder, or null while it is not known. */
+export function agentConfigVariable(runtime: AgentConfigRuntime): string | null {
+  return FOLDERS[runtime].variable
+}
+
+/**
+ * The folder in a home that a runtime uses when nothing moves it, as path
+ * segments: `['.claude']`, or `['.config', 'opencode']`. For code that looks
+ * for what BuildDog wrote under a folder that may be either a home or a
+ * checkout, where the environment of the home is not known.
+ */
+export function agentConfigFolderInHome(runtime: AgentConfigRuntime): readonly string[] {
+  return FOLDERS[runtime].inHome
+}
+
+/**
+ * The runtime's own config folder, which it uses when it is started outside
+ * BuildDog. It follows the person's environment as the runtime does, so
+ * `CLAUDE_CONFIG_DIR` (its first entry, as the CLI reads a list) or
+ * `CODEX_HOME` is the folder when it is set.
+ */
+export function globalAgentConfigDir(runtime: AgentConfigRuntime, context: AgentConfigContext): string {
+  const rule = FOLDERS[runtime]
+  const path = pathsFor(context.platform)
+  if (rule.global) return rule.global(context, path)
+  const value = rule.variable ? setting(context.env, rule.variable) : null
+  // Claude takes a comma-separated list and uses its first entry.
+  const moved = runtime === 'claude' ? value?.split(',')[0]?.trim() : value
+  return moved || path.join(context.home, ...rule.inHome)
+}
+
+/** The runtime's folder in BuildDog's own setup: `~/.builddog/agents/<runtime>`. */
+export function builddogAgentConfigDir(runtime: AgentConfigRuntime, context: AgentConfigContext): string {
+  return pathsFor(context.platform).join(context.home, studioHomeDirName(context.home), 'agents', runtime)
+}
+
+/**
+ * The config folder of an agent that BuildDog starts. Agents still use the
+ * global folder today. Once every launch sets the runtime's variable, this
+ * returns `builddogAgentConfigDir` instead.
+ */
+export function agentConfigDir(runtime: AgentConfigRuntime, context: AgentConfigContext): string {
+  return globalAgentConfigDir(runtime, context)
+}
+
+/**
+ * Claude's state file, which holds its sign-in, its MCP servers and its
+ * record of each project, for the person's own Claude. Claude keeps it in the
+ * home, beside its folder, unless `CLAUDE_CONFIG_DIR` is set, and then inside
+ * that folder.
+ */
+export function globalClaudeStateFile(context: AgentConfigContext): string {
+  const path = pathsFor(context.platform)
+  const moved = setting(context.env, 'CLAUDE_CONFIG_DIR') !== null
+  return moved
+    ? path.join(globalAgentConfigDir('claude', context), '.claude.json')
+    : path.join(context.home, '.claude.json')
+}
+
+/**
+ * Claude's state file for the Claude that BuildDog starts. Inside its folder
+ * once that folder is BuildDog's own, because the launch then sets the
+ * variable.
+ */
+export function agentClaudeStateFile(context: AgentConfigContext): string {
+  const folder = agentConfigDir('claude', context)
+  if (folder === globalAgentConfigDir('claude', context)) return globalClaudeStateFile(context)
+  return pathsFor(context.platform).join(folder, '.claude.json')
+}
+
+/** The context of this machine and this process: its home folder, its environment and its platform. */
+export function localAgentConfigContext(
+  home: string = homedir(),
+  env: AgentConfigContext['env'] = process.env,
+): AgentConfigContext {
+  return { home, env, platform: process.platform }
+}

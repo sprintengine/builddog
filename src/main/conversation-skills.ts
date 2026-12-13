@@ -40,10 +40,14 @@ type SkillInvocation = {
 // skills only through that tool, so it is asked by name.
 const slashInvocation = (ids: readonly string[]) => ids.map((id) => `/${id}`).join(' ')
 const CLI_SKILL_INVOCATION: Readonly<Record<string, SkillInvocation>> = {
+  // agent-config-dir-allow: skill folders inside a project.
   codex: { dirs: ['.codex', '.agents'], render: (ids) => ids.map((id) => `$${id}`).join(' ') },
+  // agent-config-dir-allow: skill folders inside a project.
   cursor: { dirs: ['.cursor', '.claude', '.codex', '.agents'], render: slashInvocation },
+  // agent-config-dir-allow: skill folders inside a project.
   grok: { dirs: ['.grok'], render: slashInvocation },
   opencode: {
+    // agent-config-dir-allow: skill folders inside a project.
     dirs: ['.opencode', '.claude', '.agents'],
     // not-copy: The request to use a skill is sent to the agent as part of its prompt.
     render: (ids) =>
@@ -99,6 +103,7 @@ export function createConversationSkillsResolver(
       if (ids.includes(skill.id)) continue
       const known = listed.skills.find((entry) => entry.id === skill.id)
       if (mode === 'native') {
+        // agent-config-dir-allow: a skill installed in the project.
         const installed = join(workspaceRoot, '.claude', 'skills', skill.id, 'SKILL.md')
         if (!(await isFile(installed))) {
           const attached = await installer.attach({ workspaceRoot, skillId: skill.id })

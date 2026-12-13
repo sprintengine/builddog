@@ -141,7 +141,12 @@ test('the live-work rule matches the reaper on this machine: port, then CPU, the
   const rows = [
     { pid: 10, ppid: 1, ticks: 0, command: 'bash' },
     { pid: 11, ppid: 10, ticks: 0, command: 'claude' },
-    { pid: 12, ppid: 11, ticks: 0, command: 'bash -c source /home/dev/.claude/shell-snapshots/s.sh && sleep 60' },
+    {
+      pid: 12,
+      ppid: 11,
+      ticks: 0,
+      command: 'bash -c source /home/dev/.claude/shell-snapshots/snapshot-bash-1.sh && sleep 60',
+    },
   ]
   assert.equal(proc.subtreeLiveReason(10, rows, new Set(), new Map()), 'tool_shell')
   assert.equal(proc.subtreeLiveReason(10, rows, new Set(), new Map([[11, 40]])), 'busy_cpu')
