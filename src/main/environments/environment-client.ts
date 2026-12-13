@@ -10,7 +10,7 @@ import { copy } from '../../shared/copy'
 // spells them. A machine that cannot be reached is said so in words.
 
 export function createEnvironmentClients(deps: {
-  /** The saved SSH machines' owner connections; absent where SSH machines are off. */
+  /** The saved SSH machines' owner connections; absent where there are none, as in a suite. */
   ssh?: {
     ownerClient(
       id: string,

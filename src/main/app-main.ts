@@ -16,7 +16,6 @@ import { readStudioEnv } from '../shared/studio-env'
 import { allowsMultipleInstances } from './app-instance'
 import { SERVER_EVENTS, SERVER_METHODS } from '../server/desktop/server-methods'
 import type { AgentPhaseEvent } from '../shared/agent-runtime'
-import { readSshPreview, registerSshPreviewIpc, setSessionSshPreview } from './environments/ssh/ssh-preview'
 import { registerStudioServerIpc } from './ipc/studio-server-ipc'
 import { broadcastToAllWindows } from './window-broadcast'
 import { STUDIO_SERVER_CHANNELS } from '../shared/studio-server-status'
@@ -53,10 +52,6 @@ ignoreMacosTypeOfServiceEinval()
 
 const DIAGNOSTICS_ENABLED = readStudioEnv('SPRINTENGINE_DIAGNOSTICS') === '1'
 
-// SSH machines, a preview until phase 8 is complete: off by default, and
-// with it off no SSH code runs. Fixed for the session.
-const sshPreview = readSshPreview(app.getPath('userData'))
-setSessionSshPreview(sshPreview.enabled)
 // The Studio server, in a process of its own: it holds the core, the chats,
 // the stores and the extensions, one writer for each. This process is the
 // shell around the windows; it forks the server at ready and supervises it.
@@ -104,7 +99,6 @@ registerAppRestartIpc(ipcMain, {
   confirm: () => services.quitConfirmation.confirm(),
   relaunch: () => relaunchApp(),
 })
-registerSshPreviewIpc(ipcMain, sshPreview, app.getPath('userData'))
 registerStudioServerIpc(ipcMain, {
   supervisor: serverHost.supervisor,
   openLog: async () => (await shell.openPath(serverHost.log.currentPath() ?? app.getPath('logs'))) === '',

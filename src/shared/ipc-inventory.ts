@@ -253,8 +253,6 @@ export const IPC_INVENTORY: Readonly<Record<string, IpcInventoryRow>> = {
   'environments:ssh:forget': SSH_SETUP('invoke'),
   'environments:ssh:install-docker': SSH_SETUP('invoke'),
   'environments:ssh:list': SSH_SETUP('invoke'),
-  'environments:ssh:preview:get': SSH_SETUP('invoke'),
-  'environments:ssh:preview:set': SSH_SETUP('invoke'),
   'environments:ssh:prompt': SSH_SETUP('push'),
   'environments:ssh:prompt-answer': SSH_SETUP('send'),
   'environments:ssh:prompt-closed': SSH_SETUP('push'),

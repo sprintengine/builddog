@@ -16,7 +16,6 @@ import { getGitRepoWatch } from '../git/checkout-watch'
 import { shellExtensionOpenOverControl } from '../extensions/extension-open-bridge'
 import type { AgentLaunchRequest, AgentLaunchResult } from '../../shared/agent-launch'
 import { isRecord } from '../../shared/records'
-import { containersOn } from '../../shared/ssh-preview'
 import { applyGatewayLaunchTokenChanges, type LaunchTokenChange } from '../core/gateway-launch-tokens'
 import type { StudioAgentTerminals } from '../core/studio-agent-terminals'
 import type { StudioAgents } from '../core/studio-agent-services'
@@ -191,63 +190,54 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   }
 
   // SSH machines (phase 8) and containers: main holds their sessions and
-  // hands this process a port per relay stream it needs. Containers are
-  // always on, and SSH machines only with their preview on
-  // (shared/ssh-preview.ts).
+  // hands this process a port per relay stream it needs.
   const sshPorts = new Map<string, MessagePortLike>()
-  const containersHere = containersOn()
-  const shellEnvironments = containersHere
-    ? createShellEnvironmentClients({
-        // Main may connect, install and start the machine's server first:
-        // as long as a first install takes, not the control channel's default.
-        open: (route, purpose) =>
-          rpc
-            .call<{ clientId: string; label: string }>(
-              SHELL_METHODS.sshOpen,
-              { key: route, purpose },
-              { timeoutMs: SSH_OPEN_TIMEOUT_MS },
-            )
-            .catch((error: unknown) => {
-              if (error instanceof ControlRpcError && error.code === 'timeout')
-                throw new Error(copy.server.desktop.desktopServer.theSSHMachineDidNot)
-              throw error
-            }),
-        takePort: (clientId) => {
-          const port = sshPorts.get(clientId) ?? null
-          sshPorts.delete(clientId)
-          return port
-        },
-        log: (message) => {
-          void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'SSH machine', message })
-        },
-      })
-    : null
-  if (shellEnvironments)
-    rpc.on(SERVER_EVENTS.sshConnected, (payload) => {
-      const key = (payload as { key?: unknown } | null)?.key
-      if (typeof key === 'string' && /^ssh:[A-Za-z0-9_-]+$/u.test(key)) shellEnvironments.machineConnected(key)
-    })
+  const shellEnvironments = createShellEnvironmentClients({
+    // Main may connect, install and start the machine's server first:
+    // as long as a first install takes, not the control channel's default.
+    open: (route, purpose) =>
+      rpc
+        .call<{ clientId: string; label: string }>(
+          SHELL_METHODS.sshOpen,
+          { key: route, purpose },
+          { timeoutMs: SSH_OPEN_TIMEOUT_MS },
+        )
+        .catch((error: unknown) => {
+          if (error instanceof ControlRpcError && error.code === 'timeout')
+            throw new Error(copy.server.desktop.desktopServer.theSSHMachineDidNot)
+          throw error
+        }),
+    takePort: (clientId) => {
+      const port = sshPorts.get(clientId) ?? null
+      sshPorts.delete(clientId)
+      return port
+    },
+    log: (message) => {
+      void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'SSH machine', message })
+    },
+  })
+  rpc.on(SERVER_EVENTS.sshConnected, (payload) => {
+    const key = (payload as { key?: unknown } | null)?.key
+    if (typeof key === 'string' && /^ssh:[A-Za-z0-9_-]+$/u.test(key)) shellEnvironments.machineConnected(key)
+  })
   // The chats of the chat containers this desktop made, for its paired
   // devices: followed on this process's owner connection to each container
   // while it runs, and kept from the last time it ran.
-  const containerChatRows = shellEnvironments
-    ? createContainerChatRows({
-        owner: (route) => shellEnvironments.owner(route),
-        onConnected: (listener) => shellEnvironments.onConnected(listener),
-        storePath: join(envelope.dataDir, 'chat-container-rows.json'),
-        onChanged: () => gateway?.tellListChanged('conversations'),
-        log: (message) => {
-          void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Chat containers', message })
-        },
-      })
-    : null
+  const containerChatRows = createContainerChatRows({
+    owner: (route) => shellEnvironments.owner(route),
+    onConnected: (listener) => shellEnvironments.onConnected(listener),
+    storePath: join(envelope.dataDir, 'chat-container-rows.json'),
+    onChanged: () => gateway?.tellListChanged('conversations'),
+    log: (message) => {
+      void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Chat containers', message })
+    },
+  })
   // Main's chat containers as it last said, for the agents' tools to tell one that rests.
   let chatContainerEntries: ChatContainerEntry[] = []
-  if (containerChatRows)
-    rpc.on(SERVER_EVENTS.chatContainers, (payload) => {
-      chatContainerEntries = parseChatContainerEntries(payload)
-      containerChatRows.setContainers(chatContainerEntries)
-    })
+  rpc.on(SERVER_EVENTS.chatContainers, (payload) => {
+    chatContainerEntries = parseChatContainerEntries(payload)
+    containerChatRows.setContainers(chatContainerEntries)
+  })
   // Start a chat's container that rests, because its chat is used; main waits up to two minutes for its server.
   const startChatContainer = (machine: string) =>
     rpc
@@ -262,20 +252,16 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
           error instanceof Error ? error.message : String(error),
         ),
       }))
-  // A chat's own container is the shell's to make, while its containers are
-  // on. This is the one gate that a window's and the phone's create and the
-  // agents' tools all follow.
-  const chatContainerRequests = containersHere
-    ? createChatContainerRequests({
-        ask: (request) =>
-          rpc.call<ChatContainerAnswer>(SHELL_METHODS.chatContainerCreate, request, {
-            timeoutMs: CHAT_CONTAINER_TIMEOUT_MS,
-          }),
-      })
-    : null
+  // A chat's own container is the shell's to make. A window's and the
+  // phone's create and the agents' tools all go through this.
+  const chatContainerRequests = createChatContainerRequests({
+    ask: (request) =>
+      rpc.call<ChatContainerAnswer>(SHELL_METHODS.chatContainerCreate, request, {
+        timeoutMs: CHAT_CONTAINER_TIMEOUT_MS,
+      }),
+  })
   // The steps of a container being made, said by the shell, for the client that asked for it.
-  if (chatContainerRequests)
-    rpc.on(SERVER_EVENTS.chatContainerSetup, (payload) => chatContainerRequests.setupSaid(payload))
+  rpc.on(SERVER_EVENTS.chatContainerSetup, (payload) => chatContainerRequests.setupSaid(payload))
 
   // The terminal agents' pull request marks (below), bound once the Studio
   // socket they are read over exists.
@@ -309,7 +295,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       },
       // A chat an SSH machine holds is acted on there, on this process's own
       // client of that machine's Studio, over a stream main opens on its door.
-      ...(shellEnvironments ? { environmentClients: shellEnvironments } : {}),
+      environmentClients: shellEnvironments,
       role: 'desktop',
       // What an extension's `send` may type into besides its own terminals is
       // what one of the desktop's workspace windows shows.
@@ -432,23 +418,15 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     panelOpenBudgets,
   })
   gateway = createStudioGateway(core, {
-    ...(chatContainerRequests
-      ? {
-          chatContainers: {
-            create: (input) => chatContainerRequests.create(input),
-            // Each place's status script has 30 seconds, and they are asked together.
-            entryOf: (machine) => chatContainerEntries.find((entry) => entry.machine === machine) ?? null,
-            start: startChatContainer,
-            chats: () => containerChatRows?.list({ workspaces: true }) ?? [],
-            places: () =>
-              rpc.call<ContainerPlaceView[]>(
-                SHELL_METHODS.containerPlaces,
-                {},
-                { timeoutMs: CONTAINER_PLACES_TIMEOUT_MS },
-              ),
-          },
-        }
-      : {}),
+    chatContainers: {
+      create: (input) => chatContainerRequests.create(input),
+      // Each place's status script has 30 seconds, and they are asked together.
+      entryOf: (machine) => chatContainerEntries.find((entry) => entry.machine === machine) ?? null,
+      start: startChatContainer,
+      chats: () => containerChatRows.list({ workspaces: true }),
+      places: () =>
+        rpc.call<ContainerPlaceView[]>(SHELL_METHODS.containerPlaces, {}, { timeoutMs: CONTAINER_PLACES_TIMEOUT_MS }),
+    },
     // A chat's address is routed by the shell's environment registry, asked
     // each time: one registry, read where it is kept (environment-registry.ts).
     environmentRoutes: async (environmentId) => {
@@ -532,16 +510,15 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   tailnetFrontDoor = gateway
   // A paired device that opens one of these chats is carried to the server
   // in its container, which admits it on this desktop's word (container-relay.ts).
-  if (shellEnvironments && containerChatRows)
-    gateway.linkContainers(
-      createContainerRelay({
-        containerOf: (environmentId) => containerChatRows.containerOf(environmentId),
-        start: startChatContainer,
-        owner: (route) => shellEnvironments.owner(route),
-        openWindowStream: (route) => shellEnvironments.openWindowStream(route),
-        used: (machine) => rpc.emit(SERVER_EVENTS.chatContainerUsed, { machine }),
-      }),
-    )
+  gateway.linkContainers(
+    createContainerRelay({
+      containerOf: (environmentId) => containerChatRows.containerOf(environmentId),
+      start: startChatContainer,
+      owner: (route) => shellEnvironments.owner(route),
+      openWindowStream: (route) => shellEnvironments.openWindowStream(route),
+      used: (machine) => rpc.emit(SERVER_EVENTS.chatContainerUsed, { machine }),
+    }),
+  )
   // A chat agent in WSL reaches its own server's gateway: the shell's six
   // toolsets are offered there too, and run through this registry, and so
   // are this server's own core tools of the families that the WSL server
@@ -560,30 +537,29 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   // An SSH machine's agents get the desktop's browser and canvas (phase 8),
   // offered while this process's owner connection to that machine's server
   // lasts, each time main says it connected.
-  if (shellEnvironments)
-    relayShellToolsets({
-      onConnected: (listener) =>
-        void shellEnvironments.onConnected((route) => {
-          shellEnvironments.owner(route).then(
-            ({ client, label }) =>
-              listener(
-                sshRelayTarget({ route, name: label, owner: client, open: () => shellEnvironments.openStudio(route) }),
-              ),
-            (error: unknown) => {
-              void writeDiagnosticLog({
-                level: 'info',
-                source: 'workspace',
-                title: 'SSH machine',
-                message: `The desktop's tools could not be offered to ${route}: ${error instanceof Error ? error.message : String(error)}`,
-              })
-            },
-          )
-        }),
-      registry: gateway.clientTools,
-      log: (message) => {
-        void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'SSH machine', message })
-      },
-    })
+  relayShellToolsets({
+    onConnected: (listener) =>
+      void shellEnvironments.onConnected((route) => {
+        shellEnvironments.owner(route).then(
+          ({ client, label }) =>
+            listener(
+              sshRelayTarget({ route, name: label, owner: client, open: () => shellEnvironments.openStudio(route) }),
+            ),
+          (error: unknown) => {
+            void writeDiagnosticLog({
+              level: 'info',
+              source: 'workspace',
+              title: 'SSH machine',
+              message: `The desktop's tools could not be offered to ${route}: ${error instanceof Error ? error.message : String(error)}`,
+            })
+          },
+        )
+      }),
+    registry: gateway.clientTools,
+    log: (message) => {
+      void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'SSH machine', message })
+    },
+  })
   // This desktop updates itself through the app updater, which is the
   // shell's: its state is mirrored here, and an update is begun there.
   const desktopUpdates = mirroredStudioUpdates(async (input) => {
@@ -616,9 +592,9 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   })
   let signInTable: SignIns | null = null
   const studioRpc = createStudioRpc(core, gateway, {
-    ...(containerChatRows ? { containerChats: { list: (options) => containerChatRows.list(options) } } : {}),
-    // A chat's own container is the shell's to make, while its containers are on.
-    ...(chatContainerRequests ? { chatContainers: chatContainerRequests } : {}),
+    containerChats: { list: (options) => containerChatRows.list(options) },
+    // A chat's own container is the shell's to make.
+    chatContainers: chatContainerRequests,
     // The peek card and a pull request refresh, where the sessions run: here.
     terminalAgents: {
       peek: (sessionId) => conversationPeek.readConversationPeek(sessionId),
@@ -776,13 +752,9 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       if (!port) return
       if (attach.kind === 'ssh-stream') {
         // Taken by the `shell.ssh.open` answer that names this client id; one
-        // nobody takes (its call gave up, or no SSH machines this session) is
-        // closed, so the machine's stream does not stay open behind it.
+        // nobody takes (its call gave up) is closed, so the machine's stream
+        // does not stay open behind it.
         const sshPort = port as MessagePortLike
-        if (!shellEnvironments) {
-          sshPort.close()
-          return
-        }
         sshPorts.set(attach.clientId, sshPort)
         setTimeout(() => {
           if (sshPorts.get(attach.clientId) !== sshPort) return
@@ -801,7 +773,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       clearTimeout(discoveryTimer)
       // A sign-in still waiting on a person ends with the server.
       signInTable?.stopAll()
-      containerChatRows?.close()
+      containerChatRows.close()
       // not-copy-block: Shutdown legs are named for the log and matched by name against the urgent set below.
       const legs: Array<readonly [string, () => unknown]> = [
         // First, while every chat still works: the chats and sub-agents that

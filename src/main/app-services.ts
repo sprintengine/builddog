@@ -25,8 +25,6 @@ import type { EnvironmentTicketResult } from '../shared/environments'
 import { isMachinePath } from '../shared/machine-paths'
 import { workspaceProjectRootOf } from '../shared/worktree-paths'
 import { ownChatIdsHeld } from '../shared/workspace-sync'
-import { sessionSshPreview } from './environments/ssh/ssh-preview'
-import { containersOn } from '../shared/ssh-preview'
 import { cliTakesLaunchPlugins } from './agent-launch-render'
 import {
   appLaunchPluginsActive,
@@ -602,23 +600,19 @@ export function createAppServices(
   // server builds under plain Node (src/server/core/studio-core.ts); built here
   // because a chat's agent is handed this app's gateway and the launch
   // cap reads this app's terminals.
-  // SSH machines (phase 8) and containers. Containers are always on, Windows
-  // included, and SSH machines are a preview off by default. Main holds their sessions, because their
-  // prompts are dialogs and the pane's forward is a session proxy.
+  // SSH machines (phase 8) and containers, always on. Main holds their
+  // sessions, because their prompts are dialogs and the pane's forward is a
+  // session proxy.
   // A machine removed, whoever asked: decided against every route once the
   // environment registry below exists (environment-removals.ts).
   let environmentRemovals: EnvironmentRemovals | null = null
-  const ssh: DesktopSsh | null = containersOn()
-    ? createDesktopSsh({
-        version: platform.identity.version(),
-        sshMachines: sessionSshPreview(),
-        server,
-        onMachineRemoved: (saved) =>
-          environmentRemovals?.removed({ kind: 'ssh', machine: saved.id }, saved.environmentId),
-        // Read only once a chat's container is made or started, long after the shell's client exists.
-        desktopStudio: () => shellClient(),
-      })
-    : null
+  const ssh: DesktopSsh = createDesktopSsh({
+    version: platform.identity.version(),
+    server,
+    onMachineRemoved: (saved) => environmentRemovals?.removed({ kind: 'ssh', machine: saved.id }, saved.environmentId),
+    // Read only once a chat's container is made or started, long after the shell's client exists.
+    desktopStudio: () => shellClient(),
+  })
 
   // The shell's part of every terminal agent's launch (terminal-launch-
   // preparation.ts): built from the plugin copy, launcher, MCP and skill
@@ -857,7 +851,7 @@ export function createAppServices(
     resolveWorkspaceRoot: (workspaceId) =>
       workspaceSyncService.getSnapshot().state.workspaces.find((workspace) => workspace.id === workspaceId)
         ?.folderPath ?? null,
-    ...(ssh ? { machinePartitions: ssh.panes } : {}),
+    machinePartitions: ssh.panes,
   })
   const browserControl = createBrowserControl(browserManager)
   // Built-in browser tabs, for the Processes list on every client
@@ -927,7 +921,7 @@ export function createAppServices(
           .state.workspaces.find((workspace) => workspace.id === workspaceId)
         return record ? workspaceProjectRootOf(record) : null
       },
-      machineLabel: (id) => ssh?.environments.list().find((machine) => machine.id === id)?.label ?? null,
+      machineLabel: (id) => ssh.environments.list().find((machine) => machine.id === id)?.label ?? null,
     }),
     publish: (tabId, recording) => browserManager.setRecording(tabId, recording),
     describeTab: (tabId) => {
@@ -1153,13 +1147,11 @@ export function createAppServices(
       onChanged: (listener) => agentLaunchSettings.subscribe(() => listener()),
     },
     hostStates: hostRegistry(),
-    ssh: ssh
-      ? {
-          list: () => ssh.environments.list(),
-          onChanged: (listener) => ssh.environments.onChanged(listener),
-          connect: (id) => ssh.environments.connect(id),
-        }
-      : null,
+    ssh: {
+      list: () => ssh.environments.list(),
+      onChanged: (listener) => ssh.environments.onChanged(listener),
+      connect: (id) => ssh.environments.connect(id),
+    },
     // The mesh is the gateway's, which the server runs.
     mesh: server.mirror.meshConnections,
     meshReachability: {
@@ -1209,13 +1201,7 @@ export function createAppServices(
     ticket: async (route, origin, windowKey) => {
       // An SSH machine's own window listener mints it, asked over main's
       // owner connection; the window's socket goes to main's loopback route.
-      if (route.kind === 'ssh') {
-        // A chat on an SSH machine, or in a container on one, is refused as it
-        // was before containers were on while SSH machines are off.
-        if (!ssh || ssh.environments.hidden(route.machine))
-          return { ok: false, code: 'unsupported_route', message: copy.main.appServices.sSHMachinesAreNotTurned }
-        return ssh.environments.windowTicket(route.machine, { windowKey, origin })
-      }
+      if (route.kind === 'ssh') return ssh.environments.windowTicket(route.machine, { windowKey, origin })
       // A WSL distribution's own window listener, asked over the owner
       // connection the server holds; the socket goes to the server's loopback
       // route to that distribution.
@@ -1241,7 +1227,7 @@ export function createAppServices(
       })
     },
     revokeWindow: (windowKey) => {
-      ssh?.environments.revokeWindow(windowKey)
+      ssh.environments.revokeWindow(windowKey)
       void server.rpc.call(SERVER_METHODS.wslRevokeWindow, { windowKey }).catch(() => undefined)
     },
   })
@@ -1501,7 +1487,7 @@ export function createAppServices(
   }
 
   return {
-    /** SSH machines (phase 8) and containers, when either is on this session. */
+    /** SSH machines (phase 8) and containers. */
     ssh,
     /** Every Studio this desktop knows, by environment id, with its routes. */
     environments,

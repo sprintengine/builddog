@@ -143,10 +143,9 @@ export function createWebApi(): ElectronApi {
     platform: browserPlatform(),
     hostPlatform: servedHostPlatform(),
     clientCapabilities: browserCapabilities(),
-    // SSH machines are the desktop's: it holds their sessions and asks their
-    // questions, so a tab neither lists them nor offers them in New chat.
-    sshMachinesEnabled: false,
-    // So are the containers, which the desktop makes and reaches.
+    // SSH machines and containers are the desktop's: it holds their sessions,
+    // asks their questions and makes the containers, so a tab neither lists
+    // them nor offers them in New chat.
     containersEnabled: false,
     isDevelopment: import.meta.env.DEV,
     isDiagnosticsEnabled: diagnosticsOnLoopback(),

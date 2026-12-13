@@ -109,10 +109,9 @@ export function MachinesSettingsTab({
   // A container is a machine, listed with the rest (docs/design/container-chats.md).
   const environments = useListedMachines()
   const nameMachine = useMachineNamer()
-  // Containers are on wherever this computer makes them; SSH machines only with their preview on.
-  const sshOn = window.api?.sshMachinesEnabled === true
-  const containersOn = window.api?.containersEnabled === true
-  const { machines: sshMachines } = useSshMachines(containersOn ? window.api : null)
+  // SSH machines and containers are main's: always in the desktop app, and never in a browser tab.
+  const machinesOn = window.api?.containersEnabled === true
+  const { machines: sshMachines } = useSshMachines(machinesOn ? window.api : null)
   const [refreshing, setRefreshing] = useState(false)
   const hostSettings = useWorkspaceStore((s) => s.appSettings.hosts)
   const setHostSettings = useWorkspaceStore((s) => s.setHostSettings)
@@ -284,7 +283,7 @@ export function MachinesSettingsTab({
         </p>
       ) : null}
 
-      {containersOn ? (
+      {machinesOn ? (
         <ContainerPlacesSection
           api={window.api}
           machines={sshMachines}
@@ -292,7 +291,7 @@ export function MachinesSettingsTab({
         />
       ) : null}
 
-      {sshOn ? (
+      {machinesOn ? (
         <section className="space-y-2">
           <SettingsSectionTitle>{copy.settings.machinesSettingsTab.addAnSSHMachine}</SettingsSectionTitle>
           <AddSshMachine api={window.api} />
