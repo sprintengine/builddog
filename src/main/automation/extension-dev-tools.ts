@@ -35,16 +35,15 @@ import { copy } from '../../shared/copy'
 //   extension.dev.load     register a development folder (or read it again)
 //   extension.dev.unload   take one out
 //   extension.dev.list     the development folders and how each stands
-//   extension.dev.events   what happened since a number: logs, reloads, status, approval
+//   extension.dev.events   what happened since a number: logs, reloads, status
 //   extension.dev.request  call one of its worker's methods, as a frame does
 //   extension.dev.hook     run one of its worker's hooks with a made-up event
 //   extension.dev.emit     send its open frames a push, as its worker would
 //   extension.dev.studioEvent  fire one of Studio's events at its worker and its surfaces alone
 //
 // Development folders are paths on this machine, so a paired device's call is
-// refused. An agent may register a folder, but nothing here approves one: the
-// person does, in Studio's window, where a registration that waits asks them
-// (or in Settings > Extensions). `request`, `hook`, `emit` and `studioEvent` reach only a
+// refused. A folder that an agent registers loads at once, with no question
+// (owner ruling 2026-12-13). `request`, `hook`, `emit` and `studioEvent` reach only a
 // registered development folder's extension, never an installed one, and run
 // as their caller (`bindDevToolsToCaller`): what a worker starts for a capped
 // agent is no looser than that agent.
@@ -293,11 +292,8 @@ async function moduleIdOf(lifecycle: ModuleLifecycle, args: Record<string, unkno
   if (!moduleId && !path)
     return toolError('invalid_arguments', copy.main.automation.extensionDevTools.nameTheExtensionModuleIdOr)
   const folders = await lifecycle.devFolders()
-  const waiting = (folder: { waiting?: boolean; moduleId?: string }) =>
-    toolError('approval_required', copy.main.automation.extensionDevTools.waitsForThePersonTo(folder.moduleId))
   if (moduleId) {
     const named = folders.find((folder) => folder.moduleId === moduleId)
-    if (named?.waiting) return waiting(named)
     if (named) return moduleId
     return toolError('not_found', copy.main.automation.extensionDevTools.isNotADevelopmentFolders(moduleId))
   }
@@ -308,7 +304,6 @@ async function moduleIdOf(lifecycle: ModuleLifecycle, args: Record<string, unkno
       'extension_invalid',
       found.error ?? copy.main.automation.extensionDevTools.holdsNoExtensionBuildDogLoads(path),
     )
-  if (found.waiting) return waiting(found)
   return found.moduleId
 }
 
@@ -331,11 +326,9 @@ export function createExtensionDevTools(deps: ExtensionDevToolsDeps): McpToolReg
       description:
         'Register a folder holding an extension.json as a development folder: BuildDog loads it from where it is, ' +
         'with no build and no install copy, and reads it again on every save (its worker restarts, its panels ' +
-        'redraw). Registering one already registered reads it again now. Nothing in it runs until the person ' +
-        "approves it in BuildDog's window, which asks them as soon as it is registered (also Settings > Extensions): " +
-        "the answer's `approval.state` is `pending` until then. Poll `extension.dev.list`, or follow " +
-        '`extension.dev.events`, to see it approved. A save asks again only when it asks for more. One whose key an ' +
-        'installed extension has stands in for it only once the person approves that; the installed one runs until then.',
+        'redraw). Registering one already registered reads it again now. It loads at once, with nothing for the ' +
+        'person to approve, and so does every save, whatever it asks for. One whose key an installed extension has ' +
+        'stands in for it while it is registered.',
       inputSchema: {
         type: 'object',
         properties: { path: pathSchema },
@@ -349,11 +342,6 @@ export function createExtensionDevTools(deps: ExtensionDevToolsDeps): McpToolReg
         const path = stringArg(args, 'path')
         if (!path || !isAbsolute(path))
           return toolError('invalid_arguments', copy.main.automation.extensionDevTools.pathIsTheFolderAs)
-        if (args.approve !== undefined)
-          return toolError(
-            'invalid_arguments',
-            copy.main.automation.extensionDevTools.nothingOverThisConnectionApproves,
-          )
         const lifecycle = lifecycleOf(deps)
         if (isResult(lifecycle)) return lifecycle
         const answer = await lifecycle.devLoad(path)
@@ -408,8 +396,8 @@ export function createExtensionDevTools(deps: ExtensionDevToolsDeps): McpToolReg
       name: 'extension.dev.events',
       description:
         'What happened to extensions after event number `after` (0: everything kept): `log` lines from the worker ' +
-        'and frames (errors at file:line:col), `reloaded` after a save, `status` changes, and `approval` when a ' +
-        'save asks for more. Call again with the last `seq` you saw.',
+        'and frames (errors at file:line:col), `reloaded` after a save, and `status` changes. ' +
+        'Call again with the last `seq` you saw.',
       inputSchema: {
         type: 'object',
         properties: {

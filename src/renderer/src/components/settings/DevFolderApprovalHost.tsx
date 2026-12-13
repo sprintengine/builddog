@@ -17,27 +17,25 @@ import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
 import type { MachineExtensions } from '../../studio/machineExtensions'
 import { useEnvironmentMachineName } from '../../hooks/useMachineIdentity'
 
-// A development folder registered from outside the window (`sprintengine-
-// extension dev load`, or an agent's `extension.dev.load`), or an extension
-// installed from there (`builddog-extension install`, an agent's
-// `extension.install`: `reviewAsked`), runs nothing until the person approves
-// it, and only the person can: nothing over Studio's socket approves one. So
-// the window asks as soon as one waits: the same review Settings ▸ Extensions
-// opens, naming the folder, or the source, and what it may do.
-// Closing it leaves the folder waiting, approvable in Settings; it is asked
+// An extension installed from outside the window (`builddog-extension
+// install`, an agent's `extension.install`: `reviewAsked`) runs nothing until
+// the person approves it, and only the person can: nothing over Studio's
+// socket approves one. So the window asks as soon as one waits: the same
+// review Settings ▸ Extensions opens, naming the source and what it may do.
+// Closing it leaves the extension waiting, approvable in Settings; it is asked
 // again when what it asks for changes. Only a window whose Studio is this
-// machine's asks, as only its person may approve.
+// machine's asks, as only its person may approve. A development folder is
+// never asked about: it loads as it is (owner ruling 2026-12-13).
 //
 // Every other machine that the window reaches and that answers now is asked
-// too: an agent on an SSH machine that installs an extension there, or loads
-// a development folder, waits for the person at this desktop, and the
-// question names that machine. It is asked only where this window's grant
-// there lets it approve, so a paired desktop's person is asked on that
-// desktop.
+// too: an agent on an SSH machine that installs an extension there waits for
+// the person at this desktop, and the question names that machine. It is
+// asked only where this window's grant there lets it approve, so a paired
+// desktop's person is asked on that desktop.
 
-/** One question per folder and what it asks for: a save that asks for more asks again. */
+/** One question per extension and what it asks for: an update that asks for more asks again. */
 const questionKey = (module: ThirdPartyModuleView) =>
-  `${module.development?.folder ?? module.manifest.id}\n${module.approval.state === 'pending' ? module.approval.fingerprint : ''}`
+  `${module.manifest.id}\n${module.approval.state === 'pending' ? module.approval.fingerprint : ''}`
 
 function useSwitchOn(): (moduleId: string, enabled: boolean) => void {
   const setModuleEnabled = useWorkspaceStore((state) => state.setModuleEnabled)
@@ -88,14 +86,14 @@ function DevFolderApprovalQuestion({ far }: { far: MachineExtensions | null }): 
   const asking = extensions.manages
     ? (extensions.modules.find(
         (module) =>
-          (module.development !== undefined || module.reviewAsked === true) &&
+          module.reviewAsked === true &&
           module.approval.state === 'pending' &&
           !dismissed.current.has(questionKey(module)),
       ) ?? null)
     : null
   const [approving, setApproving] = useState(false)
   const farName = useEnvironmentMachineName(far?.target ?? null)
-  useEffect(() => setApproving(false), [asking?.development?.folder, asking?.manifest.id])
+  useEffect(() => setApproving(false), [asking?.manifest.id])
   if (!asking) return null
   // One on another machine is found in Settings by picking that machine.
   const failedTitle = far
