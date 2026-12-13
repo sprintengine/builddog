@@ -555,6 +555,16 @@ export type ElectronApi = {
       recordOnly?: boolean
     },
   ) => Promise<SshEnvironmentResult & { containers?: string[] }>
+  /**
+   * Open an SSH machine that the shared list of places names, with this
+   * computer's own SSH, as the person asked. The reason is in words for the
+   * set-up screen. Nothing else is tried.
+   */
+  sshEnvironmentOpenLearned: (place: {
+    id: string
+    name: string
+    ssh: string
+  }) => Promise<{ ok: true } | { ok: false; reason: string }>
   sshEnvironmentDiagnostics: (id: string) => Promise<{ ok: true; text: string } | { ok: false; message: string }>
   /** Sign a chat's CLI in on an SSH machine, with no terminal (decision R34). */
   sshSignIn: (id: string, providerId: string) => Promise<SshEnvironmentResult>
