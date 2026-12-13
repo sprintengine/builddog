@@ -3517,6 +3517,32 @@ test('a sent message has the working line under it before its turn starts, and n
   }
 })
 
+test('a sent message moves the chat up the sidebar while its agent is still starting', async () => {
+  let started!: () => void
+  const start = sessionStartSpy()
+  const conversationSessionStart = vi.fn(
+    (input: { workspaceRoot: string }) =>
+      new Promise<Awaited<ReturnType<typeof start>>>((resolve) => (started = () => void start(input).then(resolve))),
+  )
+  const sendTurn = vi.fn<SendTurn>(async () => ({ ok: true }))
+  const chat = await mountChat({ sendTurn, api: { conversationSessionStart } })
+  try {
+    const { useWorkspaceStore } = await import('../../../store/workspaceStore')
+    const before = Date.now()
+    await chat.act(async () => chat.type('Hello'))
+    await chat.act(async () => chat.enter())
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+    expect(conversationSessionStart, 'the agent is starting').toHaveBeenCalled()
+    expect(sendTurn, 'and has not been sent the message yet').not.toHaveBeenCalled()
+    expect(useWorkspaceStore.getState().workspaces[0].lastUserMessageAt).toBeGreaterThanOrEqual(before)
+    await chat.act(async () => started())
+    await settleStudio(chat.act)
+    expect(sendTurn).toHaveBeenCalledOnce()
+  } finally {
+    await chat.unmount()
+  }
+})
+
 test('a reply queued behind a New chat’s first message comes back after it when the worktree fails', async () => {
   const sendTurn = vi.fn<SendTurn>(async () => ({ ok: true }))
   const worktree = deferredWorktree()

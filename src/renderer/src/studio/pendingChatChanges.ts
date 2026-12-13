@@ -7,7 +7,7 @@ import type {
 } from '../../../shared/tailnet-mesh'
 import type { RemoteChatPending, RemoteConversation } from '../components/workspace/otherMachines/remoteSessionsModel'
 import { changeEnvironmentChat, settleEnvironmentChat, type ChatRestAsked } from './environmentChatRecords'
-import { followedEnvironmentChats, onFollowedEnvironmentChats } from './environmentChats'
+import { followedEnvironmentChats, onFollowedEnvironmentChats, type EnvironmentRows } from './environmentChats'
 import type { EnvironmentTarget } from './environmentStudio'
 
 // A change asked of a chat's Studio, drawn on its row at once.
@@ -33,12 +33,34 @@ export type PendingChatChange = {
   takenAt: number | null
 }
 
+/**
+ * A message sent to a chat and not yet read back off its environment's list.
+ *
+ * The row's place is the list's clock of when the person last wrote to the
+ * chat. Its machine stamps that clock when the chat takes the message, which
+ * is after it has started the chat's agent, and the list says it only once it
+ * has been read again. Meanwhile the row sits where the message puts it. It
+ * goes when the list says a message as late as this one, or one later than
+ * the list said when this one was sent: the two machines' clocks may differ
+ * by a little, and the message landing there moves the clock either way.
+ */
+export type PendingUserMessage = {
+  route: string
+  chatId: string
+  /** When it was sent, by this computer's clock. */
+  at: number
+  /** When the list said that the person last wrote to the chat, as it was when this was sent. */
+  listedBefore: number | null
+}
+
 const held = new Map<string, PendingChatChange>()
+const sent = new Map<string, PendingUserMessage>()
 // Which ask holds each chat's entry: an answer to an older one is not the
 // newest change's, and leaves the entry alone.
 const holders = new Map<string, number>()
 let asks = 0
 let drawn: ReadonlyMap<string, PendingChatChange> = new Map()
+let drawnSent: ReadonlyMap<string, PendingUserMessage> = new Map()
 const listeners = new Set<() => void>()
 let unfollow: (() => void) | null = null
 
@@ -49,9 +71,11 @@ export function pendingChatKey(route: string, chatId: string): string {
 
 function publish(): void {
   drawn = new Map(held)
+  drawnSent = new Map(sent)
   for (const listener of listeners) listener()
-  if (held.size > 0 && !unfollow) unfollow = onFollowedEnvironmentChats(releaseRead)
-  else if (held.size === 0 && unfollow) {
+  const holding = held.size + sent.size > 0
+  if (holding && !unfollow) unfollow = onFollowedEnvironmentChats(releaseRead)
+  else if (!holding && unfollow) {
     unfollow()
     unfollow = null
   }
@@ -67,17 +91,54 @@ export function pendingChatChangeRead(change: PendingChatChange, listAskedAt: nu
   return change.takenAt !== null && typeof listAskedAt === 'number' && listAskedAt >= change.takenAt
 }
 
-/** Let go of each change its environment's list says now, and of those on an environment no longer followed. */
+/** When an environment's lists say that the person last wrote to one of its chats; null when they say nothing. */
+function listedUserMessageAt(rows: EnvironmentRows, chatId: string): number | null {
+  let latest = rows.browse?.workspaces.find((workspace) => workspace.id === chatId)?.row?.lastUserMessageAt ?? null
+  for (const conversation of rows.conversations ?? [])
+    if (conversation.workspaceId === chatId && typeof conversation.lastUserMessageAt === 'number')
+      latest = Math.max(latest ?? 0, conversation.lastUserMessageAt)
+  return latest
+}
+
+/** Whether the list says the message now (`PendingUserMessage`). */
+function userMessageRead(message: PendingUserMessage, listed: number | null): boolean {
+  return listed !== null && (listed >= message.at || listed > (message.listedBefore ?? 0))
+}
+
+/** Let go of each change and message its environment's list says now, and of those on an environment no longer followed. */
 function releaseRead(): void {
-  const asked = new Map(followedEnvironmentChats().map((source) => [source.route, source.snapshot().rows.listAskedAt]))
+  const rowsOf = new Map(followedEnvironmentChats().map((source) => [source.route, source.snapshot().rows]))
   let released = false
   for (const [key, change] of held) {
-    if (asked.has(change.route) && !pendingChatChangeRead(change, asked.get(change.route))) continue
+    const rows = rowsOf.get(change.route)
+    if (rows && !pendingChatChangeRead(change, rows.listAskedAt)) continue
     held.delete(key)
     holders.delete(key)
     released = true
   }
+  for (const [key, message] of sent) {
+    const rows = rowsOf.get(message.route)
+    if (rows && !userMessageRead(message, listedUserMessageAt(rows, message.chatId))) continue
+    sent.delete(key)
+    released = true
+  }
   if (released) publish()
+}
+
+/**
+ * A person sent a chat a message from here: its row moves up at once, as a
+ * chat this window keeps a record of does, until its list says so.
+ */
+export function recordChatUserMessage(route: string, chatId: string, at: number): void {
+  const key = pendingChatKey(route, chatId)
+  if ((sent.get(key)?.at ?? 0) >= at) return
+  const rows = followedEnvironmentChats()
+    .find((source) => source.route === route)
+    ?.snapshot().rows
+  const listedBefore = rows ? listedUserMessageAt(rows, chatId) : null
+  if (listedBefore !== null && listedBefore >= at) return
+  sent.set(key, { route, chatId, at, listedBefore: sent.get(key)?.listedBefore ?? listedBefore })
+  publish()
 }
 
 /**
@@ -157,29 +218,60 @@ export function usePendingChatChanges(): ReadonlyMap<string, PendingChatChange> 
   return useSyncExternalStore(subscribe, pendingChatChanges)
 }
 
-/** Each row, wearing the changes asked of its chat that its list does not say yet. */
+/** The messages sent and not yet read back, by `pendingChatKey`. */
+export function pendingUserMessages(): ReadonlyMap<string, PendingUserMessage> {
+  return drawnSent
+}
+
+/** `pendingUserMessages`, kept current. */
+export function usePendingUserMessages(): ReadonlyMap<string, PendingUserMessage> {
+  return useSyncExternalStore(subscribe, pendingUserMessages)
+}
+
+const NO_MESSAGES: ReadonlyMap<string, PendingUserMessage> = new Map()
+
+/**
+ * Each row, wearing the changes asked of its chat that its list does not say
+ * yet, and placed by the messages sent to it that its list does not say yet.
+ * The rows come most recently written to first, and a row a message moved is
+ * placed again by the same rule.
+ */
 export function withPendingChatChanges(
   rows: readonly RemoteConversation[],
   pending: ReadonlyMap<string, PendingChatChange>,
+  messages: ReadonlyMap<string, PendingUserMessage> = NO_MESSAGES,
 ): readonly RemoteConversation[] {
-  if (pending.size === 0) return rows
-  return rows.map((row) => {
-    const asked = pending.get(pendingChatKey(row.route, row.workspaceId))?.facts
-    if (!asked) return row
-    const { autoCompactOn, ...facts } = asked
-    return {
-      ...row,
-      ...facts,
-      ...(autoCompactOn !== undefined && row.autoCompact
-        ? { autoCompact: { ...row.autoCompact, on: autoCompactOn } }
-        : {}),
+  if (pending.size === 0 && messages.size === 0) return rows
+  let moved = false
+  const worn = rows.map((row) => {
+    const key = pendingChatKey(row.route, row.workspaceId)
+    const asked = pending.get(key)?.facts
+    const message = messages.get(key)
+    if (!asked && !message) return row
+    let next = row
+    if (asked) {
+      const { autoCompactOn, ...facts } = asked
+      next = {
+        ...next,
+        ...facts,
+        ...(autoCompactOn !== undefined && next.autoCompact
+          ? { autoCompact: { ...next.autoCompact, on: autoCompactOn } }
+          : {}),
+      }
     }
+    if (message && message.at > next.recencyAt) {
+      moved = true
+      next = { ...next, recencyAt: message.at, lastUserMessageAt: Math.max(next.lastUserMessageAt ?? 0, message.at) }
+    }
+    return next
   })
+  return moved ? worn.sort((a, b) => b.recencyAt - a.recencyAt) : worn
 }
 
 /** Forget every change held (tests). */
 export function resetPendingChatChanges(): void {
   held.clear()
+  sent.clear()
   holders.clear()
   publish()
 }

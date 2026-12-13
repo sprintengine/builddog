@@ -6,7 +6,11 @@ import { useWorkspaceStore } from '../../../store/workspaceStore'
 import type { ChatView } from '../../../../../shared/chat-views'
 import { useEnvironments } from '../../../hooks/useEnvironments'
 import { reachedOverTailnet } from '../../../studio/environmentStudio'
-import { usePendingChatChanges, withPendingChatChanges } from '../../../studio/pendingChatChanges'
+import {
+  usePendingChatChanges,
+  usePendingUserMessages,
+  withPendingChatChanges,
+} from '../../../studio/pendingChatChanges'
 import { isHiddenFromRail } from '../../../utils/workspaceVisibility'
 import { environmentIdOfRoute } from './environmentChatsNow'
 import { environmentChatKey, environmentChatRows, type RemoteConversation } from './remoteSessionsModel'
@@ -50,7 +54,8 @@ function otherMachinesLayers(state: LayerState): string {
  * of a paired desktop's while this device is off the tailnet), for a list that
  * shows them beside it (the palette), or the chats each has settled (Settings
  * ▸ Settled chats). Each wears the changes asked of it that its list does not
- * say yet (`pendingChatChanges.ts`).
+ * say yet, and sits where a message sent to it from here puts it until its
+ * list says that message (`pendingChatChanges.ts`).
  */
 export function useEnvironmentChatRows(
   moduleOverrides: ModuleEnablementOverrides | undefined,
@@ -60,6 +65,7 @@ export function useEnvironmentChatRows(
   const { sources, link } = useRemoteSessions()
   const environments = useEnvironments()
   const pending = usePendingChatChanges()
+  const messages = usePendingUserMessages()
   // Which layer of this desktop's windows shows each chat (`chatLayersByAddress`).
   const layersText = useWorkspaceStore(otherMachinesLayers)
   const rows = useMemo(
@@ -75,7 +81,7 @@ export function useEnvironmentChatRows(
       }),
     [sources, environments, layersText, moduleOverrides, link, settled],
   )
-  return useMemo(() => withPendingChatChanges(rows, pending), [rows, pending])
+  return useMemo(() => withPendingChatChanges(rows, pending, messages), [rows, pending, messages])
 }
 
 /** `chatLayersByAddress` of the views `otherMachinesLayers` read. */

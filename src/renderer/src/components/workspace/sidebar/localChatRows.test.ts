@@ -72,6 +72,29 @@ test('another machine’s chats and a chat with no record yet have no row of thi
   assert.equal(rows[0]!.name, 'listed a', 'its own Studio’s row, not the other machine’s')
 })
 
+test('a chat made since the newest browse was asked is drawn at once, and the list’s row takes over once it names it', () => {
+  const made = record('new', { createdAt: 2_000 })
+  const before = localChatRows([record('a', { createdAt: 1 }), made], [listed('a')], [], 2_000)
+  assert.deepEqual(
+    before.map((row) => row.id),
+    ['a', 'new'],
+    'no list names it yet, and it is drawn in the records’ order',
+  )
+  assert.equal(before[1], made, 'as its record says')
+  const after = localChatRows([record('a', { createdAt: 1 }), made], [listed('a'), listed('new')], [], 2_500)
+  assert.equal(after[1]!.name, 'listed new', 'the list’s row, once it names it')
+})
+
+test('a chat the list leaves out after a browse asked since it was made has no row', () => {
+  const rows = localChatRows([record('old', { createdAt: 1_000 })], [], [], 1_001)
+  assert.deepEqual(rows, [], 'that browse would have named it, so the list left it out')
+  assert.deepEqual(
+    localChatRows([record('new', { createdAt: 1_000 })], [], []),
+    [],
+    'and none is drawn before a browse has answered',
+  )
+})
+
 test('a record that already says what its row says is drawn as it is', () => {
   const same = record('a', { name: 'listed a' })
   assert.equal(localChatRows([same], [listed('a')], [])[0], same)

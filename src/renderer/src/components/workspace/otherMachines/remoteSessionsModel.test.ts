@@ -120,6 +120,37 @@ test('a chat its environment holds is a row whether or not an agent of it is lis
   assert.equal(canMarkRemoteConversationUnread({ ...row!, lastVisitedAt: 4_000 }, 10_000), true)
 })
 
+test('a message read off the conversation list moves its row past what the browse said, and a turn’s work does not', () => {
+  const listedWith = (lastUserMessageAt: number | undefined, updatedAt: number) =>
+    rows([
+      source('tailnet:c1', 'mac-mini', {
+        browse: browse([
+          held('rw1', 'Written to', { row: { recencyAt: 2_000, lastUserMessageAt: 2_000 } }),
+          held('rw2', 'Other', { row: { recencyAt: 3_000 } }),
+        ]),
+        conversations: [chat('rw1', { lastUserMessageAt, updatedAt })],
+      }),
+    ])
+  const before = listedWith(2_000, 9_000)
+  assert.deepEqual(
+    before.map((row) => [row.workspaceId, row.recencyAt]),
+    [
+      ['rw2', 3_000],
+      ['rw1', 2_000],
+    ],
+    'its agent working moves nothing',
+  )
+  const after = listedWith(4_000, 4_000)
+  assert.deepEqual(
+    after.map((row) => [row.workspaceId, row.recencyAt, row.lastUserMessageAt]),
+    [
+      ['rw1', 4_000, 4_000],
+      ['rw2', 3_000, null],
+    ],
+    'the list says the newer message, which the browse has not been read again for',
+  )
+})
+
 test('a Studio from before `chat-rows` lists only its chats that have an agent', () => {
   const listed = rows([
     source('tailnet:c1', 'mac-mini', {

@@ -1481,14 +1481,18 @@ function WorkspaceSidebar({
   // order. Resting rows (`settledAt`, settled-chats 2026-09-07) stay in this
   // list but are not drawn: `isShelved` keeps them off the rail (owner,
   // 2026-09-28), and Settings ▸ Settled chats is where they are found.
+  // A chat made since its Studio's newest browse was asked is drawn before any list names it.
+  const localBrowseAskedAt = environmentSources.find((source) => source.route === WINDOW_STUDIO_ROUTE)?.entry
+    .browseAskedAt
   const localRailWorkspaces = useMemo(
     () =>
       localChatRows(
         workspaces.filter((workspace) => !isHiddenFromRail(workspace, moduleOverrides)),
         listedRows,
         settledRows,
+        localBrowseAskedAt,
       ),
-    [workspaces, moduleOverrides, listedRows, settledRows],
+    [workspaces, moduleOverrides, listedRows, settledRows, localBrowseAskedAt],
   )
 
   // Holding the number keys' modifier labels the rows they open. Off while the
