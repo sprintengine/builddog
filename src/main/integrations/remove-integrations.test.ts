@@ -83,7 +83,7 @@ async function world() {
   await write(join(repo, '.codex', 'config.toml'), PERSONS_CODEX)
   await write(join(repo, '.claude', 'settings.local.json'), { permissions: { allow: ['Bash(ls:*)'] } })
   await write(join(repo, '.mcp.json'), { mcpServers: { theirs: { command: 'npx', args: ['theirs'] } } })
-  await write(join(home, '.kimi-code', 'config.toml'), PERSONS_KIMI)
+  await write(join(home, '.builddog', 'agents', 'kimi', 'config.toml'), PERSONS_KIMI)
 
   // Then Studio's, through the real writers.
   for (const [id, workspace] of [
@@ -139,7 +139,7 @@ test("removal takes out only what Studio wrote, leaving the person's content byt
   assert.equal(report.outcomes.at(-1)?.group, 'launcher', 'the launcher goes last: everything above runs it')
 
   assert.equal(await readFile(join(repo, '.codex', 'config.toml'), 'utf8'), PERSONS_CODEX)
-  assert.equal(await readFile(join(home, '.kimi-code', 'config.toml'), 'utf8'), PERSONS_KIMI)
+  assert.equal(await readFile(join(home, '.builddog', 'agents', 'kimi', 'config.toml'), 'utf8'), PERSONS_KIMI)
   assert.deepEqual(JSON.parse(await readFile(join(repo, '.claude', 'settings.local.json'), 'utf8')), {
     permissions: { allow: ['Bash(ls:*)'] },
   })
@@ -149,8 +149,9 @@ test("removal takes out only what Studio wrote, leaving the person's content byt
   // Files Studio created and nothing else lives in are gone.
   assert.equal(existsSync(join(repo, '.cursor', 'hooks.json')), false)
   assert.equal(existsSync(join(repo, '.grok')), false)
-  // The launcher, and `~/.builddog` once empty.
-  assert.equal(existsSync(join(home, '.builddog')), false)
+  // The launcher, and Grok's hook file in its folder in BuildDog's setup.
+  assert.equal(existsSync(join(home, '.builddog', 'bin')), false)
+  assert.equal(existsSync(join(home, '.builddog', 'agents', 'grok', 'hooks', 'sprintengine-agent-state.json')), false)
   assert.deepEqual(await ledger.list(), [], 'everything removed is off the list')
 
   // Idempotent: a second run finds nothing, and fails nothing.

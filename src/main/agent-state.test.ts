@@ -1420,10 +1420,14 @@ test('agent-state', async () => {
     )
 
     // --- owned-json install round-trip on disk (grok spec) -------------------
-    // Writes ~/.grok/hooks/sprintengine-agent-state.json (user-level: the Grok TUI
-    // takes no hook at launch, and grok lists user hooks as always trusted), and
-    // runs the launcher of that same home.
-    assert.equal(grokSpec.registration.scope, 'user', 'grok hooks live in the home, never the repository')
+    // Writes hooks/sprintengine-agent-state.json in Grok's folder in BuildDog's
+    // own setup (the Grok TUI takes no hook at launch, and grok lists user hooks
+    // as always trusted), and runs the launcher of that same home.
+    assert.equal(
+      grokSpec.registration.scope,
+      'agent-config',
+      'grok hooks live in its config folder, never the repository',
+    )
     const grokRoot = await mkdtemp(join(tmpdir(), 'sprintengine-agent-state-grok-'))
     const grokHome = join(grokRoot, 'home')
     const grokReporter = join(grokRoot, 'reporter-src.mjs')
@@ -1434,10 +1438,12 @@ test('agent-state', async () => {
       sourceScriptPath: grokReporter,
       socketPath: grokSocket,
       homeDir: grokHome,
+      cli: 'grok',
+      env: {},
     })
     assert.equal(grokInstalled.ok, true)
     assert.ok(!existsSync(join(grokRoot, '.grok')), 'nothing is written into the workspace')
-    const grokConfigPath = join(grokHome, '.grok', 'hooks', 'sprintengine-agent-state.json')
+    const grokConfigPath = join(grokHome, '.builddog', 'agents', 'grok', 'hooks', 'sprintengine-agent-state.json')
     const grokOnDisk = JSON.parse(await readFile(grokConfigPath, 'utf8')) as Settings
     const grokEntry = grokOnDisk.hooks?.SessionStart?.[0]?.hooks?.[0]
     const grokScript = join(grokRoot, '.sprintengine', 'hooks', 'agent-state.mjs')
@@ -1450,6 +1456,8 @@ test('agent-state', async () => {
       sourceScriptPath: grokReporter,
       socketPath: grokSocket,
       homeDir: grokHome,
+      cli: 'grok',
+      env: {},
     })
     assert.equal(grokReinstall.ok, true)
     const grokTwice = JSON.parse(await readFile(grokConfigPath, 'utf8')) as Settings
@@ -1460,6 +1468,8 @@ test('agent-state', async () => {
       sourceScriptPath: join(grokRoot, 'nope.mjs'),
       socketPath: grokSocket,
       homeDir: grokHome,
+      cli: 'grok',
+      env: {},
     })
     assert.equal(grokMissing.ok, false)
 
@@ -1583,7 +1593,7 @@ test('agent-state', async () => {
     assert.equal(resolvePhase(kimiSpec, 'TurnStarted'), null)
     // User-global config: the registration must be user-scoped or the write
     // lands in the workspace where kimi never reads it.
-    assert.equal(kimiSpec.registration.scope, 'user')
+    assert.equal(kimiSpec.registration.scope, 'agent-config')
     assert.equal(kimiSpec.registration.kind, 'toml-array-block')
 
     // --- toml-array-block render / merge (kimi spec) -------------------------
@@ -1629,10 +1639,12 @@ test('agent-state', async () => {
       sourceScriptPath: kimiReporter,
       socketPath: join(kimiHome, 'agent.sock'),
       homeDir: kimiHome,
+      cli: 'kimi-code',
+      env: {},
     })
     assert.equal(kimiInstalled.ok, true)
-    const kimiConfigPath = join(kimiHome, '.kimi-code', 'config.toml')
-    assert.ok(existsSync(kimiConfigPath), 'user-scoped registration must land under homeDir')
+    const kimiConfigPath = join(kimiHome, '.builddog', 'agents', 'kimi', 'config.toml')
+    assert.ok(existsSync(kimiConfigPath), 'the registration must land in Kimi Code’s folder under homeDir')
     assert.ok(!existsSync(join(kimiWorkspace, '.kimi-code')), 'user-scoped registration must not touch the workspace')
     const kimiConfig = await readFile(kimiConfigPath, 'utf8')
     assert.ok(kimiConfig.includes('event = "Stop"'))
@@ -1673,13 +1685,13 @@ test('agent-state', async () => {
       const home = await mkdtemp(join(tmpdir(), 'agent-state-sl-home-'))
       const root = await mkdtemp(join(tmpdir(), 'agent-state-sl-ws-'))
       await mkdir(join(root, '.claude'), { recursive: true })
-      await mkdir(join(home, '.claude'), { recursive: true })
+      await mkdir(join(home, '.builddog', 'agents', 'claude'), { recursive: true })
       const write = async (path: string, value: unknown): Promise<void> => {
         await writeFile(path, JSON.stringify(value, null, 2) + '\n', 'utf8')
       }
       if (seed.local !== undefined) await write(join(root, '.claude', 'settings.local.json'), seed.local)
       if (seed.project !== undefined) await write(join(root, '.claude', 'settings.json'), seed.project)
-      if (seed.user !== undefined) await write(join(home, '.claude', 'settings.json'), seed.user)
+      if (seed.user !== undefined) await write(join(home, '.builddog', 'agents', 'claude', 'settings.json'), seed.user)
       return {
         root,
         home,
@@ -1761,7 +1773,9 @@ test('agent-state', async () => {
       assert.equal((await unmergeClaudeSettings(world.settingsPath)).ok, true)
       settings = await readStatusLine(world)
       assert.equal(settings.statusLine, undefined, 'a user-level original must not be re-homed into the project file')
-      const userSettings = JSON.parse(await readFile(join(world.home, '.claude', 'settings.json'), 'utf8'))
+      const userSettings = JSON.parse(
+        await readFile(join(world.home, '.builddog', 'agents', 'claude', 'settings.json'), 'utf8'),
+      )
       assert.deepEqual(userSettings.statusLine, theirs, 'the user settings file must never be touched')
     }
 
@@ -1791,8 +1805,9 @@ test('agent-state', async () => {
       assert.deepEqual(settings.env, { FOO: 'bar' }, 'uninstall must keep unrelated keys')
     }
 
-    // 4. CLAUDE_CONFIG_DIR redirects the user-level read (first comma entry), the
-    //    same rule every other Claude reader in this app follows.
+    // 4. The person's own CLAUDE_CONFIG_DIR does not redirect the user-level
+    //    read: the Claude that BuildDog starts reads its folder in BuildDog's
+    //    own setup, so that is the status line it would show.
     {
       const world = await seedStatusLineWorld({ user: { statusLine: { type: 'command', command: 'home-line.sh' } } })
       const altConfig = join(world.home, 'alt-config')
@@ -1804,7 +1819,7 @@ test('agent-state', async () => {
       )
       assert.equal((await installStatusLine(world, { CLAUDE_CONFIG_DIR: `${altConfig},/other` })).ok, true)
       const settings = await readStatusLine(world)
-      assert.deepEqual(wrapArgOf(settings.statusLine.command), { command: 'alt-line.sh' })
+      assert.deepEqual(wrapArgOf(settings.statusLine.command), { command: 'home-line.sh' })
     }
 
     // 5. A spec that does not opt in installs no status line at all, and a build
@@ -2111,7 +2126,7 @@ test('agent-state', async () => {
     // 11. A malformed user settings file must not take the install down with it.
     {
       const world = await seedStatusLineWorld({})
-      await writeFile(join(world.home, '.claude', 'settings.json'), '{ "statusLine": ', 'utf8')
+      await writeFile(join(world.home, '.builddog', 'agents', 'claude', 'settings.json'), '{ "statusLine": ', 'utf8')
       assert.equal((await installStatusLine(world)).ok, true, 'unreadable user settings must not fail the install')
       assert.equal((await readStatusLine(world)).statusLine._sprintengineWrapped, null)
     }
@@ -2411,9 +2426,10 @@ const THEIR_GROK_FILE = JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'comm
 async function grokHomeInstall(legacy: string | null): Promise<{ home: string; legacyPath: string }> {
   const root = await mkdtemp(join(tmpdir(), 'sprintengine-agent-state-legacy-file-'))
   const home = join(root, 'home')
-  const legacyPath = join(home, '.grok', 'hooks', 'multicode-agent-state.json')
+  const hooks = join(home, '.builddog', 'agents', 'grok', 'hooks')
+  const legacyPath = join(hooks, 'multicode-agent-state.json')
   if (legacy !== null) {
-    await mkdir(join(home, '.grok', 'hooks'), { recursive: true })
+    await mkdir(hooks, { recursive: true })
     await writeFile(legacyPath, legacy, 'utf8')
   }
   const reporter = join(root, 'reporter.mjs')
@@ -2422,9 +2438,11 @@ async function grokHomeInstall(legacy: string | null): Promise<{ home: string; l
     sourceScriptPath: reporter,
     socketPath: join(root, 's.sock'),
     homeDir: home,
+    cli: 'grok',
+    env: {},
   })
   assert.equal(installed.ok, true, installed.ok ? '' : installed.message)
-  assert.ok(existsSync(join(home, '.grok', 'hooks', 'sprintengine-agent-state.json')))
+  assert.ok(existsSync(join(hooks, 'sprintengine-agent-state.json')))
   return { home, legacyPath }
 }
 
@@ -2440,7 +2458,7 @@ test("a person's own file under the former name is left where it is", async () =
 
 test('with no file under the former name, the install writes only its own', async () => {
   const { home } = await grokHomeInstall(null)
-  assert.deepEqual(await readdir(join(home, '.grok', 'hooks')), ['sprintengine-agent-state.json'])
+  assert.deepEqual(await readdir(join(home, '.builddog', 'agents', 'grok', 'hooks')), ['sprintengine-agent-state.json'])
 })
 
 test('removing the registration takes the former-name file too, even with the current one gone', async () => {

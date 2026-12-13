@@ -75,7 +75,7 @@ async function resolveTarget(
   if (!reader) {
     // A format nobody has written an adapter for is stated, never rendered as
     // "this CLI has no servers" — the config file is right there, unread.
-    const path = resolveMcpConfigPath(target.spec, 'workspace', context.workspaceRoot, context.homeDir)
+    const path = resolveMcpConfigPath(target.spec, 'workspace', context.workspaceRoot, context.homeDir, target.pluginId)
     return {
       servers: [],
       diagnostics: [
@@ -97,7 +97,7 @@ async function resolveTarget(
   // ids either scope declares alone (`codex mcp list --json` with `CODEX_HOME`
   // pointed at a fixture home; `opencode mcp list` with `XDG_CONFIG_HOME`).
   for (const scope of ['user', 'workspace'] as const) {
-    const path = resolveMcpConfigPath(target.spec, scope, context.workspaceRoot, context.homeDir)
+    const path = resolveMcpConfigPath(target.spec, scope, context.workspaceRoot, context.homeDir, target.pluginId)
     if (!path) continue
     const read = await context.readOnce(reader, path)
     if (!read.ok) {

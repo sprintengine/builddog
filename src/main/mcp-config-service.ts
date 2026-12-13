@@ -13,6 +13,7 @@ import {
   type ManagedBlockMarkers,
 } from './managed-toml-block'
 import { installedStudioPlatform } from '../server/platform/platform'
+import { agentConfigDir, agentConfigRuntimeOfCli, localAgentConfigContext } from '../server/platform/agent-config-dirs'
 import { isPathStrictlyInside } from './path-containment'
 import type {
   McpClientTarget,
@@ -264,18 +265,31 @@ async function validateServer(server: McpServerConfig): Promise<McpValidationIss
  * templates are substituted: the writers below and the read path
  * (src/main/mcp-config-readers/resolve-servers.ts) must agree byte for byte, or
  * the app would read a different file than it writes.
+ *
+ * `{{agentConfigDir}}` is the config folder of the plugin's runtime for the
+ * agents that BuildDog starts (`agentConfigDir`), which is where those agents
+ * read their user-level servers. A plugin with no runtime folder has no such
+ * path.
  */
 export function resolveMcpConfigPath(
   spec: PluginMcpConfigSpec,
   scope: McpScope,
   workspaceRoot: string,
   homeDir: () => string,
+  pluginId?: string,
 ): string | null {
   const template = scope === 'user' ? spec.userPath : spec.path
   if (!template) return null
+  let folder: string | null = null
+  if (/\{\{\s*agentConfigDir\s*\}\}/.test(template)) {
+    const runtime = pluginId ? agentConfigRuntimeOfCli(pluginId) : null
+    if (!runtime) return null
+    folder = agentConfigDir(runtime, localAgentConfigContext(homeDir()))
+  }
   const substituted = template
     .replace(/\{\{\s*workspaceRoot\s*\}\}/g, workspaceRoot)
     .replace(/\{\{\s*home\s*\}\}/g, homeDir())
+    .replace(/\{\{\s*agentConfigDir\s*\}\}/g, folder ?? '')
     .replace(/^~(?=\/|$)/, homeDir())
   return substituted
 }
@@ -335,7 +349,7 @@ async function syncCodex(input: SyncForFormatInput): Promise<{
 }> {
   const { plugin, servers, knownServerIds, workspaceRoot, write, context, client } = input
   const scope: McpScope = servers.some((server) => server.scope === 'user') ? 'user' : 'workspace'
-  const resolved = resolveMcpConfigPath(plugin.mcpConfig!, scope, workspaceRoot, context.homeDir)
+  const resolved = resolveMcpConfigPath(plugin.mcpConfig!, scope, workspaceRoot, context.homeDir, plugin.id)
   const serverIds = servers.map((server) => server.id)
   if (!resolved) {
     return { target: { client, path: '', serverIds }, issues: [] }
@@ -389,7 +403,7 @@ async function syncClaude(input: SyncForFormatInput): Promise<{
   // (conversation-runtime.ts, userMcpServers).
   const workspaceServers = servers.filter((server) => server.scope === 'workspace')
   const issues: McpValidationIssue[] = []
-  const path = resolveMcpConfigPath(plugin.mcpConfig!, 'workspace', workspaceRoot, context.homeDir)
+  const path = resolveMcpConfigPath(plugin.mcpConfig!, 'workspace', workspaceRoot, context.homeDir, plugin.id)
   if (!path) {
     return {
       target: { client, path: '', serverIds: workspaceServers.map((server) => server.id) },
@@ -605,7 +619,7 @@ async function syncOpencode(input: SyncForFormatInput): Promise<{
 
   const serverIds = writableServers.map((server) => server.id)
   const scope: McpScope = writableServers.some((server) => server.scope === 'user') ? 'user' : 'workspace'
-  const path = resolveMcpConfigPath(plugin.mcpConfig!, scope, workspaceRoot, context.homeDir)
+  const path = resolveMcpConfigPath(plugin.mcpConfig!, scope, workspaceRoot, context.homeDir, plugin.id)
   if (!path) return { target: { client, path: '', serverIds }, issues }
   if (issues.some((issue) => issue.level === 'error')) {
     return { target: { client, path, serverIds }, issues }

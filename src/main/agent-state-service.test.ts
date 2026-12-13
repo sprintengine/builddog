@@ -195,7 +195,7 @@ test('agent-state-service', async () => {
       'the workspace copy an earlier build wrote is removed',
     )
     const grokHooksConfig = JSON.parse(
-      await readFile(join(testHome, '.grok', 'hooks', 'sprintengine-agent-state.json'), 'utf8'),
+      await readFile(join(testHome, '.builddog', 'agents', 'grok', 'hooks', 'sprintengine-agent-state.json'), 'utf8'),
     ) as { hooks?: Record<string, unknown> }
     assert.ok(grokHooksConfig.hooks?.SessionStart, 'grok reporter hook not installed')
     assert.ok(!grokHooksConfig.hooks?.PreToolUse, 'PreToolUse must not be installed for grok (trimmed)')
@@ -279,7 +279,7 @@ test('agent-state-service', async () => {
     })
     await userScopeSvc.installForWorkspace(wsA, 'kimi-code')
     assert.equal(userScopeResolves, 1)
-    const kimiConfigOnDisk = await readFile(join(userScopeHome, '.kimi-code', 'config.toml'), 'utf8')
+    const kimiConfigOnDisk = await readFile(join(userScopeHome, '.builddog', 'agents', 'kimi', 'config.toml'), 'utf8')
     assert.ok(kimiConfigOnDisk.includes('event = "Stop"'), 'kimi hooks block not installed under injected home')
     await userScopeSvc.installForWorkspace(wsB, 'kimi-code')
     assert.equal(userScopeResolves, 1, 'user-scoped install must be once per CLI, not per workspace')
@@ -287,13 +287,13 @@ test('agent-state-service', async () => {
     // app launched report through it — all of which end with the app. So quit
     // takes it back out, leaving the rest of the person's config as it was.
     await writeFile(
-      join(userScopeHome, '.kimi-code', 'config.toml'),
+      join(userScopeHome, '.builddog', 'agents', 'kimi', 'config.toml'),
       `default_model = "k2"\n\n${kimiConfigOnDisk}`,
       'utf8',
     )
     await userScopeSvc.shutdown()
     assert.equal(
-      await readFile(join(userScopeHome, '.kimi-code', 'config.toml'), 'utf8'),
+      await readFile(join(userScopeHome, '.builddog', 'agents', 'kimi', 'config.toml'), 'utf8'),
       'default_model = "k2"\n',
       'the user-level hook block is removed at quit',
     )
