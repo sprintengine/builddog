@@ -448,6 +448,15 @@ export const STUDIO_EXECUTION_HOSTS_CAPABILITY = 'execution-hosts' as const
 export const STUDIO_FILE_VIEWS_CAPABILITY = 'file-views' as const
 
 /**
+ * What a chat's editor shows (`file-views.ts`): `editorState.read`, the files
+ * or the diff that the chat's agent last opened with `editor.open` or
+ * `editor.open_diff`, and `fileViews.read` and `fileViews.write` for those
+ * files. Offered beside `file-views`. A Studio before it opens them on the
+ * desktop that runs it, by asking that desktop's windows.
+ */
+export const STUDIO_EDITOR_STATE_CAPABILITY = 'editor-state' as const
+
+/**
  * The programs this machine's agents started that are still running, and
  * stopping one (`processes.list`, `processes.stop`): an owner's. Offered by a
  * Studio that can read its machine's processes and their environment (macOS
@@ -730,6 +739,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_EXTENSION_UPLOAD_CAPABILITY,
   STUDIO_DOG_MARK_CAPABILITY,
   STUDIO_SHARED_PLACES_CAPABILITY,
+  STUDIO_EDITOR_STATE_CAPABILITY,
 ] as const
 
 /**

@@ -2,6 +2,7 @@ import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import type { StudioTerminalAgents } from '../../server/terminals/terminal-agents'
 import type { StudioDog } from '../../server/core/studio-dog'
 import type { FileViews } from '../../server/file-views/file-views'
+import type { EditorStates } from '../../server/editor-state/editor-state'
 import type { AgentSurfaces } from '../../server/agent-surfaces/agent-surfaces'
 import type { AgentSyncService } from '../../server/agent-sync/agent-sync-service'
 import type { SharedPlacesService } from '../../server/places/shared-places-service'
@@ -281,6 +282,8 @@ export type StudioRpcServiceOptions = {
   chatLifecycle?: StudioChatLifecycleDomain
   /** The files chats' agents showed, read and saved from the chat (`file-views`). */
   fileViews?: Pick<FileViews, 'read' | 'write'>
+  /** What each chat's editor shows (`editor-state`). */
+  editorStates?: Pick<EditorStates, 'read'>
   /** Dog's chat. Advertised as `dog` only when given. */
   dog?: Pick<StudioDog, 'ensure'>
   /** The surfaces that chats' agents drew, for every client. */
@@ -602,6 +605,7 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       ...(options.schedules ? { schedules: options.schedules } : {}),
       ...(options.chatLifecycle ? { chatLifecycle: options.chatLifecycle } : {}),
       ...(options.fileViews ? { fileViews: options.fileViews } : {}),
+      ...(options.editorStates ? { editorStates: options.editorStates } : {}),
       ...(options.dog ? { dog: options.dog } : {}),
       ...(options.agentSurfaces ? { agentSurfaces: options.agentSurfaces } : {}),
       ...(options.agentSync ? { agentSync: options.agentSync } : {}),

@@ -10,13 +10,12 @@ import {
 import { STUDIO_TOOL_NAME_PATTERN, STUDIO_TOOLSET_NAME_PATTERN } from '../../../packages/studio-protocol/src/public'
 import { connectionContextOf, gatewayToolTimeoutMs } from '../../main/automation/offer-gateway-tools'
 import { isStudioGatewayMutation } from '../../main/automation/studio-gateway-tools'
+import { EDITOR_MUTATION_TOOL_NAMES } from '../../main/automation/editor-tools'
 import { backoffDelayMs } from '../../shared/exponentialBackoff'
-import { wslToWindowsPath } from '../../shared/host-paths'
-import { toolError, type McpToolRegistration } from '../../shared/modules/mcp-tools'
+import type { McpToolRegistration } from '../../shared/modules/mcp-tools'
 import type { ClientToolRegistry } from '../tools/client-tool-registry'
 import { lineTransport, readTicket } from './studio-door'
 import type { WslServerConnection } from './wsl-environment-manager'
-import { copy } from '../../shared/copy'
 
 // The desktop's toolsets, for a chat agent in WSL (phase 7 spec, 3.7). An
 // agent there reaches its own server's gateway, which serves the core's tools
@@ -32,8 +31,10 @@ import { copy } from '../../shared/copy'
 // answer goes back the same way. An agent in WSL lists the tools an agent on
 // Windows does, but for the families the WSL server serves itself about its
 // own machine (`conversation`, `subagent`, `file`, `workspace`, `cli` and the
-// rest of the core's), and `tailnet`, which is served on the Windows side's
-// owner-only socket and nowhere else (`tailnet-tools.ts`).
+// rest of the core's), `editor.open` and `editor.open_diff`, which every
+// server serves itself for its own chats (server/editor-state), and `tailnet`,
+// which is served on the Windows side's owner-only socket and nowhere else
+// (`tailnet-tools.ts`). Of the editor, only `editor.state` crosses.
 //
 // Extensions do not cross. An extension belongs to the server that it is
 // installed on: the WSL server runs its own, and offers their tools to its own agents.
@@ -52,13 +53,7 @@ import { copy } from '../../shared/copy'
 // protocol tool name has none; an agent that rewrites dots reads the same
 // name either way.
 //
-// Tool inputs cross as the agent wrote them, except the file paths the
-// editor's tools take: those are read on Windows, so an absolute Linux path
-// is respelled the way Windows opens it (`/home/dev/a.ts` as
-// `\\wsl.localhost\<distro>\home\dev\a.ts`, a path under the drive mount as
-// the drive's), and a `~` path, whose home Windows cannot know, is refused in
-// words. A relative path stays relative to the workspace, which is how the
-// Windows side reads it.
+// Tool inputs cross as the agent wrote them.
 
 /** The toolsets the desktop's shell offers (decision R78). */
 export const RELAYED_TOOLSETS = ['browser', 'canvas', 'editor', 'tour', 'terminal', 'agent'] as const
@@ -91,8 +86,6 @@ export type RelayTarget = {
   alive: RelayLiveness
   open(purpose: 'studio'): Promise<Duplex>
   toolsets: readonly string[]
-  /** A call's arguments as the desktop reads them; throws `RelayPathError` for a path it cannot open. */
-  args(toolset: string, args: Record<string, unknown>): Record<string, unknown>
 }
 
 /** Whether a target's server is up, and word when it goes. */
@@ -118,7 +111,6 @@ export function sshRelayTarget(input: {
     alive: ownerLiveness(input.owner),
     open: () => input.open(),
     toolsets: SSH_RELAYED_TOOLSETS,
-    args: (_toolset, args) => args,
   }
 }
 
@@ -135,7 +127,7 @@ function ownerLiveness(owner: Pick<StudioClient, 'state' | 'closed'>): RelayLive
   }
 }
 
-/** A WSL server as a relay target, its editor's paths respelled for Windows. */
+/** A WSL server as a relay target. */
 export function wslRelayTarget(connection: WslServerConnection): RelayTarget {
   return {
     key: `wsl:${connection.distro}`,
@@ -143,7 +135,6 @@ export function wslRelayTarget(connection: WslServerConnection): RelayTarget {
     alive: ownerLiveness(connection.owner),
     open: (purpose) => connection.open(purpose),
     toolsets: [...RELAYED_TOOLSETS, ...WINDOWS_SIDE_TOOLSETS],
-    args: (toolset, args) => relayedToolArgs(toolset, args, connection),
   }
 }
 
@@ -153,41 +144,6 @@ const RELAY_REOPEN_MAX_MS = 30_000
 
 function asTarget(connection: WslServerConnection | RelayTarget): RelayTarget {
   return 'distro' in connection ? wslRelayTarget(connection) : connection
-}
-
-/** Thrown for an input path the Windows side cannot open; the call answers with it in words. */
-class RelayPathError extends Error {}
-
-/**
- * A relayed tool's arguments as the Windows side reads them: the editor's
- * file paths in Windows spelling. Throws `RelayPathError` for a `~` path.
- */
-export function relayedToolArgs(
-  toolset: string,
-  args: Record<string, unknown>,
-  where: { distro: string; driveMountRoot: string | null },
-): Record<string, unknown> {
-  if (toolset !== 'editor') return args
-  const respell = (path: unknown): unknown => {
-    if (typeof path !== 'string') return path
-    const trimmed = path.trim()
-    if (trimmed === '~' || trimmed.startsWith('~/'))
-      throw new RelayPathError(copy.server.wsl.wslToolRelay.giveTheAbsoluteLinuxPath(trimmed, where.distro))
-    if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return path
-    return wslToWindowsPath(trimmed, {
-      distro: where.distro,
-      ...(where.driveMountRoot ? { driveMountRoot: where.driveMountRoot } : {}),
-    })
-  }
-  const location = (value: unknown): unknown =>
-    typeof value === 'object' && value !== null && !Array.isArray(value) && 'path' in value
-      ? { ...value, path: respell((value as { path: unknown }).path) }
-      : value
-  const next: Record<string, unknown> = { ...args }
-  if (Array.isArray(args.files)) next.files = args.files.map(location)
-  if (Array.isArray(args.paths)) next.paths = args.paths.map(respell)
-  if (args.focus !== undefined) next.focus = location(args.focus)
-  return next
 }
 
 /**
@@ -275,7 +231,8 @@ export function relayShellToolsets(input: {
     const offeredByClients = new Set(sets.keys())
     const core = input.gateway?.coreToolNames() ?? new Set<string>()
     for (const registration of input.gateway?.ownTools() ?? []) {
-      if (!core.has(registration.name)) continue
+      // Every server serves these for its own chats: a target has its own.
+      if (!core.has(registration.name) || EDITOR_MUTATION_TOOL_NAMES.includes(registration.name)) continue
       const named = relayedToolName(registration.name)
       if (!named || offeredByClients.has(named.toolset) || !target.toolsets.includes(named.toolset)) continue
       const entry = sets.get(named.toolset) ?? { title: named.toolset, tools: [] }
@@ -317,20 +274,6 @@ export function relayShellToolsets(input: {
       return outcome.result
     }
 
-  /** A call's arguments read as the Windows side reads them, then run; a path it cannot open is answered in words. */
-  const relayTo =
-    (connection: RelayTarget, toolset: string, run: ToolDefinition['handler']): ToolDefinition['handler'] =>
-    async (args, call) => {
-      let windowsArgs: Record<string, unknown>
-      try {
-        windowsArgs = connection.args(toolset, args as Record<string, unknown>)
-      } catch (error) {
-        if (error instanceof RelayPathError) return toolError('invalid_path', error.message)
-        throw error
-      }
-      return run(windowsArgs, call)
-    }
-
   /** One sync at a time per server: two at once would offer a toolset twice, against its offer budget. */
   function sync(connection: RelayTarget): Promise<void> {
     const entry = open.get(connection.key)
@@ -366,7 +309,7 @@ export function relayShellToolsets(input: {
           ...(set.description ? { description: set.description } : {}),
           // Every agent on the server reaches it, as every agent does on Windows.
           reach: 'all',
-          tools: set.tools.map(({ run, ...tool }) => ({ ...tool, handler: relayTo(connection, name, run) })),
+          tools: set.tools.map(({ run, ...tool }) => ({ ...tool, handler: run })),
         })
         entry.offered.set(name, offered)
       } catch (error) {

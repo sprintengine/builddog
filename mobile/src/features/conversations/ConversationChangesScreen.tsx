@@ -24,17 +24,20 @@ const STATUS_WORD: Record<ChangedFile["status"], string> = copy.phone.conversati
 export function ConversationChangesScreen({
   conversation,
   turnSeq,
+  editorShown,
   onBack,
   onOpenFile,
 }: {
   conversation: LiveConversationKey;
   turnSeq: number;
+  /** The diff that the chat's editor shows, at this opening, in place of a turn's. */
+  editorShown?: string;
   onBack: () => void;
   onOpenFile: (path: string) => void;
 }) {
   const styles = useThemedStyles(createStyles);
   const live = useLiveConversation(conversation);
-  const { view, retry } = useTurnFiles(live, { ...conversation, turnSeq });
+  const { view, retry } = useTurnFiles(live, { ...conversation, turnSeq, ...(editorShown === undefined ? {} : { editorShown }) });
   const files = view.status === "ready" ? view.value : null;
   const totals = files ? diffTotals(files) : null;
   return (

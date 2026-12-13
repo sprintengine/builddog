@@ -1,4 +1,5 @@
 import type { ExtensionEvents } from '../extensions/events/extension-events'
+import type { EditorStates } from '../editor-state/editor-state'
 import { mkdtemp, rm } from 'node:fs/promises'
 import type { StudioEditorSaveHooks } from './studio-file-system'
 import type { DistributionTerminalHost } from '../wsl/distribution-terminal-host'
@@ -399,6 +400,7 @@ export async function startTestServer(
     maxConnectionsPerClient?: number
     chat?: StudioChatBackend
     tools?: ClientToolRegistry
+    editorStates?: Pick<EditorStates, 'read'>
     files?: StudioFiles
     fileSystem?: StudioFileSystem
     editorSaveHooks?: StudioEditorSaveHooks
@@ -467,6 +469,7 @@ export async function startTestServer(
     authenticator: auth,
     ...(input.chat ? { chat: () => input.chat! } : {}),
     ...(input.tools ? { tools: input.tools } : {}),
+    ...(input.editorStates ? { editorStates: input.editorStates } : {}),
     ...(input.files ? { files: input.files } : {}),
     ...(input.fileSystem ? { fileSystem: input.fileSystem } : {}),
     ...(input.editorSaveHooks ? { editorSaveHooks: input.editorSaveHooks } : {}),

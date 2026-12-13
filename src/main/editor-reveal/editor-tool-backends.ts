@@ -1,6 +1,6 @@
-// The editor.* tools' backends, from the app's own readers: git's status, the
-// branch steps the diff pane walks, the agent changelists, and the terminal
-// runtime's view of the calling session. Kept out of app-services so that file
+// The editor.* tools' backends, from the server's own readers: git's status,
+// the branch steps the diff pane walks, the agent changelists, and the terminal
+// runtime's view of the calling session. Kept out of the gateway so that file
 // only says which services are handed in.
 
 import { realpath as realpathCallback, promises as fsPromises } from 'node:fs'
@@ -9,14 +9,13 @@ import { promisify } from 'node:util'
 
 import type { TerminalSessionSnapshot } from '../../shared/ipc/terminal'
 import { changelistOwnerId, pathsOfChangelist } from '../../shared/git/changelists'
-import type { EditorAgentSession, EditorDiffSource, EditorToolsDeps } from '../automation/editor-tools'
+import type { EditorAgentSession, EditorDiffSource, EditorShowToolsDeps } from '../automation/editor-tools'
 import { diffBranchSelection, listBranchSteps } from '../branch-steps'
 import { getGitRepoRoot } from '../git'
 import { getGitChangelists } from '../git-changelists'
 import { getGitStatus } from '../git-status'
 import { runGitCommand } from '../git-utils'
 import { listGitWorktrees } from '../git-worktree-list'
-import type { EditorRevealBroker } from './editor-reveal-broker'
 import type { PathPolicyFs } from './path-policy'
 
 // `realpath.native` resolves the case a case-insensitive volume stores, so two
@@ -104,13 +103,13 @@ export function createGitEditorDiffSource(userDataDir: () => string): EditorDiff
   }
 }
 
-export function createEditorToolBackends(options: {
-  findWorkspace: EditorToolsDeps['findWorkspace']
+/** `editor.open` and `editor.open_diff`'s backends, on the server that runs the chat. */
+export function createEditorShowBackends(options: {
+  findWorkspace: EditorShowToolsDeps['findWorkspace']
   listTerminalSessions: () => readonly TerminalSessionSnapshot[]
-  broker: EditorRevealBroker
   userDataDir: () => string
-  isAppFocused: () => boolean
-}): EditorToolsDeps {
+  record: EditorShowToolsDeps['record']
+}): EditorShowToolsDeps {
   return {
     findWorkspace: options.findWorkspace,
     findAgentSession: (workspaceId, agentId) =>
@@ -123,10 +122,7 @@ export function createEditorToolBackends(options: {
     fs: nodePathPolicyFs,
     homeDir: () => homedir(),
     userDataDir: options.userDataDir,
-    reveal: (request) => options.broker.reveal(request),
-    queryState: (workspaceId) => options.broker.queryState(workspaceId),
-    hasPendingReveal: (workspaceId) => options.broker.hasPending(workspaceId),
-    isAppFocused: options.isAppFocused,
+    record: options.record,
     diff: createGitEditorDiffSource(options.userDataDir),
   }
 }

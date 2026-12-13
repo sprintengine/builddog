@@ -100,9 +100,8 @@ import { createHostRecordingEncoder } from './browser/recording-encoder'
 import { createWorkspaceRecordingOutputs } from './browser/recording-output'
 import { createBrowserTools } from './automation/browser-tools'
 import { createCanvasTools } from './automation/canvas-tools'
-import { createEditorTools } from './automation/editor-tools'
+import { createEditorStateTool } from './automation/editor-tools'
 import { createEditorRevealBroker } from './editor-reveal/editor-reveal-broker'
-import { createEditorToolBackends } from './editor-reveal/editor-tool-backends'
 import { EDITOR_REVEAL_PENDING_CHANNEL } from '../shared/editor-reveal'
 import { createExtensionOpenBroker } from './extension-open-broker'
 import { createTourTools } from './automation/tour-tools'
@@ -1116,18 +1115,16 @@ export function createAppServices(
       isCanvasEnabled,
     })
   const canvasTools = canvasToolsOver(canvasService)
-  // The editor and tour tools act on what a window shows: the shell offers
-  // them as its `editor` and `tour` toolsets (phase 6, 6.3).
-  const editorTools = createEditorTools(
-    createEditorToolBackends({
-      findWorkspace: (workspaceId) =>
-        workspaceSyncService.getSnapshot().state.workspaces.find((workspace) => workspace.id === workspaceId) ?? null,
-      listTerminalSessions: () => shellTerminals.list(),
-      broker: editorRevealBroker,
-      userDataDir: () => app.getPath('userData'),
-      isAppFocused: () => anyWindowFocused(),
-    }),
-  )
+  // The editor's state and the tour tools act on what a window shows: the
+  // shell offers them as its `editor` and `tour` toolsets (phase 6, 6.3).
+  // `editor.open` and `editor.open_diff` are the server's own (editor-state.ts).
+  const editorTools = createEditorStateTool({
+    findWorkspace: (workspaceId) =>
+      workspaceSyncService.getSnapshot().state.workspaces.find((workspace) => workspace.id === workspaceId) ?? null,
+    queryState: (workspaceId) => editorRevealBroker.queryState(workspaceId),
+    hasPendingReveal: (workspaceId) => editorRevealBroker.hasPending(workspaceId),
+    isAppFocused: () => anyWindowFocused(),
+  })
   // `visual.preview` draws in a hidden window of this app, so the shell serves it.
   // The shell's connection to its Studio, once `desktopShell` below exists.
   let shellClient: () => StudioClient | null = () => null

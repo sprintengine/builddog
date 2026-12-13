@@ -3847,9 +3847,8 @@ export const en = {
         aLinkToAFile: 'A link to a file outside the workspace is not shown.',
         notAmongTheChangedFiles: 'Not among the changed files in this view.',
         focusIsNotAmongThe: '`focus` is not among the files shown; the view opened on the first one.',
-        thePersonWasTypingSo: 'The person was typing, so it opened behind their current tab. Tell them it is there.',
-        noWindowIsShowingThis:
-          'No window is showing this workspace right now. It will open when the person switches to it; say so in your reply and do not retry.',
+        itShowsInTheChatsEditor:
+          "It shows in this chat's editor on every device that has the chat open, now or when the person opens it. Say so in your reply and do not retry.",
         thisConnectionIsBoundTo: 'This connection is bound to its own workspace; drop `workspaceId`.',
         thisConnectionIsNotBound: 'This connection is not bound to a workspace; pass `workspaceId`.',
         workspaceIsNotKnownTo: (workspaceId: unknown) => `Workspace "${workspaceId}" is not known to the running app.`,
@@ -9408,6 +9407,10 @@ export const en = {
         updateTheDesktopToSee: 'Update the desktop to see subagents started with BuildDog.',
         working: 'Working',
         finished: 'Finished',
+      },
+      // mobile/src/features/conversations/ConversationEditorFilesScreen.tsx
+      conversationEditorFilesScreen: {
+        files: 'Files',
       },
       // mobile/src/features/conversations/ConversationChangesScreen.tsx
       conversationChangesScreen: {
@@ -15237,11 +15240,6 @@ export const en = {
         theBuildDogServerInIs: (machine: unknown) =>
           `The BuildDog server in ${machine} is older than this app. Restart it in Settings › Machines.`,
       },
-      // src/server/wsl/wsl-tool-relay.ts
-      wslToolRelay: {
-        giveTheAbsoluteLinuxPath: (path: unknown, distro: unknown) =>
-          `"${path}": give the absolute Linux path; the home directory in WSL: ${distro} is not known on Windows.`,
-      },
     },
     rpc: {
       // src/server/rpc/studio-access.ts
@@ -15283,6 +15281,7 @@ export const en = {
       },
       // src/server/rpc/studio-file-views.ts
       studioFileViews: {
+        theChatSEditorShowsNo: 'The chat’s editor shows no diff with that file.',
         thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
       },
       // src/server/rpc/studio-files.ts
@@ -16928,6 +16927,12 @@ export const en = {
     },
   },
   utils: {
+    // src/renderer/src/utils/serverDocuments.ts
+    serverDocuments: {
+      theFileChangedOnThe:
+        'The file changed on the machine that holds it since it was read, so it was not saved. Reload it to see the change.',
+      theFileCouldNotBeSaved: 'The file could not be saved on the machine that holds it.',
+    },
     // src/renderer/src/utils/altClickLinks.ts
     altClickLinks: {
       couldNotOpenTheLink: 'Could not open the link',
@@ -19151,6 +19156,7 @@ export const en = {
         itsFeatureMayBeOff:
           "This pane isn't available. Its extension may be disabled, or the tab needs to be reopened.",
         shownInASeparateWindow: 'Shown in a separate window',
+        theDiffIsInAnother: 'This diff is in another repository, and it cannot be shown on this device yet.',
         showWindow: 'Show window',
         bringBack: 'Bring back',
         loadingPane: 'Loading pane',
