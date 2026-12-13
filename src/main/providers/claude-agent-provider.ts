@@ -101,7 +101,11 @@ export { summarizeToolInput } from '../../shared/conversation/approvalSummary'
 import { cliStderrSummary, LOOKUP_TOOL_KINDS } from '../../shared/conversation/permissionModes'
 import { withMacosPrivacyFolderHint } from '../../shared/conversation/macosPrivacyFolders'
 import { wslShareSafeDirectoryEnv } from '../git-run'
-import { agentConfigDir, localAgentConfigContext } from '../../server/platform/agent-config-dirs'
+import {
+  globalAgentConfigDir,
+  localAgentConfigContext,
+  prepareAgentConfigLaunchEnv,
+} from '../../server/platform/agent-config-dirs'
 import { contextBreakdownFromSdk } from './claude-context-usage'
 import { ensureResumableTranscript, transcriptCheckNote } from './claude-transcript-integrity'
 import { claudeTaskOutputRoot, createClaudeCommandOutput, type ClaudeCommandOutput } from './claude-command-output'
@@ -1236,7 +1240,9 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     // crash left in it would bring back only the messages after the gap.
     let savedCostUsd = 0
     if (state.providerSessionId) {
-      const configDir = agentConfigDir('claude', localAgentConfigContext(homedir(), env))
+      // The folder that this child's own environment names: BuildDog's,
+      // which `claudeChatBaseEnv` set, or the volume folder in a container.
+      const configDir = globalAgentConfigDir('claude', localAgentConfigContext(homedir(), env))
       const check = await ensureResumableTranscript(configDir, state.workspaceRoot, state.providerSessionId)
       state.resumeNote = transcriptCheckNote(check)
       if ((check.kind === 'ok' || check.kind === 'repaired') && check.savedCostUsd) savedCostUsd = check.savedCostUsd
@@ -3248,7 +3254,8 @@ export function stripAnthropicAuthEnv(env: Record<string, string>): Record<strin
 /**
  * The environment every chat child starts from, before it is marked with the
  * conversation it belongs to: the terminal's, without the auth that would
- * take the child off the person's login. The command probe asks with it, so
+ * take the child off the person's login, and with `CLAUDE_CONFIG_DIR` on
+ * Claude's folder in BuildDog's own setup. The command probe asks with it, so
  * the CLI it asks sees what a chat's CLI sees.
  */
 export async function claudeChatBaseEnv(): Promise<Record<string, string>> {
@@ -3257,7 +3264,8 @@ export async function claudeChatBaseEnv(): Promise<Record<string, string>> {
   // be import() — a bare require('../terminal-launch') survives bundling as a
   // runtime lookup relative to out/main/index.js and fails in the built app.
   const { getTerminalEnv } = await import('../terminal-launch')
-  return stripAnthropicAuthEnv(getTerminalEnv())
+  const env = stripAnthropicAuthEnv(getTerminalEnv())
+  return { ...env, ...prepareAgentConfigLaunchEnv('claude-agent', localAgentConfigContext(homedir(), env)) }
 }
 
 // Claude Code run headless offers no tool to keep a plan with unless asked:

@@ -33,6 +33,7 @@ import { buildLaunchStatusLineSetting } from './agent-state'
 import { usableLocalLauncherRef } from './integrations/launcher'
 import { resolveAgentStateSocketPath } from './agent-state-service'
 import { installedStudioPlatform, studioPlatform } from '../server/platform/platform'
+import { agentConfigShellLines, prepareAgentConfigLaunchEnv } from '../server/platform/agent-config-dirs'
 import { getPluginManifest } from './plugin-registry-instance'
 import { getColorScheme } from './color-scheme-store'
 import { ensureManagedRuntimeShims, withManagedRuntimePath } from './managed-runtime'
@@ -1448,6 +1449,7 @@ function buildWslShellScript(
     wslIdentityExports(host),
     `cd ${quotePosix(toWslPath(cwd))}`,
     buildLaunchShellBootstrap(managedMcpEnv, providerLaunchEnv),
+    ...agentConfigShellLines(cli),
     buildAgentLaunchCommand(
       cli,
       sessionId,
@@ -1613,7 +1615,7 @@ export function getShellLaunchConfig(
   // exports for WSL). Empty for the ordinary CLIs, so their launch is unchanged.
   // A manifest delivering host context through the environment (OpenCode) is
   // rendered by the same call, so it rides the same injection.
-  const providerLaunchEnv = renderCliLaunchEnv({
+  const manifestLaunchEnv = renderCliLaunchEnv({
     cli,
     sessionId,
     initialPrompt: launchPrompt,
@@ -1628,6 +1630,14 @@ export function getShellLaunchConfig(
       knowledgeRootPath,
     ]),
   })
+  // The agent's config folder is BuildDog's own (`agentConfigDir`), set
+  // through the runtime's variable. It rides with the manifest's variables, so
+  // a POSIX launch exports it again after the login profile and BuildDog's
+  // value wins over one that the person's shell exported. On WSL the folder
+  // is the distribution's own, so the startup script works it out there
+  // (`agentConfigShellLines`).
+  const providerLaunchEnv =
+    launchHost.kind === 'wsl' ? manifestLaunchEnv : { ...manifestLaunchEnv, ...prepareAgentConfigLaunchEnv(cli) }
 
   if (launchHost.kind === 'windows') {
     const windowsCwd = wslToWindowsPath(cwd)

@@ -150,32 +150,38 @@ test('a CLI is signed in where it keeps a key or a sign-in file; a keychain cann
   const at = (path: string) => (candidate: string) => candidate === path
   assert.equal(cliSignedInHere('codex', {}, 'linux', '/home/dev', none), false)
   assert.equal(cliSignedInHere('codex', { OPENAI_API_KEY: 'sk' }, 'linux', '/home/dev', none), true)
-  assert.equal(cliSignedInHere('codex', {}, 'linux', '/home/dev', at('/home/dev/.codex/auth.json')), true)
   assert.equal(
-    cliSignedInHere('codex', { CODEX_HOME: '/srv/codex' }, 'linux', '/home/dev', at('/srv/codex/auth.json')),
+    cliSignedInHere('codex', {}, 'linux', '/home/dev', at('/home/dev/.builddog/agents/codex/auth.json')),
     true,
   )
+  // In a BuildDog container the CLIs keep their sign-ins in the volume folders.
+  const container = { CLAUDE_CONFIG_DIR: '/studio-logins/claude', CODEX_HOME: '/studio-logins/codex' }
+  assert.equal(cliSignedInHere('codex', container, 'linux', '/home/dev', at('/studio-logins/codex/auth.json')), true)
   assert.equal(cliSignedInHere('claude-code', {}, 'linux', '/home/dev', none), false)
   assert.equal(cliSignedInHere('claude-code', {}, 'darwin', '/Users/dev', none), null)
   assert.equal(
-    cliSignedInHere('claude-code', {}, 'linux', '/home/dev', at('/home/dev/.claude/.credentials.json')),
+    cliSignedInHere('claude-code', {}, 'linux', '/home/dev', at('/home/dev/.builddog/agents/claude/.credentials.json')),
     true,
   )
   assert.equal(cliSignedInHere('claude-code', { ANTHROPIC_API_KEY: 'k' }, 'linux', '/home/dev', none), true)
   assert.equal(cliSignedInHere('cursor', {}, 'linux', '/home/dev', none), null)
   // A key helper in Claude Code's settings, or Codex keeping its login in the keyring.
-  const settings = (text: string) => (path: string) => (path === '/home/dev/.claude/settings.json' ? text : null)
+  const settings = (text: string) => (path: string) =>
+    path === '/home/dev/.builddog/agents/claude/settings.json' ? text : null
   assert.equal(
     cliSignedInHere('claude-code', {}, 'linux', '/home/dev', none, settings('{"apiKeyHelper": "~/bin/key"}')),
     true,
   )
-  const local = (path: string) => (path === '/home/dev/.claude/settings.local.json' ? '{"apiKeyHelper": "k"}' : null)
+  const local = (path: string) =>
+    path === '/home/dev/.builddog/agents/claude/settings.local.json' ? '{"apiKeyHelper": "k"}' : null
   assert.equal(cliSignedInHere('claude-code', {}, 'linux', '/home/dev', none, local), true)
   // A console sign-in's key, kept in the CLI's state file.
-  const state = (path: string) => (path === '/home/dev/.claude.json' ? '{"primaryApiKey": "sk-ant-x"}' : null)
+  const state = (path: string) =>
+    path === '/home/dev/.builddog/agents/claude/.claude.json' ? '{"primaryApiKey": "sk-ant-x"}' : null
   assert.equal(cliSignedInHere('claude-code', {}, 'linux', '/home/dev', none, state), true)
   assert.equal(cliSignedInHere('claude-code', { CLAUDE_CODE_USE_FOUNDRY: '1' }, 'linux', '/home/dev', none), true)
-  const config = (text: string) => (path: string) => (path === '/home/dev/.codex/config.toml' ? text : null)
+  const config = (text: string) => (path: string) =>
+    path === '/home/dev/.builddog/agents/codex/config.toml' ? text : null
   assert.equal(
     cliSignedInHere('codex', {}, 'linux', '/home/dev', none, config('cli_auth_credentials_store = "keyring"\n')),
     null,

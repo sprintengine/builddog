@@ -1,7 +1,10 @@
+import { mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { posix, win32 } from 'node:path'
 
+import { LOGINS_ENV } from '../../main/environments/container/container-logins'
 import { studioHomeDirName } from '../../main/studio-home'
+import { LEGACY_STUDIO_HOME_DIR, STUDIO_HOME_DIR } from '../../shared/data-folder-names'
 
 // Where each agent runtime that BuildDog starts keeps its config folder.
 //
@@ -13,17 +16,19 @@ import { studioHomeDirName } from '../../main/studio-home'
 //
 // Two questions are answered:
 //
-// - `agentConfigDir`: the folder for agents that BuildDog starts. It is the
-//   one that almost every caller wants.
+// - `agentConfigDir`: the folder for agents that BuildDog starts, which is
+//   BuildDog's own: `~/.builddog/agents/<runtime>` (`builddogAgentConfigDir`).
+//   It is the one that almost every caller wants.
 // - `globalAgentConfigDir`: the person's own folder, which the runtime uses
 //   when it is started outside BuildDog (`~/.claude`, `~/.codex` and the
 //   rest). Only code that reads the person's own setup, such as an import of
-//   their history or their MCP servers, asks for it.
+//   their history or their MCP servers, or that takes out what an earlier
+//   build wrote there, asks for it.
 //
-// Today both answers are the same, so nothing changes for anyone. BuildDog
-// will soon give each runtime a folder of its own in `~/.builddog/agents/`
-// (`builddogAgentConfigDir`) and set the runtime's variable at launch, and
-// then `agentConfigDir` returns that folder instead.
+// Every launch points the agent at its folder through the runtime's own
+// variable, and `agentConfigLaunchEnv` is the one place that says which
+// variables a launch sets. A runtime whose variable is not known keeps its
+// global folder, because no launch can move it.
 //
 // Every answer is worked out from a context of home folder, environment and
 // platform rather than from this process, so the same code answers for a WSL
@@ -64,6 +69,14 @@ type FolderRule = {
    * those, a value of the variable is the folder, and otherwise it is `inHome`.
    */
   global?: (context: AgentConfigContext, path: typeof posix) => string
+  /**
+   * True for a runtime whose variable moves only the CLI's own settings and
+   * sign-in, while it still reads its skills, MCP servers and hooks from its
+   * folder in the home (checked with `scripts/check-agent-config-dirs.mjs`).
+   * BuildDog puts nothing of those in the runtime's BuildDog folder, where it
+   * would never be read.
+   */
+  homeForTheRest?: true
 }
 
 const FOLDERS: Readonly<Record<AgentConfigRuntime, FolderRule>> = {
@@ -81,8 +94,10 @@ const FOLDERS: Readonly<Record<AgentConfigRuntime, FolderRule>> = {
     global: ({ home, env }, path) =>
       path.join(setting(env, 'XDG_CONFIG_HOME') ?? path.join(home, '.config'), 'opencode'),
   },
-  // The folder where Cursor's agent keeps its hooks, MCP servers and skills.
-  cursor: { variable: 'CURSOR_CONFIG_DIR', inHome: ['.cursor'] },
+  // The folder where Cursor's agent keeps its settings, hooks, MCP servers and
+  // skills. Its variable moves only the settings and the sign-in: the CLI
+  // reads the rest from `.cursor` in the home whatever the variable says.
+  cursor: { variable: 'CURSOR_CONFIG_DIR', inHome: ['.cursor'], homeForTheRest: true },
   grok: { variable: 'GROK_HOME', inHome: ['.grok'] },
   kimi: { variable: 'KIMI_CODE_HOME', inHome: ['.kimi-code'] },
   // Neither runtime's variable for its config folder is known yet: neither
@@ -171,12 +186,109 @@ export function builddogAgentConfigDir(runtime: AgentConfigRuntime, context: Age
 }
 
 /**
- * The config folder of an agent that BuildDog starts. Agents still use the
- * global folder today. Once every launch sets the runtime's variable, this
- * returns `builddogAgentConfigDir` instead.
+ * Whether this is one of the containers that BuildDog makes. Each is started
+ * with its runtimes' variables pointing into the volume of sign-ins that every
+ * container on its Docker host shares (`LOGINS_ENV`), so they are read off the
+ * environment, in a container made before this check as much as in a new one.
+ */
+function inBuilddogContainer(env: AgentConfigContext['env']): boolean {
+  return env.CLAUDE_CONFIG_DIR === LOGINS_ENV.CLAUDE_CONFIG_DIR && env.CODEX_HOME === LOGINS_ENV.CODEX_HOME
+}
+
+/**
+ * The config folder of an agent that BuildDog starts: BuildDog's own folder
+ * for the runtime, which the launch points it at.
+ *
+ * Two kinds of folder stay where they are, because the launch does not move
+ * them. A runtime whose variable is not known (Gemini and Antigravity) keeps
+ * its global folder. In a container that BuildDog made, every runtime keeps
+ * the folder that the container points it at: those folders are in the
+ * volume of sign-ins, which belongs to BuildDog and to nobody's own agents,
+ * and moving them would sign every container out.
  */
 export function agentConfigDir(runtime: AgentConfigRuntime, context: AgentConfigContext): string {
-  return globalAgentConfigDir(runtime, context)
+  if (!FOLDERS[runtime].variable || inBuilddogContainer(context.env)) return globalAgentConfigDir(runtime, context)
+  return builddogAgentConfigDir(runtime, context)
+}
+
+/**
+ * The variables that a launch of an agent on `runtime` sets, so that the
+ * agent uses `agentConfigDir`. Empty where the launch moves nothing (see
+ * `agentConfigDir`). Each launch sets them after the person's own
+ * environment, so BuildDog's value wins over one that the person exported in
+ * their shell.
+ */
+export function agentConfigLaunchEnv(runtime: AgentConfigRuntime, context: AgentConfigContext): Record<string, string> {
+  const variable = FOLDERS[runtime].variable
+  if (!variable || inBuilddogContainer(context.env)) return {}
+  return { [variable]: agentConfigDir(runtime, context) }
+}
+
+/**
+ * The variables for a launch of the agent CLI or provider `cli` on this
+ * machine (`agentConfigLaunchEnv`), with each folder that they name made if
+ * it is not there yet: Codex refuses to start when `CODEX_HOME` names no
+ * folder. Empty for a CLI with no runtime folder, such as a plain shell.
+ */
+export function prepareAgentConfigLaunchEnv(
+  cli: string,
+  context: AgentConfigContext = localAgentConfigContext(),
+): Record<string, string> {
+  const runtime = agentConfigRuntimeOfCli(cli)
+  if (!runtime) return {}
+  const env = agentConfigLaunchEnv(runtime, context)
+  for (const folder of Object.values(env)) {
+    // Synchronous because a terminal's launch is built in one synchronous
+    // pass, and the folder has to be there before the CLI starts.
+    mkdirSync(folder, { recursive: true })
+  }
+  return env
+}
+
+/**
+ * The same variables as POSIX shell lines, for a launch whose home is on the
+ * far side, such as a WSL distribution's. Each folder is written from `$HOME`,
+ * so the far side's own home is the one used, and is made there before the
+ * CLI starts. The app folder there is found by the rule that `studioHomeDir`
+ * follows: `.builddog` when it exists, else `.sprintengine` when that exists,
+ * else `.builddog`.
+ */
+export function agentConfigShellLines(cli: string): string[] {
+  const runtime = agentConfigRuntimeOfCli(cli)
+  const variable = runtime ? FOLDERS[runtime].variable : null
+  if (!runtime || !variable) return []
+  const folder = `"$HOME/${STUDIO_HOME_DIR}"`
+  const legacy = `"$HOME/${LEGACY_STUDIO_HOME_DIR}"`
+  return [
+    `if [ ! -d ${folder} ] && [ -d ${legacy} ]; then export ${variable}=${legacy}/agents/${runtime}; else export ${variable}=${folder}/agents/${runtime}; fi`,
+    `mkdir -p "$${variable}"`,
+  ]
+}
+
+/**
+ * The folder that holds a skill harness's `skills` folder under `root`, for
+ * `harness`, whose folder in a project is `harnessDir` (`.claude`).
+ *
+ * In a project it is that folder. In the home it is the runtime's config
+ * folder for the agents that BuildDog starts (`agentConfigDir`), so that a
+ * skill installed for every project goes into BuildDog's own setup and never
+ * into the person's global folder. Null where BuildDog's setup has no place
+ * that the runtime reads: the shared `.agents` harness, which is not one
+ * runtime's, a runtime whose variable is not known, and a runtime that reads
+ * its skills only from its global folder (`homeForTheRest`).
+ */
+export function skillHarnessFolder(
+  root: string,
+  harness: string,
+  harnessDir: string,
+  context: AgentConfigContext = localAgentConfigContext(),
+): string | null {
+  const path = pathsFor(context.platform)
+  if (path.resolve(root) !== path.resolve(context.home)) return path.join(root, harnessDir)
+  if (!isAgentConfigRuntime(harness)) return null
+  const rule = FOLDERS[harness]
+  if (!rule.variable || rule.homeForTheRest) return null
+  return agentConfigDir(harness, context)
 }
 
 /**

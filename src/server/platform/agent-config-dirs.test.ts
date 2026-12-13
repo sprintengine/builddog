@@ -8,12 +8,15 @@ import {
   agentClaudeStateFile,
   agentConfigDir,
   agentConfigFolderInHome,
+  agentConfigLaunchEnv,
   agentConfigRuntimeOfCli,
+  agentConfigShellLines,
   agentConfigVariable,
   builddogAgentConfigDir,
   globalAgentConfigDir,
   globalClaudeStateFile,
   isAgentConfigRuntime,
+  skillHarnessFolder,
   type AgentConfigContext,
   type AgentConfigRuntime,
 } from './agent-config-dirs'
@@ -92,13 +95,60 @@ test('the variables BuildDog will set are the known ones, and none is guessed', 
   assert.equal(agentConfigVariable('antigravity'), null)
 })
 
-test('agents that BuildDog starts still use the global folder', () => {
-  const contexts = [mac, linux, windows, { ...mac, env: { CLAUDE_CONFIG_DIR: '/Users/dev/claude-work' } }]
-  for (const context of contexts) {
+test('agents that BuildDog starts use BuildDog’s own folder, whatever the person exported', () => {
+  const exported = { ...mac, env: { CLAUDE_CONFIG_DIR: '/Users/dev/claude-work', CODEX_HOME: '/Users/dev/codex-home' } }
+  for (const context of [mac, linux, windows, exported]) {
     for (const runtime of AGENT_CONFIG_RUNTIMES) {
-      assert.equal(agentConfigDir(runtime, context), globalAgentConfigDir(runtime, context), runtime)
+      const expected = agentConfigVariable(runtime)
+        ? builddogAgentConfigDir(runtime, context)
+        : globalAgentConfigDir(runtime, context)
+      assert.equal(agentConfigDir(runtime, context), expected, runtime)
     }
   }
+  // A runtime whose variable is not known keeps its global folder: no launch can move it.
+  assert.equal(agentConfigDir('gemini', mac), '/Users/dev/.gemini')
+})
+
+test('a launch sets each known variable to the runtime’s folder, and nothing for the rest', () => {
+  assert.deepEqual(agentConfigLaunchEnv('claude', mac), { CLAUDE_CONFIG_DIR: '/Users/dev/.builddog/agents/claude' })
+  assert.deepEqual(agentConfigLaunchEnv('kimi', linux), { KIMI_CODE_HOME: '/home/dev/.builddog/agents/kimi' })
+  assert.deepEqual(agentConfigLaunchEnv('codex', windows), { CODEX_HOME: 'C:\\Users\\dev\\.builddog\\agents\\codex' })
+  assert.deepEqual(agentConfigLaunchEnv('antigravity', mac), {})
+  const exported = { ...mac, env: { GROK_HOME: '/Users/dev/grok-home' } }
+  assert.deepEqual(agentConfigLaunchEnv('grok', exported), { GROK_HOME: '/Users/dev/.builddog/agents/grok' })
+})
+
+test('in a container that BuildDog made, the runtimes keep the folders in its volume of sign-ins', () => {
+  const container: AgentConfigContext = {
+    home: '/home/agent',
+    env: { CLAUDE_CONFIG_DIR: '/studio-logins/claude', CODEX_HOME: '/studio-logins/codex' },
+    platform: 'linux',
+  }
+  assert.equal(agentConfigDir('claude', container), '/studio-logins/claude')
+  assert.equal(agentConfigDir('codex', container), '/studio-logins/codex')
+  assert.deepEqual(agentConfigLaunchEnv('claude', container), {})
+  assert.deepEqual(agentConfigLaunchEnv('kimi', container), {})
+})
+
+test('a launch on the far side works out the folder from its own home', () => {
+  const lines = agentConfigShellLines('codex').join('\n')
+  assert.match(lines, /export CODEX_HOME="\$HOME\/\.builddog"\/agents\/codex/)
+  assert.match(lines, /export CODEX_HOME="\$HOME\/\.sprintengine"\/agents\/codex/)
+  assert.match(lines, /mkdir -p "\$CODEX_HOME"/)
+  assert.deepEqual(agentConfigShellLines('antigravity'), [])
+  assert.deepEqual(agentConfigShellLines('generic-shell'), [])
+})
+
+test('a skill installed for every project goes into BuildDog’s folder for the runtime', () => {
+  assert.equal(skillHarnessFolder('/Users/dev', 'claude', '.claude', mac), '/Users/dev/.builddog/agents/claude')
+  assert.equal(skillHarnessFolder('/Users/dev/', 'codex', '.codex', mac), '/Users/dev/.builddog/agents/codex')
+  // A project keeps the harness's own folder.
+  assert.equal(skillHarnessFolder('/Users/dev/app', 'claude', '.claude', mac), '/Users/dev/app/.claude')
+  assert.equal(skillHarnessFolder('/Users/dev/app', 'agents', '.agents', mac), '/Users/dev/app/.agents')
+  // Nowhere that BuildDog’s setup has a folder the runtime reads.
+  assert.equal(skillHarnessFolder('/Users/dev', 'agents', '.agents', mac), null)
+  assert.equal(skillHarnessFolder('/Users/dev', 'cursor', '.cursor', mac), null)
+  assert.equal(skillHarnessFolder('/Users/dev', 'gemini', '.gemini', mac), null)
 })
 
 test('BuildDog’s own folder for a runtime is in its agents folder', () => {
@@ -115,8 +165,9 @@ test('Claude’s state file is beside its folder, or inside a folder that its va
   assert.equal(globalClaudeStateFile(windows), 'C:\\Users\\dev\\.claude.json')
   const moved = { ...mac, env: { CLAUDE_CONFIG_DIR: '/Users/dev/claude-work,/Users/dev/other' } }
   assert.equal(globalClaudeStateFile(moved), '/Users/dev/claude-work/.claude.json')
-  assert.equal(agentClaudeStateFile(mac), '/Users/dev/.claude.json')
-  assert.equal(agentClaudeStateFile(moved), '/Users/dev/claude-work/.claude.json')
+  // The Claude that BuildDog starts keeps it inside its folder, which its variable names.
+  assert.equal(agentClaudeStateFile(mac), '/Users/dev/.builddog/agents/claude/.claude.json')
+  assert.equal(agentClaudeStateFile(moved), '/Users/dev/.builddog/agents/claude/.claude.json')
 })
 
 test('a folder in a home is named the same for a checkout', () => {

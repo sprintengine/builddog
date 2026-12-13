@@ -74,10 +74,10 @@ async function fixture(
 test('inventory keeps project/global duplicates and filters other CLI installations', async () => {
   const f = await fixture()
   await f.skill(join(f.project, '.codex/skills/example'))
-  await f.skill(join(f.home, '.codex/skills/example'))
+  await f.skill(join(f.home, '.builddog/agents/codex/skills/example'))
   await f.skill(join(f.project, '.agents/skills/shared'), 'shared')
-  await f.skill(join(f.home, '.claude/skills/other'), 'other')
-  await mkdir(join(f.home, '.codex/skills/empty'), { recursive: true })
+  await f.skill(join(f.home, '.builddog/agents/claude/skills/other'), 'other')
+  await mkdir(join(f.home, '.builddog/agents/codex/skills/empty'), { recursive: true })
   const result = await f.service.list(f.input)
   assert.ok(result.ok)
   assert.equal(result.skills.length, 3)
@@ -92,7 +92,7 @@ test('inventory keeps project/global duplicates and filters other CLI installati
 test('removal trashes only the selected copy and rejects replay or a different CLI', async () => {
   const f = await fixture()
   const projectCopy = await f.skill(join(f.project, '.codex/skills/example'))
-  const globalCopy = await f.skill(join(f.home, '.codex/skills/example'))
+  const globalCopy = await f.skill(join(f.home, '.builddog/agents/codex/skills/example'))
   const otherCliCopy = await f.skill(join(f.project, '.claude/skills/example'))
   const result = await f.service.list(f.input)
   assert.ok(result.ok)
@@ -141,7 +141,7 @@ test('unreadable locations report diagnostics while other locations still list',
   const f = await fixture()
   await mkdir(join(f.project, '.codex'), { recursive: true })
   await writeFile(join(f.project, '.codex/skills'), 'not a directory')
-  await f.skill(join(f.home, '.codex/skills/example'))
+  await f.skill(join(f.home, '.builddog/agents/codex/skills/example'))
   const result = await f.service.list(f.input)
   assert.ok(result.ok)
   assert.equal(result.skills.length, 1)
@@ -150,13 +150,13 @@ test('unreadable locations report diagnostics while other locations still list',
 
 test('system and configured plugin skills appear as managed; cache-only skills do not', async () => {
   const f = await fixture()
-  await f.skill(join(f.home, '.codex/skills/.system/creator'), 'creator')
-  const pluginPath = join(f.home, '.codex/plugins/cache/acme/tools/1.0.0')
+  await f.skill(join(f.home, '.builddog/agents/codex/skills/.system/creator'), 'creator')
+  const pluginPath = join(f.home, '.builddog/agents/codex/plugins/cache/acme/tools/1.0.0')
   await f.skill(join(pluginPath, 'skills/review'), 'review')
   await mkdir(join(pluginPath, '.codex-plugin'))
   await writeFile(join(pluginPath, '.codex-plugin/plugin.json'), JSON.stringify({ skills: './skills' }))
-  await f.skill(join(f.home, '.codex/plugins/cache/acme/uninstalled/1.0.0/skills/hidden'), 'hidden')
-  await writeFile(join(f.home, '.codex/config.toml'), '[plugins."tools@acme"]\nenabled = true\n')
+  await f.skill(join(f.home, '.builddog/agents/codex/plugins/cache/acme/uninstalled/1.0.0/skills/hidden'), 'hidden')
+  await writeFile(join(f.home, '.builddog/agents/codex/config.toml'), '[plugins."tools@acme"]\nenabled = true\n')
   const result = await f.service.list(f.input)
   assert.ok(result.ok)
   assert.deepEqual(result.skills.map((skill) => skill.name).sort(), ['creator', 'review'])
@@ -166,7 +166,7 @@ test('system and configured plugin skills appear as managed; cache-only skills d
 
 test('Claude plugin receipts respect project scope', async () => {
   const f = await fixture()
-  const path = join(f.home, '.claude/plugins')
+  const path = join(f.home, '.builddog/agents/claude/plugins')
   const pluginPath = await f.skill(join(f.base, 'plugin/skills/example'))
   await mkdir(path, { recursive: true })
   await writeFile(
@@ -195,19 +195,19 @@ test("a plugin's skill and a copy installed from a plugin carry the plugin's art
           : undefined,
     }),
   })
-  const receipts = join(f.home, '.claude/plugins')
+  const receipts = join(f.home, '.builddog/agents/claude/plugins')
   await f.skill(join(f.base, 'plugin/skills/send'), 'send')
   await mkdir(receipts, { recursive: true })
   await writeFile(
     join(receipts, 'installed_plugins.json'),
     JSON.stringify({ plugins: { 'tools@acme': [{ scope: 'user', installPath: join(f.base, 'plugin') }] } }),
   )
-  const ship = await f.skill(join(f.home, '.claude/skills/ship'), 'ship')
+  const ship = await f.skill(join(f.home, '.builddog/agents/claude/skills/ship'), 'ship')
   await writeFile(
     join(ship, '.sprintengine-skill.json'),
     JSON.stringify({ sourceId: 'github:acme/plugins', skillId: 'plugins/deploy/skills/ship', commitSha: '' }),
   )
-  await f.skill(join(f.home, '.claude/skills/notes'), 'notes')
+  await f.skill(join(f.home, '.builddog/agents/claude/skills/notes'), 'notes')
   const result = await f.service.list({ ...f.input, pluginId: 'claude' })
   assert.ok(result.ok)
   const artwork = Object.fromEntries(result.skills.map((skill) => [skill.name, skill.pluginArtwork ?? null]))
@@ -229,12 +229,12 @@ test('subfolder discovery stops at the current checkout and includes inherited p
 
 test('Grok lists native, compatible, configured and plugin skills without making plugins removable', async () => {
   const f = await fixture()
-  await f.skill(join(f.home, '.grok/skills/native'), 'native')
+  await f.skill(join(f.home, '.builddog/agents/grok/skills/native'), 'native')
   await f.skill(join(f.home, '.claude/skills/compatible'), 'compatible')
-  await f.skill(join(f.home, '.grok/plugins/tools/skills/plugin'), 'plugin')
+  await f.skill(join(f.home, '.builddog/agents/grok/plugins/tools/skills/plugin'), 'plugin')
   const extra = join(f.base, 'extra')
   await f.skill(join(extra, 'configured'), 'configured')
-  await writeFile(join(f.home, '.grok/config.toml'), `[skills]\npaths = [${JSON.stringify(extra)}]\n`)
+  await writeFile(join(f.home, '.builddog/agents/grok/config.toml'), `[skills]\npaths = [${JSON.stringify(extra)}]\n`)
   const result = await f.service.list({ ...f.input, pluginId: 'grok' })
   assert.ok(result.ok)
   assert.deepEqual(result.skills.map((skill) => skill.name).sort(), ['compatible', 'configured', 'native', 'plugin'])
@@ -244,7 +244,7 @@ test('Grok lists native, compatible, configured and plugin skills without making
 test('Claude Code, through its shipped manifest, lists its project and user skills', async () => {
   const f = await fixture()
   await f.skill(join(f.project, '.claude/skills/local'), 'local')
-  await f.skill(join(f.home, '.claude/skills/personal'), 'personal')
+  await f.skill(join(f.home, '.builddog/agents/claude/skills/personal'), 'personal')
   const result = await f.service.list({ ...f.input, pluginId: 'claude-code' })
   assert.ok(result.ok)
   assert.deepEqual(
@@ -256,26 +256,26 @@ test('Claude Code, through its shipped manifest, lists its project and user skil
   )
 })
 
-test('CLAUDE_CONFIG_DIR is read as Claude reads it: the first comma entry, trimmed', async () => {
+test('the person’s own CLAUDE_CONFIG_DIR does not move the folder that BuildDog’s Claude reads', async () => {
   const configDir = await realpath(await mkdtemp(join(tmpdir(), 'installed-skills-config-')))
   temporary.push(configDir)
   const f = await fixture({ env: { CLAUDE_CONFIG_DIR: ` ${configDir} , /Users/dev/.claude-other` } })
   await f.skill(join(configDir, 'skills/configured'), 'configured')
-  await f.skill(join(f.home, '.claude/skills/default'), 'default')
+  await f.skill(join(f.home, '.builddog/agents/claude/skills/builddog'), 'builddog')
   const result = await f.service.list({ ...f.input, pluginId: 'claude-code' })
   assert.ok(result.ok)
   assert.deepEqual(
     result.skills.map((skill) => skill.name),
-    ['configured'],
+    ['builddog'],
   )
 })
 
 test('an older single-object Claude plugin receipt still lists its skills', async () => {
   const f = await fixture()
   const pluginPath = await f.skill(join(f.base, 'plugin/skills/example'))
-  await mkdir(join(f.home, '.claude/plugins'), { recursive: true })
+  await mkdir(join(f.home, '.builddog/agents/claude/plugins'), { recursive: true })
   await writeFile(
-    join(f.home, '.claude/plugins/installed_plugins.json'),
+    join(f.home, '.builddog/agents/claude/plugins/installed_plugins.json'),
     JSON.stringify({
       version: 1,
       plugins: { 'tools@acme': { version: '1.0.0', installPath: join(f.base, 'plugin') } },
@@ -350,14 +350,14 @@ test('a Claude Code session inside WSL lists the WSL home, not the Windows profi
   temporary.push(wslRoot)
   const wslHome = join(wslRoot, 'home/dev')
   const f = await fixture({ probeWsl: async () => ({ home: wslHome, root: wslRoot, env: {} }) })
-  await f.skill(join(f.home, '.claude/skills/windows-only'), 'windows-only')
-  await f.skill(join(wslHome, '.claude/skills/in-wsl'), 'in-wsl')
+  await f.skill(join(f.home, '.builddog/agents/claude/skills/windows-only'), 'windows-only')
+  await f.skill(join(wslHome, '.builddog/agents/claude/skills/in-wsl'), 'in-wsl')
   await f.skill(join(f.project, '.claude/skills/local'), 'local')
   // The receipt inside WSL names Linux paths; they resolve under the distribution root.
   const pluginPath = await f.skill(join(wslRoot, 'opt/plugins/tools/skills/tool'), 'tool')
-  await mkdir(join(wslHome, '.claude/plugins'), { recursive: true })
+  await mkdir(join(wslHome, '.builddog/agents/claude/plugins'), { recursive: true })
   await writeFile(
-    join(wslHome, '.claude/plugins/installed_plugins.json'),
+    join(wslHome, '.builddog/agents/claude/plugins/installed_plugins.json'),
     JSON.stringify({ version: 2, plugins: { 'tools@acme': [{ scope: 'user', installPath: '/opt/plugins/tools' }] } }),
   )
   const input = { ...f.input, pluginId: 'claude-code', pathStyle: 'wsl' as const }

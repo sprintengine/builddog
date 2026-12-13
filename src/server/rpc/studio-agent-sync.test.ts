@@ -24,8 +24,8 @@ afterEach(async () => {
 function syncOverTemporaryHome() {
   const root = mkdtempSync(join(tmpdir(), 'agent-sync-rpc-'))
   const home = join(root, 'home')
-  mkdirSync(join(home, '.claude'), { recursive: true })
-  writeFileSync(join(home, '.claude', 'CLAUDE.md'), '# instructions\n')
+  mkdirSync(join(home, '.builddog', 'agents', 'claude'), { recursive: true })
+  writeFileSync(join(home, '.builddog', 'agents', 'claude', 'CLAUDE.md'), '# instructions\n')
   return createAgentSyncService({
     dataDir: () => join(root, 'data'),
     pathContext: () => ({ home, env: {}, platform: process.platform }),
