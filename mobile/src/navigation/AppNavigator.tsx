@@ -100,6 +100,7 @@ export function AppNavigator() {
     refreshSnapshot,
     isFleetRefreshing,
     refreshFleet,
+    sharedPlaces,
     selectSession,
     removeSession,
     renameSession,
@@ -507,6 +508,7 @@ export function AppNavigator() {
               // not-copy: this is a route name that the navigator matches, and no person reads it.
               onStartPairing={() => navigation.navigate("Pairing")}
               sessions={sessions}
+              sharedPlaces={sharedPlaces}
             />
           )
         }

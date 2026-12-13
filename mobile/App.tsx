@@ -208,6 +208,7 @@ function AppShell() {
         }}
         onSelectSession={async (deviceId) => applySessionList(await sessionListStore.setActiveSession(deviceId))}
         onSessionConnected={async (nextSession) => applySessionList(await sessionListStore.upsertSession(nextSession))}
+        onSessionIntroduced={async (introduced) => applySessionList(await sessionListStore.addSession(introduced))}
         onSessionRevoked={async (revokedSession) => applySessionList(await sessionListStore.updateSession(revokedSession))}
         session={session}
         sessions={sessions}
