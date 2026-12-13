@@ -1,9 +1,10 @@
+import { spawn } from 'node:child_process'
+import { stat } from 'node:fs/promises'
 import { win32 } from 'node:path'
 
 import type { DockerStatus } from '../../../shared/containers'
 import { copy } from '../../../shared/copy'
 import { resolveWindowsCommand } from '../../command-on-path'
-import { runSpawnDescriptor, type RunOutcome } from '../../process-run'
 import { listRunningWslDistros, listWslDistros } from '../../hosts/wsl-distro'
 import type { StatusEnd } from './docker-driver'
 import { parseDockerStatus } from './container-scripts'
@@ -13,16 +14,20 @@ import { parseDockerStatus } from './container-scripts'
 // used:
 //
 //   1. `docker.exe` on Windows, on PATH or in Docker Desktop's install folder.
-//      This build cannot drive it yet, so the place says so and is not ready.
+//      When it answers with Linux containers, containers are made with Docker
+//      on Windows, driven by direct calls (windows-docker-driver.ts).
 //   2. WSL distributions, never Docker Desktop's own, with the status script
 //      that every other host runs: those running now, then the one that
 //      answered last time and the default, even when stopped. No other is
 //      booted. The first one whose Docker answers is the one that containers
 //      are made with. The whole round has one time limit.
 //
-// It is worked out again each time that the status is asked, so starting or
-// stopping an engine moves the place over. A container keeps the distribution
-// that made it (`SavedContainer.wslDistro`) and is never looked for elsewhere.
+// When neither answers and Docker Desktop is installed, the place offers to
+// start it. It is worked out again each time that the status is asked, so
+// starting or stopping an engine moves the place over. A container keeps the
+// Docker that made it (`SavedContainer.dockerOnWindows`, or
+// `SavedContainer.wslDistro` for a distribution's) and is never looked for
+// elsewhere.
 
 /** Docker Desktop's own distributions, which hold its engine and never a person's Docker. */
 export const DOCKER_DESKTOP_DISTROS: ReadonlySet<string> = new Set(['docker-desktop', 'docker-desktop-data'])
@@ -31,8 +36,10 @@ export const DOCKER_DESKTOP_DISTROS: ReadonlySet<string> = new Set(['docker-desk
 export type WindowsDockerProbe = {
   /** The full path of `docker.exe`, or null when there is none. */
   dockerExe(): Promise<string | null>
-  /** `docker.exe` run with `args`, never through a shell. */
-  runDockerExe(file: string, args: readonly string[], timeoutMs: number): Promise<RunOutcome>
+  /** The status of Docker on Windows, asked with `docker.exe` (windows-docker-driver.ts). */
+  exeStatus(input: { image: string; context: string | null; where: string }, timeoutMs: number): Promise<StatusEnd>
+  /** Whether Docker Desktop is installed, so that a place where nothing answers can offer to start it. */
+  dockerDesktopInstalled(): Promise<boolean>
   /** The WSL distributions as they are now, read afresh; null when WSL did not answer. */
   distros(): Promise<WslDistroNow[] | null>
   /** The status of the Docker in a distribution, asked there with the status step that every other host takes. */
@@ -52,6 +59,29 @@ export function dockerDesktopBin(env: NodeJS.ProcessEnv): string {
   const programFiles = env['ProgramFiles'] ?? env['PROGRAMFILES'] ?? 'C:\\Program Files'
   // not-copy: a path on disk.
   return win32.join(programFiles, 'Docker', 'Docker', 'resources', 'bin')
+}
+
+/** Where Docker Desktop's own program is installed. */
+export function dockerDesktopExe(env: NodeJS.ProcessEnv): string {
+  // not-copy: a folder on disk, used when Windows does not name it.
+  const programFiles = env['ProgramFiles'] ?? env['PROGRAMFILES'] ?? 'C:\\Program Files'
+  // not-copy: a path on disk.
+  return win32.join(programFiles, 'Docker', 'Docker', 'Docker Desktop.exe')
+}
+
+/**
+ * Open Docker Desktop, as the person would from the Start menu: on its own,
+ * so that it outlives BuildDog. Resolved once Windows has started it.
+ */
+export function openDockerDesktop(env: NodeJS.ProcessEnv = process.env): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(dockerDesktopExe(env), [], { detached: true, stdio: 'ignore', windowsHide: false })
+    child.once('error', reject)
+    child.once('spawn', () => {
+      child.unref()
+      resolve()
+    })
+  })
 }
 
 /** `docker.exe` on PATH, else in Docker Desktop's install folder; null when neither has it. */
@@ -81,14 +111,18 @@ export function distrosToAsk(distros: readonly WslDistroNow[], lastAnswered: str
   return [...new Set(wanted)]
 }
 
-/** This PC's own probe: the real `docker.exe` and `wsl.exe`. */
+/** This PC's own probe: the real `docker.exe` and `wsl.exe`, with the status steps that the caller gives. */
 export function windowsDockerProbe(
-  statusInDistro: WindowsDockerProbe['statusInDistro'],
+  steps: Pick<WindowsDockerProbe, 'statusInDistro' | 'exeStatus'>,
   env: NodeJS.ProcessEnv = process.env,
 ): WindowsDockerProbe {
   return {
     dockerExe: () => findDockerExe(env),
-    runDockerExe: (file, args, timeoutMs) => runSpawnDescriptor({ file, args: [...args] }, { timeoutMs }),
+    dockerDesktopInstalled: () =>
+      stat(dockerDesktopExe(env)).then(
+        (found) => found.isFile(),
+        () => false,
+      ),
     distros: async () => {
       // Read afresh each time, so that a distribution just installed or renamed is seen.
       const [listing, running] = await Promise.all([listWslDistros({ force: true }), listRunningWslDistros()])
@@ -99,12 +133,9 @@ export function windowsDockerProbe(
         running: running.includes(distro.name),
       }))
     },
-    statusInDistro,
+    ...steps,
   }
 }
-
-// One word, as the status script counts it: 29.1.3, or `dev` for a build from source.
-const VERSION = /^\S+$/u
 
 /**
  * Docker on this PC, in words, with the distribution whose Docker answered.
@@ -129,21 +160,17 @@ export async function windowsDockerStatus(
   const log = input.log ?? (() => undefined)
   const exe = await probe.dockerExe().catch(() => null)
   if (exe) {
+    // Docker on Windows wins when it answers (owner ruling 2026-12-13), with Linux containers or not.
     const asked = await probe
-      .runDockerExe(exe, ['version', '--format', '{{.Server.Version}} {{.Server.Os}}'], input.timeoutMs)
-      .catch((error: unknown): RunOutcome => ({ code: 1, stdout: '', stderr: String(error), timedOut: false }))
-    const [version = '', os = ''] = asked.stdout.trim().split(/\s+/u)
-    if (asked.code === 0 && !asked.timedOut && VERSION.test(version)) {
-      return {
-        state: 'unusable',
-        words:
-          os.toLowerCase() === 'windows'
-            ? copy.main.environments.container.windowsDocker.needsLinuxContainers
-            : copy.main.environments.container.windowsDocker.dockerOnWindowsNotYet(version),
-        imageReady: false,
-        canStart: null,
-        version,
-      }
+      .exeStatus({ image: input.image, context: input.context, where: input.where }, input.timeoutMs)
+      .catch((error: unknown) => {
+        log(`Docker on Windows could not be asked: ${error instanceof Error ? error.message : String(error)}`)
+        return null
+      })
+    const status = asked?.status
+    if (status?.state === 'ready' || status?.state === 'unusable') {
+      const { os: _os, homebrew: _homebrew, ...rest } = status
+      return rest
     }
   }
   const listed = await probe.distros().catch(() => null)
@@ -175,6 +202,13 @@ export async function windowsDockerStatus(
     }
     if (status.state === 'not-running' || status.state === 'stopped') installed = true
   }
+  if (await probe.dockerDesktopInstalled().catch(() => false))
+    return {
+      state: 'stopped',
+      words: copy.main.environments.container.windowsDocker.dockerDesktopIsInstalled(input.where),
+      imageReady: false,
+      canStart: 'docker-desktop',
+    }
   // not-copy: the status script's own lines, read back into the words that every place says.
   return parseDockerStatus(installed ? '@@docker not-running' : '@@docker missing', input.where)
 }

@@ -2276,8 +2276,6 @@ export const en = {
         },
         // src/main/environments/container/windows-docker.ts
         windowsDocker: {
-          dockerOnWindowsNotYet: (version: string) =>
-            `Docker${version ? ` ${version}` : ''} is running on Windows, but this build of BuildDog cannot drive Docker on Windows yet, so it cannot make containers.`,
           dockerDesktopIsInstalled: (where: string) =>
             `Docker Desktop is installed on ${where} but is not running. Start it, and BuildDog can make containers there.`,
           dockerDesktopDidNotStart: (said: string) => `Docker Desktop did not start${said ? `: ${said}` : '.'}`,
@@ -2285,7 +2283,6 @@ export const en = {
           dockerDesktopNotFound: 'Docker Desktop was not found on this PC.',
           needsLinuxContainers:
             'Docker on this PC is set to Windows containers. BuildDog needs Linux containers, so it cannot make containers until Docker is switched to them.',
-          noDistribution: 'No WSL distribution on this PC has a Docker that answers.',
           noDockerAnswers: 'No Docker on this PC answers, on Windows or in a WSL distribution.',
         },
       },
