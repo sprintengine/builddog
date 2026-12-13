@@ -121,6 +121,31 @@ test('a chat its environment holds is a row whether or not an agent of it is lis
   assert.equal(canMarkRemoteConversationUnread({ ...row!, lastVisitedAt: 4_000 }, 10_000), true)
 })
 
+test('a turn that ended after the last browse turns the row green, from the agents’ list', () => {
+  const listedWith = (over: Partial<MeshConversation>) =>
+    rows([
+      source('tailnet:c1', 'mac-mini', {
+        // The browse was read before the turn ended, and its machine does not
+        // say to browse again for a clock.
+        browse: browse([held('rw1', 'Finished', { row: { recencyAt: 2_000, lastVisitedAt: 3_000 } })]),
+        conversations: [chat('rw1', { lastVisitedAt: 3_000, ...over })],
+      }),
+    ])[0]!
+  const finished = listedWith({ lastTurnEndedAt: 5_000 })
+  assert.equal(finished.lastTurnEndedAt, 5_000)
+  assert.equal(remoteRowFinishUnseen(finished, 10_000), true)
+  // A look after the finish, read off the list, takes the green down again.
+  assert.equal(remoteRowFinishUnseen(listedWith({ lastTurnEndedAt: 5_000, lastVisitedAt: 6_000 }), 10_000), false)
+  // Mark unread moves the visit clock back, and the list says so before the browse does.
+  const rewound = rows([
+    source('tailnet:c1', 'mac-mini', {
+      browse: browse([held('rw1', 'Finished', { row: { lastTurnEndedAt: 5_000, lastVisitedAt: 6_000 } })]),
+      conversations: [chat('rw1', { lastTurnEndedAt: 5_000, lastVisitedAt: 4_000 })],
+    }),
+  ])[0]!
+  assert.equal(remoteRowFinishUnseen(rewound, 10_000), true)
+})
+
 test('a message read off the conversation list moves its row past what the browse said, and a turn’s work does not', () => {
   const listedWith = (lastUserMessageAt: number | undefined, updatedAt: number) =>
     rows([
