@@ -12,7 +12,7 @@ export type PlaceState = 'ready' | 'not-running' | 'missing' | 'unreachable'
  * The one next thing offered at a place, or null for nothing:
  * - `start`: Colima is installed and stopped, or Docker Desktop is installed on Windows and nothing answers, and BuildDog starts it.
  * - `install`: this Mac has Homebrew and no Docker, and Homebrew installs Colima and Docker's command.
- * - `link`: this Mac has no Homebrew either, so the installer's page is linked.
+ * - `link`: this Mac has no Homebrew either, or this PC on Windows has no Docker, so the installers' page is linked.
  * - `command`: a Linux machine with no Docker is shown the command that installs it, which asks for administrator rights.
  */
 export type PlaceOffer =
@@ -38,5 +38,6 @@ export function placeOffer(status: DockerStatus, local: boolean): PlaceOffer {
   if (status.os === 'Linux') return { kind: 'command', command: DOCKER_LINUX_INSTALL }
   if (local && status.os === 'Darwin')
     return status.homebrew ? { kind: 'install' } : { kind: 'link', url: DOCKER_INSTALL_URL }
+  if (local && status.os === 'Windows_NT') return { kind: 'link', url: DOCKER_INSTALL_URL }
   return null
 }

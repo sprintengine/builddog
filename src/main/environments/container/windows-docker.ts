@@ -53,29 +53,52 @@ export type WindowsDockerProbe = {
 /** A WSL distribution, whether it is the default, and whether it is running now. */
 export type WslDistroNow = { name: string; isDefault: boolean; running: boolean }
 
-/** Where `docker.exe` is looked for after PATH: Docker Desktop's install folder. */
-export function dockerDesktopBin(env: NodeJS.ProcessEnv): string {
+/**
+ * The folders that Docker Desktop installs into, in the order that they are
+ * looked in: the one for every user of the PC, then the one for one user
+ * (Docker's install guide, its `--user` mode). Its own program is at the top
+ * of each, and its commands are in `resources\bin`.
+ */
+export function dockerDesktopFolders(env: NodeJS.ProcessEnv): string[] {
   // not-copy: a folder on disk, used when Windows does not name it.
   const programFiles = env['ProgramFiles'] ?? env['PROGRAMFILES'] ?? 'C:\\Program Files'
-  // not-copy: a path on disk.
-  return win32.join(programFiles, 'Docker', 'Docker', 'resources', 'bin')
+  const localAppData = env['LOCALAPPDATA'] ?? env['LocalAppData']
+  // not-copy: folders on disk.
+  return [
+    win32.join(programFiles, 'Docker', 'Docker'),
+    ...(localAppData ? [win32.join(localAppData, 'Programs', 'DockerDesktop')] : []),
+  ]
 }
 
-/** Where Docker Desktop's own program is installed. */
-export function dockerDesktopExe(env: NodeJS.ProcessEnv): string {
-  // not-copy: a folder on disk, used when Windows does not name it.
-  const programFiles = env['ProgramFiles'] ?? env['PROGRAMFILES'] ?? 'C:\\Program Files'
-  // not-copy: a path on disk.
-  return win32.join(programFiles, 'Docker', 'Docker', 'Docker Desktop.exe')
+const isFileOnDisk = (path: string): Promise<boolean> =>
+  stat(path).then(
+    (found) => found.isFile(),
+    () => false,
+  )
+
+/** Docker Desktop's own program, in whichever of its install folders it is; null when it is in neither. */
+export async function findDockerDesktop(
+  env: NodeJS.ProcessEnv,
+  isFile: (path: string) => Promise<boolean> = isFileOnDisk,
+): Promise<string | null> {
+  for (const folder of dockerDesktopFolders(env)) {
+    // not-copy: a file name on disk.
+    const program = win32.join(folder, 'Docker Desktop.exe')
+    if (await isFile(program)) return program
+  }
+  return null
 }
 
 /**
- * Open Docker Desktop, as the person would from the Start menu: on its own,
- * so that it outlives BuildDog. Resolved once Windows has started it.
+ * Open Docker Desktop, the program that detection found, as the person would
+ * from the Start menu: on its own, so that it outlives BuildDog. Resolved
+ * once Windows has started it.
  */
-export function openDockerDesktop(env: NodeJS.ProcessEnv = process.env): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(dockerDesktopExe(env), [], { detached: true, stdio: 'ignore', windowsHide: false })
+export async function openDockerDesktop(env: NodeJS.ProcessEnv = process.env): Promise<void> {
+  const program = await findDockerDesktop(env)
+  if (!program) throw new Error(copy.main.environments.container.windowsDocker.dockerDesktopNotFound)
+  await new Promise<void>((resolve, reject) => {
+    const child = spawn(program, [], { detached: true, stdio: 'ignore', windowsHide: false })
     child.once('error', reject)
     child.once('spawn', () => {
       child.unref()
@@ -84,13 +107,14 @@ export function openDockerDesktop(env: NodeJS.ProcessEnv = process.env): Promise
   })
 }
 
-/** `docker.exe` on PATH, else in Docker Desktop's install folder; null when neither has it. */
+/** `docker.exe` on PATH, else in one of Docker Desktop's install folders; null when none has it. */
 export function findDockerExe(
   env: NodeJS.ProcessEnv,
   isFile?: (path: string) => Promise<boolean>,
 ): Promise<string | null> {
   const path = env['PATH'] ?? env['Path'] ?? ''
-  const searched: NodeJS.ProcessEnv = { ...env, PATH: [path, dockerDesktopBin(env)].filter(Boolean).join(';') }
+  const bins = dockerDesktopFolders(env).map((folder) => win32.join(folder, 'resources', 'bin'))
+  const searched: NodeJS.ProcessEnv = { ...env, PATH: [path, ...bins].filter(Boolean).join(';') }
   // Windows spells it `Path`; one name is left, so the lookup reads the one with the install folder.
   delete searched['Path']
   return resolveWindowsCommand('docker.exe', searched, isFile)
@@ -118,11 +142,7 @@ export function windowsDockerProbe(
 ): WindowsDockerProbe {
   return {
     dockerExe: () => findDockerExe(env),
-    dockerDesktopInstalled: () =>
-      stat(dockerDesktopExe(env)).then(
-        (found) => found.isFile(),
-        () => false,
-      ),
+    dockerDesktopInstalled: async () => (await findDockerDesktop(env)) !== null,
     distros: async () => {
       // Read afresh each time, so that a distribution just installed or renamed is seen.
       const [listing, running] = await Promise.all([listWslDistros({ force: true }), listRunningWslDistros()])
@@ -210,5 +230,11 @@ export async function windowsDockerStatus(
       canStart: 'docker-desktop',
     }
   // not-copy: the status script's own lines, read back into the words that every place says.
-  return parseDockerStatus(installed ? '@@docker not-running' : '@@docker missing', input.where)
+  const status = parseDockerStatus(installed ? '@@docker not-running' : '@@docker missing', input.where)
+  // The system is Windows's, so that a PC with no Docker at all is linked to Docker's installers.
+  return { ...status, os: WINDOWS_OS }
 }
+
+/** How a Windows PC names its system in a place's status, as Node's `os.type()` does. */
+// not-copy: a system's name that the row compares, which no person reads.
+export const WINDOWS_OS = 'Windows_NT'

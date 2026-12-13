@@ -32,7 +32,7 @@ export type DockerStatus = {
   canStart: 'colima' | 'docker-desktop' | null
   /** Docker's own version (`ready` only). */
   version?: string
-  /** The host's system, as `uname -s` names it (`Darwin`, `Linux`); absent when it did not say. */
+  /** The host's system, as `uname -s` names it (`Darwin`, `Linux`), or `Windows_NT` for this PC on Windows; absent when it did not say. */
   os?: string
   /** Homebrew is there, so a Mac with no Docker can be offered Colima from it. */
   homebrew?: true

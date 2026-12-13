@@ -11,6 +11,7 @@ import { shellDocker } from './docker-driver'
 import { removeStandIns, standInDocker, type StandInAnswer } from './__fixtures__/docker-exe-stand-in'
 import {
   distrosToAsk,
+  findDockerDesktop,
   findDockerExe,
   windowsDockerStatus,
   type WindowsDockerProbe,
@@ -224,7 +225,8 @@ test('with nothing that answers, the place says whether Docker is there at all',
 
   const none = await ask(probe({ distros: ['Ubuntu'], runner: shRunner({ Ubuntu: distro('ubuntu-bare', null) }) }))
   expect(none).toMatchObject({ state: 'missing', words: 'Docker was not found on this PC.' })
-  expect(none.os).toBeUndefined()
+  // Windows's own system, so that the row links to Docker's installers, and never a distribution's.
+  expect(none.os).toBe('Windows_NT')
 
   const noWsl = await ask(probe({ distros: null, runner: shRunner({}) }))
   expect(noWsl.state).toBe('missing')
@@ -301,6 +303,26 @@ test('the whole round of distributions has one time limit', async () => {
   expect(spawned).toEqual(['Ubuntu'])
   expect(status.state).not.toBe('ready')
   expect(Date.now() - started).toBeLessThan(10_000)
+})
+
+test('Docker Desktop is found where it was installed, for every user or for one', async () => {
+  const forEveryone = win32.join('C:\\Program Files', 'Docker', 'Docker')
+  const forOne = win32.join('C:\\Users\\dev\\AppData\\Local', 'Programs', 'DockerDesktop')
+  const env = { ProgramFiles: 'C:\\Program Files', LOCALAPPDATA: 'C:\\Users\\dev\\AppData\\Local', PATH: 'C:\\Windows' }
+  const installed = (folder: string) => {
+    const files = new Set([
+      win32.join(folder, 'Docker Desktop.exe'),
+      win32.join(folder, 'resources', 'bin', 'docker.exe'),
+    ])
+    return async (path: string) => files.has(path)
+  }
+  expect(await findDockerDesktop(env, installed(forEveryone))).toBe(win32.join(forEveryone, 'Docker Desktop.exe'))
+  expect(await findDockerExe(env, installed(forEveryone))).toBe(
+    win32.join(forEveryone, 'resources', 'bin', 'docker.exe'),
+  )
+  expect(await findDockerDesktop(env, installed(forOne))).toBe(win32.join(forOne, 'Docker Desktop.exe'))
+  expect(await findDockerExe(env, installed(forOne))).toBe(win32.join(forOne, 'resources', 'bin', 'docker.exe'))
+  expect(await findDockerDesktop(env, async () => false)).toBeNull()
 })
 
 test("docker.exe is looked for on PATH, then in Docker Desktop's install folder", async () => {
