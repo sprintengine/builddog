@@ -50,9 +50,9 @@ import {
 // Install, which adds it as an SSH machine under its tailnet name and
 // connects, and the SSH machine's connect installs BuildDog's server there.
 //
-// SSH machines are a preview that is off unless it was turned on before this
-// launch (`window.api.sshMachinesEnabled`). With it off, Install, the hosts
-// from the SSH config and the field that adds one by hand are left out.
+// SSH machines are the desktop app's (`window.api.containersEnabled`). Where
+// there are none, as in a browser tab, Install, the hosts from the SSH config
+// and the field that adds one by hand are left out.
 //
 // Every action applies when it is pressed, so Done has nothing left to apply.
 
@@ -93,7 +93,7 @@ function Wrapped({ children }: { children: React.ReactNode }) {
 }
 
 function MachinesBody() {
-  const sshApi = window.api?.sshMachinesEnabled === true ? window.api : null
+  const sshApi = window.api?.containersEnabled === true ? window.api : null
   const sshOn = sshApi !== null
 
   const [status, setStatus] = useState<TailnetRemoteStatus | null>(null)

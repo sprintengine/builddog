@@ -13,7 +13,6 @@ import type {
 } from './ssh-environments'
 import type { EnvironmentEntry, EnvironmentTicketResult } from './environments'
 import type { ContainerHost, ContainerUnpushed, DockerStatus, RepoCache } from './containers'
-import type { SshPreviewStatus } from './ssh-preview'
 import type { ChatExportInput, ChatExportResult } from './chat-export'
 import type { StudioServerInfo, StudioServerStatus } from './studio-server-status'
 import type { EditorRevealAck, EditorRevealRequest, EditorStateQuery, EditorStateReply } from './editor-reveal'
@@ -193,12 +192,10 @@ export type ElectronApi = {
   hostPlatform: string
   /** What this shell can do (src/shared/client-capabilities.ts); ask `clientSupports`, not `typeof`. */
   clientCapabilities: readonly ClientCapability[]
-  /** Whether this session has SSH machines (a preview, off by default; phase 8). */
-  sshMachinesEnabled?: boolean
   /**
-   * Whether this window offers the containers that this computer makes for
-   * its chats (docs/design/container-chats.md): always in the desktop app but
-   * on Windows, where only an SSH machine can make one.
+   * Whether this window reaches the desktop's SSH machines and the containers
+   * that it makes for its chats (docs/design/container-chats.md): always in
+   * the desktop app, and never in a browser tab, since main holds them.
    */
   containersEnabled?: boolean
   isDevelopment: boolean
@@ -596,9 +593,6 @@ export type ElectronApi = {
   /** A prompt is over without this window's answer (timed out, answered elsewhere, ssh gave up). */
   onSshPromptClosed: (cb: (id: string) => void) => () => void
   sshPromptAnswer: (id: string, answer: string | null) => void
-  /** The SSH machines preview switch: this session's, and the next launch's. */
-  sshPreviewStatus: () => Promise<SshPreviewStatus>
-  sshPreviewSet: (enabled: boolean) => Promise<SshPreviewStatus>
   /**
    * Open one conversation image attachment in the operating system's own image
    * viewer. The attachment exists only as base64 in the renderer, so the bytes

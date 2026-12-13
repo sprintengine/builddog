@@ -297,8 +297,8 @@ test('the server state is said in words, whatever it is', () => {
   expect(serverWords({ state: 'unavailable' })).toBe('Not running.')
 })
 
-test('where containers can be made shows wherever containers are on, and adding an SSH machine only with its preview', async () => {
-  // A window with neither, as on Windows with SSH machines off, or in a browser tab.
+test('where containers can be made and adding an SSH machine both show in the desktop app, and neither in a browser tab', async () => {
+  // A browser tab, which reaches no SSH machine or container.
   await render()
   expect(host.textContent).not.toContain('Add an SSH machine')
   expect(host.textContent).not.toContain('Containers')
@@ -324,19 +324,14 @@ test('where containers can be made shows wherever containers are on, and adding 
     )
     await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
   }
-  // Containers on, SSH machines off: this computer says in one line whether it can make
-  // containers, and stopped Colima offers Start Colima. Nothing about SSH machines shows.
+  // The desktop app: this computer says in one line whether it can make containers, stopped
+  // Colima offers Start Colima, and an SSH machine can be added.
   api.containersEnabled = true
   await again()
-  expect(host.textContent).not.toContain('Add an SSH machine')
+  expect(host.textContent).toContain('Add an SSH machine')
   expect(host.textContent).not.toContain('New container')
   expect(host.textContent).toContain('Colima is installed but stopped, so it cannot make containers yet.')
   expect([...host.querySelectorAll('button')].some((button) => button.textContent === 'Start Colima')).toBe(true)
-  // With SSH machines on as well, one can be added.
-  api.sshMachinesEnabled = true
-  await again()
-  expect(host.textContent).toContain('Add an SSH machine')
-  expect(host.textContent).toContain('Colima is installed but stopped, so it cannot make containers yet.')
 })
 
 test('every machine but this one wears its mark, and Change sets its kind and colour', async () => {
@@ -444,7 +439,6 @@ test('Sign in on an SSH machine whose host key is not known yet connects it, so 
     server: null,
     notes: [],
   }
-  api.sshMachinesEnabled = true
   api.containersEnabled = true
   api.sshEnvironmentsList = async () => [box]
   api.sshEnvironmentSuggestions = async () => []
@@ -479,7 +473,12 @@ test('Sign in on an SSH machine whose host key is not known yet connects it, so 
 test("the places that another machine shares follow this device's machines, and an SSH machine that does not open shows what to set up", async () => {
   const api = (window as unknown as { api: Record<string, unknown> }).api
   const opened: unknown[] = []
-  api.sshMachinesEnabled = true
+  // The desktop app, where SSH machines and containers are main's.
+  api.containersEnabled = true
+  api.sshEnvironmentsList = async () => []
+  api.sshEnvironmentSuggestions = async () => []
+  api.onSshEnvironmentsChanged = () => () => {}
+  api.containerDockerStatus = async () => ({ state: 'missing', words: '', imageReady: false, canStart: null })
   api.sshEnvironmentOpenLearned = async (place: unknown) => {
     opened.push(place)
     return { ok: false, reason: 'build-box did not open with this computer’s SSH: Permission denied.' }

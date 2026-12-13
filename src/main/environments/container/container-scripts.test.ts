@@ -58,6 +58,7 @@ import {
   sshScriptBody,
   type HostProcess,
 } from './docker-host'
+import { parseRemoval } from './docker-driver'
 
 const scratch = mkdtempSync(join(tmpdir(), 'se-container-scripts-'))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
@@ -356,7 +357,7 @@ test("a container is removed only when it carries Studio's label, and called gon
     const result = await runOnHost(runnerFor(dir), removeContainerScript(NAME))
     return {
       said: /@@removed (\S+)/u.exec(result.stdout)?.[1],
-      outcome: removalOutcome(result, NAME, 'this Mac'),
+      outcome: removalOutcome(parseRemoval(result), NAME, 'this Mac'),
       result,
     }
   }

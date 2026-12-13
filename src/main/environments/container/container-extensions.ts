@@ -22,8 +22,7 @@ import type { ThirdPartyModuleView } from '../../../../packages/studio-protocol/
 import type { ContainerHost } from '../../../shared/containers'
 import { buildTar } from '../../hosts/wsl-install'
 import { extensionFolderFiles, packExtensionFolder } from '../../modules/extension-archive'
-import { carriedExtensionsScript, CARRY_READY_MARKER, removeCarriedExtensionsScript } from './container-scripts'
-import { runOnHost, type HostRunner } from './docker-host'
+import type { DockerDriver, DockerEngine } from './docker-driver'
 
 // A chat's own container has the extensions of the desktop that made it
 // (docs/design/container-chats.md): every installed extension that is
@@ -198,7 +197,8 @@ export type ContainerExtensionsDeps = {
       container?: { host: ContainerHost; name: string; context?: string | null; carriedExtensions?: string[] }
     } | null
     updateContainer(id: string, patch: { carriedExtensions: string[] }): void
-    hostRunner(host: ContainerHost): HostRunner
+    /** The steps that a container's host takes (docker-driver.ts); on Windows, `engine` names its Docker. */
+    docker(host: ContainerHost, engine?: DockerEngine | null): DockerDriver
     ownerClient(id: string, capability: typeof STUDIO_EXTENSION_HOST_CAPABILITY): Promise<Owner>
   }
   log?(message: string): void
@@ -342,7 +342,7 @@ export class ContainerExtensions {
    * Docker's channel, which a newer server never does.
    */
   private async stageThroughDocker(
-    container: { host: ContainerHost; name: string; context?: string | null },
+    container: { host: ContainerHost; name: string; context?: string | null; wslDistro?: string | null },
     extensions: readonly CarriedExtension[],
     client: StudioClient,
     settle: (extension: CarriedExtension, answer: InstallAnswer) => Promise<void>,
@@ -359,18 +359,20 @@ export class ContainerExtensions {
           }),
         )
     } finally {
-      const removed = await runOnHost(
-        this.deps.machines.hostRunner(container.host),
-        removeCarriedExtensionsScript(container.name, staged.dir, container.context ?? null),
-        { timeoutMs: 60_000, interactive: false },
-      ).catch(() => null)
-      if (removed?.code !== 0) this.log(`The copies carried into ${container.name} were left in ${staged.dir}.`)
+      const removed = await this.deps.machines
+        .docker(container.host, container)
+        .removeCarriedExtensions(
+          { name: container.name, dir: staged.dir, context: container.context ?? null },
+          { timeoutMs: 60_000 },
+        )
+        .catch(() => false)
+      if (!removed) this.log(`The copies carried into ${container.name} were left in ${staged.dir}.`)
     }
   }
 
   /** Copy the extensions' files into a folder of their own in the container; the folder, with those copied. */
   private async stage(
-    container: { host: ContainerHost; name: string; context?: string | null },
+    container: { host: ContainerHost; name: string; context?: string | null; wslDistro?: string | null },
     extensions: readonly CarriedExtension[],
   ): Promise<{ dir: string; extensions: CarriedExtension[] } | null> {
     const files: Array<{ path: string; data: Buffer; mode: number }> = []
@@ -392,17 +394,16 @@ export class ContainerExtensions {
       }
     }
     if (copied.length === 0) return null
-    const result = await runOnHost(
-      this.deps.machines.hostRunner(container.host),
-      carriedExtensionsScript(container.name, container.context ?? null),
-      { input: buildTar(files), timeoutMs: 120_000, interactive: false, holdUntil: CARRY_READY_MARKER },
-    )
-    const dir = /^@@carried (\S+)$/mu.exec(result.stdout)?.[1]
-    if (result.code !== 0 || !dir) {
-      const said = result.stderr.trim().split('\n').filter(Boolean).pop() ?? ''
-      this.log(`The extensions were not copied into ${container.name}: ${said || 'it said nothing'}`)
+    const result = await this.deps.machines
+      .docker(container.host, container)
+      .carryExtensions(
+        { name: container.name, archive: buildTar(files), context: container.context ?? null },
+        { timeoutMs: 120_000 },
+      )
+    if (!result.dir) {
+      this.log(`The extensions were not copied into ${container.name}: ${result.said || 'it said nothing'}`)
       return null
     }
-    return { dir, extensions: copied }
+    return { dir: result.dir, extensions: copied }
   }
 }

@@ -203,7 +203,6 @@ const SETTINGS: ReadonlyArray<SettingsSearchEntry> = [
   { tab: 'advanced', label: words.chatAppearanceRows.showReplies, terms: 'messages streaming' },
   { tab: 'advanced', label: words.runSetupAgainSetting.firstRunSetup, terms: 'onboarding welcome start wizard' },
   { tab: 'advanced', label: words.studioServerSettings.studioServer, terms: 'restart process' },
-  { tab: 'advanced', label: words.studioServerSettings.sSHMachinesPreview, terms: 'ssh experimental' },
   { tab: 'advanced', label: words.logSettingsTab.log, terms: 'errors warnings diagnostics' },
 ]
 

@@ -73,16 +73,10 @@ export function forgetPlaceAnswer(api: object, place: ContainerHost): void {
   placeAnswers.get(api)?.delete(placeKey(place))
 }
 
-/**
- * Every place: this computer (not Windows itself, where Studio does not drive
- * Docker yet), and each SSH machine that is connected.
- */
+/** Every place: this computer, Windows included, and each SSH machine that is connected. */
 export function containerPlaces(machines: readonly SshEnvironmentSummary[]): FreshPlace[] {
-  const here = thisComputerWords()
   return [
-    ...(here === copy.settings.containerMachinesSection.thisPC
-      ? []
-      : [{ place: { kind: 'local' as const }, where: here }]),
+    { place: { kind: 'local' as const }, where: thisComputerWords() },
     ...machines
       .filter((machine) => !machine.container && machine.state === 'connected')
       .map((machine) => ({ place: { kind: 'ssh' as const, machine: machine.id }, where: machine.label })),
@@ -90,9 +84,8 @@ export function containerPlaces(machines: readonly SshEnvironmentSummary[]): Fre
 }
 
 /**
- * The places that can make a chat a fresh container: this computer (not
- * Windows itself, where Studio does not drive Docker yet), and each SSH
- * machine that is connected, wherever Docker answers. Empty until they have
+ * The places that can make a chat a fresh container: this computer, and each
+ * SSH machine that is connected, wherever Docker answers. Empty until they have
  * answered, and empty where containers are not offered.
  */
 export function useFreshPlaces(

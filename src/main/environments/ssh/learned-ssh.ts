@@ -32,13 +32,11 @@ export type LearnedSshOutcome = { ok: true; route: EnvironmentRoute } | { ok: fa
 
 export async function openLearnedSshPlace(input: {
   place: LearnedSshPlace
-  /** This computer's SSH machines; null, or `on` false, while SSH machines are off this session. */
-  machines: LearnedSshMachines | null
-  on: boolean
+  /** This computer's SSH machines. */
+  machines: LearnedSshMachines
 }): Promise<LearnedSshOutcome> {
   const { place, machines } = input
   const words = copy.main.environments.ssh
-  if (!input.on || !machines) return { ok: false, reason: words.sshEnvironments.sshMachinesAreOff }
   const destination = parseDestination(place.ssh)
   if (!destination.ok) return { ok: false, reason: destination.message }
   // A machine kept here already, under the same server or the same destination, is the one opened.

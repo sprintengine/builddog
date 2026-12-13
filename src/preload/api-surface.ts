@@ -32,7 +32,6 @@ export type ComputedApiMembers =
   | 'platform'
   | 'hostPlatform'
   | 'clientCapabilities'
-  | 'sshMachinesEnabled'
   | 'containersEnabled'
   | 'isDevelopment'
   | 'isDiagnosticsEnabled'

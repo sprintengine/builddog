@@ -44,22 +44,18 @@ import {
 } from './ssh-command'
 import { SshEnvironment, type SshServerConnection } from './ssh-environment'
 import type { ContainerHost } from '../../../shared/containers'
-import {
-  dockerCommand,
-  EXEC_READY_MARKER,
-  execSessionScript,
-  removalOutcome,
-  removeContainerScript,
-  stopContainerScript,
-} from '../container/container-scripts'
+import { dockerCommand, removalOutcome } from '../container/container-scripts'
 import {
   holdStdinUntil,
   localHostRunner,
-  runOnHost,
   sshScriptBody,
+  wslHostRunner,
   type HostProcess,
   type HostRunner,
 } from '../container/docker-host'
+import { shellDocker, type DockerDriver, type DockerEngine } from '../container/docker-driver'
+import { windowsDocker } from '../container/windows-docker-driver'
+import { findDockerExe, openDockerDesktop } from '../container/windows-docker'
 import { ensureNodeBinary, serverTreeDigest, type NodeBinary } from './ssh-install'
 import { SERVER_BASE } from '../container/container-image'
 import type { RemoteNodeTarget } from '../../hosts/wsl-node-runtime'
@@ -96,6 +92,10 @@ export type SshEnvironmentsDeps = {
   sshBinary?: string | null
   /** How a script runs on this computer for a container here; `/bin/sh -c` unless a suite says otherwise. */
   localRunner?: HostRunner
+  /** How a script runs in a WSL distribution on Windows, for Docker there; `wsl.exe` unless a suite says otherwise. */
+  wslRunner?: (distro: string) => HostRunner
+  /** The steps for Docker on Windows, with `docker.exe`; the real one unless a suite says otherwise. */
+  windowsDocker?: () => DockerDriver
   /** A machine was forgotten (its pane forward closes; its browsing data goes when asked). */
   onForget?(saved: SavedSshEnvironment, options: { clearBrowsingData: boolean }): Promise<void> | void
   /**
@@ -105,13 +105,6 @@ export type SshEnvironmentsDeps = {
    * Studio it reached.
    */
   onRemoved?(saved: SavedSshEnvironment): void
-  /**
-   * Whether SSH machines are on this session (shared/ssh-preview.ts); on when
-   * not given. With them off, only the containers on this computer are listed
-   * and reached. The SSH machines' records, and the containers on them, stay
-   * saved untouched, nothing reaches them, and no SSH command runs.
-   */
-  sshMachines?: boolean
   log?(message: string): void
 }
 
@@ -196,7 +189,8 @@ export function signInOverSsh(
       ? copy.main.environments.ssh.sshEnvironments.signInOnceInsideThe(
           cli,
           saved.container.host.kind === 'local',
-          `${dockerCommand(saved.container.context)} exec -it ${saved.container.name} ${login}`,
+          // On Windows with Docker in a distribution, the person types it in Windows's own terminal.
+          `${saved.container.wslDistro ? `wsl.exe -d ${saved.container.wslDistro} ` : ''}${dockerCommand(saved.container.context)} exec -it ${saved.container.name} ${login}`,
         )
       : copy.main.environments.ssh.sshEnvironments.signsInWithAnAPIKey(cli)
   }
@@ -286,35 +280,19 @@ export class SshEnvironments {
   }
 
   get(id: string): SavedSshEnvironment | null {
-    const entry = this.saved.find((each) => each.id === id)
-    return entry && this.shown(entry) ? entry : null
-  }
-
-  /** Whether SSH machines are off this session, so that only this computer's containers are reached. */
-  private sshOff(): boolean {
-    return this.deps.sshMachines === false
-  }
-
-  /** Whether a record is reached this session: every one, or with SSH machines off only a container on this computer. */
-  private shown(entry: SavedSshEnvironment): boolean {
-    return !this.sshOff() || entry.container?.host.kind === 'local'
-  }
-
-  /** Whether a saved record is kept out of reach because SSH machines are off this session. */
-  hidden(id: string): boolean {
-    const entry = this.saved.find((each) => each.id === id)
-    return entry !== undefined && !this.shown(entry)
+    return this.saved.find((each) => each.id === id) ?? null
   }
 
   /**
    * How a script runs on a container's host (container/docker-host.ts): this
-   * computer's shell, or the saved SSH machine's over the person's own ssh,
-   * asking through Studio's dialogs when `interactive`.
+   * computer's shell, the WSL distribution named by `wslDistro` on Windows,
+   * where that distribution's Docker is used, or the saved SSH machine's over
+   * the person's own ssh, asking through Studio's dialogs when `interactive`.
    */
-  hostRunner(host: ContainerHost): HostRunner {
+  hostRunner(host: ContainerHost, wslDistro?: string | null): HostRunner {
+    if (host.kind === 'local' && wslDistro) return (this.deps.wslRunner ?? wslHostRunner)(wslDistro)
     if (host.kind === 'local') return this.deps.localRunner ?? localHostRunner()
     return (script, options = {}) => {
-      if (this.sshOff()) throw new Error(copy.main.environments.ssh.sshEnvironments.sshMachinesAreOff)
       const entry = this.get(host.machine)
       if (!entry || entry.container) throw new Error(copy.main.environments.ssh.sshEnvironments.thatSSHMachineIsNo)
       // `sh -s`, the script on stdin (sshScriptBody); what the caller writes after it waits for `holdUntil`.
@@ -331,9 +309,24 @@ export class SshEnvironments {
     }
   }
 
+  /**
+   * The steps that a container's host takes (container/docker-driver.ts).
+   * On Windows, `engine` names the Docker that they use: Docker on Windows,
+   * with direct calls to `docker.exe`, or a WSL distribution's. Everywhere
+   * else they are today's scripts, run as `hostRunner` runs them.
+   * `interactive` lets an SSH machine ask through Studio's dialogs.
+   */
+  docker(host: ContainerHost, engine?: DockerEngine | null, options: { interactive?: boolean } = {}): DockerDriver {
+    if (host.kind === 'local' && engine?.dockerOnWindows)
+      return (
+        this.deps.windowsDocker?.() ??
+        windowsDocker({ file: () => findDockerExe(process.env), openDockerDesktop: () => openDockerDesktop() })
+      )
+    return shellDocker(this.hostRunner(host, engine?.wslDistro), options)
+  }
+
   /** Make sure the dialogs ssh asks through are listening before an interactive host script runs. */
   async readyToAsk(): Promise<void> {
-    if (this.sshOff()) return
     await this.askpass()
   }
 
@@ -483,12 +476,12 @@ export class SshEnvironments {
       },
       spawn: ({ interactive }) => {
         const entry = this.get(id) ?? saved
-        // A container's exec channel is a script on its host: `docker exec -i … sh -s`.
+        // A container's exec channel is a step on its host: `docker exec -i … sh -s`.
         if (entry.container) {
-          return this.hostRunner(entry.container.host)(
-            execSessionScript(entry.container.name, { context: entry.container.context ?? null }),
-            { interactive, holdUntil: EXEC_READY_MARKER },
-          ) as unknown as SessionProcess
+          return this.docker(entry.container.host, entry.container, { interactive }).execChannel(
+            entry.container.name,
+            entry.container.context ?? null,
+          )
         }
         return spawnSshSession({
           ssh: this.ssh(),
@@ -534,40 +527,37 @@ export class SshEnvironments {
   }
 
   list(): SshEnvironmentSummary[] {
-    return this.saved
-      .filter((saved) => this.shown(saved))
-      .map((saved) => {
-        const view = this.machines.get(saved.id)?.summary()
-        const preparing = this.preparing.get(saved.id)
-        // A container being made says what it is doing; one whose making was cut short says so.
-        if (preparing || (saved.container?.provisioning && !view))
-          return {
-            ...saved,
-            state: preparing ? 'starting' : 'failed',
-            stateText: preparing ?? copy.main.environments.ssh.sshEnvironments.itsMakingWasCutShort,
-            working: Boolean(preparing),
-            action: null,
-            server: null,
-            protocol: null,
-            notes: [],
-            gh: null,
-          }
+    return this.saved.map((saved) => {
+      const view = this.machines.get(saved.id)?.summary()
+      const preparing = this.preparing.get(saved.id)
+      // A container being made says what it is doing; one whose making was cut short says so.
+      if (preparing || (saved.container?.provisioning && !view))
         return {
           ...saved,
-          state: view?.state ?? 'idle',
-          stateText: view?.stateText ?? copy.main.environments.ssh.sshEnvironments.notConnected,
-          working: view?.working ?? false,
-          action: view ? view.action : 'connect',
-          server: view?.server ?? null,
-          protocol: view?.protocol ?? null,
-          notes: view?.notes ?? [],
-          gh: view?.gh ?? null,
+          state: preparing ? 'starting' : 'failed',
+          stateText: preparing ?? copy.main.environments.ssh.sshEnvironments.itsMakingWasCutShort,
+          working: Boolean(preparing),
+          action: null,
+          server: null,
+          protocol: null,
+          notes: [],
+          gh: null,
         }
-      })
+      return {
+        ...saved,
+        state: view?.state ?? 'idle',
+        stateText: view?.stateText ?? copy.main.environments.ssh.sshEnvironments.notConnected,
+        working: view?.working ?? false,
+        action: view ? view.action : 'connect',
+        server: view?.server ?? null,
+        protocol: view?.protocol ?? null,
+        notes: view?.notes ?? [],
+        gh: view?.gh ?? null,
+      }
+    })
   }
 
   async suggestions(): Promise<string[]> {
-    if (this.sshOff()) return []
     try {
       return configHostNames(await readFile(join(homedir(), '.ssh', 'config'), 'utf8'))
     } catch {
@@ -576,7 +566,6 @@ export class SshEnvironments {
   }
 
   async resolve(destination: string): Promise<SshResolveResult> {
-    if (this.sshOff()) return { ok: false, message: copy.main.environments.ssh.sshEnvironments.sshMachinesAreOff }
     const parsed = parseDestination(destination)
     if (!parsed.ok) return parsed
     const resolved = await resolveDestination(this.ssh(), parsed.destination, {
@@ -966,8 +955,6 @@ export class SshEnvironments {
       recordOnly?: boolean
     } = {},
   ): Promise<SshEnvironmentResult & { containers?: string[] }> {
-    // A record kept out of reach while SSH machines are off is kept, not dropped as an unknown id would be.
-    if (this.hidden(id)) return { ok: false, message: copy.main.environments.ssh.sshEnvironments.sshMachinesAreOff }
     const machine = this.machines.get(id)
     const saved = this.get(id)
     if (saved?.container && options.recordOnly) {
@@ -998,15 +985,15 @@ export class SshEnvironments {
         saved.container.host.kind === 'local'
           ? copy.main.environments.ssh.sshEnvironments.thisComputer
           : (this.get(saved.container.host.machine)?.label ?? copy.main.environments.ssh.sshEnvironments.itsMachine)
-      const removed = await runOnHost(
-        this.hostRunner(saved.container.host),
-        removeContainerScript(saved.container.name, saved.container.context ?? null),
-        { timeoutMs: 120_000, interactive: saved.container.host.kind === 'ssh' },
-      ).catch((error: unknown) => ({
-        code: 1,
-        stdout: '',
-        stderr: error instanceof Error ? error.message : String(error),
-      }))
+      const removed = await this.docker(saved.container.host, saved.container, {
+        interactive: saved.container.host.kind === 'ssh',
+      })
+        .remove(saved.container.name, saved.container.context ?? null, { timeoutMs: 120_000 })
+        .catch((error: unknown) => ({
+          removed: null,
+          timedOut: false,
+          said: error instanceof Error ? error.message : String(error),
+        }))
       const outcome = removalOutcome(removed, saved.container.name, where)
       if (!outcome.ok) return outcome
     } else if (options.stopServer) {
@@ -1035,19 +1022,13 @@ export class SshEnvironments {
     this.updateContainer(id, { stopped: true })
     this.machines.get(id)?.rest()
     const where = this.hostWords(saved.container.host)
-    const result = await runOnHost(
-      this.hostRunner(saved.container.host),
-      stopContainerScript(saved.container.name, saved.container.context ?? null),
-      // In the background: an SSH machine that would ask a question is left as it is.
-      { timeoutMs: 60_000, interactive: false },
-    ).catch((error: unknown) => ({
-      code: 1,
-      stdout: '',
-      stderr: error instanceof Error ? error.message : String(error),
-    }))
-    const said = /^@@stopped (\S+)/mu.exec(result.stdout)?.[1]
+    // In the background: an SSH machine that would ask a question is left as it is.
+    const result = await this.docker(saved.container.host, saved.container, { interactive: false })
+      .stop(saved.container.name, saved.container.context ?? null, { timeoutMs: 60_000 })
+      .catch((error: unknown) => ({ stopped: null, said: error instanceof Error ? error.message : String(error) }))
+    const said = result.stopped
     if (said === 'yes' || said === 'absent') return { ok: true }
-    const last = result.stderr.trim().split('\n').filter(Boolean).pop()?.trim() ?? ''
+    const last = result.said
     this.log(`The container ${saved.container.name} on ${where} was not stopped (${said ?? 'no answer'}): ${last}`)
     return { ok: false, message: copy.main.environments.ssh.sshEnvironments.theContainerWasNotStopped(where, last) }
   }

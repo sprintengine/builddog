@@ -121,9 +121,6 @@
   "src/main/environments/ssh/ssh-install.ts": {
     "fs": 2
   },
-  "src/main/environments/ssh/ssh-preview.ts": {
-    "fs": 1
-  },
   "src/main/extension-folders.ts": {
     "fs": 3
   },

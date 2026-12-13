@@ -146,7 +146,6 @@ import { attachBuildSkewWatch } from './build-skew'
 import { createCanvasWorkerTransport } from './canvas/canvas-worker-window'
 import { registerChatLinkIpc } from './chat-link-ipc'
 import { registerExtensionLinkIpc } from './extension-link-router'
-import { registerSshPreviewIpc } from './environments/ssh/ssh-preview'
 import { registerAppRestartIpc } from './ipc/app-restart-ipc'
 import { registerEnvironmentsIpc } from './ipc/environments-ipc'
 import { registerSshEnvironmentsIpc } from './ipc/ssh-environments-ipc'
@@ -315,7 +314,6 @@ test('what main and the server register, and what the preload uses, is the inven
   attachStartupTimeline(shell)
   onRendererBootComplete(shell, () => undefined)
   registerAppRestartIpc(shell, anything())
-  registerSshPreviewIpc(shell, { enabled: false, fromEnvironment: false }, scratch)
   registerStudioServerIpc(shell, anything())
   registerSshEnvironmentsIpc(shell, anything(), anything())
   registerEnvironmentsIpc(shell, anything())

@@ -1,4 +1,3 @@
-import { sessionSshPreview } from '../environments/ssh/ssh-preview'
 import { join } from 'node:path'
 import { buildStamp as mainBuildStamp } from 'virtual:sprintengine-build-stamp'
 
@@ -117,7 +116,7 @@ export function createDesktopServerHost(options: {
     owner: {},
     listeners: { gateway: true, tailnet: 'from-settings' },
     secrets: { kind: 'shell', available: safeStorage.isEncryptionAvailable() },
-    flags: { diagnostics: options.diagnosticsEnabled, sshMachines: sessionSshPreview() },
+    flags: { diagnostics: options.diagnosticsEnabled },
   })
   const supervisor = createServerSupervisor({
     fork: () => {

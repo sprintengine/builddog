@@ -8,7 +8,6 @@ const ready: DockerStatus = { state: 'ready', words: '', imageReady: true, canSt
 test('the places are the ones Settings lists, each with its line, and only a connected SSH machine', async () => {
   const asked: ContainerHost[] = []
   const places = await containerPlacesNow({
-    platform: 'darwin',
     machines: [
       { id: 'build-box', state: 'connected' },
       { id: 'mac-mini', state: 'disconnected' },
@@ -39,14 +38,23 @@ test('the places are the ones Settings lists, each with its line, and only a con
   ])
 })
 
-test('Windows itself is no place, and a build with no server for a container is never ready', async () => {
+test('a build with no server for a container is never ready', async () => {
   const places = await containerPlacesNow({
-    platform: 'win32',
-    machines: [{ id: 'build-box', state: 'connected' }] as never,
-    hostLabel: () => 'build-box',
+    machines: [] as never,
+    hostLabel: () => 'this PC',
     status: async () => ({ ...ready, noServer: true }),
   })
-  expect(places.map((place) => place.place)).toEqual([{ kind: 'ssh', machine: 'build-box' }])
+  expect(places.map((place) => place.place)).toEqual([{ kind: 'local' }])
   expect(places[0]?.ready).toBe(false)
   expect(places[0]?.words).toMatch(/no server to put in a container/u)
+})
+
+test('Docker that answers but cannot be used is not ready, and its own words are the line', async () => {
+  const words = 'Docker 29.1.3 is running on Windows, but this build of BuildDog cannot drive Docker on Windows yet.'
+  const places = await containerPlacesNow({
+    machines: [] as never,
+    hostLabel: () => 'this PC',
+    status: async () => ({ state: 'unusable', words, imageReady: false, canStart: null, version: '29.1.3' }),
+  })
+  expect(places).toEqual([{ place: { kind: 'local' }, name: 'this PC', ready: false, words, imageReady: false }])
 })

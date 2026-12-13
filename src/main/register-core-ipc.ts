@@ -149,7 +149,7 @@ export function registerCoreIpc(
     createFolderOpenIpcDependencies(filesystemReadHandlers.showItemInFolder, {
       openExternal: (url) => shell.openExternal(url),
       sshDestination: (id) =>
-        services.ssh?.environments.list().find((machine) => machine.id === id)?.destination ?? null,
+        services.ssh.environments.list().find((machine) => machine.id === id)?.destination ?? null,
     }),
   )
   registerDiagnosticsIpc(ipcMain, {

@@ -25,6 +25,13 @@ test('what each state is offered', () => {
   // Colima installed and stopped: start it, here or on an SSH machine.
   expect(placeOffer(status({ state: 'stopped', canStart: 'colima', os: 'Darwin' }), true)).toEqual({ kind: 'start' })
   expect(placeOffer(status({ state: 'stopped', canStart: 'colima', os: 'Darwin' }), false)).toEqual({ kind: 'start' })
+  // Docker Desktop installed on Windows, with nothing that answers: start it.
+  // Nothing at all on this PC on Windows: Docker's installers are linked, as on a Mac without Homebrew.
+  expect(placeOffer(status({ state: 'missing', os: 'Windows_NT' }), true)).toEqual({
+    kind: 'link',
+    url: DOCKER_INSTALL_URL,
+  })
+  expect(placeOffer(status({ state: 'stopped', canStart: 'docker-desktop' }), true)).toEqual({ kind: 'start' })
   // Docker installed and not running: BuildDog does not know how to start it, so nothing is offered.
   expect(placeOffer(status({ state: 'not-running', os: 'Linux' }), false)).toBeNull()
   // Nothing installed on this Mac: Homebrew installs Colima when it is there, else the installer's page.

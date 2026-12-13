@@ -38,9 +38,7 @@ import { copy } from '../../../shared/copy'
 // and their sessions, their IPC, the pane's partitions behind their forwards,
 // the proxy credential answered through Electron's `login` event, and the
 // wake and network hooks that restart a dead session at once. Containers are
-// made and reached through the same machinery, so it is built whenever this
-// computer makes containers. With the SSH machines preview off
-// (shared/ssh-preview.ts), only the containers on this computer are reached.
+// made and reached through the same machinery.
 
 export type DesktopSsh = {
   environments: SshEnvironments
@@ -51,8 +49,6 @@ export type DesktopSsh = {
 
 export function createDesktopSsh(deps: {
   version: string
-  /** Whether SSH machines are on this session; with them off, only this computer's containers are. */
-  sshMachines: boolean
   /** The desktop's server, when it runs as a process of its own: its chats on SSH machines go through ports. */
   server?: ShellServerLink | null
   /** A machine's record went, whoever asked (environment-removals.ts decides what goes with it). */
@@ -91,7 +87,6 @@ export function createDesktopSsh(deps: {
     // windows, and what each window keeps of them when this was its Studio's
     // last route: the shell decides (environment-removals.ts).
     onRemoved: (saved) => deps.onMachineRemoved?.(saved),
-    sshMachines: deps.sshMachines,
     log: (message) => {
       void writeDiagnosticLog({ level: 'info', title: 'SSH machine', message, source: 'workspace' })
     },
@@ -108,7 +103,9 @@ export function createDesktopSsh(deps: {
     host.kind === 'local'
       ? process.platform === 'darwin'
         ? copy.main.environments.ssh.desktopSsh.thisMac
-        : copy.main.environments.ssh.desktopSsh.thisComputer
+        : process.platform === 'win32'
+          ? copy.main.environments.ssh.desktopSsh.thisPC
+          : copy.main.environments.ssh.desktopSsh.thisComputer
       : (sshEnvironments.get(host.machine)?.label ?? copy.main.environments.ssh.desktopSsh.thatSSHMachine)
   // A development build may name volumes of its own for its containers, and take the agent cache's
   // helper off the network, so that a test never touches the real caches.
@@ -228,7 +225,6 @@ export function createDesktopSsh(deps: {
     // The places where a chat's container can be made, for the agents' `container.places`.
     deps.server.rpc.handle(SHELL_METHODS.containerPlaces, () =>
       containerPlacesNow({
-        platform: process.platform,
         machines: sshEnvironments.list(),
         hostLabel,
         status: (host) => containers.status(host, null, { quiet: true }),

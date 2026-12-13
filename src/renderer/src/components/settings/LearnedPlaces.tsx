@@ -101,9 +101,9 @@ export function useOpenLearnedPlace(): {
   const open = useCallback((place: SharedPlace) => {
     if (place.kind !== 'ssh') return
     setScreen(null)
-    // With SSH machines off, main does not offer the way in, so the screen says so at once.
-    if (window.api?.sshMachinesEnabled !== true) {
-      setScreen({ place, reason: copy.main.environments.ssh.sshEnvironments.sshMachinesAreOff, canRetry: false })
+    // SSH machines are main's, so a browser tab has no way in, and the screen says so at once.
+    if (window.api?.containersEnabled !== true) {
+      setScreen({ place, reason: words.onlyInTheDesktopApp, canRetry: false })
       return
     }
     mark(place.id, true)

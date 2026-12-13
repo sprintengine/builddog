@@ -2274,6 +2274,17 @@ export const en = {
         dockerHost: {
           timedOut: (stderr: unknown) => `${stderr}\nTimed out.`,
         },
+        // src/main/environments/container/windows-docker.ts
+        windowsDocker: {
+          dockerDesktopIsInstalled: (where: string) =>
+            `Docker Desktop is installed on ${where} but is not running. Start it, and BuildDog can make containers there.`,
+          dockerDesktopDidNotStart: (said: string) => `Docker Desktop did not start${said ? `: ${said}` : '.'}`,
+          dockerExeNotFound: 'docker.exe was not found on this PC.',
+          dockerDesktopNotFound: 'Docker Desktop was not found on this PC.',
+          needsLinuxContainers:
+            'Docker on this PC is set to Windows containers. BuildDog needs Linux containers, so it cannot make containers until Docker is switched to them.',
+          noDockerAnswers: 'No Docker on this PC answers, on Windows or in a WSL distribution.',
+        },
       },
       ssh: {
         // src/main/environments/ssh/learned-ssh.ts: why a learned SSH machine did not open.
@@ -2294,7 +2305,6 @@ export const en = {
           hasContainersBuildDogMade: (label: string, containers: string[]) =>
             `${label} has ${containers.length === 1 ? 'a container' : `${containers.length} containers`} BuildDog made (${containers.join(', ')}). Delete ${containers.length === 1 ? 'it' : 'them'} first, or forget only ${containers.length === 1 ? 'its record' : 'their records'} if ${label} is gone.`,
           thatSSHMachineIsNo: 'That SSH machine is no longer saved in Settings › Machines.',
-          sshMachinesAreOff: 'SSH machines are off. Turn them on in Settings › Advanced, then restart BuildDog.',
           itsMakingWasCutShort: 'Its making was cut short. Delete it, and make it again.',
           thisChatsContainerIsStopped: "This chat's container is stopped. Send the chat a message to start it again.",
           theContainerWasNotStopped: (where: string, said: string) =>
@@ -2449,6 +2459,7 @@ export const en = {
         desktopSsh: {
           buildDogServerIsRestarting: 'BuildDog server is restarting.',
           thisMac: 'this Mac',
+          thisPC: 'this PC',
           thisComputer: 'this computer',
           thatSSHMachine: 'that SSH machine',
           buildDogOn: (host: string) => `BuildDog on ${host}`,
@@ -5969,7 +5980,6 @@ export const en = {
     // src/main/app-services.ts
     appServices: {
       chat: 'Chat',
-      sSHMachinesAreNotTurned: 'SSH machines are not turned on in this app.',
       thisWindowReachesThatMachine: 'This window reaches that machine through this one.',
       theBuildDogServerDidNot: (reason: unknown) => `The BuildDog server did not start the chat: ${reason}`,
     },
@@ -10741,6 +10751,7 @@ export const en = {
   places: {
     // src/renderer/src/components/settings/LearnedPlaces.tsx
     learnedPlaces: {
+      onlyInTheDesktopApp: 'An SSH machine opens in the BuildDog desktop app, not in a browser tab.',
       forget: 'Forget',
       addedBy: (machine: string) => `Added by ${machine}.`,
       someone: 'Another of your machines',
@@ -11250,12 +11261,15 @@ export const en = {
       ready: (version: string, colima: boolean) =>
         `Docker${version ? ` ${version}` : ''} is running${colima ? ' (Colima)' : ''}, so it can make containers.`,
       colimaStopped: 'Colima is installed but stopped, so it cannot make containers yet.',
+      dockerDesktopStopped: 'Docker Desktop is installed but not running, so it cannot make containers yet.',
       notRunning: 'Docker is installed but not running, so it cannot make containers yet.',
       missing: 'Nothing that runs containers is installed.',
       unreachable: 'BuildDog could not ask it about Docker.',
       asking: 'Asking about Docker',
       startColima: 'Start Colima',
       startingColima: 'Starting Colima',
+      startDockerDesktop: 'Start Docker Desktop',
+      startingDockerDesktop: 'Starting Docker Desktop',
       installColima: 'Install Colima',
       installingColima: 'Installing Colima',
       installColimaTip: 'Runs brew install colima docker on this Mac. It can take a few minutes.',
@@ -12049,14 +12063,10 @@ export const en = {
     },
     // src/renderer/src/components/settings/StudioServerSettings.tsx
     studioServerSettings: {
-      sSHMachinesPreview: 'SSH machines (preview)',
-      restartNow: 'Restart now',
       studioServer: 'BuildDog server',
       openLog: 'Open log',
       restartServer: 'Restart server',
       retry: 'Retry',
-      sSHMachinesAppearAfterA: 'SSH machines appear after a restart.',
-      sSHMachinesGoAwayAfter: 'SSH machines go away after a restart.',
       starting: 'Starting',
       running: 'Running',
       reconnecting: 'Reconnecting',
@@ -12065,8 +12075,6 @@ export const en = {
       processUp: (pid: number, uptime: string, rssMb: number, restarts: number) =>
         `Process ${pid}, up ${uptime}, ${rssMb} MB` +
         (restarts > 0 ? `, restarted ${restarts} time${restarts === 1 ? '' : 's'}` : ''),
-      setForThisLaunchBy: 'Set for this launch by SPRINTENGINE_SSH_MACHINES.',
-      thisIsStillBeingBuilt: 'This is still being built, so some views do not work for SSH machines yet.',
     },
     // src/renderer/src/components/settings/SystemThemeRows.tsx
     systemThemeRows: {
@@ -15866,7 +15874,7 @@ export const en = {
           `This chat's terminals run in WSL: ${distro}, and a chat agent cannot join it here. Start a new chat in WSL: ${distro} to talk to an agent there.`,
         thisChatIsWSLS: (distro: unknown) =>
           `This chat is WSL: ${distro}'s, and runs on that distribution's own BuildDog server.`,
-        thisChatIsOnAn: 'This chat is on an SSH machine. Turn SSH machines on (Settings › Advanced) to open it.',
+        thisChatIsOnAn: "This chat is on an SSH machine, and runs on that machine's own BuildDog server.",
       },
       // src/server/core/desktop-data-folder.ts
       desktopDataFolder: {

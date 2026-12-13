@@ -51,47 +51,39 @@ function machines(
 
 test('a learned SSH machine that opens with this computer’s ssh is kept, and its route is answered', async () => {
   const m = machines()
-  const outcome = await openLearnedSshPlace({ place: PLACE, machines: m.fake, on: true })
+  const outcome = await openLearnedSshPlace({ place: PLACE, machines: m.fake })
   assert.deepEqual(outcome, { ok: true, route: { kind: 'ssh', machine: 'new' } })
   assert.deepEqual(m.added, ['dev@build-box'])
 })
 
 test('one that this computer already keeps is opened as it is, never added twice', async () => {
   const m = machines({ saved: [{ id: 'kept', destination: 'other-alias', environmentId: PLACE.id }] })
-  const outcome = await openLearnedSshPlace({ place: PLACE, machines: m.fake, on: true })
+  const outcome = await openLearnedSshPlace({ place: PLACE, machines: m.fake })
   assert.deepEqual(outcome, { ok: true, route: { kind: 'ssh', machine: 'kept' } })
   assert.deepEqual(m.added, [])
 })
 
 test('one that does not open, or answers as another server, is taken away again with the reason in words', async () => {
   const refused = machines({ connects: false })
-  const outcome = await openLearnedSshPlace({ place: PLACE, machines: refused.fake, on: true })
+  const outcome = await openLearnedSshPlace({ place: PLACE, machines: refused.fake })
   assert.equal(outcome.ok, false)
   assert.match(!outcome.ok ? outcome.reason : '', /Permission denied/u)
   assert.deepEqual(refused.forgotten, ['new'])
 
   const other = machines({ answersAs: 'env-other' })
-  const answered = await openLearnedSshPlace({ place: PLACE, machines: other.fake, on: true })
+  const answered = await openLearnedSshPlace({ place: PLACE, machines: other.fake })
   assert.equal(answered.ok, false)
   assert.deepEqual(other.forgotten, ['new'])
 
   // One that was kept before is left kept.
   const kept = machines({ saved: [{ id: 'kept', destination: 'dev@build-box', environmentId: null }], connects: false })
-  await openLearnedSshPlace({ place: PLACE, machines: kept.fake, on: true })
+  await openLearnedSshPlace({ place: PLACE, machines: kept.fake })
   assert.deepEqual(kept.forgotten, [])
 })
 
-test('while SSH machines are off nothing is tried, and a destination that ssh could misread is refused', async () => {
-  const off = machines()
-  const outcome = await openLearnedSshPlace({ place: PLACE, machines: off.fake, on: false })
-  assert.equal(outcome.ok, false)
-  assert.deepEqual(off.added, [])
-  assert.equal((await openLearnedSshPlace({ place: PLACE, machines: null, on: true })).ok, false)
-  const misread = await openLearnedSshPlace({
-    place: { ...PLACE, ssh: '-oProxyCommand=x' },
-    machines: off.fake,
-    on: true,
-  })
+test('a destination that ssh could misread is refused, and nothing is tried', async () => {
+  const fake = machines()
+  const misread = await openLearnedSshPlace({ place: { ...PLACE, ssh: '-oProxyCommand=x' }, machines: fake.fake })
   assert.equal(misread.ok, false)
-  assert.deepEqual(off.added, [])
+  assert.deepEqual(fake.added, [])
 })
