@@ -373,17 +373,15 @@ Tests: `src/server/agent-sync/agent-sync-service.test.ts`, `src/server/rpc/studi
 `packages/studio-protocol/test/agent-sync.test.ts`.
 
 **SSH machines**: `src/main/environments/ssh/` (`ssh-environments.ts`, `ssh-connect-script.ts`), Settings in
-`src/renderer/src/components/settings/SshMachinesSection.tsx`. They show only with the SSH machines preview on
-(`src/shared/ssh-preview.ts`, the switch in `src/renderer/src/components/settings/StudioServerSettings.tsx`). Doc:
-`docs/ssh-machines-checklist.md`.
+`src/renderer/src/components/settings/SshMachinesSection.tsx`. They are always on in the desktop app, and a browser
+tab has none (`containersEnabled` on `window.api`). Doc: `docs/ssh-machines-checklist.md`.
 
 **Containers** (a machine reached with `docker exec`, made for one chat): `src/main/environments/container/`.
-Containers are always on, Windows included; with the SSH machines preview off, only
-this computer's containers are listed and reached (`containersOn` in `src/shared/ssh-preview.ts`, and `sshMachines` in
-`src/main/environments/ssh/ssh-environments.ts`). On Windows, Docker is found in a WSL distribution
+Containers are always on, Windows included, and are kept with the SSH machines'
+records (`src/main/environments/ssh/ssh-environments.ts`). On Windows, Docker is found in a WSL distribution
 (`src/main/environments/container/windows-docker.ts`) and driven there (`wslHostRunner` in
 `src/main/environments/container/docker-host.ts`). Tests: `src/main/environments/container/container-records.test.ts`,
-`src/main/environments/container/windows-docker.test.ts` and `src/main/environments/ssh/ssh-preview.test.ts`.
+and `src/main/environments/container/windows-docker.test.ts`.
 Containers that a person made by hand before 2026-12-09 are still listed, with sign-ins, diagnostics and Delete
 only, in `src/renderer/src/components/settings/ContainerMachinesSection.tsx`; nothing makes one by hand any more. In
 New chat, "+" ▸ Container slides to where the chat runs
@@ -1051,8 +1049,7 @@ going after Continue; the look and behaviour steps' helpers are `setupThemes.ts`
 
 Setup's other-computers step (`src/renderer/src/components/setup/steps/machines.tsx`, its rules in
 `src/renderer/src/components/setup/steps/machinesModel.ts`) reuses Settings ▸ Remote's tailnet service, pairing dialog
-and machine names, and Settings ▸ Machines' SSH machines, whose connect installs the server. Its SSH parts show only
-when the SSH machines preview is on. A row says Connected only when this computer holds a pairing for that machine and
+and machine names, and Settings ▸ Machines' SSH machines, whose connect installs the server. A row says Connected only when this computer holds a pairing for that machine and
 the machine answers it. While a request from a row waits, the row shows the code to type over there, and a request that
 ends without pairing says why on the row, since setup is drawn over the toasts. Tests:
 `src/renderer/src/components/setup/steps/machinesModel.test.ts`.
