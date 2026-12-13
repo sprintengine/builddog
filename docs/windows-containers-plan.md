@@ -181,12 +181,13 @@ The work is a feature branch, with each piece as its own pull request into it:
 
 ## The owner's answers
 
-The owner's first idea was that BuildDog should use the person's own Docker
-on Windows in every case, and should not depend on WSL. The pushback was that
-an engine installed only inside a WSL distribution has to be reached there,
-and that direct `docker.exe` calls mean a second way to drive Docker, which
-has to be kept in step with the scripts. The owner settled on this plan, which
-covers both cases.
+The owner asked that BuildDog use the person's own Docker in every case: Docker
+Desktop on Windows without depending on WSL, and an engine inside WSL as
+well. The pushback was about cost. Direct `docker.exe` calls are a second way
+to drive Docker, and every host step has to be kept in step with its script.
+Running only through WSL, or through Git for Windows' `sh.exe`, would be
+cheaper, but the first fails the owner's rule and the second is brittle. The
+owner settled on this plan, which covers both cases.
 
 - When both a Docker on Windows and a Docker in WSL answer, use the one on
   Windows? Recommended: yes. **Owner: yes.**
