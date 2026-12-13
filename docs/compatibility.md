@@ -284,6 +284,14 @@ the chat's key and the path the agent showed. It is additive: a BuildDog built
 before it does not list the capability, and a client says to update it
 rather than open the view; a client built before it draws the call as a step.
 
+What a chat's editor shows (`editor.open` and `editor.open_diff`) is a record
+of the chat on its BuildDog, read with `editorState.read` and, for a diff,
+`editorState.diff` (capability `editor-state`, 2026-12-13; both are
+`conversation:read`). Its files are read and saved with `fileViews.read` and
+`fileViews.write`, as the files that a chat showed are. It is additive: a
+BuildDog built before it does not list the capability, and a client then shows
+nothing in its editor; a client built before it draws the call as a step.
+
 The surfaces that a chat's agent draws in its chat (`surface.show` and
 `surface.ask`) are records of the chat on its BuildDog, followed with
 `agentSurfaces.surface` and pressed with `agentSurfaces.act` (capability
