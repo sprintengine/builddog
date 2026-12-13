@@ -3,7 +3,9 @@ import type { IpcMain } from 'electron'
 import { parseContainerHost } from '../../shared/containers'
 import { SSH_ENV_CHANNELS } from '../../shared/ssh-environments'
 import type { ContainerMachines } from '../environments/container/container-machines'
+import { openLearnedSshPlace, type LearnedSshPlace } from '../environments/ssh/learned-ssh'
 import type { SshEnvironments } from '../environments/ssh/ssh-environments'
+import { isEnvironmentId } from '../../../packages/studio-protocol/src/environment'
 import { copy } from '../../shared/copy'
 
 // The renderer's way to the desktop's SSH machines (phase 8) and the
@@ -14,6 +16,15 @@ import { copy } from '../../shared/copy'
 function idOf(payload: unknown): string | null {
   const id = (payload as { id?: unknown } | null)?.id
   return typeof id === 'string' && /^[A-Za-z0-9_-]{1,64}$/u.test(id) ? id : null
+}
+
+/** The place as a window sent it: an environment id, a name and a destination, each checked. */
+function readLearnedSshPlace(payload: unknown): LearnedSshPlace | null {
+  const record = (payload ?? {}) as { id?: unknown; name?: unknown; ssh?: unknown }
+  if (!isEnvironmentId(record.id)) return null
+  if (typeof record.name !== 'string' || !record.name.trim() || record.name.length > 200) return null
+  if (typeof record.ssh !== 'string' || !record.ssh.trim() || record.ssh.length > 300) return null
+  return { id: record.id, name: record.name, ssh: record.ssh }
 }
 
 const unknown = { ok: false as const, message: copy.main.ipc.sshEnvironmentsIpc.thatSSHMachineIsNot }
@@ -79,6 +90,13 @@ export function registerSshEnvironmentsIpc(
   byId(SSH_ENV_CHANNELS.stopServer, (id) => machines.stopServer(id))
   byId(SSH_ENV_CHANNELS.upgradeServer, (id) => machines.upgradeServer(id))
   byId(SSH_ENV_CHANNELS.diagnostics, (id) => machines.diagnostics(id))
+  handle(SSH_ENV_CHANNELS.openLearned, async (payload) => {
+    const place = readLearnedSshPlace(payload)
+    if (!place) return { ok: false, reason: copy.main.ipc.sshEnvironmentsIpc.typeAHost }
+    // This channel is registered only while SSH machines are on.
+    const opened = await openLearnedSshPlace({ place, machines, on: true })
+    return opened.ok ? { ok: true } : opened
+  })
   byId(SSH_ENV_CHANNELS.signIn, (id, payload) =>
     typeof payload.providerId === 'string'
       ? machines.signIn(id, payload.providerId)

@@ -43,8 +43,12 @@ export type TailnetMachine = {
   /** Paired, and either reachable now or heard from within the live window. */
   live: boolean
   lastSeenAt: string | null
-  /** The device THIS machine granted it: what it may do here. Null when it has never paired in. */
-  inbound: { deviceId: string; scopes: TailnetScope[] } | null
+  /**
+   * The device THIS machine granted it: what it may do here. Null when it has
+   * never paired in. `introducedBy` names the machine that introduced it,
+   * when another of the owner's machines did rather than a person here.
+   */
+  inbound: { deviceId: string; scopes: TailnetScope[]; introducedBy?: string } | null
   /** The credential this machine holds for it: what we may do there. Null when we have never paired out. */
   outbound: { connectionId: string; scopes: TailnetScope[] } | null
 }
@@ -139,7 +143,9 @@ export function mergeMachines(input: MergeMachinesInput): TailnetMachine[] {
   // said. An unmatched key makes its own row: a device that has never connected
   // is still a pairing a person may want to revoke.
   for (const device of input.devices) {
-    const key = normalizeNodeName(device.lastPeerNode) ?? normalizeNodeName(device.origin.by) ?? `device:${device.id}`
+    // An introduced device's `by` is the machine that introduced it, not the device's own machine.
+    const grantedBy = device.origin.kind === 'introduced' ? null : device.origin.by
+    const key = normalizeNodeName(device.lastPeerNode) ?? normalizeNodeName(grantedBy) ?? `device:${device.id}`
     const draft = draftFor(key)
     // Two devices for one machine (paired twice) collapse to one row, keeping
     // the one seen most recently: the row can only offer one Revoke, and the
@@ -193,7 +199,10 @@ function orderBand(machine: TailnetMachine): number {
 
 function toMachine(draft: Draft, nowMs: number): TailnetMachine {
   const { peer, device, connection, fallbackSelf } = draft
-  const inbound = device ? { deviceId: device.id, scopes: [...device.scopes] } : null
+  const introducedBy = device?.origin.kind === 'introduced' ? device.origin.by : null
+  const inbound = device
+    ? { deviceId: device.id, scopes: [...device.scopes], ...(introducedBy ? { introducedBy } : {}) }
+    : null
   const outbound = connection ? { connectionId: connection.id, scopes: [...connection.scopes] } : null
   // Precedence, not recency: what a device told us about itself beats what the
   // mesh recorded, and both beat Tailscale's view of a node it merely knows.

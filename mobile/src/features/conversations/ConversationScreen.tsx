@@ -85,6 +85,8 @@ import { pickChatFile } from "./pickChatFile";
 import { attachmentsOnlyText, rememberSentFile, sentFileName, splitSentUploads } from "./chatFiles";
 import { useChatImages, useSentImages } from "./ConversationImage";
 import { useChatFileViews } from "./ShownStepCards";
+import { useChatEditorShown } from "./editorShown";
+import type { StudioEditorShown } from "../../../../packages/studio-protocol/src/public";
 import { SentPhotoSquares } from "./SentPhotoSquares";
 import { ChatPage, type ChatPageRow } from "./ChatPage";
 import { serverWords, usageMeta, usageSub, usageTone, usageWindow } from "./chatPanelLogic";
@@ -312,6 +314,7 @@ export function ConversationScreen({
   onOpenWorkflow,
   onOpenPlan,
   onOpenChanges,
+  onOpenEditorShown,
   onOpenPullRequest,
   onOpenCanvas: openCanvas,
   onOpenCanvases: openCanvases,
@@ -359,6 +362,8 @@ export function ConversationScreen({
   onOpenPullRequest?: (url: string) => void;
   /** The files a checkpointed turn changed, by the turn's sequence number. */
   onOpenChanges?: (turnSeq: number) => void;
+  /** What the chat's editor shows (`editor.open`), opened on the phone that sent the chat's latest message. */
+  onOpenEditorShown?: (shown: StudioEditorShown) => void;
   /** A picture of a board the agent drew on, as it named the board (an id or a bare name). */
   onOpenCanvas?: (board: string) => void;
   /** The boards on this chat's desktop, from this chat's project. */
@@ -425,6 +430,13 @@ export function ConversationScreen({
   const sentImages = useSentImages(chat.offers, chat.api, thread);
   // The files the chat's agent showed, where the desktop serves them here.
   const fileViews = useChatFileViews(chat.offers, chat.api, thread);
+  // What the chat's editor shows, opened here when this phone sent the latest message.
+  useChatEditorShown(
+    chat.api,
+    { deviceId, workspaceId: thread.workspaceId, agentId: thread.agentId },
+    chat.pills.entries,
+    onOpenEditorShown,
+  );
   // The pushed agent, plan and changes screens read this chat's state from here
   // rather than opening a second socket (see liveConversation.ts).
   usePublishConversation(

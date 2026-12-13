@@ -448,6 +448,15 @@ export const STUDIO_EXECUTION_HOSTS_CAPABILITY = 'execution-hosts' as const
 export const STUDIO_FILE_VIEWS_CAPABILITY = 'file-views' as const
 
 /**
+ * What a chat's editor shows (`file-views.ts`): `editorState.read`, the files
+ * or the diff that the chat's agent last opened with `editor.open` or
+ * `editor.open_diff`, and `fileViews.read` and `fileViews.write` for those
+ * files. Offered beside `file-views`. A Studio before it opens them on the
+ * desktop that runs it, by asking that desktop's windows.
+ */
+export const STUDIO_EDITOR_STATE_CAPABILITY = 'editor-state' as const
+
+/**
  * The programs this machine's agents started that are still running, and
  * stopping one (`processes.list`, `processes.stop`): an owner's. Offered by a
  * Studio that can read its machine's processes and their environment (macOS
@@ -629,6 +638,18 @@ export const STUDIO_AGENT_SYNC_CAPABILITY = 'agent-sync' as const
 export const STUDIO_LOCAL_SERVER_SHARE_CAPABILITY = 'local-server-share' as const
 
 /**
+ * The places that the owner's machines share (`places.list`, the
+ * `places.changed` push): every SSH machine, WSL distribution, container and
+ * paired machine that a machine knows, by its environment id, with how it is
+ * reached and the machine that added it, and the lists that it learned from
+ * the owner's other machines. Only the owner's own connection is answered
+ * with them; any other client is answered with an empty list. Offered by a
+ * desktop's BuildDog. A BuildDog before it does not list it, and a machine
+ * that does skips it when it asks its paired machines what they know.
+ */
+export const STUDIO_SHARED_PLACES_CAPABILITY = 'shared-places' as const
+
+/**
  * Every Studio capability this version of the package knows, in the order
  * they shipped. A Studio advertises the ones it serves; a client reads a name
  * it does not know as a feature it does not use.
@@ -717,6 +738,8 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_DOG_CAPABILITY,
   STUDIO_EXTENSION_UPLOAD_CAPABILITY,
   STUDIO_DOG_MARK_CAPABILITY,
+  STUDIO_SHARED_PLACES_CAPABILITY,
+  STUDIO_EDITOR_STATE_CAPABILITY,
 ] as const
 
 /**

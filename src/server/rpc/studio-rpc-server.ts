@@ -1,6 +1,7 @@
 import type { AgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import type { StudioDog } from '../core/studio-dog'
 import type { FileViews } from '../file-views/file-views'
+import type { EditorStates } from '../editor-state/editor-state'
 import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import type { StudioEditorSaveHooks } from './studio-file-system'
 import { randomUUID } from 'node:crypto'
@@ -74,9 +75,11 @@ import {
   STUDIO_CHAT_LIFECYCLE_CAPABILITY,
   STUDIO_CHAT_MOVE_CAPABILITY,
   STUDIO_FILE_VIEWS_CAPABILITY,
+  STUDIO_EDITOR_STATE_CAPABILITY,
   STUDIO_DOG_CAPABILITY,
   STUDIO_AGENT_SURFACES_CAPABILITY,
   STUDIO_AGENT_SYNC_CAPABILITY,
+  STUDIO_SHARED_PLACES_CAPABILITY,
   STUDIO_CANVAS_BOARDS_CAPABILITY,
   STUDIO_PROTOCOL_MIN_SUPPORTED,
   STUDIO_PROTOCOL_VERSION,
@@ -123,6 +126,7 @@ import type { StudioCanvasDomain } from '../canvas/canvas-domain'
 import type { StudioChatStores } from '../chat-stores/chat-stores-domain'
 import type { StudioAgentSkills } from '../core/studio-agent-skills'
 import type { AgentSyncService } from '../agent-sync/agent-sync-service'
+import type { SharedPlacesService } from '../places/shared-places-service'
 import type {
   StudioAuditEntry,
   StudioAuthenticator,
@@ -255,10 +259,14 @@ export type StudioRpcServerOptions = {
   agentSurfaces?: Pick<AgentSurfaces, 'open' | 'act' | 'chatOfViewer'>
   /** The files chats' agents showed. Advertised as `file-views` only when given. */
   fileViews?: Pick<FileViews, 'read' | 'write'>
+  /** What each chat's editor shows (`editor-state`). */
+  editorStates?: Pick<EditorStates, 'read'>
   /** Dog's chat. Advertised as `dog` only when given. */
   dog?: Pick<StudioDog, 'ensure'>
   /** Sync of the agents' instructions with the paired machines. Advertised as `agent-sync` only when given. */
   agentSync?: AgentSyncService
+  /** The shared list of places. Advertised as `shared-places` only when given. */
+  sharedPlaces?: SharedPlacesService
   /** The machine's boards, for another device. Advertised as `canvas-boards` only when given. */
   canvas?: StudioCanvasDomain
   /** How this Studio is updated (`update.*`); by hand when not given. */
@@ -400,9 +408,12 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         (capability !== STUDIO_CHAT_REST_SEEN_CAPABILITY ||
           (options.chatLifecycle !== undefined && options.backend.followed?.settle !== undefined)) &&
         (capability !== STUDIO_FILE_VIEWS_CAPABILITY || options.fileViews !== undefined) &&
+        (capability !== STUDIO_EDITOR_STATE_CAPABILITY ||
+          (options.fileViews !== undefined && options.editorStates !== undefined)) &&
         (capability !== STUDIO_DOG_CAPABILITY || options.dog !== undefined) &&
         (capability !== STUDIO_AGENT_SURFACES_CAPABILITY || options.agentSurfaces !== undefined) &&
         (capability !== STUDIO_AGENT_SYNC_CAPABILITY || options.agentSync !== undefined) &&
+        (capability !== STUDIO_SHARED_PLACES_CAPABILITY || options.sharedPlaces !== undefined) &&
         (capability !== STUDIO_CANVAS_BOARDS_CAPABILITY || options.canvas !== undefined) &&
         (capability !== STUDIO_EXTENSIONS_CAPABILITY || options.extensions !== undefined) &&
         (capability !== STUDIO_ACCESS_CAPABILITY || options.access !== undefined) &&
@@ -472,9 +483,11 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
     ...(options.schedules ? { schedules: options.schedules } : {}),
     ...(options.chatLifecycle ? { chatLifecycle: options.chatLifecycle } : {}),
     ...(options.fileViews ? { fileViews: options.fileViews } : {}),
+    ...(options.editorStates ? { editorStates: options.editorStates } : {}),
     ...(options.dog ? { dog: options.dog } : {}),
     ...(options.agentSurfaces ? { agentSurfaces: options.agentSurfaces } : {}),
     ...(options.agentSync ? { agentSync: options.agentSync } : {}),
+    ...(options.sharedPlaces ? { sharedPlaces: options.sharedPlaces } : {}),
     ...(options.canvas ? { canvas: options.canvas } : {}),
     ...(options.updates ? { updates: options.updates } : {}),
     ...(options.modules ? { modules: options.modules } : {}),
@@ -518,6 +531,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         ...(options.chatStores ? { chatStores: options.chatStores } : {}),
         ...(options.agentSkills ? { agentSkills: options.agentSkills } : {}),
         ...(options.agentSync ? { agentSync: options.agentSync } : {}),
+        ...(options.sharedPlaces ? { sharedPlaces: options.sharedPlaces } : {}),
         ...(options.schedules ? { schedules: options.schedules } : {}),
         ...(options.canvas ? { canvas: options.canvas } : {}),
         ...(options.extensions ? { extensions: options.extensions } : {}),
@@ -577,6 +591,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         ...(options.chatStores ? { chatStores: options.chatStores } : {}),
         ...(options.agentSkills ? { agentSkills: options.agentSkills } : {}),
         ...(options.agentSync ? { agentSync: options.agentSync } : {}),
+        ...(options.sharedPlaces ? { sharedPlaces: options.sharedPlaces } : {}),
         ...(options.schedules ? { schedules: options.schedules } : {}),
         ...(options.canvas ? { canvas: options.canvas } : {}),
         ...(options.extensions ? { extensions: options.extensions } : {}),

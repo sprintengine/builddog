@@ -647,10 +647,13 @@ trust its earlier answer.
 
 ## Paired devices and the phone
 
-Paired devices still do not reach SSH machines or containers made by hand
-through the desktop (owner ruling). A chat's own container is the one
-exception, because the chat is one of the desktop's chats that happens to run
-somewhere else. It works in four parts.
+Paired devices do not reach SSH machines or containers made by hand through
+the desktop yet. Since 2026-12-12 the owner's own devices learn of them from
+the desktop's shared list of places (`places.list`), which reverses the
+earlier ruling that a paired machine does not share its places (R65). A chat's
+own container is left out of that list, because the chat is one of the
+desktop's chats that happens to run somewhere else, and it is reached as
+follows. It works in four parts.
 
 **The desktop lists the container's chat among its own chats.** The desktop's
 server follows each chat container that it made, on the owner connection that
@@ -665,9 +668,15 @@ names another machine's chat; AGENTS.md notes the exception.
 **The desktop vouches for its devices.** When a device opens such a chat, it
 asks the desktop's tailnet listener for a ticket that names the container by
 the environment id of its server (`ws-ticket` with `environmentId`). The
-desktop looks the id up among the chat containers that it made, and refuses
-any other id, so an SSH machine or a container made by hand stays out of
-reach. It starts a stopped container, checks that the server there still has
+desktop looks the id up among the containers that it made, and refuses any
+other id, so an SSH machine or a WSL distribution stays out of reach. A
+container made by hand is carried too, but only for the owner's own device
+(`machine:operate` on the desktop), which learns it from the shared list of
+places (`docs/compatibility.md`), and a stopped one is not started from afar
+(owner ruling 2026-12-13, which widens the ruling of 2026-12-10 below). A
+container made by hand holds no chat of the desktop's, so a device that is
+less than the owner's own there has nothing in it that it may do on the
+desktop. It starts a stopped chat container, checks that the server there still has
 that id, and asks it for a device ticket on its owner connection
 (`environment.deviceTicket`, the shell's alone, behind `device-tickets`).
 Whatever a device may do on the desktop it is paired with, it may do in the
@@ -689,8 +698,9 @@ device paired as less sees what any client sees, there as on the desktop.
 front door to its window listener's `/device` path
 (`server/desktop/container-relay.ts`). The desktop writes the request line and
 the headers there; the device names nothing but the id. Main opens that front
-door only for a chat container. The socket counts against the device's 32
-sockets, keeps the container from resting while it is open, and closes when
+door only for a container that the desktop made, never for an SSH machine.
+The socket counts against the device's 32 sockets, keeps a chat container
+from resting while it is open, and closes when
 the device is removed or its grant changes (becoming the owner's own or no
 longer being it included), or when the desktop's owner
 connection to the container ends.

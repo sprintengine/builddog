@@ -59,6 +59,13 @@ import { tailnetDeviceGrant } from '../../main/automation/tailnet/tailnet-studio
 import { editorSaveDecision } from '../extensions/hooks/extension-hooks'
 import { invokerOfGrant } from '../extensions/hooks/hook-invokers'
 import { createAgentSyncService } from '../agent-sync/agent-sync-service'
+import { createIntroductions } from '../places/introductions'
+import { createIntroductionDriver } from '../places/introduction-driver'
+import { createRemovedPlaces, type RemovedPlaces } from '../places/removed-places'
+import { createSharedPlacesService, type OwnSharedPlace } from '../places/shared-places-service'
+import { readStudioEnvironmentId } from '../environment/environment-id'
+import { isEnvironmentId, type EnvironmentId } from '../../../packages/studio-protocol/src/environment'
+import type { SharedPlaces } from '../../../packages/studio-protocol/src/places'
 
 // The Studio RPC over a core: the owner socket in `<dataDir>/run` that local
 // applications follow, drive and start chats through. It serves the same
@@ -100,6 +107,16 @@ export function createStudioRpc(
     terminalAgents?: StudioTerminalAgents
     /** A chat's own container, where the shell around this Studio makes them (a desktop with containers on). */
     chatContainers?: StudioConversationBackendDeps['chatContainers']
+    /**
+     * This machine's own places, as the shell that holds the registry of
+     * places says them (a desktop's main process). Without it, the shared
+     * list holds only what this machine learned from its paired machines.
+     */
+    ownPlaces?: (listener: (places: OwnSharedPlace[]) => void) => () => void
+    /** Told the shared list whole, once its cache is read and on every change: for the shell that reaches its places. */
+    learnedPlaces?: (shared: SharedPlaces) => void
+    /** Told each place that the owner forgot, once: for the shell, which drops its own saved route to it. */
+    forgottenPlace?: (placeId: EnvironmentId) => void
   } = {},
 ): StudioRpcService {
   // The dev servers this machine publishes on the tailnet: Settings and the
@@ -133,8 +150,111 @@ export function createStudioRpc(
     core.onAgentLaunch(() => agentSync.beforeAgentLaunch())
     agentSync.start()
   }
+  // The places that the owner's machines share (shared-places-service.ts): a
+  // desktop's, since only a desktop pairs with other machines and holds a
+  // registry of places. A WSL distribution's or an SSH machine's BuildDog is
+  // one of those places, and leaves it out.
+  const placesKept =
+    options.hostKind === 'wsl' || options.hostKind === 'ssh'
+      ? undefined
+      : createSharedPlacesService({
+          dataDir: () => core.platform.paths.dataDir(),
+          environmentId: () => readStudioEnvironmentId(core.platform.paths.dataDir()),
+          peers: () => {
+            const mesh = gateway.mesh()
+            return {
+              list: () =>
+                mesh.listConnections().map((connection) => ({
+                  id: connection.id,
+                  machineName: connection.machineName,
+                  scopes: connection.scopes,
+                })),
+              ask: (connectionId, work) => mesh.askStudio(connectionId, work),
+              onReached: (listener) => mesh.onMachineReached(listener),
+            }
+          },
+          // Introductions (introductions.ts): this machine introduces the
+          // devices that it lets in to the machines that it is paired with,
+          // and admits the devices that those machines introduce.
+          introductions: createIntroductions({
+            devices: () => ({
+              introductionOf: (deviceId) => gateway.tailnetIntroductionOf(deviceId),
+              admit: (input) => gateway.admitIntroducedTailnetDevice(input),
+            }),
+            mesh: () => gateway.mesh(),
+          }),
+          // What a record does here. A revoke revokes the devices bound to the
+          // node that were paired before it, and nothing else. A forget drops
+          // this machine's pairing with the place, made before it, and the
+          // shell's own saved route to it.
+          act: (record) => {
+            if (record.kind === 'revoke') {
+              gateway.revokeTailnetNode(record.id, record.at)
+              return
+            }
+            if (!isEnvironmentId(record.id)) return
+            const mesh = gateway.mesh()
+            for (const connection of mesh.listConnections())
+              if (connection.environmentId === record.id && Date.parse(connection.pairedAt) < record.at)
+                mesh.forget(connection.id)
+            options.forgottenPlace?.(record.id)
+          },
+          log: (message) =>
+            void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Shared places', message }),
+        })
+  // The background half: asks to be introduced to each machine on the tailnet
+  // that the list names and that this one has no pairing with, except a
+  // machine that the person removed here.
+  const removedPlaces = placesKept
+    ? createRemovedPlaces({
+        dataDir: () => core.platform.paths.dataDir(),
+        log: (message) =>
+          void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Introductions', message }),
+      })
+    : undefined
+  const introductionDriver = placesKept
+    ? createIntroductionDriver({
+        environmentId: () => readStudioEnvironmentId(core.platform.paths.dataDir()),
+        places: placesKept,
+        mesh: () => gateway.mesh(),
+        ...(removedPlaces ? { removed: () => removedPlaces.list() } : {}),
+        log: (message) =>
+          void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Introductions', message }),
+      })
+    : undefined
+  // Stopped with the list, so nothing is asked after the server stops.
+  const sharedPlaces =
+    placesKept && introductionDriver
+      ? {
+          ...placesKept,
+          stop: () => {
+            introductionDriver.stop()
+            placesKept.stop()
+          },
+        }
+      : undefined
+  if (sharedPlaces) {
+    options.ownPlaces?.((places) => void sharedPlaces.setOwn(places))
+    const learnedPlaces = options.learnedPlaces
+    if (learnedPlaces) {
+      sharedPlaces.onChanged(learnedPlaces)
+      void sharedPlaces.whenLoaded().then(() => learnedPlaces(sharedPlaces.list()))
+    }
+    sharedPlaces.start()
+    introductionDriver?.start()
+  }
+  // A machine that this device is paired with again, by hand, is no longer a removed one.
+  if (removedPlaces)
+    gateway.onMeshChanged(() => {
+      const held = gateway
+        .mesh()
+        .listConnections()
+        .flatMap((connection) => connection.environmentId ?? [])
+      void removedPlaces.release(held)
+    })
   const service = createStudioRpcService({
     ...(agentSync ? { agentSync } : {}),
+    ...(sharedPlaces ? { sharedPlaces } : {}),
     ...(options.hostKind ? { hostKind: options.hostKind } : {}),
     ...(options.browserTabs ? { browserTabs: options.browserTabs } : {}),
     ...(options.containerChats ? { containerChats: options.containerChats } : {}),
@@ -190,7 +310,20 @@ export function createStudioRpc(
     // Who reaches this machine over the tailnet, and the machines it drives
     // (`tailnet`): the gateway's listener and mesh, the same service the
     // agents' local-socket `tailnet.*` tools call.
-    tailnet: createStudioTailnetDomain(gateway, shares),
+    tailnet: createStudioTailnetDomain(
+      gateway,
+      shares,
+      (deviceId) => {
+        // A revoke made here is written into the shared list by the tailnet node
+        // that the device is bound to, which every machine can match to its own
+        // pairing for the device, and told to every machine that is on.
+        const found = gateway.tailnetIntroductionOf(deviceId)
+        const node = found?.node?.stableNodeId
+        if (!node || !sharedPlaces) return
+        void sharedPlaces.record('revoke', node, { spread: true, name: found.device.name })
+      },
+      removedPlaces,
+    ),
     backend: () =>
       createStudioConversationBackend({
         // Listed as `conversation-lifecycle` promises, which this socket
@@ -321,6 +454,8 @@ export function createStudioRpc(
     // said in the chats this sidebar lists, most recently spoken in first.
     // The files a chat's agent showed the person, saved from the chat.
     fileViews: core.fileViews,
+    // What each chat's editor shows (`editor.open`), drawn by each client that has the chat open.
+    editorStates: core.editorStates,
     // Dog's chat, which every window of the owner's opens.
     dog: core.dog,
     // The surfaces that chats' agents drew, followed and pressed from every client.
@@ -377,7 +512,30 @@ export function createStudioRpc(
 }
 
 /** The tailnet family's domain over the gateway's listener and mesh, and this machine's shared dev servers. */
-export function createStudioTailnetDomain(gateway: StudioGateway, shares: TailnetShareService): StudioTailnetDomain {
+export function createStudioTailnetDomain(
+  gateway: StudioGateway,
+  shares: TailnetShareService,
+  /** Told before a device is revoked here, while it is still listed. */
+  beforeRevoke?: (deviceId: string) => void,
+  /** Where a machine that the person removes here is remembered, so that no introduction brings it back. */
+  removedPlaces?: Pick<RemovedPlaces, 'remember'>,
+): StudioTailnetDomain {
+  // The person removes a machine here (these two methods are theirs alone, and
+  // the driver and a forget record call the mesh directly). Its id is read
+  // before the connection goes and remembered after, so a change that the
+  // forget announces does not release it at once.
+  const removing = <R>(connectionId: unknown, forget: () => R): R => {
+    const environmentId =
+      typeof connectionId === 'string'
+        ? gateway
+            .mesh()
+            .listConnections()
+            .find((connection) => connection.id === connectionId)?.environmentId
+        : undefined
+    const result = forget()
+    if (environmentId) void removedPlaces?.remember(environmentId)
+    return result
+  }
   return {
     status: () => gateway.getTailnetStatus(),
     liveState: () => gateway.getTailnetLiveState(),
@@ -389,9 +547,16 @@ export function createStudioTailnetDomain(gateway: StudioGateway, shares: Tailne
     // may approve an MCP client's sign-in, and that the service audits.
     approvePairRequest: (input) => gateway.approveTailnetPairRequest({ ...input, via: 'window' }),
     denyPairRequest: (id, via) => gateway.denyTailnetPairRequest(id, via),
-    revokeDevice: (id) => gateway.revokeTailnetDevice(id),
+    revokeDevice: (id) => {
+      beforeRevoke?.(id)
+      return gateway.revokeTailnetDevice(id)
+    },
     updateDeviceScopes: (id, scopes) => gateway.updateTailnetDeviceScopes(id, scopes),
-    forgetMachine: (input) => gateway.forgetTailnetMachine(input),
+    // Forgetting a machine revokes the device that it holds here, as Revoke does.
+    forgetMachine: (input) => {
+      if (typeof input.deviceId === 'string') beforeRevoke?.(input.deviceId)
+      return removing(input.connectionId, () => gateway.forgetTailnetMachine(input))
+    },
     resetMcpRegistrations: () => gateway.resetTailnetMcpRegistrations(),
     peers: () => gateway.listTailnetPeers(),
     shares: () => shares.readStatus(),
@@ -404,7 +569,7 @@ export function createStudioTailnetDomain(gateway: StudioGateway, shares: Tailne
       pair: (pairingUrl) => gateway.mesh().pair({ pairingUrl }),
       requestPairing: (input) => gateway.mesh().requestPairing(input),
       cancelPairing: (requestId) => gateway.mesh().cancelPairing(requestId),
-      forget: (connectionId) => gateway.mesh().forget(connectionId),
+      forget: (connectionId) => removing(connectionId, () => gateway.mesh().forget(connectionId)),
       onChanged: (listener) => gateway.onMeshChanged(listener),
     },
   }

@@ -412,3 +412,44 @@ test("a desktop's state reads in the words every machine list uses, with its one
   // A pairing stored before it had a status is taken as answering.
   assert.equal(at({}).kind, "ready");
 });
+
+test("a pairing that the phone was introduced to is kept beside the others, and the desktop in front stays in front", async () => {
+  const adapter = makeAdapter();
+  const store = createSessionListStore(adapter);
+  await store.upsertSession(makeSession());
+  const introduced = makeSession({
+    deviceId: "device_2",
+    desktopName: "linux-server",
+    baseUrl: "http://linux-server.tail1234.ts.net:8471",
+    environmentId: "env-linux",
+    introducedBy: "env-desk",
+  });
+  const list = await store.addSession(introduced);
+  assert.equal(list.activeDeviceId, "device_1");
+  // It survives a relaunch with the mark that says who introduced it.
+  const reloaded = await createSessionListStore(adapter).getSessionList();
+  assert.deepEqual(reloaded.sessions, [makeSession(), introduced]);
+});
+
+test("a desktop that the person removed is remembered until the phone pairs with it again by hand", async () => {
+  const adapter = makeAdapter();
+  const store = createSessionListStore(adapter);
+  const environmentId = "6f1c2a9e-4b7d-4e2f-9a1b-0c3d5e7f9a1b";
+  const desktop = makeSession({ environmentId });
+  await store.upsertSession(desktop);
+
+  // Removed for the owner's forget: nothing is remembered.
+  let list = await store.removeSession("device_1");
+  assert.equal(list.removedPlaceIds, undefined);
+
+  await store.upsertSession(desktop);
+  list = await store.removeSession("device_1", { remember: true });
+  assert.deepEqual(list.removedPlaceIds, [environmentId]);
+  assert.deepEqual((await createSessionListStore(adapter).getSessionList()).removedPlaceIds, [environmentId]);
+
+  // Paired by hand: the pairing has no environment id until the desktop says it, and then it leaves the list.
+  list = await store.upsertSession(makeSession({ deviceId: "device_2" }));
+  assert.deepEqual(list.removedPlaceIds, [environmentId]);
+  list = await store.updateSession(makeSession({ deviceId: "device_2", environmentId }));
+  assert.equal(list.removedPlaceIds, undefined);
+});

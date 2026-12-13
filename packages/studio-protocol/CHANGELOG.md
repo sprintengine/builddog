@@ -2,6 +2,75 @@
 
 ## Unreleased
 
+### Added (what a chat's editor shows)
+
+- Capability `editor-state`, with `editorState.read` (`{ key }` →
+  `{ shown: StudioEditorShown | null }`, scope `conversation:read`). It answers
+  the files or the diff that the chat's agent last opened with `editor.open` or
+  `editor.open_diff`, with an `id` that is new for each opening. `front` is
+  true only for the client that sent the chat's latest message.
+- `editorState.diff` (`{ key, path? }` → `{ diff, patch? }`, scope
+  `conversation:read`): the diff that the chat's editor shows, read from git
+  on the chat's machine at the moment it is asked, in the shape that
+  `conversation.turnDiff` answers.
+- `StudioEditorDiff.elsewhere` is true when the diff is in a repository other
+  than the agent's own checkout, such as another worktree or a submodule.
+- `fileViews.read` and `fileViews.write` also answer for a file that the chat's
+  editor shows, with the same conditional save.
+
+### Added (the places that the owner's machines share)
+
+- Capability `shared-places`, with `places.list` (`{}` → `SharedPlaces`) and
+  the push `places.changed`, which carries the same answer whole. A machine
+  answers with its own list of places (`SharedPlaceList`: the machine that
+  added them, the time it last changed the list, and each place's
+  environment id, kind, name, the time it was added, and how it is reached)
+  and with the lists that it learned from the owner's other machines. Two
+  copies of one machine's list are merged by keeping the newer one whole.
+- A place is reached by a tailnet listener (`tailnet`), an SSH destination
+  as the person's SSH configuration names it (`ssh`), or the machine that
+  runs it (`via`, for a WSL distribution or a container). An entry holds no
+  key, token or login.
+- Records (`SharedPlaceRecord`) of a revoked device and a forgotten place
+  travel in the same answer. Every record is kept, and for one id the
+  newest wins.
+- `places.list` and `places.changed` are an owner's: a client that is not
+  the owner's own (a paired device without `machine:operate`) is refused
+  them.
+- `readSharedPlaces` reads an answer from another machine, leaving out what
+  does not read. It refuses an SSH destination that starts with `-` or holds
+  a space.
+- `places.introduce` (`{ commandId, placeId }` → `PlaceIntroduction`) and
+  `places.admit` (`{ commandId, deviceName, node }` → `PlaceAdmission`)
+  introduce one of the owner's devices to a machine that another of the
+  owner's machines is paired with. Both are an owner's, and the server holds
+  them to a paired device that holds `machine:operate` and was paired
+  directly. The device that is admitted holds `machine:operate` alone and is
+  bound to the node of the device that was introduced.
+  `readPlaceAdmission` and `readPlaceIntroduction` refuse an answer that
+  would grant anything else.
+- `TailnetDeviceOrigin` gains the kind `introduced` and the field
+  `introducer`, and `MeshConnection.pairedVia` gains `introduction`.
+- `places.record` (`{ commandId, kind, id, at? }` → `SharedPlaces`) writes a
+  revoke or a forget and acts on it on that machine. A revoke names the
+  tailnet node that the device is bound to. `places.revokes` (`{}` →
+  `{ revokes: SharedPlaceRevoke[] }`) says which paired machines hold each
+  revoke that was written on that machine. Both are an owner's.
+
+### Changed (a client that drops is not waited for)
+
+- A client that drops leaves at once: its offers go, and every call that it
+  was running is answered `client_disconnected`. Nothing is sent again as a
+  redelivery, so a BuildDog of this version never sets `redelivery` on a
+  call. A client may still read it from an older BuildDog.
+- `STUDIO_TOOL_LIMITS.reconnectGraceMs` is removed, because there is no grace
+  any more. `StudioToolsetProvider.connected` stays, and is always true.
+- `tools.focus` is still answered, and BuildDog no longer reads it. A tool
+  that needs a real machine goes to the client that sent the chat its latest
+  message when that is a desktop client of the owner's, and otherwise to the
+  desktop client on the server's own machine. Any other toolset goes to the
+  client that offered it most recently.
+
 ### Changed (an extension's frames are drawn in every desktop window and browser tab)
 
 - `extension.frame` is answered for every connection that holds

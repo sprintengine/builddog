@@ -279,6 +279,27 @@ export const SERVER_EVENTS = {
    */
   chatContainers: 'chat-containers.list',
   /**
+   * Shell → server: this desktop's own places (`OwnSharedPlace[]`), whole,
+   * on every change and to a server that has just started: the SSH machines,
+   * WSL distributions, containers and paired machines that its registry of
+   * places knows by their environment id. The server shares them with the
+   * owner's other devices (`places.list`).
+   */
+  ownPlaces: 'places.own',
+  /**
+   * Server → shell: the containers made by hand that the shared list names
+   * on the owner's other machines (`LearnedContainer[]`), whole, on every
+   * change and once the server has read its cache. The shell reaches each
+   * through the paired machine that runs it, as a `relay:` route.
+   */
+  learnedContainers: 'places.learned-containers',
+  /**
+   * Server → shell: the environment id of a place that the owner forgot, once,
+   * when the record is written here or first heard. The shell forgets the SSH
+   * machine that it keeps for that place.
+   */
+  forgottenPlace: 'places.forgotten',
+  /**
    * Server → shell: `{ machine }`, a paired device has the chat of this chat
    * container open, through a socket that this desktop carries: it counts as
    * used, as a window that has the chat open does, so it is not stopped under

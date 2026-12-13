@@ -2276,6 +2276,12 @@ export const en = {
         },
       },
       ssh: {
+        // src/main/environments/ssh/learned-ssh.ts: why a learned SSH machine did not open.
+        learnedSsh: {
+          answersAsAnother: (label: string) =>
+            `${label} answered as a different BuildDog than the one your other machine shares, so it was not kept.`,
+          notConnected: (label: string, reason: string) => `${label} did not open with this computer’s SSH: ${reason}`,
+        },
         // src/main/environments/ssh/relay-client.ts
         relayClient: {
           relayEndedBeforeReady: (output: string) => `The relay ended before it was ready. ${output}`,
@@ -3841,9 +3847,8 @@ export const en = {
         aLinkToAFile: 'A link to a file outside the workspace is not shown.',
         notAmongTheChangedFiles: 'Not among the changed files in this view.',
         focusIsNotAmongThe: '`focus` is not among the files shown; the view opened on the first one.',
-        thePersonWasTypingSo: 'The person was typing, so it opened behind their current tab. Tell them it is there.',
-        noWindowIsShowingThis:
-          'No window is showing this workspace right now. It will open when the person switches to it; say so in your reply and do not retry.',
+        itShowsInTheChatsEditor:
+          "It shows in this chat's editor on every device that has the chat open, now or when the person opens it. Say so in your reply and do not retry.",
         thisConnectionIsBoundTo: 'This connection is bound to its own workspace; drop `workspaceId`.',
         thisConnectionIsNotBound: 'This connection is not bound to a workspace; pass `workspaceId`.',
         workspaceIsNotKnownTo: (workspaceId: unknown) => `Workspace "${workspaceId}" is not known to the running app.`,
@@ -9397,6 +9402,10 @@ export const en = {
         working: 'Working',
         finished: 'Finished',
       },
+      // mobile/src/features/conversations/ConversationEditorFilesScreen.tsx
+      conversationEditorFilesScreen: {
+        files: 'Files',
+      },
       // mobile/src/features/conversations/ConversationChangesScreen.tsx
       conversationChangesScreen: {
         changedFiles: 'Changed files',
@@ -10612,6 +10621,10 @@ export const en = {
         noDesktopsArePairedWith: 'No desktops are paired with this phone.',
         pairAnotherDesktop: 'Pair another desktop',
         pairADesktop: 'Pair a desktop',
+        forgetPlace: (name: string) => `Forget ${name}?`,
+        itLeavesEveryDevice: 'It leaves the list on every one of your devices, until it is added again.',
+        forget: 'Forget',
+        cancel: 'Cancel',
       },
       // mobile/src/features/settings/SettingsScreen.tsx
       settingsScreen: {
@@ -10725,10 +10738,44 @@ export const en = {
       },
     },
   },
+  // The places that the owner's machines share, as each client shows them.
+  places: {
+    // src/renderer/src/components/settings/LearnedPlaces.tsx
+    learnedPlaces: {
+      forget: 'Forget',
+      addedBy: (machine: string) => `Added by ${machine}.`,
+      someone: 'Another of your machines',
+      introducing: (machine: string) => `${machine} added it. This device is being introduced to it.`,
+      needsSetUp: (machine: string) => `${machine} added it. It opens with this computer’s own SSH.`,
+      pair: (machine: string) =>
+        `${machine} added it. To open it, pair this device with it, or with the machine that added it.`,
+      through: (machine: string) =>
+        `${machine} added it. It opens through that machine, which this device is not paired with.`,
+      elsewhere: (machine: string) => `${machine} added it. Only the machine that runs it can open it.`,
+      ssh: (machine: string | null) =>
+        machine
+          ? `${machine} added it, and this device cannot open an SSH machine.`
+          : 'This device cannot open an SSH machine.',
+      browser: (machine: string | null) =>
+        machine
+          ? `${machine} added it. This browser opens only the machine that it is on.`
+          : 'This browser opens only the machine that it is on.',
+      opening: 'Opening it with this computer’s SSH…',
+      whatToSetUp: <T>(command: T) =>
+        [
+          'To open it from this computer, make ',
+          command,
+          ' work in a terminal here. Add the machine to your SSH configuration, with a key that it accepts, and then open it again.',
+        ] as const,
+      tryAgain: 'Try again',
+      close: 'Close',
+    },
+  },
   remote: {
     // src/renderer/src/components/remote/MachineRow.tsx
     machineRow: {
       live: 'Live',
+      introducedBy: (machine: string) => `Introduced by ${machine}`,
       thisDevice: 'This device',
       revoke: 'Revoke',
       pair: 'Pair',
@@ -11752,6 +11799,14 @@ export const en = {
       creatingAPairingCode: 'Creating a pairing code.',
       cancellingThePairingCode: 'Cancelling the pairing code.',
       revoking: (name: unknown) => `Revoking ${name}.`,
+      revokedCutOff: (name: unknown) =>
+        `${name} is revoked. Removing it from the tailnet is the only way to cut it off at once.`,
+      revokedOn: (name: unknown, held: readonly string[], waiting: readonly string[]) => {
+        const and = (names: readonly string[]) =>
+          names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+        const done = held.length > 0 ? `${name} is revoked here and on ${and(held)}.` : `${name} is revoked here.`
+        return `${done} ${and(waiting)} will follow when ${waiting.length === 1 ? 'it is' : 'they are'} on.`
+      },
       wideningWhatMayDo: (name: unknown) => `Widening what ${name} may do.`,
       turningOnHTTPS: 'Turning on HTTPS.',
       turningOffHTTPS: 'Turning off HTTPS.',
@@ -14369,6 +14424,20 @@ export const en = {
         `The file is a link into ${folder}, which is not there yet. Create that folder, or clone what belongs there, and sync again.`,
       notServed: (method: string) => `This BuildDog does not serve ${method}.`,
     },
+    // src/server/rpc/studio-shared-places.ts: a BuildDog that keeps no shared list of places.
+    sharedPlaces: {
+      notServed: 'This BuildDog does not share a list of places.',
+      // src/server/places/introductions.ts: why a machine would not introduce a device to another.
+      devicesOnly: 'Only one of the owner’s own paired devices can be introduced to another machine.',
+      introducedCannotIntroduce:
+        'This device was introduced here by another machine, so it cannot be introduced on. Pair it here directly first.',
+      noNode: 'This machine does not know which tailnet node this device is, so it cannot introduce it.',
+      notPairedThere: 'This machine is not paired with that place as the owner, so it cannot introduce you there.',
+      answersAsAnother: 'That machine now answers as a different BuildDog, so nothing was asked of it.',
+      tooOld: 'That machine runs a BuildDog that is too old to take an introduction.',
+      notAdmitted: 'That machine did not answer with a device that this machine could pass on.',
+      listenerDown: 'This machine’s tailnet listener is off, so it cannot let an introduced device in.',
+    },
     // src/main/quit-confirmation.ts: what a quit stops, and what carries on after it.
     quitConfirmation: {
       agentsStop: (agents: number, inTerminals: boolean) => {
@@ -15206,11 +15275,6 @@ export const en = {
         theBuildDogServerInIs: (machine: unknown) =>
           `The BuildDog server in ${machine} is older than this app. Restart it in Settings › Machines.`,
       },
-      // src/server/wsl/wsl-tool-relay.ts
-      wslToolRelay: {
-        giveTheAbsoluteLinuxPath: (path: unknown, distro: unknown) =>
-          `"${path}": give the absolute Linux path; the home directory in WSL: ${distro} is not known on Windows.`,
-      },
     },
     rpc: {
       // src/server/rpc/studio-access.ts
@@ -15252,6 +15316,7 @@ export const en = {
       },
       // src/server/rpc/studio-file-views.ts
       studioFileViews: {
+        theChatSEditorShowsNo: 'The chat’s editor shows no diff with that file.',
         thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
       },
       // src/server/rpc/studio-files.ts
@@ -15455,16 +15520,11 @@ export const en = {
         thisConnectionDoesNotOffer: (toolset: unknown) => `This connection does not offer "${toolset}".`,
         noAppGivesAgentsTools: (toolset: unknown) => `No app gives agents "${toolset}" tools.`,
         buildDogCouldNotRecordThat: 'BuildDog could not record that.',
-        openBuildDogOnADesktopToUse: (toolset: string, title: string) =>
-          `Open BuildDog on a desktop and connect it to this machine to use ${toolset === 'browser' ? 'the browser' : toolset === 'canvas' ? 'the canvas' : title}.`,
-        isNowIn: (toolset: string, title: string, clientName: string) =>
-          toolset === 'browser'
-            ? `The browser is now in ${clientName}. Tab ids from before no longer apply.`
-            : `${toolset === 'canvas' ? 'The canvas' : title.replace(/^./, (first) => first.toUpperCase())} is now in ${clientName}. What it handed out before may no longer apply.`,
+        noDesktopIsConnected: (toolset: string, title: string) =>
+          `No BuildDog desktop is connected to this machine, and ${toolset === 'browser' ? 'the browser' : toolset === 'canvas' ? 'the canvas' : title} needs one.`,
         disconnectedWhileRunning: (clientName: unknown, wireName: unknown) =>
           `${clientName} disconnected while running ${wireName}.`,
         itMayOrMayNot: (why: unknown) => `${why} It may or may not have finished; check before retrying.`,
-        cameBackWithout: (clientName: unknown, wireName: unknown) => `${clientName} came back without ${wireName}.`,
         buildDogServesToolsItself: (name: unknown) => `BuildDog serves "${name}" tools itself.`,
         buildDogServesAToolAgents: (clash: unknown) => `BuildDog serves a tool agents may see as "${clash}" itself.`,
         isReservedForBuildDogsOwn: (name: unknown) => `"${name}" is reserved for BuildDog's own tools.`,
@@ -15474,7 +15534,6 @@ export const en = {
           `Apps may give agents at most ${appToolsPerServer} tools in all.`,
         anotherAppAlreadyGivesAgents: (name: unknown) => `Another app already gives agents "${name}" tools.`,
         buildDogCouldNotRecordThat2: 'BuildDog could not record that toolset.',
-        noLongerOffers: (clientName: unknown, wireName: unknown) => `${clientName} no longer offers ${wireName}.`,
         noLongerOffers2: (title: unknown, wireName: unknown) => `${title} no longer offers ${wireName}.`,
         isNotRunningStartIt: (title: unknown, wireName: unknown) =>
           `${title} is not running. Start it to use ${wireName}.`,
@@ -16002,6 +16061,7 @@ export const en = {
           "The BuildDog server in that chat's container is too old to let other devices in. Update it on this computer.",
         couldNotStart: (reason: string) => `The chat's container could not be started: ${reason}`,
         didNotMintInTime: 'it did not let the device in within thirty seconds',
+        handMadeStopped: 'That container is stopped. Start it on the computer that runs it.',
       },
       // src/server/desktop/shell-environment-clients.ts
       shellEnvironmentClients: {
@@ -16902,6 +16962,12 @@ export const en = {
     },
   },
   utils: {
+    // src/renderer/src/utils/serverDocuments.ts
+    serverDocuments: {
+      theFileChangedOnThe:
+        'The file changed on the machine that holds it since it was read, so it was not saved. Reload it to see the change.',
+      theFileCouldNotBeSaved: 'The file could not be saved on the machine that holds it.',
+    },
     // src/renderer/src/utils/altClickLinks.ts
     altClickLinks: {
       couldNotOpenTheLink: 'Could not open the link',
@@ -19125,6 +19191,7 @@ export const en = {
         itsFeatureMayBeOff:
           "This pane isn't available. Its extension may be disabled, or the tab needs to be reopened.",
         shownInASeparateWindow: 'Shown in a separate window',
+        theDiffIsInAnother: 'This diff is in another repository, and it cannot be shown on this device yet.',
         showWindow: 'Show window',
         bringBack: 'Bring back',
         loadingPane: 'Loading pane',

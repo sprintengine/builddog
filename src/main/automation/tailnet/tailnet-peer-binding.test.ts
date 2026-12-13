@@ -501,6 +501,43 @@ test('a reverse grant is bound to the machine being asked', async () => {
   }
 })
 
+test('an introduced device holds machine:operate alone, is bound to its node, and replaces the one before it', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tailnet-binding-introduced-'))
+  writeTailnetSettings(dir, { enabled: true, port: await freePort(), notifications: true })
+  const remote = createTailnetRemoteService({
+    resolveUserDataDir: () => dir,
+    database: testDatabaseAt(dir),
+    serverName: 'sprintengine-studio',
+    serverVersion: '9.9.9',
+    resolveTools: () => [],
+    isMutation: () => false,
+    resolveBindAddress: () => '127.0.0.1',
+    createPeerResolver: () => createTailnetPeerResolver({ runWhois: async () => BUILD_BOX }),
+  })
+  try {
+    assert.equal((await remote.initialize()).running, true)
+    const introducer = remote.grantReverseDevice({ machineName: 'desk', scopes: ['machine:operate'], peer: BUILD_BOX })!
+    const admit = (node: TailnetPeerIdentity) =>
+      remote.admitIntroduced({ introducerId: introducer.device.id, deviceName: 'laptop', node })!
+    const first = admit(MAC_MINI)
+    const second = admit(MAC_MINI)
+    const elsewhere = admit(BUILD_BOX)
+    assert.deepEqual(second.device.scopes, ['machine:operate'])
+    assert.deepEqual(second.device.origin, { kind: 'introduced', by: 'desk', introducer: introducer.device.id })
+    // The second introduction of the same node replaced the first; another node is its own device.
+    const ids = remote.getStatus().devices.map((device) => device.id)
+    assert.equal(ids.includes(first.device.id), false)
+    assert.equal(ids.includes(second.device.id), true)
+    assert.equal(ids.includes(elsewhere.device.id), true)
+    assert.equal(remote.introductionOf(second.device.id)?.node?.stableNodeId, MAC_MINI.stableNodeId)
+    // An unknown introducer admits nobody.
+    assert.equal(remote.admitIntroduced({ introducerId: 'tnd_unknown', deviceName: 'x', node: MAC_MINI }), null)
+  } finally {
+    await remote.shutdown()
+    await removeTestFolder(dir)
+  }
+})
+
 function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const probe = createNetServer()

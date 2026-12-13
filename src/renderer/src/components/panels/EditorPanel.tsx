@@ -56,6 +56,7 @@ import {
 } from '../ui'
 import { EditorDiskNotice, overwriteOnDiskConfirmation, type EditorDiskNoticeState } from './editor/EditorDiskNotice'
 import { filesApi } from '../../studio/files'
+import { editorFilesApi, isServerDocument } from '../../utils/serverDocuments'
 import {
   TEXT_EDITOR_VIEW,
   chooseEditorView,
@@ -291,7 +292,7 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
 
     const restoreOpenFile = async () => {
       try {
-        const content = await filesApi.readfile(filePath)
+        const content = await editorFilesApi(workspaceId).readfile(filePath)
         if (cancelled) return
         openFile(workspaceId, filePath, name, content)
       } catch (error) {
@@ -409,7 +410,7 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
       // the watch has not said so yet, or cannot (an SSH machine's folder) —
       // is not written over without asking.
       const unseen = unseenDiskContent(
-        await readFileOnDisk(filesApi, file.path),
+        await readFileOnDisk(editorFilesApi(workspaceId), file.path),
         getEditorDiskBaseline(workspaceId, file.path),
         getEditorBuffer(workspaceId, file.path, file.content ?? ''),
       )
@@ -431,13 +432,16 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
         const roots = ws ? [ws.folderPath, workspaceWorkingRoot(ws)].filter((root): root is string => !!root) : []
         // A save the person made: the Studio that holds the file runs its
         // extensions' save hooks, which may change what is written or refuse it.
-        written = await filesApi.writefile(file.path, content, {
+        written = await editorFilesApi(workspaceId).writefile(file.path, content, {
           roots,
           save: { workspaceId, ...(file.language ? { languageId: file.language } : {}) },
         })
       } catch (error) {
         if (previousBaseline !== undefined) setEditorDiskBaseline(workspaceId, file.path, previousBaseline)
-        if ((error as { code?: unknown } | null)?.code === 'refused_by_extension') {
+        // Refused by an extension's save hook, or, for a file read from the
+        // chat's server, because it changed there since it was read.
+        const code = (error as { code?: unknown } | null)?.code
+        if (code === 'refused_by_extension' || code === 'conflict') {
           setDiskNotice({ path: file.path, kind: 'refused', message: (error as Error).message })
           return
         }
@@ -476,7 +480,7 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
 
     const loadRestoredContent = async () => {
       try {
-        const content = await filesApi.readfile(activeFilePath)
+        const content = await editorFilesApi(workspaceId).readfile(activeFilePath)
         if (cancelled || hasEditorBuffer(workspaceId, activeFilePath)) return
         setEditorBuffer(workspaceId, activeFilePath, content)
         setEditorDiskBaseline(workspaceId, activeFilePath, content)
@@ -551,13 +555,21 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
   // not mounted to hear it. A folder that cannot be watched (an SSH machine's)
   // leaves the tab as it was before there was a watch.
   // An extension's editor keeps its own document in step with disk.
-  const watchesDisk = Boolean(activeFilePath && activeFile && !isImage && activeFileContentReady && !extensionEditor)
+  // A file read from the chat's server is not watched here: this disk does not hold it.
+  const watchesDisk = Boolean(
+    activeFilePath &&
+    activeFile &&
+    !isImage &&
+    activeFileContentReady &&
+    !extensionEditor &&
+    !isServerDocument(workspaceId, activeFilePath),
+  )
   useEffect(() => {
     if (!watchesDisk || !activeFilePath) return
     const path = activeFilePath
     let disposed = false
     const check = oneAtATime(async () => {
-      const read = await readFileOnDisk(filesApi, path)
+      const read = await readFileOnDisk(editorFilesApi(workspaceId), path)
       if (!disposed) applyDiskReadRef.current(path, read)
     })
     const stop = watchFileOnDisk(path, check)
@@ -566,10 +578,10 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
       disposed = true
       stop()
     }
-  }, [activeFilePath, watchesDisk])
+  }, [activeFilePath, watchesDisk, workspaceId])
 
   const reloadFromDisk = async (path: string): Promise<void> => {
-    const read = await readFileOnDisk(filesApi, path)
+    const read = await readFileOnDisk(editorFilesApi(workspaceId), path)
     if (read.kind === 'content') takeDiskContent(path, read.content)
     else if (read.kind === 'missing') setDiskNotice({ path, kind: 'deleted' })
   }

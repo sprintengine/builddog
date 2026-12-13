@@ -66,6 +66,25 @@ export function isFileView(tool: Pick<TranscriptToolEntry, 'name' | 'serverName'
 }
 
 /**
+ * Studio's `editor.open` or `editor.open_diff`, under any runtime's spelling
+ * of it, as `isFileView` reads one: a call that changed what the chat's editor
+ * shows, which each client reads from the chat's server and draws.
+ */
+export function isEditorShow(tool: Pick<TranscriptToolEntry, 'name' | 'serverName'>): boolean {
+  const studio = tool.serverName === STUDIO_SERVER_ID || tool.name.includes(STUDIO_SERVER_ID)
+  return studio && /(?:^|[_./])editor[._]open(?:_diff)?$/u.test(tool.name)
+}
+
+/** The id of the chat's latest finished call that changed what its editor shows; null for none. */
+export function latestEditorShowId(entries: readonly TranscriptEntry[]): string | null {
+  for (let index = entries.length - 1; index >= 0; index--) {
+    const entry = entries[index]!
+    if (entry.kind === 'tool' && entry.status === 'done' && isEditorShow(entry)) return entry.id
+  }
+  return null
+}
+
+/**
  * Studio's `surface.show` or `surface.ask`, under any runtime's spelling of
  * it, as `isPluginOffer` reads one: a surface that the agent drew in its chat
  * for the person. Null for any other call, and for `surface.update`,

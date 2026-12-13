@@ -18,6 +18,8 @@ import { createAgentStateService } from './agent-state-service'
 import { primeDefaultWslDistro } from './hosts/wsl-distro'
 import { createDesktopSsh, type DesktopSsh } from './environments/ssh/desktop-ssh'
 import { createDesktopEnvironments } from './environments/desktop-environments'
+import { ownSharedPlaces } from './environments/own-places'
+import { readLearnedContainers, type LearnedContainer } from '../shared/shared-places'
 import { createEnvironmentRemovals, type EnvironmentRemovals } from './environments/environment-removals'
 import { environmentRouteOfMeshConnection } from '../shared/environment-keys'
 import { registerEnvironmentsIpc } from './ipc/environments-ipc'
@@ -98,9 +100,8 @@ import { createHostRecordingEncoder } from './browser/recording-encoder'
 import { createWorkspaceRecordingOutputs } from './browser/recording-output'
 import { createBrowserTools } from './automation/browser-tools'
 import { createCanvasTools } from './automation/canvas-tools'
-import { createEditorTools } from './automation/editor-tools'
+import { createEditorStateTool } from './automation/editor-tools'
 import { createEditorRevealBroker } from './editor-reveal/editor-reveal-broker'
-import { createEditorToolBackends } from './editor-reveal/editor-tool-backends'
 import { EDITOR_REVEAL_PENDING_CHANNEL } from '../shared/editor-reveal'
 import { createExtensionOpenBroker } from './extension-open-broker'
 import { createTourTools } from './automation/tour-tools'
@@ -1114,18 +1115,16 @@ export function createAppServices(
       isCanvasEnabled,
     })
   const canvasTools = canvasToolsOver(canvasService)
-  // The editor and tour tools act on what a window shows: the shell offers
-  // them as its `editor` and `tour` toolsets (phase 6, 6.3).
-  const editorTools = createEditorTools(
-    createEditorToolBackends({
-      findWorkspace: (workspaceId) =>
-        workspaceSyncService.getSnapshot().state.workspaces.find((workspace) => workspace.id === workspaceId) ?? null,
-      listTerminalSessions: () => shellTerminals.list(),
-      broker: editorRevealBroker,
-      userDataDir: () => app.getPath('userData'),
-      isAppFocused: () => anyWindowFocused(),
-    }),
-  )
+  // The editor's state and the tour tools act on what a window shows: the
+  // shell offers them as its `editor` and `tour` toolsets (phase 6, 6.3).
+  // `editor.open` and `editor.open_diff` are the server's own (editor-state.ts).
+  const editorTools = createEditorStateTool({
+    findWorkspace: (workspaceId) =>
+      workspaceSyncService.getSnapshot().state.workspaces.find((workspace) => workspace.id === workspaceId) ?? null,
+    queryState: (workspaceId) => editorRevealBroker.queryState(workspaceId),
+    hasPendingReveal: (workspaceId) => editorRevealBroker.hasPending(workspaceId),
+    isAppFocused: () => anyWindowFocused(),
+  })
   // `visual.preview` draws in a hidden window of this app, so the shell serves it.
   // The shell's connection to its Studio, once `desktopShell` below exists.
   let shellClient: () => StudioClient | null = () => null
@@ -1146,6 +1145,24 @@ export function createAppServices(
   // each stands: this machine, its WSL distributions, its SSH machines and its
   // paired desktops (environments/environment-registry.ts). Every window draws
   // its machines from it.
+  // The containers made by hand on the owner's other desktops, as the server
+  // last said them from the shared list of places: each becomes a route
+  // through the desktop that made it.
+  let learned: LearnedContainer[] = []
+  const learnedListeners = new Set<() => void>()
+  server.rpc.on(SERVER_EVENTS.learnedContainers, (payload) => {
+    const next = readLearnedContainers(payload)
+    if (JSON.stringify(next) === JSON.stringify(learned)) return
+    learned = next
+    for (const listener of [...learnedListeners]) listener()
+  })
+  const learnedContainers = {
+    list: () => [...learned],
+    onChanged: (listener: () => void) => {
+      learnedListeners.add(listener)
+      return () => void learnedListeners.delete(listener)
+    },
+  }
   const environments = createDesktopEnvironments({
     userDataDir: app.getPath('userData'),
     platform: process.platform,
@@ -1168,6 +1185,7 @@ export function createAppServices(
       onChanged: (listener) => server.mirror.meshReachability.onChanged(listener),
       check: (connectionId) => server.rpc.call(SERVER_METHODS.meshCheckReachability, { connectionId }),
     },
+    learnedContainers,
     log: (message) => {
       void writeDiagnosticLog({ level: 'info', title: 'Environments', message, source: 'workspace' })
     },
@@ -1201,6 +1219,36 @@ export function createAppServices(
   })
   // Every environment, for the server's `machine.list`: the same list a window reads.
   server.rpc.handle(SHELL_METHODS.environmentList, () => environments.list())
+  // This desktop's own places, for the shared list that its server answers the
+  // owner's devices with (own-places.ts): sent whole when they change, and to
+  // a server that has just started.
+  let toldOwnPlaces = ''
+  const tellOwnPlaces = (always: boolean): void => {
+    const listed = environments.list()
+    const localEnvironmentId = listed.find((entry) => entry.routes[0]?.kind === 'local')?.environmentId
+    if (!localEnvironmentId) return
+    const places = ownSharedPlaces({
+      localEnvironmentId,
+      environments: listed,
+      ssh: ssh?.environments.list() ?? [],
+      mesh: server.mirror.meshConnections.list(),
+    })
+    const text = JSON.stringify(places)
+    if (!always && text === toldOwnPlaces) return
+    toldOwnPlaces = text
+    server.rpc.emit(SERVER_EVENTS.ownPlaces, places)
+  }
+  environments.onChanged(() => tellOwnPlaces(false))
+  ssh?.environments.onChanged(() => tellOwnPlaces(false))
+  server.mirror.meshConnections.onChanged(() => tellOwnPlaces(false))
+  // A place that the owner forgot on any device: the SSH machine kept here for
+  // it is forgotten too, so it stays gone until it is added again. A machine
+  // that still holds containers is kept, as a forget from Settings keeps it.
+  server.rpc.on(SERVER_EVENTS.forgottenPlace, (payload) => {
+    const saved = ssh?.environments.list().find((machine) => machine.environmentId === payload && !machine.container)
+    if (saved) void ssh?.environments.forget(saved.id)
+  })
+  server.onServing(() => tellOwnPlaces(true))
   registerEnvironmentsIpc(ipcMain, {
     environments,
     broadcast: (channel) => broadcastToAllWindows(channel, null),
