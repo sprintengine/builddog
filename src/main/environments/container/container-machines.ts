@@ -46,6 +46,7 @@ import {
   unpushedScript,
 } from './container-scripts'
 import { runOnHost, type HostResult, type HostRunner } from './docker-host'
+import { windowsDockerProbe, windowsDockerStatus, type WindowsDockerProbe } from './windows-docker'
 
 // Containers in main (docs/design/container-chats.md): Docker on a host in
 // words, setting a place up, making a container for a chat (the image pulled
@@ -59,7 +60,8 @@ import { runOnHost, type HostResult, type HostRunner } from './docker-host'
 export type ContainerMachinesStore = {
   get(id: string): SavedSshEnvironment | null
   list(): SavedSshEnvironment[]
-  hostRunner(host: ContainerHost): HostRunner
+  /** How a script runs on a host; on Windows, `wslDistro` names the distribution whose Docker is used. */
+  hostRunner(host: ContainerHost, wslDistro?: string | null): HostRunner
   readyToAsk(): Promise<void>
   addContainer(entry: SavedSshEnvironment & { container: SavedContainer }): void
   updateContainer(id: string, patch: Partial<SavedContainer>): void
@@ -127,6 +129,10 @@ export type ContainerMachinesDeps = {
   log?(message: string): void
   now?(): number
   timing?: Partial<typeof TIMING>
+  /** This computer's system; on Windows its Docker is found as windows-docker.ts says. */
+  platform?: NodeJS.Platform
+  /** How Docker is found on Windows; a suite stands its own in. */
+  windowsDocker?: WindowsDockerProbe
 }
 
 const TIMING = {
@@ -163,6 +169,12 @@ export class ContainerMachines {
   private readonly log: (message: string) => void
   private toldNoServer = false
   /**
+   * On Windows, the WSL distribution whose Docker answered when this computer
+   * was last asked: what its place's own steps (its caches, its GitHub
+   * sign-in) run in. A container's steps run in its own distribution.
+   */
+  private localWslDistro: string | null = null
+  /**
    * Images being pulled or built, by place, Docker context and tag: the step
    * under way, the containers waiting for it, and its end.
    */
@@ -176,10 +188,15 @@ export class ContainerMachines {
     this.log = deps.log ?? (() => undefined)
   }
 
+  private windows(host: ContainerHost): boolean {
+    return host.kind === 'local' && (this.deps.platform ?? process.platform) === 'win32'
+  }
+
   /**
    * Run a script on a host. On an SSH machine ssh may need to ask (a
    * passphrase), so the dialogs listen first, unless the run is `quiet`, when
-   * nothing may ask the person anything.
+   * nothing may ask the person anything. On Windows it runs in `wslDistro`, a
+   * container's own, else in the one whose Docker answered last.
    */
   private run(
     host: ContainerHost,
@@ -187,12 +204,22 @@ export class ContainerMachines {
     timeoutMs: number,
     {
       quiet,
+      wslDistro,
       ...options
-    }: { input?: Buffer; holdUntil?: string; quiet?: boolean; onLine?: (line: string) => void } = {},
+    }: {
+      input?: Buffer
+      holdUntil?: string
+      quiet?: boolean
+      onLine?: (line: string) => void
+      wslDistro?: string | null
+    } = {},
   ) {
     const ask = host.kind === 'ssh' && quiet !== true
+    const distro = this.windows(host) ? (wslDistro ?? this.localWslDistro) : null
+    if (this.windows(host) && !distro)
+      return Promise.reject(new Error(copy.main.environments.container.windowsDocker.noDistribution))
     return (ask ? this.deps.machines.readyToAsk() : Promise.resolve()).then(() =>
-      runOnHost(this.deps.machines.hostRunner(host), script, { timeoutMs, interactive: ask, ...options }),
+      runOnHost(this.deps.machines.hostRunner(host, distro), script, { timeoutMs, interactive: ask, ...options }),
     )
   }
 
@@ -239,6 +266,17 @@ export class ContainerMachines {
     const plan = planned.ok
       ? { image: { tag: planned.image.tag, agents: planned.image.agents, refused: planned.image.refused } }
       : { imageProblem: planned.message }
+    if (this.windows(host)) {
+      const status = await windowsDockerStatus(this.deps.windowsDocker ?? this.windowsProbe(), {
+        image: planned.ok ? planned.image.tag : 'sprintengine-studio-agent:none',
+        context,
+        where,
+        timeoutMs: this.timing.statusMs,
+        log: this.log,
+      })
+      this.localWslDistro = status.wslDistro ?? null
+      return { ...status, ...(planned.ok ? {} : { imageReady: false }), ...plan }
+    }
     try {
       const result = await this.run(
         host,
@@ -255,9 +293,21 @@ export class ContainerMachines {
     }
   }
 
+  /** This PC's own way to find its Docker, with scripts in a distribution run by the WSL runner. */
+  private windowsProbe(): WindowsDockerProbe {
+    return windowsDockerProbe((distro, script, timeoutMs) =>
+      runOnHost(this.deps.machines.hostRunner({ kind: 'local' }, distro), script, { timeoutMs }),
+    )
+  }
+
   /** Ready the host's logins volume in a container; why not, in words, when it could not be. */
-  private async prepareLogins(host: ContainerHost, name: string, context: string | null): Promise<string | null> {
-    const prepared = await this.run(host, prepareLoginsScript(name, context), this.timing.runMs)
+  private async prepareLogins(
+    host: ContainerHost,
+    name: string,
+    context: string | null,
+    wslDistro: string | null,
+  ): Promise<string | null> {
+    const prepared = await this.run(host, prepareLoginsScript(name, context), this.timing.runMs, { wslDistro })
     if (prepared.code === 0) return null
     const why =
       lastLine(prepared) ||
@@ -282,7 +332,7 @@ export class ContainerMachines {
     if (docker.imageReady) return null
     // Containers made together at a place share one pull or build of their
     // image, rather than each running its own, and each says what it is doing.
-    const key = JSON.stringify([host, docker.context ?? null, image.tag])
+    const key = JSON.stringify([host, docker.context ?? null, docker.wslDistro ?? null, image.tag])
     const known = this.builds.get(key)
     if (known) {
       known.listeners.add(step)
@@ -294,7 +344,7 @@ export class ContainerMachines {
       shared.words = words
       for (const listener of shared.listeners) listener(words)
     }
-    shared.done = this.obtainImage(host, image, docker.context ?? null, say).finally(() => {
+    shared.done = this.obtainImage(host, image, docker.context ?? null, docker.wslDistro ?? null, say).finally(() => {
       if (this.builds.get(key) === shared) this.builds.delete(key)
     })
     this.builds.set(key, shared)
@@ -306,6 +356,7 @@ export class ContainerMachines {
     host: ContainerHost,
     image: ContainerImage,
     context: string | null,
+    wslDistro: string | null,
     say: (words: string) => void,
   ): Promise<string | null> {
     const where = this.deps.hostLabel(host)
@@ -313,10 +364,10 @@ export class ContainerMachines {
     // Only an image with the server is ever published.
     if (published && image.server) {
       say(copy.main.environments.container.containerMachines.downloadingBuildDogsContainerImageTo(where))
-      if (await this.pullImage(host, image, published, context)) return null
+      if (await this.pullImage(host, image, published, context, wslDistro)) return null
     }
     say(copy.main.environments.container.containerMachines.buildingBuildDogsContainerImageOn(where))
-    return this.buildImage(host, image, context)
+    return this.buildImage(host, image, context, wslDistro)
   }
 
   /**
@@ -331,6 +382,7 @@ export class ContainerMachines {
     image: ContainerImage,
     repository: string,
     context: string | null,
+    wslDistro: string | null,
   ): Promise<boolean> {
     const where = this.deps.hostLabel(host)
     const published = publishedImageName(image, repository)
@@ -339,6 +391,7 @@ export class ContainerMachines {
         host,
         pullImageScript({ published, image: image.tag, recipe: recipeDigest(image), context }),
         this.timing.pullMs,
+        { wslDistro },
       )
       const said = /^@@pull (ok|mismatch|failed)$/mu.exec(result.stdout)?.[1]
       if (said === 'ok') {
@@ -361,19 +414,28 @@ export class ContainerMachines {
   }
 
   /** Build the image on a host; why not, in words, when it was not built. */
-  private async buildImage(host: ContainerHost, image: ContainerImage, context: string | null): Promise<string | null> {
+  private async buildImage(
+    host: ContainerHost,
+    image: ContainerImage,
+    context: string | null,
+    wslDistro: string | null,
+  ): Promise<string | null> {
     const where = this.deps.hostLabel(host)
     let built: HostResult
     if (image.server) {
       // The server's layers are copied from a context sent with the build:
       // the SSH install's archive, with the Node for the host's architecture.
-      const archive = await this.serverContext(host, image, image.server, context)
+      const archive = await this.serverContext(host, image, image.server, context, wslDistro)
       if (typeof archive === 'string') return archive
       built = await this.run(host, buildImageFromContextScript(image.tag, context), this.timing.buildMs, {
         input: archive,
         holdUntil: BUILD_READY_MARKER,
+        wslDistro,
       })
-    } else built = await this.run(host, buildImageScript(image.tag, image.dockerfile, context), this.timing.buildMs)
+    } else
+      built = await this.run(host, buildImageScript(image.tag, image.dockerfile, context), this.timing.buildMs, {
+        wslDistro,
+      })
     return built.code === 0
       ? null
       : copy.main.environments.container.containerMachines.buildDogsContainerImageDidNot(where, lastLine(built))
@@ -390,9 +452,10 @@ export class ContainerMachines {
     image: ContainerImage,
     server: ImageServer,
     context: string | null,
+    wslDistro: string | null,
   ): Promise<Buffer | string> {
     const where = this.deps.hostLabel(host)
-    const asked = await this.run(host, dockerArchScript(context), this.timing.statusMs)
+    const asked = await this.run(host, dockerArchScript(context), this.timing.statusMs, { wslDistro })
     const arch = /^@@arch (\S*)$/mu.exec(asked.stdout)?.[1] ?? ''
     const target: RemoteNodeTarget | null = arch === 'amd64' ? 'linux-x64' : arch === 'arm64' ? 'linux-arm64' : null
     if (!target) return copy.main.environments.container.containerMachines.noServerForArch(where, arch)
@@ -556,6 +619,7 @@ export class ContainerMachines {
     const id = randomBytes(8).toString('hex')
     const name = `sprintengine-${id}`
     const context = docker.context ?? null
+    const wslDistro = docker.wslDistro ?? null
     const step = (words: string) => {
       this.deps.machines.setPreparing(id, words)
       options.onStep?.(words)
@@ -569,6 +633,7 @@ export class ContainerMachines {
         host: request.host,
         name,
         context,
+        ...(wslDistro ? { wslDistro } : {}),
         image: image.tag,
         agents: [],
         agentCache: true,
@@ -600,7 +665,7 @@ export class ContainerMachines {
         // Installed before the container starts, from the image just made, so its chat finds it there.
         // It is a step only when the cache lacks it: one installed already is found at once.
         const agent = needed.agent
-        const uninstalled = await this.installAgentAt(request.host, agent, image.tag, context, () =>
+        const uninstalled = await this.installAgentAt(request.host, agent, image.tag, context, wslDistro, () =>
           step(copy.main.environments.container.containerAgents.installing(agent.name, where)),
         )
         if (uninstalled) {
@@ -623,6 +688,7 @@ export class ContainerMachines {
           agentsVolume: this.deps.agentsVolume,
         }),
         this.timing.runMs,
+        { wslDistro },
       )
       if (started.code === null) {
         // Docker did not answer in time, and its own command may still be
@@ -642,7 +708,7 @@ export class ContainerMachines {
         }
       }
       // The host's logins volume ready for every CLI: its folders, its first files, the home's links.
-      const unprepared = await this.prepareLogins(request.host, name, context)
+      const unprepared = await this.prepareLogins(request.host, name, context, wslDistro)
       if (unprepared) {
         await this.deps.machines.forget(id)
         recorded = false
@@ -688,6 +754,7 @@ export class ContainerMachines {
     agent: AgentRecipe,
     image: string,
     context: string | null,
+    wslDistro: string | null,
     // Told when the cache lacks it, as its install starts (or waits on another's).
     onInstalling?: () => void,
   ): Promise<string | null> {
@@ -703,6 +770,7 @@ export class ContainerMachines {
       }),
       this.timing.agentMs,
       {
+        wslDistro,
         onLine: (line) => {
           if (line === '@@agent installing') onInstalling?.()
         },
@@ -738,7 +806,13 @@ export class ContainerMachines {
         ok: false,
         message: copy.main.environments.container.containerAgents.isNotInThisContainersImage(needed.agent.name),
       }
-    const failed = await this.installAgentAt(container.host, needed.agent, container.image, container.context ?? null)
+    const failed = await this.installAgentAt(
+      container.host,
+      needed.agent,
+      container.image,
+      container.context ?? null,
+      container.wslDistro ?? null,
+    )
     if (failed) return { ok: false, message: failed }
     const agents = container.agents ?? []
     if (!agents.includes(needed.agent.cli))
@@ -785,6 +859,7 @@ export class ContainerMachines {
           : null,
       }),
       this.timing.cloneMs,
+      { wslDistro: container.wslDistro ?? null },
     )
     const where = this.deps.hostLabel(container.host)
     const cacheFailed = /^@@cache failed ?(.*)$/mu.exec(result.stdout)
@@ -822,6 +897,7 @@ export class ContainerMachines {
         container.host,
         unpushedScript(container.name, container.context ?? null),
         this.timing.unpushedMs,
+        { wslDistro: container.wslDistro ?? null },
       )
       const work = parseUnpushed(result.stdout)
       if (!work)

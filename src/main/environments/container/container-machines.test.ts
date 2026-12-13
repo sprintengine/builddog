@@ -189,3 +189,51 @@ test('containers made together at a place share one build of their image', async
   await Promise.all([build({ kind: 'ssh', machine: 'build-box' }), build({ kind: 'local' })])
   expect(host.scripts).toHaveLength(3)
 })
+
+test('on Windows, a container is made with the Docker in the distribution that answered, and remembers it', async () => {
+  const ran: Array<string | null | undefined> = []
+  const saved: Array<{ container: { wslDistro?: string | null } }> = []
+  const store = {
+    get: () => null,
+    list: () => [],
+    hostRunner: (_host: unknown, distro?: string | null) => () => {
+      ran.push(distro)
+      return spawn('/bin/sh', ['-c', 'exit 0'])
+    },
+    readyToAsk: () => Promise.resolve(),
+    addContainer: (entry: { container: { wslDistro?: string | null } }) => saved.push(entry),
+    updateContainer: () => undefined,
+    setPreparing: () => undefined,
+    connect: () => Promise.resolve({ ok: true as const }),
+    connection: () => null,
+    disconnect: () => undefined,
+    forget: () => Promise.resolve({ ok: true as const }),
+  } as unknown as ContainerMachinesStore
+  const containers = new ContainerMachines({
+    machines: store,
+    image: () => Promise.resolve({ tag: 'sprintengine-studio-agent:test', dockerfile: '', agents: [], refused: [] }),
+    hostLabel: () => 'this PC',
+    platform: 'win32',
+    windowsDocker: {
+      dockerExe: async () => null,
+      runDockerExe: () => Promise.reject(new Error('there is no docker.exe')),
+      distros: async () => ['Ubuntu'],
+      runInDistro: async () => ({
+        code: 0,
+        stdout: '@@docker ready 29.1.3\n@@context default\n@@image present\n',
+        stderr: '',
+      }),
+    },
+  })
+  // Before this PC is asked, its own steps have no Docker to run in.
+  expect(await containers.repoCache({ kind: 'local' })).toBeNull()
+  expect(ran).toEqual([])
+
+  const made = await containers.create({ host: { kind: 'local' }, label: 'sandbox', clone: null })
+  expect(made).toMatchObject({ ok: true })
+  expect(saved[0]?.container.wslDistro).toBe('Ubuntu')
+  // Starting it and readying its logins both ran in that distribution.
+  expect(ran).toEqual(['Ubuntu', 'Ubuntu'])
+  await containers.repoCache({ kind: 'local' })
+  expect(ran).toEqual(['Ubuntu', 'Ubuntu', 'Ubuntu'])
+})

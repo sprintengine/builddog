@@ -198,7 +198,7 @@ export type ContainerExtensionsDeps = {
       container?: { host: ContainerHost; name: string; context?: string | null; carriedExtensions?: string[] }
     } | null
     updateContainer(id: string, patch: { carriedExtensions: string[] }): void
-    hostRunner(host: ContainerHost): HostRunner
+    hostRunner(host: ContainerHost, wslDistro?: string | null): HostRunner
     ownerClient(id: string, capability: typeof STUDIO_EXTENSION_HOST_CAPABILITY): Promise<Owner>
   }
   log?(message: string): void
@@ -342,7 +342,7 @@ export class ContainerExtensions {
    * Docker's channel, which a newer server never does.
    */
   private async stageThroughDocker(
-    container: { host: ContainerHost; name: string; context?: string | null },
+    container: { host: ContainerHost; name: string; context?: string | null; wslDistro?: string | null },
     extensions: readonly CarriedExtension[],
     client: StudioClient,
     settle: (extension: CarriedExtension, answer: InstallAnswer) => Promise<void>,
@@ -360,7 +360,7 @@ export class ContainerExtensions {
         )
     } finally {
       const removed = await runOnHost(
-        this.deps.machines.hostRunner(container.host),
+        this.deps.machines.hostRunner(container.host, container.wslDistro),
         removeCarriedExtensionsScript(container.name, staged.dir, container.context ?? null),
         { timeoutMs: 60_000, interactive: false },
       ).catch(() => null)
@@ -370,7 +370,7 @@ export class ContainerExtensions {
 
   /** Copy the extensions' files into a folder of their own in the container; the folder, with those copied. */
   private async stage(
-    container: { host: ContainerHost; name: string; context?: string | null },
+    container: { host: ContainerHost; name: string; context?: string | null; wslDistro?: string | null },
     extensions: readonly CarriedExtension[],
   ): Promise<{ dir: string; extensions: CarriedExtension[] } | null> {
     const files: Array<{ path: string; data: Buffer; mode: number }> = []
@@ -393,7 +393,7 @@ export class ContainerExtensions {
     }
     if (copied.length === 0) return null
     const result = await runOnHost(
-      this.deps.machines.hostRunner(container.host),
+      this.deps.machines.hostRunner(container.host, container.wslDistro),
       carriedExtensionsScript(container.name, container.context ?? null),
       { input: buildTar(files), timeoutMs: 120_000, interactive: false, holdUntil: CARRY_READY_MARKER },
     )

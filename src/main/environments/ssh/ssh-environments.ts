@@ -57,6 +57,7 @@ import {
   localHostRunner,
   runOnHost,
   sshScriptBody,
+  wslHostRunner,
   type HostProcess,
   type HostRunner,
 } from '../container/docker-host'
@@ -96,6 +97,8 @@ export type SshEnvironmentsDeps = {
   sshBinary?: string | null
   /** How a script runs on this computer for a container here; `/bin/sh -c` unless a suite says otherwise. */
   localRunner?: HostRunner
+  /** How a script runs in a WSL distribution on Windows, for Docker there; `wsl.exe` unless a suite says otherwise. */
+  wslRunner?: (distro: string) => HostRunner
   /** A machine was forgotten (its pane forward closes; its browsing data goes when asked). */
   onForget?(saved: SavedSshEnvironment, options: { clearBrowsingData: boolean }): Promise<void> | void
   /**
@@ -196,7 +199,8 @@ export function signInOverSsh(
       ? copy.main.environments.ssh.sshEnvironments.signInOnceInsideThe(
           cli,
           saved.container.host.kind === 'local',
-          `${dockerCommand(saved.container.context)} exec -it ${saved.container.name} ${login}`,
+          // On Windows with Docker in a distribution, the person types it in Windows's own terminal.
+          `${saved.container.wslDistro ? `wsl.exe -d ${saved.container.wslDistro} ` : ''}${dockerCommand(saved.container.context)} exec -it ${saved.container.name} ${login}`,
         )
       : copy.main.environments.ssh.sshEnvironments.signsInWithAnAPIKey(cli)
   }
@@ -308,10 +312,12 @@ export class SshEnvironments {
 
   /**
    * How a script runs on a container's host (container/docker-host.ts): this
-   * computer's shell, or the saved SSH machine's over the person's own ssh,
-   * asking through Studio's dialogs when `interactive`.
+   * computer's shell, the WSL distribution named by `wslDistro` on Windows,
+   * where that distribution's Docker is used, or the saved SSH machine's over
+   * the person's own ssh, asking through Studio's dialogs when `interactive`.
    */
-  hostRunner(host: ContainerHost): HostRunner {
+  hostRunner(host: ContainerHost, wslDistro?: string | null): HostRunner {
+    if (host.kind === 'local' && wslDistro) return (this.deps.wslRunner ?? wslHostRunner)(wslDistro)
     if (host.kind === 'local') return this.deps.localRunner ?? localHostRunner()
     return (script, options = {}) => {
       if (this.sshOff()) throw new Error(copy.main.environments.ssh.sshEnvironments.sshMachinesAreOff)
@@ -485,7 +491,7 @@ export class SshEnvironments {
         const entry = this.get(id) ?? saved
         // A container's exec channel is a script on its host: `docker exec -i … sh -s`.
         if (entry.container) {
-          return this.hostRunner(entry.container.host)(
+          return this.hostRunner(entry.container.host, entry.container.wslDistro)(
             execSessionScript(entry.container.name, { context: entry.container.context ?? null }),
             { interactive, holdUntil: EXEC_READY_MARKER },
           ) as unknown as SessionProcess
@@ -999,7 +1005,7 @@ export class SshEnvironments {
           ? copy.main.environments.ssh.sshEnvironments.thisComputer
           : (this.get(saved.container.host.machine)?.label ?? copy.main.environments.ssh.sshEnvironments.itsMachine)
       const removed = await runOnHost(
-        this.hostRunner(saved.container.host),
+        this.hostRunner(saved.container.host, saved.container.wslDistro),
         removeContainerScript(saved.container.name, saved.container.context ?? null),
         { timeoutMs: 120_000, interactive: saved.container.host.kind === 'ssh' },
       ).catch((error: unknown) => ({
@@ -1036,7 +1042,7 @@ export class SshEnvironments {
     this.machines.get(id)?.rest()
     const where = this.hostWords(saved.container.host)
     const result = await runOnHost(
-      this.hostRunner(saved.container.host),
+      this.hostRunner(saved.container.host, saved.container.wslDistro),
       stopContainerScript(saved.container.name, saved.container.context ?? null),
       // In the background: an SSH machine that would ask a question is left as it is.
       { timeoutMs: 60_000, interactive: false },
