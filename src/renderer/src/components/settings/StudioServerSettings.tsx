@@ -1,86 +1,15 @@
 import { useEffect, useState } from 'react'
 
-import type { SshPreviewStatus } from '../../../../shared/ssh-preview'
 import type { StudioServerInfo, StudioServerStatus } from '../../../../shared/studio-server-status'
 import { useStudioServerStatus } from '../studioServer/useStudioServerStatus'
 import { uptimeWords } from '../studioServer/studioServerWords'
 import { offersRetry } from '../studioServer/studioServerToast'
-import { GhostButton, InlineNotice, Switch } from '../ui'
+import { GhostButton } from '../ui'
 import { SettingCard, SettingsRow, SettingsSectionTitle } from './SettingsAtoms'
 import { copy } from '../../../../shared/copy'
 
 // Settings → Agents → Studio server: what the server, in its own process, is
 // doing in words, with the actions a person takes on it.
-
-const SSH_TOGGLE_ID = 'settings-ssh-machines-preview'
-const SSH_TOGGLE_HELP_ID = 'settings-ssh-machines-preview-help'
-
-/**
- * SSH machines (phase 8), a preview until it is complete: off by default.
- * Read once at launch.
- */
-export function SshMachinesPreviewSwitch() {
-  const [status, setStatus] = useState<SshPreviewStatus | null>(null)
-  const [pending, setPending] = useState(false)
-  useEffect(() => {
-    if (typeof window.api?.sshPreviewStatus !== 'function') return
-    let cancelled = false
-    void window.api
-      .sshPreviewStatus()
-      .then((next) => {
-        if (!cancelled) setStatus(next)
-      })
-      .catch(() => undefined)
-    return () => {
-      cancelled = true
-    }
-  }, [])
-  if (!status) return null
-  const restartNeeded = status.saved !== status.enabled && !status.fromEnvironment
-  return (
-    <>
-      <SettingsRow
-        label={copy.settings.studioServerSettings.sSHMachinesPreview}
-        helpId={SSH_TOGGLE_HELP_ID}
-        help={
-          status.fromEnvironment
-            ? copy.settings.studioServerSettings.setForThisLaunchBy
-            : copy.settings.studioServerSettings.thisIsStillBeingBuilt
-        }
-      >
-        <Switch
-          id={SSH_TOGGLE_ID}
-          checked={status.saved}
-          onChange={(next) => {
-            if (pending) return
-            setPending(true)
-            void window.api
-              .sshPreviewSet(next)
-              .then(setStatus)
-              .finally(() => setPending(false))
-          }}
-          disabled={pending || status.fromEnvironment}
-          ariaLabel={copy.settings.studioServerSettings.sSHMachinesPreview}
-          ariaDescribedBy={SSH_TOGGLE_HELP_ID}
-        />
-      </SettingsRow>
-      {restartNeeded ? (
-        <InlineNotice
-          tone="warn"
-          action={
-            <GhostButton onClick={() => void window.api.restartApp?.()}>
-              {copy.settings.studioServerSettings.restartNow}
-            </GhostButton>
-          }
-        >
-          {status.saved
-            ? copy.settings.studioServerSettings.sSHMachinesAppearAfterA
-            : copy.settings.studioServerSettings.sSHMachinesGoAwayAfter}
-        </InlineNotice>
-      ) : null}
-    </>
-  )
-}
 
 const PHASE_WORDS: Record<StudioServerStatus['phase'], string> = {
   starting: copy.settings.studioServerSettings.starting,
@@ -147,7 +76,6 @@ export function StudioServerSettings() {
             )}
           </span>
         </SettingsRow>
-        <SshMachinesPreviewSwitch />
       </SettingCard>
     </section>
   )

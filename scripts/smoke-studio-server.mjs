@@ -15,7 +15,7 @@
 // Run `npx electron-vite build` first. On macOS the app is started with
 // Chromium's mock keychain, so a run never waits on a keychain prompt.
 //
-//   [SPRINTENGINE_SSH_MACHINES=on] node scripts/smoke-studio-server.mjs [--keep-profile]
+//   node scripts/smoke-studio-server.mjs [--keep-profile]
 
 import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
@@ -47,20 +47,7 @@ if (!existsSync(join(ROOT, 'out', 'main', 'studio-server.js'))) {
 
 function launch(profileDir) {
   const env = {}
-  // SPRINTENGINE_SSH_MACHINES passes through, so the same run checks the
-  // server with the SSH machines preview on (`=on`) or off.
-  for (const key of [
-    'PATH',
-    'HOME',
-    'USER',
-    'LOGNAME',
-    'SHELL',
-    'TMPDIR',
-    'LANG',
-    'DISPLAY',
-    'XDG_RUNTIME_DIR',
-    'SPRINTENGINE_SSH_MACHINES',
-  ]) {
+  for (const key of ['PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'TMPDIR', 'LANG', 'DISPLAY', 'XDG_RUNTIME_DIR']) {
     if (process.env[key] !== undefined) env[key] = process.env[key]
   }
   env.SPRINTENGINE_USER_DATA_DIR = profileDir

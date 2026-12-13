@@ -167,7 +167,7 @@ test('NewAgentPanel', async () => {
     environmentsList: async () => {
       const api = (dom.window as unknown as { api: Record<string, unknown> }).api
       const ssh =
-        api.sshMachinesEnabled && typeof api.sshEnvironmentsList === 'function'
+        api.containersEnabled && typeof api.sshEnvironmentsList === 'function'
           ? await (api.sshEnvironmentsList as () => Promise<never[]>)()
           : []
       return environmentsForTest({ hosts: hostsAnswer.hosts as never, ssh, paired: meshConnections as never })
@@ -1946,11 +1946,9 @@ test('NewAgentPanel', async () => {
     const withSshMachine = async (run: () => Promise<void>) => {
       const api = (dom.window as unknown as { api: Record<string, unknown> }).api
       const before = {
-        enabled: api.sshMachinesEnabled,
         containers: api.containersEnabled,
         list: api.sshEnvironmentsList,
       }
-      api.sshMachinesEnabled = true
       api.containersEnabled = true
       api.sshEnvironmentsList = async () => [
         { id: 'm1', label: 'dev@build-box', destination: 'dev@build-box', resolved: null, state: 'connected' },
@@ -1966,7 +1964,6 @@ test('NewAgentPanel', async () => {
       try {
         await run()
       } finally {
-        api.sshMachinesEnabled = before.enabled
         api.containersEnabled = before.containers
         api.sshEnvironmentsList = before.list
       }
@@ -4411,11 +4408,9 @@ test('NewAgentPanel', async () => {
         })
         const api = (dom.window as unknown as { api: Record<string, unknown> }).api
         const before = {
-          enabled: api.sshMachinesEnabled,
           containers: api.containersEnabled,
           list: api.sshEnvironmentsList,
         }
-        api.sshMachinesEnabled = true
         api.containersEnabled = true
         api.sshEnvironmentsList = async () => [
           { id: 'm1', label: 'dev@build-box', destination: 'dev@build-box', resolved: null, state: 'connected' },
@@ -4477,7 +4472,6 @@ test('NewAgentPanel', async () => {
           assert.equal(made[0]!.params.prompt, 'Triage the new issues.')
           door.view.unmount()
         } finally {
-          api.sshMachinesEnabled = before.enabled
           api.containersEnabled = before.containers
           api.sshEnvironmentsList = before.list
         }
