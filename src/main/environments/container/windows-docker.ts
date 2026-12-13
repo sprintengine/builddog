@@ -5,8 +5,8 @@ import { copy } from '../../../shared/copy'
 import { resolveWindowsCommand } from '../../command-on-path'
 import { runSpawnDescriptor, type RunOutcome } from '../../process-run'
 import { listRunningWslDistros, listWslDistros } from '../../hosts/wsl-distro'
-import type { HostResult } from './docker-host'
-import { dockerStatusScript, parseDockerStatus } from './container-scripts'
+import type { StatusEnd } from './docker-driver'
+import { parseDockerStatus } from './container-scripts'
 
 // Finding Docker on a Windows PC (docs/windows-containers-plan.md, section 2).
 // The PC is asked in this order, and the first Docker that answers is the one
@@ -35,8 +35,12 @@ export type WindowsDockerProbe = {
   runDockerExe(file: string, args: readonly string[], timeoutMs: number): Promise<RunOutcome>
   /** The WSL distributions as they are now, read afresh; null when WSL did not answer. */
   distros(): Promise<WslDistroNow[] | null>
-  /** A script run in a distribution with the WSL runner, to the end. */
-  runInDistro(distro: string, script: string, timeoutMs: number): Promise<HostResult>
+  /** The status of the Docker in a distribution, asked there with the status step that every other host takes. */
+  statusInDistro(
+    distro: string,
+    input: { image: string; context: string | null; where: string },
+    timeoutMs: number,
+  ): Promise<StatusEnd>
 }
 
 /** A WSL distribution, whether it is the default, and whether it is running now. */
@@ -79,7 +83,7 @@ export function distrosToAsk(distros: readonly WslDistroNow[], lastAnswered: str
 
 /** This PC's own probe: the real `docker.exe` and `wsl.exe`. */
 export function windowsDockerProbe(
-  runInDistro: WindowsDockerProbe['runInDistro'],
+  statusInDistro: WindowsDockerProbe['statusInDistro'],
   env: NodeJS.ProcessEnv = process.env,
 ): WindowsDockerProbe {
   return {
@@ -95,7 +99,7 @@ export function windowsDockerProbe(
         running: running.includes(distro.name),
       }))
     },
-    runInDistro,
+    statusInDistro,
   }
 }
 
@@ -155,14 +159,15 @@ export async function windowsDockerStatus(
       log(`Docker was not asked in ${distro}: the time for finding Docker on ${input.where} ran out.`)
       break
     }
-    let result: HostResult
+    let status: DockerStatus
     try {
-      result = await probe.runInDistro(distro, dockerStatusScript(input.image, input.context), left)
+      status = (
+        await probe.statusInDistro(distro, { image: input.image, context: input.context, where: input.where }, left)
+      ).status
     } catch (error) {
       log(`Docker in ${distro} could not be asked: ${error instanceof Error ? error.message : String(error)}`)
       continue
     }
-    const status = parseDockerStatus(result.stdout, input.where)
     if (status.state === 'ready') {
       // A distribution's system and Homebrew are no place's: what to offer this PC is Windows's.
       const { os: _os, homebrew: _homebrew, ...rest } = status

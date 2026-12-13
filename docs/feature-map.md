@@ -378,7 +378,9 @@ tab has none (`containersEnabled` on `window.api`). Doc: `docs/ssh-machines-chec
 
 **Containers** (a machine reached with `docker exec`, made for one chat): `src/main/environments/container/`.
 Containers are always on, Windows included, and are kept with the SSH machines'
-records (`src/main/environments/ssh/ssh-environments.ts`). On Windows, Docker is found in a WSL distribution
+records (`src/main/environments/ssh/ssh-environments.ts`). The steps that a container's host takes sit behind one
+interface, `DockerDriver` in `src/main/environments/container/docker-driver.ts`, whose shell implementation runs the
+scripts in `src/main/environments/container/container-scripts.ts`. On Windows, Docker is found in a WSL distribution
 (`src/main/environments/container/windows-docker.ts`) and driven there (`wslHostRunner` in
 `src/main/environments/container/docker-host.ts`). Tests: `src/main/environments/container/container-records.test.ts`,
 and `src/main/environments/container/windows-docker.test.ts`.
