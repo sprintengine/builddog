@@ -18,7 +18,7 @@ import { removeStandIns, standInDocker } from './__fixtures__/docker-exe-stand-i
 
 // Docker on Windows: each host step as direct calls to `docker.exe`, tested
 // with a stand-in `docker.exe` that records its arguments and prints set
-// answers (__fixtures__/docker-exe-stand-in.cjs). A real Docker is never run.
+// answers (__fixtures__/docker-exe.cjs). A real Docker is never run.
 
 afterAll(removeStandIns)
 

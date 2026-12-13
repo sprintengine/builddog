@@ -387,7 +387,7 @@ scripts in `src/main/environments/container/container-scripts.ts`. On Windows, D
 `src/main/environments/container/container-records.test.ts`,
 `src/main/environments/container/windows-docker.test.ts` and
 `src/main/environments/container/windows-docker-driver.test.ts`, with a stand-in `docker.exe`
-(`src/main/environments/container/__fixtures__/docker-exe-stand-in.cjs`). Manual checks on a real PC:
+(`src/main/environments/container/__fixtures__/docker-exe.cjs`). Manual checks on a real PC:
 `docs/windows-containers-checklist.md`.
 Containers that a person made by hand before 2026-12-09 are still listed, with sign-ins, diagnostics and Delete
 only, in `src/renderer/src/components/settings/ContainerMachinesSection.tsx`; nothing makes one by hand any more. In

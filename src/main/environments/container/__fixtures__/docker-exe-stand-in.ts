@@ -4,12 +4,12 @@ import { join } from 'node:path'
 
 import { windowsDocker, type DockerExe } from '../windows-docker-driver'
 
-// The stand-in `docker.exe` (docker-exe-stand-in.cjs), run with this Node as
-// `node docker-exe-stand-in.cjs …`. Its path is given in full and nothing is
+// The stand-in `docker.exe` (docker-exe.cjs), run with this Node as
+// `node docker-exe.cjs …`. Its path is given in full and nothing is
 // looked for on PATH, and the stand-in itself starts nothing, so a real
 // `docker` on the machine, or on a CI runner, can never answer in its place.
 
-/** One set answer: see docker-exe-stand-in.cjs. */
+/** One set answer: see docker-exe.cjs. */
 export type StandInAnswer = {
   when: string
   stdout?: string
@@ -19,7 +19,7 @@ export type StandInAnswer = {
   echo?: boolean
 }
 
-const STAND_IN = join(__dirname, 'docker-exe-stand-in.cjs')
+const STAND_IN = join(__dirname, 'docker-exe.cjs')
 const made: string[] = []
 
 /** The Windows steps over a stand-in that gives `answers`, and the calls that it was given. */
