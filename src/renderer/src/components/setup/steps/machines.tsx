@@ -7,13 +7,16 @@ import type { MeshPairRequestView } from '../../../../../shared/tailnet-mesh'
 import type { TailnetRemoteStatus, TailnetScope } from '../../../../../shared/tailnet'
 import { mergeMachines, relativeSeen } from '../../../../../shared/tailnet-machines'
 import type { TailnetPeerScan } from '../../../../../shared/tailnet-peers'
-import { sshMachineRef } from '../../../hooks/useMachineIdentity'
+import { sshMachineRef, useMachineNamer } from '../../../hooks/useMachineIdentity'
 import { tailnetApi } from '../../../studio/tailnet'
 import { isImeKey } from '../../../utils/imeKey'
 import { machineRowNameRef } from '../../remote/MachineRow'
 import { MachineNameField } from '../../remote/MachineNameField'
 import { OutboundPairRequestCard } from '../../remote/OutboundPairRequestCard'
 import { PairDeviceModal, type PairDeviceTarget } from '../../remote/PairDeviceModal'
+import { environmentStatus } from '../../../../../../packages/client-runtime/src/environments/environmentStatus'
+import { useListedMachines } from '../../../hooks/useEnvironments'
+import { placeSentence, useOpenLearnedPlace, usePlaceViews, withAddedBy } from '../../settings/LearnedPlaces'
 import { useSshMachines } from '../../settings/SshMachinesSection'
 import { Input } from '../../ui/Input'
 import { useTailnetPresence } from '../../workspace/topbar/useTailnetPresence'
@@ -337,6 +340,8 @@ function MachinesBody() {
         />
       ) : null}
 
+      <SharedPlacesCard now={now} />
+
       {sshOn ? <SetupNote>{words.note}</SetupNote> : null}
 
       {/* The dialog is drawn on <body>, but its keys still bubble through
@@ -357,6 +362,71 @@ function MachinesBody() {
           onCreate={pair}
           chooseMachine={false}
         />
+      </div>
+    </>
+  )
+}
+
+/**
+ * The places that the owner's other machines share, which arrive one by one
+ * after a pairing: an SSH machine, a container, a WSL distribution, and a
+ * machine on the tailnet while it is being introduced. A tailnet machine that
+ * this computer reaches already is a row of the Tailscale card. Clicking an
+ * SSH machine opens it with this computer's own SSH (LearnedPlaces.tsx).
+ */
+function SharedPlacesCard({ now }: { now: number }) {
+  const environments = useListedMachines()
+  const nameMachine = useMachineNamer()
+  const { views, addedByOf } = usePlaceViews(environments)
+  const opener = useOpenLearnedPlace()
+  const learned = views.filter(
+    (view) =>
+      (view.addedBy !== null || !view.addedByKnown) && !(view.place.kind === 'tailnet' && view.here.kind === 'known'),
+  )
+  return (
+    <>
+      {learned.length > 0 ? (
+        <SetupCard>
+          {learned.map((view) => {
+            const entry = environments.find((each) => each.environmentId === view.place.id) ?? null
+            const status = entry ? environmentStatus(entry, now) : null
+            const busy = opener.opening.has(view.place.id)
+            const sentence = busy
+              ? copy.places.learnedPlaces.opening
+              : status
+                ? // Connected is said at the row's end, so the line under the name says who added it.
+                  status.kind === 'ready'
+                  ? (addedByOf(view.place.id) ?? status.words)
+                  : withAddedBy(status.words, addedByOf(view.place.id))
+                : placeSentence(view)
+            return (
+              <SetupRow
+                key={view.place.id}
+                glyph={MACHINE_GLYPH}
+                title={entry ? nameMachine(entry.machine, entry.displayName) : view.place.name}
+                description={<Wrapped>{sentence}</Wrapped>}
+                trailing={
+                  busy ? (
+                    <SetupProgressBar value={null} label={sentence} />
+                  ) : status?.kind === 'ready' ? (
+                    <SetupOk>{words.connected}</SetupOk>
+                  ) : null
+                }
+                {...(view.here.kind === 'needs-set-up' && !busy ? { onClick: () => opener.open(view.place) } : {})}
+              />
+            )
+          })}
+        </SetupCard>
+      ) : null}
+      {/* The set-up screen's keys stop here, as the pairing dialog's do below. */}
+      <div
+        hidden
+        onKeyDown={(event) => {
+          event.stopPropagation()
+          if (event.key === 'Escape' && !event.defaultPrevented) opener.close()
+        }}
+      >
+        {opener.screen}
       </div>
     </>
   )
