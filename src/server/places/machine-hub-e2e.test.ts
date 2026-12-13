@@ -7,7 +7,7 @@ import { writeFileSync } from 'node:fs'
 import { createServer, Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { afterAll, beforeAll, test } from 'vitest'
+import { afterAll, beforeAll, test as anywhere } from 'vitest'
 
 import {
   connect,
@@ -40,6 +40,9 @@ import { readStudioEnvironmentId } from '../environment/environment-id'
 import { createNodeStudioPlatform, installStudioPlatform, resetStudioPlatform } from '../platform/platform'
 import { REMOVED_PLACES_FILE } from './removed-places'
 import type { OwnSharedPlace } from './shared-places-service'
+
+// The stand-in tailscale command is a script with a shebang, which Windows cannot start.
+const test = anywhere.skipIf(process.platform === 'win32')
 
 // The machine hub end to end: three real BuildDog servers in this process, A
 // (`mac-mini`), B (`build-box`) and C (`dev-macbook-air`). Each has its own
