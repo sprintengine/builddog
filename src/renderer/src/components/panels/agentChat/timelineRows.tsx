@@ -1586,7 +1586,16 @@ export function MessageTimestamp({ at }: { at?: number }) {
 // It goes with the agent's end, which is how a stop shows that it worked: the
 // agent reports itself stopped. A stop the chat refused (said where the chat
 // says any refusal) offers it again.
-export function StopAgentButton({ laneId, stop }: { laneId: string; stop: (laneId: string) => Promise<boolean> }) {
+export function StopAgentButton({
+  laneId,
+  stop,
+  size = 'xs',
+}: {
+  laneId: string
+  stop: (laneId: string) => Promise<boolean>
+  /** `md` in an agent's own box, the size a chat's Stop is there. */
+  size?: 'xs' | 'md'
+}) {
   const [stopping, setStopping] = useState(false)
   return (
     <Tooltip
@@ -1597,7 +1606,7 @@ export function StopAgentButton({ laneId, stop }: { laneId: string; stop: (laneI
       }
     >
       <IconButton
-        size="xs"
+        size={size}
         aria-label={
           stopping
             ? appCopy.panels.agentChat.timelineRows.stoppingThisAgent2
@@ -1613,7 +1622,7 @@ export function StopAgentButton({ laneId, stop }: { laneId: string; stop: (laneI
           })
         }}
       >
-        <StopGlyph className="icon-xs" />
+        <StopGlyph className={size === 'md' ? 'icon-sm' : 'icon-xs'} />
       </IconButton>
     </Tooltip>
   )

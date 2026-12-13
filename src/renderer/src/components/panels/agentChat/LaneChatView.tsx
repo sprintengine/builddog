@@ -31,7 +31,7 @@ import { mountedChatViewFor } from './mountedChatViews'
 import { subagentRunsOn } from './subagentResult'
 import { harnessName } from './subagentIcon'
 import { LaneStatus, laneName, SubagentStopProvider, SubagentTypesProvider } from './subagentStatus'
-import { laneDelivery, laneSentOutcomes, type LaneSentOutcome } from './subagentDelivery'
+import { laneDelivery, laneSentOutcomes, type LaneSentOutcome, type SubagentDelivery } from './subagentDelivery'
 import { SubagentBlockedBar, SubagentGone, SubagentViewHeader, type SubagentChatCrumb } from './SubagentChatHost'
 import { StopAgentButton, TimelineRow, type TimelineChrome } from './timelineRows'
 import { useConversationSession } from './useConversationSession'
@@ -139,6 +139,18 @@ function LaneBody({
     [stopEnabled, sessionId, ownerSession?.capabilities?.stopSubagent, transport],
   )
   const listedRelays = useProviderRelays(providerId, ownerSession === undefined)
+  const delivery = lane
+    ? laneDelivery(lane, {
+        operate: transport.capabilities.operate,
+        providerRelays: ownerSession?.capabilities?.messageSubagent ?? listedRelays,
+        transportRelays: transport.capabilities.agentMessages && typeof transport.messageSubagent === 'function',
+        harnessName: cli ? harnessName(cli) : copy.panels.agentChat.laneChatView.thisHarness,
+        ...(transport.environment.label ? { machineName: transport.environment.label } : {}),
+      })
+    : null
+  // A running agent's Stop sits in its box beside Send, where a chat's own
+  // Stop sits. Only where there is no box to hold it does the band carry it.
+  const stopShown = lane?.status === 'running' && stop !== null && !workflowAgent
   const fileRoot = binding.workspaceRoot ?? ''
   // Its rows' disclosures are its owner chat's (`chatMemoryKey`), by that chat's address.
   const address = useChatAddress(transport.environment, source.remote?.key.workspaceId ?? workspaceId)
@@ -168,13 +180,11 @@ function LaneBody({
               facts={facts}
               status={lane ? <LaneStatus lane={lane} /> : undefined}
               action={
-                lane?.status === 'running' && stop && !workflowAgent ? (
-                  <StopAgentButton laneId={lane.id} stop={stop} />
-                ) : null
+                stopShown && lane && delivery?.kind !== 'box' ? <StopAgentButton laneId={lane.id} stop={stop} /> : null
               }
               onCrumb={onCrumb}
             />
-            {lane ? (
+            {lane && delivery ? (
               <LaneConversation
                 lane={lane}
                 entries={projection.entries}
@@ -185,7 +195,8 @@ function LaneBody({
                 owner={owner}
                 parentName={parentName}
                 sessionId={sessionId}
-                relays={ownerSession?.capabilities?.messageSubagent ?? listedRelays}
+                delivery={delivery}
+                stop={stopShown ? stop : null}
                 workflowAgent={workflowAgent}
                 onBack={onBack}
               />
@@ -235,7 +246,8 @@ function LaneConversation({
   owner,
   parentName,
   sessionId,
-  relays,
+  delivery,
+  stop,
   workflowAgent,
   onBack,
 }: {
@@ -248,7 +260,10 @@ function LaneConversation({
   owner: string
   parentName: string
   sessionId: string | undefined
-  relays: boolean | undefined
+  /** Whether a message reaches it from its box, or why not. */
+  delivery: SubagentDelivery
+  /** Stops this agent, while it runs and the chat can stop one agent alone. */
+  stop: ((laneId: string) => Promise<boolean>) | null
   /** One of a workflow's agents, which no message can reach. */
   workflowAgent: boolean
   onBack: () => void
@@ -284,13 +299,6 @@ function LaneConversation({
     [entries, taskIds],
   )
   const { responding, refusal, respond } = useAnswerSubagentRequest(sessionId)
-  const delivery = laneDelivery(lane, {
-    operate: transport.capabilities.operate,
-    providerRelays: relays,
-    transportRelays: transport.capabilities.agentMessages && typeof transport.messageSubagent === 'function',
-    harnessName: cli ? harnessName(cli) : copy.panels.agentChat.laneChatView.thisHarness,
-    ...(transport.environment.label ? { machineName: transport.environment.label } : {}),
-  })
   const question = pending.some(coversComposer)
   // What the box below said back when a message did not go: lifted here so it
   // and an answer that did not go share the tray's one warning area.
@@ -357,6 +365,7 @@ function LaneConversation({
             workspaceId={workspaceId}
             owner={owner}
             sessionId={sessionId}
+            stop={stop}
             onRefusal={setSendRefusal}
           />
         ) : (
@@ -428,6 +437,7 @@ function LaneComposer({
   workspaceId,
   owner,
   sessionId,
+  stop,
   onRefusal: setRefusal,
 }: {
   lane: TranscriptToolEntry
@@ -435,6 +445,7 @@ function LaneComposer({
   workspaceId: string
   owner: string
   sessionId: string | undefined
+  stop: ((laneId: string) => Promise<boolean>) | null
   /** Why a message did not go, or null when one is on its way: said in the tray above the box. */
   onRefusal: (why: string | null) => void
 }): React.JSX.Element {
@@ -492,6 +503,7 @@ function LaneComposer({
           />
         </div>
         <div className="flex items-center justify-end gap-2 px-3 pb-3">
+          {stop ? <StopAgentButton laneId={lane.id} stop={stop} size="md" /> : null}
           <SendButton
             size="sm"
             aria-label={copy.panels.agentChat.laneChatView.send}

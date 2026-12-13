@@ -1157,6 +1157,42 @@ test('an agent in a chat over there opens in the chat’s place, and its box goe
   }
 })
 
+test('a running agent over there, opened, has its Stop in its box beside Send, where a chat’s Stop is', async () => {
+  const { resetSubagentViews } = await import('./subagentViewStack')
+  const chat = await mountRemote({
+    access: 'operate',
+    messageSubagents: true,
+    stopSubagents: true,
+    capabilities: { ...thread.capabilities!, messageSubagent: true, stopSubagent: true },
+  })
+  await startAgent(chat)
+  await chat.act(async () =>
+    chat.emit({
+      type: 'event',
+      event: event('subagent_status', { toolUseId: 'toolu_agent', taskId: 'task-1', status: 'running' }),
+    }),
+  )
+  const card = Array.from(chat.host.querySelectorAll('button')).find((button) =>
+    button.getAttribute('aria-label')?.endsWith('Open it'),
+  )
+  await chat.act(async () => card!.click())
+  try {
+    const box = chat.host.querySelector('[data-lane-composer]')
+    expect(box).not.toBeNull()
+    expect(chat.host.querySelector('[data-subagent-header] button[aria-label="Stop this agent"]')).toBeNull()
+    const stop = box!.querySelector<HTMLButtonElement>('button[aria-label="Stop this agent"]')
+    expect(stop).not.toBeNull()
+    await chat.act(async () => stop!.click())
+    expect(chat.far['conversation.stopSubagent']).toHaveBeenCalledExactlyOnceWith({
+      key: ref,
+      toolUseId: 'toolu_agent',
+    })
+  } finally {
+    await chat.act(async () => resetSubagentViews())
+    await chat.unmount()
+  }
+})
+
 test('a message an agent over there did not take is said in the warning area above its box, not as a card of its own', async () => {
   const { resetSubagentViews } = await import('./subagentViewStack')
   const chat = await openFinishedAgent({
