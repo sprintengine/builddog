@@ -1,25 +1,39 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, type FSWatcher } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { afterEach, beforeEach, test, vi } from 'vitest'
 
-// The folder watches that the mirror opens, so a test can see them close.
-const openWatches = vi.hoisted(() => new Set<unknown>())
+// The folder watches that the mirror opens, so a test can see them close. Each
+// is a stand-in that the test fires itself with `folderSays`: how soon a real
+// watch reports a write is up to the system (on macOS it can take seconds, and
+// misses a write that lands before it is live), so a test that waited on it
+// would pass or fail with the machine's load.
+const openWatches = vi.hoisted(
+  () => new Map<unknown, { folder: string; listener: (event: string, name: string) => void }>(),
+)
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>()
-  const watch = ((...args: Parameters<typeof actual.watch>) => {
-    const watcher: FSWatcher = actual.watch(...args)
-    openWatches.add(watcher)
-    const close = watcher.close.bind(watcher)
+  const { EventEmitter } = await import('node:events')
+  const watch = ((folder: string, _options: unknown, listener: (event: string, name: string) => void) => {
+    const watcher = new EventEmitter() as unknown as FSWatcher
+    openWatches.set(watcher, { folder, listener })
     watcher.close = () => {
       openWatches.delete(watcher)
-      close()
     }
     return watcher
-  }) as typeof actual.watch
+  }) as unknown as typeof actual.watch
   return { ...actual, default: { ...actual, watch }, watch }
 })
+
+/**
+ * The settings file's folder reports `name` changed, as the system would. Only
+ * a watch on that folder hears it: a watch on the file itself would end with
+ * the first write, which renames a new file into place.
+ */
+function folderSays(name: string): void {
+  for (const { folder, listener } of [...openWatches.values()]) if (folder === dir) listener('rename', name)
+}
 
 import { createMainKernel } from './main-host'
 import { createModuleAppStateMirror, normalizeModuleAppStateBag } from './module-app-state-mirror'
@@ -109,7 +123,7 @@ test('a value written by another process is heard through the file', async () =>
   }
 })
 
-test('the folder watch hears another process, stops with the last listener and starts again with the next', async () => {
+test('the folder watch hears another process, stops with the last listener and starts again with the next', () => {
   // A poll this slow never runs within the test, so only the folder watch can hear the writes.
   const reader = createModuleAppStateMirror({ filePath, watchIntervalMs: 3_600_000 })
   const writer = createModuleAppStateMirror({ filePath, watchFile: false })
@@ -120,10 +134,17 @@ test('the folder watch hears another process, stops with the last listener and s
     const stopOne = reader.subscribe('insights', (values) => heard.push(values))
     const stopAll = reader.subscribeAll(() => undefined)
     assert.equal(openWatches.size, 1, 'one watch, however many listen')
+    assert.deepEqual(
+      [...openWatches.values()].map((watch) => watch.folder),
+      [dir],
+      "the settings file's folder is watched",
+    )
     assert.equal(setSpy.mock.calls.length, 1, 'one slow check, however many listen')
     writer.setValue('insights', 'time', '07:45')
-    await waitFor(() => heard.length > 0)
-    assert.deepEqual(heard[0], { time: '07:45' })
+    assert.deepEqual(heard, [], 'nothing is heard before the folder says so')
+    // On macOS the folder can name itself rather than the file, and that is heard too.
+    folderSays(basename(dir))
+    assert.deepEqual(heard, [{ time: '07:45' }])
 
     stopOne()
     assert.equal(openWatches.size, 1, 'a listener is left')
@@ -135,8 +156,9 @@ test('the folder watch hears another process, stops with the last listener and s
     const stop = reader.subscribe('insights', (values) => again.push(values))
     assert.equal(openWatches.size, 1, 'the watch opens again with the next listener')
     writer.setValue('insights', 'time', '08:15')
-    await waitFor(() => again.length > 0)
-    assert.deepEqual(again[0], { time: '08:15' })
+    // Or name only the temporary file that the write renamed into place.
+    folderSays(`${basename(filePath)}.4242.tmp`)
+    assert.deepEqual(again, [{ time: '08:15' }])
     stop()
     assert.equal(openWatches.size, 0)
   } finally {
