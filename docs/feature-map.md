@@ -380,10 +380,15 @@ tab has none (`containersEnabled` on `window.api`). Doc: `docs/ssh-machines-chec
 Containers are always on, Windows included, and are kept with the SSH machines'
 records (`src/main/environments/ssh/ssh-environments.ts`). The steps that a container's host takes sit behind one
 interface, `DockerDriver` in `src/main/environments/container/docker-driver.ts`, whose shell implementation runs the
-scripts in `src/main/environments/container/container-scripts.ts`. On Windows, Docker is found in a WSL distribution
-(`src/main/environments/container/windows-docker.ts`) and driven there (`wslHostRunner` in
-`src/main/environments/container/docker-host.ts`). Tests: `src/main/environments/container/container-records.test.ts`,
-and `src/main/environments/container/windows-docker.test.ts`.
+scripts in `src/main/environments/container/container-scripts.ts`. On Windows, Docker is found
+(`src/main/environments/container/windows-docker.ts`) on Windows itself, which is driven with direct `docker.exe` calls
+(`src/main/environments/container/windows-docker-driver.ts`), or in a WSL distribution, which is driven there
+(`wslHostRunner` in `src/main/environments/container/docker-host.ts`). Tests:
+`src/main/environments/container/container-records.test.ts`,
+`src/main/environments/container/windows-docker.test.ts` and
+`src/main/environments/container/windows-docker-driver.test.ts`, with a stand-in `docker.exe`
+(`src/main/environments/container/__fixtures__/docker-exe.cjs`). Manual checks on a real PC:
+`docs/windows-containers-checklist.md`.
 Containers that a person made by hand before 2026-12-09 are still listed, with sign-ins, diagnostics and Delete
 only, in `src/renderer/src/components/settings/ContainerMachinesSection.tsx`; nothing makes one by hand any more. In
 New chat, "+" ▸ Container slides to where the chat runs

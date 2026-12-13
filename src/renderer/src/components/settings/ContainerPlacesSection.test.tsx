@@ -110,6 +110,16 @@ test('a place with Colima stopped says so in one line and offers Start Colima, w
   expect(buttons('Start Colima')).toEqual([])
 })
 
+test('a PC with Docker Desktop stopped says so and offers Start Docker Desktop', async () => {
+  status = { state: 'stopped', words: '', imageReady: false, canStart: 'docker-desktop' }
+  await render()
+  expect(host.textContent).toContain('Docker Desktop is installed but not running, so it cannot make containers yet.')
+  expect(buttons('Start Colima')).toEqual([])
+  await act(async () => buttons('Start Docker Desktop')[0]!.click())
+  await flush()
+  expect(calls).toEqual([['start', { kind: 'local' }]])
+})
+
 test('a Start that did not work says why on the place row', async () => {
   status = { state: 'stopped', words: '', imageReady: false, canStart: 'colima', os: 'Darwin' }
   const start = api.containerStartDocker

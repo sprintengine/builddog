@@ -138,6 +138,16 @@ export function carriesCredential(address: string): boolean {
   return /^https?:\/\/[^/]*@/iu.test(address) || /^[a-z][a-z0-9+.-]*:\/\/[^/@]*:[^/@]*@/iu.test(address)
 }
 
+/**
+ * On Windows, the Docker that a status or a container names: Docker on
+ * Windows, or a WSL distribution's; null when it names neither.
+ */
+function engineOf(on: DockerEngine | null | undefined): DockerEngine | null {
+  if (on?.dockerOnWindows) return { dockerOnWindows: true }
+  if (on?.wslDistro) return { wslDistro: on.wslDistro }
+  return null
+}
+
 /** Why a step did not work, in its own last line, else that it did not finish or said nothing. */
 const whyNot = (end: Exclude<StepEnd, { ok: true }>): string =>
   end.said ||
@@ -150,11 +160,11 @@ export class ContainerMachines {
   private readonly log: (message: string) => void
   private toldNoServer = false
   /**
-   * On Windows, the WSL distribution whose Docker answered when this computer
-   * was last asked: what its place's own steps (its caches, its GitHub
-   * sign-in) run in. A container's steps run in its own distribution.
+   * On Windows, the Docker that answered when this computer was last asked:
+   * Docker on Windows or a WSL distribution's. Its place's own steps (its
+   * caches, its GitHub sign-in) use it. A container's steps use its own.
    */
-  private localWslDistro: string | null = null
+  private localEngine: DockerEngine | null = null
   /** The WSL distribution whose Docker answered last, kept when none answers, so that it is asked again even if stopped. */
   private lastWslDistro: string | null = null
   /**
@@ -186,10 +196,10 @@ export class ContainerMachines {
     { quiet, engine }: { quiet?: boolean; engine?: DockerEngine | null } = {},
   ): Promise<DockerDriver> {
     const ask = host.kind === 'ssh' && quiet !== true
-    const distro = this.windows(host) ? (engine?.wslDistro ?? this.localWslDistro) : null
-    if (this.windows(host) && !distro) throw new Error(copy.main.environments.container.windowsDocker.noDistribution)
+    const chosen = this.windows(host) ? (engineOf(engine) ?? this.localEngine) : null
+    if (this.windows(host) && !chosen) throw new Error(copy.main.environments.container.windowsDocker.noDockerAnswers)
     if (ask) await this.deps.machines.readyToAsk()
-    return this.deps.machines.docker(host, distro ? { wslDistro: distro } : null, { interactive: ask })
+    return this.deps.machines.docker(host, chosen, { interactive: ask })
   }
 
   /** The image a container gets now, or why it cannot be worked out, in words. */
@@ -244,7 +254,7 @@ export class ContainerMachines {
         lastAnswered: this.lastWslDistro,
         log: this.log,
       })
-      this.localWslDistro = status.wslDistro ?? null
+      this.localEngine = engineOf(status)
       if (status.wslDistro) this.lastWslDistro = status.wslDistro
       return { ...status, ...(planned.ok ? {} : { imageReady: false }), ...plan }
     }
@@ -262,11 +272,14 @@ export class ContainerMachines {
     }
   }
 
-  /** This PC's own way to find its Docker, with the status of a distribution's Docker asked there. */
+  /** This PC's own way to find its Docker, with the status asked of Docker on Windows and of a distribution's. */
   private windowsProbe(): WindowsDockerProbe {
-    return windowsDockerProbe(async (distro, input, timeoutMs) =>
-      this.deps.machines.docker({ kind: 'local' }, { wslDistro: distro }).status(input, { timeoutMs }),
-    )
+    return windowsDockerProbe({
+      exeStatus: (input, timeoutMs) =>
+        this.deps.machines.docker({ kind: 'local' }, { dockerOnWindows: true }).status(input, { timeoutMs }),
+      statusInDistro: (distro, input, timeoutMs) =>
+        this.deps.machines.docker({ kind: 'local' }, { wslDistro: distro }).status(input, { timeoutMs }),
+    })
   }
 
   /** Ready the host's logins volume in a container; why not, in words, when it could not be. */
@@ -274,9 +287,9 @@ export class ContainerMachines {
     host: ContainerHost,
     name: string,
     context: string | null,
-    wslDistro: string | null,
+    engine: DockerEngine | null,
   ): Promise<string | null> {
-    const docker = await this.docker(host, { engine: { wslDistro } })
+    const docker = await this.docker(host, { engine })
     const prepared = await docker.prepareLogins(name, context, { timeoutMs: this.timing.runMs })
     if (prepared.ok) return null
     const why = whyNot(prepared)
@@ -298,7 +311,8 @@ export class ContainerMachines {
     if (docker.imageReady) return null
     // Containers made together at a place share one pull or build of their
     // image, rather than each running its own, and each says what it is doing.
-    const key = JSON.stringify([host, docker.context ?? null, docker.wslDistro ?? null, image.tag])
+    const engine = engineOf(docker)
+    const key = JSON.stringify([host, docker.context ?? null, engine, image.tag])
     const known = this.builds.get(key)
     if (known) {
       known.listeners.add(step)
@@ -310,7 +324,7 @@ export class ContainerMachines {
       shared.words = words
       for (const listener of shared.listeners) listener(words)
     }
-    shared.done = this.obtainImage(host, image, docker.context ?? null, docker.wslDistro ?? null, say).finally(() => {
+    shared.done = this.obtainImage(host, image, docker.context ?? null, engine, say).finally(() => {
       if (this.builds.get(key) === shared) this.builds.delete(key)
     })
     this.builds.set(key, shared)
@@ -322,7 +336,7 @@ export class ContainerMachines {
     host: ContainerHost,
     image: ContainerImage,
     context: string | null,
-    wslDistro: string | null,
+    engine: DockerEngine | null,
     say: (words: string) => void,
   ): Promise<string | null> {
     const where = this.deps.hostLabel(host)
@@ -330,10 +344,10 @@ export class ContainerMachines {
     // Only an image with the server is ever published.
     if (published && image.server) {
       say(copy.main.environments.container.containerMachines.downloadingBuildDogsContainerImageTo(where))
-      if (await this.pullImage(host, image, published, context, wslDistro)) return null
+      if (await this.pullImage(host, image, published, context, engine)) return null
     }
     say(copy.main.environments.container.containerMachines.buildingBuildDogsContainerImageOn(where))
-    return this.buildImage(host, image, context, wslDistro)
+    return this.buildImage(host, image, context, engine)
   }
 
   /**
@@ -348,12 +362,12 @@ export class ContainerMachines {
     image: ContainerImage,
     repository: string,
     context: string | null,
-    wslDistro: string | null,
+    engine: DockerEngine | null,
   ): Promise<boolean> {
     const where = this.deps.hostLabel(host)
     const published = publishedImageName(image, repository)
     try {
-      const docker = await this.docker(host, { engine: { wslDistro } })
+      const docker = await this.docker(host, { engine })
       const result = await docker.pull(
         { published, image: image.tag, recipe: recipeDigest(image), context },
         { timeoutMs: this.timing.pullMs },
@@ -383,19 +397,19 @@ export class ContainerMachines {
     host: ContainerHost,
     image: ContainerImage,
     context: string | null,
-    wslDistro: string | null,
+    engine: DockerEngine | null,
   ): Promise<string | null> {
     const where = this.deps.hostLabel(host)
     let built: StepEnd
     if (image.server) {
       // The server's layers are copied from a context sent with the build:
       // the SSH install's archive, with the Node for the host's architecture.
-      const archive = await this.serverContext(host, image, image.server, context, wslDistro)
+      const archive = await this.serverContext(host, image, image.server, context, engine)
       if (typeof archive === 'string') return archive
-      const docker = await this.docker(host, { engine: { wslDistro } })
+      const docker = await this.docker(host, { engine })
       built = await docker.buildFromContext({ image: image.tag, archive, context }, { timeoutMs: this.timing.buildMs })
     } else {
-      const docker = await this.docker(host, { engine: { wslDistro } })
+      const docker = await this.docker(host, { engine })
       built = await docker.build(
         { image: image.tag, dockerfile: image.dockerfile, context },
         { timeoutMs: this.timing.buildMs },
@@ -417,10 +431,10 @@ export class ContainerMachines {
     image: ContainerImage,
     server: ImageServer,
     context: string | null,
-    wslDistro: string | null,
+    engine: DockerEngine | null,
   ): Promise<Buffer | string> {
     const where = this.deps.hostLabel(host)
-    const docker = await this.docker(host, { engine: { wslDistro } })
+    const docker = await this.docker(host, { engine })
     const arch = await docker.arch(context, { timeoutMs: this.timing.statusMs })
     const target: RemoteNodeTarget | null = arch === 'amd64' ? 'linux-x64' : arch === 'arm64' ? 'linux-arm64' : null
     if (!target) return copy.main.environments.container.containerMachines.noServerForArch(where, arch)
@@ -435,18 +449,27 @@ export class ContainerMachines {
     return archive.tarGz
   }
 
-  /** Start Colima where it is installed and stopped, with its own saved settings. */
+  /**
+   * Start Colima where it is installed and stopped, with its own saved
+   * settings, or Docker Desktop on Windows where nothing answers.
+   */
   async startDocker(host: ContainerHost): Promise<DockerStatus> {
     const before = await this.status(host)
-    if (before.canStart !== 'colima') return before
-    const result = await (await this.docker(host)).startDocker({ timeoutMs: this.timing.startDockerMs })
+    if (before.canStart !== 'colima' && before.canStart !== 'docker-desktop') return before
+    const desktop = before.canStart === 'docker-desktop'
+    const docker = await this.docker(host, desktop ? { engine: { dockerOnWindows: true } } : {})
+    const result = await docker.startDocker({ timeoutMs: this.timing.startDockerMs })
     if (result.ok) return this.status(host)
     const said = result.said
-    this.log(`colima start on ${this.deps.hostLabel(host)}: ${said}`)
+    this.log(`${desktop ? 'Docker Desktop' : 'colima start'} on ${this.deps.hostLabel(host)}: ${said}`)
     const after = await this.status(host)
-    return after.state === 'ready'
-      ? after
-      : { ...after, words: copy.main.environments.container.containerMachines.colimaDidNotStart(said) }
+    if (after.state === 'ready') return after
+    return {
+      ...after,
+      words: desktop
+        ? copy.main.environments.container.windowsDocker.dockerDesktopDidNotStart(said)
+        : copy.main.environments.container.containerMachines.colimaDidNotStart(said),
+    }
   }
 
   /**
@@ -580,7 +603,7 @@ export class ContainerMachines {
     const id = randomBytes(8).toString('hex')
     const name = `sprintengine-${id}`
     const context = docker.context ?? null
-    const wslDistro = docker.wslDistro ?? null
+    const engine = engineOf(docker)
     const step = (words: string) => {
       this.deps.machines.setPreparing(id, words)
       options.onStep?.(words)
@@ -594,7 +617,8 @@ export class ContainerMachines {
         host: request.host,
         name,
         context,
-        ...(wslDistro ? { wslDistro } : {}),
+        ...(docker.wslDistro ? { wslDistro: docker.wslDistro } : {}),
+        ...(docker.dockerOnWindows ? { dockerOnWindows: true } : {}),
         image: image.tag,
         agents: [],
         agentCache: true,
@@ -626,7 +650,7 @@ export class ContainerMachines {
         // Installed before the container starts, from the image just made, so its chat finds it there.
         // It is a step only when the cache lacks it: one installed already is found at once.
         const agent = needed.agent
-        const uninstalled = await this.installAgentAt(request.host, agent, image.tag, context, wslDistro, () =>
+        const uninstalled = await this.installAgentAt(request.host, agent, image.tag, context, engine, () =>
           step(copy.main.environments.container.containerAgents.installing(agent.name, where)),
         )
         if (uninstalled) {
@@ -637,7 +661,7 @@ export class ContainerMachines {
         this.deps.machines.updateContainer(id, { agents: [needed.agent.cli] })
       }
       step(copy.main.environments.container.containerMachines.startingTheContainerOn(where))
-      const driver = await this.docker(request.host, { engine: { wslDistro } })
+      const driver = await this.docker(request.host, { engine })
       const started = await driver.run(
         {
           name,
@@ -668,7 +692,7 @@ export class ContainerMachines {
         }
       }
       // The host's logins volume ready for every CLI: its folders, its first files, the home's links.
-      const unprepared = await this.prepareLogins(request.host, name, context, wslDistro)
+      const unprepared = await this.prepareLogins(request.host, name, context, engine)
       if (unprepared) {
         await this.deps.machines.forget(id)
         recorded = false
@@ -714,12 +738,12 @@ export class ContainerMachines {
     agent: AgentRecipe,
     image: string,
     context: string | null,
-    wslDistro: string | null,
+    engine: DockerEngine | null,
     // Told when the cache lacks it, as its install starts (or waits on another's).
     onInstalling?: () => void,
   ): Promise<string | null> {
     const where = this.deps.hostLabel(host)
-    const docker = await this.docker(host, { engine: { wslDistro } })
+    const docker = await this.docker(host, { engine })
     const result = await docker.installAgent(
       { agent, image, context, volume: this.deps.agentsVolume, network: this.deps.agentInstallNetwork ?? null },
       { timeoutMs: this.timing.agentMs, ...(onInstalling ? { onInstalling } : {}) },
@@ -758,7 +782,7 @@ export class ContainerMachines {
       needed.agent,
       container.image,
       container.context ?? null,
-      container.wslDistro ?? null,
+      engineOf(container),
     )
     if (failed) return { ok: false, message: failed }
     const agents = container.agents ?? []

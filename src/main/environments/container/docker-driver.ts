@@ -117,10 +117,11 @@ export type ExecChannel = {
 }
 
 /**
- * On a Windows PC, which Docker a step uses: the one in the WSL distribution
- * named. Null, or nothing named, is the host's own.
+ * On a Windows PC, which Docker a step uses: Docker on Windows itself, driven
+ * with `docker.exe`, or the one in the WSL distribution named. Null, or
+ * nothing named, is the host's own.
  */
-export type DockerEngine = { wslDistro?: string | null }
+export type DockerEngine = { wslDistro?: string | null; dockerOnWindows?: boolean | null }
 
 /** Every step that a container's host takes. */
 export type DockerDriver = {

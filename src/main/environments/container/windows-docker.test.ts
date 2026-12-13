@@ -6,11 +6,12 @@ import { afterAll, expect, test } from 'vitest'
 
 import type { WslRunner } from '../../hosts/wsl-runner'
 import type { WslStdioProcess } from '../../hosts/wsl-process'
-import type { RunOutcome } from '../../process-run'
 import { runOnHost, wslHostRunner } from './docker-host'
 import { shellDocker } from './docker-driver'
+import { removeStandIns, standInDocker, type StandInAnswer } from './__fixtures__/docker-exe-stand-in'
 import {
   distrosToAsk,
+  findDockerDesktop,
   findDockerExe,
   windowsDockerStatus,
   type WindowsDockerProbe,
@@ -22,7 +23,10 @@ import {
 // distribution is a folder whose `bin` holds the `docker` that it has.
 
 const root = mkdtempSync(join(tmpdir(), 'se-windows-docker-'))
-afterAll(() => rmSync(root, { recursive: true, force: true }))
+afterAll(() => {
+  rmSync(root, { recursive: true, force: true })
+  removeStandIns()
+})
 
 // The only commands that a stand-in distribution has besides its own `docker`:
 // those that the scripts here run. Its PATH is its `bin` and this folder, and
@@ -103,17 +107,24 @@ function shRunner(
 
 function probe(options: {
   exe?: string | null
-  exeSays?: RunOutcome
+  /** What the stand-in docker.exe answers; by default it does not answer. */
+  exeSays?: StandInAnswer[]
   distros: WslDistroNow[] | string[] | null
   runner: WslRunner
   exeAsked?: string[][]
+  desktopInstalled?: boolean
 }): WindowsDockerProbe {
+  const exe = standInDocker(options.exeSays ?? [{ when: 'version', stderr: 'not running\n', code: 1 }])
   return {
     dockerExe: async () => options.exe ?? null,
-    runDockerExe: async (_file, args) => {
-      options.exeAsked?.push([...args])
-      return options.exeSays ?? { code: 1, stdout: '', stderr: 'not running', timedOut: false }
+    exeStatus: async (input, timeoutMs) => {
+      try {
+        return await exe.driver.status(input, { timeoutMs })
+      } finally {
+        options.exeAsked?.push(...exe.args())
+      }
     },
+    dockerDesktopInstalled: async () => options.desktopInstalled ?? false,
     // A bare name is a distribution that is running now.
     distros: async () =>
       options.distros?.map((each) =>
@@ -133,22 +144,32 @@ const ask = (from: WindowsDockerProbe, more: { timeoutMs?: number; lastAnswered?
     ...more,
   })
 
-test('Docker on Windows that answers is found first, and this build says that it cannot drive it yet', async () => {
+test('Docker on Windows that answers is found first, and wins over a distribution whose Docker answers too', async () => {
   const spawned: string[] = []
   const exeAsked: string[][] = []
   const status = await ask(
     probe({
       exe: 'C:\\Program Files\\Docker\\Docker\\resources\\bin\\docker.exe',
-      exeSays: { code: 0, stdout: '29.1.3 linux\r\n', stderr: '', timedOut: false },
+      exeSays: [
+        { when: 'version', stdout: '29.1.3 linux\r\n' },
+        { when: 'context show', stdout: 'desktop-linux\r\n' },
+        { when: 'image inspect', code: 1 },
+      ],
       distros: ['Ubuntu'],
       runner: shRunner({ Ubuntu: distro('ubuntu-unasked', REAL_DOCKER) }, spawned),
       exeAsked,
     }),
   )
-  expect(exeAsked).toEqual([['version', '--format', '{{.Server.Version}} {{.Server.Os}}']])
+  expect(exeAsked[0]).toEqual(['version', '--format', '{{.Server.Version}} {{.Server.Os}}'])
   expect(spawned).toEqual([])
-  expect(status.state).toBe('unusable')
-  expect(status.words).toMatch(/Docker 29\.1\.3 is running on Windows, but this build of BuildDog cannot drive/u)
+  expect(status).toMatchObject({
+    state: 'ready',
+    version: '29.1.3',
+    context: 'desktop-linux',
+    dockerOnWindows: true,
+    imageReady: false,
+  })
+  expect(status.words).toBe('Docker 29.1.3 is running on this PC.')
   expect(status.wslDistro).toBeUndefined()
 })
 
@@ -156,7 +177,7 @@ test('Docker on Windows set to Windows containers is not ready, and says that it
   const status = await ask(
     probe({
       exe: 'C:\\docker.exe',
-      exeSays: { code: 0, stdout: '29.1.3 windows\n', stderr: '', timedOut: false },
+      exeSays: [{ when: 'version', stdout: '29.1.3 windows\n' }],
       distros: [],
       runner: shRunner({}),
     }),
@@ -204,10 +225,24 @@ test('with nothing that answers, the place says whether Docker is there at all',
 
   const none = await ask(probe({ distros: ['Ubuntu'], runner: shRunner({ Ubuntu: distro('ubuntu-bare', null) }) }))
   expect(none).toMatchObject({ state: 'missing', words: 'Docker was not found on this PC.' })
-  expect(none.os).toBeUndefined()
+  // Windows's own system, so that the row links to Docker's installers, and never a distribution's.
+  expect(none.os).toBe('Windows_NT')
 
   const noWsl = await ask(probe({ distros: null, runner: shRunner({}) }))
   expect(noWsl.state).toBe('missing')
+})
+
+test('with nothing that answers and Docker Desktop installed, the place offers to start it', async () => {
+  const status = await ask(
+    probe({
+      exe: 'C:\\docker.exe',
+      distros: ['Ubuntu'],
+      runner: shRunner({ Ubuntu: distro('ubuntu-desktop-off', stub(1)) }),
+      desktopInstalled: true,
+    }),
+  )
+  expect(status).toMatchObject({ state: 'stopped', canStart: 'docker-desktop' })
+  expect(status.words).toMatch(/^Docker Desktop is installed on this PC but is not running/u)
 })
 
 test('a build from source that calls itself dev is an answer', async () => {
@@ -268,6 +303,26 @@ test('the whole round of distributions has one time limit', async () => {
   expect(spawned).toEqual(['Ubuntu'])
   expect(status.state).not.toBe('ready')
   expect(Date.now() - started).toBeLessThan(10_000)
+})
+
+test('Docker Desktop is found where it was installed, for every user or for one', async () => {
+  const forEveryone = win32.join('C:\\Program Files', 'Docker', 'Docker')
+  const forOne = win32.join('C:\\Users\\dev\\AppData\\Local', 'Programs', 'DockerDesktop')
+  const env = { ProgramFiles: 'C:\\Program Files', LOCALAPPDATA: 'C:\\Users\\dev\\AppData\\Local', PATH: 'C:\\Windows' }
+  const installed = (folder: string) => {
+    const files = new Set([
+      win32.join(folder, 'Docker Desktop.exe'),
+      win32.join(folder, 'resources', 'bin', 'docker.exe'),
+    ])
+    return async (path: string) => files.has(path)
+  }
+  expect(await findDockerDesktop(env, installed(forEveryone))).toBe(win32.join(forEveryone, 'Docker Desktop.exe'))
+  expect(await findDockerExe(env, installed(forEveryone))).toBe(
+    win32.join(forEveryone, 'resources', 'bin', 'docker.exe'),
+  )
+  expect(await findDockerDesktop(env, installed(forOne))).toBe(win32.join(forOne, 'Docker Desktop.exe'))
+  expect(await findDockerExe(env, installed(forOne))).toBe(win32.join(forOne, 'resources', 'bin', 'docker.exe'))
+  expect(await findDockerDesktop(env, async () => false)).toBeNull()
 })
 
 test("docker.exe is looked for on PATH, then in Docker Desktop's install folder", async () => {

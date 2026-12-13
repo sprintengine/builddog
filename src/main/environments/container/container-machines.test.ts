@@ -3,16 +3,19 @@
 // to the log, never into a window.
 
 import { spawn } from 'node:child_process'
-import { expect, test } from 'vitest'
+import { afterAll, expect, test } from 'vitest'
 
 import { copy } from '../../../shared/copy'
 import { ContainerMachines, type ContainerMachinesStore } from './container-machines'
 import { shellDocker } from './docker-driver'
+import { removeStandIns, standInDocker } from './__fixtures__/docker-exe-stand-in'
 import { parseDockerStatus } from './container-scripts'
 import type { HostRunner } from './docker-host'
 
 // Docker on the host answers as Colima's does; the script asked for is not run.
 const colimaAnswers = () => spawn('/bin/sh', ['-c', 'printf "@@docker ready 29.2.1\\n@@context colima\\n"'])
+
+afterAll(removeStandIns)
 
 function machines(hasServer: boolean) {
   const added: string[] = []
@@ -219,7 +222,8 @@ test('on Windows, a container is made with the Docker in the distribution that a
     platform: 'win32',
     windowsDocker: {
       dockerExe: async () => null,
-      runDockerExe: () => Promise.reject(new Error('there is no docker.exe')),
+      exeStatus: () => Promise.reject(new Error('there is no docker.exe')),
+      dockerDesktopInstalled: async () => false,
       distros: async () => [{ name: 'Ubuntu', isDefault: true, running: false }],
       statusInDistro: async (_distro, input) => ({
         status: parseDockerStatus('@@docker ready 29.1.3\n@@context default\n@@image present\n', input.where),
@@ -238,4 +242,90 @@ test('on Windows, a container is made with the Docker in the distribution that a
   expect(ran).toEqual(['Ubuntu', 'Ubuntu'])
   await containers.repoCache({ kind: 'local' })
   expect(ran).toEqual(['Ubuntu', 'Ubuntu', 'Ubuntu'])
+})
+
+test('on Windows, Docker on Windows that answers makes the container, every later step goes to it, and it remembers that', async () => {
+  const engines: unknown[] = []
+  const saved: Array<{ container: { wslDistro?: string | null; dockerOnWindows?: boolean } }> = []
+  const exe = standInDocker([
+    { when: 'version', stdout: '29.1.3 linux\n' },
+    { when: 'context show', stdout: 'desktop-linux\n' },
+    { when: '--context desktop-linux image inspect', stdout: '[]' },
+    { when: '--context desktop-linux' },
+    { when: 'volume inspect', code: 1 },
+  ])
+  const store = {
+    get: () => null,
+    list: () => [],
+    docker: (_host: unknown, engine?: { dockerOnWindows?: boolean | null } | null) => {
+      engines.push(engine)
+      if (!engine?.dockerOnWindows) throw new Error('only Docker on Windows answers here')
+      return exe.driver
+    },
+    readyToAsk: () => Promise.resolve(),
+    addContainer: (entry: { container: { dockerOnWindows?: boolean } }) => saved.push(entry),
+    updateContainer: () => undefined,
+    setPreparing: () => undefined,
+    connect: () => Promise.resolve({ ok: true as const }),
+    connection: () => null,
+    disconnect: () => undefined,
+    forget: () => Promise.resolve({ ok: true as const }),
+  } as unknown as ContainerMachinesStore
+  let distrosAsked = 0
+  const containers = new ContainerMachines({
+    machines: store,
+    image: () => Promise.resolve({ tag: 'sprintengine-studio-agent:test', dockerfile: '', agents: [], refused: [] }),
+    hostLabel: () => 'this PC',
+    platform: 'win32',
+    windowsDocker: {
+      dockerExe: async () => 'C:\\Program Files\\Docker\\Docker\\resources\\bin\\docker.exe',
+      exeStatus: (input, timeoutMs) => exe.driver.status(input, { timeoutMs }),
+      dockerDesktopInstalled: async () => true,
+      distros: async () => ((distrosAsked += 1), [{ name: 'Ubuntu', isDefault: true, running: true }]),
+      statusInDistro: () => Promise.reject(new Error('the distribution is not asked when Docker on Windows answers')),
+    },
+  })
+  const made = await containers.create({ host: { kind: 'local' }, label: 'sandbox', clone: null })
+  expect(made).toMatchObject({ ok: true })
+  expect(distrosAsked).toBe(0)
+  expect(saved[0]?.container).toMatchObject({ dockerOnWindows: true, context: 'desktop-linux' })
+  expect(saved[0]?.container.wslDistro).toBeUndefined()
+  // Its start and its logins went to docker.exe, under the context that it was made on.
+  expect(exe.args().some((each) => each.join(' ').startsWith('--context desktop-linux run -d'))).toBe(true)
+  expect(exe.args().some((each) => each.join(' ').startsWith('--context desktop-linux exec -u node'))).toBe(true)
+  // The place's own steps use it too.
+  expect(await containers.repoCache({ kind: 'local' })).toBeNull()
+  expect(engines.every((engine) => (engine as { dockerOnWindows?: boolean }).dockerOnWindows)).toBe(true)
+})
+
+test('on Windows, Start opens Docker Desktop where nothing answers, and says so when it did not start', async () => {
+  const opened: string[] = []
+  const store = {
+    docker: (_host: unknown, engine?: { dockerOnWindows?: boolean | null } | null) => ({
+      startDocker: async () => {
+        opened.push(engine?.dockerOnWindows ? 'docker.exe' : 'elsewhere')
+        return { ok: false, timedOut: true, said: 'error during connect' }
+      },
+    }),
+    readyToAsk: () => Promise.resolve(),
+  } as unknown as ContainerMachinesStore
+  const containers = new ContainerMachines({
+    machines: store,
+    image: () => Promise.resolve({ tag: 'sprintengine-studio-agent:test', dockerfile: '', agents: [], refused: [] }),
+    hostLabel: () => 'this PC',
+    platform: 'win32',
+    windowsDocker: {
+      dockerExe: async () => null,
+      exeStatus: () => Promise.reject(new Error('not reached')),
+      dockerDesktopInstalled: async () => true,
+      distros: async () => [],
+      statusInDistro: () => Promise.reject(new Error('not reached')),
+    },
+  })
+  const before = await containers.status({ kind: 'local' })
+  expect(before).toMatchObject({ state: 'stopped', canStart: 'docker-desktop' })
+  const after = await containers.startDocker({ kind: 'local' })
+  expect(opened).toEqual(['docker.exe'])
+  expect(after.state).toBe('stopped')
+  expect(after.words).toBe('Docker Desktop did not start: error during connect')
 })

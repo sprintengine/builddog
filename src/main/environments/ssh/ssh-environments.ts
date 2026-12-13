@@ -54,6 +54,8 @@ import {
   type HostRunner,
 } from '../container/docker-host'
 import { shellDocker, type DockerDriver, type DockerEngine } from '../container/docker-driver'
+import { windowsDocker } from '../container/windows-docker-driver'
+import { findDockerExe, openDockerDesktop } from '../container/windows-docker'
 import { ensureNodeBinary, serverTreeDigest, type NodeBinary } from './ssh-install'
 import { SERVER_BASE } from '../container/container-image'
 import type { RemoteNodeTarget } from '../../hosts/wsl-node-runtime'
@@ -92,6 +94,8 @@ export type SshEnvironmentsDeps = {
   localRunner?: HostRunner
   /** How a script runs in a WSL distribution on Windows, for Docker there; `wsl.exe` unless a suite says otherwise. */
   wslRunner?: (distro: string) => HostRunner
+  /** The steps for Docker on Windows, with `docker.exe`; the real one unless a suite says otherwise. */
+  windowsDocker?: () => DockerDriver
   /** A machine was forgotten (its pane forward closes; its browsing data goes when asked). */
   onForget?(saved: SavedSshEnvironment, options: { clearBrowsingData: boolean }): Promise<void> | void
   /**
@@ -306,12 +310,18 @@ export class SshEnvironments {
   }
 
   /**
-   * The steps that a container's host takes (container/docker-driver.ts):
-   * today's scripts, run as `hostRunner` runs them. On Windows, `engine`
-   * names the Docker that they use. `interactive` lets an SSH machine ask
-   * through Studio's dialogs.
+   * The steps that a container's host takes (container/docker-driver.ts).
+   * On Windows, `engine` names the Docker that they use: Docker on Windows,
+   * with direct calls to `docker.exe`, or a WSL distribution's. Everywhere
+   * else they are today's scripts, run as `hostRunner` runs them.
+   * `interactive` lets an SSH machine ask through Studio's dialogs.
    */
   docker(host: ContainerHost, engine?: DockerEngine | null, options: { interactive?: boolean } = {}): DockerDriver {
+    if (host.kind === 'local' && engine?.dockerOnWindows)
+      return (
+        this.deps.windowsDocker?.() ??
+        windowsDocker({ file: () => findDockerExe(process.env), openDockerDesktop: () => openDockerDesktop() })
+      )
     return shellDocker(this.hostRunner(host, engine?.wslDistro), options)
   }
 

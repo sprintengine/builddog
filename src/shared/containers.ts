@@ -15,23 +15,24 @@ export type ContainerHost = { kind: 'local' } | { kind: 'ssh'; machine: string }
 /** Docker on a host, in words (never a dot). */
 export type DockerStatus = {
   /**
-   * `ready`: Docker answers. `stopped`: Colima is installed and stopped, and
-   * Studio can start it. `not-running`: Docker's command is there and its
+   * `ready`: Docker answers. `stopped`: Colima is installed and stopped, or
+   * Docker Desktop is installed on Windows and nothing answers, and Studio
+   * can start it. `not-running`: Docker's command is there and its
    * engine does not answer. `missing`: no Docker. `unreachable`: the SSH
    * machine could not be asked. `unusable`: Docker answers, but BuildDog
-   * cannot make containers with it, as `words` says (on Windows, Docker that
-   * this build cannot drive yet, or Docker set to Windows containers).
+   * cannot make containers with it, as `words` says (on Windows, Docker set
+   * to Windows containers).
    */
   state: 'ready' | 'stopped' | 'not-running' | 'missing' | 'unreachable' | 'unusable'
   /** The sentence shown: "Docker 29.2 is running on this Mac (Colima)." */
   words: string
   /** Whether Studio's image is there already (the first container downloads it, or builds it when it cannot). */
   imageReady: boolean
-  /** What starting it would run, when Studio can: Colima's own `colima start`. */
-  canStart: 'colima' | null
+  /** What starting it would run, when Studio can: Colima's own `colima start`, or Docker Desktop on Windows. */
+  canStart: 'colima' | 'docker-desktop' | null
   /** Docker's own version (`ready` only). */
   version?: string
-  /** The host's system, as `uname -s` names it (`Darwin`, `Linux`); absent when it did not say. */
+  /** The host's system, as `uname -s` names it (`Darwin`, `Linux`), or `Windows_NT` for this PC on Windows; absent when it did not say. */
   os?: string
   /** Homebrew is there, so a Mac with no Docker can be offered Colima from it. */
   homebrew?: true
@@ -42,6 +43,11 @@ export type DockerStatus = {
    * container made now is kept on it.
    */
   wslDistro?: string
+  /**
+   * On Windows, the Docker that answered is Docker on Windows itself, driven
+   * with `docker.exe` (`ready` only); a container made now is kept on it.
+   */
+  dockerOnWindows?: true
   /** The image a container made now gets: from the agents set up in Studio. */
   image?: ContainerImagePlan
   /** Why that image cannot be worked out now (which agents are set up could not be told), in words. */
@@ -67,7 +73,7 @@ export function placeLine(status: DockerStatus): string {
         status.context === 'colima' || status.context?.startsWith('colima-') === true,
       )
     case 'stopped':
-      return words.colimaStopped
+      return status.canStart === 'docker-desktop' ? words.dockerDesktopStopped : words.colimaStopped
     case 'not-running':
       return words.notRunning
     case 'missing':
@@ -168,6 +174,12 @@ export type SavedContainer = {
    * for a container that is not on Windows.
    */
   wslDistro?: string | null
+  /**
+   * On Windows, Docker on Windows itself made it, so every later call goes
+   * to `docker.exe` and never to a WSL distribution. Unset for a container
+   * that is not on Windows, or that a distribution's Docker made.
+   */
+  dockerOnWindows?: boolean
   /**
    * Set from the moment Studio asks Docker to start it until it is ready, so a
    * container whose making was cut short (Studio quit, the machine went away)
