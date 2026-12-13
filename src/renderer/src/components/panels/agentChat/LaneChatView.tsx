@@ -148,9 +148,31 @@ function LaneBody({
         ...(transport.environment.label ? { machineName: transport.environment.label } : {}),
       })
     : null
+  // The requests waiting on the person from this agent or one inside it, and
+  // whether one of them is a question, which takes the box's place.
+  const taskIds = useMemo(() => {
+    const ids = new Set<string>()
+    if (!lane) return ids
+    for (const candidate of [lane, ...lanes.filter((other) => isInside(other, lane))])
+      if (candidate.agent?.taskId) ids.add(candidate.agent.taskId)
+    return ids
+  }, [lane, lanes])
+  const pending = useMemo(
+    () =>
+      projection.entries.filter(
+        (entry): entry is Extract<TranscriptEntry, { kind: 'approval' }> =>
+          entry.kind === 'approval' &&
+          entry.status === 'pending' &&
+          entry.originAgentId !== undefined &&
+          taskIds.has(entry.originAgentId),
+      ),
+    [projection.entries, taskIds],
+  )
+  const question = pending.some(coversComposer)
   // A running agent's Stop sits in its box beside Send, where a chat's own
   // Stop sits. Only where there is no box to hold it does the band carry it.
   const stopShown = lane?.status === 'running' && stop !== null && !workflowAgent
+  const boxShown = delivery?.kind === 'box' && !question
   const fileRoot = binding.workspaceRoot ?? ''
   // Its rows' disclosures are its owner chat's (`chatMemoryKey`), by that chat's address.
   const address = useChatAddress(transport.environment, source.remote?.key.workspaceId ?? workspaceId)
@@ -179,16 +201,13 @@ function LaneBody({
               name={name}
               facts={facts}
               status={lane ? <LaneStatus lane={lane} /> : undefined}
-              action={
-                stopShown && lane && delivery?.kind !== 'box' ? <StopAgentButton laneId={lane.id} stop={stop} /> : null
-              }
+              action={stopShown && lane && !boxShown ? <StopAgentButton laneId={lane.id} stop={stop} /> : null}
               onCrumb={onCrumb}
             />
             {lane && delivery ? (
               <LaneConversation
                 lane={lane}
                 entries={projection.entries}
-                lanes={lanes}
                 name={name}
                 cli={cli}
                 workspaceId={workspaceId}
@@ -196,6 +215,8 @@ function LaneBody({
                 parentName={parentName}
                 sessionId={sessionId}
                 delivery={delivery}
+                pending={pending}
+                question={question}
                 stop={stopShown ? stop : null}
                 workflowAgent={workflowAgent}
                 onBack={onBack}
@@ -239,7 +260,6 @@ function LaneBody({
 function LaneConversation({
   lane,
   entries,
-  lanes,
   name,
   cli,
   workspaceId,
@@ -247,13 +267,14 @@ function LaneConversation({
   parentName,
   sessionId,
   delivery,
+  pending,
+  question,
   stop,
   workflowAgent,
   onBack,
 }: {
   lane: TranscriptToolEntry
   entries: readonly TranscriptEntry[]
-  lanes: readonly TranscriptToolEntry[]
   name: string
   cli: AgentCli | null
   workspaceId: string
@@ -262,6 +283,10 @@ function LaneConversation({
   sessionId: string | undefined
   /** Whether a message reaches it from its box, or why not. */
   delivery: SubagentDelivery
+  /** The requests waiting on the person from this agent or one inside it. */
+  pending: Extract<TranscriptEntry, { kind: 'approval' }>[]
+  /** One of them is a question, which takes the box's place. */
+  question: boolean
   /** Stops this agent, while it runs and the chat can stop one agent alone. */
   stop: ((laneId: string) => Promise<boolean>) | null
   /** One of a workflow's agents, which no message can reach. */
@@ -281,25 +306,7 @@ function LaneConversation({
     )
     return laneSentOutcomes(lane, parentTools)
   }, [lane, entries])
-  const taskIds = useMemo(() => {
-    const ids = new Set<string>()
-    for (const candidate of [lane, ...lanes.filter((other) => isInside(other, lane))])
-      if (candidate.agent?.taskId) ids.add(candidate.agent.taskId)
-    return ids
-  }, [lane, lanes])
-  const pending = useMemo(
-    () =>
-      entries.filter(
-        (entry): entry is Extract<TranscriptEntry, { kind: 'approval' }> =>
-          entry.kind === 'approval' &&
-          entry.status === 'pending' &&
-          entry.originAgentId !== undefined &&
-          taskIds.has(entry.originAgentId),
-      ),
-    [entries, taskIds],
-  )
   const { responding, refusal, respond } = useAnswerSubagentRequest(sessionId)
-  const question = pending.some(coversComposer)
   // What the box below said back when a message did not go: lifted here so it
   // and an answer that did not go share the tray's one warning area.
   const [sendRefusal, setSendRefusal] = useLaneSendRefusal(lane.id, question)
