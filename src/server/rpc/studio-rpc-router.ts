@@ -2716,7 +2716,10 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     ...createStudioSharedPlacesHandlers({
       ...(options.sharedPlaces ? { places: options.sharedPlaces } : {}),
       ...(options.sharedPlaces?.introductions ? { introductions: options.sharedPlaces.introductions } : {}),
-      kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
+      // An introduction's answer holds a token, so it is kept for the asking device alone: another of the
+      // owner's connections that sends the same command id is checked afresh, never handed the first answer.
+      kept: (method, { grant, voice }, commandId, work) =>
+        once(`${keptId(method, grant, commandId)}:${grant.clientId}`, work, voice, method),
     }),
 
     // ── Canvas boards ──────────────────────────────────────────────────────

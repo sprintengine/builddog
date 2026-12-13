@@ -94,3 +94,47 @@ test('a BuildDog without the list does not offer it, and answers unavailable', a
   assert.equal(owner.welcome.t === 'welcome' && owner.welcome.capabilities.includes('shared-places'), false)
   assert.equal(codeOf(await owner.request('places.list', {})), 'unavailable')
 })
+
+test('an introduction is kept for the device that asked: another owner’s connection that sends its command id is checked afresh', async () => {
+  const dir = mkdtempSync(join(process.env.TMPDIR ?? '/tmp', 'shared-places-rpc-'))
+  const asked: string[] = []
+  const token = `mctn_${'a'.repeat(43)}`
+  const shared = createSharedPlacesService({
+    dataDir: () => dir,
+    environmentId: () => 'env-desk',
+    introductions: {
+      // As the real checks do: only the paired device is introduced.
+      introduce: async (grant, placeId) => {
+        asked.push(grant.clientId)
+        return grant.clientId === 'tailnet:tnd_laptop'
+          ? {
+              ok: true,
+              result: {
+                endpoint: 'studio-box.example.ts.net:4123',
+                deviceId: 'tnd_new',
+                deviceName: 'laptop',
+                deviceToken: token,
+                scopes: ['machine:operate'],
+                placeId,
+                machineName: 'studio-box',
+              },
+            }
+          : { ok: false, error: { code: 'owner_required', message: 'Only a paired device.' } }
+      },
+      admit: () => ({ ok: false, error: { code: 'owner_required', message: 'Not here.' } }),
+    },
+  })
+  const started = await serverWith(shared)
+  const deviceToken = pairFakeClient(started.auth, 'tailnet:tnd_laptop', [...STUDIO_SCOPES])
+  started.auth.change('tailnet:tnd_laptop', { owner: true })
+  const params = { commandId: 'introduce-1', placeId: 'env-studio-box' }
+  const device = await client(started.path, deviceToken)
+  const first = resultOf<{ deviceToken: string }>(await device.request('places.introduce', params))
+  assert.equal(first?.deviceToken, token)
+  // The owner's window shares the owner's namespace of command ids, and replays the device's id.
+  const owner = await client(started.path, OWNER_TOKEN)
+  const replayed = await owner.request('places.introduce', params)
+  assert.equal(codeOf(replayed), 'owner_required')
+  assert.equal(JSON.stringify(replayed).includes(token), false)
+  assert.deepEqual(asked, ['tailnet:tnd_laptop', 'owner'])
+})
