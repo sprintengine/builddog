@@ -366,7 +366,9 @@ yet. Doc: `docs/compatibility.md`.
 Tests: `src/shared/shared-places.test.ts`, `src/server/places/shared-places-service.test.ts`,
 `src/server/rpc/studio-shared-places.test.ts`, `src/main/environments/own-places.test.ts`,
 `packages/studio-protocol/test/places.test.ts`, `src/server/places/introductions.test.ts`,
-`src/server/places/introduction-driver.test.ts`, `src/main/environments/ssh/learned-ssh.test.ts`.
+`src/server/places/introduction-driver.test.ts`, `src/main/environments/ssh/learned-ssh.test.ts`. End to end,
+with three real servers paired over their tailnet listeners (the list, introductions, the editor across machines,
+revokes, forgets, removed machines and the active client): `src/server/places/machine-hub-e2e.test.ts`.
 
 **A machine's name, kind and colour** (how another machine is drawn and what it is called on this client; the
 name is the person's own choice and is not synced): the identity, the stored override and the one resolver
