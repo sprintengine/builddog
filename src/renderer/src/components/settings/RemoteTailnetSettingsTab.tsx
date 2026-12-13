@@ -369,12 +369,12 @@ export function RemoteTailnetSettingsTab() {
   )
 
   return (
-    <div role="tabpanel" id="settings-panel-remote" aria-labelledby="settings-tab-remote" className="space-y-5">
+    <div className="space-y-5">
       {/* The listener's state is the page's only status word. No `label` on
           the dot: it sits beside text saying the same thing, which is exactly
           when the primitive asks to stay decorative. */}
       <SettingsPageHeader
-        title={appCopy.settings.remoteTailnetSettingsTab.remote}
+        title={appCopy.settings.settingsPanel.remoteAccess}
         meta={
           <span className="inline-flex items-center gap-1.5">
             <StatusDot tone={readiness.tone} />

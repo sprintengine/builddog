@@ -6,7 +6,7 @@ A removable piece of context staged on a composer, shared by the launcher and co
 
 - `.ds-attachment-chip`: inline wrapper, selected ground, chip radius, meta type, medium weight.
 - Optional leading glyph, followed by a truncating label.
-- A separate close button names the attachment it removes.
+- A separate close button names the attachment it removes. A chip that cannot be taken away, such as the title in the chat row builder, has none.
 - An inspectable label can contain a chip button opening a popover; removal remains a sibling control.
 - The file card (`.ds-attachment-chip--file`) is one button, `.ds-attachment-chip-file-open`: a preview square the height of an image thumbnail (`.ds-attachment-chip-file-preview`, the operating system's thumbnail of the file or its file-type glyph), then a caption of the name, cut in the middle so its extension survives, over the type in micro text (`.ds-attachment-chip-file-type`: PDF, DOCX, XLSX, Folder). The close button is pinned to the card's top-right corner.
 

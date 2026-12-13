@@ -317,7 +317,7 @@ export default function ExtensionsGlobalSurface(): JSX.Element {
         onClose={() => setAddRepo(null)}
         onAdded={openAddedSource}
         onRemoved={() => sources.refreshSources()}
-        onConfigureGitHubToken={() => openSettingsOverlay({ initialTab: 'github' })}
+        onConfigureGitHubToken={() => openSettingsOverlay({ initialTab: 'git' })}
       />
     </CatalogueViewSwitchContext.Provider>
   )

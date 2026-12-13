@@ -62,7 +62,7 @@ messages, one card each; the tray's minimise): `src/renderer/src/components/pane
 `src/renderer/src/components/ui/ChatPill.tsx` (spec `design-system/components/chat-pill/component.md`), the tray in
 `src/renderer/src/components/panels/agentChat/composerTray.tsx`; which pill shows is
 `packages/conversation-timeline/src/chatPills.ts`, which the phone reads too
-(`mobile/src/features/conversations/chatPillsLogic.ts`, `ChatPills.tsx`). Remembered in Settings ▸ Appearance
+(`mobile/src/features/conversations/chatPillsLogic.ts`, `ChatPills.tsx`). Turned on and off in Settings ▸ Chats
 (`appearance.chatPills`, `appearance.composerTrayMinimised`). Tests:
 `src/renderer/src/components/panels/agentChat/chatPills.test.tsx`, `composerTray.test.tsx`,
 `packages/conversation-timeline/test/chatPills.test.ts`, `mobile/src/features/conversations/chatPills.regression.test.js`.
@@ -175,18 +175,24 @@ sets that thread title as a generated one, which never replaces a name the perso
 (`src/main/providers/acp-conversation-provider.ts`). Tests: `src/main/text-generation/chat-titler.test.ts`,
 `src/main/conversation-index.test.ts`, `src/main/providers/acp-conversation-provider.test.ts`.
 
-**How the chat list is grouped and how tall its rows are** (By project, By status, By date, By connection, All
-chats; two-line or one-line rows, and what a one-line row shows before its title): the settings in
-`src/renderer/src/store/slices/settingsSlice.ts` (`chatListView`, `chatListRowStyle`, `chatLineDetail`), set from
-`src/renderer/src/components/workspace/sidebar/ChatListGroupingMenu.tsx` and Settings ▸ Appearance; the By connection
-folds in `src/renderer/src/components/workspace/sidebar/connectionSections.ts`. The phone's own settings are in
+**How the chat list is grouped and what its rows draw** (By project, By status, By date, By connection, All
+chats; the row builder, with its presets One line, Two lines and Title first): the settings in
+`src/renderer/src/store/slices/settingsSlice.ts` (`chatListView`, `chatRowLayout`), set from
+`src/renderer/src/components/workspace/sidebar/ChatListGroupingMenu.tsx` and Settings ▸ Sidebar
+(`src/renderer/src/components/settings/ChatRowBuilder.tsx`), the page that holds the chat list's own settings. The layout's pieces, presets, validation, the migration
+from the old row style and the lines each row draws are in `src/renderer/src/components/workspace/sidebar/chatRowLayout.ts`;
+the rows draw them in `src/renderer/src/components/workspace/WorkspaceSidebar.tsx` (`WorkspaceRow` and
+`renderRemoteConversationRow`, so a chat on a paired machine gets the same row) with the shared pieces in
+`src/renderer/src/components/workspace/sidebar/rowParts.tsx` (`ProjectLine`, `RowPieces`). The By connection
+folds are in `src/renderer/src/components/workspace/sidebar/connectionSections.ts`. The phone's own settings are in
 `mobile/src/features/conversations/chatGrouping.ts`. Tests:
+`src/renderer/src/components/workspace/sidebar/chatRowLayout.test.ts`,
 `src/renderer/src/components/workspace/sidebar/connectionSections.test.ts`,
 `src/renderer/src/components/workspace/WorkspaceSidebar.groupChats.test.tsx`.
 
 **Auto compact and self-compaction**: `src/main/conversation-auto-compact.ts` wired in
 `src/server/core/studio-auto-compact.ts`; an agent's own `conversation.compact` in
-`src/main/automation/conversation-self-compact.ts`. The default for chats left unset is Settings ▸ Agents
+`src/main/automation/conversation-self-compact.ts`. The default for chats left unset is Settings ▸ Chats
 (`src/renderer/src/components/settings/AutoCompactChatsSetting.tsx`); a chat's own switch is in its menu
 (`src/renderer/src/components/workspace/sidebar/contextMenus.tsx`). Whether a chat compacts by itself, which turns
 its prompt cache mark blue (`src/renderer/src/components/workspace/PromptCacheMark.tsx`) and its cache notice calm,
@@ -375,7 +381,7 @@ name is the person's own choice and is not synced): the identity, the stored ove
 `machineNameOf` in `src/shared/machine-identity.ts`, kept in the launch settings as `machineMarks`
 (`packages/studio-protocol/src/agent-settings.ts`); the window's hooks in
 `src/renderer/src/hooks/useMachineIdentity.ts`; the name field in
-`src/renderer/src/components/remote/MachineNameField.tsx`, drawn on a paired desktop's row in Settings ▸ Remote
+`src/renderer/src/components/remote/MachineNameField.tsx`, drawn on a paired desktop's row in Settings ▸ Remote access
 (`src/renderer/src/components/remote/MachineRow.tsx`) and in the popover in Settings ▸ Machines
 (`src/renderer/src/components/settings/MachineMarkPicker.tsx`); the label a phone is sent in
 `src/main/automation/tailnet/tailnet-conversation-machine.ts`. Doc: `docs/compatibility.md`. Tests:
@@ -963,7 +969,7 @@ Spec: `design-system/components/skill-mark/component.md`, assets `design-system/
 
 ## The app around it
 
-**Dog, the app's pet** (Settings ▸ Appearance, off until turned on; the setting is `appearance.dog`, kept with the
+**Dog, the app's pet** (Settings ▸ Dog, off until turned on; the setting is `appearance.dog`, kept with the
 window's other appearance settings): he waits on New chat in the hound's place
 (`src/renderer/src/components/workspace/agentComposer/NewChatGreeting.tsx`), and in a chat he sits at the bottom left
 of the transcript, after the last message, with the turn's status line to his right while a turn runs. He scrolls
@@ -1049,7 +1055,7 @@ Tests: `src/shared/dog.test.ts`, `src/server/core/studio-dog.test.ts`, `src/main
 `src/renderer/src/components/panels/agentChat/dogThread.test.ts`,
 `src/renderer/src/components/panels/agentChat/dogThreadRow.test.tsx`, `mobile/src/api/dogChat.regression.test.js`.
 
-**First-run setup** (once, on a new profile with no chats and no projects; Settings ▸ General runs it again): a layer
+**First-run setup** (once, on a new profile with no chats and no projects; Settings ▸ Advanced runs it again): a layer
 over the main window, which main sets to a smaller size while it shows
 (`src/main/first-run-setup-window.ts`, the `window:fit-first-run-setup` channel). The frame is
 `src/renderer/src/components/setup/SetupSurface.tsx`, drawn by `src/renderer/src/components/setup/FirstRunSetupHost.tsx`
@@ -1068,7 +1074,7 @@ going after Continue; the look and behaviour steps' helpers are `setupThemes.ts`
 `src/renderer/src/components/setup/setupAgents.test.ts`, `src/renderer/src/components/setup/setupThemesAndBehave.test.ts`.
 
 Setup's other-computers step (`src/renderer/src/components/setup/steps/machines.tsx`, its rules in
-`src/renderer/src/components/setup/steps/machinesModel.ts`) reuses Settings ▸ Remote's tailnet service, pairing dialog
+`src/renderer/src/components/setup/steps/machinesModel.ts`) reuses Settings ▸ Remote access's tailnet service, pairing dialog
 and machine names, and Settings ▸ Machines' SSH machines, whose connect installs the server. Its SSH parts show only
 when the SSH machines preview is on. A row says Connected only when this computer holds a pairing for that machine and
 the machine answers it. While a request from a row waits, the row shows the code to type over there, and a request that
@@ -1076,7 +1082,7 @@ ends without pairing says why on the row, since setup is drawn over the toasts. 
 `src/renderer/src/components/setup/steps/machinesModel.test.ts`.
 
 The pack's phone, extensions and plugins sub-steps reuse the services that Settings and the Extensions door use: the
-phone step mints the tailnet pairing code that Settings ▸ Remote makes, the extensions step installs from the extension
+phone step mints the tailnet pairing code that Settings ▸ Remote access makes, the extensions step installs from the extension
 catalogues that Browse reads, and the plugins step searches every plugin source and installs as the install dialog of an
 agent's plugin offer does (`src/renderer/src/components/panels/agentChat/pluginOffer/installChosenPlugin.ts`). What they
 list is `src/renderer/src/components/setup/packSetupModel.ts`, and the plugins shown before a search are the ordered list
@@ -1105,8 +1111,20 @@ contrast: the sections that hold nothing found drop back, the page moves to the 
 everything on it but the found settings is dimmed (no colour is added). The list of settings, the
 match and the layer that lights the rows are in `src/renderer/src/components/settings/settingsSearch.ts` (a new
 row is found once it has a line there), and the field is
-`src/renderer/src/components/settings/SettingsSearchField.tsx`. Tests:
+`src/renderer/src/components/settings/SettingsSearchField.tsx`. Settings ▸ Sidebar holds the chat list's own
+settings: how it groups the chats, the row presets and builder (`ChatRowBuilder.tsx`), the Working section, showing
+the sidebar at the edge and quiet project icons. The pages come in five groups that space alone separates: General,
+Appearance, Sidebar, Chats and Shortcuts; Agents, Dog, Browser and Worktrees; Git and issues, Knowledge and
+Extensions; Machines and Remote access; and Advanced. Chats ends with the settled chats
+(`src/renderer/src/components/settings/SettledChatsSettingsTab.tsx`), Git and issues holds the commit message style
+(`CommitStyleRows` in `TextGenerationSettingsSection.tsx`), the branch prefix
+(`src/renderer/src/components/settings/BranchPrefixSetting.tsx`) and the ticket trackers, and Advanced holds
+terminal memory, the server, each WSL distribution's server connection (`WslServerConnectionRows` in
+`MachinesSettingsTab.tsx`) and the log. An old section's id (`settled-chats`, `github`, `trackers`, `log`) lands on
+the page that it folded into, scrolled to its part (`resolveInitialSettingsTab` and `settingsPagePart` in
+`settingsSections.ts`). Tests:
 `src/renderer/src/components/settings/SettingsPage.test.tsx`,
+`src/renderer/src/components/settings/settingsSections.test.ts`,
 `src/renderer/src/components/settings/settingsSearch.test.ts`,
 `src/renderer/src/components/workspace/windowNavigationHistory.test.tsx`.
 
@@ -1124,8 +1142,8 @@ read by `src/shared/themes/built-in-themes.ts` and completed from their seven re
 `src/renderer/src/hooks/useAppTheme.test.tsx`, `src/renderer/src/utils/servedThemes.test.ts`,
 `src/renderer/src/components/settings/AppThemePicker.test.tsx`.
 
-**Log and failure toasts** (Settings ▸ Log: the errors and warnings this window keeps, newest first; the bell
-they used to live in is gone): the list is `src/renderer/src/store/notificationStore.ts`, filed by
+**Log and failure toasts** (Settings ▸ Advanced, its last part: the errors and warnings this window keeps, newest
+first; the bell they used to live in is gone): the list is `src/renderer/src/store/notificationStore.ts`, filed by
 `publishDiagnostic` (`src/renderer/src/utils/diagnostics.ts`), a module's `notify`
 (`src/renderer/src/components/workspace/useModuleNotificationIngest.ts`) and an undelivered first message. The page
 is `src/renderer/src/components/settings/LogSettingsTab.tsx`, its rows' actions from

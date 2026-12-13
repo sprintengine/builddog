@@ -56,12 +56,8 @@ import type { CatalogueView } from '../components/workspace/globalSurface/extens
 import type { ExtensionsFilter } from '../components/extensions/extensionsPageModel'
 import {
   createSettingsSlice,
-  isChatLineDetail,
-  isChatListRowStyle,
   isChatListView,
   normalizeAppSettings,
-  type ChatLineDetail,
-  type ChatListRowStyle,
   type ChatListView,
   type DiffViewMode,
   type ExtensionsPageState,
@@ -69,6 +65,11 @@ import {
   type SettingsOverlayState,
 } from './slices/settingsSlice'
 import { clampSidebarWidth } from '../components/workspace/sidebarWidth'
+import {
+  chatRowLayoutFromLegacy,
+  normalizeChatRowLayout,
+  type ChatRowLayout,
+} from '../components/workspace/sidebar/chatRowLayout'
 import { clampWorkspaceAsideWidth } from '../components/workspace/workspaceAsideWidth'
 import { createWorkspacePaneSlice, type WorkspacePaneSliceActions } from './slices/workspacePaneSlice'
 import { createFocusedAgentSlice, type FocusedAgentSlice } from './slices/focusedAgentSlice'
@@ -172,15 +173,13 @@ export interface WorkspaceStore
   // Which shape the chat rail lists conversations in: the project tree,
   // every chat by status or by date, or one stream of every chat
   // newest-first. Persisted in the settings envelope beside sidebarWidth, and
-  // set both from Settings ▸ Appearance and from the rail's grouping menu.
+  // set both from Settings ▸ Sidebar and from the rail's grouping menu.
   chatListView: ChatListView
   setChatListView: (view: ChatListView) => void
-  // How tall each chat's row is, and what a one-line row shows beside its
-  // title. Persisted beside chatListView and set from the same two places.
-  chatListRowStyle: ChatListRowStyle
-  setChatListRowStyle: (style: ChatListRowStyle) => void
-  chatLineDetail: ChatLineDetail
-  setChatLineDetail: (detail: ChatLineDetail) => void
+  // What each chat's row draws, line by line (`sidebar/chatRowLayout.ts`).
+  // Persisted beside chatListView and set from the same two places.
+  chatRowLayout: ChatRowLayout
+  setChatRowLayout: (layout: ChatRowLayout) => void
   sidebarWidth: number
   setSidebarWidth: (width: number) => void
   // Bumped after a skill/plugin install or uninstall so pickers re-read the
@@ -574,8 +573,7 @@ type SettingsEnvelopeState = {
   appSettings: unknown
   sidebarCollapsed: unknown
   chatListView: unknown
-  chatListRowStyle: unknown
-  chatLineDetail: unknown
+  chatRowLayout: unknown
   sidebarWidth: unknown
   workspacePaneWidth: unknown
   openFilesInExternalWindow: unknown
@@ -665,8 +663,7 @@ export const SETTINGS_ENVELOPE_FIELDS = [
   'appSettings',
   'sidebarCollapsed',
   'chatListView',
-  'chatListRowStyle',
-  'chatLineDetail',
+  'chatRowLayout',
   'sidebarWidth',
   'workspacePaneWidth',
   'openFilesInExternalWindow',
@@ -702,8 +699,7 @@ function partializeWorkspaceStoreState(s: WorkspaceStore): PersistedWorkspaceSli
     appSettings: s.appSettings,
     sidebarCollapsed: s.sidebarCollapsed,
     chatListView: s.chatListView,
-    chatListRowStyle: s.chatListRowStyle,
-    chatLineDetail: s.chatLineDetail,
+    chatRowLayout: s.chatRowLayout,
     sidebarWidth: s.sidebarWidth,
     workspacePaneWidth: s.workspacePaneWidth,
     openFilesInExternalWindow: s.openFilesInExternalWindow,
@@ -1089,8 +1085,11 @@ export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
               WorkspaceMigrationState & {
                 sidebarCollapsed?: boolean
                 chatListView?: string
-                chatListRowStyle?: string
-                chatLineDetail?: string
+                chatRowLayout?: unknown
+                // The two settings the row layout replaced, read once to
+                // carry a person's rows over and never written again.
+                chatListRowStyle?: unknown
+                chatLineDetail?: unknown
                 sidebarWidth?: number
                 workspacePaneWidth?: number
               }
@@ -1103,6 +1102,8 @@ export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
           workspaceWindows: _windows,
           primaryWorkspaceWindowId: _primary,
           workspaceRegistryEmptyState: _empty,
+          chatListRowStyle: _rowStyle,
+          chatLineDetail: _lineDetail,
           ...persistedRest
         } = state ?? {}
         const workspaces = current.workspaces
@@ -1115,10 +1116,14 @@ export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
           // rail shape) falls back to the default rather than leaving the rail
           // in a shape nothing renders.
           chatListView: isChatListView(state?.chatListView) ? state.chatListView : current.chatListView,
-          chatListRowStyle: isChatListRowStyle(state?.chatListRowStyle)
-            ? state.chatListRowStyle
-            : current.chatListRowStyle,
-          chatLineDetail: isChatLineDetail(state?.chatLineDetail) ? state.chatLineDetail : current.chatLineDetail,
+          // A stored layout is repaired rather than dropped, so one piece a
+          // later build added does not cost the person the rest of their
+          // rows. Without one, the row style an older build stored says
+          // which layout draws the same row.
+          chatRowLayout:
+            normalizeChatRowLayout(state?.chatRowLayout) ??
+            chatRowLayoutFromLegacy(state?.chatListRowStyle, state?.chatLineDetail) ??
+            current.chatRowLayout,
           sidebarWidth:
             typeof state?.sidebarWidth === 'number' ? clampSidebarWidth(state.sidebarWidth) : current.sidebarWidth,
           workspacePaneWidth:

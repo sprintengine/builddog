@@ -111,6 +111,12 @@ export function SegmentedControl<V extends string = string>({
   // the strip's own arrow keys take over from there (Toolbar's key handler
   // stands aside for a radiogroup). Home/End still reach the band's ends.
   const inBand = useInToolbarBand()
+  // A value that names no segment (the chat row builder's own rows, which
+  // are none of its presets) leaves no segment checked. The first one that
+  // can be chosen then takes the tab stop, so the strip is still reachable.
+  const fallbackStop = items.some((item) => item.value === value)
+    ? null
+    : (items.find((item) => !item.disabled)?.value ?? null)
 
   const moveSelection = useCallback(
     (delta: number) => {
@@ -169,7 +175,7 @@ export function SegmentedControl<V extends string = string>({
             {...toolbarItemProps(inBand && checked)}
             // In a band the single 0 is the band's to hand out, and a 0
             // rendered here would take it back on the next render.
-            tabIndex={!inBand && checked ? 0 : -1}
+            tabIndex={!inBand && (checked || item.value === fallbackStop) ? 0 : -1}
             onClick={() => {
               if (!checked) onChange(item.value)
             }}

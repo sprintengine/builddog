@@ -1810,7 +1810,7 @@ export const en = {
     // src/main/new-project.ts
     newProject: {
       noGitHubTokenIsConfigured: 'No GitHub token is configured.',
-      gitHubRejectedTheSavedToken: 'GitHub rejected the saved token. Check it in Settings → Version control.',
+      gitHubRejectedTheSavedToken: 'GitHub rejected the saved token. Check it in Settings → Git and issues.',
       gitHubReturnedHTTP: (status: unknown) => `GitHub returned HTTP ${status}.`,
       gitHubReturnedAnUnexpectedResponse: 'GitHub returned an unexpected response shape.',
       couldNotReachGitHub: 'Could not reach GitHub.',
@@ -1828,7 +1828,7 @@ export const en = {
       gitGaveNoReason: 'git gave no reason.',
       initialCommit: 'Initial commit',
       notPublishedTheGitHubRepository: 'Not published: the GitHub repository was not confirmed.',
-      notPublishedAddAGitHub: 'Not published: add a GitHub token in Settings → Version control, then publish it.',
+      notPublishedAddAGitHub: 'Not published: add a GitHub token in Settings → Git and issues, then publish it.',
       theProjectIsMadeLocally: (message: unknown) => `The project is made locally. ${message}`,
       isOnGitHubButAdding: (fullName: unknown, stderr: unknown) =>
         `${fullName} is on GitHub, but adding it as origin failed: ${stderr}`,
@@ -2245,9 +2245,9 @@ export const en = {
           theCacheWasNotCleared: (where: string, said: string) =>
             `The repository cache on ${where} was not cleared${said ? `: ${said}` : '.'}`,
           homebrewDidNotInstall: (said: string) =>
-            `Homebrew did not install Colima${said ? `: ${said}` : '.'} Settings › Log has the rest.`,
+            `Homebrew did not install Colima${said ? `: ${said}` : '.'} The log in Settings › Advanced has the rest.`,
           colimaDidNotStart: (said: string) =>
-            `Colima did not start${said ? `: ${said}` : '.'} Settings › Log has the rest.`,
+            `Colima did not start${said ? `: ${said}` : '.'} The log in Settings › Advanced has the rest.`,
           signingInToGitHub: 'Signing in to GitHub…',
         },
         // src/main/environments/container/container-scripts.ts
@@ -2294,8 +2294,7 @@ export const en = {
           hasContainersBuildDogMade: (label: string, containers: string[]) =>
             `${label} has ${containers.length === 1 ? 'a container' : `${containers.length} containers`} BuildDog made (${containers.join(', ')}). Delete ${containers.length === 1 ? 'it' : 'them'} first, or forget only ${containers.length === 1 ? 'its record' : 'their records'} if ${label} is gone.`,
           thatSSHMachineIsNo: 'That SSH machine is no longer saved in Settings › Machines.',
-          sshMachinesAreOff:
-            'SSH machines are off. Turn them on in Settings › Agents › BuildDog server, then restart BuildDog.',
+          sshMachinesAreOff: 'SSH machines are off. Turn them on in Settings › Advanced, then restart BuildDog.',
           itsMakingWasCutShort: 'Its making was cut short. Delete it, and make it again.',
           thisChatsContainerIsStopped: "This chat's container is stopped. Send the chat a message to start it again.",
           theContainerWasNotStopped: (where: string, said: string) =>
@@ -3445,7 +3444,7 @@ export const en = {
           thisBuildDogIsNotServed: 'This BuildDog is not served over Tailscale Funnel. Reach it from your tailnet.',
           onlyAMachineOnThis: 'Only a machine on this tailnet is served here.',
           aPairedDeviceTokenOr:
-            'A paired device token or an OAuth access token is required. An MCP client that signs in with OAuth finds how from resource_metadata in WWW-Authenticate, and the person at this BuildDog approves it there. Anything else pairs in Settings → Remote.',
+            'A paired device token or an OAuth access token is required. An MCP client that signs in with OAuth finds how from resource_metadata in WWW-Authenticate, and the person at this BuildDog approves it there. Anything else pairs in Settings → Remote access.',
           thatIsAPairingCode:
             'That is a pairing code, not a token. Redeem it once: POST /tailnet/v1/pair with {"pairingToken": "<the code>", "deviceName": "<a name>"} answers with a deviceToken, which is what goes after "Bearer". An MCP client that signs in with OAuth needs no code at all: give it this endpoint\'s URL, and approve it in BuildDog when it asks. Do not paste a pairing code anywhere else; anyone holding it can pair once.',
           thisDeviceHasTooMany:
@@ -3505,7 +3504,7 @@ export const en = {
           unnamedMachine: 'Unnamed machine',
           mCPClient: 'MCP client',
           thisDeviceTokenWasIssued:
-            'This device token was issued to a different machine on the tailnet, so it is not accepted from this one. Pair this machine in Settings → Remote.',
+            'This device token was issued to a different machine on the tailnet, so it is not accepted from this one. Pair this machine in Settings → Remote access.',
           thisMachineCouldNotConfirm:
             'This machine could not confirm through Tailscale which machine is calling, so the paired device token is not accepted. Check that Tailscale is running on both machines and try again.',
         },
@@ -3564,7 +3563,7 @@ export const en = {
           theRequestBodyIsNot: 'The request body is not valid.',
           theRegistrationIsNotValid: 'The registration is not valid JSON.',
           thisBuildDogDoesNotAnswer2:
-            'This BuildDog does not answer to that host name. Use the MCP URL from Settings → Remote, and start the sign-in again from your MCP client.',
+            'This BuildDog does not answer to that host name. Use the MCP URL from Settings → Remote access, and start the sign-in again from your MCP client.',
         },
         // src/main/automation/tailnet/tailnet-oauth.ts
         tailnetOauth: {
@@ -4327,7 +4326,7 @@ export const en = {
       stoppedSendingDataCheckYour: (host: unknown) =>
         `${host} stopped sending data. Check your connection, then try again.`,
       signInWithAToken: (host: string) =>
-        `Add a token in Settings → Version control, or run \`gh auth login --hostname ${host}\`.`,
+        `Add a token in Settings → Git and issues, or run \`gh auth login --hostname ${host}\`.`,
       signInWithCredentialManager: "Sign in with your Git credential manager, or use the repository's SSH URL.",
       hasNoBranchNamed: (where: string, branch: string | undefined) =>
         `${where} has no branch named ${branch ?? 'that branch'}. Clear the branch to clone the default one.`,
@@ -4399,7 +4398,7 @@ export const en = {
     // src/main/github-repos.ts
     githubRepos: {
       noGitHubTokenIsConfigured: 'No GitHub token is configured.',
-      gitHubRejectedTheSavedToken: 'GitHub rejected the saved token. Check it in Settings → Version control.',
+      gitHubRejectedTheSavedToken: 'GitHub rejected the saved token. Check it in Settings → Git and issues.',
       gitHubReturnedHTTP: (status: unknown) => `GitHub returned HTTP ${status}.`,
       gitHubReturnedAnUnexpectedResponse: 'GitHub returned an unexpected response shape.',
       couldNotReachGitHub: 'Could not reach GitHub.',
@@ -4960,13 +4959,13 @@ export const en = {
       pairingWithDidNotComplete: (machine: unknown) => `Pairing with ${machine} did not complete`,
       revokedThisDevice: (machineName: unknown) => `${machineName} revoked this device`,
       itsPairingWasTakenBack:
-        'Its pairing was taken back over there. Pair again from Settings → Remote when you want it back.',
+        'Its pairing was taken back over there. Pair again from Settings → Remote access when you want it back.',
     },
     // src/main/terminal-launch.ts
     terminalLaunch: {
       terminalWorkingDirectoryDoesNot: (dirPath: unknown) => `Terminal working directory does not exist: ${dirPath}`,
       theBuildDogServerInIsNotRunning: (distro: string | null | undefined) =>
-        `The BuildDog server in ${distro ?? 'this distribution'} is not running, so nothing can be started there. Try again in a moment; if it keeps failing, Settings ▸ Machines says why.`,
+        `The BuildDog server in ${distro ?? 'this distribution'} is not running, so nothing can be started there. Try again in a moment; if it keeps failing, Settings ▸ Advanced says why.`,
       workspacePathIsNotAvailable: (cwd: string, cli: string) =>
         `Workspace path "${cwd}" is not available as a Windows path, so ${cli} cannot run on This PC. Run this workspace on its WSL machine instead.`,
     },
@@ -5465,9 +5464,9 @@ export const en = {
       slotGit: {
         gitStatusFailed: 'git status failed',
         aBranchNamedInThis: (blocker: unknown) =>
-          `A branch named “${blocker}” in this repository blocks BuildDog’s ${blocker}/… branches. Rename it (git branch -m ${blocker} <new-name>), or choose another branch prefix in Settings ▸ Worktrees, to start chats in a worktree.`,
+          `A branch named “${blocker}” in this repository blocks BuildDog’s ${blocker}/… branches. Rename it (git branch -m ${blocker} <new-name>), or choose another branch prefix in Settings ▸ Git and issues, to start chats in a worktree.`,
         aBranchWouldHideThe: (branch: unknown, remote: unknown) =>
-          `A branch “${branch}” would hide the branches of this repository’s remote “${remote}”, and git would read BuildDog’s branch in their place. Choose another branch prefix in Settings ▸ Worktrees, or another worktree name.`,
+          `A branch “${branch}” would hide the branches of this repository’s remote “${remote}”, and git would read BuildDog’s branch in their place. Choose another branch prefix in Settings ▸ Git and issues, or another worktree name.`,
       },
       // src/main/worktree-pool/worktree-inventory.ts
       worktreeInventory: {
@@ -10278,22 +10277,22 @@ export const en = {
         thePairingLinkHasNo2: 'The pairing link has no pairing code.',
         thePairingLinkSEndpoint: "The pairing link's endpoint isn't a valid host and port.",
         thatIsNotABuildDog:
-          'That is not a BuildDog pairing link. Scan the square in BuildDog → Settings → Remote, or paste its sprintengine-tailnet:// link.',
+          'That is not a BuildDog pairing link. Scan the square in BuildDog → Settings → Remote access, or paste its sprintengine-tailnet:// link.',
       },
       // mobile/src/features/pairing/PairingScanner.tsx
       pairingScanner: {
         cameraAccess: 'Camera access',
-        scansTheSquareInStudio: 'Camera access is used to scan the QR code in BuildDog → Settings → Remote.',
+        scansTheSquareInStudio: 'Camera access is used to scan the QR code in BuildDog → Settings → Remote access.',
         allowCamera: 'Allow camera',
         openSettings: 'Open Settings',
         enterTheLinkInstead: 'Enter the link instead',
-        pointAtTheSquareIn: 'Point at the QR code in BuildDog → Settings → Remote',
+        pointAtTheSquareIn: 'Point at the QR code in BuildDog → Settings → Remote access',
       },
       // mobile/src/features/pairing/PairingScreen.tsx
       pairingScreen: {
         pairThisPhone: 'Pair this phone',
         scanTheSquareInStudio:
-          'Scan the QR code in BuildDog → Settings → Remote, or tap or paste a pairing link. Both devices need Tailscale.',
+          'Scan the QR code in BuildDog → Settings → Remote access, or tap or paste a pairing link. Both devices need Tailscale.',
         pairingLink: 'Pairing link',
         sprintengineTailnetPair: 'sprintengine-tailnet://pair?…',
         scanStudioSCode: 'Scan the desktop’s code',
@@ -11093,6 +11092,23 @@ export const en = {
       openThisServerToPair: (origin: string | undefined) =>
         `Open ${origin ?? 'this server'} in it and ask to pair; it shows six digits to type here. Or run studio-server pair on this machine.`,
     },
+    // src/renderer/src/components/settings/ChatRowBuilder.tsx
+    chatRowBuilder: {
+      presets: {
+        oneLine: 'One line',
+        twoLines: 'Two lines',
+        titleFirst: 'Title first',
+      },
+      icon: 'Project icon',
+      project: 'Project name',
+      machine: 'Machine',
+      title: 'Title',
+      status: 'Status',
+      agents: 'Agents',
+      line: (number: number) => `Line ${number}`,
+      remove: (piece: string) => `Remove ${piece}`,
+      add: (piece: string) => `Add ${piece}`,
+    },
     // src/renderer/src/components/settings/ChatAppearanceRows.tsx
     chatAppearanceRows: {
       chatTextContrast: 'Chat text contrast',
@@ -11571,7 +11587,6 @@ export const en = {
       environment: 'Environment',
       environment2: (label: unknown) => `${label} environment`,
       nAMEValue: 'NAME=value, one per line',
-      studioServer: 'BuildDog server',
       serverConnection: (label: unknown) => `Server connection, ${label}`,
       noWslDistributionsInstallOneWith: <T>(command: T) =>
         ['No WSL distributions. Install one with ', command, '.'] as const,
@@ -11771,7 +11786,6 @@ export const en = {
       pairedWith: (machineName: unknown) => `Paired with ${machineName}.`,
       copied: (label: unknown) => `${label} copied.`,
       couldNotCopyThe: (toLowerCase: unknown) => `Could not copy the ${toLowerCase}.`,
-      remote: 'Remote',
       remoteControlOverYourTailnet: 'Remote control over your tailnet',
       cancel: 'Cancel',
       pairADevice: 'Pair a device',
@@ -11848,18 +11862,17 @@ export const en = {
     // src/renderer/src/components/settings/SettingsPanel.tsx
     settingsPanel: {
       general: 'General',
-      log: 'Log',
       appearance: 'Appearance',
       shortcuts: 'Shortcuts',
-      settledChats: 'Settled chats',
       agents: 'Agents',
+      browser: 'Browser',
       machines: 'Machines',
       worktrees: 'Worktrees',
-      versionControl: 'Version control',
-      ticketTrackers: 'Ticket trackers',
+      gitAndIssues: 'Git and issues',
       knowledge: 'Knowledge',
       extensions: 'Extensions',
-      remote: 'Remote',
+      remoteAccess: 'Remote access',
+      advanced: 'Advanced',
       reCheckEveryCLIAnd: 'Re-check every CLI and its models now',
       reCheckingEveryCLI: 'Re-checking every CLI',
       reCheckEveryCLINow: 'Re-check every CLI now',
@@ -11870,9 +11883,10 @@ export const en = {
       versionControlCouldNotBe: 'Version control could not be checked.',
       fromTheModule: (moduleId: unknown) => `From the ${moduleId} extension`,
       settingsCategories: 'Settings categories',
-      // The Settings page's way back, at the head of its sections in the sidebar.
+      // The Settings page's way back, at the head of its sections in the
+      // sidebar, and the name of the page that holds the chats' own settings.
       chats: 'Chats',
-      interface: 'Interface',
+      sidebar: 'Sidebar',
       chatList: 'Chat list',
       byProject: 'By project',
       byStatus: 'By status',
@@ -11880,13 +11894,6 @@ export const en = {
       byConnection: 'By connection',
       allChats: 'All chats',
       chatRows: 'Chat rows',
-      twoLines: 'Two lines',
-      oneLine: 'One line',
-      besideTheTitle: 'Beside the title',
-      nothing: 'Nothing',
-      project: 'Project',
-      connection: 'Connection',
-      both: 'Both',
       workingSection: 'Move working chats to the top',
       showSidebarAtTheEdge: 'Show sidebar at the edge',
       openFilesIn: 'Open files in',
@@ -11901,7 +11908,6 @@ export const en = {
       showSubscriptionUsageLimits: 'Show subscription usage limits',
       chatPills: 'Show agent activity above the message box',
       quietProjectIcons: 'Gray out project icons',
-      fonts: 'Fonts',
       downloadUpdatesAutomatically: 'Download updates automatically',
       accessToken: 'Access token',
       fineGrainedGitHubToken: 'Fine-grained GitHub token',
@@ -11910,7 +11916,6 @@ export const en = {
       replace: 'Replace',
       clear: 'Clear',
       checkForCLIUpdates: 'Check for CLI updates',
-      memory: 'Memory',
       done: 'Done',
       settings: 'Settings',
       closeSettings: 'Close settings',
@@ -11944,7 +11949,9 @@ export const en = {
     settingsRegistry: {
       keepRunningWhenTheLast: 'Keep running when the last window closes',
       pauseIdleTerminalsAfter: 'Pause idle terminals after',
-      minutes: 'minutes',
+      // The rest of the row's sentence: "after 30 minutes, except the 3 most recent".
+      minutesExceptThe: 'minutes, except the',
+      mostRecent: 'most recent',
       alwaysKeepRunning: 'Number of recent terminals that are never paused',
     },
     // src/renderer/src/components/settings/SettledChatsSettingsTab.tsx
@@ -12110,6 +12117,7 @@ export const en = {
       textGenerationModel: 'Text generation model',
       noSupportedCLIInstalled: 'No supported CLI installed',
       commitAndPullRequestStyle: 'Commit and pull request style',
+      textGenerationIsOffInAgents: 'Text generation is off in Agents.',
       yourStyleGuide: 'Your style guide',
       eGPastTenseSubject: 'E.g. past-tense subject, area first, a body only when needed',
       needsClaudeCodeOrCodex: 'Needs Claude Code or Codex',
@@ -12375,11 +12383,13 @@ export const en = {
       reuseWorktreesForNewChats: 'Reuse worktrees for new chats',
       readyWorktreesToKeep: 'Ready worktrees to keep per project',
       mostWorktreesPerProject: 'Most worktrees per project',
+      // The rest of the disk limit row's sentence: "40 GB, and at most 12 per project".
+      andAtMost: 'and at most',
+      perProject: 'per project',
       giveBackIdleWorktreesAfter: 'Return idle worktrees to pool after',
       diskLimit: 'Disk limit',
       gB2: (diskLimitGb: unknown) => `${diskLimitGb} GB`,
       location: 'Location',
-      branches: 'Branches',
       show: 'Show',
       all: (all: unknown) => `All ${all}`,
       inUse2: (value: unknown) => `In use ${value}`,
@@ -14454,7 +14464,8 @@ export const en = {
     // src/main/automation/tailnet/tailnet-mesh-service.ts: asking a paired machine's BuildDog.
     tailnetMesh: {
       notPaired: 'That machine is not paired here.',
-      thatIsNotAPairing: "That is not a pairing link. Copy the whole link from the other machine's Settings → Remote.",
+      thatIsNotAPairing:
+        "That is not a pairing link. Copy the whole link from the other machine's Settings → Remote access.",
       thisMachineHasNoName: 'This machine has no name to pair under. Name it and try again.',
       declinedTheRequest: (machineName: unknown) => `${machineName} declined the request.`,
       theRequestLapsedBeforeAnyone: 'The request lapsed before anyone answered it.',
@@ -15855,8 +15866,7 @@ export const en = {
           `This chat's terminals run in WSL: ${distro}, and a chat agent cannot join it here. Start a new chat in WSL: ${distro} to talk to an agent there.`,
         thisChatIsWSLS: (distro: unknown) =>
           `This chat is WSL: ${distro}'s, and runs on that distribution's own BuildDog server.`,
-        thisChatIsOnAn:
-          'This chat is on an SSH machine. Turn SSH machines on (Settings › Agents › BuildDog server) to open it.',
+        thisChatIsOnAn: 'This chat is on an SSH machine. Turn SSH machines on (Settings › Advanced) to open it.',
       },
       // src/server/core/desktop-data-folder.ts
       desktopDataFolder: {
@@ -17233,7 +17243,7 @@ export const en = {
       didNotGetYourFirst: (who: unknown) => `${who} did not get your first message`,
       copyMessageGetsItBack: (reasonSentence: unknown) => `${reasonSentence} Copy message gets it back.`,
       yourMessageIsKeptInItsChat: 'Your message is kept in its chat, ready to copy.',
-      yourMessageIsKeptInTheLog: 'Your message is kept in Settings ▸ Log, ready to copy.',
+      yourMessageIsKeptInTheLog: 'Your message is kept in the log in Settings ▸ Advanced, ready to copy.',
       exitedBeforeItWasReady: (cliName: unknown) => `${cliName} exited before it was ready; nothing was typed.`,
       didntShowItsMessageBox: (cliName: unknown) =>
         `${cliName} didn't show its message box in time; nothing was typed.`,
@@ -18726,7 +18736,7 @@ export const en = {
         creating2: 'Creating…',
         createRepository: 'Create repository',
         myProject: 'my-project',
-        addAGitHubTokenIn: 'Add a GitHub token in Settings → Version control to publish.',
+        addAGitHubTokenIn: 'Add a GitHub token in Settings → Git and issues to publish.',
         owner2: 'owner',
         createAndPublish: 'Create and publish…',
         createProject: 'Create project',
@@ -19308,13 +19318,9 @@ export const en = {
         allChats: 'All chats',
         groupChats: 'Group chats',
         rows: 'Rows',
-        twoLines: 'Two lines',
         oneLine: 'One line',
-        besideTheTitle: 'Beside the title',
-        nothing: 'Nothing',
-        project: 'Project',
-        connection: 'Connection',
-        projectAndConnection: 'Project and connection',
+        twoLines: 'Two lines',
+        titleFirst: 'Title first',
       },
       // src/renderer/src/components/workspace/sidebar/contextMenus.tsx
       contextMenus: {
@@ -19866,8 +19872,6 @@ export const en = {
       agentNotMoved: 'Agent not moved',
       alreadyHasThisAgentDrop: (name: unknown) => `${name} already has this agent. Drop it on New chat instead.`,
       chatsWereNotRenamed: (length: unknown) => `${length} chats were not renamed`,
-      moreActions: 'More actions',
-      chatActions: 'Chat actions',
       wakeNow: 'Wake now',
       wake: (title: unknown) => `Wake ${title}`,
       settleOnceItsAgentsFinish: 'Settle once its agents finish',
@@ -19909,7 +19913,6 @@ export const en = {
         `Closes ${count} workspace${count === 1 ? '' : 's'} and removes it from recents. Files on disk are kept.`,
       cancel: 'Cancel',
       forgetFolder2: 'Forget folder',
-      workspaceActions: 'Workspace actions',
       unSettle: 'Un-settle',
       unSettle2: (name: unknown) => `Un-settle ${name}`,
       wake2: (name: unknown) => `Wake ${name}`,

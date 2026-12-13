@@ -79,12 +79,27 @@ function agentStatusOf(session: TerminalSessionSnapshot | null, now: number): Co
  * when the row already knows; a bare "Idle" beside a chat you last touched in
  * March says nothing.
  */
-export function peekStatusOf(activity: ConversationPeekRowActivity, idleFor: string): ConversationPeekStatus {
+export function peekStatusOf(
+  activity: ConversationPeekRowActivity,
+  idleFor: string,
+  workingSince: number | null = null,
+): ConversationPeekStatus {
   if (activity === 'needs-input') return { kind: 'attention', label: copy.workspace.conversationPeekRow.waiting }
-  if (activity === 'working') return { kind: 'working', label: copy.workspace.conversationPeekRow.working }
+  if (activity === 'working') return workingStatus(workingSince)
   if (activity === 'failed') return { kind: 'attention', label: copy.workspace.conversationPeekRow.failed }
   if (idleFor) return { kind: 'idle', label: copy.workspace.conversationPeekRow.idle(idleFor) }
   return { kind: 'idle', label: copy.workspace.conversationPeekRow.idle2 }
+}
+
+/**
+ * Working, and for how long once the turn is a minute old ("Working · 12m").
+ * The row's seat shows only the dots (owner request 2026-12-13), and a row
+ * with a card opens no tooltip, so the card is where the time is read. It
+ * ticks on the card's own clock, which runs only while the card is open.
+ */
+function workingStatus(since: number | null): ConversationPeekStatus {
+  const label = copy.workspace.conversationPeekRow.working
+  return since === null ? { kind: 'working', label } : { kind: 'working', label, aged: { label, since } }
 }
 
 type PlaceWorkspace = Partial<Pick<Workspace, 'hostId' | 'worktree'>>
@@ -335,7 +350,7 @@ export type RemotePeekAgent = Pick<
 
 /** A listed agent's state, in the corner's words: the phase its machine listed, as a local chat's card says it. */
 function remoteStatusOf(row: RemotePeekAgent): ConversationPeekStatus {
-  if (row.activity === 'working') return { kind: 'working', label: copy.workspace.conversationPeekRow.working }
+  if (row.activity === 'working') return workingStatus(row.since)
   if (row.activity === 'needs-input')
     return {
       kind: 'attention',

@@ -29,7 +29,7 @@ import { copy as appCopy } from '../../../../shared/copy'
 // app update, Settings and the account, in that order down the rail's foot.
 // Usage is the account menu's first row now, and the add-extensions pill left:
 // the rail's Extensions glyph opens everything under it. The bell that stood
-// above them is gone: what went wrong is in Settings ▸ Log, and a failure says
+// above them is gone: what went wrong is in the log on Settings ▸ Advanced, and a failure says
 // so in a toast.
 //
 // How it got here: the bell came down from the top row (owner ruling 2026-11-07), and
@@ -447,7 +447,7 @@ export default function SidebarAccountBar({
     >
       {/* On the rail, top to bottom: the update glyph, Settings, and the
           account last (owner ruling 2026-12-04). The bell that stood above
-          them is gone: what went wrong is in Settings ▸ Log, and a failure
+          them is gone: what went wrong is in the log on Settings ▸ Advanced, and a failure
           says so in a toast. In a row the account holds the left edge, and
           the update glyph and the gear sit at the right. */}
       {collapsed ? updateButton : null}

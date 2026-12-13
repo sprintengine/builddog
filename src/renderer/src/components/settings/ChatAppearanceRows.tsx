@@ -34,19 +34,15 @@ const contrastIndex = (value: number) =>
 const CONTRAST_TICKS = [0, contrastIndex(DEFAULT_CHAT_CONTRAST), CONTRAST_STOPS.length - 1]
 
 /**
- * The chat's rows in Appearance → Interface: text contrast, column width, the
- * clock its stamps (and every other time of day in the app) are written in,
- * and how a reply streaming in is shown. All apply as they change — the chat
- * behind the settings is the preview — through the store fields `useAppTheme`
- * follows.
+ * The chat's rows that change how a reader takes in a reply: text contrast,
+ * and how a reply streaming in is shown. They sit on Settings ▸ Advanced, since
+ * few people change them (owner, 2026-12-13). Both apply as they change, so the
+ * chat behind the settings is the preview, through the store fields that
+ * `useAppTheme` follows.
  */
-export function ChatAppearanceRows(): JSX.Element {
+export function ChatReadingRows(): JSX.Element {
   const contrast = useWorkspaceStore((s) => s.appSettings.appearance.chatContrast)
   const setContrast = useWorkspaceStore((s) => s.setAppearanceChatContrast)
-  const width = useWorkspaceStore((s) => s.appSettings.appearance.chatWidth)
-  const setWidth = useWorkspaceStore((s) => s.setAppearanceChatWidth)
-  const clockFormat = useWorkspaceStore((s) => s.appSettings.appearance.clockFormat)
-  const setClockFormat = useWorkspaceStore((s) => s.setAppearanceClockFormat)
   const replyStreaming = useWorkspaceStore((s) => s.appSettings.appearance.replyStreaming)
   const setReplyStreaming = useWorkspaceStore((s) => s.setAppearanceReplyStreaming)
   const labelId = React.useId()
@@ -83,6 +79,32 @@ export function ChatAppearanceRows(): JSX.Element {
           ) : null}
         </span>
       </SettingRow>
+      <SettingRow label={copy.settings.chatAppearanceRows.showReplies}>
+        <SegmentedControl<ReplyStreaming>
+          ariaLabel={copy.settings.chatAppearanceRows.showReplies}
+          items={[
+            { value: 'live', label: copy.settings.chatAppearanceRows.asTheyReWritten },
+            { value: 'paragraph', label: copy.settings.chatAppearanceRows.aParagraphAtATime },
+          ]}
+          value={replyStreaming}
+          onChange={setReplyStreaming}
+        />
+      </SettingRow>
+    </>
+  )
+}
+
+/**
+ * The chat's rows on Settings ▸ Appearance: its column width, and the clock that
+ * its stamps (and every other time of day in the app) are written in.
+ */
+export function ChatLayoutRows(): JSX.Element {
+  const width = useWorkspaceStore((s) => s.appSettings.appearance.chatWidth)
+  const setWidth = useWorkspaceStore((s) => s.setAppearanceChatWidth)
+  const clockFormat = useWorkspaceStore((s) => s.appSettings.appearance.clockFormat)
+  const setClockFormat = useWorkspaceStore((s) => s.setAppearanceClockFormat)
+  return (
+    <>
       <SettingRow label={copy.settings.chatAppearanceRows.chatWidth}>
         <SegmentedControl<ChatWidth>
           ariaLabel={copy.settings.chatAppearanceRows.chatWidth}
@@ -105,17 +127,6 @@ export function ChatAppearanceRows(): JSX.Element {
           ]}
           value={clockFormat}
           onChange={setClockFormat}
-        />
-      </SettingRow>
-      <SettingRow label={copy.settings.chatAppearanceRows.showReplies}>
-        <SegmentedControl<ReplyStreaming>
-          ariaLabel={copy.settings.chatAppearanceRows.showReplies}
-          items={[
-            { value: 'live', label: copy.settings.chatAppearanceRows.asTheyReWritten },
-            { value: 'paragraph', label: copy.settings.chatAppearanceRows.aParagraphAtATime },
-          ]}
-          value={replyStreaming}
-          onChange={setReplyStreaming}
         />
       </SettingRow>
     </>

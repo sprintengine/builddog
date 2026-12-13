@@ -1,7 +1,8 @@
 // Settings → Agents → Text generation: whether chat titles, commit messages
-// and pull requests are drafted by the person's own agent CLI, which CLI,
-// model and effort do the writing, and the style commit messages and pull
-// requests are written in.
+// and pull requests are drafted by the person's own agent CLI, and which CLI,
+// model and effort do the writing. The style that commit messages and pull
+// requests are written in is on Settings ▸ Git and issues (`CommitStyleRows`),
+// beside the branch prefix.
 //
 // The picker is the same control every launch surface uses, filtered to the
 // CLIs that have a headless backend (TEXT_GENERATION_BACKENDS), so a person
@@ -125,13 +126,19 @@ export function TextGenerationSettingsSection(): JSX.Element {
             />
           )}
         </SettingsRow>
-        <WritingStyleRows disabled={!textGeneration.enabled} />
       </SettingCard>
     </section>
   )
 }
 
-function WritingStyleRows({ disabled }: { disabled: boolean }): JSX.Element {
+/**
+ * The style that commit messages and pull requests are written in, and the
+ * person's own guide when they choose to write one. They follow the text
+ * generation switch on Settings ▸ Agents: with it off, nothing is drafted, so
+ * the rows wait.
+ */
+export function CommitStyleRows(): JSX.Element {
+  const disabled = !useWorkspaceStore((s) => s.appSettings.textGeneration.enabled)
   const writingStyle = useWorkspaceStore((s) => s.appSettings.textGeneration.writingStyle)
   const setWritingStyle = useWorkspaceStore((s) => s.setTextGenerationWritingStyle)
   const guideId = useId()
@@ -164,7 +171,12 @@ function WritingStyleRows({ disabled }: { disabled: boolean }): JSX.Element {
 
   return (
     <>
-      <SettingsRow label={appCopy.settings.textGenerationSettingsSection.commitAndPullRequestStyle} htmlFor={styleId}>
+      {/* The switch that greys these out is on another page, so the row says where. */}
+      <SettingsRow
+        label={appCopy.settings.textGenerationSettingsSection.commitAndPullRequestStyle}
+        help={disabled ? appCopy.settings.textGenerationSettingsSection.textGenerationIsOffInAgents : undefined}
+        htmlFor={styleId}
+      >
         <Select
           id={styleId}
           ariaLabel={appCopy.settings.textGenerationSettingsSection.commitAndPullRequestStyle}

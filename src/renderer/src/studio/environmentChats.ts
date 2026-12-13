@@ -102,6 +102,13 @@ export type EnvironmentRows = {
   /** Epoch ms of the newest read that settled; null before the first. */
   at: number | null
   /**
+   * Epoch ms the newest read that brought back what it holds was asked at;
+   * absent before one has. A chat that its Studio made before then is in that
+   * browse, so a chat this window made since is one that no list names yet
+   * (`localChatRows`).
+   */
+  browseAskedAt?: number
+  /**
    * Its chats as the newest read that could list them listed them; absent
    * before one has. A device that may not read them, or a Studio that does not
    * serve them, simply has none.
@@ -499,7 +506,10 @@ export function createEnvironmentChatSource(
         const next: EnvironmentRows = { ...rows, at: Date.now() }
         if (result) {
           // One that did not answer keeps its last rows; only an answer replaces them.
-          if (result.reachable) next.browse = result
+          if (result.reachable) {
+            next.browse = result
+            next.browseAskedAt = askedAt
+          }
           next.loading = false
           next.error = result.reachable ? null : (result.unreachableReason ?? copy.studio.environmentChats.offline)
           if (result.chatRecord) next.chatRecord = result.chatRecord

@@ -693,6 +693,16 @@ export function AppearanceSettingsIcon({ className }: IconProps) {
   )
 }
 
+// A window with its rail down the left: the sidebar's own settings.
+export function SidebarSettingsIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" strokeWidth={iconStroke} />
+      <path d="M9 5v14" stroke="currentColor" strokeWidth={iconStroke} />
+    </svg>
+  )
+}
+
 export function ShortcutsSettingsIcon({ className }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -728,18 +738,48 @@ export function GithubSettingsIcon({ className }: IconProps) {
     </svg>
   )
 }
-
-export function TrackersSettingsIcon({ className }: IconProps) {
+// A speech bubble: the Chats page holds how a chat behaves, from what Enter
+// does while an agent works to the chats that have come to rest.
+export function ChatsSettingsIcon({ className }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <path
-        d="M4 6.5A1.5 1.5 0 0 1 5.5 5h9l4.5 4.5v8A1.5 1.5 0 0 1 17.5 19h-12A1.5 1.5 0 0 1 4 17.5z"
+        d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-8l-4.5 3.5v-3.5H5A1.5 1.5 0 0 1 3.5 15V7A1.5 1.5 0 0 1 5 5.5Z"
         stroke="currentColor"
         strokeWidth={iconStroke}
         strokeLinejoin="round"
       />
-      <circle cx="9" cy="12" r="1.4" stroke="currentColor" strokeWidth={iconStroke} />
-      <path d="M11.5 12h4" stroke="currentColor" strokeWidth={iconStroke} strokeLinecap="round" />
+    </svg>
+  )
+}
+
+// A globe, rim, meridian and equator: the Browser page holds the built-in
+// browser that agents use.
+export function BrowserSettingsIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="12" cy="12" r="8" stroke="currentColor" strokeWidth={iconStroke} />
+      <path
+        d="M4 12h16M12 4c2.2 2.3 3.2 5 3.2 8s-1 5.7-3.2 8c-2.2-2.3-3.2-5-3.2-8s1-5.7 3.2-8Z"
+        stroke="currentColor"
+        strokeWidth={iconStroke}
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+// A wrench: the Advanced page holds what most people never change, such as
+// terminal memory, the server and the log.
+export function AdvancedSettingsIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M14.5 4.5a4.5 4.5 0 0 0-4.2 6.1L4.6 16.3a1.6 1.6 0 0 0 2.3 2.3l5.7-5.7a4.5 4.5 0 0 0 6.1-4.2l-2.6 2.6-2.4-.6-.6-2.4 2.6-2.6c-.4-.1-.8-.2-1.2-.2Z"
+        stroke="currentColor"
+        strokeWidth={iconStroke}
+        strokeLinejoin="round"
+      />
     </svg>
   )
 }
@@ -796,29 +836,6 @@ export function ModulesSettingsIcon({ className }: IconProps) {
   )
 }
 
-// A tray with a tick over it: the Settled chats tab holds the chats someone
-// called done — the tick is the row's own Settle mark, the tray is where it
-// went.
-export function SettledChatsSettingsIcon({ className }: IconProps) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M4 13.5h4.2l1.3 2.5h5l1.3-2.5H20v4.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"
-        stroke="currentColor"
-        strokeWidth={iconStroke}
-        strokeLinejoin="round"
-      />
-      <path
-        d="M8.5 7.5l2.5 2.5 4.5-5"
-        stroke="currentColor"
-        strokeWidth={iconStroke}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
-
 // A branch forked off a trunk, three tips: the Worktrees tab lists every
 // checkout the agents work in, each one a branch of the project beside it.
 export function WorktreesSettingsIcon({ className }: IconProps) {
@@ -864,21 +881,6 @@ export function RemoteSettingsIcon({ className }: IconProps) {
       <rect x="13" y="13" width="8" height="6" rx="1.5" stroke="currentColor" strokeWidth={iconStroke} />
       <path
         d="M7 11v3.5a1.5 1.5 0 0 0 1.5 1.5H13"
-        stroke="currentColor"
-        strokeWidth={iconStroke}
-        strokeLinecap="round"
-      />
-    </svg>
-  )
-}
-
-// Lines of a record, each starting with a short time stamp: the Log tab is
-// where errors and warnings are kept, newest first.
-export function LogSettingsIcon({ className }: IconProps) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path
-        d="M4 6.5h2.5M4 12h2.5M4 17.5h2.5M10 6.5h10M10 12h7M10 17.5h9"
         stroke="currentColor"
         strokeWidth={iconStroke}
         strokeLinecap="round"

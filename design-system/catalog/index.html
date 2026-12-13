@@ -13569,11 +13569,19 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   text-align: center;
 }
 .ds-surface-stage .setup-hound {
+  position: relative;
   display: block;
   width: 74px;
   aspect-ratio: 1700 / 1098;
   margin-bottom: var(--sem-space-3xl);
-  background: url('../../../../resources/brand/kit/hound-mono-on-light.svg') center / contain no-repeat;
+  background: url('../../../../resources/brand/hound-pressed-on-orange.svg') center / contain no-repeat;
+}
+.ds-surface-stage .setup-hound::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--setup-lines) 5px 0 fixed;
+  mask: url('../../../../resources/brand/kit/hound-mono-on-light.svg') center / contain no-repeat;
 }
 .ds-surface-stage .setup-surface[data-full] .setup-hound {
   width: 260px;
@@ -16013,27 +16021,6 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 .ds-surface-stage .flexlayout__layout .flexlayout__tab_button:has([data-tab-pill])::after {
   content: none;
 }
-.ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_outer .flexlayout__tab_button:has([data-tab-single]), .ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_outer .flexlayout__tab_button:has([data-tab-single]):hover {
-  border-color: transparent;
-  background: transparent;
-  box-shadow: none;
-  color: var(--text-muted);
-}
-.ds-surface-stage .flexlayout__layout .flexlayout__tab_button:has([data-tab-single]):hover {
-  background-image: none !important;
-}
-.ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_outer .flexlayout__tab_button:has([data-tab-single][data-tab-surface='agent']), .ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_outer .flexlayout__tab_button:has([data-tab-single][data-tab-surface='agent']):hover {
-  background: var(--agent-surface);
-}
-.ds-surface-stage .flexlayout__layout .flexlayout__tab_button:has([data-tab-single]) .flexlayout__tab_button_leading, .ds-surface-stage .flexlayout__layout .flexlayout__tab_button:has([data-tab-single]) .flexlayout__tab_button_trailing {
-  display: none;
-}
-.ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-tab-single]) .flexlayout__tab_toolbar_sticky_buttons_container {
-  --band-plus-tuck: 0px;
-  margin-left: var(--sem-space-2xs);
-  border-left: 1px solid var(--border-default);
-  border-radius: 999px;
-}
 .ds-surface-stage .flexlayout__layout .flexlayout__tab_button_content {
   min-width: 0;
 }
@@ -16047,7 +16034,8 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   border-radius: 999px;
   background: var(--composer-surface);
   opacity: 0;
-  transition: max-width var(--motion-fast) var(--motion-ease), padding var(--motion-fast) var(--motion-ease), margin var(--motion-fast) var(--motion-ease), border-width var(--motion-fast) var(--motion-ease), opacity var(--motion-fast) var(--motion-ease);
+  translate: 0 0;
+  transition: max-width var(--motion-fast) var(--motion-ease), padding var(--motion-fast) var(--motion-ease), margin var(--motion-fast) var(--motion-ease), border-width var(--motion-fast) var(--motion-ease), opacity var(--motion-normal) var(--motion-ease), translate var(--motion-normal) var(--motion-ease);
 }
 .ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible)) .flexlayout__tab_button--unselected {
   max-width: 220px;
@@ -16057,16 +16045,43 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   box-shadow: var(--shadow-popover);
   opacity: 1;
 }
-.ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):has(.flexlayout__tab_button--unselected):not(:hover, :has(:focus-visible)) .flexlayout__tab_button:has([data-tab-pill]) {
-  margin-right: 8px;
+.ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]) .flexlayout__tab_button:has([data-tab-pill]) {
+  z-index: 2;
 }
-.ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):has(.flexlayout__tab_button--unselected):not(:hover, :has(:focus-visible)) .flexlayout__tab_button:has([data-tab-pill])::after {
+.ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible)) .flexlayout__tab_button--unselected:has([data-tab-deal='after']) {
+  translate: -16px 0;
+}
+.ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible)) .flexlayout__tab_button--unselected:has([data-tab-deal='before']) {
+  translate: 16px 0;
+}
+.ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible)) .flexlayout__tab_button--unselected:has([data-tab-deal-step='2']) {
+  transition-delay: 0s, 0s, 0s, 0s, 40ms, 40ms;
+}
+.ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible)) .flexlayout__tab_button--unselected:has([data-tab-deal-step='3']) {
+  transition-delay: 0s, 0s, 0s, 0s, 80ms, 80ms;
+}
+.ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible)) .flexlayout__tab_button--unselected:has([data-tab-deal-step='4']) {
+  transition-delay: 0s, 0s, 0s, 0s, 120ms, 120ms;
+}
+.ds-surface-stage .flexlayout__layout .flexlayout__tab_button:has([data-tab-pill])::before {
+  content: none;
+}
+.ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible)) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack]) {
+  margin-right: 6px;
+}
+.ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible)) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack='2']) {
+  margin-right: 10px;
+}
+.ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible)) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack='3']) {
+  margin-right: 15px;
+}
+.ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible)) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack])::after, .ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible)) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack='2'], [data-tab-stack='3'])::before {
   content: '';
   position: absolute;
   top: 3px;
   bottom: 3px;
   left: auto;
-  right: -7px;
+  right: -6px;
   width: 6px;
   height: auto;
   border: 1px solid var(--border-default);
@@ -16075,13 +16090,22 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   background: var(--composer-surface);
   pointer-events: none;
 }
+.ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible)) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack='2'], [data-tab-stack='3'])::before {
+  top: 5px;
+  bottom: 5px;
+  right: -10px;
+  width: 10px;
+}
+.ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):not(:hover, :has(:focus-visible)) .flexlayout__tab_button:has([data-tab-pill]):has([data-tab-stack='3'])::before {
+  box-shadow: 5px 0 0 -2px var(--composer-surface), 6px 0 0 -2px var(--border-default);
+}
 .ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible)) {
   pointer-events: auto;
 }
 .ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]) .flexlayout__tab_toolbar_sticky_buttons_container {
   --band-plus-tuck: calc(var(--control-xs) / 2);
   position: relative;
-  z-index: 0;
+  z-index: -1;
   box-sizing: border-box;
   height: var(--control-xs);
   max-width: var(--band-plus-tuck);
@@ -16096,6 +16120,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   opacity: 0;
   visibility: hidden;
   transition: max-width var(--motion-fast) var(--motion-ease), opacity var(--motion-fast) var(--motion-ease), visibility 0s linear var(--motion-fast);
+}
+.ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]) .flexlayout__tabset_tabbar_inner {
+  isolation: isolate;
 }
 .ds-surface-stage .flexlayout__layout .flexlayout__tabset_tabbar_outer:has([data-band-strip]):is(:hover, :has(:focus-visible)) .flexlayout__tab_toolbar_sticky_buttons_container {
   max-width: calc(var(--band-plus-tuck) + var(--control-xs) + var(--sem-space-2xs));
@@ -16163,23 +16190,50 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   background: var(--bg-app);
   overflow: hidden;
 }
+@property --scrollbar-alpha {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+@layer base {
+.ds-surface-stage :where([data-scrollbar]) > * {
+    --scrollbar-alpha: 0;
+  }
+.ds-surface-stage [data-scrollbar='shown'] {
+    --scrollbar-alpha: 1;
+  }
+@media (prefers-reduced-motion: no-preference) {
+.ds-surface-stage :where([data-scrollbar]) {
+      transition: --scrollbar-alpha 320ms ease-out;
+    }
+.ds-surface-stage :where([data-scrollbar='shown']) {
+      transition-duration: 120ms;
+    }
+}
+}
 .ds-surface-stage ::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
-.ds-surface-stage ::-webkit-scrollbar-track {
+.ds-surface-stage ::-webkit-scrollbar-track, .ds-surface-stage ::-webkit-scrollbar-corner {
   background: transparent;
 }
 .ds-surface-stage ::-webkit-scrollbar-thumb {
   background: var(--scrollbar-thumb);
+  @supports (color: color-mix(in lab, red, red)) {
+    background: color-mix(in srgb, var(--scrollbar-thumb) calc(var(--scrollbar-alpha) * 100%), transparent);
+  }
   border-radius: 999px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
-.ds-surface-stage ::-webkit-scrollbar-thumb:hover {
+.ds-surface-stage ::-webkit-scrollbar-thumb:hover, .ds-surface-stage ::-webkit-scrollbar-thumb:active {
   background: var(--scrollbar-thumb-hover);
   background-clip: padding-box;
   border: 2px solid transparent;
+}
+.ds-surface-stage .monaco-scrollable-element:not([data-scrollbar='shown']) > .scrollbar.visible:not(:hover, :has(> .slider.active)), .ds-surface-stage .xterm-scrollable-element:not([data-scrollbar='shown']) > .xterm-scrollbar.xterm-visible:not(:hover, :has(> .xterm-slider.xterm-active)) {
+  opacity: 0;
 }
 .ds-surface-stage .strip-scroll {
   scrollbar-width: none;
@@ -16668,6 +16722,10 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   --brand-card: #fffaf0;
   --brand-good: #2f6a4a;
 }
+.ds-surface-stage [data-static-composer-input]::placeholder {
+  color: var(--text-disabled);
+  opacity: 1;
+}
 @property --tw-translate-x {
   syntax: "*";
   inherits: false;
@@ -16798,6 +16856,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 @supports ((-webkit-hyphens: none) and (not (margin-trim: block))) or ((-moz-orient: inline) and (not (color:rgb(from red r g b)))) {
 .ds-surface-stage, .ds-surface-stage :host {
       --tour-dim: 1;
+      --scrollbar-alpha: 0;
     }
 .ds-surface-stage *, .ds-surface-stage ::before, .ds-surface-stage ::after, .ds-surface-stage ::backdrop {
       --tw-translate-x: 0;
@@ -22764,7 +22823,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <div class="catalog-doc">
 <p>A removable piece of context staged on a composer, shared by the launcher and conversation. Its neutral selected ground marks attached content without spending the primary action accent.</p>
 <h4>Anatomy</h4>
-<ul><li><code>.ds-attachment-chip</code>: inline wrapper, selected ground, chip radius, meta type, medium weight.</li><li>Optional leading glyph, followed by a truncating label.</li><li>A separate close button names the attachment it removes.</li><li>An inspectable label can contain a chip button opening a popover; removal remains a sibling control.</li><li>The file card (<code>.ds-attachment-chip--file</code>) is one button, <code>.ds-attachment-chip-file-open</code>: a preview square the height of an image thumbnail (<code>.ds-attachment-chip-file-preview</code>, the operating system's thumbnail of the file or its file-type glyph), then a caption of the name, cut in the middle so its extension survives, over the type in micro text (<code>.ds-attachment-chip-file-type</code>: PDF, DOCX, XLSX, Folder). The close button is pinned to the card's top-right corner.</li></ul>
+<ul><li><code>.ds-attachment-chip</code>: inline wrapper, selected ground, chip radius, meta type, medium weight.</li><li>Optional leading glyph, followed by a truncating label.</li><li>A separate close button names the attachment it removes. A chip that cannot be taken away, such as the title in the chat row builder, has none.</li><li>An inspectable label can contain a chip button opening a popover; removal remains a sibling control.</li><li>The file card (<code>.ds-attachment-chip--file</code>) is one button, <code>.ds-attachment-chip-file-open</code>: a preview square the height of an image thumbnail (<code>.ds-attachment-chip-file-preview</code>, the operating system's thumbnail of the file or its file-type glyph), then a caption of the name, cut in the middle so its extension survives, over the type in micro text (<code>.ds-attachment-chip-file-type</code>: PDF, DOCX, XLSX, Folder). The close button is pinned to the card's top-right corner.</li></ul>
 <h4>Variants</h4>
 <p>Static label or inspectable label. Skills, @-mentioned files and folders use the same shape.</p>
 <p><strong>Schedule tag.</strong> The time a message is sent later, or a New chat is started later, is an inspectable chip whose clock wears the scheduled pill's lime (<code>sem.color.pill.scheduled</code>), so the tag and the Scheduled pill read as one thing. The ground stays the neutral selected ground: only the glyph takes the hue.</p>
@@ -37937,7 +37996,7 @@ for (const sentinel of root.querySelectorAll('[data-sentinel]')) {
 <p><code>ToolKindGlyph({ kind })</code> takes a <code>ConversationToolKind</code> and falls back to the wrench for anything it does not know. The row owns the ink: the quietest text ink at rest, the accent (pulsing) while the step runs, the error tone when it failed — so the mark doubles as the step's status and the row needs no second status mark.</p>
 <p>| Kind         | Drawing                                                                                                                   | Asset                      | | ------------ | ------------------------------------------------------------------------------------------------------------------------- | -------------------------- | | <code>command</code>    | A prompt caret and a cursor line                                                                                          | <code>glyphs/tool-command.svg</code>  | | <code>file_read</code>  | A page with its corner folded and two lines of text                                                                       | <code>glyphs/tool-read.svg</code>     | | <code>file_edit</code>  | A pencil                                                                                                                  | <code>glyphs/tool-edit.svg</code>     | | <code>file_write</code> | The page again, wearing a plus: a file made rather than read                                                              | <code>glyphs/tool-write.svg</code>    | | <code>search</code>     | A magnifier, drawn to this family's grid and weight; <code>glyphs/search.svg</code> stays the search field's 11-grid mark            | <code>glyphs/tool-search.svg</code>   | | <code>list</code>       | A folder                                                                                                                  | <code>glyphs/tool-list.svg</code>     | | <code>web</code>        | A globe: rim, meridian, equator                                                                                           | <code>glyphs/tool-web.svg</code>      | | <code>mcp</code>        | <code>McpGlyph</code>, the plug the capability inventory already wears for MCP — one concept, one drawing, so it has no second asset | —                          | | <code>subagent</code>   | A small robot head                                                                                                        | <code>glyphs/tool-subagent.svg</code> | | <code>todo</code>       | A checklist: two ticks, two lines                                                                                         | <code>glyphs/tool-todo.svg</code>     | | <code>other</code>      | A wrench                                                                                                                  | <code>glyphs/tool-other.svg</code>    |</p>
 <h5>Settings rail (24-grid, one per category)</h5>
-<p><code>GeneralSettingsIcon</code> (sliders), <code>AppearanceSettingsIcon</code> (half-filled disc), <code>ShortcutsSettingsIcon</code> (keyboard), <code>AgentsSettingsIcon</code> (robot), <code>GithubSettingsIcon</code> (branch), <code>TrackersSettingsIcon</code> (tagged file), <code>KnowledgeSettingsIcon</code> (node triangle), <code>ModulesSettingsIcon</code> (2 × 2 grid), <code>MachinesSettingsIcon</code> (a screen with a prompt; Windows only), <code>MobileSettingsIcon</code> (phone), <code>RemoteSettingsIcon</code> (two linked machines). All at <code>iconStroke</code> so the rail reads as one set.</p>
+<p><code>GeneralSettingsIcon</code> (sliders), <code>AppearanceSettingsIcon</code> (half-filled disc), <code>SidebarSettingsIcon</code> (a window with its rail), <code>ChatsSettingsIcon</code> (speech bubble), <code>ShortcutsSettingsIcon</code> (keyboard), <code>AgentsSettingsIcon</code> (robot), <code>BrowserSettingsIcon</code> (globe), <code>WorktreesSettingsIcon</code> (forked branch), <code>GithubSettingsIcon</code> (branch), <code>KnowledgeSettingsIcon</code> (node triangle), <code>ModulesSettingsIcon</code> (2 × 2 grid), <code>MachinesSettingsIcon</code> (a screen with a prompt; Windows only), <code>MobileSettingsIcon</code> (phone), <code>RemoteSettingsIcon</code> (two linked machines), <code>AdvancedSettingsIcon</code> (wrench). All at <code>iconStroke</code> so the rail reads as one set.</p>
 <h5>Skill marks (24-grid — <code>ui/SkillMark.tsx</code>)</h5>
 <p>Fifty glyphs a word in a skill's name picks, and thirty-nine shapes its name hashes to when no word matches, drawn on the 24 grid at <code>iconStroke</code> 1.7 and always set on the Skills pink tile. The picking, the word lists and the drawings are data in <code>packages/conversation-timeline/src/skillGlyphs.ts</code>, so the desktop and the phone draw the same one; the assets mirror that data, one file each, and <code>ui/SkillMark.test.tsx</code> holds the two together. See [skill mark](../skill-mark/component.md) for the rules.</p>
 <h5>Conversation actions (16-grid — <code>ui/QuoteGlyph.tsx</code>)</h5>

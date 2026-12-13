@@ -3,12 +3,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { VersionControlProviderId, VersionControlProviderProbe } from '../../../../shared/version-control'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { forceCliModelRefresh } from '../../store/cliModelDiscovery'
-import type { ChatLineDetail, ChatListRowStyle, ChatListView } from '../../store/slices/settingsSlice'
+import type { ChatListView } from '../../store/slices/settingsSlice'
+import { ChatRowBuilder } from './ChatRowBuilder'
 import { getRendererHost, onThirdPartyRendererModulesLoaded, selectModuleEnabled } from '../../modules'
 import type { RegisteredSettingsSection } from '../../modules/renderer-host'
 import { AgentBrowserSettings } from './AgentBrowserSettings'
 import { AgentNotificationsSetting } from './AgentNotificationsSetting'
-import { AutomationServerSettings } from './AutomationServerSettings'
+import { AutomationServerSettings, McpGatewaySocketSettings } from './AutomationServerSettings'
 import { UpdateEverythingCard } from './UpdateEverythingCard'
 import { BrowsersSettings } from './BrowsersSettings'
 import { LocalAppsSettings } from './LocalAppsSettings'
@@ -20,7 +21,7 @@ import { StudioServerSettings } from './StudioServerSettings'
 import { ModuleSettingsSectionHost } from './ModuleSettingsSection'
 import AppThemePicker from './AppThemePicker'
 import { SystemThemeRows } from './SystemThemeRows'
-import { ChatAppearanceRows } from './ChatAppearanceRows'
+import { ChatLayoutRows, ChatReadingRows } from './ChatAppearanceRows'
 import { FontAppearanceRows } from './FontAppearanceRows'
 import { effectiveWindowMaterial, type WindowMaterial } from '../../../../shared/app-theme'
 import { resolveProjectKnowledgeConfig } from '../../utils/projectKnowledge'
@@ -47,14 +48,15 @@ import {
 } from '../ui'
 import { KeyboardShortcutsTab } from './KeyboardShortcutsTab'
 import { RemoteTailnetSettingsTab } from './RemoteTailnetSettingsTab'
-import { TextGenerationSettingsSection } from './TextGenerationSettingsSection'
+import { CommitStyleRows, TextGenerationSettingsSection } from './TextGenerationSettingsSection'
+import { BranchPrefixSetting } from './BranchPrefixSetting'
 import { ModulesSettingsTab } from './ModulesSettingsTab'
-import { MachinesSettingsTab } from './MachinesSettingsTab'
-import { SettledChatsSettingsTab } from './SettledChatsSettingsTab'
+import { MachinesSettingsTab, WslServerConnectionRows } from './MachinesSettingsTab'
+import { SettledChatsSection } from './SettledChatsSettingsTab'
 import { requestEnvironmentChatOpen } from '../workspace/otherMachines/environmentChatOpenRequest'
 import type { RemoteSessionOpenSpec } from '../workspace/otherMachines/remoteSessionsModel'
 import { WorktreesSettingsTab } from './WorktreesSettingsTab'
-import { LogSettingsTab } from './LogSettingsTab'
+import { LogSection } from './LogSettingsTab'
 import { AgentClisSection, AgentsMachineSwitcher, useAgentCliRuns } from './AgentClisSection'
 import { AgentSyncSection } from './AgentSyncSection'
 import { ConversationApprovalSettings } from './ConversationApprovalSettings'
@@ -84,25 +86,33 @@ import {
   type VersionControlRowView,
 } from './versionControlProviders'
 import { ProjectKnowledgeList } from './ProjectKnowledgeList'
-import { MODULE_SECTION_TAB_PREFIX, moduleSectionTabId, resolveInitialSettingsTab } from './settingsSections'
+import {
+  MODULE_SECTION_TAB_PREFIX,
+  moduleSectionTabId,
+  resolveInitialSettingsTab,
+  settingsPagePart,
+  settingsPagePartId,
+} from './settingsSections'
 import { orderInstalledPlugins } from '../workspace/newWorkspace/cliRuntimeOptions'
 import { AgentConfigAdoptionStatus } from '../onboarding/agentConfigAdoption'
+import { takeLogEntryReveal } from '../../utils/logEntries'
 import { ConversationImportSettings } from './ConversationImportSettings'
 import { UsageLimitResumeSettings } from './UsageLimitResumeSettings'
 import {
   GeneralSettingsIcon,
   AppearanceSettingsIcon,
+  SidebarSettingsIcon,
+  ChatsSettingsIcon,
   ShortcutsSettingsIcon,
   AgentsSettingsIcon,
+  BrowserSettingsIcon,
   GithubSettingsIcon,
-  TrackersSettingsIcon,
   KnowledgeSettingsIcon,
   ModulesSettingsIcon,
   RemoteSettingsIcon,
   MachinesSettingsIcon,
-  SettledChatsSettingsIcon,
   WorktreesSettingsIcon,
-  LogSettingsIcon,
+  AdvancedSettingsIcon,
   ChevronLeftIcon,
 } from '../AppIcons'
 import { GlobalSurfaceShell } from '../workspace/globalSurface/GlobalSurfaceShell'
@@ -110,7 +120,7 @@ import { useSurfaceBackNav } from '../workspace/globalSurface/surfaceBackNav'
 import { getSettingDescriptor, type SettingDescriptor } from './settingsRegistry'
 import { buildSettingsSearchIndex, searchSettings, spotlightSettings } from './settingsSearch'
 import { SettingsSearchField } from './SettingsSearchField'
-import { TicketTrackersTab } from './TicketTrackersTab'
+import { TicketTrackerSection } from './TicketTrackerSection'
 import { UpdateChannelSettings } from './UpdateChannelSettings'
 import { AppVersionRow } from './AppVersionRow'
 import { useSettingsUpdateBadges } from './useSettingsUpdateBadges'
@@ -155,21 +165,30 @@ type GitHubTokenUiStatus = Awaited<ReturnType<typeof gitApi.getGitHubTokenStatus
 const EMPTY_PROJECT_KNOWLEDGE_ROOTS: Record<string, string | null> = {}
 const NO_UPDATE_BADGE_CLIS: ReadonlySet<string> = new Set()
 
-type SettingsTabId =
-  | 'general'
-  | 'appearance'
-  | 'shortcuts'
-  | 'settled-chats'
-  | 'modules'
-  | 'github'
-  | 'trackers'
-  | 'agents'
-  | 'dog'
-  | 'machines'
-  | 'worktrees'
-  | 'knowledge'
-  | 'remote'
-  | 'log'
+// The pages, in five groups that space alone separates (owner, 2026-12-13:
+// Settings was regrouped so that each page holds one subject). An id that a
+// page no longer has (`settled-chats`, `github`, `trackers`, `log`) is mapped
+// onto its new page by `resolveInitialSettingsTab`, so no old link lands on an
+// empty page.
+const SETTINGS_TAB_IDS = [
+  'general',
+  'appearance',
+  'sidebar',
+  'chats',
+  'shortcuts',
+  'agents',
+  'dog',
+  'browser',
+  'worktrees',
+  'git',
+  'knowledge',
+  'modules',
+  'machines',
+  'remote',
+  'advanced',
+] as const
+
+type SettingsTabId = (typeof SETTINGS_TAB_IDS)[number]
 
 // Line-weight rail glyph. Built-in tabs carry one from AppIcons; module sections
 // reuse their own contributed `moduleSection.icon` (same shape).
@@ -182,35 +201,42 @@ type SettingsTabIcon = React.ComponentType<{ className?: string }>
 // self-titles via its own section headings; only module-contributed sections
 // take a host-supplied page header (see `bodyContent`).
 const settingsTabs: Array<{ id: SettingsTabId; label: string; icon: SettingsTabIcon }> = [
+  // Updates, starting and quitting, and keeping the computer awake.
   { id: 'general', label: appCopy.settings.settingsPanel.general, icon: GeneralSettingsIcon },
+  // Only what changes how the app looks.
   { id: 'appearance', label: appCopy.settings.settingsPanel.appearance, icon: AppearanceSettingsIcon },
+  // The chat list's own settings: how it groups the chats, what each row
+  // draws, and how the sidebar shows itself (owner request 2026-12-13).
+  { id: 'sidebar', label: appCopy.settings.settingsPanel.sidebar, icon: SidebarSettingsIcon },
+  // How a chat behaves, the extras around its message box, and the chats that
+  // have come to rest (the Settled chats page folded in here).
+  { id: 'chats', label: appCopy.settings.settingsPanel.chats, icon: ChatsSettingsIcon },
   { id: 'shortcuts', label: appCopy.settings.settingsPanel.shortcuts, icon: ShortcutsSettingsIcon },
-  // The chats the sidebar no longer draws once they come to rest (owner,
-  // 2026-09-28): the Settled shelf moved here.
-  { id: 'settled-chats', label: appCopy.settings.settingsPanel.settledChats, icon: SettledChatsSettingsIcon },
+  // The agent CLIs on a machine, each a row that opens in place, and the
+  // settings that are about the agents themselves.
   { id: 'agents', label: appCopy.settings.settingsPanel.agents, icon: AgentsSettingsIcon },
-  // Dog, the app's orchestrator: his model, his compaction and what he may do unasked.
+  // Dog, the app's orchestrator: whether he shows, his model and his compaction.
   { id: 'dog', label: appCopy.settings.dogSettingsTab.dog, icon: DogSettingsIcon },
-  // Windows only: this PC and its WSL distributions, each a machine a
-  // workspace can run on (shared/execution-host.ts). Elsewhere there is one.
-  { id: 'machines', label: appCopy.settings.settingsPanel.machines, icon: MachinesSettingsIcon },
+  // The built-in browser that agents use.
+  { id: 'browser', label: appCopy.settings.settingsPanel.browser, icon: BrowserSettingsIcon },
   // Every worktree the agents work in and the pool they come from (owner,
   // 2026-10-05): where each is, who has it, what it costs on disk.
   { id: 'worktrees', label: appCopy.settings.settingsPanel.worktrees, icon: WorktreesSettingsIcon },
-  // Where agents publish the pages they make, to open from any device.
-  // Covers both groups on the page (the VCS itself, then the hosting provider),
-  // so the label is the subject rather than one of the two rows. The tab *id*
-  // stays 'github' — it is a persisted deep-link target (menus, module routes).
-  { id: 'github', label: appCopy.settings.settingsPanel.versionControl, icon: GithubSettingsIcon },
-  { id: 'trackers', label: appCopy.settings.settingsPanel.ticketTrackers, icon: TrackersSettingsIcon },
+  // Git and the hosting provider, how commits and branches are named, and the
+  // ticket trackers (Version control and Ticket trackers folded in here).
+  { id: 'git', label: appCopy.settings.settingsPanel.gitAndIssues, icon: GithubSettingsIcon },
   { id: 'knowledge', label: appCopy.settings.settingsPanel.knowledge, icon: KnowledgeSettingsIcon },
   // Titled for what a person installs; the id stays `modules`, a persisted
   // deep-link target (the Extensions drawer, a disabled door's explainer).
   { id: 'modules', label: appCopy.settings.settingsPanel.extensions, icon: ModulesSettingsIcon },
-  { id: 'remote', label: appCopy.settings.settingsPanel.remote, icon: RemoteSettingsIcon },
-  // What went wrong, newest first: the errors and warnings the bell held until
-  // it was removed (owner, 2026-11-30). A failure's toast opens it.
-  { id: 'log', label: appCopy.settings.settingsPanel.log, icon: LogSettingsIcon },
+  // Where agents run: every machine this desktop knows, in one list.
+  { id: 'machines', label: appCopy.settings.settingsPanel.machines, icon: MachinesSettingsIcon },
+  // Everything that can reach this app: the tailnet and its devices, local
+  // apps and MCP clients.
+  { id: 'remote', label: appCopy.settings.settingsPanel.remoteAccess, icon: RemoteSettingsIcon },
+  // What most people never change, and the log of what went wrong (the Log
+  // page folded in here).
+  { id: 'advanced', label: appCopy.settings.settingsPanel.advanced, icon: AdvancedSettingsIcon },
 ]
 
 // Rail groups. Labels are internal keys only — the rail separates groups by
@@ -218,10 +244,11 @@ const settingsTabs: Array<{ id: SettingsTabId; label: string; icon: SettingsTabI
 // restate the rail's own grouping. Module-contributed
 // sections render after these under the trailing 'extensions' group.
 const settingsTabGroups: Array<{ label: string; ids: SettingsTabId[] }> = [
-  { label: 'app', ids: ['general', 'appearance', 'shortcuts', 'settled-chats'] },
-  { label: 'agents', ids: ['agents', 'dog', 'machines', 'worktrees'] },
-  { label: 'workspace', ids: ['github', 'trackers', 'knowledge', 'modules'] },
-  { label: 'companion', ids: ['remote', 'log'] },
+  { label: 'app', ids: ['general', 'appearance', 'sidebar', 'chats', 'shortcuts'] },
+  { label: 'agents', ids: ['agents', 'dog', 'browser', 'worktrees'] },
+  { label: 'workspace', ids: ['git', 'knowledge', 'modules'] },
+  { label: 'reach', ids: ['machines', 'remote'] },
+  { label: 'advanced', ids: ['advanced'] },
 ]
 
 // A rail entry: a built-in tab, or a module-contributed section rendered after
@@ -240,21 +267,7 @@ type SettingsTabDescriptor = {
 }
 
 function isSettingsTabId(value: unknown): value is SettingsTabId {
-  return (
-    value === 'general' ||
-    value === 'appearance' ||
-    value === 'shortcuts' ||
-    value === 'settled-chats' ||
-    value === 'modules' ||
-    value === 'github' ||
-    value === 'trackers' ||
-    value === 'agents' ||
-    value === 'machines' ||
-    value === 'worktrees' ||
-    value === 'knowledge' ||
-    value === 'remote' ||
-    value === 'log'
-  )
+  return (SETTINGS_TAB_IDS as readonly unknown[]).includes(value)
 }
 
 // This module used to declare `INPUT_CLASS` and `ROW_INPUT_CLASS` — and so did
@@ -288,26 +301,28 @@ function RegistrySwitchRow({
   return <SettingToggle label={descriptor.label} enabled={checked} onChange={onChange} disabled={disabled} />
 }
 
-// Number input for terminal-memory settings ("Pause idle terminals after",
-// "Number of recent terminals that are never paused"). Edits live in local string state so a half-typed or
-// briefly-empty value isn't clamped/rounded out from under the user; the store
-// (which clamps to the field's min/max) is written on blur or Enter. A
-// blank/invalid commit reverts to the persisted value.
-function CommittedNumberField({
+// One number field of a registry setting. Edits live in local string state so
+// a half-typed or briefly-empty value isn't clamped/rounded out from under the
+// user; the store (which clamps to the field's min/max) is written on blur or
+// Enter. A blank/invalid commit reverts to the persisted value. `labelled` names
+// the field by its descriptor when no row label points at it.
+function CommittedNumberInput({
   descriptor,
   value,
   onCommit,
+  labelled = false,
 }: {
   descriptor: SettingDescriptor
   value: number
   onCommit: (value: number) => void
+  labelled?: boolean
 }) {
   const [draft, setDraft] = useState<string>(String(value))
   useEffect(() => {
     setDraft(String(value))
   }, [value])
   if (descriptor.field.type !== 'number') return null
-  const { min, max, step, unit } = descriptor.field
+  const { min, max, step } = descriptor.field
   const commit = (): void => {
     // Revert a blank/whitespace field to the persisted value — `Number('')` is 0
     // (finite), which would otherwise clamp to the field floor rather than
@@ -326,41 +341,55 @@ function CommittedNumberField({
     setDraft(String(clamped))
   }
   return (
-    <SettingsRow label={descriptor.label} htmlFor={descriptor.id}>
-      <Input
-        id={descriptor.id}
-        type="number"
-        inputMode="numeric"
-        min={min}
-        max={max}
-        step={step}
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (isImeKey(event)) return
-          if (event.key === 'Enter') event.currentTarget.blur()
-        }}
-        size="md"
-        variant="well"
-        fullWidth={false}
-        className={`w-20 text-right ${MONO_FIELD}`}
-      />
-      {unit ? <span className="text-body text-[color:var(--text-muted)]">{unit}</span> : null}
-    </SettingsRow>
+    <Input
+      id={descriptor.id}
+      aria-label={labelled ? descriptor.label : undefined}
+      type="number"
+      inputMode="numeric"
+      min={min}
+      max={max}
+      step={step}
+      value={draft}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (isImeKey(event)) return
+        if (event.key === 'Enter') event.currentTarget.blur()
+      }}
+      size="md"
+      variant="well"
+      fullWidth={false}
+      className={`w-20 text-right ${MONO_FIELD}`}
+    />
   )
 }
 
-function IdleSuspendField({ descriptor }: { descriptor: SettingDescriptor }) {
+// Terminal memory, read as one sentence: "Pause idle terminals after 30
+// minutes, except the 3 most recent". The count of recent terminals that are
+// never paused was a row of its own until Settings was regrouped (owner,
+// 2026-12-13); it folded into this row and keeps its own stored value, so a
+// person who had changed it keeps the same behaviour.
+function TerminalMemoryRow({
+  minutesDescriptor,
+  keepDescriptor,
+}: {
+  minutesDescriptor: SettingDescriptor
+  keepDescriptor: SettingDescriptor
+}) {
   const minutes = useWorkspaceStore((s) => s.appSettings.terminalIdleSuspendMinutes)
   const setMinutes = useWorkspaceStore((s) => s.setTerminalIdleSuspendMinutes)
-  return <CommittedNumberField descriptor={descriptor} value={minutes} onCommit={setMinutes} />
-}
-
-function KeepRecentAliveField({ descriptor }: { descriptor: SettingDescriptor }) {
   const count = useWorkspaceStore((s) => s.appSettings.terminalKeepRecentAlive)
   const setCount = useWorkspaceStore((s) => s.setTerminalKeepRecentAlive)
-  return <CommittedNumberField descriptor={descriptor} value={count} onCommit={setCount} />
+  return (
+    <SettingsRow label={minutesDescriptor.label} htmlFor={minutesDescriptor.id}>
+      <CommittedNumberInput descriptor={minutesDescriptor} value={minutes} onCommit={setMinutes} />
+      <span className="text-body text-[color:var(--text-muted)]">
+        {appCopy.settings.settingsRegistry.minutesExceptThe}
+      </span>
+      <CommittedNumberInput descriptor={keepDescriptor} value={count} onCommit={setCount} labelled />
+      <span className="text-body text-[color:var(--text-muted)]">{appCopy.settings.settingsRegistry.mostRecent}</span>
+    </SettingsRow>
+  )
 }
 
 // The Agents page header: the name on the left, the freshness fact and the two
@@ -549,7 +578,7 @@ export function VersionControlSections({ githubToken }: { githubToken: React.Rea
           round-trip, so the control that refreshes it sits in the header. */}
       <SettingsPageHeader
         id="version-control-page"
-        title={appCopy.settings.settingsPanel.versionControl}
+        title={appCopy.settings.settingsPanel.gitAndIssues}
         actions={
           <Tooltip content={appCopy.settings.settingsPanel.reCheckNow}>
             <IconButton
@@ -729,8 +758,6 @@ export default function SettingsPanel({
   const setAppearanceWindowMaterial = useWorkspaceStore((s) => s.setAppearanceWindowMaterial)
   const agentCharacters = useWorkspaceStore((s) => s.appSettings.appearance.agentCharacters)
   const setAppearanceAgentCharacters = useWorkspaceStore((s) => s.setAppearanceAgentCharacters)
-  const dog = useWorkspaceStore((s) => s.appSettings.appearance.dog)
-  const setAppearanceDog = useWorkspaceStore((s) => s.setAppearanceDog)
   const usageLimits = useWorkspaceStore((s) => s.appSettings.appearance.usageLimits)
   const setAppearanceUsageLimits = useWorkspaceStore((s) => s.setAppearanceUsageLimits)
   const quietProjectIcons = useWorkspaceStore((s) => s.appSettings.appearance.quietProjectIcons)
@@ -746,10 +773,6 @@ export default function SettingsPanel({
   const openFilesInExternalWindow = useWorkspaceStore((s) => s.openFilesInExternalWindow)
   const setOpenFilesInExternalWindow = useWorkspaceStore((s) => s.setOpenFilesInExternalWindow)
   const setChatListView = useWorkspaceStore((s) => s.setChatListView)
-  const chatListRowStyle = useWorkspaceStore((s) => s.chatListRowStyle)
-  const setChatListRowStyle = useWorkspaceStore((s) => s.setChatListRowStyle)
-  const chatLineDetail = useWorkspaceStore((s) => s.chatLineDetail)
-  const setChatLineDetail = useWorkspaceStore((s) => s.setChatLineDetail)
   const keepRunningInBackground = useWorkspaceStore((s) => s.appSettings.keepRunningInBackground)
   const setKeepRunningInBackground = useWorkspaceStore((s) => s.setKeepRunningInBackground)
   const activeKnowledgeConfig = resolveProjectKnowledgeConfig(activeWorkspace?.folderPath, projectKnowledgeRoots)
@@ -807,6 +830,16 @@ export default function SettingsPanel({
       // A search moves the page as its words are typed, and the next letter
       // belongs in the field: focus stays there.
       if (!searchingRef.current) window.requestAnimationFrame(() => tabRefs.current[resolved]?.focus())
+      // An old page that folded into this one (the Log, Settled chats, Ticket
+      // trackers) is shown where it now sits, once the page has drawn. A toast
+      // that opens one log entry is the exception: that row scrolls itself
+      // into view, and this would move it off screen again.
+      const part = settingsPagePart(initialTab)
+      if (part && !(part === 'log' && takeLogEntryReveal())) {
+        window.requestAnimationFrame(() =>
+          document.getElementById(settingsPagePartId(part))?.scrollIntoView?.({ block: 'start' }),
+        )
+      }
     } else if (resolved === null) {
       // Back to a page that was opened plainly: its first section.
       setActiveSettingsTab('general')
@@ -1226,140 +1259,138 @@ export default function SettingsPanel({
           <SettingsPageHeader title={appCopy.settings.settingsPanel.appearance} />
           <AppThemePicker value={appearanceTheme} onChange={setAppearanceTheme} />
           <SystemThemeRows />
+          {/* Only what changes how the app looks (owner, 2026-12-13). The
+              message box's extras moved to Chats, Dog's switch to his own page,
+              and the reading rows that few people change to Advanced. */}
+          <SettingCard>
+            <SettingsRow label={appCopy.settings.settingsPanel.windowMaterial}>
+              {/* A value choice, so the kit's segmented control: one tab stop,
+                  arrow keys, and a neutral selected segment — not an
+                  aria-pressed pair painted with the accent. Glass needs the
+                  OS's vibrancy, so it is offered on macOS only, and the value
+                  shown is the material the window actually wears (a stored
+                  glass reads as tinted elsewhere). */}
+              <SegmentedControl<WindowMaterial>
+                ariaLabel={appCopy.settings.settingsPanel.windowMaterial}
+                items={[
+                  ...(isMac ? [{ value: 'glass' as const, label: appCopy.settings.settingsPanel.glass }] : []),
+                  { value: 'tinted', label: appCopy.settings.settingsPanel.tinted },
+                  { value: 'solid', label: appCopy.settings.settingsPanel.solid },
+                ]}
+                value={effectiveWindowMaterial(appearanceWindowMaterial, window.api.platform)}
+                onChange={setAppearanceWindowMaterial}
+              />
+            </SettingsRow>
+            <ChatLayoutRows />
+            <SettingToggle
+              label={appCopy.settings.settingsPanel.agentCharacters}
+              enabled={agentCharacters}
+              onChange={setAppearanceAgentCharacters}
+            />
+          </SettingCard>
+          <SettingCard>
+            <FontAppearanceRows />
+          </SettingCard>
+        </div>
+      ) : null}
+
+      {activeSettingsTab === 'sidebar' ? (
+        <div role="tabpanel" id="settings-panel-sidebar" aria-labelledby="settings-tab-sidebar" className="space-y-5">
+          <SettingsPageHeader title={appCopy.settings.settingsPanel.sidebar} />
           {/* How the chat rail lists conversations by default.
               The default lives here (owner, 2026-09-07): it is how this person
               reads their work — set once, lived with. The grouping menu beside
-              New chat changes it for one window (owner request 2026-11-02).
-
-              Appearance and not General: it changes the shape of a list, not
-              what the app does — the same question as the theme and the window
-              material it sits under. */}
-          {/* One card, not a rule between each row: these were two one-row
-              groups divided by top borders, which spent two rules to say what
-              one card's edge says. */}
-          <section className="space-y-3">
-            <SettingsSectionTitle>{appCopy.settings.settingsPanel.interface}</SettingsSectionTitle>
-            <SettingCard>
-              <SettingsRow label={appCopy.settings.settingsPanel.chatList}>
-                <SegmentedControl<ChatListView>
-                  ariaLabel={appCopy.settings.settingsPanel.chatList}
-                  items={[
-                    { value: 'projects', label: appCopy.settings.settingsPanel.byProject },
-                    { value: 'status', label: appCopy.settings.settingsPanel.byStatus },
-                    { value: 'date', label: appCopy.settings.settingsPanel.byDate },
-                    { value: 'machines', label: appCopy.settings.settingsPanel.byConnection },
-                    { value: 'all', label: appCopy.settings.settingsPanel.allChats },
-                  ]}
-                  value={chatListView}
-                  onChange={setChatListView}
-                />
-              </SettingsRow>
-              {/* The same two picks as the list's own menu beside New chat:
-                  one line per chat, and what that line shows before its
-                  title. The second only shows while rows are one line. */}
-              <SettingsRow label={appCopy.settings.settingsPanel.chatRows}>
-                <SegmentedControl<ChatListRowStyle>
-                  ariaLabel={appCopy.settings.settingsPanel.chatRows}
-                  items={[
-                    { value: 'full', label: appCopy.settings.settingsPanel.twoLines },
-                    { value: 'line', label: appCopy.settings.settingsPanel.oneLine },
-                  ]}
-                  value={chatListRowStyle}
-                  onChange={setChatListRowStyle}
-                />
-              </SettingsRow>
-              {chatListRowStyle === 'line' ? (
-                <SettingsRow label={appCopy.settings.settingsPanel.besideTheTitle}>
-                  <SegmentedControl<ChatLineDetail>
-                    ariaLabel={appCopy.settings.settingsPanel.besideTheTitle}
-                    items={[
-                      { value: 'title', label: appCopy.settings.settingsPanel.nothing },
-                      { value: 'project', label: appCopy.settings.settingsPanel.project },
-                      { value: 'connection', label: appCopy.settings.settingsPanel.connection },
-                      { value: 'both', label: appCopy.settings.settingsPanel.both },
-                    ]}
-                    value={chatLineDetail}
-                    onChange={setChatLineDetail}
-                  />
-                </SettingsRow>
-              ) : null}
-              {/* The one way a row moves on its own (owner ruling 2026-09-09
+              New chat changes it too (owner request 2026-11-02). One card, not
+              a rule between each row. */}
+          <SettingCard>
+            <SettingsRow label={appCopy.settings.settingsPanel.chatList}>
+              <SegmentedControl<ChatListView>
+                ariaLabel={appCopy.settings.settingsPanel.chatList}
+                items={[
+                  { value: 'projects', label: appCopy.settings.settingsPanel.byProject },
+                  { value: 'status', label: appCopy.settings.settingsPanel.byStatus },
+                  { value: 'date', label: appCopy.settings.settingsPanel.byDate },
+                  { value: 'machines', label: appCopy.settings.settingsPanel.byConnection },
+                  { value: 'all', label: appCopy.settings.settingsPanel.allChats },
+                ]}
+                value={chatListView}
+                onChange={setChatListView}
+              />
+            </SettingsRow>
+            {/* The person's own rows: a preset, the same picks as the
+                  list's own menu beside New chat, and the builder under it
+                  for a row of their own (owner request 2026-12-13). */}
+            <SettingsRow label={appCopy.settings.settingsPanel.chatRows} stacked>
+              <ChatRowBuilder />
+            </SettingsRow>
+            {/* The one way a row moves on its own (owner ruling 2026-09-09
                   keeps them still), so it is the person's to turn on. */}
-              <SettingToggle
-                label={appCopy.settings.settingsPanel.workingSection}
-                enabled={sidebarWorkingSection}
-                onChange={setSidebarWorkingSection}
-              />
-              {/* Beside the list it shows: the other way of getting at the
+            <SettingToggle
+              label={appCopy.settings.settingsPanel.workingSection}
+              enabled={sidebarWorkingSection}
+              onChange={setSidebarWorkingSection}
+            />
+            {/* Beside the list it shows: the other way of getting at the
                   sidebar, for someone who keeps it collapsed. */}
-              <SettingToggle
-                label={appCopy.settings.settingsPanel.showSidebarAtTheEdge}
-                enabled={sidebarHoverReveal}
-                onChange={setSidebarHoverReveal}
+            <SettingToggle
+              label={appCopy.settings.settingsPanel.showSidebarAtTheEdge}
+              enabled={sidebarHoverReveal}
+              onChange={setSidebarHoverReveal}
+            />
+            {/* The hue that marks each project down the list, at rest or only
+                on the row in reach. */}
+            <SettingToggle
+              label={appCopy.settings.settingsPanel.quietProjectIcons}
+              enabled={quietProjectIcons}
+              onChange={setAppearanceQuietProjectIcons}
+            />
+          </SettingCard>
+        </div>
+      ) : null}
+
+      {activeSettingsTab === 'chats' ? (
+        <div role="tabpanel" id="settings-panel-chats" aria-labelledby="settings-tab-chats" className="space-y-5">
+          <SettingsPageHeader title={appCopy.settings.settingsPanel.chats} />
+          {/* How a chat behaves while its agent works and after. */}
+          <SettingCard>
+            {/* What Enter does while a chat's agent works: queue, or steer. */}
+            <FollowUpBehaviorSetting />
+            {/* A chat a usage limit stopped, carried on when the limit resets. */}
+            <UsageLimitResumeSettings />
+            {/* Whether an idle chat compacts by itself before its cache expires,
+                for every chat that has not been switched by hand. */}
+            <AutoCompactChatsSetting />
+            <AgentNotificationsSetting />
+          </SettingCard>
+          {/* What sits around the message box, and where a file opens. */}
+          <SettingCard>
+            <SettingToggle
+              label={appCopy.settings.settingsPanel.chatPills}
+              enabled={chatPills}
+              onChange={setAppearanceChatPills}
+            />
+            <SettingToggle
+              label={appCopy.settings.settingsPanel.showSubscriptionUsageLimits}
+              enabled={usageLimits}
+              onChange={setAppearanceUsageLimits}
+            />
+            {/* Where a file opens (owner ruling 2026-09-25). The editor
+                window is the default: the file on its own, with a tree
+                beside it that says where it lives. The in-app tab stays a
+                choice, and this row is the only thing that changes it. */}
+            <SettingsRow label={appCopy.settings.settingsPanel.openFilesIn}>
+              <SegmentedControl<'window' | 'app'>
+                ariaLabel={appCopy.settings.settingsPanel.openFilesIn}
+                items={[
+                  { value: 'window', label: appCopy.settings.settingsPanel.editorWindow },
+                  { value: 'app', label: appCopy.settings.settingsPanel.inTheApp },
+                ]}
+                value={openFilesInExternalWindow ? 'window' : 'app'}
+                onChange={(value) => setOpenFilesInExternalWindow(value === 'window')}
               />
-              <ChatAppearanceRows />
-              {/* Where a file opens (owner ruling 2026-09-25). The editor
-                  window is the default: the file on its own, with a tree
-                  beside it that says where it lives. The in-app tab stays a
-                  choice, and this row is the only thing that changes it. */}
-              <SettingsRow label={appCopy.settings.settingsPanel.openFilesIn}>
-                <SegmentedControl<'window' | 'app'>
-                  ariaLabel={appCopy.settings.settingsPanel.openFilesIn}
-                  items={[
-                    { value: 'window', label: appCopy.settings.settingsPanel.editorWindow },
-                    { value: 'app', label: appCopy.settings.settingsPanel.inTheApp },
-                  ]}
-                  value={openFilesInExternalWindow ? 'window' : 'app'}
-                  onChange={(value) => setOpenFilesInExternalWindow(value === 'window')}
-                />
-              </SettingsRow>
-              <SettingsRow label={appCopy.settings.settingsPanel.windowMaterial}>
-                {/* A value choice, so the kit's segmented control: one tab stop,
-                    arrow keys, and a neutral selected segment — not an
-                    aria-pressed pair painted with the accent. Glass needs the
-                    OS's vibrancy, so it is offered on macOS only, and the value
-                    shown is the material the window actually wears (a stored
-                    glass reads as tinted elsewhere). */}
-                <SegmentedControl<WindowMaterial>
-                  ariaLabel={appCopy.settings.settingsPanel.windowMaterial}
-                  items={[
-                    ...(isMac ? [{ value: 'glass' as const, label: appCopy.settings.settingsPanel.glass }] : []),
-                    { value: 'tinted', label: appCopy.settings.settingsPanel.tinted },
-                    { value: 'solid', label: appCopy.settings.settingsPanel.solid },
-                  ]}
-                  value={effectiveWindowMaterial(appearanceWindowMaterial, window.api.platform)}
-                  onChange={setAppearanceWindowMaterial}
-                />
-              </SettingsRow>
-              <SettingToggle
-                label={appCopy.settings.settingsPanel.agentCharacters}
-                enabled={agentCharacters}
-                onChange={setAppearanceAgentCharacters}
-              />
-              <SettingToggle label={appCopy.settings.settingsPanel.dog} enabled={dog} onChange={setAppearanceDog} />
-              <SettingToggle
-                label={appCopy.settings.settingsPanel.showSubscriptionUsageLimits}
-                enabled={usageLimits}
-                onChange={setAppearanceUsageLimits}
-              />
-              <SettingToggle
-                label={appCopy.settings.settingsPanel.chatPills}
-                enabled={chatPills}
-                onChange={setAppearanceChatPills}
-              />
-              <SettingToggle
-                label={appCopy.settings.settingsPanel.quietProjectIcons}
-                enabled={quietProjectIcons}
-                onChange={setAppearanceQuietProjectIcons}
-              />
-            </SettingCard>
-          </section>
-          <section className="space-y-3">
-            <SettingsSectionTitle>{appCopy.settings.settingsPanel.fonts}</SettingsSectionTitle>
-            <SettingCard>
-              <FontAppearanceRows />
-            </SettingCard>
-          </section>
+            </SettingsRow>
+          </SettingCard>
+          <SettledChatsSection onOpenChat={openSettledChat} onOpenEnvironmentChat={openSettledEnvironmentChat} />
         </div>
       ) : null}
 
@@ -1395,15 +1426,13 @@ export default function SettingsPanel({
               />
             ) : null}
             <QuitConfirmationSetting />
-            <AgentNotificationsSetting />
             <KeepAwakeSetting />
-            <RunSetupAgainSetting />
           </SettingCard>
         </div>
       ) : null}
 
-      {activeSettingsTab === 'github' ? (
-        <div role="tabpanel" id="settings-panel-github" aria-labelledby="settings-tab-github">
+      {activeSettingsTab === 'git' ? (
+        <div role="tabpanel" id="settings-panel-git" aria-labelledby="settings-tab-git" className="space-y-6">
           <VersionControlSections
             githubToken={
               <div className="space-y-2">
@@ -1501,10 +1530,20 @@ export default function SettingsPanel({
               </div>
             }
           />
+          {/* How the agents' work is named in git: the style of its commit
+              messages and pull requests, and the prefix of its branches. */}
+          <SettingCard>
+            <CommitStyleRows />
+            <BranchPrefixSetting />
+          </SettingCard>
+          <section id={settingsPagePartId('trackers')} aria-labelledby="ticket-trackers-title" className="space-y-3">
+            <SettingsSectionTitle id="ticket-trackers-title">
+              {appCopy.settings.ticketTrackersTab.ticketTrackers}
+            </SettingsSectionTitle>
+            <TicketTrackerSection />
+          </section>
         </div>
       ) : null}
-
-      {activeSettingsTab === 'trackers' ? <TicketTrackersTab /> : null}
 
       {activeSettingsTab === 'agents' ? (
         <div role="tabpanel" id="settings-panel-agents" aria-labelledby="settings-tab-agents" className="space-y-3">
@@ -1519,36 +1558,11 @@ export default function SettingsPanel({
             onChange={selectAgentsMachine}
             badges={updateBadges.machines}
           />
-          {/* One switch for every machine: main compares each machine's
-              installed CLIs against the registry, and this turns all of it
-              off. */}
-          {/* Two cards where there were five (2026-11-04): a card per row read
-              as five unrelated settings, and the page had no groups. The CLI
-              updates — the switch, then every outdated CLI in one press — and
-              how chats behave. */}
-          <SettingCard>
-            <SettingToggle
-              label={appCopy.settings.settingsPanel.checkForCLIUpdates}
-              enabled={checkCliVersions}
-              onChange={setCheckCliVersions}
-            />
-            <UpdateEverythingCard />
-          </SettingCard>
           {/* First-run agent-config adoption. It runs silently at the first
               workspace creation — the user is never asked — so this line is the
               only place it is ever reported. Renders nothing unless an adoption
               actually ran this session, and says so plainly when it failed. */}
           <AgentConfigAdoptionStatus adoption={agentConfigAdoptionResult} />
-          <SettingCard>
-            <ConversationImportSettings />
-            {/* A chat a usage limit stopped, carried on when the limit resets. */}
-            <UsageLimitResumeSettings />
-            {/* What Enter does while a chat's agent works: queue, or steer. */}
-            <FollowUpBehaviorSetting />
-            {/* Whether an idle chat compacts by itself before its cache expires,
-                for every chat that has not been switched by hand. */}
-            <AutoCompactChatsSetting />
-          </SettingCard>
           <AgentClisSection
             runs={agentCliRuns}
             machine={agentsMachine}
@@ -1558,44 +1572,29 @@ export default function SettingsPanel({
             updateBadgeClis={updateBadges.clis[agentsMachine.id] ?? NO_UPDATE_BADGE_CLIS}
           />
           {/* A WSL machine's own `gh`, beside its agent CLIs: its chats open
-              pull requests with it. This machine's is under Version control. */}
+              pull requests with it. This machine's is under Git and issues. */}
           {agentsOnWsl ? (
             <WslGhSection hostId={agentsMachine.id} label={agentsMachine.label} recheck={agentsGhRecheck} />
           ) : null}
+          {/* Every outdated CLI in one press, and conversations brought in from
+              elsewhere. */}
+          <SettingCard>
+            <UpdateEverythingCard />
+            <ConversationImportSettings />
+          </SettingCard>
           {/* Each agent's own instructions file, kept the same on the paired
               machines. It is this machine's, so it is not drawn under a WSL
               machine's list. */}
           {agentsOnWsl ? null : <AgentSyncSection />}
-
           <TextGenerationSettingsSection />
           <ConversationApprovalSettings />
-          <AgentBrowserSettings />
+        </div>
+      ) : null}
 
-          {idleSuspendDescriptor ? (
-            // No top rule on the section: the card draws its own edge, and a
-            // section rule above it doubled the boundary.
-            <section className="space-y-3 pt-2">
-              <SettingsSectionTitle>{appCopy.settings.settingsPanel.memory}</SettingsSectionTitle>
-              <SettingCard>
-                <IdleSuspendField descriptor={idleSuspendDescriptor} />
-                {keepRecentAliveDescriptor ? <KeepRecentAliveField descriptor={keepRecentAliveDescriptor} /> : null}
-              </SettingCard>
-            </section>
-          ) : null}
-          {/* The MCP gateway every Studio-launched agent receives. It was a rail
-              row of the Plugins door until the source-tabs ruling (2026-09-05):
-              a catalogue is a list of things you can add, and this is a
-              read-only diagnostic about a service that is always on — so it
-              belongs beside the agents it serves rather than in a shelf of
-              things to install. There is no Automations settings tab to put it
-              in; if one is ever added, this is the section that moves. */}
-          <AutomationServerSettings />
-          {/* The applications paired with Studio's owner socket sit beside
-              the gateway: both are doors onto this machine's agents. */}
-          {clientSupports('tailnet-admin') ? <LocalAppsSettings /> : null}
-          {/* Where the server behind both of them runs (phase 6): inside the
-              app, or in a process of its own. */}
-          <StudioServerSettings />
+      {activeSettingsTab === 'browser' ? (
+        <div role="tabpanel" id="settings-panel-browser" aria-labelledby="settings-tab-browser">
+          <SettingsPageHeader title={appCopy.settings.settingsPanel.browser} />
+          <AgentBrowserSettings />
         </div>
       ) : null}
 
@@ -1637,26 +1636,55 @@ export default function SettingsPanel({
 
       {activeSettingsTab === 'shortcuts' ? <KeyboardShortcutsTab /> : null}
 
-      {activeSettingsTab === 'settled-chats' ? (
-        <SettledChatsSettingsTab onOpenChat={openSettledChat} onOpenEnvironmentChat={openSettledEnvironmentChat} />
-      ) : null}
-
       {activeSettingsTab === 'worktrees' ? <WorktreesSettingsTab onOpenChat={openSettledChat} /> : null}
 
       {activeSettingsTab === 'dog' ? <DogSettingsTab /> : null}
 
       {activeSettingsTab === 'modules' ? <ModulesSettingsTab /> : null}
 
-      {activeSettingsTab === 'log' ? <LogSettingsTab onLeave={onClose} /> : null}
-
       {activeSettingsTab === 'remote' ? (
-        <>
+        <div role="tabpanel" id="settings-panel-remote" aria-labelledby="settings-tab-remote" className="space-y-5">
           {/* The browsers paired with a web listener: only a web tab's server
               answers for them, and a desktop window has the tailnet's own
               Settings instead, so it does not ask a channel main never serves. */}
           {clientSupports('tailnet-admin') ? null : <BrowsersSettings />}
           {clientSupports('tailnet-admin') ? <RemoteTailnetSettingsTab /> : null}
-        </>
+          {/* The applications paired with Studio's owner socket, and the
+              gateway that local MCP clients reach: both are doors onto this
+              machine's agents, so they sit with everything else that can reach
+              this app. */}
+          {clientSupports('tailnet-admin') ? <LocalAppsSettings /> : null}
+          <AutomationServerSettings />
+        </div>
+      ) : null}
+
+      {activeSettingsTab === 'advanced' ? (
+        <div role="tabpanel" id="settings-panel-advanced" aria-labelledby="settings-tab-advanced" className="space-y-5">
+          <SettingsPageHeader title={appCopy.settings.settingsPanel.advanced} />
+          {/* What most people never change (owner, 2026-12-13). */}
+          <SettingCard>
+            {idleSuspendDescriptor && keepRecentAliveDescriptor ? (
+              <TerminalMemoryRow minutesDescriptor={idleSuspendDescriptor} keepDescriptor={keepRecentAliveDescriptor} />
+            ) : null}
+            {/* One switch for every machine: main compares each machine's
+                installed CLIs against the registry, and this turns all of it
+                off. */}
+            <SettingToggle
+              label={appCopy.settings.settingsPanel.checkForCLIUpdates}
+              enabled={checkCliVersions}
+              onChange={setCheckCliVersions}
+            />
+            <ChatReadingRows />
+            <RunSetupAgainSetting />
+          </SettingCard>
+          {/* Where the server runs, what it is doing, and the SSH machines
+              preview; the MCP gateway's socket that it hosts; then how each WSL
+              distribution's server is reached. */}
+          <StudioServerSettings />
+          <McpGatewaySocketSettings />
+          <WslServerConnectionRows />
+          <LogSection onLeave={onClose} />
+        </div>
       ) : null}
 
       {activeTab.moduleSection ? (

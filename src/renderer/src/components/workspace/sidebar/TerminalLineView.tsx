@@ -6,10 +6,10 @@ import { labelForCliRuntime } from '../newWorkspace/cliRuntimeOptions'
 import type { AgentCli } from '../../../../../shared/electron-api'
 import { formatRelativeMs, formatRelativeMsAgo } from '../../../utils/relativeTime'
 import { shouldLookUpPullRequests, refreshPullRequestsForLine } from '../PullRequestMark'
-import { Tooltip, LinkButton, StatusDot, WorkingMark } from '../../ui'
+import { Tooltip, LinkButton, StatusDot } from '../../ui'
 import CliIcon from '../../CliIcon'
 import { RemoteMachineGlyph } from '../../AppIcons'
-import { BranchChip, WorkingElapsed } from './rowParts'
+import { BranchChip, WorkingSeatMark } from './rowParts'
 import { ROW_SEAT_CLASS } from './rowStyle'
 import { PromptCacheMark } from '../PromptCacheMark'
 import { formatDiffCount } from '../../../utils/diffCount'
@@ -227,7 +227,7 @@ export function TerminalLineView({
       {/* A chat's words, where a local chat's line puts them: after its
           marks, taking the width the seat leaves. */}
       {line.text ? <span className="min-w-0 flex-1 truncate">{line.text}</span> : null}
-      {/* The line's own seat: working mark + how long, the failure dot, a
+      {/* The line's own seat: the working mark, the failure dot, a
           waiting mark when the row needs to say which line, else how long it
           has sat idle. */}
       <span className={ROW_SEAT_CLASS}>
@@ -254,10 +254,8 @@ export function TerminalLineView({
               <PromptCacheMark reading={line.promptCache} working={line.working} includeCold={false} />
             )
           ) : line.working ? (
-            <>
-              <WorkingMark label={copy.workspace.sidebar.terminalLineView.agentWorking} />
-              {line.workingSince !== null ? <WorkingElapsed since={line.workingSince} /> : null}
-            </>
+            // The dots alone while it works; how long is in their tooltip.
+            <WorkingSeatMark label={copy.workspace.sidebar.terminalLineView.agentWorking} since={line.workingSince} />
           ) : line.failed ? (
             <StatusDot tone="error" label={copy.workspace.sidebar.terminalLineView.agentFailed} />
           ) : line.needsInput ? (

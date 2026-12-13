@@ -310,7 +310,7 @@ test('ProjectSourceMenu', async () => {
           'the projects page is out of reach while it is away',
         )
         const text = surface()!.textContent ?? ''
-        assert.doesNotMatch(text, /Your GitHub repositories|Settings → Version control/, 'no repository list')
+        assert.doesNotMatch(text, /Your GitHub repositories|Settings → Git and issues/, 'no repository list')
         assert.doesNotMatch(text, /Bitbucket|Azure DevOps|Gitea/, 'no list of hosts under the field')
         const url = surface()!.querySelector<HTMLInputElement>('[aria-label="Repository URL"]')!
         await type(url, 'https://github.com/acme/repo')

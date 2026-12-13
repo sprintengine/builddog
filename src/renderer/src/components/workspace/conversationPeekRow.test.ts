@@ -193,6 +193,11 @@ test('conversationPeekRow', async () => {
   // --- The corner's three kinds ---------------------------------------------
   run('the row status is terse, because a row is read in a list of forty', () => {
     assert.deepEqual(peekStatusOf('working', ''), { kind: 'working', label: 'Working' })
+    assert.deepEqual(
+      peekStatusOf('working', '', 1_000),
+      { kind: 'working', label: 'Working', aged: { label: 'Working', since: 1_000 } },
+      'the card says how long, since the seat shows only the dots',
+    )
     assert.deepEqual(peekStatusOf('needs-input', ''), { kind: 'attention', label: 'Waiting' })
     assert.deepEqual(peekStatusOf('failed', ''), { kind: 'attention', label: 'Failed' })
     assert.deepEqual(peekStatusOf('idle', '32m'), { kind: 'idle', label: 'Idle · 32m' })
@@ -458,7 +463,11 @@ test('conversationPeekRow', async () => {
       openAgent: (picked) => followed.push(picked.remoteAgentId),
     })
     assert.deepEqual(identity?.place, { machine: { label: 'mac-mini', kind: 'remote' }, branch: 'feat/peek' })
-    assert.deepEqual(identity?.status, { kind: 'working', label: 'Working' })
+    assert.deepEqual(
+      identity?.status,
+      { kind: 'working', label: 'Working', aged: { label: 'Working', since: row.since } },
+      'working, and for how long, which the card counts while it is open',
+    )
     assert.equal(identity?.agent.activeSubagents, 4)
     assert.equal(identity?.agent.model, 'opus')
     assert.deepEqual(

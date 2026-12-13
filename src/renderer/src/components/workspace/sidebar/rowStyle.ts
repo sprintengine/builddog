@@ -7,13 +7,22 @@ import { copy } from '../../../../../shared/copy'
 
 export type Activity = 'working' | 'failed' | 'needs-input' | 'idle'
 
-// A row's status seat. At rest it is as wide as what it says, so a row with
-// nothing to say gives its width to the title (owner ruling 2026-11-09: titles
-// were cropped with the room beside them empty). Only a hovered or focused row
-// reserves room for the actions that take the seat over. That can move a long
-// title's ellipsis on that one row, which nothing else on the row notices.
-export const ROW_SEAT_CLASS =
-  'relative ml-auto flex h-5 shrink-0 items-center justify-end group-hover:min-w-[44px] group-hover:pl-2 group-focus-within:min-w-[44px] group-focus-within:pl-2 group-data-[settle-flourish]:min-w-[44px] group-data-[settle-flourish]:pl-2'
+// A row's status seat. It is as wide as what it says, so a row with nothing
+// to say gives its width to the title (owner ruling 2026-11-09: titles were
+// cropped with the room beside them empty). On hover or focus the row's one
+// action, Settle, is drawn over the end of the line in the time's place
+// rather than widening the seat (owner request 2026-12-13), so the title's
+// ellipsis never moves, even on a seat with nothing in it.
+export const ROW_SEAT_CLASS = 'relative ml-auto flex h-5 shrink-0 items-center justify-end'
+
+// What the status wears where the row's actions take its place on hover: it
+// steps aside in the same frame as they show.
+export const SEAT_STEPS_ASIDE_CLASS =
+  'group-hover:opacity-0 group-focus-within:opacity-0 group-data-[settle-flourish]:opacity-0'
+
+// The status on a line that does not carry the row's actions (a layout can
+// put it on any line): the same seat with nothing to make room for on hover.
+export const ROW_STATUS_CLASS = ROW_SEAT_CLASS
 
 // No `shadow` member: the row's edge is not an accent's to carry. Selection's
 // 2px accent edge is drawn once by `SELECTION_EDGE_CLASS` below, on top of

@@ -273,3 +273,22 @@ test('a read that hangs says the environment is not answering, and its rows stay
     mounted.source.close()
   }
 })
+
+test('the rows say when the newest browse that answered was asked, which a list on its own leaves alone', async () => {
+  const mounted = mount()
+  try {
+    const first = Date.now()
+    await settle(0)
+    assert.equal(mounted.rows().browseAskedAt, first)
+    await settle(1_000)
+    mounted.studio.push('conversations.changed', { what: 'conversations' })
+    await settle()
+    assert.equal(mounted.rows().browseAskedAt, first, 'a list of the chats alone is not a browse')
+    mounted.studio.push('conversations.changed', { what: 'workspaces' })
+    const asked = Date.now()
+    await settle()
+    assert.ok((mounted.rows().browseAskedAt ?? 0) > asked, 'asked once the push had settled')
+  } finally {
+    mounted.source.close()
+  }
+})

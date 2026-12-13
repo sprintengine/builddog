@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createEnvironmentChat } from '../../studio/environmentDiscovery'
+import { recordNewEnvironmentChat } from '../../studio/pendingChatChanges'
 import { WINDOW_STUDIO_ROUTE } from '../../studio/environmentStudio'
 import type { ChatLink } from '../../../../shared/deep-link'
 import { hostIdForFolder, isWslHostId, type ExecutionHostId } from '../../../../shared/execution-host'
@@ -3973,6 +3974,14 @@ export default function WorkspaceManager() {
       // A chat in a fresh container runs in that container, reached as any
       // saved machine is, by the machine that the answer names.
       const route = created.container ? containerRoute(created.container.machine) : launch.route
+      // Its row is drawn at once, as its machine answered, until that machine's list names it.
+      recordNewEnvironmentChat({
+        route,
+        chatId: created.workspaceId,
+        title: created.title,
+        folder: launch.noProject ? null : (launch.folder ?? launch.remoteWorkspaceRoot),
+        createdAt: Date.now(),
+      })
       const { landed } = openEnvironmentChatAt(
         {
           route,

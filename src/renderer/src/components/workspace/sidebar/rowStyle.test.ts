@@ -2,11 +2,8 @@ import { expect, test } from 'vitest'
 
 import { ROW_SEAT_CLASS } from './rowStyle'
 
-// A row at rest gives its width to the title: the seat reserves room for the
-// row's actions only while they show.
-test('the seat reserves no width at rest', () => {
-  const atRest = ROW_SEAT_CLASS.split(/\s+/).filter((name) => !name.startsWith('group-'))
-  expect(atRest.some((name) => name.startsWith('min-w-') || name.startsWith('pl-'))).toBe(false)
-  expect(ROW_SEAT_CLASS).toContain('group-hover:min-w-[44px]')
-  expect(ROW_SEAT_CLASS).toContain('group-focus-within:min-w-[44px]')
+// The seat is as wide as what it says, at rest and on hover: the row's one
+// action is drawn over the end of the line, so the title's ellipsis never moves.
+test('the seat reserves no width, at rest or on hover', () => {
+  for (const name of ROW_SEAT_CLASS.split(/\s+/)) expect(name).not.toMatch(/min-w-|pl-/u)
 })
