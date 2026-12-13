@@ -193,6 +193,11 @@ export function createUsageService(deps: UsageServiceDeps): UsageService {
   function roots(): UsageScanRoots {
     const home = deps.homeDir?.() ?? homedir()
     const env = deps.env?.() ?? process.env
+    // Usage is read from the folders of the agents that BuildDog starts, which
+    // are BuildDog's own (`agentConfigDir`), on purpose: it counts what was
+    // run in BuildDog, and a person's runs outside it, in their global
+    // folders, are theirs and are not counted. Gemini has no folder of its
+    // own in BuildDog yet, so its usage is still read from its global folder.
     const context = localAgentConfigContext(home, env)
     return {
       claudeProjects: join(agentConfigDir('claude', context), 'projects'),

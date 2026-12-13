@@ -3,11 +3,16 @@ import { posix, win32 } from 'node:path'
 import { agentInstructionsItem } from '../../../packages/studio-protocol/src/agent-sync'
 import { agentConfigDir, type AgentConfigContext, type AgentConfigRuntime } from '../platform/agent-config-dirs'
 
-// Where each agent runtime keeps its own global instructions file, on this
-// machine, for its own user. Sync reads and writes that file in place: it
-// keeps no copy of its own that the agents are pointed at. The folder that
-// holds it is the runtime's config folder, from
-// `../platform/agent-config-dirs.ts`.
+// Where each agent runtime keeps its own instructions file for every project,
+// on this machine, for its own user. Sync reads and writes that file in
+// place: it keeps no copy of its own that the agents are pointed at. The
+// folder that holds it is the runtime's config folder for the agents that
+// BuildDog starts (`agentConfigDir` in `../platform/agent-config-dirs.ts`),
+// which is BuildDog's own folder for the runtime. That is on purpose: the file
+// that sync carries is the one that BuildDog's agents read, and the person's
+// own global file is left alone. Gemini CLI and Antigravity have no folder of
+// their own in BuildDog yet, because their variable is not known, so their
+// rows are still the global files.
 //
 // Each runtime is listed only where its documentation, or the way this app
 // already reads that runtime's home, says where the file is:
