@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
-import { resolveWindowsProgramOnPath } from './command-on-path'
+import { resolveWindowsCommand, resolveWindowsProgramOnPath } from './command-on-path'
 
 const present =
   (...paths: string[]) =>
@@ -38,4 +38,42 @@ test('a .cmd or .bat shim is not taken, since it would run through cmd.exe', asy
     exists: present('C:\\shims\\gh.cmd', 'C:\\shims\\gh.bat'),
   })
   assert.equal(resolved, null)
+})
+
+const npm = 'C:\\Users\\dev\\AppData\\Roaming\\npm'
+const PATHEXT = '.COM;.EXE;.BAT;.CMD;.VBS;.JS'
+
+test('a CLI installed as three launchers is found as the one Windows can start', async () => {
+  const isFile = present(`${npm}\\claude`, `${npm}\\claude.cmd`, `${npm}\\claude.ps1`, `${npm}\\claude.js`)
+  const env = { Path: `C:\\Windows;${npm}`, PATHEXT }
+  for (const name of ['claude', 'claude.cmd', `${npm}\\claude`, `${npm}\\claude.ps1`, `${npm}\\claude.cmd`]) {
+    assert.equal(await resolveWindowsCommand(name, env, isFile), `${npm}\\claude.cmd`, name)
+  }
+})
+
+test('the first PATH folder wins, and within one the order PATHEXT gives', async () => {
+  const isFile = present('C:\\a\\claude.cmd', 'C:\\b\\claude.exe', 'C:\\b\\claude.cmd')
+  assert.equal(await resolveWindowsCommand('claude', { PATH: 'C:\\a;C:\\b', PATHEXT }, isFile), 'C:\\a\\claude.cmd')
+  assert.equal(await resolveWindowsCommand('claude', { PATH: 'C:\\b;C:\\a', PATHEXT }, isFile), 'C:\\b\\claude.exe')
+  assert.equal(
+    await resolveWindowsCommand('claude', { PATH: 'C:\\b', PATHEXT: '.CMD;.EXE' }, isFile),
+    'C:\\b\\claude.cmd',
+  )
+  assert.equal(await resolveWindowsCommand('claude', { PATH: 'C:\\b' }, isFile), 'C:\\b\\claude.exe', 'no PATHEXT')
+})
+
+test('a PowerShell script is found only when no PATH folder has anything else', async () => {
+  const env = { PATH: 'C:\\a;C:\\b', PATHEXT }
+  assert.equal(await resolveWindowsCommand('agent', env, present('C:\\a\\agent.ps1')), 'C:\\a\\agent.ps1')
+  assert.equal(
+    await resolveWindowsCommand('agent', env, present('C:\\a\\agent.ps1', 'C:\\b\\agent.exe')),
+    'C:\\b\\agent.exe',
+  )
+})
+
+test('a command is never found in the working directory, and nothing is null', async () => {
+  const anywhere = async () => true
+  assert.equal(await resolveWindowsCommand('claude', { PATH: ';.;bin', PATHEXT }, anywhere), null)
+  assert.equal(await resolveWindowsCommand('  ', { PATH: 'C:\\a', PATHEXT }, anywhere), null)
+  assert.equal(await resolveWindowsCommand('claude', { PATH: npm, PATHEXT }, present()), null)
 })

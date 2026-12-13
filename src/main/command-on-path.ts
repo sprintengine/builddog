@@ -11,7 +11,7 @@
 // warning beside a completed install, never a refusal.
 
 import { existsSync } from 'node:fs'
-import { access } from 'node:fs/promises'
+import { access, stat } from 'node:fs/promises'
 import { delimiter, isAbsolute, join, win32 } from 'node:path'
 
 /** True when `command` is an absolute file that exists, or a name on PATH. */
@@ -93,10 +93,88 @@ export function resolveWindowsProgramOnPathSync(
 }
 
 function* windowsProgramCandidates(name: string, pathValue?: string): Generator<string> {
-  for (const dir of (pathValue ?? process.env.PATH ?? process.env.Path ?? '').split(';')) {
-    const trimmed = dir.trim().replace(/^"(.*)"$/u, '$1')
-    if (!win32.isAbsolute(trimmed)) continue
-    for (const extension of ['.exe', '.com']) yield win32.join(trimmed, `${name}${extension}`)
+  for (const folder of windowsPathFolders(pathValue ?? process.env.PATH ?? process.env.Path)) {
+    for (const extension of ['.exe', '.com']) yield win32.join(folder, `${name}${extension}`)
+  }
+}
+
+/** PATH's absolute folders: an empty or relative entry means the working directory. */
+function windowsPathFolders(pathValue: string | undefined): string[] {
+  return (pathValue ?? '')
+    .split(';')
+    .map((entry) => entry.trim().replace(/^"(.*)"$/u, '$1'))
+    .filter((entry) => win32.isAbsolute(entry))
+}
+
+// What Windows can start, in its own order when PATHEXT is not set. PATHEXT
+// also lists script types (`.JS`, `.VBS`) that only a shell's file association
+// opens, so it orders these and adds none.
+const WINDOWS_STARTABLE = ['.com', '.exe', '.bat', '.cmd']
+
+/**
+ * The file a command names on Windows, looked up as Windows itself does: the
+ * first PATH folder holding the name with an extension PATHEXT lists. Null
+ * when there is none.
+ *
+ * npm and its like install a CLI as three launchers side by side (`claude`,
+ * `claude.cmd`, `claude.ps1`). The first is a POSIX shell script and the last
+ * a PowerShell one, and Windows can start neither, so neither is what a name
+ * means here while a startable file exists. A command given as a path may name
+ * either (installs once recorded the `.ps1`): the startable launcher beside it
+ * is taken. A `.ps1` with none beside it is the last resort, since a terminal
+ * can still run it.
+ *
+ * Only absolute PATH entries count, for the reason
+ * {@link resolveWindowsProgramOnPath} gives.
+ */
+export async function resolveWindowsCommand(
+  command: string,
+  env: NodeJS.ProcessEnv,
+  isFile: (path: string) => Promise<boolean> = isWindowsFile,
+): Promise<string | null> {
+  const name = command.trim()
+  if (!name) return null
+  const extensions = windowsStartableExtensions(env)
+  const given = win32.extname(name).toLowerCase()
+  const startable = extensions.includes(given)
+  const stem = given === '.ps1' ? name.slice(0, -given.length) : name
+  const names = startable ? [name] : extensions.map((extension) => `${stem}${extension}`)
+  const isPath = /[\\/]/u.test(name)
+  const folders = isPath ? [win32.dirname(win32.resolve(name))] : windowsPathFolders(windowsEnvValue(env, 'PATH'))
+  for (const candidates of [names, startable ? [] : [`${stem}.ps1`]]) {
+    for (const folder of folders) {
+      for (const candidate of candidates) {
+        const path = win32.join(folder, isPath ? win32.basename(candidate) : candidate)
+        if (await isFile(path)) return path
+      }
+    }
+  }
+  return null
+}
+
+/** A variable of a Windows environment, whose names are not case-sensitive. */
+function windowsEnvValue(env: NodeJS.ProcessEnv, name: string): string | undefined {
+  return env[name] ?? Object.entries(env).find(([key, value]) => key.toUpperCase() === name && value !== undefined)?.[1]
+}
+
+function windowsStartableExtensions(env: NodeJS.ProcessEnv): string[] {
+  const listed = (windowsEnvValue(env, 'PATHEXT') ?? '')
+    .split(';')
+    .map((extension) => extension.trim().toLowerCase())
+    .filter((extension) => WINDOWS_STARTABLE.includes(extension))
+  return [...new Set(listed.length > 0 ? listed : WINDOWS_STARTABLE)]
+}
+
+async function isWindowsFile(path: string): Promise<boolean> {
+  try {
+    return (await stat(path)).isFile()
+  } catch {
+    // An app installed from the Store is an alias that `stat` may not follow
+    // (EACCES) and Windows starts all the same.
+    return access(path).then(
+      () => true,
+      () => false,
+    )
   }
 }
 
