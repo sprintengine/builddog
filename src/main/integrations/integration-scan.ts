@@ -25,7 +25,11 @@ import {
   isStatusLineForwarderCommand,
   AGENT_STATE_HOOK_TAG,
 } from '../agent-state'
-import { agentConfigDir, localAgentConfigContext } from '../../server/platform/agent-config-dirs'
+import {
+  agentConfigDir,
+  agentConfigFolderInHome,
+  localAgentConfigContext,
+} from '../../server/platform/agent-config-dirs'
 import type { GitCommandResult } from '../git'
 import { runGitCommand } from '../git-utils'
 import { runGitWorktreeListPorcelain } from '../git-worktree-list'
@@ -273,14 +277,12 @@ export async function scanHomeIntegrations(
 ): Promise<IntegrationWrite[]> {
   const found: IntegrationWrite[] = []
   const base = { hostId: home.hostId, source: 'scan' as const }
-  // This process's environment is this machine's, so it says nothing about
-  // where a distribution's runtimes keep their folders.
-  const context = localAgentConfigContext(home.native, home.hostId === 'local' ? env : {})
-  const kimiPath = join(agentConfigDir('kimi', context), 'config.toml')
+  // Where the registration writes them (`resolveRegistrationPath` in agent-state.ts).
+  const kimiPath = join(home.native, ...agentConfigFolderInHome('kimi'), 'config.toml')
   if ((await readText(kimiPath))?.includes(AGENT_STATE_TOML_START)) {
     found.push({ kind: 'agent-state-hooks', path: kimiPath, marker: 'toml-array-block', cli: 'kimi-code', ...base })
   }
-  const antigravityPath = join(agentConfigDir('antigravity', context), 'config', 'hooks.json')
+  const antigravityPath = join(home.native, ...agentConfigFolderInHome('antigravity'), 'config', 'hooks.json')
   const antigravityHooks = await readJson(antigravityPath)
   if (antigravityHooks && isRecord(antigravityHooks[AGENT_STATE_HOOK_NAME])) {
     found.push({
@@ -300,7 +302,8 @@ export async function scanHomeIntegrations(
     found.push({ kind: 'launcher', path: launcherDir, marker: 'owned', createdFile: true, ...base })
   }
   if (home.hostId === 'local') {
-    const knownPath = join(agentConfigDir('claude', context), 'plugins', 'known_marketplaces.json')
+    const claude = agentConfigDir('claude', localAgentConfigContext(home.native, env))
+    const knownPath = join(claude, 'plugins', 'known_marketplaces.json')
     const known = await readJson(knownPath)
     if (known && STUDIO_PLUGIN_MARKETPLACE_NAME in known) {
       found.push({
