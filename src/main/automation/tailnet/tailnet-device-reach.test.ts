@@ -70,6 +70,10 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   // device can drive the chat, which could ask its agent to change the file.
   'fileViews.read': CHAT_READ,
   'fileViews.write': CHAT_OPERATE,
+  // What the chat's editor shows, and the diff that it shows, read as the
+  // chat's shown files are.
+  'editorState.read': CHAT_READ,
+  'editorState.diff': CHAT_READ,
   'conversation.planDocument': CHAT_READ,
   'conversation.threads': CHAT_READ,
   'conversation.search': CHAT_READ,
