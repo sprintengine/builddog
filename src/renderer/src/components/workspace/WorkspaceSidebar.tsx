@@ -3675,9 +3675,11 @@ function WorkspaceSidebar({
   const statusRankOf = (entry: ChatListEntry): number => {
     if (entry.kind === 'remote') {
       const conversation = entry.conversation
+      // The chat in front is being looked at, so it is not filed as finished unseen, as its row is not marked.
+      const active = !globalSurfaceActive && conversation.layerId !== null && conversation.layerId === activeWorkspaceId
       return chatStatusRank({
         activity: remoteRowActivity(conversation),
-        unseenDone: remoteRowFinishUnseen(conversation, now),
+        unseenDone: !active && remoteRowFinishUnseen(conversation, now),
       })
     }
     return chatStatusRank({
