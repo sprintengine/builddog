@@ -133,6 +133,7 @@ machine's own pool. Only the exec channel differs:
 | SSH machine                 | `ssh … -- <machine> sh -s`                                                             |
 | Container on this computer  | `/bin/sh -c 'docker start <c> && exec docker exec -i -u node -w /home/node <c> sh -s'` |
 | Container on an SSH machine | `ssh … -- <machine> sh -s`, running the same docker lines                              |
+| Container on Windows        | `docker.exe start <c>`, then `docker.exe exec -i -u node -w /home/node <c> sh -s`      |
 
 Every other Docker action is a step that the container's host takes. The
 steps sit behind one interface (`DockerDriver` in `container/docker-driver.ts`),
@@ -141,7 +142,10 @@ parsed. Its implementation for a Mac, Linux, SSH machines and WSL runs each
 step as a short POSIX shell script on the host (`container/docker-host.ts`,
 `container/container-scripts.ts`). Values from outside BuildDog are
 single-quoted; container, volume and image names are BuildDog's and checked
-before they are spelled.
+before they are spelled. Docker on Windows has a second implementation, which
+calls `docker.exe` directly (Docker on Windows, below). A new step that the
+host takes is written for both, while a step that runs inside a container is
+written once.
 
 A container's chats are recorded as `environment: { kind: 'ssh', id }` and
 reached by the `ssh:<id>` route. The route kind `ssh` names "a machine this
@@ -641,15 +645,29 @@ whole plan). Each time that the place is asked, it looks in this order and
 stops at the first Docker that answers:
 
 1. `docker.exe` on Windows, on `PATH` or in Docker Desktop's install folder.
-   This build cannot drive Docker on Windows yet, so the place says so and is
-   not ready. When that Docker is set to Windows containers, the place says
-   that it needs Linux containers instead.
+   When it answers with Linux containers, the place uses Docker on Windows.
+   It wins when a distribution's Docker answers too (owner, 2026-12-13). When
+   it is set to Windows containers, the place says that it needs Linux
+   containers and is not ready.
 2. Each WSL distribution except Docker Desktop's own (`docker-desktop` and
    `docker-desktop-data`), the default first, with the status script that
    every other place runs. The first one whose Docker answers is the one
    used. Docker Desktop's stand-in `docker`, in a distribution whose
    integration is off, prints a sentence rather than a version, so it is no
    answer.
+
+When Docker on Windows is used, every step is a few direct calls to
+`docker.exe` from TypeScript (`container/windows-docker-driver.ts`), each with
+an argument array and never through a shell. A script that runs inside a
+container is still one argument, the same script that the shell
+implementation passes, and each step returns the same parsed result. The
+chat's exec channel is `docker.exe start`, then a long-lived `docker.exe exec
+-i … sh -s` whose pipes are the connection. What the session writes is held
+until that exec is under way. A container made there keeps that
+(`SavedContainer.dockerOnWindows`), beside its Docker context, and is never
+looked for in a distribution. The steps that carry extensions into a
+container whose server predates `extension-upload` are not there, since a
+Windows place has no such container.
 
 When a distribution's Docker is used, every step for the place and for its
 containers, the chat's exec channel included, runs in that distribution
@@ -660,9 +678,12 @@ its Docker context, so that it is never looked for in another engine. The
 place's own steps (its caches and its GitHub sign-in) run in the distribution
 that answered when the place was last asked.
 
-When nothing answers, the place says that Docker is installed but not running
-if `docker.exe` or a distribution's `docker` is there, and that nothing is
-installed otherwise. Nothing is offered on Windows yet.
+When nothing answers and Docker Desktop is installed, the place says so and
+offers Start, which opens Docker Desktop and waits until its Docker answers,
+as the row offers Start for Colima on a Mac. Otherwise it says that Docker is
+installed but not running if `docker.exe` or a distribution's `docker` is
+there, and that nothing is installed if neither is. The manual checks for a
+real PC are in `docs/windows-containers-checklist.md`.
 
 ## Paired devices and the phone
 
@@ -926,5 +947,3 @@ deleted there.
 - A credential proxy that keeps even the logins out.
 - Network allow-lists.
 - A project's devcontainer or Dockerfile as the image.
-- Driving Docker on Windows directly with `docker.exe`, and Start for a
-  stopped Docker Desktop (`docs/windows-containers-plan.md`).
