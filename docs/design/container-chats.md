@@ -26,9 +26,7 @@ whenever this computer makes containers, and the preview decides only whether
 the SSH machines in it are reached:
 
 - `containersOn` (`shared/ssh-preview.ts`) answers whether this computer makes
-  containers: always, but on Windows itself, where BuildDog does not drive
-  Docker, only with SSH machines on, since there a container can only be made
-  on an SSH machine. Main builds its SSH machines and containers by it, the
+  containers: always, on Windows too (Docker on Windows, below). Main builds its SSH machines and containers by it, the
   desktop's server serves `chat-containers` and `container-chat-list` by it,
   and a window offers containers by `window.api.containersEnabled`, which the
   preload sets from it. A browser tab offers none.
@@ -618,9 +616,9 @@ and can open it ("Paired devices and the phone").
 
 ## Setting up a place
 
-A place is where containers can be made: this computer (not Windows itself,
-where BuildDog does not drive Docker yet), or, with SSH machines on, an SSH
-machine that is set up and connected. Settings › Machines lists each place under Containers, in one
+A place is where containers can be made: this computer ("this PC" on
+Windows), or, with SSH machines on, an SSH machine that is set up and
+connected. Settings › Machines lists each place under Containers, in one
 row. Its line says whether it can make containers: Docker answers there,
 something is installed but not running, nothing is installed, or BuildDog
 could not ask. The status script also says the place's system (`uname -s`)
@@ -644,6 +642,37 @@ asks for them, so BuildDog only shows `curl -fsSL https://get.docker.com |
 sh`. When Homebrew fails, its last line is said under the row and the rest is
 in the log. After Start or Install, New chat asks the place again rather than
 trust its earlier answer.
+
+### Docker on Windows
+
+On a Windows PC, BuildDog uses the Docker that the person already has
+(`container/windows-docker.ts`, and `docs/windows-containers-plan.md` for the
+whole plan). Each time that the place is asked, it looks in this order and
+stops at the first Docker that answers:
+
+1. `docker.exe` on Windows, on `PATH` or in Docker Desktop's install folder.
+   This build cannot drive Docker on Windows yet, so the place says so and is
+   not ready. When that Docker is set to Windows containers, the place says
+   that it needs Linux containers instead.
+2. Each WSL distribution except Docker Desktop's own (`docker-desktop` and
+   `docker-desktop-data`), the default first, with the status script that
+   every other place runs. The first one whose Docker answers is the one
+   used. Docker Desktop's stand-in `docker`, in a distribution whose
+   integration is off, prints a sentence rather than a version, so it is no
+   answer.
+
+When a distribution's Docker is used, every step for the place and for its
+containers, the chat's exec channel included, runs in that distribution
+through `wsl.exe -d <distro> --cd ~ --exec sh -s`, with the script on stdin
+as an SSH machine's is (`wslHostRunner` in `docker-host.ts`). A container
+keeps the distribution that made it (`SavedContainer.wslDistro`), as it keeps
+its Docker context, so that it is never looked for in another engine. The
+place's own steps (its caches and its GitHub sign-in) run in the distribution
+that answered when the place was last asked.
+
+When nothing answers, the place says that Docker is installed but not running
+if `docker.exe` or a distribution's `docker` is there, and that nothing is
+installed otherwise. Nothing is offered on Windows yet.
 
 ## Paired devices and the phone
 
@@ -907,4 +936,5 @@ deleted there.
 - A credential proxy that keeps even the logins out.
 - Network allow-lists.
 - A project's devcontainer or Dockerfile as the image.
-- Containers in WSL.
+- Driving Docker on Windows directly with `docker.exe`, and Start for a
+  stopped Docker Desktop (`docs/windows-containers-plan.md`).
