@@ -956,8 +956,8 @@ The pieces are exported for tooling: `signExtensionFiles`,
 
 `npm run dev` registers `extension/` with the BuildDog on this machine as a
 development folder: BuildDog loads it from where it is, with no copy, and again
-on every save. BuildDog waits for you to approve it once in Settings →
-Extensions; a save keeps the approval unless it asks for more. To install a
+on every save. It needs no approval, and neither does a save that asks for
+more. To install a
 copy instead, `npm run pack` and install the packed folder from Settings →
 Extensions; an update installed that way keeps its approval when it asks for
 no more access.

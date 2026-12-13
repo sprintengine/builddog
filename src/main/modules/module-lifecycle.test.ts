@@ -16,9 +16,12 @@ import { extensionFrameDocuments } from '../../server/extensions/frames/frame-ca
 import { extensionFrameHash } from '../../server/extensions/frames/frame-document'
 import {
   createExtensionApprovalReader,
+  developmentFolderApproval,
   readExtensionApprovalsSync,
   writeExtensionApproval,
 } from './extension-approvals'
+import { writeDevFolders } from './extension-dev-folders'
+import { loadDevelopmentManifest } from './user-module-registry'
 import { createExtensionFrameGrant } from './extension-frame-grant'
 import { createExtensionDiscovery } from '../../server/extensions/extension-discovery'
 import { frameStandingOf } from '../../server/extensions/extension-plan'
@@ -373,7 +376,7 @@ test('a surface opened again unchanged is neither transpiled nor built again; a 
   assert.ok(changed.frame.html.includes('Swapped'))
 })
 
-test('a development folder registered over an installed extension waits for the person, who approves it in its place; removing it forgets its approval under every key', async () => {
+test('a development folder registered over an installed extension stands in for it at once; removing it forgets its approval under every key', async () => {
   const dataDir = realpathSync(mkdtempSync(join(tmpdir(), 'module-lifecycle-')))
   keepTestApprovalsIn(dataDir)
   dirs.push(dataDir)
@@ -402,33 +405,19 @@ test('a development folder registered over an installed extension waits for the 
     registry: createModuleRegistryMirror(),
   })
 
-  // An agent registers it: nothing approves it, and the installed one runs on.
+  // An agent registers it: it is approved as it is, with nobody asked, and it is what runs.
   const loaded = await lifecycle.devLoad(folder)
   assert.ok(loaded.ok)
-  assert.equal(loaded.approval.state, 'pending')
+  assert.equal(loaded.approval.state, 'approved')
   const listed = await lifecycle.devFolders()
-  assert.equal(listed[0]!.waiting, true)
-  assert.deepEqual(
-    (await lifecycle.contributions()).extensions.map((extension) => extension.id),
-    ['local.deck'],
-    'the installed one is what clients draw',
-  )
+  assert.equal(listed[0]!.approval?.state, 'approved')
+  assert.equal(listed[0]!.overrides, true)
+  assert.equal(readExtensionApprovalsSync(dataDir).get('local.deck')?.devFolder, folder, 'its approval is held')
   const views = (await lifecycle.installed()).modules
-  assert.equal(views.length, 2, 'both are listed: the installed one, and the folder waiting to replace it')
-  const waiting = views.find((view) => view.development)!
-  assert.equal(waiting.development?.waiting, true)
-  assert.equal(views.find((view) => !view.development)!.approval.state, 'approved')
-
-  // The person approves the folder, named by its own fingerprint: it stands in.
-  assert.equal(waiting.approval.state, 'pending')
-  const approved = await lifecycle.approve(
-    'local.deck',
-    waiting.approval.state === 'pending' ? waiting.approval.fingerprint : '',
-  )
-  assert.deepEqual(approved, { ok: true })
-  const after = await lifecycle.devFolders()
-  assert.equal(after[0]!.waiting, undefined)
-  assert.equal(after[0]!.approval?.state, 'approved')
+  assert.equal(views.length, 1, 'the folder stands in for the installed one')
+  assert.equal(views[0]!.development?.folder, folder)
+  assert.equal(views[0]!.approval.state, 'approved')
+  assert.equal(views[0]!.reviewAsked, undefined, 'and the window asks nothing')
 
   // Its id changes, so discovery no longer finds it under that key; removing
   // it still forgets the approval it was given.
@@ -441,12 +430,58 @@ test('a development folder registered over an installed extension waits for the 
       contributes: { doors: [{ id: 'deck', title: 'Deck', entry: 'dist/door.js' }] },
     }),
   })
+  await lifecycle.devFolders()
   const removed = await lifecycle.devUnload({ path: folder })
   assert.ok(removed.ok)
   assert.equal(
     [...readExtensionApprovalsSync(dataDir).values()].some((record) => record.devFolder === folder),
     false,
   )
+})
+
+test('a profile from before, holding a development folder that waited and one that was approved, starts with both loaded', async () => {
+  const dataDir = realpathSync(mkdtempSync(join(tmpdir(), 'module-lifecycle-')))
+  keepTestApprovalsIn(dataDir)
+  dirs.push(dataDir)
+  const root = join(dataDir, 'modules')
+  const work = realpathSync(mkdtempSync(join(tmpdir(), 'module-lifecycle-work-')))
+  dirs.push(work)
+  const panel = (id: string) => ({
+    manifest: extensionManifest({
+      id,
+      tier: 'ui',
+      main: undefined,
+      contributes: { doors: [{ id, title: id, entry: 'dist/door.js' }] },
+    }),
+    files: { 'dist/door.js': HELLO_MOUNT_SOURCE },
+  })
+  const waited = writeExtensionFolder(join(work, 'waited'), panel('waited'))
+  const approved = writeExtensionFolder(join(work, 'approved'), panel('approved'))
+  const read = loadDevelopmentManifest(approved)
+  assert.ok(read.ok)
+  const before = developmentFolderApproval(approved, read.extension)
+  await writeExtensionApproval(dataDir, 'local.approved', before)
+  await writeDevFolders(dataDir, [waited, approved])
+  const lifecycle = createModuleLifecycle({
+    dataDir,
+    moduleRoot: () => root,
+    view: () => null,
+    applyEnablement: async () => ({ ok: true }),
+    changed: () => undefined,
+    ...quiet(),
+    registry: createModuleRegistryMirror(),
+  })
+  const folders = await lifecycle.devFolders()
+  assert.deepEqual(
+    folders.map((entry) => [entry.moduleId, entry.approval?.state]),
+    [
+      ['local.waited', 'approved'],
+      ['local.approved', 'approved'],
+    ],
+  )
+  const records = readExtensionApprovalsSync(dataDir)
+  assert.equal(records.get('local.waited')?.devFolder, waited, 'the one that waited is approved now')
+  assert.deepEqual(records.get('local.approved'), before, 'the one approved before keeps its approval')
 })
 
 test('an uninstall whose Settings values cannot be forgotten says so, and forgets the rest', async () => {

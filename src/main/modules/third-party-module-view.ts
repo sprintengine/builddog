@@ -55,11 +55,7 @@ export function toThirdPartyModuleView(
     ...ignoredSkillKeysView(module),
     ...(module.development
       ? {
-          development: {
-            folder: module.moduleRoot,
-            overrides: module.development.overrides,
-            ...(module.development.waiting ? { waiting: true } : {}),
-          },
+          development: { folder: module.moduleRoot, overrides: module.development.overrides },
         }
       : {}),
   }

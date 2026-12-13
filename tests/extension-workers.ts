@@ -16,7 +16,7 @@ import {
 } from '../src/main/module-host/load-modules'
 import { createServiceToken, WORKSPACE_GIT_INFO_SERVICE_KEY } from '../src/main/module-host/main-host'
 import { approvedContext } from '../src/main/modules/extension-approvals.test-helper'
-import { extensionAccess } from '../src/main/modules/extension-approvals'
+import { developmentFolderApproval } from '../src/main/modules/extension-approvals'
 import { discoverUserModulesSync } from '../src/main/modules/user-module-registry'
 import type { ModuleNotifyInput } from '../src/shared/modules/notifications'
 import { planInstalledExtensions } from '../src/server/extensions/extension-plan'
@@ -129,14 +129,10 @@ export function startWorkerHarness(
     Object.entries(folders).filter(([, folder]) => !devFolders.includes(folder)),
   )
   const context = { ...approvedContext(installedFolders), devFolders }
-  // Each development folder approved as the person would, for that folder.
+  // Each development folder holds the approval that discovery keeps for it.
   for (const module of discoverUserModulesSync(root, context).modules) {
-    if (!module.development || module.standing.approval.state !== 'pending') continue
-    context.approvals.set(module.key, {
-      fingerprint: module.standing.approval.fingerprint,
-      access: extensionAccess(module.extension, {}),
-      devFolder: module.moduleRoot,
-    })
+    if (module.development)
+      context.approvals.set(module.key, developmentFolderApproval(module.moduleRoot, module.extension))
   }
   const approvals = new Map([...context.approvals].map(([key, record]) => [key, { fingerprint: record.fingerprint }]))
   const installed = new Map<string, InstalledStanding>(

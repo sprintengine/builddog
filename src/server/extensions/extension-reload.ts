@@ -22,8 +22,8 @@ import type { ExtensionWorkers } from './workers/worker-manager'
 // An installed extension's identity moves only by an install, an approval or
 // a change to its files; a change to its files without one leaves it waiting
 // for the person (its fingerprint binds them), so nothing loads silently. A
-// development folder's moves with every save, and loads again while its
-// approval holds.
+// development folder's moves with every save, and it loads again each time,
+// since a development folder is approved as it is.
 
 export type ExtensionReloader = {
   /** Plan again and load what changed; calls run one at a time, and calls made meanwhile are one more run. */
@@ -80,17 +80,7 @@ export function createExtensionReloader(deps: ExtensionReloaderDeps): ExtensionR
       if (!module.development) continue
       keyOfFolder.set(module.moduleRoot, module.key)
       if (!changed.includes(module.key)) continue
-      const { approval } = module.standing
-      if (approval.state === 'pending') {
-        say(module.key, `approval:${approval.fingerprint}`, {
-          key: module.key,
-          kind: 'approval',
-          state: 'pending',
-          fingerprint: approval.fingerprint,
-          growth: approval.growth,
-          message: copy.server.extensions.extensionReload.waitsForYourApproval(approval.growth),
-        })
-      } else if (approval.state === 'unavailable') {
+      if (module.standing.approval.state === 'unavailable') {
         say(module.key, 'unavailable', {
           key: module.key,
           kind: 'status',

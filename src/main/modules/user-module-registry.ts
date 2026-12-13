@@ -65,21 +65,14 @@ export type InstalledModule = {
    * A development folder the owner registered (extension-dev-folders.ts):
    * loaded from `moduleRoot` where it is, at `order` among the development
    * folders, and `overrides` when an installed extension has its key, which
-   * it stands in for while it is registered, once the person approved that;
-   * `waiting` until then (`UserModuleListResult.waiting`).
+   * it stands in for while it is registered.
    */
-  development?: { order: number; overrides: boolean; waiting?: boolean }
+  development?: { order: number; overrides: boolean }
 }
 
 export type UserModuleListResult = {
   modules: InstalledModule[]
   rejected: ModuleRejection[]
-  /**
-   * Development folders whose key an installed extension has, waiting for the
-   * person to approve them in its place: until then the installed one runs,
-   * and these load nowhere. Listed so they can be reviewed.
-   */
-  waiting?: InstalledModule[]
 }
 
 export type InstallModuleResult =
@@ -289,18 +282,16 @@ export function readDevelopmentFolder(
     ok: true,
     key,
     extension: loaded.extension,
-    standing: classifyDevelopmentExtension(folder, key, loaded.extension, ctx),
+    standing: classifyDevelopmentExtension(folder, loaded.extension),
   }
 }
 
 // The order every extension loads in, the order its hooks run in among
 // others': the installed ones by install key, then the development folders in
 // the order they were registered. A development folder whose key an installed
-// extension has takes its place only once the person approved it for that key
-// (an agent may register a folder; only the person approves); until then it
-// waits, and the installed one keeps running. A second folder claiming a key
-// one already holds is refused, naming the first. `read` reads one folder
-// (readDevelopmentFolder, or a cache of it).
+// extension has takes its place while it is registered. A second folder
+// claiming a key one already holds is refused, naming the first. `read` reads
+// one folder (readDevelopmentFolder, or a cache of it).
 export function withDevelopmentFolders(
   installed: UserModuleListResult,
   ctx: ExtensionStandingContext,
@@ -310,7 +301,6 @@ export function withDevelopmentFolders(
   const folders = ctx.devFolders ?? []
   if (folders.length === 0) return { modules, rejected: installed.rejected }
   const rejected = [...installed.rejected]
-  const waiting: InstalledModule[] = []
   const claimed = new Map<string, string>()
   folders.forEach((folder, order) => {
     const entry = read(folder)
@@ -340,16 +330,10 @@ export function withDevelopmentFolders(
       standing,
       development: { order, overrides: at >= 0 },
     }
-    if (at >= 0) {
-      if (ctx.approvals.get(key)?.devFolder !== folder) {
-        waiting.push({ ...module, development: { order, overrides: true, waiting: true } })
-        return
-      }
-      modules.splice(at, 1)
-    }
+    if (at >= 0) modules.splice(at, 1)
     modules.push(module)
   })
-  return { modules, rejected, ...(waiting.length > 0 ? { waiting } : {}) }
+  return { modules, rejected }
 }
 
 /** A development folder's extension.json, read as Studio reads an installed one. */

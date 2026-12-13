@@ -39,8 +39,8 @@ npx --no-install builddog-extension add main|mcp|settings|door   # add a part: f
 ```
 
 `npm run dev` keeps running: it loads `extension/` into BuildDog as a
-development folder and reloads it each time a file in it is saved. The first
-time, approve it once in BuildDog (Settings → Extensions). After every reload it
+development folder and reloads it each time a file in it is saved. It needs
+no approval. After every reload it
 checks the extension (`--check`: the manifest, the worker activated against
 the SDK's fake host, each surface panel opened in a headless viewer, each
 frame's imports). When the extension has a frame, it also writes

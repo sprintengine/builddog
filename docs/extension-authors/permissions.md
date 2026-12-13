@@ -64,17 +64,14 @@ that changed since is refused rather than approved unseen.
   is new. A version that kept its approval, or one the person approves, loads
   at once, without restarting BuildDog.
 - A development folder, which BuildDog loads from where it is and again on
-  every save, is approved once for that folder and its access: the
-  fingerprint covers its real path, permissions, tier, worker, background, MCP
-  tools and their access, the BuildDog actions its commands run, custom
-  editors, hooks, local MCP servers' command, arguments and environment, and
-  providers' key origins, but not its files. A save keeps the approval, a
-  save that asks for more waits for the person again, and asking for less
-  keeps it. Removing the folder forgets it. It never covers an installed
-  extension with the same key, nor the installed one's the folder, so a
-  development folder cannot change an installed extension silently.
-- Only the person approves: BuildDog refuses an approval from one of its own
-  agents.
+  every save, needs nobody's approval. BuildDog approves it as it is when it
+  is registered, bound to its real path and what it asks for but not its
+  files, and approves every save the same way, even one that asks for more.
+  Removing the folder forgets that approval. It never covers an installed
+  extension with the same key, and the installed one's never covers the
+  folder.
+- Only the person approves an installed extension: BuildDog refuses an
+  approval from one of its own agents.
 - An extension's folder can also be sent to a server over the person's own
   connection, as an archive, instead of being read from that server's disk.
   That server unpacks it, installs it as it installs a folder, works out its
