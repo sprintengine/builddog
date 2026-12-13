@@ -8,6 +8,7 @@ import { useEnvironments } from '../../../hooks/useEnvironments'
 import { reachedOverTailnet } from '../../../studio/environmentStudio'
 import {
   usePendingChatChanges,
+  usePendingNewChats,
   usePendingUserMessages,
   withPendingChatChanges,
 } from '../../../studio/pendingChatChanges'
@@ -66,6 +67,7 @@ export function useEnvironmentChatRows(
   const environments = useEnvironments()
   const pending = usePendingChatChanges()
   const messages = usePendingUserMessages()
+  const made = usePendingNewChats()
   // Which layer of this desktop's windows shows each chat (`chatLayersByAddress`).
   const layersText = useWorkspaceStore(otherMachinesLayers)
   const rows = useMemo(
@@ -78,8 +80,9 @@ export function useEnvironmentChatRows(
         onTailnet: link !== 'down',
         reachedOverTailnet,
         settled,
+        made,
       }),
-    [sources, environments, layersText, moduleOverrides, link, settled],
+    [sources, environments, layersText, moduleOverrides, link, settled, made],
   )
   return useMemo(() => withPendingChatChanges(rows, pending, messages), [rows, pending, messages])
 }

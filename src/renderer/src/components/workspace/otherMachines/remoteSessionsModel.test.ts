@@ -10,6 +10,7 @@ import {
   chatLayersByAddress,
   environmentChatRows,
   interleaveChats,
+  NEW_CHAT_GRACE_MS,
   openSpecOfConversation,
   remoteHighlightAfter,
   remoteLinkStateOf,
@@ -149,6 +150,49 @@ test('a message read off the conversation list moves its row past what the brows
     ],
     'the list says the newer message, which the browse has not been read again for',
   )
+})
+
+test('a chat made from here on another machine has its row at once, until that machine’s list names it', () => {
+  const made = [
+    { route: 'tailnet:c1', chatId: 'new', title: 'Fix the login', folder: '/Users/dev/app', createdAt: 10_000 },
+  ]
+  const before = rows(
+    [source('tailnet:c1', 'mac-mini', { browse: browse([held('old', 'Old', { row: { recencyAt: 5_000 } })]) })],
+    { made },
+  )
+  assert.deepEqual(
+    before.map((row) => [row.workspaceId, row.title, row.workspaceRoot, row.recencyAt]),
+    [
+      ['new', 'Fix the login', '/Users/dev/app', 10_000],
+      ['old', 'Old', '/Users/dev/app', 5_000],
+    ],
+    'drawn as its creation answered, at the top',
+  )
+  const listed = rows(
+    [
+      source('tailnet:c1', 'mac-mini', {
+        browse: browse([held('new', 'Login fixes', { row: { recencyAt: 10_200 } })]),
+        browseAskedAt: 10_100,
+      }),
+    ],
+    { made },
+  )
+  assert.deepEqual(
+    listed.map((row) => row.title),
+    ['Login fixes'],
+    'the list’s row takes its place',
+  )
+  const early = rows([source('tailnet:c1', 'mac-mini', { browse: browse([]), browseAskedAt: 10_001 })], { made })
+  assert.deepEqual(
+    early.map((row) => row.workspaceId),
+    ['new'],
+    'a browse asked just after it was made may not have heard of it yet',
+  )
+  const late = rows(
+    [source('tailnet:c1', 'mac-mini', { browse: browse([]), browseAskedAt: 10_000 + NEW_CHAT_GRACE_MS })],
+    { made },
+  )
+  assert.deepEqual(late, [], 'one asked a while after has answered without it: it is not there')
 })
 
 test('a Studio from before `chat-rows` lists only its chats that have an agent', () => {

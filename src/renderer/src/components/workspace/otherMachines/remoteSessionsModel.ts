@@ -673,6 +673,41 @@ function chatOf(
 }
 
 /**
+ * How long after a chat is made a browse that leaves it out may have been
+ * asked before it, rather than the list, takes the row away: a little longer
+ * than a chat that this window makes takes to reach its Studio's lists.
+ */
+export const NEW_CHAT_GRACE_MS = 5_000
+
+/**
+ * Whether a chat made at `createdAt`, which no list names, is drawn: until a
+ * browse asked a little after it was made (`NEW_CHAT_GRACE_MS`) has answered
+ * without it. Nothing is drawn before any browse has answered.
+ */
+export function drawnBeforeListed(
+  createdAt: number | null | undefined,
+  browseAskedAt: number | null | undefined,
+): boolean {
+  return (
+    typeof createdAt === 'number' && typeof browseAskedAt === 'number' && browseAskedAt < createdAt + NEW_CHAT_GRACE_MS
+  )
+}
+
+/**
+ * A chat this window has just made on another machine, which that machine's
+ * list may not name yet (`pendingChatChanges.ts`): what its creation answered.
+ */
+export type PendingNewChat = {
+  route: string
+  chatId: string
+  title: string
+  /** Its folder there, as the project it was made in says; null for a chat with no project. */
+  folder: string | null
+  /** When its machine answered that it was made, by this computer's clock. */
+  createdAt: number
+}
+
+/**
  * Every followed environment's chats as rows, by address, most recently
  * written to first whichever environment each is on (owner, 2026-10-09).
  *
@@ -701,6 +736,12 @@ export function environmentChatRows(input: {
   hiddenMode?: (mode: string | null) => boolean
   onTailnet?: boolean
   reachedOverTailnet?: (route: string) => boolean
+  /**
+   * Chats this window has just made on other machines, each drawn as what its
+   * creation answered until its environment lists it, or until a browse asked
+   * a little after it was made has answered without it (`drawnBeforeListed`).
+   */
+  made?: readonly PendingNewChat[]
   /**
    * The chats each environment has settled instead, each with its `settledAt`,
    * for Settings ▸ Settled chats: the rows the sidebar leaves out, by the
@@ -796,6 +837,22 @@ export function environmentChatRows(input: {
     }
     for (const [chatId, agents] of agentsByChat)
       if (!drawn.has(chatId) && !elsewhere?.has(chatId)) chats.push(chatOf(source, null, agents, rest))
+    // A chat made from here that its list does not name yet is drawn as its
+    // creation answered. Before any browse has answered, nothing says it is not there.
+    for (const chat of input.made ?? []) {
+      if (chat.route !== source.route || chats.some((listed) => listed.workspaceId === chat.chatId)) continue
+      if (typeof entry.browseAskedAt === 'number' && !drawnBeforeListed(chat.createdAt, entry.browseAskedAt)) continue
+      const workspace: MeshWorkspace = {
+        id: chat.chatId,
+        name: chat.title,
+        mode: null,
+        folderPath: chat.folder,
+        repository: null,
+        settledAt: null,
+        row: { createdAt: chat.createdAt, recencyAt: chat.createdAt },
+      }
+      chats.push(chatOf(source, workspace, [], rest))
+    }
     lists.push(chats.sort(compareByRecency))
   }
   return mergeByRecency(lists)
