@@ -3906,15 +3906,11 @@ export const en = {
           `An opened panel or editor runs its calls as the person, in their window, and this agent runs on ${ceiling}: ask the person to open it.`,
         thisBuildDogsExtensionsHaveNot: 'This BuildDog’s extensions have not loaded yet; try again in a moment.',
         nameTheExtensionModuleIdOr: 'Name the extension: "moduleId", or the development folder "path".',
-        waitsForThePersonTo: (moduleId: unknown) =>
-          `${moduleId} waits for the person to approve it in place of the installed extension with its key, in BuildDog's window.`,
         isNotADevelopmentFolders: (moduleId: unknown) =>
           `${moduleId} is not a development folder's extension here. The dev tools drive development folders only; installed extensions are refused.`,
         isNotADevelopmentFolder: (path: unknown) => `${path} is not a development folder registered here.`,
         holdsNoExtensionBuildDogLoads: (path: unknown) => `${path} holds no extension BuildDog loads.`,
         pathIsTheFolderAs: '"path" is the folder, as an absolute path on this machine.',
-        nothingOverThisConnectionApproves:
-          "Nothing over this connection approves an extension: the person approves it in BuildDog's window.",
         nameTheFolderPathOr: 'Name the folder ("path") or its "moduleId".',
         notLoadedYet: 'Not loaded yet.',
         methodIsTheNameThe: '"method" is the name the worker registered.',
@@ -14811,10 +14807,6 @@ export const en = {
       },
       // src/server/extensions/extension-reload.ts
       extensionReload: {
-        waitsForYourApproval: (growth: readonly string[]) =>
-          growth.length > 0
-            ? `It now asks for ${growth.join(', ')}, and waits for your approval.`
-            : 'It waits for your approval.',
         reloaded: 'Reloaded.',
       },
       hooks: {

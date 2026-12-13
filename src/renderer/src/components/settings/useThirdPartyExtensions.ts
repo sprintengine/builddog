@@ -190,8 +190,8 @@ export function useThirdPartyExtensions(
             })
           }
           await load()
-          // A development folder that waits is asked about by the window
-          // itself (DevFolderApprovalHost), wherever it was registered from.
+          // A development folder loads as it is, so only an older server
+          // answers that one waits; it is reviewed in Settings, not here.
           if (result.approval?.state === 'pending' && result.id) {
             if (as !== 'development') setAwaitingReview(result.id)
           }

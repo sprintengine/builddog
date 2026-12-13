@@ -714,8 +714,8 @@ only `check` reads it.
 ## Writing it with BuildDog running
 
 `npm run dev` registers `extension/` as a development folder and keeps
-running (the `start` and `dev-loop` topics). After the person approves it
-once, each save restarts the worker on the new code, and every open viewer of
+running (the `start` and `dev-loop` topics). It loads at once, with nobody
+asked, and each save restarts the worker on the new code, and every open viewer of
 the panel, in every window and browser tab, is sent a fresh copy of the model
 and the new layout. What the person typed under `/view` stays. Lines that the
 worker prints arrive as `[worker]` lines, at their file and line.

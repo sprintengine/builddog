@@ -25,7 +25,7 @@ export async function openableExtension(
   moduleId: string,
 ): Promise<{ ok: true; contributes: InstalledContributions } | Refusal> {
   const view = (await lifecycle.installed()).modules.find((module) => module.manifest.id === moduleId)
-  if (!view || view.development?.waiting) return refusal('not_found', words.notInstalled(moduleId))
+  if (!view) return refusal('not_found', words.notInstalled(moduleId))
   if (view.killed) return refusal('extension_unavailable', words.killed(moduleId))
   if (view.approval.state === 'pending') return refusal('approval_required', words.waitsForApproval(moduleId))
   if (lifecycle.list().some((module) => module.id === moduleId && !module.enabled))

@@ -27,7 +27,7 @@ import { findKilled, type KillList } from '../../../packages/extension-sdk/src/c
 import type { ExtensionManifest } from '../../shared/modules/third-party-manifest'
 import {
   accessGrowth,
-  devFolderApprovalFingerprint,
+  developmentFolderApproval,
   extensionAccess,
   extensionApprovalFingerprint,
   installedNeedsApproval,
@@ -213,42 +213,22 @@ function classifyInstalled(
 /**
  * A development folder's standing, decided from the folder now. Its files are
  * digested as they are (node_modules, .git, dotted folders and links left
- * out) for the content identity a reload compares, but approval is not bound
- * to them: it holds while the folder asks for no more than the person
- * approved for this folder (`devFolderApprovalFingerprint`), and asks again
- * when it asks for more. Every folder asks once, even one that asks for
- * nothing: registering is something an agent may do, approving is the
- * person's. Its signature is not read: a working copy is not what anybody
- * signed.
+ * out) for the content identity a reload compares. It is approved as it is,
+ * whatever it asks for, and so is every save that asks for more: loading a
+ * development folder needs nobody's approval (owner ruling 2026-12-13). Its
+ * fingerprint (`devFolderApprovalFingerprint`) is what it may do and the
+ * folder, not its files, and discovery keeps an approval record under it
+ * (`keepDevelopmentFolderApprovals`), which is what the workers, the frames
+ * and the host calls read. Its signature is not read: a working copy is not
+ * what anybody signed.
  */
 export function classifyDevelopmentExtension(
   folder: string,
-  key: string,
   manifest: Pick<ExtensionManifest, 'permissions' | 'tier' | 'main' | 'background' | 'contributes'>,
-  ctx: ExtensionStandingContext,
 ): ExtensionStanding {
   const scan = computeModuleFileDigestsSync(folder, { walk: 'development' })
   if (!scan.ok) return { signature: 'unsigned', issues: scan.issues, approval: { state: 'unavailable' } }
   const content = { contentDigest: extensionContentFingerprint(scan.files), verifiedFiles: scan.files }
-  // Its local servers are bound to their command, arguments and environment,
-  // not to the files they may run: those are the working copy.
-  const access = extensionAccess(manifest, {})
-  const fingerprint = devFolderApprovalFingerprint(access, folder)
-  const found = ctx.approvals.get(key)
-  const record = found?.devFolder === folder ? found : undefined
-  if (record) {
-    const growth = accessGrowth(record.access, access)
-    if (growth.length === 0)
-      return { signature: 'unsigned', approval: { state: 'approved', fingerprint: record.fingerprint }, ...content }
-    return {
-      signature: 'unsigned',
-      approval: { state: 'pending', fingerprint, growth, reapproval: true },
-      ...content,
-    }
-  }
-  return {
-    signature: 'unsigned',
-    approval: { state: 'pending', fingerprint, growth: [], reapproval: false },
-    ...content,
-  }
+  const { fingerprint } = developmentFolderApproval(folder, manifest)
+  return { signature: 'unsigned', approval: { state: 'approved', fingerprint }, ...content }
 }

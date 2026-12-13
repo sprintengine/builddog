@@ -1029,30 +1029,19 @@ test('an agent on a standalone server builds, checks and installs an extension t
     const guide = await callTool(agent, 'extension.guide', { topic: 'dev-loop' })
     assert.equal(guide.isError, false, JSON.stringify(guide.data))
 
-    // Loaded from its folder while it is written: nothing of it runs until the person approves it.
+    // Loaded from its folder while it is written: approved as it is, with nobody asked.
     const loaded = await callTool(agent, 'extension.dev.load', { path: join(project, 'extension') })
     assert.equal(loaded.isError, false, JSON.stringify(loaded.data))
     const moduleId = String(loaded.data.moduleId)
     assert.equal(moduleId, 'local.tasks')
-    assert.equal(loaded.data.approval.state, 'pending')
-    const refusedApproval = await callTool(agent, 'extension.dev.load', {
-      path: join(project, 'extension'),
-      approve: true,
-    })
-    assert.equal(refusedApproval.isError, true, 'nothing over an agent’s connection approves an extension')
-    const unapproved = await callTool(agent, 'extension.dev.panel', { moduleId })
-    assert.equal(unapproved.isError, true)
-    assert.equal(unapproved.data.error.code, 'approval_required', JSON.stringify(unapproved.data))
+    assert.equal(loaded.data.approval.state, 'approved')
 
-    // The person approves it as it was shown, in a window of this server, and switches it on.
+    // A window of this server lists it approved, and the person switches it on.
     owner = await ownerOf(served)
     const studio = owner
     const listed = await studio.request('extension.installed', {})
     const view = listed.modules.find((module) => module.manifest.id === moduleId)
-    assert.equal(view?.approval.state, 'pending', JSON.stringify(view?.approval))
-    const fingerprint = view?.approval.state === 'pending' ? view.approval.fingerprint : ''
-    const approved = await studio.request('extension.approve', { moduleId, fingerprint, commandId: 'approve-dev' })
-    assert.equal(approved.ok, true, JSON.stringify(approved))
+    assert.equal(view?.approval.state, 'approved', JSON.stringify(view?.approval))
     const enabled = await studio.request('extension.setEnabled', { moduleId, enabled: true, commandId: 'on-dev' })
     assert.equal(enabled.ok, true, JSON.stringify(enabled))
 

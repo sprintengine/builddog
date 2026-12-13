@@ -18,9 +18,8 @@ import { planInstalledExtensions } from './extension-plan'
 import { createExtensionReloader } from './extension-reload'
 import type { ExtensionWorkers } from './workers/worker-manager'
 
-// A save in a development folder loads it again while Studio runs; a save
-// that asks for more holds it back and says what it asks; a folder taken out
-// is let go.
+// A save in a development folder loads it again while Studio runs, a save
+// that asks for more included, and a folder taken out is let go.
 
 const made: string[] = []
 afterEach(() => {
@@ -121,13 +120,16 @@ test('a save loads the extension again, and says reloaded once the new code is i
   assert.deepEqual(saidBeforeReplaced, [false, false], 'not while the old one was being replaced')
 })
 
-test('a save that asks for more is held back, and says what it asks', async () => {
-  const { folder, events, reloader, plan } = setUp()
+test('a save that asks for more loads again at once, with nothing held back or asked', async () => {
+  const { folder, events, reloader, plan, replaced } = setUp()
   writeExtension(folder, ['workspace:read'])
   await reloader.reload()
-  assert.equal(plan.ineligible['local.notes'], 'unapproved')
-  const asked = events.since(0).find((event) => event.kind === 'approval')
-  assert.deepEqual(asked?.growth, ['the "workspace:read" permission'])
+  assert.equal(plan.ineligible['local.notes'], undefined)
+  assert.deepEqual(replaced, [{ modules: ['local.notes'], removed: [] }])
+  assert.deepEqual(
+    events.since(0).map((event) => event.kind),
+    ['reloaded'],
+  )
 })
 
 test('a folder taken out is let go', async () => {
