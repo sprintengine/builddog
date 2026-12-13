@@ -22,6 +22,7 @@ import {
   createSecureSessionListStore,
   createSecureThemePreferenceStore,
 } from "./src/storage/secureTokenStore";
+import type { StoredSessionList } from "./src/storage/sessionStore";
 import { ThemeProvider, useTheme } from "./src/theme/ThemeProvider";
 
 // The screenshot harness (src/__verify__) stands in for the app only in a build
@@ -65,6 +66,7 @@ function AppShell() {
   const notesStore = useMemo(() => createSecureDeviceNotesStore(), []);
   const [sessions, setSessions] = useState<MobileSession[]>([]);
   const [activeDeviceId, setActiveDeviceId] = useState<string | null>(null);
+  const [removedPlaceIds, setRemovedPlaceIds] = useState<string[]>([]);
   const [pendingPairingLink, setPendingPairingLink] = useState<{ url: string; sequence: number } | null>(null);
   // Whether the stored pairings have been read. Until then nothing knows
   // whether this phone is paired, and the navigators wait: drawn before it,
@@ -91,6 +93,7 @@ function AppShell() {
 
         setSessions(storedList.sessions);
         setActiveDeviceId(storedList.activeDeviceId);
+        setRemovedPlaceIds(storedList.removedPlaceIds ?? []);
       })
       // Unreadable storage is a phone with no pairings, as it always was.
       .catch(() => undefined)
@@ -128,9 +131,10 @@ function AppShell() {
     return () => subscription.remove();
   }, []);
 
-  const applySessionList = (list: { sessions: MobileSession[]; activeDeviceId: string | null }) => {
+  const applySessionList = (list: StoredSessionList) => {
     setSessions(list.sessions);
     setActiveDeviceId(list.activeDeviceId);
+    setRemovedPlaceIds(list.removedPlaceIds ?? []);
   };
 
   // What each tailnet desktop says it speaks, re-read on foreground. A Studio updates under a standing pairing, so the pair-time answer
@@ -196,7 +200,9 @@ function AppShell() {
             applySessionList(await sessionListStore.removeSession(activeDeviceId));
           }
         }}
-        onRemoveSession={async (deviceId) => applySessionList(await sessionListStore.removeSession(deviceId))}
+        onRemoveSession={async (deviceId, options) =>
+          applySessionList(await sessionListStore.removeSession(deviceId, options))
+        }
         // A phone-local label. `Desktop on 100.64.0.9` is the kind of placeholder a
         // tailnet pairing mints from its endpoint, and the desktop's real name
         // is not on that wire — so the person naming it is the only source
@@ -215,6 +221,7 @@ function AppShell() {
           if (identified) applySessionList(await sessionListStore.updateSession(identified));
         }}
         onSessionRevoked={async (revokedSession) => applySessionList(await sessionListStore.updateSession(revokedSession))}
+        removedPlaceIds={removedPlaceIds}
         session={session}
         sessions={sessions}
       >

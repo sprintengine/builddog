@@ -152,3 +152,15 @@ test("a pairing with a place that the owner forgot later goes, and one made afte
   assert.deepEqual(forgottenSessions(withForget, [pairedAgain]), []);
   assert.deepEqual(forgottenSessions(shared, [desk]), []);
 });
+
+test("a desktop that the person removed on the phone is not introduced again while another desktop lists it", async () => {
+  const pass = io();
+  const result = await runPlacesPass([desk], pass, ["env-linux"]);
+  assert.deepEqual(pass.asked, []);
+  assert.deepEqual(result.introduced, []);
+
+  const runnerIo = io();
+  const runner = createPlacesRunner({ sessions: () => [desk], removed: () => ["env-linux"], io: runnerIo, keep: async () => {} });
+  await runner.run();
+  assert.deepEqual(runnerIo.asked, []);
+});

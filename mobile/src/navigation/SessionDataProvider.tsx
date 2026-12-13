@@ -45,6 +45,7 @@ interface SessionDataValue {
   forgetPlace: (placeId: string) => void;
 
   selectSession: (deviceId: string) => void;
+  /** The person removes a desktop on this phone; no introduction brings it back until it is paired by hand. */
   removeSession: (deviceId: string) => void;
   /**
    * Rename a paired desktop on this phone.
@@ -72,8 +73,11 @@ export interface SessionDataProviderProps {
   session: MobileSession | null;
   sessions: MobileSession[];
   activeDeviceId: string | null;
+  /** The environment ids of the desktops that the person removed on this phone. */
+  removedPlaceIds: readonly string[];
   onSelectSession: (deviceId: string) => void | Promise<void>;
-  onRemoveSession: (deviceId: string) => void | Promise<void>;
+  /** Remove a pairing; `remember` when the person removed it, so that the places pass does not bring it back. */
+  onRemoveSession: (deviceId: string, options?: { remember?: boolean }) => void | Promise<void>;
   onRenameSession: (deviceId: string, name: string) => void | Promise<void>;
   onSessionConnected: (session: MobileSession) => void | Promise<void>;
   /** Keep a pairing that a desktop introduced this phone to, leaving the desktop in front as it was. */
@@ -93,6 +97,7 @@ export function SessionDataProvider({
   session,
   sessions,
   activeDeviceId,
+  removedPlaceIds,
   onSelectSession,
   onRemoveSession,
   onRenameSession,
@@ -263,11 +268,14 @@ export function SessionDataProvider({
   const [sharedPlaces, setSharedPlaces] = useState<SharedPlaces | null>(null);
   const sessionsForPlaces = useRef(sessions);
   sessionsForPlaces.current = sessions;
+  const removedForPlaces = useRef(removedPlaceIds);
+  removedForPlaces.current = removedPlaceIds;
   const keepFound = useRef({ onSessionIntroduced, onSessionIdentified, onRemoveSession });
   keepFound.current = { onSessionIntroduced, onSessionIdentified, onRemoveSession };
   const [placesRunner] = useState(() =>
     createPlacesRunner({
       sessions: () => sessionsForPlaces.current,
+      removed: () => removedForPlaces.current,
       io: {
         read: (candidate) => readDesktopPlaces(candidate),
         introduce: (candidate, placeId) => askIntroduction(candidate, placeId),
@@ -389,7 +397,7 @@ export function SessionDataProvider({
       sharedPlaces,
       forgetPlace,
       selectSession: (deviceId) => void onSelectSession(deviceId),
-      removeSession: (deviceId) => void onRemoveSession(deviceId),
+      removeSession: (deviceId) => void onRemoveSession(deviceId, { remember: true }),
       renameSession: (deviceId, name) => void onRenameSession(deviceId, name),
       connectSession,
       markCurrentDeviceRevoked,
