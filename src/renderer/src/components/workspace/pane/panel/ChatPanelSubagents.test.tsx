@@ -79,6 +79,23 @@ test('a row goes where the family says', () => {
   expect(open).toHaveBeenCalledOnce()
 })
 
+test('a child at work has a Stop beside its row, which stops it and does not open it', () => {
+  const open = vi.fn()
+  const stop = vi.fn(async () => true)
+  render(<ChatPanelSubagents family={family({ children: [member({ open, stop })] })} />)
+  const button = host.querySelector<HTMLButtonElement>('button[aria-label="Stop this agent"]')
+  expect(button).not.toBeNull()
+  expect(host.querySelector('[data-panel-row="action"] button')).toBeNull()
+  act(() => button!.click())
+  expect(stop).toHaveBeenCalledOnce()
+  expect(open).not.toHaveBeenCalled()
+})
+
+test('a child that cannot be stopped from here has no Stop', () => {
+  render(<ChatPanelSubagents family={family()} />)
+  expect(host.querySelector('button[aria-label="Stop this agent"]')).toBeNull()
+})
+
 test('no children and nothing unread: nothing at all', () => {
   render(<ChatPanelSubagents family={family({ children: [] })} />)
   expect(host.textContent).toBe('')

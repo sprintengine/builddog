@@ -3,11 +3,18 @@ import { agentDisplayTitle } from '../../../../../shared/agent-state'
 import { subagentEnded } from '../../../../../shared/conversation/subagentStatus'
 import { cliForConversationProvider } from '../../../../../shared/conversation-harness'
 import type { AgentCli } from '../../../../../shared/workspace'
-import { studioSubagentsOf, SubagentStatusWords, useStudioSubagents, type StudioSubagent } from './chatSubagents'
+import { useConversationSessions } from '../../../hooks/conversationSessionsStore'
+import {
+  latestSessionOf,
+  studioSubagentsOf,
+  SubagentStatusWords,
+  useStudioSubagents,
+  type StudioSubagent,
+} from './chatSubagents'
 import { useChatSource, type ChatSource } from './chatSource'
 import { projectConversation, type TranscriptEntry, type TranscriptToolEntry } from './conversationProjection'
 import { childAgentLanes, collectAgentLanes, directAgentLanes } from './conversationTimeline'
-import { ConversationTransportProvider } from './conversationTransport'
+import { ConversationTransportProvider, useConversationTransport } from './conversationTransport'
 import { subagentRunsOn } from './subagentResult'
 import { laneAgentState, laneName, laneOutcomeWords, LaneStatus } from './subagentStatus'
 import {
@@ -19,6 +26,7 @@ import {
 } from './subagentViewStack'
 import { useConversationSession } from './useConversationSession'
 import { useThrottledValue } from './useThrottledValue'
+import { isWorkflowAgentLane } from './workflowBoard'
 import { copy } from '../../../../../shared/copy'
 
 // What sits beside a chat's tab needs of its family: for the agent being viewed,
@@ -41,6 +49,8 @@ export type SubagentFamilyMember = {
   words: string
   /** Go into it, as a full chat in the main pane. */
   open(): void
+  /** Stop it, where it is at work and can be stopped from here; answers whether the stop was taken. */
+  stop?: () => Promise<boolean>
   /** What `SubagentFamilyStatus` draws from. */
   source: { kind: 'chat'; subagent: StudioSubagent } | { kind: 'lane'; lane: TranscriptToolEntry }
 }
@@ -128,8 +138,14 @@ export function subagentFamilyOf(input: {
   hasMore: boolean
   loadingEarlier?: boolean
   loadEarlier: () => void
+  /** Stops one lane of the chat in view, by its id; absent where its chat cannot. */
+  stopLane?: ((laneId: string) => Promise<boolean>) | null
+  /** Stops a sub-agent's running turn; absent where its chat cannot. */
+  stopChat?: ((subagent: StudioSubagent) => Promise<boolean>) | null
+  /** A workflow's agent, which the runtime gives no way to stop by itself. */
+  isWorkflowLane?: (laneId: string) => boolean
 }): SubagentFamily {
-  const { views, viewedAgentId, entries, chats, viewedCli, push } = input
+  const { views, viewedAgentId, entries, chats, viewedCli, push, stopLane, stopChat } = input
   const top = views.at(-1)
   const under = views.at(-2)
   const laneMembers = (lanes: readonly TranscriptToolEntry[], ownerAgentId: string): SubagentFamilyMember[] =>
@@ -144,6 +160,9 @@ export function subagentFamilyOf(input: {
         state,
         words: laneOutcomeWords(lane) ?? STATE_WORDS[state],
         open: () => push({ kind: 'lane', ownerAgentId, laneId: lane.id, label: name }),
+        ...(stopLane && lane.status === 'running' && !input.isWorkflowLane?.(lane.id)
+          ? { stop: () => stopLane(lane.id) }
+          : {}),
         source: { kind: 'lane', lane },
       }
     })
@@ -171,6 +190,7 @@ export function subagentFamilyOf(input: {
           state,
           words: STATE_WORDS[state],
           open: () => push({ kind: 'chat', agentId: subagent.id, label: subagent.name }),
+          ...(stopChat && (state === 'working' || state === 'waiting') ? { stop: () => stopChat(subagent) } : {}),
           source: { kind: 'chat', subagent },
         }
       }),
@@ -251,8 +271,10 @@ function FamilyReader({
   const sessionRef = useRef(session)
   sessionRef.current = session
   const events = useDeferredValue(useThrottledValue(session.events, LANE_REFRESH_MS, active, isEmpty))
-  const { entries } = useMemo(() => projectConversation(events), [events])
+  const { entries, workflows } = useMemo(() => projectConversation(events), [events])
   const lanesKey = laneKey(collectAgentLanes(entries))
+  const workflowsRef = useRef(workflows)
+  workflowsRef.current = workflows
   const hereChats = useStudioSubagents(workspaceId, viewedAgentId)
   const named = viewed.remote?.agentId === viewedAgentId ? viewed.remote.subagents : undefined
   const chats = useMemo(
@@ -268,6 +290,7 @@ function FamilyReader({
   const viewedProvider = viewed.binding.agent.conversation.providerId
   const rootSubagents = root?.remote?.subagents
   const { hasMore, loadingEarlier } = session
+  const { stopLane, stopChat } = useFamilyStops(workspaceId, viewedAgentId, viewed)
   const family = useMemo(
     () =>
       subagentFamilyOf({
@@ -286,6 +309,9 @@ function FamilyReader({
         hasMore,
         loadingEarlier,
         loadEarlier: () => void sessionRef.current.loadEarlier().catch(() => undefined),
+        stopLane,
+        stopChat,
+        isWorkflowLane: (laneId) => isWorkflowAgentLane(workflowsRef.current, laneId),
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `lanesKey` is what of `entries` the family says
     [
@@ -301,9 +327,57 @@ function FamilyReader({
       loadingEarlier,
       workspaceId,
       rootAgentId,
+      stopLane,
+      stopChat,
     ],
   )
   return <>{children(family)}</>
+}
+
+/**
+ * How a working child of the chat in view is stopped from beside it, as its own
+ * view stops it, wherever the chat runs. A lane is stopped through the chat it
+ * runs in, as its card's Stop does; a sub-agent's turn is interrupted, as the
+ * Stop in its own chat does. Each is null where the chat cannot, or is read only.
+ */
+function useFamilyStops(
+  workspaceId: string,
+  viewedAgentId: string,
+  viewed: ChatSource,
+): {
+  stopLane: ((laneId: string) => Promise<boolean>) | null
+  stopChat: ((subagent: StudioSubagent) => Promise<boolean>) | null
+} {
+  const transport = useConversationTransport()
+  const sessions = useConversationSessions()
+  const ownerSession = viewed.binding.session ?? latestSessionOf(sessions, workspaceId, viewedAgentId)
+  const ownerSessionId = ownerSession?.sessionId
+  const operate = transport.capabilities.operate
+  const laneStops =
+    operate && typeof transport.stopSubagent === 'function' && ownerSession?.capabilities?.stopSubagent === true
+  const stopLane = useMemo(
+    () =>
+      laneStops && ownerSessionId
+        ? async (laneId: string) => (await transport.stopSubagent!({ sessionId: ownerSessionId, toolUseId: laneId })).ok
+        : null,
+    [laneStops, ownerSessionId, transport],
+  )
+  const remote = viewed.remote
+  const sessionsRef = useRef(sessions)
+  sessionsRef.current = sessions
+  const stopChat = useMemo(() => {
+    if (!operate) return null
+    return async (subagent: StudioSubagent) => {
+      // One over there is a chat of its own there, reached through its own transport.
+      const through = remote ? remote.subagentTransport(subagent.id) : transport
+      const sessionId = remote
+        ? subagent.sessionId
+        : latestSessionOf(sessionsRef.current, workspaceId, subagent.id)?.sessionId
+      if (!sessionId || !through.capabilities.operate) return false
+      return (await through.interrupt({ sessionId }).catch(() => ({ ok: false }))).ok
+    }
+  }, [operate, remote, transport, workspaceId])
+  return { stopLane, stopChat }
 }
 
 const NO_NAMED_ROWS: readonly never[] = []
