@@ -171,7 +171,12 @@ export function CommitStyleRows(): JSX.Element {
 
   return (
     <>
-      <SettingsRow label={appCopy.settings.textGenerationSettingsSection.commitAndPullRequestStyle} htmlFor={styleId}>
+      {/* The switch that greys these out is on another page, so the row says where. */}
+      <SettingsRow
+        label={appCopy.settings.textGenerationSettingsSection.commitAndPullRequestStyle}
+        help={disabled ? appCopy.settings.textGenerationSettingsSection.textGenerationIsOffInAgents : undefined}
+        htmlFor={styleId}
+      >
         <Select
           id={styleId}
           ariaLabel={appCopy.settings.textGenerationSettingsSection.commitAndPullRequestStyle}

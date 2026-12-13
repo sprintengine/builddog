@@ -9,7 +9,7 @@ import { getRendererHost, onThirdPartyRendererModulesLoaded, selectModuleEnabled
 import type { RegisteredSettingsSection } from '../../modules/renderer-host'
 import { AgentBrowserSettings } from './AgentBrowserSettings'
 import { AgentNotificationsSetting } from './AgentNotificationsSetting'
-import { AutomationServerSettings } from './AutomationServerSettings'
+import { AutomationServerSettings, McpGatewaySocketSettings } from './AutomationServerSettings'
 import { UpdateEverythingCard } from './UpdateEverythingCard'
 import { BrowsersSettings } from './BrowsersSettings'
 import { LocalAppsSettings } from './LocalAppsSettings'
@@ -95,6 +95,7 @@ import {
 } from './settingsSections'
 import { orderInstalledPlugins } from '../workspace/newWorkspace/cliRuntimeOptions'
 import { AgentConfigAdoptionStatus } from '../onboarding/agentConfigAdoption'
+import { takeLogEntryReveal } from '../../utils/logEntries'
 import { ConversationImportSettings } from './ConversationImportSettings'
 import { UsageLimitResumeSettings } from './UsageLimitResumeSettings'
 import {
@@ -830,9 +831,11 @@ export default function SettingsPanel({
       // belongs in the field: focus stays there.
       if (!searchingRef.current) window.requestAnimationFrame(() => tabRefs.current[resolved]?.focus())
       // An old page that folded into this one (the Log, Settled chats, Ticket
-      // trackers) is shown where it now sits, once the page has drawn.
+      // trackers) is shown where it now sits, once the page has drawn. A toast
+      // that opens one log entry is the exception: that row scrolls itself
+      // into view, and this would move it off screen again.
       const part = settingsPagePart(initialTab)
-      if (part) {
+      if (part && !(part === 'log' && takeLogEntryReveal())) {
         window.requestAnimationFrame(() =>
           document.getElementById(settingsPagePartId(part))?.scrollIntoView?.({ block: 'start' }),
         )
@@ -1675,8 +1678,10 @@ export default function SettingsPanel({
             <RunSetupAgainSetting />
           </SettingCard>
           {/* Where the server runs, what it is doing, and the SSH machines
-              preview; then how each WSL distribution's server is reached. */}
+              preview; the MCP gateway's socket that it hosts; then how each WSL
+              distribution's server is reached. */}
           <StudioServerSettings />
+          <McpGatewaySocketSettings />
           <WslServerConnectionRows />
           <LogSection onLeave={onClose} />
         </div>

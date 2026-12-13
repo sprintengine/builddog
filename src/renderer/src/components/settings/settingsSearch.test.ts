@@ -79,6 +79,15 @@ test('a folded setting is found by the words of the row that it folded into', ()
   })
 })
 
+test('the old name of the folded terminal setting still finds the row it folded into', () => {
+  for (const query of ['never paused', words.settingsRegistry.alwaysKeepRunning]) {
+    expect(searchSettings(index, query)[0]).toMatchObject({
+      tab: 'advanced',
+      label: words.settingsRegistry.pauseIdleTerminalsAfter,
+    })
+  }
+})
+
 test('an extension section is found by its name and its description', () => {
   expect(searchSettings(index, 'forecasts')).toEqual([
     { tab: 'module-section:weather', label: 'Weather', terms: 'Forecasts for your city', section: true, byName: false },

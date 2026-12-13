@@ -195,7 +195,8 @@ const SETTINGS: ReadonlyArray<SettingsSearchEntry> = [
   {
     tab: 'advanced',
     label: words.settingsRegistry.pauseIdleTerminalsAfter,
-    terms: 'suspend memory ram terminals always keep running recent',
+    // The words of the row that folded in, so its old name still finds it.
+    terms: `suspend memory ram terminals always keep running recent ${words.settingsRegistry.alwaysKeepRunning}`,
   },
   { tab: 'advanced', label: words.settingsPanel.checkForCLIUpdates, terms: 'versions' },
   { tab: 'advanced', label: words.chatAppearanceRows.chatTextContrast, terms: 'ink readability' },
