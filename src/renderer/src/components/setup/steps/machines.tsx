@@ -370,8 +370,8 @@ function MachinesBody() {
 /**
  * The places that the owner's other machines share, which arrive one by one
  * after a pairing: an SSH machine, a container, a WSL distribution, and a
- * machine on the tailnet while it is being introduced. A tailnet machine that
- * this computer reaches already is a row of the Tailscale card. Clicking an
+ * machine on the tailnet while it is being introduced. A tailnet machine or an
+ * SSH machine that this computer has already is a row of its own card above. Clicking an
  * SSH machine opens it with this computer's own SSH (LearnedPlaces.tsx).
  */
 function SharedPlacesCard({ now }: { now: number }) {
@@ -381,7 +381,9 @@ function SharedPlacesCard({ now }: { now: number }) {
   const opener = useOpenLearnedPlace()
   const learned = views.filter(
     (view) =>
-      (view.addedBy !== null || !view.addedByKnown) && !(view.place.kind === 'tailnet' && view.here.kind === 'known'),
+      (view.addedBy !== null || !view.addedByKnown) &&
+      // A tailnet or SSH machine that this computer has already is a row of its own card above.
+      !(view.here.kind === 'known' && (view.place.kind === 'tailnet' || view.place.kind === 'ssh')),
   )
   return (
     <>

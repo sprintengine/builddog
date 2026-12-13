@@ -21,8 +21,12 @@ export async function readSharedPlaces(): Promise<WindowSharedPlaces | null> {
   return { shared, self: client.welcome.environment.id as EnvironmentId }
 }
 
-/** Every change to the list, read again after the window's connection comes back. */
-export function followSharedPlaces(deliver: (shared: SharedPlaces) => void): () => void {
+/**
+ * Every change to the list, read again after the window's connection comes
+ * back. A read says which server answered as well, so a caller whose first
+ * read failed learns it then.
+ */
+export function followSharedPlaces(deliver: (shared: SharedPlaces, self?: EnvironmentId) => void): () => void {
   return followWindowStudioPush({
     topic: 'places.changed',
     params: {},
@@ -31,7 +35,7 @@ export function followSharedPlaces(deliver: (shared: SharedPlaces) => void): () 
     reread: rereadOnReopen(
       () => readSharedPlaces(),
       (read) => {
-        if (read) deliver(read.shared)
+        if (read) deliver(read.shared, read.self)
       },
     ),
   })

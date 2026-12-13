@@ -20,7 +20,9 @@ export function useSharedPlaces(): WindowSharedPlaces | null {
         setState((current) => current ?? read)
       })
       .catch(() => undefined)
-    const stop = followSharedPlaces((shared) => {
+    const stop = followSharedPlaces((shared, answeredBy) => {
+      // A read after the connection came back names the server, for when the first read failed.
+      if (answeredBy) self = answeredBy
       if (alive && self) setState({ shared, self })
     })
     return () => {

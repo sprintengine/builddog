@@ -96,3 +96,11 @@ test('a browser tab opens none but the machine that it is on, and says so of an 
   assert.equal(shown['mac-mini'], undefined)
   assert.equal(views({ client: 'browser', pairings: [], self: DESK }).Ubuntu?.addedBy, null)
 })
+
+test('a place of a kind that this version does not know is left out', () => {
+  const newer = {
+    lists: [{ addedBy: DESK, at: 1, places: [{ id: 'env-new', kind: 'cloud', name: 'cloud-box', addedAt: 1 }] }],
+    records: [],
+  } as unknown as SharedPlaces
+  for (const client of ['desktop', 'browser'] as const) assert.deepEqual(views({ shared: newer, client }), {})
+})

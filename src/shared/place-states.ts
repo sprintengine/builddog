@@ -1,5 +1,5 @@
 import type { EnvironmentId } from '../../packages/studio-protocol/src/environment'
-import type { SharedPlace, SharedPlaces } from '../../packages/studio-protocol/src/places'
+import { SHARED_PLACE_KINDS, type SharedPlace, type SharedPlaces } from '../../packages/studio-protocol/src/places'
 import { sharedPlacesOf } from './shared-places'
 import { tailnetDeviceIsOwners } from './tailnet'
 import type { MeshConnection } from './tailnet-mesh'
@@ -82,6 +82,8 @@ export function placeViews(input: {
   const pairedWith = (id: EnvironmentId) => input.pairings.some((pairing) => pairing.environmentId === id)
   return places.flatMap((place): PlaceView[] => {
     if (place.id === input.self) return []
+    // A kind that a newer version added is one that this version cannot draw or open.
+    if (!(SHARED_PLACE_KINDS as readonly string[]).includes(place.kind)) return []
     const own = place.addedBy === input.self
     const addedBy = own ? null : name(place.addedBy)
     const view = (here: PlaceHere): PlaceView[] => [{ place, addedBy, addedByKnown: own || addedBy !== null, here }]
