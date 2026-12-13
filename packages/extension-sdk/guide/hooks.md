@@ -193,6 +193,6 @@ npx --no-install builddog-extension dev hook extension agent.tool.before --json 
 ```
 
 The approval names each point you hook in plain words ("Can check, change or
-refuse your agents' tool calls in Claude Code chats"), and an update, or a
-save in a development folder, that hooks a point the approved version did not
-asks the person again.
+refuse your agents' tool calls in Claude Code chats"), and an update that
+hooks a point the approved version did not asks the person again. A save in a
+development folder never asks.

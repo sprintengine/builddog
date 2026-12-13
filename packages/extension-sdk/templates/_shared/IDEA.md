@@ -6,7 +6,7 @@ looks like. The agent building it reads this first.
 
 To see it in BuildDog as it is now: `npm install`, then `npm run dev`. That
 loads `extension/` into the running BuildDog, with no build step, and reloads it
-on every save; approve it once in Settings → Extensions.
+on every save, with no approval to give.
 
 ## What it does
 

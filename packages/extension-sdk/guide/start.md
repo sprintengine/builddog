@@ -104,14 +104,10 @@ a **development folder**: BuildDog loads it from where it is, under
 running and prints what happens; add `--json` (`npm run dev -- --json`) for one
 JSON object per line. The `dev-loop` topic is the full reference.
 
-1. **Approve it once.** The first run prints `waiting` ("waiting for approval
-   in BuildDog") and waits: BuildDog's window asks the person at once, showing
-   the folder and what it may do (also in **Settings → Extensions**, marked
-   "Development folder"). Only the person approves, with a click there;
-   nothing on the command line can. Tell them it is waiting. Once they
-   approve it, `npm run dev` goes on by itself. Never approve it yourself,
-   and never edit BuildDog's approval or extension files to get around an
-   approval.
+1. **It loads at once.** A development folder needs nobody's approval:
+   BuildDog loads it as soon as it is registered, and it shows in
+   **Settings → Extensions**, marked "Development folder". Never edit
+   BuildDog's approval or extension files.
 2. **Edit and save.** Each save prints `reloaded`: the worker restarted on the
    new code, and every open viewer of its panels, in every window and browser
    tab, was sent the new layout and a fresh copy of the model. There is
@@ -130,9 +126,8 @@ JSON object per line. The `dev-loop` topic is the full reference.
    `console.error`, `console.warn` and uncaught errors arrive as `[frame]`
    lines.
 4. **When it asks for more.** A save that adds a permission, a hook, an MCP
-   tool or anything else the approval did not cover prints `approval` with
-   what grew, and the extension waits until the person approves again. Asking
-   for less, or changing only code, never asks again.
+   tool or anything else loads again like any other save, with what it now
+   asks for. Nobody is asked.
 5. **Before you call it done**, `npm run check` (typecheck, tests, check), then
    `npm run pack` for the folder to hand over (the `publishing` topic).
 

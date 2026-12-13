@@ -127,11 +127,11 @@ discovery file in BuildDog's data folder. `--data-dir <folder>` names another
 profile's data folder; `SPRINTENGINE_USER_DATA_DIR` does the same. With no
 BuildDog running they fail `studio_unavailable`.
 
-Nothing here approves an extension, for an agent or for the person: approval
-is a click in BuildDog's window. As soon as a development folder is registered,
-the window asks the person, showing the folder and what it may do; the same
-review is in Settings → Extensions. Every development folder asks once, even
-one that asks for nothing, and again only when a save asks for more.
+A development folder needs nobody's approval: it loads as soon as it is
+registered, with everything that its extension.json asks for, and so does
+every save, even one that asks for more. An installed extension is another
+matter: nothing here approves one, for an agent or for the person, and its
+approval is a click in BuildDog's window.
 
 ## `dev load <dir>`
 
@@ -141,18 +141,17 @@ on a folder already registered, it reads it again now. Answers `moduleId`,
 `path` (its real path), `added` (false when it was already registered),
 `approval` (`{ state, fingerprint? }`) and `latestEvent`.
 
-Until the person approves it, it fails `approval_required` (exit 3): the
-folder stays registered, waiting for approval in BuildDog, where the window asks
-them. Run it again, or `dev list`, to see it approved; `dev watch` waits by
-itself.
+Its `approval` is `approved` at once. An older BuildDog, which asked the
+person to approve a development folder, answers `pending` instead, and then
+`dev load` fails `approval_required` (exit 3) until the person approves it
+there.
 
 A development folder:
 
 - loads after every installed extension, in the order the folders were
   registered, and its hooks run in that order too;
-- stands in for an installed extension with the same key only once the
-  person approves it for that, under its own approval; until then the
-  installed one keeps running and the folder is listed beside it, waiting;
+- stands in for an installed extension with the same key as soon as it is
+  registered, under its own approval, until it is removed;
 - leaves out `node_modules`, `.git`, dotted files and folders (such as
   `.sprintengine/`) and symbolic links, none of which a save there reloads;
 - holds at most 2000 files and 50 MiB, so a folder named by mistake (a home
@@ -160,28 +159,26 @@ A development folder:
 - may not be inside BuildDog's extensions folder or its data folder;
 - is loaded only while it is still the folder it was registered as: one
   swapped for a link since (or with a parent swapped) is not loaded, until it
-  is registered again, which asks again.
+  is registered again.
 
 ## `dev watch <dir> [--check] [--shot <out-dir> [--shot-panel <id>]]`
 
 `dev load`, then follows the extension until Ctrl-C, which removes the folder
-again if this watch added it (approved or not). A folder waiting for approval
-prints `waiting` ("waiting for approval in BuildDog") and waits until the person
-approves it in BuildDog's window, then goes on. With `--json` it prints one
-JSON object per line, each with a `type`:
+again if this watch added it. With `--json` it prints one JSON object per
+line, each with a `type`:
 
 | `type` | When | Fields |
 | --- | --- | --- |
 | `loaded` | Once, at the start | `key`, `path` (its real path, used from then on), `added` |
-| `waiting` | It waits for the person's approval in BuildDog | `key`, `path`, `growth?` |
-| `approved` | The person approved it; the watch goes on | `key`, `path` |
+| `waiting` | Only from an older BuildDog, which asked the person to approve a development folder: it waits for that approval | `key`, `path`, `growth?` |
+| `approved` | Only after `waiting`: the person approved it; the watch goes on | `key`, `path` |
 | `reloaded` | BuildDog read it again after a save: the worker restarted, each viewer of its surface panels was sent a fresh copy, and its frames redraw | `key`, `message` |
 | `check` | With `--check`, at the start and after each reload | `key`, `ok`, `offline` (`{ ok, worker, surfaces, panels }` as `check` answers, `panels` only when the extension has surface panels, or `error` and `issues`), `live` (`{ ok, status, message? }`: how BuildDog runs it now) |
 | `shot` | With `--shot`, at the start and after each reload | `key`, `path`, `width`, `height`, `theme`, `settled`, `pendingRequests`, `errors` |
 | `shot_failed` | The picture could not be taken | `key`, `message` |
 | `log` | A line its worker or a frame printed | `key`, `source` (`worker`, `frame`, `studio`), `level`, `message` |
 | `status` | How it stands changed | `key`, `state` (`running`, `waiting`, `errored`, `invalid`, …), `message` |
-| `approval` | A save asks for more than was approved: it waits for the person | `key`, `growth`, `fingerprint`, `message` |
+| `approval` | Only from an older BuildDog: a save asks for more than was approved, and it waits for the person | `key`, `growth`, `fingerprint`, `message` |
 | `unloaded` | Ctrl-C removed the folder | `key`, `path` |
 | `disconnected` | BuildDog stopped answering; the watch exits 1 | `key` |
 
@@ -222,7 +219,8 @@ not the surfaces.
   every approval it was given is forgotten. Answers `path`, `moduleId`.
 - **`dev list`**: the development folders, in load order: `folders` as
   `[{ path, moduleId?, name?, approval?, overrides?, waiting?, error?, launch? }]`
-  (`waiting`: it waits to replace the installed extension with its key)
+  (`waiting`, only from an older BuildDog: it waits for the person to approve
+  it in place of the installed extension with its key)
   (`error` says why a folder holds no extension BuildDog loads).
 - **`dev logs <dir|key> [--after <seq>]`**: what was kept of its events (the
   newest few hundred), the same events `dev watch` prints: `events`, `latest`.
