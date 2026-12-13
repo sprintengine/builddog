@@ -1055,6 +1055,18 @@ test('a machine that takes no steer offers Stop and send for the message it hold
   }
 })
 
+test('a turn running in a chat over there has the Stop a local turn has, which stops it there', async () => {
+  const chat = await mountRemote({ access: 'operate' })
+  try {
+    const stop = chat.host.querySelector<HTMLButtonElement>('button[aria-label="Stop responding"]')
+    expect(stop).not.toBeNull()
+    await chat.act(async () => stop!.click())
+    expect(chat.far['conversation.interrupt']).toHaveBeenCalledOnce()
+  } finally {
+    await chat.unmount()
+  }
+})
+
 /** Starts an agent in the turn the mounted chat is running, as that machine's events say. */
 async function startAgent(chat: Awaited<ReturnType<typeof mountRemote>>) {
   await chat.act(async () =>
