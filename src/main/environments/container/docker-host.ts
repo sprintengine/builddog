@@ -3,6 +3,7 @@ import { PassThrough } from 'node:stream'
 import { homedir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { copy } from '../../../shared/copy'
+import { wslExeRunner, type WslRunner } from '../../hosts/wsl-runner'
 
 // Where a container runs, and how Studio runs a command there
 // (docs/design/container-chats.md). A container can run on any machine Studio
@@ -12,7 +13,8 @@ import { copy } from '../../../shared/copy'
 // clones into it, wherever Docker is:
 //
 //   this computer   /bin/sh -c <script>
-//   an SSH machine  ssh … -- <machine> sh -c '<script>'   (the person's own ssh)
+//   a WSL distro    wsl.exe -d <distro> --cd ~ --exec sh -s   (Windows, with Docker in that distro)
+//   an SSH machine  ssh … -- <machine> sh -s   (the person's own ssh)
 //
 // A container's own exec channel, the one its Studio server's relay speaks
 // over, is such a script too: `docker exec -i <container> sh -s` in place of
@@ -104,6 +106,20 @@ export function localHostRunner(
  */
 export function sshScriptBody(script: string): string {
   return `{\n${script}\n}\n`
+}
+
+/**
+ * The runner for Docker inside a WSL distribution on Windows: `sh -s` in that
+ * distribution, with the script sent on stdin as an SSH machine's is
+ * (`sshScriptBody`), since `wsl.exe` does not keep a `sh -c` line's quoting
+ * intact. What the caller writes after it waits for `holdUntil`.
+ */
+export function wslHostRunner(distro: string, runner: WslRunner = wslExeRunner): HostRunner {
+  return (script, options = {}) => {
+    const child = runner.spawnShell(distro) as unknown as HostProcess
+    child.stdin.write(sshScriptBody(script))
+    return options.holdUntil ? holdStdinUntil(child, options.holdUntil) : child
+  }
 }
 
 /**

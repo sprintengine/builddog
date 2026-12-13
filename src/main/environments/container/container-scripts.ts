@@ -85,7 +85,10 @@ export function dockerStatusScript(image: string, context: string | null = null)
     '  if command -v colima >/dev/null 2>&1; then echo "@@docker missing colima"; else echo "@@docker missing"; fi',
     '  exit 0',
     'fi',
-    `v="$(docker version --format '{{.Server.Version}}' 2>/dev/null)"`,
+    // Only a version counts as an answer: Docker Desktop's stand-in `docker`, in a
+    // WSL distribution whose integration is off, prints a sentence and fails.
+    `v="$(docker version --format '{{.Server.Version}}' 2>/dev/null)" || v=''`,
+    `case "$v" in [0-9]*) ;; *) v='' ;; esac`,
     'if [ -n "$v" ]; then',
     '  ctx="$(docker context show 2>/dev/null)"',
     '  echo "@@docker ready $v"',
