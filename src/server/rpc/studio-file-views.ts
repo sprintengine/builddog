@@ -6,6 +6,7 @@ import type {
 } from '../../../packages/studio-protocol/src/public'
 import type { FileViews } from '../file-views/file-views'
 import type { EditorStates } from '../editor-state/editor-state'
+import { readEditorDiff } from '../editor-state/editor-diff'
 import { copy } from '../../shared/copy'
 
 // The router's answers to `file-views`: a file a chat's agent showed
@@ -50,6 +51,16 @@ export function createStudioFileViewsHandlers<A extends Asking>(
 ): StudioFileViewsHandlers<A> {
   const { views, editorStates } = options
   return {
+    'editorState.diff': async ({ key, path }) => {
+      const notFound = {
+        ok: false as const,
+        error: { code: 'not_found' as const, message: copy.server.rpc.studioFileViews.theChatSEditorShowsNo },
+      }
+      const diff = editorStates?.read(key.workspaceId)?.diff
+      if (!diff) return notFound
+      const read = await readEditorDiff(diff, path)
+      return read ? { ok: true, result: read } : notFound
+    },
     'editorState.read': ({ key }, asking) => {
       if (!editorStates)
         return {

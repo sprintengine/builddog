@@ -9,6 +9,10 @@
   the files or the diff that the chat's agent last opened with `editor.open` or
   `editor.open_diff`, with an `id` that is new for each opening. `front` is
   true only for the client that sent the chat's latest message.
+- `editorState.diff` (`{ key, path? }` → `{ diff, patch? }`, scope
+  `conversation:read`): the diff that the chat's editor shows, read from git
+  on the chat's machine at the moment it is asked, in the shape that
+  `conversation.turnDiff` answers.
 - `fileViews.read` and `fileViews.write` also answer for a file that the chat's
   editor shows, with the same conditional save.
 

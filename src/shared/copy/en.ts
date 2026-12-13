@@ -15260,6 +15260,7 @@ export const en = {
       },
       // src/server/rpc/studio-file-views.ts
       studioFileViews: {
+        theChatSEditorShowsNo: 'The chat’s editor shows no diff with that file.',
         thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
       },
       // src/server/rpc/studio-files.ts

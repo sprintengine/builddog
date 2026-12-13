@@ -1,4 +1,5 @@
 import { studioParams, studioParamsRefused as refuse, type StudioMethodTable, type StudioParsed } from './contract.js'
+import type { ConversationCheckpointDiff } from './conversation.js'
 import { STUDIO_EDITOR_STATE_CAPABILITY, STUDIO_FILE_VIEWS_CAPABILITY } from './handshake.js'
 import { isStudioPath, parseStudioConversationKey, type StudioConversationKey } from './key.js'
 
@@ -85,6 +86,17 @@ export type StudioFileViewsMethodMap = {
     params: { key: StudioConversationKey }
     result: { shown: StudioEditorShown | null }
   }
+  /**
+   * The diff that the chat's editor shows, read from git on the chat's machine
+   * now: its files, and with `path` that file's patch (`editor-state`), in
+   * the shape `conversation.turnDiff` answers. `not_found` when the editor
+   * shows no diff, or `path` is not one of its files.
+   */
+  'editorState.diff': {
+    params: { key: StudioConversationKey; path?: string }
+    result: { diff: ConversationCheckpointDiff; patch?: string }
+    errors: 'not_found'
+  }
   'fileViews.read': {
     params: { key: StudioConversationKey; path: string }
     result: StudioFileViewRead
@@ -117,6 +129,19 @@ function viewed(value: Record<string, unknown>): StudioParsed<{ key: StudioConve
 }
 
 export const STUDIO_FILE_VIEWS_METHODS: StudioMethodTable<StudioFileViewsMethodMap> = {
+  'editorState.diff': {
+    scope: 'conversation:read',
+    mutation: false,
+    capability: STUDIO_EDITOR_STATE_CAPABILITY,
+    params: (value) => {
+      const key = parseStudioConversationKey(value.key)
+      if (!key) return refuse(KEY)
+      if (value.path === undefined) return studioParams({ key })
+      if (typeof value.path !== 'string' || !value.path || value.path.length > 4_096)
+        return refuse('"path" is one of the diff’s files, relative to its repository.')
+      return studioParams({ key, path: value.path })
+    },
+  },
   'editorState.read': {
     scope: 'conversation:read',
     mutation: false,

@@ -634,6 +634,7 @@ test('every method the server serves has its call in the SDK, under the same sco
     'fileViews.write': 'request',
     // What a chat's editor shows, which Studio's own clients draw.
     'editorState.read': 'request',
+    'editorState.diff': 'request',
     'dog.chat': 'request',
     // And the agents' instructions kept the same across paired machines, which Settings and the diff window use, by name.
     'agentSync.versions': 'request',
