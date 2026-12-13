@@ -412,3 +412,21 @@ test("a desktop's state reads in the words every machine list uses, with its one
   // A pairing stored before it had a status is taken as answering.
   assert.equal(at({}).kind, "ready");
 });
+
+test("a pairing that the phone was introduced to is kept beside the others, and the desktop in front stays in front", async () => {
+  const adapter = makeAdapter();
+  const store = createSessionListStore(adapter);
+  await store.upsertSession(makeSession());
+  const introduced = makeSession({
+    deviceId: "device_2",
+    desktopName: "linux-server",
+    baseUrl: "http://linux-server.tail1234.ts.net:8471",
+    environmentId: "env-linux",
+    introducedBy: "env-desk",
+  });
+  const list = await store.addSession(introduced);
+  assert.equal(list.activeDeviceId, "device_1");
+  // It survives a relaunch with the mark that says who introduced it.
+  const reloaded = await createSessionListStore(adapter).getSessionList();
+  assert.deepEqual(reloaded.sessions, [makeSession(), introduced]);
+});

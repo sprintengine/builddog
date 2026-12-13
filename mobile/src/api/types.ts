@@ -50,6 +50,13 @@ export interface MobileSession {
    * carries the phone's socket to.
    */
   container?: string;
+  /**
+   * Set on a pairing that another of the owner's desktops introduced this
+   * phone to (`places.introduce`): that desktop's environment id. Such a
+   * pairing may not introduce the phone further, so the phone does not ask
+   * through it.
+   */
+  introducedBy?: string;
   status?: DesktopSessionStatus;
   lastSeenAt?: string;
   revokedAt?: string;
