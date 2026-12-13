@@ -13,6 +13,8 @@
   `conversation:read`): the diff that the chat's editor shows, read from git
   on the chat's machine at the moment it is asked, in the shape that
   `conversation.turnDiff` answers.
+- `StudioEditorDiff.elsewhere` is true when the diff is in a repository other
+  than the agent's own checkout, such as another worktree or a submodule.
 - `fileViews.read` and `fileViews.write` also answer for a file that the chat's
   editor shows, with the same conditional save.
 

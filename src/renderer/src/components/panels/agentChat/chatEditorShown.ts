@@ -160,6 +160,7 @@ function openServerDiff(place: ChatEditorPlace, id: string, diff: StudioEditorDi
         step: diff.step ?? { kind: 'uncommitted' },
         ...(diff.focusRange ? { range: diff.focusRange } : {}),
         side: diff.focusSide,
+        ...(diff.elsewhere ? { elsewhere: true } : {}),
       },
     },
     ...(background ? { activate: false } : {}),

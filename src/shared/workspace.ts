@@ -643,6 +643,8 @@ export type WorkspacePaneTab = {
       step?: BranchStepSelection
       range?: EditorRange
       side?: 'modified' | 'original'
+      /** In a repository other than the chat's own checkout, which a paired tab cannot read yet. */
+      elsewhere?: boolean
     }
     /**
      * Diff tours. `tour` is the tour the viewer has open and whether it was

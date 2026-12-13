@@ -71,7 +71,7 @@ export type EditorDiffSource = {
 export type EditorShowing = {
   workspaceId: string
   files: EditorRevealFileTarget[]
-  diff: (EditorRevealDiffTarget & { files: string[] }) | null
+  diff: (EditorRevealDiffTarget & { files: string[]; elsewhere?: boolean }) | null
 }
 
 type WorkspaceFinder = { findWorkspace(workspaceId: string): { folderPath: string | null } | null }
@@ -399,6 +399,13 @@ export function createEditorShowTools(deps: EditorShowToolsDeps): McpToolRegistr
       }
       diff = target
       item.entry.view = 'diff'
+    }
+    if (diff) {
+      // A file's diff is in the file's repository, which need not be the
+      // agent's own checkout that a client follows the changes of.
+      const checkout = scope.session?.worktreePath ?? scope.session?.cwd ?? scope.workspaceRoot
+      const own = checkout ? await deps.resolveRepoRoot(checkout).catch(() => null) : null
+      if (diff.repoRoot !== own) diff = { ...diff, elsewhere: true }
     }
 
     const files = classified

@@ -19156,6 +19156,7 @@ export const en = {
         itsFeatureMayBeOff:
           "This pane isn't available. Its extension may be disabled, or the tab needs to be reopened.",
         shownInASeparateWindow: 'Shown in a separate window',
+        theDiffIsInAnother: 'This diff is in another repository, and it cannot be shown on this device yet.',
         showWindow: 'Show window',
         bringBack: 'Bring back',
         loadingPane: 'Loading pane',

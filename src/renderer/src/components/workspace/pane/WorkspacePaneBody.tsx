@@ -199,6 +199,10 @@ function PairedDiffTab({
     },
     [workspaceId, tab.id],
   )
+  // The tab follows the chat's own checkout, so a diff in another repository
+  // (a worktree, a submodule) is not drawn from it.
+  if (tab.diff?.reveal?.elsewhere)
+    return <EmptyState title={appCopy.workspace.pane.workspacePaneBody.theDiffIsInAnother} />
   return (
     <DiffViewer
       // One chat's changes to a mount: another chat's are another checkout.

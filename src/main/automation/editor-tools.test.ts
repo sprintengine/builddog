@@ -158,6 +158,28 @@ test('editor.open writes what the chat shows and returns at once, with the instr
   assert.equal(reveals[0]?.workspaceId, 'ws-1')
 })
 
+test("a file's diff in a repository other than the agent's own checkout is marked as elsewhere", async () => {
+  const sub = join(repo, 'src')
+  const own = build()
+  await own.tool('editor.open').handler({ files: [{ path: 'src/a.ts', view: 'diff' }] }, agent)
+  assert.ok(own.reveals[0]?.diff)
+  assert.equal(own.reveals[0].diff.elsewhere, undefined)
+  // `src` stands for a submodule: the file's repository is not the checkout's.
+  const other = build({
+    resolveRepoRoot: async (dir) => (dir.startsWith(sub) ? sub : dir.startsWith(repo) ? repo : null),
+    diff: {
+      workingTree: async () => [{ relativePath: 'a.ts', staged: false, unstaged: true }],
+      branch: async () => [],
+      commit: async () => [],
+      resolveCommit: async () => null,
+      branchCommits: async () => [],
+      agentChangelistPaths: async () => null,
+    },
+  })
+  await other.tool('editor.open').handler({ files: [{ path: 'src/a.ts', view: 'diff' }] }, agent)
+  assert.equal(other.reveals[0]?.diff?.elsewhere, true)
+})
+
 test('a paired device cannot open a file outside the workspace', async () => {
   const { tool, reveals } = build()
   const remote: McpConnectionContext = {

@@ -64,6 +64,12 @@ export type StudioEditorDiff = {
   focusKind: 'staged' | 'unstaged' | null
   focusRange: StudioEditorRange | null
   focusSide: 'modified' | 'original'
+  /**
+   * True when the repository is not the agent's own checkout, which is the
+   * one whose changes a client follows (a file in another worktree, or in a
+   * submodule). Absent means it is.
+   */
+  elsewhere?: boolean
 }
 
 /**
