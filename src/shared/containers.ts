@@ -18,9 +18,11 @@ export type DockerStatus = {
    * `ready`: Docker answers. `stopped`: Colima is installed and stopped, and
    * Studio can start it. `not-running`: Docker's command is there and its
    * engine does not answer. `missing`: no Docker. `unreachable`: the SSH
-   * machine could not be asked.
+   * machine could not be asked. `unusable`: Docker answers, but BuildDog
+   * cannot make containers with it, as `words` says (on Windows, Docker that
+   * this build cannot drive yet, or Docker set to Windows containers).
    */
-  state: 'ready' | 'stopped' | 'not-running' | 'missing' | 'unreachable'
+  state: 'ready' | 'stopped' | 'not-running' | 'missing' | 'unreachable' | 'unusable'
   /** The sentence shown: "Docker 29.2 is running on this Mac (Colima)." */
   words: string
   /** Whether Studio's image is there already (the first container downloads it, or builds it when it cannot). */
@@ -35,6 +37,11 @@ export type DockerStatus = {
   homebrew?: true
   /** The Docker context that answered (`ready` only); a container made now is kept on it. */
   context?: string | null
+  /**
+   * On Windows, the WSL distribution whose Docker answered (`ready` only); a
+   * container made now is kept on it.
+   */
+  wslDistro?: string
   /** The image a container made now gets: from the agents set up in Studio. */
   image?: ContainerImagePlan
   /** Why that image cannot be worked out now (which agents are set up could not be told), in words. */
@@ -65,6 +72,9 @@ export function placeLine(status: DockerStatus): string {
       return words.notRunning
     case 'missing':
       return words.missing
+    case 'unusable':
+      // Said by main, since only it knows why: the words fit a place's row as they are.
+      return status.words
     default:
       return words.unreachable
   }
@@ -152,6 +162,12 @@ export type SavedContainer = {
    * null for the host's own default.
    */
   context?: string | null
+  /**
+   * On Windows, the WSL distribution whose Docker made it, which every later
+   * call runs in, so that it is never looked for in another engine. Unset
+   * for a container that is not on Windows.
+   */
+  wslDistro?: string | null
   /**
    * Set from the moment Studio asks Docker to start it until it is ready, so a
    * container whose making was cut short (Studio quit, the machine went away)

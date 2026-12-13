@@ -15,8 +15,8 @@ const api = {
   clientCapabilities: DESKTOP_CLIENT_CAPABILITIES,
   // SSH machines, a preview fixed for the session (shared/ssh-preview.ts).
   sshMachinesEnabled: sshPreviewFromArgv(process.argv),
-  // Containers, on everywhere but on Windows itself, where they need SSH machines.
-  containersEnabled: containersOn(process.platform, sshPreviewFromArgv(process.argv)),
+  // Containers, on everywhere, Windows included (shared/ssh-preview.ts).
+  containersEnabled: containersOn(),
   isDevelopment: process.env.NODE_ENV === 'development',
   isDiagnosticsEnabled: readStudioEnv('SPRINTENGINE_DIAGNOSTICS') === '1',
   diagnosticsGetIpcStats: snapshotIpcStats,

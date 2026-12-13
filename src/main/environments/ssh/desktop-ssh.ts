@@ -108,7 +108,9 @@ export function createDesktopSsh(deps: {
     host.kind === 'local'
       ? process.platform === 'darwin'
         ? copy.main.environments.ssh.desktopSsh.thisMac
-        : copy.main.environments.ssh.desktopSsh.thisComputer
+        : process.platform === 'win32'
+          ? copy.main.environments.ssh.desktopSsh.thisPC
+          : copy.main.environments.ssh.desktopSsh.thisComputer
       : (sshEnvironments.get(host.machine)?.label ?? copy.main.environments.ssh.desktopSsh.thatSSHMachine)
   // A development build may name volumes of its own for its containers, and take the agent cache's
   // helper off the network, so that a test never touches the real caches.
@@ -228,7 +230,6 @@ export function createDesktopSsh(deps: {
     // The places where a chat's container can be made, for the agents' `container.places`.
     deps.server.rpc.handle(SHELL_METHODS.containerPlaces, () =>
       containerPlacesNow({
-        platform: process.platform,
         machines: sshEnvironments.list(),
         hostLabel,
         status: (host) => containers.status(host, null, { quiet: true }),

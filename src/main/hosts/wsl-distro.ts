@@ -186,6 +186,31 @@ export async function listWslDistros(
   }
 }
 
+/**
+ * The names of the distributions that are running now, from `wsl.exe --list
+ * --running --quiet`, which prints names alone and so reads the same in every
+ * language. Empty when none runs (WSL then prints a sentence, which is no
+ * name) or when WSL did not answer. Never cached, and it boots nothing.
+ */
+export async function listRunningWslDistros(deps: { runList?: WslListRunner } = {}): Promise<string[]> {
+  const runList =
+    deps.runList ??
+    (async () => {
+      const outcome = await runSpawnDescriptor(
+        { file: 'wsl.exe', args: ['--list', '--running', '--quiet'] },
+        { timeoutMs: LIST_TIMEOUT_MS, decodeStdout: decodeWslOutput, decodeStderr: decodeWslOutput },
+      )
+      return outcome.code === 0 && !outcome.timedOut ? outcome.stdout : null
+    })
+  const text = await runList().catch(() => null)
+  if (text === null) return []
+  return text
+    .replace(/\0/g, '')
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .filter((line) => line && isValidWslDistroName(line))
+}
+
 /** The last listing read, without asking again; null before the first. */
 export function knownWslListing(): WslListing | null {
   return listingCache

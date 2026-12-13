@@ -378,10 +378,12 @@ Tests: `src/server/agent-sync/agent-sync-service.test.ts`, `src/server/rpc/studi
 `docs/ssh-machines-checklist.md`.
 
 **Containers** (a machine reached with `docker exec`, made for one chat): `src/main/environments/container/`.
-Containers are always on, but on Windows itself, where they need SSH machines; with the SSH machines preview off, only
+Containers are always on, Windows included; with the SSH machines preview off, only
 this computer's containers are listed and reached (`containersOn` in `src/shared/ssh-preview.ts`, and `sshMachines` in
-`src/main/environments/ssh/ssh-environments.ts`). Tests: `src/main/environments/container/container-records.test.ts`
-and `src/main/environments/ssh/ssh-preview.test.ts`.
+`src/main/environments/ssh/ssh-environments.ts`). On Windows, Docker is found in a WSL distribution
+(`src/main/environments/container/windows-docker.ts`) and driven there (`wslHostRunner` in
+`src/main/environments/container/docker-host.ts`). Tests: `src/main/environments/container/container-records.test.ts`,
+`src/main/environments/container/windows-docker.test.ts` and `src/main/environments/ssh/ssh-preview.test.ts`.
 Containers that a person made by hand before 2026-12-09 are still listed, with sign-ins, diagnostics and Delete
 only, in `src/renderer/src/components/settings/ContainerMachinesSection.tsx`; nothing makes one by hand any more. In
 New chat, "+" ▸ Container slides to where the chat runs

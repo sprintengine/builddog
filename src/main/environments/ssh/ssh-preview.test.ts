@@ -29,9 +29,6 @@ test('the SSH machines preview is off unless the switch or the environment turns
   assert.equal(sshPreviewFromArgv(['electron']), false)
 })
 
-test('containers are on whatever the preview says, but on Windows itself, where they need SSH machines', () => {
-  assert.equal(containersOn('darwin', false), true)
-  assert.equal(containersOn('linux', false), true)
-  assert.equal(containersOn('win32', false), false)
-  assert.equal(containersOn('win32', true), true)
+test('containers are on whatever the preview says, Windows included', () => {
+  assert.equal(containersOn(), true)
 })

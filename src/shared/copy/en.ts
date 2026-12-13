@@ -2274,6 +2274,14 @@ export const en = {
         dockerHost: {
           timedOut: (stderr: unknown) => `${stderr}\nTimed out.`,
         },
+        // src/main/environments/container/windows-docker.ts
+        windowsDocker: {
+          dockerOnWindowsNotYet: (version: string) =>
+            `Docker${version ? ` ${version}` : ''} is running on Windows, but this build of BuildDog cannot drive Docker on Windows yet, so it cannot make containers.`,
+          needsLinuxContainers:
+            'Docker on this PC is set to Windows containers. BuildDog needs Linux containers, so it cannot make containers until Docker is switched to them.',
+          noDistribution: 'No WSL distribution on this PC has a Docker that answers.',
+        },
       },
       ssh: {
         // src/main/environments/ssh/relay-client.ts
@@ -2444,6 +2452,7 @@ export const en = {
         desktopSsh: {
           buildDogServerIsRestarting: 'BuildDog server is restarting.',
           thisMac: 'this Mac',
+          thisPC: 'this PC',
           thisComputer: 'this computer',
           thatSSHMachine: 'that SSH machine',
           buildDogOn: (host: string) => `BuildDog on ${host}`,

@@ -47,9 +47,11 @@ export function sshPreviewFromArgv(argv: readonly string[]): boolean {
 
 /**
  * Whether this computer makes containers for its chats this session. It does
- * everywhere but on Windows itself, where BuildDog does not drive Docker, so
- * there a container can only be made on an SSH machine.
+ * on every system, Windows included, whatever the SSH machines preview says:
+ * on Windows the containers are made with the person's own Docker
+ * (docs/design/container-chats.md). Main, the desktop's server and the
+ * preload all ask here, so they agree.
  */
-export function containersOn(platform: string, sshMachines: boolean): boolean {
-  return sshMachines || platform !== 'win32'
+export function containersOn(): boolean {
+  return true
 }
