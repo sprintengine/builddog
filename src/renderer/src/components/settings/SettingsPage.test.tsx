@@ -257,3 +257,16 @@ test('the terminal row that the keep-running count folded into reads and writes 
   expect(useWorkspaceStore.getState().appSettings.terminalKeepRecentAlive).toBe(2)
   expect(useWorkspaceStore.getState().appSettings.terminalIdleSuspendMinutes).toBe(45)
 })
+
+test('a toast that opens one log entry leaves the scrolling to that entry', async () => {
+  const { requestLogEntry } = await import('../../utils/logEntries')
+  const scrolled: string[] = []
+  Element.prototype.scrollIntoView = function scrollIntoView(this: Element) {
+    scrolled.push(this.id)
+  }
+  requestLogEntry('no-such-entry')
+  await openPage('log')
+  await settle()
+  expect(selectedSection()).toBe('advanced')
+  expect(scrolled).not.toContain('settings-part-log')
+})
