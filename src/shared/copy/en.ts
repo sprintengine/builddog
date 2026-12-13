@@ -10744,6 +10744,7 @@ export const en = {
   places: {
     // src/renderer/src/components/settings/LearnedPlaces.tsx
     learnedPlaces: {
+      forget: 'Forget',
       addedBy: (machine: string) => `Added by ${machine}.`,
       someone: 'Another of your machines',
       introducing: (machine: string) => `${machine} added it. This device is being introduced to it.`,

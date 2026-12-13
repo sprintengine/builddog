@@ -8,7 +8,8 @@ import { placeViews, type PlaceView } from '../../../../shared/place-states'
 import { clientSupports } from '../../clientCapabilities'
 import { useMachineNamer } from '../../hooks/useMachineIdentity'
 import { useSharedPlaces } from '../../hooks/useSharedPlaces'
-import { MachineKindGlyph, ProviderRow, ProviderStateId, WorkingMark } from '../ui'
+import { writePlaceRecord } from '../../studio/sharedPlaces'
+import { GhostButton, MachineKindGlyph, ProviderRow, ProviderStateId, WorkingMark } from '../ui'
 import { Modal, ModalBody, ModalButton, ModalFooter, ModalHeader } from '../ui/Modal'
 import { useTailnetPresence } from '../workspace/topbar/useTailnetPresence'
 
@@ -58,6 +59,11 @@ export function usePlaceViews(environments: readonly EnvironmentEntry[]): {
     [views],
   )
   return { views, addedByOf }
+}
+
+/** Forget a place on every device of the owner: the window's server writes the record and tells the other machines. */
+export function forgetPlace(place: SharedPlace): void {
+  void writePlaceRecord('forget', place.id).catch(() => undefined)
 }
 
 /** A machine's state, and then the machine that added it when another one did. */
@@ -200,15 +206,21 @@ function LearnedSshScreen({
   )
 }
 
-/** The places that this device does not list yet, as rows of the Machines tab's card. */
+/**
+ * The places that this device does not list yet, as rows of the Machines tab's
+ * card. Forget writes a forget record, so the place leaves every device's list
+ * as the record spreads, until it is added again.
+ */
 export function LearnedPlaceRows({
   views,
   opening,
   onOpen,
+  onForget,
 }: {
   views: readonly PlaceView[]
   opening: ReadonlySet<EnvironmentId>
   onOpen: (place: SharedPlace) => void
+  onForget?: (place: SharedPlace) => void
 }): React.JSX.Element {
   return (
     <>
@@ -234,6 +246,15 @@ export function LearnedPlaceRows({
               recessed={view.here.kind === 'cannot-open'}
               name={view.place.name}
               stateLine={sentence}
+              {...(onForget
+                ? {
+                    actions: (
+                      <GhostButton size="xs" tone="danger" disabled={busy} onClick={() => onForget(view.place)}>
+                        {words.forget}
+                      </GhostButton>
+                    ),
+                  }
+                : {})}
               {...(view.here.kind === 'needs-set-up' && !busy ? { onSelect: () => onOpen(view.place) } : {})}
             />
           )

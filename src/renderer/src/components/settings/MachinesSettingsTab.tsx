@@ -35,7 +35,7 @@ import { SettingCard, SettingsPageHeader, SettingsRow, SettingsSectionTitle } fr
 import { AddSshMachine, SshMachineActions, SshMachineDetail, useSshMachines } from './SshMachinesSection'
 import { ContainerMachineDetail, containerHostWords } from './ContainerMachinesSection'
 import { ContainerPlacesSection } from './ContainerPlacesSection'
-import { LearnedPlaceRows, useOpenLearnedPlace, usePlaceViews, withAddedBy } from './LearnedPlaces'
+import { forgetPlace, LearnedPlaceRows, useOpenLearnedPlace, usePlaceViews, withAddedBy } from './LearnedPlaces'
 import { placeKey, samePlace, useFreshPlaces } from '../workspace/agentComposer/ContainerMenu'
 import { copy } from '../../../../shared/copy'
 
@@ -258,7 +258,7 @@ export function MachinesSettingsTab({
               </ProviderRow>
             )
           })}
-          <LearnedPlaceRows views={places} opening={opener.opening} onOpen={opener.open} />
+          <LearnedPlaceRows views={places} opening={opener.opening} onOpen={opener.open} onForget={forgetPlace} />
         </SettingCard>
         {opener.screen}
       </section>
