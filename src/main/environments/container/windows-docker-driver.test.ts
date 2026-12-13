@@ -1,3 +1,4 @@
+import { delimiter, dirname } from 'node:path'
 import { afterAll, expect, test } from 'vitest'
 
 import { CONTAINER_LABEL } from '../../../shared/containers'
@@ -15,6 +16,7 @@ import {
   unpushedLines,
 } from './container-scripts'
 import { removeStandIns, standInDocker } from './__fixtures__/docker-exe-stand-in'
+import { dockerEnv } from './windows-docker-driver'
 
 // Docker on Windows: each host step as direct calls to `docker.exe`, tested
 // with a stand-in `docker.exe` that records its arguments and prints set
@@ -127,7 +129,7 @@ test('the image is built from a context sent on stdin, whole', async () => {
   const archive = Buffer.from([0x1f, 0x8b, 8, 0, 1, 2, 3, 4, 5, 0xff])
   const { driver, calls } = standInDocker([{ when: 'build', stdout: 'sha256:abc\n' }])
   expect(await driver.buildFromContext({ image: IMAGE, archive, context: null }, T)).toEqual({ ok: true })
-  expect(calls()).toEqual([
+  expect(calls().map(({ args, stdin }) => ({ args, stdin }))).toEqual([
     { args: ['build', '-q', '-t', IMAGE, '--label', 'sprintengine.studio.image=agent', '-'], stdin: archive },
   ])
 })
@@ -348,5 +350,28 @@ test('Start opens Docker Desktop and waits until Docker answers', async () => {
     ok: false,
     timedOut: true,
     said: 'error during connect',
+  })
+})
+
+test('a call that runs out of time ends with everything that docker.exe started, near its deadline', async () => {
+  // As `docker build` on Docker Desktop does: a child that holds the same stdout and does not end.
+  const { driver, calls } = standInDocker([{ when: 'build', hang: true }])
+  const started = Date.now()
+  const built = await driver.build({ image: IMAGE, dockerfile: 'FROM scratch', context: null }, { timeoutMs: 1_000 })
+  expect(built).toMatchObject({ ok: false, timedOut: true })
+  expect(Date.now() - started).toBeLessThan(4_000)
+  const child = calls()[0]?.child
+  expect(child).toBeGreaterThan(0)
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  expect(() => process.kill(child!, 0)).toThrow()
+})
+
+test('docker.exe runs with its own folder first on PATH, so that Docker finds the helpers beside it', async () => {
+  const { driver, calls } = standInDocker([{ when: 'version', stdout: '29.1.3 linux\n' }, { when: 'context show' }])
+  await driver.status({ image: IMAGE, context: null, where: 'this PC' }, T)
+  expect(calls()[0]?.path).toBe(dirname(process.execPath))
+  expect(dockerEnv({ Path: 'C:\\Windows', HOME: 'h' }, process.execPath)).toEqual({
+    HOME: 'h',
+    PATH: [dirname(process.execPath), 'C:\\Windows'].join(delimiter),
   })
 })

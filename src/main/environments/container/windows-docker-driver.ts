@@ -1,9 +1,11 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { EventEmitter } from 'node:events'
+import { delimiter, dirname } from 'node:path'
 import { PassThrough } from 'node:stream'
 
 import { CONTAINER_LABEL, IMAGE_LABEL } from '../../../shared/containers'
 import { copy } from '../../../shared/copy'
+import { killProcessTree } from '../../process-tree-kill'
 import { RECIPE_LABEL } from './container-image'
 import {
   AGENT_IMAGES_ARGS,
@@ -141,6 +143,27 @@ const IMAGE_ID = /^(?:sha256:)?[a-f0-9]{12,64}$/u
 // not-copy: a Go template that Docker reads.
 const LABEL_TEMPLATE = `{{index .Config.Labels "${CONTAINER_LABEL}"}}`
 
+/** A call's whole process tree ended: `docker.exe` and what it started. */
+function endTree(child: ChildProcessWithoutNullStreams): void {
+  killProcessTree(child, { processGroup: true })
+}
+
+/**
+ * The environment that `docker.exe` runs with: the app's, with the folder
+ * that holds this `docker.exe` first on PATH, so that Docker finds the
+ * helpers beside it (`docker-credential-desktop.exe`, `docker-buildx.exe`)
+ * even when that folder is not on the PATH that the app was given.
+ */
+export function dockerEnv(base: NodeJS.ProcessEnv, file: string): NodeJS.ProcessEnv {
+  const env = { ...base }
+  // Windows spells it `Path` and matches either spelling, so only one is left.
+  const keys = Object.keys(env).filter((key) => key.toLowerCase() === 'path')
+  const path = keys.map((key) => env[key]).find(Boolean) ?? ''
+  for (const key of keys) delete env[key]
+  env['PATH'] = [dirname(file), path].filter(Boolean).join(delimiter)
+  return env
+}
+
 /** Every step, with direct calls to `docker.exe`. */
 export function windowsDocker(exe: DockerExe): DockerDriver {
   const prefix = exe.prefix ?? []
@@ -151,9 +174,11 @@ export function windowsDocker(exe: DockerExe): DockerDriver {
   }
   const spawnDocker = (path: string, args: readonly string[]): ChildProcessWithoutNullStreams =>
     spawn(path, [...prefix, ...args], {
-      env: exe.env ?? process.env,
+      env: dockerEnv(exe.env ?? process.env, path),
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
+      // Its own process group off Windows (a suite's stand-in), so that a time limit ends what it started too.
+      detached: process.platform !== 'win32',
     })
 
   const call = async (args: readonly string[], deadline: number, options: CallOptions): Promise<Call> => {
@@ -166,9 +191,19 @@ export function windowsDocker(exe: DockerExe): DockerDriver {
       let stderr = ''
       let partial = ''
       let timedOut = false
+      let settled = false
+      const settle = (code: number | null) => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        resolve({ code: timedOut ? null : code, stdout, stderr })
+      }
       const timer = setTimeout(() => {
         timedOut = true
-        child.kill()
+        // The whole tree: `docker build` on Docker Desktop runs `docker-buildx.exe`, which holds the same pipes.
+        endTree(child)
+        // A child that outlives the tree kill and holds the pipes still cannot hold the step past its deadline.
+        setTimeout(() => settle(null), 2_000).unref()
       }, left)
       child.stdout.on('data', (chunk: Buffer) => {
         const text = chunk.toString('utf8')
@@ -182,13 +217,12 @@ export function windowsDocker(exe: DockerExe): DockerDriver {
         stderr = (stderr + chunk.toString('utf8')).slice(-64 * 1024)
       })
       child.once('error', (error) => {
+        if (settled) return
+        settled = true
         clearTimeout(timer)
         reject(error)
       })
-      child.once('close', (code) => {
-        clearTimeout(timer)
-        resolve({ code: timedOut ? null : code, stdout, stderr })
-      })
+      child.once('close', (code) => settle(code))
       child.stdin.on('error', () => undefined)
       if (options.input !== undefined) child.stdin.end(options.input)
       else child.stdin.end()
@@ -709,6 +743,6 @@ class DockerExecChannel extends EventEmitter implements ExecChannel {
 
   kill(): void {
     this.killed = true
-    this.current?.kill()
+    if (this.current) endTree(this.current)
   }
 }
