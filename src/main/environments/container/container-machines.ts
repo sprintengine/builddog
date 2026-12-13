@@ -174,6 +174,8 @@ export class ContainerMachines {
    * sign-in) run in. A container's steps run in its own distribution.
    */
   private localWslDistro: string | null = null
+  /** The WSL distribution whose Docker answered last, kept when none answers, so that it is asked again even if stopped. */
+  private lastWslDistro: string | null = null
   /**
    * Images being pulled or built, by place, Docker context and tag: the step
    * under way, the containers waiting for it, and its end.
@@ -272,9 +274,11 @@ export class ContainerMachines {
         context,
         where,
         timeoutMs: this.timing.statusMs,
+        lastAnswered: this.lastWslDistro,
         log: this.log,
       })
       this.localWslDistro = status.wslDistro ?? null
+      if (status.wslDistro) this.lastWslDistro = status.wslDistro
       return { ...status, ...(planned.ok ? {} : { imageReady: false }), ...plan }
     }
     try {

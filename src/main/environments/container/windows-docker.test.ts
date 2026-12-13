@@ -8,7 +8,13 @@ import type { WslRunner } from '../../hosts/wsl-runner'
 import type { WslStdioProcess } from '../../hosts/wsl-process'
 import type { RunOutcome } from '../../process-run'
 import { runOnHost, wslHostRunner } from './docker-host'
-import { distrosToAsk, findDockerExe, windowsDockerStatus, type WindowsDockerProbe } from './windows-docker'
+import {
+  distrosToAsk,
+  findDockerExe,
+  windowsDockerStatus,
+  type WindowsDockerProbe,
+  type WslDistroNow,
+} from './windows-docker'
 
 // Finding Docker on a Windows PC, and running scripts in a WSL distribution.
 // A plain `sh` stands in for `wsl.exe`, as the WSL server's tests do: each
@@ -46,17 +52,36 @@ function distro(name: string, docker: string | null): string {
   return home
 }
 
-/** `wsl.exe -d <distro> --cd ~ --exec sh -s`, with a plain `sh` in that distribution's home. */
-function shRunner(homes: Record<string, string>, spawned: string[] = []): WslRunner {
+/**
+ * `wsl.exe -d <distro> --cd ~ --exec sh -s`, with a plain `sh` in that
+ * distribution's home. Its kill ends the whole group, as the real runner's
+ * ends the process tree, so a `docker` that hangs goes with it.
+ */
+function shRunner(
+  homes: Record<string, string>,
+  spawned: string[] = [],
+  options: Array<{ utf8?: boolean } | undefined> = [],
+): WslRunner {
   return {
-    spawnShell: (name) => {
+    spawnShell: (name, given) => {
       spawned.push(name)
+      options.push(given)
       const home = homes[name]!
-      return spawn('sh', ['-s'], {
+      const child = spawn('sh', ['-s'], {
         cwd: home,
         env: { PATH: `${join(home, 'bin')}:/usr/bin:/bin`, HOME: home },
         stdio: ['pipe', 'pipe', 'pipe'],
-      }) as unknown as WslStdioProcess
+        detached: true,
+      })
+      child.kill = () => {
+        try {
+          process.kill(-child.pid!, 'SIGKILL')
+        } catch {
+          // Gone already.
+        }
+        return true
+      }
+      return child as unknown as WslStdioProcess
     },
     runScript: () => Promise.reject(new Error('not used')),
     runExec: () => Promise.reject(new Error('not used')),
@@ -66,7 +91,7 @@ function shRunner(homes: Record<string, string>, spawned: string[] = []): WslRun
 function probe(options: {
   exe?: string | null
   exeSays?: RunOutcome
-  distros: string[] | null
+  distros: WslDistroNow[] | string[] | null
   runner: WslRunner
   exeAsked?: string[][]
 }): WindowsDockerProbe {
@@ -76,17 +101,22 @@ function probe(options: {
       options.exeAsked?.push([...args])
       return options.exeSays ?? { code: 1, stdout: '', stderr: 'not running', timedOut: false }
     },
-    distros: async () => options.distros,
+    // A bare name is a distribution that is running now.
+    distros: async () =>
+      options.distros?.map((each) =>
+        typeof each === 'string' ? { name: each, isDefault: false, running: true } : each,
+      ) ?? null,
     runInDistro: (name, script, timeoutMs) => runOnHost(wslHostRunner(name, options.runner), script, { timeoutMs }),
   }
 }
 
-const ask = (from: WindowsDockerProbe) =>
+const ask = (from: WindowsDockerProbe, more: { timeoutMs?: number; lastAnswered?: string } = {}) =>
   windowsDockerStatus(from, {
     image: 'sprintengine-studio-agent:abc123',
     context: null,
     where: 'this PC',
     timeoutMs: 10_000,
+    ...more,
   })
 
 test('Docker on Windows that answers is found first, and this build says that it cannot drive it yet', async () => {
@@ -131,7 +161,7 @@ test("Docker Desktop's stand-in is no answer, and the first distribution whose D
       runner: shRunner(
         {
           Ubuntu: distro('ubuntu', stub(1)),
-          // One that exits 0 all the same is no answer either: only a version is.
+          // One that exits 0 all the same is no answer either: only one word is.
           Debian: distro('debian', stub(0)),
           Alpine: distro('alpine', REAL_DOCKER),
         },
@@ -166,15 +196,64 @@ test('with nothing that answers, the place says whether Docker is there at all',
   expect(noWsl.state).toBe('missing')
 })
 
-test("the distributions are asked with the default first, and never Docker Desktop's own", () => {
-  expect(
-    distrosToAsk([
-      { name: 'docker-desktop', isDefault: false },
-      { name: 'Debian', isDefault: false },
-      { name: 'docker-desktop-data', isDefault: false },
-      { name: 'Ubuntu', isDefault: true },
-    ]),
-  ).toEqual(['Ubuntu', 'Debian'])
+test('a build from source that calls itself dev is an answer', async () => {
+  const status = await ask(
+    probe({
+      distros: ['Ubuntu'],
+      runner: shRunner({ Ubuntu: distro('ubuntu-dev', REAL_DOCKER.replace('29.1.3', 'dev')) }),
+    }),
+  )
+  expect(status).toMatchObject({ state: 'ready', version: 'dev', wslDistro: 'Ubuntu' })
+})
+
+test("the running distributions are asked first, then the last one that answered and the default, and never Docker Desktop's own", () => {
+  const listed: WslDistroNow[] = [
+    { name: 'docker-desktop', isDefault: false, running: true },
+    { name: 'Fedora', isDefault: false, running: false },
+    { name: 'Debian', isDefault: false, running: false },
+    { name: 'Alpine', isDefault: false, running: true },
+    { name: 'docker-desktop-data', isDefault: false, running: true },
+    { name: 'Ubuntu', isDefault: true, running: false },
+  ]
+  expect(distrosToAsk(listed, 'Debian')).toEqual(['Alpine', 'Debian', 'Ubuntu'])
+  // Fedora is stopped, and neither the default nor the last that answered, so it is never booted.
+  expect(distrosToAsk(listed)).toEqual(['Alpine', 'Ubuntu'])
+  // A last answer that is no longer installed is not asked.
+  expect(distrosToAsk(listed, 'Kali')).toEqual(['Alpine', 'Ubuntu'])
+})
+
+test('a stopped distribution that is neither the default nor the last that answered is not booted', async () => {
+  const spawned: string[] = []
+  const status = await ask(
+    probe({
+      distros: [
+        { name: 'Ubuntu', isDefault: true, running: false },
+        { name: 'Fedora', isDefault: false, running: false },
+      ],
+      runner: shRunner({ Ubuntu: distro('ubuntu-none', null), Fedora: distro('fedora', REAL_DOCKER) }, spawned),
+    }),
+  )
+  expect(spawned).toEqual(['Ubuntu'])
+  expect(status.state).toBe('missing')
+})
+
+test('the whole round of distributions has one time limit', async () => {
+  const spawned: string[] = []
+  const started = Date.now()
+  const status = await ask(
+    probe({
+      distros: ['Ubuntu', 'Debian'],
+      runner: shRunner(
+        { Ubuntu: distro('ubuntu-hangs', '#!/bin/sh\nsleep 30\n'), Debian: distro('debian-late', REAL_DOCKER) },
+        spawned,
+      ),
+    }),
+    { timeoutMs: 1_000 },
+  )
+  // Ubuntu used up the time, so Debian was never asked.
+  expect(spawned).toEqual(['Ubuntu'])
+  expect(status.state).not.toBe('ready')
+  expect(Date.now() - started).toBeLessThan(10_000)
 })
 
 test("docker.exe is looked for on PATH, then in Docker Desktop's install folder", async () => {
@@ -194,12 +273,15 @@ test("docker.exe is looked for on PATH, then in Docker Desktop's install folder"
 
 test('the WSL runner sends the script whole on stdin, so quotes and dollars arrive as written', async () => {
   const home = distro('quoting', null)
+  const options: Array<{ utf8?: boolean } | undefined> = []
   const result = await runOnHost(
-    wslHostRunner('Ubuntu', shRunner({ Ubuntu: home })),
+    wslHostRunner('Ubuntu', shRunner({ Ubuntu: home }, [], options)),
     ['x="it\'s $HOME"', 'printf \'%s\\n\' "$x" "a b"', 'exit 3'].join('\n'),
     { timeoutMs: 10_000 },
   )
   expect(result).toEqual({ code: 3, stdout: `it's ${home}\na b\n`, stderr: '' })
+  // wsl.exe is asked to say its own errors in UTF-8.
+  expect(options).toEqual([{ utf8: true }])
 })
 
 test('the WSL runner holds what the caller writes until the script says that it has read itself', async () => {

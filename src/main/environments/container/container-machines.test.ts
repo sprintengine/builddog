@@ -217,7 +217,7 @@ test('on Windows, a container is made with the Docker in the distribution that a
     windowsDocker: {
       dockerExe: async () => null,
       runDockerExe: () => Promise.reject(new Error('there is no docker.exe')),
-      distros: async () => ['Ubuntu'],
+      distros: async () => [{ name: 'Ubuntu', isDefault: true, running: false }],
       runInDistro: async () => ({
         code: 0,
         stdout: '@@docker ready 29.1.3\n@@context default\n@@image present\n',
