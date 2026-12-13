@@ -3,6 +3,8 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync }
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, expect, test } from 'vitest'
+import { resolveWindowsCommand } from '../command-on-path'
+import { runCommand } from '../text-generation/run-command'
 import { cliSpawnTarget } from './cli-child-process'
 
 // The spawn plan for an npm-installed CLI, run for real on Windows: a batch
@@ -196,5 +198,79 @@ test.skipIf(!onWindows)(
     expect.soft(text, 'stdout keeps its bytes').toContain('echo:{"id":1,"text":"héllo ✓ 日本"}\n')
     expect.soft(result.echoedBeforeEnd, 'a line is answered before stdin closes').toBe(true)
     expect.soft(result.code, 'the exit code is the CLI’s').toBe(7)
+  },
+)
+
+test.skipIf(!onWindows)(
+  'a launcher only the command processor can run hands every argument on as it was given',
+  async () => {
+    const bin = join(root, 'pnpm bin')
+    mkdirSync(join(bin, 'global'), { recursive: true })
+    writeFileSync(join(bin, 'global', 'cli.js'), PROBE)
+    // As pnpm writes one for a script: a NODE_PATH first, then Node in a block.
+    writeFileSync(
+      join(bin, 'probe.cmd'),
+      [
+        '@SETLOCAL',
+        '@IF NOT DEFINED NODE_PATH (',
+        '  @SET "NODE_PATH=C:\\links\\node_modules"',
+        ') ELSE (',
+        '  @SET "NODE_PATH=C:\\links\\node_modules;%NODE_PATH%"',
+        ')',
+        '@IF EXIST "%~dp0\\node.exe" (',
+        '  "%~dp0\\node.exe"  "%~dp0\\global\\cli.js" %*',
+        ') ELSE (',
+        '  @SET PATHEXT=%PATHEXT:;.JS;=;%',
+        '  node  "%~dp0\\global\\cli.js" %*',
+        ')',
+        '',
+      ].join('\r\n'),
+    )
+    const args = [
+      '--mcp-config',
+      '{"mcpServers":{"app":{"command":"C:\\\\Program Files\\\\a & b\\\\x.exe","args":["%PATH%","(1)"]}}}',
+      '%PATH%',
+      '100%',
+      'a"&echo injected&"b',
+      'say ^"hi^" | <in> !x!',
+      'C:\\ends with a slash\\',
+      'quote then slash"\\',
+      '&|<>^()!',
+      '',
+      'ünïcødé ✓ "q"',
+    ]
+    const target = cliSpawnTarget(join(bin, 'probe.cmd'), args, { platform: 'win32', env: process.env, cwd: root })
+    expect(target.windowsVerbatimArguments, 'this launcher needs the command processor').toBe(true)
+    const result = await run(target.file, target.args, root, true, [Buffer.from('{"id":1}\n')])
+    const last = result.stdout.toString('utf8').trim().split('\n').at(-1) ?? ''
+    expect((JSON.parse(last) as { argv: string[] }).argv).toEqual(args)
+    expect(result.echoedBeforeEnd, 'a line is answered before stdin closes').toBe(true)
+  },
+)
+
+test.skipIf(!onWindows)(
+  'a CLI installed as three launchers is found as the one that starts, whichever of them is named',
+  async () => {
+    const bin = join(root, 'three')
+    mkdirSync(bin, { recursive: true })
+    writeFileSync(join(bin, 'agent'), '#!/bin/sh\nexit 1\n')
+    writeFileSync(join(bin, 'agent.ps1'), 'exit 1\n')
+    writeFileSync(join(bin, 'agent.cmd'), `@"${process.execPath}"  %*\r\n`)
+    const env = { ...process.env, PATH: bin }
+    for (const name of ['agent', join(bin, 'agent'), join(bin, 'agent.ps1')]) {
+      const found = await resolveWindowsCommand(name, env)
+      expect(found?.toLowerCase(), name).toBe(join(bin, 'agent.cmd').toLowerCase())
+      const target = cliSpawnTarget(found!, ['-p', '"started"'], { env })
+      expect(target).toEqual({ file: process.execPath, args: ['-p', '"started"'] })
+    }
+    const ran = await runCommand({
+      file: join(bin, 'agent.cmd'),
+      args: ['-p', '"started"'],
+      cwd: root,
+      env: process.env as Record<string, string>,
+      stdin: '',
+      timeoutMs: 30_000,
+    })
+    expect(ran).toMatchObject({ code: 0, stdout: 'started\n', spawnError: null })
   },
 )

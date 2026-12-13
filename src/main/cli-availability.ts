@@ -14,10 +14,9 @@ import { userShellProbeSupported } from './login-shell-path'
 import { LOCAL_HOST_ID, isWslHostId, type ExecutionHostId } from '../shared/execution-host'
 import { listPluginRegistryEntries } from './plugin-registry-instance'
 
-// Binary detection starts a process per installed CLI (its `--version`) on macOS
-// and Linux, after one login shell per app session has said what PATH the
-// person has; on Windows it is one process per target (see `detectCliBatch`),
-// and on a WSL machine one request to its own Studio server. None of that is worth
+// Binary detection starts a process per installed CLI (its `--version`), on
+// macOS and Linux after one login shell per app session has said what PATH the
+// person has, and on a WSL machine one request to its own Studio server. None of that is worth
 // repeating to learn nothing, so detection runs at startup, when the person
 // presses Re-check in Settings ▸ Agents (`force`), and for one CLI after an
 // install or update the app ran, or when that CLI's own row asks
@@ -36,9 +35,9 @@ import { listPluginRegistryEntries } from './plugin-registry-instance'
 // CLI updated in a terminal is absent for a moment, and one installed from a
 // terminal arrives with no event. Held for good, the CLI would stay out of
 // every picker until Re-check, so that answer goes stale, while a CLI that is
-// there stays cached. On macOS and Linux looking for an absent CLI starts no
-// process, so two minutes costs nothing; on Windows it starts a PowerShell or a
-// `wsl.exe` for each machine, so it waits longer. A launch of a CLI believed
+// there stays cached. Looking for an absent CLI starts no process here, so two
+// minutes costs nothing; on Windows the question may be a WSL machine's, whose
+// server it can have to start, so it waits longer. A launch of a CLI believed
 // missing looks again before refusing too (see `preflightAgentCliLaunch`).
 const DEFAULT_CACHE_TTL_MS = Number.POSITIVE_INFINITY
 const NOT_INSTALLED_TTL_MS = (process.platform === 'win32' ? 15 : 2) * 60 * 1000
@@ -223,14 +222,12 @@ export function setMaxConcurrentCliProbes(limit: number): void {
   maxConcurrentProbes = limit
 }
 
-// How many probes run at once. On Windows each is a `powershell.exe` (or a
-// `wsl.exe` login shell) that costs tens of megabytes and a second or more of
-// CPU to start, and the registry holds around ten CLIs: all of them at once is
-// a spike of process starts every time the cache runs out, arriving on window
-// focus — the moment the person is about to type. A few at a time spreads that
-// out; the answer is for background pickers, so it can afford to arrive later.
-// POSIX probes are a directory walk and one `--version` each, sharing one
-// login-shell PATH, and stay unbounded.
+// How many probes run at once. On Windows a probe is a whole machine's CLIs,
+// and for a WSL machine it can start the distribution: all of them at once is
+// a spike of process starts arriving on window focus, the moment the person is
+// about to type. A few at a time spreads that out; the answer is for background
+// pickers, so it can afford to arrive later. Elsewhere a probe is a directory
+// walk and one `--version`, sharing one login-shell PATH, and stays unbounded.
 const DEFAULT_MAX_CONCURRENT_PROBES = process.platform === 'win32' ? 3 : Number.POSITIVE_INFINITY
 let maxConcurrentProbes = DEFAULT_MAX_CONCURRENT_PROBES
 
@@ -310,7 +307,7 @@ function probeFailure(
 // only successful probes (no error) are cached.
 //
 // On Windows the cache misses are grouped by machine — each WSL distribution,
-// and this PC natively — and each group is ONE probe process, however
+// and this PC natively — and each group is one `detectCliBatch`, however
 // many CLIs it holds. Each CLI's key is still registered as in flight, so a
 // caller arriving while the batch runs joins it rather than starting another.
 export async function detectAgentCliAvailability(

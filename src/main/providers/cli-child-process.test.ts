@@ -1,27 +1,33 @@
 import { describe, expect, test } from 'vitest'
-import { cliSpawnTarget, terminateCliChild, windowsLaunchablePath } from './cli-child-process'
+import { cliSpawnTarget, launcherProgram, terminateCliChild } from './cli-child-process'
 
 const shim = 'C:\\Users\\dev\\AppData\\Roaming\\npm\\codex.cmd'
 
-test('a batch shim on Windows runs through the command processor with every argument quoted', () => {
-  expect(cliSpawnTarget(shim, ['app-server', '--listen', 'stdio://'], { platform: 'win32', env: {} })).toEqual({
-    file: 'cmd.exe',
-    args: ['/d', '/s', '/c', `""${shim}" "app-server" "--listen" "stdio://""`],
+// Given rather than inherited: on Windows the test's own process has one.
+const ComSpec = 'C:\\Windows\\System32\\cmd.exe'
+const unreadable = { exists: () => false, readText: () => null }
+
+test('a batch file that is no launcher runs through the command processor with every argument quoted', () => {
+  expect(
+    cliSpawnTarget('C:\\Program Files\\agent\\agent.BAT', ['acp', 'two words', 'C:\\dir\\'], {
+      platform: 'win32',
+      env: { ComSpec },
+      ...unreadable,
+    }),
+  ).toEqual({
+    file: ComSpec,
+    args: ['/d', '/s', '/c', '""C:\\Program Files\\agent\\agent.BAT" "acp" "two words" "C:\\dir\\\\""'],
     windowsVerbatimArguments: true,
   })
-  expect(
-    cliSpawnTarget('C:\\Program Files\\agent\\agent.BAT', ['acp'], {
-      platform: 'win32',
-      env: { ComSpec: 'C:\\Windows\\System32\\cmd.exe' },
-    }).file,
-  ).toBe('C:\\Windows\\System32\\cmd.exe')
 })
 
-test('a batch shim argument the command processor would reinterpret is refused', () => {
-  expect(() => cliSpawnTarget(shim, ['%PATH%'], { platform: 'win32', env: {} })).toThrow('Cannot start')
-  expect(() => cliSpawnTarget('C:\\Users\\dev\\"odd"\\codex.cmd', [], { platform: 'win32', env: {} })).toThrow(
-    'Cannot start',
-  )
+test('an argument with a quote or a percent sign is escaped for the command processor, and a line break is refused', () => {
+  const line = (arg: string) =>
+    cliSpawnTarget('C:\\agent.cmd', [arg], { platform: 'win32', env: { ComSpec }, ...unreadable }).args[3]
+  // Escaped twice, for the command line and for the batch file's own `%*`.
+  expect(line('%PATH%')).toBe('""C:\\agent.cmd" ^^^"^^^%PATH^^^%^^^""')
+  expect(line('a"&b')).toBe('""C:\\agent.cmd" ^^^"a\\^^^"^^^&b^^^""')
+  expect(() => line('one\ntwo')).toThrow('Cannot start')
 })
 
 const NPM_SHIM = (line: string, prog = 'node') =>
@@ -46,7 +52,7 @@ const NPM_SHIM = (line: string, prog = 'node') =>
     '',
   ].join('\r\n')
 
-test('in a UNC folder an npm batch shim runs what it names directly, never through a shell', () => {
+test('an npm launcher runs what it names directly, never through a shell, in a UNC folder too', () => {
   const cwd = '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo'
   const npm = 'C:\\Users\\dev\\AppData\\Roaming\\npm'
   const script = `${npm}\\node_modules\\@openai\\codex\\bin\\codex.js`
@@ -67,6 +73,10 @@ test('in a UNC folder an npm batch shim runs what it names directly, never throu
   expect(cliSpawnTarget(shim, ['app-server', '-c', 'model="o3"', ''], deps)).toEqual({
     file: nodeOnPath,
     args: [script, 'app-server', '-c', 'model="o3"', ''],
+  })
+  expect(cliSpawnTarget(shim, ['app-server'], { ...deps, cwd: 'C:\\Users\\dev\\repo' })).toEqual({
+    file: nodeOnPath,
+    args: [script, 'app-server'],
   })
   // Node is named by its full path from PATH, never by a bare name the
   // workspace folder could answer: with none on PATH the shim is refused.
@@ -121,9 +131,11 @@ test('in a UNC folder an npm batch shim runs what it names directly, never throu
     `@SET "NODE_PATH=%~dp0\\lib"\r\n${NPM_SHIM('"%_prog%"  "%dp0%\\node_modules\\@openai\\codex\\bin\\codex.js" %*')}`
   expect(() => cliSpawnTarget(shim, ['app-server'], deps)).toThrow('cannot start one in')
 
-  // A folder on a drive keeps the command processor, and an executable is
-  // spawned directly wherever it runs.
-  expect(cliSpawnTarget(shim, ['app-server'], { ...deps, cwd: 'C:\\Users\\dev\\repo' }).file).toBe('cmd.exe')
+  // On a drive the command processor can run what is refused above, and an
+  // executable is spawned directly wherever it runs.
+  expect(cliSpawnTarget(shim, ['app-server'], { ...deps, env: { ComSpec }, cwd: 'C:\\Users\\dev\\repo' }).file).toBe(
+    ComSpec,
+  )
   expect(cliSpawnTarget('C:\\tools\\grok.exe', ['stdio'], { platform: 'win32', cwd }).file).toBe('C:\\tools\\grok.exe')
 })
 
@@ -171,50 +183,55 @@ test('stopping a CLI child ends its whole tree on Windows and escalates elsewher
   expect(killed).toEqual([4242])
 })
 
-describe('the file a CLI found on Windows is started from', () => {
-  const npm = 'C:\\Users\\dev\\AppData\\Roaming\\npm'
-  const exe = `${npm}\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe`
-  // The batch shim npm writes for a package whose bin is its own executable.
-  const exeShim = [
-    '@ECHO off',
-    'GOTO start',
-    ':find_dp0',
-    'SET dp0=%~dp0',
-    'EXIT /b',
-    ':start',
-    'SETLOCAL',
-    'CALL :find_dp0',
-    '"%dp0%\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe"   %*',
-    '',
-  ].join('\r\n')
-  const scriptShim = NPM_SHIM('"%_prog%"  "%dp0%\\node_modules\\@openai\\codex\\bin\\codex.js" %*')
-  const machine = (files: Record<string, string>, present: string[] = []) => ({
-    exists: (path: string) => path in files || present.includes(path),
-    readText: (path: string) => files[path] ?? null,
-  })
-
-  test('the PowerShell launcher PowerShell names first gives way to the executable its batch shim runs', () => {
-    const deps = machine({ [`${npm}\\claude.cmd`]: exeShim }, [exe])
-    expect(windowsLaunchablePath(`${npm}\\claude.ps1`, deps)).toBe(exe)
-    expect(windowsLaunchablePath(`${npm}\\claude`, deps)).toBe(exe)
-    expect(windowsLaunchablePath(`${npm}\\claude.cmd`, deps)).toBe(exe)
-  })
-
-  test('a shim that runs a script through Node stays the batch shim, which the spawn knows how to start', () => {
-    const deps = machine({ [`${npm}\\codex.cmd`]: scriptShim }, [`${npm}\\node_modules\\@openai\\codex\\bin\\codex.js`])
-    expect(windowsLaunchablePath(`${npm}\\codex.ps1`, deps)).toBe(`${npm}\\codex.cmd`)
-  })
-
-  test('an executable, or a launcher with no batch shim beside it, is kept as found', () => {
-    expect(windowsLaunchablePath('C:\\Users\\dev\\.local\\bin\\claude.exe', machine({}))).toBe(
-      'C:\\Users\\dev\\.local\\bin\\claude.exe',
+describe('the program a launcher runs', () => {
+  const program = (launcher: string, text: string, present: string[]) =>
+    launcherProgram(
+      launcher,
+      (path) => present.includes(path),
+      () => text,
+      () => 'C:\\Program Files\\nodejs\\node.exe',
     )
-    expect(windowsLaunchablePath(`${npm}\\claude.ps1`, machine({}))).toBe(`${npm}\\claude.ps1`)
+  const pnpm = 'C:\\Users\\dev\\AppData\\Local\\pnpm'
+  const NODE_PATH = [
+    '@SETLOCAL',
+    '@IF NOT DEFINED NODE_PATH (',
+    `  @SET "NODE_PATH=${pnpm}\\store\\v11\\links\\node_modules"`,
+    ') ELSE (',
+    `  @SET "NODE_PATH=${pnpm}\\store\\v11\\links\\node_modules;%NODE_PATH%"`,
+    ')',
+  ]
+
+  test('pnpm names an executable under its hashed folder', () => {
+    const exe = `${pnpm}\\global\\v11\\a629ed\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe`
+    const text = [
+      ...NODE_PATH,
+      '@"%~dp0\\..\\global\\v11\\a629ed\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe"  %*',
+      '',
+    ].join('\r\n')
+    expect(program(`${pnpm}\\bin\\claude.cmd`, text, [exe])).toEqual({ file: exe, args: [] })
+    expect(program(`${pnpm}\\bin\\claude.cmd`, text, []), 'a target that is gone').toBeNull()
   })
 
-  test('a shim whose executable is gone stays the shim', () => {
-    expect(windowsLaunchablePath(`${npm}\\claude.ps1`, machine({ [`${npm}\\claude.cmd`]: exeShim }))).toBe(
-      `${npm}\\claude.cmd`,
-    )
+  test('a script that pnpm gives a NODE_PATH is left to the command processor, which sets it', () => {
+    const script = `${pnpm}\\global\\v11\\a629ed\\node_modules\\@openai\\codex\\bin\\codex.js`
+    const text = [
+      ...NODE_PATH,
+      '@IF EXIST "%~dp0\\node.exe" (',
+      '  "%~dp0\\node.exe"  "%~dp0\\..\\global\\v11\\a629ed\\node_modules\\@openai\\codex\\bin\\codex.js" %*',
+      ')',
+    ].join('\r\n')
+    expect(program(`${pnpm}\\bin\\codex.cmd`, text, [script])).toBeNull()
+  })
+
+  test('a launcher may give the executable by its full path', () => {
+    const exe = 'C:\\Users\\dev\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Agent\\agent.exe'
+    const launcher = 'C:\\Users\\dev\\AppData\\Local\\Microsoft\\WinGet\\Links\\agent.cmd'
+    expect(program(launcher, `@echo off\r\n"${exe}" %*\r\n`, [exe])).toEqual({ file: exe, args: [] })
+  })
+
+  test('a batch file that does more than run an executable is not read as one', () => {
+    const exe = 'C:\\tools\\agent.exe'
+    expect(program('C:\\tools\\a.cmd', '@"%~dp0\\agent.exe" --profile work %*\r\n', [exe])).toBeNull()
+    expect(program('C:\\tools\\a.cmd', '@SET "AGENT_HOME=C:\\x"\r\n@"%~dp0\\agent.exe" %*\r\n', [exe])).toBeNull()
   })
 })

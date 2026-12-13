@@ -6,6 +6,7 @@
 import { spawn } from 'node:child_process'
 
 import { killProcessTree } from '../process-tree-kill'
+import { cliSpawnTarget } from '../providers/cli-child-process'
 
 export type CommandRunInput = {
   file: string
@@ -46,6 +47,15 @@ export type RunCommand = (input: CommandRunInput) => Promise<CommandRun>
 
 export const runCommand: RunCommand = (input) =>
   new Promise((resolve) => {
+    let target: ReturnType<typeof cliSpawnTarget>
+    try {
+      // On Windows the CLI was found as the launcher its package manager wrote.
+      target = cliSpawnTarget(input.file, input.args, { env: input.env, cwd: input.cwd })
+    } catch (error) {
+      const spawnError = error instanceof Error ? error.message : String(error)
+      resolve({ code: null, stdout: '', stderr: '', timedOut: false, spawnError })
+      return
+    }
     let stdout = ''
     let stderr = ''
     let timedOut = false
@@ -65,10 +75,11 @@ export const runCommand: RunCommand = (input) =>
       cancelled = true
       killProcessTree(child)
     }
-    const child = spawn(input.file, input.args, {
+    const child = spawn(target.file, target.args, {
       cwd: input.cwd,
       env: input.env,
       windowsHide: true,
+      ...(target.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}),
       stdio: ['pipe', 'pipe', 'pipe'],
     })
     const timer = setTimeout(() => {

@@ -7,6 +7,7 @@ import type { ConversationCliRuntimeOverrides } from '../../shared/conversation-
 import { isWslHostId } from '../../shared/execution-host'
 import { hasClaudeManagedMcpConfig } from '../claude-managed-mcp'
 import { stageProjectCommands } from '../claude-project-commands'
+import { claudeProbeSpawn } from '../providers/claude-local-process'
 import { copy } from '../../shared/copy'
 
 /** The CLI id a Claude chat's command list is kept under. */
@@ -180,6 +181,7 @@ export async function probeClaudeConversationCommands(
       options: {
         cwd: input.cwd,
         pathToClaudeCodeExecutable: executable,
+        ...claudeProbeSpawn(),
         settingSources: ['user'],
         settings: { disableAllHooks: true },
         // Claude refuses strict MCP mode beside an administrator's

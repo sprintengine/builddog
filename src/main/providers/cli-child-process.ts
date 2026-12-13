@@ -8,31 +8,25 @@ import { copy } from '../../shared/copy'
 type CliSpawnTarget = { file: string; args: string[]; windowsVerbatimArguments?: boolean }
 
 /**
- * How to start an agent CLI that speaks a protocol over stdio.
+ * How to start a CLI that was found at `command`.
  *
- * On Windows the resolved command is often an npm shim, `codex.cmd` or
- * `codex.ps1`, and neither is an executable Node can spawn without a shell.
- * A batch shim runs through the command processor and a PowerShell shim
- * through PowerShell, with the rest of the argv passed as it is. Everything
- * else, and every command on macOS and Linux, is spawned directly.
+ * On Windows that is often the batch launcher a package manager wrote
+ * (`claude.cmd`), which Node cannot spawn. The launcher is read for the
+ * program it runs (`launcherProgram`) and that is started directly, with every
+ * argument as it was given: no command processor between the app and the CLI
+ * to re-read the line, or to be ended in the CLI's place.
  *
- * The command processor re-reads its line, so the line is built here rather
- * than by Node: every argument quoted, `/s` stripping only the outer pair.
- * Inside quotes the command processor still expands `%VAR%` and ends at a
- * quote, so an argument carrying either is refused instead of being
- * reinterpreted. The arguments are the app's own (`acp`, `app-server`) and the
- * path the CLI was found at.
+ * A batch file that is not such a launcher runs through the command processor
+ * (`batchLine`). The command processor cannot start in a UNC folder: given one
+ * (a folder inside a distribution, `\\wsl.localhost\Ubuntu\…`, which a chat on
+ * This PC may run in) it starts in the Windows folder instead, and so would
+ * the CLI, so there the batch file is refused with the way out.
  *
- * The command processor cannot start in a UNC folder: given one (a folder
- * inside a distribution, `\\wsl.localhost\Ubuntu\…`, which a chat on This PC
- * may run in) it starts in the Windows folder instead, and so would the CLI.
- * There an npm batch shim is read for what it runs (`npmShimTarget`), and
- * that is started directly, which keeps the folder. Not the PowerShell shim
- * npm writes beside it: Windows PowerShell holds a piped stdin until it
- * closes, so a protocol's first request never arrives, and it re-encodes
- * that stdin as ASCII and drops an empty argument or a quote in one. A batch
- * file that is not an npm shim is refused with the way out, rather than run
- * in the wrong folder.
+ * A `.ps1` gets here only when nothing else was installed beside it. Windows
+ * PowerShell holds a piped stdin until it closes, so such a CLI can answer a
+ * `--version` and not a chat.
+ *
+ * Everything else, and every command on macOS and Linux, is spawned directly.
  */
 export function cliSpawnTarget(
   command: string,
@@ -46,103 +40,95 @@ export function cliSpawnTarget(
   } = {},
 ): CliSpawnTarget {
   if ((deps.platform ?? process.platform) !== 'win32') return { file: command, args }
-  const lower = command.toLowerCase()
   const env = deps.env ?? process.env
-  if ((lower.endsWith('.cmd') || lower.endsWith('.bat')) && deps.cwd && /^[\\/]{2}[^\\/]/u.test(deps.cwd)) {
-    const exists = deps.exists ?? existsSync
-    const target = npmShimTarget(command, exists, deps.readText ?? readTextOrNull, () =>
-      resolveWindowsProgramOnPathSync('node', { pathValue: env.PATH ?? env.Path ?? '', exists }),
-    )
-    if (target) return { file: target.file, args: [...target.args, ...args] }
+  const extension = win32.extname(command).toLowerCase()
+  if (extension === '.ps1') return powerShellTarget(command, args, env)
+  if (extension !== '.cmd' && extension !== '.bat') return { file: command, args }
+  const exists = deps.exists ?? existsSync
+  const program = launcherProgram(command, exists, deps.readText ?? readTextOrNull, () =>
+    resolveWindowsProgramOnPathSync('node', { pathValue: env.PATH ?? env.Path ?? '', exists }),
+  )
+  if (program) return { file: program.file, args: [...program.args, ...args] }
+  if (deps.cwd && /^[\\/]{2}[^\\/]/u.test(deps.cwd)) {
     throw new Error(copy.main.providers.cliChildProcess.isABatchFileAndWindows(command, deps.cwd))
   }
-  if (lower.endsWith('.cmd') || lower.endsWith('.bat')) {
-    const line = [command, ...args]
-      .map((value) => {
-        if (/["%\r\n]/.test(value))
-          throw new Error(copy.main.providers.cliChildProcess.cannotStartSafelyAnArgument(command))
-        return `"${value}"`
-      })
-      .join(' ')
-    return {
-      file: deps.env?.ComSpec ?? process.env.ComSpec ?? 'cmd.exe',
-      args: ['/d', '/s', '/c', `"${line}"`],
-      windowsVerbatimArguments: true,
-    }
+  return {
+    file: env.ComSpec ?? process.env.ComSpec ?? 'cmd.exe',
+    args: ['/d', '/s', '/c', `"${batchLine(command, args)}"`],
+    windowsVerbatimArguments: true,
   }
-  if (lower.endsWith('.ps1')) return powerShellTarget(command, args, env)
-  return { file: command, args }
 }
 
 /**
- * What an npm batch shim (`codex.cmd`, written by npm's `cmd-shim`) runs, as
- * a program and the arguments before the caller's: Node with the package's
- * script, or the package's own executable. Node is the one beside the shim
- * when there is one, else the first on PATH, as the shim itself chooses, by
- * its full path: a bare `node` would be looked for in the child's working
- * folder first, which is the workspace. Null for any batch file that is not
- * such a shim, whose target is gone, or that needs a Node there is none of.
+ * A batch file and its arguments as the command processor reads them, `/s`
+ * stripping only the quotes put around the whole line.
+ *
+ * An argument is read three times: by the command processor, by the batch file
+ * when it hands `%*` on, and by the program's own parser. Plain quotes carry
+ * everything through all three but a quote, which ends them, and `%`, which
+ * names a variable even inside them. An argument with either is written with
+ * each character that means something to the command processor escaped twice,
+ * once for each of its readings. The others keep plain quotes, which is what a
+ * batch file that looks at `%1` itself expects. Nothing carries a line break.
  */
-export function npmShimTarget(
-  shim: string,
+function batchLine(command: string, args: string[]): string {
+  return [command, ...args]
+    .map((value) => {
+      if (/[\r\n\0]/u.test(value))
+        throw new Error(copy.main.providers.cliChildProcess.cannotStartSafelyAnArgument(command))
+      const quoted = `"${value.replace(/(\\*)"/gu, '$1$1\\"').replace(/(\\+)$/u, '$1$1')}"`
+      return /["%]/u.test(value) ? quoted.replace(/[()\][%!^"`<>&|;, *?]/gu, '^^^$&') : quoted
+    })
+    .join(' ')
+}
+
+/**
+ * What a package manager's batch launcher runs, as a program and the arguments
+ * before the caller's. Read from the launcher rather than guessed from where
+ * packages usually live, so it holds for npm, for pnpm, whose packages sit
+ * under a hashed folder only the launcher names, and for WinGet's.
+ *
+ * - A package whose command is an executable: that executable.
+ * - One whose command is a script for Node: Node and the script. Node is the
+ *   one beside the launcher when there is one, else the first on PATH, as the
+ *   launcher itself chooses, by its full path: a bare `node` would be looked
+ *   for in the child's working folder first, which is the workspace.
+ *
+ * Null for any other batch file, one whose target is gone, one that needs a
+ * Node there is none of, and one that sets variables its script needs.
+ */
+export function launcherProgram(
+  launcher: string,
   exists: (path: string) => boolean,
   readText: (path: string) => string | null,
-  nodeOnPath: () => string | null = () => resolveWindowsProgramOnPathSync('node', { exists }),
+  nodeOnPath: () => string | null,
 ): { file: string; args: string[] } | null {
-  const text = readText(shim)
-  // A shim that sets variables for its program (a shebang's `env NAME=…`,
-  // pnpm's NODE_PATH) needs them, and is left to the command processor.
-  if (!text || /^\s*@?SET\s+"?(?!PATHEXT=|dp0=|"?_prog=)/imu.test(text)) return null
-  const dir = win32.dirname(shim)
-  const local = (relative: string) => win32.join(dir, relative)
+  const text = readText(launcher)
+  if (!text) return null
+  const at = (target: string) => win32.join(win32.dirname(launcher), target)
+  // Variables beyond the launcher's own: a shebang's `env NAME=…`, or the
+  // NODE_PATH pnpm gives every command. An executable has no use for NODE_PATH.
+  const sets = [...text.matchAll(/^\s*@?SET\s+"?([^=\s"]+)=/gimu)].map((match) => match[1].toUpperCase())
+  const needs = sets.filter((name) => !['PATHEXT', 'DP0', '_PROG'].includes(name))
+
+  // The whole line is the executable: `"%dp0%\…\x.exe"   %*` from npm,
+  // `@"%~dp0\..\…\x.exe"  %*` from pnpm, or a full path.
+  const executable = /^\s*@?"(?:(?:%dp0%|%~dp0)\\?([^"\r\n%]+\.exe)|([a-z]:\\[^"\r\n%]+\.exe))"\s+%\*\s*$/imu.exec(text)
+  if (executable && needs.every((name) => name === 'NODE_PATH')) {
+    const path = executable[2] ?? at(executable[1])
+    if (exists(path)) return { file: path, args: [] }
+  }
+  if (needs.length > 0) return null
+
   // npm 7 and later: `"%_prog%"  "%dp0%\node_modules\…\cli.js" %*`, with
-  // `_prog` Node; or the package's executable alone, `"%dp0%\…\x.exe" %*`.
-  // npm 6: `"%~dp0\node.exe"  "%~dp0\node_modules\…\cli.js" %*`, else `node`.
+  // `_prog` Node. npm 6: `"%~dp0\node.exe"  "%~dp0\node_modules\…\cli.js" %*`.
   const script =
     (/SET "_prog=node"/iu.test(text) ? /"%_prog%"\s+"%dp0%\\([^"\r\n%]+)"\s+%\*/u.exec(text) : null) ??
     /"%~dp0\\node\.exe"\s+"%~dp0\\([^"\r\n%]+)"\s+%\*/iu.exec(text)
-  if (script) {
-    const path = local(script[1])
-    if (!exists(path)) return null
-    const beside = local('node.exe')
-    const node = exists(beside) ? beside : nodeOnPath()
-    return node ? { file: node, args: [path] } : null
-  }
-  const executable = /^\s*"%dp0%\\([^"\r\n%]+\.exe)"\s+%\*\s*$/imu.exec(text)
-  if (executable && exists(local(executable[1]))) return { file: local(executable[1]), args: [] }
-  return null
-}
-
-/**
- * The file a CLI found on Windows is best started from. npm installs a CLI as
- * three launchers side by side (`claude`, `claude.cmd`, `claude.ps1`), and
- * PowerShell's `Get-Command` names the `.ps1` first. Node cannot start that
- * one (`spawn EFTYPE`), nor the extensionless one, which is a POSIX shell
- * script, and a PowerShell shim holds a piped stdin until it closes, so a
- * chat's first message would never arrive. The batch shim beside it is taken
- * instead, and when that shim only runs the package's own executable, as
- * Claude Code's does, the executable itself: started directly, it is the
- * chat's own process, with no command processor between them. Anything else
- * is returned as it was found.
- */
-export function windowsLaunchablePath(
-  found: string,
-  deps: { exists?: (path: string) => boolean; readText?: (path: string) => string | null } = {},
-): string {
-  const exists = deps.exists ?? existsSync
-  const readText = deps.readText ?? readTextOrNull
-  const extension = win32.extname(found).toLowerCase()
-  if (extension === '.exe' || extension === '.com') return found
-  let shim = found
-  if (extension === '.ps1' || extension === '') {
-    const beside = win32.join(win32.dirname(found), `${win32.basename(found, win32.extname(found))}.cmd`)
-    if (!exists(beside)) return found
-    shim = beside
-  } else if (extension !== '.cmd') {
-    return found
-  }
-  const target = npmShimTarget(shim, exists, readText, () => null)
-  return target && target.args.length === 0 ? target.file : shim
+  if (!script || !exists(at(script[1]))) return null
+  const beside = at('node.exe')
+  const node = exists(beside) ? beside : nodeOnPath()
+  return node ? { file: node, args: [at(script[1])] } : null
 }
 
 function readTextOrNull(path: string): string | null {

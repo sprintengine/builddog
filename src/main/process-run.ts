@@ -12,8 +12,11 @@ import { copy } from '../shared/copy'
  * script passed as `-e sh -c '<script>'` reaches the Linux shell mangled
  * whenever it holds quotes, `$` or backslashes. Piped to `sh -s`, the script
  * crosses as bytes and nothing re-parses it.
+ *
+ * `windowsVerbatimArguments` marks an argv that already holds the command line
+ * Windows is to see (`cliSpawnTarget`, for a batch file).
  */
-export type SpawnDescriptor = { file: string; args: string[]; stdin?: string }
+export type SpawnDescriptor = { file: string; args: string[]; stdin?: string; windowsVerbatimArguments?: boolean }
 
 // `timedOut` is carried alongside the exit code because a killed process
 // reports whatever code the caller maps a timeout to, while a caller that must
@@ -66,6 +69,7 @@ export function runSpawnDescriptor(desc: SpawnDescriptor, options: RunOptions = 
       stdio: [desc.stdin === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
       ...(cwd ? { cwd } : {}),
       ...(detached ? { detached: true } : {}),
+      ...(desc.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}),
     })
     const stdoutChunks: Buffer[] = []
     const stderrChunks: Buffer[] = []
