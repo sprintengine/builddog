@@ -71,6 +71,7 @@ import { copy } from '../../shared/copy'
 // lived and the install tests read it from here.
 export { mcpServerConfigFromScanned }
 
+// agent-config-dir-allow: a project's own settings, relative to its root.
 export const CLAUDE_SETTINGS_RELATIVE_PATH = '.claude/settings.json'
 
 /** What Claude Code's settings call a plugin: `name@marketplace`. */

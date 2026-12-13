@@ -24,6 +24,7 @@ import { lstatSync, readdirSync, readFileSync, readlinkSync, rmSync } from 'node
 import { join } from 'node:path'
 
 export const BUSY_CPU_PERCENT = 15
+// agent-config-dir-allow: matched against a running shell's command line, not a path that is built.
 export const CLAUDE_TOOL_SHELL_SIGNATURE = '.claude/shell-snapshots/'
 // Linux reports process times in clock ticks, 100 a second on every kernel
 // WSL ships.

@@ -4,6 +4,7 @@
 
 import { dirname, join } from 'node:path'
 
+import { agentConfigFolderInHome } from '../../server/platform/agent-config-dirs'
 import { removeHooksDirIfOnlyOurs } from '../agent-state'
 import { scanForIntegrations, type ScanHome, type ScanRoot } from './integration-scan'
 import { migrateLedgerEntry, removeUnnamedHookScript, type MigrationContext } from './integration-migrate'
@@ -117,15 +118,16 @@ export async function migrateHostEntries(
 //
 // Every config file a CLI registration could live in under that directory is
 // read too, listed or not: a registration the ledger never saw (a spelling of
-// the path the scan did not reach) must still keep the copy it runs.
+// the path the scan did not reach) must still keep the copy it runs. Each
+// runtime's folder has the same name in a checkout as in a home.
 const KNOWN_REGISTRATION_FILES: ReadonlyArray<readonly string[]> = [
-  ['.claude', 'settings.local.json'],
-  ['.claude', 'settings.json'],
-  ['.codex', 'config.toml'],
-  ['.cursor', 'hooks.json'],
-  ['.grok', 'hooks', 'sprintengine-agent-state.json'],
-  ['.kimi-code', 'config.toml'],
-  ['.gemini', 'config', 'hooks.json'],
+  [...agentConfigFolderInHome('claude'), 'settings.local.json'],
+  [...agentConfigFolderInHome('claude'), 'settings.json'],
+  [...agentConfigFolderInHome('codex'), 'config.toml'],
+  [...agentConfigFolderInHome('cursor'), 'hooks.json'],
+  [...agentConfigFolderInHome('grok'), 'hooks', 'sprintengine-agent-state.json'],
+  [...agentConfigFolderInHome('kimi'), 'config.toml'],
+  [...agentConfigFolderInHome('antigravity'), 'config', 'hooks.json'],
 ]
 
 function namersFor(script: IntegrationLedgerEntry, entries: readonly IntegrationLedgerEntry[]): string[] {

@@ -43,6 +43,7 @@ export const LOGINS_ENV: Readonly<Record<string, string>> = {
  * (`prepareLoginsScript`).
  */
 export const LOGINS_HOME_LINKS: Readonly<Record<string, string>> = {
+  // agent-config-dir-allow: Kimi's folder in a container's home, which is linked into the logins volume.
   '.kimi-code': 'kimi-code',
 }
 
@@ -55,7 +56,7 @@ export const LOGINS_HOME_LINKS: Readonly<Record<string, string>> = {
  */
 // not-copy: The seeds are configuration files for the CLIs and for git, not words that a person reads.
 export const LOGINS_SEEDS: Readonly<Record<string, string>> = {
-  'claude/.claude.json': '{"hasCompletedOnboarding":true,"bypassPermissionsModeAccepted":true}\n',
+  'claude/.claude.json': '{"hasCompletedOnboarding":true,"bypassPermissionsModeAccepted":true}\n', // agent-config-dir-allow: in the logins volume.
   'config/git/config': [
     '[credential "https://github.com"]',
     '\thelper =',

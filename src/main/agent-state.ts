@@ -12,7 +12,7 @@ import { parsePromptCacheReading, type PromptCacheReading } from '../shared/prom
 import { isClaudeUsageWindowId } from '../shared/usage-limits'
 import type { StatusLineRateLimit } from './usage-limits/sources'
 import type { ChangelistEdit } from '../shared/git/changelists'
-import { resolveClaudeConfigDir } from './claude-config-dir'
+import { agentConfigDir, localAgentConfigContext } from '../server/platform/agent-config-dirs'
 import { withConfigFileLock, writeFileAtomically } from './config-file-write'
 import {
   buildLauncherCommand,
@@ -1514,7 +1514,10 @@ export async function resolveWrappedStatusLine(
   options: { homeDir: string; env: NodeJS.ProcessEnv },
 ): Promise<StatusLineResolution> {
   const projectPath = resolve(settingsPath, '..', 'settings.json')
-  const userPath = resolve(resolveClaudeConfigDir(options.homeDir, options.env), 'settings.json')
+  const userPath = resolve(
+    agentConfigDir('claude', localAgentConfigContext(options.homeDir, options.env)),
+    'settings.json',
+  )
   // Derived from the registration's own path rather than hardcoded, and
   // de-duplicated: a manifest is only validated to register a settings-JSON
   // kind, not which of Claude's settings files it names.
@@ -1614,9 +1617,11 @@ export function buildLaunchStatusLineSetting(input: {
 }): Record<string, unknown> | null {
   if (!input.scriptPath.trim()) return null
   if (!input.runtime && !existsSync(input.scriptPath)) return null
+  // agent-config-dir-allow: a project's own .claude folder, not the runtime's config folder.
   const localPath = resolve(input.workspaceRoot, '.claude', 'settings.local.json')
+  // agent-config-dir-allow: a project's own .claude folder, not the runtime's config folder.
   const projectPath = resolve(input.workspaceRoot, '.claude', 'settings.json')
-  const userPath = resolve(resolveClaudeConfigDir(input.homeDir, input.env), 'settings.json')
+  const userPath = resolve(agentConfigDir('claude', localAgentConfigContext(input.homeDir, input.env)), 'settings.json')
   const candidates: Array<{ path: string; origin: WrappedStatusLineOrigin }> = [{ path: localPath, origin: 'local' }]
   if (projectPath !== localPath) candidates.push({ path: projectPath, origin: 'project' })
   if (userPath !== localPath && userPath !== projectPath) candidates.push({ path: userPath, origin: 'user' })

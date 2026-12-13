@@ -80,6 +80,7 @@ export async function readProjectCommands(
 ): Promise<ProjectCommandFile[]> {
   const root = await realpath(workspaceRoot).catch(() => null)
   if (!root) return []
+  // agent-config-dir-allow: a project's own commands folder.
   const commandsDir = await realpath(join(root, '.claude', 'commands')).catch(() => null)
   if (!commandsDir || !inside(root, commandsDir)) return []
   const found: Array<{ segments: string[]; path: string; size: number }> = []

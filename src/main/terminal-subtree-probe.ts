@@ -41,6 +41,7 @@ const SUBTREE_BUSY_CPU_PERCENT = 15
 // Every shell the Claude Code Bash tool runs — foreground or backgrounded —
 // sources its snapshot from this directory, making it a precise marker for
 // "the agent has a shell command in flight" that idle MCP servers never match.
+// agent-config-dir-allow: matched against a running shell's command line, not a path that is built.
 export const CLAUDE_TOOL_SHELL_SIGNATURE = '.claude/shell-snapshots/'
 
 export type ProcRow = { pid: number; ppid: number; cpuPercent: number; command: string }

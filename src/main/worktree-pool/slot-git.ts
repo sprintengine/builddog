@@ -313,7 +313,7 @@ export async function patchesAlreadyIn(run: SlotGitRunner, cwd: string, base: st
  * exclude file instead would hide a person's own untracked `.mcp.json` in
  * their main checkout too.
  */
-export const PER_AGENT_IGNORED_FILES = ['.mcp.json', '.codex/config.toml', '.claude/settings.local.json'] as const
+export const PER_AGENT_IGNORED_FILES = ['.mcp.json', '.codex/config.toml', '.claude/settings.local.json'] as const // agent-config-dir-allow: files inside a project's worktree.
 
 export function isPerAgentFile(path: string): boolean {
   return (PER_AGENT_IGNORED_FILES as readonly string[]).includes(path)

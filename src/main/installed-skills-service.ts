@@ -17,7 +17,7 @@ import { NO_SKILL_PLUGIN_ARTWORK, type SkillPluginArtworkLookup } from '../share
 import { SKILL_PROVENANCE_FILE, parseSkillProvenance } from './skills/install'
 import { skillsDirFromTemplate } from '../shared/harness-map'
 import { parseCodexConfigTables } from './mcp-config-readers/codex'
-import { resolveClaudeConfigDir } from './claude-config-dir'
+import { agentConfigDir, isAgentConfigRuntime, localAgentConfigContext } from '../server/platform/agent-config-dirs'
 import { isWslDriveMountPath, wslToWindowsPath } from '../shared/host-paths'
 import type { WslHome } from './wsl-home'
 import { copy } from '../shared/copy'
@@ -194,14 +194,8 @@ export function createInstalledSkillsService(options: Options) {
     // The manifest owns the project location; user roots below reflect the
     // CLI's discovery convention, including its config-home override.
     if (nativeDir) for (const folder of projectFolders) add(join(folder, nativeDir), 'project')
-    const cliHome =
-      harness === 'codex'
-        ? env.CODEX_HOME || join(home, '.codex')
-        : harness === 'claude'
-          ? resolveClaudeConfigDir(home, env)
-          : harness === 'opencode'
-            ? join(env.XDG_CONFIG_HOME || join(home, '.config'), 'opencode')
-            : join(home, `.${harness}`)
+    const context = localAgentConfigContext(home, env)
+    const cliHome = isAgentConfigRuntime(harness) ? agentConfigDir(harness, context) : join(home, `.${harness}`)
     add(join(cliHome, 'skills'), 'global')
     if (harness === 'codex' || harness === 'opencode' || harness === 'gemini') {
       for (const folder of projectFolders)
@@ -210,9 +204,10 @@ export function createInstalledSkillsService(options: Options) {
     }
     if (harness === 'opencode' || harness === 'grok') {
       for (const folder of projectFolders)
+        // agent-config-dir-allow: skill folders inside a project.
         add(join(folder, '.claude/skills'), 'project', copy.main.installedSkillsService.sharedWithClaudeCode)
       add(
-        join(resolveClaudeConfigDir(home, env), 'skills'),
+        join(agentConfigDir('claude', context), 'skills'),
         'global',
         copy.main.installedSkillsService.sharedWithClaudeCode,
       )
@@ -253,6 +248,7 @@ export function createInstalledSkillsService(options: Options) {
       // downloaded catalogue plugin as an installed skill.
       for (const config of [
         join(cliHome, 'config.toml'),
+        // agent-config-dir-allow: a project's own Codex config.
         ...(input.workspaceRoot ? [join(input.workspaceRoot, '.codex/config.toml')] : []),
       ]) {
         try {

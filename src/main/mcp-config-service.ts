@@ -505,6 +505,7 @@ async function enableStudioMcpForClaudeWorkspace(
       ),
     }
   }
+  // agent-config-dir-allow: a project's own settings.
   const settingsPath = join(workspaceRoot, '.claude', 'settings.local.json')
   return withConfigFileLock(settingsPath, () => approveStudioMcpInClaudeSettings(settingsPath, client))
 }
@@ -1119,6 +1120,7 @@ export async function removeManagedStudioGatewayFromClaudeWorkspace(workspaceRoo
   })
   if (mcpJsonChanged) changed.push('.mcp.json')
 
+  // agent-config-dir-allow: a project's own settings.
   const settingsPath = join(root, '.claude', 'settings.local.json')
   const settingsChanged = await withConfigFileLock(settingsPath, async () => {
     const settings = await readJsonObject(settingsPath)
@@ -1132,12 +1134,14 @@ export async function removeManagedStudioGatewayFromClaudeWorkspace(workspaceRoo
     if (!(await writeOrRemoveJsonObject(settingsPath, next, []))) return false
     // The directory too, when the app's file was all it held.
     try {
+      // agent-config-dir-allow: a project's own settings.
       await rmdir(join(root, '.claude'))
     } catch {
       // Not empty, or not ours to remove: either way it stays.
     }
     return true
   })
+  // agent-config-dir-allow: a project's own settings.
   if (settingsChanged) changed.push('.claude/settings.local.json')
   return changed
 }
@@ -1154,6 +1158,7 @@ export async function removeCodexManagedBlockFromWorkspace(
   workspaceRoot: string,
   mayDelete: (path: string) => Promise<boolean>,
 ): Promise<boolean> {
+  // agent-config-dir-allow: a project's own Codex config.
   const path = join(workspaceRoot, '.codex', 'config.toml')
   return withConfigFileLock(path, async () => {
     const raw = await readFile(path, 'utf8').catch(() => null)
@@ -1180,6 +1185,7 @@ export async function removeCursorWorkspaceMcp(
   workspaceRoot: string,
   mayDelete: (path: string) => Promise<boolean>,
 ): Promise<boolean> {
+  // agent-config-dir-allow: a project's own Cursor config.
   const path = join(workspaceRoot, '.cursor', 'mcp.json')
   return withConfigFileLock(path, async () => {
     const config = await readJsonObject(path)

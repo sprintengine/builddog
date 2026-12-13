@@ -25,7 +25,7 @@ import {
   isStatusLineForwarderCommand,
   AGENT_STATE_HOOK_TAG,
 } from '../agent-state'
-import { resolveClaudeConfigDir } from '../claude-config-dir'
+import { agentConfigDir, localAgentConfigContext } from '../../server/platform/agent-config-dirs'
 import type { GitCommandResult } from '../git'
 import { runGitCommand } from '../git-utils'
 import { runGitWorktreeListPorcelain } from '../git-worktree-list'
@@ -99,6 +99,7 @@ export async function scanRepositoryIntegrations(root: ScanRoot): Promise<Integr
   const at = (...parts: string[]) => resolve(root.path, ...parts)
 
   // Claude settings, the gitignored half.
+  // agent-config-dir-allow: what an earlier build wrote into a checkout.
   const localPath = at('.claude', 'settings.local.json')
   const local = await readJson(localPath)
   if (local) {
@@ -140,6 +141,7 @@ export async function scanRepositoryIntegrations(root: ScanRoot): Promise<Integr
   }
 
   // Claude settings, the tracked half: only the plugin key an earlier build wrote.
+  // agent-config-dir-allow: what an earlier build wrote into a checkout.
   const projectPath = at('.claude', 'settings.json')
   const project = await readJson(projectPath)
   if (project && isRecord(project.enabledPlugins) && studioClaudePluginKey() in project.enabledPlugins) {
@@ -155,6 +157,7 @@ export async function scanRepositoryIntegrations(root: ScanRoot): Promise<Integr
   // MCP gateway entries in the Claude-format files.
   for (const [rel, cli] of [
     [['.mcp.json'], 'claude-code'],
+    // agent-config-dir-allow: what an earlier build wrote into a checkout.
     [['.cursor', 'mcp.json'], 'cursor'],
   ] as const) {
     const path = at(...rel)
@@ -172,6 +175,7 @@ export async function scanRepositoryIntegrations(root: ScanRoot): Promise<Integr
   }
 
   // Codex: both managed blocks share one file.
+  // agent-config-dir-allow: what an earlier build wrote into a checkout.
   const codexPath = at('.codex', 'config.toml')
   const codex = await readText(codexPath)
   if (codex !== null) {
@@ -184,11 +188,13 @@ export async function scanRepositoryIntegrations(root: ScanRoot): Promise<Integr
   }
 
   // Cursor hooks, Grok's owned hook file, OpenCode's plugin file.
+  // agent-config-dir-allow: what an earlier build wrote into a checkout.
   const cursorHooksPath = at('.cursor', 'hooks.json')
   const cursorHooks = await readJson(cursorHooksPath)
   if (cursorHooks && flatHooksContain(cursorHooks.hooks)) {
     found.push({ kind: 'agent-state-hooks', path: cursorHooksPath, marker: 'flat-hooks-json', cli: 'cursor', ...base })
   }
+  // agent-config-dir-allow: what an earlier build wrote into a checkout.
   const grokPath = at('.grok', 'hooks', 'sprintengine-agent-state.json')
   if (existsSync(grokPath)) {
     found.push({
@@ -267,11 +273,14 @@ export async function scanHomeIntegrations(
 ): Promise<IntegrationWrite[]> {
   const found: IntegrationWrite[] = []
   const base = { hostId: home.hostId, source: 'scan' as const }
-  const kimiPath = join(home.native, '.kimi-code', 'config.toml')
+  // This process's environment is this machine's, so it says nothing about
+  // where a distribution's runtimes keep their folders.
+  const context = localAgentConfigContext(home.native, home.hostId === 'local' ? env : {})
+  const kimiPath = join(agentConfigDir('kimi', context), 'config.toml')
   if ((await readText(kimiPath))?.includes(AGENT_STATE_TOML_START)) {
     found.push({ kind: 'agent-state-hooks', path: kimiPath, marker: 'toml-array-block', cli: 'kimi-code', ...base })
   }
-  const antigravityPath = join(home.native, '.gemini', 'config', 'hooks.json')
+  const antigravityPath = join(agentConfigDir('antigravity', context), 'config', 'hooks.json')
   const antigravityHooks = await readJson(antigravityPath)
   if (antigravityHooks && isRecord(antigravityHooks[AGENT_STATE_HOOK_NAME])) {
     found.push({
@@ -291,7 +300,7 @@ export async function scanHomeIntegrations(
     found.push({ kind: 'launcher', path: launcherDir, marker: 'owned', createdFile: true, ...base })
   }
   if (home.hostId === 'local') {
-    const knownPath = join(resolveClaudeConfigDir(home.native, env), 'plugins', 'known_marketplaces.json')
+    const knownPath = join(agentConfigDir('claude', context), 'plugins', 'known_marketplaces.json')
     const known = await readJson(knownPath)
     if (known && STUDIO_PLUGIN_MARKETPLACE_NAME in known) {
       found.push({

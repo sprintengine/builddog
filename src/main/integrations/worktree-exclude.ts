@@ -50,7 +50,7 @@ const INHERITED_PREFIX = '# inherited from: '
  * the order it appended them. Only this contiguous pair is ever taken back
  * out: either line alone may be the person's own.
  */
-export const LEGACY_SHARED_EXCLUDE_LINES = ['.mcp.json', '.codex/config.toml'] as const
+export const LEGACY_SHARED_EXCLUDE_LINES = ['.mcp.json', '.codex/config.toml'] as const // agent-config-dir-allow: files inside a project's worktree.
 
 async function gitOut(runGit: RunGit, cwd: string, args: string[]): Promise<string | null> {
   const result = await runGit(cwd, args)

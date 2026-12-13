@@ -71,6 +71,7 @@ export const ADOPTED_MIN_AGE_MS = 5_000
 export const LONG_RUNNING_MS = 15 * 60_000
 
 // Every shell Claude Code's Bash tool runs sources its snapshot from here.
+// agent-config-dir-allow: matched against a running shell's command line, not a path that is built.
 const CLAUDE_TOOL_SHELL_SIGNATURE = '.claude/shell-snapshots/'
 // The gateway bridge every agent's CLI starts, run by the Studio app's own binary.
 const STUDIO_MCP_BRIDGE_SIGNATURE = 'mcp-stdio-bridge'

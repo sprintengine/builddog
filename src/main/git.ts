@@ -1207,6 +1207,7 @@ export async function resolveGitConflict(
 // Claude's `.mcp.json` and Codex's `.codex/config.toml`. Excluded from a
 // connector worktree's git so the generated, machine-specific config never shows
 // up in the connector chat's `git status` or commits.
+// agent-config-dir-allow: files inside a project's worktree.
 export const MCP_CONFIG_WORKTREE_EXCLUDE_ENTRIES = ['.mcp.json', '.codex/config.toml'] as const
 
 /**

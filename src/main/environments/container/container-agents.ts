@@ -88,6 +88,7 @@ export const AGENTS: readonly AgentRecipe[] = [
     name: 'Kimi Code',
     script: 'curl -fsSL https://code.kimi.com/kimi-code/install.sh | bash',
     binary: 'kimi',
+    // agent-config-dir-allow: where Kimi's installer puts its binary in a container's home.
     linkFrom: '.kimi-code/bin/kimi',
   },
   {
