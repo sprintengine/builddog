@@ -60,6 +60,8 @@ export type RemoteBrowseEntry = {
   error: string | null
   /** Epoch ms of the newest read that settled, or null before the first. */
   at: number | null
+  /** Epoch ms the newest browse that answered was asked at (`EnvironmentRows.browseAskedAt`); absent before one. */
+  browseAskedAt?: number
   /**
    * The chat conversations the machine listed on the newest read that could
    * list them; absent before one has. A pairing without conversation access,
