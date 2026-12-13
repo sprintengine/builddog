@@ -18,7 +18,7 @@ import { SKILL_PROVENANCE_FILE, parseSkillProvenance } from './skills/install'
 import { skillsDirFromTemplate } from '../shared/harness-map'
 import { parseCodexConfigTables } from './mcp-config-readers/codex'
 import {
-  agentConfigDir,
+  agentSkillsReadDir,
   globalAgentConfigDir,
   isAgentConfigRuntime,
   localAgentConfigContext,
@@ -200,7 +200,7 @@ export function createInstalledSkillsService(options: Options) {
     // CLI's discovery convention, including its config-home override.
     if (nativeDir) for (const folder of projectFolders) add(join(folder, nativeDir), 'project')
     const context = localAgentConfigContext(home, env)
-    const cliHome = isAgentConfigRuntime(harness) ? agentConfigDir(harness, context) : join(home, `.${harness}`)
+    const cliHome = isAgentConfigRuntime(harness) ? agentSkillsReadDir(harness, context) : join(home, `.${harness}`)
     add(join(cliHome, 'skills'), 'global')
     if (harness === 'codex' || harness === 'opencode' || harness === 'gemini') {
       for (const folder of projectFolders)

@@ -12,6 +12,7 @@ import {
   agentConfigRuntimeOfCli,
   agentConfigShellLines,
   agentConfigVariable,
+  agentSkillsReadDir,
   builddogAgentConfigDir,
   globalAgentConfigDir,
   globalClaudeStateFile,
@@ -201,4 +202,10 @@ test('every agent that a bundled plugin starts has a runtime folder', () => {
   assert.equal(agentConfigRuntimeOfCli('claude-agent'), 'claude')
   assert.equal(agentConfigRuntimeOfCli('kimi-code'), 'kimi')
   assert.equal(agentConfigRuntimeOfCli('toString'), null)
+})
+
+test('Cursor’s skills are read from its folder in the home, which it reads whatever its variable says', () => {
+  const context = { home: '/Users/dev', env: {}, platform: 'darwin' as const }
+  assert.equal(agentSkillsReadDir('cursor', context), '/Users/dev/.cursor')
+  assert.equal(agentSkillsReadDir('claude', context), '/Users/dev/.builddog/agents/claude')
 })

@@ -225,6 +225,19 @@ export function agentConfigLaunchEnv(runtime: AgentConfigRuntime, context: Agent
 }
 
 /**
+ * The folder that an agent that BuildDog starts reads its skills from. This
+ * is `agentConfigDir`, except for a runtime that reads them only from its
+ * folder in the home whatever its variable says (`homeForTheRest`, Cursor):
+ * for that one it is the folder in the home. For reading only. BuildDog does
+ * not write skills there.
+ */
+export function agentSkillsReadDir(runtime: AgentConfigRuntime, context: AgentConfigContext): string {
+  const rule = FOLDERS[runtime]
+  if (rule.homeForTheRest) return pathsFor(context.platform).join(context.home, ...rule.inHome)
+  return agentConfigDir(runtime, context)
+}
+
+/**
  * The variables for a launch of the agent CLI or provider `cli` on this
  * machine (`agentConfigLaunchEnv`), with each folder that they name made if
  * it is not there yet: Codex refuses to start when `CODEX_HOME` names no
