@@ -2276,6 +2276,12 @@ export const en = {
         },
       },
       ssh: {
+        // src/main/environments/ssh/learned-ssh.ts: why a learned SSH machine did not open.
+        learnedSsh: {
+          answersAsAnother: (label: string) =>
+            `${label} answered as a different BuildDog than the one your other machine shares, so it was not kept.`,
+          notConnected: (label: string, reason: string) => `${label} did not open with this computer’s SSH: ${reason}`,
+        },
         // src/main/environments/ssh/relay-client.ts
         relayClient: {
           relayEndedBeforeReady: (output: string) => `The relay ended before it was ready. ${output}`,

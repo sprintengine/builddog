@@ -359,11 +359,14 @@ own places, read from the registry of places, in `src/main/environments/own-plac
 the tailnet that a device learned (`places.introduce`, `places.admit`): both halves in
 `src/server/places/introductions.ts`, the background asking in `src/server/places/introduction-driver.ts`, the device
 that is minted in `src/main/automation/tailnet/tailnet-service.ts` (`admitIntroduced`), and the pairing that is kept in
-`src/main/automation/tailnet/tailnet-mesh-service.ts` (`adoptIntroduction`). Doc: `docs/compatibility.md`.
+`src/main/automation/tailnet/tailnet-mesh-service.ts` (`adoptIntroduction`). A container made by hand on another desktop
+becomes a `relay:` route through it (`learnedContainersOf`, `src/main/environments/desktop-environments.ts`). A learned
+SSH machine opens only with this computer's own ssh, by `src/main/environments/ssh/learned-ssh.ts`, which no screen calls
+yet. Doc: `docs/compatibility.md`.
 Tests: `src/shared/shared-places.test.ts`, `src/server/places/shared-places-service.test.ts`,
 `src/server/rpc/studio-shared-places.test.ts`, `src/main/environments/own-places.test.ts`,
 `packages/studio-protocol/test/places.test.ts`, `src/server/places/introductions.test.ts`,
-`src/server/places/introduction-driver.test.ts`.
+`src/server/places/introduction-driver.test.ts`, `src/main/environments/ssh/learned-ssh.test.ts`.
 
 **A machine's name, kind and colour** (how another machine is drawn and what it is called on this client; the
 name is the person's own choice and is not synced): the identity, the stored override and the one resolver
