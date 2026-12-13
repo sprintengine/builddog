@@ -939,7 +939,7 @@ export interface SettingsSliceState {
   // stream cut into Today, Yesterday, the previous seven and thirty days and
   // Older by the person's last message (`sidebar/dateSections.ts`). The stream is
   // what a fresh profile opens on. Persisted in the settings envelope, and set
-  // both in Settings ▸ Appearance and from the rail's grouping menu beside New
+  // both in Settings ▸ Sidebar and from the rail's grouping menu beside New
   // chat: it is how this person reads their work, so a pick from either is
   // kept, and every window opens in it (owner request 2026-12-06).
   // `machines` is the stream cut into a fold per connection, this computer's

@@ -178,8 +178,8 @@ sets that thread title as a generated one, which never replaces a name the perso
 **How the chat list is grouped and what its rows draw** (By project, By status, By date, By connection, All
 chats; the row builder, with its presets One line, Two lines and Title first): the settings in
 `src/renderer/src/store/slices/settingsSlice.ts` (`chatListView`, `chatRowLayout`), set from
-`src/renderer/src/components/workspace/sidebar/ChatListGroupingMenu.tsx` and Settings ▸ Appearance
-(`src/renderer/src/components/settings/ChatRowBuilder.tsx`). The layout's pieces, presets, validation, the migration
+`src/renderer/src/components/workspace/sidebar/ChatListGroupingMenu.tsx` and Settings ▸ Sidebar
+(`src/renderer/src/components/settings/ChatRowBuilder.tsx`), the page that holds the chat list's own settings. The layout's pieces, presets, validation, the migration
 from the old row style and the lines each row draws are in `src/renderer/src/components/workspace/sidebar/chatRowLayout.ts`;
 the rows draw them in `src/renderer/src/components/workspace/WorkspaceSidebar.tsx` (`WorkspaceRow` and
 `renderRemoteConversationRow`, so a chat on a paired machine gets the same row) with the shared pieces in
@@ -1091,7 +1091,9 @@ contrast: the sections that hold nothing found drop back, the page moves to the 
 everything on it but the found settings is dimmed (no colour is added). The list of settings, the
 match and the layer that lights the rows are in `src/renderer/src/components/settings/settingsSearch.ts` (a new
 row is found once it has a line there), and the field is
-`src/renderer/src/components/settings/SettingsSearchField.tsx`. Tests:
+`src/renderer/src/components/settings/SettingsSearchField.tsx`. Settings ▸ Sidebar holds the chat list's own
+settings: how it groups the chats, the row presets and builder (`ChatRowBuilder.tsx`), the Working section, showing
+the sidebar at the edge and quiet project icons. Tests:
 `src/renderer/src/components/settings/SettingsPage.test.tsx`,
 `src/renderer/src/components/settings/settingsSearch.test.ts`,
 `src/renderer/src/components/workspace/windowNavigationHistory.test.tsx`.

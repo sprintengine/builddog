@@ -5,7 +5,7 @@
 // 'line') and, for one-line rows, what showed before the title. The complaint
 // that ended them: on a one-line row the project's name sat before the title
 // and took the room, so the title was cut to a few letters. A person now
-// builds their own rows in Settings ▸ Appearance, from the presets below or
+// builds their own rows in Settings ▸ Sidebar, from the presets below or
 // piece by piece.
 //
 // Pure, so the store can validate a stored value with it and the sidebar can

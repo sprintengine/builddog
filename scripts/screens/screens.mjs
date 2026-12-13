@@ -13,6 +13,7 @@
 const SETTINGS_SECTIONS = [
   'general',
   'appearance',
+  'sidebar',
   'shortcuts',
   'settled-chats',
   'agents',

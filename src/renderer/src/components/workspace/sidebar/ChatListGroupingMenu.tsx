@@ -31,7 +31,7 @@ const ROW_PRESET_ITEMS: ReadonlyArray<{ value: ChatRowPreset; label: string }> =
  * picking one replaces it (owner request 2026-12-13).
  *
  * It sits on New chat's row beside the scheduled clock. Every pick is saved,
- * and each is the same setting as the one in Settings ▸ Appearance, so the two
+ * and each is the same setting as the one in Settings ▸ Sidebar, so the two
  * always agree and the list opens the same way after the window closes or the
  * app restarts (owner request 2026-12-06). There is no default to be off, so
  * the glyph never tints.

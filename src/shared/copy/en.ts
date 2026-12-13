@@ -11838,6 +11838,7 @@ export const en = {
       settingsCategories: 'Settings categories',
       // The Settings page's way back, at the head of its sections in the sidebar.
       chats: 'Chats',
+      sidebar: 'Sidebar',
       interface: 'Interface',
       chatList: 'Chat list',
       byProject: 'By project',

@@ -3,7 +3,7 @@ import type { TerminalSessionSnapshot } from '../../../../../shared/ipc/terminal
 import type { Activity } from './rowStyle'
 import { combinedAgentActivity, workspaceIsWorking } from './conversationLines'
 
-// The Working section (a Settings ▸ Appearance switch, off by default): chats
+// The Working section (a Settings ▸ Sidebar switch, off by default): chats
 // whose agent is at work fold out of their project, or out of the All chats
 // stream, into one section at the top of the list, and go back to their seat
 // the moment the agent finishes or stops on the person.

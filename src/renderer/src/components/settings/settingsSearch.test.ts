@@ -76,6 +76,7 @@ test('every setting listed is in a section the page has', () => {
     [
       'general',
       'appearance',
+      'sidebar',
       'shortcuts',
       'settled-chats',
       'agents',

@@ -93,6 +93,7 @@ import { UsageLimitResumeSettings } from './UsageLimitResumeSettings'
 import {
   GeneralSettingsIcon,
   AppearanceSettingsIcon,
+  SidebarSettingsIcon,
   ShortcutsSettingsIcon,
   AgentsSettingsIcon,
   GithubSettingsIcon,
@@ -159,6 +160,7 @@ const NO_UPDATE_BADGE_CLIS: ReadonlySet<string> = new Set()
 type SettingsTabId =
   | 'general'
   | 'appearance'
+  | 'sidebar'
   | 'shortcuts'
   | 'settled-chats'
   | 'modules'
@@ -185,6 +187,10 @@ type SettingsTabIcon = React.ComponentType<{ className?: string }>
 const settingsTabs: Array<{ id: SettingsTabId; label: string; icon: SettingsTabIcon }> = [
   { id: 'general', label: appCopy.settings.settingsPanel.general, icon: GeneralSettingsIcon },
   { id: 'appearance', label: appCopy.settings.settingsPanel.appearance, icon: AppearanceSettingsIcon },
+  // The chat list's own settings: how it groups the chats, what each row
+  // draws, and how the sidebar shows itself (owner request 2026-12-13). They
+  // sat in Appearance until the row builder made them a page's worth.
+  { id: 'sidebar', label: appCopy.settings.settingsPanel.sidebar, icon: SidebarSettingsIcon },
   { id: 'shortcuts', label: appCopy.settings.settingsPanel.shortcuts, icon: ShortcutsSettingsIcon },
   // The chats the sidebar no longer draws once they come to rest (owner,
   // 2026-09-28): the Settled shelf moved here.
@@ -219,7 +225,7 @@ const settingsTabs: Array<{ id: SettingsTabId; label: string; icon: SettingsTabI
 // restate the rail's own grouping. Module-contributed
 // sections render after these under the trailing 'extensions' group.
 const settingsTabGroups: Array<{ label: string; ids: SettingsTabId[] }> = [
-  { label: 'app', ids: ['general', 'appearance', 'shortcuts', 'settled-chats'] },
+  { label: 'app', ids: ['general', 'appearance', 'sidebar', 'shortcuts', 'settled-chats'] },
   { label: 'agents', ids: ['agents', 'dog', 'machines', 'worktrees'] },
   { label: 'workspace', ids: ['github', 'trackers', 'knowledge', 'modules'] },
   { label: 'companion', ids: ['remote', 'log'] },
@@ -244,6 +250,7 @@ function isSettingsTabId(value: unknown): value is SettingsTabId {
   return (
     value === 'general' ||
     value === 'appearance' ||
+    value === 'sidebar' ||
     value === 'shortcuts' ||
     value === 'settled-chats' ||
     value === 'modules' ||
@@ -1223,54 +1230,9 @@ export default function SettingsPanel({
           <SettingsPageHeader title={appCopy.settings.settingsPanel.appearance} />
           <AppThemePicker value={appearanceTheme} onChange={setAppearanceTheme} />
           <SystemThemeRows />
-          {/* How the chat rail lists conversations by default.
-              The default lives here (owner, 2026-09-07): it is how this person
-              reads their work — set once, lived with. The grouping menu beside
-              New chat changes it for one window (owner request 2026-11-02).
-
-              Appearance and not General: it changes the shape of a list, not
-              what the app does — the same question as the theme and the window
-              material it sits under. */}
-          {/* One card, not a rule between each row: these were two one-row
-              groups divided by top borders, which spent two rules to say what
-              one card's edge says. */}
           <section className="space-y-3">
             <SettingsSectionTitle>{appCopy.settings.settingsPanel.interface}</SettingsSectionTitle>
             <SettingCard>
-              <SettingsRow label={appCopy.settings.settingsPanel.chatList}>
-                <SegmentedControl<ChatListView>
-                  ariaLabel={appCopy.settings.settingsPanel.chatList}
-                  items={[
-                    { value: 'projects', label: appCopy.settings.settingsPanel.byProject },
-                    { value: 'status', label: appCopy.settings.settingsPanel.byStatus },
-                    { value: 'date', label: appCopy.settings.settingsPanel.byDate },
-                    { value: 'machines', label: appCopy.settings.settingsPanel.byConnection },
-                    { value: 'all', label: appCopy.settings.settingsPanel.allChats },
-                  ]}
-                  value={chatListView}
-                  onChange={setChatListView}
-                />
-              </SettingsRow>
-              {/* The person's own rows: a preset, the same picks as the
-                  list's own menu beside New chat, and the builder under it
-                  for a row of their own (owner request 2026-12-13). */}
-              <SettingsRow label={appCopy.settings.settingsPanel.chatRows} stacked>
-                <ChatRowBuilder />
-              </SettingsRow>
-              {/* The one way a row moves on its own (owner ruling 2026-09-09
-                  keeps them still), so it is the person's to turn on. */}
-              <SettingToggle
-                label={appCopy.settings.settingsPanel.workingSection}
-                enabled={sidebarWorkingSection}
-                onChange={setSidebarWorkingSection}
-              />
-              {/* Beside the list it shows: the other way of getting at the
-                  sidebar, for someone who keeps it collapsed. */}
-              <SettingToggle
-                label={appCopy.settings.settingsPanel.showSidebarAtTheEdge}
-                enabled={sidebarHoverReveal}
-                onChange={setSidebarHoverReveal}
-              />
               <ChatAppearanceRows />
               {/* Where a file opens (owner ruling 2026-09-25). The editor
                   window is the default: the file on its own, with a tree
@@ -1321,11 +1283,6 @@ export default function SettingsPanel({
                 enabled={chatPills}
                 onChange={setAppearanceChatPills}
               />
-              <SettingToggle
-                label={appCopy.settings.settingsPanel.quietProjectIcons}
-                enabled={quietProjectIcons}
-                onChange={setAppearanceQuietProjectIcons}
-              />
             </SettingCard>
           </section>
           <section className="space-y-3">
@@ -1334,6 +1291,60 @@ export default function SettingsPanel({
               <FontAppearanceRows />
             </SettingCard>
           </section>
+        </div>
+      ) : null}
+
+      {activeSettingsTab === 'sidebar' ? (
+        <div role="tabpanel" id="settings-panel-sidebar" aria-labelledby="settings-tab-sidebar" className="space-y-5">
+          <SettingsPageHeader title={appCopy.settings.settingsPanel.sidebar} />
+          {/* How the chat rail lists conversations by default.
+              The default lives here (owner, 2026-09-07): it is how this person
+              reads their work — set once, lived with. The grouping menu beside
+              New chat changes it too (owner request 2026-11-02). One card, not
+              a rule between each row. */}
+          <SettingCard>
+            <SettingsRow label={appCopy.settings.settingsPanel.chatList}>
+              <SegmentedControl<ChatListView>
+                ariaLabel={appCopy.settings.settingsPanel.chatList}
+                items={[
+                  { value: 'projects', label: appCopy.settings.settingsPanel.byProject },
+                  { value: 'status', label: appCopy.settings.settingsPanel.byStatus },
+                  { value: 'date', label: appCopy.settings.settingsPanel.byDate },
+                  { value: 'machines', label: appCopy.settings.settingsPanel.byConnection },
+                  { value: 'all', label: appCopy.settings.settingsPanel.allChats },
+                ]}
+                value={chatListView}
+                onChange={setChatListView}
+              />
+            </SettingsRow>
+            {/* The person's own rows: a preset, the same picks as the
+                  list's own menu beside New chat, and the builder under it
+                  for a row of their own (owner request 2026-12-13). */}
+            <SettingsRow label={appCopy.settings.settingsPanel.chatRows} stacked>
+              <ChatRowBuilder />
+            </SettingsRow>
+            {/* The one way a row moves on its own (owner ruling 2026-09-09
+                  keeps them still), so it is the person's to turn on. */}
+            <SettingToggle
+              label={appCopy.settings.settingsPanel.workingSection}
+              enabled={sidebarWorkingSection}
+              onChange={setSidebarWorkingSection}
+            />
+            {/* Beside the list it shows: the other way of getting at the
+                  sidebar, for someone who keeps it collapsed. */}
+            <SettingToggle
+              label={appCopy.settings.settingsPanel.showSidebarAtTheEdge}
+              enabled={sidebarHoverReveal}
+              onChange={setSidebarHoverReveal}
+            />
+            {/* The hue that marks each project down the list, at rest or only
+                on the row in reach. */}
+            <SettingToggle
+              label={appCopy.settings.settingsPanel.quietProjectIcons}
+              enabled={quietProjectIcons}
+              onChange={setAppearanceQuietProjectIcons}
+            />
+          </SettingCard>
         </div>
       ) : null}
 

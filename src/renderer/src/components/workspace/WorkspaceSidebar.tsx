@@ -1939,7 +1939,7 @@ function WorkspaceSidebar({
   // Which shape this rail lists chats in — the project tree, every chat by
   // status, or one stream of all of them (2026-09-07). Read
   // from the store rather than drilled through props: the default is a
-  // persisted app-level preference, set in Settings ▸ Appearance, and every
+  // persisted app-level preference, set in Settings ▸ Sidebar, and every
   // window opens in it.
   //
   // The grouping menu beside New chat changes it for this window (owner

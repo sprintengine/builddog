@@ -173,7 +173,7 @@ export interface WorkspaceStore
   // Which shape the chat rail lists conversations in: the project tree,
   // every chat by status or by date, or one stream of every chat
   // newest-first. Persisted in the settings envelope beside sidebarWidth, and
-  // set both from Settings ▸ Appearance and from the rail's grouping menu.
+  // set both from Settings ▸ Sidebar and from the rail's grouping menu.
   chatListView: ChatListView
   setChatListView: (view: ChatListView) => void
   // What each chat's row draws, line by line (`sidebar/chatRowLayout.ts`).

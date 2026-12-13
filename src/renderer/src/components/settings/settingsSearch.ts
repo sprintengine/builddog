@@ -76,14 +76,6 @@ const SETTINGS: ReadonlyArray<SettingsSearchEntry> = [
   { tab: 'appearance', label: words.appThemePicker.theme, terms: 'dark light system colour color scheme' },
   { tab: 'appearance', label: words.systemThemeRows.inLightMode, terms: 'theme' },
   { tab: 'appearance', label: words.systemThemeRows.inDarkMode, terms: 'theme' },
-  {
-    tab: 'appearance',
-    label: words.settingsPanel.chatList,
-    terms: 'group sort sidebar project status date connection',
-  },
-  { tab: 'appearance', label: words.settingsPanel.chatRows, terms: 'sidebar one line two lines compact beside title' },
-  { tab: 'appearance', label: words.settingsPanel.workingSection, terms: 'sidebar order' },
-  { tab: 'appearance', label: words.settingsPanel.showSidebarAtTheEdge, terms: 'hover collapse reveal' },
   { tab: 'appearance', label: words.chatAppearanceRows.chatTextContrast, terms: 'ink readability' },
   { tab: 'appearance', label: words.chatAppearanceRows.chatWidth, terms: 'column wide narrow' },
   { tab: 'appearance', label: words.chatAppearanceRows.clock, terms: 'time 12 24 hour' },
@@ -94,9 +86,19 @@ const SETTINGS: ReadonlyArray<SettingsSearchEntry> = [
   { tab: 'appearance', label: words.settingsPanel.dog, terms: 'pet mascot puppy' },
   { tab: 'appearance', label: words.settingsPanel.showSubscriptionUsageLimits, terms: 'quota plan' },
   { tab: 'appearance', label: words.settingsPanel.chatPills, terms: 'composer pills' },
-  { tab: 'appearance', label: words.settingsPanel.quietProjectIcons, terms: 'grey monochrome' },
   { tab: 'appearance', label: words.fontAppearanceRows.interfaceFont, terms: 'typeface text size' },
   { tab: 'appearance', label: words.fontAppearanceRows.codeFont, terms: 'monospace typeface text size' },
+
+  // Sidebar
+  { tab: 'sidebar', label: words.settingsPanel.chatList, terms: 'group sort project status date connection' },
+  {
+    tab: 'sidebar',
+    label: words.settingsPanel.chatRows,
+    terms: 'one line two lines title first compact project machine status agents builder',
+  },
+  { tab: 'sidebar', label: words.settingsPanel.workingSection, terms: 'order' },
+  { tab: 'sidebar', label: words.settingsPanel.showSidebarAtTheEdge, terms: 'hover collapse reveal' },
+  { tab: 'sidebar', label: words.settingsPanel.quietProjectIcons, terms: 'grey monochrome' },
 
   // Shortcuts
   { tab: 'shortcuts', label: words.keyboardShortcutsTab.resetAllKeyboardShortcutsTo },

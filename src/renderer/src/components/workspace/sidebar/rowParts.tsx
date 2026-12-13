@@ -382,7 +382,7 @@ export function RowPieces({
   const quietProjectIcons = useWorkspaceStore((s) => s.appSettings.appearance.quietProjectIcons)
   // The hue is how a project is recognised going down the list, so it shows on
   // every row at rest (owner, 2026-11-07, reversing the gray rest of
-  // 2026-11-04). Quiet project icons in Settings ▸ Appearance is that gray
+  // 2026-11-04). Quiet project icons in Settings ▸ Sidebar is that gray
   // rest, for whoever wants the titles to lead: the hue comes on the row the
   // pointer is on, the row in keyboard focus and the open row.
   const restClass = quietProjectIcons
