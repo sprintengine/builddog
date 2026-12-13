@@ -168,7 +168,7 @@ export function createStudioRpc(
             void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Shared places', message }),
         })
   if (sharedPlaces) {
-    options.ownPlaces?.((places) => sharedPlaces.setOwn(places))
+    options.ownPlaces?.((places) => void sharedPlaces.setOwn(places))
     sharedPlaces.start()
   }
   const service = createStudioRpcService({

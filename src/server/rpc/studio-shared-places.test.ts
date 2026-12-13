@@ -52,7 +52,7 @@ const sshBox = { id: 'env-build-box', kind: 'ssh' as const, name: 'build-box', s
 
 test('the owner and the owner’s own device are told the list, and hear it change', async () => {
   const shared = places()
-  shared.setOwn([sshBox])
+  await shared.setOwn([sshBox])
   const started = await serverWith(shared)
   const owner = await client(started.path, OWNER_TOKEN)
   assert.equal(owner.welcome.t === 'welcome' && owner.welcome.capabilities.includes('shared-places'), true)
@@ -71,14 +71,14 @@ test('the owner and the owner’s own device are told the list, and hear it chan
   laptop.line.send({ t: 'sub', id: 's1', topic: 'places.changed', params: {} })
   // A request after it is answered after the subscription is in place.
   await laptop.request('server.ping', {})
-  shared.setOwn([])
+  await shared.setOwn([])
   const pushed = await laptop.line.next((frame) => frame.t === 'push')
   assert.deepEqual(pushed.t === 'push' && (pushed.payload as SharedPlaces).lists[0]?.places, [])
 })
 
 test('a read-only pairing is answered with an empty list, and may not follow it', async () => {
   const shared = places()
-  shared.setOwn([sshBox])
+  await shared.setOwn([sshBox])
   const started = await serverWith(shared)
   const phone = await client(started.path, pairFakeClient(started.auth, 'phone', ['conversation:read']))
   assert.deepEqual(resultOf(await phone.request('places.list', {})), { lists: [], records: [] })
