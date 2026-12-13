@@ -35,7 +35,8 @@ import { SettingCard, SettingsPageHeader, SettingsRow, SettingsSectionTitle } fr
 import { AddSshMachine, SshMachineActions, SshMachineDetail, useSshMachines } from './SshMachinesSection'
 import { ContainerMachineDetail, containerHostWords } from './ContainerMachinesSection'
 import { ContainerPlacesSection } from './ContainerPlacesSection'
-import { forgetPlace, LearnedPlaceRows, useOpenLearnedPlace, usePlaceViews, withAddedBy } from './LearnedPlaces'
+import { withAddedBy } from '../../../../shared/place-states'
+import { forgetPlace, LearnedPlaceRows, useOpenLearnedPlace, usePlaceViews } from './LearnedPlaces'
 import { placeKey, samePlace, useFreshPlaces } from '../workspace/agentComposer/ContainerMenu'
 import { copy } from '../../../../shared/copy'
 

@@ -2,6 +2,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState } from "react-native";
 
 import { readDesktopSnapshot, type DesktopSnapshot } from "../api/desktopReads";
+import { askIntroduction, readDesktopPlaces } from "../api/sharedPlaces";
+import { readTailnetIdentity } from "../api/tailnetControlClient";
+import type { SharedPlaces } from "../../../packages/studio-protocol/src/public";
+import { createPlacesRunner } from "../features/settings/phonePlaces";
 import type { ApiResult, DesktopSessionStatus, MobileSession } from "../api/types";
 import type { FleetRowState } from "../features/fleet/fleetLogic";
 import { watchReturnFromBackground } from "../components/appForeground";
@@ -33,7 +37,10 @@ interface SessionDataValue {
 
   fleetRowStates: Record<string, FleetRowState>;
   isFleetRefreshing: boolean;
+  /** Read the fleet again, and the shared list of places with it. */
   refreshFleet: () => void;
+  /** The places that the paired desktops share, merged; null until a desktop has shared them. */
+  sharedPlaces: SharedPlaces | null;
 
   selectSession: (deviceId: string) => void;
   removeSession: (deviceId: string) => void;
@@ -67,6 +74,10 @@ export interface SessionDataProviderProps {
   onRemoveSession: (deviceId: string) => void | Promise<void>;
   onRenameSession: (deviceId: string, name: string) => void | Promise<void>;
   onSessionConnected: (session: MobileSession) => void | Promise<void>;
+  /** Keep a pairing that a desktop introduced this phone to, leaving the desktop in front as it was. */
+  onSessionIntroduced: (session: MobileSession) => void | Promise<void>;
+  /** Keep the environment id that a desktop paired by hand said in its answer. */
+  onSessionIdentified: (deviceId: string, environmentId: string) => void | Promise<void>;
   onSessionRevoked: (session: MobileSession) => void | Promise<void>;
   onDisconnect: () => void;
   children: ReactNode;
@@ -84,6 +95,8 @@ export function SessionDataProvider({
   onRemoveSession,
   onRenameSession,
   onSessionConnected,
+  onSessionIntroduced,
+  onSessionIdentified,
   onSessionRevoked,
   onDisconnect,
   children,
@@ -242,7 +255,40 @@ export function SessionDataProvider({
     return watchReturnFromBackground(AppState, () => reloadQuietly(effectiveSession));
   }, [effectiveSession, reloadQuietly, snapshotWanted]);
 
+  // The shared list of places, and the introductions in it (phonePlaces.ts):
+  // read when the app starts, when the pairings change, and on a refresh of
+  // the fleet. One pass runs at a time, and each is kept whole.
+  const [sharedPlaces, setSharedPlaces] = useState<SharedPlaces | null>(null);
+  const sessionsForPlaces = useRef(sessions);
+  sessionsForPlaces.current = sessions;
+  const keepFound = useRef({ onSessionIntroduced, onSessionIdentified });
+  keepFound.current = { onSessionIntroduced, onSessionIdentified };
+  const [placesRunner] = useState(() =>
+    createPlacesRunner({
+      sessions: () => sessionsForPlaces.current,
+      io: {
+        read: (candidate) => readDesktopPlaces(candidate),
+        introduce: (candidate, placeId) => askIntroduction(candidate, placeId),
+        answeredAs: async (candidate) => {
+          const identity = await readTailnetIdentity({ baseUrl: candidate.baseUrl, deviceToken: candidate.deviceToken });
+          return identity.ok && identity.data ? identity.data.environmentId : undefined;
+        },
+        now: () => new Date().toISOString(),
+      },
+      keep: async ({ shared, introduced, identified }) => {
+        setSharedPlaces(shared.lists.length > 0 ? shared : null);
+        for (const { deviceId, environmentId } of identified) await keepFound.current.onSessionIdentified(deviceId, environmentId);
+        for (const session of introduced) await keepFound.current.onSessionIntroduced(session);
+      },
+    }),
+  );
+  const refreshPlaces = useCallback(() => void placesRunner.run(), [placesRunner]);
+  // The pairings by id and grant: a change of status alone does not read again.
+  const pairingsKey = sessions.map((candidate) => `${candidate.deviceId}:${candidate.tailnetScopes.join(",")}`).join("|");
+  useEffect(() => refreshPlaces(), [pairingsKey, refreshPlaces]);
+
   const refreshFleet = useCallback(() => {
+    refreshPlaces();
     const online = sessions.filter((candidate) => (candidate.status ?? "online") === "online");
 
     if (online.length === 0) {
@@ -271,7 +317,7 @@ export function SessionDataProvider({
         }));
       }),
     ).then(() => setIsFleetRefreshing(false));
-  }, [sessions]);
+  }, [refreshPlaces, sessions]);
 
   const markCurrentDeviceRevoked = useCallback(() => {
     if (effectiveSession) {
@@ -325,6 +371,7 @@ export function SessionDataProvider({
       fleetRowStates,
       isFleetRefreshing,
       refreshFleet,
+      sharedPlaces,
       selectSession: (deviceId) => void onSelectSession(deviceId),
       removeSession: (deviceId) => void onRemoveSession(deviceId),
       renameSession: (deviceId, name) => void onRenameSession(deviceId, name),
@@ -350,6 +397,7 @@ export function SessionDataProvider({
     refreshFleet,
     refreshSnapshot,
     sessions,
+    sharedPlaces,
     snapshot,
     snapshotError,
     snapshotState,

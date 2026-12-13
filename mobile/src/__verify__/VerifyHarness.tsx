@@ -379,6 +379,7 @@ function VerifyShell() {
       },
       isFleetRefreshing: false,
       refreshFleet: noop,
+      sharedPlaces: null,
       selectSession: noop,
       removeSession: noop,
       renameSession: noop,
