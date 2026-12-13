@@ -23,7 +23,8 @@ import { canIntroduceThrough, type IntroductionMesh } from './introductions'
 // start, a wake, the five-minute check). Passes run one at a time. A place
 // that was asked about and refused is not asked about again until the list
 // changes. A place whose introducer was away is asked again when a machine is
-// next reached.
+// next reached. A machine that the person removed on this device
+// (removed-places.ts) is never asked about.
 
 export type IntroductionDriverMesh = IntroductionMesh & {
   adoptIntroduction(introduction: PlaceIntroduction): MeshConnection | null
@@ -46,6 +47,8 @@ export function createIntroductionDriver(options: {
   places: { list(): SharedPlaces; onChanged(listener: () => void): () => void }
   /** The paired machines; null where this BuildDog drives none. */
   mesh: () => IntroductionDriverMesh | null
+  /** The environment ids of the machines that the person removed on this device. */
+  removed?: () => Promise<ReadonlySet<string>>
   log?: (message: string) => void
 }): IntroductionDriver {
   // Each place that was asked about and not introduced: the list as it was
@@ -95,11 +98,12 @@ export function createIntroductionDriver(options: {
   async function pass(): Promise<void> {
     const mesh = options.mesh()
     if (!mesh) return
+    const removed = (await options.removed?.()) ?? new Set<string>()
     const shared = options.places.list()
     const fingerprint = JSON.stringify(shared)
     const self = options.environmentId()
     for (const place of sharedPlacesOf(shared)) {
-      if (place.kind !== 'tailnet' || place.id === self) continue
+      if (place.kind !== 'tailnet' || place.id === self || removed.has(place.id)) continue
       const connections = mesh.listConnections()
       if (
         connections.some((connection) => connection.environmentId === place.id || connection.endpoint === place.tailnet)

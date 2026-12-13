@@ -61,6 +61,7 @@ import { invokerOfGrant } from '../extensions/hooks/hook-invokers'
 import { createAgentSyncService } from '../agent-sync/agent-sync-service'
 import { createIntroductions } from '../places/introductions'
 import { createIntroductionDriver } from '../places/introduction-driver'
+import { createRemovedPlaces, type RemovedPlaces } from '../places/removed-places'
 import { createSharedPlacesService, type OwnSharedPlace } from '../places/shared-places-service'
 import { readStudioEnvironmentId } from '../environment/environment-id'
 import { isEnvironmentId, type EnvironmentId } from '../../../packages/studio-protocol/src/environment'
@@ -202,12 +203,21 @@ export function createStudioRpc(
             void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Shared places', message }),
         })
   // The background half: asks to be introduced to each machine on the tailnet
-  // that the list names and that this one has no pairing with.
+  // that the list names and that this one has no pairing with, except a
+  // machine that the person removed here.
+  const removedPlaces = placesKept
+    ? createRemovedPlaces({
+        dataDir: () => core.platform.paths.dataDir(),
+        log: (message) =>
+          void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Introductions', message }),
+      })
+    : undefined
   const introductionDriver = placesKept
     ? createIntroductionDriver({
         environmentId: () => readStudioEnvironmentId(core.platform.paths.dataDir()),
         places: placesKept,
         mesh: () => gateway.mesh(),
+        ...(removedPlaces ? { removed: () => removedPlaces.list() } : {}),
         log: (message) =>
           void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Introductions', message }),
       })
@@ -233,6 +243,15 @@ export function createStudioRpc(
     sharedPlaces.start()
     introductionDriver?.start()
   }
+  // A machine that this device is paired with again, by hand, is no longer a removed one.
+  if (removedPlaces)
+    gateway.onMeshChanged(() => {
+      const held = gateway
+        .mesh()
+        .listConnections()
+        .flatMap((connection) => connection.environmentId ?? [])
+      void removedPlaces.release(held)
+    })
   const service = createStudioRpcService({
     ...(agentSync ? { agentSync } : {}),
     ...(sharedPlaces ? { sharedPlaces } : {}),
@@ -291,15 +310,20 @@ export function createStudioRpc(
     // Who reaches this machine over the tailnet, and the machines it drives
     // (`tailnet`): the gateway's listener and mesh, the same service the
     // agents' local-socket `tailnet.*` tools call.
-    tailnet: createStudioTailnetDomain(gateway, shares, (deviceId) => {
-      // A revoke made here is written into the shared list by the tailnet node
-      // that the device is bound to, which every machine can match to its own
-      // pairing for the device, and told to every machine that is on.
-      const found = gateway.tailnetIntroductionOf(deviceId)
-      const node = found?.node?.stableNodeId
-      if (!node || !sharedPlaces) return
-      void sharedPlaces.record('revoke', node, { spread: true, name: found.device.name })
-    }),
+    tailnet: createStudioTailnetDomain(
+      gateway,
+      shares,
+      (deviceId) => {
+        // A revoke made here is written into the shared list by the tailnet node
+        // that the device is bound to, which every machine can match to its own
+        // pairing for the device, and told to every machine that is on.
+        const found = gateway.tailnetIntroductionOf(deviceId)
+        const node = found?.node?.stableNodeId
+        if (!node || !sharedPlaces) return
+        void sharedPlaces.record('revoke', node, { spread: true, name: found.device.name })
+      },
+      removedPlaces,
+    ),
     backend: () =>
       createStudioConversationBackend({
         // Listed as `conversation-lifecycle` promises, which this socket
@@ -493,7 +517,25 @@ export function createStudioTailnetDomain(
   shares: TailnetShareService,
   /** Told before a device is revoked here, while it is still listed. */
   beforeRevoke?: (deviceId: string) => void,
+  /** Where a machine that the person removes here is remembered, so that no introduction brings it back. */
+  removedPlaces?: Pick<RemovedPlaces, 'remember'>,
 ): StudioTailnetDomain {
+  // The person removes a machine here (these two methods are theirs alone, and
+  // the driver and a forget record call the mesh directly). Its id is read
+  // before the connection goes and remembered after, so a change that the
+  // forget announces does not release it at once.
+  const removing = <R>(connectionId: unknown, forget: () => R): R => {
+    const environmentId =
+      typeof connectionId === 'string'
+        ? gateway
+            .mesh()
+            .listConnections()
+            .find((connection) => connection.id === connectionId)?.environmentId
+        : undefined
+    const result = forget()
+    if (environmentId) void removedPlaces?.remember(environmentId)
+    return result
+  }
   return {
     status: () => gateway.getTailnetStatus(),
     liveState: () => gateway.getTailnetLiveState(),
@@ -513,7 +555,7 @@ export function createStudioTailnetDomain(
     // Forgetting a machine revokes the device that it holds here, as Revoke does.
     forgetMachine: (input) => {
       if (typeof input.deviceId === 'string') beforeRevoke?.(input.deviceId)
-      return gateway.forgetTailnetMachine(input)
+      return removing(input.connectionId, () => gateway.forgetTailnetMachine(input))
     },
     resetMcpRegistrations: () => gateway.resetTailnetMcpRegistrations(),
     peers: () => gateway.listTailnetPeers(),
@@ -527,7 +569,7 @@ export function createStudioTailnetDomain(
       pair: (pairingUrl) => gateway.mesh().pair({ pairingUrl }),
       requestPairing: (input) => gateway.mesh().requestPairing(input),
       cancelPairing: (requestId) => gateway.mesh().cancelPairing(requestId),
-      forget: (connectionId) => gateway.mesh().forget(connectionId),
+      forget: (connectionId) => removing(connectionId, () => gateway.mesh().forget(connectionId)),
       onChanged: (listener) => gateway.onMeshChanged(listener),
     },
   }

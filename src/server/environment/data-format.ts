@@ -397,6 +397,8 @@ const DESKTOP_STUDIO_ENTRIES = new Set([
   'settled-chats.json',
   // The places that the owner's machines share, as this machine last heard them.
   'shared-places.json',
+  // The machines that the person removed on this device, which no introduction brings back (removed-places.ts).
+  'removed-places.json',
   'skill-sources-legacy-adoption.json',
   'skill-sources.json',
   'sources-feed-cache.json',
