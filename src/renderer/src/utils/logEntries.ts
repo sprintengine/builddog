@@ -99,7 +99,7 @@ export function failureToastFor(
   entry: AppNotification | DiagnosticLogEntry,
   context: {
     onScreenWorkspaceId: string | null
-    /** Open Settings ▸ Log at this entry. */
+    /** Open the log in Settings ▸ Advanced at this entry. */
     openLog: (entryId: string) => void
     dismiss: (toastId: string) => void
   },
@@ -142,9 +142,22 @@ export function failureToastId(
 let requestedLogEntryId: string | null = null
 const logEntryListeners = new Set<() => void>()
 
+// Whether the Settings page should leave the scrolling to the requested row:
+// the row brings itself into view, and a scroll to the top of the Log part
+// after it would move it off screen again. Taken once, by the page.
+let logEntryRevealPending = false
+
 export function requestLogEntry(entryId: string): void {
   requestedLogEntryId = entryId
+  logEntryRevealPending = true
   for (const listener of logEntryListeners) listener()
+}
+
+/** True once after a request for a row, which then scrolls itself into view. */
+export function takeLogEntryReveal(): boolean {
+  const pending = logEntryRevealPending
+  logEntryRevealPending = false
+  return pending
 }
 
 export function takeRequestedLogEntry(): string | null {

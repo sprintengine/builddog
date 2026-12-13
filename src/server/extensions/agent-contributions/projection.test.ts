@@ -410,7 +410,7 @@ test('a launch or a chat leaves out a local server whose folder no longer holds 
   }
 })
 
-test('a development folder in a git checkout hands its local server out once approved, checked as a working copy', async () => {
+test('a development folder in a git checkout hands its local server out at once, checked as a working copy', async () => {
   const { dataDir, start } = setup()
   const lifecycle = start()
   // A development folder is a working copy: its .git and node_modules are
@@ -431,9 +431,7 @@ test('a development folder in a git checkout hands its local server out once app
     },
   })
   const loaded = await lifecycle.devLoad(folder)
-  if (!loaded.ok || loaded.approval.state !== 'pending') throw new Error('expected a pending approval')
-  expect(launchExtensionContributions(dataDir).servers, 'nothing runs before the approval').toEqual([])
-  expect(await lifecycle.approve(loaded.moduleId, loaded.approval.fingerprint)).toEqual({ ok: true })
+  if (!loaded.ok || loaded.approval.state !== 'approved') throw new Error('expected it approved as it is')
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
   try {
     expect(projectedExtensions(dataDir)[0]?.runsFrom).toMatchObject({ moduleRoot: folder, development: true })

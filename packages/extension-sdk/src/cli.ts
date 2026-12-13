@@ -118,14 +118,13 @@ repository when it is not the root. Uncommitted changes are not in it.
 dev and shot drive the BuildDog running on this machine (found in
 its data folder; --data-dir names another). dev load registers the folder as
 a development folder: BuildDog loads it from where it is, with no build, and
-again on every save. Nothing in it runs until the person approves it in
-BuildDog's window, which asks them as soon as it is registered (also Settings >
-Extensions); nothing on the command line approves, so an agent can register a
-folder but never approve one. One whose key an installed extension has
-replaces it only once approved; the installed one runs until then. dev load
-exits 3 (approval_required) while it waits. dev watch loads it, prints
-"waiting for approval in BuildDog" and waits, then prints what happens:
-reloaded, log lines (errors at file:line:col), status, approval, and with
+again on every save. It needs no approval: it loads at once, and so does
+every save, even one that asks for more. One whose key an installed extension
+has replaces it while it is registered. (An older BuildDog asks the person to
+approve a development folder: there dev load exits 3, approval_required, while
+it waits, and dev watch prints "waiting for approval in BuildDog" and waits.)
+dev watch loads it, then prints what happens:
+reloaded, log lines (errors at file:line:col), status, and with
 --check a check (the folder offline, and how BuildDog runs it now), with --shot
 a fresh PNG, after each save. Ctrl-C removes the folder again if the watch
 added it. dev reload reads one development folder, or every one, again now.

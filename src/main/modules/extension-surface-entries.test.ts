@@ -15,7 +15,6 @@ import {
 import { capabilityManifestOf, EXTENSION_SURFACE_POINTS } from '../../shared/modules/third-party-manifest'
 import type { ExtensionStandingContext } from './module-signature'
 import { approvedContext } from './extension-approvals.test-helper'
-import { extensionAccess } from './extension-approvals'
 import {
   collectExtensionContributions,
   readSurfaceModules,
@@ -345,22 +344,7 @@ test('a development folder’s surface imports only files it holds: never throug
       },
     })
     symlinkSync(outside, join(folder, 'linked'))
-    const pending = (await discoverUserModules(root, { approvals: new Map(), devFolders: [folder] })).modules[0]!
-    const approval = pending.standing.approval
-    assert.equal(approval.state, 'pending')
-    const ctx: ExtensionStandingContext = {
-      approvals: new Map([
-        [
-          'local.notes',
-          {
-            fingerprint: approval.state === 'pending' ? approval.fingerprint : '',
-            access: extensionAccess(pending.extension, {}),
-            devFolder: folder,
-          },
-        ],
-      ]),
-      devFolders: [folder],
-    }
+    const ctx: ExtensionStandingContext = { approvals: new Map(), devFolders: [folder] }
     const module = (await discoverUserModules(root, ctx)).modules.find((candidate) => candidate.development)!
     assert.equal(module.standing.approval.state, 'approved')
     const read = await readSurfaceModules(module, 'panels', 'p')

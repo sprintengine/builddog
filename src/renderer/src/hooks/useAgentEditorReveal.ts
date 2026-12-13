@@ -54,7 +54,11 @@ export function revealShownFor(input: { windowVisible: boolean; ownerTyping: boo
 export async function openRevealedFile(
   workspaceId: string,
   file: EditorRevealFileTarget,
-  options: { background: boolean },
+  options: {
+    background: boolean
+    /** Where the file is read from, for one that is not this window's to read by path (a chat server's). */
+    read?: (path: string) => Promise<string>
+  },
 ): Promise<void> {
   const isOpen = (): boolean => {
     const view = chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)
@@ -68,9 +72,10 @@ export async function openRevealedFile(
   // outside the workspace folder has to be seeded — the editor restores only
   // files under it on its own.
   let content: string | undefined
-  if (!isOpen() && !store.openFilesInExternalWindow) {
+  const inPane = options.read !== undefined
+  if (!isOpen() && (inPane || !store.openFilesInExternalWindow)) {
     try {
-      content = await filesApi.readfile(file.path)
+      content = await (options.read ?? filesApi.readfile)(file.path)
     } catch {
       content = undefined
     }
@@ -91,6 +96,7 @@ export async function openRevealedFile(
     ...(file.range ? { range: file.range } : {}),
     takeFocus: false,
     background: options.background,
+    ...(inPane ? { inPane: true } : {}),
   })
   if (options.background && previousActive && previousActive !== file.path) {
     useWorkspaceStore.getState().setActiveFile(workspaceId, previousActive)

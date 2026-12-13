@@ -141,3 +141,10 @@ test('only a desktop this one is paired with can be renamed', () => {
   expect(host.querySelector('[data-machine-name-field]')).toBeNull()
   expect(host.textContent).toContain('android-phone')
 })
+
+test('a device that another machine introduced says which machine did', () => {
+  draw(machine({ inbound: { deviceId: 'd1', scopes: ['machine:operate'], introducedBy: 'desk' } }))
+  expect(host.textContent).toContain('Introduced by desk')
+  draw(machine({ inbound: { deviceId: 'd1', scopes: ['machine:operate'] } }))
+  expect(host.textContent).not.toContain('Introduced by')
+})

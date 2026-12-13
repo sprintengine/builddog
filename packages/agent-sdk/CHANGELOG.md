@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Changed (a call that a dropped connection cuts off)
+
+- A call that is running when the connection drops is answered at once, and
+  BuildDog does not send it again after the reconnect. `call.redelivered` is
+  true only for a call from an older BuildDog. `client.tools.focus()` is still
+  answered, and BuildDog no longer reads it.
+
 ### Changed (the package's name)
 
 - The package is published as `@builddog/agent-sdk`. Before BuildDog it was

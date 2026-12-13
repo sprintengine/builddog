@@ -216,9 +216,8 @@ export type ModuleLifecycle = {
   /** The development folders registered here, in their order, each with the extension it holds or why none. */
   devFolders(): Promise<StudioExtensionDevFolder[]>
   /**
-   * Register a development folder (or read one already registered again).
-   * Nothing here approves it: the person does, in Studio's window
-   * (`approve`), and an agent may register one.
+   * Register a development folder (or read one already registered again). It
+   * is approved as it is, with no question (owner ruling 2026-12-13).
    */
   devLoad(path: string): Promise<DevLoadAnswer>
   /** Take a development folder out, by its path or its extension's key: only takes access away. */
@@ -383,12 +382,9 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
   void oneAtATime(() => project())
   // Studio's own folders, which no development folder may be inside.
   const refusedRoots = () => [deps.moduleRoot(), deps.dataDir]
-  // Every development folder discovered now: those running, and those waiting
-  // to stand in for an installed extension with their key.
-  const developmentModules = (result: { modules: InstalledModule[]; waiting?: InstalledModule[] }) => [
-    ...result.modules.filter((module) => module.development),
-    ...(result.waiting ?? []),
-  ]
+  // Every development folder discovered now.
+  const developmentModules = (result: { modules: InstalledModule[] }) =>
+    result.modules.filter((module) => module.development)
 
   // Install the extension in a folder: a folder the person picked (`local`),
   // or one the catalogue checked out (its publisher, the repository's owner).
@@ -469,9 +465,9 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
     ...(deps.warn ? { warn: deps.warn } : {}),
     installChecked: (dir, options) => oneAtATime(() => installFolder(dir, options)),
     installed: async () => {
-      const { modules, waiting = [] } = discovered()
+      const { modules } = discovered()
       const overrides = readModuleOverridesSync(deps.dataDir)
-      return [...modules, ...waiting].map((module) => ({
+      return modules.map((module) => ({
         key: module.key,
         manifest: module.extension,
         approval: module.standing.approval.state,
@@ -485,8 +481,8 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
     killListChanged: async () => {
       await oneAtATime(async () => {
         if (deps.removing) {
-          const { modules, waiting = [] } = await discoverUserModules(deps.moduleRoot(), standingContext())
-          for (const module of [...modules, ...waiting]) if (module.standing.killed) deps.removing(module.key, 'killed')
+          const { modules } = await discoverUserModules(deps.moduleRoot(), standingContext())
+          for (const module of modules) if (module.standing.killed) deps.removing(module.key, 'killed')
         }
         await project()
       })
@@ -512,15 +508,13 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
     },
 
     async installed() {
-      const { modules, rejected, waiting = [] } = discovered()
+      const { modules, rejected } = discovered()
       const run = deps.run()
       const overrides = readModuleOverridesSync(deps.dataDir)
       return {
         machine: deps.machine?.() ?? '',
-        // A folder waiting to stand in for an installed one is listed beside
-        // it, for the person to review; the installed one is what runs.
         modules: catalogue
-          .annotate([...modules, ...waiting].map((module) => toThirdPartyModuleView(module, run, overrides)))
+          .annotate(modules.map((module) => toThirdPartyModuleView(module, run, overrides)))
           .map((view) =>
             view.approval.state === 'pending' && reviewAsked.has(view.manifest.id)
               ? { ...view, reviewAsked: true as const }
@@ -637,7 +631,6 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
             name: module.extension.name,
             approval: approvalView(module.standing.approval),
             overrides: module.development?.overrides === true,
-            ...(module.development?.waiting ? { waiting: true } : {}),
           }
         const rejection = rejected.find(
           (entry) => entry.path === path || entry.path.startsWith(`${path}/`) || entry.path.startsWith(`${path}\\`),
@@ -658,7 +651,7 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
           if (!resolved.ok) return { ok: false, code: resolved.code, message: resolved.message }
           const folder = resolved.path
           // A registration under the name given that now leads elsewhere is
-          // replaced by where it leads, which asks for approval again.
+          // replaced by where it leads.
           const registered = readDevFoldersSync(deps.dataDir)
           const folders = registered.filter((entry) => entry === folder || entry !== path)
           const added = !folders.includes(folder)
@@ -842,18 +835,9 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
           if (!isModuleIdSegment(moduleId))
             return { ok: false, message: copy.main.modules.moduleLifecycle.thatIsNotAModule }
           // The approval binds to what is on disk now, and only when that is
-          // what the person was shown: the fingerprint they approved. A
-          // development folder waiting to stand in for the installed one
-          // under this key is told apart by its fingerprint.
+          // what the person was shown: the fingerprint they approved.
           const discovered = await discoverUserModules(deps.moduleRoot(), standingContext())
-          const candidates = [...discovered.modules, ...(discovered.waiting ?? [])].filter(
-            (module) => module.key === moduleId,
-          )
-          const target =
-            candidates.find(
-              (module) =>
-                module.standing.approval.state === 'pending' && module.standing.approval.fingerprint === fingerprint,
-            ) ?? candidates[0]
+          const target = discovered.modules.find((module) => module.key === moduleId)
           if (!target)
             return { ok: false, message: copy.main.modules.moduleLifecycle.extensionIsNotInstalled(moduleId) }
           const { standing } = target
@@ -880,7 +864,10 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
               ok: false,
               message: copy.main.modules.moduleLifecycle.extensionChangedSinceYouReviewed(moduleId),
             }
-          const written = await writeExtensionApproval(deps.dataDir, moduleId, approvalRecordFor(target, fingerprint))
+          const written = await writeExtensionApproval(deps.dataDir, moduleId, {
+            fingerprint,
+            access: extensionAccess(target.extension, standing.verifiedFiles),
+          })
           if (!written.ok) return { ok: false, message: written.message }
           await project()
           changed()
@@ -963,19 +950,4 @@ async function containedModuleFolder(
   } catch {
     return refused
   }
-}
-
-/** What approving an extension as it is now records: for a development folder, bound to that folder. */
-function approvalRecordFor(
-  target: {
-    extension: Parameters<typeof extensionAccess>[0]
-    standing: { verifiedFiles?: Parameters<typeof extensionAccess>[1] }
-    moduleRoot: string
-    development?: object
-  },
-  fingerprint: string,
-) {
-  if (target.development)
-    return { fingerprint, access: extensionAccess(target.extension, {}), devFolder: target.moduleRoot }
-  return { fingerprint, access: extensionAccess(target.extension, target.standing.verifiedFiles) }
 }

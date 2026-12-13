@@ -26,7 +26,9 @@ import { copy } from '../../shared/copy'
 // ledger holds. That is what lets a view open a file outside every folder
 // Studio knows (a `CLAUDE.md` in the person's home): the agent chose to show
 // it, and the person chose to change it. A path no view of the chat showed is
-// answered as not there, whatever the client may otherwise name.
+// answered as not there, whatever the client may otherwise name. A file
+// that the chat's editor shows (`editor.open`, server/editor-state) is read
+// and saved the same way, by the same code.
 //
 // The ledger is kept in the data folder's database (`file_views`, a row per
 // chat), so a view in yesterday's chat still saves after a restart. It is bounded: a
@@ -76,6 +78,8 @@ export type FileViewsDeps = {
   database: StudioDatabase
   /** The folder a chat works in, for a path its agent gave relative to it; null when it has none. */
   folderOf(chat: FileViewChat): string | null
+  /** Whether the chat's editor shows this real path (`editor.open`), which a client reads and saves as a view's. */
+  editorShows?(chat: FileViewChat, path: string): boolean
   home?: string
   now?: () => number
 }
@@ -265,7 +269,7 @@ export function createFileViews(deps: FileViewsDeps) {
       code: 'not_found',
       message: copy.server.fileViews.fileViews.thisChatDidNotShow,
     }
-    if (!(await shown(chat, path))) return refused
+    if (!(await shown(chat, path)) && !deps.editorShows?.(chat, path)) return refused
     // Followed again: a link put at the path since is not the file that was shown.
     const real = await realpath(path).catch(() => null)
     if (real !== null && real !== path) return refused

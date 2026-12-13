@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { test } from 'vitest'
 
+import { isSharedSshDestination } from '../../../../packages/studio-protocol/src/places'
+
 import {
   buildResolveArgs,
   buildSshArgs,
@@ -231,4 +233,27 @@ test("a remote's banner cannot put a command into the ssh-keygen line a person c
   assert.doesNotMatch(failure.message, /curl|;id/u)
   assert.match(failure.message, /ssh-keygen -R <its host name>/u)
   assert.match(failure.message, /your known_hosts file/u)
+})
+
+test('a destination learned from another machine is held to the same rule as one a person types', () => {
+  for (const input of [
+    'build-box',
+    'dev@build-box',
+    'build-box:2222',
+    'dev@build-box:2222',
+    '[fe80::1%en0]:22',
+    'fe80::1',
+    'x;id',
+    '$(id)',
+    'build-box`id`',
+    'a|b',
+    'dev@host&x',
+    '-oProxyCommand=id',
+    'host%h',
+    'build box',
+    'bad user@build-box',
+    '.hidden',
+    'build-box:99999',
+  ])
+    assert.equal(isSharedSshDestination(input), parseDestination(input).ok, input)
 })

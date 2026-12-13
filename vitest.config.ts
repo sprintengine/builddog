@@ -9,6 +9,8 @@ const SERIAL = [
   'src/main/automation/tailnet-mesh.test.ts',
   'src/main/automation/tailnet-live-events.test.ts',
   'src/main/automation/tailnet.test.ts',
+  // Three whole servers paired over their tailnet listeners, which wait on each other's answers.
+  'src/server/places/machine-hub-e2e.test.ts',
   'src/main/capability-watcher.test.ts',
   'src/main/companion-agent-service.test.ts',
   'src/main/hosted-feed/card-feed-client.test.ts',

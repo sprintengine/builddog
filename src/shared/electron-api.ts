@@ -552,6 +552,16 @@ export type ElectronApi = {
       recordOnly?: boolean
     },
   ) => Promise<SshEnvironmentResult & { containers?: string[] }>
+  /**
+   * Open an SSH machine that the shared list of places names, with this
+   * computer's own SSH, as the person asked. The reason is in words for the
+   * set-up screen. Nothing else is tried.
+   */
+  sshEnvironmentOpenLearned: (place: {
+    id: string
+    name: string
+    ssh: string
+  }) => Promise<{ ok: true } | { ok: false; reason: string }>
   sshEnvironmentDiagnostics: (id: string) => Promise<{ ok: true; text: string } | { ok: false; message: string }>
   /** Sign a chat's CLI in on an SSH machine, with no terminal (decision R34). */
   sshSignIn: (id: string, providerId: string) => Promise<SshEnvironmentResult>
@@ -653,10 +663,10 @@ export type ElectronApi = {
   // its own to ask about (a browser tab).
   getQuitConfirmation: () => Promise<boolean | null>
   setQuitConfirmation: (enabled: boolean) => Promise<boolean | null>
-  /** Whether agents are given the built-in browser's tools (Settings → Agents); null where main has none. */
+  /** Whether agents are given the built-in browser's tools (Settings → Browser); null where main has none. */
   getAgentBrowserTools: () => Promise<boolean | null>
   setAgentBrowserTools: (enabled: boolean) => Promise<boolean | null>
-  /** Hours a built-in browser tab may go unused before it is closed, null for never (Settings → Agents); absent where main has none. */
+  /** Hours a built-in browser tab may go unused before it is closed, null for never (Settings → Browser); absent where main has none. */
   getBrowserTabAutoClose?: () => Promise<number | null>
   setBrowserTabAutoClose?: (hours: number | null) => Promise<number | null>
   /** Banners for a chat that finished or waits on the person (Settings → General); null where main has none. */

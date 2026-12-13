@@ -115,11 +115,9 @@ may do (the `permissions` reference).
   on the new code and its surfaces redraw on every client. `node_modules`,
   `.git`, dotted files and folders and symbolic links in it are left out; it
   holds at most 2000 files and 50 MiB. Anyone on this machine, an agent
-  included, may register one, but nothing runs from it until the person
-  approves it in BuildDog's window, which asks them at once (or Settings →
-  Extensions); every folder asks once. One whose key an installed extension
-  has stands in for it only once the person approves that, and the installed
-  one runs until then. The CLI's `dev watch` prints
+  included, may register one, and it loads at once, with nobody asked. One
+  whose key an installed extension has stands in for it while it is
+  registered. The CLI's `dev watch` prints
   each reload, a check, a PNG of a surface (`shot`) and the worker's and
   frames' log lines at their file and line; the SDK guide's `dev-loop` topic
   is the reference.
@@ -127,11 +125,12 @@ may do (the `permissions` reference).
   for the person to approve it, and an installed extension's approval binds to
   a fingerprint over its permissions, tier, worker and background and the
   digests of every file, so different bytes under the same install key never
-  inherit it. A development folder's binds to its real path and its access,
-  not its files: saves keep it, a save that asks for more asks again, and
-  removing the folder forgets it. Settings marks it "Development folder", and
-  its approval never covers the installed extension with its key, nor the
-  other way round. An agent BuildDog launched cannot approve either. A new
+  inherit it. A development folder needs no approval: BuildDog approves it
+  as it is, bound to its real path and what it asks for, approves every save
+  the same way, and forgets that approval when the folder is removed.
+  Settings marks it "Development folder", and its approval never covers the
+  installed extension with its key, nor the other way round. An agent
+  BuildDog launched cannot approve an installed extension. A new
   version installed through BuildDog keeps the approval when it asks for no
   more. An `extension.sig` is a badge (verified, by a publisher key BuildDog
   trusts) and approves nothing; a changed, missing or extra file after signing

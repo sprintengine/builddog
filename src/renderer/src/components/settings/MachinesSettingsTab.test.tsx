@@ -19,13 +19,17 @@ const fixtures = vi.hoisted(() => ({
     setHostSettings: (() => {}) as (id: string, settings: unknown) => void,
     setMachineMark: (() => {}) as (id: string, mark: unknown) => void,
   },
+  // The shared list of places on the window's server, as `useSharedPlaces` reads it.
+  shared: null as unknown,
 }))
+vi.mock('../../hooks/useSharedPlaces', () => ({ useSharedPlaces: () => fixtures.shared }))
 vi.mock('../../store/workspaceStore', () => ({
   useWorkspaceStore: (select: (state: typeof fixtures.state) => unknown) => select(fixtures.state),
 }))
 
 const { ConfirmDialogProvider } = await import('../ui')
-const { MachinesSettingsTab, serverWords, formatEnvLines, parseEnvLines } = await import('./MachinesSettingsTab')
+const { MachinesSettingsTab, WslServerConnectionRows, serverWords, formatEnvLines, parseEnvLines } =
+  await import('./MachinesSettingsTab')
 const { resetEnvironmentsForTests } = await import('../../hooks/useEnvironments')
 
 let root: Root
@@ -70,6 +74,7 @@ beforeEach(() => {
   listCalls.length = 0
   retries.length = 0
   others = []
+  fixtures.shared = null
   resetEnvironmentsForTests()
   fixtures.state.appSettings.hosts = {}
   fixtures.state.setHostSettings = (id, settings) => {
@@ -261,7 +266,7 @@ test('a machine state reads in words', () => {
   ).toBe('This distribution is not installed.')
 })
 
-test('a distribution says how its Studio server stands, with no switch for where its chats run', async () => {
+test('a distribution’s server connection is on Advanced, not in its detail on Machines', async () => {
   listing.hosts[1] = {
     ...listing.hosts[1],
     server: { state: 'ready', transport: 'stdio', reason: 'loopback did not work' },
@@ -271,8 +276,18 @@ test('a distribution says how its Studio server stands, with no switch for where
   const disclosure = host.querySelector<HTMLElement>('[aria-label="WSL: Ubuntu details"]')
   await act(async () => disclosure!.click())
   expect(host.querySelector('[aria-label="Where chats in WSL: Ubuntu run"]')).toBeNull()
+  expect(host.querySelector('[aria-label="Server connection, WSL: Ubuntu"]')).toBeNull()
+
+  await act(async () => root.render(<WslServerConnectionRows />))
   expect(host.querySelector('[aria-label="Server connection, WSL: Ubuntu"]')).toBeTruthy()
   expect(host.textContent).toContain('Running, reached through the stdio bridge. (loopback did not work)')
+})
+
+test('a distribution that is turned off has no server connection row', async () => {
+  listing.hosts[1] = { ...listing.hosts[1], server: { state: 'ready', transport: 'loopback' } }
+  fixtures.state.appSettings.hosts = { 'wsl:Ubuntu': { enabled: false, cliCommands: {}, env: {} } }
+  await act(async () => root.render(<WslServerConnectionRows />))
+  expect(host.querySelector('[aria-label="Server connection, WSL: Ubuntu"]')).toBeNull()
 })
 
 test('the server state is said in words, whatever it is', () => {
@@ -434,4 +449,64 @@ test('Sign in on an SSH machine whose host key is not known yet connects it, so 
   // The person's click is the interactive connect: ssh asks about the key through Studio's dialog.
   await act(async () => signIn!.click())
   expect(retries).toEqual(['ssh:m_box'])
+})
+
+test("the places that another machine shares follow this device's machines, and an SSH machine that does not open shows what to set up", async () => {
+  const api = (window as unknown as { api: Record<string, unknown> }).api
+  const opened: unknown[] = []
+  // The desktop app, where SSH machines and containers are main's.
+  api.containersEnabled = true
+  api.sshEnvironmentsList = async () => []
+  api.sshEnvironmentSuggestions = async () => []
+  api.onSshEnvironmentsChanged = () => () => {}
+  api.containerDockerStatus = async () => ({ state: 'missing', words: '', imageReady: false, canStart: null })
+  api.sshEnvironmentOpenLearned = async (place: unknown) => {
+    opened.push(place)
+    return { ok: false, reason: 'build-box did not open with this computer’s SSH: Permission denied.' }
+  }
+  others = [
+    {
+      environmentId: 'env-mini',
+      displayName: 'mac-mini',
+      routes: [{ kind: 'tailnet', connection: 'tnc_1' }],
+      machine: { kind: 'paired', name: 'mac-mini' },
+      descriptor: null,
+      connection: { state: 'up', detail: 'Connected', lastReachedAt: null },
+      compatibility: 'unknown',
+    },
+  ]
+  fixtures.shared = {
+    self: 'env-local',
+    shared: {
+      lists: [
+        {
+          addedBy: 'env-mini',
+          at: 1,
+          places: [
+            { id: 'env-box', kind: 'ssh', name: 'build-box', addedAt: 1, ssh: 'build-box' },
+            { id: 'env-linux', kind: 'tailnet', name: 'linux-server', addedAt: 1, tailnet: '192.0.2.3:7373' },
+          ],
+        },
+      ],
+      records: [],
+    },
+  }
+  await render()
+  const rows = [...(host.querySelector('[aria-label="Machines"]')?.querySelectorAll('li') ?? [])].map(
+    (row) => row.textContent ?? '',
+  )
+  expect(rows.find((text) => text.includes('build-box'))).toContain(
+    'mac-mini added it. It opens with this computer’s own SSH.',
+  )
+  // No machine here may introduce it, so the person is told to pair.
+  expect(rows.find((text) => text.includes('linux-server'))).toContain('To open it, pair this device with it')
+  const box = [...host.querySelectorAll<HTMLElement>('li button')].find((button) =>
+    button.textContent?.includes('build-box'),
+  )
+  await act(async () => box!.click())
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
+  expect(opened).toEqual([{ id: 'env-box', name: 'build-box', ssh: 'build-box' }])
+  const screen = document.body.querySelector('[role="dialog"]')
+  expect(screen?.textContent).toContain('Permission denied.')
+  expect(screen?.textContent).toContain('ssh build-box')
 })

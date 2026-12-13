@@ -335,6 +335,27 @@ test('tailnet-machines', async () => {
     })
   })
 
+  check('an introduced device is not filed under the machine that introduced it, and says who did', () => {
+    const rows = mergeMachines({
+      peers: [peer({ id: 'n-desk', hostName: 'desk' })],
+      devices: [
+        device({
+          id: 'tnd_laptop',
+          name: 'laptop',
+          origin: { kind: 'introduced', by: 'desk.tail1234.ts.net', introducer: 'tnd_desk' },
+        }),
+      ],
+      connections: [],
+      now: NOW,
+    })
+    assert.equal(byKey(rows, 'desk.tail1234.ts.net').inbound, null)
+    assert.deepEqual(byKey(rows, 'device:tnd_laptop').inbound, {
+      deviceId: 'tnd_laptop',
+      scopes: [...STRUCTURED],
+      introducedBy: 'desk.tail1234.ts.net',
+    })
+  })
+
   check('nothing to say produces nothing, not invented copy', () => {
     assert.deepEqual(relativeSeen(null, NOW), { short: '', long: '' })
     assert.deepEqual(relativeSeen(undefined, NOW), { short: '', long: '' })

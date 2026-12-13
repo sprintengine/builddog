@@ -313,3 +313,49 @@ test("a paired desktop's chat containers are listed through it, as chat containe
   assert.deepEqual(environments.get(BOX)?.routes.map(formatEnvironmentRoute), ['ssh:m_box'])
   assert.equal(environments.list().length, 4)
 })
+
+test('a container made by hand on a paired desktop is reached through that desktop, under its own name, once the list names it', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'desktop-environments-'))
+  directories.push(dir)
+  const SANDBOX = '1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e'
+  const ELSEWHERE = '2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f'
+  const mesh = owned<{ id: string; machineName: string; environmentId?: string }>([
+    { id: 'tnc_1', machineName: 'mac-mini', environmentId: MINI },
+  ])
+  const reach = owned<MeshMachineReachability>([
+    {
+      connectionId: 'tnc_1',
+      machineName: 'mac-mini',
+      checking: false,
+      reachable: true,
+      unauthorized: false,
+      checkedAt: 20,
+      lastReachedAt: 20,
+      detail: null,
+    },
+  ])
+  const learned = owned<{ id: string; name: string; through: string }>([])
+  const environments = createDesktopEnvironments({
+    userDataDir: dir,
+    platform: 'darwin',
+    hosts: { get: () => ({}), onChanged: () => () => undefined },
+    ssh: null,
+    mesh,
+    meshReachability: { ...reach, check: async () => undefined },
+    learnedContainers: learned,
+  })
+  await settle()
+  assert.equal(environments.get(SANDBOX), null)
+  learned.set([
+    { id: SANDBOX, name: 'Sandbox', through: MINI },
+    // Made by a desktop that this one is not paired with: nothing reaches it.
+    { id: ELSEWHERE, name: 'Other', through: '3d4e5f6a-7b8c-4d9e-0f1a-2b3c4d5e6f7a' },
+  ])
+  await settle()
+  const sandbox = environments.get(SANDBOX)
+  assert.deepEqual(sandbox?.routes.map(formatEnvironmentRoute), [`relay:tnc_1.${SANDBOX}`])
+  assert.equal(sandbox?.displayName, 'Sandbox')
+  assert.equal(sandbox?.chatContainer, undefined)
+  assert.equal(sandbox?.connection.state, 'up')
+  assert.equal(environments.get(ELSEWHERE), null)
+})

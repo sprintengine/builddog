@@ -386,15 +386,15 @@ test('windowNavigationHistory: Settings opens at a section, and Back walks its s
     // The arrow keys walk the sections with the selection following focus.
     // That moves the Settings entry rather than adding a stop for each
     // section passed (integration review F5).
-    for (const section of ['keybindings', 'terminal', 'log']) {
+    for (const section of ['shortcuts', 'browser', 'advanced']) {
       act(() => store().setSettingsSection(section, { inPlace: true }))
       await settle()
     }
-    assert.deepEqual(where(), settings('log'))
+    assert.deepEqual(where(), settings('advanced'))
     await press(-1)
     assert.deepEqual(where(), settings('agents'), 'Back skips the sections that the arrows passed')
     await press(1)
-    assert.deepEqual(where(), settings('log'), 'and Forward returns to where the arrows stopped')
+    assert.deepEqual(where(), settings('advanced'), 'and Forward returns to where the arrows stopped')
 
     // Opened from the Extensions page.
     act(() => store().openGlobalSurface(EXTENSIONS_PAGE_SURFACE_ID))

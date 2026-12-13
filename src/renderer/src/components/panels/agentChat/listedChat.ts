@@ -41,6 +41,7 @@ import {
 } from '../../../studio/environmentChats'
 import { pairedConnectionOf, type EnvironmentRefusal } from '../../../studio/environmentStudio'
 import { listEnvironmentChats } from '../../../studio/environmentChatRecords'
+import { recordChatUserMessage } from '../../../studio/pendingChatChanges'
 import { useStudioChatHeld } from './chatServerHeld'
 import { publishRemoteChat } from './remoteChatRegistry'
 import type { ChatBinding, ChatAgentFields } from './chatBinding'
@@ -595,6 +596,13 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
     [liveSession, thread, key, features, modelSwitch],
   )
   const engine = useMemo(() => remoteConversationEngine(thread, modelSwitch), [thread, modelSwitch])
+  // A message sent from here moves the chat's row at once, as one sent to a
+  // chat this window keeps a record of moves that record: its machine stamps
+  // the chat's clock only once its agent has the message.
+  const recordUserMessage = useCallback(
+    (at: number) => recordChatUserMessage(route, remoteWorkspaceId, at),
+    [route, remoteWorkspaceId],
+  )
   const environments = useEnvironments()
   const resting = chatContainerOfRoute(route, environments)?.stopped === true
   const readiness = useMemo(
@@ -618,6 +626,7 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
       sessionRoot: pairedCommandsKey(route, key),
       readiness,
       session,
+      recordUserMessage,
       // No header of its own (owner, 2026-10-08): the tab names the agent and
       // wears the machine's mark, and the strip under the composer marks the
       // machine again; a third line saying both was the same fact once more.
@@ -659,6 +668,7 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
       capabilities.hostUsageLimits,
       listed,
       dog,
+      recordUserMessage,
     ],
   )
 

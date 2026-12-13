@@ -38,6 +38,7 @@ import { discoverAndBroadcastCliModels } from '../../main/model-discovery/discov
 import { detectCliMachines, readCliVersionAdvisories } from '../../main/cli-version-advisory-service'
 import { powerActivity } from '../../main/power-activity'
 import { readStudioEnvironmentId } from '../environment/environment-id'
+import { learnedContainersOf } from '../../shared/shared-places'
 import { createTailnetNotifier } from '../../main/tailnet-notifications'
 import { agentBrowserToolGate, agentBrowserToolsEnabledOnDisk } from '../../main/agent-browser-tools-store'
 import { conversationSummaryPhase, conversationTurnInProgress } from '../../shared/conversation/phase'
@@ -91,6 +92,7 @@ import { createContainerChatRows } from './container-chat-rows'
 import { createContainerRelay } from './container-relay'
 import { isEnvironmentId } from '../../../packages/studio-protocol/src/environment'
 import { createChatContainerRequests } from './chat-container-requests'
+import type { OwnSharedPlace } from '../places/shared-places-service'
 import {
   parseChatContainerEntries,
   type ChatContainerAnswer,
@@ -232,12 +234,26 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'Chat containers', message })
     },
   })
-  // Main's chat containers as it last said, for the agents' tools to tell one that rests.
+  // Main's chat containers as it last said, for the agents' tools to tell one
+  // that rests; and its containers made by hand, which only the relay reads.
   let chatContainerEntries: ChatContainerEntry[] = []
+  let handMadeContainers: ChatContainerEntry[] = []
   rpc.on(SERVER_EVENTS.chatContainers, (payload) => {
-    chatContainerEntries = parseChatContainerEntries(payload)
+    const entries = parseChatContainerEntries(payload)
+    chatContainerEntries = entries.filter((entry) => entry.chat !== false)
+    handMadeContainers = entries.filter((entry) => entry.chat === false)
     containerChatRows.setContainers(chatContainerEntries)
   })
+  // The container whose server has this id, chat's own or made by hand. Each
+  // id is what a container's own server said, and an agent there can drive
+  // that server: an id that two containers share names neither, so a device
+  // is never carried to the wrong one.
+  const containerOf = (environmentId: string): ChatContainerEntry | null => {
+    const named = [...chatContainerEntries, ...handMadeContainers].filter(
+      (entry) => entry.environmentId === environmentId,
+    )
+    return named.length === 1 ? named[0]! : null
+  }
   // Start a chat's container that rests, because its chat is used; main waits up to two minutes for its server.
   const startChatContainer = (machine: string) =>
     rpc
@@ -508,11 +524,12 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     ],
   })
   tailnetFrontDoor = gateway
-  // A paired device that opens one of these chats is carried to the server
-  // in its container, which admits it on this desktop's word (container-relay.ts).
+  // A paired device that opens one of these chats, or the owner's own device
+  // that opens a container made by hand, is carried to the server in the
+  // container, which admits it on this desktop's word (container-relay.ts).
   gateway.linkContainers(
     createContainerRelay({
-      containerOf: (environmentId) => containerChatRows.containerOf(environmentId),
+      containerOf,
       start: startChatContainer,
       owner: (route) => shellEnvironments.owner(route),
       openWindowStream: (route) => shellEnvironments.openWindowStream(route),
@@ -627,6 +644,15 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     // Another device's boards, through the shell's canvas service, which its
     // windows and agents draw through too (canvas-shell-bridge.ts).
     canvas: shellCanvasOverControl(rpc),
+    // This desktop's own places, as main's registry of places says them.
+    ownPlaces: (listener) =>
+      rpc.on(SERVER_EVENTS.ownPlaces, (payload) =>
+        listener(Array.isArray(payload) ? (payload as OwnSharedPlace[]) : []),
+      ),
+    // The containers made by hand on the owner's other machines, for main to reach through them.
+    learnedPlaces: (shared) =>
+      rpc.emit(SERVER_EVENTS.learnedContainers, learnedContainersOf(shared, readStudioEnvironmentId(envelope.dataDir))),
+    forgottenPlace: (placeId) => rpc.emit(SERVER_EVENTS.forgottenPlace, placeId),
   })
   const domains = provideServerChat({
     core,

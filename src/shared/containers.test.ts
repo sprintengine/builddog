@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 
-import { unownedChatContainers } from './containers'
+import { chatContainerEntriesOf, parseChatContainerEntries, unownedChatContainers } from './containers'
+import type { SavedSshEnvironment } from './ssh-environments'
 
 const container = (chat: { workspaceId: string | null } | undefined, working = false) => ({
   container: { ...(chat ? { chat } : {}) },
@@ -24,4 +25,30 @@ test('a container whose chat was deleted elsewhere is listed once its record for
     working: false,
   }
   expect(unownedChatContainers([chatGone, resting])).toEqual([chatGone])
+})
+
+test('a container made by hand is told to the server apart from the chat containers, and stays apart when read back', () => {
+  const saved = (id: string, container?: Partial<NonNullable<SavedSshEnvironment['container']>>) =>
+    ({
+      id,
+      label: id,
+      destination: id,
+      resolved: null,
+      environmentId: `env-${id}`,
+      addedAt: 1,
+      ...(container ? { container: { host: { kind: 'local' }, ...container } } : {}),
+    }) as unknown as SavedSshEnvironment
+  const entries = chatContainerEntriesOf(
+    [saved('chat', { chat: { workspaceId: 'chat-1' } }), saved('sandbox', {}), saved('box')],
+    () => null,
+  )
+  expect(entries.map((entry) => [entry.machine, entry.chat])).toEqual([
+    ['chat', undefined],
+    ['sandbox', false],
+  ])
+  // Read back by the server, a container made by hand is still one: never carried as a chat's own.
+  expect(parseChatContainerEntries(JSON.parse(JSON.stringify(entries))).map((entry) => entry.chat)).toEqual([
+    undefined,
+    false,
+  ])
 })

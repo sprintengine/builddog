@@ -31,6 +31,8 @@ export function GateNavigator() {
     activeDeviceId,
     isFleetRefreshing,
     refreshFleet,
+    sharedPlaces,
+    forgetPlace,
     removeSession,
     renameSession,
     selectSession,
@@ -99,6 +101,8 @@ export function GateNavigator() {
               // not-copy: this is a route name that the navigator matches, and no person reads it.
               onStartPairing={() => navigation.navigate("Pairing")}
               sessions={sessions}
+              sharedPlaces={sharedPlaces}
+              onForgetPlace={forgetPlace}
             />
           )
         }

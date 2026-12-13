@@ -113,14 +113,6 @@
       "sha256": "e781853a246fcd3259ca3f359259842838308dd9ece387315a663576d5882e1f"
     },
     {
-      "name": "editor.open",
-      "sha256": "42572847b685e4381c363d4f0eaa4f023d8b52178315ba92319378db187daf6f"
-    },
-    {
-      "name": "editor.open_diff",
-      "sha256": "c2f8ddf8a52c208058a276c9967808239b0604083fb79c6968fc8ee9b9295706"
-    },
-    {
       "name": "editor.state",
       "sha256": "a1a6c0f321b9092f7ecc3c1d0c1e7dd48162752b762c3740c15a541b9cff16e3"
     },
@@ -261,6 +253,14 @@
       "sha256": "d8c9db813f33711af75c8b20027118d32b6ba7ab34dd164e08e85b25fbb66f59"
     },
     {
+      "name": "editor.open",
+      "sha256": "137f292ea741c68bb8d11ea7de687b9a8701b037da692b08df10730980010813"
+    },
+    {
+      "name": "editor.open_diff",
+      "sha256": "d3a01788222a78b7138ab1d9e0c9b5ad5ea84e3d86fe158c34907dd6820ab290"
+    },
+    {
       "name": "surface.show",
       "sha256": "819987d15ea7d730c96264cfdc38c4ee9cc561c808e4a226f3127ec677903715"
     },
@@ -394,7 +394,7 @@
     },
     {
       "name": "extension.dev.load",
-      "sha256": "1e2036ed39042d80f5c42de9a3538186f30b199e7cc94c70a2d2f6bf70017432"
+      "sha256": "cddf16b79f7198078665813d764e55503222b91a7449cac5ade2f0632be1fb12"
     },
     {
       "name": "extension.dev.unload",
@@ -406,7 +406,7 @@
     },
     {
       "name": "extension.dev.events",
-      "sha256": "0bf0d70aaa460da7edbd8d3fd81aa114c8d0c94c8836239bc660f7923ed83c8c"
+      "sha256": "933ce813c6f3160006b26a9c8a9e3a6c5cac50d34da776affbbfcbcdcb560934"
     },
     {
       "name": "extension.dev.request",
@@ -595,14 +595,6 @@
       "sha256": "e781853a246fcd3259ca3f359259842838308dd9ece387315a663576d5882e1f"
     },
     {
-      "name": "editor.open",
-      "sha256": "42572847b685e4381c363d4f0eaa4f023d8b52178315ba92319378db187daf6f"
-    },
-    {
-      "name": "editor.open_diff",
-      "sha256": "c2f8ddf8a52c208058a276c9967808239b0604083fb79c6968fc8ee9b9295706"
-    },
-    {
       "name": "editor.state",
       "sha256": "a1a6c0f321b9092f7ecc3c1d0c1e7dd48162752b762c3740c15a541b9cff16e3"
     },
@@ -743,6 +735,14 @@
       "sha256": "d8c9db813f33711af75c8b20027118d32b6ba7ab34dd164e08e85b25fbb66f59"
     },
     {
+      "name": "editor.open",
+      "sha256": "137f292ea741c68bb8d11ea7de687b9a8701b037da692b08df10730980010813"
+    },
+    {
+      "name": "editor.open_diff",
+      "sha256": "d3a01788222a78b7138ab1d9e0c9b5ad5ea84e3d86fe158c34907dd6820ab290"
+    },
+    {
       "name": "surface.show",
       "sha256": "819987d15ea7d730c96264cfdc38c4ee9cc561c808e4a226f3127ec677903715"
     },
@@ -876,7 +876,7 @@
     },
     {
       "name": "extension.dev.load",
-      "sha256": "1e2036ed39042d80f5c42de9a3538186f30b199e7cc94c70a2d2f6bf70017432"
+      "sha256": "cddf16b79f7198078665813d764e55503222b91a7449cac5ade2f0632be1fb12"
     },
     {
       "name": "extension.dev.unload",
@@ -888,7 +888,7 @@
     },
     {
       "name": "extension.dev.events",
-      "sha256": "0bf0d70aaa460da7edbd8d3fd81aa114c8d0c94c8836239bc660f7923ed83c8c"
+      "sha256": "933ce813c6f3160006b26a9c8a9e3a6c5cac50d34da776affbbfcbcdcb560934"
     },
     {
       "name": "extension.dev.request",

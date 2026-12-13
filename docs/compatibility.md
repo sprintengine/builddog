@@ -284,6 +284,14 @@ the chat's key and the path the agent showed. It is additive: a BuildDog built
 before it does not list the capability, and a client says to update it
 rather than open the view; a client built before it draws the call as a step.
 
+What a chat's editor shows (`editor.open` and `editor.open_diff`) is a record
+of the chat on its BuildDog, read with `editorState.read` and, for a diff,
+`editorState.diff` (capability `editor-state`, 2026-12-13; both are
+`conversation:read`). Its files are read and saved with `fileViews.read` and
+`fileViews.write`, as the files that a chat showed are. It is additive: a
+BuildDog built before it does not list the capability, and a client then shows
+nothing in its editor; a client built before it draws the call as a step.
+
 The surfaces that a chat's agent draws in its chat (`surface.show` and
 `surface.ask`) are records of the chat on its BuildDog, followed with
 `agentSurfaces.surface` and pressed with `agentSurfaces.act` (capability
@@ -343,6 +351,74 @@ the file applies an update to it. Items are named `<kind>:<name>`, as
 `instructions:claude-code`, so skills and MCP servers can join as further
 kinds on the same methods. It is additive: a machine built before it does not
 list the capability, and one that does skips it without asking.
+
+A desktop shares the places that it knows with the owner's other devices
+(capability `shared-places`, 2026-12-12). `places.list` (`{}` →
+`{ lists, records }`) answers the desktop's own list of places and the lists
+that it learned from the owner's other machines. A list belongs to the machine
+that added its places (`addedBy`), carries the time that machine last changed
+it (`at`), and names each place by its server's environment id, with its kind
+(`tailnet`, `ssh`, `wsl` or `container`), its name, the time it was added, and
+how it is reached: a tailnet listener, an SSH destination as the person typed
+it, or the machine that runs it (`via`). No entry holds a key, a token or a
+login, and a reader refuses an SSH destination that starts with `-`. A device
+keeps one list for each owner, the newest that it heard, so a place that its
+owner removed leaves every device when the owner's newer list arrives. The
+records of a revoked device and of a forgotten place travel beside the lists:
+every record is kept, and for one id the newest wins. A place is hidden while a
+forget record of it is newer than the time it was added. Only the owner's
+own connection may ask: a desktop window, an owner's browser tab, and a paired
+device that holds `machine:operate`. Any other client is refused
+(`owner_required`). The push `places.changed` carries the same answer whole on
+every change, to the owner's connections only. A desktop's
+server asks each paired machine on which it holds `machine:operate` when that
+machine is reached, merges what it hears, and keeps it in `shared-places.json`
+in its data folder. It never takes another machine's copy of its own list. A
+WSL distribution's or an SSH machine's BuildDog does not list the capability.
+It is additive: a machine built before it does not list the capability, and
+one that does skips it without asking. The list only names places.
+
+A desktop that learns a machine on the tailnet from the list asks to be
+introduced to it (`places.introduce` and `places.admit`, under the same
+capability, 2026-12-13). This is the one way in that is not decided at a
+desktop window. The device asks a machine that listed the place, with
+`{ commandId, placeId }`. Only a paired device that holds `machine:operate`
+there may ask, and never one that was itself introduced, a browser tab or a
+window. That machine asks the place with `{ commandId, deviceName, node }`
+over its own pairing, which must hold `machine:operate` there and must be a
+direct pairing. The place mints a device with `machine:operate` alone, bound
+to the tailnet node that the introducing machine had bound the device to, and
+records it as `introduced` by that machine (`origin.introducer`). A second
+introduction of the same node by the same machine replaces the first. The
+answer carries the new device's token back on the same two connections, and
+the device keeps it as a pairing whose `pairedVia` is `introduction`. Such a
+pairing is not listed in the device's own list and never introduces others.
+The device asks in the background, one place at a time. A place that was
+refused is not asked about again until the list changes, and a place whose
+introducer was away is asked again when a paired machine is next reached.
+Settings shows an introduced device with the machine that introduced it. A
+machine built before it does not answer the methods, and an introduction
+through it is not offered.
+
+The owner revokes a device and forgets a place on every machine with
+`places.record` (`{ commandId, kind, id, at? }` → `{ lists, records }`, under
+the same capability, 2026-12-13), and reads where each revoke has reached with
+`places.revokes` (`{}` → `{ revokes }`). Both are the owner's own. A revoke
+record names the tailnet node that the device is bound to, because a device
+has a different pairing on each machine. A machine that writes or first hears
+one revokes every device bound to that node that was paired before the record.
+A device paired later, such as the same phone paired again, is kept, and so is
+a device that a revoked one introduced. A pairing that is not bound to a node
+yet cannot be matched, and goes only where the owner revokes it. A forget
+record names the place's environment id. A machine that writes or first hears
+one drops its own pairing with the place, made before the record, and the
+desktop forgets the SSH machine that it keeps for it. The machine where the
+owner acted tells every paired machine that is on at once, and each other one
+when it is next reached, keeping the record's time. Revoking a device in
+Settings writes the record. A machine that is off still lets the device in
+until it hears the record, so removing the device from the tailnet is the only
+instant cut. A machine built before it does not answer `places.record`, and
+the record reaches it only when it is updated.
 
 A chat's own container says how its making goes, step by step (capability
 `chat-container-setup`, 2026-12-11). A client that asks for a container
@@ -1393,7 +1469,10 @@ desktop: its scopes, held to `STUDIO_CARRIED_DEVICE_SCOPES` (every scope but
 device that is the owner's own there. A server from the same day before `owner` was added
 ignores it and refuses the wider scopes; a desktop installs its own server in the
 container before it asks, so the two match. An id that is not one of that desktop's chat containers is
-refused `404`. A desktop before it leaves the capability out, so a client lists no such
+refused `404`. Since 2026-12-13 a container made by hand on that desktop is carried too, for the
+owner's own device alone (`owner: true`), and a device learns its id from the shared list of
+places rather than from `containerChats.list`, which still lists chat containers only. A stopped
+one made by hand is refused `503` and not started; any other device is refused `404` for it. A desktop before it leaves the capability out, so a client lists no such
 container. One that ignores `environmentId` answers with its own `studioPath`, which a
 client refuses as outdated. `parseEnvironmentRoute` reads `relay:` routes again.
 `environment-work` (2026-11-13) adds `environment.work` (`{}` → `{ working, schedules,

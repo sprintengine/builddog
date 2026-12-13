@@ -42,19 +42,16 @@ Rules:
 - An installed extension's approval is bound to its permissions, tier,
   worker and files. A new version keeps it when it asks for no more; asking
   for more asks the person again, and shows them what is new.
-- A development folder (the `dev-loop` topic) is approved once, for that
-  folder and for what it may do, not for its code: its permissions, tier,
-  worker and background, its MCP tools and their access, the BuildDog actions
-  its commands run, its custom editors and hooks, and its local MCP servers'
-  command, arguments and environment. Saves
-  keep the approval; a save that asks for more of any of those waits for the
-  person again (`dev watch` prints `approval` with what grew); asking for
-  less keeps it. Settings marks it "Development folder" and shows its folder,
-  and the approval says its code is a working copy. Removing the folder
-  forgets its approval. It never covers an installed extension with the same
-  key, nor the installed one's the folder.
-- Only the person approves. An agent asks them to approve in Settings →
-  Extensions; BuildDog refuses an approval from an agent it launched.
+- A development folder (the `dev-loop` topic) needs nobody's approval. It
+  loads as soon as it is registered, with everything that its extension.json
+  asks for, and so does every save, even one that asks for more. Settings
+  marks it "Development folder" and shows its folder. Removing the folder
+  forgets the approval that BuildDog kept for it. That approval never covers
+  an installed extension with the same key, and the installed one's never
+  covers the folder.
+- Only the person approves an installed extension. An agent asks them to
+  approve it in Settings → Extensions; BuildDog refuses an approval from an
+  agent it launched.
 
 | Permission | The approval says | Ask for it when you use | Whoever set the call off needs |
 | --- | --- | --- | --- |

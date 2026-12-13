@@ -259,11 +259,12 @@ function serveSshToServer(
     const { key, purpose } = (params ?? {}) as { key?: unknown; purpose?: unknown }
     // not-copy: The desktop's own server always sends a machine key, so only a broken caller reaches this.
     if (typeof key !== 'string' || !/^ssh:[A-Za-z0-9_-]+$/u.test(key)) throw new Error('That is not an SSH machine.')
-    // The window listener is opened for the server only to a chat's own
-    // container, whose paired devices it carries there.
-    const windowOfChatContainer = purpose === 'ws' && isChatContainer(environments.get(key.slice(4)))
+    // The window listener is opened for the server only to a container that
+    // this desktop made, chat's own or made by hand, whose paired devices it
+    // carries there. Never to an SSH machine.
+    const windowOfContainer = purpose === 'ws' && Boolean(environments.get(key.slice(4))?.container)
     // not-copy: The desktop's own server asks only for these streams, so only a broken caller reaches this.
-    if (purpose !== 'studio' && !windowOfChatContainer) throw new Error('That is not a stream the server opens.')
+    if (purpose !== 'studio' && !windowOfContainer) throw new Error('That is not a stream the server opens.')
     const { stream, label } = await environments.openStream(key, purpose)
     const { port1, port2 } = new MessageChannelMain()
     const clientId = prefixedId('ssh', 6)

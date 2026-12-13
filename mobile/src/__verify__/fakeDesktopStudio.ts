@@ -49,6 +49,10 @@ export type FakeDesktopStudio = {
 export function fakeDesktopStudio(input: {
   answer: (method: string, params: Record<string, unknown>) => Answer | Promise<Answer>;
   scopes?: StudioScope[];
+  /** Whether the grant is the owner's own, as a pairing with `machine:operate` is. */
+  owner?: boolean;
+  /** The environment id that its welcome names; `env-mac-mini` unless given. */
+  environmentId?: string;
   /** The status the ticket route answers with; 200 unless given. */
   ticketStatus?: () => number;
   /** A desktop from before the Studio protocol: its tickets name no Studio path. */
@@ -180,7 +184,7 @@ export function fakeDesktopStudio(input: {
           t: "welcome",
           ...window,
           server: { name: "BuildDog", version: "9.9.9" },
-          environment: { id: "env-mac-mini", hostKind: "local", os: "darwin", arch: "arm64" },
+          environment: { id: input.environmentId ?? "env-mac-mini", hostKind: "local", os: "darwin", arch: "arm64" },
           capabilities: STUDIO_CAPABILITIES.filter((name) => !input.withoutCapabilities?.includes(name)),
           conversation: {
             protocolVersion: CONVERSATION_PROTOCOL_VERSION,
@@ -190,7 +194,7 @@ export function fakeDesktopStudio(input: {
           grant: {
             clientId: "tailnet:device-1",
             name: "android-phone",
-            owner: false,
+            owner: input.owner ?? false,
             scopes: input.scopes ?? ["conversation:read", "conversation:operate", "conversation:create", "workspaces:read"],
             ceiling: "bypass",
           },

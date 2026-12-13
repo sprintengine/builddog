@@ -4,11 +4,17 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, test } from 'vitest'
 
-import type { EditorRevealRequest, EditorRevealShown } from '../../shared/editor-reveal'
 import { changelistOwnerId } from '../../shared/git/changelists'
 import type { McpConnectionContext, McpToolRegistration } from '../../shared/modules/mcp-tools'
 import { nodePathPolicyFs } from '../editor-reveal/editor-tool-backends'
-import { createEditorTools, EDITOR_MUTATION_TOOL_NAMES, type EditorToolsDeps } from './editor-tools'
+import {
+  createEditorShowTools,
+  createEditorStateTool,
+  EDITOR_MUTATION_TOOL_NAMES,
+  type EditorShowing,
+  type EditorShowToolsDeps,
+  type EditorStateToolDeps,
+} from './editor-tools'
 import { isStudioGatewayMutation } from './studio-gateway-tools'
 import { requiredScopeForTool } from './tailnet/tailnet-scopes'
 
@@ -35,9 +41,9 @@ const agent: McpConnectionContext = {
   metadata: { kind: 'studio-agent', workspaceId: 'ws-1', agentId: 'agent-7', agentName: 'Claude' },
 }
 
-function build(overrides: Partial<EditorToolsDeps> = {}, shown: EditorRevealShown = 'foreground') {
-  const reveals: Array<Omit<EditorRevealRequest, 'requestId'>> = []
-  const deps: EditorToolsDeps = {
+function build(overrides: Partial<EditorShowToolsDeps & EditorStateToolDeps> = {}) {
+  const reveals: EditorShowing[] = []
+  const deps: EditorShowToolsDeps & EditorStateToolDeps = {
     findWorkspace: (id) => (id === 'ws-1' ? { folderPath: repo } : null),
     findAgentSession: () => ({
       cwd: repo,
@@ -51,9 +57,8 @@ function build(overrides: Partial<EditorToolsDeps> = {}, shown: EditorRevealShow
     fs: nodePathPolicyFs,
     homeDir: () => join(root, 'home'),
     userDataDir: () => join(root, 'user-data'),
-    reveal: async (request) => {
-      reveals.push(request)
-      return { shown }
+    record: (showing) => {
+      reveals.push(showing)
     },
     queryState: async () => ({
       windowVisible: true,
@@ -86,7 +91,7 @@ function build(overrides: Partial<EditorToolsDeps> = {}, shown: EditorRevealShow
     },
     ...overrides,
   }
-  const tools = createEditorTools(deps)
+  const tools = [...createEditorShowTools(deps), ...createEditorStateTool(deps)]
   const tool = (name: string): McpToolRegistration => {
     const found = tools.find((candidate) => candidate.name === name)
     assert.ok(found, name)
@@ -124,7 +129,6 @@ test('editor.open opens files inside and outside the workspace and refuses the r
   )
   assert.equal(result.isError, undefined)
   const body = structured(result)
-  assert.equal(body.shown, 'foreground')
   const files = body.files as Array<Record<string, unknown>>
   assert.deepEqual(
     files.map((file) => [file.displayPath, file.status, file.reason]),
@@ -146,11 +150,34 @@ test('editor.open opens files inside and outside the workspace and refuses the r
   assert.deepEqual(sent.files[0].range, { startLine: 4, endLine: 20 })
 })
 
-test('not_visible is passed on with the instruction not to retry', async () => {
-  const { tool } = build({}, 'not_visible')
+test('editor.open writes what the chat shows and returns at once, with the instruction not to retry', async () => {
+  const { tool, reveals } = build()
   const body = structured(await tool('editor.open').handler({ files: [{ path: 'src/a.ts' }] }, agent))
-  assert.equal(body.shown, 'not_visible')
+  assert.equal(body.shown, undefined)
   assert.match(String(body.note), /do not retry/)
+  assert.equal(reveals[0]?.workspaceId, 'ws-1')
+})
+
+test("a file's diff in a repository other than the agent's own checkout is marked as elsewhere", async () => {
+  const sub = join(repo, 'src')
+  const own = build()
+  await own.tool('editor.open').handler({ files: [{ path: 'src/a.ts', view: 'diff' }] }, agent)
+  assert.ok(own.reveals[0]?.diff)
+  assert.equal(own.reveals[0].diff.elsewhere, undefined)
+  // `src` stands for a submodule: the file's repository is not the checkout's.
+  const other = build({
+    resolveRepoRoot: async (dir) => (dir.startsWith(sub) ? sub : dir.startsWith(repo) ? repo : null),
+    diff: {
+      workingTree: async () => [{ relativePath: 'a.ts', staged: false, unstaged: true }],
+      branch: async () => [],
+      commit: async () => [],
+      resolveCommit: async () => null,
+      branchCommits: async () => [],
+      agentChangelistPaths: async () => null,
+    },
+  })
+  await other.tool('editor.open').handler({ files: [{ path: 'src/a.ts', view: 'diff' }] }, agent)
+  assert.equal(other.reveals[0]?.diff?.elsewhere, true)
 })
 
 test('a paired device cannot open a file outside the workspace', async () => {
@@ -267,6 +294,8 @@ test('open_diff shows the agent its own changes by default, narrowed by paths, w
   assert.equal(diff.focusPath, `${repo}/src/b.ts`)
   assert.deepEqual(diff.focusRange, { startLine: 7 })
   assert.deepEqual(diff.step, { kind: 'uncommitted' })
+  // The files the view holds, for a client that draws the diff from the chat's server.
+  assert.deepEqual(diff.files, ['src/b.ts', 'src/a.ts'])
 })
 
 test('open_diff: all changes, a branch view, and a commit that must be one of the branch steps', async () => {

@@ -150,6 +150,14 @@ test('ConversationPeekCard', async () => {
     )
   })
 
+  run('a working agent’s card says how long it has run, which the row’s seat no longer does', () => {
+    const since = Date.now() - 12 * 60_000
+    const markup = card({
+      identity: { status: { kind: 'working', label: 'Working', aged: { label: 'Working', since } } },
+    })
+    assert.match(markup, />Working · 12m</)
+  })
+
   run('subagents replace the word rather than being added beside it', () => {
     const markup = card({ agent: { activeSubagents: 2 } })
     assert.match(markup, />2 running</, 'says what it is doing, not merely that it is doing something')

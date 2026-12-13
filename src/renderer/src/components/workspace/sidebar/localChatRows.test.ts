@@ -4,7 +4,7 @@ import { test } from 'vitest'
 
 import type { Workspace } from '../../../../../shared/workspace'
 import { WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
-import type { RemoteConversation } from '../otherMachines/remoteSessionsModel'
+import { NEW_CHAT_GRACE_MS, type RemoteConversation } from '../otherMachines/remoteSessionsModel'
 import { drawnEnvironmentRows, localChatRows } from './localChatRows'
 
 // This computer's rows are the chats its own Studio lists, each drawn over the
@@ -70,6 +70,38 @@ test('another machine’s chats and a chat with no record yet have no row of thi
     ['a'],
   )
   assert.equal(rows[0]!.name, 'listed a', 'its own Studio’s row, not the other machine’s')
+})
+
+test('a chat made since the newest browse was asked is drawn at once, and the list’s row takes over once it names it', () => {
+  const made = record('new', { createdAt: 2_000 })
+  const before = localChatRows([record('a', { createdAt: 1 }), made], [listed('a')], [], 2_000)
+  assert.deepEqual(
+    before.map((row) => row.id),
+    ['a', 'new'],
+    'no list names it yet, and it is drawn in the records’ order',
+  )
+  assert.equal(before[1], made, 'as its record says')
+  const after = localChatRows([record('a', { createdAt: 1 }), made], [listed('a'), listed('new')], [], 2_500)
+  assert.equal(after[1]!.name, 'listed new', 'the list’s row, once it names it')
+})
+
+test('a browse asked just after a chat was made, before its Studio heard of it, does not take its row away', () => {
+  const made = record('new', { createdAt: 1_000 })
+  assert.deepEqual(
+    localChatRows([made], [], [], 1_001).map((row) => row.id),
+    ['new'],
+    'the record reached its Studio after that browse was asked',
+  )
+})
+
+test('a chat the list leaves out after a browse asked a while after it was made has no row', () => {
+  const rows = localChatRows([record('old', { createdAt: 1_000 })], [], [], 1_000 + NEW_CHAT_GRACE_MS)
+  assert.deepEqual(rows, [], 'that browse would have named it, so the list left it out')
+  assert.deepEqual(
+    localChatRows([record('new', { createdAt: 1_000 })], [], []),
+    [],
+    'and none is drawn before a browse has answered',
+  )
 })
 
 test('a record that already says what its row says is drawn as it is', () => {

@@ -165,6 +165,12 @@ import {
   type StudioAgentSyncTopicMap,
 } from './agent-sync.js'
 import {
+  STUDIO_PLACES_METHODS,
+  STUDIO_PLACES_TOPICS,
+  type StudioPlacesMethodMap,
+  type StudioPlacesTopicMap,
+} from './places.js'
+import {
   STUDIO_CANVAS_METHODS,
   STUDIO_CANVAS_TOPICS,
   type StudioCanvasMethodMap,
@@ -386,7 +392,8 @@ export type StudioMethodMap = StudioConversationMethodMap &
   StudioHostsMethodMap &
   StudioFileViewsMethodMap &
   StudioDogMethodMap &
-  StudioAgentSyncMethodMap
+  StudioAgentSyncMethodMap &
+  StudioPlacesMethodMap
 
 /** The `server` and `conversation` methods phase 2 shipped; the chat surface's are in `chat.ts`. */
 type StudioConversationMethodMap = {
@@ -942,6 +949,7 @@ export const STUDIO_METHODS: StudioMethodTable<StudioMethodMap> = {
   ...STUDIO_FILE_VIEWS_METHODS,
   ...STUDIO_AGENT_SYNC_METHODS,
   ...STUDIO_DOG_METHODS,
+  ...STUDIO_PLACES_METHODS,
 }
 
 /**
@@ -1011,7 +1019,8 @@ export type StudioTopicMap = {
   StudioTailnetTopicMap &
   StudioHostsTopicMap &
   StudioEnvironmentAccessTopicMap &
-  StudioAgentSyncTopicMap
+  StudioAgentSyncTopicMap &
+  StudioPlacesTopicMap
 
 export type StudioTopic = keyof StudioTopicMap
 export type StudioTopicParams<T extends StudioTopic> = StudioTopicMap[T]['params']
@@ -1066,6 +1075,7 @@ export const STUDIO_TOPICS: StudioTopicTable<StudioTopicMap> = {
   ...STUDIO_HOSTS_TOPICS,
   ...STUDIO_ENVIRONMENT_ACCESS_TOPICS,
   ...STUDIO_AGENT_SYNC_TOPICS,
+  ...STUDIO_PLACES_TOPICS,
 }
 
 /** Whether a string names a topic this version of the protocol defines. */

@@ -469,7 +469,8 @@ test("a WSL agent lists the editor, tours, terminals and agent launches, which i
       agent.close()
     },
   )
-  for (const name of ['editor.open', 'tour.create', 'terminal.create', 'agent.launch', 'agent.status'])
+  // `editor.open` is the distribution's own server's tool, for its own chats; `editor.state` is relayed.
+  for (const name of ['editor.open', 'editor.state', 'tour.create', 'terminal.create', 'agent.launch', 'agent.status'])
     assert.ok(names.includes(name), `${name} is listed; listed: ${names.join(', ')}`)
   for (const name of ['schedule.run', 'schedule.list']) assert.ok(names.includes(name), `${name} is listed`)
   // Its extension tools are the distribution's own Studio's, over the extensions that run there: the Windows

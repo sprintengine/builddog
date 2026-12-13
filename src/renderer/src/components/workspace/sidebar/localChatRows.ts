@@ -1,7 +1,7 @@
 import type { Workspace } from '../../../../../shared/workspace'
 import { waitingChatViewKey, type ChatViewKey } from '../../../../../shared/chat-views'
 import { WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
-import type { RemoteConversation } from '../otherMachines/remoteSessionsModel'
+import { drawnBeforeListed, type RemoteConversation } from '../otherMachines/remoteSessionsModel'
 
 /**
  * This computer's chats as the sidebar draws them:
@@ -15,9 +15,16 @@ import type { RemoteConversation } from '../otherMachines/remoteSessionsModel'
  * arrangement, its terminals and their agents, its worktree and the clocks
  * this computer's terminal agents keep. A chat the list has and the window has
  * no record of yet (one just started elsewhere) is drawn once its record comes,
- * a moment later; a record the list does not name (a hidden kind) has no row
- * here. The rows keep the window's
- * order of its records, which drag reorders.
+ * a moment later. A record the list does not name has no row here, except a
+ * chat made just now: no list may name it yet, so it is drawn as its record
+ * says at once, rather than once the Studio's list has been read again, which
+ * takes a second or more. Once a list names it, the list's row takes its
+ * place. It is drawn until a browse asked a little after it was made
+ * (`drawnBeforeListed`) has answered without it: the window makes the record
+ * before its Studio hears of it, so a browse asked in between leaves it out
+ * and is no reason to take the row away. A chat the list leaves out for its
+ * own reasons stays off once such a browse has answered. The rows keep the
+ * window's order of its records, which drag reorders.
  *
  * `rows` are the list's chats (any environment's; only this computer's are
  * read), and `settled` those it has settled, so that the chat in front keeps
@@ -27,6 +34,7 @@ export function localChatRows(
   records: readonly Workspace[],
   rows: readonly RemoteConversation[],
   settled: readonly RemoteConversation[],
+  browseAskedAt?: number | null,
 ): Workspace[] {
   const listed = new Map<string, RemoteConversation>()
   for (const row of settled) if (row.route === WINDOW_STUDIO_ROUTE) listed.set(row.workspaceId, row)
@@ -36,6 +44,7 @@ export function localChatRows(
   for (const record of records) {
     const row = listed.get(record.id)
     if (row) drawn.push(withRowFacts(record, row))
+    else if (drawnBeforeListed(record.createdAt, browseAskedAt)) drawn.push(record)
   }
   return drawn
 }

@@ -65,6 +65,6 @@ test('the message goes to the chat it was written for, under the log row id', ()
 test('a message that names no agent has only its log row, and the toast says so', () => {
   const orphan = event({ workspaceId: undefined, agentId: undefined })
   const notice = undeliveredPromptNotice(orphan, displayName)
-  assert.match(notice.toastDescription, /Settings ▸ Log/)
+  assert.match(notice.toastDescription, /the log in Settings ▸ Advanced/)
   assert.equal(returnedPromptOf(orphan, notice, undeliveredPromptEntry(orphan, notice)), null)
 })

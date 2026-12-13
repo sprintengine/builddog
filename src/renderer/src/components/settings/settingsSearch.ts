@@ -41,19 +41,20 @@ export type SettingsSearchSection = { id: string; label: string; terms?: string 
 // not-copy-block: words that a person types into the search and never reads
 const SECTION_TERMS: Readonly<Record<string, string>> = {
   general: 'updates version startup quit background',
-  appearance: 'theme look colours colors display sidebar',
+  appearance: 'theme look colours colors display',
+  sidebar: 'chat list rows projects',
+  chats: 'conversations messages composer settled archive archived done finished old',
   shortcuts: 'keyboard keybindings hotkeys keys bindings',
-  'settled-chats': 'archive archived done finished old chats',
-  agents: 'cli runtime models permissions terminals',
+  agents: 'cli runtime models permissions',
   dog: 'orchestrator mascot pet assistant',
-  machines: 'computers hosts ssh docker wsl environments',
+  browser: 'web pages tabs',
   worktrees: 'git branches pool disk space checkout',
-  github: 'git github gh token pull requests source control',
-  trackers: 'issues tickets backlog board',
+  git: 'github gh token pull requests source control version issues tickets trackers backlog board commits',
   knowledge: 'docs notes knowledge base',
   modules: 'plugins add-ons addons install catalogue marketplace',
-  remote: 'tailscale tailnet phone mobile pair devices',
-  log: 'errors warnings diagnostics logs',
+  machines: 'computers hosts ssh docker wsl environments',
+  remote: 'tailscale tailnet phone mobile pair devices mcp',
+  advanced: 'terminals memory server log errors warnings diagnostics logs',
 }
 
 // not-copy-block: words that a person types into the search and never reads
@@ -64,55 +65,53 @@ const SETTINGS: ReadonlyArray<SettingsSearchEntry> = [
   { tab: 'general', label: words.settingsPanel.downloadUpdatesAutomatically, terms: 'auto update' },
   { tab: 'general', label: words.settingsRegistry.keepRunningWhenTheLast, terms: 'background tray close' },
   { tab: 'general', label: words.quitConfirmationSetting.askBeforeQuittingWhileAgents, terms: 'confirm exit' },
-  {
-    tab: 'general',
-    label: words.agentNotificationsSetting.notifyWhenAChatFinishes,
-    terms: 'notifications alerts sound',
-  },
   { tab: 'general', label: words.keepAwakeSetting.keepTheComputerAwakeWhile, terms: 'sleep caffeinate power' },
-  { tab: 'general', label: words.runSetupAgainSetting.firstRunSetup, terms: 'onboarding welcome start wizard' },
 
   // Appearance
   { tab: 'appearance', label: words.appThemePicker.theme, terms: 'dark light system colour color scheme' },
   { tab: 'appearance', label: words.systemThemeRows.inLightMode, terms: 'theme' },
   { tab: 'appearance', label: words.systemThemeRows.inDarkMode, terms: 'theme' },
-  {
-    tab: 'appearance',
-    label: words.settingsPanel.chatList,
-    terms: 'group sort sidebar project status date connection',
-  },
-  { tab: 'appearance', label: words.settingsPanel.chatRows, terms: 'sidebar one line two lines compact beside title' },
-  { tab: 'appearance', label: words.settingsPanel.workingSection, terms: 'sidebar order' },
-  { tab: 'appearance', label: words.settingsPanel.showSidebarAtTheEdge, terms: 'hover collapse reveal' },
-  { tab: 'appearance', label: words.chatAppearanceRows.chatTextContrast, terms: 'ink readability' },
+  { tab: 'appearance', label: words.settingsPanel.windowMaterial, terms: 'glass tinted solid transparency blur' },
   { tab: 'appearance', label: words.chatAppearanceRows.chatWidth, terms: 'column wide narrow' },
   { tab: 'appearance', label: words.chatAppearanceRows.clock, terms: 'time 12 24 hour' },
-  { tab: 'appearance', label: words.chatAppearanceRows.showReplies, terms: 'messages' },
-  { tab: 'appearance', label: words.settingsPanel.openFilesIn, terms: 'editor window tab' },
-  { tab: 'appearance', label: words.settingsPanel.windowMaterial, terms: 'glass tinted solid transparency blur' },
   { tab: 'appearance', label: words.settingsPanel.agentCharacters, terms: 'files tree' },
-  { tab: 'appearance', label: words.settingsPanel.dog, terms: 'pet mascot puppy' },
-  { tab: 'appearance', label: words.settingsPanel.showSubscriptionUsageLimits, terms: 'quota plan' },
-  { tab: 'appearance', label: words.settingsPanel.chatPills, terms: 'composer pills' },
-  { tab: 'appearance', label: words.settingsPanel.quietProjectIcons, terms: 'grey monochrome' },
   { tab: 'appearance', label: words.fontAppearanceRows.interfaceFont, terms: 'typeface text size' },
   { tab: 'appearance', label: words.fontAppearanceRows.codeFont, terms: 'monospace typeface text size' },
+
+  // Sidebar
+  { tab: 'sidebar', label: words.settingsPanel.chatList, terms: 'group sort project status date connection' },
+  {
+    tab: 'sidebar',
+    label: words.settingsPanel.chatRows,
+    terms: 'one line two lines title first compact project machine status agents builder',
+  },
+  { tab: 'sidebar', label: words.settingsPanel.workingSection, terms: 'order' },
+  { tab: 'sidebar', label: words.settingsPanel.showSidebarAtTheEdge, terms: 'hover collapse reveal' },
+  { tab: 'sidebar', label: words.settingsPanel.quietProjectIcons, terms: 'grey monochrome' },
+
+  // Chats
+  { tab: 'chats', label: words.followUpBehaviorSetting.whenISendWhileAn, terms: 'queue steer follow up enter' },
+  { tab: 'chats', label: words.usageLimitResumeSettings.resumeAfterUsageLimits, terms: 'rate limit quota continue' },
+  { tab: 'chats', label: words.autoCompactChatsSetting.autoCompactChatsByDefault, terms: 'compaction context cache' },
+  {
+    tab: 'chats',
+    label: words.agentNotificationsSetting.notifyWhenAChatFinishes,
+    terms: 'notifications alerts sound',
+  },
+  { tab: 'chats', label: words.settingsPanel.chatPills, terms: 'composer pills message box' },
+  { tab: 'chats', label: words.settingsPanel.showSubscriptionUsageLimits, terms: 'quota plan' },
+  { tab: 'chats', label: words.settingsPanel.openFilesIn, terms: 'editor window tab' },
+  { tab: 'chats', label: words.settledChatsSettingsTab.settledChats, terms: 'archive archived done finished' },
+  { tab: 'chats', label: words.settledChatsSettingsTab.settleAfterQuietDays, terms: 'archive idle' },
+  { tab: 'chats', label: words.settledChatsSettingsTab.settleWhenItsPullRequests, terms: 'archive merged' },
+  { tab: 'chats', label: words.settledChatsSettingsTab.keepChatsWithAnOpen, terms: 'archive' },
 
   // Shortcuts
   { tab: 'shortcuts', label: words.keyboardShortcutsTab.resetAllKeyboardShortcutsTo },
 
-  // Settled chats
-  { tab: 'settled-chats', label: words.settledChatsSettingsTab.settleAfterQuietDays, terms: 'archive idle' },
-  { tab: 'settled-chats', label: words.settledChatsSettingsTab.settleWhenItsPullRequests, terms: 'archive merged' },
-  { tab: 'settled-chats', label: words.settledChatsSettingsTab.keepChatsWithAnOpen, terms: 'archive' },
-
   // Agents
-  { tab: 'agents', label: words.settingsPanel.checkForCLIUpdates, terms: 'versions' },
   { tab: 'agents', label: words.updateEverythingCard.updateEverything, terms: 'cli upgrade' },
   { tab: 'agents', label: words.conversationImportSettings.importConversations, terms: 'sessions history' },
-  { tab: 'agents', label: words.usageLimitResumeSettings.resumeAfterUsageLimits, terms: 'rate limit quota continue' },
-  { tab: 'agents', label: words.followUpBehaviorSetting.whenISendWhileAn, terms: 'queue steer follow up enter' },
-  { tab: 'agents', label: words.autoCompactChatsSetting.autoCompactChatsByDefault, terms: 'compaction context cache' },
   {
     tab: 'agents',
     label: words.agentClisSection.agentCLIs,
@@ -122,49 +121,51 @@ const SETTINGS: ReadonlyArray<SettingsSearchEntry> = [
   { tab: 'agents', label: words.textGenerationSettingsSection.textGeneration, terms: 'titles commit messages' },
   { tab: 'agents', label: words.textGenerationSettingsSection.nameChatsWithYourAgent, terms: 'title rename' },
   { tab: 'agents', label: words.textGenerationSettingsSection.textGenerationModel },
-  { tab: 'agents', label: words.textGenerationSettingsSection.commitAndPullRequestStyle, terms: 'pr message' },
   {
     tab: 'agents',
     label: words.conversationApprovalSettings.rememberedChatPermissions,
     terms: 'approvals allow rules revoke',
   },
-  { tab: 'agents', label: words.agentBrowserSettings.builtInBrowser, terms: 'web pages' },
-  { tab: 'agents', label: words.agentBrowserSettings.letAgentsUseTheBuilt, terms: 'web pages' },
-  { tab: 'agents', label: words.agentBrowserSettings.showThePageWhileAn, terms: 'web pages' },
-  { tab: 'agents', label: words.settingsPanel.memory, terms: 'ram terminals suspend' },
-  { tab: 'agents', label: words.settingsRegistry.pauseIdleTerminalsAfter, terms: 'suspend memory' },
-  { tab: 'agents', label: words.settingsRegistry.alwaysKeepRunning, terms: 'suspend memory' },
-  { tab: 'agents', label: words.automationServerSettings.automation, terms: 'mcp gateway bridge server' },
-  { tab: 'agents', label: words.localAppsSettings.localApps, terms: 'pair app socket' },
-  { tab: 'agents', label: words.studioServerSettings.studioServer, terms: 'restart process log' },
+
+  // Dog
+  { tab: 'dog', label: words.settingsPanel.dog, terms: 'pet mascot puppy show' },
+  { tab: 'dog', label: words.dogSettingsTab.model, terms: 'orchestrator' },
+  { tab: 'dog', label: words.dogSettingsTab.compactHisChatAbove, terms: 'compaction cache tokens' },
+
+  // Browser
+  { tab: 'browser', label: words.agentBrowserSettings.builtInBrowser, terms: 'web pages' },
+  { tab: 'browser', label: words.agentBrowserSettings.letAgentsUseTheBuilt, terms: 'web pages' },
+  { tab: 'browser', label: words.agentBrowserSettings.showThePageWhileAn, terms: 'web pages' },
+
+  // Worktrees
+  { tab: 'worktrees', label: words.worktreesSettingsTab.pool },
+  { tab: 'worktrees', label: words.worktreesSettingsTab.reuseWorktreesForNewChats },
+  { tab: 'worktrees', label: words.worktreesSettingsTab.readyWorktreesToKeep },
+  { tab: 'worktrees', label: words.worktreesSettingsTab.giveBackIdleWorktreesAfter, terms: 'release' },
+  {
+    tab: 'worktrees',
+    label: words.worktreesSettingsTab.diskLimit,
+    terms: 'space storage size most worktrees per project maximum slots',
+  },
+  { tab: 'worktrees', label: words.worktreesSettingsTab.location, terms: 'folder path directory' },
+  { tab: 'worktrees', label: words.worktreesSettingsTab.installDependenciesWhenTheLockfile, terms: 'npm packages' },
+  { tab: 'worktrees', label: words.worktreesSettingsTab.installCommand, terms: 'npm dependencies' },
+
+  // Git and issues
+  { tab: 'git', label: words.settingsPanel.accessToken, terms: 'github token pat' },
+  { tab: 'git', label: words.textGenerationSettingsSection.commitAndPullRequestStyle, terms: 'pr message' },
+  { tab: 'git', label: words.worktreesSettingsTab.branchPrefix, terms: 'branch name' },
+  { tab: 'git', label: words.ticketTrackersTab.ticketTrackers, terms: 'issues tickets jira linear' },
+
+  // Knowledge
+  { tab: 'knowledge', label: words.projectKnowledgeList.knowledgeBase, terms: 'docs notes folder' },
 
   // Machines
   { tab: 'machines', label: words.machinesSettingsTab.newChatsStart, terms: 'fresh container docker new chat' },
   { tab: 'machines', label: words.containerPlaces.containers, terms: 'docker colima image repository cache' },
   { tab: 'machines', label: words.machinesSettingsTab.addAnSSHMachine, terms: 'host server' },
 
-  // Worktrees
-  // Dog
-  { tab: 'dog', label: words.dogSettingsTab.model, terms: 'orchestrator' },
-  { tab: 'dog', label: words.dogSettingsTab.compactHisChatAbove, terms: 'compaction cache tokens' },
-  { tab: 'worktrees', label: words.worktreesSettingsTab.pool },
-  { tab: 'worktrees', label: words.worktreesSettingsTab.reuseWorktreesForNewChats },
-  { tab: 'worktrees', label: words.worktreesSettingsTab.readyWorktreesToKeep },
-  { tab: 'worktrees', label: words.worktreesSettingsTab.mostWorktreesPerProject, terms: 'limit maximum' },
-  { tab: 'worktrees', label: words.worktreesSettingsTab.giveBackIdleWorktreesAfter, terms: 'release' },
-  { tab: 'worktrees', label: words.worktreesSettingsTab.diskLimit, terms: 'space storage size' },
-  { tab: 'worktrees', label: words.worktreesSettingsTab.location, terms: 'folder path directory' },
-  { tab: 'worktrees', label: words.worktreesSettingsTab.installDependenciesWhenTheLockfile, terms: 'npm packages' },
-  { tab: 'worktrees', label: words.worktreesSettingsTab.installCommand, terms: 'npm dependencies' },
-  { tab: 'worktrees', label: words.worktreesSettingsTab.branchPrefix, terms: 'branch name' },
-
-  // Version control
-  { tab: 'github', label: words.settingsPanel.accessToken, terms: 'github token pat' },
-
-  // Knowledge
-  { tab: 'knowledge', label: words.projectKnowledgeList.knowledgeBase, terms: 'docs notes folder' },
-
-  // Remote
+  // Remote access
   {
     tab: 'remote',
     remotePage: 'tailnet',
@@ -184,8 +185,25 @@ const SETTINGS: ReadonlyArray<SettingsSearchEntry> = [
     label: words.remoteMcpSection.hTTPSWithTailscaleServe,
     terms: 'secure certificate',
   },
+  { tab: 'remote', remotePage: 'tailnet', label: words.localAppsSettings.localApps, terms: 'pair app socket' },
+  { tab: 'remote', label: words.automationServerSettings.automation, terms: 'mcp gateway' },
+  { tab: 'remote', label: words.automationServerSettings.bridgeCommand, terms: 'mcp gateway bridge' },
   { tab: 'remote', remotePage: 'browsers', label: words.browsersSettings.browsers, terms: 'web paired' },
   { tab: 'remote', remotePage: 'browsers', label: words.browsersSettings.pairAnotherBrowser, terms: 'web' },
+
+  // Advanced
+  {
+    tab: 'advanced',
+    label: words.settingsRegistry.pauseIdleTerminalsAfter,
+    // The words of the row that folded in, so its old name still finds it.
+    terms: `suspend memory ram terminals always keep running recent ${words.settingsRegistry.alwaysKeepRunning}`,
+  },
+  { tab: 'advanced', label: words.settingsPanel.checkForCLIUpdates, terms: 'versions' },
+  { tab: 'advanced', label: words.chatAppearanceRows.chatTextContrast, terms: 'ink readability' },
+  { tab: 'advanced', label: words.chatAppearanceRows.showReplies, terms: 'messages streaming' },
+  { tab: 'advanced', label: words.runSetupAgainSetting.firstRunSetup, terms: 'onboarding welcome start wizard' },
+  { tab: 'advanced', label: words.studioServerSettings.studioServer, terms: 'restart process' },
+  { tab: 'advanced', label: words.logSettingsTab.log, terms: 'errors warnings diagnostics' },
 ]
 
 /** Lower case, without accents, with every run of other characters as one space. */

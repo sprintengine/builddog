@@ -164,7 +164,8 @@ function problemText(read: Extract<ConversationFileView, { ok: false }>): string
   return read.message || t.couldNotOpen;
 }
 
-function FileViewCard({
+/** The files shown, in tabs: the file view a chat draws, and the one the chat editor's files open in. */
+export function FileViewCard({
   files,
   reader,
   chat,

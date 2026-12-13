@@ -20,10 +20,21 @@ function remember(key: string, value: unknown) {
 }
 
 type Request = LiveConversation["request"];
-export type TurnDiffKey = LiveConversationKey & { turnSeq: number };
+/**
+ * A turn's diff by its `turnSeq`; or, with `editorShown`, the diff that the
+ * chat's editor showed at that opening (its id), which the desktop's git reads
+ * as the checkout stands when it is first asked.
+ */
+export type TurnDiffKey = LiveConversationKey & { turnSeq: number; editorShown?: string };
 
 const filesKey = (turn: TurnDiffKey) =>
-  JSON.stringify(["files", turn.deviceId, turn.workspaceId, turn.agentId, turn.turnSeq]);
+  JSON.stringify(["files", turn.deviceId, turn.workspaceId, turn.agentId, turn.turnSeq, turn.editorShown ?? null]);
+
+/** What the desktop is asked for a turn's diff, or the chat editor's. */
+const diffRead = (turn: TurnDiffKey, path?: string) =>
+  turn.editorShown !== undefined
+    ? ({ type: "getEditorDiff", ...(path === undefined ? {} : { path }) } as const)
+    : ({ type: "getTurnDiff", turnSeq: turn.turnSeq, ...(path === undefined ? {} : { path }) } as const);
 
 /** The turn's file list if a screen has already read it. */
 export function recallTurnFiles(turn: TurnDiffKey): ChangedFile[] | undefined {
@@ -33,7 +44,7 @@ export function recallTurnFiles(turn: TurnDiffKey): ChangedFile[] | undefined {
 async function loadFiles(request: Request, turn: TurnDiffKey): Promise<ChangedFile[]> {
   const known = recallTurnFiles(turn);
   if (known) return known;
-  const { files } = readTurnDiff(await request({ type: "getTurnDiff", turnSeq: turn.turnSeq }));
+  const { files } = readTurnDiff(await request(diffRead(turn)));
   remember(filesKey(turn), files);
   return files;
 }
@@ -46,7 +57,7 @@ async function loadFile(request: Request, turn: TurnDiffKey, path: string): Prom
   if (!file) throw new Error(copy.phone.diff.useTurnDiff.thisFileIsntAmongThis);
   // The desktop refuses a binary file's text; the list already said so.
   if (file.binary) return { files, file, patch: null };
-  const read = readTurnDiff(await request({ type: "getTurnDiff", turnSeq: turn.turnSeq, path }));
+  const read = readTurnDiff(await request(diffRead(turn, path)));
   return { files, file, patch: read.patch ?? "" };
 }
 
@@ -69,11 +80,11 @@ function useTurnAnswer<T>(
 ): { view: TurnDiffView<T>; retry: () => void } {
   const connected = live?.state === "live";
   const request = live?.request;
-  const { deviceId, workspaceId, agentId, turnSeq } = turn;
+  const { deviceId, workspaceId, agentId, turnSeq, editorShown } = turn;
   const key =
     path === undefined
       ? filesKey(turn)
-      : JSON.stringify(["file", deviceId, workspaceId, agentId, turnSeq, path]);
+      : JSON.stringify(["file", deviceId, workspaceId, agentId, turnSeq, editorShown ?? null, path]);
   const [failure, setFailure] = useState<{ key: string; message: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
   // Bumped when an answer lands, so the render reads it from `remembered`.
@@ -81,7 +92,7 @@ function useTurnAnswer<T>(
   useEffect(() => {
     if (!connected || !request || remembered.has(key)) return;
     let current = true;
-    const at = { deviceId, workspaceId, agentId, turnSeq };
+    const at = { deviceId, workspaceId, agentId, turnSeq, ...(editorShown === undefined ? {} : { editorShown }) };
     (path === undefined ? loadFiles(request, at) : loadFile(request, at, path))
       .then((value) => {
         remember(key, value);
@@ -97,7 +108,7 @@ function useTurnAnswer<T>(
     return () => {
       current = false;
     };
-  }, [connected, request, key, attempt, deviceId, workspaceId, agentId, turnSeq, path]);
+  }, [connected, request, key, attempt, deviceId, workspaceId, agentId, turnSeq, editorShown, path]);
   const retry = () => {
     setFailure(null);
     setAttempt((value) => value + 1);

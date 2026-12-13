@@ -79,13 +79,20 @@ export function environmentDescriptorOf(
  *     id it saved it under (stable when its label or address is edited).
  *   - `tailnet:<connection>`: a desktop paired over the tailnet, by the id of
  *     the pairing (stable when the machine is renamed).
- *   - `relay:<connection>.<environmentId>`: a chat's own container that a
- *     paired desktop made, through that pairing, by the environment id of the
- *     server in the container. The desktop carries the socket there, and the
- *     server admits this client as that desktop's device, never as an owner.
+ *   - `relay:<connection>.<environmentId>`: a container that a paired
+ *     desktop made, through that pairing, by the environment id of the
+ *     server in the container: a chat's own, or, for the owner's own device,
+ *     one made by hand that the shared list of places names. The desktop
+ *     carries the socket there, and the server admits this client as that
+ *     desktop's device, with the grant that it holds on that desktop.
  *
- * An SSH machine or a WSL distribution is reached only from the desktop that
- * holds its connection: a paired device has no route to it.
+ * A paired device has no route to another desktop's SSH machine or WSL
+ * distribution yet. Since 2026-12-12 it learns of them from that desktop's
+ * shared list of places (`places.ts`). A machine on the tailnet that it
+ * learns becomes a `tailnet:` route once a machine that it is paired with
+ * introduces it there (`places.introduce`). An SSH machine is reached only
+ * with the device's own SSH access, and a WSL distribution of another
+ * desktop is not reached yet.
  */
 export type EnvironmentRoute =
   | { kind: 'local' }

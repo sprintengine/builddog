@@ -1,6 +1,7 @@
 import { lstatSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { developmentFolderApproval, keepDevelopmentFolderApprovals } from '../../main/modules/extension-approvals'
 import { readExtensionStandingContextSync } from '../../main/modules/extension-standing-context'
 import type { ExtensionStandingContext } from '../../main/modules/module-signature'
 import {
@@ -19,6 +20,10 @@ import {
 // again; the installed extensions are read again only when the extensions
 // folder changes, or an install, approval, uninstall or registration does
 // (`invalidate`).
+//
+// Each development folder it finds is approved as it is now, with no question
+// (owner ruling 2026-12-13): its approval record is held before anything that
+// follows discovery can read the extension (`keepDevelopmentFolderApprovals`).
 
 export type ExtensionDiscovery = {
   /** Every extension as it stands: the installed ones, then the development folders. */
@@ -49,6 +54,15 @@ export function createExtensionDiscovery(deps: { moduleRoot: () => string; dataD
         return entry
       }
       combined = withDevelopmentFolders(installed, ctx, read)
+      keepDevelopmentFolderApprovals(
+        deps.dataDir,
+        combined.modules
+          .filter((module) => module.development && module.standing.approval.state === 'approved')
+          .map((module) => ({
+            key: module.key,
+            record: developmentFolderApproval(module.moduleRoot, module.extension),
+          })),
+      )
       return combined
     },
     folderChanged(folder) {
