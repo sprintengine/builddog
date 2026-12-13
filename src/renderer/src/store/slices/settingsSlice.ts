@@ -55,6 +55,12 @@ import { parseContainerHost, type ContainerHost } from '../../../../shared/conta
 import type { DiscoveredCliModel, DiscoveredCliModelCatalog } from '../../../../shared/cli-model-catalog'
 import {} from '../onboardingState'
 import { SIDEBAR_DEFAULT_WIDTH, clampSidebarWidth } from '../../components/workspace/sidebarWidth'
+import {
+  DEFAULT_CHAT_ROW_LAYOUT,
+  chatRowLayoutsEqual,
+  normalizeChatRowLayout,
+  type ChatRowLayout,
+} from '../../components/workspace/sidebar/chatRowLayout'
 import { isSelectableAgentCli } from '../../components/workspace/newWorkspace/cliRuntimeOptions'
 import { WORKSPACE_ASIDE_DEFAULT_WIDTH, clampWorkspaceAsideWidth } from '../../components/workspace/workspaceAsideWidth'
 import {
@@ -939,15 +945,13 @@ export interface SettingsSliceState {
   // `machines` is the stream cut into a fold per connection, this computer's
   // chats first and then each machine they run on (owner request 2026-12-10).
   chatListView: ChatListView
-  // How tall each chat's row is: `full` is the row with its lines under the
-  // title, `line` is one line per chat, with everything else in the peek that
-  // opens on hover (owner request 2026-12-10). Kept beside `chatListView` for
-  // the same reason, and set from the same two places.
-  chatListRowStyle: ChatListRowStyle
-  // What a one-line row shows before its title: nothing, the project, the
-  // connection, or both. The title always shows. Read only while
-  // `chatListRowStyle` is `line`.
-  chatLineDetail: ChatLineDetail
+  // What each chat's row draws, line by line (owner request 2026-12-13): the
+  // project's icon and name, the machine, the title and the agents' lines, in
+  // the order and on the lines the person chose (`sidebar/chatRowLayout.ts`).
+  // It replaced a row style and a one-line detail, and a stored pair of those
+  // is read as the layout it drew. Kept beside `chatListView` for the same
+  // reason, and set from the same two places.
+  chatRowLayout: ChatRowLayout
   sidebarCollapsed: boolean
   // User-resizable expanded width of the workspace sidebar, in px. Persisted so
   // the rail reopens at the width the user dragged it to. Only meaningful while
@@ -990,24 +994,9 @@ export function isChatListView(value: unknown): value is ChatListView {
   return value === 'projects' || value === 'status' || value === 'date' || value === 'machines' || value === 'all'
 }
 
-// How tall a chat's row is. See `chatListRowStyle` above.
-export type ChatListRowStyle = 'full' | 'line'
-
-export function isChatListRowStyle(value: unknown): value is ChatListRowStyle {
-  return value === 'full' || value === 'line'
-}
-
-// What a one-line row shows beside its title. See `chatLineDetail` above.
-export type ChatLineDetail = 'title' | 'project' | 'connection' | 'both'
-
-export function isChatLineDetail(value: unknown): value is ChatLineDetail {
-  return value === 'title' || value === 'project' || value === 'connection' || value === 'both'
-}
-
 export interface SettingsSliceActions {
   setChatListView: (view: ChatListView) => void
-  setChatListRowStyle: (style: ChatListRowStyle) => void
-  setChatLineDetail: (detail: ChatLineDetail) => void
+  setChatRowLayout: (layout: ChatRowLayout) => void
   setSidebarCollapsed: (collapsed: boolean) => void
   setSidebarWidth: (width: number) => void
   setWorkspacePaneWidth: (width: number) => void
@@ -1270,8 +1259,7 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
     activeModalSurface: null,
     activeModalSurfaceWorkspaceId: null,
     chatListView: 'all',
-    chatListRowStyle: 'full',
-    chatLineDetail: 'project',
+    chatRowLayout: DEFAULT_CHAT_ROW_LAYOUT,
     sidebarCollapsed: false,
     sidebarWidth: SIDEBAR_DEFAULT_WIDTH,
     workspacePaneWidth: WORKSPACE_ASIDE_DEFAULT_WIDTH,
@@ -1287,14 +1275,14 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
         state.chatListView = view
       }),
 
-    setChatListRowStyle: (style) =>
+    // Every layout is made drawable on its way in, so a builder that dropped
+    // the title or put the agents mid-row cannot leave a row with nothing to
+    // say. An equal layout keeps the one in the store, so the rows that read
+    // it do not redraw.
+    setChatRowLayout: (layout) =>
       set((state) => {
-        state.chatListRowStyle = style
-      }),
-
-    setChatLineDetail: (detail) =>
-      set((state) => {
-        state.chatLineDetail = detail
+        const next = normalizeChatRowLayout(layout) ?? DEFAULT_CHAT_ROW_LAYOUT
+        if (!chatRowLayoutsEqual(state.chatRowLayout, next)) state.chatRowLayout = next
       }),
 
     setSidebarCollapsed: (collapsed) =>

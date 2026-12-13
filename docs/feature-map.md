@@ -175,12 +175,18 @@ sets that thread title as a generated one, which never replaces a name the perso
 (`src/main/providers/acp-conversation-provider.ts`). Tests: `src/main/text-generation/chat-titler.test.ts`,
 `src/main/conversation-index.test.ts`, `src/main/providers/acp-conversation-provider.test.ts`.
 
-**How the chat list is grouped and how tall its rows are** (By project, By status, By date, By connection, All
-chats; two-line or one-line rows, and what a one-line row shows before its title): the settings in
-`src/renderer/src/store/slices/settingsSlice.ts` (`chatListView`, `chatListRowStyle`, `chatLineDetail`), set from
-`src/renderer/src/components/workspace/sidebar/ChatListGroupingMenu.tsx` and Settings ▸ Appearance; the By connection
-folds in `src/renderer/src/components/workspace/sidebar/connectionSections.ts`. The phone's own settings are in
+**How the chat list is grouped and what its rows draw** (By project, By status, By date, By connection, All
+chats; the row builder, with its presets One line, Two lines and Title first): the settings in
+`src/renderer/src/store/slices/settingsSlice.ts` (`chatListView`, `chatRowLayout`), set from
+`src/renderer/src/components/workspace/sidebar/ChatListGroupingMenu.tsx` and Settings ▸ Appearance
+(`src/renderer/src/components/settings/ChatRowBuilder.tsx`). The layout's pieces, presets, validation, the migration
+from the old row style and the lines each row draws are in `src/renderer/src/components/workspace/sidebar/chatRowLayout.ts`;
+the rows draw them in `src/renderer/src/components/workspace/WorkspaceSidebar.tsx` (`WorkspaceRow` and
+`renderRemoteConversationRow`, so a chat on a paired machine gets the same row) with the shared pieces in
+`src/renderer/src/components/workspace/sidebar/rowParts.tsx` (`ProjectLine`, `RowPieces`). The By connection
+folds are in `src/renderer/src/components/workspace/sidebar/connectionSections.ts`. The phone's own settings are in
 `mobile/src/features/conversations/chatGrouping.ts`. Tests:
+`src/renderer/src/components/workspace/sidebar/chatRowLayout.test.ts`,
 `src/renderer/src/components/workspace/sidebar/connectionSections.test.ts`,
 `src/renderer/src/components/workspace/WorkspaceSidebar.groupChats.test.tsx`.
 

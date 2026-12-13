@@ -15,6 +15,15 @@ export type Activity = 'working' | 'failed' | 'needs-input' | 'idle'
 export const ROW_SEAT_CLASS =
   'relative ml-auto flex h-5 shrink-0 items-center justify-end group-hover:min-w-[44px] group-hover:pl-2 group-focus-within:min-w-[44px] group-focus-within:pl-2 group-data-[settle-flourish]:min-w-[44px] group-data-[settle-flourish]:pl-2'
 
+// What the status wears where the row's actions take its place on hover: it
+// steps aside in the same frame as they show.
+export const SEAT_STEPS_ASIDE_CLASS =
+  'group-hover:opacity-0 group-focus-within:opacity-0 group-data-[settle-flourish]:opacity-0'
+
+// The status on a line that does not carry the row's actions (a layout can
+// put it on any line): the same seat with nothing to make room for on hover.
+export const ROW_STATUS_CLASS = 'relative ml-auto flex h-5 shrink-0 items-center justify-end'
+
 // No `shadow` member: the row's edge is not an accent's to carry. Selection's
 // 2px accent edge is drawn once by `SELECTION_EDGE_CLASS` below, on top of
 // whatever fill the row has — a neutral one, a highlight hue, or a status wash

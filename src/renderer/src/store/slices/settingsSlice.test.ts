@@ -5,6 +5,7 @@ import type { Workspace } from '../../../../shared/workspace'
 import { LEGACY_COMMAND_ID_ALIASES } from '../../commands/keybindings'
 import { useWorkspaceStore } from '../workspaceStore'
 import type { ChatListView, DiffViewMode, SettingsOverlayState } from './settingsSlice'
+import { DEFAULT_CHAT_ROW_LAYOUT } from '../../components/workspace/sidebar/chatRowLayout'
 import {
   createSettingsSlice,
   DEFAULT_DIFF_OPENS_IN_WINDOW,
@@ -342,8 +343,7 @@ test('settingsSlice', async () => {
     activeModalSurface: null as string | null,
     activeModalSurfaceWorkspaceId: null as string | null,
     chatListView: 'projects' as ChatListView,
-    chatListRowStyle: 'full' as const,
-    chatLineDetail: 'project' as const,
+    chatRowLayout: DEFAULT_CHAT_ROW_LAYOUT,
     sidebarCollapsed: false,
     sidebarWidth: 280,
     workspacePaneWidth: 420,
@@ -1593,8 +1593,7 @@ function pageCarrier() {
     activeModalSurface: null as string | null,
     activeModalSurfaceWorkspaceId: null as string | null,
     chatListView: 'all' as ChatListView,
-    chatListRowStyle: 'full' as const,
-    chatLineDetail: 'project' as const,
+    chatRowLayout: DEFAULT_CHAT_ROW_LAYOUT,
     sidebarCollapsed: false,
     sidebarWidth: 280,
     workspacePaneWidth: 420,

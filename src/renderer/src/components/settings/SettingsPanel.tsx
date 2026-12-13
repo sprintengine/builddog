@@ -3,7 +3,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { VersionControlProviderId, VersionControlProviderProbe } from '../../../../shared/version-control'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { forceCliModelRefresh } from '../../store/cliModelDiscovery'
-import type { ChatLineDetail, ChatListRowStyle, ChatListView } from '../../store/slices/settingsSlice'
+import type { ChatListView } from '../../store/slices/settingsSlice'
+import { ChatRowBuilder } from './ChatRowBuilder'
 import { getRendererHost, onThirdPartyRendererModulesLoaded, selectModuleEnabled } from '../../modules'
 import type { RegisteredSettingsSection } from '../../modules/renderer-host'
 import { AgentBrowserSettings } from './AgentBrowserSettings'
@@ -746,10 +747,6 @@ export default function SettingsPanel({
   const openFilesInExternalWindow = useWorkspaceStore((s) => s.openFilesInExternalWindow)
   const setOpenFilesInExternalWindow = useWorkspaceStore((s) => s.setOpenFilesInExternalWindow)
   const setChatListView = useWorkspaceStore((s) => s.setChatListView)
-  const chatListRowStyle = useWorkspaceStore((s) => s.chatListRowStyle)
-  const setChatListRowStyle = useWorkspaceStore((s) => s.setChatListRowStyle)
-  const chatLineDetail = useWorkspaceStore((s) => s.chatLineDetail)
-  const setChatLineDetail = useWorkspaceStore((s) => s.setChatLineDetail)
   const keepRunningInBackground = useWorkspaceStore((s) => s.appSettings.keepRunningInBackground)
   const setKeepRunningInBackground = useWorkspaceStore((s) => s.setKeepRunningInBackground)
   const activeKnowledgeConfig = resolveProjectKnowledgeConfig(activeWorkspace?.folderPath, projectKnowledgeRoots)
@@ -1254,35 +1251,12 @@ export default function SettingsPanel({
                   onChange={setChatListView}
                 />
               </SettingsRow>
-              {/* The same two picks as the list's own menu beside New chat:
-                  one line per chat, and what that line shows before its
-                  title. The second only shows while rows are one line. */}
-              <SettingsRow label={appCopy.settings.settingsPanel.chatRows}>
-                <SegmentedControl<ChatListRowStyle>
-                  ariaLabel={appCopy.settings.settingsPanel.chatRows}
-                  items={[
-                    { value: 'full', label: appCopy.settings.settingsPanel.twoLines },
-                    { value: 'line', label: appCopy.settings.settingsPanel.oneLine },
-                  ]}
-                  value={chatListRowStyle}
-                  onChange={setChatListRowStyle}
-                />
+              {/* The person's own rows: a preset, the same picks as the
+                  list's own menu beside New chat, and the builder under it
+                  for a row of their own (owner request 2026-12-13). */}
+              <SettingsRow label={appCopy.settings.settingsPanel.chatRows} stacked>
+                <ChatRowBuilder />
               </SettingsRow>
-              {chatListRowStyle === 'line' ? (
-                <SettingsRow label={appCopy.settings.settingsPanel.besideTheTitle}>
-                  <SegmentedControl<ChatLineDetail>
-                    ariaLabel={appCopy.settings.settingsPanel.besideTheTitle}
-                    items={[
-                      { value: 'title', label: appCopy.settings.settingsPanel.nothing },
-                      { value: 'project', label: appCopy.settings.settingsPanel.project },
-                      { value: 'connection', label: appCopy.settings.settingsPanel.connection },
-                      { value: 'both', label: appCopy.settings.settingsPanel.both },
-                    ]}
-                    value={chatLineDetail}
-                    onChange={setChatLineDetail}
-                  />
-                </SettingsRow>
-              ) : null}
               {/* The one way a row moves on its own (owner ruling 2026-09-09
                   keeps them still), so it is the person's to turn on. */}
               <SettingToggle

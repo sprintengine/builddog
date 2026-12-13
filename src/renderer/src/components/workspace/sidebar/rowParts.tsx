@@ -17,6 +17,7 @@ import { formatElapsedMs } from '../../../utils/relativeTime'
 import { useRelativeNow } from '../../../hooks/useRelativeNow'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { copy } from '../../../../../shared/copy'
+import type { ChatRowPiece } from './chatRowLayout'
 import { remoteLastKnownWords, type RemoteLastKnown } from '../otherMachines/remoteListFreshness'
 import { useOpenRemoteSettings } from '../topbar/remoteGlyph'
 
@@ -305,6 +306,9 @@ export function ScheduledRunGlyph({ scheduledAgentId }: { scheduledAgentId: stri
  *
  * One component for local and remote rows both, so a remote chat in the All
  * chats list is the same row as every other one, differing by that single mark.
+ * A chat row draws whichever of these pieces its layout puts on the line, in
+ * that order (`sidebar/chatRowLayout.ts`); the drafts and the schedules keep
+ * the three.
  */
 export type FlatProjectLine = {
   name: string
@@ -313,18 +317,67 @@ export type FlatProjectLine = {
   unfiled: boolean
 }
 
+const PROJECT_LINE_PIECES: readonly ChatRowPiece[] = ['machine', 'icon', 'project']
+
 export function ProjectLine({
   project,
+  pieces = PROJECT_LINE_PIECES,
   machine = null,
   dim = false,
   children,
 }: {
-  project: FlatProjectLine
+  /** Null on a line in the project tree, where the header names the project and the line can only hold the machine. */
+  project: FlatProjectLine | null
+  /** What the line draws, in order (`sidebar/chatRowLayout.ts`). The machine, the folder and the name by default. */
+  pieces?: readonly ChatRowPiece[]
   /** The machine this row runs on; null for a row on this computer. */
   machine?: RowMachine | null
   dim?: boolean
   /** The row's status seat, which rides this line's trailing edge. */
   children?: React.ReactNode
+}) {
+  return (
+    <div
+      // One step under the title it files: muted under a row in use, subtle
+      // under a quiet one. The disabled step read as a control that was off.
+      className={`flex h-5 min-w-0 items-center gap-1.5 text-meta ${
+        dim ? 'text-[color:var(--text-subtle)]' : 'text-[color:var(--text-muted)]'
+      }`}
+    >
+      <RowPieces pieces={pieces} project={project} machine={machine} />
+      {/* No pull request count here (owner, 2026-10-02). This line repeats
+          down every row of a project, so a project-wide count on it read as
+          "this chat has an open pull request" on chats that had none. A
+          chat's pull request is drawn once, on its own row; the tree's
+          folder header, drawn once per project, keeps the count. */}
+      {children}
+    </div>
+  )
+}
+
+/**
+ * The project and machine pieces of a row's layout, drawn inline in the order
+ * given: on a line of their own (`ProjectLine`), or beside the title on the
+ * title's line. The title and the agents' lines are the row's own to draw, so
+ * they are skipped here.
+ *
+ * The project's name gives way first when a line runs out of room, and the
+ * title last (owner request 2026-12-13). On a one-line row the name sat
+ * before the title at its full width, and the title was cut to a few letters.
+ * Its shrink weight is so much larger than anything else on the line that it
+ * shortens to nothing before the title loses a letter.
+ */
+export function RowPieces({
+  pieces,
+  project,
+  machine,
+  dim,
+}: {
+  pieces: readonly ChatRowPiece[]
+  project: FlatProjectLine | null
+  machine: RowMachine | null
+  /** Beside the title, the name takes the ink a project line would give it; on a project line it inherits the line's. */
+  dim?: boolean
 }) {
   const quietProjectIcons = useWorkspaceStore((s) => s.appSettings.appearance.quietProjectIcons)
   // The hue is how a project is recognised going down the list, so it shows on
@@ -335,41 +388,61 @@ export function ProjectLine({
   const restClass = quietProjectIcons
     ? 'opacity-70 grayscale group-hover:opacity-100 group-hover:grayscale-0 group-focus-visible:opacity-100 group-focus-visible:grayscale-0 group-aria-[current=true]:opacity-100 group-aria-[current=true]:grayscale-0'
     : ''
+  const nameInk =
+    dim === undefined
+      ? ''
+      : dim
+        ? 'text-meta text-[color:var(--text-subtle)]'
+        : 'text-meta text-[color:var(--text-muted)]'
   return (
-    <div
-      // One step under the title it files: muted under a row in use, subtle
-      // under a quiet one. The disabled step read as a control that was off.
-      className={`flex h-5 min-w-0 items-center gap-1.5 text-meta ${
-        dim ? 'text-[color:var(--text-subtle)]' : 'text-[color:var(--text-muted)]'
-      }`}
-    >
-      <MachineRowGlyph
-        machine={machine}
-        projectInk={{ color: project.unfiled ? null : project.color, className: restClass }}
-      />
-      {/* THE glyph the project's colour lives on in the flat stream
-          (one-colour-per-project, 2026-09-09). The name beside it stays
-          in the row's own ink: the hue identifies the project, and a
-          coloured word would be a second, louder saying of it. */}
-      {/* The scope, not just the root: a paired machine's chat reports its own
-          folder inside the root, and that is "No project" too. */}
-      {projectlessScopeOf(project.folderPath) ? (
-        <NoProjectGlyph className="icon-xs shrink-0" />
-      ) : (
-        <FolderTypeIcon
-          className={`icon-xs shrink-0 ${restClass}`.trim()}
-          color={project.color}
-          unfiled={project.unfiled}
-        />
-      )}
-      <span className="min-w-0 truncate">{project.name}</span>
-      {/* No pull request count here (owner, 2026-10-02). This line repeats
-          down every row of a project, so a project-wide count on it read as
-          "this chat has an open pull request" on chats that had none. A
-          chat's pull request is drawn once, on its own row; the tree's
-          folder header, drawn once per project, keeps the count. */}
-      {children}
-    </div>
+    <>
+      {pieces.map((piece, index) => {
+        switch (piece) {
+          case 'machine':
+            return (
+              <MachineRowGlyph
+                key={piece}
+                machine={machine}
+                // Right before the folder, the glyph wears the folder's ink
+                // (owner, 2026-11-07): two inks a few pixels apart read as a
+                // clash. Anywhere else it wears the machine's own colour.
+                projectInk={
+                  pieces[index + 1] === 'icon' && project
+                    ? { color: project.unfiled ? null : project.color, className: restClass }
+                    : undefined
+                }
+              />
+            )
+          case 'icon':
+            if (!project) return null
+            // THE glyph the project's colour lives on in the flat stream
+            // (one-colour-per-project, 2026-09-09). The name beside it stays in
+            // the row's own ink: the hue identifies the project, and a coloured
+            // word would be a second, louder saying of it. The scope, not just
+            // the root: a paired machine's chat reports its own folder inside
+            // the root, and that is "No project" too.
+            return projectlessScopeOf(project.folderPath) ? (
+              <NoProjectGlyph key={piece} className="icon-xs shrink-0" />
+            ) : (
+              <FolderTypeIcon
+                key={piece}
+                className={`icon-xs shrink-0 ${restClass}`.trim()}
+                color={project.color}
+                unfiled={project.unfiled}
+              />
+            )
+          case 'project':
+            if (!project) return null
+            return (
+              <span key={piece} className={`min-w-0 shrink-[100000] truncate ${nameInk}`.trim()}>
+                {project.name}
+              </span>
+            )
+          default:
+            return null
+        }
+      })}
+    </>
   )
 }
 
@@ -552,28 +625,5 @@ export function ConnectionFoldRow({
         )
       }
     />
-  )
-}
-
-/**
- * The project, said inline before the title on a one-line row (owner request
- * 2026-12-10): the folder glyph in the project's hue and the project's name,
- * the same two marks the project line of a two-line row draws. The name gives
- * way first when the row is narrow, so the title keeps most of the line.
- */
-export function LineProject({ project, dim = false }: { project: FlatProjectLine; dim?: boolean }) {
-  return (
-    <span
-      className={`flex min-w-0 max-w-[40%] shrink items-center gap-1 text-meta ${
-        dim ? 'text-[color:var(--text-subtle)]' : 'text-[color:var(--text-muted)]'
-      }`}
-    >
-      {projectlessScopeOf(project.folderPath) ? (
-        <NoProjectGlyph className="icon-xs shrink-0" />
-      ) : (
-        <FolderTypeIcon className="icon-xs shrink-0" color={project.color} unfiled={project.unfiled} />
-      )}
-      <span className="min-w-0 truncate">{project.name}</span>
-    </span>
   )
 }
