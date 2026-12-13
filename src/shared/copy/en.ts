@@ -11097,6 +11097,23 @@ export const en = {
       openThisServerToPair: (origin: string | undefined) =>
         `Open ${origin ?? 'this server'} in it and ask to pair; it shows six digits to type here. Or run studio-server pair on this machine.`,
     },
+    // src/renderer/src/components/settings/ChatRowBuilder.tsx
+    chatRowBuilder: {
+      presets: {
+        oneLine: 'One line',
+        twoLines: 'Two lines',
+        titleFirst: 'Title first',
+      },
+      icon: 'Project icon',
+      project: 'Project name',
+      machine: 'Machine',
+      title: 'Title',
+      status: 'Status',
+      agents: 'Agents',
+      line: (number: number) => `Line ${number}`,
+      remove: (piece: string) => `Remove ${piece}`,
+      add: (piece: string) => `Add ${piece}`,
+    },
     // src/renderer/src/components/settings/ChatAppearanceRows.tsx
     chatAppearanceRows: {
       chatTextContrast: 'Chat text contrast',
@@ -11876,6 +11893,7 @@ export const en = {
       settingsCategories: 'Settings categories',
       // The Settings page's way back, at the head of its sections in the sidebar.
       chats: 'Chats',
+      sidebar: 'Sidebar',
       interface: 'Interface',
       chatList: 'Chat list',
       byProject: 'By project',
@@ -11884,13 +11902,6 @@ export const en = {
       byConnection: 'By connection',
       allChats: 'All chats',
       chatRows: 'Chat rows',
-      twoLines: 'Two lines',
-      oneLine: 'One line',
-      besideTheTitle: 'Beside the title',
-      nothing: 'Nothing',
-      project: 'Project',
-      connection: 'Connection',
-      both: 'Both',
       workingSection: 'Move working chats to the top',
       showSidebarAtTheEdge: 'Show sidebar at the edge',
       openFilesIn: 'Open files in',
@@ -19316,13 +19327,9 @@ export const en = {
         allChats: 'All chats',
         groupChats: 'Group chats',
         rows: 'Rows',
-        twoLines: 'Two lines',
         oneLine: 'One line',
-        besideTheTitle: 'Beside the title',
-        nothing: 'Nothing',
-        project: 'Project',
-        connection: 'Connection',
-        projectAndConnection: 'Project and connection',
+        twoLines: 'Two lines',
+        titleFirst: 'Title first',
       },
       // src/renderer/src/components/workspace/sidebar/contextMenus.tsx
       contextMenus: {

@@ -753,6 +753,42 @@ test('workspaceStore.persistence', async () => {
     assert.equal(settings.lastSelectedCli, cliBefore, 'no other setting changes as a side effect')
   }
 
+  // ── The row style an older build stored ─────────────────────────────────────
+  // The chat row layout replaced a row style and a one-line detail. A profile
+  // that stored those keeps the row it drew, and the two old keys do not ride
+  // into the store, where the next save would carry them on.
+  {
+    const { WORKSPACE_STORE_VERSION } = await import('./slices/persistenceSlice')
+    const settingsEnvelope = JSON.parse(stored['sprintengine-app-settings']) as {
+      state: Record<string, unknown>
+      version: number
+    }
+    const { chatRowLayout: _layout, ...withoutLayout } = settingsEnvelope.state
+    const seed = (state: Record<string, unknown>): void => {
+      stored['sprintengine-app-settings'] = JSON.stringify({ state, version: WORKSPACE_STORE_VERSION })
+    }
+    seed({ ...withoutLayout, chatListRowStyle: 'line', chatLineDetail: 'both' })
+    await useWorkspaceStore.persist.rehydrate()
+    const state = useWorkspaceStore.getState() as unknown as Record<string, unknown>
+    assert.deepEqual(
+      state.chatRowLayout,
+      { lines: [['machine', 'icon', 'project', 'title', 'status']] },
+      'a one-line row with both details becomes the same row as a layout',
+    )
+    assert.equal('chatListRowStyle' in state, false, 'the old row style is not kept in the store')
+    assert.equal('chatLineDetail' in state, false, 'nor the old one-line detail')
+
+    seed({ ...withoutLayout, chatRowLayout: { lines: [['project', 'agents', 'nonsense']] } })
+    await useWorkspaceStore.persist.rehydrate()
+    assert.deepEqual(
+      useWorkspaceStore.getState().chatRowLayout,
+      { lines: [['title', 'project'], ['agents']] },
+      'a stored layout is repaired rather than dropped',
+    )
+    seed(settingsEnvelope.state)
+    await useWorkspaceStore.persist.rehydrate()
+  }
+
   // ── A malformed cliModelCatalog in a CURRENT-version envelope ───────────────
   // Store v69 adds `cliModelCatalog`. Its shape rules cannot live only in the
   // migrate ladder: a dev-HMR module swap (or any writer holding un-migrated

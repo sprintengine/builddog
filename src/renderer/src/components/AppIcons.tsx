@@ -693,6 +693,16 @@ export function AppearanceSettingsIcon({ className }: IconProps) {
   )
 }
 
+// A window with its rail down the left: the sidebar's own settings.
+export function SidebarSettingsIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" strokeWidth={iconStroke} />
+      <path d="M9 5v14" stroke="currentColor" strokeWidth={iconStroke} />
+    </svg>
+  )
+}
+
 export function ShortcutsSettingsIcon({ className }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
