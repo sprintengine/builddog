@@ -20,7 +20,7 @@ import type { MeshConnection } from '../../shared/tailnet-mesh'
 // paired desktop by its listener on the tailnet.
 
 type SavedMachine = Pick<SavedSshEnvironment, 'id' | 'label' | 'destination' | 'container'>
-type PairedMachine = Pick<MeshConnection, 'id' | 'machineName' | 'endpoint' | 'scopes'>
+type PairedMachine = Pick<MeshConnection, 'id' | 'machineName' | 'endpoint' | 'scopes' | 'pairedVia'>
 
 export function ownSharedPlaces(input: {
   localEnvironmentId: EnvironmentId
@@ -43,6 +43,9 @@ export function ownSharedPlaces(input: {
   for (const connection of input.mesh) {
     // A machine where this desktop is only a guest is someone else's to share.
     if (!tailnetDeviceIsOwners(connection.scopes)) continue
+    // A machine that another machine introduced this one to is listed by that
+    // machine already, and this one may not introduce others to it.
+    if (connection.pairedVia === 'introduction') continue
     const id = idOf({ kind: 'tailnet', connection: connection.id })
     if (id) add({ id, kind: 'tailnet', name: connection.machineName, tailnet: connection.endpoint })
   }

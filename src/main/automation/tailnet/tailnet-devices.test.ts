@@ -50,3 +50,21 @@ test('a row that does not read is not trusted, and the others still are', async 
   )
   assert.ok(logged.some((line) => /tnd_broken/u.test(line)))
 })
+
+test('an introduced device keeps the device that introduced it across a restart', async () => {
+  const dir = scratch()
+  const store = createTailnetDeviceStore({ database: testDatabaseAt(dir) })
+  const origin = { kind: 'introduced' as const, by: 'desk', introducer: 'tnd_desk' }
+  const peer = { name: 'mac-mini', stableNodeId: 'nMacMini1', loginName: null }
+  const minted = store.mintDevice({ name: 'laptop', scopes: ['machine:operate'], origin, peer })
+  assert.deepEqual(minted.device.origin, origin)
+  // Only an introduced device carries an introducer.
+  const other = store.mintDevice({ ...mint, origin: { kind: 'code', by: null, introducer: 'tnd_desk' } } as never)
+  assert.deepEqual(other.device.origin, { kind: 'code', by: null })
+  await store.flush()
+
+  const restarted = createTailnetDeviceStore({ database: testDatabaseAt(dir) })
+  assert.deepEqual(restarted.listDevices().find((device) => device.id === minted.device.id)?.origin, origin)
+  assert.equal(restarted.nodeOf(minted.device.id)?.stableNodeId, 'nMacMini1')
+  assert.equal(restarted.nodeOf(other.device.id), null)
+})

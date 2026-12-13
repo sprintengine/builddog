@@ -59,8 +59,11 @@ import { tailnetDeviceGrant } from '../../main/automation/tailnet/tailnet-studio
 import { editorSaveDecision } from '../extensions/hooks/extension-hooks'
 import { invokerOfGrant } from '../extensions/hooks/hook-invokers'
 import { createAgentSyncService } from '../agent-sync/agent-sync-service'
+import { createIntroductions } from '../places/introductions'
+import { createIntroductionDriver } from '../places/introduction-driver'
 import { createSharedPlacesService, type OwnSharedPlace } from '../places/shared-places-service'
 import { readStudioEnvironmentId } from '../environment/environment-id'
+import type { SharedPlaces } from '../../../packages/studio-protocol/src/places'
 
 // The Studio RPC over a core: the owner socket in `<dataDir>/run` that local
 // applications follow, drive and start chats through. It serves the same
@@ -108,6 +111,8 @@ export function createStudioRpc(
      * list holds only what this machine learned from its paired machines.
      */
     ownPlaces?: (listener: (places: OwnSharedPlace[]) => void) => () => void
+    /** Told the shared list whole, once its cache is read and on every change: for the shell that reaches its places. */
+    learnedPlaces?: (shared: SharedPlaces) => void
   } = {},
 ): StudioRpcService {
   // The dev servers this machine publishes on the tailnet: Settings and the
@@ -145,7 +150,7 @@ export function createStudioRpc(
   // desktop's, since only a desktop pairs with other machines and holds a
   // registry of places. A WSL distribution's or an SSH machine's BuildDog is
   // one of those places, and leaves it out.
-  const sharedPlaces =
+  const placesKept =
     options.hostKind === 'wsl' || options.hostKind === 'ssh'
       ? undefined
       : createSharedPlacesService({
@@ -164,12 +169,50 @@ export function createStudioRpc(
               onReached: (listener) => mesh.onMachineReached(listener),
             }
           },
+          // Introductions (introductions.ts): this machine introduces the
+          // devices that it lets in to the machines that it is paired with,
+          // and admits the devices that those machines introduce.
+          introductions: createIntroductions({
+            devices: () => ({
+              introductionOf: (deviceId) => gateway.tailnetIntroductionOf(deviceId),
+              admit: (input) => gateway.admitIntroducedTailnetDevice(input),
+            }),
+            mesh: () => gateway.mesh(),
+          }),
           log: (message) =>
             void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Shared places', message }),
         })
+  // The background half: asks to be introduced to each machine on the tailnet
+  // that the list names and that this one has no pairing with.
+  const introductionDriver = placesKept
+    ? createIntroductionDriver({
+        environmentId: () => readStudioEnvironmentId(core.platform.paths.dataDir()),
+        places: placesKept,
+        mesh: () => gateway.mesh(),
+        log: (message) =>
+          void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Introductions', message }),
+      })
+    : undefined
+  // Stopped with the list, so nothing is asked after the server stops.
+  const sharedPlaces =
+    placesKept && introductionDriver
+      ? {
+          ...placesKept,
+          stop: () => {
+            introductionDriver.stop()
+            placesKept.stop()
+          },
+        }
+      : undefined
   if (sharedPlaces) {
-    options.ownPlaces?.((places) => sharedPlaces.setOwn(places))
+    options.ownPlaces?.((places) => void sharedPlaces.setOwn(places))
+    const learnedPlaces = options.learnedPlaces
+    if (learnedPlaces) {
+      sharedPlaces.onChanged(learnedPlaces)
+      void sharedPlaces.whenLoaded().then(() => learnedPlaces(sharedPlaces.list()))
+    }
     sharedPlaces.start()
+    introductionDriver?.start()
   }
   const service = createStudioRpcService({
     ...(agentSync ? { agentSync } : {}),

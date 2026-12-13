@@ -327,7 +327,7 @@ export type StudioRpcRouterOptions = {
   /** Sync of the agents' instructions with the paired machines; without it, `agentSync.*` is answered `unavailable`. */
   agentSync?: AgentSyncService
   /** The shared list of places; without it, `places.list` is answered `unavailable`. */
-  sharedPlaces?: Pick<SharedPlacesService, 'list'>
+  sharedPlaces?: Pick<SharedPlacesService, 'list' | 'introductions'>
   /** The machine's boards, for another device; without them, `canvas.*` is answered `unavailable`. */
   canvas?: StudioCanvasDomain
   uploads?: StudioUploads
@@ -2710,9 +2710,17 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     }),
 
     // ── The places that the owner's machines share ─────────────────────────
-    // Any client may ask; only the owner's own connection is told.
+    // The owner's own connections'. An introduction is the owner's own
+    // devices', once per command id.
 
-    ...createStudioSharedPlacesHandlers({ ...(options.sharedPlaces ? { places: options.sharedPlaces } : {}) }),
+    ...createStudioSharedPlacesHandlers({
+      ...(options.sharedPlaces ? { places: options.sharedPlaces } : {}),
+      ...(options.sharedPlaces?.introductions ? { introductions: options.sharedPlaces.introductions } : {}),
+      // An introduction's answer holds a token, so it is kept for the asking device alone: another of the
+      // owner's connections that sends the same command id is checked afresh, never handed the first answer.
+      kept: (method, { grant, voice }, commandId, work) =>
+        once(`${keptId(method, grant, commandId)}:${grant.clientId}`, work, voice, method),
+    }),
 
     // ── Canvas boards ──────────────────────────────────────────────────────
 

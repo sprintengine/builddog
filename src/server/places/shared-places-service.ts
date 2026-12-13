@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync } from 'node:fs'
+import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import type { StudioClient } from '../../../packages/client-runtime/src/public'
@@ -13,7 +13,8 @@ import {
 } from '../../../packages/studio-protocol/src/places'
 import { mergeSharedPlaces } from '../../shared/shared-places'
 import { tailnetDeviceIsOwners } from '../../shared/tailnet'
-import { writeFileAtomicSync } from '../platform/atomic-file'
+import { writeFileAtomic } from '../platform/atomic-file'
+import type { Introductions } from './introductions'
 
 // The shared list of places on one machine (`places.list`): the places that
 // this machine added itself, the lists that it learned from the owner's other
@@ -71,6 +72,8 @@ export type SharedPlacesServiceOptions = {
   environmentId: () => EnvironmentId
   /** The paired machines; null where this BuildDog drives none. */
   peers?: () => SharedPlacesPeers | null
+  /** Introductions to and from the paired machines (introductions.ts), served beside the list. */
+  introductions?: Introductions
   now?: () => number
   log?: (message: string) => void
 }
@@ -78,8 +81,10 @@ export type SharedPlacesServiceOptions = {
 export type SharedPlacesService = {
   /** This machine's own list, the lists it learned, and the records. */
   list(): SharedPlaces
-  /** This machine's own places, whole, as the shell says them now. */
-  setOwn(places: readonly OwnSharedPlace[]): void
+  /** This machine's own places, whole, as the shell says them now. Resolves once they are kept. */
+  setOwn(places: readonly OwnSharedPlace[]): Promise<void>
+  /** Resolves once the cache has been read and every change before this call is kept. */
+  whenLoaded(): Promise<void>
   /** Ask the paired machines (or one) what they know now. */
   askPeers(connectionId?: string): Promise<void>
   /** Every change to `list()`. Returns the unsubscriber. */
@@ -87,6 +92,8 @@ export type SharedPlacesService = {
   /** Ask the paired machines now, and each time one is reached. */
   start(): void
   stop(): void
+  /** Introductions to and from the paired machines, where this machine serves them. */
+  introductions?: Introductions
 }
 
 type Kept = { own: SharedPlaceList | null; learned: SharedPlaces }
@@ -95,26 +102,39 @@ export function createSharedPlacesService(options: SharedPlacesServiceOptions): 
   const now = options.now ?? Date.now
   const listeners = new Set<(shared: SharedPlaces) => void>()
   const file = () => join(options.dataDir(), SHARED_PLACES_FILE)
-  let kept: Kept | null = null
+  let kept: Kept = { own: null, learned: { lists: [], records: [] } }
+  let loading: Promise<void> | null = null
+  // Every change is made in turn, after the cache was read, and written in the same turn.
+  let queue: Promise<void> = Promise.resolve()
   let stopReached: (() => void) | null = null
 
-  function read(): Kept {
-    kept ??= parseKept(readText(file(), options.log), options.environmentId())
-    return kept
+  /** The cache, read once. Until it is read, the list is empty, and every change waits for it. */
+  function load(): Promise<void> {
+    loading ??= readText(file(), options.log).then((text) => {
+      kept = parseKept(text, options.environmentId())
+    })
+    return loading
   }
 
-  function write(next: Kept): void {
+  /** Make one change in turn, once the cache has been read. */
+  function inTurn(change: () => Promise<void> | void): Promise<void> {
+    const next = queue.then(load).then(change)
+    queue = next.catch((error: unknown) => options.log?.(`The shared places could not change: ${message(error)}`))
+    return queue
+  }
+
+  async function write(next: Kept): Promise<void> {
     kept = next
     try {
-      mkdirSync(options.dataDir(), { recursive: true })
-      writeFileAtomicSync(file(), `${JSON.stringify({ version: 1, ...next }, null, 2)}\n`, { mode: 0o600 })
+      await mkdir(options.dataDir(), { recursive: true })
+      await writeFileAtomic(file(), `${JSON.stringify({ version: 1, ...next }, null, 2)}\n`, { mode: 0o600 })
     } catch (error) {
       options.log?.(`Could not write ${SHARED_PLACES_FILE}: ${message(error)}`)
     }
   }
 
   function list(): SharedPlaces {
-    const { own, learned } = read()
+    const { own, learned } = kept
     return own ? mergeSharedPlaces(learned, { lists: [own], records: [] }) : learned
   }
 
@@ -129,51 +149,56 @@ export function createSharedPlacesService(options: SharedPlacesServiceOptions): 
     }
   }
 
-  function setOwn(given: readonly OwnSharedPlace[]): void {
-    const current = read()
-    const self = options.environmentId()
-    const at = now()
-    const before = new Map((current.own?.places ?? []).map((entry) => [entry.id, entry]))
-    // Read as another machine would read it, so what is sent is what is kept.
-    const next = readSharedPlaceList({
-      addedBy: self,
-      at: Math.max(at, (current.own?.at ?? 0) + 1),
-      places: given.map((entry) => ({ ...entry, addedAt: before.get(entry.id)?.addedAt ?? at })),
+  function setOwn(given: readonly OwnSharedPlace[]): Promise<void> {
+    return inTurn(async () => {
+      const current = kept
+      const self = options.environmentId()
+      const at = now()
+      const before = new Map((current.own?.places ?? []).map((entry) => [entry.id, entry]))
+      // Read as another machine would read it, so what is sent is what is kept.
+      const next = readSharedPlaceList({
+        addedBy: self,
+        at: Math.max(at, (current.own?.at ?? 0) + 1),
+        places: given.map((entry) => ({ ...entry, addedAt: before.get(entry.id)?.addedAt ?? at })),
+      })
+      if (!next) return
+      next.places.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+      if (current.own && JSON.stringify(current.own.places) === JSON.stringify(next.places)) return
+      await write({ ...current, own: next })
+      emit()
     })
-    if (!next) return
-    next.places.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
-    if (current.own && JSON.stringify(current.own.places) === JSON.stringify(next.places)) return
-    write({ ...current, own: next })
-    emit()
   }
 
-  function hear(answer: unknown): void {
-    const self = options.environmentId()
-    const heard = readSharedPlaces(answer)
-    const current = read()
-    const latest = now() + SHARED_PLACES_CLOCK_SKEW_MS
-    // This machine's own list is written here alone, and nothing dated ahead of this clock is taken.
-    const others = {
-      lists: heard.lists.filter(
-        (list) => list.addedBy !== self && list.at <= latest && list.places.every((entry) => entry.addedAt <= latest),
-      ),
-      records: heard.records.filter((entry) => entry.at <= latest),
-    }
-    const learned = mergeSharedPlaces(current.learned, others)
-    if (JSON.stringify(learned) === JSON.stringify(current.learned)) return
-    write({ ...current, learned })
-    emit()
+  function hear(answer: unknown): Promise<void> {
+    return inTurn(async () => {
+      const self = options.environmentId()
+      const heard = readSharedPlaces(answer)
+      const current = kept
+      const latest = now() + SHARED_PLACES_CLOCK_SKEW_MS
+      // This machine's own list is written here alone, and nothing dated ahead of this clock is taken.
+      const others = {
+        lists: heard.lists.filter(
+          (entry) =>
+            entry.addedBy !== self && entry.at <= latest && entry.places.every((place) => place.addedAt <= latest),
+        ),
+        records: heard.records.filter((entry) => entry.at <= latest),
+      }
+      const learned = mergeSharedPlaces(current.learned, others)
+      if (JSON.stringify(learned) === JSON.stringify(current.learned)) return
+      await write({ ...current, learned })
+      emit()
+    })
   }
 
   async function askOne(peer: SharedPlacesPeer, reach: SharedPlacesPeers): Promise<void> {
-    // A machine where this one is not the owner's own answers an empty list: nothing to ask.
+    // A machine where this one is not the owner's own refuses the list: nothing to ask.
     if (!tailnetDeviceIsOwners(peer.scopes)) return
     try {
       const answer = await reach.ask(peer.id, async (client) =>
         // A BuildDog from before the shared list knows nothing to share.
         client.supports(STUDIO_SHARED_PLACES_CAPABILITY) ? client.request('places.list', {}) : null,
       )
-      if (answer) hear(answer)
+      if (answer) await hear(answer)
     } catch (error) {
       // Away, or refused: what was heard before stands until it answers again.
       options.log?.(`Could not ask ${peer.machineName} for its places: ${message(error)}`)
@@ -195,8 +220,10 @@ export function createSharedPlacesService(options: SharedPlacesServiceOptions): 
       listeners.add(listener)
       return () => listeners.delete(listener)
     },
+    whenLoaded: () => inTurn(() => undefined),
     start() {
       if (stopReached) return
+      void load()
       stopReached = options.peers?.()?.onReached?.((connectionId) => void askPeers(connectionId)) ?? (() => undefined)
       void askPeers()
     },
@@ -204,12 +231,13 @@ export function createSharedPlacesService(options: SharedPlacesServiceOptions): 
       stopReached?.()
       stopReached = null
     },
+    ...(options.introductions ? { introductions: options.introductions } : {}),
   }
 }
 
-function readText(path: string, log?: (message: string) => void): string | null {
+async function readText(path: string, log?: (message: string) => void): Promise<string | null> {
   try {
-    return readFileSync(path, 'utf8')
+    return await readFile(path, 'utf8')
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') log?.(`Could not read ${path}: ${message(error)}`)
     return null

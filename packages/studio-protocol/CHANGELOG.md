@@ -18,12 +18,23 @@
 - Records (`SharedPlaceRecord`) of a revoked device and a forgotten place
   travel in the same answer. Every record is kept, and for one id the
   newest wins.
-- `places.list` is open to every client, and answers an empty list to any
-  client that is not the owner's own (a paired device without
-  `machine:operate`). `places.changed` is an owner's only.
+- `places.list` and `places.changed` are an owner's: a client that is not
+  the owner's own (a paired device without `machine:operate`) is refused
+  them.
 - `readSharedPlaces` reads an answer from another machine, leaving out what
   does not read. It refuses an SSH destination that starts with `-` or holds
   a space.
+- `places.introduce` (`{ commandId, placeId }` → `PlaceIntroduction`) and
+  `places.admit` (`{ commandId, deviceName, node }` → `PlaceAdmission`)
+  introduce one of the owner's devices to a machine that another of the
+  owner's machines is paired with. Both are an owner's, and the server holds
+  them to a paired device that holds `machine:operate` and was paired
+  directly. The device that is admitted holds `machine:operate` alone and is
+  bound to the node of the device that was introduced.
+  `readPlaceAdmission` and `readPlaceIntroduction` refuse an answer that
+  would grant anything else.
+- `TailnetDeviceOrigin` gains the kind `introduced` and the field
+  `introducer`, and `MeshConnection.pairedVia` gains `introduction`.
 
 ### Changed (a client that drops is not waited for)
 

@@ -216,6 +216,13 @@ export type TailnetDeviceStore = {
    * machine is revoke and pair again; there is deliberately no re-bind.
    */
   verifyPeer(deviceId: string, peer: TailnetPeerIdentity | null): TailnetPeerCheck
+  /**
+   * The node a device is bound to, as whois named it when it was bound, or
+   * null for an unknown device or one that is not bound yet. An introduction
+   * binds the device it mints elsewhere to this node, and is refused without
+   * one.
+   */
+  nodeOf(deviceId: string): TailnetPeerIdentity | null
   revokeDevice(deviceId: string): boolean
   /**
    * Replace one device's scope set from THIS keyboard, and persist it.
@@ -389,7 +396,7 @@ export function createTailnetDeviceStore(options: {
       createdAt: now().toISOString(),
       lastSeenAt: null,
       lastPeerNode: null,
-      origin: { kind: origin.kind, by: origin.by ? origin.by.slice(0, 120) : null },
+      origin: originOf(origin),
       tokenHash: deviceToken ? hashSecret(deviceToken) : '',
       // Unbound when whois could not name the node; bound on first use then.
       node: bindingFor(peer, now()),
@@ -534,6 +541,11 @@ export function createTailnetDeviceStore(options: {
         options.log?.(`Tailnet device binding write failed: ${message(error)}`)
       }
       return { ok: true }
+    },
+
+    nodeOf(deviceId): TailnetPeerIdentity | null {
+      const node = devices.find((candidate) => candidate.id === deviceId)?.node
+      return node ? { stableNodeId: node.stableNodeId, name: node.nodeName, loginName: node.loginName } : null
     },
 
     revokeDevice(deviceId): boolean {
@@ -939,7 +951,7 @@ function publicDevice(device: StoredDevice | TailnetDevice): TailnetDevice {
     createdAt: device.createdAt,
     lastSeenAt: device.lastSeenAt,
     lastPeerNode: device.lastPeerNode,
-    origin: { kind: device.origin.kind, by: device.origin.by },
+    origin: originOf(device.origin),
   }
 }
 
@@ -1011,16 +1023,33 @@ function readBinding(value: unknown): TailnetNodeBinding | null {
   }
 }
 
-const ORIGIN_KINDS: ReadonlySet<string> = new Set(['code', 'approval', 'agent', 'reverse', 'oauth', 'unknown'])
+const ORIGIN_KINDS: ReadonlySet<string> = new Set([
+  'code',
+  'approval',
+  'agent',
+  'reverse',
+  'oauth',
+  'introduced',
+  'unknown',
+])
 
 function readOrigin(value: unknown): TailnetDeviceOrigin {
   if (!isRecord(value) || typeof value.kind !== 'string' || !ORIGIN_KINDS.has(value.kind)) {
     return { kind: 'unknown', by: null }
   }
-  return {
+  return originOf({
     kind: value.kind as TailnetDeviceOrigin['kind'],
-    by: typeof value.by === 'string' && value.by ? value.by.slice(0, 120) : null,
-  }
+    by: typeof value.by === 'string' && value.by ? value.by : null,
+    ...(typeof value.introducer === 'string' ? { introducer: value.introducer } : {}),
+  })
+}
+
+/** An origin as it is kept: `by` bounded, and the introducing device only on an introduced device. */
+function originOf(origin: TailnetDeviceOrigin): TailnetDeviceOrigin {
+  const by = origin.by ? origin.by.slice(0, 120) : null
+  return origin.kind === 'introduced' && origin.introducer
+    ? { kind: origin.kind, by, introducer: origin.introducer.slice(0, 120) }
+    : { kind: origin.kind, by }
 }
 
 function message(error: unknown): string {
