@@ -368,8 +368,29 @@ machine is reached, merges what it hears, and keeps it in `shared-places.json`
 in its data folder. It never takes another machine's copy of its own list. A
 WSL distribution's or an SSH machine's BuildDog does not list the capability.
 It is additive: a machine built before it does not list the capability, and
-one that does skips it without asking. The list only names places. Connecting
-to a place that a device learned is a later step.
+one that does skips it without asking. The list only names places.
+
+A desktop that learns a machine on the tailnet from the list asks to be
+introduced to it (`places.introduce` and `places.admit`, under the same
+capability, 2026-12-13). This is the one way in that is not decided at a
+desktop window. The device asks a machine that listed the place, with
+`{ commandId, placeId }`. Only a paired device that holds `machine:operate`
+there may ask, and never one that was itself introduced, a browser tab or a
+window. That machine asks the place with `{ commandId, deviceName, node }`
+over its own pairing, which must hold `machine:operate` there and must be a
+direct pairing. The place mints a device with `machine:operate` alone, bound
+to the tailnet node that the introducing machine had bound the device to, and
+records it as `introduced` by that machine (`origin.introducer`). A second
+introduction of the same node by the same machine replaces the first. The
+answer carries the new device's token back on the same two connections, and
+the device keeps it as a pairing whose `pairedVia` is `introduction`. Such a
+pairing is not listed in the device's own list and never introduces others.
+The device asks in the background, one place at a time. A place that was
+refused is not asked about again until the list changes, and a place whose
+introducer was away is asked again when a paired machine is next reached.
+Settings shows an introduced device with the machine that introduced it. A
+machine built before it does not answer the methods, and an introduction
+through it is not offered.
 
 A chat's own container says how its making goes, step by step (capability
 `chat-container-setup`, 2026-12-11). A client that asks for a container

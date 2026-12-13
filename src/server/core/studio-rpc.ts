@@ -59,6 +59,8 @@ import { tailnetDeviceGrant } from '../../main/automation/tailnet/tailnet-studio
 import { editorSaveDecision } from '../extensions/hooks/extension-hooks'
 import { invokerOfGrant } from '../extensions/hooks/hook-invokers'
 import { createAgentSyncService } from '../agent-sync/agent-sync-service'
+import { createIntroductions } from '../places/introductions'
+import { createIntroductionDriver } from '../places/introduction-driver'
 import { createSharedPlacesService, type OwnSharedPlace } from '../places/shared-places-service'
 import { readStudioEnvironmentId } from '../environment/environment-id'
 
@@ -145,7 +147,7 @@ export function createStudioRpc(
   // desktop's, since only a desktop pairs with other machines and holds a
   // registry of places. A WSL distribution's or an SSH machine's BuildDog is
   // one of those places, and leaves it out.
-  const sharedPlaces =
+  const placesKept =
     options.hostKind === 'wsl' || options.hostKind === 'ssh'
       ? undefined
       : createSharedPlacesService({
@@ -164,12 +166,45 @@ export function createStudioRpc(
               onReached: (listener) => mesh.onMachineReached(listener),
             }
           },
+          // Introductions (introductions.ts): this machine introduces the
+          // devices that it lets in to the machines that it is paired with,
+          // and admits the devices that those machines introduce.
+          introductions: createIntroductions({
+            devices: () => ({
+              introductionOf: (deviceId) => gateway.tailnetIntroductionOf(deviceId),
+              admit: (input) => gateway.admitIntroducedTailnetDevice(input),
+            }),
+            mesh: () => gateway.mesh(),
+          }),
           log: (message) =>
             void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Shared places', message }),
         })
+  // The background half: asks to be introduced to each machine on the tailnet
+  // that the list names and that this one has no pairing with.
+  const introductionDriver = placesKept
+    ? createIntroductionDriver({
+        environmentId: () => readStudioEnvironmentId(core.platform.paths.dataDir()),
+        places: placesKept,
+        mesh: () => gateway.mesh(),
+        log: (message) =>
+          void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Introductions', message }),
+      })
+    : undefined
+  // Stopped with the list, so nothing is asked after the server stops.
+  const sharedPlaces =
+    placesKept && introductionDriver
+      ? {
+          ...placesKept,
+          stop: () => {
+            introductionDriver.stop()
+            placesKept.stop()
+          },
+        }
+      : undefined
   if (sharedPlaces) {
     options.ownPlaces?.((places) => void sharedPlaces.setOwn(places))
     sharedPlaces.start()
+    introductionDriver?.start()
   }
   const service = createStudioRpcService({
     ...(agentSync ? { agentSync } : {}),

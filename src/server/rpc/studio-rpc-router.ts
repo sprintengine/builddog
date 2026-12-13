@@ -327,7 +327,7 @@ export type StudioRpcRouterOptions = {
   /** Sync of the agents' instructions with the paired machines; without it, `agentSync.*` is answered `unavailable`. */
   agentSync?: AgentSyncService
   /** The shared list of places; without it, `places.list` is answered `unavailable`. */
-  sharedPlaces?: Pick<SharedPlacesService, 'list'>
+  sharedPlaces?: Pick<SharedPlacesService, 'list' | 'introductions'>
   /** The machine's boards, for another device; without them, `canvas.*` is answered `unavailable`. */
   canvas?: StudioCanvasDomain
   uploads?: StudioUploads
@@ -2679,9 +2679,14 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     }),
 
     // ── The places that the owner's machines share ─────────────────────────
-    // Any client may ask; only the owner's own connection is told.
+    // Any client may ask; only the owner's own connection is told. An
+    // introduction is the owner's own devices', once per command id.
 
-    ...createStudioSharedPlacesHandlers({ ...(options.sharedPlaces ? { places: options.sharedPlaces } : {}) }),
+    ...createStudioSharedPlacesHandlers({
+      ...(options.sharedPlaces ? { places: options.sharedPlaces } : {}),
+      ...(options.sharedPlaces?.introductions ? { introductions: options.sharedPlaces.introductions } : {}),
+      kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
+    }),
 
     // ── Canvas boards ──────────────────────────────────────────────────────
 

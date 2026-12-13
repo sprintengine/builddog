@@ -1,6 +1,14 @@
-import { studioNoParams, type StudioMethodTable, type StudioTopicTable } from './contract.js'
+import {
+  studioNoParams,
+  studioParams,
+  studioParamsRefused as refuse,
+  type StudioMethodTable,
+  type StudioParsed,
+  type StudioTopicTable,
+} from './contract.js'
 import { isEnvironmentId, type EnvironmentId } from './environment.js'
 import { STUDIO_SHARED_PLACES_CAPABILITY } from './handshake.js'
+import type { TailnetScope } from './tailnet-types.js'
 
 // The list of places that a person's machines share (`places.list`, and the
 // `places.changed` push). A place is a server that a client can open a chat
@@ -28,6 +36,27 @@ import { STUDIO_SHARED_PLACES_CAPABILITY } from './handshake.js'
 // desktop's window, an owner's browser tab, and a paired device that holds
 // `machine:operate`. Any other client is answered with an empty list, and the
 // push is an owner's only.
+//
+// Introductions (`places.introduce`, `places.admit`). A list opens nothing,
+// so a device that learns a machine on the tailnet still needs its own way
+// in. A machine that the owner paired with both the device and the third
+// machine may introduce the one to the other, and this is the one way in
+// that is not decided at a desktop window:
+// - the device asks the machine that listed the place (`places.introduce`).
+//   Only a paired device that holds `machine:operate` there may ask, never a
+//   browser tab or a window, and never a device that was itself introduced;
+// - that machine asks the third machine (`places.admit`) over its own
+//   pairing, which must hold `machine:operate` there and must be a direct
+//   pairing, not an introduction;
+// - the third machine mints a device with `machine:operate` alone, bound to
+//   the node that the introducing machine bound the device to. A device with
+//   no node binding is not introduced. A second introduction of the same node
+//   by the same machine replaces the first;
+// - the token travels back to the device on the same two authenticated
+//   connections, and is never kept by the machine in the middle.
+// So an introduction grants no more than the owner's own device already
+// holds, only to a node that the owner already let in, and only through a
+// machine that a person paired by hand at both ends.
 
 /** The kinds of place a list names. */
 export const SHARED_PLACE_KINDS = ['tailnet', 'ssh', 'wsl', 'container'] as const
@@ -106,6 +135,47 @@ export type StudioPlacesMethodMap = {
    * lists.
    */
   'places.list': { params: Record<string, never>; result: SharedPlaces }
+  /**
+   * Introduce the asking device to a tailnet place that this machine listed.
+   * A paired device that holds `machine:operate` here, and that was not
+   * itself introduced, may ask.
+   */
+  'places.introduce': {
+    params: { commandId: string; placeId: EnvironmentId }
+    result: PlaceIntroduction
+    errors: 'owner_required' | 'not_found' | 'conflict'
+  }
+  /**
+   * Admit a device that the asking machine introduces. The asking machine
+   * must be paired here directly and hold `machine:operate`.
+   */
+  'places.admit': {
+    params: { commandId: string; deviceName: string; node: PlaceAdmissionNode }
+    result: PlaceAdmission
+    errors: 'owner_required' | 'conflict'
+  }
+}
+
+/** The tailnet node that an introduced device is bound to, as the introducing machine bound it. */
+export type PlaceAdmissionNode = { stableNodeId: string; name: string | null; loginName: string | null }
+
+/** What the third machine answers an introduction: the new device, and the listener to use it on. */
+export type PlaceAdmission = {
+  /** The third machine's listener on the tailnet, `host:port`. */
+  endpoint: string
+  deviceId: string
+  /** The name that the device is listed under there. */
+  deviceName: string
+  /** The device's token: answered once, and kept only by the device that was introduced. */
+  deviceToken: string
+  scopes: TailnetScope[]
+}
+
+/** What the introducing machine answers the device: the admission, with the place it is for. */
+export type PlaceIntroduction = PlaceAdmission & {
+  placeId: EnvironmentId
+  /** What the introducing machine calls the third machine. */
+  machineName: string
 }
 
 export type StudioPlacesMethod = keyof StudioPlacesMethodMap
@@ -252,6 +322,73 @@ export function readSharedPlaces(value: unknown): SharedPlaces {
   return { lists, records }
 }
 
+const DEVICE_ID = /^tnd_[A-Za-z0-9_-]{1,64}$/u
+const DEVICE_TOKEN = /^mctn_[A-Za-z0-9_-]{20,200}$/u
+
+/**
+ * An admission as the third machine sent it, or null. It must grant
+ * `machine:operate` and nothing else, so an answer that would grant less, or
+ * more, is not taken.
+ */
+export function readPlaceAdmission(value: unknown): PlaceAdmission | null {
+  if (!record(value)) return null
+  if (!reach(value.endpoint) || !name(value.deviceName)) return null
+  if (typeof value.deviceId !== 'string' || !DEVICE_ID.test(value.deviceId)) return null
+  if (typeof value.deviceToken !== 'string' || !DEVICE_TOKEN.test(value.deviceToken)) return null
+  if (!Array.isArray(value.scopes) || value.scopes.length !== 1 || value.scopes[0] !== 'machine:operate') return null
+  return {
+    endpoint: value.endpoint,
+    deviceId: value.deviceId,
+    deviceName: value.deviceName,
+    deviceToken: value.deviceToken,
+    scopes: ['machine:operate'],
+  }
+}
+
+/** An introduction as the introducing machine sent it, or null: an admission, for the place that was asked about. */
+export function readPlaceIntroduction(value: unknown, placeId: EnvironmentId): PlaceIntroduction | null {
+  const admission = readPlaceAdmission(value)
+  if (!admission || !record(value) || value.placeId !== placeId || !name(value.machineName)) return null
+  return { ...admission, placeId, machineName: value.machineName }
+}
+
+const COMMAND_ID = '"commandId" names this command: a string of 1 to 200 characters.'
+
+function commandId(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= 200 && !value.includes('\0')
+}
+
+function introduceParams(value: Record<string, unknown>): StudioParsed<{ commandId: string; placeId: EnvironmentId }> {
+  if (!commandId(value.commandId)) return refuse(COMMAND_ID)
+  if (!isEnvironmentId(value.placeId)) return refuse('"placeId" is the environment id of a place in the shared list.')
+  return studioParams({ commandId: value.commandId, placeId: value.placeId })
+}
+
+function nodeText(value: unknown): value is string | null {
+  return value === null || (typeof value === 'string' && value.length <= MAX_NAME && !value.includes('\0'))
+}
+
+function admitParams(
+  value: Record<string, unknown>,
+): StudioParsed<{ commandId: string; deviceName: string; node: PlaceAdmissionNode }> {
+  if (!commandId(value.commandId)) return refuse(COMMAND_ID)
+  if (!name(value.deviceName)) return refuse('"deviceName" is the name of the device that is introduced.')
+  const node = value.node
+  if (
+    !record(node) ||
+    typeof node.stableNodeId !== 'string' ||
+    !ID.test(node.stableNodeId) ||
+    !nodeText(node.name) ||
+    !nodeText(node.loginName)
+  )
+    return refuse('"node" is the tailnet node that the introduced device is bound to.')
+  return studioParams({
+    commandId: value.commandId,
+    deviceName: value.deviceName,
+    node: { stableNodeId: node.stableNodeId, name: node.name, loginName: node.loginName },
+  })
+}
+
 // ── Grants ──────────────────────────────────────────────────────────────────
 
 // The push carries every place that the owner's machines know. The list
@@ -259,12 +396,33 @@ export function readSharedPlaces(value: unknown): SharedPlaces {
 // the owner's own, so a read-only pairing hears nothing.
 const OWNERS_PLACES = 'It lists every place that the owner’s machines know, for the owner’s own devices.'
 
+// An introduction lets a device in elsewhere, so it is the owner's, and the
+// handler holds it to a paired device that holds `machine:operate` (see the
+// comment at the top). It is not a window's: the whole point is that a device
+// asks for it, and the grant it makes is held to the owner's own.
+const OWNERS_INTRODUCTION =
+  'It lets one of the owner’s own devices into another of the owner’s machines, so only the owner’s own devices may ask.'
+
 export const STUDIO_PLACES_METHODS: StudioMethodTable<StudioPlacesMethodMap> = {
   'places.list': {
     scope: null,
     mutation: false,
     capability: STUDIO_SHARED_PLACES_CAPABILITY,
     params: studioNoParams,
+  },
+  'places.introduce': {
+    scope: null,
+    mutation: true,
+    capability: STUDIO_SHARED_PLACES_CAPABILITY,
+    owner: OWNERS_INTRODUCTION,
+    params: introduceParams,
+  },
+  'places.admit': {
+    scope: null,
+    mutation: true,
+    capability: STUDIO_SHARED_PLACES_CAPABILITY,
+    owner: OWNERS_INTRODUCTION,
+    params: admitParams,
   },
 }
 

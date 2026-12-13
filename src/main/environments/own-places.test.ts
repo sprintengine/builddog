@@ -36,6 +36,7 @@ const environments: EnvironmentEntry[] = [
     'mac-mini',
   ),
   entry('env-guest', [{ kind: 'tailnet', connection: 'pairing-guest' }]),
+  entry('env-introduced', [{ kind: 'tailnet', connection: 'pairing-introduced' }]),
   entry('env-build-box', [{ kind: 'ssh', machine: 'saved-box' }]),
   entry(null, [{ kind: 'ssh', machine: 'saved-never-reached' }]),
   entry('env-hand-made', [{ kind: 'ssh', machine: 'saved-hand-made' }]),
@@ -61,12 +62,22 @@ test('it shares its distributions, its own paired machines, its SSH machines and
         machineName: 'mac-mini',
         endpoint: 'mac-mini.example.ts.net:4123',
         scopes: ['machine:operate'],
+        pairedVia: 'link',
       },
       {
         id: 'pairing-guest',
         machineName: 'build-box',
         endpoint: 'build-box.example.ts.net:4123',
         scopes: ['conversation:read'],
+        pairedVia: 'request',
+      },
+      // Another machine introduced this one there, and lists it itself.
+      {
+        id: 'pairing-introduced',
+        machineName: 'studio-box',
+        endpoint: 'studio-box.example.ts.net:4123',
+        scopes: ['machine:operate'],
+        pairedVia: 'introduction',
       },
     ],
     ssh: [

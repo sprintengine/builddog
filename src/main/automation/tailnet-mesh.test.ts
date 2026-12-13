@@ -418,6 +418,37 @@ test('tailnet-mesh', async () => {
     }
   })
 
+  // An introduction lands as a pairing that says how it came about, so it is
+  // never used to introduce others, and a second one to the same machine
+  // replaces the first, whose token the machine there has revoked.
+  test('an introduction is kept as one, named for its place, and replaces the one before it', async () => {
+    const harness = await startHarness()
+    try {
+      const introduction = (deviceId: string) => ({
+        endpoint: '127.0.0.1:1',
+        deviceId,
+        deviceName: 'laptop',
+        deviceToken: `mctn_${deviceId}`,
+        scopes: ['machine:operate' as const],
+        placeId: 'env-studio-box',
+        machineName: 'studio-box',
+      })
+      const first = harness.mesh.adoptIntroduction(introduction('tnd_first'))
+      assert.equal(first?.pairedVia, 'introduction')
+      assert.equal(first?.environmentId, 'env-studio-box')
+      const second = harness.mesh.adoptIntroduction(introduction('tnd_second'))
+      assert.deepEqual(
+        harness.mesh.listConnections().map((each) => each.deviceId),
+        ['tnd_second'],
+        'the second replaced the first',
+      )
+      assert.equal(second?.machineName, 'studio-box')
+      assert.equal(harness.mesh.adoptIntroduction({ ...introduction('tnd_third'), endpoint: 'not an endpoint' }), null)
+    } finally {
+      await harness.close()
+    }
+  })
+
   async function runAll(): Promise<void> {
     for (const entry of queued) {
       try {

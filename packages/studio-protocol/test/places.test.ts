@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import { STUDIO_CAPABILITIES, STUDIO_SHARED_PLACES_CAPABILITY } from '../src/handshake'
-import { STUDIO_METHODS, STUDIO_TOPICS } from '../src/methods'
-import { readSharedPlaceEntry, readSharedPlaces } from '../src/places'
+import { parseStudioMethodParams, STUDIO_METHODS, STUDIO_TOPICS } from '../src/methods'
+import { readPlaceAdmission, readPlaceIntroduction, readSharedPlaceEntry, readSharedPlaces } from '../src/places'
 
 // The shared list as another machine sends it: what reads, what is left
 // out, and how the list and its push are held.
@@ -78,4 +78,48 @@ test('a whole answer reads list by list and record by record', () => {
     records: [{ kind: 'forget', id: 'env-a', at: 3, by: 'device-1' }],
   })
   assert.deepEqual(readSharedPlaces(null), { lists: [], records: [] })
+})
+
+test('an introduction is an owner’s, never only a window’s, and carried out once per command id', () => {
+  for (const method of ['places.introduce', 'places.admit'] as const) {
+    const spec = STUDIO_METHODS[method]
+    assert.equal(spec.scope, null)
+    assert.equal(spec.mutation, true)
+    assert.equal(typeof spec.owner, 'string')
+    // A device asks for it, so a window-only gate would make it unreachable.
+    assert.equal(spec.window, undefined)
+    assert.equal(spec.capability, STUDIO_SHARED_PLACES_CAPABILITY)
+  }
+  assert.equal(parseStudioMethodParams('places.introduce', { placeId: 'env-a' }).ok, false)
+  assert.equal(parseStudioMethodParams('places.introduce', { commandId: 'c1', placeId: 'not an id' }).ok, false)
+  assert.equal(parseStudioMethodParams('places.introduce', { commandId: 'c1', placeId: 'env-a' }).ok, true)
+  const node = { stableNodeId: 'nodeA1', name: 'mac-mini', loginName: null }
+  assert.equal(parseStudioMethodParams('places.admit', { commandId: 'c1', deviceName: 'Phone', node }).ok, true)
+  assert.equal(
+    parseStudioMethodParams('places.admit', {
+      commandId: 'c1',
+      deviceName: 'Phone',
+      node: { ...node, stableNodeId: '' },
+    }).ok,
+    false,
+  )
+})
+
+test('an admission is taken only when it grants machine:operate and nothing else', () => {
+  const admission = {
+    endpoint: 'studio-box.example.ts.net:4123',
+    deviceId: 'tnd_abc',
+    deviceName: 'Phone',
+    deviceToken: `mctn_${'a'.repeat(43)}`,
+    scopes: ['machine:operate'],
+  }
+  assert.deepEqual(readPlaceAdmission({ ...admission, extra: 1 }), admission)
+  assert.equal(readPlaceAdmission({ ...admission, scopes: ['machine:operate', 'workspace:read'] }), null)
+  assert.equal(readPlaceAdmission({ ...admission, scopes: ['conversation:read'] }), null)
+  assert.equal(readPlaceAdmission({ ...admission, deviceToken: 'not a token' }), null)
+  assert.equal(readPlaceAdmission({ ...admission, endpoint: '-oProxyCommand=x' }), null)
+  const introduction = { ...admission, placeId: 'env-c', machineName: 'studio-box' }
+  assert.deepEqual(readPlaceIntroduction(introduction, 'env-c'), introduction)
+  // An answer for another place than the one asked about is not taken.
+  assert.equal(readPlaceIntroduction(introduction, 'env-d'), null)
 })

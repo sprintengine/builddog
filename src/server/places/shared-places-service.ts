@@ -14,6 +14,7 @@ import {
 import { mergeSharedPlaces } from '../../shared/shared-places'
 import { tailnetDeviceIsOwners } from '../../shared/tailnet'
 import { writeFileAtomic } from '../platform/atomic-file'
+import type { Introductions } from './introductions'
 
 // The shared list of places on one machine (`places.list`): the places that
 // this machine added itself, the lists that it learned from the owner's other
@@ -71,6 +72,8 @@ export type SharedPlacesServiceOptions = {
   environmentId: () => EnvironmentId
   /** The paired machines; null where this BuildDog drives none. */
   peers?: () => SharedPlacesPeers | null
+  /** Introductions to and from the paired machines (introductions.ts), served beside the list. */
+  introductions?: Introductions
   now?: () => number
   log?: (message: string) => void
 }
@@ -89,6 +92,8 @@ export type SharedPlacesService = {
   /** Ask the paired machines now, and each time one is reached. */
   start(): void
   stop(): void
+  /** Introductions to and from the paired machines, where this machine serves them. */
+  introductions?: Introductions
 }
 
 type Kept = { own: SharedPlaceList | null; learned: SharedPlaces }
@@ -226,6 +231,7 @@ export function createSharedPlacesService(options: SharedPlacesServiceOptions): 
       stopReached?.()
       stopReached = null
     },
+    ...(options.introductions ? { introductions: options.introductions } : {}),
   }
 }
 

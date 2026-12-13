@@ -333,7 +333,7 @@ function platformCipher(): SecretCipher | null {
   return installedStudioPlatform()?.secrets ?? null
 }
 
-const PAIRED_VIA: ReadonlySet<string> = new Set(['link', 'request', 'reverse', 'unknown'])
+const PAIRED_VIA: ReadonlySet<string> = new Set(['link', 'request', 'reverse', 'introduction', 'unknown'])
 
 function readPairedVia(value: unknown): MeshConnection['pairedVia'] {
   return typeof value === 'string' && PAIRED_VIA.has(value) ? (value as MeshConnection['pairedVia']) : 'unknown'

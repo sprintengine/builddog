@@ -10735,6 +10735,7 @@ export const en = {
     // src/renderer/src/components/remote/MachineRow.tsx
     machineRow: {
       live: 'Live',
+      introducedBy: (machine: string) => `Introduced by ${machine}`,
       thisDevice: 'This device',
       revoke: 'Revoke',
       pair: 'Pair',
@@ -14378,6 +14379,16 @@ export const en = {
     // src/server/rpc/studio-shared-places.ts: a BuildDog that keeps no shared list of places.
     sharedPlaces: {
       notServed: 'This BuildDog does not share a list of places.',
+      // src/server/places/introductions.ts: why a machine would not introduce a device to another.
+      devicesOnly: 'Only one of the owner’s own paired devices can be introduced to another machine.',
+      introducedCannotIntroduce:
+        'This device was introduced here by another machine, so it cannot be introduced on. Pair it here directly first.',
+      noNode: 'This machine does not know which tailnet node this device is, so it cannot introduce it.',
+      notPairedThere: 'This machine is not paired with that place as the owner, so it cannot introduce you there.',
+      answersAsAnother: 'That machine now answers as a different BuildDog, so nothing was asked of it.',
+      tooOld: 'That machine runs a BuildDog that is too old to take an introduction.',
+      notAdmitted: 'That machine did not answer with a device that this machine could pass on.',
+      listenerDown: 'This machine’s tailnet listener is off, so it cannot let an introduced device in.',
     },
     // src/main/quit-confirmation.ts: what a quit stops, and what carries on after it.
     quitConfirmation: {

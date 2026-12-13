@@ -56,11 +56,19 @@ export type TailnetScope = (typeof TAILNET_SCOPES)[number]
  *   that a person here approved; `by` is the name the client registered. It
  *   holds no device token: it is served by the OAuth access tokens its grant
  *   issues, on the MCP endpoint alone.
+ * - `introduced`: another of the owner's machines, paired here directly,
+ *   introduced one of the owner's devices that it already lets in as the
+ *   owner's own (`places.admit`); `by` is that machine's name here, and
+ *   `introducer` is its device id here. Such a device holds
+ *   `machine:operate` and nothing more, and is bound to the node of the
+ *   device that was introduced.
  * - `unknown`: a record from before origins were kept.
  */
 export type TailnetDeviceOrigin = {
-  kind: 'code' | 'approval' | 'agent' | 'reverse' | 'oauth' | 'unknown'
+  kind: 'code' | 'approval' | 'agent' | 'reverse' | 'oauth' | 'introduced' | 'unknown'
   by: string | null
+  /** For an introduced device: the id of the device here that introduced it. Absent for every other kind. */
+  introducer?: string
 }
 
 /** A paired device, as any surface may see it. The device token is never part of this. */
@@ -462,10 +470,12 @@ export type MeshConnection = {
   /**
    * How this pairing came about (pair-from-the-scan-and-stay-paired): a
    * carried link, a request someone approved over there, or the reverse half
-   * of a both-ways pairing that machine asked for. `unknown` for records
-   * written before this was kept.
+   * of a both-ways pairing that machine asked for. `introduction` when
+   * another of the owner's machines introduced this one there
+   * (`places.introduce`): such a pairing may not introduce others. `unknown`
+   * for records written before this was kept.
    */
-  pairedVia: 'link' | 'request' | 'reverse' | 'unknown'
+  pairedVia: 'link' | 'request' | 'reverse' | 'introduction' | 'unknown'
   /**
    * The environment id that machine's Studio says it is (its `identity`
    * answer), kept from the first time it said one. The same whatever the

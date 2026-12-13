@@ -24,6 +24,17 @@
 - `readSharedPlaces` reads an answer from another machine, leaving out what
   does not read. It refuses an SSH destination that starts with `-` or holds
   a space.
+- `places.introduce` (`{ commandId, placeId }` → `PlaceIntroduction`) and
+  `places.admit` (`{ commandId, deviceName, node }` → `PlaceAdmission`)
+  introduce one of the owner's devices to a machine that another of the
+  owner's machines is paired with. Both are an owner's, and the server holds
+  them to a paired device that holds `machine:operate` and was paired
+  directly. The device that is admitted holds `machine:operate` alone and is
+  bound to the node of the device that was introduced.
+  `readPlaceAdmission` and `readPlaceIntroduction` refuse an answer that
+  would grant anything else.
+- `TailnetDeviceOrigin` gains the kind `introduced` and the field
+  `introducer`, and `MeshConnection.pairedVia` gains `introduction`.
 
 ### Changed (an extension's frames are drawn in every desktop window and browser tab)
 

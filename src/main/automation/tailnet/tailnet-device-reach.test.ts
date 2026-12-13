@@ -312,6 +312,8 @@ const REFUSED_TO_DEVICES: Readonly<Record<string, string>> = {
   'agentSync.apply': 'writes an agent’s instructions file on this machine: only this machine applies an update',
   'agentSync.changed': 'the push of the same state, for this machine’s own Settings',
   'places.changed': 'every place that the owner’s machines know, pushed to the owner’s own devices only',
+  'places.introduce': 'lets one of the owner’s own devices into another machine: the owner’s own device asks',
+  'places.admit': 'mints a device here for one that another machine introduces: that machine’s own device asks',
 }
 
 /**
