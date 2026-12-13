@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, win32 } from 'node:path'
 import { afterAll, expect, test } from 'vitest'
@@ -22,6 +22,18 @@ import {
 
 const root = mkdtempSync(join(tmpdir(), 'se-windows-docker-'))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
+
+// The only commands that a stand-in distribution has besides its own `docker`:
+// those that the scripts here run. Its PATH is its `bin` and this folder, and
+// never the system's, so a real `docker` on the machine (a CI runner has one in
+// /usr/bin) can never answer for it.
+const tools = join(root, 'tools')
+mkdirSync(tools)
+for (const tool of ['uname', 'sleep', 'cat']) {
+  const found = ['/usr/bin', '/bin'].map((dir) => join(dir, tool)).find((path) => existsSync(path))
+  if (!found) throw new Error(`The tests need ${tool}, and it is not in /usr/bin or /bin.`)
+  symlinkSync(found, join(tools, tool))
+}
 
 const REAL_DOCKER = [
   '#!/bin/sh',
@@ -67,9 +79,9 @@ function shRunner(
       spawned.push(name)
       options.push(given)
       const home = homes[name]!
-      const child = spawn('sh', ['-s'], {
+      const child = spawn('/bin/sh', ['-s'], {
         cwd: home,
-        env: { PATH: `${join(home, 'bin')}:/usr/bin:/bin`, HOME: home },
+        env: { PATH: `${join(home, 'bin')}:${tools}`, HOME: home },
         stdio: ['pipe', 'pipe', 'pipe'],
         detached: true,
       })
