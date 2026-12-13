@@ -382,8 +382,13 @@ name is the person's own choice and is not synced): the identity, the stored ove
 
 **Where each agent runtime keeps its config folder**: `src/server/platform/agent-config-dirs.ts` answers it for
 every runtime that BuildDog starts, both for the agents that BuildDog starts and for the person's own global folder,
-from a home, an environment and a platform. `scripts/lint-agent-config-dirs.mjs`, run by `npm run lint`, refuses a
-path into one of those folders that is built anywhere else. Tests: `src/server/platform/agent-config-dirs.test.ts`.
+from a home, an environment and a platform. The agents that BuildDog starts use BuildDog's own folder for each
+runtime, in the agents folder of BuildDog's folder in the home: every launch sets the runtime's variable from `agentConfigLaunchEnv` (terminal
+launches in `src/main/terminal-launch.ts`, the chat providers in `src/main/providers/`, sign-ins in
+`src/server/machine/machine-sign-in.ts` and text generation). `scripts/lint-agent-config-dirs.mjs`, run by
+`npm run lint`, refuses a path into one of those folders that is built anywhere else, and
+`scripts/check-agent-config-dirs.mjs` (`npm run check:agent-config-dirs`) asks each installed CLI whether its variable
+keeps it away from its global folder. Tests: `src/server/platform/agent-config-dirs.test.ts`.
 
 **Agent instructions kept the same across paired machines** (each agent runtime's global instructions file, off
 until a machine turns it on in Settings ▸ Agents): the service that takes checksums, keeps versions and applies

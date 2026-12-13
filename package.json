@@ -73,6 +73,7 @@
     "lint:door-surfaces": "node scripts/lint-door-surfaces.mjs",
     "lint:chat-locality": "node scripts/lint-chat-locality.mjs && node scripts/testing/chat-locality-guard-probes.mjs",
     "lint:agent-config-dirs": "node scripts/lint-agent-config-dirs.mjs",
+    "check:agent-config-dirs": "node scripts/check-agent-config-dirs.mjs",
     "lint:design-system-conformance": "node scripts/lint-design-system-conformance.mjs",
     "lint:guard-probes": "node scripts/testing/design-system-guard-probes.mjs",
     "catalogue:cli-entries": "esbuild resources/marketplace/generate-cli-entries.ts --bundle --platform=node --format=cjs --packages=external --outfile=node_modules/.cache/sprintengine/marketplace-cli-entries-generate.cjs && node node_modules/.cache/sprintengine/marketplace-cli-entries-generate.cjs",
