@@ -110,7 +110,11 @@ test('a child at work can be stopped from the list, through its own chat, and on
     rootCli: 'claude-code',
     viewedCli: 'claude-code',
     nameOfChat: () => undefined,
-    chats: [chat, { ...chat, id: 'sub-2', status: 'completed', endedAt: 2 }],
+    chats: [
+      chat,
+      { ...chat, id: 'sub-2', status: 'completed', endedAt: 2 },
+      { ...chat, id: 'sub-3', status: 'starting' },
+    ],
     entries: [running, lane('finished'), { ...running, id: 'workflow-agent' }],
     push: vi.fn(),
     pop: vi.fn(),
@@ -123,13 +127,14 @@ test('a child at work can be stopped from the list, through its own chat, and on
   expect(result.children.map((member) => [member.key, member.stop !== undefined])).toEqual([
     ['chat:sub-1', true],
     ['chat:sub-2', false],
+    ['chat:sub-3', false],
     ['lane:running', true],
     ['lane:finished', false],
     ['lane:workflow-agent', false],
   ])
   await result.children[0]!.stop!()
   expect(stopChat).toHaveBeenCalledWith(chat)
-  await result.children[2]!.stop!()
+  await result.children[3]!.stop!()
   expect(stopLane).toHaveBeenCalledWith('running')
 })
 

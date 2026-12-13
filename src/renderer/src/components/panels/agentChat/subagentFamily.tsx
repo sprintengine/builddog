@@ -190,7 +190,10 @@ export function subagentFamilyOf(input: {
           state,
           words: STATE_WORDS[state],
           open: () => push({ kind: 'chat', agentId: subagent.id, label: subagent.name }),
-          ...(stopChat && (state === 'working' || state === 'waiting') ? { stop: () => stopChat(subagent) } : {}),
+          // One still starting has no turn yet to stop.
+          ...(stopChat && (subagent.status === 'working' || subagent.status === 'needs_input')
+            ? { stop: () => stopChat(subagent) }
+            : {}),
           source: { kind: 'chat', subagent },
         }
       }),
@@ -358,7 +361,12 @@ function useFamilyStops(
   const stopLane = useMemo(
     () =>
       laneStops && ownerSessionId
-        ? async (laneId: string) => (await transport.stopSubagent!({ sessionId: ownerSessionId, toolUseId: laneId })).ok
+        ? async (laneId: string) =>
+            (
+              await transport.stopSubagent!({ sessionId: ownerSessionId, toolUseId: laneId }).catch(() => ({
+                ok: false,
+              }))
+            ).ok
         : null,
     [laneStops, ownerSessionId, transport],
   )
