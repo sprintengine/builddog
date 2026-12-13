@@ -496,6 +496,11 @@ export function createAutomationService(options: AutomationServiceOptions) {
       tailnetService().offerPairing(input),
     cancelTailnetPairing: (): TailnetRemoteStatus => tailnetService().cancelPairing(),
     revokeTailnetDevice: (deviceId: string): TailnetRemoteStatus => tailnetService().revokeDevice(deviceId),
+    /** A paired device here, with the node it is bound to: what an introduction is decided on (`places.introduce`). */
+    tailnetIntroductionOf: (deviceId: string) => tailnetService().introductionOf(deviceId),
+    /** Mint the device that another of the owner's machines introduces (`places.admit`). */
+    admitIntroducedTailnetDevice: (input: Parameters<TailnetRemoteService['admitIntroduced']>[0]) =>
+      tailnetService().admitIntroduced(input),
     updateTailnetDeviceScopes: (deviceId: string, scopes: unknown): TailnetRemoteStatus =>
       tailnetService().updateDeviceScopes(deviceId, scopes),
     setTailnetHttps: (enabled: boolean): Promise<TailnetRemoteStatus> => tailnetService().setHttps(enabled),

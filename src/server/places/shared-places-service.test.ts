@@ -63,24 +63,24 @@ function peersAnswering(
   }
 }
 
-test('its own places are kept with the time each was added, and the list moves forward only when it changes', () => {
+test('its own places are kept with the time each was added, and the list moves forward only when it changes', async () => {
   const clock = { t: 1000 }
   const places = service(temporary(), { clock })
   const heard: SharedPlaces[] = []
   places.onChanged((shared) => heard.push(shared))
 
-  places.setOwn([sshBox])
+  await places.setOwn([sshBox])
   assert.deepEqual(places.list().lists, [{ addedBy: LAPTOP, at: 1000, places: [{ ...sshBox, addedAt: 1000 }] }])
   assert.equal(heard.length, 1)
 
   // The same places again: nothing changes, nothing is pushed.
   clock.t = 2000
-  places.setOwn([sshBox])
+  await places.setOwn([sshBox])
   assert.equal(heard.length, 1)
 
   // A renamed place keeps the time it was added; the list's time moves on.
   clock.t = 3000
-  places.setOwn([{ ...sshBox, name: 'Build box' }])
+  await places.setOwn([{ ...sshBox, name: 'Build box' }])
   assert.deepEqual(places.list().lists[0], {
     addedBy: LAPTOP,
     at: 3000,
@@ -88,7 +88,7 @@ test('its own places are kept with the time each was added, and the list moves f
   })
   // A clock that went back still moves the list forward.
   clock.t = 10
-  places.setOwn([])
+  await places.setOwn([])
   assert.equal(places.list().lists[0]!.at, 3001)
   assert.equal(heard.length, 3)
 })
@@ -107,7 +107,7 @@ test('it learns from a paired machine where it is the owner’s own, and never a
     { 'pairing-desk': ['machine:operate'], 'pairing-guest': ['conversation:read'] },
   )
   const places = service(temporary(), { peers })
-  places.setOwn([])
+  await places.setOwn([])
   await places.askPeers()
 
   // A pairing where this machine is only a guest is not asked.
@@ -129,6 +129,7 @@ test('a machine that is reached is asked again, and a newer list of its own repl
   const places = service(temporary(), { peers })
   places.start()
   await new Promise((resolve) => setImmediate(resolve))
+  await places.whenLoaded()
   assert.equal(places.list().lists[0]!.places.length, 1)
 
   // The desk computer removed its SSH machine.
@@ -147,7 +148,7 @@ test('what it knows survives a restart, and its own list is answered before the 
       { 'pairing-desk': ['machine:operate'] },
     ),
   })
-  first.setOwn([sshBox])
+  await first.setOwn([sshBox])
   await first.askPeers()
   const written = JSON.parse(readFileSync(join(dir, SHARED_PLACES_FILE), 'utf8'))
   assert.equal(written.version, 1)
@@ -155,6 +156,9 @@ test('what it knows survives a restart, and its own list is answered before the 
   assert.doesNotMatch(JSON.stringify(written), /token|key|password/iu)
 
   const restarted = service(dir)
+  // Nothing is answered before the cache has been read.
+  assert.deepEqual(restarted.list(), { lists: [], records: [] })
+  await restarted.whenLoaded()
   assert.deepEqual(restarted.list(), first.list())
 })
 

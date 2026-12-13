@@ -89,6 +89,27 @@ export type TailnetRemoteService = {
     deviceToken: string
     endpoint: string
   } | null
+  /**
+   * A paired device here as an introduction needs it: its name, scopes and
+   * origin, and the node it is bound to. Null for a device that is not here.
+   */
+  introductionOf(deviceId: string): {
+    device: TailnetDevice
+    node: TailnetPeerIdentity | null
+  } | null
+  /**
+   * Mint the device that another machine introduces (`places.admit`): with
+   * `machine:operate` alone, bound to `node`, recorded as introduced by the
+   * device `introducerId` here. The caller has checked that the introducer
+   * may introduce. An earlier device that the same introducer introduced for
+   * the same node is revoked first, so a second introduction replaces the
+   * first. Null while the listener is down.
+   */
+  admitIntroduced(input: { introducerId: string; deviceName: string; node: TailnetPeerIdentity }): {
+    device: TailnetDevice
+    deviceToken: string
+    endpoint: string
+  } | null
   cancelPairing(): TailnetRemoteStatus
   revokeDevice(deviceId: string): TailnetRemoteStatus
   /**
@@ -870,6 +891,31 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
         // Bound to the machine this one is asking to drive: it is the one that
         // will hold this token and dial back in with it.
         peer: input.peer ?? null,
+      })
+      emit({ kind: 'devices-changed' })
+      return { ...minted, endpoint: formatEndpoint(bound.address, bound.port) }
+    },
+
+    introductionOf(deviceId) {
+      const device = devices.listDevices().find((candidate) => candidate.id === deviceId)
+      return device ? { device, node: devices.nodeOf(deviceId) } : null
+    },
+
+    admitIntroduced(input) {
+      const bound = server?.address() ?? null
+      const introducer = devices.listDevices().find((candidate) => candidate.id === input.introducerId)
+      if (!bound || !introducer || !input.node.stableNodeId) return null
+      for (const earlier of devices.listDevices()) {
+        if (earlier.origin.kind !== 'introduced' || earlier.origin.introducer !== introducer.id) continue
+        if (devices.nodeOf(earlier.id)?.stableNodeId === input.node.stableNodeId) devices.revokeDevice(earlier.id)
+      }
+      const minted = devices.mintDevice({
+        name: input.deviceName,
+        scopes: ['machine:operate'],
+        origin: { kind: 'introduced', by: introducer.name, introducer: introducer.id },
+        // Bound to the node that the introducer bound the device to: the token
+        // works only from there, as the device's own token there does.
+        peer: input.node,
       })
       emit({ kind: 'devices-changed' })
       return { ...minted, endpoint: formatEndpoint(bound.address, bound.port) }

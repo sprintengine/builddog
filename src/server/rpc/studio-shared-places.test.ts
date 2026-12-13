@@ -52,7 +52,7 @@ const sshBox = { id: 'env-build-box', kind: 'ssh' as const, name: 'build-box', s
 
 test('the owner and the owner’s own device are told the list, and hear it change', async () => {
   const shared = places()
-  shared.setOwn([sshBox])
+  await shared.setOwn([sshBox])
   const started = await serverWith(shared)
   const owner = await client(started.path, OWNER_TOKEN)
   assert.equal(owner.welcome.t === 'welcome' && owner.welcome.capabilities.includes('shared-places'), true)
@@ -71,17 +71,17 @@ test('the owner and the owner’s own device are told the list, and hear it chan
   laptop.line.send({ t: 'sub', id: 's1', topic: 'places.changed', params: {} })
   // A request after it is answered after the subscription is in place.
   await laptop.request('server.ping', {})
-  shared.setOwn([])
+  await shared.setOwn([])
   const pushed = await laptop.line.next((frame) => frame.t === 'push')
   assert.deepEqual(pushed.t === 'push' && (pushed.payload as SharedPlaces).lists[0]?.places, [])
 })
 
-test('a read-only pairing is answered with an empty list, and may not follow it', async () => {
+test('a read-only pairing is refused the list, and may not follow it', async () => {
   const shared = places()
-  shared.setOwn([sshBox])
+  await shared.setOwn([sshBox])
   const started = await serverWith(shared)
   const phone = await client(started.path, pairFakeClient(started.auth, 'phone', ['conversation:read']))
-  assert.deepEqual(resultOf(await phone.request('places.list', {})), { lists: [], records: [] })
+  assert.equal(codeOf(await phone.request('places.list', {})), 'owner_required')
   phone.line.send({ t: 'sub', id: 's1', topic: 'places.changed', params: {} })
   const refused = await phone.line.next((frame) => frame.t !== 'push')
   assert.notEqual(refused.t, 'push')
@@ -93,4 +93,48 @@ test('a BuildDog without the list does not offer it, and answers unavailable', a
   const owner = await client(started.path, OWNER_TOKEN)
   assert.equal(owner.welcome.t === 'welcome' && owner.welcome.capabilities.includes('shared-places'), false)
   assert.equal(codeOf(await owner.request('places.list', {})), 'unavailable')
+})
+
+test('an introduction is kept for the device that asked: another owner’s connection that sends its command id is checked afresh', async () => {
+  const dir = mkdtempSync(join(process.env.TMPDIR ?? '/tmp', 'shared-places-rpc-'))
+  const asked: string[] = []
+  const token = `mctn_${'a'.repeat(43)}`
+  const shared = createSharedPlacesService({
+    dataDir: () => dir,
+    environmentId: () => 'env-desk',
+    introductions: {
+      // As the real checks do: only the paired device is introduced.
+      introduce: async (grant, placeId) => {
+        asked.push(grant.clientId)
+        return grant.clientId === 'tailnet:tnd_laptop'
+          ? {
+              ok: true,
+              result: {
+                endpoint: 'studio-box.example.ts.net:4123',
+                deviceId: 'tnd_new',
+                deviceName: 'laptop',
+                deviceToken: token,
+                scopes: ['machine:operate'],
+                placeId,
+                machineName: 'studio-box',
+              },
+            }
+          : { ok: false, error: { code: 'owner_required', message: 'Only a paired device.' } }
+      },
+      admit: () => ({ ok: false, error: { code: 'owner_required', message: 'Not here.' } }),
+    },
+  })
+  const started = await serverWith(shared)
+  const deviceToken = pairFakeClient(started.auth, 'tailnet:tnd_laptop', [...STUDIO_SCOPES])
+  started.auth.change('tailnet:tnd_laptop', { owner: true })
+  const params = { commandId: 'introduce-1', placeId: 'env-studio-box' }
+  const device = await client(started.path, deviceToken)
+  const first = resultOf<{ deviceToken: string }>(await device.request('places.introduce', params))
+  assert.equal(first?.deviceToken, token)
+  // The owner's window shares the owner's namespace of command ids, and replays the device's id.
+  const owner = await client(started.path, OWNER_TOKEN)
+  const replayed = await owner.request('places.introduce', params)
+  assert.equal(codeOf(replayed), 'owner_required')
+  assert.equal(JSON.stringify(replayed).includes(token), false)
+  assert.deepEqual(asked, ['tailnet:tnd_laptop', 'owner'])
 })

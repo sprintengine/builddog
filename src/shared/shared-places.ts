@@ -1,3 +1,4 @@
+import { isEnvironmentId, type EnvironmentId } from '../../packages/studio-protocol/src/environment'
 import type {
   SharedPlace,
   SharedPlaceList,
@@ -86,4 +87,32 @@ export function sharedPlacesOf(shared: SharedPlaces): SharedPlace[] {
 
 function compare(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0
+}
+
+/** A container made by hand that a device learned, and the desktop that made it and carries devices to it. */
+export type LearnedContainer = { id: EnvironmentId; name: string; through: EnvironmentId }
+
+/**
+ * The containers made by hand that a merged list names, for a desktop to
+ * reach through the desktop that made each: the one that listed it, which
+ * holds its record, whether it runs there or on an SSH machine of that
+ * desktop's. The desktop's own are left out: it reaches those itself.
+ */
+export function learnedContainersOf(shared: SharedPlaces, self: EnvironmentId): LearnedContainer[] {
+  return sharedPlacesOf(shared).flatMap((place) =>
+    place.kind === 'container' && place.addedBy !== self
+      ? [{ id: place.id, name: place.name, through: place.addedBy }]
+      : [],
+  )
+}
+
+/** The learned containers as the server sent them to the shell: entries in the shape above, anything else dropped. */
+export function readLearnedContainers(value: unknown): LearnedContainer[] {
+  if (!Array.isArray(value)) return []
+  return value.flatMap((entry: unknown) => {
+    const record = entry && typeof entry === 'object' ? (entry as Record<string, unknown>) : null
+    if (!record || !isEnvironmentId(record.id) || !isEnvironmentId(record.through)) return []
+    if (typeof record.name !== 'string' || !record.name.trim()) return []
+    return [{ id: record.id, name: record.name.slice(0, 200), through: record.through }]
+  })
 }

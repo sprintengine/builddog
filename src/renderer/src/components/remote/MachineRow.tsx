@@ -124,6 +124,12 @@ export function MachineRow({
       />,
     )
   }
+  // A device that another of the owner's machines let in, rather than a person here.
+  if (machine.inbound?.introducedBy) {
+    supporting.push(
+      <span key="introduced-by">{appCopy.remote.machineRow.introducedBy(machine.inbound.introducedBy)}</span>,
+    )
+  }
   if (route.route === 'unavailable') {
     // Why Pair is disabled, beside it. Without this the only difference
     // between "asleep" and "Remote is off over there" was nothing at all.

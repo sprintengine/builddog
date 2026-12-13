@@ -2276,6 +2276,12 @@ export const en = {
         },
       },
       ssh: {
+        // src/main/environments/ssh/learned-ssh.ts: why a learned SSH machine did not open.
+        learnedSsh: {
+          answersAsAnother: (label: string) =>
+            `${label} answered as a different BuildDog than the one your other machine shares, so it was not kept.`,
+          notConnected: (label: string, reason: string) => `${label} did not open with this computer’s SSH: ${reason}`,
+        },
         // src/main/environments/ssh/relay-client.ts
         relayClient: {
           relayEndedBeforeReady: (output: string) => `The relay ended before it was ready. ${output}`,
@@ -10738,6 +10744,7 @@ export const en = {
     // src/renderer/src/components/remote/MachineRow.tsx
     machineRow: {
       live: 'Live',
+      introducedBy: (machine: string) => `Introduced by ${machine}`,
       thisDevice: 'This device',
       revoke: 'Revoke',
       pair: 'Pair',
@@ -14381,6 +14388,16 @@ export const en = {
     // src/server/rpc/studio-shared-places.ts: a BuildDog that keeps no shared list of places.
     sharedPlaces: {
       notServed: 'This BuildDog does not share a list of places.',
+      // src/server/places/introductions.ts: why a machine would not introduce a device to another.
+      devicesOnly: 'Only one of the owner’s own paired devices can be introduced to another machine.',
+      introducedCannotIntroduce:
+        'This device was introduced here by another machine, so it cannot be introduced on. Pair it here directly first.',
+      noNode: 'This machine does not know which tailnet node this device is, so it cannot introduce it.',
+      notPairedThere: 'This machine is not paired with that place as the owner, so it cannot introduce you there.',
+      answersAsAnother: 'That machine now answers as a different BuildDog, so nothing was asked of it.',
+      tooOld: 'That machine runs a BuildDog that is too old to take an introduction.',
+      notAdmitted: 'That machine did not answer with a device that this machine could pass on.',
+      listenerDown: 'This machine’s tailnet listener is off, so it cannot let an introduced device in.',
     },
     // src/main/quit-confirmation.ts: what a quit stops, and what carries on after it.
     quitConfirmation: {
@@ -16009,6 +16026,7 @@ export const en = {
           "The BuildDog server in that chat's container is too old to let other devices in. Update it on this computer.",
         couldNotStart: (reason: string) => `The chat's container could not be started: ${reason}`,
         didNotMintInTime: 'it did not let the device in within thirty seconds',
+        handMadeStopped: 'That container is stopped. Start it on the computer that runs it.',
       },
       // src/server/desktop/shell-environment-clients.ts
       shellEnvironmentClients: {
