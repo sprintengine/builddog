@@ -1055,6 +1055,18 @@ test('a machine that takes no steer offers Stop and send for the message it hold
   }
 })
 
+test('a turn running in a chat over there has the Stop a local turn has, which stops it there', async () => {
+  const chat = await mountRemote({ access: 'operate' })
+  try {
+    const stop = chat.host.querySelector<HTMLButtonElement>('button[aria-label="Stop responding"]')
+    expect(stop).not.toBeNull()
+    await chat.act(async () => stop!.click())
+    expect(chat.far['conversation.interrupt']).toHaveBeenCalledOnce()
+  } finally {
+    await chat.unmount()
+  }
+})
+
 /** Starts an agent in the turn the mounted chat is running, as that machine's events say. */
 async function startAgent(chat: Awaited<ReturnType<typeof mountRemote>>) {
   await chat.act(async () =>
@@ -1139,6 +1151,101 @@ test('an agent in a chat over there opens in the chat’s place, and its box goe
     expect(chat.host.querySelector('[data-subagent-header]')?.textContent).toContain('Restyle the boxes')
     expect(chat.host.querySelector('[data-subagent-blocked]')).toBeNull()
     expect(chat.host.querySelector('[data-lane-composer]')).not.toBeNull()
+  } finally {
+    await chat.act(async () => resetSubagentViews())
+    await chat.unmount()
+  }
+})
+
+/** Opens a running agent of a chat over there in the chat's place. */
+async function openRunningAgent() {
+  const chat = await mountRemote({
+    access: 'operate',
+    messageSubagents: true,
+    stopSubagents: true,
+    capabilities: { ...thread.capabilities!, messageSubagent: true, stopSubagent: true },
+  })
+  await startAgent(chat)
+  await chat.act(async () =>
+    chat.emit({
+      type: 'event',
+      event: event('subagent_status', { toolUseId: 'toolu_agent', taskId: 'task-1', status: 'running' }),
+    }),
+  )
+  const card = Array.from(chat.host.querySelectorAll('button')).find((button) =>
+    button.getAttribute('aria-label')?.endsWith('Open it'),
+  )
+  await chat.act(async () => card!.click())
+  return chat
+}
+
+test('a running agent over there with a question waiting keeps its Stop, in its band', async () => {
+  const { resetSubagentViews } = await import('./subagentViewStack')
+  const chat = await openRunningAgent()
+  await chat.act(async () =>
+    chat.emit({
+      type: 'event',
+      event: event('approval_requested', {
+        turnId: 'a',
+        requestId: 'agent-question',
+        kind: 'question',
+        originAgentId: 'task-1',
+        summary: 'Which colour?',
+        questions: [
+          {
+            question: 'Which colour?',
+            header: 'Colour',
+            options: [
+              { label: 'Blue', description: '' },
+              { label: 'Red', description: '' },
+            ],
+            multiSelect: false,
+          },
+        ],
+      }),
+    }),
+  )
+  // An opened agent reads its chat a few times a second, not on every event.
+  await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 450)))
+  try {
+    expect(chat.host.querySelector('[data-lane-composer]')).toBeNull()
+    expect(chat.host.querySelector('[data-subagent-header] button[aria-label="Stop this agent"]')).not.toBeNull()
+  } finally {
+    await chat.act(async () => resetSubagentViews())
+    await chat.unmount()
+  }
+})
+
+test('a running agent over there, opened, has its Stop in its box beside Send, where a chat’s Stop is', async () => {
+  const { resetSubagentViews } = await import('./subagentViewStack')
+  const chat = await mountRemote({
+    access: 'operate',
+    messageSubagents: true,
+    stopSubagents: true,
+    capabilities: { ...thread.capabilities!, messageSubagent: true, stopSubagent: true },
+  })
+  await startAgent(chat)
+  await chat.act(async () =>
+    chat.emit({
+      type: 'event',
+      event: event('subagent_status', { toolUseId: 'toolu_agent', taskId: 'task-1', status: 'running' }),
+    }),
+  )
+  const card = Array.from(chat.host.querySelectorAll('button')).find((button) =>
+    button.getAttribute('aria-label')?.endsWith('Open it'),
+  )
+  await chat.act(async () => card!.click())
+  try {
+    const box = chat.host.querySelector('[data-lane-composer]')
+    expect(box).not.toBeNull()
+    expect(chat.host.querySelector('[data-subagent-header] button[aria-label="Stop this agent"]')).toBeNull()
+    const stop = box!.querySelector<HTMLButtonElement>('button[aria-label="Stop this agent"]')
+    expect(stop).not.toBeNull()
+    await chat.act(async () => stop!.click())
+    expect(chat.far['conversation.stopSubagent']).toHaveBeenCalledExactlyOnceWith({
+      key: ref,
+      toolUseId: 'toolu_agent',
+    })
   } finally {
     await chat.act(async () => resetSubagentViews())
     await chat.unmount()

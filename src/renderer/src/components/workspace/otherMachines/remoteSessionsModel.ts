@@ -651,8 +651,16 @@ function chatOf(
         : (latestOf(agents.map((agent) => agent.recencyAt)) ?? row?.lastUserMessageAt ?? row?.createdAt ?? 0),
     lastUserMessageAt: latestOf([row?.lastUserMessageAt, ...agents.map((agent) => agent.lastUserMessageAt)]),
     activityAt: row ? (row.activityAt ?? null) : latestOf(agents.map((a) => a.activityAt)),
-    lastTurnEndedAt: row ? (row.lastTurnEndedAt ?? null) : latestOf(agents.map((a) => a.lastTurnEndedAt)),
-    lastVisitedAt: row ? (row.lastVisitedAt ?? null) : (lead?.lastVisitedAt ?? null),
+    // The turn and visit clocks are read off the agents' list whenever it
+    // names the chat. Its machine tells a device to read that list again when
+    // a turn ends or a person first looks after one, and it never says to
+    // browse again for a clock (`movesWorkspaceList`). The browse's copies
+    // were what the green "finished while you were away" row read, so it
+    // never went green until a whole read minutes later. A turn's end only
+    // moves forward, so the later of the two is kept. The visit clock moves
+    // back on Mark unread, so the list's own value is taken as it is.
+    lastTurnEndedAt: latestOf([row?.lastTurnEndedAt, ...agents.map((a) => a.lastTurnEndedAt)]),
+    lastVisitedAt: lead?.lastVisitedAt ?? row?.lastVisitedAt ?? null,
     scheduledAgentId: row
       ? (row.scheduledAgentId ?? null)
       : (agents.find((agent) => agent.scheduledAgentId)?.scheduledAgentId ?? null),
