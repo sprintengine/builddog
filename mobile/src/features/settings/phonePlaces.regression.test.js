@@ -9,7 +9,7 @@ const test = require("node:test");
 // and says of an SSH machine that it cannot open it.
 
 const buildRoot = path.resolve(__dirname, "../../../.mobile-test-build/mobile");
-const { phonePlaceViews, runPlacesPass } = require(path.join(buildRoot, "src/features/settings/phonePlaces.js"));
+const { createPlacesRunner, phonePlaceViews, runPlacesPass } = require(path.join(buildRoot, "src/features/settings/phonePlaces.js"));
 const { placeSentence } = require(path.join(buildRoot, "../src/shared/place-states.js"));
 
 const desk = {
@@ -108,4 +108,35 @@ test("the list says of an SSH machine that the phone cannot open it, and of a ta
   // Once introduced, the machine is one of the phone's desktops.
   const known = phonePlaceViews(shared, [desk, { ...desk, deviceId: "tnd_linux", environmentId: "env-linux" }]);
   assert.deepEqual(known.find((view) => view.place.id === "env-linux").here, { kind: "known" });
+});
+
+test("a desktop paired by hand, which has no environment id yet, is asked through with the id that it answers", async () => {
+  const byHand = { ...desk, environmentId: undefined };
+  const pass = io();
+  const result = await runPlacesPass([byHand], pass);
+  assert.deepEqual(pass.asked, [["device-desk", "env-linux"]]);
+  assert.equal(result.introduced[0].introducedBy, "env-desk");
+  assert.deepEqual(result.identified, [{ deviceId: "device-desk", environmentId: "env-desk" }]);
+});
+
+test("one pass runs at a time, and a refresh during it introduces nothing twice", async () => {
+  let release;
+  const gate = new Promise((resolve) => (release = resolve));
+  const pass = io({
+    read: async () => {
+      await gate;
+      return { environmentId: "env-desk", shared };
+    },
+  });
+  const kept = [];
+  // The caller's list never catches up here, as when the second run starts before the phone re-renders.
+  const runner = createPlacesRunner({ sessions: () => [desk], io: pass, keep: async (result) => void kept.push(result) });
+  const first = runner.run();
+  const second = runner.run();
+  release();
+  await Promise.all([first, second]);
+  assert.deepEqual(pass.asked, [["device-desk", "env-linux"]]);
+  assert.equal(kept.length, 2);
+  assert.equal(kept[0].introduced.length, 1);
+  assert.deepEqual(kept[1].introduced, []);
 });

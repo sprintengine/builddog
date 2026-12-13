@@ -5,7 +5,7 @@ import { readDesktopSnapshot, type DesktopSnapshot } from "../api/desktopReads";
 import { askIntroduction, readDesktopPlaces } from "../api/sharedPlaces";
 import { readTailnetIdentity } from "../api/tailnetControlClient";
 import type { SharedPlaces } from "../../../packages/studio-protocol/src/public";
-import { runPlacesPass } from "../features/settings/phonePlaces";
+import { createPlacesRunner } from "../features/settings/phonePlaces";
 import type { ApiResult, DesktopSessionStatus, MobileSession } from "../api/types";
 import type { FleetRowState } from "../features/fleet/fleetLogic";
 import { watchReturnFromBackground } from "../components/appForeground";
@@ -76,6 +76,8 @@ export interface SessionDataProviderProps {
   onSessionConnected: (session: MobileSession) => void | Promise<void>;
   /** Keep a pairing that a desktop introduced this phone to, leaving the desktop in front as it was. */
   onSessionIntroduced: (session: MobileSession) => void | Promise<void>;
+  /** Keep the environment id that a desktop paired by hand said in its answer. */
+  onSessionIdentified: (deviceId: string, environmentId: string) => void | Promise<void>;
   onSessionRevoked: (session: MobileSession) => void | Promise<void>;
   onDisconnect: () => void;
   children: ReactNode;
@@ -94,6 +96,7 @@ export function SessionDataProvider({
   onRenameSession,
   onSessionConnected,
   onSessionIntroduced,
+  onSessionIdentified,
   onSessionRevoked,
   onDisconnect,
   children,
@@ -254,31 +257,32 @@ export function SessionDataProvider({
 
   // The shared list of places, and the introductions in it (phonePlaces.ts):
   // read when the app starts, when the pairings change, and on a refresh of
-  // the fleet. Only the newest pass is kept.
+  // the fleet. One pass runs at a time, and each is kept whole.
   const [sharedPlaces, setSharedPlaces] = useState<SharedPlaces | null>(null);
-  const placesPass = useRef(0);
   const sessionsForPlaces = useRef(sessions);
   sessionsForPlaces.current = sessions;
-  const keepIntroduced = useRef(onSessionIntroduced);
-  keepIntroduced.current = onSessionIntroduced;
-  const refreshPlaces = useCallback(() => {
-    const pass = ++placesPass.current;
-    void runPlacesPass(sessionsForPlaces.current, {
-      read: (candidate) => readDesktopPlaces(candidate),
-      introduce: (candidate, placeId) => askIntroduction(candidate, placeId),
-      answeredAs: async (candidate) => {
-        const identity = await readTailnetIdentity({ baseUrl: candidate.baseUrl, deviceToken: candidate.deviceToken });
-        return identity.ok && identity.data ? identity.data.environmentId : undefined;
+  const keepFound = useRef({ onSessionIntroduced, onSessionIdentified });
+  keepFound.current = { onSessionIntroduced, onSessionIdentified };
+  const [placesRunner] = useState(() =>
+    createPlacesRunner({
+      sessions: () => sessionsForPlaces.current,
+      io: {
+        read: (candidate) => readDesktopPlaces(candidate),
+        introduce: (candidate, placeId) => askIntroduction(candidate, placeId),
+        answeredAs: async (candidate) => {
+          const identity = await readTailnetIdentity({ baseUrl: candidate.baseUrl, deviceToken: candidate.deviceToken });
+          return identity.ok && identity.data ? identity.data.environmentId : undefined;
+        },
+        now: () => new Date().toISOString(),
       },
-      now: () => new Date().toISOString(),
-    })
-      .then(async ({ shared, introduced }) => {
-        if (pass !== placesPass.current) return;
+      keep: async ({ shared, introduced, identified }) => {
         setSharedPlaces(shared.lists.length > 0 ? shared : null);
-        for (const session of introduced) await keepIntroduced.current(session);
-      })
-      .catch(() => undefined);
-  }, []);
+        for (const { deviceId, environmentId } of identified) await keepFound.current.onSessionIdentified(deviceId, environmentId);
+        for (const session of introduced) await keepFound.current.onSessionIntroduced(session);
+      },
+    }),
+  );
+  const refreshPlaces = useCallback(() => void placesRunner.run(), [placesRunner]);
   // The pairings by id and grant: a change of status alone does not read again.
   const pairingsKey = sessions.map((candidate) => `${candidate.deviceId}:${candidate.tailnetScopes.join(",")}`).join("|");
   useEffect(() => refreshPlaces(), [pairingsKey, refreshPlaces]);

@@ -20,6 +20,13 @@ import { tailnetEndpointBaseUrl } from "../pairing/pairingPayload";
 //
 // A pass runs when the app starts, when the pairings change, and when the
 // person pulls the list of desktops to refresh it. Nothing runs in between.
+// One pass runs at a time (`createPlacesRunner`): a refresh during a pass asks
+// for one more pass after it, which sees what the first one kept, so two
+// passes never introduce the phone to the same machine.
+//
+// A desktop that the person paired by hand has no environment id on the
+// phone until its identity is read again. The desktop says it in its answer
+// to `places.list`, so the pass uses that, and hands it back to be kept.
 
 /** The pairings that still stand. */
 function standing(sessions: readonly MobileSession[]): MobileSession[] {
@@ -89,22 +96,35 @@ export type PlacesPassIo = {
   now: () => string;
 };
 
+export type PlacesPassResult = {
+  shared: SharedPlaces;
+  /** The pairings that introductions made, to be kept. */
+  introduced: MobileSession[];
+  /** Desktops that had no environment id on the phone, with the one that each said in its answer. */
+  identified: { deviceId: string; environmentId: EnvironmentId }[];
+};
+
 /**
  * One pass: the merged list from every desktop that shares it with the phone,
  * and the pairings that introductions made in it, for the caller to keep.
  */
-export async function runPlacesPass(
-  sessions: readonly MobileSession[],
-  io: PlacesPassIo,
-): Promise<{ shared: SharedPlaces; introduced: MobileSession[] }> {
-  const owners = standing(sessions).filter((session) => tailnetDeviceIsOwners(session.tailnetScopes));
-  const reads = await Promise.all(owners.map((session) => io.read(session).catch(() => null)));
+export async function runPlacesPass(sessions: readonly MobileSession[], io: PlacesPassIo): Promise<PlacesPassResult> {
+  const asked = standing(sessions).filter((session) => tailnetDeviceIsOwners(session.tailnetScopes));
+  const reads = await Promise.all(asked.map((session) => io.read(session).catch(() => null)));
   const shared = mergeSharedPlaces(...reads.flatMap((read) => (read ? [read.shared] : [])));
+  const identified: PlacesPassResult["identified"] = [];
+  const owners = asked.map((session, index) => {
+    const answered = reads[index]?.environmentId;
+    if (session.environmentId || !answered) return session;
+    identified.push({ deviceId: session.deviceId, environmentId: answered });
+    return { ...session, environmentId: answered };
+  });
+  const all = sessions.map((session) => owners.find((owner) => owner.deviceId === session.deviceId) ?? session);
   const introduced: MobileSession[] = [];
   // Every pairing that the phone holds, a revoked one too: a machine that
   // ended the phone's pairing is not joined again behind the person's back.
   const reaches = (environmentId: string, baseUrl: string | null) =>
-    [...sessions, ...introduced].some(
+    [...all, ...introduced].some(
       (session) => session.environmentId === environmentId || (baseUrl !== null && session.baseUrl === baseUrl),
     );
   for (const place of sharedPlacesOf(shared)) {
@@ -127,5 +147,58 @@ export async function runPlacesPass(
       break;
     }
   }
-  return { shared, introduced };
+  return { shared, introduced, identified };
+}
+
+/**
+ * Passes one at a time. A run while a pass is going asks for one more pass
+ * after it, and that pass sees the pairings that the first one kept before
+ * the caller's list has caught up with them.
+ */
+export function createPlacesRunner(options: {
+  sessions: () => readonly MobileSession[];
+  io: PlacesPassIo;
+  /** Keep what a pass found. A pass is kept whole before the next one starts. */
+  keep: (result: PlacesPassResult) => Promise<void>;
+}): { run(): Promise<void> } {
+  let running: Promise<void> | null = null;
+  let again = false;
+  // What earlier passes kept that the caller's list may not hold yet.
+  let introduced: MobileSession[] = [];
+  let identified: PlacesPassResult["identified"] = [];
+  const current = (): MobileSession[] => {
+    const base = options.sessions();
+    introduced = introduced.filter((kept) => !base.some((session) => session.deviceId === kept.deviceId));
+    identified = identified.filter((kept) =>
+      base.some((session) => session.deviceId === kept.deviceId && !session.environmentId),
+    );
+    const withIds = base.map((session) => {
+      const id = identified.find((kept) => kept.deviceId === session.deviceId);
+      return id ? { ...session, environmentId: id.environmentId } : session;
+    });
+    return [...withIds, ...introduced];
+  };
+  const run = (): Promise<void> => {
+    if (running) {
+      again = true;
+      return running;
+    }
+    running = (async () => {
+      do {
+        again = false;
+        try {
+          const result = await runPlacesPass(current(), options.io);
+          await options.keep(result);
+          introduced = [...introduced, ...result.introduced];
+          identified = [...identified, ...result.identified];
+        } catch {
+          // The next run asks again.
+        }
+      } while (again);
+    })().finally(() => {
+      running = null;
+    });
+    return running;
+  };
+  return { run };
 }
