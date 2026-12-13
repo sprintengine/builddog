@@ -5,7 +5,12 @@ import type {
   MeshConversationChange,
   MeshSettleConversationResult,
 } from '../../../shared/tailnet-mesh'
-import type { RemoteChatPending, RemoteConversation } from '../components/workspace/otherMachines/remoteSessionsModel'
+import {
+  drawnBeforeListed,
+  type PendingNewChat,
+  type RemoteChatPending,
+  type RemoteConversation,
+} from '../components/workspace/otherMachines/remoteSessionsModel'
 import { changeEnvironmentChat, settleEnvironmentChat, type ChatRestAsked } from './environmentChatRecords'
 import { followedEnvironmentChats, onFollowedEnvironmentChats, type EnvironmentRows } from './environmentChats'
 import type { EnvironmentTarget } from './environmentStudio'
@@ -55,12 +60,14 @@ export type PendingUserMessage = {
 
 const held = new Map<string, PendingChatChange>()
 const sent = new Map<string, PendingUserMessage>()
+const made = new Map<string, PendingNewChat>()
 // Which ask holds each chat's entry: an answer to an older one is not the
 // newest change's, and leaves the entry alone.
 const holders = new Map<string, number>()
 let asks = 0
 let drawn: ReadonlyMap<string, PendingChatChange> = new Map()
 let drawnSent: ReadonlyMap<string, PendingUserMessage> = new Map()
+let drawnMade: readonly PendingNewChat[] = []
 const listeners = new Set<() => void>()
 let unfollow: (() => void) | null = null
 
@@ -72,8 +79,9 @@ export function pendingChatKey(route: string, chatId: string): string {
 function publish(): void {
   drawn = new Map(held)
   drawnSent = new Map(sent)
+  drawnMade = [...made.values()]
   for (const listener of listeners) listener()
-  const holding = held.size + sent.size > 0
+  const holding = held.size + sent.size + made.size > 0
   if (holding && !unfollow) unfollow = onFollowedEnvironmentChats(releaseRead)
   else if (!holding && unfollow) {
     unfollow()
@@ -122,7 +130,33 @@ function releaseRead(): void {
     sent.delete(key)
     released = true
   }
+  for (const [key, chat] of made) {
+    const rows = rowsOf.get(chat.route)
+    if (rows && !newChatListed(rows, chat)) continue
+    made.delete(key)
+    released = true
+  }
   if (released) publish()
+}
+
+/**
+ * Whether a chat made from here is its list's now: the list names it, or a
+ * browse asked a little after it was made has answered without it
+ * (`drawnBeforeListed`), which then means it is not there to draw.
+ */
+function newChatListed(rows: EnvironmentRows, chat: PendingNewChat): boolean {
+  if (rows.browse?.workspaces.some((workspace) => workspace.id === chat.chatId)) return true
+  if (rows.conversations?.some((conversation) => conversation.workspaceId === chat.chatId)) return true
+  return typeof rows.browseAskedAt === 'number' && !drawnBeforeListed(chat.createdAt, rows.browseAskedAt)
+}
+
+/**
+ * This window made a chat on another machine: it has a row at once, drawn as
+ * its creation answered, until that machine's list names it.
+ */
+export function recordNewEnvironmentChat(chat: PendingNewChat): void {
+  made.set(pendingChatKey(chat.route, chat.chatId), chat)
+  publish()
 }
 
 /**
@@ -228,6 +262,16 @@ export function usePendingUserMessages(): ReadonlyMap<string, PendingUserMessage
   return useSyncExternalStore(subscribe, pendingUserMessages)
 }
 
+/** The chats made from here on other machines that their lists may not name yet. */
+export function pendingNewChats(): readonly PendingNewChat[] {
+  return drawnMade
+}
+
+/** `pendingNewChats`, kept current. */
+export function usePendingNewChats(): readonly PendingNewChat[] {
+  return useSyncExternalStore(subscribe, pendingNewChats)
+}
+
 const NO_MESSAGES: ReadonlyMap<string, PendingUserMessage> = new Map()
 
 /**
@@ -272,6 +316,7 @@ export function withPendingChatChanges(
 export function resetPendingChatChanges(): void {
   held.clear()
   sent.clear()
+  made.clear()
   holders.clear()
   publish()
 }

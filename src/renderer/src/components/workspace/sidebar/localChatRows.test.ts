@@ -4,7 +4,7 @@ import { test } from 'vitest'
 
 import type { Workspace } from '../../../../../shared/workspace'
 import { WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
-import type { RemoteConversation } from '../otherMachines/remoteSessionsModel'
+import { NEW_CHAT_GRACE_MS, type RemoteConversation } from '../otherMachines/remoteSessionsModel'
 import { drawnEnvironmentRows, localChatRows } from './localChatRows'
 
 // This computer's rows are the chats its own Studio lists, each drawn over the
@@ -85,8 +85,17 @@ test('a chat made since the newest browse was asked is drawn at once, and the li
   assert.equal(after[1]!.name, 'listed new', 'the list’s row, once it names it')
 })
 
-test('a chat the list leaves out after a browse asked since it was made has no row', () => {
-  const rows = localChatRows([record('old', { createdAt: 1_000 })], [], [], 1_001)
+test('a browse asked just after a chat was made, before its Studio heard of it, does not take its row away', () => {
+  const made = record('new', { createdAt: 1_000 })
+  assert.deepEqual(
+    localChatRows([made], [], [], 1_001).map((row) => row.id),
+    ['new'],
+    'the record reached its Studio after that browse was asked',
+  )
+})
+
+test('a chat the list leaves out after a browse asked a while after it was made has no row', () => {
+  const rows = localChatRows([record('old', { createdAt: 1_000 })], [], [], 1_000 + NEW_CHAT_GRACE_MS)
   assert.deepEqual(rows, [], 'that browse would have named it, so the list left it out')
   assert.deepEqual(
     localChatRows([record('new', { createdAt: 1_000 })], [], []),
