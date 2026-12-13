@@ -9,13 +9,15 @@ import { afterEach, beforeEach, test, vi } from 'vitest'
 // watch reports a write is up to the system (on macOS it can take seconds, and
 // misses a write that lands before it is live), so a test that waited on it
 // would pass or fail with the machine's load.
-const openWatches = vi.hoisted(() => new Map<unknown, (event: string, name: string) => void>())
+const openWatches = vi.hoisted(
+  () => new Map<unknown, { folder: string; listener: (event: string, name: string) => void }>(),
+)
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>()
   const { EventEmitter } = await import('node:events')
-  const watch = ((_folder: string, _options: unknown, listener: (event: string, name: string) => void) => {
+  const watch = ((folder: string, _options: unknown, listener: (event: string, name: string) => void) => {
     const watcher = new EventEmitter() as unknown as FSWatcher
-    openWatches.set(watcher, listener)
+    openWatches.set(watcher, { folder, listener })
     watcher.close = () => {
       openWatches.delete(watcher)
     }
@@ -24,9 +26,13 @@ vi.mock('node:fs', async (importOriginal) => {
   return { ...actual, default: { ...actual, watch }, watch }
 })
 
-/** Every open folder watch reports `name` changed, as the system would. */
+/**
+ * The settings file's folder reports `name` changed, as the system would. Only
+ * a watch on that folder hears it: a watch on the file itself would end with
+ * the first write, which renames a new file into place.
+ */
 function folderSays(name: string): void {
-  for (const listener of [...openWatches.values()]) listener('rename', name)
+  for (const { folder, listener } of [...openWatches.values()]) if (folder === dir) listener('rename', name)
 }
 
 import { createMainKernel } from './main-host'
@@ -128,6 +134,11 @@ test('the folder watch hears another process, stops with the last listener and s
     const stopOne = reader.subscribe('insights', (values) => heard.push(values))
     const stopAll = reader.subscribeAll(() => undefined)
     assert.equal(openWatches.size, 1, 'one watch, however many listen')
+    assert.deepEqual(
+      [...openWatches.values()].map((watch) => watch.folder),
+      [dir],
+      "the settings file's folder is watched",
+    )
     assert.equal(setSpy.mock.calls.length, 1, 'one slow check, however many listen')
     writer.setValue('insights', 'time', '07:45')
     assert.deepEqual(heard, [], 'nothing is heard before the folder says so')
