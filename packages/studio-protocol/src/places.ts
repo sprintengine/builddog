@@ -32,10 +32,9 @@ import type { TailnetScope } from './tailnet-types.js'
 // and a forgotten place. Every record is kept, and for one id the newest
 // record wins.
 //
-// Grants. Only the owner's own connection is answered with the list: a
-// desktop's window, an owner's browser tab, and a paired device that holds
-// `machine:operate`. Any other client is answered with an empty list, and the
-// push is an owner's only.
+// Grants. The list and its push are an owner's: a desktop's window, an
+// owner's browser tab, and a paired device that holds `machine:operate`. Any
+// other client is refused them.
 //
 // Introductions (`places.introduce`, `places.admit`). A list opens nothing,
 // so a device that learns a machine on the tailnet still needs its own way
@@ -131,8 +130,7 @@ export const SHARED_PLACES_MAX_RECORDS = 4096
 export type StudioPlacesMethodMap = {
   /**
    * This machine's own places and every list that it learned, with the
-   * records. An owner's connection only: any other is answered with empty
-   * lists.
+   * records. An owner's connection only.
    */
   'places.list': { params: Record<string, never>; result: SharedPlaces }
   /**
@@ -391,9 +389,7 @@ function admitParams(
 
 // ── Grants ──────────────────────────────────────────────────────────────────
 
-// The push carries every place that the owner's machines know. The list
-// itself is open to any client and is answered empty for one that is not
-// the owner's own, so a read-only pairing hears nothing.
+// The list and its push carry every place that the owner's machines know.
 const OWNERS_PLACES = 'It lists every place that the owner’s machines know, for the owner’s own devices.'
 
 // An introduction lets a device in elsewhere, so it is the owner's, and the
@@ -408,6 +404,7 @@ export const STUDIO_PLACES_METHODS: StudioMethodTable<StudioPlacesMethodMap> = {
     scope: null,
     mutation: false,
     capability: STUDIO_SHARED_PLACES_CAPABILITY,
+    owner: OWNERS_PLACES,
     params: studioNoParams,
   },
   'places.introduce': {

@@ -8,10 +8,10 @@ import { readPlaceAdmission, readPlaceIntroduction, readSharedPlaceEntry, readSh
 // The shared list as another machine sends it: what reads, what is left
 // out, and how the list and its push are held.
 
-test('the list is open to every client, and its push to an owner only', () => {
+test('the list and its push are an owner’s', () => {
   assert.ok(STUDIO_CAPABILITIES.includes(STUDIO_SHARED_PLACES_CAPABILITY))
   assert.equal(STUDIO_METHODS['places.list'].scope, null)
-  assert.equal(STUDIO_METHODS['places.list'].owner, undefined)
+  assert.equal(typeof STUDIO_METHODS['places.list'].owner, 'string')
   assert.equal(STUDIO_METHODS['places.list'].mutation, false)
   assert.equal(typeof STUDIO_TOPICS['places.changed'].owner, 'string')
 })

@@ -191,7 +191,7 @@ export function createSharedPlacesService(options: SharedPlacesServiceOptions): 
   }
 
   async function askOne(peer: SharedPlacesPeer, reach: SharedPlacesPeers): Promise<void> {
-    // A machine where this one is not the owner's own answers an empty list: nothing to ask.
+    // A machine where this one is not the owner's own refuses the list: nothing to ask.
     if (!tailnetDeviceIsOwners(peer.scopes)) return
     try {
       const answer = await reach.ask(peer.id, async (client) =>

@@ -2710,8 +2710,8 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     }),
 
     // ── The places that the owner's machines share ─────────────────────────
-    // Any client may ask; only the owner's own connection is told. An
-    // introduction is the owner's own devices', once per command id.
+    // The owner's own connections'. An introduction is the owner's own
+    // devices', once per command id.
 
     ...createStudioSharedPlacesHandlers({
       ...(options.sharedPlaces ? { places: options.sharedPlaces } : {}),

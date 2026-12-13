@@ -358,11 +358,11 @@ keeps one list for each owner, the newest that it heard, so a place that its
 owner removed leaves every device when the owner's newer list arrives. The
 records of a revoked device and of a forgotten place travel beside the lists:
 every record is kept, and for one id the newest wins. A place is hidden while a
-forget record of it is newer than the time it was added. Any client may ask,
-and only the owner's own connection is told: a desktop window, an owner's
-browser tab, and a paired device that holds `machine:operate`. Any other
-client is answered with empty lists. The push `places.changed` carries the same
-answer whole on every change, to the owner's connections only. A desktop's
+forget record of it is newer than the time it was added. Only the owner's
+own connection may ask: a desktop window, an owner's browser tab, and a paired
+device that holds `machine:operate`. Any other client is refused
+(`owner_required`). The push `places.changed` carries the same answer whole on
+every change, to the owner's connections only. A desktop's
 server asks each paired machine on which it holds `machine:operate` when that
 machine is reached, merges what it hears, and keeps it in `shared-places.json`
 in its data folder. It never takes another machine's copy of its own list. A

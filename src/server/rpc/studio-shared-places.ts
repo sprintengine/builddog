@@ -9,10 +9,10 @@ import type { Introductions } from '../places/introductions'
 import type { SharedPlacesService } from '../places/shared-places-service'
 
 // The router's answers to `places.*` (shared-places-service.ts keeps the
-// list, introductions.ts decides an introduction). Every client may ask for
-// the list, and only the owner's own connection is told: a desktop's window,
-// an owner's browser tab, and a paired device that holds `machine:operate`.
-// Any other is answered with an empty list. An introduction is carried out
+// list, introductions.ts decides an introduction). The router has held each
+// method to the owner's own connection: a desktop's window, an owner's browser
+// tab, and a paired device that holds `machine:operate`. An introduction is
+// carried out
 // once per command id, so a retry is answered with the first device and never
 // mints a second.
 
@@ -40,9 +40,9 @@ export function createStudioSharedPlacesHandlers<A extends Asking>(options: {
   const unserved = { ok: false, error: { code: 'unavailable', message: copy.server.sharedPlaces.notServed } } as const
   const { introductions } = options
   return {
-    'places.list': (_params, { grant }) => {
+    'places.list': () => {
       if (!options.places) return unserved
-      return { ok: true, result: grant.owner ? options.places.list() : { lists: [], records: [] } }
+      return { ok: true, result: options.places.list() }
     },
     'places.introduce': ({ commandId, placeId }, asking) => {
       if (!introductions) return unserved

@@ -76,12 +76,12 @@ test('the owner and the owner’s own device are told the list, and hear it chan
   assert.deepEqual(pushed.t === 'push' && (pushed.payload as SharedPlaces).lists[0]?.places, [])
 })
 
-test('a read-only pairing is answered with an empty list, and may not follow it', async () => {
+test('a read-only pairing is refused the list, and may not follow it', async () => {
   const shared = places()
   await shared.setOwn([sshBox])
   const started = await serverWith(shared)
   const phone = await client(started.path, pairFakeClient(started.auth, 'phone', ['conversation:read']))
-  assert.deepEqual(resultOf(await phone.request('places.list', {})), { lists: [], records: [] })
+  assert.equal(codeOf(await phone.request('places.list', {})), 'owner_required')
   phone.line.send({ t: 'sub', id: 's1', topic: 'places.changed', params: {} })
   const refused = await phone.line.next((frame) => frame.t !== 'push')
   assert.notEqual(refused.t, 'push')

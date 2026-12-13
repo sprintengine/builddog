@@ -18,9 +18,9 @@
 - Records (`SharedPlaceRecord`) of a revoked device and a forgotten place
   travel in the same answer. Every record is kept, and for one id the
   newest wins.
-- `places.list` is open to every client, and answers an empty list to any
-  client that is not the owner's own (a paired device without
-  `machine:operate`). `places.changed` is an owner's only.
+- `places.list` and `places.changed` are an owner's: a client that is not
+  the owner's own (a paired device without `machine:operate`) is refused
+  them.
 - `readSharedPlaces` reads an answer from another machine, leaving out what
   does not read. It refuses an SSH destination that starts with `-` or holds
   a space.
