@@ -639,13 +639,17 @@ function chatOf(
     layerId: rest.layers.get(key) ?? null,
     stale: rest.lastKnown !== null,
     lastKnown: rest.lastKnown,
+    // Where it sits is the later of what the browse says and when its agents'
+    // list says the person last wrote to it. A message moves only the clocks,
+    // which do not make its machine say to browse again, while its
+    // conversation list is read again at once: the browse alone held the row
+    // where it was until the next whole read. Only a message moves an agent's
+    // `lastUserMessageAt`, so a turn's work does not move the row.
     recencyAt:
-      row?.recencyAt ??
-      latestOf(agents.map((agent) => agent.recencyAt)) ??
-      row?.lastUserMessageAt ??
-      row?.createdAt ??
-      0,
-    lastUserMessageAt: row ? (row.lastUserMessageAt ?? null) : latestOf(agents.map((a) => a.lastUserMessageAt)),
+      typeof row?.recencyAt === 'number'
+        ? Math.max(row.recencyAt, latestOf(agents.map((agent) => agent.lastUserMessageAt)) ?? 0)
+        : (latestOf(agents.map((agent) => agent.recencyAt)) ?? row?.lastUserMessageAt ?? row?.createdAt ?? 0),
+    lastUserMessageAt: latestOf([row?.lastUserMessageAt, ...agents.map((agent) => agent.lastUserMessageAt)]),
     activityAt: row ? (row.activityAt ?? null) : latestOf(agents.map((a) => a.activityAt)),
     lastTurnEndedAt: row ? (row.lastTurnEndedAt ?? null) : latestOf(agents.map((a) => a.lastTurnEndedAt)),
     lastVisitedAt: row ? (row.lastVisitedAt ?? null) : (lead?.lastVisitedAt ?? null),

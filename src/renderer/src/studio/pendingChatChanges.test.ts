@@ -4,7 +4,7 @@ import { afterEach, beforeEach, test, vi } from 'vitest'
 
 import { StudioError } from '../../../../packages/client-runtime/src/public'
 import type { RemoteConversation } from '../components/workspace/otherMachines/remoteSessionsModel'
-import { createEnvironmentChatSource, followEnvironmentChats } from './environmentChats'
+import { createEnvironmentChatSource, followedEnvironmentChats, followEnvironmentChats } from './environmentChats'
 import { fakePairedStudios } from './environmentStudio.double'
 import { holdEnvironmentStudio, WINDOW_STUDIO_ROUTE } from './environmentStudio'
 import {
@@ -13,6 +13,8 @@ import {
   pendingChatChangeRead,
   pendingChatChanges,
   pendingChatKey,
+  pendingUserMessages,
+  recordChatUserMessage,
   resetPendingChatChanges,
   withPendingChatChanges,
 } from './pendingChatChanges'
@@ -28,14 +30,14 @@ const api = {}
 const target = { route: WINDOW_STUDIO_ROUTE, name: 'This computer' }
 const key = pendingChatKey(WINDOW_STUDIO_ROUTE, 'w1')
 
-/** A Studio whose answers to Settle and Star the test gives out. */
-function mount() {
+/** A Studio whose answers to Settle and Star the test gives out, listing the chats `conversations` gives. */
+function mount(conversations: () => unknown[] = () => []) {
   const answers: Array<{ ok: () => void; no: (error: Error) => void }> = []
   const held = (_params: Record<string, unknown>) =>
     new Promise((resolve, reject) => answers.push({ ok: () => resolve({ settledAt: 9 }), no: reject }))
   const studio = fakePairedStudios(api, {
     'workspaces.list': () => ({ workspaces: [] }),
-    'conversation.list': () => ({ conversations: [] }),
+    'conversation.list': () => ({ conversations: conversations() }),
     'conversation.settle': held,
     'conversation.highlight': held,
   })
@@ -132,4 +134,65 @@ test('a change is read back only by a list asked after it was taken', () => {
   assert.equal(pendingChatChangeRead({ ...change, takenAt: 5 }, undefined), false, 'no list yet')
   assert.equal(pendingChatChangeRead({ ...change, takenAt: 5 }, 5), true, 'asked as the answer came')
   assert.equal(pendingChatChangeRead({ ...change, takenAt: 5 }, 6), true)
+})
+
+/** A chat its Studio lists, last written to at `lastUserMessageAt`. */
+const listedChat = (lastUserMessageAt: number) => ({
+  workspaceId: 'w1',
+  agentId: 'agent-1',
+  title: 'Alpha',
+  phase: 'completed',
+  updatedAt: lastUserMessageAt,
+  createdAt: 1,
+  providerId: 'claude-agent',
+  modelId: 'opus',
+  turnCount: 1,
+  lastSeq: 4,
+  lastUserMessageAt,
+})
+
+const placed = (recencyAt: number, workspaceId = 'w1') =>
+  ({ ...row, workspaceId, recencyAt, lastUserMessageAt: recencyAt }) as RemoteConversation
+
+/** Read the Studio's lists again, and wait for the answer. */
+async function readAgain(): Promise<void> {
+  followedEnvironmentChats()[0]!.refresh()
+  await vi.advanceTimersByTimeAsync(0)
+}
+
+test('a message sent from here moves its chat’s row at once, until the list says a message as late', async () => {
+  let written = 1_000
+  mount(() => [listedChat(written)])
+  await vi.advanceTimersByTimeAsync(0)
+  const rows = [placed(3_000, 'w2'), placed(1_000)]
+  recordChatUserMessage(WINDOW_STUDIO_ROUTE, 'w1', 5_000)
+  const moved = withPendingChatChanges(rows, pendingChatChanges(), pendingUserMessages())
+  assert.deepEqual(
+    moved.map((entry) => [entry.workspaceId, entry.recencyAt, entry.lastUserMessageAt]),
+    [
+      ['w1', 5_000, 5_000],
+      ['w2', 3_000, 3_000],
+    ],
+    'it goes to the top, placed by the message',
+  )
+  await readAgain()
+  assert.equal(pendingUserMessages().size, 1, 'a list read before the chat over there has the message leaves it')
+  written = 5_000
+  await readAgain()
+  assert.equal(pendingUserMessages().size, 0, 'the list that says it stands in for it')
+})
+
+test('a message is let go of once its list moves past what it said, though that machine’s clock runs behind', async () => {
+  let written = 1_000
+  mount(() => [listedChat(written)])
+  await vi.advanceTimersByTimeAsync(0)
+  recordChatUserMessage(WINDOW_STUDIO_ROUTE, 'w1', 5_000)
+  written = 4_800
+  await readAgain()
+  assert.equal(pendingUserMessages().size, 0)
+  assert.equal(
+    withPendingChatChanges([placed(4_800)], pendingChatChanges(), pendingUserMessages())[0]!.recencyAt,
+    4_800,
+    'the row is its list again',
+  )
 })

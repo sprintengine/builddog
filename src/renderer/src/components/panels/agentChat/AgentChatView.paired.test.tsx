@@ -12,6 +12,7 @@ import type { ConversationEvent, ConversationEventType } from '../../../../../sh
 import type { MeshConversation, MeshConversationKey } from '../../../../../shared/tailnet-mesh'
 import type { ConversationThread } from '../../../../../../packages/conversation-protocol/src/public'
 import type { PairedStudiosDouble } from '../../../studio/environmentStudio.double'
+import { pendingUserMessages, resetPendingChatChanges } from '../../../studio/pendingChatChanges'
 
 // The virtual list measures a real viewport, which jsdom does not have; this
 // stand-in renders every row.
@@ -880,6 +881,7 @@ test('a send goes to the machine that holds the conversation, with no session st
     await chat.act(async () => chat.type('Try it with --runInBand'))
     await chat.act(async () => chat.enter())
     expect(chat.host.textContent).toContain('Queued')
+    expect(pendingUserMessages().size, 'a queued message moves no row until it leaves').toBe(0)
     await chat.act(async () => chat.button('Deny')!.click())
     expect(chat.far['conversation.resolveApproval']).toHaveBeenCalledWith({
       key: ref,
@@ -896,6 +898,10 @@ test('a send goes to the machine that holds the conversation, with no session st
       message: 'Try it with --runInBand',
       localTurnId: expect.any(String),
     })
+    // The chat's row moves up the sidebar as it leaves, before that machine's list says so.
+    expect([...pendingUserMessages().values()].map((message) => [message.route, message.chatId])).toEqual([
+      ['tailnet:connection', key.workspaceId],
+    ])
     // Its bubble shows at once, under the id the send carried, as a local chat's does.
     const { localTurnId } = chat.far['conversation.send'].mock.calls[0]![0]
     expect(chat.host.textContent?.match(/Try it with --runInBand/g) ?? []).toHaveLength(1)
@@ -909,6 +915,7 @@ test('a send goes to the machine that holds the conversation, with no session st
     expect(chat.host.textContent?.match(/Try it with --runInBand/g) ?? []).toHaveLength(1)
     expect(chat.studio.calls.map((call) => call.method)).not.toContain('session.start')
   } finally {
+    resetPendingChatChanges()
     await chat.unmount()
   }
 })
