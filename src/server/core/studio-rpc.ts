@@ -510,7 +510,11 @@ export function createStudioTailnetDomain(
       return gateway.revokeTailnetDevice(id)
     },
     updateDeviceScopes: (id, scopes) => gateway.updateTailnetDeviceScopes(id, scopes),
-    forgetMachine: (input) => gateway.forgetTailnetMachine(input),
+    // Forgetting a machine revokes the device that it holds here, as Revoke does.
+    forgetMachine: (input) => {
+      if (typeof input.deviceId === 'string') beforeRevoke?.(input.deviceId)
+      return gateway.forgetTailnetMachine(input)
+    },
     resetMcpRegistrations: () => gateway.resetTailnetMcpRegistrations(),
     peers: () => gateway.listTailnetPeers(),
     shares: () => shares.readStatus(),

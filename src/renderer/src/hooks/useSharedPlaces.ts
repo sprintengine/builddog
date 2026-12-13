@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
-import { followSharedPlaces, readSharedPlaces, type WindowSharedPlaces } from '../studio/sharedPlaces'
+import type { SharedPlaceRevoke } from '../../../../packages/studio-protocol/src/public'
+import { followSharedPlaces, readRevokes, readSharedPlaces, type WindowSharedPlaces } from '../studio/sharedPlaces'
 
 /**
  * The shared list of places on the window's server, read once and followed
@@ -31,4 +32,25 @@ export function useSharedPlaces(): WindowSharedPlaces | null {
     }
   }, [])
   return state
+}
+
+/** The revokes written on the window's server, read again each time the shared list moves. */
+export function useRevokes(): SharedPlaceRevoke[] {
+  const [revokes, setRevokes] = useState<SharedPlaceRevoke[]>([])
+  useEffect(() => {
+    let alive = true
+    const read = () =>
+      void readRevokes()
+        .then((next) => {
+          if (alive) setRevokes(next)
+        })
+        .catch(() => undefined)
+    read()
+    const stop = followSharedPlaces(read)
+    return () => {
+      alive = false
+      stop()
+    }
+  }, [])
+  return revokes
 }

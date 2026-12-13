@@ -11800,6 +11800,14 @@ export const en = {
       creatingAPairingCode: 'Creating a pairing code.',
       cancellingThePairingCode: 'Cancelling the pairing code.',
       revoking: (name: unknown) => `Revoking ${name}.`,
+      revokedCutOff: (name: unknown) =>
+        `${name} is revoked. Removing it from the tailnet is the only way to cut it off at once.`,
+      revokedOn: (name: unknown, held: readonly string[], waiting: readonly string[]) => {
+        const and = (names: readonly string[]) =>
+          names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+        const done = held.length > 0 ? `${name} is revoked here and on ${and(held)}.` : `${name} is revoked here.`
+        return `${done} ${and(waiting)} will follow when ${waiting.length === 1 ? 'it is' : 'they are'} on.`
+      },
       wideningWhatMayDo: (name: unknown) => `Widening what ${name} may do.`,
       turningOnHTTPS: 'Turning on HTTPS.',
       turningOffHTTPS: 'Turning off HTTPS.',
