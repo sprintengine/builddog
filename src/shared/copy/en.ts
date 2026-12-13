@@ -16904,6 +16904,12 @@ export const en = {
     },
   },
   utils: {
+    // src/renderer/src/utils/serverDocuments.ts
+    serverDocuments: {
+      theFileChangedOnThe:
+        'The file changed on the machine that holds it since it was read, so it was not saved. Reload it to see the change.',
+      theFileCouldNotBeSaved: 'The file could not be saved on the machine that holds it.',
+    },
     // src/renderer/src/utils/altClickLinks.ts
     altClickLinks: {
       couldNotOpenTheLink: 'Could not open the link',
