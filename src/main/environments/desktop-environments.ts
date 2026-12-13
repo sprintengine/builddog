@@ -1,5 +1,6 @@
 import { formatEnvironmentRoute, type EnvironmentRoute } from '../../../packages/studio-protocol/src/environment'
 import {
+  learnedContainerEnvironmentSource,
   meshEnvironmentSource,
   relayEnvironmentSource,
   sshEnvironmentSource,
@@ -9,6 +10,7 @@ import { meshConnection, sshConnection, wslConnectionReport } from '../../shared
 import type { ExecutionHostId, ExecutionHostSettings, ExecutionHostSummary } from '../../shared/execution-host'
 import type { MeshConnection, MeshMachineReachability } from '../../shared/tailnet-mesh'
 import type { SshEnvironmentSummary } from '../../shared/ssh-environments'
+import type { LearnedContainer } from '../../shared/shared-places'
 import { readStudioEnvironmentId } from '../../server/environment/environment-id'
 import { createEnvironmentRegistry, type EnvironmentRegistry } from './environment-registry'
 import { copy } from '../../shared/copy'
@@ -58,6 +60,8 @@ export function createDesktopEnvironments(deps: {
   mesh: ObservedList<Pick<MeshConnection, 'id' | 'machineName' | 'environmentId'>> | null
   /** Whether each paired desktop answers, wherever the mesh runs; and the check that asks again. */
   meshReachability?: (ObservedList<MeshMachineReachability> & { check?(connectionId: string): Promise<unknown> }) | null
+  /** The containers made by hand on the owner's other desktops, from the shared list of places. */
+  learnedContainers?: ObservedList<LearnedContainer> | null
   log?: (message: string) => void
 }): DesktopEnvironments {
   const registry = createEnvironmentRegistry({
@@ -81,7 +85,7 @@ export function createDesktopEnvironments(deps: {
   observeHosts()
   deps.hosts.onChanged(observeHosts)
 
-  const { ssh, mesh, meshReachability, hostStates } = deps
+  const { ssh, mesh, meshReachability, hostStates, learnedContainers } = deps
   let retryHosts: (() => Promise<void>) | null = null
   if (hostStates) {
     // A read that lands after a newer one is dropped, so a slow `wsl.exe`
@@ -150,6 +154,15 @@ export function createDesktopEnvironments(deps: {
             : []
         }),
       )
+      // The containers made by hand on the owner's other desktops: a `relay:`
+      // route each, through the desktop that made it, when this one is paired
+      // with that desktop.
+      for (const container of learnedContainers?.list() ?? []) {
+        if (own.has(container.id) || relays.some(({ source }) => source.environmentId === container.id)) continue
+        const through = (mesh?.list() ?? []).find((connection) => connection.environmentId === container.through)
+        const source = through ? learnedContainerEnvironmentSource(through, container) : null
+        if (through && source) relays.push({ source, connection: meshConnection(reach.get(through.id)) })
+      }
       registry.observe(
         'relay',
         relays.map(({ source }) => source),
@@ -162,6 +175,7 @@ export function createDesktopEnvironments(deps: {
     reportMesh()
     meshReachability.onChanged(reportMesh)
     mesh?.onChanged(reportMesh)
+    learnedContainers?.onChanged(reportMesh)
   }
 
   async function retry(value: string): Promise<void> {

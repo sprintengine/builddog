@@ -1441,7 +1441,10 @@ desktop: its scopes, held to `STUDIO_CARRIED_DEVICE_SCOPES` (every scope but
 device that is the owner's own there. A server from the same day before `owner` was added
 ignores it and refuses the wider scopes; a desktop installs its own server in the
 container before it asks, so the two match. An id that is not one of that desktop's chat containers is
-refused `404`. A desktop before it leaves the capability out, so a client lists no such
+refused `404`. Since 2026-12-13 a container made by hand on that desktop is carried too, for the
+owner's own device alone (`owner: true`), and a device learns its id from the shared list of
+places rather than from `containerChats.list`, which still lists chat containers only. A stopped
+one made by hand is refused `503` and not started; any other device is refused `404` for it. A desktop before it leaves the capability out, so a client lists no such
 container. One that ignores `environmentId` answers with its own `studioPath`, which a
 client refuses as outdated. `parseEnvironmentRoute` reads `relay:` routes again.
 `environment-work` (2026-11-13) adds `environment.work` (`{}` → `{ working, schedules,

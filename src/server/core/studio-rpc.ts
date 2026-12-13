@@ -63,6 +63,7 @@ import { createIntroductions } from '../places/introductions'
 import { createIntroductionDriver } from '../places/introduction-driver'
 import { createSharedPlacesService, type OwnSharedPlace } from '../places/shared-places-service'
 import { readStudioEnvironmentId } from '../environment/environment-id'
+import type { SharedPlaces } from '../../../packages/studio-protocol/src/places'
 
 // The Studio RPC over a core: the owner socket in `<dataDir>/run` that local
 // applications follow, drive and start chats through. It serves the same
@@ -110,6 +111,8 @@ export function createStudioRpc(
      * list holds only what this machine learned from its paired machines.
      */
     ownPlaces?: (listener: (places: OwnSharedPlace[]) => void) => () => void
+    /** Told the shared list whole, once its cache is read and on every change: for the shell that reaches its places. */
+    learnedPlaces?: (shared: SharedPlaces) => void
   } = {},
 ): StudioRpcService {
   // The dev servers this machine publishes on the tailnet: Settings and the
@@ -203,6 +206,11 @@ export function createStudioRpc(
       : undefined
   if (sharedPlaces) {
     options.ownPlaces?.((places) => void sharedPlaces.setOwn(places))
+    const learnedPlaces = options.learnedPlaces
+    if (learnedPlaces) {
+      sharedPlaces.onChanged(learnedPlaces)
+      void sharedPlaces.whenLoaded().then(() => learnedPlaces(sharedPlaces.list()))
+    }
     sharedPlaces.start()
     introductionDriver?.start()
   }

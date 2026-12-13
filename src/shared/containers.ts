@@ -229,11 +229,13 @@ export function unownedChatContainers<T extends { container?: Pick<SavedContaine
 }
 
 /**
- * A chat container that this desktop made, as main tells its server
- * (`SERVER_EVENTS.chatContainers`): what the server needs to list the chat for
- * a paired device and to carry the device's socket there. The server reaches
- * it at `ssh:<machine>`, a route of this desktop's own records, never one a
- * device names.
+ * A container that this desktop made, as main tells its server
+ * (`SERVER_EVENTS.chatContainers`): what the server needs to list a chat
+ * container's chat for a paired device and to carry the device's socket
+ * there. A container made by hand is listed too, with `chat: false`: the
+ * server carries only the owner's own devices to it, and lists no chat for
+ * it. The server reaches each at `ssh:<machine>`, a route of this desktop's
+ * own records, never one a device names.
  */
 export type ChatContainerEntry = {
   /** The saved machine's id. */
@@ -245,14 +247,21 @@ export type ChatContainerEntry = {
   stopped: boolean
   /** The SSH machine it runs on, by its label here; null for this computer. */
   place: string | null
+  /** Present, and false, for a container made by hand. Absent for a chat's own container. */
+  chat?: false
 }
 
-/** Main's chat containers, from its saved machines, each with the label of the SSH machine it runs on. */
+/**
+ * Main's containers, from its saved machines, each with the label of the SSH
+ * machine it runs on: the chat containers, then those made by hand.
+ */
 export function chatContainerEntriesOf(
   saved: readonly SavedSshEnvironment[],
   labelOf: (machine: string) => string | null,
 ): ChatContainerEntry[] {
-  return saved.flatMap((machine) =>
+  const placeOf = (container: SavedContainer) =>
+    container.host.kind === 'ssh' ? labelOf(container.host.machine) : null
+  const chats = saved.flatMap((machine) =>
     machine.container?.chat
       ? [
           {
@@ -260,11 +269,26 @@ export function chatContainerEntriesOf(
             environmentId: machine.environmentId,
             workspaceId: machine.container.chat.workspaceId,
             stopped: machine.container.stopped === true,
-            place: machine.container.host.kind === 'ssh' ? labelOf(machine.container.host.machine) : null,
+            place: placeOf(machine.container),
           },
         ]
       : [],
   )
+  const handMade = saved.flatMap((machine) =>
+    machine.container && !machine.container.chat
+      ? [
+          {
+            machine: machine.id,
+            environmentId: machine.environmentId,
+            workspaceId: null,
+            stopped: machine.container.stopped === true,
+            place: placeOf(machine.container),
+            chat: false as const,
+          },
+        ]
+      : [],
+  )
+  return [...chats, ...handMade]
 }
 
 /** Main's list as the server reads it: entries in the shape above, anything else dropped. */
@@ -281,6 +305,7 @@ export function parseChatContainerEntries(value: unknown): ChatContainerEntry[] 
         workspaceId: text(record.workspaceId),
         stopped: record.stopped === true,
         place: text(record.place),
+        ...(record.chat === false ? { chat: false as const } : {}),
       },
     ]
   })

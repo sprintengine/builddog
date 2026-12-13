@@ -16027,6 +16027,7 @@ export const en = {
           "The BuildDog server in that chat's container is too old to let other devices in. Update it on this computer.",
         couldNotStart: (reason: string) => `The chat's container could not be started: ${reason}`,
         didNotMintInTime: 'it did not let the device in within thirty seconds',
+        handMadeStopped: 'That container is stopped. Start it on the computer that runs it.',
       },
       // src/server/desktop/shell-environment-clients.ts
       shellEnvironmentClients: {

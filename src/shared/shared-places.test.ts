@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import type { SharedPlaceList, SharedPlaces } from '../../packages/studio-protocol/src/places'
-import { mergeSharedPlaces, sharedPlacesOf } from './shared-places'
+import { learnedContainersOf, mergeSharedPlaces, readLearnedContainers, sharedPlacesOf } from './shared-places'
 
 // The merge of the shared list: one list for each owner, the newest copy
 // winning whole; every record kept, the newest for each id winning; and the
@@ -120,4 +120,19 @@ test('a forgotten place is hidden, and shows again once it is added again', () =
       .sort(),
     [BUILD_BOX, CONTAINER].sort(),
   )
+})
+
+test('the containers made by hand that other desktops list are reached through the desktop that listed each', () => {
+  const sandbox = { id: CONTAINER, kind: 'container' as const, name: 'Sandbox', addedAt: 10, via: BUILD_BOX }
+  const mine = { id: 'env-mine', kind: 'container' as const, name: 'Mine', addedAt: 10, via: SECOND }
+  const shared: SharedPlaces = {
+    lists: [
+      { addedBy: DESK, at: 20, places: [sandbox, sshBox] },
+      { addedBy: SECOND, at: 20, places: [mine] },
+    ],
+    records: [],
+  }
+  const learned = learnedContainersOf(shared, SECOND)
+  assert.deepEqual(learned, [{ id: CONTAINER, name: 'Sandbox', through: DESK }])
+  assert.deepEqual(readLearnedContainers([...learned, { id: 'not an id', name: 'x', through: DESK }, null]), learned)
 })

@@ -287,6 +287,13 @@ export const SERVER_EVENTS = {
    */
   ownPlaces: 'places.own',
   /**
+   * Server → shell: the containers made by hand that the shared list names
+   * on the owner's other machines (`LearnedContainer[]`), whole, on every
+   * change and once the server has read its cache. The shell reaches each
+   * through the paired machine that runs it, as a `relay:` route.
+   */
+  learnedContainers: 'places.learned-containers',
+  /**
    * Server → shell: `{ machine }`, a paired device has the chat of this chat
    * container open, through a socket that this desktop carries: it counts as
    * used, as a window that has the chat open does, so it is not stopped under

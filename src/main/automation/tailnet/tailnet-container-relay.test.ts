@@ -53,7 +53,7 @@ async function until(check: () => boolean, what: string): Promise<void> {
   assert.fail(`timed out waiting for ${what}`)
 }
 
-type RigOptions = { stopped?: boolean; serverId?: string; deviceTickets?: boolean }
+type RigOptions = { stopped?: boolean; serverId?: string; deviceTickets?: boolean; handMade?: boolean }
 // What a test does while the container mints, or while the listener places the socket's peer.
 const hooks: { duringMint: (() => void) | null; duringPeerCheck: (() => void) | null } = {
   duringMint: null,
@@ -98,9 +98,10 @@ async function rig(options: RigOptions = {}) {
     {
       machine: MACHINE,
       environmentId: CONTAINER_ENV,
-      workspaceId: 'chat-1',
+      workspaceId: options.handMade ? null : 'chat-1',
       stopped: options.stopped ?? false,
       place: 'build-box',
+      ...(options.handMade ? { chat: false as const } : {}),
     },
   ]
   // The owner connection to the container's server, as the desktop holds it.
@@ -421,6 +422,26 @@ test('opening a chat whose container is stopped starts it first; a container ser
   assert.equal(refused.status, 503)
   assert.equal(refused.body.error?.code, 'outdated')
   assert.ok(refused.body.error?.message)
+})
+
+test('a container made by hand carries only the owner’s own device, and one that is stopped is not started from afar', async () => {
+  const r = await rig({ handMade: true })
+  const guest = r.pair(['conversation:operate'])
+  const refused = await ticketFor(r.port(), guest.token, { environmentId: CONTAINER_ENV })
+  assert.equal(refused.status, 404)
+  assert.deepEqual(r.seen.asked, [])
+  const owners = r.pair(['conversation:operate', 'machine:operate'])
+  const client = await carriedClient(r, owners.token)
+  assert.equal(client.grant.owner, true)
+  // It is not stopped for being idle, so its use is not told.
+  assert.deepEqual(r.seen.used, [])
+
+  const stopped = await rig({ handMade: true, stopped: true })
+  const device = stopped.pair(['conversation:operate', 'machine:operate'])
+  const asleep = await ticketFor(stopped.port(), device.token, { environmentId: CONTAINER_ENV })
+  assert.equal(asleep.status, 503)
+  assert.ok(asleep.body.error?.message)
+  assert.deepEqual(stopped.seen.started, [])
 })
 
 test('a device removed, or its grant changed, while its socket is open loses the socket; a ticket minted before the removal opens nothing', async () => {

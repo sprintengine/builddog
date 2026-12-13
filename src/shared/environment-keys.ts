@@ -162,6 +162,24 @@ export function relayEnvironmentSource(
   }
 }
 
+/**
+ * A container made by hand on another of the owner's desktops, learned from
+ * the shared list of places, reached through that desktop (`relay:`), under
+ * the name that the desktop gave it.
+ */
+export function learnedContainerEnvironmentSource(
+  via: Pick<MeshConnection, 'id' | 'machineName'>,
+  container: { id: string; name: string },
+): EnvironmentSource | null {
+  if (!isEnvironmentId(container.id)) return null
+  return {
+    route: { kind: 'relay', via: via.id, environment: container.id },
+    displayName: container.name,
+    machine: { kind: 'paired', name: via.machineName },
+    environmentId: container.id,
+  }
+}
+
 /** A desktop paired over the tailnet, under its machine name, with the id its identity answer gave. */
 export function meshEnvironmentSource(
   connection: Pick<MeshConnection, 'id' | 'machineName' | 'environmentId'>,
