@@ -12,18 +12,23 @@ import type { WslStdioProcess } from './wsl-process'
 import { decodeWslOutput, runWslScript, wslDistroArgs } from './wsl-distro'
 
 export type WslRunner = {
-  /** `wsl.exe -d <distro> --cd ~ --exec sh -s`, all three pipes open; the caller writes the script. */
-  spawnShell(distro: string): WslStdioProcess
+  /**
+   * `wsl.exe -d <distro> --cd ~ --exec sh -s`, all three pipes open; the caller writes the script.
+   * `utf8` has `wsl.exe` print its own messages in UTF-8 (`WSL_UTF8=1`) rather than UTF-16LE.
+   */
+  spawnShell(distro: string, options?: { utf8?: boolean }): WslStdioProcess
   /** A script run by `sh -s` in the Linux home, to completion. */
   runScript(distro: string, script: string, options: { timeoutMs: number | null }): Promise<RunOutcome>
   /** `wsl.exe -d <distro> --cd ~ --exec <argv>` with `body` streamed to its stdin. */
   runExec(distro: string, argv: readonly string[], body: Buffer | Readable, timeoutMs: number): Promise<RunOutcome>
 }
 
-function spawnShell(distro: string): WslStdioProcess {
+function spawnShell(distro: string, options: { utf8?: boolean } = {}): WslStdioProcess {
   const child = spawn('wsl.exe', [...wslDistroArgs(distro), '--cd', '~', '--exec', 'sh', '-s'], {
     windowsHide: true,
     stdio: ['pipe', 'pipe', 'pipe'],
+    // Only `wsl.exe`'s own messages change; what the Linux side prints passes through as it is.
+    ...(options.utf8 ? { env: { ...process.env, WSL_UTF8: '1' } } : {}),
   })
   child.stdin.on('error', () => undefined)
   return {

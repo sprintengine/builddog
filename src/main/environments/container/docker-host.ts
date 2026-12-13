@@ -116,7 +116,8 @@ export function sshScriptBody(script: string): string {
  */
 export function wslHostRunner(distro: string, runner: WslRunner = wslExeRunner): HostRunner {
   return (script, options = {}) => {
-    const child = runner.spawnShell(distro) as unknown as HostProcess
+    // `wsl.exe`'s own errors (a distribution that is gone) in UTF-8, so that they read as words.
+    const child = runner.spawnShell(distro, { utf8: true }) as unknown as HostProcess
     child.stdin.write(sshScriptBody(script))
     return options.holdUntil ? holdStdinUntil(child, options.holdUntil) : child
   }
