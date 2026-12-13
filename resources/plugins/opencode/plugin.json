@@ -90,7 +90,7 @@
   },
   "mcpConfig": {
     "path": "{{workspaceRoot}}/opencode.json",
-    "userPath": "{{home}}/.config/opencode/opencode.json",
+    "userPath": "{{agentConfigDir}}/opencode.json",
     "format": "opencode"
   },
   "launchIntegration": {

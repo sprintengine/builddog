@@ -65,7 +65,7 @@ function machines(...names: string[]): Record<string, Machine> {
       scopes: new Map(),
       peersServeSync: new Map(),
       asked: [],
-      claudeFile: join(home, '.claude', 'CLAUDE.md'),
+      claudeFile: join(home, '.builddog', 'agents', 'claude', 'CLAUDE.md'),
       service: null as unknown as AgentSyncService,
     }
     const peers: AgentSyncPeers = {
@@ -425,7 +425,7 @@ test('applying writes a new file and renames it into place, through a link to th
   // B keeps its CLAUDE.md in a dotfiles folder and links to it.
   const real = join(b!.home, 'dotfiles', 'CLAUDE.md')
   write(real, 'shared\n')
-  mkdirSync(join(b!.home, '.claude'), { recursive: true })
+  mkdirSync(join(b!.home, '.builddog', 'agents', 'claude'), { recursive: true })
   symlinkSync(real, b!.claudeFile)
   write(a!.claudeFile, 'shared\n')
   await turnOn(a!)
@@ -491,9 +491,9 @@ test('auto-apply never writes over a hand edit made since the last checksum: it 
 
 test('two runtimes pointed at one file: taking one update does not let the other write over it', async () => {
   const { a, b } = machines('a', 'b')
-  const codexOnA = join(a!.home, '.codex', 'AGENTS.md')
-  const opencodeOnA = join(a!.home, '.config', 'opencode', 'AGENTS.md')
-  const shared = join(b!.home, '.codex', 'AGENTS.md')
+  const codexOnA = join(a!.home, '.builddog', 'agents', 'codex', 'AGENTS.md')
+  const opencodeOnA = join(a!.home, '.builddog', 'agents', 'opencode', 'AGENTS.md')
+  const shared = join(b!.home, '.builddog', 'agents', 'codex', 'AGENTS.md')
   write(codexOnA, 'shared\n')
   write(opencodeOnA, 'shared\n')
   write(shared, 'shared\n')
@@ -577,7 +577,7 @@ test('one conflict settled on both machines at once ends with one text, or with 
 
 test('two machines taking from each other at once do not wait on each other', async () => {
   const { a, b } = machines('a', 'b')
-  const codexOf = (machine: Machine) => join(machine.home, '.codex', 'AGENTS.md')
+  const codexOf = (machine: Machine) => join(machine.home, '.builddog', 'agents', 'codex', 'AGENTS.md')
   for (const machine of [a!, b!]) {
     write(machine.claudeFile, 'shared\n')
     write(codexOf(machine), 'shared\n')
@@ -647,7 +647,7 @@ test('a link to a file that is not there yet is written through, and stays a lin
   const { a, b } = machines('a', 'b')
   const real = join(b!.home, 'dotfiles', 'CLAUDE.md')
   mkdirSync(join(b!.home, 'dotfiles'), { recursive: true })
-  mkdirSync(join(b!.home, '.claude'), { recursive: true })
+  mkdirSync(join(b!.home, '.builddog', 'agents', 'claude'), { recursive: true })
   symlinkSync(real, b!.claudeFile)
   write(a!.claudeFile, 'from a\n')
   await turnOn(a!)
@@ -662,7 +662,7 @@ test('a link into a folder that is not there yet is not written, and the folder 
   const { a, b } = machines('a', 'b')
   // A dotfiles repository that is not cloned yet: making its folder would stop the clone.
   const repository = join(b!.home, 'dotfiles')
-  mkdirSync(join(b!.home, '.claude'), { recursive: true })
+  mkdirSync(join(b!.home, '.builddog', 'agents', 'claude'), { recursive: true })
   symlinkSync(join(repository, 'CLAUDE.md'), b!.claudeFile)
   write(a!.claudeFile, 'from a\n')
   await turnOn(a!)
@@ -684,7 +684,7 @@ test('a link into a folder that is not there yet is not written, and the folder 
 
 test('a file that is not UTF-8 text is not synced, and is said so', async () => {
   const { a } = machines('a')
-  mkdirSync(join(a!.home, '.claude'), { recursive: true })
+  mkdirSync(join(a!.home, '.builddog', 'agents', 'claude'), { recursive: true })
   writeFileSync(a!.claudeFile, Buffer.from([0xff, 0xfe, 0x00, 0x41]))
   await turnOn(a!)
   const item = claudeOf(await a!.service.state())

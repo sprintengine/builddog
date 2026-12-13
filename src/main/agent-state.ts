@@ -12,7 +12,7 @@ import { parsePromptCacheReading, type PromptCacheReading } from '../shared/prom
 import { isClaudeUsageWindowId } from '../shared/usage-limits'
 import type { StatusLineRateLimit } from './usage-limits/sources'
 import type { ChangelistEdit } from '../shared/git/changelists'
-import { agentConfigDir, localAgentConfigContext } from '../server/platform/agent-config-dirs'
+import { agentConfigDir, agentConfigRuntimeOfCli, localAgentConfigContext } from '../server/platform/agent-config-dirs'
 import { withConfigFileLock, writeFileAtomically } from './config-file-write'
 import {
   buildLauncherCommand,
@@ -2209,14 +2209,33 @@ async function removeLegacyAgentStateFiles(
 export type AgentStateInstallResult =
   { ok: true; settingsPath: string; hookScriptPath: string; createdFile?: boolean } | { ok: false; message: string }
 
-// A user-scoped registration (Kimi Code's user-global config.toml) resolves
-// against the home directory instead of the workspace. `homeDir` is injectable
-// so tests never touch the real home.
+/**
+ * Whether a registration is one file for the whole machine rather than one
+ * for each workspace: in the home (`user`), or in the runtime's config folder
+ * for the agents that BuildDog starts (`agent-config`).
+ */
+export function isMachineScopedRegistration(registration: PluginAgentStateSpec['registration']): boolean {
+  return registration.scope === 'user' || registration.scope === 'agent-config'
+}
+
+// A user-scoped registration (Cursor's hooks file) resolves against the home
+// directory instead of the workspace, and an `agent-config` one (Grok's and
+// Kimi Code's) against the runtime's config folder in BuildDog's own setup,
+// for the CLI that `cli` names. `homeDir` is injectable so tests never touch
+// the real home.
 function resolveRegistrationPath(
   workspaceRoot: string,
   registration: PluginAgentStateSpec['registration'],
   homeDir: string,
+  agent: { cli?: string; env?: NodeJS.ProcessEnv } = {},
 ): string {
+  if (registration.scope === 'agent-config') {
+    const runtime = agent.cli ? agentConfigRuntimeOfCli(agent.cli) : null
+    // not-copy: only a manifest that names a CLI with no config folder reaches this, and it goes to the diagnostics log.
+    if (!runtime) throw new Error(`${agent.cli ?? 'This CLI'} has no config folder for its hook registration.`)
+    const folder = agentConfigDir(runtime, localAgentConfigContext(homeDir, agent.env ?? process.env))
+    return resolve(folder, ...registration.path.split('/'))
+  }
   const base = registration.scope === 'user' ? homeDir : workspaceRoot
   return resolve(base, ...registration.path.split('/'))
 }
@@ -2254,14 +2273,18 @@ export async function installAgentStateReporter(
   const registration = spec.registration
   try {
     const homeDir = options.homeDir ?? homedir()
-    const targetPath = resolveRegistrationPath(workspaceRoot, registration, homeDir)
+    const machineScoped = isMachineScopedRegistration(registration)
+    const targetPath = resolveRegistrationPath(workspaceRoot, registration, homeDir, {
+      ...(options.cli ? { cli: options.cli } : {}),
+      ...(options.env ? { env: options.env } : {}),
+    })
     // Under the per-file lock every writer of these CLI configs shares: the MCP
     // sync read-modify-writes `.claude/settings.local.json` and Codex's
     // `config.toml` too, often for a launch in the same checkout at once.
     const ledgerBase = {
       hostId: options.hostId ?? 'local',
       ...(options.cli ? { cli: options.cli } : {}),
-      ...(registration.scope === 'user' ? {} : { repo: workspaceRoot }),
+      ...(machineScoped ? {} : { repo: workspaceRoot }),
     }
     return await withConfigFileLock(targetPath, async (): Promise<AgentStateInstallResult> => {
       await mkdir(resolve(targetPath, '..'), { recursive: true })
@@ -2297,13 +2320,12 @@ export async function installAgentStateReporter(
         destScript = launcher.path
         command = buildLauncherHookCommand(launcher, 'agent-state', options.socketPath, options.commandRuntime)
       } else {
-        destScript =
-          registration.scope === 'user'
-            ? join(studioHomeDir(homeDir), 'hooks', 'agent-state.mjs')
-            : resolve(workspaceRoot, AGENT_STATE_HOOK_SCRIPT_REL)
+        destScript = machineScoped
+          ? join(studioHomeDir(homeDir), 'hooks', 'agent-state.mjs')
+          : resolve(workspaceRoot, AGENT_STATE_HOOK_SCRIPT_REL)
         await mkdir(resolve(destScript, '..'), { recursive: true })
         await copyFile(options.sourceScriptPath, destScript)
-        if (registration.scope !== 'user') await ensureWorkspaceHooksDirSelfIgnored(resolve(destScript, '..'))
+        if (!machineScoped) await ensureWorkspaceHooksDirSelfIgnored(resolve(destScript, '..'))
         command = buildAgentStateReporterCommand(destScript, options.socketPath, options.commandRuntime)
       }
       const events = registeredAgentStateEvents(spec)
@@ -2317,7 +2339,7 @@ export async function installAgentStateReporter(
           // about it is best-effort — it resolves to null rather than throwing,
           // so the hooks land whatever happens to it.
           const statusLine =
-            spec.statusLine === true && registration.scope !== 'user' && options.statusLineScriptPath
+            spec.statusLine === true && !machineScoped && options.statusLineScriptPath
               ? await prepareStatusLineForwarder(workspaceRoot, targetPath, {
                   statusLineScriptPath: options.statusLineScriptPath,
                   socketPath: options.socketPath,
@@ -2441,7 +2463,7 @@ export async function removeWorkspaceAgentStateRegistration(
   const changed: string[] = []
   const root = workspaceRoot?.trim() ?? ''
   if (root === '') return changed
-  if (registration.scope === 'user') return changed
+  if (isMachineScopedRegistration(registration)) return changed
   if (registration.kind !== 'settings-json') {
     const path = resolveRegistrationPath(root, registration, homedir())
     const hadCurrent = existsSync(path)
@@ -2546,7 +2568,7 @@ async function workspaceRegistrationsNameReporter(
   const seen = new Set<string>([excludedPath])
   for (const other of specs) {
     const registration = other.registration
-    if (registration.scope === 'user' || registration.kind === 'plugin-file') continue
+    if (isMachineScopedRegistration(registration) || registration.kind === 'plugin-file') continue
     if (seen.has(registration.path)) continue
     seen.add(registration.path)
     const text = await readFile(resolveRegistrationPath(workspaceRoot, registration, homedir()), 'utf8').catch(

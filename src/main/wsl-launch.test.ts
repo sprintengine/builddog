@@ -329,6 +329,10 @@ test('an agent in WSL gets its identity and the helper socket as exports, not th
   }
   assert.ok(script.includes(`cd '${toWslPath(cwd)}'`), script)
   assert.ok(!script.includes('\r'), 'the startup script bash reads has LF line endings')
+  // Claude's config folder is BuildDog's own in the distribution's home, worked out there and made there.
+  assert.ok(script.includes('export CLAUDE_CONFIG_DIR="$HOME/.builddog"/agents/claude'), script)
+  assert.ok(script.includes('mkdir -p "$CLAUDE_CONFIG_DIR"'), script)
+  assert.equal(config.env?.CLAUDE_CONFIG_DIR, process.env.CLAUDE_CONFIG_DIR, 'nothing of this machine’s folder is set')
 })
 
 test('a WSL startup script lives in the helper directory inside the distribution, never behind /mnt', () => {

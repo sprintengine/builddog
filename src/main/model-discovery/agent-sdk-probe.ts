@@ -10,6 +10,7 @@
 // model at launch, which is the reason to offer the alias at all. Its
 // `resolvedModel` is kept as a display hint only (see DiscoveredCliModel).
 import { isWslHostId } from '../../shared/execution-host'
+import { homedir } from 'os'
 import { isAbsolute } from 'path'
 import type { ModelInfo, Options, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 
@@ -17,6 +18,7 @@ import type { DiscoveredCliModel } from '../../shared/cli-model-catalog'
 import { defaultProbeEnv } from '../cli-runtime-install'
 import { stripAnthropicAuthEnv } from '../providers/claude-agent-provider'
 import { claudeProbeSpawn } from '../providers/claude-local-process'
+import { localAgentConfigContext, prepareAgentConfigLaunchEnv } from '../../server/platform/agent-config-dirs'
 import { CliModelProbeError, type CliModelProbeContext } from './probe-types'
 import { copy } from '../../shared/copy'
 
@@ -65,6 +67,12 @@ function defaultEnv(): Record<string, string> {
     Object.entries(defaultProbeEnv()).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
   )
   return stripAnthropicAuthEnv(env)
+}
+
+// Claude's config folder in BuildDog's setup, where BuildDog's Claude is
+// signed in, as for a chat.
+function withClaudeConfigDir(env: Record<string, string>): Record<string, string> {
+  return { ...env, ...prepareAgentConfigLaunchEnv('claude-code', localAgentConfigContext(homedir(), env)) }
 }
 
 /**
@@ -117,7 +125,7 @@ export async function probeAgentSdkModels(
         settingSources: [],
         pathToClaudeCodeExecutable: context.binary,
         ...claudeProbeSpawn(),
-        env: probeEnv((deps.env ?? defaultEnv)()),
+        env: probeEnv(withClaudeConfigDir((deps.env ?? defaultEnv)())),
         abortController: abort,
       },
     })

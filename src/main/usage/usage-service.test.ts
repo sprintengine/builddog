@@ -143,7 +143,7 @@ test('concurrent queries share one scan', async () => {
 })
 
 test('without an injected runner the inline scan reads real logs', async () => {
-  const projects = join(dir, 'home', '.claude', 'projects', '-repo')
+  const projects = join(dir, 'home', '.builddog', 'agents', 'claude', 'projects', '-repo')
   await mkdir(projects, { recursive: true })
   const sid = 'bbbbbbbb-2222-3333-4444-555555555555'
   await writeFile(

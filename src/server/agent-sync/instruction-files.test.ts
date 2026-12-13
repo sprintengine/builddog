@@ -9,8 +9,8 @@ import {
   type InstructionsPathContext,
 } from './instruction-files'
 
-// Where each runtime's own global instructions file is, for the machine's own
-// user and system, and a person's choice of another file. Every path here is
+// Where each runtime's instructions file for BuildDog's agents is, for the
+// machine's own user and system, and a person's choice of another file. Every path here is
 // a placeholder: nothing reads the real home folder.
 
 const mac: InstructionsPathContext = { home: '/Users/dev', env: {}, platform: 'darwin' }
@@ -22,41 +22,37 @@ function pathOf(runtime: string, context: InstructionsPathContext, custom?: stri
   return resolveInstructionsPath(entry, context, custom)
 }
 
-test('each runtime’s file is in its own place in the home folder by default', () => {
+test('each runtime’s file is in its folder in BuildDog’s own setup by default', () => {
   assert.deepEqual(
     INSTRUCTIONS_RUNTIMES.map((entry) => entry.runtime),
     ['claude-code', 'codex', 'opencode', 'gemini', 'antigravity'],
   )
-  assert.equal(pathOf('claude-code', mac), '/Users/dev/.claude/CLAUDE.md')
-  assert.equal(pathOf('codex', mac), '/Users/dev/.codex/AGENTS.md')
-  assert.equal(pathOf('opencode', mac), '/Users/dev/.config/opencode/AGENTS.md')
+  assert.equal(pathOf('claude-code', mac), '/Users/dev/.builddog/agents/claude/CLAUDE.md')
+  assert.equal(pathOf('codex', mac), '/Users/dev/.builddog/agents/codex/AGENTS.md')
+  assert.equal(pathOf('opencode', mac), '/Users/dev/.builddog/agents/opencode/AGENTS.md')
+  // Gemini CLI and Antigravity have no folder of their own in BuildDog yet.
   assert.equal(pathOf('gemini', mac), '/Users/dev/.gemini/GEMINI.md')
   // Antigravity reads both files in ~/.gemini; GEMINI.md is Gemini CLI's row.
   assert.equal(pathOf('antigravity', mac), '/Users/dev/.gemini/AGENTS.md')
 })
 
-test('the runtimes’ own environment variables move their files', () => {
+test('the person’s own variables do not move the file that BuildDog’s agents read', () => {
   const env = {
     CLAUDE_CONFIG_DIR: ' /Users/dev/claude-work , /Users/dev/claude-home',
     CODEX_HOME: '/Users/dev/codex-home',
     XDG_CONFIG_HOME: '/Users/dev/xdg',
   }
   const moved = { ...mac, env }
-  // Claude Code reads the first entry of a comma-separated list.
-  assert.equal(pathOf('claude-code', moved), '/Users/dev/claude-work/CLAUDE.md')
-  assert.equal(pathOf('codex', moved), '/Users/dev/codex-home/AGENTS.md')
-  assert.equal(pathOf('opencode', moved), '/Users/dev/xdg/opencode/AGENTS.md')
-  // Nothing moves Gemini CLI's file.
+  assert.equal(pathOf('claude-code', moved), '/Users/dev/.builddog/agents/claude/CLAUDE.md')
+  assert.equal(pathOf('codex', moved), '/Users/dev/.builddog/agents/codex/AGENTS.md')
+  assert.equal(pathOf('opencode', moved), '/Users/dev/.builddog/agents/opencode/AGENTS.md')
   assert.equal(pathOf('gemini', moved), '/Users/dev/.gemini/GEMINI.md')
-  // A variable set to nothing is not set.
-  assert.equal(pathOf('codex', { ...mac, env: { CODEX_HOME: '  ' } }), '/Users/dev/.codex/AGENTS.md')
 })
 
 test('on Windows the files are in the user’s profile, with its separators', () => {
-  assert.equal(pathOf('claude-code', windows), 'C:\\Users\\dev\\.claude\\CLAUDE.md')
-  assert.equal(pathOf('codex', windows), 'C:\\Users\\dev\\.codex\\AGENTS.md')
-  assert.equal(pathOf('opencode', windows), 'C:\\Users\\dev\\.config\\opencode\\AGENTS.md')
-  assert.equal(pathOf('codex', { ...windows, env: { CODEX_HOME: 'D:\\tools\\codex' } }), 'D:\\tools\\codex\\AGENTS.md')
+  assert.equal(pathOf('claude-code', windows), 'C:\\Users\\dev\\.builddog\\agents\\claude\\CLAUDE.md')
+  assert.equal(pathOf('codex', windows), 'C:\\Users\\dev\\.builddog\\agents\\codex\\AGENTS.md')
+  assert.equal(pathOf('gemini', windows), 'C:\\Users\\dev\\.gemini\\GEMINI.md')
 })
 
 test('a file the person chose in Settings wins over the runtime’s own place', () => {
@@ -69,9 +65,10 @@ test('a file the person chose in Settings wins over the runtime’s own place', 
     '/Users/dev/notes/AGENTS.md',
   )
   // No choice, an empty one, or a relative one leaves the runtime's own place.
-  assert.equal(pathOf('claude-code', mac, null), '/Users/dev/.claude/CLAUDE.md')
-  assert.equal(pathOf('claude-code', mac, '   '), '/Users/dev/.claude/CLAUDE.md')
-  assert.equal(pathOf('claude-code', mac, 'notes/CLAUDE.md'), '/Users/dev/.claude/CLAUDE.md')
+  const own = '/Users/dev/.builddog/agents/claude/CLAUDE.md'
+  assert.equal(pathOf('claude-code', mac, null), own)
+  assert.equal(pathOf('claude-code', mac, '   '), own)
+  assert.equal(pathOf('claude-code', mac, 'notes/CLAUDE.md'), own)
 })
 
 test('a typed path is read on this machine: absolute, or from the home folder', () => {

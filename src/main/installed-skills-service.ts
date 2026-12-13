@@ -17,7 +17,12 @@ import { NO_SKILL_PLUGIN_ARTWORK, type SkillPluginArtworkLookup } from '../share
 import { SKILL_PROVENANCE_FILE, parseSkillProvenance } from './skills/install'
 import { skillsDirFromTemplate } from '../shared/harness-map'
 import { parseCodexConfigTables } from './mcp-config-readers/codex'
-import { agentConfigDir, isAgentConfigRuntime, localAgentConfigContext } from '../server/platform/agent-config-dirs'
+import {
+  agentSkillsReadDir,
+  globalAgentConfigDir,
+  isAgentConfigRuntime,
+  localAgentConfigContext,
+} from '../server/platform/agent-config-dirs'
 import { isWslDriveMountPath, wslToWindowsPath } from '../shared/host-paths'
 import type { WslHome } from './wsl-home'
 import { copy } from '../shared/copy'
@@ -195,7 +200,7 @@ export function createInstalledSkillsService(options: Options) {
     // CLI's discovery convention, including its config-home override.
     if (nativeDir) for (const folder of projectFolders) add(join(folder, nativeDir), 'project')
     const context = localAgentConfigContext(home, env)
-    const cliHome = isAgentConfigRuntime(harness) ? agentConfigDir(harness, context) : join(home, `.${harness}`)
+    const cliHome = isAgentConfigRuntime(harness) ? agentSkillsReadDir(harness, context) : join(home, `.${harness}`)
     add(join(cliHome, 'skills'), 'global')
     if (harness === 'codex' || harness === 'opencode' || harness === 'gemini') {
       for (const folder of projectFolders)
@@ -206,8 +211,11 @@ export function createInstalledSkillsService(options: Options) {
       for (const folder of projectFolders)
         // agent-config-dir-allow: skill folders inside a project.
         add(join(folder, '.claude/skills'), 'project', copy.main.installedSkillsService.sharedWithClaudeCode)
+      // Claude Code's global folder, not its folder in BuildDog's setup: these
+      // CLIs are started without BuildDog's CLAUDE_CONFIG_DIR, so they read the
+      // person's own Claude skills.
       add(
-        join(agentConfigDir('claude', context), 'skills'),
+        join(globalAgentConfigDir('claude', context), 'skills'),
         'global',
         copy.main.installedSkillsService.sharedWithClaudeCode,
       )

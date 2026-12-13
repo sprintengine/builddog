@@ -2,9 +2,17 @@
 // launches: write the launcher and point it at this build, list what an
 // earlier build wrote (once), and move those entries onto the launcher.
 
+import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-import { agentConfigFolderInHome } from '../../server/platform/agent-config-dirs'
+import {
+  AGENT_CONFIG_RUNTIMES,
+  agentConfigDir,
+  agentConfigFolderInHome,
+  globalAgentConfigDir,
+  localAgentConfigContext,
+} from '../../server/platform/agent-config-dirs'
+import { isPathStrictlyInside } from '../path-containment'
 import { removeHooksDirIfOnlyOurs } from '../agent-state'
 import { scanForIntegrations, type ScanHome, type ScanRoot } from './integration-scan'
 import { migrateLedgerEntry, removeUnnamedHookScript, type MigrationContext } from './integration-migrate'
@@ -171,9 +179,33 @@ export type BootCleanupInput = {
   ledger: IntegrationLedger
   listRoots: () => ScanRoot[]
   runGit?: (cwd: string, args: string[]) => Promise<GitCommandResult>
+  /** This machine's home and environment, whose global agent folders are cleaned. Default: this process's. */
+  home?: string
+  env?: NodeJS.ProcessEnv
   /** Stop before the next entry after this; what is left is tried at the next start or quit. */
   deadline?: number
   stop?: () => boolean | Promise<boolean>
+}
+
+// BuildDog never writes into a runtime's global folder (`~/.claude` and the
+// rest): its agents use their folders in BuildDog's own setup. What an earlier
+// build left in a global folder is taken out at each start, by the same
+// removal. The kinds that a launch writes are taken out anyway (above). The
+// one left is the entry that Claude Code adds to its own marketplace list for
+// BuildDog's plugin, which stays in BuildDog's folder (`BOOT_CLEANUP_KINDS`
+// leaves it), and goes from the global folder.
+const GLOBAL_FOLDER_CLEANUP_KINDS: ReadonlySet<IntegrationLedgerEntry['kind']> = new Set<
+  IntegrationLedgerEntry['kind']
+>(['claude-known-marketplace'])
+
+/** Whether an entry is one that a start takes out: a launch's own, or one that an earlier build left in a global folder. */
+function startCleansEntry(entry: IntegrationLedgerEntry, home: string, env: NodeJS.ProcessEnv): boolean {
+  if (!GLOBAL_FOLDER_CLEANUP_KINDS.has(entry.kind)) return true
+  const context = localAgentConfigContext(home, env)
+  return AGENT_CONFIG_RUNTIMES.some((runtime) => {
+    const global = globalAgentConfigDir(runtime, context)
+    return global !== agentConfigDir(runtime, context) && isPathStrictlyInside(global, entry.path)
+  })
 }
 
 export async function cleanRepositoriesAtBoot(input: BootCleanupInput): Promise<IntegrationRemovalReport> {
@@ -189,7 +221,8 @@ export async function cleanRepositoriesAtBoot(input: BootCleanupInput): Promise<
   return removeIntegrations(
     { ledger: input.ledger, scan: false, ...(input.runGit ? { runGit: input.runGit } : {}) },
     {
-      kinds: BOOT_CLEANUP_KINDS,
+      kinds: new Set([...BOOT_CLEANUP_KINDS, ...GLOBAL_FOLDER_CLEANUP_KINDS]),
+      where: (entry) => startCleansEntry(entry, input.home ?? homedir(), input.env ?? process.env),
       hostId: 'local',
       keepCommitted: true,
       keepLauncher: true,

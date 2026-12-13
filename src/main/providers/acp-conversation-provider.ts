@@ -2,7 +2,8 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { Readable, Writable } from 'node:stream'
 import { lstat, mkdtemp, rm } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
+import { localAgentConfigContext, prepareAgentConfigLaunchEnv } from '../../server/platform/agent-config-dirs'
 import {
   openConfinedExistingFile,
   readBoundedConversationFile,
@@ -901,6 +902,15 @@ function acpLaunchToken(
   return localLaunchToken(identity)
 }
 
+/**
+ * The environment with the runtime's variable on its folder in BuildDog's own
+ * setup, which is made if it is not there (`prepareAgentConfigLaunchEnv`).
+ * Set last, so it wins over a value of the person's own.
+ */
+function withAgentConfigDir(cli: string, env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return { ...env, ...prepareAgentConfigLaunchEnv(cli, localAgentConfigContext(homedir(), env)) }
+}
+
 async function acpEnvironment(): Promise<NodeJS.ProcessEnv> {
   const { getTerminalEnv } = await import('../terminal-launch')
   return Object.fromEntries(
@@ -930,7 +940,7 @@ export async function probeAcpConversationCommands(
   const command = await (options.detect ?? (() => detectAcpCommand(profile, input.cliRuntimes)))()
   // Nobody asked for this start, so it runs as a check does (cli-probe-env.ts).
   const probeEnv = cliProbeEnv(profile.cli)
-  const env = { ...(await (options.buildEnv ?? acpEnvironment)()), ...probeEnv }
+  const env = withAgentConfigDir(profile.cli, { ...(await (options.buildEnv ?? acpEnvironment)()), ...probeEnv })
   const sdk = await import('@agentclientprotocol/sdk/unstable')
   const target = cliHostSpawn({ command, args: profile.argv, cwd: input.cwd, env })
   const child = (options.spawnChild ?? spawn)(target.file, target.args, target.options)
@@ -1009,7 +1019,7 @@ export async function probeAcpModels(
 ): Promise<ConversationWireModelOption[] | null> {
   const command = await options.detect()
   // Nobody asked for this start, so it runs as a check does (cli-probe-env.ts).
-  const env = { ...(await options.buildEnv()), ...cliProbeEnv(profile.cli) }
+  const env = withAgentConfigDir(profile.cli, { ...(await options.buildEnv()), ...cliProbeEnv(profile.cli) })
   const sdk = await import('@agentclientprotocol/sdk/unstable')
   const target = cliHostSpawn({ command, args: profile.argv, cwd, env })
   const child = (options.spawnChild ?? spawn)(target.file, target.args, target.options)
@@ -1493,7 +1503,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     if (state.starting) return state.starting
     state.starting = (async () => {
       const command = await (options.detect ?? ((input) => detectAcpCommand(profile, input.cliRuntimes)))(state.input)
-      const env = { ...(await environment(state.input)), ...profile.env }
+      const env = withAgentConfigDir(profile.cli, { ...(await environment(state.input)), ...profile.env })
       // A JSON document the preset sets (OpenCode's config content) joins the
       // person's own rather than replacing it.
       for (const [key, value] of Object.entries(

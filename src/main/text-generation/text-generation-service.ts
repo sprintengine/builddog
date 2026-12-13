@@ -51,6 +51,7 @@ import {
 } from '../../shared/text-generation/pull-request-text'
 import { detectAgentCliAvailability } from '../cli-availability'
 import { defaultProbeEnv } from '../cli-runtime-install'
+import { prepareAgentConfigLaunchEnv } from '../../server/platform/agent-config-dirs'
 import { listPluginRegistryEntries } from '../plugin-registry-instance'
 import { STRIPPED_ANTHROPIC_AUTH_ENV_KEYS } from '../providers/claude-agent-provider'
 import {
@@ -534,7 +535,8 @@ async function resolveBinary(
 // A title is a lookup, not a reasoning task. Codex has no such split; it
 // inherits the same PATH untouched.
 function engineEnv(cli: string, readEnv: (() => Record<string, string>) | undefined): Record<string, string> {
-  const base = readEnv ? readEnv() : stringEnv(defaultProbeEnv())
+  // The CLI runs as a chat's does, against its folder in BuildDog's own setup.
+  const base = readEnv ? readEnv() : { ...stringEnv(defaultProbeEnv()), ...prepareAgentConfigLaunchEnv(cli) }
   if (cli !== 'claude-code') return base
   const next = { ...base }
   for (const key of STRIPPED_ANTHROPIC_AUTH_ENV_KEYS) delete next[key]

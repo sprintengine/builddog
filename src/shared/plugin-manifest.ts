@@ -259,9 +259,10 @@ type PluginLaunchPluginsSpec = {
 // `--settings` fragment; `codex`: `-c` overrides; `opencode`:
 // `OPENCODE_CONFIG_CONTENT`; `cursor`: one more `--plugin-dir`. Each route's
 // measurements live with its code.
-// `userSkillsDir`: for a CLI with no launch-time skill folder, the
-// home-relative folder it reads the person's own skills from, where the skill a
-// launch's prompt invokes is copied while the app runs.
+// `userSkillsDir`: for a CLI with no launch-time skill folder, the folder it
+// reads its user-level skills from, relative to its config folder for the
+// agents that BuildDog starts. The skill a launch's prompt invokes is copied
+// there while the app runs.
 export type PluginLaunchIntegrationSpec = {
   route?: 'claude' | 'codex' | 'opencode' | 'cursor'
   userSkillsDir?: string
@@ -345,13 +346,16 @@ type PluginAgentStateEventSpec = {
   background?: 'start' | 'stop'
 }
 
-// Where `registration.path` resolves from: the workspace root (default) or the
-// user's home directory — for CLIs whose only hook config is user-global
-// (Kimi Code's ~/.kimi-code/config.toml). A user-scoped registration fires for
-// every session of that CLI on the machine; the reporter exits silently when
-// the SPRINTENGINE_* launch env is absent, so outside-app sessions cost one
-// short-lived no-op process per event and report nothing.
-type PluginAgentStateRegistrationScope = 'workspace' | 'user'
+// Where `registration.path` resolves from: the workspace root (default), the
+// user's home directory (`user`), or the runtime's config folder for the
+// agents that BuildDog starts (`agent-config`, which is BuildDog's own folder
+// for the runtime, such as Kimi Code's config.toml in it). The last two are
+// for CLIs whose only hook config is user-global. `user` is for a CLI that
+// reads its hooks from the home whatever its variable says (Cursor), and it
+// fires for every session of that CLI on the machine; the reporter exits
+// silently when the SPRINTENGINE_* launch env is absent, so outside-app
+// sessions cost one short-lived no-op process per event and report nothing.
+type PluginAgentStateRegistrationScope = 'workspace' | 'user' | 'agent-config'
 
 // Where and how the reporter is registered. Paths are scope-relative,
 // forward-slashed.

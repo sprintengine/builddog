@@ -308,14 +308,14 @@ test('a CLI with no launch-time skill folder gets the skill in its user folder, 
     input(launchDir, 'grok', { skillIds: ['changelog'] }),
     deps({
       launchDir,
-      spec: () => ({ userSkillsDir: '.grok/skills' }),
+      spec: () => ({ userSkillsDir: 'skills' }),
       skillSourceDir: () => source,
       skill: (id) => ({ id, version: '1.3.0' }),
     }),
   )
   assert.ok(prepared.ok && prepared.integration)
   assert.deepEqual(prepared.integration.carries, { mcp: false, agentState: false, skills: ['changelog'] })
-  const copy = join(launchDir, 'home', '.grok', 'skills', 'changelog')
+  const copy = join(launchDir, 'home', '.builddog', 'agents', 'grok', 'skills', 'changelog')
   assert.ok(existsSync(join(copy, 'SKILL.md')))
   const manifest = JSON.parse(await readFile(join(copy, MANAGED_SKILL_MANIFEST_FILE), 'utf8'))
   assert.equal(manifest.source, 'sprintengine-builtin')
@@ -440,12 +440,12 @@ test('an extension’s servers reach every route whatever the person’s sync sa
 
   const codex = await prepareLaunchIntegration(
     input(launchDir, 'codex'),
-    withExtensions({ route: 'codex', userSkillsDir: '.codex/skills' }),
+    withExtensions({ route: 'codex', userSkillsDir: 'skills' }),
   )
   assert.ok(codex.ok && codex.integration)
   assert.ok(codex.integration.args.some((arg) => arg.startsWith('mcp_servers.local_tools_search=')))
   assert.deepEqual(codex.integration.carries.skills, ['x1a2b3c4d-review', 'x1a2b3c4d-ship'])
-  const codexSkills = join(launchDir, 'home', '.codex', 'skills')
+  const codexSkills = join(launchDir, 'home', '.builddog', 'agents', 'codex', 'skills')
   assert.ok(existsSync(join(codexSkills, 'x1a2b3c4d-review', 'SKILL.md')))
   assert.ok(existsSync(join(codexSkills, 'x1a2b3c4d-review', MANAGED_SKILL_MANIFEST_FILE)))
 
@@ -540,7 +540,7 @@ test('a server of the person’s own under an extension server’s name is their
 test('two Studios sharing a home each keep to their own copies of extension skills', async () => {
   const launchDir = await tempDir('extension-shared')
   const { contributions } = await extensionFixture(launchDir)
-  const codex = { route: 'codex' as const, userSkillsDir: '.codex/skills' }
+  const codex = { route: 'codex' as const, userSkillsDir: 'skills' }
   const studio = (owner: string, skills = contributions.skills) =>
     deps({
       launchDir,
@@ -549,7 +549,7 @@ test('two Studios sharing a home each keep to their own copies of extension skil
       skillCopyOwner: () => owner,
     })
   await prepareLaunchIntegration(input(launchDir, 'codex'), studio('/data/release'))
-  const skillsDir = join(launchDir, 'home', '.codex', 'skills')
+  const skillsDir = join(launchDir, 'home', '.builddog', 'agents', 'codex', 'skills')
   const review = join(skillsDir, 'x1a2b3c4d-review')
   const owner = async () => JSON.parse(await readFile(join(review, MANAGED_SKILL_MANIFEST_FILE), 'utf8')).owner
   assert.equal(await owner(), '/data/release')
@@ -571,12 +571,12 @@ test('two Studios sharing a home each keep to their own copies of extension skil
 test('a retracted extension skill’s copy in a CLI’s skills folder goes at the next launch; the person’s own stays', async () => {
   const launchDir = await tempDir('extension-retract')
   const { contributions } = await extensionFixture(launchDir)
-  const codex = { route: 'codex' as const, userSkillsDir: '.codex/skills' }
+  const codex = { route: 'codex' as const, userSkillsDir: 'skills' }
   await prepareLaunchIntegration(
     input(launchDir, 'codex'),
     deps({ launchDir, spec: () => codex, extensionContributions: () => contributions }),
   )
-  const skillsDir = join(launchDir, 'home', '.codex', 'skills')
+  const skillsDir = join(launchDir, 'home', '.builddog', 'agents', 'codex', 'skills')
   // One of the person's own, named like an extension skill but not the app's copy.
   await mkdir(join(skillsDir, 'x0f0f0f0f-mine'), { recursive: true })
   await writeFile(join(skillsDir, 'x0f0f0f0f-mine', 'SKILL.md'), 'mine')

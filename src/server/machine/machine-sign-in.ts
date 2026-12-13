@@ -1,8 +1,10 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
+import { homedir } from 'node:os'
 
 import { cliForConversationProvider, conversationClis } from '../../shared/conversation-harness'
 import { copy } from '../../shared/copy'
+import { localAgentConfigContext, prepareAgentConfigLaunchEnv } from '../platform/agent-config-dirs'
 
 // Signing a chat's CLI in on the server's own machine, with no terminal
 // (decision R34; phase 8): the CLI's own login runs here as a plain child,
@@ -199,8 +201,11 @@ export function createSignIns(deps: SignInDeps) {
     if (!flow) return { ok: false, message: copy.server.machine.machineSignIn.hasNoSignInBuildDog(cli) }
     const binary = await deps.resolve(flow.binary)
     if (!binary) return { ok: false, message: copy.server.machine.machineSignIn.isNotInstalledOnThis(flow.binary) }
+    const env = deps.env?.() ?? process.env
     const child = spawnChild(binary, [...flow.args], {
-      env: { ...(deps.env?.() ?? process.env), ...flow.env },
+      // A runtime signs in where the agents that BuildDog starts look for
+      // its sign-in: its folder in BuildDog's own setup.
+      env: { ...env, ...flow.env, ...prepareAgentConfigLaunchEnv(cli, localAgentConfigContext(homedir(), env)) },
       stdio: ['pipe', 'pipe', 'pipe'],
       detached: grouped,
     }) as ChildProcessWithoutNullStreams

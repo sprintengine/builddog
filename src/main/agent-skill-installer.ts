@@ -26,7 +26,7 @@
 import { existsSync } from 'fs'
 import { readFile, rm, stat } from 'fs/promises'
 import { homedir } from 'os'
-import { join, resolve } from 'path'
+import { join, relative, resolve, sep } from 'path'
 
 import type {
   AgentCliAvailabilityMap,
@@ -37,6 +37,7 @@ import type {
   SkillHarness,
 } from '../shared/electron-api'
 import { buildHarnessMap } from '../shared/harness-map'
+import { skillHarnessFolder } from '../server/platform/agent-config-dirs'
 import type { PluginRegistryListEntry } from '../shared/plugin-manifest'
 import {
   builtinSkillSourceRoot,
@@ -319,12 +320,17 @@ function harnessTargets(
     // A harness every bound CLI declares unsupported reads no skills, and one
     // with no workspace install target declares nowhere to put them.
     if (binding.support !== 'native' || !binding.skillsDir) continue
-    const absoluteDir = resolve(workspaceRoot, ...binding.skillsDir.split('/'), skillId)
+    // In the home, the copy goes in the runtime's folder in BuildDog's own
+    // setup rather than in the person's global folder (`skillHarnessFolder`).
+    const skillsParts = binding.skillsDir.split('/')
+    const folder = skillHarnessFolder(workspaceRoot, binding.harnessId, join(...skillsParts.slice(0, -1)))
+    if (folder === null) continue
+    const absoluteDir = resolve(folder, skillsParts.at(-1) ?? 'skills', skillId)
     if (!isPathStrictlyInside(workspaceRoot, absoluteDir)) continue
     targets.push({
       harnessId: binding.harnessId,
       pluginIds: [...binding.pluginIds],
-      path: `${binding.skillsDir}/${skillId}`,
+      path: relative(workspaceRoot, absoluteDir).split(sep).join('/'),
       absoluteDir,
       restartRequired: binding.restartRequired,
     })

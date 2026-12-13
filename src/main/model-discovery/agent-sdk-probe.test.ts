@@ -21,6 +21,9 @@ import type { ModelInfo } from '@anthropic-ai/claude-agent-sdk'
 
 import { mapAgentSdkModels, probeAgentSdkModels, probeEnv, type AgentSdkProbeDeps } from './agent-sdk-probe'
 import { CliModelProbeError } from './probe-types'
+import { agentConfigDir, localAgentConfigContext } from '../../server/platform/agent-config-dirs'
+
+const BUILDDOG_CLAUDE = agentConfigDir('claude', localAgentConfigContext())
 
 const ROWS = JSON.parse(
   readFileSync(
@@ -89,6 +92,8 @@ test('the query sends no turn, loads no settings or tools, and is closed once an
   // No IDE lookup: a probe answers one question and exits.
   assert.deepEqual(options.env, {
     PATH: '/usr/bin',
+    // Claude's folder in BuildDog's setup, where BuildDog's Claude is signed in.
+    CLAUDE_CONFIG_DIR: BUILDDOG_CLAUDE,
     CLAUDE_CODE_AUTO_CONNECT_IDE: '0',
     CLAUDE_CODE_IDE_SKIP_AUTO_INSTALL: '1',
   })
@@ -130,6 +135,7 @@ test('the probe runs on the CLI login: no API key, token or base URL reaches the
   assert.deepEqual((session.options as { env: Record<string, string> }).env, {
     PATH: '/usr/bin',
     HOME: '/Users/dev',
+    CLAUDE_CONFIG_DIR: BUILDDOG_CLAUDE,
     CLAUDE_CODE_AUTO_CONNECT_IDE: '0',
     CLAUDE_CODE_IDE_SKIP_AUTO_INSTALL: '1',
   })

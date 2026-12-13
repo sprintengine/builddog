@@ -20,7 +20,7 @@ import { dirname, join } from 'path'
 
 import { studioPlatform } from '../../server/platform/platform'
 import type { AgentCliAvailabilityMap, CliRuntimeSettings } from '../../shared/electron-api'
-import type { ExecutionHostId } from '../../shared/execution-host'
+import { isWslHostId, type ExecutionHostId } from '../../shared/execution-host'
 import type { DiscoveredCliModel, DiscoveredCliModelCatalog } from '../../shared/cli-model-catalog'
 import type {
   CliModelDiscoveryEntry,
@@ -29,6 +29,7 @@ import type {
 } from '../../shared/ipc/cli-model-discovery'
 import { detectAgentCliAvailability } from '../cli-availability'
 import { cliProbeEnv } from '../cli-probe-env'
+import { agentConfigShellLines, prepareAgentConfigLaunchEnv } from '../../server/platform/agent-config-dirs'
 import { runCliCommand } from '../cli-runtime-install'
 import { listPluginRegistryEntries } from '../plugin-registry-instance'
 import { CLI_MODEL_PROBES } from './probes'
@@ -69,6 +70,28 @@ export type CliModelDiscoveryDeps = {
   now?: () => number
   timeoutMs?: number
   freshForMs?: number
+}
+
+// A probe asks the CLI that BuildDog's agents run, so it uses the runtime's
+// config folder in BuildDog's setup, where that CLI is signed in. On WSL the
+// folder is in the distribution's home, so a shell there works it out, as for
+// a terminal launch.
+function probeCommand(
+  cli: string,
+  binary: string,
+  args: string[],
+  hostId: ExecutionHostId | undefined,
+): { binary: string; args: string[]; setEnv: Readonly<Record<string, string>> } {
+  if (isWslHostId(hostId)) {
+    const lines = agentConfigShellLines(cli)
+    if (lines.length === 0) return { binary, args, setEnv: cliProbeEnv(cli) }
+    return {
+      binary: 'sh',
+      args: ['-c', [...lines, 'exec "$0" "$@"'].join('\n'), binary, ...args],
+      setEnv: cliProbeEnv(cli),
+    }
+  }
+  return { binary, args, setEnv: { ...cliProbeEnv(cli), ...prepareAgentConfigLaunchEnv(cli) } }
 }
 
 function isCatalog(value: unknown): value is DiscoveredCliModelCatalog {
@@ -313,7 +336,7 @@ export async function discoverCliModels(
         ...(hostId ? { hostId } : {}),
         timeoutMs,
         runArgv: (args) =>
-          runArgv({ binary, args, ...(hostId ? { hostId } : {}), timeoutMs, setEnv: cliProbeEnv(cli.id) }),
+          runArgv({ ...probeCommand(cli.id, binary, args, hostId), ...(hostId ? { hostId } : {}), timeoutMs }),
       })
       if (!outcome.ok) return { cli: cli.id, catalog: null, error: outcome.error }
       // Every probe lists at least one model when it works, and the picker reads
