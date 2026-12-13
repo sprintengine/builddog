@@ -51,6 +51,11 @@
   would grant anything else.
 - `TailnetDeviceOrigin` gains the kind `introduced` and the field
   `introducer`, and `MeshConnection.pairedVia` gains `introduction`.
+- `places.record` (`{ commandId, kind, id, at? }` → `SharedPlaces`) writes a
+  revoke or a forget and acts on it on that machine. A revoke names the
+  tailnet node that the device is bound to. `places.revokes` (`{}` →
+  `{ revokes: SharedPlaceRevoke[] }`) says which paired machines hold each
+  revoke that was written on that machine. Both are an owner's.
 
 ### Changed (a client that drops is not waited for)
 

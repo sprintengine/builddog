@@ -76,6 +76,14 @@ export interface StoredSessionList {
   schemaVersion: 3;
   sessions: MobileSession[];
   activeDeviceId: string | null;
+  /**
+   * The environment ids of the desktops that the person removed on this
+   * phone, so that the places pass does not pair the phone with them again
+   * through an introduction (`runPlacesPass`). The list never names a desktop
+   * that the phone holds a pairing with, so pairing with one again by hand
+   * takes it out. Absent when it is empty.
+   */
+  removedPlaceIds?: string[];
 }
 
 const emptySessionList: StoredSessionList = { schemaVersion: 3, sessions: [], activeDeviceId: null };
@@ -402,7 +410,8 @@ export const createSessionListStore = (
   let cachedList: StoredSessionList = emptySessionList;
   let prepared: Promise<boolean | void> | null = null;
 
-  const persist = async (list: StoredSessionList) => {
+  const persist = async (next: StoredSessionList) => {
+    const list = withRemovedPlaceIds(next.sessions, next.activeDeviceId, next.removedPlaceIds ?? []);
     cachedList = list;
     const activeAdapter = await getAvailableAdapter(adapter);
     if (activeAdapter) {
@@ -440,7 +449,7 @@ export const createSessionListStore = (
     async upsertSession(session: MobileSession) {
       const list = await load();
       return persist({
-        schemaVersion: 3,
+        ...list,
         sessions: upsertSessionIntoList(list.sessions, session),
         activeDeviceId: session.deviceId,
       });
@@ -449,7 +458,7 @@ export const createSessionListStore = (
     async addSession(session: MobileSession) {
       const list = await load();
       return persist({
-        schemaVersion: 3,
+        ...list,
         sessions: upsertSessionIntoList(list.sessions, session),
         activeDeviceId: list.activeDeviceId ?? session.deviceId,
       });
@@ -461,13 +470,22 @@ export const createSessionListStore = (
         sessions: list.sessions.map((candidate) => (candidate.deviceId === session.deviceId ? session : candidate)),
       });
     },
-    async removeSession(deviceId: string) {
+    /**
+     * Remove a pairing. `remember` is for the person removing the desktop on
+     * this phone: its environment id is kept in `removedPlaceIds`, so that no
+     * introduction brings it back.
+     */
+    async removeSession(deviceId: string, options: { remember?: boolean } = {}) {
       const list = await load();
+      const removed = list.sessions.find((candidate) => candidate.deviceId === deviceId);
       const sessions = list.sessions.filter((candidate) => candidate.deviceId !== deviceId);
+      const removedPlaceIds = list.removedPlaceIds ?? [];
       return persist({
         schemaVersion: 3,
         sessions,
         activeDeviceId: list.activeDeviceId === deviceId ? sessions[0]?.deviceId ?? null : list.activeDeviceId,
+        removedPlaceIds:
+          options.remember && removed?.environmentId ? [...removedPlaceIds, removed.environmentId] : removedPlaceIds,
       });
     },
     async setActiveSession(deviceId: string) {
@@ -479,6 +497,22 @@ export const createSessionListStore = (
     },
   };
 };
+
+/**
+ * The list with the removed desktops that it may still name: never one that
+ * the phone holds a pairing with, and no field at all when there are none.
+ */
+function withRemovedPlaceIds(
+  sessions: MobileSession[],
+  activeDeviceId: string | null,
+  removedPlaceIds: readonly string[],
+): StoredSessionList {
+  const held = new Set(sessions.flatMap((session) => (session.environmentId ? [session.environmentId] : [])));
+  const removed = [...new Set(removedPlaceIds)].filter((id) => isLinkId(id) && !held.has(id));
+  return removed.length > 0
+    ? { schemaVersion: 3, sessions, activeDeviceId, removedPlaceIds: removed }
+    : { schemaVersion: 3, sessions, activeDeviceId };
+}
 
 // Each pairing mints a new deviceId, so re-pairing the same desktop would
 // otherwise leave a dead entry behind. Treat an entry with the same gateway
@@ -504,7 +538,10 @@ export function readStoredSessionList(value: string): StoredSessionList {
       typeof list.activeDeviceId === "string" && sessions.some((session) => session.deviceId === list.activeDeviceId)
         ? list.activeDeviceId
         : sessions[0]?.deviceId ?? null;
-    return { schemaVersion: 3, sessions, activeDeviceId };
+    const removedPlaceIds = Array.isArray(list.removedPlaceIds)
+      ? list.removedPlaceIds.filter((id): id is string => typeof id === "string")
+      : [];
+    return withRemovedPlaceIds(sessions, activeDeviceId, removedPlaceIds);
   } catch {
     return emptySessionList;
   }

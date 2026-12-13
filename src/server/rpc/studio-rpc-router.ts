@@ -330,7 +330,7 @@ export type StudioRpcRouterOptions = {
   /** Sync of the agents' instructions with the paired machines; without it, `agentSync.*` is answered `unavailable`. */
   agentSync?: AgentSyncService
   /** The shared list of places; without it, `places.list` is answered `unavailable`. */
-  sharedPlaces?: Pick<SharedPlacesService, 'list' | 'introductions'>
+  sharedPlaces?: Pick<SharedPlacesService, 'list' | 'introductions' | 'record' | 'revokes'>
   /** The machine's boards, for another device; without them, `canvas.*` is answered `unavailable`. */
   canvas?: StudioCanvasDomain
   uploads?: StudioUploads

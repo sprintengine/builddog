@@ -112,6 +112,8 @@ export type TailnetRemoteService = {
   } | null
   cancelPairing(): TailnetRemoteStatus
   revokeDevice(deviceId: string): TailnetRemoteStatus
+  /** Revoke what a revoke record in the shared list names here: the devices bound to the node, paired before `before`. */
+  revokeNode(stableNodeId: string, before: number): string[]
   /**
    * Widen (or narrow) an already-paired device's scopes from this keyboard.
    *
@@ -978,6 +980,12 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
       devices.revokeDevice(deviceId)
       emit({ kind: 'devices-changed' })
       return getStatus()
+    },
+
+    revokeNode(stableNodeId, before): string[] {
+      const revoked = devices.revokeNode(stableNodeId, before)
+      if (revoked.length > 0) emit({ kind: 'devices-changed' })
+      return revoked
     },
 
     resetMcpRegistrations(): TailnetRemoteStatus {

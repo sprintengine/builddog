@@ -77,6 +77,9 @@ const OWNER_ONLY: ReadonlyArray<StudioMethod | StudioTopic> = [
   'places.changed',
   'places.introduce',
   'places.list',
+  // A revoke or a forget is the owner's own word about the owner's own machines.
+  'places.record',
+  'places.revokes',
   'cards.run',
   'commitMessage.cancel',
   'commitMessage.draft',

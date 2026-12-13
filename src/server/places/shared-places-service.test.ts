@@ -5,7 +5,7 @@ import { join } from 'node:path'
 
 import { test } from 'vitest'
 
-import type { SharedPlaces } from '../../../packages/studio-protocol/src/places'
+import type { SharedPlaceRecord, SharedPlaces } from '../../../packages/studio-protocol/src/places'
 import {
   SHARED_PLACES_FILE,
   createSharedPlacesService,
@@ -200,4 +200,114 @@ test('a list or a record dated ahead of this clock is not taken, so it cannot be
     places.list().lists.map((list) => list.addedBy),
     [DESK, 'env-third'],
   )
+})
+
+/** Paired machines that answer `places.list` with what each holds, and keep what `places.record` tells them. */
+function machines(names: string[], away: Set<string>) {
+  const holds = new Map(names.map((name) => [name, [] as SharedPlaceRecord[]]))
+  let reached: ((id: string) => void) | null = null
+  const peers: SharedPlacesPeers = {
+    list: () => names.map((id) => ({ id, machineName: id, scopes: ['machine:operate'] })),
+    async ask(id, work) {
+      if (away.has(id)) throw new Error('away')
+      return work({
+        supports: () => true,
+        request: (async (method: string, params: { kind: 'revoke' | 'forget'; id: string; at: number }) => {
+          if (method === 'places.record') holds.get(id)!.push({ ...params, by: id })
+          return { lists: [], records: holds.get(id)! }
+        }) as never,
+      })
+    },
+    onReached(listener) {
+      reached = listener
+      return () => undefined
+    },
+  }
+  return { peers, holds, reach: (id: string) => reached?.(id) }
+}
+
+test('a revoke written here is acted on, told to every machine that is on, and the rest when each is reached', async () => {
+  const away = new Set(['linux-server'])
+  const mesh = machines(['build-box', 'linux-server'], away)
+  const acted: SharedPlaceRecord[] = []
+  const places = createSharedPlacesService({
+    dataDir: () => temporary(),
+    environmentId: () => LAPTOP,
+    peers: () => mesh.peers,
+    act: (record) => acted.push(record),
+    now: () => 5000,
+  })
+  places.start()
+  await places.record('revoke', 'nPhone1', { spread: true, name: 'android-phone' })
+  assert.deepEqual(acted, [{ kind: 'revoke', id: 'nPhone1', at: 5000, by: LAPTOP }])
+  assert.deepEqual(mesh.holds.get('build-box')?.[0]?.at, 5000, 'told with the time it was written')
+  assert.deepEqual(places.revokes(), [
+    {
+      id: 'nPhone1',
+      name: 'android-phone',
+      at: 5000,
+      machines: [
+        { name: 'build-box', held: true },
+        { name: 'linux-server', held: false },
+      ],
+    },
+  ])
+
+  away.clear()
+  mesh.reach('linux-server')
+  await places.askPeers('linux-server')
+  assert.deepEqual(
+    places.revokes()[0]?.machines.map((machine) => machine.held),
+    [true, true],
+  )
+  assert.equal(acted.length, 1, 'acted on once')
+})
+
+test('a record first heard from another machine is acted on once', async () => {
+  const mesh = machines(['desk'], new Set())
+  mesh.holds.get('desk')!.push({ kind: 'forget', id: BUILD_BOX, at: 900, by: DESK })
+  const acted: string[] = []
+  const places = createSharedPlacesService({
+    dataDir: () => temporary(),
+    environmentId: () => LAPTOP,
+    peers: () => mesh.peers,
+    act: (record) => acted.push(`${record.kind}:${record.id}`),
+    now: () => 1000,
+  })
+  await places.askPeers()
+  await places.askPeers()
+  assert.deepEqual(acted, [`forget:${BUILD_BOX}`])
+  assert.deepEqual(mesh.holds.get('desk')?.length, 1, 'a record heard from elsewhere is not told back')
+})
+
+test('a machine that answers without keeping the record is still waiting, and is told again when it is next reached', async () => {
+  const mesh = machines(['linux-server'], new Set())
+  // Its clock is far behind, so it drops the record as dated ahead, and answers its list without it.
+  let keeps = false
+  const peers: SharedPlacesPeers = {
+    ...mesh.peers,
+    ask: (id, work) =>
+      mesh.peers.ask(id, async (client) =>
+        work({
+          ...client,
+          request: (async (method: string, params: never) => {
+            const answer = await client.request(method as never, params)
+            if (!keeps) mesh.holds.get(id)!.length = 0
+            return keeps ? answer : { lists: [], records: [] }
+          }) as never,
+        }),
+      ),
+  }
+  const places = createSharedPlacesService({
+    dataDir: () => temporary(),
+    environmentId: () => LAPTOP,
+    peers: () => peers,
+    now: () => 5000,
+  })
+  await places.record('revoke', 'nPhone1', { spread: true, name: 'android-phone' })
+  assert.deepEqual(places.revokes()[0]?.machines, [{ name: 'linux-server', held: false }])
+
+  keeps = true
+  await places.askPeers('linux-server')
+  assert.deepEqual(places.revokes()[0]?.machines, [{ name: 'linux-server', held: true }])
 })

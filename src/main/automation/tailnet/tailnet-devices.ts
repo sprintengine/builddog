@@ -223,7 +223,19 @@ export type TailnetDeviceStore = {
    * one.
    */
   nodeOf(deviceId: string): TailnetPeerIdentity | null
+  /**
+   * Revoke a device. Only that device goes: a device that it introduced here
+   * (`origin.introducer`) stays.
+   */
   revokeDevice(deviceId: string): boolean
+  /**
+   * Revoke every device bound to the tailnet node `stableNodeId` that was paired
+   * before `before` (ms since the epoch): what a revoke record in the shared list
+   * does on each machine. A device paired later, such as the same phone paired
+   * again, is kept, and so is a device that a revoked one introduced. Answers the
+   * ids revoked.
+   */
+  revokeNode(stableNodeId: string, before: number): string[]
   /**
    * Replace one device's scope set from THIS keyboard, and persist it.
    *
@@ -375,6 +387,23 @@ export function createTailnetDeviceStore(options: {
   // revoked device is refused from this moment whatever the disk is doing.
   function persist(): void {
     void table.save(devices.map((device) => ({ id: device.id, body: JSON.stringify(device) })))
+  }
+
+  /** Revoke these devices, and tell the listeners each id. */
+  function revokeAll(ids: readonly string[]): string[] {
+    const gone = new Set(ids.filter((id) => devices.some((device) => device.id === id)))
+    if (gone.size === 0) return []
+    devices = devices.filter((device) => !gone.has(device.id))
+    persist()
+    for (const deviceId of gone)
+      for (const listener of revokeListeners) {
+        try {
+          listener(deviceId)
+        } catch (error) {
+          options.log?.(`Tailnet revoke listener threw: ${message(error)}`)
+        }
+      }
+    return [...gone]
   }
 
   // The one place a device and its token come into existence, so the two
@@ -549,18 +578,15 @@ export function createTailnetDeviceStore(options: {
     },
 
     revokeDevice(deviceId): boolean {
-      const next = devices.filter((device) => device.id !== deviceId)
-      if (next.length === devices.length) return false
-      devices = next
-      persist()
-      for (const listener of revokeListeners) {
-        try {
-          listener(deviceId)
-        } catch (error) {
-          options.log?.(`Tailnet revoke listener threw: ${message(error)}`)
-        }
-      }
-      return true
+      return revokeAll([deviceId]).length > 0
+    },
+
+    revokeNode(stableNodeId, before): string[] {
+      return revokeAll(
+        devices
+          .filter((device) => device.node?.stableNodeId === stableNodeId && Date.parse(device.createdAt) < before)
+          .map((device) => device.id),
+      )
     },
 
     updateDeviceScopes(deviceId, scopes): TailnetDevice {

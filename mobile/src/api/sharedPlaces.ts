@@ -6,6 +6,7 @@ import {
   studioGrantAllows,
   type EnvironmentId,
   type PlaceIntroduction,
+  type SharedPlaceRecordKind,
   type SharedPlaces,
 } from "../../../packages/studio-protocol/src/public";
 import { desktopStudio, type DesktopStudioOptions, type DesktopTarget } from "./desktopStudio";
@@ -66,6 +67,21 @@ export function askIntroduction(
     const answer = await client.rpc["places.introduce"]({ commandId: newCommandId(), placeId });
     return readPlaceIntroduction(answer, placeId);
   });
+}
+
+/** Write a forget or a revoke on one desktop, which acts on it and passes it on. False when it did not take it. */
+export async function writePlaceRecord(
+  target: DesktopTarget,
+  kind: SharedPlaceRecordKind,
+  id: string,
+  options: DesktopStudioOptions = {},
+): Promise<boolean> {
+  const done = await ask(target, ASK_TIMEOUT_MS, options, async (client) => {
+    if (!studioGrantAllows(client.welcome.grant, "places.record")) return null;
+    await client.rpc["places.record"]({ commandId: newCommandId(), kind, id });
+    return true;
+  });
+  return done === true;
 }
 
 function newCommandId(): string {

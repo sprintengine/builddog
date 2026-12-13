@@ -1,6 +1,8 @@
 import {
   STUDIO_SHARED_PLACES_CAPABILITY,
   type EnvironmentId,
+  type SharedPlaceRecordKind,
+  type SharedPlaceRevoke,
   type SharedPlaces,
 } from '../../../../packages/studio-protocol/src/public'
 import { followWindowStudioPush, rereadOnReopen } from './windowStudioPush'
@@ -39,4 +41,18 @@ export function followSharedPlaces(deliver: (shared: SharedPlaces, self?: Enviro
       },
     ),
   })
+}
+
+/** The revokes written on the window's server, and which paired machines hold each; empty where it is not served. */
+export async function readRevokes(): Promise<SharedPlaceRevoke[]> {
+  const client = await windowStudioClient()
+  if (!client.supports(STUDIO_SHARED_PLACES_CAPABILITY)) return []
+  return (await client.request('places.revokes', {})).revokes
+}
+
+/** Write a revoke or a forget on the window's server, which tells the owner's other machines. */
+export async function writePlaceRecord(kind: SharedPlaceRecordKind, id: string): Promise<void> {
+  const client = await windowStudioClient()
+  if (!client.supports(STUDIO_SHARED_PLACES_CAPABILITY)) return
+  await client.request('places.record', { commandId: crypto.randomUUID(), kind, id })
 }

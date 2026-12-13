@@ -40,7 +40,14 @@ const tailnet = (id: string): SharedPlaceEntry => ({
   tailnet: `${id}.example.ts.net:4123`,
 })
 
-function setup(options: { places?: SharedPlaceEntry[]; answer?: () => unknown; connections?: MeshConnection[] } = {}) {
+function setup(
+  options: {
+    places?: SharedPlaceEntry[]
+    answer?: () => unknown
+    connections?: MeshConnection[]
+    removed?: string[]
+  } = {},
+) {
   let shared: SharedPlaces = {
     lists: [{ addedBy: 'env-b', at: 1, places: options.places ?? [tailnet('env-c')] }],
     records: [],
@@ -96,6 +103,7 @@ function setup(options: { places?: SharedPlaceEntry[]; answer?: () => unknown; c
       },
     },
     mesh: () => mesh,
+    removed: async () => new Set(options.removed ?? []),
   })
   return {
     driver,
@@ -165,4 +173,11 @@ test('an introducer that was away is asked again when a machine is next reached,
   await driver.run()
   assert.equal(asked.length, 2)
   driver.stop()
+})
+
+test('a machine that the person removed on this device is not asked about while another machine lists it', async () => {
+  const { driver, asked, adopted } = setup({ removed: ['env-c'] })
+  await driver.run()
+  assert.equal(asked.length, 0)
+  assert.equal(adopted.length, 0)
 })

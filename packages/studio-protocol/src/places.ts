@@ -111,7 +111,12 @@ export type SharedPlaceRecordKind = (typeof SHARED_PLACE_RECORD_KINDS)[number]
 /** A revoke or a forget, kept in the shared list so that every machine hears it. */
 export type SharedPlaceRecord = {
   kind: SharedPlaceRecordKind
-  /** The id of the device that was revoked, or of the place that was forgotten. */
+  /**
+   * What was revoked or forgotten. For a revoke, the stable id of the tailnet
+   * node that the device is bound to: a device has a different pairing on each
+   * machine, and the node is the one name that every machine can match. For a
+   * forget, the place's environment id.
+   */
   id: string
   /** When it was written, in ms since the epoch. */
   at: number
@@ -126,6 +131,16 @@ export type SharedPlaces = { lists: SharedPlaceList[]; records: SharedPlaceRecor
 export const SHARED_PLACES_MAX_LISTS = 256
 export const SHARED_PLACES_MAX_PER_LIST = 1024
 export const SHARED_PLACES_MAX_RECORDS = 4096
+
+/** Where a revoke that was written on this machine has reached: each paired machine that holds the record now, or not yet. */
+export type SharedPlaceRevoke = {
+  /** The tailnet node that the record names. */
+  id: string
+  /** The device's name here when it was revoked. */
+  name: string
+  at: number
+  machines: { name: string; held: boolean }[]
+}
 
 export type StudioPlacesMethodMap = {
   /**
@@ -152,6 +167,21 @@ export type StudioPlacesMethodMap = {
     result: PlaceAdmission
     errors: 'owner_required' | 'conflict'
   }
+  /**
+   * Write a revoke or a forget into the shared list here, and act on it here:
+   * a revoke revokes the devices bound to the node, and a forget removes this
+   * machine's pairing with the place. Asked by a window or a browser tab, the
+   * machine also tells every paired machine that it can reach now. `at` is
+   * the time of a record that another machine wrote, which a machine that
+   * tells this one keeps; absent, it is now. Answers the list as it stands
+   * after.
+   */
+  'places.record': {
+    params: { commandId: string; kind: SharedPlaceRecordKind; id: string; at?: number }
+    result: SharedPlaces
+  }
+  /** The revokes that were written on this machine, and which paired machines hold each. */
+  'places.revokes': { params: Record<string, never>; result: { revokes: SharedPlaceRevoke[] } }
 }
 
 /** The tailnet node that an introduced device is bound to, as the introducing machine bound it. */
@@ -362,6 +392,22 @@ function introduceParams(value: Record<string, unknown>): StudioParsed<{ command
   return studioParams({ commandId: value.commandId, placeId: value.placeId })
 }
 
+function recordParams(
+  value: Record<string, unknown>,
+): StudioParsed<{ commandId: string; kind: SharedPlaceRecordKind; id: string; at?: number }> {
+  if (!commandId(value.commandId)) return refuse(COMMAND_ID)
+  if (value.kind !== 'revoke' && value.kind !== 'forget') return refuse('"kind" is "revoke" or "forget".')
+  if (typeof value.id !== 'string' || !ID.test(value.id))
+    return refuse('"id" is the tailnet node of a revoked device, or the environment id of a forgotten place.')
+  if (value.at !== undefined && !time(value.at)) return refuse('"at" is the time of the record, in ms since the epoch.')
+  return studioParams({
+    commandId: value.commandId,
+    kind: value.kind,
+    id: value.id,
+    ...(value.at !== undefined ? { at: value.at } : {}),
+  })
+}
+
 function nodeText(value: unknown): value is string | null {
   return value === null || (typeof value === 'string' && value.length <= MAX_NAME && !value.includes('\0'))
 }
@@ -399,6 +445,10 @@ const OWNERS_PLACES = 'It lists every place that the owner’s machines know, fo
 const OWNERS_INTRODUCTION =
   'It lets one of the owner’s own devices into another of the owner’s machines, so only the owner’s own devices may ask.'
 
+// A record revokes devices and removes pairings on every machine that hears it.
+const OWNERS_RECORD =
+  'It revokes the owner’s devices or forgets the owner’s places on every machine, so only the owner may write it.'
+
 export const STUDIO_PLACES_METHODS: StudioMethodTable<StudioPlacesMethodMap> = {
   'places.list': {
     scope: null,
@@ -420,6 +470,20 @@ export const STUDIO_PLACES_METHODS: StudioMethodTable<StudioPlacesMethodMap> = {
     capability: STUDIO_SHARED_PLACES_CAPABILITY,
     owner: OWNERS_INTRODUCTION,
     params: admitParams,
+  },
+  'places.record': {
+    scope: null,
+    mutation: true,
+    capability: STUDIO_SHARED_PLACES_CAPABILITY,
+    owner: OWNERS_RECORD,
+    params: recordParams,
+  },
+  'places.revokes': {
+    scope: null,
+    mutation: false,
+    capability: STUDIO_SHARED_PLACES_CAPABILITY,
+    owner: OWNERS_PLACES,
+    params: studioNoParams,
   },
 }
 

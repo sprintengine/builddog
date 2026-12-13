@@ -676,6 +676,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     // The containers made by hand on the owner's other machines, for main to reach through them.
     learnedPlaces: (shared) =>
       rpc.emit(SERVER_EVENTS.learnedContainers, learnedContainersOf(shared, readStudioEnvironmentId(envelope.dataDir))),
+    forgottenPlace: (placeId) => rpc.emit(SERVER_EVENTS.forgottenPlace, placeId),
   })
   const domains = provideServerChat({
     core,

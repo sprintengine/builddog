@@ -36,7 +36,7 @@ import { AddSshMachine, SshMachineActions, SshMachineDetail, useSshMachines } fr
 import { ContainerMachineDetail, containerHostWords } from './ContainerMachinesSection'
 import { ContainerPlacesSection } from './ContainerPlacesSection'
 import { withAddedBy } from '../../../../shared/place-states'
-import { LearnedPlaceRows, useOpenLearnedPlace, usePlaceViews } from './LearnedPlaces'
+import { forgetPlace, LearnedPlaceRows, useOpenLearnedPlace, usePlaceViews } from './LearnedPlaces'
 import { placeKey, samePlace, useFreshPlaces } from '../workspace/agentComposer/ContainerMenu'
 import { copy } from '../../../../shared/copy'
 
@@ -259,7 +259,7 @@ export function MachinesSettingsTab({
               </ProviderRow>
             )
           })}
-          <LearnedPlaceRows views={places} opening={opener.opening} onOpen={opener.open} />
+          <LearnedPlaceRows views={places} opening={opener.opening} onOpen={opener.open} onForget={forgetPlace} />
         </SettingCard>
         {opener.screen}
       </section>

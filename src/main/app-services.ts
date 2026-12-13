@@ -1241,6 +1241,13 @@ export function createAppServices(
   environments.onChanged(() => tellOwnPlaces(false))
   ssh?.environments.onChanged(() => tellOwnPlaces(false))
   server.mirror.meshConnections.onChanged(() => tellOwnPlaces(false))
+  // A place that the owner forgot on any device: the SSH machine kept here for
+  // it is forgotten too, so it stays gone until it is added again. A machine
+  // that still holds containers is kept, as a forget from Settings keeps it.
+  server.rpc.on(SERVER_EVENTS.forgottenPlace, (payload) => {
+    const saved = ssh?.environments.list().find((machine) => machine.environmentId === payload && !machine.container)
+    if (saved) void ssh?.environments.forget(saved.id)
+  })
   server.onServing(() => tellOwnPlaces(true))
   registerEnvironmentsIpc(ipcMain, {
     environments,

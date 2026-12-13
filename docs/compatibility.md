@@ -400,6 +400,26 @@ Settings shows an introduced device with the machine that introduced it. A
 machine built before it does not answer the methods, and an introduction
 through it is not offered.
 
+The owner revokes a device and forgets a place on every machine with
+`places.record` (`{ commandId, kind, id, at? }` → `{ lists, records }`, under
+the same capability, 2026-12-13), and reads where each revoke has reached with
+`places.revokes` (`{}` → `{ revokes }`). Both are the owner's own. A revoke
+record names the tailnet node that the device is bound to, because a device
+has a different pairing on each machine. A machine that writes or first hears
+one revokes every device bound to that node that was paired before the record.
+A device paired later, such as the same phone paired again, is kept, and so is
+a device that a revoked one introduced. A pairing that is not bound to a node
+yet cannot be matched, and goes only where the owner revokes it. A forget
+record names the place's environment id. A machine that writes or first hears
+one drops its own pairing with the place, made before the record, and the
+desktop forgets the SSH machine that it keeps for it. The machine where the
+owner acted tells every paired machine that is on at once, and each other one
+when it is next reached, keeping the record's time. Revoking a device in
+Settings writes the record. A machine that is off still lets the device in
+until it hears the record, so removing the device from the tailnet is the only
+instant cut. A machine built before it does not answer `places.record`, and
+the record reaches it only when it is updated.
+
 A chat's own container says how its making goes, step by step (capability
 `chat-container-setup`, 2026-12-11). A client that asks for a container
 subscribes to `conversation.containerSetup` with the `commandId` that it then

@@ -25,6 +25,7 @@ import {
 import { SettingCard, SettingsPageHeader, SettingsSectionTitle, SettingToggle } from './SettingsAtoms'
 import { outstandingPairingNote, pairingExpiry, tailnetReadiness } from './tailnetPanelModel'
 import { MachineList, MachineRow } from '../remote/MachineRow'
+import { useRevokes } from '../../hooks/useSharedPlaces'
 import { PairDeviceModal, type PairDeviceTarget } from '../remote/PairDeviceModal'
 import { pairRoute } from '../remote/pairRouteModel'
 import { GRANT_SCOPES, toggleScope } from '../remote/scopePickerModel'
@@ -76,6 +77,8 @@ export function RemoteTailnetSettingsTab() {
   const [pasteOpen, setPasteOpen] = useState(false)
   const [pairingLink, setPairingLink] = useState('')
   const [action, setAction] = useState<ActionState>({ tone: 'idle', message: '' })
+  // A revoke made here that a paired machine has not heard yet, because it is off.
+  const waitingRevokes = useRevokes().filter((revoke) => revoke.machines.some((machine) => !machine.held))
   const [now, setNow] = useState(() => Date.now())
   // The newest pushed revision applied, so a read that resolves after a push
   // (the mount race) cannot roll the tab back to what main knew a moment ago.
@@ -255,6 +258,9 @@ export function RemoteTailnetSettingsTab() {
         connectionId: machine.outbound?.connectionId,
       })
       setStatus(result.status)
+      // A device that was let in here is revoked on the owner's other machines as well, but not at once everywhere.
+      if (machine.inbound)
+        setAction({ tone: 'idle', message: appCopy.settings.remoteTailnetSettingsTab.revokedCutOff(machine.name) })
     })
 
   // Every family, and whatever else it holds: a machine that is the owner's
@@ -305,6 +311,7 @@ export function RemoteTailnetSettingsTab() {
   const revokeClient = (device: TailnetDevice): Promise<void> =>
     run(appCopy.settings.remoteTailnetSettingsTab.revoking(device.name), async () => {
       setStatus(await tailnetApi.tailnetRevokeDevice(device.id))
+      setAction({ tone: 'idle', message: appCopy.settings.remoteTailnetSettingsTab.revokedCutOff(device.name) })
     })
 
   const updateClientScopes = (device: TailnetDevice, scopes: TailnetScope[]): Promise<void> =>
@@ -498,7 +505,17 @@ export function RemoteTailnetSettingsTab() {
               )
             })}
           </MachineList>
-        ) : (
+        ) : null}
+        {waitingRevokes.map((revoke) => (
+          <p key={revoke.id} className="text-body leading-5 text-[color:var(--text-muted)]">
+            {appCopy.settings.remoteTailnetSettingsTab.revokedOn(
+              revoke.name,
+              revoke.machines.filter((machine) => machine.held).map((machine) => machine.name),
+              revoke.machines.filter((machine) => !machine.held).map((machine) => machine.name),
+            )}
+          </p>
+        ))}
+        {machines.length > 0 ? null : (
           <p className="text-body leading-5 text-[color:var(--text-muted)]">
             {scan?.unavailableReason ?? appCopy.settings.remoteTailnetSettingsTab.noMachinesYet}
           </p>

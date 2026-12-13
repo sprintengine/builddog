@@ -32,6 +32,7 @@ export function GateNavigator() {
     isFleetRefreshing,
     refreshFleet,
     sharedPlaces,
+    forgetPlace,
     removeSession,
     renameSession,
     selectSession,
@@ -101,6 +102,7 @@ export function GateNavigator() {
               onStartPairing={() => navigation.navigate("Pairing")}
               sessions={sessions}
               sharedPlaces={sharedPlaces}
+              onForgetPlace={forgetPlace}
             />
           )
         }

@@ -24,6 +24,11 @@ import { tailnetEndpointBaseUrl } from "../pairing/pairingPayload";
 // for one more pass after it, which sees what the first one kept, so two
 // passes never introduce the phone to the same machine.
 //
+// A desktop that the person removed on the phone is not introduced again
+// while a desktop still lists it: the phone keeps its environment id beside
+// its pairings (`removedPlaceIds` in sessionStore.ts) until the person pairs
+// with it again by hand.
+//
 // A desktop that the person paired by hand has no environment id on the
 // phone until its identity is read again. The desktop says it in its answer
 // to `places.list`, so the pass uses that, and hands it back to be kept.
@@ -50,6 +55,22 @@ function endpointOf(baseUrl: string): string {
   } catch {
     return baseUrl;
   }
+}
+
+/**
+ * The phone's pairings with places that the owner forgot after the phone paired
+ * with them: each is removed from the phone, as a desktop drops its pairing.
+ * A pairing made after the forget is kept.
+ */
+export function forgottenSessions(shared: SharedPlaces | null, sessions: readonly MobileSession[]): MobileSession[] {
+  if (!shared) return [];
+  const forgotten = new Map<string, number>();
+  for (const entry of shared.records)
+    if (entry.kind === "forget") forgotten.set(entry.id, Math.max(entry.at, forgotten.get(entry.id) ?? 0));
+  return sessions.filter((session) => {
+    const at = session.environmentId ? forgotten.get(session.environmentId) : undefined;
+    return at !== undefined && Date.parse(session.pairedAt) < at;
+  });
 }
 
 /** How each place stands on the phone. */
@@ -107,8 +128,14 @@ export type PlacesPassResult = {
 /**
  * One pass: the merged list from every desktop that shares it with the phone,
  * and the pairings that introductions made in it, for the caller to keep.
+ * `removed` holds the environment ids of the desktops that the person removed
+ * on the phone, which are not introduced.
  */
-export async function runPlacesPass(sessions: readonly MobileSession[], io: PlacesPassIo): Promise<PlacesPassResult> {
+export async function runPlacesPass(
+  sessions: readonly MobileSession[],
+  io: PlacesPassIo,
+  removed: readonly string[] = [],
+): Promise<PlacesPassResult> {
   const asked = standing(sessions).filter((session) => tailnetDeviceIsOwners(session.tailnetScopes));
   const reads = await Promise.all(asked.map((session) => io.read(session).catch(() => null)));
   const shared = mergeSharedPlaces(...reads.flatMap((read) => (read ? [read.shared] : [])));
@@ -128,7 +155,8 @@ export async function runPlacesPass(sessions: readonly MobileSession[], io: Plac
       (session) => session.environmentId === environmentId || (baseUrl !== null && session.baseUrl === baseUrl),
     );
   for (const place of sharedPlacesOf(shared)) {
-    if (place.kind !== "tailnet" || reaches(place.id, tailnetEndpointBaseUrl(place.tailnet))) continue;
+    if (place.kind !== "tailnet" || removed.includes(place.id)) continue;
+    if (reaches(place.id, tailnetEndpointBaseUrl(place.tailnet))) continue;
     const through = owners.filter(
       (session) =>
         mayIntroduce(sessionPairings([session])[0]!) &&
@@ -157,6 +185,8 @@ export async function runPlacesPass(sessions: readonly MobileSession[], io: Plac
  */
 export function createPlacesRunner(options: {
   sessions: () => readonly MobileSession[];
+  /** The environment ids of the desktops that the person removed on the phone. */
+  removed?: () => readonly string[];
   io: PlacesPassIo;
   /** Keep what a pass found. A pass is kept whole before the next one starts. */
   keep: (result: PlacesPassResult) => Promise<void>;
@@ -187,7 +217,7 @@ export function createPlacesRunner(options: {
       do {
         again = false;
         try {
-          const result = await runPlacesPass(current(), options.io);
+          const result = await runPlacesPass(current(), options.io, options.removed?.() ?? []);
           await options.keep(result);
           introduced = [...introduced, ...result.introduced];
           identified = [...identified, ...result.identified];
