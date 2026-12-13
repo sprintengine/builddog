@@ -10740,6 +10740,38 @@ export const en = {
       },
     },
   },
+  // The places that the owner's machines share, as each client shows them.
+  places: {
+    // src/renderer/src/components/settings/LearnedPlaces.tsx
+    learnedPlaces: {
+      addedBy: (machine: string) => `Added by ${machine}.`,
+      someone: 'Another of your machines',
+      introducing: (machine: string) => `${machine} added it. This device is being introduced to it.`,
+      needsSetUp: (machine: string) => `${machine} added it. It opens with this computer’s own SSH.`,
+      pair: (machine: string) =>
+        `${machine} added it. To open it, pair this device with it, or with the machine that added it.`,
+      through: (machine: string) =>
+        `${machine} added it. It opens through that machine, which this device is not paired with.`,
+      elsewhere: (machine: string) => `${machine} added it. Only the machine that runs it can open it.`,
+      ssh: (machine: string | null) =>
+        machine
+          ? `${machine} added it, and this device cannot open an SSH machine.`
+          : 'This device cannot open an SSH machine.',
+      browser: (machine: string | null) =>
+        machine
+          ? `${machine} added it. This browser opens only the machine that it is on.`
+          : 'This browser opens only the machine that it is on.',
+      opening: 'Opening it with this computer’s SSH…',
+      whatToSetUp: <T>(command: T) =>
+        [
+          'To open it from this computer, make ',
+          command,
+          ' work in a terminal here. Add the machine to your SSH configuration, with a key that it accepts, and then open it again.',
+        ] as const,
+      tryAgain: 'Try again',
+      close: 'Close',
+    },
+  },
   remote: {
     // src/renderer/src/components/remote/MachineRow.tsx
     machineRow: {

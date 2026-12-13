@@ -43,6 +43,11 @@ export const sshEnvironmentsApi = {
     } = {},
   ): Promise<SshEnvironmentResult & { containers?: string[] }> =>
     ipcRenderer.invoke(SSH_ENV_CHANNELS.forget, { id, ...options }),
+  sshEnvironmentOpenLearned: (place: {
+    id: string
+    name: string
+    ssh: string
+  }): Promise<{ ok: true } | { ok: false; reason: string }> => ipcRenderer.invoke(SSH_ENV_CHANNELS.openLearned, place),
   sshEnvironmentDiagnostics: (id: string): Promise<{ ok: true; text: string } | { ok: false; message: string }> =>
     ipcRenderer.invoke(SSH_ENV_CHANNELS.diagnostics, { id }),
   sshSignIn: (id: string, providerId: string): Promise<SshEnvironmentResult> =>
