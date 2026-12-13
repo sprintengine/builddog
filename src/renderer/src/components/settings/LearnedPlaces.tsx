@@ -4,7 +4,7 @@ import type { EnvironmentId, SharedPlace } from '../../../../../packages/studio-
 import { copy } from '../../../../shared/copy'
 import type { EnvironmentEntry } from '../../../../shared/environments'
 import type { MachineKind } from '../../../../shared/machine-identity'
-import { placeViews, type PlaceView } from '../../../../shared/place-states'
+import { addedByWords, placeSentence, placeViews, type PlaceView } from '../../../../shared/place-states'
 import { clientSupports } from '../../clientCapabilities'
 import { useMachineNamer } from '../../hooks/useMachineIdentity'
 import { useSharedPlaces } from '../../hooks/useSharedPlaces'
@@ -50,47 +50,10 @@ export function usePlaceViews(environments: readonly EnvironmentEntry[]): {
     })
   }, [read, environments, presence.mesh, nameMachine])
   const addedByOf = useCallback(
-    (id: EnvironmentId | null) => {
-      const view = id ? views.find((each) => each.place.id === id) : undefined
-      if (!view || (view.addedByKnown && view.addedBy === null)) return null
-      return words.addedBy(view.addedBy ?? words.someone.toLowerCase())
-    },
+    (id: EnvironmentId | null) => addedByWords(id ? views.find((each) => each.place.id === id) : undefined),
     [views],
   )
   return { views, addedByOf }
-}
-
-/** A machine's state, and then the machine that added it when another one did. */
-export function withAddedBy(state: string, addedBy: string | null): string {
-  if (!addedBy) return state
-  return /[.…!?]$/u.test(state) ? `${state} ${addedBy}` : `${state}. ${addedBy}`
-}
-
-/** What a place that this device does not list says about itself, in one or two sentences. */
-export function placeSentence(view: PlaceView): string {
-  const by = view.addedBy ?? (view.addedByKnown ? null : words.someone)
-  const named = by ?? words.someone
-  switch (view.here.kind) {
-    case 'known':
-      return ''
-    case 'introducing':
-      return words.introducing(named)
-    case 'needs-set-up':
-      return words.needsSetUp(named)
-    case 'cannot-open':
-      switch (view.here.why) {
-        case 'pair':
-          return words.pair(named)
-        case 'through':
-          return words.through(named)
-        case 'elsewhere':
-          return words.elsewhere(named)
-        case 'ssh':
-          return words.ssh(by)
-        case 'browser':
-          return words.browser(by)
-      }
-  }
 }
 
 /** The glyph for a kind of place. */
