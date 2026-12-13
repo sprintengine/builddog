@@ -198,13 +198,19 @@ test('WorkspaceSidebar.worktreeGroup', async () => {
         })
         return items
       }
-      // A row's own menu, opened from the actions button its seat reveals.
+      // A row's own menu, opened from the keyboard's menu key on the focused
+      // row: rows have no "More actions" button, so this is the keyboard's
+      // way to it, beside the right-click.
       const openRowMenu = (row: Element) => {
-        const actions = [...row.querySelectorAll('button')].find(
-          (button) => button.getAttribute('aria-label') === 'Workspace actions',
-        )!
+        assert.equal(
+          [...row.querySelectorAll('button')].some((button) =>
+            /^(More actions|Workspace actions)$/u.test(button.getAttribute('aria-label') ?? ''),
+          ),
+          false,
+          'the row has no "More actions" button',
+        )
         act(() => {
-          actions.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+          row.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'ContextMenu', bubbles: true }))
         })
         const menu = dom.window.document.querySelector('[role="menu"]')!
         const items = [...menu.querySelectorAll('[role="menuitem"]')]

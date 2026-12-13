@@ -2,7 +2,16 @@
 // attention pulse, the machine and schedule marks, the project
 // line, the branch chip, the working timer and the number key's hint.
 
-import { KbdChord, LinkButton, MachineGlyph, MachineKindGlyph, RowButton, Tooltip, TruncatedText } from '../../ui'
+import {
+  KbdChord,
+  LinkButton,
+  MachineGlyph,
+  MachineKindGlyph,
+  RowButton,
+  Tooltip,
+  TruncatedText,
+  WorkingMark,
+} from '../../ui'
 import { platformKeybindingsFromApiPlatform } from '../../../commands/effectiveKeybindings'
 import { useChatJumpHint } from './chatJumpHints'
 import { machineNameOf, type MachineRef } from '../../../../../shared/machine-identity'
@@ -474,7 +483,33 @@ export const WAKE_ALARM_GLYPH = (
   </svg>
 )
 
-export function WorkingElapsed({ since }: { since: number }) {
+/**
+ * A seat's working mark: the dots alone while an agent works (owner request
+ * 2026-12-13). The running time beside them was one more number on rows that
+ * were already saying they were busy, and it moved the title's ellipsis as it
+ * grew. The time comes back when the turn stops, as the idle time.
+ *
+ * How long it has run is still there, for whoever asks: in the tooltip, and
+ * in words a screen reader says. The tooltip's clock runs only while it is
+ * open. The words tick on the window's shared clocks, as the visible number
+ * did, so this adds no timer.
+ */
+export function WorkingSeatMark({ label, since }: { label: string; since: number | null }) {
+  if (since === null) return <WorkingMark label={label} />
+  return (
+    <>
+      <Tooltip content={<WorkingFor since={since} />} placement="bottom" wrapperClassName="flex shrink-0 items-center">
+        <WorkingMark label={label} />
+      </Tooltip>
+      <span className="sr-only">
+        <WorkingFor since={since} />
+      </span>
+    </>
+  )
+}
+
+/** "Working for 12m", advancing in seconds for the turn's first minute and on the sidebar's coarse scale after. */
+export function WorkingFor({ since }: { since: number }) {
   // Seconds for the turn's first minute, the sidebar's coarse scale after.
   // Both beats are the window's shared clocks, so every working row ticks on
   // one timer, and it stops while the window cannot be seen.
@@ -486,17 +521,10 @@ export function WorkingElapsed({ since }: { since: number }) {
   const text = formatElapsedMs(since, now)
   if (!text) return null
   return (
-    // The working ink, matching the dots it sits beside, so the pair reads as
-    // one status token rather than a mark plus an unrelated number. No aria-label
-    // on a generic span (ignored there — the row's own review): the number is
-    // the visible text and an sr-only sentence says what it measures.
-    <span className="tabular-nums text-[color:var(--working-ink)]">
-      <span aria-hidden="true">{text}</span>
-      <span className="sr-only">
-        {copy.workspace.sidebar.rowParts.workingFor}
-        {text}
-      </span>
-    </span>
+    <>
+      {copy.workspace.sidebar.rowParts.workingFor}
+      {text}
+    </>
   )
 }
 

@@ -243,7 +243,7 @@ import {
   SETTLE_TICK_GLYPH,
   ShelfFoldRow,
   WAKE_ALARM_GLYPH,
-  WorkingElapsed,
+  WorkingSeatMark,
   type FlatProjectLine,
   type RowMachine,
 } from './sidebar/rowParts'
@@ -270,7 +270,7 @@ import { copy as appCopy } from '../../../../shared/copy'
 
 export { TerminalLineView } from './sidebar/TerminalLineView'
 
-export { AttentionPulse, WorkingElapsed } from './sidebar/rowParts'
+export { AttentionPulse, WorkingSeatMark } from './sidebar/rowParts'
 export type { FlatProjectLine } from './sidebar/rowParts'
 
 export { rowHasOpenTerminals, rowOpenTerminals } from './sidebar/rowTerminals'
@@ -1281,6 +1281,25 @@ function WorkspaceSidebar({
       // Only the row itself steers the tree; keys from a focused child control
       // (rename input, row-action buttons) keep their own behavior.
       if (event.target !== event.currentTarget) return
+      // The keyboard's menu key and Shift+F10 open the row's menu, which is
+      // the only way to it from the keyboard now that rows have no "More
+      // actions" button. Chromium turns them into a context-menu event only
+      // on some systems (not Shift+F10 on a Mac), so the row raises one
+      // itself, under its own leading edge, and each row's right-click
+      // handler opens the menu it always did.
+      if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
+        event.preventDefault()
+        const bounds = event.currentTarget.getBoundingClientRect()
+        event.currentTarget.dispatchEvent(
+          new MouseEvent('contextmenu', {
+            bubbles: true,
+            cancelable: true,
+            clientX: bounds.left + bounds.height,
+            clientY: bounds.bottom,
+          }),
+        )
+        return
+      }
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault()
         // A Remote band row with no workspace here yet activates by attaching
@@ -2908,7 +2927,6 @@ function WorkspaceSidebar({
     }
     bulk.clear()
   }
-  const stableSetContextMenu = useStableCallback(setContextMenu)
   const stableSetWorkspaceSnoozed = useStableCallback(setWorkspaceSnoozed)
   const stableSettleWorkspaceById = useStableCallback(settleWorkspaceById)
   const stableSetWorkspaceSettled = useStableCallback(setWorkspaceSettled)
@@ -2929,7 +2947,6 @@ function WorkspaceSidebar({
   const stableSetRenamingId = useStableCallback(setRenamingId)
   const rowHandlers = useMemo<WorkspaceRowHandlers>(
     () => ({
-      setContextMenu: stableSetContextMenu,
       bulkClick: stableBulkClick,
       rowContextMenu: stableRowContextMenu,
       setWorkspaceSnoozed: stableSetWorkspaceSnoozed,
@@ -2954,7 +2971,6 @@ function WorkspaceSidebar({
     }),
     // Every entry is stable by construction; the list is here for the linter.
     [
-      stableSetContextMenu,
       stableBulkClick,
       stableRowContextMenu,
       stableSetWorkspaceSnoozed,
@@ -3097,31 +3113,16 @@ function WorkspaceSidebar({
     const pieceLines = rowLinesOf(resolvedRowLayout, { tree: !flatProject, machine: !options?.inConnectionFold })
     const placed = placeRowPieces(pieceLines, flatProject !== null)
     const seatOnAgentLines = placed.seatMayRideAgentLines && lines.length > 0
-    // The local rows' hover-and-focus-revealed actions, in the same place:
-    // "More actions", then Settle, which waits while the agent works.
+    // The local rows' hover-and-focus-revealed action, in the same place:
+    // Settle, which waits while the agent works. The menu is the right-click
+    // and the keyboard's menu key, as on a local row.
     const actions = (
       <span className="pointer-events-none absolute inset-y-0 right-0 inline-flex items-center gap-0.5 opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
-        <Tooltip content={appCopy.workspace.workspaceSidebar.moreActions}>
-          <IconButton
-            onClick={(event) => {
-              event.stopPropagation()
-              const bounds = (event.currentTarget as HTMLElement).getBoundingClientRect()
-              setRemoteMenu({ key: conversation.key, x: bounds.right, y: bounds.bottom })
-            }}
-            tone="quiet"
-            aria-label={appCopy.workspace.workspaceSidebar.chatActions}
-          >
-            <svg viewBox="0 0 16 16" fill="currentColor" className="icon-xs" aria-hidden="true">
-              <circle cx="3.5" cy="8" r="1.2" />
-              <circle cx="8" cy="8" r="1.2" />
-              <circle cx="12.5" cy="8" r="1.2" />
-            </svg>
-          </IconButton>
-        </Tooltip>
         {/* A sleeping row's seat is Wake, as a local one's is. */}
         {asleepUntil !== null && conversation.rowMenu ? (
           <Tooltip content={appCopy.workspace.workspaceSidebar.wakeNow}>
             <IconButton
+              size="3xs"
               onClick={(event) => {
                 event.stopPropagation()
                 changeRemoteChatMarks(conversation, conversation, 'wake')
@@ -3141,6 +3142,7 @@ function WorkspaceSidebar({
             }
           >
             <IconButton
+              size="3xs"
               onClick={(event) => {
                 event.stopPropagation()
                 if (working) return
@@ -3179,8 +3181,7 @@ function WorkspaceSidebar({
           </Tooltip>
         ) : working ? (
           <>
-            <WorkingMark label={activityLabel('working')} />
-            {lines[0]?.workingSince != null ? <WorkingElapsed since={lines[0].workingSince} /> : null}
+            <WorkingSeatMark label={activityLabel('working')} since={lines[0]?.workingSince ?? null} />
           </>
         ) : idleText ? (
           <Tooltip
@@ -3230,8 +3231,8 @@ function WorkspaceSidebar({
           onKeyDown={(event) => handleTreeRowKeyDown(event, null, open)}
           onClick={open}
           // The local rows' menu gesture: a right-click, or the context-menu
-          // key and Shift+F10 on the focused row, which the browser turns into
-          // this same event.
+          // key and Shift+F10 on the focused row, which `handleTreeRowKeyDown`
+          // turns into this same event.
           onContextMenu={(event) => {
             event.preventDefault()
             setRemoteMenu({ key: conversation.key, x: event.clientX, y: event.clientY })
@@ -4849,7 +4850,6 @@ type WorkspaceRowHandlers = {
   bulkClick: (event: React.MouseEvent, workspaceId: WorkspaceId) => boolean
   /** A right-click on the row: the selection's menu when the row is in it, else the row's own. */
   rowContextMenu: (workspaceId: WorkspaceId, x: number, y: number) => void
-  setContextMenu: (menu: { workspaceId: WorkspaceId; x: number; y: number } | null) => void
   setWorkspaceSnoozed: (workspaceId: WorkspaceId, until: number | null) => void
   settleWorkspaceById: (workspaceId: WorkspaceId) => void
   setWorkspaceSettled: (workspaceId: WorkspaceId, settled: boolean) => void
@@ -4943,7 +4943,6 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
   handlers,
 }: WorkspaceRowProps) {
   const {
-    setContextMenu,
     bulkClick,
     rowContextMenu,
     setWorkspaceSnoozed,
@@ -5208,29 +5207,11 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
     <>
       {/* Hover-and-focus-revealed row actions: keyboard focus surfaces them
           (group-focus-within) so they are reachable and never a focus trap
-          on an invisible control. The seat makes room for them only while
-          they show (`ROW_SEAT_CLASS`). */}
+          on an invisible control. They take the place of the time
+          (`ROW_SEAT_CLASS`). There is no "More actions" button (owner
+          request 2026-12-13): a right-click opens the row's menu, and so do
+          the keyboard's menu key and Shift+F10 on the focused row. */}
       <span className="pointer-events-none absolute inset-y-0 right-0 inline-flex items-center gap-0.5 opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-data-[settle-flourish]:pointer-events-auto group-data-[settle-flourish]:opacity-100">
-        <Tooltip content={appCopy.workspace.workspaceSidebar.moreActions}>
-          <IconButton
-            onClick={(event) => {
-              event.stopPropagation()
-              setContextMenu({
-                workspaceId: workspace.id,
-                x: (event.currentTarget as HTMLElement).getBoundingClientRect().right,
-                y: (event.currentTarget as HTMLElement).getBoundingClientRect().bottom,
-              })
-            }}
-            tone="quiet"
-            aria-label={appCopy.workspace.workspaceSidebar.workspaceActions}
-          >
-            <svg viewBox="0 0 16 16" fill="currentColor" className="icon-xs" aria-hidden="true">
-              <circle cx="3.5" cy="8" r="1.2" />
-              <circle cx="8" cy="8" r="1.2" />
-              <circle cx="12.5" cy="8" r="1.2" />
-            </svg>
-          </IconButton>
-        </Tooltip>
         {/* The one-click seat is rest, not removal (settled-chats,
             2026-09-07). It used to be the ✕, which terminates the row's
             terminals and removes the chat — the irreversible gesture in the
@@ -5259,6 +5240,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
              ring is what says it without colour; the label says it in words. */
           <Tooltip content={appCopy.workspace.workspaceSidebar.unSettle}>
             <IconButton
+              size="3xs"
               onClick={(event) => {
                 event.stopPropagation()
                 setWorkspaceSettled(workspace.id, false)
@@ -5302,6 +5284,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
              is what you are cancelling. */
           <Tooltip content={appCopy.workspace.workspaceSidebar.wakeNow}>
             <IconButton
+              size="3xs"
               onClick={(event) => {
                 event.stopPropagation()
                 setWorkspaceSnoozed(workspace.id, null)
@@ -5324,6 +5307,7 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
                 hover and no focus, so the tooltip saying why it waits could
                 never open. `settleWorkspaceById` refuses a working chat too. */}
             <IconButton
+              size="3xs"
               onClick={(event) => {
                 event.stopPropagation()
                 settleRow()
@@ -5358,21 +5342,18 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
             their marks — neither tints the row. */}
         {!runGlyph && tone && !needsAttention ? (
           seatActivity === 'working' ? (
-            <>
-              <WorkingMark
-                label={
-                  activity === 'working' || !rowWatchedPullRequest
-                    ? activityLabel(seatActivity)
-                    : appCopy.workspace.workspaceSidebar.watchingPullRequest(rowWatchedPullRequest.number)
-                }
-              />
-              {/* How long the turn has been running. The workspace-level
-                  activity above decides WHETHER work is in flight (hooks are
-                  the authority on that); the terminal snapshot only supplies
-                  the timestamp, and a turn without one simply shows the dots
-                  alone. */}
-              {typeof recency?.workingSince === 'number' ? <WorkingElapsed since={recency.workingSince} /> : null}
-            </>
+            // How long the turn has been running is in the mark's tooltip.
+            // The workspace-level activity decides WHETHER work is in flight
+            // (hooks are the authority on that); the terminal snapshot only
+            // supplies the timestamp.
+            <WorkingSeatMark
+              label={
+                activity === 'working' || !rowWatchedPullRequest
+                  ? activityLabel(seatActivity)
+                  : appCopy.workspace.workspaceSidebar.watchingPullRequest(rowWatchedPullRequest.number)
+              }
+              since={typeof recency?.workingSince === 'number' ? recency.workingSince : null}
+            />
           ) : (
             <StatusDot tone={tone.tone} pulse={tone.pulse} label={activityLabel(seatActivity)} />
           )

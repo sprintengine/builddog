@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import { AttentionPulse, meshPanesOf, groupKeyOf, TerminalLineView, WorkingElapsed } from './WorkspaceSidebar'
+import { AttentionPulse, meshPanesOf, groupKeyOf, TerminalLineView, WorkingSeatMark } from './WorkspaceSidebar'
 import type { Workspace } from '../../../../shared/workspace'
 import type { TerminalLine } from './terminalLines'
 import type { BranchPullRequest } from '../../../../shared/git/pull-request'
@@ -146,8 +146,8 @@ test('truncation is an ordered give-way: the branch yields, never mark / diff / 
   assert.match(markup, /size-icon-sm shrink-0/, 'the mark never shrinks')
   assert.match(markup, /inline-flex shrink-0/, 'the diff never shrinks')
   assert.match(markup, /ml-auto flex h-5 shrink-0/, 'nor the seat')
-  // At rest the seat is as wide as what it says; only a hovered or focused row reserves the actions' room.
-  assert.match(markup, /group-hover:min-w-\[44px\]/, 'it widens for the actions on hover')
+  // At rest the seat is as wide as what it says; on hover the one action takes the time's place.
+  assert.match(markup, /group-hover:min-w-icon-sm/, 'on hover it keeps no more than the action’s width')
   assert.match(markup, /overflow-hidden/, 'the line clips rather than spilling past the gutter')
 })
 
@@ -288,27 +288,26 @@ test('the row’s revealed actions ride the first line’s seat, whose content s
   assert.doesNotMatch(view({ idleSince: NOW - 60_000 }), /group-hover:opacity-0/, 'a later line keeps its seat')
 })
 
-test('the working counter counts seconds first, then relaxes to the coarse scale', () => {
+test('a working seat shows the dots alone, with how long in words a screen reader says', () => {
   // The window's clock, frozen, so a slow run cannot read a fifth second.
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(NOW)
   try {
-    workingCounter(NOW)
+    workingSeat(NOW)
   } finally {
     vi.useRealTimers()
   }
 })
 
-function workingCounter(now: number): void {
-  const seconds = renderToStaticMarkup(<WorkingElapsed since={now - 4_000} />)
-  assert.match(seconds, /4s/, 'a four-second turn reads in seconds, not as a blank')
-  // Visible number + sr-only sentence, like the diff stat; no aria-label on a
-  // generic span (ignored there — the pattern the row's review rejected).
-  assert.match(seconds, /sr-only">Working for 4s/, 'the duration says what it measures, in words AT will read')
-  assert.doesNotMatch(seconds, /aria-label/)
-  assert.match(seconds, /--working-ink/, 'the working ink binds it to the dots beside it')
-  const minutes = renderToStaticMarkup(<WorkingElapsed since={now - 5 * 60_000} />)
-  assert.match(minutes, /5m/, "past a minute it joins the sidebar's usual scale")
+function workingSeat(now: number): void {
+  const seconds = renderToStaticMarkup(<WorkingSeatMark label="Agent working" since={now - 4_000} />)
+  assert.match(seconds, /sr-only">Working for 4s/, 'the time is said, and in seconds for the first minute')
+  const visible = seconds.replace(/<span class="sr-only">.*?<\/span>/gu, '')
+  assert.doesNotMatch(visible, /4s/, 'and not drawn: the dots alone say the agent is at work')
+  const minutes = renderToStaticMarkup(<WorkingSeatMark label="Agent working" since={now - 5 * 60_000} />)
+  assert.match(minutes, /Working for 5m/, "past a minute it joins the sidebar's usual scale")
+  // A turn without a start time is the dots and nothing else.
+  assert.doesNotMatch(renderToStaticMarkup(<WorkingSeatMark label="Agent working" since={null} />), /Working for/)
 }
 
 test('the attention flash is one-shot: nothing on first paint, and never on the way out', () => {

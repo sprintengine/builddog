@@ -9,11 +9,12 @@ export type Activity = 'working' | 'failed' | 'needs-input' | 'idle'
 
 // A row's status seat. At rest it is as wide as what it says, so a row with
 // nothing to say gives its width to the title (owner ruling 2026-11-09: titles
-// were cropped with the room beside them empty). Only a hovered or focused row
-// reserves room for the actions that take the seat over. That can move a long
-// title's ellipsis on that one row, which nothing else on the row notices.
+// were cropped with the room beside them empty). On hover or focus the row's
+// one action, Settle, takes the place of the time rather than widening the
+// seat (owner request 2026-12-13): the seat keeps at least the action's width,
+// which a time is nearly always as wide as, so the title's ellipsis stays put.
 export const ROW_SEAT_CLASS =
-  'relative ml-auto flex h-5 shrink-0 items-center justify-end group-hover:min-w-[44px] group-hover:pl-2 group-focus-within:min-w-[44px] group-focus-within:pl-2 group-data-[settle-flourish]:min-w-[44px] group-data-[settle-flourish]:pl-2'
+  'relative ml-auto flex h-5 shrink-0 items-center justify-end group-hover:min-w-icon-sm group-focus-within:min-w-icon-sm group-data-[settle-flourish]:min-w-icon-sm'
 
 // What the status wears where the row's actions take its place on hover: it
 // steps aside in the same frame as they show.
