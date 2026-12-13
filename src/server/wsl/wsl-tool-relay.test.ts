@@ -6,7 +6,7 @@ import { desktopToolParts } from '../../main/automation/gateway-tools-parity.tes
 import type { McpToolRegistration } from '../../shared/modules/mcp-tools'
 import type { ClientToolRegistry } from '../tools/client-tool-registry'
 import type { WslServerConnection } from './wsl-environment-manager'
-import { relayedToolArgs, relayShellToolsets } from './wsl-tool-relay'
+import { relayShellToolsets } from './wsl-tool-relay'
 
 async function waitFor(condition: () => boolean, ms = 5_000): Promise<void> {
   const until = Date.now() + ms
@@ -202,8 +202,10 @@ test('in process, a WSL server is offered all six of the shell’s toolsets, tho
   for (const toolset of ['browser', 'canvas', 'editor', 'tour', 'terminal', 'agent'])
     assert.ok(names.includes(toolset), `${toolset} is offered; offered: ${names.join(', ')}`)
   const wire = offers.flatMap((offer) => offer.tools.map((tool) => `${offer.name}.${tool.name}`))
-  for (const name of ['editor.open', 'tour.create', 'terminal.create', 'agent.launch', 'agent.status'])
+  for (const name of ['editor.state', 'tour.create', 'terminal.create', 'agent.launch', 'agent.status'])
     assert.ok(wire.includes(name), name)
+  // The WSL server serves these itself, for its own chats.
+  assert.ok(!wire.includes('editor.open') && !wire.includes('editor.open_diff'), wire.join(', '))
 })
 
 test('the Windows side’s own families go too, but not its extensions, nor what the WSL server serves of its own machine', async () => {
@@ -251,7 +253,7 @@ test('an extension tool named in a family that the relay offers is not offered w
   assert.ok(!wire.includes('marketplace.peek'), 'an extension tool in the marketplace family stays on Windows')
 })
 
-test("a call to one of the Windows side's own tools runs its handler as the WSL agent, its paths respelled", async () => {
+test("a call to one of the Windows side's own tools runs its handler as the WSL agent, its input as written", async () => {
   const seen: Array<{ name: string; args: Record<string, unknown>; metadata: unknown }> = []
   const own = (name: string): McpToolRegistration => ({
     name,
@@ -264,17 +266,28 @@ test("a call to one of the Windows side's own tools runs its handler as the WSL 
   })
   const { offers, calls } = await relayed(
     [definition('browser', 'navigate')],
-    [own('editor.open'), own('schedule.run.now'), own('workspace.create'), own('cli.runtime.list')],
+    [
+      own('editor.state'),
+      own('editor.open'),
+      own('schedule.run.now'),
+      own('workspace.create'),
+      own('cli.runtime.list'),
+    ],
   )
   const handler = (toolset: string, tool: string) =>
     offers.find((offer) => offer.name === toolset)!.tools.find((entry) => entry.name === tool)!.handler
 
-  await handler('editor', 'open')({ files: [{ path: '/home/dev/repo/a.ts' }] }, agentCall('editor', 'open'))
+  await handler('editor', 'state')({ workspaceId: 'ws-1' }, agentCall('editor', 'state'))
   assert.deepEqual(seen[0], {
-    name: 'editor.open',
-    args: { files: [{ path: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo\\a.ts' }] },
+    name: 'editor.state',
+    args: { workspaceId: 'ws-1' },
     metadata: { kind: 'studio-agent', workspaceId: 'ws-1', agentId: 'a1', cliId: 'claude-code' },
   })
+  assert.deepEqual(
+    offers.find((offer) => offer.name === 'editor')!.tools.map((tool) => tool.name),
+    ['state'],
+    'editor.open is the WSL server’s own, for its own chats',
+  )
   // A second dot crosses as an underscore, and the call reaches the tool by its own name.
   await handler('schedule', 'run_now')({}, agentCall('schedule', 'run_now'))
   assert.equal(seen.at(-1)?.name, 'schedule.run.now', 'the call reaches the tool by its own name')
@@ -284,33 +297,6 @@ test("a call to one of the Windows side's own tools runs its handler as the WSL 
     [],
     'a WSL agent’s workspaces and CLIs are its own machine’s, never relayed from Windows',
   )
-})
-
-test("an editor call's Linux paths open on Windows, and a ~ path is refused in words", () => {
-  const where = { distro: 'Ubuntu', driveMountRoot: '/mnt/' }
-  const out = relayedToolArgs(
-    'editor',
-    {
-      files: [{ path: '/home/dev/repo/a.ts', range: { startLine: 3 } }, { path: 'src/b.ts' }],
-      paths: ['/mnt/c/Users/dev/repo/c.ts', 'd.ts'],
-      focus: { path: '/home/dev/repo/a.ts' },
-    },
-    where,
-  )
-  assert.deepEqual(out.files, [
-    { path: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo\\a.ts', range: { startLine: 3 } },
-    { path: 'src/b.ts' },
-  ])
-  assert.deepEqual(out.paths, ['C:\\Users\\dev\\repo\\c.ts', 'd.ts'], 'relative paths stay the workspace’s')
-  assert.deepEqual(out.focus, { path: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo\\a.ts' })
-  assert.deepEqual(
-    relayedToolArgs('editor', { paths: ['/win/d/work/x.ts'] }, { distro: 'Ubuntu', driveMountRoot: '/win/' }).paths,
-    ['D:\\work\\x.ts'],
-    'a custom drive mount root is the distribution’s own',
-  )
-  assert.throws(() => relayedToolArgs('editor', { files: [{ path: '~/repo/a.ts' }] }, where), /absolute Linux path/u)
-  const browser = { url: '/home/dev/page.html' }
-  assert.equal(relayedToolArgs('browser', browser, where), browser, 'only the editor’s paths are files on Windows')
 })
 
 test('a toolset is offered with each tool name once, and offered again when its tools change but not their number', async () => {

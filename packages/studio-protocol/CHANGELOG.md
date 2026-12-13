@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Added (what a chat's editor shows)
+
+- Capability `editor-state`, with `editorState.read` (`{ key }` →
+  `{ shown: StudioEditorShown | null }`, scope `conversation:read`). It answers
+  the files or the diff that the chat's agent last opened with `editor.open` or
+  `editor.open_diff`, with an `id` that is new for each opening. `front` is
+  true only for the client that sent the chat's latest message.
+- `fileViews.read` and `fileViews.write` also answer for a file that the chat's
+  editor shows, with the same conditional save.
+
 ### Added (the places that the owner's machines share)
 
 - Capability `shared-places`, with `places.list` (`{}` → `SharedPlaces`) and

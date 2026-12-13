@@ -3841,9 +3841,8 @@ export const en = {
         aLinkToAFile: 'A link to a file outside the workspace is not shown.',
         notAmongTheChangedFiles: 'Not among the changed files in this view.',
         focusIsNotAmongThe: '`focus` is not among the files shown; the view opened on the first one.',
-        thePersonWasTypingSo: 'The person was typing, so it opened behind their current tab. Tell them it is there.',
-        noWindowIsShowingThis:
-          'No window is showing this workspace right now. It will open when the person switches to it; say so in your reply and do not retry.',
+        itShowsInTheChatsEditor:
+          "It shows in this chat's editor on every device that has the chat open, now or when the person opens it. Say so in your reply and do not retry.",
         thisConnectionIsBoundTo: 'This connection is bound to its own workspace; drop `workspaceId`.',
         thisConnectionIsNotBound: 'This connection is not bound to a workspace; pass `workspaceId`.',
         workspaceIsNotKnownTo: (workspaceId: unknown) => `Workspace "${workspaceId}" is not known to the running app.`,
@@ -15219,11 +15218,6 @@ export const en = {
         thatMachineCannotBeReached: 'That machine cannot be reached from this computer.',
         theBuildDogServerInIs: (machine: unknown) =>
           `The BuildDog server in ${machine} is older than this app. Restart it in Settings › Machines.`,
-      },
-      // src/server/wsl/wsl-tool-relay.ts
-      wslToolRelay: {
-        giveTheAbsoluteLinuxPath: (path: unknown, distro: unknown) =>
-          `"${path}": give the absolute Linux path; the home directory in WSL: ${distro} is not known on Windows.`,
       },
     },
     rpc: {

@@ -360,6 +360,8 @@ export function createStudioRpc(
     // said in the chats this sidebar lists, most recently spoken in first.
     // The files a chat's agent showed the person, saved from the chat.
     fileViews: core.fileViews,
+    // What each chat's editor shows (`editor.open`), drawn by each client that has the chat open.
+    editorStates: core.editorStates,
     // Dog's chat, which every window of the owner's opens.
     dog: core.dog,
     // The surfaces that chats' agents drew, followed and pressed from every client.

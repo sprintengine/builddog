@@ -1,6 +1,7 @@
 import type { AgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import type { StudioDog } from '../core/studio-dog'
 import type { FileViews } from '../file-views/file-views'
+import type { EditorStates } from '../editor-state/editor-state'
 import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import type { StudioEditorSaveHooks } from './studio-file-system'
 import { randomUUID } from 'node:crypto'
@@ -74,6 +75,7 @@ import {
   STUDIO_CHAT_LIFECYCLE_CAPABILITY,
   STUDIO_CHAT_MOVE_CAPABILITY,
   STUDIO_FILE_VIEWS_CAPABILITY,
+  STUDIO_EDITOR_STATE_CAPABILITY,
   STUDIO_DOG_CAPABILITY,
   STUDIO_AGENT_SURFACES_CAPABILITY,
   STUDIO_AGENT_SYNC_CAPABILITY,
@@ -257,6 +259,8 @@ export type StudioRpcServerOptions = {
   agentSurfaces?: Pick<AgentSurfaces, 'open' | 'act' | 'chatOfViewer'>
   /** The files chats' agents showed. Advertised as `file-views` only when given. */
   fileViews?: Pick<FileViews, 'read' | 'write'>
+  /** What each chat's editor shows (`editor-state`). */
+  editorStates?: Pick<EditorStates, 'read'>
   /** Dog's chat. Advertised as `dog` only when given. */
   dog?: Pick<StudioDog, 'ensure'>
   /** Sync of the agents' instructions with the paired machines. Advertised as `agent-sync` only when given. */
@@ -404,6 +408,8 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         (capability !== STUDIO_CHAT_REST_SEEN_CAPABILITY ||
           (options.chatLifecycle !== undefined && options.backend.followed?.settle !== undefined)) &&
         (capability !== STUDIO_FILE_VIEWS_CAPABILITY || options.fileViews !== undefined) &&
+        (capability !== STUDIO_EDITOR_STATE_CAPABILITY ||
+          (options.fileViews !== undefined && options.editorStates !== undefined)) &&
         (capability !== STUDIO_DOG_CAPABILITY || options.dog !== undefined) &&
         (capability !== STUDIO_AGENT_SURFACES_CAPABILITY || options.agentSurfaces !== undefined) &&
         (capability !== STUDIO_AGENT_SYNC_CAPABILITY || options.agentSync !== undefined) &&
@@ -477,6 +483,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
     ...(options.schedules ? { schedules: options.schedules } : {}),
     ...(options.chatLifecycle ? { chatLifecycle: options.chatLifecycle } : {}),
     ...(options.fileViews ? { fileViews: options.fileViews } : {}),
+    ...(options.editorStates ? { editorStates: options.editorStates } : {}),
     ...(options.dog ? { dog: options.dog } : {}),
     ...(options.agentSurfaces ? { agentSurfaces: options.agentSurfaces } : {}),
     ...(options.agentSync ? { agentSync: options.agentSync } : {}),
