@@ -669,10 +669,10 @@ export type ElectronApi = {
   // its own to ask about (a browser tab).
   getQuitConfirmation: () => Promise<boolean | null>
   setQuitConfirmation: (enabled: boolean) => Promise<boolean | null>
-  /** Whether agents are given the built-in browser's tools (Settings → Agents); null where main has none. */
+  /** Whether agents are given the built-in browser's tools (Settings → Browser); null where main has none. */
   getAgentBrowserTools: () => Promise<boolean | null>
   setAgentBrowserTools: (enabled: boolean) => Promise<boolean | null>
-  /** Hours a built-in browser tab may go unused before it is closed, null for never (Settings → Agents); absent where main has none. */
+  /** Hours a built-in browser tab may go unused before it is closed, null for never (Settings → Browser); absent where main has none. */
   getBrowserTabAutoClose?: () => Promise<number | null>
   setBrowserTabAutoClose?: (hours: number | null) => Promise<number | null>
   /** Banners for a chat that finished or waits on the person (Settings → General); null where main has none. */

@@ -14,18 +14,18 @@ const SETTINGS_SECTIONS = [
   'general',
   'appearance',
   'sidebar',
+  'chats',
   'shortcuts',
-  'settled-chats',
   'agents',
   'dog',
-  'machines',
+  'browser',
   'worktrees',
-  'github',
-  'trackers',
+  'git',
   'knowledge',
   'modules',
+  'machines',
   'remote',
-  'log',
+  'advanced',
 ]
 
 async function openPane(ui, kind) {

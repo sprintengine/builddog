@@ -26,7 +26,7 @@ vi.mock('../../store/toastStore', () => ({
   showToast: (toast: { tone: string; title: string; description?: string }) => void fixtures.toasts.push(toast),
 }))
 
-const { SettledChatsSettingsTab } = await import('./SettledChatsSettingsTab')
+const { SettledChatsSection } = await import('./SettledChatsSettingsTab')
 const { ConfirmDialogProvider } = await import('../ui/ConfirmDialog')
 // This computer's chats are the ones its own Studio lists: its records.
 const { serveWindowChats } = await import('../../studio/windowStudioChats.double')
@@ -116,7 +116,7 @@ async function render(): Promise<void> {
   await act(async () =>
     root.render(
       <ConfirmDialogProvider>
-        <SettledChatsSettingsTab onOpenChat={() => {}} onOpenEnvironmentChat={() => {}} />
+        <SettledChatsSection onOpenChat={() => {}} onOpenEnvironmentChat={() => {}} />
       </ConfirmDialogProvider>,
     ),
   )

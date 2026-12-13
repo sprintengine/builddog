@@ -16,8 +16,8 @@ import { useEffect, useState } from 'react'
 import { useWorkspaceStore } from '../../../../../store/workspaceStore'
 import { gitApi } from '../../../../../studio/git'
 
-/** The Settings tab the GitHub token lives on — labelled "Version control". */
-const GITHUB_SETTINGS_TAB = 'github'
+/** The Settings page that the GitHub token lives on, labelled "Git and issues". */
+const GITHUB_SETTINGS_TAB = 'git'
 
 export function openGitHubSettings(): void {
   useWorkspaceStore.getState().openSettingsOverlay({ initialTab: GITHUB_SETTINGS_TAB })

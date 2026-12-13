@@ -29,10 +29,13 @@ import {
   SegmentedControl,
   type OverflowMenuItem,
 } from '../ui'
-import { SettingCard, SettingsPageHeader } from './SettingsAtoms'
+import { SettingCard, SettingsSectionTitle } from './SettingsAtoms'
+import { settingsPagePartId } from './settingsSections'
 import { copy } from '../../../../shared/copy'
 
-// Settings ▸ Log: what went wrong, newest first. It replaced the bell (owner,
+// Settings ▸ Advanced ▸ Log: what went wrong, newest first. It was a page of
+// its own until Settings was regrouped (owner, 2026-12-13), and an old link to
+// the Log page lands on this part of Advanced. It replaced the bell (owner,
 // 2026-11-30): the errors and warnings the window keeps are listed here, a
 // failure says so in a toast with Open the log, and the bell and its badge are
 // gone. The page reads the same entries the bell did (store/notificationStore),
@@ -94,7 +97,7 @@ function useLogEntryActions(onLeave: () => void): (entry: AppNotification) => Re
   )
 }
 
-export function LogSettingsTab({ onLeave }: { onLeave: () => void }): JSX.Element {
+export function LogSection({ onLeave }: { onLeave: () => void }): JSX.Element {
   const entries = useNotificationStore((s) => s.notifications)
   const clearAll = useNotificationStore((s) => s.clearAll)
   const resolveActions = useLogEntryActions(onLeave)
@@ -162,20 +165,24 @@ export function LogSettingsView({
   ]
 
   return (
-    <div role="tabpanel" id="settings-panel-log" aria-labelledby="settings-tab-log">
-      <SettingsPageHeader
-        title={words.log}
-        actions={
-          <>
-            {shown.length > 0 ? (
-              <CopyGlyphButton size="sm" label={words.copyAll} text={() => logCopyAllText(shown)} />
-            ) : null}
-            {menuItems.length > 0 ? (
-              <OverflowMenu ariaLabel={words.moreLogActions} triggerTooltip={words.more} items={menuItems} />
-            ) : null}
-          </>
+    <section id={settingsPagePartId('log')} aria-labelledby="settings-log-title" className="space-y-3">
+      <SettingsSectionTitle
+        id="settings-log-title"
+        action={
+          shown.length > 0 || menuItems.length > 0 ? (
+            <span className="flex items-center gap-1.5">
+              {shown.length > 0 ? (
+                <CopyGlyphButton size="sm" label={words.copyAll} text={() => logCopyAllText(shown)} />
+              ) : null}
+              {menuItems.length > 0 ? (
+                <OverflowMenu ariaLabel={words.moreLogActions} triggerTooltip={words.more} items={menuItems} />
+              ) : null}
+            </span>
+          ) : undefined
         }
-      />
+      >
+        {words.log}
+      </SettingsSectionTitle>
       {entries.length === 0 ? (
         <EmptyState density="list" title={words.nothingHasGoneWrong} />
       ) : (
@@ -183,7 +190,6 @@ export function LogSettingsView({
           <SegmentedControl<LogFilter>
             ariaLabel={words.show}
             size="sm"
-            className="mb-3"
             value={filter}
             onChange={setFilter}
             items={[
@@ -211,7 +217,7 @@ export function LogSettingsView({
           )}
         </>
       )}
-    </div>
+    </section>
   )
 }
 

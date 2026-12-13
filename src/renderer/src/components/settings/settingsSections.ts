@@ -11,18 +11,46 @@ export function moduleSectionTabId(sectionId: string): string {
   return `${MODULE_SECTION_TAB_PREFIX}${sectionId}`
 }
 
-// The 'updates' tab folded into 'general' (its content now renders as a section
-// on the General page). Map any legacy deep-link that named the old tab onto
-// its new home so bookmarked/menu routes still land correctly.
-export function resolveInitialSettingsTab(initialTab: string | null | undefined): string | null {
-  if (initialTab === 'updates') return 'general'
+// The pages that a section which no longer exists folded into. Settings was
+// regrouped into clearer pages (owner, 2026-12-13): Settled chats became a part
+// of Chats, Version control and Ticket trackers became Git and issues, and the
+// Log became a part of Advanced. A toast, a menu, an extension or the window's
+// history can still name an old id, so each one lands on its new page.
+const FOLDED_SECTIONS: Readonly<Record<string, { page: string; part?: string }>> = {
+  'settled-chats': { page: 'chats', part: 'settled-chats' },
+  github: { page: 'git' },
+  trackers: { page: 'git', part: 'trackers' },
+  log: { page: 'advanced', part: 'log' },
+  // The Updates tab folded into General long before.
+  updates: { page: 'general' },
   // The Mobile tab paired a phone through the hosted relay, which was removed
   // (owner ruling 2026-09-27). A phone pairs over the tailnet now, from Remote.
-  if (initialTab === 'mobile') return 'remote'
+  mobile: { page: 'remote' },
   // Voice dictation was removed (2026-10-09). A persisted route to its tab, in
   // either the built-in or the module-section spelling, lands on General.
-  if (initialTab === 'voice-dictation' || initialTab === moduleSectionTabId('voice-dictation')) return 'general'
-  return initialTab ?? null
+  'voice-dictation': { page: 'general' },
+  [moduleSectionTabId('voice-dictation')]: { page: 'general' },
+}
+
+/** The page that a request names, with an old section's id mapped onto the page it folded into. */
+export function resolveInitialSettingsTab(initialTab: string | null | undefined): string | null {
+  if (!initialTab) return null
+  return FOLDED_SECTIONS[initialTab]?.page ?? initialTab
+}
+
+/**
+ * The part of its new page that an old section became, which the page scrolls
+ * to: a toast's "Open the log" should show the log, not the top of Advanced.
+ * Null for a request that names a page.
+ */
+export function settingsPagePart(initialTab: string | null | undefined): string | null {
+  if (!initialTab) return null
+  return FOLDED_SECTIONS[initialTab]?.part ?? null
+}
+
+/** The element id of a part of a page, which `settingsPagePart` names. */
+export function settingsPagePartId(part: string): string {
+  return `settings-part-${part}`
 }
 
 /** The section the Settings page shows for a request: the one it names, else General. */

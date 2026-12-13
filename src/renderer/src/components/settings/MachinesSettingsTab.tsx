@@ -479,9 +479,43 @@ function MachineDetail({
             className="font-mono"
           />
         </SettingsRow>
-        {host.server ? <ServerRow host={host} server={host.server} settings={settings} onChange={onChange} /> : null}
       </div>
     </div>
+  )
+}
+
+/**
+ * How each WSL distribution's Studio server is reached, one row for each
+ * distribution that is turned on and runs one. These sat in each machine's
+ * detail until Settings was regrouped (owner, 2026-12-13), and they are on
+ * Advanced now, beside this machine's own server: few people ever change them.
+ * Each still writes its own machine's settings, so what it does is unchanged.
+ * Listed only while Advanced is shown, since on Windows the first listing can
+ * start WSL. Draws nothing on a computer without a distribution.
+ */
+export function WslServerConnectionRows(): React.JSX.Element | null {
+  const { listing } = useExecutionHosts({ all: true })
+  const hostSettings = useWorkspaceStore((s) => s.appSettings.hosts)
+  const setHostSettings = useWorkspaceStore((s) => s.setHostSettings)
+  const hosts = (listing?.hosts ?? []).filter(
+    (host) => host.kind === 'wsl' && host.server && hostSettings?.[host.id]?.enabled,
+  )
+  if (hosts.length === 0) return null
+  return (
+    <SettingCard>
+      {hosts.map((host) => {
+        const settings = hostSettings?.[host.id] ?? emptyExecutionHostSettings()
+        return (
+          <ServerRow
+            key={host.id}
+            host={host}
+            server={host.server!}
+            settings={settings}
+            onChange={(patch) => setHostSettings(host.id, { ...settings, ...patch })}
+          />
+        )
+      })}
+    </SettingCard>
   )
 }
 
@@ -497,7 +531,7 @@ function ServerRow({
   onChange: (patch: Partial<ExecutionHostSettings>) => void
 }): React.JSX.Element {
   return (
-    <SettingsRow label={copy.settings.machinesSettingsTab.studioServer} help={serverWords(server)}>
+    <SettingsRow label={copy.settings.machinesSettingsTab.serverConnection(host.label)} help={serverWords(server)}>
       <Select
         ariaLabel={copy.settings.machinesSettingsTab.serverConnection(host.label)}
         items={SERVER_TRANSPORT_ITEMS}

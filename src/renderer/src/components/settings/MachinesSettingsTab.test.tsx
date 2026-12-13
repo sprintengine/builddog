@@ -28,7 +28,8 @@ vi.mock('../../store/workspaceStore', () => ({
 }))
 
 const { ConfirmDialogProvider } = await import('../ui')
-const { MachinesSettingsTab, serverWords, formatEnvLines, parseEnvLines } = await import('./MachinesSettingsTab')
+const { MachinesSettingsTab, WslServerConnectionRows, serverWords, formatEnvLines, parseEnvLines } =
+  await import('./MachinesSettingsTab')
 const { resetEnvironmentsForTests } = await import('../../hooks/useEnvironments')
 
 let root: Root
@@ -265,7 +266,7 @@ test('a machine state reads in words', () => {
   ).toBe('This distribution is not installed.')
 })
 
-test('a distribution says how its Studio server stands, with no switch for where its chats run', async () => {
+test('a distribution’s server connection is on Advanced, not in its detail on Machines', async () => {
   listing.hosts[1] = {
     ...listing.hosts[1],
     server: { state: 'ready', transport: 'stdio', reason: 'loopback did not work' },
@@ -275,8 +276,18 @@ test('a distribution says how its Studio server stands, with no switch for where
   const disclosure = host.querySelector<HTMLElement>('[aria-label="WSL: Ubuntu details"]')
   await act(async () => disclosure!.click())
   expect(host.querySelector('[aria-label="Where chats in WSL: Ubuntu run"]')).toBeNull()
+  expect(host.querySelector('[aria-label="Server connection, WSL: Ubuntu"]')).toBeNull()
+
+  await act(async () => root.render(<WslServerConnectionRows />))
   expect(host.querySelector('[aria-label="Server connection, WSL: Ubuntu"]')).toBeTruthy()
   expect(host.textContent).toContain('Running, reached through the stdio bridge. (loopback did not work)')
+})
+
+test('a distribution that is turned off has no server connection row', async () => {
+  listing.hosts[1] = { ...listing.hosts[1], server: { state: 'ready', transport: 'loopback' } }
+  fixtures.state.appSettings.hosts = { 'wsl:Ubuntu': { enabled: false, cliCommands: {}, env: {} } }
+  await act(async () => root.render(<WslServerConnectionRows />))
+  expect(host.querySelector('[aria-label="Server connection, WSL: Ubuntu"]')).toBeNull()
 })
 
 test('the server state is said in words, whatever it is', () => {

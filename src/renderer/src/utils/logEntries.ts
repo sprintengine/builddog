@@ -99,7 +99,7 @@ export function failureToastFor(
   entry: AppNotification | DiagnosticLogEntry,
   context: {
     onScreenWorkspaceId: string | null
-    /** Open Settings ▸ Log at this entry. */
+    /** Open the log in Settings ▸ Advanced at this entry. */
     openLog: (entryId: string) => void
     dismiss: (toastId: string) => void
   },
