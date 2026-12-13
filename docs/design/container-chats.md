@@ -134,10 +134,14 @@ machine's own pool. Only the exec channel differs:
 | Container on this computer  | `/bin/sh -c 'docker start <c> && exec docker exec -i -u node -w /home/node <c> sh -s'` |
 | Container on an SSH machine | `ssh … -- <machine> sh -s`, running the same docker lines                              |
 
-Every other Docker action is a short POSIX shell script run on the
-container's host (`container/docker-host.ts`, `container/container-scripts.ts`).
-Values from outside BuildDog are single-quoted; container, volume and image
-names are BuildDog's and checked before they are spelled.
+Every other Docker action is a step that the container's host takes. The
+steps sit behind one interface (`DockerDriver` in `container/docker-driver.ts`),
+which has one method for each step and returns what the callers use, already
+parsed. Its implementation for a Mac, Linux, SSH machines and WSL runs each
+step as a short POSIX shell script on the host (`container/docker-host.ts`,
+`container/container-scripts.ts`). Values from outside BuildDog are
+single-quoted; container, volume and image names are BuildDog's and checked
+before they are spelled.
 
 A container's chats are recorded as `environment: { kind: 'ssh', id }` and
 reached by the `ssh:<id>` route. The route kind `ssh` names "a machine this
