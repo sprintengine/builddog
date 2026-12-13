@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { SettingCard } from '../ui'
-import { ChatAppearanceRows } from './ChatAppearanceRows'
+import { ChatLayoutRows, ChatReadingRows } from './ChatAppearanceRows'
 
 let root: Root
 let host: HTMLDivElement
@@ -21,7 +21,8 @@ beforeEach(() => {
   act(() =>
     root.render(
       <SettingCard>
-        <ChatAppearanceRows />
+        <ChatReadingRows />
+        <ChatLayoutRows />
       </SettingCard>,
     ),
   )

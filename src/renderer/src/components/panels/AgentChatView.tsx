@@ -129,6 +129,7 @@ import {
   syncConversationProjection,
 } from './agentChat/incrementalConversationProjection'
 import { ConversationLinkProvider } from './agentChat/conversationLinks'
+import { useChatEditorShown } from './agentChat/chatEditorShown'
 import { SubagentStopProvider, SubagentTypesProvider } from './agentChat/subagentStatus'
 import { usePublishChatWorkflows, useOpenWorkflowBoard } from './agentChat/workflowBoard'
 import { PluginOfferChatProvider, type PluginOfferChat } from './agentChat/pluginOffer/PluginOfferCard'
@@ -740,7 +741,7 @@ export function ConversationChatBody({
   ...props
 }: Props & { binding: ChatBinding; chatId: string }): React.JSX.Element {
   const address = useChatAddress(useConversationTransport().environment, chatId)
-  return <ConversationChatBodyAt {...props} address={address} />
+  return <ConversationChatBodyAt {...props} address={address} chatId={chatId} />
 }
 
 function ConversationChatBodyAt({
@@ -748,7 +749,8 @@ function ConversationChatBodyAt({
   agentId,
   binding,
   address,
-}: Props & { binding: ChatBinding; address: string | null }) {
+  chatId,
+}: Props & { binding: ChatBinding; address: string | null; chatId: string }) {
   const liveTransport = useConversationTransport()
   const agent = binding.agent
   const workspace = binding.workspace
@@ -1214,6 +1216,19 @@ function ConversationChatBodyAt({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const shapeEntries = useMemo(() => projection.entries, [structureRevision, lostTurn])
   const shape = useMemo(() => transcriptShape(shapeEntries), [shapeEntries])
+  // What the chat's editor shows (editor.open), drawn in this window's editor and Diff tab.
+  useChatEditorShown(
+    {
+      paneWorkspaceId: workspaceId,
+      chatKey,
+      chatId,
+      agentId,
+      route: environment.route,
+      machineName: serverName,
+      transport: liveTransport,
+    },
+    shapeEntries,
+  )
 
   // A sent picture's bytes stay with the local turn only until the transcript
   // has stored it: once its `user_message` names the stored copies, the bubble

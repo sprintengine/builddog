@@ -70,6 +70,10 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   // device can drive the chat, which could ask its agent to change the file.
   'fileViews.read': CHAT_READ,
   'fileViews.write': CHAT_OPERATE,
+  // What the chat's editor shows, and the diff that it shows, read as the
+  // chat's shown files are.
+  'editorState.read': CHAT_READ,
+  'editorState.diff': CHAT_READ,
   'conversation.planDocument': CHAT_READ,
   'conversation.threads': CHAT_READ,
   'conversation.search': CHAT_READ,
@@ -307,6 +311,12 @@ const REFUSED_TO_DEVICES: Readonly<Record<string, string>> = {
   'agentSync.compare': 'this machine’s own file beside another machine’s, for the person deciding here',
   'agentSync.apply': 'writes an agent’s instructions file on this machine: only this machine applies an update',
   'agentSync.changed': 'the push of the same state, for this machine’s own Settings',
+  'places.list': 'every place that the owner’s machines know, for the owner’s own devices only',
+  'places.changed': 'every place that the owner’s machines know, pushed to the owner’s own devices only',
+  'places.introduce': 'lets one of the owner’s own devices into another machine: the owner’s own device asks',
+  'places.admit': 'mints a device here for one that another machine introduces: that machine’s own device asks',
+  'places.record': 'revokes the owner’s devices or forgets the owner’s places on every machine: the owner’s own only',
+  'places.revokes': 'where the owner’s revokes have reached, for the owner’s own devices only',
 }
 
 /**
@@ -907,7 +917,10 @@ test('a read-only device follows chats and reads workspaces, and drives, starts 
 })
 
 test('a device paired with nothing reaches only the connection and the update status', () => {
-  assert.deepEqual(reachOf(grantOf([])), { methods: ['server.info', 'server.ping', 'update.status'], topics: [] })
+  assert.deepEqual(reachOf(grantOf([])), {
+    methods: ['server.info', 'server.ping', 'update.status'],
+    topics: [],
+  })
 })
 
 test('a revoked device holds no grant at all, and so reaches nothing', () => {

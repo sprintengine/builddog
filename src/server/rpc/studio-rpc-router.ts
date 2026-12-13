@@ -97,10 +97,13 @@ import { createStudioPhoneReadsHandlers } from './studio-phone-reads'
 import type { StudioChatLifecycleDomain } from '../chat-lifecycle/chat-lifecycle-domain'
 import { createStudioChatLifecycleHandlers } from './studio-chat-lifecycle'
 import { createStudioFileViewsHandlers } from './studio-file-views'
+import type { EditorStates } from '../editor-state/editor-state'
 import { createStudioDogHandlers } from './studio-dog'
 import type { StudioDog } from '../core/studio-dog'
 import { createStudioAgentSyncHandlers } from './studio-agent-sync'
 import type { AgentSyncService } from '../agent-sync/agent-sync-service'
+import { createStudioSharedPlacesHandlers } from './studio-shared-places'
+import type { SharedPlacesService } from '../places/shared-places-service'
 import type { FileViews } from '../file-views/file-views'
 import type { AgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import type { StudioCanvasDomain } from '../canvas/canvas-domain'
@@ -320,10 +323,14 @@ export type StudioRpcRouterOptions = {
   agentSurfaces?: Pick<AgentSurfaces, 'act' | 'chatOfViewer'>
   /** The files chats' agents showed; without them, `fileViews.*` is answered `unavailable`. */
   fileViews?: Pick<FileViews, 'read' | 'write'>
+  /** What each chat's editor shows; without it, `editorState.read` is answered `unavailable`. */
+  editorStates?: Pick<EditorStates, 'read'>
   /** Dog's chat; without him, `dog.chat` is answered `unavailable`. */
   dog?: Pick<StudioDog, 'ensure'>
   /** Sync of the agents' instructions with the paired machines; without it, `agentSync.*` is answered `unavailable`. */
   agentSync?: AgentSyncService
+  /** The shared list of places; without it, `places.list` is answered `unavailable`. */
+  sharedPlaces?: Pick<SharedPlacesService, 'list' | 'introductions' | 'record' | 'revokes'>
   /** The machine's boards, for another device; without them, `canvas.*` is answered `unavailable`. */
   canvas?: StudioCanvasDomain
   uploads?: StudioUploads
@@ -777,15 +784,26 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
         copy.server.studioRpcRouter.allowingARequestForThe(CONVERSATION_RULE_FLOOR, ceiling),
       )
     }
-    const outcome = await backend.command(
-      key,
-      grant.clientId,
-      studioRuntimeCommandId(grant, params.commandId),
-      carried,
-      fingerprint,
-      // None to hold it to at the loosest: a call that may drive any chat.
-      isMostPermissiveCliPermissionPreset(ceiling) ? undefined : ceiling,
-    )
+    // Recorded as the send is accepted, not when the command answers: a send
+    // is answered when its whole turn has ended, and the turn's tool calls
+    // go to the client that sent it. A send that is refused puts back the
+    // client before it.
+    const undoSender = carried.kind === 'send' ? noteSender(key, asking) : undefined
+    const outcome = await backend
+      .command(
+        key,
+        grant.clientId,
+        studioRuntimeCommandId(grant, params.commandId),
+        carried,
+        fingerprint,
+        // None to hold it to at the loosest: a call that may drive any chat.
+        isMostPermissiveCliPermissionPreset(ceiling) ? undefined : ceiling,
+      )
+      .catch((error: unknown) => {
+        undoSender?.()
+        throw error
+      })
+    if (!outcome.ok) undoSender?.()
     // The chat runs looser than this call may drive: in the host's words for
     // a call that named its limit, and in the app's own for its ceiling.
     if (!outcome.ok && outcome.code === 'ceiling_exceeded')
@@ -800,6 +818,39 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     return { ok: true, carried, answer: outcome.notice ? { notice: outcome.notice } : {} }
   }
 
+  /**
+   * A client sent a conversation a message, so it is the conversation's
+   * active client now. A desktop's own window, and a desktop that reaches the
+   * server over the shell port, are desktop clients. A browser tab never is.
+   */
+  /** Whether the asking connection is a desktop client's, as the active client record tells them apart. */
+  function askingDesktop({ context }: Asking): boolean {
+    return (
+      context.browser !== true &&
+      (context.ownWindow ||
+        context.shell === true ||
+        options.tools?.instanceOf(context.connectionId)?.kind === 'desktop')
+    )
+  }
+
+  function noteSender(
+    conversation: { workspaceId: string; agentId: string },
+    asking: Asking,
+  ): (() => void) | undefined {
+    const tools = options.tools
+    if (!tools) return undefined
+    return tools.noteSent(
+      { workspaceId: conversation.workspaceId, agentId: conversation.agentId },
+      { clientId: asking.grant.clientId, desktop: askingDesktop(asking) },
+    )
+  }
+
+  /** Whether the asking client sent the conversation's latest message: the active client. */
+  function sentLatest(conversation: { workspaceId: string; agentId: string }, asking: Asking): boolean {
+    const active = options.tools?.activeClientOf(conversation) ?? null
+    return active !== null && active.clientId === asking.grant.clientId && active.desktop === askingDesktop(asking)
+  }
+
   /** A command whose answer is the runtime's notice alone. */
   async function plainCommand(
     asking: Asking,
@@ -812,8 +863,9 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
 
   async function create(
     params: StudioMethodParams<'conversation.create'>,
-    { grant, voice, context }: Asking,
+    asking: Asking,
   ): Promise<StudioRpcAnswer<'conversation.create'>> {
+    const { grant, voice, context } = asking
     const { commandId, limit, ...asked } = params
     const ceiling = clampPresetToCeiling(limit, grant.ceiling) ?? grant.ceiling
     // A folder no workspace names yet, as one path (`a//b/./c/..` is `a/b`),
@@ -857,9 +909,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       })
     }
     const created = await pending
-    if (created.ok && context.connectionId)
-      // The process that started it is where its calls go first (routing, 6.2).
-      options.tools?.noteStarted(context.connectionId, created.conversation)
+    if (created.ok) noteSender(created.conversation, asking)
     return created.ok
       ? { ok: true, result: { conversation: created.conversation } }
       : voice.failedFrom(created.code, created.message, 'conversation.create')
@@ -1906,9 +1956,10 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       const withdrawn = options.tools.withdraw(context.connectionId, toolset)
       return withdrawn.ok ? { ok: true, result: { withdrawn: withdrawn.withdrawn } } : refused(withdrawn)
     },
-    'tools.focus': (focus, { context }) => {
+    // A client's focus hint once ranked where a call went. Nothing reads it
+    // now: it is taken and dropped, so that a client that still sends it is answered.
+    'tools.focus': () => {
       if (!options.tools) return unserved('tools.focus')
-      options.tools.focus(context.connectionId, focus)
       return { ok: true, result: {} }
     },
     'tools.catalog': (_params, { grant }) => {
@@ -2655,6 +2706,8 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
 
     ...createStudioFileViewsHandlers({
       ...(options.fileViews ? { views: options.fileViews } : {}),
+      ...(options.editorStates ? { editorStates: options.editorStates } : {}),
+      sentLatest,
       kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
     }),
 
@@ -2672,6 +2725,19 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     ...createStudioAgentSyncHandlers({
       ...(options.agentSync ? { sync: options.agentSync } : {}),
       kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
+    }),
+
+    // ── The places that the owner's machines share ─────────────────────────
+    // The owner's own connections'. An introduction is the owner's own
+    // devices', once per command id.
+
+    ...createStudioSharedPlacesHandlers({
+      ...(options.sharedPlaces ? { places: options.sharedPlaces } : {}),
+      ...(options.sharedPlaces?.introductions ? { introductions: options.sharedPlaces.introductions } : {}),
+      // An introduction's answer holds a token, so it is kept for the asking device alone: another of the
+      // owner's connections that sends the same command id is checked afresh, never handed the first answer.
+      kept: (method, { grant, voice }, commandId, work) =>
+        once(`${keptId(method, grant, commandId)}:${grant.clientId}`, work, voice, method),
     }),
 
     // ── Canvas boards ──────────────────────────────────────────────────────

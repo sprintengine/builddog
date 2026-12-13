@@ -2,8 +2,10 @@ import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import type { StudioTerminalAgents } from '../../server/terminals/terminal-agents'
 import type { StudioDog } from '../../server/core/studio-dog'
 import type { FileViews } from '../../server/file-views/file-views'
+import type { EditorStates } from '../../server/editor-state/editor-state'
 import type { AgentSurfaces } from '../../server/agent-surfaces/agent-surfaces'
 import type { AgentSyncService } from '../../server/agent-sync/agent-sync-service'
+import type { SharedPlacesService } from '../../server/places/shared-places-service'
 import type { StudioEditorSaveHooks } from '../../server/rpc/studio-file-system'
 import type { Duplex } from 'node:stream'
 import type { DistributionTerminalHost } from '../../server/wsl/distribution-terminal-host'
@@ -280,12 +282,16 @@ export type StudioRpcServiceOptions = {
   chatLifecycle?: StudioChatLifecycleDomain
   /** The files chats' agents showed, read and saved from the chat (`file-views`). */
   fileViews?: Pick<FileViews, 'read' | 'write'>
+  /** What each chat's editor shows (`editor-state`). */
+  editorStates?: Pick<EditorStates, 'read'>
   /** Dog's chat. Advertised as `dog` only when given. */
   dog?: Pick<StudioDog, 'ensure'>
   /** The surfaces that chats' agents drew, for every client. */
   agentSurfaces?: Pick<AgentSurfaces, 'open' | 'act' | 'chatOfViewer'>
   /** Sync of the agents' instructions with the paired machines (`agent-sync`): a desktop's. */
   agentSync?: AgentSyncService
+  /** The shared list of places (`shared-places`): a desktop's. */
+  sharedPlaces?: SharedPlacesService
   /** The machine's boards, for another device (`canvas-boards`): where the canvas service runs in this process. */
   canvas?: StudioCanvasDomain
   /** How this Studio is updated (`update.*`); by hand when not given. */
@@ -599,9 +605,11 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       ...(options.schedules ? { schedules: options.schedules } : {}),
       ...(options.chatLifecycle ? { chatLifecycle: options.chatLifecycle } : {}),
       ...(options.fileViews ? { fileViews: options.fileViews } : {}),
+      ...(options.editorStates ? { editorStates: options.editorStates } : {}),
       ...(options.dog ? { dog: options.dog } : {}),
       ...(options.agentSurfaces ? { agentSurfaces: options.agentSurfaces } : {}),
       ...(options.agentSync ? { agentSync: options.agentSync } : {}),
+      ...(options.sharedPlaces ? { sharedPlaces: options.sharedPlaces } : {}),
       ...(options.canvas ? { canvas: options.canvas } : {}),
       ...(options.updates ? { updates: options.updates } : {}),
       ...(options.modules ? { modules: options.modules } : {}),
@@ -641,6 +649,7 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       await starting
       // Sync of the agents' instructions stops asking the paired machines with the server that answers for it.
       options.agentSync?.stop()
+      options.sharedPlaces?.stop()
       await server?.stop()
       await windows?.stop()
     },

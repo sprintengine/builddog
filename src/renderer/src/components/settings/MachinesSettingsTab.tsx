@@ -35,6 +35,8 @@ import { SettingCard, SettingsPageHeader, SettingsRow, SettingsSectionTitle } fr
 import { AddSshMachine, SshMachineActions, SshMachineDetail, useSshMachines } from './SshMachinesSection'
 import { ContainerMachineDetail, containerHostWords } from './ContainerMachinesSection'
 import { ContainerPlacesSection } from './ContainerPlacesSection'
+import { withAddedBy } from '../../../../shared/place-states'
+import { forgetPlace, LearnedPlaceRows, useOpenLearnedPlace, usePlaceViews } from './LearnedPlaces'
 import { placeKey, samePlace, useFreshPlaces } from '../workspace/agentComposer/ContainerMenu'
 import { copy } from '../../../../shared/copy'
 
@@ -86,7 +88,10 @@ const MUTED = 'text-body leading-5 text-[color:var(--text-muted)]'
  * Settings ▸ Machines: every machine this desktop can run chats on, in one
  * list: this computer, its WSL distributions turned on
  * as machines, the SSH machines a person added, and the desktops paired over
- * the tailnet. Each row says how the machine stands, in the same words every
+ * the tailnet. After them come the places that the owner's other machines
+ * share and that this desktop cannot use yet (LearnedPlaces.tsx), and a
+ * machine that another one added says so after its state. Each row says how
+ * the machine stands, in the same words every
  * other surface uses (`environmentStatus`), and offers the one thing to do
  * about it. Its detail is where that kind of machine is set up: a
  * distribution's shell and environment, an SSH machine's server, a pairing.
@@ -109,6 +114,9 @@ export function MachinesSettingsTab({
   // A container is a machine, listed with the rest (docs/design/container-chats.md).
   const environments = useListedMachines()
   const nameMachine = useMachineNamer()
+  // The places that the owner's other machines share, and the one that is being opened.
+  const { views: places, addedByOf } = usePlaceViews(environments)
+  const opener = useOpenLearnedPlace()
   // Containers are on wherever this computer makes them; SSH machines only with their preview on.
   const sshOn = window.api?.sshMachinesEnabled === true
   const containersOn = window.api?.containersEnabled === true
@@ -218,7 +226,7 @@ export function MachinesSettingsTab({
                 version={
                   host?.isDefaultDistro ? 'default' : (entry.descriptor?.serverVersion ?? ssh?.server?.version ?? null)
                 }
-                stateLine={status.words}
+                stateLine={withAddedBy(status.words, addedByOf(entry.environmentId))}
                 {...(best.kind === 'wsl' && hostId
                   ? {
                       enabled: settingsOf(hostId).enabled,
@@ -251,7 +259,9 @@ export function MachinesSettingsTab({
               </ProviderRow>
             )
           })}
+          <LearnedPlaceRows views={places} opening={opener.opening} onOpen={opener.open} onForget={forgetPlace} />
         </SettingCard>
+        {opener.screen}
       </section>
 
       {offDistros.length > 0 ? (
@@ -469,9 +479,43 @@ function MachineDetail({
             className="font-mono"
           />
         </SettingsRow>
-        {host.server ? <ServerRow host={host} server={host.server} settings={settings} onChange={onChange} /> : null}
       </div>
     </div>
+  )
+}
+
+/**
+ * How each WSL distribution's Studio server is reached, one row for each
+ * distribution that is turned on and runs one. These sat in each machine's
+ * detail until Settings was regrouped (owner, 2026-12-13), and they are on
+ * Advanced now, beside this machine's own server: few people ever change them.
+ * Each still writes its own machine's settings, so what it does is unchanged.
+ * Listed only while Advanced is shown, since on Windows the first listing can
+ * start WSL. Draws nothing on a computer without a distribution.
+ */
+export function WslServerConnectionRows(): React.JSX.Element | null {
+  const { listing } = useExecutionHosts({ all: true })
+  const hostSettings = useWorkspaceStore((s) => s.appSettings.hosts)
+  const setHostSettings = useWorkspaceStore((s) => s.setHostSettings)
+  const hosts = (listing?.hosts ?? []).filter(
+    (host) => host.kind === 'wsl' && host.server && hostSettings?.[host.id]?.enabled,
+  )
+  if (hosts.length === 0) return null
+  return (
+    <SettingCard>
+      {hosts.map((host) => {
+        const settings = hostSettings?.[host.id] ?? emptyExecutionHostSettings()
+        return (
+          <ServerRow
+            key={host.id}
+            host={host}
+            server={host.server!}
+            settings={settings}
+            onChange={(patch) => setHostSettings(host.id, { ...settings, ...patch })}
+          />
+        )
+      })}
+    </SettingCard>
   )
 }
 
@@ -487,7 +531,7 @@ function ServerRow({
   onChange: (patch: Partial<ExecutionHostSettings>) => void
 }): React.JSX.Element {
   return (
-    <SettingsRow label={copy.settings.machinesSettingsTab.studioServer} help={serverWords(server)}>
+    <SettingsRow label={copy.settings.machinesSettingsTab.serverConnection(host.label)} help={serverWords(server)}>
       <Select
         ariaLabel={copy.settings.machinesSettingsTab.serverConnection(host.label)}
         items={SERVER_TRANSPORT_ITEMS}

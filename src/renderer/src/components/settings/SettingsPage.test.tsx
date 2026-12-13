@@ -193,15 +193,17 @@ test('the arrow keys step through the sections that hold something found', async
   await openPage('general')
   await act(async () => typeInSearch('chat'))
   await settle()
-  expect(selectedSection()).toBe('appearance')
-  expect(dimmedSections()).not.toContain('general')
+  // The Chats page is found by its own name, so it is the best match.
+  expect(selectedSection()).toBe('chats')
+  expect(dimmedSections()).not.toContain('sidebar')
+  expect(dimmedSections()).toContain('general')
 
   const field = host.querySelector<HTMLInputElement>('input[type="search"]')
   await act(async () => {
     field?.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }))
   })
   await settle()
-  expect(selectedSection()).toBe('general')
+  expect(selectedSection()).toBe('sidebar')
   expect(host.querySelectorAll('.settings-spotlight-dim')).toHaveLength(1)
 })
 
@@ -211,4 +213,47 @@ test('a search with no match says so', async () => {
   await settle()
   expect(host.querySelector('[role="status"]')?.textContent).toBe('No settings found')
   expect(dimmedSections()).toContain('general')
+})
+
+test('an old section’s id opens the page that it folded into', async () => {
+  const scrolled: string[] = []
+  Element.prototype.scrollIntoView = function scrollIntoView(this: Element) {
+    scrolled.push(this.id)
+  }
+  for (const [old, page] of [
+    ['settled-chats', 'chats'],
+    ['github', 'git'],
+    ['trackers', 'git'],
+    ['log', 'advanced'],
+  ] as const) {
+    await openPage(old)
+    await settle()
+    expect(selectedSection()).toBe(page)
+  }
+  // The Log is the last part of Advanced, so its old link shows it.
+  expect(host.querySelector('#settings-part-log')).not.toBeNull()
+  expect(scrolled).toContain('settings-part-log')
+})
+
+test('the terminal row that the keep-running count folded into reads and writes both stored values', async () => {
+  useWorkspaceStore.getState().setTerminalIdleSuspendMinutes(45)
+  useWorkspaceStore.getState().setTerminalKeepRecentAlive(7)
+  await openPage('advanced')
+  const minutes = host.querySelector<HTMLInputElement>('#terminal-idle-suspend-minutes')!
+  const kept = host.querySelector<HTMLInputElement>(
+    'input[aria-label="Number of recent terminals that are never paused"]',
+  )!
+  expect(minutes.value).toBe('45')
+  expect(kept.value).toBe('7')
+  // Both fields sit in the one row.
+  expect(minutes.parentElement?.contains(kept)).toBe(true)
+
+  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+  await act(async () => {
+    setValue.call(kept, '2')
+    kept.dispatchEvent(new Event('input', { bubbles: true }))
+    kept.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+  })
+  expect(useWorkspaceStore.getState().appSettings.terminalKeepRecentAlive).toBe(2)
+  expect(useWorkspaceStore.getState().appSettings.terminalIdleSuspendMinutes).toBe(45)
 })

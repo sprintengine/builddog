@@ -1,4 +1,5 @@
 import type { ExtensionEvents } from '../extensions/events/extension-events'
+import type { EditorStates } from '../editor-state/editor-state'
 import { mkdtemp, rm } from 'node:fs/promises'
 import type { StudioEditorSaveHooks } from './studio-file-system'
 import type { DistributionTerminalHost } from '../wsl/distribution-terminal-host'
@@ -67,6 +68,7 @@ import type {
   StudioEnvironmentAccess,
 } from './studio-rpc-types'
 import type { AgentSyncService } from '../agent-sync/agent-sync-service'
+import type { SharedPlacesService } from '../places/shared-places-service'
 
 // Test doubles for the Studio RPC: an in-memory conversation backend with the
 // follow semantics of the session API (snapshot or catch-up, fence, live), an
@@ -398,6 +400,7 @@ export async function startTestServer(
     maxConnectionsPerClient?: number
     chat?: StudioChatBackend
     tools?: ClientToolRegistry
+    editorStates?: Pick<EditorStates, 'read'>
     files?: StudioFiles
     fileSystem?: StudioFileSystem
     editorSaveHooks?: StudioEditorSaveHooks
@@ -426,6 +429,7 @@ export async function startTestServer(
     schedules?: StudioSchedulesDomain
     chatLifecycle?: StudioChatLifecycleDomain
     agentSync?: AgentSyncService
+    sharedPlaces?: SharedPlacesService
     canvas?: StudioCanvasDomain
     updates?: StudioUpdates
     protocol?: StudioProtocolWindow
@@ -465,6 +469,7 @@ export async function startTestServer(
     authenticator: auth,
     ...(input.chat ? { chat: () => input.chat! } : {}),
     ...(input.tools ? { tools: input.tools } : {}),
+    ...(input.editorStates ? { editorStates: input.editorStates } : {}),
     ...(input.files ? { files: input.files } : {}),
     ...(input.fileSystem ? { fileSystem: input.fileSystem } : {}),
     ...(input.editorSaveHooks ? { editorSaveHooks: input.editorSaveHooks } : {}),
@@ -493,6 +498,7 @@ export async function startTestServer(
     ...(input.schedules ? { schedules: input.schedules } : {}),
     ...(input.chatLifecycle ? { chatLifecycle: input.chatLifecycle } : {}),
     ...(input.agentSync ? { agentSync: input.agentSync } : {}),
+    ...(input.sharedPlaces ? { sharedPlaces: input.sharedPlaces } : {}),
     ...(input.canvas ? { canvas: input.canvas } : {}),
     ...(input.updates ? { updates: input.updates } : {}),
     ...(input.protocol ? { protocol: input.protocol } : {}),

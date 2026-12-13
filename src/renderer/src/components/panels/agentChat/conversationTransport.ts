@@ -6,6 +6,7 @@ import { followWindowStudioPush } from '../../../studio/windowStudioPush'
 import type {
   EnvironmentId,
   StudioAgentSurfacePush,
+  StudioEditorShown,
   StudioSurfaceUp,
   StudioWelcomeFrame,
 } from '../../../../../../packages/studio-protocol/src/public'
@@ -346,6 +347,12 @@ export type ConversationTransport = {
    */
   readFileView?(input: { key: ConversationKey; path: string }): Promise<ChatFileViewRead>
   /**
+   * What the chat's editor shows (`editorState.read`): the files or the diff
+   * that its agent last opened, read on the Studio the chat lives on. A
+   * Studio that does not serve `editor-state` answers that it cannot.
+   */
+  readEditorState?(input: { key: ConversationKey }): Promise<ChatEditorStateRead>
+  /**
    * Save what the person typed into a file the chat's agent showed, on the
    * machine that holds it (`fileViews.write`), unless the file changed there
    * since it was read (`ifMatch`): then `conflict`, and the file is left alone.
@@ -382,6 +389,9 @@ export type AgentSurfaceFollower = {
 }
 
 /** A shown file as read: its text and the hash a save is conditional on; or why it cannot be. */
+/** What a chat's editor shows, or why it could not be read. */
+export type ChatEditorStateRead = { ok: true; shown: StudioEditorShown | null } | { ok: false; message: string }
+
 export type ChatFileViewRead =
   { ok: true; text: string; hash: string; mtimeMs: number } | { ok: false; message: string; code?: string }
 
@@ -530,6 +540,7 @@ function studioCalls(
     cancelScheduled: (input) => parts().cancelScheduled(input),
     usageLimitResume: (input) => parts().usageLimitResume(input),
     readFileView: (input) => parts().readFileView(input),
+    readEditorState: (input) => parts().readEditorState(input),
     writeFileView: (input) => parts().writeFileView(input),
     followAgentSurface: (input, follower) => parts().followAgentSurface(input, follower),
     actOnAgentSurface: (input) => parts().actOnAgentSurface(input),
@@ -587,6 +598,7 @@ const READ_ONLY_CALLS: ReadonlySet<PropertyKey> = new Set<keyof ConversationTran
   'toolImage',
   'readContextBreakdown',
   'readFileView',
+  'readEditorState',
   'followAgentSurface',
   'searchMentions',
   'listCommands',

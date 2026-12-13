@@ -13,7 +13,10 @@ const sections = [
   { id: 'appearance', label: words.settingsPanel.appearance },
   { id: 'agents', label: words.settingsPanel.agents },
   { id: 'machines', label: words.settingsPanel.machines },
-  { id: 'remote', label: words.settingsPanel.remote },
+  { id: 'chats', label: words.settingsPanel.chats },
+  { id: 'git', label: words.settingsPanel.gitAndIssues },
+  { id: 'remote', label: words.settingsPanel.remoteAccess },
+  { id: 'advanced', label: words.settingsPanel.advanced },
   { id: 'module-section:weather', label: 'Weather', terms: 'Forecasts for your city' },
 ]
 const index = buildSettingsSearchIndex(sections)
@@ -28,7 +31,7 @@ test('an empty query finds nothing', () => {
   expect(searchSettings(index, '   ')).toEqual([])
 })
 
-test('"remote" opens on the Remote section, then lists what is inside it', () => {
+test('"remote" opens on the Remote access section, then lists what is inside it', () => {
   const found = searchSettings(index, 'remote')
   expect(found[0]).toMatchObject({ tab: 'remote', section: true })
   expect(found[1].label).toBe(words.remoteTailnetSettingsTab.remoteControlOverYourTailnet)
@@ -47,9 +50,33 @@ test('a setting is found by other words for it, and by its section with one of i
 
 test('a name that starts with the query comes before one that only holds it', () => {
   const found = labels('chat')
-  expect(found.indexOf(words.settingsPanel.chatList)).toBeLessThan(
+  expect(found.indexOf(words.chatAppearanceRows.chatTextContrast)).toBeLessThan(
     found.indexOf(words.agentNotificationsSetting.notifyWhenAChatFinishes),
   )
+})
+
+test('a setting that moved is found on its new page', () => {
+  const tabOf = (label: string) => searchSettings(index, label).find((entry) => entry.label === label)?.tab
+  // Moved out of General, Appearance and Agents when Settings was regrouped.
+  expect(tabOf(words.agentNotificationsSetting.notifyWhenAChatFinishes)).toBe('chats')
+  expect(tabOf(words.settingsPanel.chatPills)).toBe('chats')
+  expect(tabOf(words.chatAppearanceRows.showReplies)).toBe('advanced')
+  expect(tabOf(words.chatAppearanceRows.chatTextContrast)).toBe('advanced')
+  expect(tabOf(words.runSetupAgainSetting.firstRunSetup)).toBe('advanced')
+  expect(tabOf(words.textGenerationSettingsSection.commitAndPullRequestStyle)).toBe('git')
+  expect(tabOf(words.localAppsSettings.localApps)).toBe('remote')
+  // The pages that folded in are found where they are now.
+  expect(tabOf(words.settledChatsSettingsTab.settleAfterQuietDays)).toBe('chats')
+  expect(tabOf(words.logSettingsTab.log)).toBe('advanced')
+  expect(tabOf(words.ticketTrackersTab.ticketTrackers)).toBe('git')
+})
+
+test('a folded setting is found by the words of the row that it folded into', () => {
+  // "Always keep N terminals running" is part of the pause row now.
+  expect(searchSettings(index, 'keep running recent')[0]).toMatchObject({
+    tab: 'advanced',
+    label: words.settingsRegistry.pauseIdleTerminalsAfter,
+  })
 })
 
 test('an extension section is found by its name and its description', () => {
@@ -77,17 +104,18 @@ test('every setting listed is in a section the page has', () => {
       'general',
       'appearance',
       'sidebar',
+      'chats',
       'shortcuts',
-      'settled-chats',
       'agents',
-      'machines',
+      'dog',
+      'browser',
       'worktrees',
-      'github',
-      'trackers',
+      'git',
       'knowledge',
       'modules',
+      'machines',
       'remote',
-      'log',
+      'advanced',
     ].map((id) => ({ id, label: id })),
   )
   const none = buildSettingsSearchIndex([])

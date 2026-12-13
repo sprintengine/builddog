@@ -18,7 +18,8 @@ import {
 import { createClientToolsetStore, type ClientToolsetStore } from './client-toolset-store'
 
 // The registry against fake connections and a fake clock: every way a call
-// can end (8.1 of the client-tools spec), the names, the reach, and routing.
+// can end (8.1 of the client-tools spec), the names, the reach, and routing
+// by the active client and the home client.
 
 type FakeConnection = ClientToolConnection & { frames: Array<StudioCallFrame | StudioCancelFrame> }
 
@@ -57,6 +58,7 @@ function connect(
   options: {
     instanceId?: string
     owner?: boolean
+    home?: boolean
     shell?: ClientToolConnection['shell']
     kind?: ClientToolConnection['kind']
   } = {},
@@ -69,6 +71,7 @@ function connect(
     kind: options.kind ?? (options.owner || clientId === 'owner' ? 'desktop' : 'app'),
     instanceId: options.instanceId ?? `instance-${clientId}-${sequence}-0123456789`,
     owner: options.owner ?? clientId === 'owner',
+    ...(options.home ? { home: true } : {}),
     shell: options.shell ?? null,
     audited: true,
     frames,
@@ -356,104 +359,6 @@ test('an interrupted turn, an agent’s own cancel and an agent going away each 
   assert.deepEqual(game.frames.at(-1), { t: 'cancel', id: third, reason: 'agent_gone' })
 })
 
-test('a dropped client that comes back within the grace and offers again is sent its calls again', async () => {
-  reach.set('game-app', 'all')
-  const instanceId = 'game-process-0123456789'
-  const first = connect('game-app', { instanceId })
-  registry.offer(first.connectionId, toolset('game'))
-  const mutation = registry.call({ caller: agent(), toolset: 'game', tool: 'spawn_enemy', args: { x: 1 } })
-  const id = lastCall(first).id
-  registry.detach(first.connectionId)
-  // A call made while it is away waits for it rather than going elsewhere.
-  const waiting = registry.call({ caller: agent(), toolset: 'game', tool: 'screenshot', args: {} })
-  await vi.advanceTimersByTimeAsync(15_000)
-  const second = connect('game-app', { instanceId })
-  assert.equal(second.frames.length, 0)
-  registry.offer(second.connectionId, toolset('game'))
-  const resent = second.frames.filter((frame): frame is StudioCallFrame => frame.t === 'call')
-  assert.equal(resent.length, 2)
-  assert.deepEqual([resent[0].id, resent[0].redelivery], [id, true])
-  // The waiting call was never sent before, so it is not a redelivery.
-  assert.equal(resent[1].redelivery, undefined)
-  registry.reply(second.connectionId, { t: 'reply', id, ok: true, result: text('once') })
-  registry.reply(second.connectionId, { t: 'reply', id: resent[1].id, ok: true, result: text('picture') })
-  assert.deepEqual((await mutation).result, text('once'))
-  assert.deepEqual((await waiting).result, text('picture'))
-  // The grace was cancelled by the return: nothing expires later.
-  await vi.advanceTimersByTimeAsync(30_000)
-  assert.equal(registry.visibleTools(agent()).length, 2)
-})
-
-test('a process that comes back without a toolset, or without one of its tools, is not waited on to its deadline', async () => {
-  reach.set('game-app', 'all')
-  const instanceId = 'game-process-0123456789'
-  const first = connect('game-app', { instanceId })
-  registry.offer(first.connectionId, toolset('game'))
-  const sent = registry.call({ caller: agent(), toolset: 'game', tool: 'spawn_enemy', args: {} })
-  registry.detach(first.connectionId)
-  const waiting = registry.call({ caller: agent(), toolset: 'game', tool: 'spawn_enemy', args: {} })
-  // It comes back, and nothing is sent under what it offered before until it offers again.
-  const second = connect('game-app', { instanceId })
-  const meanwhile = registry.call({ caller: agent(), toolset: 'game', tool: 'spawn_enemy', args: {} })
-  assert.equal(second.frames.length, 0)
-  // It never offers the toolset again: after a grace, what it may have run is
-  // answered so, and what it was never sent finds nobody else.
-  await vi.advanceTimersByTimeAsync(20_000)
-  assert.equal(code((await sent).result), 'client_disconnected')
-  assert.equal(code((await waiting).result), 'client_unavailable')
-  assert.equal(code((await meanwhile).result), 'client_unavailable')
-  assert.equal(registry.pendingCalls(), 0)
-
-  // Offered again without a tool: a call waiting for that tool is answered at once.
-  const third = connect('game-app', { instanceId: 'game-process-abcdefghij' })
-  registry.offer(third.connectionId, toolset('game'))
-  const read = registry.call({ caller: agent('reader'), toolset: 'game', tool: 'screenshot', args: {} })
-  registry.detach(third.connectionId)
-  const fourth = connect('game-app', { instanceId: 'game-process-abcdefghij' })
-  registry.offer(fourth.connectionId, toolset('game', [tool('spawn_enemy')]))
-  assert.equal(code((await settled(read)).result), 'tool_withdrawn')
-})
-
-test('a call cancelled while its client is away is cancelled there when it comes back', async () => {
-  reach.set('game-app', 'all')
-  const instanceId = 'game-process-0123456789'
-  const first = connect('game-app', { instanceId })
-  registry.offer(first.connectionId, toolset('game'))
-  const running = registry.call({ caller: agent('chat'), toolset: 'game', tool: 'spawn_enemy', args: {} })
-  const id = lastCall(first).id
-  registry.detach(first.connectionId)
-  assert.equal(registry.cancelCallsFor({ workspaceId: 'ws-1', agentId: 'chat' }), 1)
-  assert.equal(code((await running).result), 'cancelled')
-  const second = connect('game-app', { instanceId })
-  assert.deepEqual(second.frames, [{ t: 'cancel', id, reason: 'interrupted' }])
-})
-
-test('a process back after its grace ran out is told to stop what it was running, and may still answer it', async () => {
-  reach.set('game-app', 'all')
-  const instanceId = 'game-process-0123456789'
-  const first = connect('game-app', { instanceId })
-  registry.offer(first.connectionId, toolset('game'))
-  const mutation = registry.call({ caller: agent(), toolset: 'game', tool: 'spawn_enemy', args: {} })
-  const id = lastCall(first).id
-  registry.detach(first.connectionId)
-  await vi.advanceTimersByTimeAsync(20_000)
-  assert.equal(code((await mutation).result), 'client_disconnected')
-  // The same process, only slow to come back: it hears its call was settled,
-  // and its late reply is one it may send, dropped rather than out of place.
-  const second = connect('game-app', { instanceId })
-  assert.deepEqual(second.frames, [{ t: 'cancel', id, reason: 'client_replaced' }])
-  assert.equal(registry.mayAnswer(second.connectionId), true)
-  registry.reply(second.connectionId, { t: 'reply', id, ok: true, result: text('late') })
-  assert.equal(registry.pendingCalls(), 0)
-  // A process that was never sent a call is still not one that may answer.
-  const idle = connect('idle-app', { instanceId: 'idle-process-0123456789' })
-  registry.offer(idle.connectionId, toolset('idle'))
-  registry.detach(idle.connectionId)
-  await vi.advanceTimersByTimeAsync(20_000)
-  const idleAgain = connect('idle-app', { instanceId: 'idle-process-0123456789' })
-  assert.deepEqual([idleAgain.frames, registry.mayAnswer(idleAgain.connectionId)], [[], false])
-})
-
 test('the offer rate limit is a connection’s: a process that reconnects may offer again', () => {
   const instanceId = 'game-process-0123456789'
   let connection = connect('game-app', { instanceId })
@@ -466,81 +371,42 @@ test('the offer rate limit is a connection’s: a process that reconnects may of
   assert.equal(registry.offer(connection.connectionId, toolset('game')).ok, true)
 })
 
-test('when the grace runs out, a read is routed once more and a mutation is answered client_disconnected', async () => {
-  reach.set('game-app', 'all')
-  const gone = connect('game-app', { instanceId: 'old-process-0123456789' })
-  registry.offer(gone.connectionId, toolset('game'))
-  const mutation = registry.call({ caller: agent('a'), toolset: 'game', tool: 'spawn_enemy', args: {} })
-  const read = registry.call({ caller: agent('a'), toolset: 'game', tool: 'screenshot', args: {} })
-  registry.detach(gone.connectionId)
-  // The process restarted: a new instance, which never saw those calls.
-  const restarted = connect('game-app', { instanceId: 'new-process-0123456789' })
-  registry.offer(restarted.connectionId, toolset('game'))
-  assert.equal(restarted.frames.length, 0)
-  await vi.advanceTimersByTimeAsync(20_000)
-  const failed = await mutation
-  assert.equal(code(failed.result), 'client_disconnected')
-  assert.match(
-    failed.result.content[0].type === 'text' ? failed.result.content[0].text : '',
-    /may or may not have finished/,
-  )
-  const rerouted = lastCall(restarted)
-  assert.equal(rerouted.tool, 'screenshot')
-  assert.equal(rerouted.redelivery, undefined)
-  registry.reply(restarted.connectionId, { t: 'reply', id: rerouted.id, ok: true, result: text('shot') })
-  // The conversation's affinity moved with it, and the agent is told.
-  const answered = await read
-  assert.match(
-    answered.result.content[0].type === 'text' ? answered.result.content[0].text : '',
-    /is now in App game-app/,
-  )
-})
-
-test('a toolset withdrawn to another client says it moved, on the first call that is not answered busy', async () => {
-  const first = connect('owner', { shell: 'all', instanceId: 'desktop-one-0123456789' })
-  registry.offer(first.connectionId, toolset('browser', [tool('status')]))
-  const mover = agent('mover')
-  void registry.call({ caller: mover, toolset: 'browser', tool: 'status', args: {} })
-  registry.reply(first.connectionId, { t: 'reply', id: lastCall(first).id, ok: true, result: text('one') })
-  const second = connect('owner', { shell: 'all', instanceId: 'desktop-two-0123456789' })
-  registry.offer(second.connectionId, toolset('browser', [tool('status')]))
-  registry.withdraw(first.connectionId, 'browser')
-  // The client it moved to is at its bound of calls in flight.
-  const running = Array.from({ length: 16 }, (_, index) =>
-    registry.call({ caller: agent(`busy-${index}`), toolset: 'browser', tool: 'status', args: {} }),
-  )
-  const refused = await settled(registry.call({ caller: mover, toolset: 'browser', tool: 'status', args: {} }))
-  assert.equal(code(refused.result), 'busy')
-  const calls = second.frames.filter((frame): frame is StudioCallFrame => frame.t === 'call')
-  registry.reply(second.connectionId, { t: 'reply', id: calls[0].id, ok: true, result: text('done') })
-  await running[0]
-  const moved = registry.call({ caller: mover, toolset: 'browser', tool: 'status', args: {} })
-  registry.reply(second.connectionId, { t: 'reply', id: lastCall(second).id, ok: true, result: text('two') })
-  assert.deepEqual(
-    (await moved).result,
-    text('The browser is now in Studio desktop. Tab ids from before no longer apply.\n\ntwo'),
-  )
-})
-
-test('a read whose client is gone with nobody else to take it answers client_unavailable', async () => {
+test('a client that drops mid-call is answered at once, and nothing is tried again elsewhere', async () => {
   reach.set('game-app', 'all')
   const gone = connect('game-app')
   registry.offer(gone.connectionId, toolset('game'))
   const read = registry.call({ caller: agent(), toolset: 'game', tool: 'screenshot', args: {} })
+  // Another process of the same app offers the toolset too, and is newer.
+  const other = connect('game-app')
+  registry.offer(other.connectionId, toolset('game'))
   registry.detach(gone.connectionId)
-  await vi.advanceTimersByTimeAsync(20_000)
-  const answered = await read
+  const answered = await settled(read)
+  assert.equal(code(answered.result), 'client_disconnected')
+  assert.match(
+    answered.result.content[0].type === 'text' ? answered.result.content[0].text : '',
+    /disconnected while running game\.screenshot\. It may or may not have finished/,
+  )
+  assert.equal(other.frames.length, 0)
+  assert.equal(registry.pendingCalls(), 0)
+})
+
+test('a tool whose client is gone with nobody else to take it answers client_unavailable', async () => {
+  reach.set('game-app', 'all')
+  const gone = connect('game-app')
+  registry.offer(gone.connectionId, toolset('game'))
+  registry.detach(gone.connectionId)
+  const answered = await settled(registry.call({ caller: agent(), toolset: 'game', tool: 'screenshot', args: {} }))
   assert.equal(code(answered.result), 'client_unavailable')
   assert.match(answered.result.content[0].type === 'text' ? answered.result.content[0].text : '', /is not running/)
   // The tool stays describable for a catalog that listed it.
   assert.equal(registry.definitionOf('game', 'screenshot')?.wireName, 'game.screenshot')
   assert.equal(registry.isKnownToolset('game'), true)
   assert.equal(registry.visibleTools(agent()).length, 0)
-  // A built-in names the fix.
+  // A built-in says that no desktop is connected.
   const builtIn = await settled(registry.call({ caller: agent(), toolset: 'browser', tool: 'open', args: {} }))
-  assert.match(
+  assert.equal(
     builtIn.result.content[0].type === 'text' ? builtIn.result.content[0].text : '',
-    /Open BuildDog on a desktop/,
+    'client_unavailable: No BuildDog desktop is connected to this machine, and the browser needs one.',
   )
 })
 
@@ -563,51 +429,96 @@ test('a withdrawal lets a running call finish and answers later ones tool_withdr
   assert.equal(code(dropped.result), 'tool_withdrawn')
 })
 
-test('a reconnect on a new connection while the old one is open moves the calls over', async () => {
-  reach.set('game-app', 'all')
-  const instanceId = 'same-process-0123456789'
-  const old = connect('game-app', { instanceId })
-  registry.offer(old.connectionId, toolset('game'))
-  const pending = registry.call({ caller: agent(), toolset: 'game', tool: 'spawn_enemy', args: {} })
-  const id = lastCall(old).id
-  const fresh = connect('game-app', { instanceId })
-  assert.deepEqual(old.frames.at(-1), { t: 'cancel', id, reason: 'client_replaced' })
-  registry.offer(fresh.connectionId, toolset('game'))
-  assert.equal(lastCall(fresh).redelivery, true)
-  // The replaced connection's answer is not the instance's any more.
-  registry.reply(old.connectionId, { t: 'reply', id, ok: true, result: text('stale') })
-  registry.reply(fresh.connectionId, { t: 'reply', id, ok: true, result: text('fresh') })
-  assert.deepEqual((await pending).result, text('fresh'))
+test('a real-machine tool goes to the active client when it is a desktop client, then to the home client', async () => {
+  const home = connect('owner', { shell: 'all', home: true })
+  const laptop = connect('laptop', { owner: true, shell: 'all', kind: 'desktop' })
+  for (const connection of [home, laptop]) registry.offer(connection.connectionId, toolset('browser', [tool('status')]))
+  const calls = (connection: FakeConnection) => connection.frames.filter((frame) => frame.t === 'call').length
+  const counts = () => [calls(home), calls(laptop)]
+  const chat = { workspaceId: 'ws-1', agentId: 'chat' }
+  const browse = () => registry.call({ caller: agent('chat'), toolset: 'browser', tool: 'status', args: {} })
+  // A chat that no client sent a message to, as a schedule's: the home client.
+  void browse()
+  assert.deepEqual(counts(), [1, 0])
+  // The person sends from the laptop, a desktop client: the laptop.
+  registry.noteSent(chat, { clientId: 'laptop', desktop: true })
+  void browse()
+  assert.deepEqual(counts(), [1, 1])
+  // Then from the phone, which is no desktop client: the home client.
+  registry.noteSent(chat, { clientId: 'phone', desktop: false })
+  void browse()
+  assert.deepEqual(counts(), [2, 1])
+  // A client that is not a desktop client is never chosen as the active client.
+  registry.noteSent(chat, { clientId: 'laptop', desktop: false })
+  void browse()
+  assert.deepEqual(counts(), [3, 1])
+  // The laptop again, and then it goes offline: the home client.
+  registry.noteSent(chat, { clientId: 'laptop', desktop: true })
+  registry.detach(laptop.connectionId)
+  void browse()
+  assert.deepEqual(counts(), [4, 1])
+  // Another chat has its own active client.
+  void registry.call({ caller: agent('other'), toolset: 'browser', tool: 'status', args: {} })
+  assert.deepEqual(counts(), [5, 1])
 })
 
-test('routing: affinity, then the client in focus, then the one showing the workspace, then the starter, then kind', async () => {
-  const desktop = connect('owner', { shell: 'all', kind: 'desktop', instanceId: 'desktop-a-0123456789' })
-  const other = connect('owner', { shell: 'all', kind: 'desktop', instanceId: 'desktop-b-0123456789' })
-  const headless = connect('owner', { shell: 'all', kind: 'headless', instanceId: 'headless-0123456789' })
-  for (const connection of [headless, other, desktop])
-    registry.offer(connection.connectionId, toolset('browser', [tool('status')]))
-  const target = (connection: FakeConnection) => connection.frames.filter((frame) => frame.t === 'call').length
-  const counts = () => [target(desktop), target(other), target(headless)]
-  // By kind, then newest offer: a desktop before the headless client.
-  void registry.call({ caller: agent('k1'), toolset: 'browser', tool: 'status', args: {} })
-  assert.deepEqual(counts(), [1, 0, 0])
-  // Showing the workspace beats kind; in focus beats showing.
-  registry.focus(headless.connectionId, { focused: false, workspaceIds: ['ws-1'] })
-  void registry.call({ caller: agent('k2'), toolset: 'browser', tool: 'status', args: {} })
-  assert.deepEqual(counts(), [1, 0, 1])
-  registry.focus(other.connectionId, { focused: true, workspaceIds: ['ws-1'] })
-  void registry.call({ caller: agent('k3'), toolset: 'browser', tool: 'status', args: {} })
-  assert.deepEqual(counts(), [1, 1, 1])
-  // Affinity: a conversation's calls do not hop once it has started.
-  void registry.call({ caller: agent('k1'), toolset: 'browser', tool: 'status', args: {} })
-  void registry.call({ caller: agent('k2'), toolset: 'browser', tool: 'status', args: {} })
-  assert.deepEqual(counts(), [2, 1, 2])
-  // The instance that started a conversation, once focus says nothing.
-  registry.focus(other.connectionId, { focused: false, workspaceIds: [] })
-  registry.focus(headless.connectionId, { focused: false, workspaceIds: [] })
-  registry.noteStarted(headless.connectionId, { workspaceId: 'ws-1', agentId: 'k4' })
-  void registry.call({ caller: agent('k4'), toolset: 'browser', tool: 'status', args: {} })
-  assert.deepEqual(counts(), [2, 1, 3])
+test('with no home client and a phone as the active client, the agent is told no desktop is connected', async () => {
+  const laptop = connect('laptop', { owner: true, shell: 'all', kind: 'desktop' })
+  registry.offer(laptop.connectionId, toolset('browser', [tool('status')]))
+  registry.noteSent({ workspaceId: 'ws-1', agentId: 'chat' }, { clientId: 'laptop', desktop: true })
+  registry.detach(laptop.connectionId)
+  registry.noteSent({ workspaceId: 'ws-1', agentId: 'chat' }, { clientId: 'phone', desktop: false })
+  const answered = await settled(registry.call({ caller: agent('chat'), toolset: 'browser', tool: 'status', args: {} }))
+  assert.equal(code(answered.result), 'client_unavailable')
+  assert.match(answered.result.content[0].type === 'text' ? answered.result.content[0].text : '', /No BuildDog desktop/)
+})
+
+test('a browser tab that the person sent from takes the canvas that it offers, and the browser stays with the desktop', async () => {
+  const home = connect('owner', { shell: 'all', home: true })
+  const tab = connect('owner', { shell: ['canvas'], kind: 'web' })
+  registry.offer(home.connectionId, toolset('canvas', [tool('list')]))
+  registry.offer(home.connectionId, toolset('browser', [tool('status')]))
+  registry.offer(tab.connectionId, toolset('canvas', [tool('list')]))
+  const chat = { workspaceId: 'ws-1', agentId: 'chat' }
+  const calls = (connection: FakeConnection) => connection.frames.filter((frame) => frame.t === 'call').length
+  const use = (name: string, toolName: string) =>
+    void registry.call({ caller: agent('chat'), toolset: name, tool: toolName, args: {} })
+  // Sent from the tab: the canvas goes to the tab, and the browser, which only the desktop offers, to the desktop.
+  registry.noteSent(chat, { clientId: 'owner', desktop: false })
+  use('canvas', 'list')
+  use('browser', 'status')
+  assert.deepEqual([calls(home), calls(tab)], [1, 1])
+  // Sent from a desktop window: the canvas goes to the desktop.
+  registry.noteSent(chat, { clientId: 'owner', desktop: true })
+  use('canvas', 'list')
+  assert.deepEqual([calls(home), calls(tab)], [2, 1])
+})
+
+test('any other offer goes to the client that offered it most recently', async () => {
+  // A browser tab's canvas, with no desktop client to take it.
+  const olderTab = connect('owner', { shell: ['canvas'], kind: 'web' })
+  const newerTab = connect('owner', { shell: ['canvas'], kind: 'web' })
+  registry.offer(olderTab.connectionId, toolset('canvas', [tool('list')]))
+  vi.advanceTimersByTime(1)
+  registry.offer(newerTab.connectionId, toolset('canvas', [tool('list')]))
+  void registry.call({ caller: agent(), toolset: 'canvas', tool: 'list', args: {} })
+  assert.deepEqual([olderTab.frames.length, newerTab.frames.length], [0, 1])
+  // The home client takes a real-machine tool before any tab does.
+  const home = connect('owner', { shell: 'all', home: true })
+  registry.offer(home.connectionId, toolset('canvas', [tool('list')]))
+  vi.advanceTimersByTime(1)
+  registry.offer(olderTab.connectionId, toolset('canvas', [tool('list')]))
+  void registry.call({ caller: agent(), toolset: 'canvas', tool: 'list', args: {} })
+  assert.deepEqual([home.frames.length, olderTab.frames.length], [1, 0])
+  // An app's two processes: the newer offer.
+  reach.set('game-app', 'all')
+  const first = connect('game-app')
+  const second = connect('game-app')
+  registry.offer(second.connectionId, toolset('game'))
+  vi.advanceTimersByTime(1)
+  registry.offer(first.connectionId, toolset('game'))
+  void registry.call({ caller: agent(), toolset: 'game', tool: 'screenshot', args: {} })
+  assert.deepEqual([first.frames.length, second.frames.length], [1, 0])
 })
 
 test('limits: calls in flight per agent are bounded, and so are an app’s calls per second', async () => {
@@ -690,10 +601,7 @@ test('the catalog shows an app its own toolsets and the built-ins, and an owner 
     { clientName: 'App game-app', kind: 'app', instanceId: game.instanceId, connected: true },
   ])
   registry.detach(game.connectionId)
-  assert.equal(
-    registry.catalog({ clientId: 'owner', owner: true }).find((l) => l.name === 'game')!.offeredBy[0].connected,
-    false,
-  )
+  assert.deepEqual(registry.catalog({ clientId: 'owner', owner: true }).find((l) => l.name === 'game')!.offeredBy, [])
   assert.ok(changes > 0)
 })
 
@@ -733,6 +641,6 @@ test('an app’s first offer of a name is told once, and its toolsets read back 
   assert.deepEqual(told, ['Acme Game:game:2'])
   assert.deepEqual(local.toolsetsOf('game-app'), [{ name: 'game', title: 'Acme Game', tools: 2, state: 'offered' }])
   local.detach('c-1')
-  assert.equal(local.toolsetsOf('game-app')[0].state, 'reconnecting')
+  assert.equal(local.toolsetsOf('game-app')[0].state, 'not_offered')
   local.close()
 })

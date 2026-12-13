@@ -21,7 +21,8 @@ import { socketTransport } from '../src/node'
 
 // `client.tools` against the in-process router: an offer, a call there and
 // back, a dropped connection in the middle of a call, a process that
-// restarted, and a cancel.
+// restarted, and a cancel. The SDK's own answers to a redelivery, which an
+// older Studio sends, are tested on frames further down.
 
 const cleanups: Array<() => Promise<void> | void> = []
 afterEach(async () => {
@@ -30,14 +31,13 @@ afterEach(async () => {
 
 type Studio = { dataDir: string; server: StudioRpcServer; registry: ClientToolRegistry; auth: FakeAuthenticator }
 
-async function studio(graceMs = 20_000): Promise<Studio> {
+async function studio(): Promise<Studio> {
   const dataDir = await mkdtemp(join(tmpdir(), 'agent-sdk-tools-'))
   const auth = createFakeAuthenticator()
   const registry = createClientToolRegistry({
     store: createClientToolsetStore({}),
     servedFamilies: () => ['workspace'],
     reachOf: () => 'all',
-    graceMs,
   })
   const server = createStudioRpcServer({
     dataDir,
@@ -209,15 +209,10 @@ test('an answer that is not a tool result fails in the app, not at the call’s 
   }
 })
 
-test('a call cut off by a dropped connection is sent again, and its handler runs once', async () => {
+test('a call cut off by a dropped connection is answered at once, and is not sent again', async () => {
   const target = await studio()
   const app = await client(target)
   let runs = 0
-  let release!: () => void
-  const gate = new Promise<void>((resolve) => {
-    release = resolve
-  })
-  let redelivered = false
   await app.tools.offer({
     name: 'game',
     // An owner's tools reach what its offer says; these tests' agents started nowhere.
@@ -227,67 +222,28 @@ test('a call cut off by a dropped connection is sent again, and its handler runs
         name: 'spawn_enemy',
         description: 'Spawn one.',
         inputSchema: { type: 'object' },
-        handler: async (_input, call) => {
+        handler: () => {
           runs++
-          redelivered ||= call.redelivered
-          await gate
-          return 'Spawned once.'
+          return new Promise<string>(() => undefined)
         },
       },
     ],
   })
   const pending = target.registry.call({ caller: caller(), toolset: 'game', tool: 'spawn_enemy', args: {} })
   await until(() => runs === 1, 'the handler to start')
-  // The connection drops mid-call; the client comes back and offers again.
+  // The connection drops mid-call: the agent is told so, and the client that comes back is not sent it.
   for (const connection of target.server.connections()) connection.bye('internal_error', 'Dropped for the test.', 5)
-  await until(() => app.state === 'reconnecting' || app.state === 'open', 'the drop')
+  const answer = await pending
+  const first = answer.result.content[0]
+  assert.equal(first.type === 'text' && first.text.startsWith('client_disconnected'), true)
+  assert.match(first.type === 'text' ? first.text : '', /may or may not have finished/)
   await until(() => app.state === 'open' && target.server.connections().length === 1, 'the reconnect')
-  release()
-  const answer = await pending
-  assert.deepEqual(answer.result, { content: [{ type: 'text', text: 'Spawned once.' }] })
-  assert.equal(runs, 1)
-  assert.equal(redelivered, false, 'the handler that ran was the first delivery; the redelivery joined it')
-})
-
-test('a call answered while the connection was down is answered again from memory', async () => {
-  const target = await studio()
-  const app = await client(target)
-  let runs = 0
-  let release!: () => void
-  const gate = new Promise<void>((resolve) => {
-    release = resolve
-  })
-  await app.tools.offer({
-    name: 'game',
-    // An owner's tools reach what its offer says; these tests' agents started nowhere.
-    reach: 'all',
-    tools: [
-      {
-        name: 'spawn_enemy',
-        description: 'Spawn one.',
-        inputSchema: { type: 'object' },
-        handler: async () => {
-          runs++
-          await gate
-          return 'From memory.'
-        },
-      },
-    ],
-  })
-  const pending = target.registry.call({ caller: caller(), toolset: 'game', tool: 'spawn_enemy', args: {} })
-  await until(() => runs === 1, 'the handler to start')
-  // Down long enough for the handler to finish while nobody can hear it.
-  for (const connection of target.server.connections()) connection.bye('internal_error', 'Dropped for the test.', 150)
-  await until(() => app.state === 'reconnecting', 'the drop')
-  release()
   await new Promise((resolve) => setTimeout(resolve, 20))
-  const answer = await pending
-  assert.deepEqual(answer.result, { content: [{ type: 'text', text: 'From memory.' }] })
   assert.equal(runs, 1)
 })
 
 test('a process that restarted is never handed the mutation its predecessor was running', async () => {
-  const target = await studio(150)
+  const target = await studio()
   const first = await client(target)
   const offer = (connected: StudioClient, onRun: () => void) =>
     connected.tools.offer({

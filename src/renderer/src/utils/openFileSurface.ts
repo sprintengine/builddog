@@ -32,6 +32,9 @@ export type OpenFileSurfaceInput = {
   // window opener resolves the workspace's working root (its worktree when it
   // has one), which is what every caller wants unless it knows better.
   rootPath?: string
+  // Open in the pane even where files open in the editor window: a file read
+  // from a chat's server, which that window does not read.
+  inPane?: boolean
 }
 
 // A window with no editor of its own can take file opens elsewhere: a pane
@@ -59,7 +62,7 @@ export function openFileSurface(input: OpenFileSurfaceInput): void {
   // The pop-out window is Studio's text editor alone: a file an extension's
   // editor opens by default opens in the workspace's editor pane, where that
   // editor is drawn, whichever window text files go to.
-  if (store.openFilesInExternalWindow && !opensInExtensionEditor(input.workspaceId, input.path)) {
+  if (!input.inPane && store.openFilesInExternalWindow && !opensInExtensionEditor(input.workspaceId, input.path)) {
     // A file link's line hint must survive the user's separate-window
     // preference, just like an explicit range from an editor reveal.
     const range =

@@ -10,6 +10,7 @@ import { CONVERSATION_FORK_CAPABILITY } from '../../../../../../packages/convers
 import {
   isChatAddress,
   STUDIO_FILE_VIEWS_CAPABILITY,
+  STUDIO_EDITOR_STATE_CAPABILITY,
   STUDIO_AGENT_SURFACES_CAPABILITY,
   studioGrantAllows,
   STUDIO_SESSION_FILES_CAPABILITY,
@@ -479,6 +480,7 @@ export type StudioTransportParts = Omit<ConversationTransport, 'capabilities' | 
       | 'usageLimitResume'
       | 'restartSession'
       | 'readFileView'
+      | 'readEditorState'
       | 'writeFileView'
       | 'followAgentSurface'
       | 'actOnAgentSurface'
@@ -885,6 +887,15 @@ export function createStudioConversationParts(
           return { ok: false as const, message: FILE_VIEWS_NEED_NEWER_STUDIO }
         const read = await ask(client, 'fileViews.read', { key: refOf(input.key), path: input.path })
         return { ok: true as const, text: read.text, hash: read.hash, mtimeMs: read.mtimeMs }
+      }),
+    // What the chat's editor shows. A Studio from before it opened the files
+    // on its own desktop's windows, and says here that it cannot.
+    readEditorState: (input) =>
+      outcome(async () => {
+        if (!(await client()).supports(STUDIO_EDITOR_STATE_CAPABILITY))
+          return { ok: false as const, message: FILE_VIEWS_NEED_NEWER_STUDIO }
+        const read = await ask(client, 'editorState.read', { key: refOf(input.key) })
+        return { ok: true as const, shown: read.shown }
       }),
     writeFileView: (input) =>
       outcome(async () => {

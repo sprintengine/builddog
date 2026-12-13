@@ -120,10 +120,12 @@ const SCOPES = [
 ]
 
 // Settings ▸ Machines lists machines, not chats, by the route that reaches
-// each; a machine's mark is drawn from its route. Neither asks where a chat
-// is, so neither is held to the route-kind rule (a test of either with it).
+// each, and the shared places by their kind; a machine's mark is drawn from
+// its route. None of them asks where a chat is, so none is held to the
+// route-kind rule (a test of any of them with it).
 const ROUTE_KIND_FILES = new Set([
   `${R}/components/settings/MachinesSettingsTab.tsx`,
+  `${R}/components/settings/LearnedPlaces.tsx`,
   `${R}/hooks/useMachineIdentity.ts`,
 ])
 

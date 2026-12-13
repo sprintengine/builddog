@@ -61,10 +61,27 @@ export type HomeStackParamList = {
   ConversationWorkflow: { deviceId: string; workspaceId: string; agentId: string; taskId: string };
   /** A plan the chat's agent proposed, as a page, by its request id. */
   ConversationPlan: { deviceId: string; workspaceId: string; agentId: string; requestId: string };
-  /** The files one checkpointed turn changed, by the turn's sequence number. */
-  ConversationChanges: { deviceId: string; workspaceId: string; agentId: string; turnSeq: number };
+  /**
+   * The files one checkpointed turn changed, by the turn's sequence number; or,
+   * with `editorShown`, the files of the diff that the chat's editor shows.
+   */
+  ConversationChanges: { deviceId: string; workspaceId: string; agentId: string; turnSeq: number; editorShown?: string };
   /** One of those files as a diff; Previous and Next swap `path` in place. */
-  ConversationFileDiff: { deviceId: string; workspaceId: string; agentId: string; turnSeq: number; path: string };
+  ConversationFileDiff: {
+    deviceId: string;
+    workspaceId: string;
+    agentId: string;
+    turnSeq: number;
+    editorShown?: string;
+    path: string;
+  };
+  /** The files that the chat's editor shows, read from the desktop, as the file view in a chat draws them. */
+  ConversationEditorFiles: {
+    deviceId: string;
+    workspaceId: string;
+    agentId: string;
+    files: import("../features/conversations/shownSteps").FileViewFile[];
+  };
   /** A chat's pull request, read through the desktop that lists it. */
   PullRequest: { deviceId: string; url: string };
   /** One of its changed files as a diff, read a page at a time. */

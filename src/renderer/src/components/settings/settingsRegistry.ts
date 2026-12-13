@@ -52,8 +52,6 @@ type SettingFieldNumber = {
   min?: number
   max?: number
   step?: number
-  // The unit, said after the field ("minutes"), when the label does not.
-  unit?: string
 }
 
 type SettingFieldSwitch = {
@@ -106,7 +104,7 @@ const settingsRegistry: ReadonlyArray<SettingDescriptor> = [
     label: copy.settings.settingsRegistry.pauseIdleTerminalsAfter,
     scope: 'app',
     group: 'agents',
-    field: { type: 'number', min: 1, max: 1440, step: 1, unit: copy.settings.settingsRegistry.minutes },
+    field: { type: 'number', min: 1, max: 1440, step: 1 },
     storePath: 'appSettings.terminalIdleSuspendMinutes',
     storeSetter: 'setTerminalIdleSuspendMinutes',
   },
