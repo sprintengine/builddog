@@ -34,6 +34,18 @@ export function isServerDocument(workspaceId: string, path: string | null | unde
   return Boolean(path) && documents.has(keyOf(workspaceId, path!))
 }
 
+/**
+ * A file tab that moves to another pane takes its source with it, as its
+ * buffer does (`moveEditorBuffer`): a file from a chat's server is still saved
+ * there, and never to a file of the same path on this computer.
+ */
+export function moveServerDocument(sourceWorkspaceId: string, destWorkspaceId: string, path: string): void {
+  const entry = documents.get(keyOf(sourceWorkspaceId, path))
+  documents.delete(keyOf(sourceWorkspaceId, path))
+  if (entry) documents.set(keyOf(destWorkspaceId, path), entry)
+  else documents.delete(keyOf(destWorkspaceId, path))
+}
+
 function failed(message: string, code?: string): Error {
   return Object.assign(new Error(message), code ? { code } : {})
 }
