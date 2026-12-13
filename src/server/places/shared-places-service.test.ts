@@ -279,3 +279,35 @@ test('a record first heard from another machine is acted on once', async () => {
   assert.deepEqual(acted, [`forget:${BUILD_BOX}`])
   assert.deepEqual(mesh.holds.get('desk')?.length, 1, 'a record heard from elsewhere is not told back')
 })
+
+test('a machine that answers without keeping the record is still waiting, and is told again when it is next reached', async () => {
+  const mesh = machines(['linux-server'], new Set())
+  // Its clock is far behind, so it drops the record as dated ahead, and answers its list without it.
+  let keeps = false
+  const peers: SharedPlacesPeers = {
+    ...mesh.peers,
+    ask: (id, work) =>
+      mesh.peers.ask(id, async (client) =>
+        work({
+          ...client,
+          request: (async (method: string, params: never) => {
+            const answer = await client.request(method as never, params)
+            if (!keeps) mesh.holds.get(id)!.length = 0
+            return keeps ? answer : { lists: [], records: [] }
+          }) as never,
+        }),
+      ),
+  }
+  const places = createSharedPlacesService({
+    dataDir: () => temporary(),
+    environmentId: () => LAPTOP,
+    peers: () => peers,
+    now: () => 5000,
+  })
+  await places.record('revoke', 'nPhone1', { spread: true, name: 'android-phone' })
+  assert.deepEqual(places.revokes()[0]?.machines, [{ name: 'linux-server', held: false }])
+
+  keeps = true
+  await places.askPeers('linux-server')
+  assert.deepEqual(places.revokes()[0]?.machines, [{ name: 'linux-server', held: true }])
+})

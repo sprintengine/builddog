@@ -285,7 +285,9 @@ export function createSharedPlacesService(options: SharedPlacesServiceOptions): 
           })
         : null,
     )
-    if (answered && noteHeld(peer.id, [{ ...written, by: options.environmentId() }])) emit()
+    // It holds the record only when its answer does: a machine whose clock is
+    // far behind drops it as dated ahead, and is told again when next reached.
+    if (answered && noteHeld(peer.id, readSharedPlaces(answered).records)) emit()
   }
 
   function record(
