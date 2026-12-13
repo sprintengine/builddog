@@ -602,14 +602,13 @@ export function createAppServices(
   // server builds under plain Node (src/server/core/studio-core.ts); built here
   // because a chat's agent is handed this app's gateway and the launch
   // cap reads this app's terminals.
-  // SSH machines (phase 8) and containers. Containers are always on, but on
-  // Windows itself, and SSH machines are a preview off by default. With
-  // neither, none of this exists. Main holds their sessions, because their
+  // SSH machines (phase 8) and containers. Containers are always on, Windows
+  // included, and SSH machines are a preview off by default. Main holds their sessions, because their
   // prompts are dialogs and the pane's forward is a session proxy.
   // A machine removed, whoever asked: decided against every route once the
   // environment registry below exists (environment-removals.ts).
   let environmentRemovals: EnvironmentRemovals | null = null
-  const ssh: DesktopSsh | null = containersOn(process.platform, sessionSshPreview())
+  const ssh: DesktopSsh | null = containersOn()
     ? createDesktopSsh({
         version: platform.identity.version(),
         sshMachines: sessionSshPreview(),

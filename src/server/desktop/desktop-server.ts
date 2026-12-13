@@ -191,11 +191,11 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   }
 
   // SSH machines (phase 8) and containers: main holds their sessions and
-  // hands this process a port per relay stream it needs. Containers are on
-  // whenever this computer makes them, and SSH machines only with their
-  // preview on (shared/ssh-preview.ts).
+  // hands this process a port per relay stream it needs. Containers are
+  // always on, and SSH machines only with their preview on
+  // (shared/ssh-preview.ts).
   const sshPorts = new Map<string, MessagePortLike>()
-  const containersHere = containersOn(process.platform, envelope.flags.sshMachines === true)
+  const containersHere = containersOn()
   const shellEnvironments = containersHere
     ? createShellEnvironmentClients({
         // Main may connect, install and start the machine's server first:
