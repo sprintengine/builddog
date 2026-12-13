@@ -8,6 +8,7 @@ import { test } from 'vitest'
 
 import { createFileViews, readHighlights } from './file-views'
 import { createFileViewTools } from './file-view-tools'
+import { createEditorStates } from '../editor-state/editor-state'
 import type { McpConnectionContext } from '../../shared/modules/mcp-tools'
 
 // The files a chat's agent shows the person, read and saved for the person
@@ -189,5 +190,32 @@ test('file.view answers the files shown by their real paths, names the rest, and
   assert.equal((stranger.structuredContent as { error?: { code: string } }).error?.code, 'not_an_agent')
   const tooMany = await tool!.handler({ files: Array.from({ length: 9 }, () => ({ path: 'src/app.ts' })) }, agent)
   assert.equal((tooMany.structuredContent as { error?: { code: string } }).error?.code, 'invalid_arguments')
+  await removeTestFolder(f.root)
+})
+
+test('a file that the chat’s editor shows is read and saved as a view’s, and only for that chat', async () => {
+  const f = await fixture()
+  const states = createEditorStates()
+  const views = createFileViews({
+    database: testDatabaseAt(f.data),
+    home: f.home,
+    folderOf: () => f.project,
+    editorShows: ({ workspaceId }, path) => states.shows(workspaceId, path),
+  })
+  const path = join(f.project, 'src', 'app.ts')
+  assert.equal((await views.read(CHAT, path)).ok, false, 'nothing is shown yet')
+  states.record(CHAT.workspaceId, {
+    files: [{ path, displayPath: 'src/app.ts', name: 'app.ts', range: null }],
+    diff: null,
+  })
+  const read = await views.read(CHAT, path)
+  assert.ok(read.ok)
+  assert.equal((await views.read(OTHER_CHAT, path)).ok, false, 'another chat’s editor does not show it')
+  const written = await views.write(CHAT, path, 'export const a = 3\n', read.read.hash)
+  assert.ok(written.ok && written.written.ok)
+  assert.equal(await readFile(path, 'utf8'), 'export const a = 3\n')
+  // Changed on disk since it was read: the save is refused as a conflict, as a view's is.
+  const stale = await views.write(CHAT, path, 'export const a = 4\n', read.read.hash)
+  assert.ok(stale.ok && !stale.written.ok)
   await removeTestFolder(f.root)
 })

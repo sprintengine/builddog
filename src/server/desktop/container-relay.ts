@@ -6,14 +6,20 @@ import type { TailnetContainerRelay } from '../../main/automation/tailnet/tailne
 import type { ChatContainerEntry } from '../../shared/containers'
 import { copy } from '../../shared/copy'
 
-// How this desktop carries a paired device to a chat's own container
+// How this desktop carries a paired device to a container that it made
 // (docs/design/container-chats.md, "Paired devices and the phone"). A device
 // names only the environment id of the server in the container. That id is
-// looked up among the chat containers that this desktop made, and nothing
-// else: an SSH machine, a container made by hand, or an id this desktop does
-// not know is refused, so a device never reaches a machine by naming it. The
-// route to the container is this desktop's own (`ssh:<machine>` from main's
-// records), and the device supplies no address, name or command.
+// looked up among the containers that this desktop made, and nothing else: an
+// SSH machine, a WSL distribution, or an id this desktop does not know is
+// refused, so a device never reaches a machine by naming it. The route to the
+// container is this desktop's own (`ssh:<machine>` from main's records), and
+// the device supplies no address, name or command.
+//
+// A chat's own container carries any paired device that may read chats. A
+// container made by hand carries only the owner's own device (one that holds
+// `machine:operate` here), which learned it from the shared list of places:
+// it holds no chat of this desktop's, so a guest here has nothing there that
+// it may do here. A stopped one made by hand is not started from afar.
 //
 // Opening a chat whose container is stopped starts it. The server in the
 // container must still be the one that the device was paired with: one whose
@@ -23,7 +29,7 @@ import { copy } from '../../shared/copy'
 // as used, as a window that has the chat open does.
 
 export type ContainerRelayDeps = {
-  /** This desktop's chat container whose server has this id; null for any other id. */
+  /** This desktop's container whose server has this id, chat's own or made by hand; null for any other id. */
   containerOf(environmentId: string): ChatContainerEntry | null
   /** Start a stopped chat container (main's), answered once its server answers. */
   start(machine: string): Promise<{ ok: true } | { ok: false; message: string }>
@@ -50,6 +56,10 @@ export function createContainerRelay(deps: ContainerRelayDeps): TailnetContainer
     async ticket(environmentId, device) {
       const entry = deps.containerOf(environmentId)
       if (!entry) return { ok: false, code: 'unknown_route', message: words.notAContainerHere }
+      if (entry.chat === false && !device.owner)
+        return { ok: false, code: 'unknown_route', message: words.notAContainerHere }
+      if (entry.chat === false && entry.stopped)
+        return { ok: false, code: 'unavailable', message: words.handMadeStopped }
       if (entry.stopped) {
         const started = await deps.start(entry.machine)
         if (!started.ok) return { ok: false, code: 'unavailable', message: started.message }
@@ -102,6 +112,8 @@ export function createContainerRelay(deps: ContainerRelayDeps): TailnetContainer
       const entry = deps.containerOf(environmentId)
       if (!entry) throw new Error(words.notAContainerHere)
       const stream = await deps.openWindowStream(routeOf(entry.machine))
+      // A container made by hand is not stopped for being idle, so its use is not told.
+      if (entry.chat === false) return stream
       // Told now, and again each minute until the socket closes.
       let timer: ReturnType<typeof setTimeout> | null = null
       const tell = (): void => {

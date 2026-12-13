@@ -1390,6 +1390,9 @@ export const fakeConversationsApi: ConversationApi = {
       ? { ok: true, text: file.text }
       : { ok: false, problem: "gone", message: "This chat showed no such file." };
   },
+  async editorShown() {
+    return null;
+  },
   async skills() {
     return {
       ok: true,

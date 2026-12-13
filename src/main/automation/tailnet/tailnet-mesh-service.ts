@@ -32,6 +32,7 @@ import type { StudioClient } from '../../../../packages/client-runtime/src/publi
 import type { UsageWireArgs } from '../../../../packages/studio-protocol/src/chat-stores'
 import { STUDIO_CONTAINER_CHAT_LIST_CAPABILITY } from '../../../../packages/studio-protocol/src/handshake'
 import { containerChatsOf } from '../../../../packages/studio-protocol/src/environment-access'
+import type { PlaceIntroduction } from '../../../../packages/studio-protocol/src/places'
 import {
   formatTailnetEndpoint,
   collectPairingFromMachine,
@@ -149,6 +150,14 @@ export type TailnetMeshService = {
     askerName: string
     peerNode: string | null
   }): MeshConnection | null
+  /**
+   * Keep the pairing that an introduction made (`places.introduce`): another
+   * of the owner's machines introduced this one to a third machine, and the
+   * third machine minted a device for it. Kept as `introduction`, which may
+   * not introduce others. An earlier introduction to the same machine is
+   * replaced. Null when the answer names no listener that reads.
+   */
+  adoptIntroduction(introduction: PlaceIntroduction): MeshConnection | null
   forget(connectionId: unknown): MeshConnection[]
   /**
    * Hear each paired machine this Studio stops driving on purpose (`forget`,
@@ -675,6 +684,44 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
     return connection
   }
 
+  function adoptIntroduction(introduction: PlaceIntroduction): MeshConnection | null {
+    if (!parseTailnetEndpoint(introduction.endpoint)) return null
+    // The third machine replaced its earlier device for this one, so the
+    // earlier pairing here holds a token that no longer works.
+    const earlier = store
+      .list()
+      .filter(
+        (entry) =>
+          entry.pairedVia === 'introduction' &&
+          (entry.environmentId === introduction.placeId || entry.endpoint === introduction.endpoint),
+      )
+    for (const entry of earlier) store.forget(entry.id)
+    let connection: MeshConnection
+    try {
+      connection = store.add({
+        machineName: introduction.machineName,
+        endpoint: introduction.endpoint,
+        deviceId: introduction.deviceId,
+        deviceName: introduction.deviceName,
+        deviceToken: introduction.deviceToken,
+        scopes: introduction.scopes,
+        pairedVia: 'introduction',
+      })
+    } catch (error) {
+      options.log?.(`Could not keep the introduction to ${introduction.machineName}: ${message(error)}`)
+      return null
+    }
+    // What the introducing machine said the place is, until the machine answers for itself.
+    store.noteEnvironment(connection.id, introduction.placeId)
+    connection = store.list().find((entry) => entry.id === connection.id) ?? connection
+    for (const entry of earlier)
+      broadcast({ kind: 'machine-forgotten', connectionId: entry.id, machineName: entry.machineName })
+    broadcast({ kind: 'machine-paired', connection })
+    syncReachabilityTimer()
+    void probeReachability(connection)
+    return connection
+  }
+
   // ── Reachability (phase 4) ────────────────────────────────────────────────
   //
   // One small authenticated call per machine — the identity read, which is
@@ -980,6 +1027,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
     collectPairing,
     cancelPairing,
     adoptReverseGrant,
+    adoptIntroduction,
     forgetMachine(input): MeshForgetMachineResult {
       const deviceId = typeof input.deviceId === 'string' && input.deviceId ? input.deviceId : null
       const connectionId = typeof input.connectionId === 'string' && input.connectionId ? input.connectionId : null

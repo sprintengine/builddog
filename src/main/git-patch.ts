@@ -37,7 +37,14 @@ export type GitPatchResult = {
  * textconv filter replace the patch with a tool's rendering of it. The same
  * pins `git-hunks.ts` puts on the diffs it builds patches from.
  */
-const PATCH_PINS = ['--no-color', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/', '--binary']
+export const PATCH_PINS = [
+  '--no-color',
+  '--no-ext-diff',
+  '--no-textconv',
+  '--src-prefix=a/',
+  '--dst-prefix=b/',
+  '--binary',
+]
 
 /**
  * The argv for the tracked half. Exported so the test can assert the command

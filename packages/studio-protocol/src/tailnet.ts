@@ -34,7 +34,18 @@ import {
 // Grants. Every method and both streams are an owner's, and no device reaches
 // any of them (tailnet-device-reach.test.ts says so for each): a device that
 // could pair, approve or widen could manufacture the next grant, and revoking
-// the device it came in on would not take those away. Beyond that:
+// the device it came in on would not take those away.
+//
+// The rule has one exception, and it is not in this family: an introduction
+// (`places.introduce` and `places.admit` in `places.ts`). A paired device that
+// holds `machine:operate`, and that was paired directly, may ask the machine
+// it is paired with to introduce it to a third machine that the same machine
+// is paired with directly. The third machine mints one device for it with
+// `machine:operate` alone, bound to the node that the device was already
+// bound to, and records which machine introduced it. A device that came in by
+// introduction cannot introduce others, so no chain of introductions grows
+// from one pairing, and it never grants more than the owner's own device
+// already holds. Beyond that:
 // - What answers a credential or lets someone in from elsewhere is served to
 //   Studio's own desktop windows only (`window`): turning the listener or its
 //   HTTPS on, a pairing offer (its code), approving a request, widening a

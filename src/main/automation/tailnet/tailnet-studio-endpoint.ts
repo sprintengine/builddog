@@ -40,14 +40,15 @@ export type TailnetStudioHost = {
 }
 
 /**
- * The chat containers that this desktop made, for a paired device to reach
- * through this desktop (`/tailnet/v1/environments/<id>/studio`). The device
- * names only the environment id of the server in the container. The desktop
- * finds the container by that id among its own chat containers, and refuses
- * any other id: an SSH machine, a container made by hand and every other
- * machine stay unreachable. The server there admits the device by a ticket
- * that the desktop asks it for, with the grant that the device holds here
- * (`carriedDeviceGrant`).
+ * The containers that this desktop made, for a paired device to reach through
+ * this desktop (`/tailnet/v1/environments/<id>/studio`). The device names only
+ * the environment id of the server in the container. The desktop finds the
+ * container by that id among its own containers, and refuses any other id: an
+ * SSH machine, a WSL distribution and every other machine stay unreachable. A
+ * chat's own container carries any device that may read chats; a container
+ * made by hand carries only the owner's own device (owner ruling 2026-12-13).
+ * The server there admits the device by a ticket that the desktop asks it
+ * for, with the grant that the device holds here (`carriedDeviceGrant`).
  */
 export type TailnetContainerRelay = {
   /** A device ticket on the container whose server has this environment id, or why there is none. Starts a stopped one. */
@@ -63,8 +64,9 @@ export type TailnetContainerRelay = {
 export type CarriedDeviceGrant = { owner: boolean; scopes: StudioCarriedDeviceScope[] }
 
 /**
- * What a paired device may do on a chat container that this desktop carries
- * it to: what it may do here, no less and no more (owner ruling 2026-12-10).
+ * What a paired device may do on a container that this desktop carries it to:
+ * what it may do here, no less and no more (owner ruling 2026-12-10, widened
+ * to containers made by hand, for the owner's own device, on 2026-12-13).
  * A chat in such a container is one of this desktop's chats that runs
  * elsewhere, so a device does there what it does in any chat here. The owner's
  * own device here (`machine:operate`) is the owner's own there too, which

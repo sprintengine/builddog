@@ -244,6 +244,7 @@ export function createPairedChatTransport(input: {
     turnDiff: (diff) => parts.turnDiff(diff),
     // A file the chat's agent showed, read and saved on that machine (`fileViews.*`).
     readFileView: (input) => parts.readFileView(input),
+    readEditorState: (input) => parts.readEditorState(input),
     writeFileView: (input) => parts.writeFileView(input),
     // A surface that the chat's agent drew, followed and pressed on that machine (`agentSurfaces.*`).
     followAgentSurface: (input, follower) => parts.followAgentSurface(input, follower),

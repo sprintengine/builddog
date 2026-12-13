@@ -29,7 +29,7 @@ import { createCanvasTools } from '../canvas-tools'
 import { createConversationChatTools } from '../conversation-chat-tools'
 import { createConversationPullRequestTools } from '../conversation-pull-request-tools'
 import { createConversationTools } from '../conversation-tools'
-import { createEditorTools } from '../editor-tools'
+import { createEditorShowTools, createEditorStateTool } from '../editor-tools'
 import { createExtensionTools } from '../extension-tools'
 import { createPluginTools } from '../plugin-tools'
 import { isStudioGatewayMutation } from '../studio-gateway-tools'
@@ -202,7 +202,8 @@ function builtInTools(): McpToolRegistration[] {
     createCliRuntimeTools,
     createContainerTools,
     createMachineTools,
-    createEditorTools,
+    createEditorShowTools,
+    createEditorStateTool,
     createBrowserTools,
     createVisualTools,
     createCanvasTools,

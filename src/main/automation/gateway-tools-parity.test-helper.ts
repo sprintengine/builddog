@@ -22,7 +22,7 @@ import { createCliRuntimeTools } from '../../server/core/cli-runtime-tools'
 import { createContainerTools } from '../../server/core/container-tools'
 import { createMachineTools } from '../../server/core/machine-tools'
 import { desktopGatewayTools } from './desktop-gateway-tools'
-import { createEditorTools } from './editor-tools'
+import { createEditorShowTools, createEditorStateTool } from './editor-tools'
 import { createMcpDispatcher, type McpDispatchGate } from './mcp-dispatch'
 import { isStudioGatewayMutation } from './studio-gateway-tools'
 import { localOnlyGatewayToolReason, requiredScopeForTool } from './tailnet/tailnet-scopes'
@@ -56,7 +56,7 @@ export function desktopToolParts(): Parameters<typeof desktopGatewayTools>[0] & 
   return {
     browser: createBrowserTools(stub),
     canvas: createCanvasTools(stub),
-    editor: createEditorTools(stub),
+    editor: createEditorStateTool(stub),
     tour: createTourTools(stub),
     visual: [...createVisualTools(stub), createExtensionShotTool(stub)],
     automation: createAutomationTools(stub),
@@ -78,6 +78,7 @@ export function desktopToolParts(): Parameters<typeof desktopGatewayTools>[0] & 
       ...createPullRequestTools(stub),
       ...createLocalServerTools(stub),
       ...createFileViewTools(stub),
+      ...createEditorShowTools(stub),
       ...createAgentSurfaceTools({ surfaces: stub }),
       ...createWorktreePoolTools(stub),
       ...createWorkspaceTools(stub),

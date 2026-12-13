@@ -216,7 +216,26 @@ export type TailnetDeviceStore = {
    * machine is revoke and pair again; there is deliberately no re-bind.
    */
   verifyPeer(deviceId: string, peer: TailnetPeerIdentity | null): TailnetPeerCheck
+  /**
+   * The node a device is bound to, as whois named it when it was bound, or
+   * null for an unknown device or one that is not bound yet. An introduction
+   * binds the device it mints elsewhere to this node, and is refused without
+   * one.
+   */
+  nodeOf(deviceId: string): TailnetPeerIdentity | null
+  /**
+   * Revoke a device. Only that device goes: a device that it introduced here
+   * (`origin.introducer`) stays.
+   */
   revokeDevice(deviceId: string): boolean
+  /**
+   * Revoke every device bound to the tailnet node `stableNodeId` that was paired
+   * before `before` (ms since the epoch): what a revoke record in the shared list
+   * does on each machine. A device paired later, such as the same phone paired
+   * again, is kept, and so is a device that a revoked one introduced. Answers the
+   * ids revoked.
+   */
+  revokeNode(stableNodeId: string, before: number): string[]
   /**
    * Replace one device's scope set from THIS keyboard, and persist it.
    *
@@ -370,6 +389,23 @@ export function createTailnetDeviceStore(options: {
     void table.save(devices.map((device) => ({ id: device.id, body: JSON.stringify(device) })))
   }
 
+  /** Revoke these devices, and tell the listeners each id. */
+  function revokeAll(ids: readonly string[]): string[] {
+    const gone = new Set(ids.filter((id) => devices.some((device) => device.id === id)))
+    if (gone.size === 0) return []
+    devices = devices.filter((device) => !gone.has(device.id))
+    persist()
+    for (const deviceId of gone)
+      for (const listener of revokeListeners) {
+        try {
+          listener(deviceId)
+        } catch (error) {
+          options.log?.(`Tailnet revoke listener threw: ${message(error)}`)
+        }
+      }
+    return [...gone]
+  }
+
   // The one place a device and its token come into existence, so the two
   // pairing paths cannot drift in what they create.
   function mintDevice(
@@ -389,7 +425,7 @@ export function createTailnetDeviceStore(options: {
       createdAt: now().toISOString(),
       lastSeenAt: null,
       lastPeerNode: null,
-      origin: { kind: origin.kind, by: origin.by ? origin.by.slice(0, 120) : null },
+      origin: originOf(origin),
       tokenHash: deviceToken ? hashSecret(deviceToken) : '',
       // Unbound when whois could not name the node; bound on first use then.
       node: bindingFor(peer, now()),
@@ -536,19 +572,21 @@ export function createTailnetDeviceStore(options: {
       return { ok: true }
     },
 
+    nodeOf(deviceId): TailnetPeerIdentity | null {
+      const node = devices.find((candidate) => candidate.id === deviceId)?.node
+      return node ? { stableNodeId: node.stableNodeId, name: node.nodeName, loginName: node.loginName } : null
+    },
+
     revokeDevice(deviceId): boolean {
-      const next = devices.filter((device) => device.id !== deviceId)
-      if (next.length === devices.length) return false
-      devices = next
-      persist()
-      for (const listener of revokeListeners) {
-        try {
-          listener(deviceId)
-        } catch (error) {
-          options.log?.(`Tailnet revoke listener threw: ${message(error)}`)
-        }
-      }
-      return true
+      return revokeAll([deviceId]).length > 0
+    },
+
+    revokeNode(stableNodeId, before): string[] {
+      return revokeAll(
+        devices
+          .filter((device) => device.node?.stableNodeId === stableNodeId && Date.parse(device.createdAt) < before)
+          .map((device) => device.id),
+      )
     },
 
     updateDeviceScopes(deviceId, scopes): TailnetDevice {
@@ -939,7 +977,7 @@ function publicDevice(device: StoredDevice | TailnetDevice): TailnetDevice {
     createdAt: device.createdAt,
     lastSeenAt: device.lastSeenAt,
     lastPeerNode: device.lastPeerNode,
-    origin: { kind: device.origin.kind, by: device.origin.by },
+    origin: originOf(device.origin),
   }
 }
 
@@ -1011,16 +1049,33 @@ function readBinding(value: unknown): TailnetNodeBinding | null {
   }
 }
 
-const ORIGIN_KINDS: ReadonlySet<string> = new Set(['code', 'approval', 'agent', 'reverse', 'oauth', 'unknown'])
+const ORIGIN_KINDS: ReadonlySet<string> = new Set([
+  'code',
+  'approval',
+  'agent',
+  'reverse',
+  'oauth',
+  'introduced',
+  'unknown',
+])
 
 function readOrigin(value: unknown): TailnetDeviceOrigin {
   if (!isRecord(value) || typeof value.kind !== 'string' || !ORIGIN_KINDS.has(value.kind)) {
     return { kind: 'unknown', by: null }
   }
-  return {
+  return originOf({
     kind: value.kind as TailnetDeviceOrigin['kind'],
-    by: typeof value.by === 'string' && value.by ? value.by.slice(0, 120) : null,
-  }
+    by: typeof value.by === 'string' && value.by ? value.by : null,
+    ...(typeof value.introducer === 'string' ? { introducer: value.introducer } : {}),
+  })
+}
+
+/** An origin as it is kept: `by` bounded, and the introducing device only on an introduced device. */
+function originOf(origin: TailnetDeviceOrigin): TailnetDeviceOrigin {
+  const by = origin.by ? origin.by.slice(0, 120) : null
+  return origin.kind === 'introduced' && origin.introducer
+    ? { kind: origin.kind, by, introducer: origin.introducer.slice(0, 120) }
+    : { kind: origin.kind, by }
 }
 
 function message(error: unknown): string {
