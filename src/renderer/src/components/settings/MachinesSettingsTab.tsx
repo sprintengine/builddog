@@ -154,7 +154,13 @@ export function MachinesSettingsTab({
             disabled={refreshing}
             onClick={() => {
               setRefreshing(true)
-              void refresh().finally(() => setRefreshing(false))
+              // A paired desktop that has not said which Studio it is yet is checked again too.
+              const unidentified = environments.filter(
+                (entry) => entry.environmentId === null && entry.routes[0]?.kind === 'tailnet',
+              )
+              void Promise.allSettled([refresh(), ...unidentified.map(retryEnvironment)]).finally(() =>
+                setRefreshing(false),
+              )
             }}
           >
             {refreshing ? copy.settings.machinesSettingsTab.refreshing : copy.settings.machinesSettingsTab.refresh}

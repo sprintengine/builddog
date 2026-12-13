@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, test, vi } from 'vitest'
 
+import type { EnvironmentId } from '../../../../packages/studio-protocol/src/environment'
+import type { TailnetScope } from '../../../shared/tailnet'
 import type { MeshConnection, MeshEvent } from '../../../shared/tailnet-mesh'
 import { createPowerActivity, type PowerActivity } from '../../power-activity'
 import { createTailnetMeshService, type TailnetMeshService } from './tailnet-mesh-service'
@@ -13,11 +15,19 @@ import type { StoredMeshConnection, TailnetMeshStore } from './tailnet-mesh-stor
 // The mesh's own clocks, with the wire stood in for: when each paired machine
 // is asked whether it answers. The loopback suites next door cover the wire.
 
-const wire = vi.hoisted(() => ({ readRemoteIdentity: vi.fn() }))
+const wire = vi.hoisted(() => ({
+  readRemoteIdentity: vi.fn(),
+  pairWithMachine: vi.fn(),
+  requestPairingFromMachine: vi.fn(),
+  collectPairingFromMachine: vi.fn(),
+}))
 
 vi.mock('./tailnet-remote-client', async (original) => ({
   ...(await original<typeof import('./tailnet-remote-client')>()),
   readRemoteIdentity: wire.readRemoteIdentity,
+  pairWithMachine: wire.pairWithMachine,
+  requestPairingFromMachine: wire.requestPairingFromMachine,
+  collectPairingFromMachine: wire.collectPairingFromMachine,
 }))
 
 // A machine that answers its identity is asked which machines it relays, on
@@ -47,16 +57,30 @@ const connection: StoredMeshConnection = {
 
 function memoryStore(initial: StoredMeshConnection[]): TailnetMeshStore {
   let connections = [...initial]
+  let added = 0
   const publicView = ({ deviceToken: _token, ...rest }: StoredMeshConnection): MeshConnection => rest
   return {
     list: () => connections.map(publicView),
     find: (id) => connections.find((entry) => entry.id === id) ?? null,
-    add: () => {
-      throw new Error('not used here')
+    add(input) {
+      added += 1
+      const stored: StoredMeshConnection = {
+        ...input,
+        id: `tnc_new${added}`,
+        pairedAt: '2026-09-01T00:00:00.000Z',
+        lastConnectedAt: null,
+      }
+      connections = [...connections, stored]
+      return publicView(stored)
     },
     updateScopes: () => undefined,
     markConnected: () => undefined,
-    noteEnvironment: () => false,
+    noteEnvironment(id, environmentId) {
+      const found = connections.find((entry) => entry.id === id)
+      if (!found || !environmentId || found.environmentId === environmentId) return false
+      connections = connections.map((entry) => (entry.id === id ? { ...entry, environmentId } : entry))
+      return true
+    },
     flush: async () => undefined,
     forget(id) {
       const before = connections.length
@@ -91,6 +115,9 @@ beforeEach(() => {
   vi.useFakeTimers()
   dir = mkdtempSync(join(tmpdir(), 'mesh-service-'))
   wire.readRemoteIdentity.mockReset()
+  wire.pairWithMachine.mockReset()
+  wire.requestPairingFromMachine.mockReset()
+  wire.collectPairingFromMachine.mockReset()
 })
 
 afterEach(async () => {
@@ -131,4 +158,148 @@ test('the reachability timer runs only while a machine is paired', async () => {
   assert.ok(vi.getTimerCount() > 0)
   h.mesh.forget(connection.id)
   assert.equal(vi.getTimerCount(), 0, 'forgetting the last machine stops the timer')
+})
+
+// ── A pairing that has just been made ───────────────────────────────────────
+
+const BUILD_BOX = 'build-box.tail1234.ts.net:8443'
+const BUILD_BOX_ID = '7f1d9c2e-0b4a-4c1e-9d3f-2a6b8e5c4d10'
+const approved = {
+  deviceId: 'dev_box',
+  deviceName: 'dev-macbook-air',
+  deviceToken: 'box-token',
+  scopes: ['machine:operate'] as TailnetScope[],
+}
+
+/** Each way a pairing is made, each returning the connection that it made. */
+const pairings: Array<[string, (mesh: TailnetMeshService) => Promise<MeshConnection | null>]> = [
+  [
+    'by a link',
+    async (mesh) => {
+      wire.pairWithMachine.mockResolvedValue({ ok: true, value: approved })
+      const paired = await mesh.pair({
+        pairingUrl: `sprintengine-tailnet://pair?endpoint=${BUILD_BOX}&token=pairing-token`,
+      })
+      return paired.ok ? paired.connection : null
+    },
+  ],
+  [
+    'by a request that is approved',
+    async (mesh) => {
+      wire.requestPairingFromMachine.mockResolvedValue({
+        ok: true,
+        value: { requestId: 'req_1', comparisonCode: '123456', expiresAt: '2099-01-01T00:00:00.000Z' },
+      })
+      wire.collectPairingFromMachine.mockResolvedValue({ ok: true, value: { status: 'approved', ...approved } })
+      const asked = await mesh.requestPairing({ endpoint: BUILD_BOX })
+      assert.ok(asked.ok)
+      const collected = await mesh.collectPairing(asked.request.requestId)
+      return collected.ok && collected.status === 'approved' ? collected.connection : null
+    },
+  ],
+  [
+    'by the reverse half of an approved request',
+    async (mesh) =>
+      mesh.adoptReverseGrant({
+        grant: { endpoint: BUILD_BOX, machineName: 'build-box', ...approved },
+        askerName: 'build-box',
+        peerNode: 'build-box',
+      }),
+  ],
+  [
+    'by an introduction',
+    async (mesh) =>
+      mesh.adoptIntroduction({
+        endpoint: BUILD_BOX,
+        machineName: 'build-box',
+        placeId: BUILD_BOX_ID as EnvironmentId,
+        ...approved,
+      }),
+  ],
+]
+
+for (const [how, makePairing] of pairings) {
+  test(`a machine that is paired ${how} is checked at once, though the screen is locked`, async () => {
+    wire.readRemoteIdentity.mockResolvedValue({ ok: true, value: { ...identity.value, environmentId: BUILD_BOX_ID } })
+    const h = startMesh([])
+    // Nobody is looking: the screen is locked and no window is up.
+    h.activity.noteScreenLocked(true)
+    h.looking.value = false
+    const reached: string[] = []
+    h.mesh.onMachineReached((connectionId) => reached.push(connectionId))
+    h.mesh.start()
+
+    const made = await makePairing(h.mesh)
+    assert.ok(made, 'the pairing was made')
+    await vi.advanceTimersByTimeAsync(0)
+
+    assert.equal(wire.readRemoteIdentity.mock.calls.length, 1, 'the new machine was asked who it is once')
+    assert.deepEqual(reached, [made.id])
+    assert.equal(h.store.find(made.id)?.environmentId, BUILD_BOX_ID)
+  })
+}
+
+test('a machine that is paired by a link and says who it is is identified to every window', async () => {
+  wire.readRemoteIdentity.mockResolvedValue({ ok: true, value: { ...identity.value, environmentId: BUILD_BOX_ID } })
+  wire.pairWithMachine.mockResolvedValue({ ok: true, value: approved })
+  const h = startMesh([])
+  h.activity.noteScreenLocked(true)
+  const paired = await h.mesh.pair({
+    pairingUrl: `sprintengine-tailnet://pair?endpoint=${BUILD_BOX}&token=pairing-token`,
+  })
+  assert.ok(paired.ok)
+  await vi.advanceTimersByTimeAsync(0)
+  assert.ok(
+    h.events.some(
+      (event) =>
+        event.kind === 'machine-identified' &&
+        event.connectionId === paired.connection.id &&
+        event.environmentId === BUILD_BOX_ID,
+    ),
+  )
+})
+
+test('the five-minute check still waits for someone to look, after a new pairing is checked', async () => {
+  wire.readRemoteIdentity.mockResolvedValue({ ok: true, value: { ...identity.value, environmentId: BUILD_BOX_ID } })
+  wire.pairWithMachine.mockResolvedValue({ ok: true, value: approved })
+  const h = startMesh([])
+  h.activity.noteScreenLocked(true)
+  h.mesh.start()
+  const paired = await h.mesh.pair({
+    pairingUrl: `sprintengine-tailnet://pair?endpoint=${BUILD_BOX}&token=pairing-token`,
+  })
+  assert.ok(paired.ok)
+  await vi.advanceTimersByTimeAsync(0)
+  assert.equal(wire.readRemoteIdentity.mock.calls.length, 1)
+
+  // Locked: the interval comes round twice and asks nothing.
+  await vi.advanceTimersByTimeAsync(10 * 60_000)
+  assert.equal(wire.readRemoteIdentity.mock.calls.length, 1)
+
+  // Unlocked: the next interval asks again.
+  h.activity.noteScreenLocked(false)
+  await vi.advanceTimersByTimeAsync(5 * 60_000)
+  assert.equal(wire.readRemoteIdentity.mock.calls.length, 2)
+})
+
+test('a new pairing that does not answer at once is recorded as not answering, and checked when next reached', async () => {
+  wire.readRemoteIdentity.mockResolvedValue({ ok: false, code: 'unavailable', message: 'build-box is asleep.' })
+  wire.pairWithMachine.mockResolvedValue({ ok: true, value: approved })
+  const h = startMesh([])
+  h.activity.noteScreenLocked(true)
+  const reached: string[] = []
+  h.mesh.onMachineReached((connectionId) => reached.push(connectionId))
+  const paired = await h.mesh.pair({
+    pairingUrl: `sprintengine-tailnet://pair?endpoint=${BUILD_BOX}&token=pairing-token`,
+  })
+  assert.ok(paired.ok)
+  await vi.advanceTimersByTimeAsync(0)
+  assert.deepEqual(reached, [])
+  assert.equal(h.store.find(paired.connection.id)?.environmentId, undefined)
+
+  // It wakes, and the next check (a Retry, a wake) learns who it is.
+  wire.readRemoteIdentity.mockResolvedValue({ ok: true, value: { ...identity.value, environmentId: BUILD_BOX_ID } })
+  await h.mesh.checkReachability(paired.connection.id)
+  assert.deepEqual(reached, [paired.connection.id])
+  assert.equal(h.store.find(paired.connection.id)?.environmentId, BUILD_BOX_ID)
 })
