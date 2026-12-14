@@ -7,7 +7,7 @@ import {
   type StudioParsed,
 } from './contract.js'
 import type { McpClientTarget, McpSettings, McpTransport } from './agents.js'
-import type { AgentSetupMode } from './agent-sync.js'
+import { isAgentSetupMode, type AgentSetupMode } from './agent-sync.js'
 import {
   STUDIO_AGENT_SETUP_CAPABILITY,
   STUDIO_KNOWLEDGE_BASE_CAPABILITY,
@@ -477,6 +477,8 @@ function mcpSync(value: Record<string, unknown>): StudioParsed<McpSyncInput> {
   if (value.clients !== undefined && !ids(value.clients, 50)) return refuse('"clients" is a list of CLI ids.')
   if (value.forgetServerIds !== undefined && !ids(value.forgetServerIds))
     return refuse('"forgetServerIds" is a list of ids.')
+  if (value.agentSetup !== undefined && !isAgentSetupMode(value.agentSetup))
+    return refuse('"agentSetup" is "builddog" or "global".')
   return studioParams({
     workspaceRoot: at.params.workspaceRoot,
     settings: value.settings as McpSettings,
@@ -485,6 +487,8 @@ function mcpSync(value: Record<string, unknown>): StudioParsed<McpSyncInput> {
     ...(value.requiredOnly === true ? { requiredOnly: true } : {}),
     ...(value.write === true ? { write: true } : {}),
     ...(value.pruneUnlistedServers === true ? { pruneUnlistedServers: true } : {}),
+    // The chat's own setup, so its MCP servers go into the folder that its agent reads.
+    ...(value.agentSetup === undefined ? {} : { agentSetup: value.agentSetup as AgentSetupMode }),
   })
 }
 
