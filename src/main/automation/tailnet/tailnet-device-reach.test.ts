@@ -236,6 +236,8 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   // holds writes them here.
   'agentSync.versions': WORKSPACE,
   'agentSync.read': WORKSPACE,
+  // Which setup the agents there read, which a paired machine's row and the phone show.
+  'agentSync.setup': WORKSPACE,
 
   // The extensions beside the chats: seen where the chats are seen, and
   // changed where the chats are driven. A surface panel judges each action by
@@ -285,6 +287,7 @@ const DEVICE_TOPICS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'extension.commandRuns': CHAT_READ,
   'surfaces.panel': CHAT_READ,
   'agentSurfaces.surface': CHAT_READ,
+  'agentSync.setupChanged': WORKSPACE,
 }
 
 /**
@@ -460,6 +463,7 @@ const NOT_FOR_DEVICES: Readonly<Record<string, string>> = Object.fromEntries(
           'agentConfig.adopt',
           'builtinSkills.list',
           'builtinSkills.status',
+          'agentSync.setSetup',
         ],
       ],
       ['a project’s knowledge folder (files:read)', ['knowledge.resolveRoot']],
