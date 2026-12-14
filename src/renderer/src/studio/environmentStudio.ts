@@ -16,6 +16,7 @@ import {
 } from '../../../../packages/studio-protocol/src/environment'
 import type { ElectronApi } from '../../../shared/electron-api'
 import type { EnvironmentEntry } from '../../../shared/environments'
+import { routeStudioClient } from '../../../shared/machine-studio-client'
 import { watchWindowStudio, windowHasStudio, windowStudioClient, windowStudioState } from './windowStudioClient'
 import { copy } from '../../../shared/copy'
 
@@ -24,8 +25,9 @@ import { copy } from '../../../shared/copy'
 // client speaks, through the shared client runtime, one connection per route
 // (`tailnet:<pairing>` for a paired desktop, `ssh:<machine>` for an SSH
 // machine's server). Opened on the first ask and closed once it has sat idle,
-// since a machine allows a window a handful of sockets. Nothing here tells the
-// routes apart: main answers each route's ticket, and the rest is the same.
+// since a machine allows a window a handful of sockets. Main answers each
+// route's ticket, and the rest is the same for every route, except for how a
+// WSL distribution's paths are spelled (below).
 //
 // The credential is never the window's. Before each connection, reconnects
 // included, it asks main for a ticket (`environmentsTicket`): main buys one
@@ -44,6 +46,12 @@ import { copy } from '../../../shared/copy'
 // route: asked and held here as every other is, over the client the window
 // already has to it (`windowStudioClient`), which needs no ticket and which
 // nothing here closes.
+//
+// A WSL distribution's Studio speaks plain Linux paths, while this computer's
+// records name its folders by its share (`\\wsl.localhost\<distro>\…`) or a
+// drive it mounts (`D:\…`). Every client of one that is handed out here, held
+// or fresh, is respelled at its edge (`machine-studio-client.ts`), as main's
+// and the gateway's are, so no caller respells by hand.
 
 type EnvironmentApi = Pick<ElectronApi, 'environmentsTicket'> &
   Partial<Pick<ElectronApi, 'environmentsList' | 'onEnvironmentsChanged' | 'studioWindowTicket'>>
@@ -226,6 +234,24 @@ export function onEnvironmentStudioForgotten(
 
 /** A new client of another machine's Studio, made the way this api makes them, with `onState` told how it moves. */
 function dial(
+  api: EnvironmentApi,
+  route: string,
+  onState: (state: StudioClientState, error?: StudioError) => void,
+): Promise<StudioClient> {
+  return connection(api, route, onState).then((client) => windowClientOf(client, route))
+}
+
+/**
+ * The client the window's callers read: a WSL distribution's with its paths
+ * spelled as this computer spells them, any other as it is. (An SSH
+ * machine's callers here still speak its plain paths.)
+ */
+function windowClientOf(client: StudioClient, route: string): StudioClient {
+  return parseEnvironmentRoute(route)?.kind === 'wsl' ? routeStudioClient(client, route) : client
+}
+
+/** The connection itself, as it is made. */
+function connection(
   api: EnvironmentApi,
   route: string,
   onState: (state: StudioClientState, error?: StudioError) => void,

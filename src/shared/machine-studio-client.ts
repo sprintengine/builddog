@@ -21,8 +21,16 @@ const SYNC_CONVERSATION_MEMBERS: ReadonlySet<string> = new Set(['events', 'follo
 
 const made = new WeakMap<StudioClient, Map<string, StudioClient>>()
 
-/** The machine's client, its paths spelled as this computer spells them. One per client and machine. */
+/** The clients made here, each of which already respells at its edge. */
+const respelling = new WeakSet<StudioClient>()
+
+/**
+ * The machine's client, its paths spelled as this computer spells them. One
+ * per client and machine; a client made here is returned as it is, so a
+ * caller that respells a client it was handed already respelled does no harm.
+ */
 export function machineStudioClient(client: StudioClient, spelling: MachineSpelling): StudioClient {
+  if (respelling.has(client)) return client
   let byRoute = made.get(client)
   if (!byRoute) made.set(client, (byRoute = new Map()))
   const known = byRoute.get(spelling.route)
@@ -79,6 +87,7 @@ export function machineStudioClient(client: StudioClient, spelling: MachineSpell
     },
   })
   byRoute.set(spelling.route, wrapped)
+  respelling.add(wrapped)
   return wrapped
 }
 

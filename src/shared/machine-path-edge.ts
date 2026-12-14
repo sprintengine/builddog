@@ -28,6 +28,21 @@ export const MACHINE_PATH_MEMBERS: ReadonlySet<string> = new Set([
   'planFilePath',
 ])
 
+/**
+ * Members of what is sent that name a folder for the machine to open, beyond
+ * `MACHINE_PATH_MEMBERS`: a new chat's folder or worktree, a folder a chat
+ * moves to or a project's memory is kept by, a command's working folder.
+ * Only what is sent is read for them: an answer's `cwd` is what an agent
+ * reported, and stays as it wrote it.
+ */
+const MACHINE_FOLDER_ASK_MEMBERS: ReadonlySet<string> = new Set([
+  ...MACHINE_PATH_MEMBERS,
+  'folder',
+  'inWorktree',
+  'cwd',
+  'workspaceFolder',
+])
+
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype
 
@@ -63,7 +78,7 @@ export function machinePathsIn<T>(spelling: MachineSpelling, value: T): T {
 
 /**
  * Why the machine cannot open a folder what is sent names (a member in
- * `MACHINE_PATH_MEMBERS`), in words, or null when it can open every one: a
+ * `MACHINE_FOLDER_ASK_MEMBERS`), in words, or null when it can open every one: a
  * WSL distribution is never handed another's share, a network share, or a
  * drive it does not mount, which it would read as a relative name.
  */
@@ -79,7 +94,7 @@ export function machineFolderRefusal(spelling: MachineSpelling, value: unknown):
   for (const [member, entry] of Object.entries(value)) {
     const refused =
       typeof entry === 'string'
-        ? MACHINE_PATH_MEMBERS.has(member)
+        ? MACHINE_FOLDER_ASK_MEMBERS.has(member)
           ? spelling.refusal(entry)
           : null
         : machineFolderRefusal(spelling, entry)

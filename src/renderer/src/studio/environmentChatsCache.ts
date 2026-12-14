@@ -15,8 +15,12 @@ import { copy } from '../../../shared/copy'
 // is back. A machine only missing from the environment list for a
 // while keeps its list.
 
-/** Bump when what is stored changes shape: lists of any other version are dropped. */
-export const ENVIRONMENT_CHATS_CACHE_VERSION = 1
+/**
+ * Bump when what is stored changes shape: lists of any other version are
+ * dropped. 2: a WSL distribution's folders are kept as this computer spells
+ * them, no longer as Linux does.
+ */
+export const ENVIRONMENT_CHATS_CACHE_VERSION = 2
 
 /** What of an environment's rows is kept across a restart: what was read of it, not what is happening now. */
 export type CachedEnvironmentRows = Pick<EnvironmentRows, 'browse' | 'conversations' | 'access' | 'chatRecord'> & {
