@@ -2,106 +2,57 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**One desktop app for every coding agent you already use.** BuildDog runs Claude
-Code, Codex, Cursor, OpenCode and others side by side against the same
-repository, keeps every session when you close the window, and gives the agents
-a canvas, a browser and a pool of worktrees to work with.
+**Run any coding agent on any of your machines, or in a container that is thrown
+away afterwards, from one app or from your phone.**
+
+BuildDog is a home base for the coding agents you already use, such as Claude
+Code and Codex. You chat with an agent about a project, it does the work, and
+you watch what it changes. It is free, and it needs no account.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/hero-dark.png">
   <img alt="A chat in BuildDog: the sidebar lists chats by project beside the app rail, and the reply explains a symplectic integrator with typeset maths" src="docs/images/readme/hero-light.png">
 </picture>
 
-## A look around
+## Every machine you own, in one list
 
-### Maths that reads like maths
+Pair your computers over your own [Tailscale](https://tailscale.com) network,
+and every chat on every one of them shows up in one list. Start a chat on any
+machine, and the agent runs there, with that machine's files, tools and git.
 
-Replies render LaTeX through KaTeX, inline and on display lines, next to tables,
-code and the steps the agent took to get there.
+A Linux server works too. Add it as an SSH machine, and BuildDog installs and
+starts its own server there for you. Agents keep working on it while your
+laptop is closed.
 
-![Display equations, a comparison table and the integrator weights, typeset in a reply](docs/images/readme/katex.png)
+## A container for each chat
 
-### Agents that fan out
+A chat can run in a Docker container of its own. BuildDog makes the container
+when the chat starts and removes it with the chat, so the agent can do whatever
+it needs to without touching your machine. The container can run on your own
+computer or on any SSH machine that has Docker.
 
-A chat can send work off to several agents at once. Each one reports back into
-the chat with what it found and how long it took, and the chat's side pane lists
-them under Subagents beside its changes, files, branch and permissions.
+## Built to be extended
 
-![Three agents reporting back into one chat, with the chat's side pane listing them under Subagents](docs/images/readme/agents.png)
-
-### A canvas the agent draws on
-
-Ask for a diagram and the agent builds it on an Excalidraw board beside the chat.
-It is an ordinary board: move things around and the agent reads your edits back.
-
-![The agent's colour-coded pipeline diagram open on a canvas next to the chat](docs/images/readme/canvas.png)
-
-### A browser the agent drives, and a window onto it
-
-Agents open, read and click through pages in a built-in browser. When the pane is
-closed, a live miniature floats over the chat, so you can always see what the
-agent is looking at.
-
-![The built-in browser pane showing a local dev server beside the chat](docs/images/readme/browser.png)
-
-<p align="center">
-  <img alt="Close up: the floating miniature of the agent's browser over the chat" src="docs/images/readme/browser-mini.png" width="70%">
-</p>
-
-### A pool of worktrees
-
-Every chat can run in a worktree of its own. Finished worktrees go back into a
-pool and are reset for the next chat, with `node_modules` and build output kept
-so installs are quick. A worktree in use or holding uncommitted work is never
-removed.
-
-![Settings, Worktrees: three in use, one ready to reuse, one holding work, and their disk use](docs/images/readme/worktree-pool.png)
-
-### Start anything from one box
-
-Pick a project, an agent and whether it gets its own worktree, or start from a
-ready-made task.
-
-![The new chat door with the project picker, the worktree toggle and four task starters](docs/images/readme/new-chat.png)
-
-### Extensions, plugins and skills
-
-Browse plugin and skill marketplaces and install from one place, or describe an extension and have an agent build it with you on the
-[module SDK](packages/extension-sdk).
+Install plugins and skills from the marketplaces, or build an extension of your
+own. You can describe the extension you want and have an agent build it with
+you. Extensions can add panels, tools and themes, and each one asks before it
+does anything sensitive.
 
 <p>
   <img alt="The plugin marketplace" src="docs/images/readme/plugins.png" width="49%">
   <img alt="The Extensions home, with Build your own extension" src="docs/images/readme/extensions.png" width="49%">
 </p>
 
-### Themes
+The [extension SDK](packages/extension-sdk) and the
+[conversation protocol](packages/conversation-protocol) are published, so
+your own apps and scripts can drive BuildDog as well.
 
-Twelve themes, light and dark, all drawn from the same design system.
+## Your phone
 
-![The same chat in four themes](docs/images/readme/themes.png)
-
-## What else is in the box
-
-Code review with a guide agent, scheduled and triggered automations, remote machines over SSH and your tailnet, and a
-[companion app](#phone-companion) for driving all of it from your phone.
-
-The app is an Electron desktop app with a React renderer and a TypeScript main
-process.
-
-## Running it
-
-Installers for macOS, Windows and Linux are on the
-[Releases](https://github.com/sprintengine/builddog/releases) page, and an
-installed app keeps itself up to date. Or build it from source — see
-[CONTRIBUTING.md](CONTRIBUTING.md) for the toolchain and `npm run dev`. No
-account is needed to run it.
-
-## Phone companion
-
-The companion app pairs with BuildDog over your own tailnet and puts every chat on
-every paired computer in your pocket: read along, reply or steer an agent while
-it works, and start a new chat on any project. There is no account and no server
-in between; the phone talks straight to BuildDog over Tailscale.
+The phone app puts every chat on every paired computer in your pocket. You can
+read along, reply, steer an agent while it works, and start a new chat on any
+project. The phone talks straight to your computers over Tailscale, with no
+server in between.
 
 <p>
   <img alt="A chat on the phone in dark mode: four subagent cards, two still working, and a follow-up queued on the desktop until the turn ends" src="docs/images/mobile/chat-subagents-queued-dark.png" width="24%">
@@ -110,47 +61,35 @@ in between; the phone talks straight to BuildDog over Tailscale.
   <img alt="The phone's Settings: paired desktops, shared web servers, notifications and steering" src="docs/images/mobile/settings-light.png" width="24%">
 </p>
 
-It is built from source for now, for iOS and Android, from [`mobile/`](mobile);
-[mobile/README.md](mobile/README.md) covers the toolchain, signing and the
-checks. With Tailscale running on the computer and the phone:
+The phone app is not in the app stores yet. To build it, see
+[mobile/README.md](mobile/README.md).
 
-1. In BuildDog, open **Settings → Remote** and turn on **Remote control over your
-   tailnet**.
-2. Click **Pair a device**, pick **A phone or another device — make a link**,
-   and click **Create link**.
-3. On the phone, tap **Pair with a desktop** and scan the QR code, or open the
-   `sprintengine-tailnet://pair` link, then confirm.
+## What the agents get
 
-## The agent CLIs it drives
+- **Several agents at once.** Run different agents side by side on the same
+  project. A chat can also send work off to several agents and collect what
+  they report back.
+- **A worktree each.** Every chat can work in its own copy of the repository.
+  Finished copies are reset and reused, so the next chat starts quickly.
+- **A browser.** Agents open, read and click through pages in a built-in
+  browser, and you can watch what they see.
+- **A canvas.** Ask for a diagram, and the agent draws it on a board beside the
+  chat. Move things around, and the agent reads your changes back.
 
-Each of these ships as a plugin manifest under `resources/plugins/`, which is
-what the app reads to find, launch and update the CLI. The CLI itself is not
-bundled — the app detects the binary on your `PATH` and can install or update it
-for you.
+![The agent's colour-coded pipeline diagram open on a canvas next to the chat](docs/images/readme/canvas.png)
 
-| Agent CLI | Binary |
-| --- | --- |
-| Claude Code | `claude` |
-| Codex | `codex` |
-| Cursor | `cursor-agent` |
-| Grok Build | `grok` |
-| Kimi Code | `kimi` |
-| Muse Code | `muse` |
-| OpenCode | `opencode` |
-| Kimi K3 | `claude`, pointed at Moonshot |
-| Z.AI | `claude`, pointed at Z.AI |
-| Generic Shell | `sh`, for driving any command-line program as an agent |
+BuildDog drives Claude Code, Codex, Cursor, Grok Build, Kimi Code, Muse Code and
+OpenCode, and any other command-line tool through a plugin manifest (see
+[resources/plugins/](resources/plugins/)). It uses the agents' own sign-ins and
+never calls a model with an API key of its own.
 
-Chats in the app run on the same agents, through their SDKs or their own
-protocols. The app does not call a model endpoint itself with an API key.
+## Install
 
-Adding another CLI does not require changing the app. A plugin manifest is
-enough — see the ones the app ships in [resources/plugins/](resources/plugins/)
-and their contract in `src/shared/cli-plugin-manifest.ts`.
+Installers for macOS, Windows and Linux are on the
+[Releases](https://github.com/sprintengine/builddog/releases) page. An installed
+app keeps itself up to date.
 
-## Building from source
-
-You need **Node 22** (there is a `.nvmrc`) and npm.
+To build it from source, you need Node 22 and npm:
 
 ```
 git clone https://github.com/sprintengine/builddog.git
@@ -159,94 +98,20 @@ npm ci
 npm run dev
 ```
 
-`npm run dev` starts the main process and the renderer dev server together. It
-uses port 5173, or the next free port if that one is taken, in which case the
-second instance gets its own profile so you can run two side by side.
-
-```
-npm run build          # compile main, preload and renderer
-npm run dist:mac       # package an installer — also dist:win, dist:linux
-npm run verify:app     # the full gate: typecheck, lints, tests, SDK and feed checks
-```
-
-The `dist:*` scripts fetch the bundled agent runtimes first, so the first run of
-one needs network access and takes a while.
-
-## How the pieces are laid out
-
-| Path | What is in it |
-| --- | --- |
-| `src/main` | The Electron main process: agent launch and state, terminal and conversation runtimes, the capability-module host, the plugin registry, CLI detection and installation, MCP configuration, the workspace registry, and the IPC handlers. |
-| `src/preload` | The preload bridge — the typed API surface the renderer is allowed to call. |
-| `src/renderer` | The React user interface. |
-| `src/shared` | Types and contracts shared across processes, including the IPC contract and the plugin and skill manifest schemas. Deliberately free of Node APIs. |
-| `packages/extension-sdk` | The published SDK for building capability modules and BYO-CLI plugins: manifest and permission types, host contribution points, and bundle signing. MIT licensed. |
-| `resources/` | Everything bundled with the app rather than compiled into it: the agent CLI plugin manifests, the marketplace registry, MCP definitions, hooks, the BuildDog plugin and its skills, the fetched agent runtimes, and the app icons. |
-| `design-system/` | A self-contained, framework-neutral design system — tokens, components, patterns and a catalog — with its own lint that the app's build gates enforce. |
-| `mobile/` | The phone companion, a React Native (Expo) app for iOS and Android. Its own package, with its own lockfile and checks (`npm run ci` inside it); the desktop build and its gates leave it alone. |
-
-## Extending it
-
-The app is meant to be built on rather than only used.
-
-- **Capability modules** contribute to the main and renderer hosts — new
-  workspace types, automation providers, notifications, panels. Start with
-  [docs/extension-authors/drop-in-extensions.md](docs/extension-authors/drop-in-extensions.md)
-  for how the app discovers a module you drop on disk, and
-  [docs/extension-authors/permissions.md](docs/extension-authors/permissions.md) for
-  what the permission vocabulary means.
-- **CLI plugins** teach the app to drive an agent CLI it has never seen: how to
-  launch it, how to write its MCP config, how to install skills for it, and how
-  to tell when a turn is finished. The manifests the app ships are in
-  [resources/plugins/](resources/plugins/).
-- **BuildDog's own agent-facing surface** — the `sprintengine-studio` plugin
-  the app installs into every workspace it opens, the stdio bridge to the
-  running app, and the opt-in skills that teach an agent to drive it — is documented in
-  [resources/studio-plugin/README.md](resources/studio-plugin/README.md).
-
-Both kinds of extension are built against
-[`packages/extension-sdk`](packages/extension-sdk).
+[CONTRIBUTING.md](CONTRIBUTING.md) covers the rest: packaging, the checks that a
+pull request has to pass, and how the code is laid out.
 
 ## Uninstalling
 
-There is nothing to do before you delete BuildDog. So the agent CLIs it launches
-can report to it, BuildDog writes hooks and an MCP server entry into the
-repositories you open, and a small launcher at `~/.builddog/bin` that they
-run. It writes them when an agent needs them and takes them back out every time
-it quits, leaving your own hooks, servers and settings around them as they
-were. If BuildDog does not get to quit cleanly (a crash, a force quit), the next
-quit takes them out, and until then the launcher makes any leftover a quiet
-no-op rather than an error in your CLI.
+You can simply delete the app. While it runs, BuildDog adds hooks and an MCP
+server entry to the repositories that you open, and it takes them out again
+every time it quits. It keeps its own files in `~/.builddog` and in its data
+folder: `~/Library/Application Support/BuildDog` on macOS, `%APPDATA%\BuildDog`
+on Windows, and `~/.config/builddog` on Linux.
 
-A few things are kept across quits because they do their job while BuildDog is
-closed: locks on agent worktrees, `tailscale serve` mappings for ports you
-shared, and BuildDog's runtime inside any WSL distribution it ran agents in. On Windows the
-uninstaller removes these as well, and asks whether to delete BuildDog's settings
-and logs.
+## Licence and contributing
 
-BuildDog keeps its own files in `~/.builddog` and in its data folder:
-`~/Library/Application Support/BuildDog` on macOS, `%APPDATA%\BuildDog` on
-Windows and `~/.config/builddog` on Linux. Builds from before the rename used
-`~/.sprintengine` and `sprintengine-studio`. The first start of a newer build
-moves those folders to the new names and leaves a link at each old path, so a
-path that was written down before still works.
-
-## Licence
-
-The repository is licensed under the **MIT License**. You may use, modify and
-redistribute it, including in commercial products. The full text is in
-[LICENSE](LICENSE).
-
-`packages/extension-sdk` and `packages/conversation-protocol` carry their own
-MIT licence files as well, so an SDK consumer does not have to take the whole
-application tree.
-
-## Contributing
-
-[CONTRIBUTING.md](CONTRIBUTING.md) covers setup, the gates a pull request has to
-pass, the design-system rule for anything visual, and the terms contributions
-come in under. There is no CLA.
-
-Please also read the [Code of Conduct](CODE_OF_CONDUCT.md). Security
-vulnerabilities go through the private process in [SECURITY.md](SECURITY.md),
-not the issue tracker.
+BuildDog is released under the [MIT License](LICENSE). Contributions are
+welcome, and there is no CLA. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and
+the [Code of Conduct](CODE_OF_CONDUCT.md) first. Report security problems
+through [SECURITY.md](SECURITY.md), not the issue tracker.
