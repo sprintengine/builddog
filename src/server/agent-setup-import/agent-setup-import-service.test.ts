@@ -108,7 +108,7 @@ test('the first-run answer imports the runtimes picked', async () => {
   assert.equal(readFileSync(join(m.own, 'CLAUDE.md'), 'utf8'), 'Be brief.\n')
 })
 
-test('a machine in global mode imports nothing, on an upgrade or when asked', async () => {
+test('a machine in global mode imports nothing, on an upgrade or when asked, and still offers what a switch would bring', async () => {
   const upgraded = machine({ earlierUse: true, setup: 'global' })
   await upgraded.start().whenReady()
   assert.equal(upgraded.record().state, 'done')
@@ -116,7 +116,10 @@ test('a machine in global mode imports nothing, on an upgrade or when asked', as
 
   const fresh = machine({ earlierUse: false, setup: 'global' })
   const service = fresh.start()
-  assert.deepEqual((await service.offer()).runtimes, [])
+  assert.deepEqual(
+    (await service.offer()).runtimes.map((row) => row.runtime),
+    ['claude'],
+  )
   assert.equal((await service.bringOver(['claude'])).ok, false)
 })
 

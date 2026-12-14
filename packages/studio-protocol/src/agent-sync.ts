@@ -238,9 +238,10 @@ export type AgentSetupImportRuntime = {
 
 /**
  * Whether this machine's one-time import is still to be answered, and what it
- * would bring. `done` once it has been answered or an upgrade has run it,
- * and then `runtimes` is empty. Empty too on a machine whose agents use the
- * person's global folders, which imports nothing.
+ * would bring into BuildDog's own setup. `done` once it has been answered or
+ * an upgrade has run it, and then `runtimes` is empty. A machine whose agents
+ * use the person's global folders lists what a switch to BuildDog's own setup
+ * would bring, but imports only once it has switched.
  */
 export type AgentSetupImportOffer = { state: 'offered' | 'done'; runtimes: AgentSetupImportRuntime[] }
 

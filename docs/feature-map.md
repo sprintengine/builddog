@@ -421,7 +421,10 @@ shell lines for a WSL terminal chat, `agent-setup-import-service.ts` for when it
 folder). The core runs it on an upgrade and makes every agent start wait for it (`src/server/core/studio-core.ts`,
 `beforeSessionStart` in `src/main/conversation-runtime.ts`, `beforeAgentStart` in `src/main/terminal-runtime.ts`).
 The first-run setup's wire is `agentSync.importOffer` and `agentSync.import` under `agent-setup-import` in
-`packages/studio-protocol/src/agent-sync.ts`, answered in `src/server/rpc/studio-agent-sync.ts`. Doc:
+`packages/studio-protocol/src/agent-sync.ts`, answered in `src/server/rpc/studio-agent-sync.ts`. First-run setup's
+setup step offers it (`src/renderer/src/components/setup/steps/agentSetup.tsx`), and so does Settings ▸ Agents when
+the machine switches from the existing setup to BuildDog's own while it is still open
+(`src/renderer/src/components/settings/AgentSetupImportRows.tsx`). Doc:
 `docs/compatibility.md`. Tests: `src/server/agent-setup-import/setup-import.test.ts`,
 `src/server/agent-setup-import/session-copy.test.ts`,
 `src/server/agent-setup-import/agent-setup-import-service.test.ts`.
@@ -1110,14 +1113,20 @@ over the main window, which main sets to a smaller size while it shows
 and opened and closed by `src/renderer/src/components/setup/firstRunSetup.ts`, which the boot in
 `src/renderer/src/main.tsx` asks before the window is revealed. Each step is a file in
 `src/renderer/src/components/setup/steps/`, put in order by `src/renderer/src/components/setup/steps/index.ts`. A step's
-contract (its words, its body, Continue, sub-steps and the state that it keeps) is
+contract (its words, its body, Continue, Skip, whether it shows, sub-steps and the state that it keeps) is
 `src/renderer/src/components/setup/setupStep.ts`, and the pieces that it is drawn with are
 `src/renderer/src/components/setup/parts.tsx`, in the brand's colours from `src/renderer/src/assets/setup.css`. Its words
 are `copy.setup`, one block for each step. Whether it shows is `shouldShowFirstRunSetup` in
 `src/renderer/src/store/onboardingState.ts`, over the `firstRunSetupDone` setting. When it ends, `WorkspaceManager`
 opens one new chat with the sidebar hidden until that chat's first message. Desktop only: setup is about this
 computer, so a browser tab, the phone and a second window never show it. Tests:
-`src/renderer/src/store/firstRunSetup.test.ts`. The agents step's installs run in `src/renderer/src/components/setup/setupAgents.ts`, so that one keeps
+`src/renderer/src/store/firstRunSetup.test.ts`, `src/renderer/src/components/setup/SetupSurface.test.tsx`. The setup step
+(`src/renderer/src/components/setup/steps/agentSetup.tsx`) chooses which setup the agents read and imports what the
+person ticks, and shows only while the one-time import is still to be answered. The sign-in step
+(`src/renderer/src/components/setup/steps/signIn.tsx`) lists the installed agents that are not signed in, in the setup
+that is chosen, and shows only when there is one. Both ask the window's own machine through
+`src/renderer/src/studio/agentSetupImport.ts`. Tests: `src/renderer/src/components/setup/steps/agentSetup.test.tsx`,
+`src/renderer/src/components/setup/steps/signIn.test.tsx`. The agents step's installs run in `src/renderer/src/components/setup/setupAgents.ts`, so that one keeps
 going after Continue; the look and behaviour steps' helpers are `setupThemes.ts` and `setupBehave.ts` beside it. Tests:
 `src/renderer/src/components/setup/setupAgents.test.ts`, `src/renderer/src/components/setup/setupThemesAndBehave.test.ts`.
 

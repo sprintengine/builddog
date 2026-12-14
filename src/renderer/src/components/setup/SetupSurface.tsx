@@ -6,19 +6,20 @@ import { LinkButton } from '../ui/LinkButton'
 import { PrimaryButton } from '../ui/Buttons'
 import { WindowControls } from '../workspace/WindowControls'
 import { leaveFirstRunSetup } from './firstRunSetup'
-import { SetupFrameContext, type SetupContinueHandler, type SetupStepId } from './setupStep'
+import { SetupFrameContext, type SetupContinueHandler, type SetupSkipHandler, type SetupStepId } from './setupStep'
 import { SETUP_CORE_STEPS, SETUP_ORDER, SETUP_STEPS } from './steps'
 
 // First-run setup's frame (owner's design, 2026-12-09). The left third is the
 // brand's orange with its fine white diagonal lines, and holds the hound, the
 // step's two-line headline, its one sentence and, at its foot, a slanted mark
-// for each of the five short steps. The right side is plain cream and holds the
+// for each of the short steps that shows. The right side is plain cream and holds the
 // step's choices over a footer of Back, Skip and a dark Continue. The welcome
 // and the last step fill the whole window with orange.
 //
 // The frame knows the order of the steps (steps/index.ts) and nothing about
 // what is in them. A step draws its own body, and talks to the frame through
-// the hooks in setupStep.ts.
+// the hooks in setupStep.ts. A step that is not wanted now (its `shows`
+// answers false) is passed over in both directions, and has no progress mark.
 //
 // Enter and the right arrow go on, and the left arrow and Escape go back,
 // unless the person is typing in a field or a control has used the key.
@@ -47,6 +48,8 @@ export default function SetupSurface() {
   const [finishedSubSteps, setFinishedSubSteps] = useState<ReadonlySet<SetupStepId>>(() => new Set())
   const [busy, setBusy] = useState(false)
   const continueHandler = useRef<SetupContinueHandler | null>(null)
+  const skipHandler = useRef<SetupSkipHandler | null>(null)
+  const [hidden, setHidden] = useState<ReadonlySet<SetupStepId>>(() => new Set())
   const heldState = useRef(new Map<string, unknown>())
   const [, setStateVersion] = useState(0)
   const surface = useRef<HTMLDivElement>(null)
@@ -64,51 +67,108 @@ export default function SetupSurface() {
 
   const go = useCallback((id: SetupStepId) => {
     continueHandler.current = null
+    skipHandler.current = null
     setCurrent(id)
   }, [])
 
+  /** Ask a step whether it shows now, and keep the answer for the progress marks. */
+  const ask = useCallback(async (id: SetupStepId): Promise<boolean> => {
+    const shows = SETUP_STEPS[id].shows
+    if (!shows) return true
+    const answer = await shows().catch((error: unknown) => {
+      console.error('[setup] a step could not say whether it shows', error)
+      return false
+    })
+    setHidden((before) => {
+      if (before.has(id) !== answer) return before
+      const next = new Set(before)
+      if (answer) next.delete(id)
+      else next.add(id)
+      return next
+    })
+    return answer
+  }, [])
+
+  // Every step is asked once when setup opens, so that the marks are right
+  // before the person reaches them.
+  useEffect(() => {
+    for (const id of SETUP_ORDER) void ask(id)
+  }, [ask])
+
   const walk = useCallback(
-    (by: 1 | -1) => {
-      const at = SETUP_ORDER.indexOf(current)
-      const next = SETUP_ORDER[at + by]
-      if (next) go(next)
+    async (by: 1 | -1) => {
+      for (let at = SETUP_ORDER.indexOf(current) + by; at >= 0 && at < SETUP_ORDER.length; at += by) {
+        const next = SETUP_ORDER[at]
+        if (await ask(next)) {
+          go(next)
+          return
+        }
+      }
     },
-    [current, go],
+    [ask, current, go],
   )
 
-  const forward = useCallback(async () => {
-    if (busy) return
-    if (current === 'done') {
-      leaveFirstRunSetup()
-      return
-    }
-    const handler = continueHandler.current
-    if (handler) {
+  /** Run a move with the buttons busy, so that a second press waits for it. */
+  const moving = useCallback(
+    async (move: () => Promise<void>) => {
+      if (busy) return
       setBusy(true)
       try {
-        if ((await handler()) === false) return
-      } catch (error) {
-        // The step says what went wrong in its own body; the frame keeps the
-        // person on the step, where Skip or Not now still lets them on.
-        console.error('[setup] a step could not apply its choices', error)
-        return
+        await move()
       } finally {
         setBusy(false)
       }
-    }
-    if (parent) {
-      setFinishedSubSteps((done) => new Set(done).add(current))
-      go(parent)
+    },
+    [busy],
+  )
+
+  const forward = useCallback(async () => {
+    if (current === 'done') {
+      if (!busy) leaveFirstRunSetup()
       return
     }
-    walk(1)
-  }, [busy, current, go, parent, walk])
+    await moving(async () => {
+      const handler = continueHandler.current
+      if (handler) {
+        try {
+          if ((await handler()) === false) return
+        } catch (error) {
+          // The step says what went wrong in its own body; the frame keeps the
+          // person on the step, where Skip or Not now still lets them on.
+          console.error('[setup] a step could not apply its choices', error)
+          return
+        }
+      }
+      if (parent) {
+        setFinishedSubSteps((done) => new Set(done).add(current))
+        go(parent)
+        return
+      }
+      await walk(1)
+    })
+  }, [busy, current, go, moving, parent, walk])
+
+  const skip = useCallback(
+    () =>
+      moving(async () => {
+        const handler = skipHandler.current
+        if (handler) {
+          try {
+            await handler()
+          } catch (error) {
+            console.error('[setup] a step could not give its answer to Skip', error)
+          }
+        }
+        await walk(1)
+      }),
+    [moving, walk],
+  )
 
   const back = useCallback(() => {
     if (busy) return
     if (parent) go(parent)
-    else walk(-1)
-  }, [busy, go, parent, walk])
+    else void moving(() => walk(-1))
+  }, [busy, go, moving, parent, walk])
 
   const frame = useMemo(
     () => ({
@@ -119,6 +179,9 @@ export default function SetupSurface() {
       subStepDone: (id: SetupStepId) => finishedSubSteps.has(id),
       setContinueHandler: (handler: SetupContinueHandler | null) => {
         continueHandler.current = handler
+      },
+      setSkipHandler: (handler: SetupSkipHandler | null) => {
+        skipHandler.current = handler
       },
       readState: (key: string) => ({ found: heldState.current.has(key), value: heldState.current.get(key) }),
       writeState: (key: string, value: unknown) => {
@@ -147,7 +210,8 @@ export default function SetupSurface() {
 
   const { Body, Aside } = entry
   const [firstLine, secondLine] = entry.words.headline
-  const coreAt = SETUP_CORE_STEPS.indexOf(parent ?? current)
+  const coreSteps = SETUP_CORE_STEPS.filter((id) => !hidden.has(id))
+  const coreAt = coreSteps.indexOf(parent ?? current)
   const captionButtons = window.api?.platform !== 'darwin' && clientSupports('window-controls')
 
   return (
@@ -174,7 +238,7 @@ export default function SetupSurface() {
               {firstLine}
               <span className="setup-headline-second">{secondLine}</span>
             </h1>
-            <p className="setup-sentence">{entry.words.sentence}</p>
+            {entry.words.sentence ? <p className="setup-sentence">{entry.words.sentence}</p> : null}
             {Aside ? (
               <div className="setup-aside">
                 <Aside />
@@ -191,10 +255,10 @@ export default function SetupSurface() {
             <div
               className="setup-marks"
               role="img"
-              aria-label={coreAt >= 0 ? words.progress(coreAt + 1, SETUP_CORE_STEPS.length) : undefined}
+              aria-label={coreAt >= 0 ? words.progress(coreAt + 1, coreSteps.length) : undefined}
               aria-hidden={coreAt >= 0 ? undefined : true}
             >
-              {SETUP_CORE_STEPS.map((id, index) => (
+              {coreSteps.map((id, index) => (
                 <i key={id} data-state={coreAt < 0 || index < coreAt ? 'done' : index === coreAt ? 'now' : 'ahead'} />
               ))}
             </div>
@@ -227,7 +291,7 @@ export default function SetupSurface() {
                   {words.notNow}
                 </LinkButton>
               ) : coreAt >= 0 ? (
-                <LinkButton ink="quiet" underline="never" size="inherit" onClick={() => walk(1)}>
+                <LinkButton ink="quiet" underline="never" size="inherit" onClick={() => void skip()}>
                   {words.skip}
                 </LinkButton>
               ) : null}

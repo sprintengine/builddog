@@ -229,11 +229,12 @@ export function createAgentSetupImportService(options: AgentSetupImportServiceOp
     async offer() {
       await ready
       const record = await readAgentSetupImportRecord(options.dataDir())
-      const ctx = context()
       // An answer that is being tried again is still an answer, and an upgrade
       // never shows the screen of a new install, even when its record could not be written.
       if (record ? record.state !== 'offered' : options.earlierUse()) return { state: 'done', runtimes: [] }
-      if (ctx.setup === 'global') return { state: 'offered', runtimes: [] }
+      // What BuildDog's own setup would bring, whichever setup is chosen now:
+      // the offer is made for a switch to it, and the choice may not be made yet.
+      const ctx = context('builddog')
       const runtimes: AgentSetupImportOffer['runtimes'] = []
       for (const runtime of importedRuntimes(ctx)) {
         const found = await describeGlobalSetup(runtime, ctx).catch(() => null)

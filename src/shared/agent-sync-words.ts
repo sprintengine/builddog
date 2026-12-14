@@ -41,3 +41,13 @@ export function agentSyncRowLine(item: AgentSyncItemState, syncing: boolean): st
   if (syncing) return syncWords(item)
   return agentSyncHoldsWords(item.holds) || words.nothingYet
 }
+
+// The one-time import names a runtime as its folder in BuildDog's setup is
+// named (`claude`), and a row shows it with the mark and the name of the
+// agent CLI that runs it (`claude-code`).
+const CLI_OF_IMPORT_RUNTIME: Readonly<Record<string, string>> = { claude: 'claude-code', kimi: 'kimi-code' }
+
+/** The agent CLI that a runtime of the one-time import is shown as. */
+export function agentSetupImportCli(runtime: string): string {
+  return Object.hasOwn(CLI_OF_IMPORT_RUNTIME, runtime) ? CLI_OF_IMPORT_RUNTIME[runtime] : runtime
+}
