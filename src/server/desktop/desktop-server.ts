@@ -31,6 +31,8 @@ import { createConversationAttentionListener } from '../../main/conversation-att
 import { setDiagnosticsLogName, writeDiagnosticLog } from '../../main/diagnostics-service'
 import { GitHubTokenStore } from '../../main/github-token-store'
 import { findPersonalTool } from '../../main/forge-cli-install'
+import { resolveCliExecutable } from '../../main/cli-runtime-install'
+import { agentSignInName } from '../../../packages/client-runtime/src/public'
 import { getTerminalEnv } from '../../main/terminal-launch'
 import type { SignIns } from '../machine/machine-sign-in'
 import { buildLauncherMcpServer, usableLocalLauncherRef } from '../../main/integrations/launcher'
@@ -60,6 +62,7 @@ import type { MessagePortLike } from '../ipc/port-duplex'
 import { createStaticAppIdentity } from '../platform/app-identity'
 import { installStudioPlatform, type StudioPlatform } from '../platform/platform'
 import { createNodeStudioPaths } from '../platform/studio-paths'
+import { chatAgentSetup } from '../platform/agent-setup-mode'
 import { createRemoteShellBridge } from '../shell-bridge/remote'
 import { createShellSecretCipher, meshSealedTokens } from '../shell-bridge/shell-cipher'
 import { createServerGatewayBackends, launchSettingsGatewayDeps } from './gateway-backends'
@@ -639,7 +642,14 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     signIns: () =>
       import('../machine/machine-sign-in').then(
         ({ createSignIns }) =>
-          (signInTable ??= createSignIns({ resolve: (binary) => findPersonalTool(binary), env: getTerminalEnv })),
+          (signInTable ??= createSignIns({
+            // An agent's CLI is found where its chats find it, a launcher on
+            // Windows included; any other tool is found on the login PATH.
+            resolve: async (binary, cli) =>
+              (agentSignInName(cli) ? (await resolveCliExecutable(cli).catch(() => null))?.path : null) ??
+              findPersonalTool(binary),
+            env: getTerminalEnv,
+          })),
       ),
     // Another device's boards, through the shell's canvas service, which its
     // windows and agents draw through too (canvas-shell-bridge.ts).
@@ -653,6 +663,18 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     learnedPlaces: (shared) =>
       rpc.emit(SERVER_EVENTS.learnedContainers, learnedContainersOf(shared, readStudioEnvironmentId(envelope.dataDir))),
     forgottenPlace: (placeId) => rpc.emit(SERVER_EVENTS.forgottenPlace, placeId),
+    // The agents' setup chosen again: main holds it too, and moves BuildDog's own entries.
+    // A terminal chat that still runs in the global folders keeps them until quit.
+    agentSetupChosen: (setup, previous) =>
+      rpc.emit(SERVER_EVENTS.agentSetupChosen, {
+        setup,
+        previous,
+        globalChatsRunning: listLiveTerminalSessions().some(
+          (session) => session.kind === 'agent' && chatAgentSetup(session) === 'global',
+        ),
+      }),
+    // The agents' setups read or taken again: main sends what changed into the chats' containers.
+    agentSetupsChanged: () => rpc.emit(SERVER_EVENTS.agentSetupsChanged, {}),
   })
   const domains = provideServerChat({
     core,

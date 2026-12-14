@@ -43,6 +43,12 @@ import type { PluginAgentStateSpec, PluginLaunchIntegrationSpec } from '../../sh
 import { STUDIO_MCP_SERVER_ID, STUDIO_MCP_SERVER_NAME } from '../../shared/product-identity'
 import { MCP_CHANNEL_TOKEN_ENV } from '../../shared/studio-env'
 import { writeFileAtomic } from '../../server/platform/atomic-file'
+import {
+  agentConfigDir,
+  agentConfigRuntimeOfCli,
+  localAgentConfigContext,
+} from '../../server/platform/agent-config-dirs'
+import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
 import { holdsVariableReference } from '../../../packages/extension-sdk/src/agent-contributions'
 import { registeredAgentStateEvents, renderAgentStatePluginTemplate } from '../agent-state'
 import { writeSkillPlugin } from '../agent-integration-home'
@@ -364,12 +370,14 @@ export type PrepareLaunchIntegrationInput = {
   hostId?: string
   integration?: HostAgentIntegration | null
   connectorLaunch: boolean
+  /** The setup that the chat's agent runs in: whose config folder a user-level skill copy goes into. */
+  agentSetup?: AgentSetupMode
 }
 
 export type PrepareLaunchIntegrationDeps = {
   /** The manifest's `launchIntegration`, or null for a CLI that declares none. */
   spec: (cli: string) => PluginLaunchIntegrationSpec | null
-  /** The home a user-level skill copy goes under. */
+  /** The home whose runtime config folder a user-level skill copy goes under. */
   homeDir: () => string
   /** A skill's id and version as the managed manifest records them, or null for an unknown id. */
   skill: (skillId: string) => { id: string; version: string } | null
@@ -569,11 +577,14 @@ async function writeModuleSkillPlugin(dir: string, skillId: string, sourceDir: s
 }
 
 /**
- * Copy each launch skill into `<home>/<userSkillsDir>/<id>`, for a CLI with no
- * launch-time skill folder (Codex measured on 2026-10-16: no flag, no `-c` key
- * adds one). The copy carries the managed manifest and is listed in the
- * ledger, so the quit takes it back out; a skill of that name the person keeps
- * there is theirs, and is what the launch then runs. Returns the ids present.
+ * Copy each launch skill into `<folder>/<userSkillsDir>/<id>`, for a CLI with
+ * no launch-time skill folder (Codex measured on 2026-10-16: no flag, no `-c`
+ * key adds one). The folder is the runtime's config folder for the agents
+ * that BuildDog starts (`agentConfigDir`), in the chat's setup: BuildDog's
+ * own, or the person's global one when the chat runs in global mode. The
+ * copy carries the managed manifest and is listed in the ledger, so the quit
+ * takes it back out; a skill of that name kept there already is the setup's
+ * own, and is what the launch then runs. Returns the ids present.
  */
 async function userLevelLaunchSkills(
   input: PrepareLaunchIntegrationInput,
@@ -581,8 +592,10 @@ async function userLevelLaunchSkills(
   deps: PrepareLaunchIntegrationDeps,
   extensions: LaunchExtensionContributions = { servers: [], skills: [] },
 ): Promise<string[]> {
-  if (!spec.userSkillsDir) return []
-  const skillsDir = join(deps.homeDir(), ...spec.userSkillsDir.split('/'))
+  const runtime = agentConfigRuntimeOfCli(input.cli)
+  if (!spec.userSkillsDir || !runtime) return []
+  const folder = agentConfigDir(runtime, localAgentConfigContext(deps.homeDir(), process.env, input.agentSetup))
+  const skillsDir = join(folder, ...spec.userSkillsDir.split('/'))
   const present: string[] = []
   const owner = deps.skillCopyOwner?.()
   const wanted: Array<{ skill: { id: string; version: string }; source: string }> = []

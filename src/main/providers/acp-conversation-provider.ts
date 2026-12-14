@@ -2,13 +2,18 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { Readable, Writable } from 'node:stream'
 import { lstat, mkdtemp, rm } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
+import { localAgentConfigContext, prepareAgentConfigLaunchEnv } from '../../server/platform/agent-config-dirs'
+import { chatAgentSetup, machineAgentSetup } from '../../server/platform/agent-setup-mode'
+import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
 import {
   openConfinedExistingFile,
   readBoundedConversationFile,
   resolveConversationPath,
 } from '../conversation-file-access'
 import { terminateCliChild } from './cli-child-process'
+import { AgentFailureError, failurePayload } from './agent-failure-error'
+import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
 import { copy } from '../../shared/copy'
 import { cliProbeEnv } from '../cli-probe-env'
 import { mergeJsonEnvValue } from '../json-env-value'
@@ -901,6 +906,20 @@ function acpLaunchToken(
   return localLaunchToken(identity)
 }
 
+/**
+ * The environment with the runtime's variable on its folder in BuildDog's own
+ * setup, which is made if it is not there (`prepareAgentConfigLaunchEnv`).
+ * Set last, so it wins over a value of the person's own. None in global mode:
+ * `setup` is a chat's own, else this machine's.
+ */
+function withAgentConfigDir(
+  cli: string,
+  env: NodeJS.ProcessEnv,
+  setup: AgentSetupMode = machineAgentSetup(),
+): NodeJS.ProcessEnv {
+  return { ...env, ...prepareAgentConfigLaunchEnv(cli, localAgentConfigContext(homedir(), env, setup)) }
+}
+
 async function acpEnvironment(): Promise<NodeJS.ProcessEnv> {
   const { getTerminalEnv } = await import('../terminal-launch')
   return Object.fromEntries(
@@ -930,7 +949,7 @@ export async function probeAcpConversationCommands(
   const command = await (options.detect ?? (() => detectAcpCommand(profile, input.cliRuntimes)))()
   // Nobody asked for this start, so it runs as a check does (cli-probe-env.ts).
   const probeEnv = cliProbeEnv(profile.cli)
-  const env = { ...(await (options.buildEnv ?? acpEnvironment)()), ...probeEnv }
+  const env = withAgentConfigDir(profile.cli, { ...(await (options.buildEnv ?? acpEnvironment)()), ...probeEnv })
   const sdk = await import('@agentclientprotocol/sdk/unstable')
   const target = cliHostSpawn({ command, args: profile.argv, cwd: input.cwd, env })
   const child = (options.spawnChild ?? spawn)(target.file, target.args, target.options)
@@ -1009,7 +1028,7 @@ export async function probeAcpModels(
 ): Promise<ConversationWireModelOption[] | null> {
   const command = await options.detect()
   // Nobody asked for this start, so it runs as a check does (cli-probe-env.ts).
-  const env = { ...(await options.buildEnv()), ...cliProbeEnv(profile.cli) }
+  const env = withAgentConfigDir(profile.cli, { ...(await options.buildEnv()), ...cliProbeEnv(profile.cli) })
   const sdk = await import('@agentclientprotocol/sdk/unstable')
   const target = cliHostSpawn({ command, args: profile.argv, cwd, env })
   const child = (options.spawnChild ?? spawn)(target.file, target.args, target.options)
@@ -1493,7 +1512,11 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     if (state.starting) return state.starting
     state.starting = (async () => {
       const command = await (options.detect ?? ((input) => detectAcpCommand(profile, input.cliRuntimes)))(state.input)
-      const env = { ...(await environment(state.input)), ...profile.env }
+      const env = withAgentConfigDir(
+        profile.cli,
+        { ...(await environment(state.input)), ...profile.env },
+        chatAgentSetup(state.input),
+      )
       // A JSON document the preset sets (OpenCode's config content) joins the
       // person's own rather than replacing it.
       for (const [key, value] of Object.entries(
@@ -1707,7 +1730,9 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         if (hello.agentCapabilities?.auth?.status) {
           const status = await connection.authStatus().catch(() => null)
           if (status?.state === 'unauthenticated')
-            throw new Error(copy.server.acpConversationProvider.isNotSignedIn(profile.displayName))
+            throw Object.assign(new Error(copy.server.acpConversationProvider.isNotSignedIn(profile.displayName)), {
+              signInRequired: true,
+            })
         }
         // Replayed history is suppressed while loading. The flag must drop on
         // every exit, or the failure this startup reports is suppressed too
@@ -1828,7 +1853,18 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         // What it printed as it went is all read once it has closed.
         await Promise.race([childClosed, new Promise((resolve) => setTimeout(resolve, 250))])
         const message = withStderrTail(error instanceof Error ? error.message : String(error), stderrTail)
-        throw new Error(`${message} ${profile.authHint}`)
+        // The agent's own word that it is not signed in is marked as a
+        // sign-in, so that every client offers one in the chat. Any other
+        // failure keeps the hint in its words but is marked as not a sign-in,
+        // or the hint alone would read as one and send the person round a
+        // sign-in that cannot help.
+        if (acpSignInRequired(error))
+          throw new AgentFailureError(`${message} ${profile.authHint}`, acpSignInFailure(profile))
+        throw new AgentFailureError(`${message} ${profile.authHint}`, {
+          kind: 'unknown',
+          retryable: true,
+          cli: profile.cli,
+        })
       } finally {
         if (timer) clearTimeout(timer)
       }
@@ -2031,6 +2067,11 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         } catch (error) {
           emit(state, 'turn_failed', {
             message: state.cancelled ? 'interrupted' : error instanceof Error ? error.message : String(error),
+            ...(state.cancelled
+              ? {}
+              : acpSignInRequired(error)
+                ? { failure: acpSignInFailure(profile) }
+                : failurePayload(error)),
           })
         } finally {
           input.signal?.removeEventListener('abort', abort)
@@ -2336,6 +2377,24 @@ function isModelState(value: unknown): value is { availableModels: unknown[]; cu
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/**
+ * Whether the agent said that it is not signed in: ACP's `auth_required`
+ * error (-32000, "Authentication required"), as Grok, Kimi Code and
+ * Antigravity answer a session or a prompt while signed out, or a sign-in
+ * status of `unauthenticated`. The words are checked as well as the code,
+ * because JSON-RPC leaves the codes near it to any error of a server's own.
+ */
+export function acpSignInRequired(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false
+  const { code, message, signInRequired } = error as { code?: unknown; message?: unknown; signInRequired?: unknown }
+  if (signInRequired === true) return true
+  return code === -32000 && typeof message === 'string' && /authenticat/i.test(message)
+}
+
+function acpSignInFailure(profile: AcpProfile): AgentFailure {
+  return { kind: 'auth_expired', retryable: false, cli: profile.cli }
 }
 
 // A model id the chat stored can stop being one the agent offers: retired,

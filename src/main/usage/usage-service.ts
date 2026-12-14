@@ -13,8 +13,7 @@ import type {
   UsageQueryResult,
   UsageSource,
 } from '../../shared/modules/activity-service'
-import { resolveClaudeConfigDir } from '../claude-config-dir'
-import { codexHomeDir } from '../conversation-import/codex-sessions'
+import { agentConfigDir, localAgentConfigContext } from '../../server/platform/agent-config-dirs'
 import { conversationStorageSegment } from '../conversation-index'
 import { chatKey } from '../../server/db/chat-logs'
 import { STUDIO_DATABASE_FILENAME } from '../../server/db/database'
@@ -194,12 +193,18 @@ export function createUsageService(deps: UsageServiceDeps): UsageService {
   function roots(): UsageScanRoots {
     const home = deps.homeDir?.() ?? homedir()
     const env = deps.env?.() ?? process.env
+    // Usage is read from the folders of the agents that BuildDog starts, which
+    // are BuildDog's own (`agentConfigDir`), on purpose: it counts what was
+    // run in BuildDog, and a person's runs outside it, in their global
+    // folders, are theirs and are not counted. Gemini has no folder of its
+    // own in BuildDog yet, so its usage is still read from its global folder.
+    const context = localAgentConfigContext(home, env)
     return {
-      claudeProjects: join(resolveClaudeConfigDir(home, env), 'projects'),
-      codexHome: codexHomeDir(home, env),
+      claudeProjects: join(agentConfigDir('claude', context), 'projects'),
+      codexHome: agentConfigDir('codex', context),
       opencodeData: opencodeDataDir(home, env),
-      geminiHome: join(home, '.gemini'),
-      grokHome: env.GROK_HOME?.trim() || join(home, '.grok'),
+      geminiHome: agentConfigDir('gemini', context),
+      grokHome: agentConfigDir('grok', context),
       studioDirs: studioDirs(deps.getWorkspaces()),
       studioDatabase: join(deps.dataDir(), STUDIO_DATABASE_FILENAME),
     }

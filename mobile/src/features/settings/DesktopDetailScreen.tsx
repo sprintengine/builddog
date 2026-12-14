@@ -13,6 +13,8 @@ import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
 import { space, typography, type Theme, fontWeight } from "../../theme/tokens";
 import { desktopStatus, desktopStatusDotTone, sessionDisplayStatus } from "../fleet/fleetLogic";
+import { DesktopAgentSetup } from "./DesktopAgentSetup";
+import { DesktopAgentSync } from "./DesktopAgentSync";
 import { DesktopBrowserTabs } from "./DesktopBrowserTabs";
 import { copy } from "../../../../src/shared/copy";
 
@@ -120,6 +122,8 @@ export function DesktopDetailScreen({
           <Field label={copy.phone.settings.desktopDetailScreen.storage} value={copy.phone.settings.desktopDetailScreen.encryptedOnThisDevice} />
         </Card>
 
+        {!isRevoked ? <DesktopAgentSetup session={session} /> : null}
+        {!isRevoked ? <DesktopAgentSync session={session} /> : null}
         {!isRevoked ? <DesktopBrowserTabs session={session} /> : null}
 
         <View style={styles.actions}>

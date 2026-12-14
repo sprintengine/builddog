@@ -24,6 +24,7 @@ import type { McpServerConfig, SkillHarness } from '../../shared/electron-api'
 import { referencesPluginRoot, resolvePluginRoot } from '../../shared/mcp/plugin-root'
 import { isOwnedBySource, mcpServerConfigFromScanned } from '../../shared/mcp/server-from-scanned'
 import { SKILL_HARNESS_DIR, SKILL_PACK_HARNESSES } from '../../shared/skill-harnesses'
+import { skillHarnessFolder } from '../../server/platform/agent-config-dirs'
 import {
   scanMcpServers,
   skillDirName,
@@ -71,7 +72,9 @@ export type InstalledSkillCopy = { harness: SkillHarness; sourceId: string }
 export async function installedSkillCopies(workspaceRoot: string): Promise<Map<string, InstalledSkillCopy[]>> {
   const byDirName = new Map<string, InstalledSkillCopy[]>()
   for (const harness of SKILL_PACK_HARNESSES) {
-    const skillsDir = join(workspaceRoot, SKILL_HARNESS_DIR[harness], 'skills')
+    const folder = skillHarnessFolder(workspaceRoot, harness, SKILL_HARNESS_DIR[harness])
+    if (folder === null) continue
+    const skillsDir = join(folder, 'skills')
     const entries = await readdir(skillsDir, { withFileTypes: true }).catch(() => [])
     for (const entry of entries) {
       if (!entry.isDirectory()) continue

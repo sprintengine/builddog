@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, test } from 'vitest'
@@ -123,6 +123,7 @@ test('the scan lists the sessions a person ran, titled from the session index', 
       firstPrompt: 'Add a health check endpoint',
       startedAt: Date.parse('2026-09-02T09:00:00Z'),
       updatedAt: 0,
+      size: (await stat(file)).size,
     },
   )
 })

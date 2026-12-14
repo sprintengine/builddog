@@ -49,6 +49,7 @@ const failedTurn = (failureDetail: string): AssistantEntry =>
 const chrome = (extra: Partial<TimelineChrome> = {}): TimelineChrome => ({
   assistantName: 'Claude Code',
   retryTurnId: 'turn-1',
+  latestTurnId: 'turn-1',
   onRetry: () => undefined,
   retryDisabled: false,
   ...extra,
@@ -57,35 +58,40 @@ const chrome = (extra: Partial<TimelineChrome> = {}): TimelineChrome => ({
 const render = (entry: AssistantEntry, timelineChrome: TimelineChrome) =>
   renderToStaticMarkup(<TurnErrorBlock entry={entry} chrome={timelineChrome} />)
 
-test('a lapsed login offers Sign in beside Retry when this machine can run it', () => {
-  const html = render(failedTurn(EXPIRED), chrome({ onSignIn: async () => undefined, platform: 'darwin' }))
-  expect(html).toContain('Sign in</button>')
-  expect(html).toContain('Retry</button>')
-  expect(html).toContain('Sign in, then retry.')
-  expect(html).not.toContain('WSL')
+const flow = {
+  name: 'Claude Code',
+  start: async () => ({ ok: false as const, message: 'not started' }),
+  paste: async () => false,
+  wait: async () => ({ ok: true as const }),
+  cancel: async () => undefined,
+}
+
+test('a chat whose agent is not signed in shows one sign-in button in place of the failure', () => {
+  const html = render(failedTurn(EXPIRED), chrome({ signInFlow: flow }))
+  expect(html).toContain('Sign in to Claude Code</button>')
+  // No heading, no sentence and no Retry: the message goes again once the sign-in finishes.
+  expect(html).not.toContain('needs you to sign in')
+  expect(html).not.toContain('then retry')
+  expect(html).not.toContain('Retry</button>')
+  expect(html).toContain('Show details')
 })
 
-test('the copy says where Sign in signs in, as the chat view words it', () => {
-  const windows = render(
-    failedTurn(EXPIRED),
-    chrome({ onSignIn: async () => undefined, signInNote: 'This signs in Claude Code for Windows, not WSL.' }),
-  )
-  expect(windows).toContain('Sign in, then retry. This signs in Claude Code for Windows, not WSL.')
-  const wsl = render(
-    failedTurn(EXPIRED),
-    chrome({ onSignIn: async () => undefined, signInNote: 'This signs in Claude Code inside WSL (Ubuntu).' }),
-  )
-  expect(wsl).toContain('inside WSL (Ubuntu)')
-  expect(wsl).not.toContain('for Windows')
-  // With no note (an SSH machine's chat on Windows), nothing about WSL.
-  expect(render(failedTurn(EXPIRED), chrome({ onSignIn: async () => undefined, platform: 'win32' }))).not.toContain(
-    'WSL',
-  )
+test('an older failure in the history is drawn as before, with no sign-in button', () => {
+  const html = render(failedTurn(EXPIRED), chrome({ signInFlow: flow, latestTurnId: 'turn-2', retryTurnId: undefined }))
+  expect(html).not.toContain('Sign in to Claude Code</button>')
+  expect(html).toContain('needs you to sign in')
+})
+
+test('a sign-in that runs some other way names the agent, with Retry beside it', () => {
+  const html = render(failedTurn(EXPIRED), chrome({ onSignIn: async () => undefined, signInName: 'Antigravity' }))
+  expect(html).toContain('Sign in to Antigravity</button>')
+  expect(html).toContain('Retry</button>')
+  expect(html).not.toContain('then retry')
 })
 
 test('where Studio cannot sign in, the copy names the chat CLI’s own command, set as code', () => {
   const claude = render(failedTurn(EXPIRED), chrome({ cli: 'claude-code' }))
-  expect(claude).not.toContain('Sign in</button>')
+  expect(claude).not.toContain('Sign in to')
   expect(claude).toMatch(/<code[^>]*>claude auth login<\/code>/)
   expect(claude).not.toContain('`')
 
@@ -130,14 +136,16 @@ test('a refusal of access says the provider’s reason and offers Retry, not Sig
     chrome({ onSignIn: async () => undefined }),
   )
   expect(json).toContain('Claude Code was refused access: Request not allowed.')
-  expect(json).not.toContain('Sign in</button>')
+  expect(json).not.toContain('Sign in to')
 })
 
 test('a 401 and a lapsed login stay sign-in failures; a 403 needs the API error or refusal wording', () => {
   const unauthorized = 'Failed to authenticate. API Error: 401 {"type":"error","error":{"type":"authentication_error"}}'
   expect(isAuthShapedFailure(unauthorized)).toBe(true)
   expect(permissionDeniedReason(unauthorized)).toBeUndefined()
-  expect(render(failedTurn(unauthorized), chrome({ onSignIn: async () => undefined }))).toContain('Sign in</button>')
+  expect(render(failedTurn(unauthorized), chrome({ onSignIn: async () => undefined }))).toContain(
+    'Sign in to Claude Code</button>',
+  )
   expect(isAuthShapedFailure(EXPIRED)).toBe(true)
   expect(permissionDeniedReason(EXPIRED)).toBeUndefined()
 
@@ -169,7 +177,7 @@ test('where the setting is not this Mac’s to open, the hint stands without the
 
 test('a privacy refusal is not mistaken for a lapsed login', () => {
   const html = render(failedTurn(`${PRIVACY} Please run /login`), chrome({ onSignIn: async () => undefined }))
-  expect(html).not.toContain('Sign in</button>')
+  expect(html).not.toContain('Sign in to')
 })
 
 test('any other failure offers no Privacy settings', () => {
@@ -204,7 +212,7 @@ test('a kind the provider gave is said as it is, whatever the words', () => {
   )
   expect(html).toContain('The conversation is too long')
   expect(html).toContain('Compact</button>')
-  expect(html).not.toContain('Sign in</button>')
+  expect(html).not.toContain('Sign in to')
 })
 
 test('a CLI to install or update opens Settings ▸ Agents where this window can', () => {

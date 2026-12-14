@@ -70,8 +70,9 @@ export const ADOPTED_MIN_AGE_MS = 5_000
 /** How long a program under a live agent has to have run, holding no port, to be a row. */
 export const LONG_RUNNING_MS = 15 * 60_000
 
-// Every shell Claude Code's Bash tool runs sources its snapshot from here.
-const CLAUDE_TOOL_SHELL_SIGNATURE = '.claude/shell-snapshots/'
+// Every shell Claude Code's Bash tool runs sources a snapshot file from the
+// `shell-snapshots` folder in Claude's config folder, wherever that folder is.
+const CLAUDE_TOOL_SHELL_SIGNATURE = '/shell-snapshots/snapshot-'
 // The gateway bridge every agent's CLI starts, run by the Studio app's own binary.
 const STUDIO_MCP_BRIDGE_SIGNATURE = 'mcp-stdio-bridge'
 

@@ -611,16 +611,76 @@ export const STUDIO_NEW_CHAT_MEMORY_CAPABILITY = 'new-chat-memory' as const
 
 /**
  * Keeping what the agents on a person's machines are set up with the same on
- * each of them (`agentSync.*`). Step one keeps each runtime's global
- * instructions file (`CLAUDE.md`, `AGENTS.md`) in step; an item names its kind,
- * so skills and MCP servers join later as kinds of their own, and a reader
+ * each of them (`agentSync.*`). It began with each runtime's instructions file
+ * (`CLAUDE.md`, `AGENTS.md`) as one item; an item names its kind, and a reader
  * skips a kind it does not know. A paired machine reads another's versions and
- * files on `workspaces:read`; only an owner turns it on, compares and applies,
- * and every machine writes only its own files. Offered by a desktop's BuildDog.
- * A BuildDog before it does not list it, and a machine that does skips it when
+ * instructions files on `workspaces:read`; only an owner turns it on, and every
+ * machine writes only its own files. Offered by a desktop's BuildDog. A
+ * BuildDog before it does not list it, and a machine that does skips it when
  * it asks its paired machines what they have.
  */
 export const STUDIO_AGENT_SYNC_CAPABILITY = 'agent-sync' as const
+
+/**
+ * Agent sync carries each runtime's whole setup as one item (`setup:<runtime>`,
+ * 2026-12-13): its version is taken over the files in the runtime's BuildDog
+ * folder, and `agentSync.readSetup` reads all of them in one step, each in
+ * base64, so a skill's files need not be text. Only an owner's connection
+ * reads a setup, since it holds the keys of MCP servers and hooks that run
+ * commands. Offered beside `agent-sync`. A machine syncs setups only with a
+ * machine that says it, and with one that does not it keeps the single
+ * instructions files (`instructions:<runtime>`) as before, with that machine
+ * alone.
+ */
+export const STUDIO_AGENT_SYNC_SETUPS_CAPABILITY = 'agent-sync-setups' as const
+
+/**
+ * Which setup the agents that a machine's BuildDog starts read
+ * (`agentSync.setup`, `agentSync.setSetup` and the push
+ * `agentSync.setupChanged`): BuildDog's own folder for each runtime, or the
+ * person's global folders, which their terminal uses too. It is a setting of
+ * the machine, so a window or a phone can read and change a paired machine's
+ * choice. Anyone who reads the workspaces there reads it, and only the owner's
+ * connections change it. A machine in global mode is not part of sync.
+ * Offered by a desktop's BuildDog. A BuildDog before it does not list it, and
+ * a client shows that machine as using BuildDog's own setup, which is all
+ * that it can use.
+ */
+export const STUDIO_AGENT_SYNC_SETUP_CAPABILITY = 'agent-sync-setup' as const
+
+/**
+ * The one-time import of the person's existing agent setup into BuildDog's
+ * own folders, for the first-run setup of a new install
+ * (`agentSync.importOffer`, `agentSync.import`). The offer lists what each
+ * runtime's global folder holds, and the import copies the runtimes that the
+ * person picked, once: after the first answer, which may pick none, there is
+ * no import again. An upgrade imports by itself, with no screen, and answers
+ * the offer as done. Both are the owner's. A BuildDog before it does not list
+ * it, and has no import to offer.
+ */
+export const STUDIO_AGENT_SETUP_IMPORT_CAPABILITY = 'agent-setup-import' as const
+
+/**
+ * `conversationImport.scan` lists the saved sessions of every agent whose
+ * sessions this BuildDog can read and resume (Claude Code, Codex, OpenCode
+ * and Grok), each with its size on disk (`size`), and an import copies each
+ * session into BuildDog's own folder for its agent before the chat is made. A
+ * BuildDog before it lists only Claude Code and Codex, with no sizes.
+ */
+export const STUDIO_CONVERSATION_IMPORT_EVERY_AGENT_CAPABILITY = 'conversation-import-every-agent' as const
+
+/**
+ * A chat's container takes the agents' setup of the desktop that started it
+ * (`agentSync.receiveSetups`, 2026-12-14). The desktop stages each runtime's
+ * setup as one JSON upload (`uploads.begin` with `purpose: 'file'`), and the
+ * container's server writes it into the folders that its agents read, which
+ * are in the volume of sign-ins that the container shares with the others on
+ * its Docker host. Logins there stay as they are. Only the owner's connection
+ * sends it, and only a server in a container that BuildDog made offers it. A
+ * server before it does not list it, and its container keeps the setup that
+ * its volume already holds.
+ */
+export const STUDIO_CONTAINER_AGENT_SETUPS_CAPABILITY = 'container-agent-setups' as const
 
 /**
  * `localServers.share`: publish a server that one of the BuildDog's chats
@@ -740,6 +800,11 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_DOG_MARK_CAPABILITY,
   STUDIO_SHARED_PLACES_CAPABILITY,
   STUDIO_EDITOR_STATE_CAPABILITY,
+  STUDIO_AGENT_SYNC_SETUP_CAPABILITY,
+  STUDIO_AGENT_SYNC_SETUPS_CAPABILITY,
+  STUDIO_AGENT_SETUP_IMPORT_CAPABILITY,
+  STUDIO_CONTAINER_AGENT_SETUPS_CAPABILITY,
+  STUDIO_CONVERSATION_IMPORT_EVERY_AGENT_CAPABILITY,
 ] as const
 
 /**

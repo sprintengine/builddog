@@ -362,7 +362,7 @@ export function capabilityWatchGroups(input: {
       groups.set(key, group)
     }
     for (const scope of ['workspace', 'user'] as const) {
-      const path = resolveMcpConfigPath(spec, scope, input.workspaceRoot, input.homeDir)
+      const path = resolveMcpConfigPath(spec, scope, input.workspaceRoot, input.homeDir, plugin.id)
       if (path && !group.configFiles.includes(path)) group.configFiles.push(path)
     }
   }

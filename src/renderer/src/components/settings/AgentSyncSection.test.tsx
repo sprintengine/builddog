@@ -5,47 +5,41 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import type { AgentSyncItemState, AgentSyncState } from '../../../../../packages/studio-protocol/src/public'
 
-// Settings ▸ Agents, sync of the agents' instructions: off, it is one switch;
-// on, each runtime's file is a row, and an update another machine has takes
-// the row's line with a Sync that opens the diff window.
+// Settings ▸ Agents, sync of the agents' setups: one switch, and one row for
+// each agent with how its sync stands. Updates are always taken, so a row has
+// nothing to press. A machine where sync is not available shows nothing.
 
 const fixtures = vi.hoisted(() => ({
   state: null as AgentSyncState | null,
-  patches: [] as unknown[],
-  opened: [] as unknown[],
+  patches: [] as boolean[],
 }))
 
 vi.mock('../../studio/agentSync', () => ({
-  readAgentSync: async () => fixtures.state,
-  followAgentSync: () => () => undefined,
-  setAgentSyncSettings: async (patch: Partial<AgentSyncState>) => {
-    fixtures.patches.push(patch)
-    fixtures.state = { ...fixtures.state!, ...patch } as AgentSyncState
-    return fixtures.state
-  },
-}))
-vi.mock('../auxWindows/openAgentSyncDiffWindow', () => ({
-  openAgentSyncDiffWindow: async (target: unknown) => {
-    fixtures.opened.push(target)
-  },
+  holdAgentSync: () => ({
+    read: async () => fixtures.state,
+    follow: () => () => undefined,
+    setEnabled: async (enabled: boolean) => {
+      fixtures.patches.push(enabled)
+      fixtures.state = { ...fixtures.state!, enabled }
+      return fixtures.state
+    },
+    release: () => undefined,
+  }),
 }))
 
 const { AgentSyncSection } = await import('./AgentSyncSection')
 
-const SUM = 'a'.repeat(64)
-const version = { id: 'b'.repeat(32), checksum: SUM, lineage: [], aliases: [], at: 1 }
+const version = { id: 'b'.repeat(32), checksum: 'a'.repeat(64), lineage: [], aliases: [], at: 1 }
+const holds = { instructions: 'CLAUDE.md', skills: 14, plugins: 3, mcpServers: 1 }
 
 function item(overrides: Partial<AgentSyncItemState> = {}): AgentSyncItemState {
   return {
-    item: 'instructions:claude-code',
-    kind: 'instructions',
+    item: 'setup:claude-code',
     runtime: 'claude-code',
-    path: '/Users/dev/.claude/CLAUDE.md',
-    defaultPath: '/Users/dev/.claude/CLAUDE.md',
-    customPath: null,
-    exists: true,
+    folder: '~/.builddog/agents/claude',
     version,
-    incoming: [],
+    holds,
+    peers: [],
     ...overrides,
   }
 }
@@ -56,7 +50,6 @@ let host: HTMLDivElement
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   fixtures.patches = []
-  fixtures.opened = []
   host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
@@ -76,71 +69,56 @@ async function render(): Promise<void> {
   })
 }
 
-test('a BuildDog that does not serve sync shows nothing', async () => {
+test('a BuildDog that does not serve sync shows nothing, and nor does one where sync is not available', async () => {
   fixtures.state = null
+  await render()
+  expect(host.textContent).toBe('')
+
+  fixtures.state = { enabled: false, available: false, items: [item()] }
   await render()
   expect(host.textContent).toBe('')
 })
 
-test('off, it is one switch, and turning it on asks this machine only', async () => {
-  fixtures.state = { enabled: false, autoApply: false, items: [] }
+test('off, the switch turns it on, and each row says what the setup holds', async () => {
+  fixtures.state = {
+    enabled: false,
+    available: true,
+    items: [item({ version: null }), item({ item: 'setup:codex', runtime: 'codex', version: null, holds: null })],
+  }
   await render()
   const switches = host.querySelectorAll('[role="switch"]')
   expect(switches).toHaveLength(1)
+  expect(host.textContent).toContain('CLAUDE.md, 14 skills, 3 plugins, 1 MCP server')
+  expect(host.textContent).toContain('Nothing set up yet')
   await act(async () => {
     ;(switches[0] as HTMLElement).click()
   })
-  expect(fixtures.patches).toEqual([{ enabled: true }])
+  expect(fixtures.patches).toEqual([true])
 })
 
-test('an update shows the file and the machine it is from, and Sync opens the diff window', async () => {
+test('on, each row says how its sync stands with the paired machines', async () => {
   fixtures.state = {
     enabled: true,
-    autoApply: false,
+    available: true,
     items: [
       item({
-        incoming: [
-          {
-            connectionId: 'conn-1',
-            machineName: 'build-box',
-            version: { ...version, checksum: 'b'.repeat(64) },
-            conflict: false,
-          },
+        peers: [
+          { machineName: 'build-box', same: true, newer: false },
+          { machineName: 'mac-mini', same: true, newer: false },
         ],
       }),
       item({
-        item: 'instructions:codex',
+        item: 'setup:codex',
         runtime: 'codex',
-        path: '/Users/dev/.codex/AGENTS.md',
-        exists: false,
-        version: null,
+        peers: [{ machineName: 'build-box', same: false, newer: true }],
       }),
+      item({ item: 'setup:opencode', runtime: 'opencode' }),
     ],
   }
   await render()
-  expect(host.querySelectorAll('[role="switch"]')).toHaveLength(2)
-  expect(host.textContent).toContain('CLAUDE.md from build-box')
-  expect(host.textContent).toContain('/Users/dev/.codex/AGENTS.md')
-  const sync = [...host.querySelectorAll('button')].find((button) => button.textContent === 'Sync')
-  expect(sync).toBeTruthy()
-  await act(async () => {
-    sync!.click()
-  })
-  expect(fixtures.opened).toEqual([
-    { item: 'instructions:claude-code', connectionId: 'conn-1', checksum: 'b'.repeat(64) },
-  ])
-})
-
-test('a conflict says both machines changed it', async () => {
-  fixtures.state = {
-    enabled: true,
-    autoApply: false,
-    items: [
-      item({
-        incoming: [{ connectionId: 'conn-1', machineName: 'build-box', version, conflict: true }],
-      }),
-    ],
-  }
-  await render()
-  expect(host.textContent).toContain('CLAUDE.md changed here and on build-box')
+  expect(host.textContent).toContain('In sync with build-box and mac-mini')
+  expect(host.textContent).toContain('Updating from build-box')
+  expect(host.textContent).toContain('Only on this machine')
+  // Nothing to press: updates are always taken.
+  expect([...host.querySelectorAll('button')].some((button) => button.textContent === 'Sync')).toBe(false)
 })

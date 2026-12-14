@@ -49,10 +49,13 @@ test('the same grant sees the same controls: the owner flag decides only what th
   const pairedWithEverything = studio(chatWelcome({ grant: { owner: false, scopes: [...STUDIO_SCOPES] } }))
   // Sign-in and Resume in terminal open a terminal on the Studio's machine: an
   // owner's methods (`terminal.open`), whatever scopes another grant holds.
+  // A sign-in with no terminal runs a CLI's login there, an owner's too.
   // Create PR is the chat's, on `conversation:operate`.
+  expect(owner.providerSignInFlow).toBe(true)
   expect(pairedWithEverything).toEqual({
     ...owner,
     providerSignIn: false,
+    providerSignInFlow: false,
     resumeInTerminal: false,
   })
 })

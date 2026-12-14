@@ -1,7 +1,9 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 
 import { CliLogo } from "../../components/glyphs/CliLogo";
+import { PrimaryButton } from "../../components/PrimaryButton";
+import type { StudioSignInDone, StudioSignInStarted } from "../../../../packages/studio-protocol/src/public";
 import { useSecondsClock } from "../../components/useNow";
 import { MarkdownDocument } from "../../components/document/MarkdownDocument";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
@@ -823,6 +825,21 @@ const createStyles = ({ colors }: Theme) =>
     failedTitle: { ...typography.body, fontWeight: fontWeight.medium, color: colors.textPrimary },
     failedSentence: { ...typography.body, color: colors.textMuted },
     failedDetail: { ...typography.meta, fontFamily: monoFontFamily, color: colors.textSubtle },
+    // A sign-in in place of a failure: the button alone, with no box around it.
+    signInCard: { gap: space.xs },
+    signInRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.sm },
+    signInCode: {
+      ...typography.body,
+      flexGrow: 1,
+      minWidth: 180,
+      paddingHorizontal: space.sm,
+      paddingVertical: space.xs,
+      borderRadius: radius.control,
+      borderWidth: 1,
+      borderColor: colors.borderSubtle,
+      color: colors.textPrimary,
+    },
+    signInShownCode: { ...typography.body, fontFamily: monoFontFamily, color: colors.textPrimary },
     groupRest: { color: colors.textSubtle },
     sideQuestionLabel: { color: colors.textDefault, fontWeight: fontWeight.medium },
     sideQuestion: { ...typography.body, fontSize: 14, color: colors.textPrimary, paddingTop: space.xs },
@@ -910,19 +927,28 @@ export const FailedTurnCard = memo(function FailedTurnCard({
   title,
   sentence,
   detail,
+  signIn,
 }: {
   title: string;
   sentence: string;
   detail?: string;
+  /** The agent's own sign-in, shown in place of the title and the sentence, for an agent that is not signed in. */
+  signIn?: PhoneChatSignIn;
 }) {
   const styles = useThemedStyles(createStyles);
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   const words = copy.phone.conversations.conversationParts;
   return (
-    <View accessibilityRole="alert" style={styles.failedCard}>
-      <Text style={styles.failedTitle}>{title}</Text>
-      <Text style={styles.failedSentence}>{sentence}</Text>
+    <View accessibilityRole="alert" style={signIn ? styles.signInCard : styles.failedCard}>
+      {signIn ? (
+        <ChatSignIn signIn={signIn} />
+      ) : (
+        <>
+          <Text style={styles.failedTitle}>{title}</Text>
+          <Text style={styles.failedSentence}>{sentence}</Text>
+        </>
+      )}
       {detail ? (
         <>
           <Pressable
@@ -948,3 +974,105 @@ export const FailedTurnCard = memo(function FailedTurnCard({
     </View>
   );
 });
+
+/**
+ * One chat's sign-in, on the machine that runs the chat: what it signs in to
+ * ("Claude Code"), its calls there, and what happens once it has finished.
+ */
+export type PhoneChatSignIn = {
+  name: string;
+  start(): Promise<StudioSignInStarted>;
+  paste(id: string, code: string): Promise<boolean>;
+  wait(id: string): Promise<StudioSignInDone>;
+  cancel(id: string): Promise<void>;
+  onSignedIn(): void;
+};
+
+type SignInStep =
+  | { kind: "idle" }
+  | { kind: "starting" }
+  | { kind: "waiting"; id: string; url: string; code: string | null; paste: boolean }
+  | { kind: "failed"; message: string };
+
+/**
+ * A chat whose agent is not signed in shows one button in place of the
+ * failure: "Sign in to Claude Code". The sign-in runs on the machine that
+ * runs the chat, and its page opens in the phone's browser. While it waits,
+ * the button gives way to the code to type on that page, or to a box for the
+ * code that the page gives back. Once it has finished, the message that
+ * failed goes again.
+ */
+function ChatSignIn({ signIn }: { signIn: PhoneChatSignIn }) {
+  const styles = useThemedStyles(createStyles);
+  const { colors } = useTheme();
+  const [step, setStep] = useState<SignInStep>({ kind: "idle" });
+  const [code, setCode] = useState("");
+  const words = copy.phone.conversations.conversationParts;
+  const openPage = (url: string) => void Linking.openURL(url).catch(() => undefined);
+  const failed = (error: unknown) =>
+    setStep({ kind: "failed", message: error instanceof Error ? error.message : String(error) });
+
+  const start = async () => {
+    setStep({ kind: "starting" });
+    try {
+      const started = await signIn.start();
+      if (!started.ok) return setStep({ kind: "failed", message: started.message });
+      setStep({ kind: "waiting", id: started.id, url: started.url, code: started.code, paste: started.paste });
+      openPage(started.url);
+      const done = await signIn.wait(started.id);
+      if (!done.ok) return setStep({ kind: "failed", message: done.message });
+      setStep({ kind: "idle" });
+      signIn.onSignedIn();
+    } catch (error) {
+      failed(error);
+    }
+  };
+
+  const sendCode = (id: string) => {
+    const typed = code.trim();
+    if (!typed) return;
+    signIn.paste(id, typed).then((taken) => {
+      if (taken) return;
+      void signIn.cancel(id).catch(() => undefined);
+      setStep({ kind: "failed", message: words.thatCodeWasNotTaken });
+    }, failed);
+  };
+
+  if (step.kind === "waiting")
+    return (
+      <View style={styles.signInRow}>
+        {step.paste ? (
+          <TextInput
+            accessibilityLabel={words.pasteTheCodeFromThePage}
+            placeholder={words.pasteTheCodeFromThePage}
+            placeholderTextColor={colors.textSubtle}
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="send"
+            value={code}
+            onChangeText={setCode}
+            onSubmitEditing={() => sendCode(step.id)}
+            style={styles.signInCode}
+          />
+        ) : step.code ? (
+          <Text selectable style={styles.signInShownCode}>
+            {step.code}
+          </Text>
+        ) : null}
+        <PrimaryButton variant="secondary" label={words.openThePage} onPress={() => openPage(step.url)} />
+      </View>
+    );
+  return (
+    <>
+      {step.kind === "failed" ? <Text style={styles.failedSentence}>{step.message}</Text> : null}
+      <View style={styles.signInRow}>
+        <PrimaryButton
+          variant="secondary"
+          label={words.signInTo(signIn.name)}
+          disabled={step.kind === "starting"}
+          onPress={() => void start()}
+        />
+      </View>
+    </>
+  );
+}

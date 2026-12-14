@@ -8,6 +8,7 @@ import type { AgentCliAvailabilityMap } from '../../shared/electron-api'
 import type { DiscoveredCliModel, DiscoveredCliModelCatalog } from '../../shared/cli-model-catalog'
 import type { CliModelDiscoveryInput } from '../../shared/ipc/cli-model-discovery'
 import { CliModelProbeError, type CliModelProbe } from './probe-types'
+import { agentConfigDir, agentConfigShellLines, localAgentConfigContext } from '../../server/platform/agent-config-dirs'
 import {
   carryFirstSeenAt,
   createFileModelDiscoveryCache,
@@ -255,10 +256,23 @@ test('the probe gets the detected path and runs on the machine the CLI runtime n
     { clis: ['codex'], cliRuntimes: { codex: { command: 'codex', hostId: 'wsl:Ubuntu' } } },
     h.deps,
   )
-  assert.deepEqual(seen, [{ binary: '/Users/dev/.local/bin/codex', hostId: 'wsl:Ubuntu', args: ['debug', 'models'] }])
+  // The distribution's shell sets CODEX_HOME from its own home, then runs the CLI.
+  assert.deepEqual(seen, [
+    {
+      binary: 'sh',
+      hostId: 'wsl:Ubuntu',
+      args: [
+        '-c',
+        [...agentConfigShellLines('codex'), 'exec "$0" "$@"'].join('\n'),
+        '/Users/dev/.local/bin/codex',
+        'debug',
+        'models',
+      ],
+    },
+  ])
 })
 
-test("the Grok probe runs with Grok's self-updater off; another CLI's probe gets nothing set", async () => {
+test("the Grok probe runs with Grok's self-updater off; each probe uses the CLI's folder in BuildDog's setup", async () => {
   const h = harness()
   const seen: Record<string, Readonly<Record<string, string>> | undefined> = {}
   const argvProbe = (cli: string): CliModelProbe => ({
@@ -274,8 +288,12 @@ test("the Grok probe runs with Grok's self-updater off; another CLI's probe gets
     return { code: 0, stdout: '', stderr: '', timedOut: false }
   }
   await discoverCliModels({ clis: ['codex', 'grok'] }, h.deps)
-  assert.deepEqual(seen['/Users/dev/.grok/bin/grok'], { GROK_DISABLE_AUTOUPDATER: '1' })
-  assert.deepEqual(seen['/Users/dev/.local/bin/codex'], {})
+  const context = localAgentConfigContext()
+  assert.deepEqual(seen['/Users/dev/.grok/bin/grok'], {
+    GROK_DISABLE_AUTOUPDATER: '1',
+    GROK_HOME: agentConfigDir('grok', context),
+  })
+  assert.deepEqual(seen['/Users/dev/.local/bin/codex'], { CODEX_HOME: agentConfigDir('codex', context) })
 })
 
 test('two overlapping passes share one probe of a CLI', async () => {

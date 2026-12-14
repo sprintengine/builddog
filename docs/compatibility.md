@@ -336,21 +336,111 @@ on the chat as it stands there, as before.
 Each agent runtime's global instructions file is kept the same across the
 paired machines that turned sync on (capability `agent-sync`, 2026-12-06).
 A machine reads another's sync with `agentSync.versions`, which answers
-whether sync is on there and, for each file, its version: an id of its own,
-the file's SHA-256, up to 64 earlier versions with their checksums
+whether sync is on there and, for each item, its version: an id of its own,
+a SHA-256 checksum, up to 64 earlier versions with their checksums
 (`lineage`, its parent first), the ids of versions on other machines that
-held the same text (`aliases`), and when it was made. Versions are told apart
-by id, so a file that goes back to an earlier text is still a newer version.
-A version names no machine. `agentSync.read` gives one file's text, and only
-a file of UTF-8 text up to 1 MB is synced. Both need `workspaces:read` (a device's `workspace:read`), and a
-machine with sync off answers no versions and no file. Everything that
-settles sync is an owner's: `agentSync.state` and its push
-`agentSync.changed`, `agentSync.setSettings`, `agentSync.compare` and
-`agentSync.apply`. A remote machine never writes a file; the machine that has
-the file applies an update to it. Items are named `<kind>:<name>`, as
-`instructions:claude-code`, so skills and MCP servers can join as further
-kinds on the same methods. It is additive: a machine built before it does not
-list the capability, and one that does skips it without asking.
+held the same contents (`aliases`), and when it was made. Versions are told
+apart by id, so contents that go back to an earlier state are still a newer
+version. A version names no machine. `agentSync.read` gives one
+instructions file's text, and only a file of UTF-8 text up to 1 MB is
+synced. Both need `workspaces:read` (a device's `workspace:read`), and a
+machine with sync off answers no versions and no file. Items are named
+`<kind>:<name>`, as `instructions:claude-code`.
+
+Each agent runtime's whole setup is kept the same across those machines
+(capability `agent-sync-setups`, 2026-12-14). A setup is one item, named
+`setup:<runtime>`, whose version is a checksum over a fixed list of files in
+that runtime's folder in BuildDog's own setup. `agentSync.readSetup`
+(`{ item }` to `{ version, home, files }`) gives every file at once, each as
+a path relative to the folder, its bytes in base64 (so a file need not be
+UTF-8 text), and whether it is executable, up to 8 MB and 4000 files. The
+executable bit is not part of the checksum, because Windows reports none. A
+machine that takes a setup sets the bit where it arrives set, and never
+clears it. Symbolic links are neither offered nor followed. `links` lists
+the paths that are links on the sending machine, and the machine that takes
+the setup leaves its own files under those paths as they are. `home`
+is the sending machine's home folder, which the machine that takes the setup
+swaps for its own in full paths. Logins, history, sessions and caches are
+never in a setup, nor are the entries that BuildDog writes for itself, nor
+the settings that stay on each machine (Codex's trusted projects, the
+parts of `.claude.json` other than `mcpServers`, and Claude's plugin records,
+since Claude installs plugins from `settings.json`). It is an owner's
+(`files:read`, with `machine:operate`), because a setup holds the keys of MCP
+servers and hooks that run commands. The newest version always wins: a
+machine takes a newer version without asking, takes the later of two
+versions that were changed beside each other, and of two first versions
+takes the older one, so a machine that turns sync on takes the setup that
+the other machines already share. Matching checksums write nothing.
+
+`agentSync.state` and its push `agentSync.changed`, and
+`agentSync.setSettings`, are an owner's too, and a paired desktop or phone
+reads and changes a machine's sync with them. `agentSync.setSettings` takes
+`enabled` only. `agentSync.compare` and `agentSync.apply` are gone, along
+with the choice to apply updates by hand. A remote machine never writes a
+file. The machine that has the setup reads the other's and writes its own.
+
+It is additive. A machine with `agent-sync-setups` still answers
+`instructions:<runtime>` items through `versions` and `read`, and syncs
+only the instructions file with a machine that lists `agent-sync` without
+`agent-sync-setups`, as before. A machine built before `agent-sync` does not
+list it, and one that does skips it without asking.
+
+A machine's first-run setup can bring the person's existing agent setup
+into BuildDog's own folders, once (capability `agent-setup-import`,
+2026-12-14). `agentSync.importOffer` (`{}` to `{ state, runtimes }`) says
+whether the import is still to be answered (`offered`) or has been
+(`done`), and lists each runtime whose global folder has something to bring:
+its name as its folder in BuildDog's setup is named (`claude`, `codex`), its
+global folder written from `~`, and what it holds (its instructions file and
+how many skills, plugins and MCP servers). `agentSync.import`
+(`{ commandId, runtimes }` to `{ imported }`) copies the runtimes named and
+answers the import for good. Naming none is the person saying no. Once it
+is `done`, and on a machine whose agents use the person's global folders,
+it is refused `conflict`. An upgrade from a build before it imports by
+itself, with no screen, and the offer then reads `done`. The import never
+replaces what BuildDog's folder holds. One that fails part way is tried once
+more at the next start, and the offer reads `done` meanwhile. Both methods are an
+owner's (`files:read` and `settings:write`), because they read the person's
+own agent folders, which hold the keys of MCP servers and hooks that run
+commands. It is additive: a BuildDog before it does not list the
+capability, and has no import to offer.
+
+The conversation import reads every agent whose saved sessions BuildDog can
+read and resume (capability `conversation-import-every-agent`, 2026-12-14).
+`conversationImport.scan` lists OpenCode's and Grok's sessions beside Claude
+Code's and Codex's, so `source` may also be `opencode` or `grok`, and each
+session carries `size`, the bytes that a copy of it into BuildDog's folder takes. An import
+copies each session into BuildDog's own folder for its agent before it makes
+the chat, except on a machine that uses the person's global folders. It is
+additive and needs no bump. A BuildDog before it lists only Claude Code and
+Codex, with no sizes, and a client then shows the counts without sizes.
+
+A chat's container takes the agents' setups of the desktop that made it
+(capability `container-agent-setups`, 2026-12-14). Only a server in a
+container that BuildDog made offers it. The desktop stages the setups as one
+upload (`uploads.begin` with `purpose: 'file'` and the media type
+`application/json`), whose JSON is `{ home, setups }`. Each setup is
+`{ item, folder, files, links? }`, with `files` and `links` as in
+`agentSync.readSetup`, and `folder` the runtime's folder on the desktop.
+`agentSync.receiveSetups` (`{ commandId, uploadId }` to `{ applied, failed }`)
+spends the upload, once per command id. The container writes each setup into
+the folder that its agents read, which is in the volume of sign-ins that the
+containers on its Docker host share. It writes the files as a machine that
+takes a synced setup does, and swaps the desktop's home folder for its own.
+A full path, or a path from `~` or `$HOME`, that names the runtime's folder
+on the desktop is written as the runtime's folder in the container. Logins
+and the other parts that stay on each machine are kept, and a runtime that
+is not listed is left as it is. It is the owner's alone (`settings:write`),
+because the desktop reaches its container as the owner and a setup holds the
+keys of MCP servers and hooks that run commands. The desktop sends what sync
+would offer, so a desktop in global mode sends nothing. A container never
+sends a setup back. A symbolic link in the desktop's setup is sent as the
+file or folder that it leads to, since a container has none of the person's
+dotfiles. The desktop's settings go into its containers whole, so a setting
+that only works on the desktop, such as a helper that reads a key from the
+desktop's keychain, can break the agents in a container. It is additive: a
+container whose server is older does not list the capability, and keeps the
+setup that its volume holds.
 
 A desktop shares the places that it knows with the owner's other devices
 (capability `shared-places`, 2026-12-12). `places.list` (`{}` →
@@ -1573,6 +1663,21 @@ replace the backend wire's `backend.sign-in`. Additive: an older BuildDog answer
 no capability marks it. An older BuildDog answers those in words ("This chat
 has no CLI to sign in"), and a container's BuildDog is always the desktop's
 own build.
+Since 2026-12-14 a chat whose agent is not signed in asks the server that
+runs it for the agent's sign-in through these methods, from a desktop window,
+a paired desktop's window or the phone. The owner's own paired devices reach
+them, as they reach every owner's method. `providers.signInStart` may name the
+chat (`workspaceId` and `agentId`), and the server then signs in to the config
+folder of the setup that the chat started in. No capability marks the two
+names. An older BuildDog drops them, as its check of the params keeps only
+what it knows, and signs in to the folder of the machine's setup now, which
+is the same folder for every chat that started after the last change of
+setup. A client offers the sign-in only where `provider-sign-in-flow` is
+served and the chat's CLI has a sign-in with no terminal. Otherwise it keeps
+the older ways: a terminal on the desktop, or the command to run, in words.
+A failed `session.start` may carry `failure` beside its message, as a failed
+turn does, so that a chat whose agent is not signed in offers its sign-in
+before its first turn. An older client ignores it.
 `chat-stores` (2026-11-12) is what a BuildDog keeps beside its chats, for every
 chat at once: `usageLimits.get` with `usageLimits.changed`,
 `usageLimitResumes.get`, `.update` (one chat's notice) and `.setAuto` (the

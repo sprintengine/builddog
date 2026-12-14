@@ -823,7 +823,7 @@ const AGENT_STATE_REGISTRATION_KINDS = [
   'named-hooks-json',
   'plugin-file',
 ] as const
-const AGENT_STATE_REGISTRATION_SCOPES = ['workspace', 'user'] as const
+const AGENT_STATE_REGISTRATION_SCOPES = ['workspace', 'user', 'agent-config'] as const
 const AGENT_STATE_DISCRIMINATOR_FIELDS = ['notificationType', 'status', 'terminationReason', 'fullyIdle'] as const
 
 // Registration paths are written inside their scope root (the workspace, or
@@ -894,7 +894,12 @@ function validateAgentStateSpec(value: unknown, issues: CliManifestIssue[]): voi
         path: 'agentStateSpec.statusLine',
         message: copy.shared.cliPluginManifest.statusLineMustBeABoolean,
       })
-    } else if (value.statusLine && isRecord(registration) && registration.scope === 'user') {
+    } else if (
+      value.statusLine &&
+      isRecord(registration) &&
+      registration.scope !== undefined &&
+      registration.scope !== 'workspace'
+    ) {
       // A user-global registration has no project `.claude/` to read the
       // person's own status line out of, so the install skips it entirely.
       issues.push({

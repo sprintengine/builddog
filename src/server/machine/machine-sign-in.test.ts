@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, test, vi } from 'vitest'
 
-import { NO_TERMINAL_SIGN_IN_CLIS } from '../../shared/conversation-harness'
+import { agentSignInClis } from '../../../packages/client-runtime/src/public'
 import {
   createSignIns,
   giteaSignInFlow,
@@ -200,6 +200,31 @@ test('a Gitea sign-in runs tea against the server it names, and finishes on its 
   assert.match(readFileSync(seen, 'utf8'), /login add --oauth --url https:\/\/codeberg\.org --name codeberg\.org/u)
 })
 
-test('every agent that first-run setup offers a sign-in for has a sign-in with no terminal here', () => {
-  for (const cli of NO_TERMINAL_SIGN_IN_CLIS) assert.ok(Object.hasOwn(SIGN_IN_FLOWS, cli), cli)
+test("a runtime signs in to the folder of the chat's own setup", async () => {
+  // A stand-in for Kimi's login that says which folder it was pointed at.
+  const seen = join(dir, 'kimi-folder')
+  writeFileSync(
+    join(dir, 'kimi'),
+    `#!/bin/sh\nprintf '%s' "\${KIMI_CODE_HOME:-none}" > "${seen}"\necho "Visit https://auth.kimi.com/device and enter ABCD-1234"\nexit 0\n`,
+  )
+  chmodSync(join(dir, 'kimi'), 0o755)
+  vi.stubEnv('HOME', dir)
+  try {
+    const signIns = createSignIns({ resolve, env: () => ({ PATH: process.env.PATH }) })
+    for (const [setup, folder] of [
+      ['builddog', join(dir, '.builddog', 'agents', 'kimi')],
+      ['global', 'none'],
+    ] as const) {
+      const started = await signIns.start('kimi-code', setup)
+      assert.ok(started.ok, setup)
+      if (started.ok) await signIns.wait(started.id)
+      assert.equal(readFileSync(seen, 'utf8'), folder, setup)
+    }
+  } finally {
+    vi.unstubAllEnvs()
+  }
+})
+
+test('every agent that a client offers a sign-in for with no terminal has one here', () => {
+  for (const cli of agentSignInClis()) assert.ok(Object.hasOwn(SIGN_IN_FLOWS, cli), cli)
 })

@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, resolve } from 'node:path'
 
 import { SKILL_HARNESS_DIR } from '../../shared/skill-harnesses'
+import { skillHarnessFolder } from '../../server/platform/agent-config-dirs'
 import {
   SKILL_ENTRY_FILE,
   skillDirName,
@@ -109,6 +110,16 @@ export type SkillInstallResult =
  * entry named `../../.claude/settings.json` is not a file to sanitise and carry
  * on with, it is a source to stop reading.
  */
+/**
+ * Where one harness's copy of a skill goes under `root`: the harness's folder
+ * in a project, and in the home the runtime's folder in BuildDog's own setup
+ * (`skillHarnessFolder`). Null where BuildDog keeps no copy for it.
+ */
+function harnessSkillPath(root: string, harness: SkillHarness, dirName: string): string | null {
+  const folder = skillHarnessFolder(root, harness, SKILL_HARNESS_DIR[harness])
+  return folder === null ? null : resolve(folder, 'skills', dirName)
+}
+
 export function planSkillInstall(
   workspaceRoot: string,
   skill: ScannedSkill,
@@ -134,12 +145,14 @@ export function planSkillInstall(
 
   const targets: SkillInstallTarget[] = []
   for (const harness of harnesses) {
-    const path = resolve(root, SKILL_HARNESS_DIR[harness], 'skills', dirName)
+    const path = harnessSkillPath(root, harness, dirName)
+    if (path === null) continue
     if (!isPathStrictlyInside(root, path)) {
       return { ok: false, message: copy.main.skills.install.skillResolvesOutsideTheWorkspace(skill.id) }
     }
     targets.push({ harness, path })
   }
+  if (targets.length === 0) return { ok: false, message: copy.main.skills.install.noAgentCLIOnThis }
 
   for (const file of skill.files) {
     // Checked against the first target only because every target shares the
@@ -363,8 +376,8 @@ export async function uninstallSkill(options: {
 
   const removedPaths: string[] = []
   for (const harness of options.harnesses) {
-    const path = resolve(root, SKILL_HARNESS_DIR[harness], 'skills', dirName)
-    if (!isPathStrictlyInside(root, path) || !(await skillDirStaysInRoot(root, path))) continue
+    const path = harnessSkillPath(root, harness, dirName)
+    if (path === null || !isPathStrictlyInside(root, path) || !(await skillDirStaysInRoot(root, path))) continue
     try {
       // Not `force`: a harness that never held this skill must not be reported
       // as one this call cleaned up.

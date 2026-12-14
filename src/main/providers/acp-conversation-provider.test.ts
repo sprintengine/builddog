@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { looksLikePermissionSettingRefusal } from '../../shared/conversation/permissionModes'
 import { saveToolResultImagesUnder } from './tool-result-images'
+import { agentFailureOf } from './agent-failure-error'
 import {
   ACP_PROFILES,
   acpAgentModels,
@@ -22,6 +23,7 @@ import {
   acpTodoTool,
   acpToolKind,
   acpReadRoot,
+  acpSignInRequired,
   confinedAcpPath,
   createAcpConversationProvider,
   cursorTransportFailure,
@@ -62,6 +64,7 @@ createInterface({input:process.stdin}).on('line',async line=>{
  if(m.method==='auth/status')return result(m.id,{state:process.env.AUTH_STATUS});
  // AUTH_REQUIRED: as Antigravity answers every request before it is signed in.
  if(process.env.AUTH_REQUIRED&&m.method.startsWith('session/'))return send({id:m.id,error:{code:-32000,message:'Authentication required'}});
+ if(process.env.FAIL_NEW&&m.method==='session/new')return send({id:m.id,error:{code:-32603,message:'Internal error'}});
  // AGY_MODELS: a session with a model option and, beside it, a separate thinking level option. The ids are stand-ins, not Antigravity's own.
  if(process.env.AGY_MODELS&&m.method==='session/new'){opened=m.method;return result(m.id,{sessionId:'native',configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:'agy-model-one',options:[{value:'agy-model-one',name:'Model One'},{value:'agy-model-two',name:'Model Two'}]},{id:'thinking',name:'Thinking level',category:'thought_level',type:'select',currentValue:'medium',options:[{value:'low',name:'Low'},{value:'medium',name:'Medium'},{value:'high',name:'High'}]}]})}
  if(m.method==='session/new'||m.method==='session/load'){
@@ -1367,6 +1370,26 @@ test("an Antigravity chat that is not signed in fails at once with the agent's o
   const pending = presetFixture('antigravity-agent', 'none', { AUTH_REQUIRED: '1' })
   await expect(pending).rejects.toThrow('Authentication required')
   await expect(pending).rejects.toThrow('agy acp --login')
+  // Marked as a sign-in by the agent's own error, not read from the words.
+  expect(agentFailureOf(await pending.catch((error: unknown) => error))).toEqual({
+    kind: 'auth_expired',
+    retryable: false,
+    cli: 'antigravity',
+  })
+})
+
+test('an ACP start that fails for another reason keeps the hint but is not marked as a sign-in', async () => {
+  const failed = await fixture(false, undefined, { FAIL_NEW: '1' }).catch((error: unknown) => error)
+  expect(agentFailureOf(failed)?.kind).toBe('unknown')
+})
+
+test("only the agent's own word that it is not signed in reads as a sign-in", () => {
+  expect(acpSignInRequired({ code: -32000, message: 'Authentication required' })).toBe(true)
+  expect(acpSignInRequired({ signInRequired: true, message: 'Grok is not signed in.' })).toBe(true)
+  // A server's own error that shares the code, and any other error, do not.
+  expect(acpSignInRequired({ code: -32000, message: 'Session limit reached' })).toBe(false)
+  expect(acpSignInRequired({ code: -32603, message: 'Authentication required' })).toBe(false)
+  expect(acpSignInRequired(new Error('spawn ENOENT'))).toBe(false)
 })
 
 test('an ACP agent that says it is signed out fails at the start with how to sign in, before a session opens', async () => {
@@ -1377,6 +1400,7 @@ test('an ACP agent that says it is signed out fails at the start with how to sig
     (error: Error) => error,
   )
   expect(inferAgentFailure((cursor as Error).message, undefined).kind).toBe('auth_expired')
+  expect(agentFailureOf(cursor)?.kind).toBe('auth_expired')
   // Signed in, or a state the protocol may add later, starts as before.
   for (const state of ['authenticated', 'not_required', 'unknown', 'expired']) {
     const f = await fixture(false, undefined, { AUTH_STATUS: state })

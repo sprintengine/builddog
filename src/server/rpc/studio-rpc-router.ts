@@ -37,6 +37,7 @@ import type {
   StudioLaunchTokenChange,
 } from '../../../packages/studio-protocol/src/environment-access'
 import { signInCli, type SignIns } from '../machine/machine-sign-in'
+import { chatAgentSetup } from '../platform/agent-setup-mode'
 import type { DistributionTerminalHost } from '../wsl/distribution-terminal-host'
 import type { DistributionMachine } from '../wsl/distribution-machine'
 import { createHash, randomBytes } from 'node:crypto'
@@ -102,6 +103,9 @@ import { createStudioDogHandlers } from './studio-dog'
 import type { StudioDog } from '../core/studio-dog'
 import { createStudioAgentSyncHandlers } from './studio-agent-sync'
 import type { AgentSyncService } from '../agent-sync/agent-sync-service'
+import type { AgentSetupImportService } from '../agent-setup-import/agent-setup-import-service'
+import type { ContainerSetupReceiver } from '../agent-sync/container-setups'
+import type { AgentSetupModeService } from '../machine/agent-setup-mode-service'
 import { createStudioSharedPlacesHandlers } from './studio-shared-places'
 import type { SharedPlacesService } from '../places/shared-places-service'
 import type { FileViews } from '../file-views/file-views'
@@ -329,6 +333,12 @@ export type StudioRpcRouterOptions = {
   dog?: Pick<StudioDog, 'ensure'>
   /** Sync of the agents' instructions with the paired machines; without it, `agentSync.*` is answered `unavailable`. */
   agentSync?: AgentSyncService
+  /** Which setup the agents here read; without it, `agentSync.setup` and `agentSync.setSetup` are answered `unavailable`. */
+  agentSetupMode?: AgentSetupModeService
+  /** The one-time import; without it, `agentSync.importOffer` and `agentSync.import` are answered `unavailable`. */
+  agentSetupImport?: AgentSetupImportService
+  /** In a chat's container, what writes its desktop's setups; without it, `agentSync.receiveSetups` is answered `unavailable`. */
+  containerSetups?: ContainerSetupReceiver
   /** The shared list of places; without it, `places.list` is answered `unavailable`. */
   sharedPlaces?: Pick<SharedPlacesService, 'list' | 'introductions' | 'record' | 'revokes'>
   /** The machine's boards, for another device; without them, `canvas.*` is answered `unavailable`. */
@@ -2460,10 +2470,12 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     },
     // A CLI's login here: the provider (a chat's, a CLI's own id, or GitHub's)
     // names a flow this server knows, never a command line.
-    'providers.signInStart': ({ commandId, providerId }, { grant, voice }) =>
+    // A chat that it names signs in to the folder that its agent runs with.
+    'providers.signInStart': ({ commandId, providerId, workspaceId, agentId }, { grant, voice }) =>
       signInOnce('providers.signInStart', grant, commandId, voice, async (table) => {
         const cli = signInCli(providerId)
-        return cli ? table.start(cli) : { ok: false as const, message: copy.server.studioRpcRouter.thisChatHasNoCLI }
+        if (!cli) return { ok: false as const, message: copy.server.studioRpcRouter.thisChatHasNoCLI }
+        return table.start(cli, workspaceId && agentId ? chatAgentSetup({ workspaceId, agentId }) : undefined)
       }),
     'providers.signInPaste': ({ commandId, id, code }, { grant, voice }) =>
       signInOnce('providers.signInPaste', grant, commandId, voice, async (table) => table.paste(id, code)),
@@ -2724,6 +2736,20 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
 
     ...createStudioAgentSyncHandlers({
       ...(options.agentSync ? { sync: options.agentSync } : {}),
+      ...(options.agentSetupMode ? { setup: options.agentSetupMode } : {}),
+      ...(options.agentSetupImport ? { importer: options.agentSetupImport } : {}),
+      ...(options.containerSetups ? { containerSetups: options.containerSetups } : {}),
+      // A container's setups arrive as a file's bytes, staged by the desktop's owner connection.
+      takeUpload: ({ grant }, uploadId, commandId) => {
+        const id = runtimeId(grant, commandId)
+        const spent = uploads.spend(grant.clientId, [uploadId], id, 'file')
+        if (!spent.ok)
+          return {
+            ok: false,
+            error: { code: spent.code === 'not_found' ? 'not_found' : 'invalid_params', message: spent.message },
+          }
+        return { ok: true, bytes: spent.pictures[0]!.bytes, settle: () => uploads.settle(grant.clientId, id, true) }
+      },
       kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
     }),
 

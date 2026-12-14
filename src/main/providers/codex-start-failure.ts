@@ -14,6 +14,7 @@ import { readdir, stat } from 'node:fs/promises'
 import { hostname, homedir } from 'node:os'
 import { join } from 'node:path'
 
+import { agentConfigDir, localAgentConfigContext } from '../../server/platform/agent-config-dirs'
 import { executionHostLabel, LOCAL_HOST_ID } from '../../shared/execution-host'
 import { copy } from '../../shared/copy'
 import { CodexRpcTimeoutError } from './codex-json-rpc'
@@ -90,7 +91,7 @@ export function codexMachineLabel(
 
 /** The Codex home folder on this machine, where its chats' `codex` runs. */
 function codexHomeFor(env: NodeJS.ProcessEnv): string {
-  return env.CODEX_HOME?.trim() || join(homedir(), '.codex')
+  return agentConfigDir('codex', localAgentConfigContext(homedir(), env))
 }
 
 /**

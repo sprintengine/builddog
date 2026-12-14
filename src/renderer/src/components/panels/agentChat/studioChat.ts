@@ -340,6 +340,22 @@ export function createStudioChatServices(
             ...(input.cliRuntimes ? { cliRuntimes: input.cliRuntimes } : {}),
           }),
         ),
+      signInStart: (input) =>
+        outcome(() =>
+          ask(client, 'providers.signInStart', {
+            commandId: commandId(),
+            providerId: input.providerId,
+            workspaceId: input.workspaceId,
+            agentId: input.agentId,
+          }),
+        ),
+      signInPaste: async (input) =>
+        (await ask(client, 'providers.signInPaste', { commandId: commandId(), id: input.id, code: input.code })).ok,
+      signInWait: (input) =>
+        outcome(() => ask(client, 'providers.signInWait', { commandId: commandId(), id: input.id })),
+      signInCancel: async (input) => {
+        await ask(client, 'providers.signInCancel', { commandId: commandId(), id: input.id })
+      },
       setSecret: (input) =>
         outcome(() =>
           ask(client, 'providers.setSecret', {

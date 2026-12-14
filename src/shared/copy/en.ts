@@ -26,6 +26,12 @@
 // Text that is only formatting (`${name} · ${count}`) stays in its file. So do
 // prompts sent to an agent, log lines and anything code compares.
 
+/** Names joined as a person says them: "a", "a and b", "a, b and c". */
+function andList(names: readonly string[]): string {
+  if (names.length <= 1) return names.join('')
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+}
+
 export const en = {
   appUpdate: {
     check: 'Check for updates',
@@ -76,18 +82,6 @@ export const en = {
         `Working on ${branch}. There is no branch to measure, so this is what is uncommitted in the folder — not this chat’s work alone.`,
       noBranchToMeasureSo:
         'No branch to measure, so this is what is uncommitted in the folder — not this chat’s work alone.',
-    },
-    // src/renderer/src/components/auxWindows/AgentSyncDiffWindow.tsx
-    agentSyncDiffWindow: {
-      title: (fileName: string, machine: string) => `${fileName} from ${machine}`,
-      conflictTitle: (fileName: string, machine: string) => `${fileName} changed here and on ${machine}`,
-      reading: 'Reading both files…',
-      sync: 'Sync',
-      keepThisMachines: "Keep this machine's",
-      useTheirs: (machine: string) => `Use ${machine}'s`,
-      retry: 'Retry',
-      noRequest: 'This window was opened without a file to compare.',
-      diffLabel: (fileName: string, machine: string) => `${fileName} on this machine, beside the one from ${machine}`,
     },
     // src/renderer/src/components/auxWindows/CheckpointDiffWindow.tsx
     checkpointDiffWindow: {
@@ -3020,6 +3014,7 @@ export const en = {
         sessionsCannotBeImported: (source: unknown) => `${source} sessions cannot be imported.`,
         theSessionCouldNotBe: 'The session could not be read.',
         theSessionHoldsNoMessages: 'The session holds no messages to import.',
+        theSessionCouldNotBeCopied: (reason: string) => `The session could not be copied into BuildDog: ${reason}`,
         theConversationCouldNotBe: 'The conversation could not be imported.',
         importedChat: 'Imported chat',
       },
@@ -6491,24 +6486,33 @@ export const en = {
       failed: (count: number) => `${count} conversation${count === 1 ? '' : 's'} failed. `,
       importedConversations: (count: number) => `Imported ${count} conversation${count === 1 ? '' : 's'}.`,
       couldNotImportConversations: (count: number) => `Couldn't import ${count} conversation${count === 1 ? '' : 's'}.`,
-      fromSource: (count: number, source: string) => `${count} from ${source}`,
-      andLast: (first: string, last: string) => `${first} and ${last}`,
+      conversations: (count: number) => (count === 1 ? 'One conversation' : `${count} conversations`),
+      noConversations: 'No conversations',
+      countAndSize: (count: string, size: string) => `${count}, ${size}`,
+      kilobytes: (amount: string) => `${amount} KB`,
+      megabytes: (amount: string) => `${amount} MB`,
+      gigabytes: (amount: string) => `${amount} GB`,
     },
     // src/renderer/src/components/onboarding/ConversationImportCard.tsx
     conversationImportCard: {
-      bringYourConversations: 'Bring your conversations',
+      importYourConversations: 'Import your conversations into BuildDog.',
       notNow: 'Not now',
-      foundSessions: (count: number, sources: string) =>
-        `${count === 1 ? 'Found 1 session' : `Found ${count} sessions`} you ran in the terminal (${sources}). Each becomes a chat with its history and continues the same session.`,
       importing: 'Importing…',
-      importSessions: (count: number) => (count === 1 ? 'Import 1 session' : `Import ${count} sessions`),
+      importSessions: (count: number) => (count === 1 ? 'Import one conversation' : `Import ${count} conversations`),
     },
     // src/renderer/src/components/onboarding/ConversationImportPicker.tsx
     conversationImportPicker: {
       couldnTImport: (value: unknown) => `Couldn’t import: ${value}`,
-      lookingForSavedSessions: 'Looking for saved sessions…',
-      couldnTReadSavedSessions: 'Couldn’t read saved sessions: ',
-      noClaudeCodeOrCodex: 'No Claude Code or Codex sessions to import.',
+      lookingForSavedSessions: 'Looking for your conversations…',
+      couldnTReadSavedSessions: 'Couldn’t read your conversations: ',
+      noConversationsToImport: 'There are no conversations on this computer to import.',
+      allConversationsImported: 'Every conversation on this computer is already here.',
+      howFarBack: 'Which conversations to import',
+      theLastDay: 'The last day',
+      theLastWeek: 'The last week',
+      theLastThirtyDays: 'The last 30 days',
+      chooseThemYourself: 'Choose them yourself',
+      sourceAndWhen: (source: string, when: string) => `${source}, ${when}`,
       foldersWithSavedSessions: 'Folders with saved sessions',
       hideSessions: 'Hide sessions',
       chooseSessions: 'Choose sessions',
@@ -7637,6 +7641,10 @@ export const en = {
         openTheFile: 'Open the file',
         openPrivacySettings: 'Open Privacy settings',
         signIn: 'Sign in',
+        signInTo: (name: string) => `Sign in to ${name}`,
+        openThePage: 'Open the page',
+        pasteTheCodeFromThePage: 'Paste the code from the page',
+        thatCodeWasNotTaken: 'That code was not taken. Sign in again to get a new one.',
         retry: 'Retry',
         copyErrorDetails: 'Copy error details',
         denied: 'Denied',
@@ -8039,9 +8047,6 @@ export const en = {
       respondToThePlanAbove: 'Respond to the plan above to continue',
       respondToTheRequestAbove: 'Respond to the request above to continue',
       availableOnceTheChatsTurn: 'Available once the chat’s turn ends',
-      thisSignsInInsideWSL: (assistantName: unknown, distribution: unknown) =>
-        `This signs in ${assistantName} inside WSL (${distribution}).`,
-      thisSignsInForWindows: (assistantName: unknown) => `This signs in ${assistantName} for Windows, not WSL.`,
       aScheduledMessageCarriesText: 'A scheduled message carries text only — remove the pictures and files first',
       thatTimeHasPassedPick: 'That time has passed — pick one ahead, or send it now.',
       couldNotScheduleTheMessage: (serverName: unknown, reason: unknown) =>
@@ -9571,6 +9576,10 @@ export const en = {
         itsStartWasCutTo: "Earlier text was truncated. Open the agent's chat to see the full reply.",
         failureDetails: 'Details',
         failureDetailsOf: (title: unknown) => `${title}. Details`,
+        signInTo: (name: string) => `Sign in to ${name}`,
+        openThePage: 'Open the page',
+        pasteTheCodeFromThePage: 'Paste the code from the page',
+        thatCodeWasNotTaken: 'That code was not taken. Sign in again to get a new one.',
         toolDetailUnavailable: 'Tool detail unavailable.',
         failedCount: (count: number) => `${count} failed`,
         openIt: 'Open it',
@@ -10596,6 +10605,11 @@ export const en = {
         close: (name: unknown) => `Close ${name}`,
         couldNotClose: 'The desktop did not close that tab.',
       },
+      // mobile/src/features/settings/DesktopAgentSync.tsx
+      desktopAgentSync: {
+        syncSetup: "Keep this desktop's agents' setup the same on your paired machines",
+        couldNotChange: 'The desktop did not change the setting.',
+      },
       // mobile/src/features/settings/DesktopDetailScreen.tsx
       desktopDetailScreen: {
         backToDesktops: 'Back to desktops',
@@ -10989,26 +11003,40 @@ export const en = {
       orRunItYourself: 'Or run this yourself:',
     },
     // src/renderer/src/components/settings/AgentSyncSection.tsx
+    agentSetupChoice: {
+      whichSetup: 'Which setup your agents use',
+      own: "Use BuildDog's own setup",
+      ownLine: 'Can sync across your machines.',
+      existing: 'Use your existing setup',
+      existingLine: "Shared with your terminal. Doesn't sync.",
+      couldNotChoose: (why: string) => `BuildDog could not change the setup. ${why}`,
+      // The import that a switch to BuildDog's own setup offers (AgentSetupImportRows.tsx).
+      importRows: 'What to bring over from your existing setup',
+      bringOver: (name: string) => `Bring over ${name}`,
+      importSetup: 'Import',
+      couldNotImport: (why: string) => `BuildDog could not import your setup. ${why}`,
+    },
     agentSyncSection: {
-      syncInstructions: "Keep each agent's instructions file the same on your paired machines",
-      applyWithoutAsking: 'Take updates from your other machines without asking',
+      syncSetup: "Keep your agents' setup the same on your paired machines",
       runtimeNames: {
         'claude-code': 'Claude Code',
         codex: 'Codex',
         opencode: 'OpenCode',
-        gemini: 'Gemini CLI',
-        antigravity: 'Antigravity',
+        grok: 'Grok',
+        cursor: 'Cursor',
+        'kimi-code': 'Kimi Code',
       } as Record<string, string>,
-      files: 'Agent instructions files',
-      update: (fileName: string, machine: string) => `${fileName} from ${machine}`,
-      conflict: (fileName: string, machine: string) => `${fileName} changed here and on ${machine}`,
-      updateWaiting: (fileName: string, machine: string) => `An update to ${fileName} is waiting from ${machine}`,
-      sync: 'Sync',
-      tooLarge: (path: string) => `${path} is larger than 1 MB, so it is not synced.`,
-      notText: (path: string) => `${path} is not plain text, so it is not synced.`,
-      fileFor: (runtime: string) => `The instructions file for ${runtime}`,
+      agents: 'Agents',
+      inSyncWith: (machines: string[]) => `In sync with ${andList(machines)}`,
+      notYetOn: (machines: string[]) => `Not yet on ${andList(machines)}`,
+      updatingFrom: (machine: string) => `Updating from ${machine}`,
+      onlyHere: 'Only on this machine',
+      nothingYet: 'Nothing set up yet',
+      tooLarge: 'Too large to sync',
+      skills: (count: number) => (count === 1 ? '1 skill' : `${count} skills`),
+      plugins: (count: number) => (count === 1 ? '1 plugin' : `${count} plugins`),
+      mcpServers: (count: number) => (count === 1 ? '1 MCP server' : `${count} MCP servers`),
       couldNotChange: (why: string) => `The setting did not change. ${why}`,
-      couldNotOpen: (why: string) => `The two files could not be shown. ${why}`,
     },
     // src/renderer/src/components/settings/AgentNotificationsSetting.tsx
     agentNotificationsSetting: {
@@ -11304,12 +11332,11 @@ export const en = {
     // src/renderer/src/components/settings/ConversationImportSettings.tsx
     conversationImportSettings: {
       importConversations: 'Import conversations',
-      chooseSessions: 'Choose sessions…',
-      picksSessionsFromTheLast: 'Only sessions from the last 30 days are listed.',
+      chooseSessions: 'Choose conversations…',
       close: 'Close',
       cancel: 'Cancel',
       importing: 'Importing…',
-      importSessions: (count: number) => (count === 1 ? 'Import 1 session' : `Import ${count} sessions`),
+      importSessions: (count: number) => (count === 1 ? 'Import one conversation' : `Import ${count} conversations`),
     },
     // src/renderer/src/components/settings/extensionContributions.ts
     extensionContributions: {
@@ -12612,6 +12639,15 @@ export const en = {
       action: 'Get started',
     },
 
+    // src/renderer/src/components/setup/steps/agentSetup.tsx
+    agentSetup: {
+      headline: ['Start from', 'your setup.'],
+      sentence: 'BuildDog manages your conversations, hooks, skills and MCPs.',
+      couldNotApply: (why: string) => `BuildDog could not set up your agents. ${why}`,
+      couldNotRead: (why: string) => `BuildDog could not read your agents' setup. ${why}`,
+      tryAgain: 'Try again',
+    },
+
     // src/renderer/src/components/setup/steps/agents.tsx
     agents: {
       headline: ['Pick your', 'agents.'],
@@ -12646,8 +12682,12 @@ export const en = {
           : `${name} could not be installed with ${method} on this computer.`,
       installFailed: (name: string, reason: string | null) =>
         reason ? `${name} could not be installed: ${reason}` : `${name} could not be installed.`,
-      // The sign-in in the row of an agent that setup installed.
-      signInToFinish: 'Installed. Sign in through your browser to finish.',
+    },
+
+    // src/renderer/src/components/setup/steps/signIn.tsx
+    signIn: {
+      headline: ['Sign in to', 'your agents'],
+      sentence: '',
       signIn: 'Sign in',
       signInName: (name: string) => `Sign in to ${name}`,
       startingSignIn: 'Starting the sign-in.',
@@ -12698,11 +12738,11 @@ export const en = {
       addFolderFailed: (message: string) => `That folder could not be added. ${message}`,
       remove: 'Remove',
       found: 'Folders where you already use an agent',
-      foundLooking: 'Claude Code and Codex keep their chats by folder. We are looking through them now.',
+      foundLooking: 'Your agents keep their chats by folder. We are looking through them now.',
       foundCount: (count: number) =>
         count === 1
-          ? 'Claude Code and Codex keep their chats by folder, so we can see one of them.'
-          : `Claude Code and Codex keep their chats by folder, so we can see ${count} of them.`,
+          ? 'Your agents keep their chats by folder, so we can see one of them.'
+          : `Your agents keep their chats by folder, so we can see ${count} of them.`,
       folderDetail: (chats: number, lastUsed: string) =>
         `${chats} ${chats === 1 ? 'chat' : 'chats'}, last used ${lastUsed}`,
       lastUsedToday: 'today',
@@ -12777,21 +12817,7 @@ export const en = {
     // src/renderer/src/components/setup/steps/chats.tsx
     chats: {
       headline: ['Bring your', 'chats along.'],
-      sentence:
-        'Your Claude Code and Codex chats can carry on here. We copy them, and the originals stay where they are.',
-      today: 'Today',
-      thisWeek: 'This week',
-      thisMonth: 'This month',
-      older: 'Older',
-      chooseOneByOne: (group: string) => `Choose each chat in the ${group} group`,
-      sessionPlace: (agent: string, folder: string) => `${agent}, in ${folder}`,
-      willArrive: (count: number) =>
-        count === 1 ? 'One chat will be here when you finish.' : `${count} chats will be here when you finish.`,
-      noneWillArrive: 'No chats will come across. You can bring them in later from Settings.',
-      bringNone: 'Bring none',
-      looking: 'We are looking for the chats that Claude Code and Codex keep on this computer.',
-      nothingToBring: 'There are no Claude Code or Codex chats on this computer to bring in.',
-      scanFailed: (message: string) => `We could not read the chats that Claude Code and Codex keep. ${message}`,
+      sentence: 'Import your conversations into BuildDog.',
     },
 
     // src/renderer/src/components/setup/steps/pack.tsx
@@ -14419,28 +14445,28 @@ export const en = {
       noEffortLevels: (cli: string, effort: string) =>
         `"${cli}" has no effort levels, so it cannot run at "${effort}".`,
     },
-    // src/server/agent-sync/agent-sync-service.ts: why sync of an agent's instructions file did not go ahead.
+    // src/server/agent-sync/agent-sync-service.ts: why sync of an agent's setup did not go ahead.
     agentSync: {
-      syncOff: 'Sync of agent instructions is off on this machine. Turn it on in Settings, under Agents.',
-      unknownItem: 'BuildDog does not sync that file.',
-      noFile: 'That file is not on this machine.',
+      syncOff: 'Agent sync is off on this machine. Turn it on in Settings, under Agents.',
+      notAvailable: "This machine's agents use your own folders, so it does not sync.",
+      unknownItem: 'BuildDog does not sync that.',
+      noFile: 'That is not on this machine.',
       tooLarge: 'That file is larger than 1 MB, so BuildDog does not sync it.',
       notText: 'That file is not plain text, so BuildDog does not sync it.',
-      conflictNeedsPerson:
-        "This machine's file changed too, so BuildDog will not write over it without you. Open it in Settings to choose.",
-      unknownMachine: 'That machine is not paired with this one any more.',
-      notOffered: (machine: string) =>
-        `${machine} no longer offers that version. It may have changed again; it will show here once BuildDog has asked.`,
-      changedSince: "This machine's file changed after you looked at it. Open it again to see the change.",
-      machineChanged: (machine: string) => `The file on ${machine} changed while it was being read. Try again.`,
-      notAConflict: "This machine's file does not conflict with that version, so there is nothing to keep instead.",
-      pathNotAbsolute: "Give the file's full path, or start it with ~ for your home folder.",
-      machineNeedsUpdate: (machine: string) => `Update BuildDog on ${machine} to sync agent instructions with it.`,
-      cannotRead: (machine: string, why: string) => `BuildDog could not read the file from ${machine}. ${why}`,
-      cannotWrite: (why: string) => `BuildDog could not write the file. ${why}`,
-      linkFolderMissing: (folder: string) =>
-        `The file is a link into ${folder}, which is not there yet. Create that folder, or clone what belongs there, and sync again.`,
+      setupTooLarge: 'That setup is too large to sync.',
+      leadsOutside: (path: string) =>
+        `${path} is behind a link that leads out of the agent's folder, so sync did not write there.`,
+      machineChanged: (machine: string) => `The setup on ${machine} changed while it was being read.`,
+      cannotRead: (machine: string, why: string) => `BuildDog could not read the setup from ${machine}. ${why}`,
+      cannotWrite: (why: string) => `BuildDog could not write the setup. ${why}`,
       notServed: (method: string) => `This BuildDog does not serve ${method}.`,
+      globalSetup: "This machine uses its existing setup, so it doesn't sync.",
+      notSetups: 'That upload does not hold the agents’ setups.',
+    },
+    // src/server/agent-setup-import/agent-setup-import-service.ts: why the one-time import of an existing setup did not run.
+    agentSetupImport: {
+      alreadyAnswered: 'This machine has already brought its existing setup over, or chosen not to.',
+      globalSetup: 'This machine uses its existing setup, so there is nothing to bring over.',
     },
     // src/server/rpc/studio-shared-places.ts: a BuildDog that keeps no shared list of places.
     sharedPlaces: {

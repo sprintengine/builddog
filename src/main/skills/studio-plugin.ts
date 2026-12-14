@@ -60,7 +60,7 @@ import { SKILL_HARNESS_DIR } from '../../shared/skill-harnesses'
 import { STUDIO_PLUGIN_ID } from '../../shared/studio-plugin'
 import type { PluginAgentStateSpec } from '../../shared/plugin-manifest'
 import { buildLauncherHookCommand, mergeAgentStateHooks, removeWorkspaceAgentStateRegistration } from '../agent-state'
-import { resolveClaudeConfigDir } from '../claude-config-dir'
+import { agentConfigDir, localAgentConfigContext } from '../../server/platform/agent-config-dirs'
 import { withConfigFileLock } from '../config-file-write'
 import { runGitCommand } from '../git-utils'
 import { readSkillProvenance } from './install'
@@ -108,7 +108,7 @@ export const STUDIO_PLUGIN_WORKSPACE_DIR = join('.sprintengine', 'studio-plugin'
 export { CLAUDE_SETTINGS_RELATIVE_PATH }
 
 /** The gitignored half. Where anything machine-specific goes. */
-export const CLAUDE_LOCAL_SETTINGS_RELATIVE_PATH = '.claude/settings.local.json'
+export const CLAUDE_LOCAL_SETTINGS_RELATIVE_PATH = '.claude/settings.local.json' // agent-config-dir-allow: a project's own settings, relative to its root.
 
 /**
  * Whether Claude Code is asked to load this plugin ITSELF (its own skill,
@@ -999,7 +999,7 @@ async function enableStudioPluginInClaudeSettings(input: {
     // removal to take back out.
     {
       kind: 'claude-known-marketplace',
-      path: join(resolveClaudeConfigDir(homedir(), process.env), 'plugins', 'known_marketplaces.json'),
+      path: join(agentConfigDir('claude', localAgentConfigContext()), 'plugins', 'known_marketplaces.json'),
       marker: STUDIO_PLUGIN_MARKETPLACE_NAME,
       hostId: base.hostId,
       cli: 'claude-code',

@@ -1,3 +1,4 @@
+import { agentSessionCopyShellLines } from '../server/agent-setup-import/session-copy'
 import { createHash, randomUUID } from 'crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'fs'
 import { rm, stat, unlink } from 'fs/promises'
@@ -33,6 +34,13 @@ import { buildLaunchStatusLineSetting } from './agent-state'
 import { usableLocalLauncherRef } from './integrations/launcher'
 import { resolveAgentStateSocketPath } from './agent-state-service'
 import { installedStudioPlatform, studioPlatform } from '../server/platform/platform'
+import {
+  agentConfigShellLines,
+  localAgentConfigContext,
+  prepareAgentConfigLaunchEnv,
+} from '../server/platform/agent-config-dirs'
+import { machineAgentSetup } from '../server/platform/agent-setup-mode'
+import type { AgentSetupMode } from '../../packages/studio-protocol/src/agent-sync'
 import { getPluginManifest } from './plugin-registry-instance'
 import { getColorScheme } from './color-scheme-store'
 import { ensureManagedRuntimeShims, withManagedRuntimePath } from './managed-runtime'
@@ -1439,6 +1447,7 @@ function buildWslShellScript(
   planOptions: AgentLaunchPlanOptions = { budget: launchArgBudgetFor('wsl') },
   onPlan?: (plan: PlannedAgentLaunch) => void,
   launchSkills: readonly string[] = [],
+  agentSetup: AgentSetupMode = machineAgentSetup(),
 ): string {
   const shellInitialPrompt = normalizeTextPaths(initialPrompt, 'wsl', [cwd, knowledgeRootPath])
   return [
@@ -1448,6 +1457,9 @@ function buildWslShellScript(
     wslIdentityExports(host),
     `cd ${quotePosix(toWslPath(cwd))}`,
     buildLaunchShellBootstrap(managedMcpEnv, providerLaunchEnv),
+    ...agentConfigShellLines(cli, agentSetup),
+    // A chat from before BuildDog had its own folders finds its session there.
+    ...(resume ? agentSessionCopyShellLines(cli, sessionId, agentSetup) : []),
     buildAgentLaunchCommand(
       cli,
       sessionId,
@@ -1565,6 +1577,12 @@ export function getShellLaunchConfig(
      */
     launchSkills?: readonly string[]
     /**
+     * The setup that the chat's agent runs in (`chatAgentSetup`): BuildDog's
+     * own, which the launch points the agent at, unless it is the global one.
+     * This machine's when absent.
+     */
+    agentSetup?: AgentSetupMode
+    /**
      * What the app hands this launch through the CLI's own per-launch channels
      * instead of the repository: its flags (`--mcp-config <file>`, Codex's
      * `-c` overrides), its environment (OpenCode's `OPENCODE_CONFIG_CONTENT`),
@@ -1613,7 +1631,7 @@ export function getShellLaunchConfig(
   // exports for WSL). Empty for the ordinary CLIs, so their launch is unchanged.
   // A manifest delivering host context through the environment (OpenCode) is
   // rendered by the same call, so it rides the same injection.
-  const providerLaunchEnv = renderCliLaunchEnv({
+  const manifestLaunchEnv = renderCliLaunchEnv({
     cli,
     sessionId,
     initialPrompt: launchPrompt,
@@ -1628,6 +1646,21 @@ export function getShellLaunchConfig(
       knowledgeRootPath,
     ]),
   })
+  // The agent's config folder is BuildDog's own (`agentConfigDir`), set
+  // through the runtime's variable, unless the chat runs in the person's
+  // global setup, where nothing is set. It rides with the manifest's
+  // variables, so a POSIX launch exports it again after the login profile and
+  // BuildDog's value wins over one that the person's shell exported. On WSL
+  // the folder is the distribution's own, so the startup script works it out
+  // there (`agentConfigShellLines`).
+  const agentSetup = hostContextOptions.agentSetup ?? machineAgentSetup()
+  const providerLaunchEnv =
+    launchHost.kind === 'wsl'
+      ? manifestLaunchEnv
+      : {
+          ...manifestLaunchEnv,
+          ...prepareAgentConfigLaunchEnv(cli, localAgentConfigContext(homedir(), process.env, agentSetup)),
+        }
 
   if (launchHost.kind === 'windows') {
     const windowsCwd = wslToWindowsPath(cwd)
@@ -1711,6 +1744,7 @@ export function getShellLaunchConfig(
           promptDelivery = plan.promptDelivery
         },
         hostContextOptions.launchSkills,
+        agentSetup,
       ),
     )
     return {

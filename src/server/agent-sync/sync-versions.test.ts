@@ -5,11 +5,11 @@ import { AGENT_SYNC_MAX_LINEAGE, type AgentSyncVersion } from '../../../packages
 import {
   alignedVersion,
   checksumOf,
-  keptVersion,
   newVersionId,
   nextVersion,
   relateVersions,
   takenVersion,
+  takesOver,
 } from './sync-versions'
 
 // The parent chain: how one machine's version of a file stands against
@@ -107,16 +107,31 @@ test('a file that goes back to an earlier text is a newer version, on both machi
   assert.equal(relateVersions(xAgain!, onB), 'older')
 })
 
-test('keeping this machine’s side of a conflict makes a version both sides, and machines behind either, take', () => {
+test('a newer version always takes over, and an older or equal one never does', () => {
+  const [first, second] = chain(['one', 'two'])
+  assert.equal(takesOver(first!, second!), true)
+  assert.equal(takesOver(second!, first!), false)
+  assert.equal(takesOver(second!, second!), false)
+  assert.equal(takesOver(null, first!), true)
+})
+
+test('of two changes made beside each other, the later one takes over on both machines', () => {
   const [base] = chain(['base'])
-  const mine = nextVersion(base!, sum('mine'), 2)
-  const theirs = nextVersion(base!, sum('theirs'), 2)
-  const kept = keptVersion(mine, theirs, 3)
-  assert.equal(kept.checksum, mine.checksum)
-  assert.deepEqual(ids(kept).slice(0, 2), [mine.id, theirs.id])
-  assert.equal(relateVersions(theirs, kept), 'newer')
-  assert.equal(relateVersions(base!, kept), 'newer')
-  assert.equal(relateVersions(mine, kept), 'equal')
+  const earlier = nextVersion(base!, sum('earlier'), 2)
+  const later = nextVersion(base!, sum('later'), 3)
+  assert.equal(takesOver(earlier, later), true)
+  assert.equal(takesOver(later, earlier), false)
+  // At the same moment, the checksum settles it the same way on both sides.
+  const left = nextVersion(base!, sum('left'), 4)
+  const right = nextVersion(base!, sum('right'), 4)
+  assert.notEqual(takesOver(left, right), takesOver(right, left))
+})
+
+test('of two first versions, the older one takes over, so a machine that joins takes what the others hold', () => {
+  const fleet = nextVersion(null, sum('fleet'), 1)
+  const joining = nextVersion(null, sum('joining'), 9)
+  assert.equal(takesOver(joining, fleet), true)
+  assert.equal(takesOver(fleet, joining), false)
 })
 
 test('taking the other side of a conflict is a new version that descends from both', () => {
@@ -133,27 +148,15 @@ test('taking the other side of a conflict is a new version that descends from bo
   assert.deepEqual(takenVersion(mine, update, 5), update)
 })
 
-test('one conflict settled on both machines: the same choice agrees, opposite choices conflict again', () => {
+test('once the earlier side takes the later one, neither machine takes anything back', () => {
   const [base] = chain(['base'])
   const onA = nextVersion(base!, sum('a'), 2)
-  const onB = nextVersion(base!, sum('b'), 2)
-
-  // Each takes the other's text: the files swap, and that is still a conflict
-  // for the person, rather than each machine thinking the other is behind.
-  const aTookB = takenVersion(onA, onB, 3)
-  const bTookA = takenVersion(onB, onA, 3)
-  assert.equal(relateVersions(aTookB, bTookA), 'conflict')
-  assert.equal(relateVersions(bTookA, aTookB), 'conflict')
-
-  // Each keeps its own: still a conflict.
-  const aKept = keptVersion(onA, onB, 3)
-  const bKept = keptVersion(onB, onA, 3)
-  assert.equal(relateVersions(aKept, bKept), 'conflict')
-
-  // A keeps its own and B takes A's, or the other way round: the same text.
-  assert.equal(relateVersions(aKept, bTookA), 'equal')
-  const bKeptToo = keptVersion(onB, onA, 3)
-  assert.equal(relateVersions(aTookB, bKeptToo), 'equal')
+  const onB = nextVersion(base!, sum('b'), 3)
+  assert.equal(takesOver(onA, onB), true)
+  const aTookB = takenVersion(onA, onB, 4)
+  assert.equal(relateVersions(onB, aTookB), 'equal')
+  assert.equal(takesOver(onB, aTookB), false)
+  assert.equal(takesOver(aTookB, onB), false)
 })
 
 test('two machines with the same text record each other’s id, and what either does next descends from both', () => {

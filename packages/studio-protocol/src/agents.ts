@@ -1,3 +1,4 @@
+import type { AgentSetupMode } from './agent-sync.js'
 import type { StudioPullRequestForge, StudioPullRequestState, StudioPullRequestWatch } from './pull-requests.js'
 
 // The vocabulary a terminal agent's session is described in, defined once for
@@ -160,6 +161,11 @@ export type AgentLaunchRecord = {
   launchedBy?: AgentLaunchCaller
   /** Who asked for it, kept on the agent's record so its later hooks run as them. */
   startedBy?: AgentLaunchStarter
+  /**
+   * The setup that the agent runs in, kept on its record so that it resumes
+   * there whatever the machine uses later. The launch fills it in.
+   */
+  agentSetup?: AgentSetupMode
 }
 
 // ── Where a session is ──────────────────────────────────────────────────────

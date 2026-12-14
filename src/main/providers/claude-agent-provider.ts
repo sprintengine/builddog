@@ -101,7 +101,13 @@ export { summarizeToolInput } from '../../shared/conversation/approvalSummary'
 import { cliStderrSummary, LOOKUP_TOOL_KINDS } from '../../shared/conversation/permissionModes'
 import { withMacosPrivacyFolderHint } from '../../shared/conversation/macosPrivacyFolders'
 import { wslShareSafeDirectoryEnv } from '../git-run'
-import { resolveClaudeConfigDir } from '../claude-config-dir'
+import {
+  globalAgentConfigDir,
+  localAgentConfigContext,
+  prepareAgentConfigLaunchEnv,
+} from '../../server/platform/agent-config-dirs'
+import { chatAgentSetup, machineAgentSetup } from '../../server/platform/agent-setup-mode'
+import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
 import { contextBreakdownFromSdk } from './claude-context-usage'
 import { ensureResumableTranscript, transcriptCheckNote } from './claude-transcript-integrity'
 import { claudeTaskOutputRoot, createClaudeCommandOutput, type ClaudeCommandOutput } from './claude-command-output'
@@ -1236,7 +1242,9 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     // crash left in it would bring back only the messages after the gap.
     let savedCostUsd = 0
     if (state.providerSessionId) {
-      const configDir = resolveClaudeConfigDir(homedir(), env)
+      // The folder that this child's own environment names: BuildDog's,
+      // which `claudeChatBaseEnv` set, or the volume folder in a container.
+      const configDir = globalAgentConfigDir('claude', localAgentConfigContext(homedir(), env))
       const check = await ensureResumableTranscript(configDir, state.workspaceRoot, state.providerSessionId)
       state.resumeNote = transcriptCheckNote(check)
       if ((check.kind === 'ok' || check.kind === 'repaired') && check.savedCostUsd) savedCostUsd = check.savedCostUsd
@@ -2716,6 +2724,7 @@ async function attachedSkillSource(workspaceRoot: string, id: string): Promise<s
     }
     if (shipped && (await isOwnSkillEntry(join(shipped, 'SKILL.md')))) return shipped
   }
+  // agent-config-dir-allow: a skill installed in the project.
   const dir = join(workspaceRoot, '.claude', 'skills', id)
   if (!(await skillDirStaysInRoot(workspaceRoot, dir)))
     throw new Error(copy.main.providers.claudeAgentProvider.attachedSkillIsReachedThrough(id))
@@ -2771,6 +2780,7 @@ function isRunning(pid: number): boolean {
 // The project instructions Claude Code would read from a trusted checkout. The
 // project setting source is off (see ensureQuery), so they are read here and
 // appended to the system prompt: instructions only, never settings.
+// agent-config-dir-allow: a project's own instructions.
 const INSTRUCTION_FILES = ['CLAUDE.md', join('.claude', 'CLAUDE.md')]
 const INSTRUCTION_BYTES = 64 * 1024
 
@@ -3246,16 +3256,19 @@ export function stripAnthropicAuthEnv(env: Record<string, string>): Record<strin
 /**
  * The environment every chat child starts from, before it is marked with the
  * conversation it belongs to: the terminal's, without the auth that would
- * take the child off the person's login. The command probe asks with it, so
+ * take the child off the person's login, and with `CLAUDE_CONFIG_DIR` on
+ * Claude's folder in BuildDog's own setup, unless `setup` (the chat's own,
+ * else this machine's) is the global one. The command probe asks with it, so
  * the CLI it asks sees what a chat's CLI sees.
  */
-export async function claudeChatBaseEnv(): Promise<Record<string, string>> {
+export async function claudeChatBaseEnv(setup: AgentSetupMode = machineAgentSetup()): Promise<Record<string, string>> {
   // Deferred import keeps terminal-launch (and its transitive electron/pty
   // imports) out of unit tests that only exercise the mapping logic. It must
   // be import() — a bare require('../terminal-launch') survives bundling as a
   // runtime lookup relative to out/main/index.js and fails in the built app.
   const { getTerminalEnv } = await import('../terminal-launch')
-  return stripAnthropicAuthEnv(getTerminalEnv())
+  const env = stripAnthropicAuthEnv(getTerminalEnv())
+  return { ...env, ...prepareAgentConfigLaunchEnv('claude-agent', localAgentConfigContext(homedir(), env, setup)) }
 }
 
 // Claude Code run headless offers no tool to keep a plan with unless asked:
@@ -3274,7 +3287,7 @@ async function defaultBuildEnv(input: {
   sessionId: string
 }): Promise<Record<string, string>> {
   const { applyAgentIdentityEnv } = await import('../terminal-launch')
-  const env = applyAgentIdentityEnv(await claudeChatBaseEnv(), {
+  const env = applyAgentIdentityEnv(await claudeChatBaseEnv(chatAgentSetup(input)), {
     workspaceId: input.workspaceId,
     agentId: input.agentId,
   })

@@ -131,6 +131,7 @@ import { resolveInstalledSkillHarnesses } from './marketplace/skill-harness-targ
 import { buildLauncherMcpServer, usableLocalLauncherRef } from './integrations/launcher'
 import {
   cleanRepositoriesAtBoot,
+  removeFromGlobalFolders,
   prepareStudioIntegrations,
   wslLedgerMirrorPath,
 } from './integrations/integration-boot'
@@ -147,6 +148,9 @@ import { studioPlatform } from '../server/platform/platform'
 import { studioBridgeScriptPath } from '../server/platform/studio-paths'
 import { desktopStudioUpdates, UPDATE_COMMAND_FILENAME, updateCommandFile } from './studio-rpc/desktop-updates'
 import { SERVER_EVENTS, SERVER_METHODS, SHELL_METHODS } from '../server/desktop/server-methods'
+import { noteMachineAgentSetup, setAgentSetupFolder } from '../server/platform/agent-setup-mode'
+import { isAgentSetupMode } from '../../packages/studio-protocol/src/agent-sync'
+import { isRecord } from '../shared/records'
 import { createRemoteCore, createRemoteGitHubTokenStore, type ShellServerLink } from './server-supervisor/remote-core'
 import type { ConversationLaunchRequest, ConversationLaunchResult } from './conversation-launch-service'
 import { anyWindowFocused, broadcastToAllWindows } from './window-broadcast'
@@ -240,6 +244,9 @@ export function createAppServices(
     },
   })
   installIntegrationLedger(integrationLedgerStore)
+  // Which setup the agents here read, as the server keeps it in the same data
+  // folder: what this process writes into the agents' folders follows it.
+  setAgentSetupFolder(app.getPath('userData'))
   const resolveStudioMcpBridgeScriptPath = () => studioBridgeScriptPath(platform.paths)
 
   // The skill installer a launch's skill-at-spawn uses (terminalLaunchPreparation).
@@ -1143,6 +1150,37 @@ export function createAppServices(
   // through the desktop that made it.
   let learned: LearnedContainer[] = []
   const learnedListeners = new Set<() => void>()
+  // The person chose the agents' setup again (agent-setup-mode-service.ts).
+  // Each CLI's hook is installed again at its next launch, into the folder of
+  // that chat's setup. Back in BuildDog's own setup, what BuildDog wrote into
+  // the global folders comes out, through the ledger. While a chat still runs
+  // in the global folders, its hooks and status line stay, and the clean-up
+  // at quit and at the next start takes them out.
+  server.rpc.on(SERVER_EVENTS.agentSetupChosen, (payload) => {
+    const setup = isRecord(payload) && isAgentSetupMode(payload.setup) ? payload.setup : null
+    if (!setup) return
+    noteMachineAgentSetup(setup)
+    agentStateService.forgetInstalls()
+    if (setup !== 'builddog' || (isRecord(payload) && payload.globalChatsRunning === true)) return
+    void removeFromGlobalFolders({ ledger: integrationLedgerStore })
+      .then((report) => {
+        if (report.removed === 0 && report.failed === 0) return
+        void writeDiagnosticLog({
+          level: report.failed > 0 ? 'warning' : 'info',
+          source: 'workspace',
+          title: 'Agent setup',
+          message: `${report.removed} of BuildDog's entries were taken out of the agents' global folders${report.failed > 0 ? `; ${report.failed} could not be, and are tried again at quit` : ''}.`,
+        })
+      })
+      .catch((error: unknown) => {
+        void writeDiagnosticLog({
+          level: 'warning',
+          source: 'workspace',
+          title: 'Agent setup',
+          message: `BuildDog's entries could not be taken out of the agents' global folders: ${error instanceof Error ? error.message : String(error)}`,
+        })
+      })
+  })
   server.rpc.on(SERVER_EVENTS.learnedContainers, (payload) => {
     const next = readLearnedContainers(payload)
     if (JSON.stringify(next) === JSON.stringify(learned)) return

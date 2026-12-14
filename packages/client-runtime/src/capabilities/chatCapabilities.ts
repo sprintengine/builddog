@@ -79,6 +79,13 @@ export type ChatCapabilities = {
   restartSession: boolean
   /** Sign the chat's CLI in, in a terminal of the chat's server. */
   providerSignIn: boolean
+  /**
+   * Sign the chat's CLI in on the chat's server with no terminal
+   * (`providers.signInStart`): the client shows the link and the code, and
+   * hears when the sign-in has finished. Only for a CLI that has such a
+   * sign-in (`agentSignInName`).
+   */
+  providerSignInFlow: boolean
   /** Hand the chat to its CLI in a terminal of the chat's server (Resume in terminal). */
   resumeInTerminal: boolean
   /** The chat's server pages its transcript out for an export; elsewhere the view exports what it holds. */
@@ -158,8 +165,33 @@ export function negotiateChatCapabilities(offer: ChatServerOffer | null): ChatCa
     restartSession: offers('conversation.restartSession') && serves(CONVERSATION_RESTART_SESSION_CAPABILITY),
     // Both open a terminal on the Studio's machine: an owner's methods there.
     providerSignIn: offers('providers.signIn') && offers('terminal.open'),
+    providerSignInFlow: offers('providers.signInStart'),
     resumeInTerminal: offers('session.terminalHandoff') && offers('terminal.open'),
     transcriptExport: offers('conversation.exportPage'),
     hostLocalServerShare: offers('localServers.share'),
   }
+}
+
+// The agent CLIs whose own sign-in a server runs with no terminal
+// (`SIGN_IN_FLOWS` in the server's machine-sign-in.ts, which a test holds
+// this list to), with the name that each is signed in to. A client offers a
+// chat's sign-in in place only for these. Any other CLI is told the command
+// to run.
+const AGENT_SIGN_IN_NAMES: Readonly<Record<string, string>> = {
+  'claude-code': 'Claude Code',
+  codex: 'Codex',
+  cursor: 'Cursor',
+  grok: 'Grok',
+  'kimi-code': 'Kimi Code',
+  muse: 'Muse',
+}
+
+/** The name that a chat's CLI signs in to with no terminal, or null for a CLI that has no such sign-in. */
+export function agentSignInName(cli: string | null | undefined): string | null {
+  return cli && Object.hasOwn(AGENT_SIGN_IN_NAMES, cli) ? AGENT_SIGN_IN_NAMES[cli]! : null
+}
+
+/** Every CLI that `agentSignInName` names. */
+export function agentSignInClis(): string[] {
+  return Object.keys(AGENT_SIGN_IN_NAMES)
 }

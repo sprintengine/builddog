@@ -5,10 +5,14 @@ import type { PluginAgentStateSpec } from '../shared/plugin-manifest'
 import type { TerminalPathStyle } from '../shared/electron-api'
 import {
   installAgentStateReporter,
+  isMachineScopedRegistration,
   removeAgentStateRegistrationAt,
   removeWorkspaceAgentStateRegistration,
 } from './agent-state'
 import type { HostAgentIntegration } from './hosts/execution-host'
+import { agentConfigFolderInHome, agentConfigRuntimeOfCli } from '../server/platform/agent-config-dirs'
+import { machineAgentSetup } from '../server/platform/agent-setup-mode'
+import type { AgentSetupMode } from '../../packages/studio-protocol/src/agent-sync'
 
 // =============================================================================
 // Agent-state service — the shell's half of authoritative agent state.
@@ -153,6 +157,7 @@ export function createAgentStateService(options: AgentStateServiceOptions) {
       hostId?: string
       integration?: HostAgentIntegration | null
       launchCarriesHook?: boolean
+      agentSetup?: AgentSetupMode
     } = {},
   ): Promise<void> {
     const root = workspaceRoot.trim()
@@ -176,7 +181,7 @@ export function createAgentStateService(options: AgentStateServiceOptions) {
       execution.launchCarriesHook === true ||
       options.resolveLaunchInjectsPlugins?.(cli, execution.hostId, execution.integration)
     ) {
-      await tidyWorkspaceRegistration(root, spec)
+      await tidyWorkspaceRegistration(root, spec, cli)
       return
     }
     // A user-scoped registration writes one profile-global file whose content
@@ -185,8 +190,8 @@ export function createAgentStateService(options: AgentStateServiceOptions) {
     // of any workspace heals a stale config, and later workspaces skip a write
     // that would be byte-identical anyway.
     const pathStyle = execution.pathStyle ?? (process.platform === 'win32' ? 'windows' : 'posix')
-    const userScoped = spec.registration.scope === 'user'
-    if (userScoped && pathStyle !== 'wsl') await tidyWorkspaceRegistration(root, spec)
+    const userScoped = isMachineScopedRegistration(spec.registration)
+    if (userScoped && pathStyle !== 'wsl') await tidyWorkspaceRegistration(root, spec, cli)
     const integration = pathStyle === 'wsl' ? execution.integration : null
     if (pathStyle === 'wsl' && !integration) {
       // The launch waits for the distribution's Studio server before it gets
@@ -202,9 +207,12 @@ export function createAgentStateService(options: AgentStateServiceOptions) {
     // the status line it wraps), from the home of the machine it runs on.
     const homeDir = integration ? integration.home.native : options.resolveHomeDir?.()
     // A user-scoped key names the home it wrote to: a CLI run natively and the
-    // same CLI run through WSL keep separate user configurations.
+    // same CLI run through WSL keep separate user configurations. It names the
+    // setup too, because a registration in the runtime's config folder goes
+    // into BuildDog's folder or the global one by the chat's setup.
     const keyRoot = userScoped ? `user:${homeDir ?? ''}` : root
-    const key = `${cli}::${keyRoot}::${pathStyle}::${execution.hostId ?? ''}`
+    const setup = execution.agentSetup ?? machineAgentSetup()
+    const key = `${cli}::${keyRoot}::${pathStyle}::${execution.hostId ?? ''}::${setup}`
     if (installed.has(key)) return
 
     // Serialization is keyed by the TARGET FILE, not the CLI: claude-code, zai
@@ -235,6 +243,7 @@ export function createAgentStateService(options: AgentStateServiceOptions) {
         ...(homeDir ? { homeDir } : {}),
         cli,
         hostId: execution.hostId ?? 'local',
+        agentSetup: setup,
       })
       if (result.ok) {
         installed.add(key)
@@ -268,9 +277,15 @@ export function createAgentStateService(options: AgentStateServiceOptions) {
   // A user-scoped spec tidies the same path inside the workspace: Cursor's
   // `.cursor/hooks.json` and Grok's hook file were the repository's before they
   // moved to the home, and every worktree an earlier build launched in still
-  // holds its copy.
-  async function tidyWorkspaceRegistration(root: string, spec: PluginAgentStateSpec): Promise<void> {
-    if (spec.registration.scope === 'user') {
+  // holds its copy. An `agent-config` path is relative to the runtime's config
+  // folder, so the workspace copy is under that folder's name in the workspace.
+  async function tidyWorkspaceRegistration(root: string, spec: PluginAgentStateSpec, cli: string): Promise<void> {
+    if (spec.registration.scope === 'agent-config') {
+      const runtime = agentConfigRuntimeOfCli(cli)
+      if (!runtime) return
+      const path = [...agentConfigFolderInHome(runtime), spec.registration.path].join('/')
+      spec = { ...spec, registration: { ...spec.registration, scope: 'workspace', path } }
+    } else if (spec.registration.scope === 'user') {
       spec = { ...spec, registration: { ...spec.registration, scope: 'workspace' } }
     }
     const chainKey = `${spec.registration.path}::${root}`
@@ -305,6 +320,12 @@ export function createAgentStateService(options: AgentStateServiceOptions) {
     shutdown,
     getSocketPath,
     installForWorkspace,
+    /**
+     * Install again at each CLI's next launch: the person chose the agents'
+     * setup again, so a registration in a runtime's config folder may have
+     * been taken out of the folder that it was written to.
+     */
+    forgetInstalls: () => installed.clear(),
   }
 }
 

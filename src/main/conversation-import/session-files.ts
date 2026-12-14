@@ -1,5 +1,6 @@
 import { createReadStream } from 'node:fs'
-import { open, stat } from 'node:fs/promises'
+import { open, readdir, stat } from 'node:fs/promises'
+import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 
 import type { ConversationImportSource } from '../../shared/ipc/conversation-import'
@@ -9,13 +10,18 @@ import { recordTime } from './imported-transcript'
 export type ScannedSession = {
   source: ConversationImportSource
   sessionId: string
-  /** The transcript file the history is read from. */
+  /** Where the history is read from: the transcript file, or the CLI's database that holds the session. */
   path: string
   folderPath: string
   title: string | null
   firstPrompt: string | null
   startedAt: number
   updatedAt: number
+  /**
+   * How many bytes a copy of the session into BuildDog's folder takes, as its
+   * files' sizes say, so that no transcript is read to count it.
+   */
+  size: number
 }
 
 /**
@@ -74,6 +80,26 @@ export function newestRecordTime(records: ReadonlyArray<Record<string, unknown>>
     if (at !== null && (newest === null || at > newest)) newest = at
   }
   return newest
+}
+
+/**
+ * How many bytes the files in a folder take, every level down, from their
+ * sizes alone: nothing in them is read. Zero for a folder that is not there.
+ */
+export async function folderSize(path: string): Promise<number> {
+  let entries: import('node:fs').Dirent[]
+  try {
+    entries = await readdir(path, { withFileTypes: true })
+  } catch {
+    return 0
+  }
+  let total = 0
+  for (const entry of entries) {
+    const inner = join(path, entry.name)
+    if (entry.isDirectory()) total += await folderSize(inner)
+    else if (entry.isFile()) total += (await stat(inner).catch(() => null))?.size ?? 0
+  }
+  return total
 }
 
 /** Whether a path is a folder that exists here, which a chat can work in. */

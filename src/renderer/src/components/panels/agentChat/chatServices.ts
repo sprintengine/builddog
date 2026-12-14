@@ -1,5 +1,7 @@
 import type {
   StudioCapability,
+  StudioSignInDone,
+  StudioSignInStarted,
   StudioPushTopic,
   StudioTopicParams,
   StudioTopicPayload,
@@ -56,6 +58,19 @@ export type ChatProviderSource = {
   secretStatus(input: ConversationSecretStatusInput): Promise<ConversationSecretStatusResult>
   /** The line a terminal runs to sign the provider's CLI back in. */
   signIn(input: ConversationProviderSignInInput): Promise<ConversationProviderSignInResult>
+  /**
+   * A CLI's own sign-in on the Studio's machine with no terminal
+   * (`providers.signInStart` and the calls after it), for a chat that it
+   * names: the link to open, the code to type there, and whether it waits for
+   * the code that the page gives back. Used where
+   * `capabilities.providerSignInFlow` is.
+   */
+  signInStart?(input: { providerId: string; workspaceId: string; agentId: string }): Promise<StudioSignInStarted>
+  /** The code that the page gave back, for a sign-in that waits for one. */
+  signInPaste?(input: { id: string; code: string }): Promise<boolean>
+  /** Answered when the sign-in ends. */
+  signInWait?(input: { id: string }): Promise<StudioSignInDone>
+  signInCancel?(input: { id: string }): Promise<void>
   /** Keep a provider's key in the Studio's credential store; answered with its status, never the key. */
   setSecret(input: ConversationSecretSetInput): Promise<ConversationSecretStatusResult>
   clearSecret(input: ConversationSecretClearInput): Promise<ConversationSecretStatusResult>

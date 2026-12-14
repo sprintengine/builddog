@@ -1,6 +1,8 @@
 import type { SetupStep, SetupStepId } from '../setupStep'
 import { step as welcome } from './welcome'
+import { step as agentSetup } from './agentSetup'
 import { step as agents } from './agents'
+import { step as signIn } from './signIn'
 import { step as look } from './look'
 import { step as behave } from './behave'
 import { step as projects } from './projects'
@@ -18,7 +20,7 @@ import { step as done } from './done'
 // one step replaces that file and never edits this one.
 //
 // - `full` fills the window with orange: the welcome and the last step.
-// - `core` is one of the five short steps, each with a progress mark.
+// - `core` is one of the short steps, each with a progress mark while it shows.
 // - `hub` is Your pack, whose tiles open its sub-steps.
 // - `sub` is opened from its parent and goes back to it.
 
@@ -31,7 +33,9 @@ const sub = (parent: SetupStepId): SetupStepPlace => ({ kind: 'sub', parent })
 
 const PLACED: Record<SetupStepId, [SetupStep, SetupStepPlace]> = {
   welcome: [welcome, { kind: 'full' }],
+  agentSetup: [agentSetup, { kind: 'core' }],
   agents: [agents, { kind: 'core' }],
+  signIn: [signIn, { kind: 'core' }],
   look: [look, { kind: 'core' }],
   behave: [behave, { kind: 'core' }],
   projects: [projects, { kind: 'core' }],
@@ -52,7 +56,9 @@ export const SETUP_STEPS = Object.fromEntries(
 /** The steps that Continue and Back walk through, in order. Sub-steps are opened, never walked to. */
 export const SETUP_ORDER: readonly SetupStepId[] = [
   'welcome',
+  'agentSetup',
   'agents',
+  'signIn',
   'look',
   'behave',
   'projects',
@@ -61,7 +67,7 @@ export const SETUP_ORDER: readonly SetupStepId[] = [
   'done',
 ]
 
-/** The five short steps that the progress marks count. */
+/** The short steps that the progress marks count, the ones that do not show now aside. */
 export const SETUP_CORE_STEPS: readonly SetupStepId[] = SETUP_ORDER.filter(
   (id) => SETUP_STEPS[id].place.kind === 'core',
 )

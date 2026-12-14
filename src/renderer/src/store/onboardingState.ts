@@ -76,7 +76,7 @@ export function shouldAutoOpenNewChat(input: {
 }
 
 // The second first-run question: the conversations this person already had
-// in Claude Code or Codex, which the app can find but not choose for them.
+// with their agents, which the app can find but not choose for them.
 // Asked on a fresh profile only, after the CLI question (a machine with no CLI
 // has nothing to resume them with), and only once the scan has found
 // something: a person with no sessions is never shown an empty card. Until

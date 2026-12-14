@@ -162,12 +162,23 @@ export function planCarry(
 
 type InstallAnswer = StudioModulesMethodMap['extension.install']['result']
 
-/** Send an extension's archive to a server in pieces that each fit a frame; the upload's id, which `extension.install` takes. */
-async function sendArchive(client: StudioClient, archive: Buffer): Promise<string> {
-  const begun = await client.request('uploads.begin', {
+/**
+ * Send bytes to a server in pieces that each fit a frame; the upload's id,
+ * which the command that spends it takes: an extension's archive for
+ * `extension.install`, or the agents' setups for `agentSync.receiveSetups`.
+ */
+export async function sendUpload(
+  client: StudioClient,
+  archive: Buffer,
+  as: { mediaType: string; purpose: 'extension' | 'file' } = {
     mediaType: STUDIO_EXTENSION_ARCHIVE_MEDIA_TYPE,
-    byteLength: archive.length,
     purpose: 'extension',
+  },
+): Promise<string> {
+  const begun = await client.request('uploads.begin', {
+    mediaType: as.mediaType,
+    byteLength: archive.length,
+    purpose: as.purpose,
   })
   const chunk = Math.min(begun.chunkBytes || STUDIO_UPLOAD_CHUNK_BYTES, STUDIO_UPLOAD_CHUNK_BYTES)
   try {
@@ -322,7 +333,7 @@ export class ContainerExtensions {
             )
             continue
           }
-          const uploadId = await sendArchive(client, archive)
+          const uploadId = await sendUpload(client, archive)
           await settle(extension, await client.request('extension.install', { uploadId, commandId: command() }))
         } catch (error) {
           this.log(

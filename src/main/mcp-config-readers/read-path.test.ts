@@ -212,7 +212,7 @@ test('read-path', async () => {
         pluginId: 'codex',
         home: 'codex-home',
         workspaceFile: ['.codex', 'config.toml'],
-        userFile: ['.codex', 'config.toml'],
+        userFile: ['.builddog', 'agents', 'codex', 'config.toml'],
         workspaceConfig:
           '[mcp_servers.shared]\ncommand = "workspace-command"\n\n[mcp_servers.ws_only]\ncommand = "w"\n',
         userConfig: '[mcp_servers.shared]\ncommand = "user-command"\n\n[mcp_servers.user_only]\ncommand = "u"\n',
@@ -221,7 +221,7 @@ test('read-path', async () => {
         pluginId: 'opencode',
         home: 'opencode-home',
         workspaceFile: ['opencode.json'],
-        userFile: ['.config', 'opencode', 'opencode.json'],
+        userFile: ['.builddog', 'agents', 'opencode', 'opencode.json'],
         workspaceConfig: JSON.stringify({
           mcp: {
             shared: { type: 'local', command: ['workspace-command'] },

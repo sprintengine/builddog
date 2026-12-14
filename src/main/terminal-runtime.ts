@@ -142,6 +142,8 @@ import { deliverTerminalEvent, type TerminalViewer } from '../server/terminals/t
 import { readTerminalOutputTail, type TerminalOutputTail } from './terminal-output-tail'
 import { worktreeLeases, type WorktreeLeases } from './worktree-leases'
 import { copy } from '../shared/copy'
+import { chatAgentSetup } from '../server/platform/agent-setup-mode'
+import type { AgentSetupMode } from '../../packages/studio-protocol/src/agent-sync'
 
 // The native pty module, loaded the first time a terminal starts rather than
 // when this file is: the Studio server runs this runtime in every process it
@@ -186,6 +188,8 @@ export type TerminalRuntimeOptions = {
     // server restarting mid-launch cannot make the gateway entry and the
     // launch disagree.
     integration?: HostAgentIntegration | null
+    // The setup that the chat runs in, which decides the CLI's config folder.
+    agentSetup?: AgentSetupMode
   }): Promise<{ ok: true } | { ok: false; message: string }>
   // The sections that installed extensions add to the host context of an
   // agent starting in a folder (`contributes.agentContext`), matched against
@@ -206,6 +210,8 @@ export type TerminalRuntimeOptions = {
     hostId?: string
     integration?: HostAgentIntegration | null
     connectorLaunch: boolean
+    /** The setup that the chat's agent runs in (`chatAgentSetup`): where a user-level skill copy goes. */
+    agentSetup?: AgentSetupMode
   }): Promise<{ ok: true; integration: LaunchIntegration | null } | { ok: false; message: string }>
   // Ensures a built-in skill is installed into the workspace before an agent
   // launches, so a prefilled invocation of it resolves to a real skill. Best-effort: the caller swallows failures and
@@ -234,6 +240,13 @@ export type TerminalRuntimeOptions = {
   // Installs the authoritative-agent-state reporter hook into the workspace
   // before a supported agent (Claude Code / Codex) launches, so the agent's
   // lifecycle hooks report its true phase over the agent-state socket. The
+  // Asked before an agent CLI is spawned, with the session that it resumes when
+  // it resumes one on this machine: the server waits there for the one-time
+  // import of the person's existing setup, and copies a session that only the
+  // runtime's global folder has into BuildDog's folder for it
+  // (server/agent-setup-import/). A WSL launch copies its session in the
+  // distribution instead (`agentSessionCopyShellLines`). Never refuses.
+  beforeAgentStart?(input: { cli: string; sessionId?: string; setup: AgentSetupMode }): Promise<void>
   // installer dispatches on `cli`. Strictly best-effort: the implementation
   // swallows its own failures, so awaiting it never blocks or fails a launch.
   // Absent in tests / when the feature is unwired (no-op).
@@ -246,6 +259,9 @@ export type TerminalRuntimeOptions = {
       integration?: HostAgentIntegration | null
       // The launch hands the CLI its hook itself: tidy, never install.
       launchCarriesHook?: boolean
+      // The setup that the chat's agent runs in: whose folder a hook kept in
+      // the runtime's config folder goes into.
+      agentSetup?: AgentSetupMode
     },
   ): Promise<void>
   // Durable suspend: per-terminal snapshot sidecars on disk, so a
@@ -411,6 +427,7 @@ let agentContextFor: TerminalRuntimeOptions['agentContextFor']
 let ensureBuiltinSkillInstalled: TerminalRuntimeOptions['ensureBuiltinSkillInstalled']
 let excludeWorktreeMcpConfig: TerminalRuntimeOptions['excludeWorktreeMcpConfig']
 let prepareAgentStateHook: TerminalRuntimeOptions['prepareAgentStateHook']
+let beforeAgentStart: TerminalRuntimeOptions['beforeAgentStart']
 let resolveWorkspaceHostId: TerminalRuntimeOptions['resolveWorkspaceHostId']
 let snapshotSidecars: TerminalRuntimeOptions['snapshotSidecars']
 let agentPrompts: TerminalRuntimeOptions['agentPrompts']
@@ -462,6 +479,7 @@ export function createTerminalRuntime(options: TerminalRuntimeOptions): Terminal
   ensureBuiltinSkillInstalled = options.ensureBuiltinSkillInstalled
   excludeWorktreeMcpConfig = options.excludeWorktreeMcpConfig
   prepareAgentStateHook = options.prepareAgentStateHook
+  beforeAgentStart = options.beforeAgentStart
   resolveWorkspaceHostId = options.resolveWorkspaceHostId
   snapshotSidecars = options.snapshotSidecars
   agentPrompts = options.agentPrompts
@@ -3369,6 +3387,11 @@ async function spawnTerminalNow(
       disposeOtherAgentSessions(sessionId, workspaceId, agentId)
     }
 
+    // The setup that this chat's agent runs in: the one that its launch
+    // record names, else the one on its agent record, which a chat with none
+    // takes from this machine now. An agent that is registered only after
+    // this spawn has no record yet, so its launch record carries the setup.
+    const agentSetup = agentRecord?.agentSetup ?? chatAgentSetup({ workspaceId, agentId })
     let launchIntegration: LaunchIntegration | null = null
     if (!shellOnly && prepareLaunchIntegration) {
       const prepared = await prepareLaunchIntegration({
@@ -3379,6 +3402,7 @@ async function spawnTerminalNow(
         hostId: host.id,
         integration: hostIntegration,
         connectorLaunch: connectorLaunch === true,
+        agentSetup,
       })
       if (!prepared.ok) {
         retainFailedTerminalSession({
@@ -3413,6 +3437,7 @@ async function spawnTerminalNow(
         executionPathStyle,
         hostId: host.id,
         integration: hostIntegration,
+        agentSetup,
         // A connector launch (connectorLaunch set, paired with the
         // single-server connectorMcpSettings) writes an isolated worktree
         // config that must contain only the connector — prune any MCP server
@@ -3502,6 +3527,12 @@ async function spawnTerminalNow(
     const launchSessionId = resume
       ? (cliSessionId ?? existingSession?.cliSessionId ?? (cliResumesWithCallerSessionId(cli) ? sessionId : ''))
       : sessionId
+    if (!shellOnly)
+      await beforeAgentStart?.({
+        cli: agentCli,
+        setup: agentSetup,
+        ...(resume && launchSessionId && host.kind !== 'wsl' ? { sessionId: launchSessionId } : {}),
+      }).catch(() => undefined)
     // Resolve a CLI auth token (only CLIs whose manifest declares `auth`, e.g.
     // Z.AI, return one) from the shared credential store so the manifest's
     // `launch.env` `{{secret}}` resolves into the spawned process env. Skipped
@@ -3584,6 +3615,7 @@ async function spawnTerminalNow(
             // it as a plugin of its own, and the install above wrote nothing
             // for it (`delivered-at-launch`).
             launchSkills: spawnSkillId ? [spawnSkillId] : [],
+            agentSetup,
             ...(launchIntegration
               ? {
                   integration: {
@@ -3618,6 +3650,7 @@ async function spawnTerminalNow(
         hostId: host.id,
         integration: hostIntegration,
         ...(launchIntegration?.carries.agentState ? { launchCarriesHook: true } : {}),
+        agentSetup,
       })
     }
 
@@ -3692,7 +3725,7 @@ async function spawnTerminalNow(
       worktreeId,
       worktreePath,
       agentSession: materializeAgentSessionIdentity(sessionId, workspaceId, agentSession),
-      agentRecord,
+      ...(agentRecord ? { agentRecord: shellOnly ? agentRecord : { ...agentRecord, agentSetup } } : {}),
       visible,
       startedAt,
       lastOutputAt: startedAt,

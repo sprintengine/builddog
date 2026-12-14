@@ -12,7 +12,12 @@ import { test } from 'vitest'
 
 import { AGENT_STATE_TOML_END, AGENT_STATE_TOML_START } from '../agent-state'
 import { runGitCommand } from '../git-utils'
-import { cleanRepositoriesAtBoot, prepareStudioIntegrations, REPOSITORY_CLEANUP_VERSION } from './integration-boot'
+import {
+  cleanRepositoriesAtBoot,
+  prepareStudioIntegrations,
+  removeFromGlobalFolders,
+  REPOSITORY_CLEANUP_VERSION,
+} from './integration-boot'
 import {
   migrateCodexGatewayBlock,
   migrateGatewayServer,
@@ -558,4 +563,89 @@ test('a start takes out what earlier launches wrote into a repository, and leave
   await write(join(repo, '.cursor', 'hooks.json'), { version: 1, hooks: { stop: [{ command: launcher }] } })
   await cleanRepositoriesAtBoot({ ledger, listRoots: () => [{ path: repo, hostId: 'local' }] })
   assert.equal(existsSync(join(repo, '.cursor', 'hooks.json')), true, 'an unlisted file is not looked for again')
+})
+
+test('a start takes BuildDog’s marketplace entry out of the global Claude folder, and leaves the one in its own folder', async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-boot-global-')))
+  const home = join(root, 'home')
+  const known = {
+    'sprintengine-studio': { source: { source: 'directory', path: `${root}/repo/.sprintengine/studio-plugin` } },
+    theirs: { source: { source: 'github', repo: 'acme/plugins' } },
+  }
+  const globalFile = join(home, '.claude', 'plugins', 'known_marketplaces.json')
+  const ownFile = join(home, '.builddog', 'agents', 'claude', 'plugins', 'known_marketplaces.json')
+  await write(globalFile, known)
+  await write(ownFile, known)
+  const ledger = createIntegrationLedger({ path: join(root, 'userData', 'integration-ledger.json') })
+  await ledger.record(
+    [globalFile, ownFile].map((path) => ({
+      kind: 'claude-known-marketplace' as const,
+      path,
+      marker: 'sprintengine-studio',
+      cli: 'claude-code',
+      hostId: 'local',
+    })),
+  )
+
+  await cleanRepositoriesAtBoot({ ledger, listRoots: () => [], home, env: {} })
+  assert.deepEqual(Object.keys(await json(globalFile)), ['theirs'], 'the person’s own entry stays')
+  assert.deepEqual(Object.keys(await json(ownFile)), ['sprintengine-studio', 'theirs'])
+  assert.deepEqual(
+    (await ledger.list()).map((entry) => entry.path),
+    [ownFile],
+  )
+})
+
+test('choosing BuildDog’s own setup again takes BuildDog’s entries out of the global folders, and leaves the person’s byte for byte', async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-setup-switch-')))
+  const home = join(root, 'home')
+  // What the person had before the agents here used their global folders.
+  const theirsKnown = `${JSON.stringify({ theirs: { source: { source: 'github', repo: 'acme/plugins' } } }, null, 2)}\n`
+  const theirsKimi = '# my own Kimi settings\nmodel = "k2"\n'
+  const theirsSettings = `${JSON.stringify({ theme: 'dark' }, null, 2)}\n`
+  // What launches in global mode added beside it.
+  const globalKnown = join(home, '.claude', 'plugins', 'known_marketplaces.json')
+  const globalKimi = join(home, '.kimi-code', 'config.toml')
+  const cursorHooks = join(home, '.cursor', 'hooks.json')
+  const ownKnown = join(home, '.builddog', 'agents', 'claude', 'plugins', 'known_marketplaces.json')
+  await write(globalKnown, {
+    theirs: { source: { source: 'github', repo: 'acme/plugins' } },
+    'sprintengine-studio': { source: { source: 'directory', path: `${root}/repo/.sprintengine/studio-plugin` } },
+  })
+  await write(
+    globalKimi,
+    `${theirsKimi}${AGENT_STATE_TOML_START}\ncommand = ${JSON.stringify(`'${home}/.builddog/bin/studio-run' agent-state --socket '/s'`)}\n${AGENT_STATE_TOML_END}\n`,
+  )
+  await write(join(home, '.claude', 'settings.json'), theirsSettings)
+  await write(cursorHooks, '{"version":1,"hooks":{}}\n')
+  await write(ownKnown, { 'sprintengine-studio': { source: { source: 'directory', path: `${root}/plugin` } } })
+  const ownBefore = await readFile(ownKnown, 'utf8')
+  const ledger = createIntegrationLedger({ path: join(root, 'userData', 'integration-ledger.json') })
+  await ledger.record([
+    {
+      kind: 'claude-known-marketplace',
+      path: globalKnown,
+      marker: 'sprintengine-studio',
+      cli: 'claude-code',
+      hostId: 'local',
+    },
+    {
+      kind: 'claude-known-marketplace',
+      path: ownKnown,
+      marker: 'sprintengine-studio',
+      cli: 'claude-code',
+      hostId: 'local',
+    },
+    { kind: 'agent-state-hooks', path: globalKimi, marker: 'toml-block', cli: 'kimi-code', hostId: 'local' },
+    { kind: 'agent-state-hooks', path: cursorHooks, marker: 'owned-json', cli: 'cursor-agent', hostId: 'local' },
+  ])
+
+  await removeFromGlobalFolders({ ledger, home, env: {} })
+
+  assert.equal(await readFile(globalKnown, 'utf8'), theirsKnown)
+  assert.equal(await readFile(globalKimi, 'utf8'), theirsKimi)
+  assert.equal(await readFile(join(home, '.claude', 'settings.json'), 'utf8'), theirsSettings)
+  assert.equal(await readFile(ownKnown, 'utf8'), ownBefore, 'BuildDog’s own folder is left as it is')
+  assert.equal(existsSync(cursorHooks), true, 'Cursor reads its hooks in the home in either setup')
+  assert.deepEqual((await ledger.list()).map((entry) => entry.path).sort(), [cursorHooks, ownKnown].sort())
 })

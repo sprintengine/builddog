@@ -44,6 +44,8 @@ export type ChatContainersDeps = {
   hostLabel(host: ContainerHost): string
   /** The desktop's extensions, carried into a container before its chat starts (container-extensions.ts). */
   extensions?: { carry(id: string): Promise<void> }
+  /** The desktop's agents' setups, sent into a container before its chat starts (container-agent-setups.ts). */
+  agentSetups?: { carry(id: string): Promise<void> }
   log?(message: string): void
 }
 
@@ -113,6 +115,8 @@ export class ChatContainers {
     if (!owner.ok) return fail(owner.message)
     // The chat starts with the desktop's extensions there; one that could not be carried does not stop it.
     await this.deps.extensions?.carry(id)
+    // And with the desktop's agents' setups, so that its first agent reads them.
+    await this.deps.agentSetups?.carry(id)
     let created: Awaited<ReturnType<StudioClient['rpc']['conversation.create']>>
     try {
       created = await owner.client.rpc['conversation.create']({

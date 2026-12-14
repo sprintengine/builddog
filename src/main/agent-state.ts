@@ -12,7 +12,8 @@ import { parsePromptCacheReading, type PromptCacheReading } from '../shared/prom
 import { isClaudeUsageWindowId } from '../shared/usage-limits'
 import type { StatusLineRateLimit } from './usage-limits/sources'
 import type { ChangelistEdit } from '../shared/git/changelists'
-import { resolveClaudeConfigDir } from './claude-config-dir'
+import { agentConfigDir, agentConfigRuntimeOfCli, localAgentConfigContext } from '../server/platform/agent-config-dirs'
+import type { AgentSetupMode } from '../../packages/studio-protocol/src/agent-sync'
 import { withConfigFileLock, writeFileAtomically } from './config-file-write'
 import {
   buildLauncherCommand,
@@ -1514,7 +1515,10 @@ export async function resolveWrappedStatusLine(
   options: { homeDir: string; env: NodeJS.ProcessEnv },
 ): Promise<StatusLineResolution> {
   const projectPath = resolve(settingsPath, '..', 'settings.json')
-  const userPath = resolve(resolveClaudeConfigDir(options.homeDir, options.env), 'settings.json')
+  const userPath = resolve(
+    agentConfigDir('claude', localAgentConfigContext(options.homeDir, options.env)),
+    'settings.json',
+  )
   // Derived from the registration's own path rather than hardcoded, and
   // de-duplicated: a manifest is only validated to register a settings-JSON
   // kind, not which of Claude's settings files it names.
@@ -1614,9 +1618,11 @@ export function buildLaunchStatusLineSetting(input: {
 }): Record<string, unknown> | null {
   if (!input.scriptPath.trim()) return null
   if (!input.runtime && !existsSync(input.scriptPath)) return null
+  // agent-config-dir-allow: a project's own .claude folder, not the runtime's config folder.
   const localPath = resolve(input.workspaceRoot, '.claude', 'settings.local.json')
+  // agent-config-dir-allow: a project's own .claude folder, not the runtime's config folder.
   const projectPath = resolve(input.workspaceRoot, '.claude', 'settings.json')
-  const userPath = resolve(resolveClaudeConfigDir(input.homeDir, input.env), 'settings.json')
+  const userPath = resolve(agentConfigDir('claude', localAgentConfigContext(input.homeDir, input.env)), 'settings.json')
   const candidates: Array<{ path: string; origin: WrappedStatusLineOrigin }> = [{ path: localPath, origin: 'local' }]
   if (projectPath !== localPath) candidates.push({ path: projectPath, origin: 'project' })
   if (userPath !== localPath && userPath !== projectPath) candidates.push({ path: userPath, origin: 'user' })
@@ -2204,14 +2210,33 @@ async function removeLegacyAgentStateFiles(
 export type AgentStateInstallResult =
   { ok: true; settingsPath: string; hookScriptPath: string; createdFile?: boolean } | { ok: false; message: string }
 
-// A user-scoped registration (Kimi Code's user-global config.toml) resolves
-// against the home directory instead of the workspace. `homeDir` is injectable
-// so tests never touch the real home.
+/**
+ * Whether a registration is one file for the whole machine rather than one
+ * for each workspace: in the home (`user`), or in the runtime's config folder
+ * for the agents that BuildDog starts (`agent-config`).
+ */
+export function isMachineScopedRegistration(registration: PluginAgentStateSpec['registration']): boolean {
+  return registration.scope === 'user' || registration.scope === 'agent-config'
+}
+
+// A user-scoped registration (Cursor's hooks file) resolves against the home
+// directory instead of the workspace, and an `agent-config` one (Grok's and
+// Kimi Code's) against the runtime's config folder in BuildDog's own setup,
+// for the CLI that `cli` names. `homeDir` is injectable so tests never touch
+// the real home.
 function resolveRegistrationPath(
   workspaceRoot: string,
   registration: PluginAgentStateSpec['registration'],
   homeDir: string,
+  agent: { cli?: string; env?: NodeJS.ProcessEnv; setup?: AgentSetupMode } = {},
 ): string {
+  if (registration.scope === 'agent-config') {
+    const runtime = agent.cli ? agentConfigRuntimeOfCli(agent.cli) : null
+    // not-copy: only a manifest that names a CLI with no config folder reaches this, and it goes to the diagnostics log.
+    if (!runtime) throw new Error(`${agent.cli ?? 'This CLI'} has no config folder for its hook registration.`)
+    const folder = agentConfigDir(runtime, localAgentConfigContext(homeDir, agent.env ?? process.env, agent.setup))
+    return resolve(folder, ...registration.path.split('/'))
+  }
   const base = registration.scope === 'user' ? homeDir : workspaceRoot
   return resolve(base, ...registration.path.split('/'))
 }
@@ -2235,6 +2260,9 @@ export async function installAgentStateReporter(
     // For the integration ledger: which CLI this is for, and on which machine.
     cli?: string
     hostId?: string
+    // The setup that the agent runs in: whose config folder an `agent-config`
+    // registration goes into. This machine's when absent.
+    agentSetup?: AgentSetupMode
   },
 ): Promise<AgentStateInstallResult> {
   // not-copy: the only caller writes a failure to the diagnostics log file, which no window shows.
@@ -2249,14 +2277,19 @@ export async function installAgentStateReporter(
   const registration = spec.registration
   try {
     const homeDir = options.homeDir ?? homedir()
-    const targetPath = resolveRegistrationPath(workspaceRoot, registration, homeDir)
+    const machineScoped = isMachineScopedRegistration(registration)
+    const targetPath = resolveRegistrationPath(workspaceRoot, registration, homeDir, {
+      ...(options.cli ? { cli: options.cli } : {}),
+      ...(options.env ? { env: options.env } : {}),
+      ...(options.agentSetup ? { setup: options.agentSetup } : {}),
+    })
     // Under the per-file lock every writer of these CLI configs shares: the MCP
     // sync read-modify-writes `.claude/settings.local.json` and Codex's
     // `config.toml` too, often for a launch in the same checkout at once.
     const ledgerBase = {
       hostId: options.hostId ?? 'local',
       ...(options.cli ? { cli: options.cli } : {}),
-      ...(registration.scope === 'user' ? {} : { repo: workspaceRoot }),
+      ...(machineScoped ? {} : { repo: workspaceRoot }),
     }
     return await withConfigFileLock(targetPath, async (): Promise<AgentStateInstallResult> => {
       await mkdir(resolve(targetPath, '..'), { recursive: true })
@@ -2292,13 +2325,12 @@ export async function installAgentStateReporter(
         destScript = launcher.path
         command = buildLauncherHookCommand(launcher, 'agent-state', options.socketPath, options.commandRuntime)
       } else {
-        destScript =
-          registration.scope === 'user'
-            ? join(studioHomeDir(homeDir), 'hooks', 'agent-state.mjs')
-            : resolve(workspaceRoot, AGENT_STATE_HOOK_SCRIPT_REL)
+        destScript = machineScoped
+          ? join(studioHomeDir(homeDir), 'hooks', 'agent-state.mjs')
+          : resolve(workspaceRoot, AGENT_STATE_HOOK_SCRIPT_REL)
         await mkdir(resolve(destScript, '..'), { recursive: true })
         await copyFile(options.sourceScriptPath, destScript)
-        if (registration.scope !== 'user') await ensureWorkspaceHooksDirSelfIgnored(resolve(destScript, '..'))
+        if (!machineScoped) await ensureWorkspaceHooksDirSelfIgnored(resolve(destScript, '..'))
         command = buildAgentStateReporterCommand(destScript, options.socketPath, options.commandRuntime)
       }
       const events = registeredAgentStateEvents(spec)
@@ -2312,7 +2344,7 @@ export async function installAgentStateReporter(
           // about it is best-effort — it resolves to null rather than throwing,
           // so the hooks land whatever happens to it.
           const statusLine =
-            spec.statusLine === true && registration.scope !== 'user' && options.statusLineScriptPath
+            spec.statusLine === true && !machineScoped && options.statusLineScriptPath
               ? await prepareStatusLineForwarder(workspaceRoot, targetPath, {
                   statusLineScriptPath: options.statusLineScriptPath,
                   socketPath: options.socketPath,
@@ -2436,7 +2468,7 @@ export async function removeWorkspaceAgentStateRegistration(
   const changed: string[] = []
   const root = workspaceRoot?.trim() ?? ''
   if (root === '') return changed
-  if (registration.scope === 'user') return changed
+  if (isMachineScopedRegistration(registration)) return changed
   if (registration.kind !== 'settings-json') {
     const path = resolveRegistrationPath(root, registration, homedir())
     const hadCurrent = existsSync(path)
@@ -2541,7 +2573,7 @@ async function workspaceRegistrationsNameReporter(
   const seen = new Set<string>([excludedPath])
   for (const other of specs) {
     const registration = other.registration
-    if (registration.scope === 'user' || registration.kind === 'plugin-file') continue
+    if (isMachineScopedRegistration(registration) || registration.kind === 'plugin-file') continue
     if (seen.has(registration.path)) continue
     seen.add(registration.path)
     const text = await readFile(resolveRegistrationPath(workspaceRoot, registration, homedir()), 'utf8').catch(
@@ -2643,29 +2675,99 @@ export async function removeAgentStateRegistrationAt(
     }
     if (!isRecord(parsed)) return 'skipped'
     const before = JSON.stringify(parsed)
-    if (kind === 'named-hooks-json') {
-      if (namedAgentStateHookIsOurs(parsed[AGENT_STATE_HOOK_NAME])) delete parsed[AGENT_STATE_HOOK_NAME]
-    } else if (kind === 'settings-json') {
-      const settings = parsed as ClaudeSettings
-      if (isRecord(settings.hooks)) {
-        stripAgentStateEntries(settings.hooks)
-        if (Object.keys(settings.hooks).length === 0) delete settings.hooks
-      }
-      if (isOurStatusLine(settings.statusLine)) removeStatusLineForwarder(settings)
-    } else {
-      const file = parsed as FlatHooksFile
-      if (isRecord(file.hooks)) {
-        stripFlatAgentStateEntries(file.hooks as Record<string, FlatHooksEntry[]>)
-        if (Object.keys(file.hooks).length === 0) delete file.hooks
-      }
-      // `version` alone is the scaffold the merge added, not the person's content.
-      if (Object.keys(file).length === 1 && 'version' in file) delete file.version
-    }
+    stripAgentStateFromJson(parsed, kind)
     if (JSON.stringify(parsed) === before) return 'absent'
     const empty = Object.keys(parsed).length === 0
     await writeOrDelete(path, `${JSON.stringify(parsed, null, 2)}\n`, empty && options.deleteIfEmpty === true)
     return 'removed'
   })
+}
+
+/** Take BuildDog's own entries out of a parsed JSON registration file, in place. */
+function stripAgentStateFromJson(
+  parsed: Record<string, unknown>,
+  kind: PluginAgentStateSpec['registration']['kind'],
+): void {
+  if (kind === 'named-hooks-json') {
+    if (namedAgentStateHookIsOurs(parsed[AGENT_STATE_HOOK_NAME])) delete parsed[AGENT_STATE_HOOK_NAME]
+  } else if (kind === 'settings-json') {
+    const settings = parsed as ClaudeSettings
+    if (isRecord(settings.hooks)) {
+      stripAgentStateEntries(settings.hooks)
+      if (Object.keys(settings.hooks).length === 0) delete settings.hooks
+    }
+    if (isOurStatusLine(settings.statusLine)) removeStatusLineForwarder(settings)
+  } else {
+    const file = parsed as FlatHooksFile
+    if (isRecord(file.hooks)) {
+      stripFlatAgentStateEntries(file.hooks as Record<string, FlatHooksEntry[]>)
+      if (Object.keys(file.hooks).length === 0) delete file.hooks
+    }
+    // `version` alone is the scaffold the merge added, not the person's content.
+    if (Object.keys(file).length === 1 && 'version' in file) delete file.version
+  }
+}
+
+/**
+ * A registration file's text without BuildDog's own hook and status-line
+ * entries, as the removal at quit would leave it, with nothing written. Agent
+ * sync offers a setup this way, because each machine writes those entries for
+ * itself. The text comes back as it was when nothing in it is BuildDog's, or
+ * when it cannot be read as its kind (it is the person's, whatever is wrong
+ * with it). A JSON file that changed comes back written with two spaces.
+ * Null for a file that is BuildDog's whole (`owned-json`, `plugin-file`).
+ */
+export function withoutAgentStateRegistration(
+  raw: string,
+  kind: PluginAgentStateSpec['registration']['kind'],
+): string | null {
+  if (kind === 'owned-json' || kind === 'plugin-file') return ownedAgentStateFileIsOurs(raw, kind) ? null : raw
+  if (kind === 'toml-block' || kind === 'toml-array-block') {
+    return hasManagedBlock(raw, ALL_AGENT_STATE_TOML_MARKERS) ? replaceTomlAgentStateBlock(raw, '') : raw
+  }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    return raw
+  }
+  if (!isRecord(parsed)) return raw
+  const before = JSON.stringify(parsed)
+  stripAgentStateFromJson(parsed, kind)
+  return JSON.stringify(parsed) === before ? raw : `${JSON.stringify(parsed, null, 2)}\n`
+}
+
+/**
+ * Put this machine's own agent-state registration back into Claude settings
+ * that agent sync is about to write: the reporter's hook entries from `local`,
+ * and its status-line forwarder while the status line that it wraps is still
+ * the one that arrived. Sync offers settings without them, since each machine
+ * writes them for itself, and the hooks are installed once per run, so a take
+ * that dropped them would leave agent state off until the app restarts.
+ */
+export function keepAgentStateRegistration(next: Record<string, unknown>, local: Record<string, unknown> | null): void {
+  if (!local) return
+  const localSettings = local as ClaudeSettings
+  if (isRecord(localSettings.hooks)) {
+    for (const [event, blocks] of Object.entries(localSettings.hooks)) {
+      if (!Array.isArray(blocks)) continue
+      for (const block of blocks) {
+        const ours = Array.isArray(block?.hooks) ? block.hooks.filter((entry) => isAgentStateEntry(entry)) : []
+        if (ours.length === 0) continue
+        const hooks = (isRecord(next.hooks) ? next.hooks : (next.hooks = {})) as Record<string, ClaudeMatcherBlock[]>
+        if (!Array.isArray(hooks[event])) hooks[event] = []
+        hooks[event]!.push({ ...block, hooks: ours })
+      }
+    }
+  }
+  if (isOurStatusLine(localSettings.statusLine)) {
+    // The forwarder wraps this machine's status line. A status line that changed on the other machine is taken
+    // as it is, and the forwarder is written around it again at the next install.
+    const unwrapped: ClaudeSettings = { statusLine: structuredClone(localSettings.statusLine) }
+    removeStatusLineForwarder(unwrapped)
+    if (JSON.stringify(unwrapped.statusLine) === JSON.stringify(next.statusLine))
+      next.statusLine = localSettings.statusLine
+  }
 }
 
 function ownedJsonIsOurs(raw: string): boolean {

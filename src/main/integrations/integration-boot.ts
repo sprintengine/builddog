@@ -2,8 +2,18 @@
 // launches: write the launcher and point it at this build, list what an
 // earlier build wrote (once), and move those entries onto the launcher.
 
+import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 
+import {
+  AGENT_CONFIG_RUNTIMES,
+  agentConfigDir,
+  agentConfigFolderInHome,
+  agentSkillsReadDir,
+  globalAgentConfigDir,
+  localAgentConfigContext,
+} from '../../server/platform/agent-config-dirs'
+import { isPathStrictlyInside } from '../path-containment'
 import { removeHooksDirIfOnlyOurs } from '../agent-state'
 import { scanForIntegrations, type ScanHome, type ScanRoot } from './integration-scan'
 import { migrateLedgerEntry, removeUnnamedHookScript, type MigrationContext } from './integration-migrate'
@@ -117,15 +127,16 @@ export async function migrateHostEntries(
 //
 // Every config file a CLI registration could live in under that directory is
 // read too, listed or not: a registration the ledger never saw (a spelling of
-// the path the scan did not reach) must still keep the copy it runs.
+// the path the scan did not reach) must still keep the copy it runs. Each
+// runtime's folder has the same name in a checkout as in a home.
 const KNOWN_REGISTRATION_FILES: ReadonlyArray<readonly string[]> = [
-  ['.claude', 'settings.local.json'],
-  ['.claude', 'settings.json'],
-  ['.codex', 'config.toml'],
-  ['.cursor', 'hooks.json'],
-  ['.grok', 'hooks', 'sprintengine-agent-state.json'],
-  ['.kimi-code', 'config.toml'],
-  ['.gemini', 'config', 'hooks.json'],
+  [...agentConfigFolderInHome('claude'), 'settings.local.json'],
+  [...agentConfigFolderInHome('claude'), 'settings.json'],
+  [...agentConfigFolderInHome('codex'), 'config.toml'],
+  [...agentConfigFolderInHome('cursor'), 'hooks.json'],
+  [...agentConfigFolderInHome('grok'), 'hooks', 'sprintengine-agent-state.json'],
+  [...agentConfigFolderInHome('kimi'), 'config.toml'],
+  [...agentConfigFolderInHome('antigravity'), 'config', 'hooks.json'],
 ]
 
 function namersFor(script: IntegrationLedgerEntry, entries: readonly IntegrationLedgerEntry[]): string[] {
@@ -169,9 +180,77 @@ export type BootCleanupInput = {
   ledger: IntegrationLedger
   listRoots: () => ScanRoot[]
   runGit?: (cwd: string, args: string[]) => Promise<GitCommandResult>
+  /** This machine's home and environment, whose global agent folders are cleaned. Default: this process's. */
+  home?: string
+  env?: NodeJS.ProcessEnv
   /** Stop before the next entry after this; what is left is tried at the next start or quit. */
   deadline?: number
   stop?: () => boolean | Promise<boolean>
+}
+
+// BuildDog never writes into a runtime's global folder (`~/.claude` and the
+// rest): its agents use their folders in BuildDog's own setup. What an earlier
+// build left in a global folder is taken out at each start, by the same
+// removal. The kinds that a launch writes are taken out anyway (above). The
+// one left is the entry that Claude Code adds to its own marketplace list for
+// BuildDog's plugin, which stays in BuildDog's folder (`BOOT_CLEANUP_KINDS`
+// leaves it), and goes from the global folder.
+const GLOBAL_FOLDER_CLEANUP_KINDS: ReadonlySet<IntegrationLedgerEntry['kind']> = new Set<
+  IntegrationLedgerEntry['kind']
+>(['claude-known-marketplace'])
+
+/** Whether an entry is one that a start takes out: a launch's own, or one that an earlier build left in a global folder. */
+function startCleansEntry(entry: IntegrationLedgerEntry, home: string, env: NodeJS.ProcessEnv): boolean {
+  if (!GLOBAL_FOLDER_CLEANUP_KINDS.has(entry.kind)) return true
+  const context = localAgentConfigContext(home, env)
+  return AGENT_CONFIG_RUNTIMES.some((runtime) => {
+    const global = globalAgentConfigDir(runtime, context)
+    return global !== agentConfigDir(runtime, context) && isPathStrictlyInside(global, entry.path)
+  })
+}
+
+/**
+ * Whether an entry lies in a runtime's global folder that BuildDog's own setup
+ * does not use: the entries that switching to BuildDog's own setup takes out.
+ * Cursor's folder in the home stays, because Cursor reads its hooks there in
+ * either setup.
+ */
+function inGlobalFolderOutsideOwnSetup(entry: IntegrationLedgerEntry, home: string, env: NodeJS.ProcessEnv): boolean {
+  const context = localAgentConfigContext(home, env, 'builddog')
+  return AGENT_CONFIG_RUNTIMES.some((runtime) => {
+    const global = globalAgentConfigDir(runtime, context)
+    if (global === agentConfigDir(runtime, context) || global === agentSkillsReadDir(runtime, context)) return false
+    return isPathStrictlyInside(global, entry.path)
+  })
+}
+
+export type GlobalFolderCleanupInput = {
+  ledger: IntegrationLedger
+  runGit?: (cwd: string, args: string[]) => Promise<GitCommandResult>
+  /** This machine's home and environment, whose global agent folders are cleaned. Default: this process's. */
+  home?: string
+  env?: NodeJS.ProcessEnv
+}
+
+/**
+ * The person chose BuildDog's own setup again, after the agents here used
+ * their global folders: BuildDog takes its own hooks, status line, skill
+ * copies and plugin entries back out of those folders. The ledger says which
+ * entries are BuildDog's, so nothing of the person's is touched. Switching the
+ * other way needs nothing here: each launch writes what it needs into the
+ * folder of its chat's setup, and BuildDog's folder is left as it is.
+ */
+export async function removeFromGlobalFolders(input: GlobalFolderCleanupInput): Promise<IntegrationRemovalReport> {
+  return removeIntegrations(
+    { ledger: input.ledger, scan: false, ...(input.runGit ? { runGit: input.runGit } : {}) },
+    {
+      kinds: new Set([...BOOT_CLEANUP_KINDS, ...GLOBAL_FOLDER_CLEANUP_KINDS]),
+      where: (entry) => inGlobalFolderOutsideOwnSetup(entry, input.home ?? homedir(), input.env ?? process.env),
+      hostId: 'local',
+      keepCommitted: true,
+      keepLauncher: true,
+    },
+  )
 }
 
 export async function cleanRepositoriesAtBoot(input: BootCleanupInput): Promise<IntegrationRemovalReport> {
@@ -187,7 +266,8 @@ export async function cleanRepositoriesAtBoot(input: BootCleanupInput): Promise<
   return removeIntegrations(
     { ledger: input.ledger, scan: false, ...(input.runGit ? { runGit: input.runGit } : {}) },
     {
-      kinds: BOOT_CLEANUP_KINDS,
+      kinds: new Set([...BOOT_CLEANUP_KINDS, ...GLOBAL_FOLDER_CLEANUP_KINDS]),
+      where: (entry) => startCleansEntry(entry, input.home ?? homedir(), input.env ?? process.env),
       hostId: 'local',
       keepCommitted: true,
       keepLauncher: true,

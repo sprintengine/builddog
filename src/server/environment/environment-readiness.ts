@@ -3,6 +3,9 @@ import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
+import { agentClaudeStateFile, agentConfigDir, type AgentConfigContext } from '../platform/agent-config-dirs'
+import { machineAgentSetup } from '../platform/agent-setup-mode'
+import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
 import type {
   StudioEnvironmentReadiness,
   StudioReadinessCli,
@@ -76,8 +79,11 @@ export function cliSignedInHere(
   home: string = homedir(),
   exists: (path: string) => boolean = existsSync,
   read: (path: string) => string | null = readText,
+  setup: AgentSetupMode = machineAgentSetup(),
 ): boolean | null {
   const has = (...names: string[]) => names.some((name) => Boolean(env[name]?.trim()))
+  // The folders that a scheduled run here would read: the machine's setup now.
+  const context: AgentConfigContext = { home, env, platform, setup }
   if (cliId === 'claude-code') {
     if (
       has(
@@ -90,11 +96,10 @@ export function cliSignedInHere(
       )
     )
       return true
-    const configDir = env.CLAUDE_CONFIG_DIR?.trim()
-    const dir = configDir || join(home, '.claude')
+    const dir = agentConfigDir('claude', context)
     if (exists(join(dir, '.credentials.json'))) return true
     // A key a console sign-in kept beside the CLI's state (`primaryApiKey`).
-    const state = read(configDir ? join(configDir, '.claude.json') : join(home, '.claude.json'))
+    const state = read(agentClaudeStateFile(context))
     if (state && /"primaryApiKey"\s*:\s*"[^"]/.test(state)) return true
     // A key helper, or a key set in its own settings, signs every run in.
     for (const file of ['settings.json', 'settings.local.json']) {
@@ -112,7 +117,7 @@ export function cliSignedInHere(
   }
   if (cliId === 'codex') {
     if (has('OPENAI_API_KEY', 'CODEX_API_KEY')) return true
-    const dir = env.CODEX_HOME?.trim() || join(home, '.codex')
+    const dir = agentConfigDir('codex', context)
     if (exists(join(dir, 'auth.json'))) return true
     // Told to keep its login in the system's keyring: not read here.
     const config = read(join(dir, 'config.toml'))

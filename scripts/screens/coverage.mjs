@@ -21,7 +21,7 @@ function setupSteps(root) {
   const source = read(root, 'src/renderer/src/components/setup/steps/index.ts')
   const start = source.indexOf('export const SETUP_ORDER')
   const block = source.slice(start, source.indexOf(']', start))
-  return [...block.matchAll(/'([a-z-]+)'/g)].map((match) => match[1])
+  return [...block.matchAll(/'([A-Za-z-]+)'/g)].map((match) => match[1])
 }
 
 function paneKinds(root) {

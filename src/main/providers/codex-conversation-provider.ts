@@ -6,6 +6,9 @@ import { handedExtensionServers, withdrawnExtensionServers, type HandedExtension
 import type { ChatExtensionContributions } from '../../server/extensions/agent-contributions/projection'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
+import { localAgentConfigContext, prepareAgentConfigLaunchEnv } from '../../server/platform/agent-config-dirs'
+import { chatAgentSetup, machineAgentSetup } from '../../server/platform/agent-setup-mode'
+import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
 import { join } from 'node:path'
 import { CONVERSATION_DEFAULT_MODEL_ID, conversationPermissionModes } from '../../shared/conversation-harness'
 import type {
@@ -2014,10 +2017,22 @@ const CODEX_STRIPPED_AUTH_ENV_KEYS = [
 
 async function buildEnv(input: MockAdapterSessionInput): Promise<NodeJS.ProcessEnv> {
   const { getTerminalEnv, applyAgentIdentityEnv } = await import('../terminal-launch')
-  return codexChildEnv(
-    applyAgentIdentityEnv(getTerminalEnv(), { workspaceId: input.workspaceId, agentId: input.agentId }),
-    input,
+  return withCodexConfigDir(
+    codexChildEnv(
+      applyAgentIdentityEnv(getTerminalEnv(), { workspaceId: input.workspaceId, agentId: input.agentId }),
+      input,
+    ),
+    chatAgentSetup(input),
   )
+}
+
+/**
+ * The environment with `CODEX_HOME` on Codex's folder in BuildDog's own setup,
+ * which is made if it is not there. None in global mode: `setup` is a chat's
+ * own, else this machine's.
+ */
+function withCodexConfigDir(env: NodeJS.ProcessEnv, setup: AgentSetupMode = machineAgentSetup()): NodeJS.ProcessEnv {
+  return { ...env, ...prepareAgentConfigLaunchEnv('codex', localAgentConfigContext(homedir(), env, setup)) }
 }
 
 /** The environment a conversation's Codex child starts with. Conversations
@@ -2052,7 +2067,7 @@ export async function probeCodexConversationCommands(
       const { getTerminalEnv } = await import('../terminal-launch')
       const next = codexChildEnv(getTerminalEnv(), { sessionId: '' })
       delete next.SPRINTENGINE_CONVERSATION_SESSION_ID
-      return next
+      return withCodexConfigDir(next)
     })())
   const transport = (options.createTransport ?? createCodexRpcTransport)({
     command,

@@ -4,6 +4,7 @@ import { arch, homedir, release } from 'node:os'
 import { join, posix, win32 } from 'node:path'
 
 import { redactSecrets } from '../main/redact-secrets'
+import { localAgentConfigContext, prepareAgentConfigLaunchEnv } from './platform/agent-config-dirs'
 import { copy } from '../shared/copy'
 import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
 
@@ -170,7 +171,11 @@ export async function runTriage(input: {
   // one and open their interactive session on it. Never through a shell,
   // which would read the log's text as a command line.
   return new Promise<number>((resolve) => {
-    const child = spawn(input.agent, [prompt], { stdio: 'inherit' })
+    // The agent uses its config folder in BuildDog's setup, as every agent
+    // that BuildDog starts does.
+    const runtimeCli = input.agent === 'claude' ? 'claude-code' : 'codex'
+    const env = { ...process.env, ...prepareAgentConfigLaunchEnv(runtimeCli, localAgentConfigContext(home)) }
+    const child = spawn(input.agent, [prompt], { stdio: 'inherit', env })
     child.once('error', (error) => {
       input.write(`${copy.server.triage.couldNotStart(input.agent, error.message)}\n`)
       resolve(1)

@@ -39,9 +39,11 @@ import { escapePowerShellSingleQuoted } from '../shared/powershell-quote'
 const SUBTREE_BUSY_CPU_PERCENT = 15
 
 // Every shell the Claude Code Bash tool runs — foreground or backgrounded —
-// sources its snapshot from this directory, making it a precise marker for
-// "the agent has a shell command in flight" that idle MCP servers never match.
-export const CLAUDE_TOOL_SHELL_SIGNATURE = '.claude/shell-snapshots/'
+// sources a snapshot file from the `shell-snapshots` folder in Claude's config
+// folder, making it a precise marker for "the agent has a shell command in
+// flight" that idle MCP servers never match. The config folder's own name is
+// left out, so the marker holds wherever that folder is.
+export const CLAUDE_TOOL_SHELL_SIGNATURE = '/shell-snapshots/snapshot-'
 
 export type ProcRow = { pid: number; ppid: number; cpuPercent: number; command: string }
 
@@ -336,7 +338,7 @@ function asArray(value: unknown): unknown[] {
 /**
  * The PowerShell read as process rows, or null when it failed or its listening
  * read did. Command lines get forward slashes, so a Claude tool shell's
- * snapshot path (`.claude\shell-snapshots\…`) matches the same signature as
+ * snapshot path (`shell-snapshots\snapshot-…`) matches the same signature as
  * on macOS and Linux.
  */
 export function parseCimProcessJson(stdout: string): WindowsSubtreeSnapshot | null {

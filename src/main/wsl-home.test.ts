@@ -71,8 +71,8 @@ test('a WSL launch installs a user-scoped hook into the Linux home, a native one
 
   // The helper was not up: nothing is written anywhere.
   await service.installForWorkspace(workspace, 'kimi-code', { pathStyle: 'wsl', hostId: 'wsl:Ubuntu' })
-  assert.equal(existsSync(join(wslHome, '.kimi-code', 'config.toml')), false)
-  assert.equal(existsSync(join(windowsHome, '.kimi-code', 'config.toml')), false)
+  assert.equal(existsSync(join(wslHome, '.builddog', 'agents', 'kimi', 'config.toml')), false)
+  assert.equal(existsSync(join(windowsHome, '.builddog', 'agents', 'kimi', 'config.toml')), false)
 
   // With the helper: the config and the reporter copy land in the Linux home.
   const node = '/home/dev/.local/share/sprintengine-studio/runtime/node-v24.21.0/bin/node'
@@ -88,16 +88,16 @@ test('a WSL launch installs a user-scoped hook into the Linux home, a native one
     home: { host: '/home/dev', native: wslHome },
   }
   await service.installForWorkspace(workspace, 'kimi-code', { pathStyle: 'wsl', hostId: 'wsl:Ubuntu', integration })
-  const config = await readFile(join(wslHome, '.kimi-code', 'config.toml'), 'utf8')
+  const config = await readFile(join(wslHome, '.builddog', 'agents', 'kimi', 'config.toml'), 'utf8')
   assert.ok(config.includes('event = "Stop"'), config)
   assert.ok(config.includes(node), 'the hook runs the pinned Linux Node')
   assert.ok(config.includes('/home/dev/.builddog/hooks/agent-state.mjs'), 'on the Linux path of the home copy')
   assert.ok(config.includes('/run/user/1000/sprintengine/abc123def456/agent.sock'), 'reporting to the helper')
   assert.ok(!config.includes('.exe'), 'no Windows program')
   assert.equal(existsSync(join(wslHome, '.builddog', 'hooks', 'agent-state.mjs')), true)
-  assert.equal(existsSync(join(windowsHome, '.kimi-code', 'config.toml')), false)
+  assert.equal(existsSync(join(windowsHome, '.builddog', 'agents', 'kimi', 'config.toml')), false)
 
   // Run natively, the same CLI's config is the Windows one.
   await service.installForWorkspace(workspace, 'kimi-code', { pathStyle: 'windows' })
-  assert.equal(existsSync(join(windowsHome, '.kimi-code', 'config.toml')), true)
+  assert.equal(existsSync(join(windowsHome, '.builddog', 'agents', 'kimi', 'config.toml')), true)
 })

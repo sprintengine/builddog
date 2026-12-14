@@ -469,8 +469,8 @@ const UsageLimitsDialog = React.lazy(() =>
 // shares with the lazy Settings panel) mounts on machines with no CLI installed,
 // so the machines that never show it never evaluate it at boot.
 const FirstRunCliCard = React.lazy(() => import('../onboarding/FirstRunCliCard'))
-// First-run only too: the offer of the sessions this person already ran in
-// Claude Code or Codex, on a fresh profile whose scan found some.
+// First-run only too: the offer of the conversations this person already had
+// with their agents, on a fresh profile whose scan found some.
 const ConversationImportCard = React.lazy(() => import('../onboarding/ConversationImportCard'))
 
 // How long the static New chat box (public/boot-composer.js) waits for New chat

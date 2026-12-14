@@ -2,6 +2,39 @@
 
 ## Unreleased
 
+### Added (conversations from every agent)
+
+- Capability `conversation-import-every-agent`. `ConversationImportSource`
+  may also be `opencode` or `grok`, and `ConversationImportSession` carries
+  `size`, the bytes that the session's history takes on disk. A BuildDog
+  before it leaves `size` out.
+
+### Added (agent setups in containers)
+
+- Capability `container-agent-setups`, with `agentSync.receiveSetups`
+  (`{ commandId, uploadId }` → `{ applied, failed }`, owner only): a chat's
+  container writes the setups that its desktop staged as one upload of
+  `ContainerAgentSetups` (`CONTAINER_AGENT_SETUPS_MEDIA_TYPE`).
+  `readContainerAgentSetups` reads one with care.
+
+### Added (agent setups sync)
+
+- Capability `agent-sync-setups`, with `agentSync.readSetup` (`{ item }` →
+  `AgentSyncSetup`, owner only): a runtime's whole setup, item
+  `setup:<runtime>`, as files with base64 bytes, the executable flag, and the
+  sending machine's home folder, and `links`, the paths that are symbolic
+  links there. `readAgentSyncSetup` reads one with care.
+- `AgentSyncState` carries `available` and, for each item, `folder`,
+  `holds` and `peers`, which say what the setup holds and how it stands with
+  each paired machine.
+
+### Removed (agent sync settled by hand)
+
+- `agentSync.compare` and `agentSync.apply`, and `autoApply` and `paths` in
+  `agentSync.setSettings` and `AgentSyncState`. The newest version is always
+  taken. A machine with `agent-sync` but not `agent-sync-setups` is still
+  synced by its instructions file through `versions` and `read`.
+
 ### Added (what a chat's editor shows)
 
 - Capability `editor-state`, with `editorState.read` (`{ key }` →

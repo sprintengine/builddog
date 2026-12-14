@@ -237,6 +237,13 @@ export type AgentState = {
   // `dedupeKey`), so asking again focuses it instead of opening another. Set
   // once, beside `ownerModuleId`, and never edited.
   moduleChatKey?: string
+  // Which setup this chat's agent runs in: BuildDog's own folder for its
+  // runtime, or the person's global folder (`AgentSetupMode`). Written by the
+  // chat's server the first time that the agent starts, from the machine's
+  // setting then, and never edited, so a chat resumes where its history is
+  // whatever the machine uses now (server/platform/agent-setup-mode.ts). A
+  // chat from before the setting has none until its agent next starts.
+  agentSetup?: import('../../packages/studio-protocol/src/agent-sync').AgentSetupMode
   // The tag of the scheduled agent whose run started this chat
   // (`ScheduledAgent.tag`), beside its workspace's `scheduledAgentId`, so the
   // extension that made the schedule can tell its runs apart. Set once, at the

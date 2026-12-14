@@ -248,10 +248,21 @@ started later): `src/renderer/src/components/workspace/agentComposer/schedule/Sc
 Tests: `src/renderer/src/components/workspace/agentComposer/schedule/ScheduleMenu.test.tsx`,
 `src/renderer/src/components/workspace/agentComposer/schedule/sendTime.test.ts`, `mobile/src/features/scheduled/schedule.regression.test.js`.
 
-**Importing CLI sessions**: `src/main/conversation-import/conversation-import-service.ts`,
-`src/renderer/src/components/onboarding/ConversationImportPicker.tsx`. First-run setup's projects and chats steps
-read the same scan and call the same import (`src/renderer/src/components/setup/steps/importedChats.ts`).
+**Importing CLI sessions** (the conversations a person had outside BuildDog in Claude Code, Codex, OpenCode or
+Grok, each copied into BuildDog's folder for its agent): `src/main/conversation-import/conversation-import-service.ts`,
+with a reader for each agent beside it (`claude-code-sessions.ts`, `codex-sessions.ts`, `opencode-sessions.ts`,
+`grok-sessions.ts`), and the record of the OpenCode and Grok sessions that BuildDog's own chats ran, which the import
+leaves out (`chat-session-record.ts`). The picker, with its ranges and their counts and sizes, is
+`src/renderer/src/components/onboarding/ConversationImportPicker.tsx`, its model `conversationImport.ts` beside it. It
+is shown by first-run setup's chats step (`src/renderer/src/components/setup/steps/chats.tsx`), the first-run card
+(`ConversationImportCard.tsx`) and Settings ▸ Agents (`src/renderer/src/components/settings/ConversationImportSettings.tsx`).
+Setup's projects step reads the same scan (`src/renderer/src/components/setup/steps/importedChats.ts`). Wire:
+`conversationImport.scan` and `.import` under `chat-stores` and `conversation-import-every-agent` in
+`packages/studio-protocol/src/chat-stores.ts`. Doc: `docs/compatibility.md`.
 Tests: `src/main/conversation-import/conversation-import-service.test.ts`,
+`src/main/conversation-import/chat-session-record.test.ts`,
+`src/renderer/src/components/onboarding/conversationImport.test.ts`,
+`src/renderer/src/components/onboarding/ConversationImportPicker.test.tsx`,
 `src/renderer/src/components/setup/steps/importedChats.test.ts`.
 
 **Chat export**: `src/main/chat-export/`.
@@ -388,15 +399,63 @@ name is the person's own choice and is not synced): the identity, the stored ove
 `src/shared/machine-identity.test.ts`, `src/renderer/src/components/remote/MachineRow.test.tsx`,
 `src/main/automation/tailnet/tailnet-conversation-machine.test.ts`.
 
-**Agent instructions kept the same across paired machines** (each agent runtime's global instructions file, off
-until a machine turns it on in Settings ▸ Agents): the service that takes checksums, keeps versions and applies
-updates in `src/server/agent-sync/` (`agent-sync-service.ts`, `instruction-files.ts` for where each runtime's file
-lives, `sync-versions.ts` for how two versions relate, `sync-store.ts` for the record in the data folder); the wire
-`agentSync.*` behind the `agent-sync` capability in `packages/studio-protocol/src/agent-sync.ts`, answered in
-`src/server/rpc/studio-agent-sync.ts`; the Settings rows in `src/renderer/src/components/settings/AgentSyncSection.tsx`
-and the diff window in `src/renderer/src/components/auxWindows/AgentSyncDiffWindow.tsx`. Doc: `docs/compatibility.md`.
+**Where each agent runtime keeps its config folder**: `src/server/platform/agent-config-dirs.ts` answers it for
+every runtime that BuildDog starts, both for the agents that BuildDog starts and for the person's own global folder,
+from a home, an environment and a platform. The agents that BuildDog starts use BuildDog's own folder for each
+runtime, in the agents folder of BuildDog's folder in the home: every launch sets the runtime's variable from `agentConfigLaunchEnv` (terminal
+launches in `src/main/terminal-launch.ts`, the chat providers in `src/main/providers/`, sign-ins in
+`src/server/machine/machine-sign-in.ts` and text generation). `scripts/lint-agent-config-dirs.mjs`, run by
+`npm run lint`, refuses a path into one of those folders that is built anywhere else, and
+`scripts/check-agent-config-dirs.mjs` (`npm run check:agent-config-dirs`) asks each installed CLI whether its variable
+keeps it away from its global folder. Tests: `src/server/platform/agent-config-dirs.test.ts`.
+
+**Which setup a machine's agents use** (BuildDog's own, the default, or the person's existing global setup, which
+does not sync): the setting in `src/server/platform/agent-setup-mode.ts`, kept in the data folder and read by every
+launch through the context that `agent-config-dirs.ts` takes; the service and the gate that keeps sync out of global
+mode in `src/server/machine/agent-setup-mode-service.ts`; `agentSync.setup`, `agentSync.setSetup` and the push
+`agentSync.setupChanged` under `agent-sync-setup` in `packages/studio-protocol/src/agent-sync.ts`. Each chat records
+the setup that it started in on its agent record (`AgentState.agentSetup`, written in `src/server/core/studio-core.ts`).
+Switching back to BuildDog's own setup takes BuildDog's entries out of the global folders (`removeFromGlobalFolders` in
+`src/main/integrations/integration-boot.ts`). The choice in Settings ▸ Agents and on a paired desktop's row in
+Settings ▸ Machines is `src/renderer/src/components/settings/AgentSetupChoice.tsx`, and on the phone
+`mobile/src/features/settings/DesktopAgentSetup.tsx`. Tests: `src/server/machine/agent-setup-mode-service.test.ts`,
+`src/server/platform/agent-config-dirs.test.ts`, `src/main/integrations/integration-boot.test.ts`.
+
+**The one-time import of the person's existing agent setup** (each runtime's global folder copied into its
+folder in BuildDog's own setup, without logins, history, sessions or caches, and an older chat's session copied the
+first time that it resumes): `src/server/agent-setup-import/` (`setup-import.ts` for what is copied and the paths
+pointed at BuildDog's folder, `session-copy.ts` for one session, which the conversation import can call, and its
+shell lines for a WSL terminal chat, `agent-setup-import-service.ts` for when it runs and the record in the data
+folder). The core runs it on an upgrade and makes every agent start wait for it (`src/server/core/studio-core.ts`,
+`beforeSessionStart` in `src/main/conversation-runtime.ts`, `beforeAgentStart` in `src/main/terminal-runtime.ts`).
+The first-run setup's wire is `agentSync.importOffer` and `agentSync.import` under `agent-setup-import` in
+`packages/studio-protocol/src/agent-sync.ts`, answered in `src/server/rpc/studio-agent-sync.ts`. First-run setup's
+setup step offers it (`src/renderer/src/components/setup/steps/agentSetup.tsx`), and so does Settings ▸ Agents when
+the machine switches from the existing setup to BuildDog's own while it is still open
+(`src/renderer/src/components/settings/AgentSetupImportRows.tsx`). Doc:
+`docs/compatibility.md`. Tests: `src/server/agent-setup-import/setup-import.test.ts`,
+`src/server/agent-setup-import/session-copy.test.ts`,
+`src/server/agent-setup-import/agent-setup-import-service.test.ts`.
+
+**Agent setups kept the same across paired machines** (each agent runtime's whole setup in BuildDog's own folder,
+off until a machine turns it on in Settings ▸ Agents): the service that takes checksums, keeps versions and takes
+the newest setup in `src/server/agent-sync/` (`agent-sync-service.ts`, `runtime-setups.ts` for the files that each
+runtime's setup holds, `setup-files.ts` for reading and writing a setup, swapping home folders and leaving out
+BuildDog's own entries, `sync-versions.ts` for how two versions relate, `sync-store.ts` for the record in the data
+folder); the wire `agentSync.*` behind the `agent-sync` and `agent-sync-setups` capabilities in
+`packages/studio-protocol/src/agent-sync.ts`, answered in `src/server/rpc/studio-agent-sync.ts`; the Settings rows in
+`src/renderer/src/components/settings/AgentSyncSection.tsx`, which also sit under a paired machine in Settings ▸
+Machines, and the phone's card in `mobile/src/features/settings/DesktopAgentSync.tsx`. Doc: `docs/compatibility.md`.
 Tests: `src/server/agent-sync/agent-sync-service.test.ts`, `src/server/rpc/studio-agent-sync.test.ts`,
 `packages/studio-protocol/test/agent-sync.test.ts`.
+A chat's own container takes the desktop's setups, whether sync is on or not: the desktop reads them as sync offers
+them and sends them when it makes the container, each time that it connects to it again, and each time that sync
+reads a setup that changed (`src/main/environments/container/container-agent-setups.ts`, told by the server's
+`agents.setups-changed` event). The container's server writes them into its agents' folders in the volume of
+sign-ins, beside the logins, through `agentSync.receiveSetups` under `container-agent-setups`
+(`src/server/agent-sync/container-setups.ts`). A desktop in global mode sends nothing. Tests:
+`src/server/agent-sync/container-setups.test.ts` and
+`src/main/environments/container/container-agent-setups.test.ts`.
 
 **SSH machines**: `src/main/environments/ssh/` (`ssh-environments.ts`, `ssh-connect-script.ts`), Settings in
 `src/renderer/src/components/settings/SshMachinesSection.tsx`. They are always on in the desktop app, and a browser
@@ -1069,14 +1128,20 @@ over the main window, which main sets to a smaller size while it shows
 and opened and closed by `src/renderer/src/components/setup/firstRunSetup.ts`, which the boot in
 `src/renderer/src/main.tsx` asks before the window is revealed. Each step is a file in
 `src/renderer/src/components/setup/steps/`, put in order by `src/renderer/src/components/setup/steps/index.ts`. A step's
-contract (its words, its body, Continue, sub-steps and the state that it keeps) is
+contract (its words, its body, Continue, Skip, whether it shows, sub-steps and the state that it keeps) is
 `src/renderer/src/components/setup/setupStep.ts`, and the pieces that it is drawn with are
 `src/renderer/src/components/setup/parts.tsx`, in the brand's colours from `src/renderer/src/assets/setup.css`. Its words
 are `copy.setup`, one block for each step. Whether it shows is `shouldShowFirstRunSetup` in
 `src/renderer/src/store/onboardingState.ts`, over the `firstRunSetupDone` setting. When it ends, `WorkspaceManager`
 opens one new chat with the sidebar hidden until that chat's first message. Desktop only: setup is about this
 computer, so a browser tab, the phone and a second window never show it. Tests:
-`src/renderer/src/store/firstRunSetup.test.ts`. The agents step's installs run in `src/renderer/src/components/setup/setupAgents.ts`, so that one keeps
+`src/renderer/src/store/firstRunSetup.test.ts`, `src/renderer/src/components/setup/SetupSurface.test.tsx`. The setup step
+(`src/renderer/src/components/setup/steps/agentSetup.tsx`) chooses which setup the agents read and imports what the
+person ticks, and shows only while the one-time import is still to be answered. The sign-in step
+(`src/renderer/src/components/setup/steps/signIn.tsx`) lists the installed agents that are not signed in, in the setup
+that is chosen, and shows only when there is one. Both ask the window's own machine through
+`src/renderer/src/studio/agentSetupImport.ts`. Tests: `src/renderer/src/components/setup/steps/agentSetup.test.tsx`,
+`src/renderer/src/components/setup/steps/signIn.test.tsx`. The agents step's installs run in `src/renderer/src/components/setup/setupAgents.ts`, so that one keeps
 going after Continue; the look and behaviour steps' helpers are `setupThemes.ts` and `setupBehave.ts` beside it. Tests:
 `src/renderer/src/components/setup/setupAgents.test.ts`, `src/renderer/src/components/setup/setupThemesAndBehave.test.ts`.
 
@@ -1195,6 +1260,20 @@ auth status, that it is signed out fails its chat's start with the same sign-in 
 (`src/main/providers/acp-conversation-provider.ts`). Tests:
 `packages/conversation-timeline/test/agentFailure.test.ts`, `src/main/providers/agent-failure-kinds.test.ts`,
 `src/main/providers/acp-conversation-provider.test.ts`.
+
+**Signing in from the chat** (a chat whose agent is not signed in shows one button, "Sign in to Claude Code", in place
+of the failure, on every client): the failure is the agent's own (Claude Code's `authentication_failed`, Codex's
+`unauthorized`, an ACP agent's `auth_required` through `acpSignInRequired`). The button runs the agent's own sign-in
+with no terminal on the server that runs the chat (`providers.signInStart` and the calls after it, in
+`src/server/machine/machine-sign-in.ts`), in the config folder of the setup that the chat started in, and sends the
+failed message again once it has finished. Which CLIs have such a sign-in, and what each is called:
+`agentSignInName` in `packages/client-runtime/src/capabilities/chatCapabilities.ts`. The desktop's card is
+`src/renderer/src/components/panels/agentChat/ChatSignIn.tsx`, wired in `AgentChatView.tsx` through the chat's
+services (`studioChat.ts`). The phone's is `ChatSignIn` in `mobile/src/features/conversations/conversationParts.tsx`,
+with `mobile/src/features/conversations/chatSignInLogic.ts`. A CLI with no such sign-in keeps the terminal or the
+command in words (`cliSignIn.ts`). Tests: `src/server/machine/machine-sign-in.test.ts`,
+`src/renderer/src/components/panels/agentChat/turnErrorBlock.test.tsx`,
+`mobile/src/features/conversations/chatSignInLogic.regression.test.js`.
 
 **Extensions page** (the rail's Extensions glyph: one page in the main area, beside the chats, with five filters, a
 search, the installed extensions with Open, this machine's MCP servers with their switches and Sign in or Retry, and

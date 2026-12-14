@@ -51,6 +51,13 @@ test('an MCP sync keeps its own members', () => {
     { commandId: 'c', workspaceRoot: '/a', settings, write: true },
   )
   assert.ok(refused(parseStudioMethodParams('mcp.sync', { commandId: 'c', workspaceRoot: '/a', settings: [] })))
+  assert.deepEqual(
+    ok(parseStudioMethodParams('mcp.sync', { commandId: 'c', workspaceRoot: '/a', settings, agentSetup: 'global' })),
+    { commandId: 'c', workspaceRoot: '/a', settings, agentSetup: 'global' },
+  )
+  assert.ok(
+    refused(parseStudioMethodParams('mcp.sync', { commandId: 'c', workspaceRoot: '/a', settings, agentSetup: 'both' })),
+  )
   assert.deepEqual(ok(parseStudioMethodParams('agentConfig.detect', { sources: ['codex', 'other'] })), {
     sources: ['codex'],
   })
