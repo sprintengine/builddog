@@ -195,8 +195,9 @@ test('a browse reads which chat is Dog’s from its mark, and from his folder on
 })
 
 // A chat started in a WSL distribution's own Studio, in a folder this
-// computer names: the distribution is handed the folder as Linux spells it,
-// and one it cannot reach is refused here, before anything is asked.
+// computer names: the window's client of it hands the distribution the folder
+// as Linux spells it, and one it cannot reach is refused here, before
+// anything is asked.
 
 /** A WSL distribution's Studio that mounts this computer's drives at `driveMountRoot`, noting the folder of every create. */
 function distribution(driveMountRoot: string | null) {
@@ -207,13 +208,13 @@ function distribution(driveMountRoot: string | null) {
         state: 'open',
         supports: () => true,
         welcome: { environment: { id: 'env-wsl', driveMountRoot } },
-        rpc: {
-          'conversation.create': (params: { folder?: unknown; inWorktree?: unknown }) => {
-            folders.push(params.inWorktree ?? params.folder)
-            return Promise.resolve({
-              conversation: { workspaceId: 'ws-1', agentId: 'agent-1', name: 'hi', providerId: 'p', modelId: 'm' },
-            })
-          },
+        // The respelling client asks by `request`, whatever its caller called.
+        request: (method: string, params: { folder?: unknown; inWorktree?: unknown }) => {
+          if (method !== 'conversation.create') return Promise.reject(new Error(method))
+          folders.push(params.inWorktree ?? params.folder)
+          return Promise.resolve({
+            conversation: { workspaceId: 'ws-1', agentId: 'agent-1', name: 'hi', providerId: 'p', modelId: 'm' },
+          })
         },
         closed: new Promise(() => undefined),
         close: () => undefined,

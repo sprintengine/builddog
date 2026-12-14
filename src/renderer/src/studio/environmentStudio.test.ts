@@ -1,10 +1,17 @@
 import assert from 'node:assert/strict'
-import { test } from 'vitest'
+import { afterEach, test } from 'vitest'
 
 import { StudioError } from '../../../../packages/client-runtime/src/public'
 import { STUDIO_PROTOCOL_VERSION } from '../../../../packages/studio-protocol/src/public'
 import { peerRefusal } from '../../../main/automation/tailnet/tailnet-peer-studio'
-import { environmentRefusal } from './environmentStudio'
+import {
+  closeEnvironmentStudios,
+  configureEnvironmentStudio,
+  environmentRefusal,
+  holdEnvironmentStudio,
+} from './environmentStudio'
+import { readKnowledgeBase } from './knowledgeBases'
+import { readNewChatMemory } from './newChatMemory'
 
 // A Studio a release ahead of this window: its window starts past this app's.
 const newer = { protocolVersion: STUDIO_PROTOCOL_VERSION + 2, minProtocolVersion: STUDIO_PROTOCOL_VERSION + 1 }
@@ -37,4 +44,66 @@ test('a Studio older than what was asked is still the machine to update, and a m
     assert.equal(environmentRefusal({ name: 'build-box' }, new StudioError(code, 'Away.')).kind, 'unavailable')
   assert.equal(environmentRefusal({ name: 'build-box' }, new StudioError('scope_required', 'No.')).kind, 'unauthorized')
   assert.equal(environmentRefusal({ name: 'build-box' }, new StudioError('not_found', 'No.')).kind, 'refused')
+})
+
+// A WSL distribution's Studio speaks plain Linux paths. Every client of it
+// that the window hands out spells them for the distribution on the way there
+// and for this computer on the way back; any other route's is left as it is.
+
+const api = {} as object
+;(globalThis as { window?: unknown }).window = { api }
+afterEach(() => closeEnvironmentStudios(api as never))
+
+/** A Studio on every route that notes what it is asked, and lists one chat in `/home/dev/repo`, worked in a worktree of `/mnt/d/code`. */
+function studios() {
+  const asked: Array<{ route: string; method: string; params: unknown }> = []
+  configureEnvironmentStudio(api, {
+    connect: async (route) =>
+      ({
+        state: 'open',
+        supports: () => true,
+        welcome: { environment: { id: `env-${route}`, driveMountRoot: '/mnt/' } },
+        request: (method: string, params: unknown) => {
+          asked.push({ route, method, params })
+          return Promise.resolve(
+            method === 'workspaces.list'
+              ? {
+                  workspaces: [{ id: 'w-1', folderPath: '/home/dev/repo', worktree: { projectFolder: '/mnt/d/code' } }],
+                }
+              : { worktree: false },
+          )
+        },
+        closed: new Promise(() => undefined),
+        close: () => undefined,
+      }) as never,
+  })
+  return asked
+}
+
+test('a WSL project’s knowledge base and New chat memory are asked for by its folder as the distribution spells it', async () => {
+  const asked = studios()
+  const ubuntu = { route: 'wsl:Ubuntu', name: 'WSL: Ubuntu' }
+  await readKnowledgeBase(ubuntu, '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo')
+  await readNewChatMemory(ubuntu, 'D:\\code')
+  await readNewChatMemory({ route: 'tailnet:c1', name: 'mac-mini' }, 'D:\\code')
+  assert.deepEqual(
+    asked.map(({ route, params }) => [route, (params as { folder: string }).folder]),
+    [
+      ['wsl:Ubuntu', '/home/dev/repo'],
+      ['wsl:Ubuntu', '/mnt/d/code'],
+      ['tailnet:c1', 'D:\\code'],
+    ],
+  )
+})
+
+test('the chats a held WSL connection lists come back in folders as this computer spells them', async () => {
+  studios()
+  const hold = holdEnvironmentStudio({ route: 'wsl:Ubuntu', name: 'WSL: Ubuntu' }, { api: api as never })
+  const listed = await (await hold.client).request('workspaces.list', {})
+  hold.release()
+  assert.deepEqual(listed.workspaces[0], {
+    id: 'w-1',
+    folderPath: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo',
+    worktree: { projectFolder: 'D:\\code' },
+  })
 })

@@ -438,13 +438,12 @@ export async function createEnvironmentChat(
   const images = launch.images ?? []
   const skills = launch.skills ?? []
   const worktreeName = launch.worktree?.kind === 'new' ? launch.worktree.name.trim() : ''
-  // A folder named as this computer spells it (a WSL distribution's
-  // `D:\…` or `\\wsl.localhost\<distro>\…`, an SSH machine's `ssh://…`) is
-  // handed over as that machine spells it: this window's client of that
-  // Studio is not respelled at its edge, as main's is. One it cannot reach (a
-  // share of another distribution, a network share) is refused in words
-  // before anything is asked; a drive is spelled under the mount root the
-  // distribution itself says, once it is reached.
+  // A folder named as this computer spells it (a WSL distribution's `D:\…`
+  // or `\\wsl.localhost\<distro>\…`) is handed over as that machine spells
+  // it by this window's client of its Studio, which respells at its edge
+  // (`environmentStudio.ts`), under the mount root the distribution itself
+  // says. One it can never reach (a share of another distribution, a network
+  // share) is refused in words here, before anything is asked.
   const worktreePath = launch.worktree?.kind === 'existing' ? launch.worktree.path.trim() : ''
   const unreached = machineSpellingOf(target.route)
   const refused = [folder, worktreePath].map((path) => (path && unreached?.refusal(path)) || null).find(Boolean)
@@ -477,18 +476,6 @@ export async function createEnvironmentChat(
     if (launch.container && !client.supports(STUDIO_CHAT_CONTAINERS_CAPABILITY))
       throw new Error(copy.studio.environmentDiscovery.makesNoChatContainers(target.name))
     const environmentId = client.welcome.environment?.id ?? null
-    // Its folders as that machine spells them, under the mount root it said.
-    const spelling = machineSpellingOf(target.route, () => client.welcome.environment?.driveMountRoot)
-    const there = (path: string): string => {
-      const refusal = spelling?.refusal(path)
-      if (refusal) throw new Error(refusal)
-      return spelling?.toMachine(path) ?? path
-    }
-    const asked = {
-      ...create,
-      ...('folder' in create && create.folder ? { folder: there(create.folder) } : {}),
-      ...(worktreePath ? { inWorktree: there(worktreePath) } : {}),
-    }
     // Heard before the create is sent, so that its first step is not missed.
     const onSetup = launch.container ? launch.onContainerSetup : undefined
     const stopSetup =
@@ -500,7 +487,7 @@ export async function createEnvironmentChat(
           )
         : null
     const created = await client.rpc['conversation.create'](
-      asked as Parameters<StudioClient['rpc']['conversation.create']>[0],
+      create as Parameters<StudioClient['rpc']['conversation.create']>[0],
     ).finally(() => stopSetup?.())
     if (images.length === 0) return { created, first: null, environmentId }
     // The first message, with its pictures, the way a chat here sends one.
