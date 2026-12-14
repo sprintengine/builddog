@@ -149,12 +149,19 @@ test("readTailnetIdentity carries the bearer token, keeps the declaration, and r
       scopes: ["conversation:read"],
       transport: { transportVersion: 3 },
       machine: null,
+      name: null,
       environmentId: null,
     });
     global.fetch = async () =>
       jsonResponse(200, { scopes: [], transportVersion: 2, machine: { kind: "mini", color: "orange" } });
     const marked = await readTailnetIdentity({ baseUrl: "http://100.64.0.9:8471", deviceToken: "mctn_secret" });
     assert.deepEqual(marked.data.machine, { kind: "mini", color: "orange" });
+    assert.equal(marked.data.name, null, "a desktop that was not named sends no name");
+    // The name that the owner gave the desktop, which their desktops keep the same.
+    global.fetch = async () =>
+      jsonResponse(200, { transportVersion: 2, machine: { kind: "mini", color: "orange", name: "  Studio " } });
+    const named = await readTailnetIdentity({ baseUrl: "http://100.64.0.9:8471", deviceToken: "mctn_secret" });
+    assert.equal(named.data.name, "Studio");
     // Which Studio it is, as chat links name it; an id no link can carry is none.
     global.fetch = async () => jsonResponse(200, { transportVersion: 2, environmentId: "6f1c2a9e-4b7d-4e2f-9a1b-0c3d5e7f9a1b" });
     const identified = await readTailnetIdentity({ baseUrl: "http://100.64.0.9:8471", deviceToken: "mctn_secret" });

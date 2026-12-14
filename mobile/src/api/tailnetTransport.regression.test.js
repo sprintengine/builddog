@@ -4,7 +4,7 @@ const path = require("node:path");
 const test = require("node:test");
 
 const buildRoot = path.resolve(__dirname, "../../.mobile-test-build/mobile");
-const { describeTransport, readTransportDeclaration, withTransportDeclaration, withEnvironmentId } = require(
+const { describeTransport, readTransportDeclaration, withTransportDeclaration, withEnvironmentId, withDesktopName } = require(
   path.join(buildRoot, "src/api/tailnetTransport.js"),
 );
 
@@ -45,4 +45,12 @@ test("a desktop's environment id is folded into its pairing when it is new, and 
   assert.equal(withEnvironmentId(identified, null), null, "a Studio that says none has not changed which it is");
   assert.equal(withEnvironmentId(identified, "env-other").environmentId, "env-other");
   assert.equal(withEnvironmentId(paired, null), null);
+});
+
+test("the name that the owner gave a desktop replaces the phone's, and a desktop that sends none leaves the phone's", () => {
+  const paired = { deviceId: "d1", desktopName: "Desktop on 100.64.0.9" };
+  const named = withDesktopName(paired, "Studio");
+  assert.equal(named.desktopName, "Studio");
+  assert.equal(withDesktopName(named, "Studio"), null, "nothing is written when nothing moved");
+  assert.equal(withDesktopName(named, null), null);
 });

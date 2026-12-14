@@ -147,6 +147,9 @@ const OWNER_ONLY: ReadonlyArray<StudioMethod | StudioTopic> = [
   'launchSettings.changed',
   'launchSettings.get',
   'launchSettings.update',
+  // The names that the owner gave their machines, traded between the owner's own desktops.
+  'machineMarks.list',
+  'machineMarks.offer',
   'providers.signIn',
   'providers.signInCancel',
   'providers.signInPaste',

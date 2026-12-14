@@ -139,6 +139,8 @@ test('installing keeps the machine, reading what can run is providers:read, and 
     'commitMessage.draft',
     'launchSettings.get',
     'launchSettings.update',
+    'machineMarks.list',
+    'machineMarks.offer',
     'textGeneration.chatTitle',
   ])
 })

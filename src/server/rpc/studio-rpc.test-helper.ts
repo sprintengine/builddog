@@ -67,6 +67,7 @@ import type {
   StudioDiscovery,
   StudioEnvironmentAccess,
 } from './studio-rpc-types'
+import type { MachineMarkSync } from '../machine/machine-mark-sync'
 import type { AgentSyncService } from '../agent-sync/agent-sync-service'
 import type { SharedPlacesService } from '../places/shared-places-service'
 
@@ -429,6 +430,7 @@ export async function startTestServer(
     schedules?: StudioSchedulesDomain
     chatLifecycle?: StudioChatLifecycleDomain
     agentSync?: AgentSyncService
+    machineMarkSync?: Pick<MachineMarkSync, 'list' | 'take'>
     sharedPlaces?: SharedPlacesService
     canvas?: StudioCanvasDomain
     updates?: StudioUpdates
@@ -498,6 +500,7 @@ export async function startTestServer(
     ...(input.schedules ? { schedules: input.schedules } : {}),
     ...(input.chatLifecycle ? { chatLifecycle: input.chatLifecycle } : {}),
     ...(input.agentSync ? { agentSync: input.agentSync } : {}),
+    ...(input.machineMarkSync ? { machineMarkSync: input.machineMarkSync } : {}),
     ...(input.sharedPlaces ? { sharedPlaces: input.sharedPlaces } : {}),
     ...(input.canvas ? { canvas: input.canvas } : {}),
     ...(input.updates ? { updates: input.updates } : {}),

@@ -61,6 +61,7 @@ import { invokerOfGrant } from '../extensions/hooks/hook-invokers'
 import { createAgentSyncService } from '../agent-sync/agent-sync-service'
 import { createContainerSetupReceiver } from '../agent-sync/container-setups'
 import { createAgentSetupModeService } from '../machine/agent-setup-mode-service'
+import { createMachineMarkSync } from '../machine/machine-mark-sync'
 import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
 import { createIntroductions } from '../places/introductions'
 import { createIntroductionDriver } from '../places/introduction-driver'
@@ -185,6 +186,34 @@ export function createStudioRpc(
     if (changed) agentSync.onChanged(() => changed())
     agentSync.start()
   }
+  // The names, kinds and colours that the owner gave their machines, kept the
+  // same on the owner's desktops (machine-mark-sync.ts): a desktop's, since
+  // only a desktop pairs with other desktops.
+  const machineMarkSync =
+    options.hostKind !== 'wsl' && options.hostKind !== 'ssh'
+      ? createMachineMarkSync({
+          dataDir: () => core.platform.paths.dataDir(),
+          settings: core.agentLaunchSettings,
+          hostName: () => {
+            try {
+              return hostname()
+            } catch {
+              return ''
+            }
+          },
+          peers: () => {
+            const mesh = gateway.mesh()
+            return {
+              list: () => mesh.listConnections().map((connection) => ({ id: connection.id, scopes: connection.scopes })),
+              ask: (connectionId, work) => mesh.askStudio(connectionId, work),
+              onReached: (listener) => mesh.onMachineReached(listener),
+            }
+          },
+          log: (message) =>
+            void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Machine names', message }),
+        })
+      : undefined
+  machineMarkSync?.start()
   // In a chat's container that BuildDog made, the setups of the desktop that
   // started it are written into the folders that its agents read
   // (container-setups.ts). Anywhere else there is none.
@@ -295,6 +324,7 @@ export function createStudioRpc(
     })
   const service = createStudioRpcService({
     ...(agentSync ? { agentSync } : {}),
+    ...(machineMarkSync ? { machineMarkSync } : {}),
     agentSetupMode,
     agentSetupImport: core.agentSetupImport,
     ...(containerSetups ? { containerSetups } : {}),

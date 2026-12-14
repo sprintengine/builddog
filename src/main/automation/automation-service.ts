@@ -71,8 +71,8 @@ type AutomationServiceOptions = {
   resolveGatewayTools: (context?: McpConnectionContext) => McpToolRegistration[]
   /** Client tools: each agent connection's own catalog of the tools clients offer, and its notices. */
   clientTools?: McpSocketServerOptions['clientTools']
-  /** This machine's own kind and colour, said on the tailnet's `identity`. */
-  selfMachine?: () => { kind: string; color: string } | null
+  /** This machine's own kind, colour and name, said on the tailnet's `identity`. */
+  selfMachine?: () => { kind: string; color: string; name?: string } | null
   /**
    * Bind the tailnet listener here instead of this machine's Tailscale
    * interface. Only a library caller sets it, to drive the real listener on

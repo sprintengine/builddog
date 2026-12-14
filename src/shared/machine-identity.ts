@@ -9,10 +9,11 @@
 // in Settings › Machines.
 //
 // A person can also give a machine a name of their own, kept beside the kind
-// and the colour. It is this client's name for the machine: it is not synced,
-// and a machine never learns what another calls it. `machineNameOf` is the
-// one place that decides what a machine is called, so a chosen name shows in
-// every surface that names the machine.
+// and the colour. The owner's desktops keep the names, kinds and colours the
+// same (server/machine/machine-mark-sync.ts), and a desktop tells its paired
+// phones its own name. `machineNameOf` is the one place that decides what a
+// machine is called, so a chosen name shows in every surface that names the
+// machine.
 //
 //   - The default kind comes from what the machine is: a WSL distribution is
 //     `wsl`, an SSH machine is a `server`, a paired Mac is a `laptop` (a
@@ -286,12 +287,12 @@ export function resolveMachineIdentity(
 }
 
 /**
- * What a machine is called: the name the person gave it on this client, else
+ * What a machine is called: the name the person gave it, else
  * `ownName`, the name the surface showed before a machine could be named (a
  * short host name, an SSH machine's label, `WSL: <distro>`). Every surface
  * that names another machine asks here, with the machine's resolved identity.
- * This machine has no identity, so it has no chosen name: a machine does not
- * rename itself for the others.
+ * This machine has no identity here. The name that the owner gave it is kept
+ * under `LOCAL_MACHINE_MARK_ID`, for the devices that are paired with it.
  */
 export function machineNameOf(identity: Pick<MachineIdentity, 'name'> | null | undefined, ownName: string): string {
   return identity?.name || ownName
