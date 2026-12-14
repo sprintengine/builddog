@@ -114,3 +114,33 @@ test('a WSL distribution is never handed a folder it cannot open: it is refused 
     workspaceRoot: 'C:\\code',
   } as never)
 })
+
+test('a folder named to open, or to run in, is refused as a key is; an agent’s reported cwd comes back as it wrote it', async () => {
+  const { client, asked } = fake()
+  const ubuntu = machineStudioClient(
+    client,
+    machineSpellingOf('wsl:Ubuntu', () => '/mnt/')!,
+  )
+  const ask = (params: Record<string, string>) =>
+    (ubuntu.request as (method: string, params: unknown) => Promise<unknown>)('x', params)
+  for (const member of ['folder', 'inWorktree', 'cwd', 'workspaceFolder'])
+    await assert.rejects(ask({ [member]: '\\\\wsl.localhost\\Debian\\home\\dev' }), /not in Ubuntu/u)
+  assert.deepEqual(asked, [])
+  const answering = machineStudioClient(
+    {
+      ...client,
+      request: async () => ({ cwd: '/home/dev/repo', folderPath: '/home/dev/repo' }),
+    } as unknown as StudioClient,
+    machineSpellingOf('wsl:Ubuntu', () => '/mnt/')!,
+  )
+  assert.deepEqual(await answering.request('x' as never, {} as never), {
+    cwd: '/home/dev/repo',
+    folderPath: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo',
+  })
+})
+
+test('a client that already respells is handed back as it is, not respelled twice', () => {
+  const { client } = fake()
+  const machine = machineStudioClient(client, ssh('build-box'))
+  assert.equal(machineStudioClient(machine, ssh('build-box')), machine)
+})

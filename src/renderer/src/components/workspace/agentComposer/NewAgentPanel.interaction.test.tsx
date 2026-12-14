@@ -141,7 +141,7 @@ test('NewAgentPanel interaction', async () => {
     environmentsList: async () => {
       const api = (dom.window as unknown as { api: Record<string, unknown> }).api
       const ssh =
-        api.sshMachinesEnabled && typeof api.sshEnvironmentsList === 'function'
+        api.containersEnabled && typeof api.sshEnvironmentsList === 'function'
           ? await (api.sshEnvironmentsList as () => Promise<never[]>)()
           : []
       return environmentsForTest({ hosts: hostsAnswer.hosts as never, ssh, paired: meshConnections as never })

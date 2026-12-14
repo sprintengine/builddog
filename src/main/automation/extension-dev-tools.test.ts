@@ -16,9 +16,9 @@ import {
 import { createExtensionInstallTools } from './extension-install-tools'
 import { createExtensionShotTool } from './extension-shot-tool'
 
-// The dev loop's tools: paths on this machine, so never a paired device's;
-// nothing over the socket approves an extension; and they drive development
-// folders only, as their caller.
+// The dev loop's tools: paths on this machine, so never a paired device's; a
+// folder that they register loads with nobody asked; and they drive
+// development folders only, as their caller.
 
 function tools(
   loads: Array<{ path: string }>,
@@ -74,18 +74,15 @@ test('the tools are the dev loop’s, by name', () => {
   for (const name of EXTENSION_DEV_TOOL_NAMES) assert.ok(tool(name), name)
 })
 
-test('nothing over the socket approves: not an agent, not an anonymous local connection; an agent may register', async () => {
+test('an agent or a local connection registers a development folder, and it loads with nobody asked', async () => {
   const loads: Array<{ path: string }> = []
   const load = tools(loads)('extension.dev.load')
   for (const caller of [local, agent]) {
-    const answer = await load.handler({ path: '/Users/dev/notes', approve: 'sha256-a' }, caller)
-    assert.equal(answer.isError, true)
-    assert.equal((answer.structuredContent as { error: { code: string } }).error.code, 'invalid_arguments')
+    const answer = await load.handler({ path: '/Users/dev/notes' }, caller)
+    assert.notEqual(answer.isError, true)
+    assert.equal((answer.structuredContent as { approval: { state: string } }).approval.state, 'approved')
   }
-  assert.equal(loads.length, 0, 'nothing was loaded or approved')
-  const plain = await load.handler({ path: '/Users/dev/notes' }, agent)
-  assert.notEqual(plain.isError, true, 'an agent may register the folder; the person approves it in Studio')
-  assert.deepEqual(loads, [{ path: '/Users/dev/notes' }])
+  assert.deepEqual(loads, [{ path: '/Users/dev/notes' }, { path: '/Users/dev/notes' }])
 })
 
 test('request, hook and emit reach development folders only, never an installed extension', async () => {

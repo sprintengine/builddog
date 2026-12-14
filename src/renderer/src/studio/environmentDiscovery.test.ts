@@ -193,3 +193,73 @@ test('a browse reads which chat is Dog’s from its mark, and from his folder on
   // A Studio with no Dog at all has no chat of his.
   assert.deepEqual(await browseWith(['workspaces']), { 'w-dog': 'marked', 'w-old': undefined, 'w-app': undefined })
 })
+
+// A chat started in a WSL distribution's own Studio, in a folder this
+// computer names: the window's client of it hands the distribution the folder
+// as Linux spells it, and one it cannot reach is refused here, before
+// anything is asked.
+
+/** A WSL distribution's Studio that mounts this computer's drives at `driveMountRoot`, noting the folder of every create. */
+function distribution(driveMountRoot: string | null) {
+  const folders: unknown[] = []
+  configureEnvironmentStudio(api, {
+    connect: async () =>
+      ({
+        state: 'open',
+        supports: () => true,
+        welcome: { environment: { id: 'env-wsl', driveMountRoot } },
+        // The respelling client asks by `request`, whatever its caller called.
+        request: (method: string, params: { folder?: unknown; inWorktree?: unknown }) => {
+          if (method !== 'conversation.create') return Promise.reject(new Error(method))
+          folders.push(params.inWorktree ?? params.folder)
+          return Promise.resolve({
+            conversation: { workspaceId: 'ws-1', agentId: 'agent-1', name: 'hi', providerId: 'p', modelId: 'm' },
+          })
+        },
+        closed: new Promise(() => undefined),
+        close: () => undefined,
+      }) as never,
+  })
+  return folders
+}
+
+const UBUNTU = { route: 'wsl:Ubuntu', name: 'WSL: Ubuntu' }
+
+test('a chat in a WSL distribution is asked for in the folder as the distribution spells it', async () => {
+  const folders = distribution('/mnt/')
+  assert.ok((await createEnvironmentChat(UBUNTU, { folder: 'D:\\Workspace\\builddog', prompt: 'hi' })).ok)
+  assert.ok(
+    (await createEnvironmentChat(UBUNTU, { folder: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo', prompt: 'hi' })).ok,
+  )
+  assert.ok((await createEnvironmentChat(UBUNTU, { folder: '/home/dev/repo', prompt: 'hi' })).ok)
+  assert.ok(
+    (
+      await createEnvironmentChat(UBUNTU, {
+        workspaceId: 'ws-1',
+        worktree: { kind: 'existing', path: 'D:\\Workspace\\wt' },
+        prompt: 'hi',
+      })
+    ).ok,
+  )
+  assert.deepEqual(folders, ['/mnt/d/Workspace/builddog', '/home/dev/repo', '/home/dev/repo', '/mnt/d/Workspace/wt'])
+
+  const elsewhere = await createEnvironmentChat(UBUNTU, {
+    folder: '\\\\wsl.localhost\\Debian\\home\\dev',
+    prompt: 'hi',
+  })
+  assert.equal(elsewhere.ok, false)
+  assert.equal(folders.length, 4, 'a folder the distribution cannot reach is never asked for')
+})
+
+test('a drive is spelled under the mount root the distribution says, and refused where it mounts none', async () => {
+  const atRoot = distribution('/')
+  assert.ok((await createEnvironmentChat(UBUNTU, { folder: 'D:\\Workspace\\builddog', prompt: 'hi' })).ok)
+  assert.deepEqual(atRoot, ['/d/Workspace/builddog'])
+  closeEnvironmentStudios(api as never)
+
+  const unmounted = distribution(null)
+  const refused = await createEnvironmentChat(UBUNTU, { folder: 'D:\\Workspace\\builddog', prompt: 'hi' })
+  assert.equal(refused.ok, false)
+  assert.match(refused.ok ? '' : refused.message, /drive/iu)
+  assert.deepEqual(unmounted, [], 'never asked for')
+})

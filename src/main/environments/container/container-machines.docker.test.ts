@@ -616,9 +616,9 @@ test.skipIf(!DOCKER_TESTS)(
       machines: {
         get: (id) => machines.get(id),
         updateContainer: (id, patch) => machines.updateContainer(id, patch),
-        hostRunner: (host) => {
+        docker: (host, engine) => {
           dockerRuns += 1
-          return machines.hostRunner(host)
+          return machines.docker(host, engine)
         },
         ownerClient: async (id, capability) => {
           const owner = await machines.ownerClient(id, capability)

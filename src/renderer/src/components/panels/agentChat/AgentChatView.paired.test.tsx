@@ -12,6 +12,7 @@ import type { ConversationEvent, ConversationEventType } from '../../../../../sh
 import type { MeshConversation, MeshConversationKey } from '../../../../../shared/tailnet-mesh'
 import type { ConversationThread } from '../../../../../../packages/conversation-protocol/src/public'
 import type { PairedStudiosDouble } from '../../../studio/environmentStudio.double'
+import { pendingUserMessages, resetPendingChatChanges } from '../../../studio/pendingChatChanges'
 
 // The virtual list measures a real viewport, which jsdom does not have; this
 // stand-in renders every row.
@@ -880,6 +881,7 @@ test('a send goes to the machine that holds the conversation, with no session st
     await chat.act(async () => chat.type('Try it with --runInBand'))
     await chat.act(async () => chat.enter())
     expect(chat.host.textContent).toContain('Queued')
+    expect(pendingUserMessages().size, 'a queued message moves no row until it leaves').toBe(0)
     await chat.act(async () => chat.button('Deny')!.click())
     expect(chat.far['conversation.resolveApproval']).toHaveBeenCalledWith({
       key: ref,
@@ -896,6 +898,10 @@ test('a send goes to the machine that holds the conversation, with no session st
       message: 'Try it with --runInBand',
       localTurnId: expect.any(String),
     })
+    // The chat's row moves up the sidebar as it leaves, before that machine's list says so.
+    expect([...pendingUserMessages().values()].map((message) => [message.route, message.chatId])).toEqual([
+      ['tailnet:connection', key.workspaceId],
+    ])
     // Its bubble shows at once, under the id the send carried, as a local chat's does.
     const { localTurnId } = chat.far['conversation.send'].mock.calls[0]![0]
     expect(chat.host.textContent?.match(/Try it with --runInBand/g) ?? []).toHaveLength(1)
@@ -909,6 +915,7 @@ test('a send goes to the machine that holds the conversation, with no session st
     expect(chat.host.textContent?.match(/Try it with --runInBand/g) ?? []).toHaveLength(1)
     expect(chat.studio.calls.map((call) => call.method)).not.toContain('session.start')
   } finally {
+    resetPendingChatChanges()
     await chat.unmount()
   }
 })
@@ -1048,6 +1055,18 @@ test('a machine that takes no steer offers Stop and send for the message it hold
   }
 })
 
+test('a turn running in a chat over there has the Stop a local turn has, which stops it there', async () => {
+  const chat = await mountRemote({ access: 'operate' })
+  try {
+    const stop = chat.host.querySelector<HTMLButtonElement>('button[aria-label="Stop responding"]')
+    expect(stop).not.toBeNull()
+    await chat.act(async () => stop!.click())
+    expect(chat.far['conversation.interrupt']).toHaveBeenCalledOnce()
+  } finally {
+    await chat.unmount()
+  }
+})
+
 /** Starts an agent in the turn the mounted chat is running, as that machine's events say. */
 async function startAgent(chat: Awaited<ReturnType<typeof mountRemote>>) {
   await chat.act(async () =>
@@ -1077,6 +1096,30 @@ test('an agent in a chat over there has a Stop of its own, which stops that agen
     await startAgent(chat)
     expect(agentStops(chat)).toHaveLength(1)
     await chat.act(async () => agentStops(chat)[0]!.click())
+    expect(chat.far['conversation.stopSubagent']).toHaveBeenCalledExactlyOnceWith({
+      key: ref,
+      toolUseId: 'toolu_agent',
+    })
+    expect(chat.far['conversation.interrupt']).not.toHaveBeenCalled()
+  } finally {
+    await chat.unmount()
+  }
+})
+
+test("an agent at work in a chat over there has a Stop on its row in the panel's Subagents list, which stops it there", async () => {
+  const chat = await mountRemote({
+    access: 'operate',
+    stopSubagents: true,
+    capabilities: { ...thread.capabilities!, stopSubagent: true },
+  })
+  try {
+    await startAgent(chat)
+    await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 450)))
+    const rowStop = chat.host.querySelector<HTMLButtonElement>(
+      '[data-subagent-row] button[aria-label="Stop this agent"]',
+    )
+    expect(rowStop).not.toBeNull()
+    await chat.act(async () => rowStop!.click())
     expect(chat.far['conversation.stopSubagent']).toHaveBeenCalledExactlyOnceWith({
       key: ref,
       toolUseId: 'toolu_agent',
@@ -1132,6 +1175,101 @@ test('an agent in a chat over there opens in the chat’s place, and its box goe
     expect(chat.host.querySelector('[data-subagent-header]')?.textContent).toContain('Restyle the boxes')
     expect(chat.host.querySelector('[data-subagent-blocked]')).toBeNull()
     expect(chat.host.querySelector('[data-lane-composer]')).not.toBeNull()
+  } finally {
+    await chat.act(async () => resetSubagentViews())
+    await chat.unmount()
+  }
+})
+
+/** Opens a running agent of a chat over there in the chat's place. */
+async function openRunningAgent() {
+  const chat = await mountRemote({
+    access: 'operate',
+    messageSubagents: true,
+    stopSubagents: true,
+    capabilities: { ...thread.capabilities!, messageSubagent: true, stopSubagent: true },
+  })
+  await startAgent(chat)
+  await chat.act(async () =>
+    chat.emit({
+      type: 'event',
+      event: event('subagent_status', { toolUseId: 'toolu_agent', taskId: 'task-1', status: 'running' }),
+    }),
+  )
+  const card = Array.from(chat.host.querySelectorAll('button')).find((button) =>
+    button.getAttribute('aria-label')?.endsWith('Open it'),
+  )
+  await chat.act(async () => card!.click())
+  return chat
+}
+
+test('a running agent over there with a question waiting keeps its Stop, in its band', async () => {
+  const { resetSubagentViews } = await import('./subagentViewStack')
+  const chat = await openRunningAgent()
+  await chat.act(async () =>
+    chat.emit({
+      type: 'event',
+      event: event('approval_requested', {
+        turnId: 'a',
+        requestId: 'agent-question',
+        kind: 'question',
+        originAgentId: 'task-1',
+        summary: 'Which colour?',
+        questions: [
+          {
+            question: 'Which colour?',
+            header: 'Colour',
+            options: [
+              { label: 'Blue', description: '' },
+              { label: 'Red', description: '' },
+            ],
+            multiSelect: false,
+          },
+        ],
+      }),
+    }),
+  )
+  // An opened agent reads its chat a few times a second, not on every event.
+  await chat.act(async () => new Promise((resolve) => setTimeout(resolve, 450)))
+  try {
+    expect(chat.host.querySelector('[data-lane-composer]')).toBeNull()
+    expect(chat.host.querySelector('[data-subagent-header] button[aria-label="Stop this agent"]')).not.toBeNull()
+  } finally {
+    await chat.act(async () => resetSubagentViews())
+    await chat.unmount()
+  }
+})
+
+test('a running agent over there, opened, has its Stop in its box beside Send, where a chat’s Stop is', async () => {
+  const { resetSubagentViews } = await import('./subagentViewStack')
+  const chat = await mountRemote({
+    access: 'operate',
+    messageSubagents: true,
+    stopSubagents: true,
+    capabilities: { ...thread.capabilities!, messageSubagent: true, stopSubagent: true },
+  })
+  await startAgent(chat)
+  await chat.act(async () =>
+    chat.emit({
+      type: 'event',
+      event: event('subagent_status', { toolUseId: 'toolu_agent', taskId: 'task-1', status: 'running' }),
+    }),
+  )
+  const card = Array.from(chat.host.querySelectorAll('button')).find((button) =>
+    button.getAttribute('aria-label')?.endsWith('Open it'),
+  )
+  await chat.act(async () => card!.click())
+  try {
+    const box = chat.host.querySelector('[data-lane-composer]')
+    expect(box).not.toBeNull()
+    expect(chat.host.querySelector('[data-subagent-header] button[aria-label="Stop this agent"]')).toBeNull()
+    const stop = box!.querySelector<HTMLButtonElement>('button[aria-label="Stop this agent"]')
+    expect(stop).not.toBeNull()
+    await chat.act(async () => stop!.click())
+    expect(chat.far['conversation.stopSubagent']).toHaveBeenCalledExactlyOnceWith({
+      key: ref,
+      toolUseId: 'toolu_agent',
+    })
   } finally {
     await chat.act(async () => resetSubagentViews())
     await chat.unmount()

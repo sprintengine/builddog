@@ -266,10 +266,11 @@ test('WorkspaceSidebar.remoteRow', async () => {
       // …and its clock: idle since the agent finished, three hours ago.
       assert.ok((idle.textContent ?? '').includes('3h'), `the idle clock: ${idle.textContent}`)
 
-      // The seat's Settle tick, beside More actions, as on a local row.
+      // The seat's Settle tick, alone, as on a local row: the menu is the
+      // right-click and the keyboard's menu key.
       const tick = idle.querySelector('button[aria-label="Settle How is this project?"]') as HTMLButtonElement | null
       assert.ok(tick, 'a chat its machine may settle offers the tick')
-      assert.ok(idle.querySelector('button[aria-label="Chat actions"]'), 'and More actions beside it')
+      assert.equal(idle.querySelector('button[aria-label="Chat actions"]'), null, 'and no More actions button')
 
       await act(async () => {
         tick.click()

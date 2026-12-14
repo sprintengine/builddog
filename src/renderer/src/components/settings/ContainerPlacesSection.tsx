@@ -259,7 +259,9 @@ function PlaceRow({ api, place }: { api: ContainerPlacesApi; place: FreshPlace }
     <WorkingMark
       label={
         busy === 'starting'
-          ? words.startingColima
+          ? status?.canStart === 'docker-desktop'
+            ? words.startingDockerDesktop
+            : words.startingColima
           : busy === 'installing'
             ? words.installingColima
             : busy === 'signing-in'
@@ -282,7 +284,7 @@ function PlaceRow({ api, place }: { api: ContainerPlacesApi; place: FreshPlace }
     </span>
   ) : offer?.kind === 'start' ? (
     <OutlineButton size="xs" onClick={() => void act('starting')}>
-      {words.startColima}
+      {status?.canStart === 'docker-desktop' ? words.startDockerDesktop : words.startColima}
     </OutlineButton>
   ) : offer?.kind === 'install' ? (
     <Tooltip content={words.installColimaTip} multiline>

@@ -9,6 +9,7 @@ import {
 } from '../../../panels/agentChat/subagentFamily'
 import { SubagentIcon } from '../../../panels/agentChat/subagentIcon'
 import { LaneGlyph } from '../../../panels/agentChat/subagentStatus'
+import { StopAgentButton } from '../../../panels/agentChat/timelineRows'
 import { PanelGroup, PanelRow } from './PanelRow'
 import { copy } from '../../../../../../shared/copy'
 
@@ -33,7 +34,7 @@ function ChevronGlyph({ className }: { className?: string }) {
 }
 
 function SubagentRow({ member }: { member: SubagentFamilyMember }) {
-  return (
+  const row = (
     <PanelRow
       glyph={
         member.cli || member.source.kind === 'chat' ? (
@@ -61,6 +62,15 @@ function SubagentRow({ member }: { member: SubagentFamilyMember }) {
       onClick={member.open}
       ariaLabel={member.name}
     />
+  )
+  const stop = member.stop
+  if (!stop) return row
+  // Beside the row, not in it: the row is a button of its own.
+  return (
+    <div className="flex min-w-0 items-center gap-1" data-subagent-row="">
+      <div className="min-w-0 flex-1">{row}</div>
+      <StopAgentButton laneId={member.key} stop={() => stop()} size="sm" />
+    </div>
   )
 }
 

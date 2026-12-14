@@ -194,7 +194,10 @@ function LiveCorner({ status, activeSubagents }: { status: ConversationPeekStatu
               it is the sidebar's mark, and this is the same mark, seeded the
               same way so the card moves like the row it opened from.) */}
           <WorkingMark label={label} />
-          <span aria-hidden="true">{label}</span>
+          {/* How long it has run, which the row's seat no longer says. */}
+          <span aria-hidden="true">
+            {status.aged && activeSubagents === 0 ? <LabelWithAge label={label} aged={status.aged} /> : label}
+          </span>
         </>
       ) : (
         <span>{status.aged ? <LabelWithAge label={label} aged={status.aged} /> : label}</span>

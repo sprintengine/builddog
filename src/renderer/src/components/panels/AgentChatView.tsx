@@ -1983,6 +1983,12 @@ function ConversationChatBodyAt({
           },
         ])
       }
+      // The chat moves up the sidebar with the bubble, not once its agent has
+      // started: a chat with no session yet (a new chat, the first message
+      // after a restart) would otherwise sit where it was for the seconds
+      // that its CLI takes to start. A send that then fails has still moved
+      // the row, as a prompt the CLI turns away does.
+      recordUserMessage?.(Date.now())
       // Kept until Studio answers it, from now: a reload or a restart while
       // the chat's session starts, or while the send is out, finds it and
       // settles it against the log rather than losing it. Its command id is
@@ -2030,7 +2036,6 @@ function ConversationChatBodyAt({
         return
       }
       setPending('sending')
-      recordUserMessage?.(Date.now())
       try {
         const result = await sendRecoveringSession({
           sessionId: activeSession,

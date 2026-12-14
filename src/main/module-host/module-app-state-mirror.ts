@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, statSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
-import { basename, dirname, join } from 'node:path'
+import { dirname, join } from 'node:path'
 
 // Every extension's Settings values: the `module:<id>` namespaces its
 // Settings section writes from its frame (`settings.set`, through the host's
@@ -142,11 +142,12 @@ export function createModuleAppStateMirror(options: {
   }
   const startWatching = (): void => {
     if (watching || options.watchFile === false) return
-    const name = basename(options.filePath)
     try {
-      folderWatch = watch(dirname(options.filePath), { persistent: false }, (_event, changed) => {
-        if (!changed || changed.toString() === name) check()
-      })
+      // Any event in the folder runs the check, which only compares the file's
+      // size and time. On macOS the folder can name the folder itself, or the
+      // temporary file that a write renames into place, rather than the file,
+      // so an event is never skipped by its name.
+      folderWatch = watch(dirname(options.filePath), { persistent: false }, () => check())
       // A watch that fails later leaves the slow check to carry on alone.
       folderWatch.on('error', () => {
         folderWatch?.close()

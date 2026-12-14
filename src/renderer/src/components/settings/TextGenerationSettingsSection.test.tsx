@@ -7,11 +7,11 @@ import { afterEach, beforeEach, test } from 'vitest'
 
 import type { TextGenerationWritingStyle } from '../../../../shared/text-generation/writing-style'
 import { useWorkspaceStore } from '../../store/workspaceStore'
-import { TextGenerationSettingsSection } from './TextGenerationSettingsSection'
+import { CommitStyleRows } from './TextGenerationSettingsSection'
 
-// Settings → Agents → Text generation: the writing style of drafted commit
-// messages and pull requests, and the style guide field that shows only for
-// the person's own instructions.
+// Settings ▸ Git and issues: the writing style of drafted commit messages and
+// pull requests, and the style guide field that shows only for the person's
+// own instructions.
 
 let root: Root
 let container: HTMLElement
@@ -27,7 +27,7 @@ function withStyle(writingStyle: TextGenerationWritingStyle): void {
 }
 
 async function show(): Promise<void> {
-  await act(async () => root.render(<TextGenerationSettingsSection />))
+  await act(async () => root.render(<CommitStyleRows />))
 }
 
 const style = () => useWorkspaceStore.getState().appSettings.textGeneration.writingStyle

@@ -32,7 +32,7 @@ export type MachineSpelling = {
   guesses: boolean
   /**
    * Why the machine cannot open a folder this computer names, in words, or
-   * null: a member that names a folder (`MACHINE_PATH_MEMBERS`) is refused
+   * null: a member that names a folder to open (`machineFolderRefusal`) is refused
    * rather than handed over as a name the machine would read as relative.
    */
   refusal(folder: string): string | null

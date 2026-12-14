@@ -60,6 +60,8 @@ export type RemoteBrowseEntry = {
   error: string | null
   /** Epoch ms of the newest read that settled, or null before the first. */
   at: number | null
+  /** Epoch ms the newest browse that answered was asked at (`EnvironmentRows.browseAskedAt`); absent before one. */
+  browseAskedAt?: number
   /**
    * The chat conversations the machine listed on the newest read that could
    * list them; absent before one has. A pairing without conversation access,
@@ -637,16 +639,28 @@ function chatOf(
     layerId: rest.layers.get(key) ?? null,
     stale: rest.lastKnown !== null,
     lastKnown: rest.lastKnown,
+    // Where it sits is the later of what the browse says and when its agents'
+    // list says the person last wrote to it. A message moves only the clocks,
+    // which do not make its machine say to browse again, while its
+    // conversation list is read again at once: the browse alone held the row
+    // where it was until the next whole read. Only a message moves an agent's
+    // `lastUserMessageAt`, so a turn's work does not move the row.
     recencyAt:
-      row?.recencyAt ??
-      latestOf(agents.map((agent) => agent.recencyAt)) ??
-      row?.lastUserMessageAt ??
-      row?.createdAt ??
-      0,
-    lastUserMessageAt: row ? (row.lastUserMessageAt ?? null) : latestOf(agents.map((a) => a.lastUserMessageAt)),
+      typeof row?.recencyAt === 'number'
+        ? Math.max(row.recencyAt, latestOf(agents.map((agent) => agent.lastUserMessageAt)) ?? 0)
+        : (latestOf(agents.map((agent) => agent.recencyAt)) ?? row?.lastUserMessageAt ?? row?.createdAt ?? 0),
+    lastUserMessageAt: latestOf([row?.lastUserMessageAt, ...agents.map((agent) => agent.lastUserMessageAt)]),
     activityAt: row ? (row.activityAt ?? null) : latestOf(agents.map((a) => a.activityAt)),
-    lastTurnEndedAt: row ? (row.lastTurnEndedAt ?? null) : latestOf(agents.map((a) => a.lastTurnEndedAt)),
-    lastVisitedAt: row ? (row.lastVisitedAt ?? null) : (lead?.lastVisitedAt ?? null),
+    // The turn and visit clocks are read off the agents' list whenever it
+    // names the chat. Its machine tells a device to read that list again when
+    // a turn ends or a person first looks after one, and it never says to
+    // browse again for a clock (`movesWorkspaceList`). The browse's copies
+    // were what the green "finished while you were away" row read, so it
+    // never went green until a whole read minutes later. A turn's end only
+    // moves forward, so the later of the two is kept. The visit clock moves
+    // back on Mark unread, so the list's own value is taken as it is.
+    lastTurnEndedAt: latestOf([row?.lastTurnEndedAt, ...agents.map((a) => a.lastTurnEndedAt)]),
+    lastVisitedAt: lead?.lastVisitedAt ?? row?.lastVisitedAt ?? null,
     scheduledAgentId: row
       ? (row.scheduledAgentId ?? null)
       : (agents.find((agent) => agent.scheduledAgentId)?.scheduledAgentId ?? null),
@@ -664,6 +678,41 @@ function chatOf(
         ? null
         : { on: lead.autoCompact, claude: agents.some((agent) => agent.claude) },
   }
+}
+
+/**
+ * How long after a chat is made a browse that leaves it out may have been
+ * asked before it, rather than the list, takes the row away: a little longer
+ * than a chat that this window makes takes to reach its Studio's lists.
+ */
+export const NEW_CHAT_GRACE_MS = 5_000
+
+/**
+ * Whether a chat made at `createdAt`, which no list names, is drawn: until a
+ * browse asked a little after it was made (`NEW_CHAT_GRACE_MS`) has answered
+ * without it. Nothing is drawn before any browse has answered.
+ */
+export function drawnBeforeListed(
+  createdAt: number | null | undefined,
+  browseAskedAt: number | null | undefined,
+): boolean {
+  return (
+    typeof createdAt === 'number' && typeof browseAskedAt === 'number' && browseAskedAt < createdAt + NEW_CHAT_GRACE_MS
+  )
+}
+
+/**
+ * A chat this window has just made on another machine, which that machine's
+ * list may not name yet (`pendingChatChanges.ts`): what its creation answered.
+ */
+export type PendingNewChat = {
+  route: string
+  chatId: string
+  title: string
+  /** Its folder there, as the project it was made in says; null for a chat with no project. */
+  folder: string | null
+  /** When its machine answered that it was made, by this computer's clock. */
+  createdAt: number
 }
 
 /**
@@ -695,6 +744,12 @@ export function environmentChatRows(input: {
   hiddenMode?: (mode: string | null) => boolean
   onTailnet?: boolean
   reachedOverTailnet?: (route: string) => boolean
+  /**
+   * Chats this window has just made on other machines, each drawn as what its
+   * creation answered until its environment lists it, or until a browse asked
+   * a little after it was made has answered without it (`drawnBeforeListed`).
+   */
+  made?: readonly PendingNewChat[]
   /**
    * The chats each environment has settled instead, each with its `settledAt`,
    * for Settings ▸ Settled chats: the rows the sidebar leaves out, by the
@@ -790,6 +845,22 @@ export function environmentChatRows(input: {
     }
     for (const [chatId, agents] of agentsByChat)
       if (!drawn.has(chatId) && !elsewhere?.has(chatId)) chats.push(chatOf(source, null, agents, rest))
+    // A chat made from here that its list does not name yet is drawn as its
+    // creation answered. Before any browse has answered, nothing says it is not there.
+    for (const chat of input.made ?? []) {
+      if (chat.route !== source.route || chats.some((listed) => listed.workspaceId === chat.chatId)) continue
+      if (typeof entry.browseAskedAt === 'number' && !drawnBeforeListed(chat.createdAt, entry.browseAskedAt)) continue
+      const workspace: MeshWorkspace = {
+        id: chat.chatId,
+        name: chat.title,
+        mode: null,
+        folderPath: chat.folder,
+        repository: null,
+        settledAt: null,
+        row: { createdAt: chat.createdAt, recencyAt: chat.createdAt },
+      }
+      chats.push(chatOf(source, workspace, [], rest))
+    }
     lists.push(chats.sort(compareByRecency))
   }
   return mergeByRecency(lists)

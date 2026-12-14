@@ -43,7 +43,7 @@ export const CONTAINER_HOME = '/home/node'
 /** Where repositories are cloned inside a container. */
 export const CONTAINER_WORK = '/home/node/work'
 
-function checkName(name: string): string {
+export function checkName(name: string): string {
   // not-copy: Container names are the ones that BuildDog made, so only a programming mistake reaches this.
   if (!CONTAINER_NAME.test(name)) throw new Error(`Not a container name BuildDog made: ${name}`)
   return name
@@ -57,16 +57,21 @@ function checkName(name: string): string {
  * `default`, is the host's own default (which `DOCKER_HOST` may point).
  */
 export function dockerCommand(context: string | null | undefined): string {
-  if (!context || context === 'default') return 'docker'
+  return ['docker', ...dockerContextArgs(context)].join(' ')
+}
+
+/** The words that name a Docker context on Docker's command line: none for the default. */
+export function dockerContextArgs(context: string | null | undefined): string[] {
+  if (!context || context === 'default') return []
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(context))
     throw new Error(copy.main.environments.container.containerScripts.notADockerContextName(context))
-  return `docker --context ${context}`
+  return ['--context', context]
 }
 
 /** A heredoc delimiter no Dockerfile line will be. */
 const DOCKERFILE_END = 'SPRINTENGINE_DOCKERFILE_END_7f3a'
 
-function checkImage(image: string): string {
+export function checkImage(image: string): string {
   // not-copy: The image tag is one that BuildDog computed, so only a programming mistake reaches this.
   if (!/^[a-z0-9][a-z0-9._/-]{0,127}:[A-Za-z0-9._-]{1,128}$/u.test(image)) throw new Error(`Not an image tag: ${image}`)
   return image
@@ -85,7 +90,11 @@ export function dockerStatusScript(image: string, context: string | null = null)
     '  if command -v colima >/dev/null 2>&1; then echo "@@docker missing colima"; else echo "@@docker missing"; fi',
     '  exit 0',
     'fi',
-    `v="$(docker version --format '{{.Server.Version}}' 2>/dev/null)"`,
+    // Only one word counts as an answer, such as 29.1.3 or a build's `dev`: Docker
+    // Desktop's stand-in `docker`, in a WSL distribution whose integration is off,
+    // prints sentences and fails.
+    `v="$(docker version --format '{{.Server.Version}}' 2>/dev/null)" || v=''`,
+    `case "$v" in *[[:space:]]*) v='' ;; esac`,
     'if [ -n "$v" ]; then',
     '  ctx="$(docker context show 2>/dev/null)"',
     '  echo "@@docker ready $v"',
@@ -217,7 +226,7 @@ export function buildImageFromContextScript(image: string, context: string | nul
 }
 
 /** A published image's name: a registry, with a port when it has one, a repository and a tag. */
-function checkPublished(name: string): string {
+export function checkPublished(name: string): string {
   // not-copy: The published name is one that BuildDog worked out, so only a programming mistake reaches this.
   if (!/^[a-z0-9][a-z0-9.-]*(:[0-9]{1,5})?(\/[a-z0-9][a-z0-9._-]*)+:[A-Za-z0-9._-]{1,128}$/u.test(name))
     throw new Error(`Not a published image name: ${name}`)
@@ -282,7 +291,18 @@ export function homeVolumeName(name: string): string {
  * host's logins volume (container-logins.ts) is mounted too, made the first
  * time, with each CLI pointed into it.
  */
-export function runContainerScript(input: {
+export function runContainerScript(input: RunContainerInput): string {
+  const docker = dockerCommand(input.context)
+  const args = runContainerArgs(input)
+  return [
+    ...args.volumes.map((volume) => `${docker} ${volume.join(' ')} >/dev/null || exit 4`),
+    // A run that fails ends the script with its failure: nothing after it may claim the container runs.
+    `${docker} ${args.run.join(' ')} >/dev/null || exit 4`,
+  ].join('\n')
+}
+
+/** A container to start, with its volumes: what `runContainerScript` and Docker on Windows both start. */
+export type RunContainerInput = {
   name: string
   image: string
   machineId: string
@@ -293,47 +313,79 @@ export function runContainerScript(input: {
   reposVolume?: string
   /** The host's agent cache, mounted read-only; a suite names one of its own. */
   agentsVolume?: string
-}): string {
+}
+
+/**
+ * Docker's words for starting a container, after `docker` and its context:
+ * the four volumes that are made first, each with BuildDog's label, and the
+ * run itself. Every word is a name that BuildDog made or checked, so none
+ * needs quoting.
+ */
+export function runContainerArgs(input: RunContainerInput): { volumes: string[][]; run: string[] } {
   const name = checkName(input.name)
   // not-copy: The machine id is one that BuildDog minted, so only a programming mistake reaches this.
   if (!/^[a-f0-9]{16}$/u.test(input.machineId)) throw new Error('Not a machine id BuildDog minted.')
-  const docker = dockerCommand(input.context)
   const home = homeVolumeName(name)
-  const logins = input.loginsVolume ?? LOGINS_VOLUME
-  // not-copy: The logins volume is one that BuildDog named, so only a programming mistake reaches this.
-  if (!/^sprintengine-logins[a-z0-9-]{0,40}$/u.test(logins)) throw new Error('Not a logins volume BuildDog named.')
+  const logins = checkLoginsVolume(input.loginsVolume)
   const repos = checkReposVolume(input.reposVolume)
   const agents = checkAgentsVolume(input.agentsVolume)
-  return [
-    `${docker} volume create --label ${CONTAINER_LABEL}=1 --label ${CONTAINER_MACHINE_LABEL}=${input.machineId} ${home} >/dev/null || exit 4`,
-    `${docker} volume create --label ${LOGINS_LABEL}=1 ${logins} >/dev/null || exit 4`,
-    `${docker} volume create --label ${REPOS_LABEL}=1 ${repos} >/dev/null || exit 4`,
-    `${docker} volume create --label ${AGENTS_LABEL}=1 ${agents} >/dev/null || exit 4`,
-    [
-      `${docker} run -d`,
-      `--name ${name}`,
-      `--hostname ${name}`,
-      `--label ${CONTAINER_LABEL}=1`,
-      `--label ${CONTAINER_MACHINE_LABEL}=${input.machineId}`,
+  return {
+    volumes: [
+      [
+        'volume',
+        'create',
+        '--label',
+        `${CONTAINER_LABEL}=1`,
+        '--label',
+        `${CONTAINER_MACHINE_LABEL}=${input.machineId}`,
+        home,
+      ],
+      ['volume', 'create', '--label', `${LOGINS_LABEL}=1`, logins],
+      ['volume', 'create', '--label', `${REPOS_LABEL}=1`, repos],
+      ['volume', 'create', '--label', `${AGENTS_LABEL}=1`, agents],
+    ],
+    run: [
+      'run',
+      '-d',
+      '--name',
+      name,
+      '--hostname',
+      name,
+      '--label',
+      `${CONTAINER_LABEL}=1`,
+      '--label',
+      `${CONTAINER_MACHINE_LABEL}=${input.machineId}`,
       '--init',
-      '--cap-drop ALL',
-      '--security-opt no-new-privileges',
-      `-v ${home}:${CONTAINER_HOME}`,
-      `-v ${logins}:${LOGINS_ROOT}`,
+      '--cap-drop',
+      'ALL',
+      '--security-opt',
+      'no-new-privileges',
+      '-v',
+      `${home}:${CONTAINER_HOME}`,
+      '-v',
+      `${logins}:${LOGINS_ROOT}`,
       // Read-only: a container clones from the cache and can never write to it.
-      `-v ${repos}:${REPOS_ROOT}:ro`,
+      '-v',
+      `${repos}:${REPOS_ROOT}:ro`,
       // Read-only too: an agent in one container can never change what another one runs.
-      `-v ${agents}:${AGENTS_ROOT}:ro`,
-      ...Object.entries(LOGINS_ENV).map(([name, value]) => `-e ${name}=${value}`),
+      '-v',
+      `${agents}:${AGENTS_ROOT}:ro`,
+      ...Object.entries(LOGINS_ENV).flatMap(([name, value]) => ['-e', `${name}=${value}`]),
       checkImage(input.image),
-      // A run that fails ends the script with its failure: nothing after it may claim the container runs.
-      '>/dev/null || exit 4',
-    ].join(' '),
-  ].join('\n')
+    ],
+  }
+}
+
+/** The host's logins volume, by the name BuildDog gave it. */
+export function checkLoginsVolume(volume: string | undefined): string {
+  const logins = volume ?? LOGINS_VOLUME
+  // not-copy: The logins volume is one that BuildDog named, so only a programming mistake reaches this.
+  if (!/^sprintengine-logins[a-z0-9-]{0,40}$/u.test(logins)) throw new Error('Not a logins volume BuildDog named.')
+  return logins
 }
 
 /** The host's repository cache volume, by the name BuildDog gave it. */
-function checkReposVolume(volume: string | undefined): string {
+export function checkReposVolume(volume: string | undefined): string {
   const repos = volume ?? REPOS_VOLUME
   // not-copy: The cache volume is one that BuildDog named, so only a programming mistake reaches this.
   if (!/^sprintengine-repos[a-z0-9-]{0,40}$/u.test(repos)) throw new Error('Not a repository cache BuildDog named.')
@@ -341,7 +393,7 @@ function checkReposVolume(volume: string | undefined): string {
 }
 
 /** The host's agent cache volume, by the name BuildDog gave it. */
-function checkAgentsVolume(volume: string | undefined): string {
+export function checkAgentsVolume(volume: string | undefined): string {
   const agents = volume ?? AGENTS_VOLUME
   // not-copy: The cache volume is one that BuildDog named, so only a programming mistake reaches this.
   if (!/^sprintengine-agents[a-z0-9-]{0,40}$/u.test(agents)) throw new Error('Not an agent cache BuildDog named.')
@@ -357,6 +409,11 @@ function checkAgentsVolume(volume: string | undefined): string {
  */
 export function prepareLoginsScript(name: string, context: string | null = null): string {
   const checked = checkName(name)
+  return `${dockerCommand(context)} exec -u ${CONTAINER_USER} -e HOME=${CONTAINER_HOME} ${checked} sh -c ${shellQuote(prepareLoginsLines())}`
+}
+
+/** The lines that ready the logins volume, run inside the container as the agent's user. */
+export function prepareLoginsLines(): string {
   const folders = [
     ...Object.values(LOGINS_ENV),
     ...Object.keys(LOGINS_SEEDS).map((file) => `${LOGINS_ROOT}/${file.slice(0, file.lastIndexOf('/'))}`),
@@ -376,7 +433,7 @@ export function prepareLoginsScript(name: string, context: string | null = null)
       ].join('\n'),
     ),
   ].join('\n')
-  return `${dockerCommand(context)} exec -u ${CONTAINER_USER} -e HOME=${CONTAINER_HOME} ${checked} sh -c ${shellQuote(inside)}`
+  return inside
 }
 
 /** The line the exec channel prints just before it becomes the container's shell (see `hostRunner`'s `holdUntil`). */
@@ -540,30 +597,10 @@ export function cloneScript(input: {
 }): string {
   const name = checkName(input.name)
   const docker = dockerCommand(input.context)
-  if (!/^[A-Za-z0-9._-]{1,64}$/u.test(input.folder) || input.folder.startsWith('.'))
-    // not-copy: The folder name is one that BuildDog derived from the address, so only a programming mistake reaches this.
-    throw new Error('Not a folder name BuildDog chose.')
-  const path = `${CONTAINER_WORK}/${input.folder}`
+  const path = clonePath(input.folder)
   const exec = `${docker} exec -u ${CONTAINER_USER} -e HOME=${CONTAINER_HOME} -w ${CONTAINER_HOME} ${name}`
   const address = shellQuote(input.address)
-  // not-copy-block: This is the shell script that runs inside the container, and its @@ lines are parsed back by the app.
-  const inside = [
-    `mkdir -p ${CONTAINER_WORK}`,
-    `if [ -e ${path} ]; then echo "@@clone exists ${path}"; exit 3; fi`,
-    'if [ -n "$2" ]; then',
-    // The copy holds the cache's lock shared, so Clear waits for it (a cache made before the lock has none).
-    `  if [ -r ${REPOS_LOCK} ]; then exec 8<${REPOS_LOCK}; flock -s -w 600 8; fi`,
-    `  if out="$(git clone -q --no-hardlinks -- "$2" ${path} 2>&1)" && git -C ${path} remote set-url origin "$1"; then`,
-    '    echo "@@cache used"',
-    `    echo "@@clone ok ${path}"`,
-    '    exit 0',
-    '  fi',
-    `  echo "@@cache failed $(printf '%s' "$out" | tail -n 1)"`,
-    `  rm -rf ${path}`,
-    '  exec 8<&-',
-    'fi',
-    `GIT_TERMINAL_PROMPT=0 git clone -q -- "$1" ${path} && echo "@@clone ok ${path}"`,
-  ].join('\n')
+  const inside = cloneLines(path)
   const lines = [`${docker} start ${name} >/dev/null || exit 125`, "mirror=''"]
   if (input.cache) {
     const mirror = checkMirror(input.cache.mirror)
@@ -581,8 +618,42 @@ export function cloneScript(input: {
   return lines.join('\n')
 }
 
+/** Where a clone lands in a container, for a folder name that BuildDog chose. */
+export function clonePath(folder: string): string {
+  if (!/^[A-Za-z0-9._-]{1,64}$/u.test(folder) || folder.startsWith('.'))
+    // not-copy: The folder name is one that BuildDog derived from the address, so only a programming mistake reaches this.
+    throw new Error('Not a folder name BuildDog chose.')
+  return `${CONTAINER_WORK}/${folder}`
+}
+
+/**
+ * The lines that clone inside the container, as the agent's user, into
+ * `path`. They take the repository's address as `$1` and the mirror to copy
+ * from as `$2`, which is empty when there is none.
+ */
+export function cloneLines(path: string): string {
+  // not-copy-block: This is the shell script that runs inside the container, and its @@ lines are parsed back by the app.
+  return [
+    `mkdir -p ${CONTAINER_WORK}`,
+    `if [ -e ${path} ]; then echo "@@clone exists ${path}"; exit 3; fi`,
+    'if [ -n "$2" ]; then',
+    // The copy holds the cache's lock shared, so Clear waits for it (a cache made before the lock has none).
+    `  if [ -r ${REPOS_LOCK} ]; then exec 8<${REPOS_LOCK}; flock -s -w 600 8; fi`,
+    `  if out="$(git clone -q --no-hardlinks -- "$2" ${path} 2>&1)" && git -C ${path} remote set-url origin "$1"; then`,
+    '    echo "@@cache used"',
+    `    echo "@@clone ok ${path}"`,
+    '    exit 0',
+    '  fi',
+    `  echo "@@cache failed $(printf '%s' "$out" | tail -n 1)"`,
+    `  rm -rf ${path}`,
+    '  exec 8<&-',
+    'fi',
+    `GIT_TERMINAL_PROMPT=0 git clone -q -- "$1" ${path} && echo "@@clone ok ${path}"`,
+  ].join('\n')
+}
+
 /** A mirror's folder in the cache, by the name BuildDog gave it. */
-function checkMirror(mirror: string): string {
+export function checkMirror(mirror: string): string {
   // not-copy: The mirror's name is one that BuildDog derived from the address, so only a programming mistake reaches this.
   if (!/^[A-Za-z0-9_-][A-Za-z0-9._-]{0,80}\.git$/u.test(mirror)) throw new Error('Not a mirror name BuildDog chose.')
   return mirror
@@ -633,19 +704,30 @@ export function mirrorFetchLines(mirror: string): string {
 const MIRROR_FETCH_LIMIT_S = 300
 
 function mirrorFetchCommand(docker: string, cache: CloneCache): string {
-  const repos = checkReposVolume(cache.volume)
-  const logins = cache.loginsVolume ?? LOGINS_VOLUME
-  // not-copy: The logins volume is one that BuildDog named, so only a programming mistake reaches this.
-  if (!/^sprintengine-logins[a-z0-9-]{0,40}$/u.test(logins)) throw new Error('Not a logins volume BuildDog named.')
+  const args = mirrorFetchArgs(cache)
   return [
-    `${docker} volume create --label ${REPOS_LABEL}=1 ${repos} >/dev/null &&`,
-    helperRun(docker, {
+    `${docker} ${args.volume.join(' ')} >/dev/null &&`,
+    `${docker} ${args.helper.join(' ')}`,
+    `sh -c ${shellQuote(mirrorFetchLines(cache.mirror))} sh`,
+  ].join(' ')
+}
+
+/**
+ * Docker's words for the mirror's fetch, after `docker` and its context: the
+ * cache volume made first, then the helper's run, which the fetch's lines
+ * and the repository's address follow.
+ */
+export function mirrorFetchArgs(cache: CloneCache): { volume: string[]; helper: string[] } {
+  const repos = checkReposVolume(cache.volume)
+  const logins = checkLoginsVolume(cache.loginsVolume)
+  return {
+    volume: ['volume', 'create', '--label', `${REPOS_LABEL}=1`, repos],
+    helper: helperRunArgs({
       mounts: [`${logins}:${LOGINS_ROOT}:ro`, `${repos}:${REPOS_ROOT}`],
       env: LOGINS_ENV,
       image: cache.image,
     }),
-    `sh -c ${shellQuote(mirrorFetchLines(cache.mirror))} sh`,
-  ].join(' ')
+  }
 }
 
 /**
@@ -655,25 +737,34 @@ function mirrorFetchCommand(docker: string, cache: CloneCache): string {
  * Only such a helper ever writes to a cache that the chat containers mount
  * read-only. The command that it runs follows.
  */
-function helperRun(
-  docker: string,
-  input: { mounts: string[]; env?: Readonly<Record<string, string>>; image: string; network?: string | null },
-): string {
+export function helperRunArgs(input: {
+  mounts: string[]
+  env?: Readonly<Record<string, string>>
+  image: string
+  network?: string | null
+}): string[] {
   // not-copy: The network is one that a suite names, so only a programming mistake reaches this.
   if (input.network && !/^[a-z][a-z0-9_-]{0,40}$/u.test(input.network)) throw new Error('Not a Docker network name.')
   return [
-    `${docker} run --rm`,
-    `--label ${CONTAINER_LABEL}=1`,
-    '--cap-drop ALL',
-    '--security-opt no-new-privileges',
-    `-u ${CONTAINER_USER}`,
-    `-e HOME=${CONTAINER_HOME}`,
-    `-w ${CONTAINER_HOME}`,
-    ...(input.network ? [`--network ${input.network}`] : []),
-    ...input.mounts.map((mount) => `-v ${mount}`),
-    ...Object.entries(input.env ?? {}).map(([name, value]) => `-e ${name}=${value}`),
+    'run',
+    '--rm',
+    '--label',
+    `${CONTAINER_LABEL}=1`,
+    '--cap-drop',
+    'ALL',
+    '--security-opt',
+    'no-new-privileges',
+    '-u',
+    CONTAINER_USER,
+    '-e',
+    `HOME=${CONTAINER_HOME}`,
+    '-w',
+    CONTAINER_HOME,
+    ...(input.network ? ['--network', input.network] : []),
+    ...input.mounts.flatMap((mount) => ['-v', mount]),
+    ...Object.entries(input.env ?? {}).flatMap(([name, value]) => ['-e', `${name}=${value}`]),
     checkImage(input.image),
-  ].join(' ')
+  ]
 }
 
 /** How long a second install of one agent waits for the first, in seconds: as long as an install may take. */
@@ -744,18 +835,27 @@ export function installAgentScript(input: {
   network?: string | null
 }): string {
   const docker = dockerCommand(input.context)
-  const agents = checkAgentsVolume(input.volume)
+  const args = installAgentArgs(input)
   return [
-    `${docker} volume create --label ${AGENTS_LABEL}=1 ${agents} >/dev/null || exit 4`,
-    [
-      helperRun(docker, {
-        mounts: [`${agents}:${AGENTS_ROOT}`],
-        image: input.image,
-        network: input.network ?? null,
-      }),
-      `sh -c ${shellQuote(installAgentLines(input.agent))}`,
-    ].join(' '),
+    `${docker} ${args.volume.join(' ')} >/dev/null || exit 4`,
+    `${docker} ${args.helper.join(' ')} sh -c ${shellQuote(installAgentLines(input.agent))}`,
   ].join('\n')
+}
+
+/**
+ * Docker's words for an agent's install, after `docker` and its context: the
+ * agent cache made first, then the helper's run, which `sh -c` and the
+ * install's lines follow.
+ */
+export function installAgentArgs(input: { image: string; volume?: string; network?: string | null }): {
+  volume: string[]
+  helper: string[]
+} {
+  const agents = checkAgentsVolume(input.volume)
+  return {
+    volume: ['volume', 'create', '--label', `${AGENTS_LABEL}=1`, agents],
+    helper: helperRunArgs({ mounts: [`${agents}:${AGENTS_ROOT}`], image: input.image, network: input.network ?? null }),
+  }
 }
 
 /**
@@ -777,19 +877,42 @@ function cacheHelper(input: {
   const repos = checkReposVolume(input.volume)
   return [
     `if ! ${docker} volume inspect ${repos} >/dev/null 2>&1; then echo "@@${input.what} none"; exit 0; fi`,
-    `set -- $(${docker} image ls -q --filter label=${IMAGE_LABEL}=agent)`,
+    `set -- $(${docker} ${AGENT_IMAGES_ARGS.join(' ')})`,
     `if [ $# -eq 0 ]; then echo "@@${input.what} no-image"; exit 0; fi`,
-    [
-      `${docker} run --rm`,
-      `--label ${CONTAINER_LABEL}=1`,
-      '--cap-drop ALL',
-      '--security-opt no-new-privileges',
-      `-u ${CONTAINER_USER}`,
-      `-v ${repos}:${REPOS_ROOT}${input.writable ? '' : ':ro'}`,
-      '"$1"',
-      `sh -c ${shellQuote(input.lines)}`,
-    ].join(' '),
+    `${docker} ${volumeHelperArgs(repoCacheMount(repos, input.writable), '"$1"').join(' ')} sh -c ${shellQuote(input.lines)}`,
   ].join('\n')
+}
+
+/** Docker's words that list the images BuildDog built on a host, one id to a line. */
+export const AGENT_IMAGES_ARGS: readonly string[] = ['image', 'ls', '-q', '--filter', `label=${IMAGE_LABEL}=agent`]
+
+/** The repository cache's mount in a helper: read-only unless it is `writable`. */
+export function repoCacheMount(repos: string, writable: boolean): string {
+  return `${repos}:${REPOS_ROOT}${writable ? '' : ':ro'}`
+}
+
+/**
+ * Docker's words for a short-lived helper that reads or clears a volume,
+ * after `docker` and its context: BuildDog's label, no capabilities, the
+ * agent's user, the one volume, and the image to run, which `sh -c` and its
+ * lines follow.
+ */
+export function volumeHelperArgs(mount: string, image: string): string[] {
+  return [
+    'run',
+    '--rm',
+    '--label',
+    `${CONTAINER_LABEL}=1`,
+    '--cap-drop',
+    'ALL',
+    '--security-opt',
+    'no-new-privileges',
+    '-u',
+    CONTAINER_USER,
+    '-v',
+    mount,
+    image,
+  ]
 }
 
 /** How much the repository cache holds: `@@cache <kilobytes> <mirrors>`, or `@@cache none|no-image`. */
@@ -798,8 +921,13 @@ export function repoCacheScript(input: { volume?: string; context?: string | nul
     ...input,
     writable: false,
     what: 'cache',
-    lines: `echo "@@cache $(du -sk ${REPOS_ROOT} | cut -f1) $(find ${REPOS_ROOT} -mindepth 1 -maxdepth 1 -name '*.git' | wc -l)"`,
+    lines: repoCacheLines(),
   })
+}
+
+/** The line that says how much the cache holds, run inside the helper. */
+export function repoCacheLines(): string {
+  return `echo "@@cache $(du -sk ${REPOS_ROOT} | cut -f1) $(find ${REPOS_ROOT} -mindepth 1 -maxdepth 1 -name '*.git' | wc -l)"`
 }
 
 /** What `repoCacheScript` printed: the cache's size and how many repositories it holds, or null for none. */
@@ -816,26 +944,21 @@ export function parseRepoCache(stdout: string): { bytes: number; mirrors: number
  */
 export function gitHubSignedInScript(input: { loginsVolume?: string; context?: string | null } = {}): string {
   const docker = dockerCommand(input.context)
-  const logins = input.loginsVolume ?? LOGINS_VOLUME
-  // not-copy: The logins volume is one that BuildDog named, so only a programming mistake reaches this.
-  if (!/^sprintengine-logins[a-z0-9-]{0,40}$/u.test(logins)) throw new Error('Not a logins volume BuildDog named.')
-  const hosts = `${LOGINS_ENV.XDG_CONFIG_HOME}/gh/hosts.yml`
+  const logins = checkLoginsVolume(input.loginsVolume)
   // not-copy-block: This is the shell script that the helper container runs, and its @@ lines are parsed back by the app.
   return [
     `if ! ${docker} volume inspect ${logins} >/dev/null 2>&1; then echo "@@github no"; exit 0; fi`,
-    `set -- $(${docker} image ls -q --filter label=${IMAGE_LABEL}=agent)`,
+    `set -- $(${docker} ${AGENT_IMAGES_ARGS.join(' ')})`,
     'if [ $# -eq 0 ]; then echo "@@github no"; exit 0; fi',
-    [
-      `${docker} run --rm`,
-      `--label ${CONTAINER_LABEL}=1`,
-      '--cap-drop ALL',
-      '--security-opt no-new-privileges',
-      `-u ${CONTAINER_USER}`,
-      `-v ${logins}:${LOGINS_ROOT}:ro`,
-      '"$1"',
-      `sh -c ${shellQuote(`if grep -qs '^github.com:' ${hosts}; then echo "@@github yes"; else echo "@@github no"; fi`)}`,
-    ].join(' '),
+    `${docker} ${volumeHelperArgs(`${logins}:${LOGINS_ROOT}:ro`, '"$1"').join(' ')} sh -c ${shellQuote(gitHubSignedInLines())}`,
   ].join('\n')
+}
+
+/** The line that says whether GitHub's CLI is signed in on the logins volume, run inside the helper. */
+export function gitHubSignedInLines(): string {
+  const hosts = `${LOGINS_ENV.XDG_CONFIG_HOME}/gh/hosts.yml`
+  // not-copy: This is the shell line that the helper container runs, and its @@ lines are parsed back by the app.
+  return `if grep -qs '^github.com:' ${hosts}; then echo "@@github yes"; else echo "@@github no"; fi`
 }
 
 /** How long Clear waits for a clone that is using the cache, in seconds: longer than a clone's fetch may take. */
@@ -878,7 +1001,21 @@ export function clearRepoCacheScript(input: { volume?: string; context?: string 
 export function unpushedScript(name: string, context: string | null = null): string {
   const checked = checkName(name)
   const docker = dockerCommand(context)
-  const inside = [
+  const inside = unpushedLines()
+  return [
+    // One that was stopped (a chat's, while its chat rests) is stopped again once it has been looked in.
+    `was="$(${docker} inspect -f '{{.State.Running}}' ${checked} 2>/dev/null)"`,
+    `${docker} start ${checked} >/dev/null || exit 125`,
+    `${docker} exec -u ${CONTAINER_USER} -e HOME=${CONTAINER_HOME} ${checked} sh -c ${shellQuote(inside)}`,
+    'said=$?',
+    `if [ "$was" = "false" ]; then ${docker} stop -t 10 ${checked} >/dev/null 2>&1; fi`,
+    'exit $said',
+  ].join('\n')
+}
+
+/** The lines that look for unpushed work, run inside the container as the agent's user. */
+export function unpushedLines(): string {
+  return [
     `find ${CONTAINER_HOME} -maxdepth 4 \\( -name node_modules -o -path '${CONTAINER_HOME}/.*' \\) -prune -o -type d -name .git -print 2>/dev/null |`,
     'while IFS= read -r g; do',
     '  r="${g%/.git}"',
@@ -900,15 +1037,6 @@ export function unpushedScript(name: string, context: string | null = null): str
     'done',
     'echo "@@done"',
   ].join('\n')
-  return [
-    // One that was stopped (a chat's, while its chat rests) is stopped again once it has been looked in.
-    `was="$(${docker} inspect -f '{{.State.Running}}' ${checked} 2>/dev/null)"`,
-    `${docker} start ${checked} >/dev/null || exit 125`,
-    `${docker} exec -u ${CONTAINER_USER} -e HOME=${CONTAINER_HOME} ${checked} sh -c ${shellQuote(inside)}`,
-    'said=$?',
-    `if [ "$was" = "false" ]; then ${docker} stop -t 10 ${checked} >/dev/null 2>&1; fi`,
-    'exit $said',
-  ].join('\n')
 }
 
 /** What `unpushedScript` printed: null when it did not finish (Docker did not answer). */
@@ -929,13 +1057,13 @@ export function parseUnpushed(stdout: string): Omit<ContainerWork, 'chats'> | nu
   return work
 }
 
-/** What `removeContainerScript` said, in words: `ok` only when the container is gone. */
+/** What removing a container said (docker-driver.ts's `RemoveEnd`), in words: `ok` only when the container is gone. */
 export function removalOutcome(
-  result: { stdout: string; stderr: string; code: number | null },
+  end: { removed: string | null; timedOut: boolean; said: string },
   name: string,
   where: string,
 ): { ok: true } | { ok: false; message: string } {
-  const said = /^@@removed (\S+)/mu.exec(result.stdout)?.[1]
+  const said = end.removed
   if (said === 'yes' || said === 'absent') return { ok: true }
   if (said === 'not-ours')
     return { ok: false, message: copy.main.environments.container.containerScripts.isNotAContainerBuildDog(name) }
@@ -946,14 +1074,18 @@ export function removalOutcome(
       ok: false,
       message: copy.main.environments.container.containerScripts.dockerIsNotRunningOn(where, name, after),
     }
-  const last = result.stderr.trim().split('\n').filter(Boolean).pop()?.trim()
-  if (result.code === null)
+  if (end.timedOut)
     return {
       ok: false,
       message: copy.main.environments.container.containerScripts.didNotAnswerInTime(where, name, after),
     }
   return {
     ok: false,
-    message: copy.main.environments.container.containerScripts.couldNotBeRemovedOn(name, where, last, after),
+    message: copy.main.environments.container.containerScripts.couldNotBeRemovedOn(
+      name,
+      where,
+      end.said || undefined,
+      after,
+    ),
   }
 }

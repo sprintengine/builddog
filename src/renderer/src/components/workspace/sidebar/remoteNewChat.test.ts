@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import type { EnvironmentEntry } from '../../../../../shared/environments'
+import { machinePathsOut } from '../../../../../shared/machine-path-edge'
+import { machineSpellingOf } from '../../../../../shared/machine-spelling'
 import { remoteNewChatTarget } from './remoteNewChat'
 
 const entry = (environmentId: string, routes: unknown[]): EnvironmentEntry =>
@@ -16,8 +18,14 @@ const environments = [
 const operate = () => 'operate'
 
 test('New chat in project on a WSL distribution’s chat opens in its project’s folder, as this computer spells it', () => {
+  // The row as the window's client of the distribution reads it: the folders
+  // that its Studio names in Linux spelling, respelled at that client's edge.
+  const row = machinePathsOut(machineSpellingOf('wsl:Ubuntu')!, {
+    projectFolder: '/home/dev/tide',
+    workspaceRoot: '/home/dev/tide/slot',
+  })
   const folder = '\\\\wsl.localhost\\Ubuntu\\home\\dev\\tide'
-  const chat = { route: 'wsl:Ubuntu', workspaceId: 'w-1', projectFolder: folder, workspaceRoot: `${folder}\\slot` }
+  const chat = { route: 'wsl:Ubuntu', workspaceId: 'w-1', ...row }
   assert.deepEqual(remoteNewChatTarget(chat, environments, operate, true), { folder })
   // With no project, its own folder; with neither, nothing to open.
   assert.deepEqual(remoteNewChatTarget({ ...chat, projectFolder: null }, environments, operate, true), {

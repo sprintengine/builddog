@@ -48,6 +48,7 @@ import {
   type EnvironmentTarget,
 } from './environmentStudio'
 import { copy } from '../../../shared/copy'
+import { machineSpellingOf } from '../../../shared/machine-spelling'
 
 // What this window reads of another environment before it starts a chat
 // there, and the start itself, asked of that environment's Studio on the
@@ -437,6 +438,16 @@ export async function createEnvironmentChat(
   const images = launch.images ?? []
   const skills = launch.skills ?? []
   const worktreeName = launch.worktree?.kind === 'new' ? launch.worktree.name.trim() : ''
+  // A folder named as this computer spells it (a WSL distribution's `D:\…`
+  // or `\\wsl.localhost\<distro>\…`) is handed over as that machine spells
+  // it by this window's client of its Studio, which respells at its edge
+  // (`environmentStudio.ts`), under the mount root the distribution itself
+  // says. One it can never reach (a share of another distribution, a network
+  // share) is refused in words here, before anything is asked.
+  const worktreePath = launch.worktree?.kind === 'existing' ? launch.worktree.path.trim() : ''
+  const unreached = machineSpellingOf(target.route)
+  const refused = [folder, worktreePath].map((path) => (path && unreached?.refusal(path)) || null).find(Boolean)
+  if (refused) return { ok: false, code: 'folder_missing', message: refused }
   const create = {
     commandId: environmentCommandId(),
     // The workspace names the project the picker chose, not a chat to join,
@@ -453,7 +464,7 @@ export async function createEnvironmentChat(
     ...(launch.permissionPreset ? { permissionPreset: launch.permissionPreset } : {}),
     ...(launch.effort ? { effort: launch.effort } : {}),
     ...(launch.worktree?.kind === 'new' ? { worktree: true, ...(worktreeName ? { worktreeName } : {}) } : {}),
-    ...(launch.worktree?.kind === 'existing' ? { inWorktree: launch.worktree.path.trim() } : {}),
+    ...(worktreePath ? { inWorktree: worktreePath } : {}),
     ...(skills.length > 0 && images.length === 0 ? { skills } : {}),
     ...(launch.container ? { container: launch.container } : {}),
   }

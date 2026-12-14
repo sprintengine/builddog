@@ -58,6 +58,7 @@ import {
   sshScriptBody,
   type HostProcess,
 } from './docker-host'
+import { parseRemoval } from './docker-driver'
 
 const scratch = mkdtempSync(join(tmpdir(), 'se-container-scripts-'))
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
@@ -356,7 +357,7 @@ test("a container is removed only when it carries Studio's label, and called gon
     const result = await runOnHost(runnerFor(dir), removeContainerScript(NAME))
     return {
       said: /@@removed (\S+)/u.exec(result.stdout)?.[1],
-      outcome: removalOutcome(result, NAME, 'this Mac'),
+      outcome: removalOutcome(parseRemoval(result), NAME, 'this Mac'),
       result,
     }
   }
@@ -716,8 +717,13 @@ test('Clear waits for a clone that holds the cache, then removes everything in i
   let out = ''
   child.stdout.on('data', (chunk: Buffer) => (out += chunk.toString('utf8')))
   const done = new Promise((resolve) => child.once('close', resolve))
-  await new Promise((resolve) => setTimeout(resolve, 400))
-  assert.equal(readFileSync(join(scratch, 'clear-flock'), 'utf8').trim(), '-x -w 900 9')
+  // Wait until the script has reached the lock, however slow the machine is, rather than for a set time.
+  const flockSaid = join(scratch, 'clear-flock')
+  for (const started = Date.now(); !(existsSync(flockSaid) && readFileSync(flockSaid, 'utf8').trim());) {
+    if (Date.now() - started > 10_000) throw new Error('Clear never reached the lock.')
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+  assert.equal(readFileSync(flockSaid, 'utf8').trim(), '-x -w 900 9')
   assert.ok(existsSync(join(cache, 'app-0123456789abcdef.git')), 'nothing is removed while the clone holds it')
   writeFileSync(released, '')
   await done

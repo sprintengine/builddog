@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-import { AttentionPulse, meshPanesOf, groupKeyOf, TerminalLineView, WorkingElapsed } from './WorkspaceSidebar'
+import { AttentionPulse, meshPanesOf, groupKeyOf, TerminalLineView, WorkingSeatMark } from './WorkspaceSidebar'
 import type { Workspace } from '../../../../shared/workspace'
 import type { TerminalLine } from './terminalLines'
 import type { BranchPullRequest } from '../../../../shared/git/pull-request'
@@ -146,8 +146,8 @@ test('truncation is an ordered give-way: the branch yields, never mark / diff / 
   assert.match(markup, /size-icon-sm shrink-0/, 'the mark never shrinks')
   assert.match(markup, /inline-flex shrink-0/, 'the diff never shrinks')
   assert.match(markup, /ml-auto flex h-5 shrink-0/, 'nor the seat')
-  // At rest the seat is as wide as what it says; only a hovered or focused row reserves the actions' room.
-  assert.match(markup, /group-hover:min-w-\[44px\]/, 'it widens for the actions on hover')
+  // The seat is as wide as what it says; on hover the one action is drawn over it.
+  assert.doesNotMatch(markup, /group-hover:min-w-/, 'it does not widen on hover')
   assert.match(markup, /overflow-hidden/, 'the line clips rather than spilling past the gutter')
 })
 
@@ -251,7 +251,7 @@ test('each scope claims exactly what its checkout supports, in FILES', () => {
   assert.doesNotMatch(linesOnly, /[+−](202|122)\b/, 'and never the lines in its place')
 })
 
-test('the seat is the line’s own: working mark + how long, or how long idle', () => {
+test('the seat is the line’s own: the working mark, or how long idle', () => {
   // The working clock is the window's own, ticking without the row: `now` is
   // the idle seat's. Frozen, so a slow run cannot read a fifth second.
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -259,7 +259,7 @@ test('the seat is the line’s own: working mark + how long, or how long idle', 
   try {
     const working = view({ working: true, workingSince: NOW - 4_000 })
     assert.match(working, /aria-label="Agent working"/)
-    assert.match(working, /sr-only">Working for 4s/)
+    assert.doesNotMatch(working, /4s|Working for/, 'the dots alone: how long is in the closed tooltip')
   } finally {
     vi.useRealTimers()
   }
@@ -288,28 +288,11 @@ test('the row’s revealed actions ride the first line’s seat, whose content s
   assert.doesNotMatch(view({ idleSince: NOW - 60_000 }), /group-hover:opacity-0/, 'a later line keeps its seat')
 })
 
-test('the working counter counts seconds first, then relaxes to the coarse scale', () => {
-  // The window's clock, frozen, so a slow run cannot read a fifth second.
-  vi.useFakeTimers({ toFake: ['Date'] })
-  vi.setSystemTime(NOW)
-  try {
-    workingCounter(NOW)
-  } finally {
-    vi.useRealTimers()
-  }
+test('a working seat shows the dots alone, and runs no clock while nobody reads the time', () => {
+  const markup = renderToStaticMarkup(<WorkingSeatMark label="Agent working" since={NOW - 4_000} />)
+  assert.match(markup, /Agent working/, 'the mark says working, in words a screen reader reads')
+  assert.doesNotMatch(markup, /4s|Working for/, 'the time is only in the tooltip, which is closed')
 })
-
-function workingCounter(now: number): void {
-  const seconds = renderToStaticMarkup(<WorkingElapsed since={now - 4_000} />)
-  assert.match(seconds, /4s/, 'a four-second turn reads in seconds, not as a blank')
-  // Visible number + sr-only sentence, like the diff stat; no aria-label on a
-  // generic span (ignored there — the pattern the row's review rejected).
-  assert.match(seconds, /sr-only">Working for 4s/, 'the duration says what it measures, in words AT will read')
-  assert.doesNotMatch(seconds, /aria-label/)
-  assert.match(seconds, /--working-ink/, 'the working ink binds it to the dots beside it')
-  const minutes = renderToStaticMarkup(<WorkingElapsed since={now - 5 * 60_000} />)
-  assert.match(minutes, /5m/, "past a minute it joins the sidebar's usual scale")
-}
 
 test('the attention flash is one-shot: nothing on first paint, and never on the way out', () => {
   // The first render never pulses — a row that is ALREADY waiting when the

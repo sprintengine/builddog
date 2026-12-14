@@ -13,8 +13,9 @@ export function AttachmentChip({
 }: {
   glyph?: React.ReactNode
   label: string
-  removeLabel: string
-  onRemove: () => void
+  /** Both or neither: a chip without them is one that cannot be taken away, such as a row's title in the row builder. */
+  removeLabel?: string
+  onRemove?: () => void
   /** An inspectable label may replace the static text; removal stays separate. */
   children?: React.ReactNode
 }) {
@@ -22,7 +23,9 @@ export function AttachmentChip({
     <span className="inline-flex items-center gap-1.5 rounded-sm bg-[color:var(--bg-selected)] px-2 py-0.5 text-meta font-medium text-[color:var(--text-strong)]">
       {glyph}
       {children ?? <TruncatedText as="span" text={label} className="max-w-[140px]" />}
-      <CloseIconButton onClick={onRemove} aria-label={removeLabel} className="-mr-1" />
+      {onRemove && removeLabel ? (
+        <CloseIconButton onClick={onRemove} aria-label={removeLabel} className="-mr-1" />
+      ) : null}
     </span>
   )
 }

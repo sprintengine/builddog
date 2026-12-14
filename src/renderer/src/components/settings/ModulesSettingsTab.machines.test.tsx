@@ -355,6 +355,12 @@ test('an extension that an agent installed on build-box asks the person here, na
   expect(ownCalls).toEqual([])
 })
 
+test('a development folder that waits, as an older server may answer, is never asked about', async () => {
+  farInstalled = [{ ...TASKS, development: { folder: '/Users/dev/tasks', overrides: false } }]
+  await mount(<DevFolderApprovalHost />)
+  expect(modal()).toBeNull()
+})
+
 test('a machine whose connection is not the owner’s is never asked about', async () => {
   studio.owner = false
   farInstalled = [{ ...TASKS, reviewAsked: true }]

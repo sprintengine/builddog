@@ -156,7 +156,7 @@ test('an SSH machine with containers on it is not forgotten silently; its record
   machines.shutdown()
 })
 
-test('with SSH machines off, only the containers on this computer are listed and reached, and the rest are kept', async () => {
+test('every saved record is listed and reached: an SSH machine, a container on it and a container here', () => {
   const ssh: SavedSshEnvironment = {
     id: 'aaaaaaaaaaaaaaaa',
     label: 'build-box',
@@ -173,48 +173,13 @@ test('with SSH machines off, only the containers on this computer are listed and
     createdAt: 0,
   })
   const here = localContainer('fedcba9876543210')
-  const { machines, dir } = setup('exit 1', [ssh, onIt, here], { sshMachines: false })
+  const { machines } = setup('exit 1', [ssh, onIt, here])
   assert.deepEqual(
     machines.list().map((each) => each.id),
-    ['fedcba9876543210'],
-    'only the container on this computer is listed',
-  )
-  assert.ok(machines.get('fedcba9876543210'))
-  assert.equal(machines.get('aaaaaaaaaaaaaaaa'), null)
-  assert.equal(machines.get('0123456789abcdef'), null)
-  assert.deepEqual(
-    ['aaaaaaaaaaaaaaaa', '0123456789abcdef', 'fedcba9876543210', 'ffffffffffffffff'].map((id) => machines.hidden(id)),
-    [true, true, false, false],
-    'an SSH machine and the container on it are kept out of reach; an unknown id is not hidden',
-  )
-  // Nothing about an SSH machine runs: no ssh is spawned, and nothing is added or dropped.
-  assert.throws(
-    () => machines.hostRunner({ kind: 'ssh', machine: 'aaaaaaaaaaaaaaaa' })('true'),
-    /SSH machines are off/u,
-  )
-  assert.equal((await machines.resolve('build-box')).ok, false)
-  assert.equal((await machines.add({ destination: 'build-box' })).ok, false)
-  assert.deepEqual(await machines.suggestions(), [])
-  assert.equal((await machines.connect('aaaaaaaaaaaaaaaa')).ok, false)
-  const forgotten = await machines.forget('0123456789abcdef', { recordOnly: true })
-  assert.equal(forgotten.ok, false)
-  // A change to a container here writes the whole list, the records out of reach with it.
-  machines.updateContainer('fedcba9876543210', { stopped: true })
-  const saved = JSON.parse(readFileSync(join(dir, 'ssh-environments.json'), 'utf8')) as {
-    environments: Array<{ id: string }>
-  }
-  assert.deepEqual(
-    saved.environments.map((each) => each.id),
     ['aaaaaaaaaaaaaaaa', '0123456789abcdef', 'fedcba9876543210'],
   )
+  for (const id of ['aaaaaaaaaaaaaaaa', '0123456789abcdef', 'fedcba9876543210']) assert.ok(machines.get(id))
   machines.shutdown()
-  // With them on again, every record is there as it was.
-  const { machines: again } = setup('exit 1', saved.environments as SavedSshEnvironment[])
-  assert.deepEqual(
-    again.list().map((each) => each.id),
-    ['aaaaaaaaaaaaaaaa', '0123456789abcdef', 'fedcba9876543210'],
-  )
-  again.shutdown()
 })
 
 test('a container is saved before Docker is asked to start it; one whose start did not answer stays listed', async () => {

@@ -13,7 +13,6 @@ import type {
 } from './ssh-environments'
 import type { EnvironmentEntry, EnvironmentTicketResult } from './environments'
 import type { ContainerHost, ContainerUnpushed, DockerStatus, RepoCache } from './containers'
-import type { SshPreviewStatus } from './ssh-preview'
 import type { ChatExportInput, ChatExportResult } from './chat-export'
 import type { StudioServerInfo, StudioServerStatus } from './studio-server-status'
 import type { EditorRevealAck, EditorRevealRequest, EditorStateQuery, EditorStateReply } from './editor-reveal'
@@ -193,12 +192,10 @@ export type ElectronApi = {
   hostPlatform: string
   /** What this shell can do (src/shared/client-capabilities.ts); ask `clientSupports`, not `typeof`. */
   clientCapabilities: readonly ClientCapability[]
-  /** Whether this session has SSH machines (a preview, off by default; phase 8). */
-  sshMachinesEnabled?: boolean
   /**
-   * Whether this window offers the containers that this computer makes for
-   * its chats (docs/design/container-chats.md): always in the desktop app but
-   * on Windows, where only an SSH machine can make one.
+   * Whether this window reaches the desktop's SSH machines and the containers
+   * that it makes for its chats (docs/design/container-chats.md): always in
+   * the desktop app, and never in a browser tab, since main holds them.
    */
   containersEnabled?: boolean
   isDevelopment: boolean
@@ -596,9 +593,6 @@ export type ElectronApi = {
   /** A prompt is over without this window's answer (timed out, answered elsewhere, ssh gave up). */
   onSshPromptClosed: (cb: (id: string) => void) => () => void
   sshPromptAnswer: (id: string, answer: string | null) => void
-  /** The SSH machines preview switch: this session's, and the next launch's. */
-  sshPreviewStatus: () => Promise<SshPreviewStatus>
-  sshPreviewSet: (enabled: boolean) => Promise<SshPreviewStatus>
   /**
    * Open one conversation image attachment in the operating system's own image
    * viewer. The attachment exists only as base64 in the renderer, so the bytes
@@ -669,10 +663,10 @@ export type ElectronApi = {
   // its own to ask about (a browser tab).
   getQuitConfirmation: () => Promise<boolean | null>
   setQuitConfirmation: (enabled: boolean) => Promise<boolean | null>
-  /** Whether agents are given the built-in browser's tools (Settings → Agents); null where main has none. */
+  /** Whether agents are given the built-in browser's tools (Settings → Browser); null where main has none. */
   getAgentBrowserTools: () => Promise<boolean | null>
   setAgentBrowserTools: (enabled: boolean) => Promise<boolean | null>
-  /** Hours a built-in browser tab may go unused before it is closed, null for never (Settings → Agents); absent where main has none. */
+  /** Hours a built-in browser tab may go unused before it is closed, null for never (Settings → Browser); absent where main has none. */
   getBrowserTabAutoClose?: () => Promise<number | null>
   setBrowserTabAutoClose?: (hours: number | null) => Promise<number | null>
   /** Banners for a chat that finished or waits on the person (Settings → General); null where main has none. */

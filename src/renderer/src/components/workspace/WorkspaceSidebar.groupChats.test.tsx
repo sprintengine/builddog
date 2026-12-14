@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { JSDOM } from 'jsdom'
 import { beforeAll, beforeEach, test, vi } from 'vitest'
 import { terminalsDouble } from '../../studio/terminals.double'
+import { CHAT_ROW_PRESETS } from './sidebar/chatRowLayout'
 
 vi.mock('../../studio/terminals', () => import('../../studio/terminals.double'))
 
@@ -145,8 +146,7 @@ async function makeHarness() {
   const reset = () =>
     useWorkspaceStore.setState({
       chatListView: 'all',
-      chatListRowStyle: 'full',
-      chatLineDetail: 'project',
+      chatRowLayout: CHAT_ROW_PRESETS.twoLines,
       workspaces,
     } as never)
 
@@ -273,16 +273,27 @@ test('by connection files every chat under the machine it runs on, this computer
   assert.deepEqual(idsIn(section), ['w1', 'w2', 'w3', 'w4'], "in the stream's own order, newest message first")
 })
 
-test('one line per chat: the project before the title as chosen, and no line under it', async () => {
+test('one line per chat: the pieces before the title as chosen, and no line under it', async () => {
   const { container, useWorkspaceStore, render, settle } = harness
-  useWorkspaceStore.setState({ chatListRowStyle: 'line', chatLineDetail: 'project' } as never)
+  useWorkspaceStore.setState({ chatRowLayout: { lines: [['icon', 'project', 'title', 'status']] } } as never)
   await render()
   const row = () => container.querySelector<HTMLElement>('[role="treeitem"][data-workspace-id="w1"]')!
   assert.equal(row().querySelectorAll(':scope > div.h-5').length, 0, 'no project line above the title')
   assert.match(row().textContent ?? '', /projA/u, 'the project is said on the title line')
 
-  useWorkspaceStore.setState({ chatLineDetail: 'title' } as never)
+  useWorkspaceStore.setState({ chatRowLayout: CHAT_ROW_PRESETS.oneLine } as never)
   await settle()
   assert.doesNotMatch(row().textContent ?? '', /projA/u, 'the title alone, when that is the choice')
   assert.match(row().textContent ?? '', /Alpha/u)
+})
+
+test('title first: the project line moves under the title', async () => {
+  const { container, useWorkspaceStore, render } = harness
+  useWorkspaceStore.setState({ chatRowLayout: CHAT_ROW_PRESETS.titleFirst } as never)
+  await render()
+  const row = container.querySelector<HTMLElement>('[role="treeitem"][data-workspace-id="w1"]')!
+  const lines = [...row.querySelectorAll<HTMLElement>(':scope > div')]
+  const titleAt = lines.findIndex((line) => /Alpha/u.test(line.textContent ?? ''))
+  const projectAt = lines.findIndex((line) => line.classList.contains('h-5') && /projA/u.test(line.textContent ?? ''))
+  assert.ok(titleAt >= 0 && projectAt > titleAt, 'the title, then the project line under it')
 })

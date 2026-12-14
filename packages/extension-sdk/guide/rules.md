@@ -25,9 +25,10 @@ fixes follow.
    phone, with no network and no Node: ship what it shows in the
    extension, inline images and fonts as `data:` URLs, and ask BuildDog for the
    rest with `studio.host.call`.
-6. **The person approves, once per access.** A development folder's approval
-   holds across saves while it asks for no more; asking for more waits for
-   them again. Never approve on their behalf. A signature binds exact files:
+6. **The person approves installs, once per access.** A development folder
+   needs no approval, whatever its saves ask for. An installed extension waits
+   for the person, and an update that asks for more waits again. Never approve
+   on their behalf. A signature binds exact files:
    sign the folder you pack, after the last change.
 7. **Store with the host**: `getModuleStorage` in the worker, `storage.*` and
    `settings.*` from a frame. A panel's model lives in the worker's memory:
@@ -104,14 +105,12 @@ extension.json does not list is refused.
 
 ## Approval and signing
 
-**A development folder is approved for what it may do, not for its code.**
-The approval binds the folder's real path and its access (permissions, tier,
-worker, background, MCP tools and their access, the BuildDog actions its
-commands run, custom editors, hooks, local MCP servers' command, arguments and
-environment). A save keeps it; a save that asks for
-more waits for the person again; asking for less keeps it. Removing the folder
-forgets it. Only the person approves: an agent BuildDog launched is refused
-when it tries, and must not look for another way.
+**A development folder needs nobody's approval.** BuildDog approves it as it
+is when it is registered, bound to the folder's real path and what it asks for,
+and approves every save the same way, even one that asks for more. Removing the
+folder forgets that approval. An installed extension is approved only by the
+person: an agent BuildDog launched is refused when it tries, and must not look
+for another way.
 
 **An installed extension is approved for its exact files.** Its approval binds
 the digests of every file in its installed folder as well as its access, so a

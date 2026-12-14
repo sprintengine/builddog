@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { afterEach, test } from 'vitest'
 
 import {
+  listRunningWslDistros,
   __resetWslHostForTest,
   decodeWslOutput,
   knownDefaultWslDistro,
@@ -186,4 +187,10 @@ test('the pid file is never written through a link, into a missing directory, or
   } finally {
     rmSync(tmp, { recursive: true, force: true })
   }
+})
+
+test('the running distributions are read by name alone, and the sentence for none is no name', async () => {
+  assert.deepEqual(await listRunningWslDistros({ runList: async () => 'Ubuntu\r\nDebian\r\n' }), ['Ubuntu', 'Debian'])
+  assert.deepEqual(await listRunningWslDistros({ runList: async () => 'There are no running distributions.\r\n' }), [])
+  assert.deepEqual(await listRunningWslDistros({ runList: async () => null }), [])
 })

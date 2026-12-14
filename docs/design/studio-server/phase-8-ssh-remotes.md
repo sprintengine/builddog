@@ -1330,6 +1330,9 @@ stderr classification`** — pure modules with golden tests; `ssh -G`
 
 ## 14. Implementation status (2026-10-03)
 
+(Since 2026-12-13 there is no switch: SSH machines are always on, by the
+owner's decision, and what follows about the preview is history.)
+
 Built behind a preview switch, off by default (Settings › Agents › BuildDog
 server › "SSH machines (preview)", or `SPRINTENGINE_SSH_MACHINES=on|off`),
 read once at launch like the server's own process switch. With it off no SSH

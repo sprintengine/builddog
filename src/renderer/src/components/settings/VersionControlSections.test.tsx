@@ -16,9 +16,9 @@ function render(): HTMLElement {
 test('the tab opens on the shared page header, carrying the re-check control', () => {
   const host = render()
   const headings = [...host.querySelectorAll('h3')].map((heading) => heading.textContent)
-  expect(headings[0]).toBe('Version control')
+  expect(headings[0]).toBe('Git and issues')
   // The title is not said twice: the first band is labelled by the header.
-  expect(headings.filter((text) => text === 'Version control')).toHaveLength(1)
+  expect(headings.filter((text) => text === 'Git and issues')).toHaveLength(1)
   const header = host.querySelector('#version-control-page')!.parentElement!
   expect(header.querySelector('[aria-label="Re-check now"]')).not.toBeNull()
 })

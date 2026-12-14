@@ -93,8 +93,7 @@ export function registerSshEnvironmentsIpc(
   handle(SSH_ENV_CHANNELS.openLearned, async (payload) => {
     const place = readLearnedSshPlace(payload)
     if (!place) return { ok: false, reason: copy.main.ipc.sshEnvironmentsIpc.typeAHost }
-    // This channel is registered only while SSH machines are on.
-    const opened = await openLearnedSshPlace({ place, machines, on: true })
+    const opened = await openLearnedSshPlace({ place, machines })
     return opened.ok ? { ok: true } : opened
   })
   byId(SSH_ENV_CHANNELS.signIn, (id, payload) =>

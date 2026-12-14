@@ -99,8 +99,8 @@ export const SubagentTypesProvider = SubagentTypesContext.Provider
 
 // Stops one running agent of this chat by its lane, answering whether the chat
 // took the stop (the lane itself ends when the agent reports it stopped). Null
-// where a lane offers no Stop: a chat on another machine, a read-only view, a
-// provider that can only stop the whole turn.
+// where a lane offers no Stop: a read-only view, a machine from before it took
+// a sub-agent's stop, or a provider that can only stop the whole turn.
 const SubagentStopContext = createContext<((laneId: string) => Promise<boolean>) | null>(null)
 export const SubagentStopProvider = SubagentStopContext.Provider
 

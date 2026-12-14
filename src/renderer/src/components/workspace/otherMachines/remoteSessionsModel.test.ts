@@ -10,6 +10,7 @@ import {
   chatLayersByAddress,
   environmentChatRows,
   interleaveChats,
+  NEW_CHAT_GRACE_MS,
   openSpecOfConversation,
   remoteHighlightAfter,
   remoteLinkStateOf,
@@ -118,6 +119,105 @@ test('a chat its environment holds is a row whether or not an agent of it is lis
   // Its clocks are its workspace's: it finished a turn nobody has seen.
   assert.equal(remoteRowFinishUnseen(row!, 10_000), true)
   assert.equal(canMarkRemoteConversationUnread({ ...row!, lastVisitedAt: 4_000 }, 10_000), true)
+})
+
+test('a turn that ended after the last browse turns the row green, from the agents’ list', () => {
+  const listedWith = (over: Partial<MeshConversation>) =>
+    rows([
+      source('tailnet:c1', 'mac-mini', {
+        // The browse was read before the turn ended, and its machine does not
+        // say to browse again for a clock.
+        browse: browse([held('rw1', 'Finished', { row: { recencyAt: 2_000, lastVisitedAt: 3_000 } })]),
+        conversations: [chat('rw1', { lastVisitedAt: 3_000, ...over })],
+      }),
+    ])[0]!
+  const finished = listedWith({ lastTurnEndedAt: 5_000 })
+  assert.equal(finished.lastTurnEndedAt, 5_000)
+  assert.equal(remoteRowFinishUnseen(finished, 10_000), true)
+  // A look after the finish, read off the list, takes the green down again.
+  assert.equal(remoteRowFinishUnseen(listedWith({ lastTurnEndedAt: 5_000, lastVisitedAt: 6_000 }), 10_000), false)
+  // Mark unread moves the visit clock back, and the list says so before the browse does.
+  const rewound = rows([
+    source('tailnet:c1', 'mac-mini', {
+      browse: browse([held('rw1', 'Finished', { row: { lastTurnEndedAt: 5_000, lastVisitedAt: 6_000 } })]),
+      conversations: [chat('rw1', { lastTurnEndedAt: 5_000, lastVisitedAt: 4_000 })],
+    }),
+  ])[0]!
+  assert.equal(remoteRowFinishUnseen(rewound, 10_000), true)
+})
+
+test('a message read off the conversation list moves its row past what the browse said, and a turn’s work does not', () => {
+  const listedWith = (lastUserMessageAt: number | undefined, updatedAt: number) =>
+    rows([
+      source('tailnet:c1', 'mac-mini', {
+        browse: browse([
+          held('rw1', 'Written to', { row: { recencyAt: 2_000, lastUserMessageAt: 2_000 } }),
+          held('rw2', 'Other', { row: { recencyAt: 3_000 } }),
+        ]),
+        conversations: [chat('rw1', { lastUserMessageAt, updatedAt })],
+      }),
+    ])
+  const before = listedWith(2_000, 9_000)
+  assert.deepEqual(
+    before.map((row) => [row.workspaceId, row.recencyAt]),
+    [
+      ['rw2', 3_000],
+      ['rw1', 2_000],
+    ],
+    'its agent working moves nothing',
+  )
+  const after = listedWith(4_000, 4_000)
+  assert.deepEqual(
+    after.map((row) => [row.workspaceId, row.recencyAt, row.lastUserMessageAt]),
+    [
+      ['rw1', 4_000, 4_000],
+      ['rw2', 3_000, null],
+    ],
+    'the list says the newer message, which the browse has not been read again for',
+  )
+})
+
+test('a chat made from here on another machine has its row at once, until that machine’s list names it', () => {
+  const made = [
+    { route: 'tailnet:c1', chatId: 'new', title: 'Fix the login', folder: '/Users/dev/app', createdAt: 10_000 },
+  ]
+  const before = rows(
+    [source('tailnet:c1', 'mac-mini', { browse: browse([held('old', 'Old', { row: { recencyAt: 5_000 } })]) })],
+    { made },
+  )
+  assert.deepEqual(
+    before.map((row) => [row.workspaceId, row.title, row.workspaceRoot, row.recencyAt]),
+    [
+      ['new', 'Fix the login', '/Users/dev/app', 10_000],
+      ['old', 'Old', '/Users/dev/app', 5_000],
+    ],
+    'drawn as its creation answered, at the top',
+  )
+  const listed = rows(
+    [
+      source('tailnet:c1', 'mac-mini', {
+        browse: browse([held('new', 'Login fixes', { row: { recencyAt: 10_200 } })]),
+        browseAskedAt: 10_100,
+      }),
+    ],
+    { made },
+  )
+  assert.deepEqual(
+    listed.map((row) => row.title),
+    ['Login fixes'],
+    'the list’s row takes its place',
+  )
+  const early = rows([source('tailnet:c1', 'mac-mini', { browse: browse([]), browseAskedAt: 10_001 })], { made })
+  assert.deepEqual(
+    early.map((row) => row.workspaceId),
+    ['new'],
+    'a browse asked just after it was made may not have heard of it yet',
+  )
+  const late = rows(
+    [source('tailnet:c1', 'mac-mini', { browse: browse([]), browseAskedAt: 10_000 + NEW_CHAT_GRACE_MS })],
+    { made },
+  )
+  assert.deepEqual(late, [], 'one asked a while after has answered without it: it is not there')
 })
 
 test('a Studio from before `chat-rows` lists only its chats that have an agent', () => {

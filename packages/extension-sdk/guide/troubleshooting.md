@@ -23,8 +23,7 @@ kept of them.
 
 | BuildDog shows | Cause | Fix |
 | --- | --- | --- |
-| Needs approval, `approval_required` | Not approved yet, or a save asks for more than was approved (`dev watch` printed `approval` with what grew) | The person approves it in BuildDog's window, which asks them, or in Settings → Extensions. Nothing on the command line approves |
-| The installed extension still runs, not the development folder with its id | The folder waits for the person to approve it in the installed one's place | The person approves it in BuildDog's window or Settings → Extensions |
+| Needs approval, `approval_required` | An installed extension is not approved yet, or an update asks for more than was approved. A development folder never waits; if one does, the BuildDog it runs on is older than this guide | The person approves it in BuildDog's window, which asks them, or in Settings → Extensions. Nothing on the command line approves |
 | An installed extension needs approval again after its development folder was removed | A development folder's approval never covers the installed extension with its key, and the other way round | Approve the installed one |
 | Invalid / tampered (an installed extension) | Files in its installed folder do not match `extension.sig`, or changed since it was approved | Install it again from a packed copy. Never edit an installed copy; work in a development folder |
 | Needs a newer BuildDog | `engines.studio` asks for a BuildDog newer than this one | Update BuildDog, or use only fields this BuildDog reads (their "Since", in the `manifest` topic) |
@@ -59,7 +58,7 @@ kept of them.
 | MCP tool answers "extension disabled" | Turn the extension on |
 | A fake host refuses: "… needs "storage:own"" (or another permission) | The code calls a method whose permission extension.json does not ask for. Ask for it |
 | A call answers or throws `not_permitted` | Your extension was not approved for what it needs, or whoever set the call off (a paired device, another app, an agent) may not do it themselves. The message says which |
-| A call answers or throws `approval_required` | The extension is not approved as it is now (a save or an update waiting for approval, or removed while running) |
+| A call answers or throws `approval_required` | The extension is not approved as it is now (an update waiting for approval, or removed while running) |
 | A call answers `extension_unavailable` | The worker is not running on that BuildDog: switched off, refused or failed to load (see Settings) |
 | A call answers `extension_method_unknown` | No method of that name, or it is declared with the other access (`read` vs `operate`) |
 | A call answers `invalid_params` | Your own params validator refused what was sent; the message is yours |

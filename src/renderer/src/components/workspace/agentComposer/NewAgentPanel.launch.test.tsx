@@ -112,7 +112,7 @@ test('NewAgentPanel launch paths', async () => {
     environmentsList: async () => {
       const api = (dom.window as unknown as { api: Record<string, unknown> }).api
       const ssh =
-        api.sshMachinesEnabled && typeof api.sshEnvironmentsList === 'function'
+        api.containersEnabled && typeof api.sshEnvironmentsList === 'function'
           ? await (api.sshEnvironmentsList as () => Promise<never[]>)()
           : []
       return environmentsForTest({ hosts: hostsAnswer.hosts as never, ssh, paired: meshConnections as never })
@@ -556,7 +556,6 @@ test('NewAgentPanel launch paths', async () => {
         drafts.push(draft)
         return { ok: true, agent: { ...draft, id: 'sa-2', nextRunAt: null } }
       }
-      api.sshMachinesEnabled = true
       api.containersEnabled = true
       api.sshEnvironmentsList = async () => [
         {
@@ -611,7 +610,6 @@ test('NewAgentPanel launch paths', async () => {
         delete pairedStudio.answers['schedules.create']
         view.unmount()
       } finally {
-        delete api.sshMachinesEnabled
         delete api.containersEnabled
         delete api.sshEnvironmentsList
         resetRememberedMachineForTests()
@@ -623,7 +621,6 @@ test('NewAgentPanel launch paths', async () => {
       async () => {
         seedStore()
         const api = (dom.window as unknown as { api: Record<string, unknown> }).api
-        api.sshMachinesEnabled = true
         api.containersEnabled = true
         api.sshEnvironmentsList = async () => [
           {
@@ -678,7 +675,6 @@ test('NewAgentPanel launch paths', async () => {
           assert.equal(remoteLaunches.length, 0, 'not a chat on the SSH machine')
           view.unmount()
         } finally {
-          delete api.sshMachinesEnabled
           delete api.containersEnabled
           delete api.sshEnvironmentsList
           delete api.extensionScaffoldTarget
@@ -948,7 +944,6 @@ test('NewAgentPanel launch paths', async () => {
         return { repoRoot: folder.endsWith('/notes') ? null : folder }
       }
       remoteLaunches.length = 0
-      api.sshMachinesEnabled = true
       api.containersEnabled = true
       api.sshEnvironmentsList = async () => [
         {
@@ -995,7 +990,6 @@ test('NewAgentPanel launch paths', async () => {
         view.unmount()
       } finally {
         delete pairedStudio.answers['files.repoRoot']
-        delete api.sshMachinesEnabled
         delete api.containersEnabled
         delete api.sshEnvironmentsList
         resetRememberedMachineForTests()
@@ -1020,7 +1014,6 @@ test('NewAgentPanel launch paths', async () => {
         writes.push({ connectionId, folder: params.folder, worktree: params.worktree })
         return { projectRoot: String(params.folder), worktree: params.worktree }
       }
-      api.sshMachinesEnabled = true
       api.containersEnabled = true
       api.sshEnvironmentsList = async () => [
         {
@@ -1055,7 +1048,6 @@ test('NewAgentPanel launch paths', async () => {
         delete pairedStudio.answers['files.repoRoot']
         delete pairedStudio.answers['newChatMemory.get']
         delete pairedStudio.answers['newChatMemory.set']
-        delete api.sshMachinesEnabled
         delete api.containersEnabled
         delete api.sshEnvironmentsList
         resetRememberedMachineForTests()
@@ -1085,7 +1077,6 @@ test('NewAgentPanel launch paths', async () => {
           choices: { folders: [], mcpServers: [] },
         }
       }
-      api.sshMachinesEnabled = true
       api.containersEnabled = true
       api.sshEnvironmentsList = async () => [
         {
@@ -1208,7 +1199,6 @@ test('NewAgentPanel launch paths', async () => {
         delete pairedStudio.answers['files.repoRoot']
         delete pairedStudio.answers['newChatMemory.get']
         delete pairedStudio.answers['knowledgeBase.get']
-        delete api.sshMachinesEnabled
         delete api.containersEnabled
         delete api.sshEnvironmentsList
         resetRememberedMachineForTests()
@@ -1308,7 +1298,6 @@ test('NewAgentPanel launch paths', async () => {
               createdAt: 0,
             },
           })
-        api.sshMachinesEnabled = true
         api.containersEnabled = true
         api.sshEnvironmentsList = async () => [
           machine('ssh-1', 'build-box'),
@@ -1491,7 +1480,6 @@ test('NewAgentPanel launch paths', async () => {
           assert.ok(focused(cube(fromMachines)), 'and the cube takes focus with it')
           fromMachines.unmount()
         } finally {
-          delete api.sshMachinesEnabled
           delete api.containersEnabled
           delete api.sshEnvironmentsList
           delete api.containerDockerStatus

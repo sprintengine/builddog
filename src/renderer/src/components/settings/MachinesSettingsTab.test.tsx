@@ -28,7 +28,8 @@ vi.mock('../../store/workspaceStore', () => ({
 }))
 
 const { ConfirmDialogProvider } = await import('../ui')
-const { MachinesSettingsTab, serverWords, formatEnvLines, parseEnvLines } = await import('./MachinesSettingsTab')
+const { MachinesSettingsTab, WslServerConnectionRows, serverWords, formatEnvLines, parseEnvLines } =
+  await import('./MachinesSettingsTab')
 const { resetEnvironmentsForTests } = await import('../../hooks/useEnvironments')
 
 let root: Root
@@ -265,7 +266,7 @@ test('a machine state reads in words', () => {
   ).toBe('This distribution is not installed.')
 })
 
-test('a distribution says how its Studio server stands, with no switch for where its chats run', async () => {
+test('a distribution’s server connection is on Advanced, not in its detail on Machines', async () => {
   listing.hosts[1] = {
     ...listing.hosts[1],
     server: { state: 'ready', transport: 'stdio', reason: 'loopback did not work' },
@@ -275,8 +276,18 @@ test('a distribution says how its Studio server stands, with no switch for where
   const disclosure = host.querySelector<HTMLElement>('[aria-label="WSL: Ubuntu details"]')
   await act(async () => disclosure!.click())
   expect(host.querySelector('[aria-label="Where chats in WSL: Ubuntu run"]')).toBeNull()
+  expect(host.querySelector('[aria-label="Server connection, WSL: Ubuntu"]')).toBeNull()
+
+  await act(async () => root.render(<WslServerConnectionRows />))
   expect(host.querySelector('[aria-label="Server connection, WSL: Ubuntu"]')).toBeTruthy()
   expect(host.textContent).toContain('Running, reached through the stdio bridge. (loopback did not work)')
+})
+
+test('a distribution that is turned off has no server connection row', async () => {
+  listing.hosts[1] = { ...listing.hosts[1], server: { state: 'ready', transport: 'loopback' } }
+  fixtures.state.appSettings.hosts = { 'wsl:Ubuntu': { enabled: false, cliCommands: {}, env: {} } }
+  await act(async () => root.render(<WslServerConnectionRows />))
+  expect(host.querySelector('[aria-label="Server connection, WSL: Ubuntu"]')).toBeNull()
 })
 
 test('the server state is said in words, whatever it is', () => {
@@ -286,8 +297,8 @@ test('the server state is said in words, whatever it is', () => {
   expect(serverWords({ state: 'unavailable' })).toBe('Not running.')
 })
 
-test('where containers can be made shows wherever containers are on, and adding an SSH machine only with its preview', async () => {
-  // A window with neither, as on Windows with SSH machines off, or in a browser tab.
+test('where containers can be made and adding an SSH machine both show in the desktop app, and neither in a browser tab', async () => {
+  // A browser tab, which reaches no SSH machine or container.
   await render()
   expect(host.textContent).not.toContain('Add an SSH machine')
   expect(host.textContent).not.toContain('Containers')
@@ -313,19 +324,14 @@ test('where containers can be made shows wherever containers are on, and adding 
     )
     await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
   }
-  // Containers on, SSH machines off: this computer says in one line whether it can make
-  // containers, and stopped Colima offers Start Colima. Nothing about SSH machines shows.
+  // The desktop app: this computer says in one line whether it can make containers, stopped
+  // Colima offers Start Colima, and an SSH machine can be added.
   api.containersEnabled = true
   await again()
-  expect(host.textContent).not.toContain('Add an SSH machine')
+  expect(host.textContent).toContain('Add an SSH machine')
   expect(host.textContent).not.toContain('New container')
   expect(host.textContent).toContain('Colima is installed but stopped, so it cannot make containers yet.')
   expect([...host.querySelectorAll('button')].some((button) => button.textContent === 'Start Colima')).toBe(true)
-  // With SSH machines on as well, one can be added.
-  api.sshMachinesEnabled = true
-  await again()
-  expect(host.textContent).toContain('Add an SSH machine')
-  expect(host.textContent).toContain('Colima is installed but stopped, so it cannot make containers yet.')
 })
 
 test('every machine but this one wears its mark, and Change sets its kind and colour', async () => {
@@ -396,6 +402,25 @@ test('every machine is one list: a paired desktop and an SSH machine sit beside 
   expect(remote).toBe(1)
 })
 
+test('Refresh checks again each paired desktop that has not said which Studio it is', async () => {
+  const paired = (environmentId: string | null, connection: string, name: string): EnvironmentEntry => ({
+    environmentId,
+    displayName: name,
+    routes: [{ kind: 'tailnet', connection }],
+    machine: { kind: 'paired', name },
+    descriptor: null,
+    connection: { state: 'up', detail: 'Connected', lastReachedAt: null },
+    compatibility: 'unknown',
+  })
+  others = [paired('env-mini', 'tnc_1', 'mac-mini'), paired(null, 'tnc_2', 'build-box')]
+  await render()
+  listCalls.length = 0
+  const refresh = [...host.querySelectorAll('button')].find((button) => button.textContent === 'Refresh')!
+  await act(async () => refresh.click())
+  expect(retries).toEqual(['tailnet:tnc_2'])
+  expect(listCalls).toEqual([{ all: true, refresh: true }])
+})
+
 test('Sign in on an SSH machine whose host key is not known yet connects it, so ssh can ask about the key', async () => {
   const api = (window as unknown as { api: Record<string, unknown> }).api
   // A background try in BatchMode stopped at the unknown host key: the machine waits on the person.
@@ -414,7 +439,6 @@ test('Sign in on an SSH machine whose host key is not known yet connects it, so 
     server: null,
     notes: [],
   }
-  api.sshMachinesEnabled = true
   api.containersEnabled = true
   api.sshEnvironmentsList = async () => [box]
   api.sshEnvironmentSuggestions = async () => []
@@ -449,7 +473,12 @@ test('Sign in on an SSH machine whose host key is not known yet connects it, so 
 test("the places that another machine shares follow this device's machines, and an SSH machine that does not open shows what to set up", async () => {
   const api = (window as unknown as { api: Record<string, unknown> }).api
   const opened: unknown[] = []
-  api.sshMachinesEnabled = true
+  // The desktop app, where SSH machines and containers are main's.
+  api.containersEnabled = true
+  api.sshEnvironmentsList = async () => []
+  api.sshEnvironmentSuggestions = async () => []
+  api.onSshEnvironmentsChanged = () => () => {}
+  api.containerDockerStatus = async () => ({ state: 'missing', words: '', imageReady: false, canStart: null })
   api.sshEnvironmentOpenLearned = async (place: unknown) => {
     opened.push(place)
     return { ok: false, reason: 'build-box did not open with this computer’s SSH: Permission denied.' }

@@ -205,9 +205,10 @@ export type TailnetMeshService = {
   }): Promise<MeshUsageResult>
   /**
    * Hear each paired machine the reachability check has just found answering
-   * (the start, a wake, the five-minute check, a row's Retry). Agent sync asks
-   * a machine what it has at these moments, so it rides the same check that
-   * keeps the machine's row right. Returns the unsubscriber.
+   * (the start, a wake, a pairing just made, the five-minute check, a row's
+   * Retry). Agent sync asks a machine what it has at these moments, so it
+   * rides the same check that keeps the machine's row right. Returns the
+   * unsubscriber.
    */
   onMachineReached(listener: (connectionId: string) => void): () => void
   /**
@@ -365,6 +366,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
       // It just answered a pairing, so it is reachable — recorded rather
       // than left for the next timer to discover.
       recordReachability(connection, { reachable: true, unauthorized: false, detail: null })
+      checkNewPairing(connection)
       return { ok: true, connection }
     } catch (error) {
       // The device now exists on the other machine. Saying "paired" over a token
@@ -504,6 +506,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
       syncReachabilityTimer()
       announceRequest(request, 'approved', { connection })
       recordReachability(connection, { reachable: true, unauthorized: false, detail: null })
+      checkNewPairing(connection)
     })().finally(() => {
       request.polling = null
     })
@@ -680,7 +683,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
     }
     broadcast({ kind: 'machine-paired', connection })
     syncReachabilityTimer()
-    void probeReachability(connection)
+    checkNewPairing(connection)
     return connection
   }
 
@@ -718,7 +721,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
       broadcast({ kind: 'machine-forgotten', connectionId: entry.id, machineName: entry.machineName })
     broadcast({ kind: 'machine-paired', connection })
     syncReachabilityTimer()
-    void probeReachability(connection)
+    checkNewPairing(connection)
     return connection
   }
 
@@ -847,6 +850,19 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
 
   async function checkAllReachability(): Promise<void> {
     await Promise.all(store.list().map((connection) => probeReachability(connection)))
+  }
+
+  /**
+   * Check a pairing that has just been made, once and at once, whether or not
+   * anyone is looking. Its first answer says which Studio it is, and the
+   * listeners to a reached machine start the shared list and the
+   * introductions from it. The five-minute check skips while the screen is
+   * locked, so a desktop that is left locked would otherwise never learn the
+   * new machine. A machine that does not answer now is checked again when it
+   * is next reached.
+   */
+  function checkNewPairing(connection: MeshConnection): void {
+    void probeReachability(connection)
   }
 
   /** What an identity answer says about the machine: which Studio it is. */

@@ -80,9 +80,9 @@ export type ExtensionApprovalRecord = {
   access: ExtensionAccess
   /**
    * The development folder this approval is for, by its real path: present
-   * only for one. It holds while that folder asks for no more than `access`,
-   * whatever its code does between saves; it never covers another folder, or
-   * an installed extension under the same key.
+   * only for one. Discovery writes it, for what the folder asks for now
+   * (`keepDevelopmentFolderApprovals`); it never covers another folder, or an
+   * installed extension under the same key.
    */
   devFolder?: string
 }
@@ -201,9 +201,9 @@ export function extensionApprovalFingerprint(access: ExtensionAccess, contentDig
  * The fingerprint a development folder's approval is bound to: everything it
  * may do (each part of `access`, its local MCP servers by their command,
  * arguments and environment), and the folder itself. Not its files: a
- * development folder is the author's working copy, and binding its code would
- * ask again at every save. So the code is not what the person approved; what
- * it may reach is, and a save that asks for more asks again.
+ * development folder is the author's working copy, and its code changes at
+ * every save. A save that asks for more gets a new fingerprint, which is
+ * approved too (`developmentFolderApproval`).
  */
 export function devFolderApprovalFingerprint(access: ExtensionAccess, folder: string): string {
   const canonical = [
@@ -223,6 +223,20 @@ export function devFolderApprovalFingerprint(access: ExtensionAccess, folder: st
     RETIRED_PROVIDERS_LINE,
   ].join('\0')
   return `sha256-${createHash('sha256').update(canonical).digest('hex')}`
+}
+
+/**
+ * The approval that a development folder holds as it is now: everything that
+ * it asks for, bound to the folder. Its local servers are bound to their
+ * command, arguments and environment, not to the files that they may run,
+ * since those are the working copy.
+ */
+export function developmentFolderApproval(
+  folder: string,
+  manifest: AccessManifest,
+): ExtensionApprovalRecord & { devFolder: string } {
+  const access = extensionAccess(manifest, {})
+  return { fingerprint: devFolderApprovalFingerprint(access, folder), access, devFolder: folder }
 }
 
 /**
@@ -398,6 +412,39 @@ export function writeExtensionApproval(
   })
   entry.writes = run.catch(() => undefined)
   return run
+}
+
+/**
+ * Hold an approval for each development folder that discovery found, under
+ * its key, as the folder is now: loading one needs nobody's approval (owner
+ * ruling 2026-12-13), but the workers, the frames and the host calls read
+ * what an extension may do from its approval record. Unlike a person's
+ * approval, the record is held at once and saved after, since the next read
+ * of the folder writes it again if it is lost: whatever reads the extension
+ * next finds the record beside it. A record that already matches is left as
+ * it is.
+ */
+export function keepDevelopmentFolderApprovals(
+  dataDir: string,
+  folders: ReadonlyArray<{ key: string; record: ExtensionApprovalRecord }>,
+): void {
+  const entry = kept.get(resolve(dataDir))
+  if (!entry) return
+  const stale = folders.filter(({ key, record }) => {
+    const held = entry.approvals.get(key)
+    return held?.fingerprint !== record.fingerprint || held.devFolder !== record.devFolder
+  })
+  if (stale.length === 0) return
+  for (const { key, record } of stale) entry.approvals.set(key, record)
+  entry.writes = entry.writes
+    .then(() =>
+      entry.table.save(
+        [...entry.approvals.keys()]
+          .sort()
+          .map((name) => ({ id: name, body: JSON.stringify(entry.approvals.get(name)) })),
+      ),
+    )
+    .catch(() => undefined)
 }
 
 /**

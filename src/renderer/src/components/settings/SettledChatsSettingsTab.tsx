@@ -5,7 +5,8 @@ import { showToast } from '../../store/toastStore'
 import { formatRelativeMsAgo } from '../../utils/relativeTime'
 import { Checkbox, EmptyState, GhostButton, Input, OutlineButton, Tooltip } from '../ui'
 import { DangerButton } from '../ui/Buttons'
-import { SettingCard, SettingToggle, SettingsPageHeader, SettingsRow } from './SettingsAtoms'
+import { SettingCard, SettingToggle, SettingsRow, SettingsSectionTitle } from './SettingsAtoms'
+import { settingsPagePartId } from './settingsSections'
 import { isImeKey } from '../../utils/imeKey'
 import {
   MAX_AUTO_SETTLE_AFTER_DAYS,
@@ -24,8 +25,9 @@ import { copy } from '../../../../shared/copy'
 const SETTLED_PAGE = 100
 
 /**
- * Settings ▸ Settled chats (owner, 2026-09-28): where a chat goes once it has
- * come to rest. The sidebar used to fold these into a Settled shelf under
+ * Settings ▸ Chats ▸ Settled chats (owner, 2026-09-28): where a chat goes once
+ * it has come to rest. It was a page of its own until Settings was regrouped
+ * (owner, 2026-12-13), and it is the last part of Chats now. The sidebar used to fold these into a Settled shelf under
  * every project; that was one more line to read past for chats the person had
  * already called finished, so the rail stopped drawing them and this page
  * holds them instead.
@@ -87,7 +89,7 @@ function AutoSettleDaysRow() {
 
 const quietDays = (days: number): string => (days === 1 ? 'a day' : `${days} days`)
 
-export function SettledChatsSettingsTab({
+export function SettledChatsSection({
   onOpenChat,
   onOpenEnvironmentChat,
 }: {
@@ -165,12 +167,11 @@ export function SettledChatsSettingsTab({
   const removeOne = useCallback((chat: SettledChatEntry) => void remove([chat]), [remove])
 
   return (
-    <div role="tabpanel" id="settings-panel-settled-chats" aria-labelledby="settings-tab-settled-chats">
-      <SettingsPageHeader
-        title={copy.settings.settledChatsSettingsTab.settledChats}
-        meta={chats.length > 0 ? `${chats.length}` : undefined}
-      />
-      <SettingCard className="mb-5">
+    <section id={settingsPagePartId('settled-chats')} aria-labelledby="settled-chats-title" className="space-y-3">
+      <SettingsSectionTitle id="settled-chats-title" count={chats.length > 0 ? chats.length : undefined}>
+        {copy.settings.settledChatsSettingsTab.settledChats}
+      </SettingsSectionTitle>
+      <SettingCard>
         <AutoSettleDaysRow />
         <SettingToggle
           label={copy.settings.settledChatsSettingsTab.settleWhenItsPullRequests}
@@ -191,7 +192,7 @@ export function SettledChatsSettingsTab({
         />
       ) : (
         <>
-          <div className="mb-2 flex items-center gap-3 px-4">
+          <div className="flex items-center gap-3 px-4">
             <Checkbox
               checked={allSelected}
               indeterminate={selectedChats.length > 0 && !allSelected}
@@ -247,7 +248,7 @@ export function SettledChatsSettingsTab({
           </Tooltip>
         </div>
       ) : null}
-    </div>
+    </section>
   )
 }
 

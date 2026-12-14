@@ -144,7 +144,7 @@ test('each kind of change is seen by the next read', async () => {
   writeFileSync(join(folder, 'dist', 'parts', 'deep', 'more.js'), 'export const more = 1\n')
   assert.equal(await approval('local.deck'), 'approved', 'the same bytes again are what was approved')
 
-  // A development folder registered: listed, and waiting for the person.
+  // A development folder registered: listed, and approved as it is.
   const work = realpathSync(mkdtempSync(join(tmpdir(), 'lifecycle-discovery-work-')))
   const dev = writeExtensionFolder(join(work, 'draft'), deck('draft'))
   const loaded = await lifecycle.devLoad(dev)
@@ -153,8 +153,7 @@ test('each kind of change is seen by the next read', async () => {
     (await lifecycle.devFolders()).map((entry) => entry.moduleId),
     ['local.draft'],
   )
-  assert.ok(loaded.approval.state === 'pending')
-  assert.deepEqual(await lifecycle.approve('local.draft', loaded.approval.fingerprint), { ok: true })
+  assert.equal(loaded.approval.state, 'approved')
   const revision = async () =>
     (await lifecycle.contributions()).extensions.find((entry) => entry.id === 'local.draft')?.revision
 

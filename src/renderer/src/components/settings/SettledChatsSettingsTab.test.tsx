@@ -21,7 +21,7 @@ vi.mock('../../store/workspaceStore', () => ({
   }),
 }))
 
-const { SettledChatsSettingsTab } = await import('./SettledChatsSettingsTab')
+const { SettledChatsSection } = await import('./SettledChatsSettingsTab')
 const { ConfirmDialogProvider } = await import('../ui/ConfirmDialog')
 // This computer's chats are the ones its own Studio lists.
 const { serveWindowChats } = await import('../../studio/windowStudioChats.double')
@@ -74,7 +74,7 @@ async function render(): Promise<void> {
   await act(async () =>
     root.render(
       <ConfirmDialogProvider>
-        <SettledChatsSettingsTab
+        <SettledChatsSection
           onOpenChat={(id) => opened.push(id)}
           onOpenEnvironmentChat={(spec) => opened.push(`${spec.route}/${spec.chatId}`)}
         />
@@ -110,7 +110,7 @@ test("this computer's settled chats are its own Studio's list", async () => {
   await act(async () =>
     root.render(
       <ConfirmDialogProvider>
-        <SettledChatsSettingsTab onOpenChat={(id) => opened.push(id)} onOpenEnvironmentChat={() => {}} />
+        <SettledChatsSection onOpenChat={(id) => opened.push(id)} onOpenEnvironmentChat={() => {}} />
       </ConfirmDialogProvider>,
     ),
   )

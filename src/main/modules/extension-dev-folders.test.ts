@@ -13,9 +13,9 @@ import { discoverUserModulesSync } from './user-module-registry'
 import { resolveDevFolder } from './extension-dev-folders'
 
 // Development folders: loaded where they are, after the installed extensions,
-// in the order they were registered; approved for what they may do, not for
-// one version of their code; and never a way to change an installed
-// extension without the person.
+// in the order they were registered; approved as they are, whatever they ask
+// for (owner ruling 2026-12-13); and an approval given to a folder never
+// approves the installed extension under its key.
 
 const made: string[] = []
 afterEach(() => {
@@ -82,7 +82,7 @@ test('development folders load after every installed extension, in the order the
   )
 })
 
-test('a development folder with an installed extension’s key waits for the person; the installed one runs until then', () => {
+test('a development folder with an installed extension’s key stands in for it at once', () => {
   const root = tempDir()
   const installed = join(root, 'local.notes')
   writeExtension(installed, 'notes')
@@ -90,45 +90,25 @@ test('a development folder with an installed extension’s key waits for the per
   const again = join(tempDir(), 'notes-copy')
   writeExtension(folder, 'notes')
   writeExtension(again, 'notes')
-  // Registered by anyone, an agent included: the installed one keeps running.
+  // Registered by anyone, an agent included, with the installed one approved and nothing for the folder.
   const registered = discoverUserModulesSync(root, {
     approvals: new Map([['local.notes', approvalOf(installed)]]),
     devFolders: [folder, again],
   })
   assert.equal(registered.modules.length, 1)
-  assert.equal(registered.modules[0]!.moduleRoot, installed)
+  assert.equal(registered.modules[0]!.moduleRoot, folder)
+  assert.deepEqual(registered.modules[0]!.development, { order: 0, overrides: true })
   assert.equal(registered.modules[0]!.standing.approval.state, 'approved')
-  assert.equal(registered.waiting?.length, 1)
-  assert.equal(registered.waiting![0]!.moduleRoot, folder)
-  assert.deepEqual(registered.waiting![0]!.development, { order: 0, overrides: true, waiting: true })
-  assert.equal(registered.waiting![0]!.standing.approval.state, 'pending')
   assert.equal(registered.rejected.length, 1)
   assert.match(registered.rejected[0]!.issues[0]!.message, /already the development folder/)
-  // Approved by the person for that folder: it stands in.
-  const approved = discoverUserModulesSync(root, {
-    approvals: new Map([['local.notes', devRecord(folder)]]),
-    devFolders: [folder],
-  })
-  assert.equal(approved.modules.length, 1)
-  assert.equal(approved.modules[0]!.moduleRoot, folder)
-  assert.deepEqual(approved.modules[0]!.development, { order: 0, overrides: true })
-  assert.equal(approved.modules[0]!.standing.approval.state, 'approved')
-  assert.equal(approved.waiting, undefined)
 })
 
-test('a development folder cannot borrow the installed extension’s approval, nor give it one', () => {
+test('a development folder’s approval does not approve the installed extension once the folder is taken out', () => {
   const root = tempDir()
   const installed = join(root, 'local.notes')
   writeExtension(installed, 'notes')
   const folder = join(tempDir(), 'notes')
   writeExtension(folder, 'notes')
-  // Approved as installed: the development folder with its key still waits.
-  const borrowed = discoverUserModulesSync(root, {
-    approvals: new Map([['local.notes', approvalOf(installed)]]),
-    devFolders: [folder],
-  })
-  assert.equal(borrowed.waiting?.[0]!.standing.approval.state, 'pending')
-  // Approved as a development folder: once it is taken out, the installed one waits.
   const lent = discoverUserModulesSync(root, {
     approvals: new Map([['local.notes', devRecord(folder)]]),
     devFolders: [],
@@ -136,17 +116,25 @@ test('a development folder cannot borrow the installed extension’s approval, n
   assert.equal(lent.modules[0]!.standing.approval.state, 'pending')
 })
 
-test('every development folder asks once, even one that asks for nothing', () => {
+test('every development folder is approved as it is, with or without a record from before', () => {
   const root = tempDir()
   const folder = join(tempDir(), 'notes')
+  const other = join(tempDir(), 'other')
   writeExtension(folder, 'notes')
-  const first = discoverUserModulesSync(root, { approvals: new Map(), devFolders: [folder] }).modules[0]!
-  assert.equal(first.standing.approval.state, 'pending')
-  const approved = discoverUserModulesSync(root, {
+  writeExtension(other, 'notes')
+  const fresh = discoverUserModulesSync(root, { approvals: new Map(), devFolders: [folder] }).modules[0]!
+  assert.deepEqual(fresh.standing.approval, { state: 'approved', fingerprint: devRecord(folder).fingerprint })
+  const approvedBefore = discoverUserModulesSync(root, {
     approvals: new Map([['local.notes', devRecord(folder)]]),
     devFolders: [folder],
   }).modules[0]!
-  assert.equal(approved.standing.approval.state, 'approved')
+  assert.deepEqual(approvedBefore.standing.approval, { state: 'approved', fingerprint: devRecord(folder).fingerprint })
+  // A record for another folder is not what approves it, and does not stop it either.
+  const elsewhere = discoverUserModulesSync(root, {
+    approvals: new Map([['local.notes', devRecord(folder)]]),
+    devFolders: [other],
+  }).modules[0]!
+  assert.deepEqual(elsewhere.standing.approval, { state: 'approved', fingerprint: devRecord(other).fingerprint })
 })
 
 test('a folder swapped for a link since it was registered is not loaded; nor is one inside Studio’s folders', () => {
@@ -176,20 +164,7 @@ test('a folder swapped for a link since it was registered is not loaded; nor is 
   assert.equal(resolveDevFolder(elsewhere, [root, dataDir]).ok, true)
 })
 
-test('an approval names its folder: another folder with the same extension is not approved by it', () => {
-  const root = tempDir()
-  const folder = join(tempDir(), 'one')
-  const other = join(tempDir(), 'two')
-  writeExtension(folder, 'notes')
-  writeExtension(other, 'notes')
-  const { modules } = discoverUserModulesSync(root, {
-    approvals: new Map([['local.notes', devRecord(folder)]]),
-    devFolders: [other],
-  })
-  assert.equal(modules[0]!.standing.approval.state, 'pending')
-})
-
-test('a save keeps the approval; asking for more asks again, and asking for less keeps it', () => {
+test('a save stays approved, and one that asks for more is approved under a new fingerprint', () => {
   const root = tempDir()
   const folder = join(tempDir(), 'notes')
   writeExtension(folder, 'notes', { permissions: ['storage:own'] })
@@ -198,20 +173,20 @@ test('a save keeps the approval; asking for more asks again, and asking for less
     devFolders: [folder],
   }
   const before = discoverUserModulesSync(root, ctx).modules[0]!.standing
-  assert.equal(before.approval.state, 'approved')
+  assert.deepEqual(before.approval, { state: 'approved', fingerprint: devRecord(folder, ['storage:own']).fingerprint })
   writeFileSync(
     join(folder, 'src', 'panel.ts'),
     'export function mount(root: HTMLElement) { root.textContent = "2" }\n',
   )
   const saved = discoverUserModulesSync(root, ctx).modules[0]!.standing
-  assert.equal(saved.approval.state, 'approved', 'its code is the working copy')
+  assert.deepEqual(saved.approval, before.approval, 'its code is the working copy')
   assert.notEqual(saved.contentDigest, before.contentDigest, 'and its identity moved, so it loads again')
   writeExtension(folder, 'notes', { permissions: ['storage:own', 'workspace:read'] })
   const grown = discoverUserModulesSync(root, ctx).modules[0]!.standing.approval
-  assert.equal(grown.state, 'pending')
-  assert.deepEqual(grown.state === 'pending' ? grown.growth : [], ['the "workspace:read" permission'])
-  writeExtension(folder, 'notes', { permissions: [] })
-  assert.equal(discoverUserModulesSync(root, ctx).modules[0]!.standing.approval.state, 'approved')
+  assert.deepEqual(grown, {
+    state: 'approved',
+    fingerprint: devRecord(folder, ['storage:own', 'workspace:read']).fingerprint,
+  })
 })
 
 test('an installed extension’s files changed on disk still wait for the person', () => {

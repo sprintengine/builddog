@@ -562,13 +562,14 @@ status mark.
 ### Settings rail (24-grid, one per category)
 
 `GeneralSettingsIcon` (sliders),
-`AppearanceSettingsIcon` (half-filled disc), `ShortcutsSettingsIcon`
-(keyboard), `AgentsSettingsIcon` (robot),
-`GithubSettingsIcon` (branch),
-`TrackersSettingsIcon` (tagged file), `KnowledgeSettingsIcon` (node
+`AppearanceSettingsIcon` (half-filled disc), `SidebarSettingsIcon` (a window
+with its rail), `ChatsSettingsIcon` (speech bubble), `ShortcutsSettingsIcon`
+(keyboard), `AgentsSettingsIcon` (robot), `BrowserSettingsIcon` (globe),
+`WorktreesSettingsIcon` (forked branch), `GithubSettingsIcon` (branch),
+`KnowledgeSettingsIcon` (node
 triangle), `ModulesSettingsIcon` (2 × 2 grid), `MachinesSettingsIcon` (a screen with a
 prompt; Windows only), `MobileSettingsIcon` (phone),
-`RemoteSettingsIcon` (two linked machines).
+`RemoteSettingsIcon` (two linked machines), `AdvancedSettingsIcon` (wrench).
 All at `iconStroke` so the rail reads as one set.
 
 ### Skill marks (24-grid — `ui/SkillMark.tsx`)

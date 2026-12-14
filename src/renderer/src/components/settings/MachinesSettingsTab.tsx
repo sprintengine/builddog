@@ -119,10 +119,9 @@ export function MachinesSettingsTab({
   // The places that the owner's other machines share, and the one that is being opened.
   const { views: places, addedByOf } = usePlaceViews(environments)
   const opener = useOpenLearnedPlace()
-  // Containers are on wherever this computer makes them; SSH machines only with their preview on.
-  const sshOn = window.api?.sshMachinesEnabled === true
-  const containersOn = window.api?.containersEnabled === true
-  const { machines: sshMachines } = useSshMachines(containersOn ? window.api : null)
+  // SSH machines and containers are main's: always in the desktop app, and never in a browser tab.
+  const machinesOn = window.api?.containersEnabled === true
+  const { machines: sshMachines } = useSshMachines(machinesOn ? window.api : null)
   const [refreshing, setRefreshing] = useState(false)
   const hostSettings = useWorkspaceStore((s) => s.appSettings.hosts)
   const setHostSettings = useWorkspaceStore((s) => s.setHostSettings)
@@ -156,7 +155,13 @@ export function MachinesSettingsTab({
             disabled={refreshing}
             onClick={() => {
               setRefreshing(true)
-              void refresh().finally(() => setRefreshing(false))
+              // A paired desktop that has not said which Studio it is yet is checked again too.
+              const unidentified = environments.filter(
+                (entry) => entry.environmentId === null && entry.routes[0]?.kind === 'tailnet',
+              )
+              void Promise.allSettled([refresh(), ...unidentified.map(retryEnvironment)]).finally(() =>
+                setRefreshing(false),
+              )
             }}
           >
             {refreshing ? copy.settings.machinesSettingsTab.refreshing : copy.settings.machinesSettingsTab.refresh}
@@ -297,7 +302,7 @@ export function MachinesSettingsTab({
         </p>
       ) : null}
 
-      {containersOn ? (
+      {machinesOn ? (
         <ContainerPlacesSection
           api={window.api}
           machines={sshMachines}
@@ -305,7 +310,7 @@ export function MachinesSettingsTab({
         />
       ) : null}
 
-      {sshOn ? (
+      {machinesOn ? (
         <section className="space-y-2">
           <SettingsSectionTitle>{copy.settings.machinesSettingsTab.addAnSSHMachine}</SettingsSectionTitle>
           <AddSshMachine api={window.api} />
@@ -506,9 +511,43 @@ function MachineDetail({
             className="font-mono"
           />
         </SettingsRow>
-        {host.server ? <ServerRow host={host} server={host.server} settings={settings} onChange={onChange} /> : null}
       </div>
     </div>
+  )
+}
+
+/**
+ * How each WSL distribution's Studio server is reached, one row for each
+ * distribution that is turned on and runs one. These sat in each machine's
+ * detail until Settings was regrouped (owner, 2026-12-13), and they are on
+ * Advanced now, beside this machine's own server: few people ever change them.
+ * Each still writes its own machine's settings, so what it does is unchanged.
+ * Listed only while Advanced is shown, since on Windows the first listing can
+ * start WSL. Draws nothing on a computer without a distribution.
+ */
+export function WslServerConnectionRows(): React.JSX.Element | null {
+  const { listing } = useExecutionHosts({ all: true })
+  const hostSettings = useWorkspaceStore((s) => s.appSettings.hosts)
+  const setHostSettings = useWorkspaceStore((s) => s.setHostSettings)
+  const hosts = (listing?.hosts ?? []).filter(
+    (host) => host.kind === 'wsl' && host.server && hostSettings?.[host.id]?.enabled,
+  )
+  if (hosts.length === 0) return null
+  return (
+    <SettingCard>
+      {hosts.map((host) => {
+        const settings = hostSettings?.[host.id] ?? emptyExecutionHostSettings()
+        return (
+          <ServerRow
+            key={host.id}
+            host={host}
+            server={host.server!}
+            settings={settings}
+            onChange={(patch) => setHostSettings(host.id, { ...settings, ...patch })}
+          />
+        )
+      })}
+    </SettingCard>
   )
 }
 
@@ -524,7 +563,7 @@ function ServerRow({
   onChange: (patch: Partial<ExecutionHostSettings>) => void
 }): React.JSX.Element {
   return (
-    <SettingsRow label={copy.settings.machinesSettingsTab.studioServer} help={serverWords(server)}>
+    <SettingsRow label={copy.settings.machinesSettingsTab.serverConnection(host.label)} help={serverWords(server)}>
       <Select
         ariaLabel={copy.settings.machinesSettingsTab.serverConnection(host.label)}
         items={SERVER_TRANSPORT_ITEMS}
