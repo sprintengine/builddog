@@ -1,37 +1,30 @@
 import assert from 'node:assert/strict'
-import {
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  lstatSync,
-  statSync,
-  symlinkSync,
-  writeFileSync,
-  existsSync,
-} from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'vitest'
 
-import { AGENT_SYNC_MAX_BYTES, type AgentSyncState } from '../../../packages/studio-protocol/src/agent-sync'
+import { STUDIO_AGENT_SYNC_SETUPS_CAPABILITY } from '../../../packages/studio-protocol/src/handshake'
+import type { AgentSyncState } from '../../../packages/studio-protocol/src/agent-sync'
+import { AGENT_STATE_HOOK_TAG } from '../../main/agent-state'
+import { LOGINS_ENV } from '../../main/environments/container/container-logins'
+import { MANAGED_END, MANAGED_START } from '../../main/mcp-config-service'
+import { STUDIO_MCP_SERVER_ID } from '../../shared/product-identity'
 import {
   createAgentSyncService,
-  pairingMayReadInstructions,
+  pairingMayReadSetups,
   type AgentSyncPeerClient,
   type AgentSyncPeers,
   type AgentSyncService,
 } from './agent-sync-service'
 import { AGENT_SYNC_STATE_FILE } from './sync-store'
-import { checksumOf } from './sync-versions'
 
-// Two machines, each with a home folder and a data folder of its own under a
+// Machines, each with a home folder and a data folder of its own under a
 // temporary folder, paired with each other through stand-ins for the mesh
 // that call the other machine's service as its BuildDog would. Nothing here
-// touches the real home folder or this machine's own instructions files.
+// touches the real home folder or this machine's own agent folders.
 
-const CLAUDE = 'instructions:claude-code'
-const OPENCODE = 'instructions:opencode'
+const SETUP = 'setup:claude-code'
 
 type Machine = {
   name: string
@@ -40,14 +33,14 @@ type Machine = {
   service: AgentSyncService
   /** What this machine's pairing to each other machine was granted there, by that machine's name. */
   scopes: Map<string, string[]>
-  /** The other machines' BuildDogs say `agent-sync`. */
-  peersServeSync: Map<string, boolean>
+  /** The other machines' BuildDogs say `agent-sync-setups`, unless set false here. */
+  peersServeSetups: Map<string, boolean>
   asked: string[]
-  claudeFile: string
-  /** Runs on this machine while another machine reads a file from it, before the answer goes back. */
-  whileRead?: () => void
-  /** Changes what this machine answers a read with, as a misbehaving machine might. */
-  readReply?: (side: { text: string; version: unknown }) => unknown
+  /** Claude's folder in BuildDog's setup. */
+  claude: string
+  codex: string
+  /** Move the shared clock on before the next version is made. */
+  tick(ms: number): void
 }
 
 function machines(...names: string[]): Record<string, Machine> {
@@ -63,35 +56,39 @@ function machines(...names: string[]): Record<string, Machine> {
       home,
       dataDir,
       scopes: new Map(),
-      peersServeSync: new Map(),
+      peersServeSetups: new Map(),
       asked: [],
-      claudeFile: join(home, '.builddog', 'agents', 'claude', 'CLAUDE.md'),
+      claude: join(home, '.builddog', 'agents', 'claude'),
+      codex: join(home, '.builddog', 'agents', 'codex'),
       service: null as unknown as AgentSyncService,
+      tick: (ms) => void (clock += ms),
     }
+    const scopesTo = (other: string) => machine.scopes.get(other) ?? ['machine:operate']
     const peers: AgentSyncPeers = {
       list: () =>
         names
           .filter((other) => other !== name)
-          .map((other) => ({
-            id: `to-${other}`,
-            machineName: other,
-            scopes: machine.scopes.get(other) ?? ['workspace:read'],
-          })),
+          .map((other) => ({ id: `to-${other}`, machineName: other, scopes: scopesTo(other) })),
       ask: async (connectionId, work) => {
         const other = all[connectionId.slice('to-'.length)]!
         machine.asked.push(other.name)
         const client = {
-          supports: () => machine.peersServeSync.get(other.name) ?? true,
+          supports: (capability: string) =>
+            capability === STUDIO_AGENT_SYNC_SETUPS_CAPABILITY
+              ? (machine.peersServeSetups.get(other.name) ?? true)
+              : true,
           request: async (method: string, params: { item?: string }) => {
             if (method === 'agentSync.versions') return other.service.versions()
-            if (method === 'agentSync.read') {
-              const read = await other.service.read(params.item!)
-              if (!read.ok) throw new Error(read.message)
-              // The read happens on that machine while this one waits for it.
-              machine.whileRead?.()
-              return other.readReply ? other.readReply(read.value) : read.value
-            }
-            throw new Error(`unexpected ${method}`)
+            let answer
+            if (method === 'agentSync.read') answer = await other.service.read(params.item!)
+            else if (method === 'agentSync.readSetup')
+              // Only an owner's connection reads a whole setup, as the router holds it there.
+              answer = pairingMayReadSetups(scopesTo(other.name))
+                ? await other.service.readSetup(params.item!)
+                : { ok: false as const, message: 'owner_required' }
+            else throw new Error(`unexpected ${method}`)
+            if (!answer.ok) throw new Error(answer.message)
+            return answer.value
           },
         } as unknown as AgentSyncPeerClient
         return work(client)
@@ -108,702 +105,277 @@ function machines(...names: string[]): Record<string, Machine> {
   return all
 }
 
-function write(path: string, text: string): void {
+function write(path: string, text: string | Buffer): void {
   mkdirSync(join(path, '..'), { recursive: true })
   writeFileSync(path, text)
 }
 
-function itemOf(state: AgentSyncState, name: string) {
-  const item = state.items.find((entry) => entry.item === name)
-  assert.ok(item)
-  return item
+const read = (path: string) => readFileSync(path, 'utf8')
+
+function itemOf(state: AgentSyncState, item = SETUP) {
+  const found = state.items.find((entry) => entry.item === item)
+  assert.ok(found, item)
+  return found
 }
 
-function claudeOf(state: AgentSyncState) {
-  return itemOf(state, CLAUDE)
+async function turnOn(...list: Machine[]): Promise<void> {
+  for (const machine of list) assert.equal((await machine.service.setSettings({ enabled: true })).ok, true)
 }
 
-/** The one offer a machine has for an item now. */
-async function offerOn(machine: Machine, name = CLAUDE) {
-  const offer = itemOf(await machine.service.state(), name).incoming[0]
-  assert.ok(offer, `${machine.name} has an offer for ${name}`)
-  return offer
-}
-
-/** Take an offer as the diff window does: having shown this machine's file as it is. */
-/** Open an offer as the diff window does; the answer settles it as the window's buttons do. */
-async function openAsPerson(machine: Machine, name = CLAUDE) {
-  const offer = await offerOn(machine, name)
-  const compared = await machine.service.compare({
-    item: name,
-    connectionId: offer.connectionId,
-    checksum: offer.version.checksum,
-  })
-  assert.ok(compared.ok, !compared.ok ? compared.message : '')
-  return (keep: 'incoming' | 'local') =>
-    machine.service.apply({
-      item: name,
-      connectionId: offer.connectionId,
-      checksum: compared.value.incoming.version.checksum,
-      keep,
-      localChecksum: compared.value.local?.version.checksum ?? null,
-    })
-}
-
-async function syncAsPerson(machine: Machine, keep: 'incoming' | 'local', name = CLAUDE) {
-  return (await openAsPerson(machine, name))(keep)
-}
-
-async function turnOn(machine: Machine, autoApply = false): Promise<void> {
-  const answer = await machine.service.setSettings({ enabled: true, autoApply })
-  assert.equal(answer.ok, true)
+/** Each machine asks the others, in turn, a few rounds over. */
+async function settle(...list: Machine[]): Promise<void> {
+  for (let round = 0; round < 3; round += 1) for (const machine of list) await machine.service.checkPeers()
 }
 
 test('sync is off until a person turns it on, and a machine that is off offers nothing and asks nothing', async () => {
   const { a, b } = machines('a', 'b')
-  write(a!.claudeFile, '# from a\n')
+  write(join(a!.claude, 'CLAUDE.md'), '# from a\n')
   const state = await a!.service.state()
   assert.equal(state.enabled, false)
-  assert.equal(state.autoApply, false)
-  assert.equal(claudeOf(state).version, null)
-
+  assert.equal(state.available, true)
+  assert.equal(itemOf(state).version, null)
+  // With sync off, a row still says what the setup holds.
+  assert.equal(itemOf(state).holds?.instructions, 'CLAUDE.md')
   assert.deepEqual(await a!.service.versions(), { enabled: false, items: [] })
-  const read = await a!.service.read(CLAUDE)
-  assert.equal(read.ok, false)
+  assert.equal((await a!.service.readSetup(SETUP)).ok, false)
 
-  // B is on, A is off: B hears nothing from A.
   await turnOn(b!)
   await b!.service.checkPeers()
-  assert.deepEqual(claudeOf(await b!.service.state()).incoming, [])
-  // A is off: it does not ask at all.
+  assert.equal(existsSync(join(b!.claude, 'CLAUDE.md')), false)
   await a!.service.checkPeers()
   assert.deepEqual(a!.asked, [])
-  // Nothing was written for A until it was turned on.
   assert.throws(() => statSync(join(a!.dataDir, AGENT_SYNC_STATE_FILE)))
 })
 
-test('the state is kept in the data folder it is given, and read back by a new service', async () => {
-  const { a } = machines('a')
-  write(a!.claudeFile, 'one\n')
-  await turnOn(a!)
-  const record = JSON.parse(readFileSync(join(a!.dataDir, AGENT_SYNC_STATE_FILE), 'utf8'))
-  assert.equal(record.enabled, true)
-  assert.equal(record.versions[CLAUDE].checksum, checksumOf('one\n'))
-  const again = createAgentSyncService({
-    dataDir: () => a!.dataDir,
-    pathContext: () => ({ home: a!.home, env: {}, platform: process.platform }),
-  })
-  assert.equal(claudeOf(await again.state()).version?.checksum, checksumOf('one\n'))
-})
-
-test('a hand edit is found by its checksum and becomes a new version whose parent is the last one', async () => {
-  const { a } = machines('a')
-  write(a!.claudeFile, 'one\n')
-  await turnOn(a!)
-  const first = claudeOf(await a!.service.state()).version
-  assert.ok(first)
-  assert.deepEqual(first.lineage, [])
-  // A version names no machine: nothing about this computer goes to the others.
-  assert.deepEqual(Object.keys(first).sort(), ['aliases', 'at', 'checksum', 'id', 'lineage'])
-
-  write(a!.claudeFile, 'one, edited by hand\n')
-  // Nothing watches the file: the version moves when the file is read again,
-  // before a launch, or when Settings reads the state.
-  a!.service.beforeAgentLaunch()
-  await a!.service.snapshot()
-  const second = claudeOf(await a!.service.state()).version
-  assert.equal(second?.checksum, checksumOf('one, edited by hand\n'))
-  assert.deepEqual(second?.lineage[0], { id: first.id, checksum: first.checksum })
-
-  // The same text again is the same version.
-  await a!.service.snapshot()
-  assert.deepEqual(claudeOf(await a!.service.state()).version, second)
-
-  // Settings reading the state reads the file too.
-  write(a!.claudeFile, 'two\n')
-  assert.equal(claudeOf(await a!.service.state()).version?.checksum, checksumOf('two\n'))
-})
-
-test('a newer version on a paired machine is an update, applied only when the person syncs it', async () => {
+test('a change on one machine is taken by the other without asking, and the same checksum writes nothing', async () => {
   const { a, b } = machines('a', 'b')
-  write(a!.claudeFile, 'shared\n')
-  write(b!.claudeFile, 'shared\n')
-  await turnOn(a!)
-  await turnOn(b!)
-  write(a!.claudeFile, 'shared, then changed on a\n')
-  await a!.service.snapshot()
+  const picture = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff, 0x00, 0xfe])
+  write(join(a!.claude, 'CLAUDE.md'), '# rules\n')
+  write(join(a!.claude, 'skills', 'review', 'SKILL.md'), '---\nname: review\n---\n')
+  write(join(a!.claude, 'skills', 'review', 'logo.png'), picture)
+  write(join(a!.claude, 'hooks', 'check.sh'), '#!/bin/sh\nexit 0\n')
+  await turnOn(a!, b!)
+  await settle(a!, b!)
 
-  await b!.service.checkPeers()
-  const incoming = claudeOf(await b!.service.state()).incoming
-  assert.equal(incoming.length, 1)
-  assert.equal(incoming[0]!.machineName, 'a')
-  assert.equal(incoming[0]!.conflict, false)
-  // Auto-apply is off: nothing was written.
-  assert.equal(readFileSync(b!.claudeFile, 'utf8'), 'shared\n')
+  assert.equal(read(join(b!.claude, 'CLAUDE.md')), '# rules\n')
+  assert.equal(read(join(b!.claude, 'skills', 'review', 'SKILL.md')), '---\nname: review\n---\n')
+  assert.deepEqual(readFileSync(join(b!.claude, 'skills', 'review', 'logo.png')), picture)
+  const stateA = await a!.service.state()
+  const stateB = await b!.service.state()
+  assert.equal(itemOf(stateA).version?.checksum, itemOf(stateB).version?.checksum)
+  assert.deepEqual(itemOf(stateB).peers, [{ machineName: 'a', same: true, newer: false }])
+  assert.equal(itemOf(stateB).holds?.skills, 1)
 
-  const compared = await b!.service.compare({
-    item: CLAUDE,
-    connectionId: incoming[0]!.connectionId,
-    checksum: incoming[0]!.version.checksum,
-  })
-  assert.ok(compared.ok)
-  assert.equal(compared.value.local?.text, 'shared\n')
-  assert.equal(compared.value.incoming.text, 'shared, then changed on a\n')
-  assert.equal(compared.value.fileName, 'CLAUDE.md')
-
-  const applied = await b!.service.apply({
-    item: CLAUDE,
-    connectionId: incoming[0]!.connectionId,
-    checksum: incoming[0]!.version.checksum,
-    keep: 'incoming',
-    localChecksum: compared.value.local!.version.checksum,
-  })
-  assert.ok(applied.ok)
-  assert.equal(readFileSync(b!.claudeFile, 'utf8'), 'shared, then changed on a\n')
-  assert.deepEqual(claudeOf(applied.value).incoming, [])
-  assert.equal(claudeOf(applied.value).version?.checksum, claudeOf(await a!.service.state()).version?.checksum)
-
-  // A now sees B as equal: nothing to take back.
-  await a!.service.checkPeers()
-  assert.deepEqual(claudeOf(await a!.service.state()).incoming, [])
-})
-
-test('an older version on a paired machine is not an update', async () => {
-  const { a, b } = machines('a', 'b')
-  write(a!.claudeFile, 'shared\n')
-  write(b!.claudeFile, 'shared\n')
-  await turnOn(a!)
-  await turnOn(b!)
-  write(b!.claudeFile, 'b moved on\n')
+  // An edit on B, later, goes back to A.
+  b!.tick(10_000)
+  write(join(b!.claude, 'CLAUDE.md'), '# rules, edited on b\n')
   await b!.service.snapshot()
-  await b!.service.checkPeers()
-  assert.deepEqual(claudeOf(await b!.service.state()).incoming, [])
+  await settle(a!, b!)
+  assert.equal(read(join(a!.claude, 'CLAUDE.md')), '# rules, edited on b\n')
+
+  // Nothing changed since: nothing is written.
+  const before = statSync(join(a!.claude, 'CLAUDE.md')).mtimeMs
+  await settle(a!, b!)
+  assert.equal(statSync(join(a!.claude, 'CLAUDE.md')).mtimeMs, before)
 })
 
-test('a machine that has no file takes the other machine’s as an update, and the file is made', async () => {
+test('a file deleted on one machine goes on the other', async () => {
   const { a, b } = machines('a', 'b')
-  write(a!.claudeFile, 'only on a\n')
-  await turnOn(a!)
-  await turnOn(b!, true)
-  await b!.service.checkPeers()
-  assert.equal(readFileSync(b!.claudeFile, 'utf8'), 'only on a\n')
-})
-
-test('with auto-apply on, a plain update is written without asking', async () => {
-  const { a, b } = machines('a', 'b')
-  write(a!.claudeFile, 'shared\n')
-  write(b!.claudeFile, 'shared\n')
-  await turnOn(a!)
-  await turnOn(b!, true)
-  write(a!.claudeFile, 'shared, then a\n')
+  write(join(a!.claude, 'CLAUDE.md'), 'x\n')
+  write(join(a!.claude, 'commands', 'ship.md'), 'ship it\n')
+  await turnOn(a!, b!)
+  await settle(a!, b!)
+  assert.ok(existsSync(join(b!.claude, 'commands', 'ship.md')))
+  a!.tick(10_000)
+  rmSync(join(a!.claude, 'commands', 'ship.md'))
   await a!.service.snapshot()
-  await b!.service.checkPeers()
-  assert.equal(readFileSync(b!.claudeFile, 'utf8'), 'shared, then a\n')
-  assert.deepEqual(claudeOf(await b!.service.state()).incoming, [])
+  await settle(a!, b!)
+  assert.equal(existsSync(join(b!.claude, 'commands', 'ship.md')), false)
+  assert.equal(read(join(b!.claude, 'CLAUDE.md')), 'x\n')
 })
 
-test('a conflict is never applied by itself, and settling it makes an update the other machine takes', async () => {
+test('of two setups changed from the same point, the later one wins on both machines', async () => {
   const { a, b } = machines('a', 'b')
-  write(a!.claudeFile, 'shared\n')
-  write(b!.claudeFile, 'shared\n')
-  await turnOn(a!, true)
-  await turnOn(b!, true)
-  write(a!.claudeFile, 'changed on a\n')
-  write(b!.claudeFile, 'changed on b\n')
+  write(join(a!.claude, 'CLAUDE.md'), 'start\n')
+  await turnOn(a!, b!)
+  await settle(a!, b!)
+  write(join(a!.claude, 'CLAUDE.md'), 'from a\n')
   await a!.service.snapshot()
+  b!.tick(5_000)
+  write(join(b!.claude, 'CLAUDE.md'), 'from b, later\n')
   await b!.service.snapshot()
-
-  await b!.service.checkPeers()
-  const offer = claudeOf(await b!.service.state()).incoming[0]
-  assert.ok(offer)
-  assert.equal(offer.conflict, true)
-  // Auto-apply is on, and still nothing was written.
-  assert.equal(readFileSync(b!.claudeFile, 'utf8'), 'changed on b\n')
-
-  // The person keeps B's own text: a new version that descends from A's.
-  const kept = await b!.service.apply({
-    item: CLAUDE,
-    connectionId: offer.connectionId,
-    checksum: offer.version.checksum,
-    keep: 'local',
-  })
-  assert.ok(kept.ok)
-  assert.ok(claudeOf(kept.value).version?.lineage.some((past) => past.id === offer.version.id))
-  assert.equal(readFileSync(b!.claudeFile, 'utf8'), 'changed on b\n')
-
-  // A receives it as a normal update, which its auto-apply takes.
-  await a!.service.checkPeers()
-  assert.equal(readFileSync(a!.claudeFile, 'utf8'), 'changed on b\n')
-  assert.deepEqual(claudeOf(await a!.service.state()).incoming, [])
+  await settle(a!, b!)
+  assert.equal(read(join(a!.claude, 'CLAUDE.md')), 'from b, later\n')
+  assert.equal(read(join(b!.claude, 'CLAUDE.md')), 'from b, later\n')
 })
 
-test('taking the other side of a conflict writes it, and neither machine has anything left to take', async () => {
+test('a machine that joins takes the setup that the machines before it share', async () => {
   const { a, b } = machines('a', 'b')
-  write(a!.claudeFile, 'from a\n')
-  write(b!.claudeFile, 'from b\n')
+  write(join(a!.claude, 'CLAUDE.md'), 'the fleet\n')
   await turnOn(a!)
+  b!.tick(60_000)
+  write(join(b!.claude, 'CLAUDE.md'), 'what b had\n')
   await turnOn(b!)
-  await b!.service.checkPeers()
-  const offer = claudeOf(await b!.service.state()).incoming[0]!
-  assert.equal(offer.conflict, true)
-  // Not without the person having seen this machine's file.
-  const unseen = await b!.service.apply({
-    item: CLAUDE,
-    connectionId: offer.connectionId,
-    checksum: offer.version.checksum,
-    keep: 'incoming',
-  })
-  assert.equal(!unseen.ok && unseen.code, 'conflict')
-  assert.equal(readFileSync(b!.claudeFile, 'utf8'), 'from b\n')
-  const taken = await b!.service.apply({
-    item: CLAUDE,
-    connectionId: offer.connectionId,
-    checksum: offer.version.checksum,
-    keep: 'incoming',
-    localChecksum: checksumOf('from b\n'),
-  })
-  assert.ok(taken.ok)
-  assert.equal(readFileSync(b!.claudeFile, 'utf8'), 'from a\n')
-  await a!.service.checkPeers()
-  assert.deepEqual(claudeOf(await a!.service.state()).incoming, [])
+  await settle(a!, b!)
+  assert.equal(read(join(b!.claude, 'CLAUDE.md')), 'the fleet\n')
+  assert.equal(read(join(a!.claude, 'CLAUDE.md')), 'the fleet\n')
 })
 
-test('a file changed after the person looked at it is not overwritten', async () => {
+test('only the MCP servers of .claude.json go, and each machine keeps its own login and BuildDog server', async () => {
   const { a, b } = machines('a', 'b')
-  write(a!.claudeFile, 'shared\n')
-  write(b!.claudeFile, 'shared\n')
-  await turnOn(a!)
-  await turnOn(b!)
-  write(a!.claudeFile, 'a\n')
-  await a!.service.snapshot()
-  await b!.service.checkPeers()
-  const offer = claudeOf(await b!.service.state()).incoming[0]!
-  const seen = claudeOf(await b!.service.state()).version!.checksum
-  write(b!.claudeFile, 'b edited meanwhile\n')
-  const refused = await b!.service.apply({
-    item: CLAUDE,
-    connectionId: offer.connectionId,
-    checksum: offer.version.checksum,
-    keep: 'incoming',
-    localChecksum: seen,
-  })
-  assert.equal(refused.ok, false)
-  assert.equal(!refused.ok && refused.code, 'conflict')
-  assert.equal(readFileSync(b!.claudeFile, 'utf8'), 'b edited meanwhile\n')
-})
-
-test('a machine is asked only when its pairing may read its workspaces', async () => {
-  assert.equal(pairingMayReadInstructions(['workspace:read']), true)
-  assert.equal(pairingMayReadInstructions(['workspace:operate']), true)
-  assert.equal(pairingMayReadInstructions(['conversation:operate']), false)
-  assert.equal(pairingMayReadInstructions([]), false)
-
-  const { a, b } = machines('a', 'b')
-  write(a!.claudeFile, 'only on a\n')
-  b!.scopes.set('a', ['conversation:read'])
-  await turnOn(a!)
-  await turnOn(b!, true)
-  await b!.service.checkPeers()
-  assert.deepEqual(b!.asked, [])
-  assert.throws(() => statSync(b!.claudeFile))
-})
-
-test('a paired machine on a BuildDog from before sync is skipped without a word', async () => {
-  const { a, b } = machines('a', 'b')
-  write(a!.claudeFile, 'only on a\n')
-  b!.peersServeSync.set('a', false)
-  await turnOn(a!)
-  await turnOn(b!, true)
-  await b!.service.checkPeers()
-  assert.ok(b!.asked.includes('a'))
-  assert.deepEqual(claudeOf(await b!.service.state()).incoming, [])
-  assert.throws(() => statSync(b!.claudeFile))
-})
-
-test('applying writes a new file and renames it into place, through a link to the real file', async () => {
-  const { a, b } = machines('a', 'b')
-  // B keeps its CLAUDE.md in a dotfiles folder and links to it.
-  const real = join(b!.home, 'dotfiles', 'CLAUDE.md')
-  write(real, 'shared\n')
-  mkdirSync(join(b!.home, '.builddog', 'agents', 'claude'), { recursive: true })
-  symlinkSync(real, b!.claudeFile)
-  write(a!.claudeFile, 'shared\n')
-  await turnOn(a!)
-  await turnOn(b!)
-  write(a!.claudeFile, 'shared, then a\n')
-  await a!.service.snapshot()
-  await b!.service.checkPeers()
-  const offer = claudeOf(await b!.service.state()).incoming[0]!
-  const before = statSync(real).ino
-
-  const applied = await b!.service.apply({
-    item: CLAUDE,
-    connectionId: offer.connectionId,
-    checksum: offer.version.checksum,
-    keep: 'incoming',
-  })
-  assert.ok(applied.ok)
-  // The link is still a link, and the file it points at has the new text.
-  assert.equal(lstatSync(b!.claudeFile).isSymbolicLink(), true)
-  assert.equal(readFileSync(real, 'utf8'), 'shared, then a\n')
-  // A new file took the old one's name, rather than the old one being written over.
-  assert.notEqual(statSync(real).ino, before)
-  // Nothing was left beside it.
-  assert.deepEqual(readdirSync(join(b!.home, 'dotfiles')), ['CLAUDE.md'])
-})
-
-test('a runtime pointed at another file in Settings syncs that file', async () => {
-  const { a } = machines('a')
-  const custom = join(a!.home, 'notes', 'claude.md')
-  write(custom, 'custom\n')
-  await turnOn(a!)
-  const answer = await a!.service.setSettings({ paths: { 'claude-code': custom } })
-  assert.ok(answer.ok)
-  const item = claudeOf(answer.value)
-  assert.equal(item.path, custom)
-  assert.equal(item.customPath, custom)
-  assert.equal(item.defaultPath, a!.claudeFile)
-  assert.equal(item.version?.checksum, checksumOf('custom\n'))
-
-  const refused = await a!.service.setSettings({ paths: { 'claude-code': 'relative/claude.md' } })
-  assert.equal(refused.ok, false)
-  const back = await a!.service.setSettings({ paths: { 'claude-code': null } })
-  assert.ok(back.ok)
-  assert.equal(claudeOf(back.value).path, a!.claudeFile)
-})
-
-test('auto-apply never writes over a hand edit made since the last checksum: it is a conflict', async () => {
-  const { a, b } = machines('a', 'b')
-  write(a!.claudeFile, 'shared\n')
-  write(b!.claudeFile, 'shared\n')
-  await turnOn(a!)
-  await turnOn(b!, true)
-  await b!.service.checkPeers()
-  write(a!.claudeFile, 'changed on a\n')
-  await a!.service.snapshot()
-  // Edited by hand on B after its last checksum, and before it asks A.
-  write(b!.claudeFile, 'edited by hand on b\n')
-  await b!.service.checkPeers()
-  assert.equal(readFileSync(b!.claudeFile, 'utf8'), 'edited by hand on b\n')
-  const offer = await offerOn(b!)
-  assert.equal(offer.conflict, true)
-})
-
-test('two runtimes pointed at one file: taking one update does not let the other write over it', async () => {
-  const { a, b } = machines('a', 'b')
-  const codexOnA = join(a!.home, '.builddog', 'agents', 'codex', 'AGENTS.md')
-  const opencodeOnA = join(a!.home, '.builddog', 'agents', 'opencode', 'AGENTS.md')
-  const shared = join(b!.home, '.builddog', 'agents', 'codex', 'AGENTS.md')
-  write(codexOnA, 'shared\n')
-  write(opencodeOnA, 'shared\n')
-  write(shared, 'shared\n')
-  await turnOn(a!)
-  await turnOn(b!)
-  assert.ok((await b!.service.setSettings({ paths: { opencode: shared } })).ok)
-  write(codexOnA, 'codex on a\n')
-  write(opencodeOnA, 'opencode on a\n')
-  await a!.service.snapshot()
-  assert.ok((await b!.service.setSettings({ autoApply: true })).ok)
-  await b!.service.checkPeers()
-  // Codex's update was taken; OpenCode's now meets a file that changed under it, and waits.
-  assert.equal(readFileSync(shared, 'utf8'), 'codex on a\n')
-  assert.equal((await offerOn(b!, OPENCODE)).conflict, true)
-})
-
-test('a file that goes back to an earlier text reaches the other machine', async () => {
-  const { a, b } = machines('a', 'b')
-  write(a!.claudeFile, 'x\n')
-  write(b!.claudeFile, 'x\n')
-  await turnOn(a!)
-  await turnOn(b!)
-  await b!.service.checkPeers()
-  write(a!.claudeFile, 'y\n')
-  await a!.service.snapshot()
-  await b!.service.checkPeers()
-  assert.ok((await syncAsPerson(b!, 'incoming')).ok)
-  assert.equal(readFileSync(b!.claudeFile, 'utf8'), 'y\n')
-
-  write(a!.claudeFile, 'x\n')
-  await a!.service.snapshot()
-  await b!.service.checkPeers()
-  assert.equal((await offerOn(b!)).conflict, false)
-  assert.ok((await syncAsPerson(b!, 'incoming')).ok)
-  assert.equal(readFileSync(b!.claudeFile, 'utf8'), 'x\n')
-  await a!.service.checkPeers()
-  assert.deepEqual(claudeOf(await a!.service.state()).incoming, [])
-})
-
-test('one conflict settled on both machines at once ends with one text, or with a conflict for the person', async () => {
-  // Each machine's person has the conflict open before either settles it.
-  // Both taking the other's text cannot swap the files: the second one reads
-  // the other machine's file as it is now, finds it changed, and stops.
-  for (const [onA, onB, agree, secondRefused] of [
-    ['incoming', 'incoming', true, true],
-    ['local', 'local', false, false],
-    ['local', 'incoming', true, false],
-    ['incoming', 'local', true, false],
-  ] as const) {
-    const { a, b } = machines('a', 'b')
-    write(a!.claudeFile, 'shared\n')
-    write(b!.claudeFile, 'shared\n')
-    await turnOn(a!)
-    await turnOn(b!)
-    await a!.service.checkPeers()
-    await b!.service.checkPeers()
-    write(a!.claudeFile, 'a\n')
-    write(b!.claudeFile, 'b\n')
-    await a!.service.snapshot()
-    await b!.service.snapshot()
-    await a!.service.checkPeers()
-    await b!.service.checkPeers()
-    const settleOnA = await openAsPerson(a!)
-    const settleOnB = await openAsPerson(b!)
-    assert.ok((await settleOnA(onA)).ok)
-    assert.equal((await settleOnB(onB)).ok, !secondRefused, `${onA} on a, ${onB} on b`)
-    await a!.service.checkPeers()
-    await b!.service.checkPeers()
-    const left = [claudeOf(await a!.service.state()).incoming, claudeOf(await b!.service.state()).incoming]
-    const label = `${onA} on a, ${onB} on b`
-    if (agree) {
-      assert.equal(readFileSync(a!.claudeFile, 'utf8'), readFileSync(b!.claudeFile, 'utf8'), label)
-      assert.deepEqual(left, [[], []], label)
-    } else {
-      assert.notEqual(readFileSync(a!.claudeFile, 'utf8'), readFileSync(b!.claudeFile, 'utf8'), label)
-      assert.equal(left[0]![0]?.conflict, true, label)
-      assert.equal(left[1]![0]?.conflict, true, label)
-    }
-  }
-})
-
-test('two machines taking from each other at once do not wait on each other', async () => {
-  const { a, b } = machines('a', 'b')
-  const codexOf = (machine: Machine) => join(machine.home, '.builddog', 'agents', 'codex', 'AGENTS.md')
-  for (const machine of [a!, b!]) {
-    write(machine.claudeFile, 'shared\n')
-    write(codexOf(machine), 'shared\n')
-  }
-  await turnOn(a!)
-  await turnOn(b!)
-  write(a!.claudeFile, 'claude from a\n')
-  write(codexOf(b!), 'codex from b\n')
-  await a!.service.snapshot()
-  await b!.service.snapshot()
-  assert.ok((await a!.service.setSettings({ autoApply: true })).ok)
-  assert.ok((await b!.service.setSettings({ autoApply: true })).ok)
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const stuck = new Promise((resolve) => {
-    timer = setTimeout(() => resolve('stuck'), 5_000)
-  })
-  const done = Promise.all([a!.service.checkPeers(), b!.service.checkPeers()]).then(() => 'done')
-  assert.equal(await Promise.race([done, stuck]), 'done')
-  clearTimeout(timer)
-  assert.equal(readFileSync(b!.claudeFile, 'utf8'), 'claude from a\n')
-  assert.equal(readFileSync(codexOf(a!), 'utf8'), 'codex from b\n')
-})
-
-test('a save here while the other machine’s file is being read is not written over', async () => {
-  const { a, b } = machines('a', 'b')
-  write(a!.claudeFile, 'shared\n')
-  write(b!.claudeFile, 'shared\n')
-  await turnOn(a!)
-  await turnOn(b!)
-  write(a!.claudeFile, 'a\n')
-  await a!.service.snapshot()
-  await b!.service.checkPeers()
-  const offer = await offerOn(b!)
-  b!.whileRead = () => write(b!.claudeFile, 'saved on b meanwhile\n')
-  const refused = await b!.service.apply({
-    item: CLAUDE,
-    connectionId: offer.connectionId,
-    checksum: offer.version.checksum,
-    keep: 'incoming',
-    localChecksum: checksumOf('shared\n'),
-  })
-  assert.equal(!refused.ok && refused.code, 'conflict')
-  assert.equal(readFileSync(b!.claudeFile, 'utf8'), 'saved on b meanwhile\n')
-})
-
-test('a runtime pointed at a file that is not there takes the other machine’s, and the file is made', async () => {
-  const { a, b } = machines('a', 'b')
-  write(a!.claudeFile, 'same\n')
-  write(b!.claudeFile, 'same\n')
-  await turnOn(a!)
-  await turnOn(b!)
-  await b!.service.checkPeers()
-  assert.deepEqual(claudeOf(await b!.service.state()).incoming, [])
-  const elsewhere = join(b!.home, 'notes', 'CLAUDE.md')
-  const moved = await b!.service.setSettings({ paths: { 'claude-code': elsewhere } })
-  assert.ok(moved.ok)
-  // The old file's version went with it.
-  assert.equal(claudeOf(moved.value).version, null)
-  await b!.service.checkPeers()
-  assert.equal((await offerOn(b!)).conflict, false)
-  assert.ok((await b!.service.setSettings({ autoApply: true })).ok)
-  await b!.service.checkPeers()
-  assert.equal(readFileSync(elsewhere, 'utf8'), 'same\n')
-})
-
-test('a link to a file that is not there yet is written through, and stays a link', async () => {
-  const { a, b } = machines('a', 'b')
-  const real = join(b!.home, 'dotfiles', 'CLAUDE.md')
-  mkdirSync(join(b!.home, 'dotfiles'), { recursive: true })
-  mkdirSync(join(b!.home, '.builddog', 'agents', 'claude'), { recursive: true })
-  symlinkSync(real, b!.claudeFile)
-  write(a!.claudeFile, 'from a\n')
-  await turnOn(a!)
-  await turnOn(b!)
-  assert.ok((await b!.service.setSettings({ autoApply: true })).ok)
-  await b!.service.checkPeers()
-  assert.equal(lstatSync(b!.claudeFile).isSymbolicLink(), true)
-  assert.equal(readFileSync(real, 'utf8'), 'from a\n')
-})
-
-test('a link into a folder that is not there yet is not written, and the folder is not made', async () => {
-  const { a, b } = machines('a', 'b')
-  // A dotfiles repository that is not cloned yet: making its folder would stop the clone.
-  const repository = join(b!.home, 'dotfiles')
-  mkdirSync(join(b!.home, '.builddog', 'agents', 'claude'), { recursive: true })
-  symlinkSync(join(repository, 'CLAUDE.md'), b!.claudeFile)
-  write(a!.claudeFile, 'from a\n')
-  await turnOn(a!)
-  await turnOn(b!)
-  await b!.service.checkPeers()
-  const offer = await offerOn(b!)
-  const refused = await b!.service.apply({
-    item: CLAUDE,
-    connectionId: offer.connectionId,
-    checksum: offer.version.checksum,
-    keep: 'incoming',
-    localChecksum: null,
-  })
-  assert.equal(refused.ok, false)
-  assert.match(!refused.ok ? refused.message : '', /not there yet/)
-  assert.equal(existsSync(repository), false)
-  assert.equal(lstatSync(b!.claudeFile).isSymbolicLink(), true)
-})
-
-test('a file that is not UTF-8 text is not synced, and is said so', async () => {
-  const { a } = machines('a')
-  mkdirSync(join(a!.home, '.builddog', 'agents', 'claude'), { recursive: true })
-  writeFileSync(a!.claudeFile, Buffer.from([0xff, 0xfe, 0x00, 0x41]))
-  await turnOn(a!)
-  const item = claudeOf(await a!.service.state())
-  assert.equal(item.notText, true)
-  assert.deepEqual(
-    (await a!.service.versions()).items.map((entry) => entry.item),
-    [],
+  write(
+    join(a!.claude, '.claude.json'),
+    JSON.stringify({
+      oauthAccount: { emailAddress: 'dev@example.com' },
+      projects: { '/Users/dev/app': {} },
+      mcpServers: { docs: { command: 'docs-mcp' }, [STUDIO_MCP_SERVER_ID]: { url: 'http://127.0.0.1:1/a' } },
+    }),
   )
-  const read = await a!.service.read(CLAUDE)
-  assert.equal(!read.ok && read.code, 'not_found')
-})
-
-test('a file from another machine past the size that is synced is refused', async () => {
-  const { a, b } = machines('a', 'b')
-  write(a!.claudeFile, 'shared\n')
-  write(b!.claudeFile, 'shared\n')
+  write(
+    join(b!.claude, '.claude.json'),
+    JSON.stringify({
+      oauthAccount: { emailAddress: 'me@example.com' },
+      mcpServers: { [STUDIO_MCP_SERVER_ID]: { url: 'b' } },
+    }),
+  )
   await turnOn(a!)
+  b!.tick(60_000)
   await turnOn(b!)
-  write(a!.claudeFile, 'a\n')
-  await a!.service.snapshot()
-  await b!.service.checkPeers()
-  a!.readReply = (side) => ({ ...side, text: 'x'.repeat(AGENT_SYNC_MAX_BYTES + 1) })
-  const offer = await offerOn(b!)
-  const refused = await b!.service.apply({
-    item: CLAUDE,
-    connectionId: offer.connectionId,
-    checksum: offer.version.checksum,
-    keep: 'incoming',
-    localChecksum: checksumOf('shared\n'),
-  })
-  assert.equal(refused.ok, false)
-  assert.equal(readFileSync(b!.claudeFile, 'utf8'), 'shared\n')
+  await settle(a!, b!)
+  const onB = JSON.parse(read(join(b!.claude, '.claude.json')))
+  assert.deepEqual(onB.oauthAccount, { emailAddress: 'me@example.com' })
+  assert.equal(onB.projects, undefined)
+  assert.deepEqual(onB.mcpServers, { docs: { command: 'docs-mcp' }, [STUDIO_MCP_SERVER_ID]: { url: 'b' } })
+  assert.equal(itemOf(await b!.service.state()).holds?.mcpServers, 1)
 })
 
-test('comparing an offer the other machine has since gone back on is refused, not shown as a sync', async () => {
+test("a path in the sending machine's home is written with the receiving machine's, and does not come back as a change", async () => {
   const { a, b } = machines('a', 'b')
-  write(a!.claudeFile, 'shared\n')
-  write(b!.claudeFile, 'shared\n')
+  const hooks = { Stop: [{ hooks: [{ type: 'command', command: `${a!.home}/bin/check.sh` }] }] }
+  write(join(a!.claude, 'settings.json'), `${JSON.stringify({ hooks }, null, 2)}\n`)
+  await turnOn(a!, b!)
+  await settle(a!, b!)
+  const onB = read(join(b!.claude, 'settings.json'))
+  assert.ok(onB.includes(`${b!.home}/bin/check.sh`), onB)
+  assert.ok(!onB.includes(a!.home))
+  const versionA = itemOf(await a!.service.state()).version
+  const versionB = itemOf(await b!.service.state()).version
+  assert.equal(versionA?.checksum, versionB?.checksum)
+  assert.equal(versionA?.id, versionB?.id)
+})
+
+test("BuildDog's own hooks, MCP server and skills, and the trusted projects, stay on each machine", async () => {
+  const { a, b } = machines('a', 'b')
+  const own = { type: 'command', command: 'x', _sprintengine: AGENT_STATE_HOOK_TAG }
+  write(
+    join(a!.claude, 'settings.json'),
+    JSON.stringify({ model: 'opus', hooks: { Stop: [{ hooks: [{ type: 'command', command: 'mine.sh' }, own] }] } }),
+  )
+  // A skill that a launch copied in carries BuildDog's manifest.
+  write(join(a!.claude, 'skills', 'builddog', 'SKILL.md'), 'ours\n')
+  write(
+    join(a!.claude, 'skills', 'builddog', '.sprintengine-skill.json'),
+    JSON.stringify({ id: 'builddog', source: 'sprintengine-builtin' }),
+  )
+  write(
+    join(a!.codex, 'config.toml'),
+    [
+      'model = "gpt"',
+      '',
+      '[projects."/Users/dev/app"]',
+      'trust_level = "trusted"',
+      '',
+      '[mcp_servers.docs]',
+      'command = "docs"',
+      '',
+      MANAGED_START,
+      `[mcp_servers.${STUDIO_MCP_SERVER_ID}]`,
+      'command = "a"',
+      MANAGED_END,
+      '',
+    ].join('\n'),
+  )
+  write(join(b!.codex, 'config.toml'), '[projects."/Users/me/b"]\ntrust_level = "trusted"\n')
   await turnOn(a!)
+  b!.tick(60_000)
   await turnOn(b!)
-  write(a!.claudeFile, 'a\n')
-  await a!.service.snapshot()
-  await b!.service.checkPeers()
-  const offer = await offerOn(b!)
-  // A goes back to what B has.
-  write(a!.claudeFile, 'shared\n')
-  const compared = await b!.service.compare({
-    item: CLAUDE,
-    connectionId: offer.connectionId,
-    checksum: offer.version.checksum,
+  await settle(a!, b!)
+
+  const settings = JSON.parse(read(join(b!.claude, 'settings.json')))
+  assert.equal(settings.model, 'opus')
+  assert.deepEqual(settings.hooks, { Stop: [{ hooks: [{ type: 'command', command: 'mine.sh' }] }] })
+  assert.equal(existsSync(join(b!.claude, 'skills', 'builddog')), false)
+  const toml = read(join(b!.codex, 'config.toml'))
+  assert.ok(toml.includes('model = "gpt"'), toml)
+  assert.ok(toml.includes('[mcp_servers.docs]'), toml)
+  assert.ok(toml.includes('[projects."/Users/me/b"]'), toml)
+  assert.ok(!toml.includes('/Users/dev/app'), toml)
+  assert.ok(!toml.includes(MANAGED_START), toml)
+  // The two machines agree that this is one setup.
+  assert.equal(
+    itemOf(await a!.service.state(), 'setup:codex').version?.checksum,
+    itemOf(await b!.service.state(), 'setup:codex').version?.checksum,
+  )
+})
+
+test('sync writes only into BuildDog folders, never the global ones', async () => {
+  const { a, b } = machines('a', 'b')
+  write(join(a!.claude, 'CLAUDE.md'), 'synced\n')
+  write(join(b!.home, '.claude', 'CLAUDE.md'), 'global, untouched\n')
+  await turnOn(a!, b!)
+  await settle(a!, b!)
+  assert.equal(read(join(b!.home, '.claude', 'CLAUDE.md')), 'global, untouched\n')
+  assert.equal(read(join(b!.claude, 'CLAUDE.md')), 'synced\n')
+  // Gemini CLI and Antigravity keep their global folders, so they are not synced at all.
+  assert.deepEqual(
+    (await b!.service.state()).items.map((item) => item.runtime),
+    ['claude-code', 'codex', 'opencode', 'grok'],
+  )
+})
+
+test('an older machine keeps the single instructions files, with that machine alone', async () => {
+  const { a, b } = machines('a', 'b')
+  a!.peersServeSetups.set('b', false)
+  write(join(b!.claude, 'CLAUDE.md'), 'from the older machine\n')
+  write(join(b!.claude, 'skills', 'x', 'SKILL.md'), 'not for a\n')
+  await turnOn(b!)
+  a!.tick(60_000)
+  await turnOn(a!)
+  await a!.service.checkPeers()
+  assert.equal(read(join(a!.claude, 'CLAUDE.md')), 'from the older machine\n')
+  assert.equal(existsSync(join(a!.claude, 'skills', 'x')), false)
+  // A row counts only the machines that sync whole setups.
+  assert.deepEqual(itemOf(await a!.service.state()).peers, [])
+})
+
+test("a pairing that is not the owner's own reads no setup", async () => {
+  const { a, b } = machines('a', 'b')
+  a!.scopes.set('b', ['workspace:read', 'conversation:operate'])
+  write(join(b!.claude, 'CLAUDE.md'), 'b\n')
+  await turnOn(b!, a!)
+  await a!.service.checkPeers()
+  assert.equal(existsSync(join(a!.claude, 'CLAUDE.md')), false)
+})
+
+test('a machine whose agents do not use their BuildDog folders cannot turn sync on', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'agent-sync-'))
+  const service = createAgentSyncService({
+    dataDir: () => join(root, 'data'),
+    // A container's runtimes keep their folders in its volume of sign-ins.
+    pathContext: () => ({ home: join(root, 'home'), env: { ...LOGINS_ENV }, platform: process.platform }),
   })
-  assert.equal(!compared.ok && compared.code, 'not_found')
+  assert.equal(service.available(), false)
+  assert.equal((await service.setSettings({ enabled: true })).ok, false)
+  assert.equal((await service.state()).available, false)
 })
 
-test('a revert on one machine reaches the others, however far behind each one was', async () => {
-  // Every machine starts on A's first version of the file, under one id.
-  async function threeOnOneVersion() {
-    const { a, b, c } = machines('a', 'b', 'c')
-    write(a!.claudeFile, 'x\n')
-    await turnOn(a!)
-    await turnOn(b!, true)
-    await turnOn(c!, true)
-    await b!.service.checkPeers()
-    await c!.service.checkPeers()
-    for (const machine of [b!, c!]) assert.equal(readFileSync(machine.claudeFile, 'utf8'), 'x\n')
-    return { a: a!, b: b!, c: c! }
-  }
-  async function settled(all: Machine[]) {
-    for (let round = 0; round < 2; round += 1) for (const machine of all) await machine.service.checkPeers()
-    for (const machine of all) {
-      assert.equal(readFileSync(machine.claudeFile, 'utf8'), 'x\n', machine.name)
-      assert.deepEqual(claudeOf(await machine.service.state()).incoming, [], machine.name)
-    }
-  }
-
-  // C takes A's edit while B sleeps; A then goes back to the first text.
-  // B, still on the first text, wakes with C's edit and A's revert both on offer.
-  {
-    const { a, b, c } = await threeOnOneVersion()
-    write(a.claudeFile, 'y\n')
-    await a.service.snapshot()
-    await c.service.checkPeers()
-    assert.equal(readFileSync(c.claudeFile, 'utf8'), 'y\n')
-    write(a.claudeFile, 'x\n')
-    await a.service.snapshot()
-    await b.service.checkPeers()
-    assert.equal(readFileSync(b.claudeFile, 'utf8'), 'x\n')
-    await settled([a, b, c])
-  }
-
-  // B takes A's edit; A goes back; C, which slept through both, has the first text again.
-  {
-    const { a, b, c } = await threeOnOneVersion()
-    write(a.claudeFile, 'y\n')
-    await a.service.snapshot()
-    await b.service.checkPeers()
-    write(a.claudeFile, 'x\n')
-    await a.service.snapshot()
-    await c.service.checkPeers()
-    await settled([c, b, a])
-  }
-})
-
-test('an offer and a later one of the same text from another machine still leave one to sync', async () => {
-  // `old` is still on the first version; `moved` changed it and went back.
-  const { old, moved, here } = machines('old', 'moved', 'here')
-  write(moved!.claudeFile, 'x\n')
-  await turnOn(moved!)
-  await turnOn(old!, true)
-  await old!.service.checkPeers()
-  write(moved!.claudeFile, 'y\n')
-  await moved!.service.snapshot()
-  write(moved!.claudeFile, 'x\n')
-  await moved!.service.snapshot()
-  write(here!.claudeFile, 'here\n')
-  await turnOn(here!)
-  await here!.service.checkPeers()
-  const incoming = claudeOf(await here!.service.state()).incoming
-  assert.equal(incoming.length, 1)
-  assert.equal(incoming[0]!.machineName, 'moved')
-  assert.equal(incoming[0]!.version.checksum, checksumOf('x\n'))
+test('a record from an earlier build is read without its retired settings', async () => {
+  const { a } = machines('a')
+  write(
+    join(a!.dataDir, AGENT_SYNC_STATE_FILE),
+    JSON.stringify({ version: 1, enabled: true, autoApply: true, paths: { codex: '/x' }, versions: {} }),
+  )
+  const state = await a!.service.state()
+  assert.equal(state.enabled, true)
+  assert.ok(!('autoApply' in state))
 })

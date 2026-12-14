@@ -2670,29 +2670,66 @@ export async function removeAgentStateRegistrationAt(
     }
     if (!isRecord(parsed)) return 'skipped'
     const before = JSON.stringify(parsed)
-    if (kind === 'named-hooks-json') {
-      if (namedAgentStateHookIsOurs(parsed[AGENT_STATE_HOOK_NAME])) delete parsed[AGENT_STATE_HOOK_NAME]
-    } else if (kind === 'settings-json') {
-      const settings = parsed as ClaudeSettings
-      if (isRecord(settings.hooks)) {
-        stripAgentStateEntries(settings.hooks)
-        if (Object.keys(settings.hooks).length === 0) delete settings.hooks
-      }
-      if (isOurStatusLine(settings.statusLine)) removeStatusLineForwarder(settings)
-    } else {
-      const file = parsed as FlatHooksFile
-      if (isRecord(file.hooks)) {
-        stripFlatAgentStateEntries(file.hooks as Record<string, FlatHooksEntry[]>)
-        if (Object.keys(file.hooks).length === 0) delete file.hooks
-      }
-      // `version` alone is the scaffold the merge added, not the person's content.
-      if (Object.keys(file).length === 1 && 'version' in file) delete file.version
-    }
+    stripAgentStateFromJson(parsed, kind)
     if (JSON.stringify(parsed) === before) return 'absent'
     const empty = Object.keys(parsed).length === 0
     await writeOrDelete(path, `${JSON.stringify(parsed, null, 2)}\n`, empty && options.deleteIfEmpty === true)
     return 'removed'
   })
+}
+
+/** Take BuildDog's own entries out of a parsed JSON registration file, in place. */
+function stripAgentStateFromJson(
+  parsed: Record<string, unknown>,
+  kind: PluginAgentStateSpec['registration']['kind'],
+): void {
+  if (kind === 'named-hooks-json') {
+    if (namedAgentStateHookIsOurs(parsed[AGENT_STATE_HOOK_NAME])) delete parsed[AGENT_STATE_HOOK_NAME]
+  } else if (kind === 'settings-json') {
+    const settings = parsed as ClaudeSettings
+    if (isRecord(settings.hooks)) {
+      stripAgentStateEntries(settings.hooks)
+      if (Object.keys(settings.hooks).length === 0) delete settings.hooks
+    }
+    if (isOurStatusLine(settings.statusLine)) removeStatusLineForwarder(settings)
+  } else {
+    const file = parsed as FlatHooksFile
+    if (isRecord(file.hooks)) {
+      stripFlatAgentStateEntries(file.hooks as Record<string, FlatHooksEntry[]>)
+      if (Object.keys(file.hooks).length === 0) delete file.hooks
+    }
+    // `version` alone is the scaffold the merge added, not the person's content.
+    if (Object.keys(file).length === 1 && 'version' in file) delete file.version
+  }
+}
+
+/**
+ * A registration file's text without BuildDog's own hook and status-line
+ * entries, as the removal at quit would leave it, with nothing written. Agent
+ * sync offers a setup this way, because each machine writes those entries for
+ * itself. The text comes back as it was when nothing in it is BuildDog's, or
+ * when it cannot be read as its kind (it is the person's, whatever is wrong
+ * with it). A JSON file that changed comes back written with two spaces.
+ * Null for a file that is BuildDog's whole (`owned-json`, `plugin-file`).
+ */
+export function withoutAgentStateRegistration(
+  raw: string,
+  kind: PluginAgentStateSpec['registration']['kind'],
+): string | null {
+  if (kind === 'owned-json' || kind === 'plugin-file') return ownedAgentStateFileIsOurs(raw, kind) ? null : raw
+  if (kind === 'toml-block' || kind === 'toml-array-block') {
+    return hasManagedBlock(raw, ALL_AGENT_STATE_TOML_MARKERS) ? replaceTomlAgentStateBlock(raw, '') : raw
+  }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    return raw
+  }
+  if (!isRecord(parsed)) return raw
+  const before = JSON.stringify(parsed)
+  stripAgentStateFromJson(parsed, kind)
+  return JSON.stringify(parsed) === before ? raw : `${JSON.stringify(parsed, null, 2)}\n`
 }
 
 function ownedJsonIsOurs(raw: string): boolean {

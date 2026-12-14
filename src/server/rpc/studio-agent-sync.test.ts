@@ -7,12 +7,11 @@ import { afterEach, test } from 'vitest'
 
 import type { AgentSyncState } from '../../../packages/studio-protocol/src/public'
 import { createAgentSyncService } from '../agent-sync/agent-sync-service'
-import { checksumOf } from '../agent-sync/sync-versions'
 import { connectLineClient, hello, OWNER_TOKEN, pairFakeClient, startTestServer } from './studio-rpc.test-helper'
 
 // `agentSync.*` over the owner socket, as a desktop window and a paired
-// machine's BuildDog reach it: the capability, the two reads a paired machine
-// may make on its workspace read, and the four only an owner makes. The
+// machine's BuildDog reach it: the two capabilities, the two reads a paired
+// machine may make on its workspace read, and the three only an owner makes. The
 // service behind it is the real one, over a home folder and a data folder in
 // a temporary folder.
 
@@ -57,15 +56,17 @@ const codeOf = (frame: { t: string; ok?: boolean; error?: { code: string } }) =>
 const resultOf = <T>(frame: { t: string; ok?: boolean; result?: unknown }) =>
   frame.t === 'res' && frame.ok ? (frame.result as T) : null
 
-test('a BuildDog given sync advertises agent-sync; one without it does not, and answers unavailable', async () => {
+test('a BuildDog given sync advertises agent-sync and agent-sync-setups; one without it does not, and answers unavailable', async () => {
   const withSync = await serverWith(syncOverTemporaryHome())
   const owner = await client(withSync.path, OWNER_TOKEN)
   assert.equal(owner.welcome.t === 'welcome' && owner.welcome.capabilities.includes('agent-sync'), true)
+  assert.equal(owner.welcome.t === 'welcome' && owner.welcome.capabilities.includes('agent-sync-setups'), true)
 
   // An older BuildDog, as a newer machine meets it: no capability, so it is not asked.
   const older = await serverWith()
   const asking = await client(older.path, OWNER_TOKEN)
   assert.equal(asking.welcome.t === 'welcome' && asking.welcome.capabilities.includes('agent-sync'), false)
+  assert.equal(asking.welcome.t === 'welcome' && asking.welcome.capabilities.includes('agent-sync-setups'), false)
   assert.equal(codeOf(await asking.request('agentSync.versions', {})), 'unavailable')
 })
 
@@ -78,15 +79,16 @@ test('an owner turns sync on, and hears the state change', async () => {
   owner.line.send({ t: 'sub', id: 's1', topic: 'agentSync.changed', params: {} })
   const on = resultOf<AgentSyncState>(await owner.request('agentSync.setSettings', { commandId: 'c1', enabled: true }))
   assert.equal(on?.enabled, true)
-  assert.equal(on?.items[0]?.version?.checksum, checksumOf('# instructions\n'))
+  assert.equal(on?.items[0]?.item, 'setup:claude-code')
+  assert.ok(on?.items[0]?.version)
   const pushed = await owner.line.next((frame) => frame.t === 'push')
   assert.equal(pushed.t === 'push' && (pushed.payload as AgentSyncState).enabled, true)
 
-  // A path that is not absolute is refused in words.
-  assert.equal(
-    codeOf(await owner.request('agentSync.setSettings', { commandId: 'c2', paths: { 'claude-code': 'relative.md' } })),
-    'invalid_params',
+  // The owner's own connection reads the whole setup, a file at a time in base64.
+  const setup = resultOf<{ files: Array<{ path: string; data: string }> }>(
+    await owner.request('agentSync.readSetup', { item: 'setup:claude-code' }),
   )
+  assert.deepEqual(setup?.files, [{ path: 'CLAUDE.md', data: Buffer.from('# instructions\n').toString('base64') }])
 })
 
 test('a paired machine with a workspace read reads versions and files, and nothing else', async () => {
@@ -105,21 +107,16 @@ test('a paired machine with a workspace read reads versions and files, and nothi
   assert.equal(versions?.enabled, true)
   assert.deepEqual(
     versions?.items.map((entry) => entry.item),
-    ['instructions:claude-code'],
+    ['setup:claude-code', 'instructions:claude-code'],
   )
   const read = resultOf<{ text: string }>(await peer.request('agentSync.read', { item: 'instructions:claude-code' }))
   assert.equal(read?.text, '# instructions\n')
 
-  // Turning sync on or off, comparing and applying are this machine's own.
-  const checksum = checksumOf('x')
+  // Turning sync on or off, and reading a whole setup, are an owner's own.
   for (const [method, params] of [
     ['agentSync.state', {}],
     ['agentSync.setSettings', { commandId: 'p1', enabled: false }],
-    ['agentSync.compare', { item: 'instructions:claude-code', connectionId: 'c', checksum }],
-    [
-      'agentSync.apply',
-      { commandId: 'p2', item: 'instructions:claude-code', connectionId: 'c', checksum, keep: 'incoming' },
-    ],
+    ['agentSync.readSetup', { item: 'setup:claude-code' }],
   ] as const)
     assert.equal(codeOf(await peer.request(method, params)), 'owner_required', method)
 })

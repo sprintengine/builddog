@@ -8,10 +8,11 @@ import { copy } from '../../shared/copy'
 import type { AgentSyncResult, AgentSyncService } from '../agent-sync/agent-sync-service'
 
 // The router's answers to `agentSync.*` (agent-sync-service.ts decides them).
-// The router has already held each method to its scope, and the four that
-// settle sync here to an owner's connection, so a paired machine reaches only
-// `versions` and `read`, on its workspace read. A settings change and an
-// apply are each carried out once per command id.
+// The router has already held each method to its scope, and the ones that
+// read a whole setup or settle sync here to an owner's connection, so a
+// paired machine that is not the owner's own reaches only `versions` and
+// `read`, on its workspace read. A settings change is carried out once per
+// command id.
 
 type Asking = { grant: StudioGrant }
 
@@ -50,15 +51,12 @@ export function createStudioAgentSyncHandlers<A extends Asking>(
     'agentSync.versions': async () =>
       sync ? { ok: true, result: await sync.versions() } : unserved('agentSync.versions'),
     'agentSync.read': async ({ item }) => (sync ? answer(await sync.read(item)) : unserved('agentSync.read')),
+    'agentSync.readSetup': async ({ item }) =>
+      sync ? answer(await sync.readSetup(item)) : unserved('agentSync.readSetup'),
     'agentSync.state': async () => (sync ? { ok: true, result: await sync.state() } : unserved('agentSync.state')),
     'agentSync.setSettings': ({ commandId, ...patch }, asking) => {
       if (!sync) return unserved('agentSync.setSettings')
       return options.kept('agentSync.setSettings', asking, commandId, async () => answer(await sync.setSettings(patch)))
-    },
-    'agentSync.compare': async (input) => (sync ? answer(await sync.compare(input)) : unserved('agentSync.compare')),
-    'agentSync.apply': ({ commandId, ...input }, asking) => {
-      if (!sync) return unserved('agentSync.apply')
-      return options.kept('agentSync.apply', asking, commandId, async () => answer(await sync.apply(input)))
     },
   }
 }

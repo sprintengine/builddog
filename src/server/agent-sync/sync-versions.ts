@@ -20,9 +20,11 @@ import {
 //
 // The owner's design named a version's checksum and its parent. The parent
 // alone tells only one step: a machine that missed two edits while it slept
-// could not tell an update from a conflict. So the advertised version carries
-// a bounded lineage as well; a machine further behind than the bound reads as
-// a conflict, which is never applied without the person.
+// could not tell an update from a version changed on both machines. So the
+// advertised version carries a bounded lineage as well. Two versions that
+// were both changed from the same point, or that are too far apart to tell,
+// are settled by time: the one made later wins (`takesOver`), with no prompt
+// (owner ruling 2026-12-13: a person edits on one machine at a time).
 
 /** The SHA-256 of a file's bytes, in hex. */
 export function checksumOf(bytes: string | Uint8Array): string {
@@ -113,12 +115,31 @@ export function nextVersion(
 }
 
 /**
+ * Whether this machine takes another machine's version over its own: the
+ * other's descends from it, or both were changed from the same point and the
+ * other's was made later.
+ *
+ * Two first versions are the other way round: the older one wins. A first
+ * version is what a machine had when sync was turned on there, so a machine
+ * that joins takes the setup that the machines before it already share,
+ * rather than writing its own over theirs because it was turned on later.
+ * Two made at the same moment are settled by their checksums, so both
+ * machines settle them the same way.
+ */
+export function takesOver(mine: AgentSyncVersion | null, theirs: AgentSyncVersion): boolean {
+  const relation = relateVersions(mine, theirs)
+  if (relation === 'newer') return true
+  if (relation !== 'conflict' || !mine) return false
+  if (theirs.at === mine.at) return theirs.checksum > mine.checksum
+  const bothFirst = mine.lineage.length === 0 && theirs.lineage.length === 0
+  return bothFirst ? theirs.at < mine.at : theirs.at > mine.at
+}
+
+/**
  * The version this machine holds once it took another machine's. A plain
- * update is that version as it is. Taking the other side of a conflict is a
- * new version that descends from both sides, so a machine still on either
- * one takes it as an update. Were it the other machine's version as it is, a
- * conflict settled each way on the two machines would swap their files and
- * leave each one looking older than the other.
+ * update is that version as it is. Taking a version that was changed beside
+ * this machine's is a new version that descends from both, so a machine
+ * still on either one takes it as an update.
  */
 export function takenVersion(
   local: AgentSyncVersion | null,
@@ -131,27 +152,6 @@ export function takenVersion(
     id,
     checksum: incoming.checksum,
     lineage: mergeLineage([asAncestors(incoming), asAncestors(local), incoming.lineage, local.lineage], id),
-    aliases: [],
-    at,
-  }
-}
-
-/**
- * The version a conflict settled in this machine's favour makes: this
- * machine's text again, as a new version that descends from both sides, so
- * the other machine (and every one behind either side) takes it as a plain
- * update.
- */
-export function keptVersion(
-  local: AgentSyncVersion,
-  incoming: AgentSyncVersion,
-  at: number,
-  id: string = newVersionId(),
-): AgentSyncVersion {
-  return {
-    id,
-    checksum: local.checksum,
-    lineage: mergeLineage([asAncestors(local), asAncestors(incoming), local.lineage, incoming.lineage], id),
     aliases: [],
     at,
   }
