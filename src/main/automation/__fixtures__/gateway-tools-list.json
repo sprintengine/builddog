@@ -449,6 +449,10 @@
       "sha256": "78f09aa3f63ac2601f788d4ec3b6ba6308d66d3074d3efb04d4ae9a22dcb3968"
     },
     {
+      "name": "plugin.offer_tool",
+      "sha256": "c24de28a40c72dbda1085eb827184b9e8f17accca08c50eaefcc5d880cf4758b"
+    },
+    {
       "name": "tailnet.status",
       "sha256": "a52a946fe0082fa84e6bb392f2d3224b60d15ab424a6bf1a95322de513a48890"
     },
@@ -929,6 +933,10 @@
     {
       "name": "plugin.offer",
       "sha256": "78f09aa3f63ac2601f788d4ec3b6ba6308d66d3074d3efb04d4ae9a22dcb3968"
+    },
+    {
+      "name": "plugin.offer_tool",
+      "sha256": "c24de28a40c72dbda1085eb827184b9e8f17accca08c50eaefcc5d880cf4758b"
     },
     {
       "name": "tailnet.status",

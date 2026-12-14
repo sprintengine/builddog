@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added (command-line tool offers)
+
+- `commandLineTools.check` (`{ toolId }` → `CliToolCheck`, under
+  `providers:read`): whether one of the tools in `CLI_TOOL_IDS` (`gh`,
+  `wrangler`, `adb`) is installed on the machine, and signed in. The card
+  that an agent's `plugin.offer_tool` draws asks it.
+
 ### Added (files that sync took)
 
 - Capability `agent-sync-taken`, with the push `agentSync.taken` (owner

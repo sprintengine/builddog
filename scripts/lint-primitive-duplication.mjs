@@ -105,6 +105,9 @@ const BOARDLANE_PATH = 'src/renderer/src/components/ui/BoardLane.tsx'
 const STATUSDOT_PATH = 'src/renderer/src/components/ui/StatusDot.tsx'
 const POPOVER_PATH = 'src/renderer/src/components/ui/Popover.tsx'
 const TOOLTIP_PATH = 'src/renderer/src/components/ui/Tooltip.tsx'
+// The terminal popover (design-system/components/terminal-popover) is a canonical shell of its own:
+// a popover's chrome, without the popover's close on an outside click or on Escape.
+const TERMINAL_POPOVER_PATH = 'src/renderer/src/components/ui/TerminalPopover.tsx'
 // The Drawer primitive itself renders `<div role="dialog" className="…absolute…">`
 // for its panel — that's exactly the shape rule (g) flags, so the canonical
 // primitive needs to be exempt.
@@ -395,7 +398,7 @@ for (const path of FILES) {
   }
 
   // (f) Bespoke popover shells outside the canonical primitives.
-  if (path !== POPOVER_PATH && path !== TOOLTIP_PATH) {
+  if (path !== POPOVER_PATH && path !== TOOLTIP_PATH && path !== TERMINAL_POPOVER_PATH) {
     let popoverShellCount = 0
     const popoverShellFindings = []
     POPOVER_ENTER.lastIndex = 0

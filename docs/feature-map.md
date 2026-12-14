@@ -231,6 +231,13 @@ and its row says until when it waits. Doc: `docs/conversations.md`
 says to install it on the desktop, in `mobile/src/features/conversations/ShownStepCards.tsx`.
 Tests: `src/main/automation/plugin-tools.test.ts`, `mobile/src/features/conversations/shownSteps.regression.test.js`.
 
+**Command-line tool offers in a chat** (`plugin.offer_tool`): the tools an agent may offer, and the commands that
+install and sign in each one, in `src/shared/cli-tools.ts`; the tool in `src/main/automation/cli-tool-offer.ts`; the
+check of whether a tool is in (`commandLineTools.check`) in `src/server/git/cli-tool-check.ts`; the card, which runs
+the install and the sign-in in a terminal on this computer, in
+`src/renderer/src/components/panels/agentChat/pluginOffer/CliToolOfferCard.tsx`. The phone draws it as a plugin offer.
+Tests: `src/main/automation/cli-tool-offer.test.ts`.
+
 **Scheduled messages and usage-limit resumes**: `src/main/scheduled-messages/scheduled-messages.ts`,
 `src/server/core/studio-scheduled-messages.ts`, `src/main/usage-limits/`; what extensions read of them in
 `src/main/module-host/module-usage-limits.ts`. A resume covers the chat, a sub-agent that the app runs, and the

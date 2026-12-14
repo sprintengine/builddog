@@ -80,6 +80,7 @@
       "table",
       "tabs",
       "task-card",
+      "terminal-popover",
       "toast",
       "toolbar",
       "tooltip",

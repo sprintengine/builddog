@@ -10,6 +10,12 @@
   `package.json` and every import; nothing else changes. The other BuildDog
   packages that it depends on are named under `@builddog` too.
 
+### Added (command-line tool offers)
+
+- `stepShownToUser` also holds Studio's `plugin.offer_tool` out of a turn's
+  fold, as it does `plugin.offer`. `isCliToolOffer` recognises the call under
+  any runtime's spelling.
+
 ### Added (the surfaces that an agent draws in its chat)
 
 - `agentSurfaceCall`: whether a tool call is Studio's `surface.show` or

@@ -175,6 +175,7 @@ const DEVICE_TOOLS: Readonly<Record<string, typeof LOCAL | readonly TailnetScope
   'extension.guide': LOCAL,
   'plugin.search': LOCAL,
   'plugin.offer': LOCAL,
+  'plugin.offer_tool': LOCAL,
   'worktree.lease': LOCAL,
   'worktree.release': LOCAL,
   'pull_request.link': LOCAL,

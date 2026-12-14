@@ -28,6 +28,8 @@ import {
   type GitStatusSnapshot,
   type GitWorktreeListSnapshot,
   type GitWorktreeOperationResult,
+  type CliToolCheck,
+  type CliToolId,
   type HostGhStatus,
   type ModuleWorkspaceGitInfoResult,
   type NewProjectInput,
@@ -139,6 +141,8 @@ export type GitApi = {
   onRepositoryCloneProgress(cb: (progress: CloneProgress) => void): () => void
   probeVersionControlProviders(): Promise<VersionControlProviderProbe[]>
   probeHostGh(hostId: string): Promise<HostGhStatus | null>
+  /** Whether a command-line tool that an agent offered is installed on this machine, and signed in. */
+  checkCliTool(toolId: CliToolId): Promise<CliToolCheck>
 }
 
 const UNSERVED = copy.studio.git.thisCopyOfBuildDogDoes
@@ -329,4 +333,5 @@ export const gitApi: GitApi = {
     }),
   probeVersionControlProviders: async () => (await call('versionControl.probeProviders', {})).providers,
   probeHostGh: async (hostId) => (await call('versionControl.probeHostGh', { hostId })).status,
+  checkCliTool: (toolId) => call('commandLineTools.check', { toolId }),
 }

@@ -4295,6 +4295,12 @@ export const en = {
         internalError: (error: unknown) => `Internal error: ${error}`,
       },
       // src/main/automation/plugin-tools.ts
+      // src/main/automation/cli-tool-offer.ts
+      cliToolOffer: {
+        toolIdIsOneOf: (ids: string) => `"toolId" is one of ${ids}.`,
+        theCardIsInTheChat:
+          'The card is in the chat. The person installs it from there, in a terminal on this computer, or not.',
+      },
       pluginTools: {
         queryIsTextWhenGiven: '"query" is text when given.',
         sourceIdAndPluginIdAreThe: '"sourceId" and "pluginId" are the ids plugin.search answered.',
@@ -7321,6 +7327,18 @@ export const en = {
           installedSignInToConnect: 'Installed · Sign in to connect',
           connected: 'Connected',
           installed: 'Installed',
+        },
+        // src/renderer/src/components/panels/agentChat/pluginOffer/CliToolOfferCard.tsx
+        cliToolOfferCard: {
+          install: (name: string) => `Install ${name}`,
+          installButton: 'Install',
+          signIn: (name: string) => `Sign in to ${name}`,
+          signInButton: 'Sign in',
+          ready: 'Installed and ready.',
+          installed: 'Installed. Sign in to use it.',
+          otherMachine: 'This card installs tools on this computer only, and this chat runs on another machine.',
+          installing: 'Installing…',
+          signingIn: 'Signing in…',
         },
         // src/renderer/src/components/panels/agentChat/pluginOffer/pluginOfferModel.ts
         pluginOfferModel: {
@@ -12925,6 +12943,15 @@ export const en = {
     },
   },
   shared: {
+    // src/shared/cli-tools.ts: what each tool that an agent may offer is for.
+    cliTools: {
+      ghName: 'GitHub CLI',
+      wranglerName: 'Wrangler',
+      adbName: 'Android Debug Bridge',
+      ghDescription: 'Works with GitHub from the terminal: pull requests, issues, releases and workflow runs.',
+      wranglerDescription: 'Builds and deploys Cloudflare Workers and sites.',
+      adbDescription: 'Installs apps on an Android phone and talks to it over USB.',
+    },
     // src/shared/agent-state.ts
     agentState: {
       untitledChat: 'Untitled chat',
@@ -16446,6 +16473,11 @@ export const en = {
     },
   },
   ui: {
+    // src/renderer/src/components/ui/TerminalPopover.tsx
+    terminalPopover: {
+      close: 'Close the terminal',
+      done: '✓ Done',
+    },
     // src/renderer/src/components/ui/AccessSummary.tsx
     accessSummary: {
       needsCare: (subject: unknown, join: unknown) => `${subject} needs care: ${join}`,

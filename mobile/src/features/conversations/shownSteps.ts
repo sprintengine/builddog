@@ -1,4 +1,5 @@
 import {
+  isCliToolOffer,
   isFileView,
   isPluginOffer,
   type RowTool,
@@ -33,7 +34,8 @@ export type ShownCard = "file-view" | "plugin-offer" | "workflow";
  */
 export function shownCard(tool: Pick<RowTool, "name" | "serverName" | "status">, cards: ShownCards): ShownCard | null {
   if (tool.status === "error") return null;
-  if (isPluginOffer(tool)) return "plugin-offer";
+  // A command-line tool offered is read and drawn as a plugin is: its name, its line, and "install it on the desktop".
+  if (isPluginOffer(tool) || isCliToolOffer(tool)) return "plugin-offer";
   // A workflow the agent started: one row that opens its board.
   if (tool.name === "Workflow") return "workflow";
   if (cards.fileViews && isFileView(tool)) return "file-view";

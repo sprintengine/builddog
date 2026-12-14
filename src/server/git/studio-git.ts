@@ -64,6 +64,7 @@ import { readFolderGitInfo } from '../../main/workspace-git-info'
 import { announceChangelistsChanged, onChangelistsChanged } from './changelist-events'
 import { getGitRepoWatch, onCheckoutChanges } from './checkout-watch'
 import { createVersionControl } from './version-control'
+import { checkCliTool } from './cli-tool-check'
 
 // Git on this Studio's machine: what the protocol's `git.*`, `github.*` and
 // `versionControl.*` methods run here, and their three streams. The core
@@ -207,6 +208,8 @@ export function createStudioGit(options: StudioGitOptions): StudioGit {
 
     'versionControl.probeProviders': async () => ({ providers: await versionControl.probeProviders() }),
     'versionControl.probeHostGh': async ({ hostId }) => ({ status: await versionControl.probeHostGh(hostId) }),
+    // The card that an agent's `plugin.offer_tool` draws asks whether its tool is in yet.
+    'commandLineTools.check': ({ toolId }) => checkCliTool(toolId),
     // First-run setup's clone step: a forge's own tool, and what its sign-in reaches.
     'versionControl.install': ({ providerId }) => installForgeCli(providerId, realForgeInstallDeps()),
     'versionControl.listRepositories': ({ providerId, page }) =>
