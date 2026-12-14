@@ -27,6 +27,8 @@ export type CliTool = {
   signIn?: {
     /** What the person runs to sign in. */
     command: string
+    /** The same on Windows, where it differs. */
+    windowsCommand?: string
     /** The arguments of a run that tells whether it is signed in. */
     checkArgs: readonly string[]
     /** Whether that run's answer means signed in. */
@@ -59,12 +61,14 @@ const CLI_TOOLS: Record<CliToolId, CliTool> = {
     description: copy.shared.cliTools.wranglerDescription,
     binary: 'wrangler',
     install: {
-      win32: 'npm install -g wrangler',
+      // The .cmd launchers: a plain PowerShell's execution policy blocks the .ps1 ones.
+      win32: 'npm.cmd install -g wrangler',
       darwin: 'npm install -g wrangler',
       linux: 'npm install -g wrangler',
     },
     signIn: {
       command: 'wrangler login',
+      windowsCommand: 'wrangler.cmd login',
       checkArgs: ['whoami'],
       // wrangler answers 0 whether or not it holds a sign-in, and says which.
       signedIn: ({ code, output }) => code === 0 && !/not authenticated/iu.test(output),
@@ -114,7 +118,9 @@ export function cliToolInstallCommand(tool: CliTool, platform: string): string {
 /** The line that a terminal on this platform runs to sign in, or null for a tool with no sign-in. */
 export function cliToolSignInCommand(tool: CliTool, platform: string): string | null {
   if (!tool.signIn) return null
-  return platform === 'win32' ? `${WINDOWS_FRESH_PATH}${tool.signIn.command}` : tool.signIn.command
+  return platform === 'win32'
+    ? `${WINDOWS_FRESH_PATH}${tool.signIn.windowsCommand ?? tool.signIn.command}`
+    : tool.signIn.command
 }
 
 /**

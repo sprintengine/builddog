@@ -3,6 +3,7 @@ import { promisify } from 'node:util'
 
 import { createDefaultGhRunner } from '../../main/github/gh'
 import { resolveWindowsCommand, windowsPowerShellPath } from '../../main/command-on-path'
+import { managedToolBinDir } from '../../main/managed-runtime'
 import { cliTool, type CliToolCheck, type CliToolId } from '../../shared/cli-tools'
 
 // Whether a command-line tool that an agent offered (`plugin.offer_tool`) is
@@ -38,11 +39,19 @@ export function cliToolCheckDeps(platform: NodeJS.Platform = process.platform): 
 
 /**
  * On macOS and Linux, through the runner that finds gh on the person's own
- * shell PATH, which a GUI-launched app does not inherit. A new runner each
- * time, so that where it last looked is not kept.
+ * shell PATH, which a GUI-launched app does not inherit, and then in the
+ * folder where BuildDog keeps the tools that it installed itself. A new
+ * runner each time, given the shell by name so that it asks that shell for
+ * its PATH now rather than reading the one the app kept: an install may have
+ * added a folder to it since.
  */
 async function runThroughLoginShell(binary: string, args: readonly string[]): Promise<CliToolRun> {
-  const result = await createDefaultGhRunner({ binary }).run([...args], { timeoutMs: CHECK_MS })
+  const runner = createDefaultGhRunner({
+    binary,
+    shell: process.env.SHELL,
+    toolDirectories: () => [managedToolBinDir()],
+  })
+  const result = await runner.run([...args], { timeoutMs: CHECK_MS })
   return { found: result.found, code: result.code, output: `${result.stdout}\n${result.stderr}` }
 }
 
@@ -54,7 +63,8 @@ async function runThroughLoginShell(binary: string, args: readonly string[]): Pr
 function windowsDeps(): CliToolCheckDeps {
   return {
     async run(binary, args) {
-      const path = await currentWindowsPath()
+      // BuildDog's own tool folder last, as the shared runner looks in it.
+      const path = `${await currentWindowsPath()};${managedToolBinDir()}`
       const env = { ...process.env, PATH: path, Path: path }
       const file = await resolveWindowsCommand(binary, env)
       if (!file) return { found: false, code: -1, output: '' }
