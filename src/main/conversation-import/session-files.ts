@@ -9,13 +9,15 @@ import { recordTime } from './imported-transcript'
 export type ScannedSession = {
   source: ConversationImportSource
   sessionId: string
-  /** The transcript file the history is read from. */
+  /** Where the history is read from: the transcript file, or the CLI's database that holds the session. */
   path: string
   folderPath: string
   title: string | null
   firstPrompt: string | null
   startedAt: number
   updatedAt: number
+  /** How many bytes the history takes on disk, as its files' sizes say, so that no transcript is read to count it. */
+  size: number
 }
 
 /**

@@ -17,8 +17,8 @@ import { useSetupImportScan } from './useSetupImportScan'
 
 // The projects step. Clone a repository (the `clone` sub-step) and Add a
 // folder lead, the folders chosen so far sit under them, and under those, in
-// one closed row, are the folders where Claude Code or Codex has already been
-// used, none of them ticked. Continue makes every chosen folder a project.
+// one closed row, are the folders where the person has already used an agent,
+// none of them ticked. Continue makes every chosen folder a project.
 //
 // A project here is what New chat's project picker lists: a folder among the
 // app's recent folders, which is also what first-run setup counts as a

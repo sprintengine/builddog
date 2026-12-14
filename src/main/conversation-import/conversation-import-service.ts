@@ -2,24 +2,40 @@
  * ConversationImportService — the conversations a person already had in an
  * agent CLI's own terminal, brought in as chats.
  *
- * Claude Code and Codex each save every session they run as a transcript
- * under their home folder and resume one by its id. The scan lists those a
- * person typed into, grouped by the folder each ran in; an import makes each
+ * Claude Code, Codex, OpenCode and Grok each save every session they run
+ * under their home folder and resume one by its id, and BuildDog can read each
+ * one's sessions back. The scan lists those a person typed into, grouped by
+ * the folder each ran in, with the size of each on disk; an import makes each
  * picked session a chat of its own in that folder, holding the session's
  * history and ending in its id as the resume cursor, so the chat's next
  * message continues the same session in the CLI, with everything it
- * remembers. Nothing under the CLI's home is written: the history is copied,
- * and the CLI reads its own session back when the chat resumes it.
+ * remembers. Nothing under the CLI's home is written. The session itself is
+ * copied into the CLI's folder in BuildDog's own setup (`copyAgentSession`),
+ * which is where the chat's agent resumes it from, and stays where it is in a
+ * machine that uses the global folders.
+ *
+ * The other runtimes that BuildDog starts are left out. Cursor keeps its
+ * terminal chats in a private store of its own, apart from the sessions that
+ * its agent protocol can reopen. Kimi Code's sessions were not found where it
+ * keeps its setup, and Antigravity's are not kept in a form that can be read.
  *
  * Each chat is dated by its session, so the sidebar files an import of weeks
  * of history beneath the chats of today, oldest lowest.
  */
+import { stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename } from 'node:path'
 
 import { newAgentIdSuffix } from '../../shared/agent-ids'
 import { defaultAgent, type AgentState } from '../../shared/agent-state'
 import { CONVERSATION_DEFAULT_MODEL_ID, conversationProviderForCli } from '../../shared/conversation-harness'
+import { copyAgentSession } from '../../server/agent-setup-import/session-copy'
+import {
+  agentConfigRuntimeOfCli,
+  localAgentConfigContext,
+  type AgentConfigContext,
+} from '../../server/platform/agent-config-dirs'
+import { machineAgentSetup } from '../../server/platform/agent-setup-mode'
 import type {
   ConversationImportTranscriptInput,
   ConversationImportTranscriptResult,
@@ -41,7 +57,9 @@ import { deriveWorkspaceTitle } from '../../shared/workspace-title'
 import type { WorkspaceCreateRequest } from '../workspace-registry-service'
 import { claudeCodeProjectsDir, readClaudeCodeSession, scanClaudeCodeSessions } from './claude-code-sessions'
 import { codexHomeDir, readCodexSession, scanCodexSessions } from './codex-sessions'
+import { grokSessionsDir, readGrokSession, scanGrokSessions } from './grok-sessions'
 import type { ImportedConversation } from './imported-transcript'
+import { opencodeDatabasePath, readOpencodeSession, scanOpencodeSessions } from './opencode-sessions'
 import { isFolder, type ScannedSession } from './session-files'
 import { copy } from '../../shared/copy'
 
@@ -59,9 +77,21 @@ export type ConversationImportServiceDeps = {
   removeWorkspace: (workspaceId: string) => void
   importTranscript: (input: ConversationImportTranscriptInput) => Promise<ConversationImportTranscriptResult>
   getLaunchSettings: () => AgentLaunchSettings
+  /**
+   * The sessions that BuildDog's own chats on these providers resume. Claude
+   * Code and Codex mark each session that BuildDog ran in its own file, and
+   * OpenCode and Grok do not, so the scan asks here to leave those out.
+   */
+  chatSessionIds?: (providerIds: readonly string[]) => Promise<Iterable<string>>
   /** The home the CLIs keep their state under. Injected so tests read a fixture. */
   homeDir?: () => string
   env?: () => NodeJS.ProcessEnv
+  /**
+   * Where the agents that BuildDog starts on this machine keep their folders,
+   * which an imported session is copied into. This machine's own unless
+   * given (tests).
+   */
+  agentContext?: () => AgentConfigContext
   now?: () => number
   newAgentSuffix?: () => string
 }
@@ -71,14 +101,25 @@ export type ConversationImportService = {
   importSessions: (input: ConversationImportInput) => Promise<ConversationImportResult>
 }
 
-const SOURCE_CLI: Record<ConversationImportSource, string> = { 'claude-code': 'claude-code', codex: 'codex' }
+const SOURCE_CLI: Record<ConversationImportSource, string> = {
+  'claude-code': 'claude-code',
+  codex: 'codex',
+  opencode: 'opencode',
+  grok: 'grok',
+}
 // not-copy: The table holds the product names of the command-line agents that the sessions come from.
-const SOURCE_NAME: Record<ConversationImportSource, string> = { 'claude-code': 'Claude Code', codex: 'Codex' }
+const SOURCE_NAME: Record<ConversationImportSource, string> = {
+  'claude-code': 'Claude Code',
+  codex: 'Codex',
+  opencode: 'OpenCode',
+  grok: 'Grok',
+}
 
 export function createConversationImportService(deps: ConversationImportServiceDeps): ConversationImportService {
   const home = () => deps.homeDir?.() ?? homedir()
   const env = () => deps.env?.() ?? process.env
   const now = deps.now ?? Date.now
+  const agentContext = deps.agentContext ?? (() => localAgentConfigContext(home(), env(), machineAgentSetup()))
   const newAgentSuffix = deps.newAgentSuffix ?? newAgentIdSuffix
   // The sessions an import is making into chats right now, by `source:id`.
   // A chat is only on record once its history is read, so without this two
@@ -94,15 +135,30 @@ export function createConversationImportService(deps: ConversationImportServiceD
     source: ConversationImportSource
     root: () => string
     scan: (root: string) => Promise<ScannedSession[]>
-    read: (path: string, fallbackAt: number) => Promise<ImportedConversation>
+    read: (session: ScannedSession) => Promise<ImportedConversation>
+    /** Whether the root is there at all: a folder, or OpenCode's database file. */
+    present?: (root: string) => Promise<boolean>
   }> = [
     {
       source: 'claude-code',
       root: () => claudeCodeProjectsDir(home(), env()),
       scan: scanClaudeCodeSessions,
-      read: readClaudeCodeSession,
+      read: (session) => readClaudeCodeSession(session.path, session.updatedAt),
     },
-    { source: 'codex', root: () => codexHomeDir(home(), env()), scan: scanCodexSessions, read: readCodexSession },
+    {
+      source: 'codex',
+      root: () => codexHomeDir(home(), env()),
+      scan: scanCodexSessions,
+      read: (session) => readCodexSession(session.path, session.updatedAt),
+    },
+    {
+      source: 'opencode',
+      root: () => opencodeDatabasePath(home(), env()),
+      scan: scanOpencodeSessions,
+      read: readOpencodeSession,
+      present: isFile,
+    },
+    { source: 'grok', root: () => grokSessionsDir(home(), env()), scan: scanGrokSessions, read: readGrokSession },
   ]
 
   /** The sessions some chat here carries already, by `source:id`, and every session id an agent here resumes. */
@@ -125,6 +181,8 @@ export function createConversationImportService(deps: ConversationImportServiceD
    */
   async function scanAll(): Promise<{ sessions: ScannedSession[]; found: ConversationImportSource[] }> {
     const { resumed } = knownSessions()
+    const unmarked = (['opencode', 'grok'] as const).map((source) => conversationProviderForCli(SOURCE_CLI[source])!)
+    for (const id of (await deps.chatSessionIds?.(unmarked).catch(() => [])) ?? []) resumed.add(id)
     const found: ConversationImportSource[] = []
     const sessions: ScannedSession[] = []
     const seen = new Set<string>()
@@ -132,7 +190,7 @@ export function createConversationImportService(deps: ConversationImportServiceD
     const unreadable: string[] = []
     for (const entry of sources) {
       const root = entry.root()
-      if (!(await isFolder(root))) continue
+      if (!(await (entry.present ?? isFolder)(root))) continue
       found.push(entry.source)
       const scanned = await entry.scan(root).catch((error: unknown) => {
         unreadable.push(
@@ -179,6 +237,7 @@ export function createConversationImportService(deps: ConversationImportServiceD
           folderPath: session.folderPath,
           startedAt: session.startedAt,
           updatedAt: session.updatedAt,
+          size: session.size,
           imported: imported.has(`${session.source}:${session.sessionId}`),
         })
       }
@@ -265,7 +324,7 @@ export function createConversationImportService(deps: ConversationImportServiceD
       }
     let history: ImportedConversation
     try {
-      history = await entry.read(session.path, session.updatedAt)
+      history = await entry.read(session)
     } catch (error) {
       return {
         ok: false,
@@ -277,6 +336,25 @@ export function createConversationImportService(deps: ConversationImportServiceD
     }
     if (!history.events.length)
       return { ok: false, message: copy.main.conversationImport.conversationImportService.theSessionHoldsNoMessages }
+    // The session goes into the CLI's folder in BuildDog's own setup before
+    // the chat exists, so the chat's first message resumes it there. The
+    // chat keeps the setup that it was copied for. A machine that uses the
+    // global folders, and a CLI whose sessions stay where they are, copy
+    // nothing.
+    const context = agentContext()
+    const runtime = agentConfigRuntimeOfCli(cli)
+    if (runtime) {
+      try {
+        await copyAgentSession({ runtime, sessionId: session.sessionId, context })
+      } catch (error) {
+        return {
+          ok: false,
+          message: copy.main.conversationImport.conversationImportService.theSessionCouldNotBeCopied(
+            error instanceof Error ? error.message : String(error),
+          ),
+        }
+      }
+    }
     const title = titleOf(history.title ?? session.title, history.firstPrompt ?? session.firstPrompt)
     const agentId = `agent-${cli}-${newAgentSuffix()}`
     const modelId = CONVERSATION_DEFAULT_MODEL_ID
@@ -289,6 +367,7 @@ export function createConversationImportService(deps: ConversationImportServiceD
       cliPermissionPreset: permission.preset,
       ...(permission.mode ? { cliPermissionMode: permission.mode } : {}),
       importedFrom: { source: session.source, sessionId: session.sessionId },
+      agentSetup: context.setup ?? machineAgentSetup(),
     }
     // The history's own last time, which falls back to the scan's: a file's
     // modified time is moved by a copy or a backup, not only by the session.
@@ -328,6 +407,14 @@ export function createConversationImportService(deps: ConversationImportServiceD
   }
 
   return { scan, importSessions }
+}
+
+async function isFile(path: string): Promise<boolean> {
+  try {
+    return (await stat(path)).isFile()
+  } catch {
+    return false
+  }
 }
 
 /** What a session is called: the title its CLI gave it, else a few words of its first message. */

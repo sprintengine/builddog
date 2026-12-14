@@ -8,8 +8,9 @@ import { SettingsRow } from './SettingsAtoms'
 import { copy } from '../../../../shared/copy'
 
 // Settings → Agents' way into the import the first-run card offers once: the
-// sessions run in Claude Code or Codex, brought in as chats at any time. Each
-// opening scans again, so a session run since the last import is listed.
+// conversations that a person had with their agents outside BuildDog, brought
+// in as chats at any time. Each opening scans again, so a conversation had
+// since the last import is listed.
 export function ConversationImportSettings() {
   const [open, setOpen] = useState(false)
   // A row (and its dialog); Settings ▸ Agents sets it in the card of chat
@@ -36,7 +37,6 @@ function ConversationImportDialog({ onClose }: { onClose: () => void }) {
       <ModalHeader
         titleId={titleId}
         title={copy.settings.conversationImportSettings.importConversations}
-        subtitle={copy.settings.conversationImportSettings.picksSessionsFromTheLast}
         onClose={onClose}
       />
       {scan.status === 'ready' ? (

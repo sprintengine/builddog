@@ -82,6 +82,7 @@ async function scanSessionFile(path: string): Promise<ScannedSession | null> {
     startedAt: head.startedAt ?? info.mtimeMs,
     // The file's end, or all of it when it is short enough to have been read whole.
     updatedAt: newestRecordTime(tail.length > 0 ? tail : headRecords) ?? info.mtimeMs,
+    size: info.size,
   }
 }
 

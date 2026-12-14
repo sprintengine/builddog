@@ -1131,6 +1131,21 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     },
     importTranscript: (input) => conversationRuntime.importTranscript(input),
     getLaunchSettings: () => agentLaunchSettings.get(),
+    chatSessionIds: async (providerIds) => {
+      const ids: string[] = []
+      for (const record of workspaceRegistry.getRecords())
+        for (const [agentId, agent] of Object.entries(record.agents ?? {})) {
+          const providerId = agent.runtimeKind === 'conversation' ? agent.conversation?.providerId : undefined
+          const root =
+            providerId && providerIds.includes(providerId) ? conversationWorkingRoot(agent, record.folderPath) : null
+          if (!providerId || !root) continue
+          const sessionId = await conversationRuntime
+            .resumeSessionOf({ workspaceRoot: root, workspaceId: record.id, agentId, providerId })
+            .catch(() => null)
+          if (sessionId) ids.push(sessionId)
+        }
+      return ids
+    },
   })
 
   // The pull requests the conversations opened (pull-request-domain.ts): heard

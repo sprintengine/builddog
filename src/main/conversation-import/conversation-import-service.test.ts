@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
-import { chmod, mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, test } from 'vitest'
 
 import type { ConversationImportTranscriptInput } from '../../shared/conversation-runtime'
 import { emptyAgentLaunchSettings } from '../../shared/launch-settings'
+import type { AgentConfigContext } from '../../server/platform/agent-config-dirs'
 import type { WorkspaceCreateRequest } from '../workspace-registry-service'
 import { createConversationImportService, type ConversationImportWorkspace } from './conversation-import-service'
 
@@ -84,7 +85,12 @@ async function fixture() {
   return { home, app, site }
 }
 
-function harness(home: string, workspaces: ConversationImportWorkspace[] = []) {
+function harness(
+  home: string,
+  workspaces: ConversationImportWorkspace[] = [],
+  agentContext?: AgentConfigContext,
+  chatSessionIds?: (providerIds: readonly string[]) => Promise<string[]>,
+) {
   const created: WorkspaceCreateRequest[] = []
   const removed: string[] = []
   const transcripts: ConversationImportTranscriptInput[] = []
@@ -108,6 +114,8 @@ function harness(home: string, workspaces: ConversationImportWorkspace[] = []) {
     env: () => ({}),
     now: () => NOW,
     newAgentSuffix: () => `n${created.length + 1}`,
+    ...(agentContext ? { agentContext: () => agentContext } : {}),
+    ...(chatSessionIds ? { chatSessionIds } : {}),
   })
   return {
     service,
@@ -325,4 +333,178 @@ test('an import of sessions the scan just listed reads their files, not both CLI
   const later = await t.service.importSessions({ sessions: [{ source: 'codex', sessionId: 'codex-2' }] })
   assert.ok(later.ok)
   assert.equal(later.imported.length, 1)
+})
+
+/** An OpenCode database with one session a person typed into, one a probe opened and left, and one spawned agent's. */
+async function opencodeFixture(home: string, folder: string): Promise<void> {
+  const data = join(home, '.local', 'share', 'opencode')
+  await mkdir(data, { recursive: true })
+  const { DatabaseSync } = await import('node:sqlite')
+  const db = new DatabaseSync(join(data, 'opencode.db'))
+  db.exec(`
+    CREATE TABLE session (id TEXT PRIMARY KEY, parent_id TEXT, directory TEXT NOT NULL, title TEXT NOT NULL,
+      time_created INTEGER NOT NULL, time_updated INTEGER NOT NULL, time_archived INTEGER);
+    CREATE TABLE message (id TEXT PRIMARY KEY, session_id TEXT NOT NULL, time_created INTEGER NOT NULL, data TEXT NOT NULL);
+    CREATE TABLE part (id TEXT PRIMARY KEY, message_id TEXT NOT NULL, session_id TEXT NOT NULL,
+      time_created INTEGER NOT NULL, data TEXT NOT NULL);
+  `)
+  const at = Date.parse('2026-09-06T08:00:00Z')
+  const session = db.prepare('INSERT INTO session VALUES (?, ?, ?, ?, ?, ?, NULL)')
+  session.run('ses_person', null, folder, 'New session - 2026-09-06T08:00:00.000Z', at, at + 9000)
+  session.run('ses_probe', null, folder, 'New session - 2026-09-06T08:30:00.000Z', at, at)
+  session.run('ses_child', 'ses_person', folder, 'Child session - 2026-09-06T08:00:02.000Z', at, at)
+  const message = db.prepare('INSERT INTO message VALUES (?, ?, ?, ?)')
+  const part = db.prepare('INSERT INTO part VALUES (?, ?, ?, ?, ?)')
+  message.run('msg_1', 'ses_person', at, JSON.stringify({ role: 'user' }))
+  part.run('prt_1', 'msg_1', 'ses_person', at, JSON.stringify({ type: 'text', text: 'List the files' }))
+  message.run('msg_2', 'ses_person', at + 1000, JSON.stringify({ role: 'assistant' }))
+  part.run('prt_2', 'msg_2', 'ses_person', at + 1000, JSON.stringify({ type: 'reasoning', text: 'Run ls.' }))
+  part.run(
+    'prt_3',
+    'msg_2',
+    'ses_person',
+    at + 2000,
+    JSON.stringify({
+      type: 'tool',
+      tool: 'bash',
+      callID: 'call_1',
+      state: { status: 'completed', input: { command: 'ls' }, output: 'a.txt\n' },
+    }),
+  )
+  part.run('prt_4', 'msg_2', 'ses_person', at + 3000, JSON.stringify({ type: 'text', text: 'There is one file.' }))
+  message.run('msg_3', 'ses_child', at, JSON.stringify({ role: 'user' }))
+  part.run('prt_5', 'msg_3', 'ses_child', at, JSON.stringify({ type: 'text', text: 'Look around' }))
+  db.close()
+}
+
+/** A Grok session a person typed into, and one that BuildDog opened and nobody wrote in. */
+async function grokFixture(home: string, folder: string): Promise<void> {
+  const group = join(home, '.grok', 'sessions', encodeURIComponent(folder))
+  const person = join(group, '01a0-person')
+  const empty = join(group, '01a0-empty')
+  await mkdir(person, { recursive: true })
+  await mkdir(empty, { recursive: true })
+  const summary = (id: string, messages: number) =>
+    JSON.stringify({
+      info: { id, cwd: folder },
+      session_summary: messages ? 'Tidy the tests' : '',
+      created_at: '2026-09-07T08:00:00Z',
+      updated_at: '2026-09-07T08:05:00Z',
+      num_chat_messages: messages,
+    })
+  await writeFile(join(person, 'summary.json'), summary('01a0-person', 2))
+  await writeFile(join(empty, 'summary.json'), summary('01a0-empty', 0))
+  const update = (value: Record<string, unknown>) => ({
+    jsonrpc: '2.0',
+    method: 'session/update',
+    params: {
+      sessionId: '01a0-person',
+      update: value,
+      _meta: { agentTimestampMs: Date.parse('2026-09-07T08:01:00Z') },
+    },
+  })
+  await writeFile(
+    join(person, 'updates.jsonl'),
+    jsonl([
+      update({ sessionUpdate: 'user_message_chunk', content: { type: 'text', text: 'Tidy ' } }),
+      update({ sessionUpdate: 'user_message_chunk', content: { type: 'text', text: 'the tests' } }),
+      update({ sessionUpdate: 'tool_call', toolCallId: 't1', title: 'Read', kind: 'read', status: 'pending' }),
+      update({ sessionUpdate: 'tool_call_update', toolCallId: 't1', status: 'completed', rawOutput: 'ok' }),
+      update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Tidied.' } }),
+    ]),
+  )
+}
+
+test('the scan lists OpenCode and Grok sessions beside the others, each with its size', async () => {
+  const { home, app, site } = await fixture()
+  await opencodeFixture(home, app)
+  await grokFixture(home, site)
+  const scan = await harness(home).service.scan()
+  assert.ok(scan.ok)
+  assert.deepEqual(scan.sources, ['claude-code', 'codex', 'opencode', 'grok'])
+  const sessions = scan.folders.flatMap((folder) => folder.sessions)
+  const ids = sessions.map((session) => `${session.source}:${session.sessionId}`)
+  assert.ok(ids.includes('opencode:ses_person'))
+  assert.ok(ids.includes('grok:01a0-person'))
+  assert.ok(!ids.some((id) => /ses_probe|ses_child|01a0-empty/.test(id)), 'no empty session and no spawned agent')
+  const opencode = sessions.find((session) => session.sessionId === 'ses_person')!
+  assert.equal(opencode.title, 'List the files', 'a placeholder title gives way to the first message')
+  assert.ok(sessions.every((session) => typeof session.size === 'number' && session.size > 0))
+})
+
+test('an OpenCode session that a chat here already resumes is left out', async () => {
+  const { home, app } = await fixture()
+  await opencodeFixture(home, app)
+  const asked: string[][] = []
+  const scan = await harness(home, [], undefined, async (providerIds) => {
+    asked.push([...providerIds])
+    return ['ses_person']
+  }).service.scan()
+  assert.ok(scan.ok)
+  assert.deepEqual(asked, [['opencode-agent', 'grok-agent']])
+  assert.ok(!scan.folders.some((folder) => folder.sessions.some((session) => session.source === 'opencode')))
+})
+
+test('an OpenCode or Grok session comes in with its history', async () => {
+  const { home, app, site } = await fixture()
+  await opencodeFixture(home, app)
+  await grokFixture(home, site)
+  const t = harness(home)
+  const result = await t.service.importSessions({
+    sessions: [
+      { source: 'opencode', sessionId: 'ses_person' },
+      { source: 'grok', sessionId: '01a0-person' },
+    ],
+  })
+  assert.ok(result.ok)
+  assert.deepEqual(result.failed, [])
+  assert.deepEqual(
+    t.created.map((request) => Object.values(request.agents ?? {})[0]?.conversation?.providerId),
+    ['opencode-agent', 'grok-agent'],
+  )
+  assert.deepEqual(
+    t.transcripts.map((input) => input.events.map((entry) => entry.type)),
+    [
+      [
+        'user_message',
+        'turn_started',
+        'reasoning_delta',
+        'tool_started',
+        'tool_output',
+        'content_delta',
+        'turn_completed',
+      ],
+      ['user_message', 'turn_started', 'tool_started', 'tool_output', 'content_delta', 'turn_completed'],
+    ],
+  )
+  assert.equal(t.transcripts[1]?.events[0]?.payload.text, 'Tidy the tests')
+})
+
+test('an imported session is copied into BuildDog’s folder for its agent, and the chat keeps that setup', async () => {
+  const { home } = await fixture()
+  await grokFixture(home, join(home, 'code', 'site'))
+  const t = harness(home)
+  await t.service.importSessions({
+    sessions: [
+      { source: 'claude-code', sessionId: 'claude-1' },
+      { source: 'grok', sessionId: '01a0-person' },
+    ],
+  })
+  const builddog = join(home, '.builddog', 'agents')
+  await stat(join(builddog, 'claude', 'projects', 'any', 'claude-1.jsonl'))
+  await stat(join(builddog, 'grok', 'sessions', encodeURIComponent(join(home, 'code', 'site')), '01a0-person'))
+  assert.deepEqual(
+    t.created.map((request) => Object.values(request.agents ?? {})[0]?.agentSetup),
+    ['builddog', 'builddog'],
+  )
+})
+
+test('a machine that uses the global folders imports without copying', async () => {
+  const { home } = await fixture()
+  const t = harness(home, [], { home, env: {}, platform: process.platform, setup: 'global' })
+  const result = await t.service.importSessions({ sessions: [{ source: 'claude-code', sessionId: 'claude-1' }] })
+  assert.ok(result.ok)
+  assert.equal(result.imported.length, 1)
+  await assert.rejects(stat(join(home, '.builddog', 'agents', 'claude')))
+  assert.equal(Object.values(t.created[0]?.agents ?? {})[0]?.agentSetup, 'global')
 })
