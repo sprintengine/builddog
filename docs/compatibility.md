@@ -1618,11 +1618,7 @@ is the same folder for every chat that started after the last change of
 setup. A client offers the sign-in only where `provider-sign-in-flow` is
 served and the chat's CLI has a sign-in with no terminal. Otherwise it keeps
 the older ways: a terminal on the desktop, or the command to run, in words.
-A runtime that is signed in already in that folder (one whose CLI can say
-so) is answered at once with `signedIn: true`, an empty `url` and an id
-whose wait is answered done, so the client opens nothing. An older client
-opens nothing useful from the empty link and then hears the wait end. A
-failed `session.start` may carry `failure` beside its message, as a failed
+A failed `session.start` may carry `failure` beside its message, as a failed
 turn does, so that a chat whose agent is not signed in offers its sign-in
 before its first turn. An older client ignores it.
 `chat-stores` (2026-11-12) is what a BuildDog keeps beside its chats, for every

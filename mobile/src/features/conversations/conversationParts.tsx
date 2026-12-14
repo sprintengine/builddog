@@ -1017,11 +1017,8 @@ function ChatSignIn({ signIn }: { signIn: PhoneChatSignIn }) {
     try {
       const started = await signIn.start();
       if (!started.ok) return setStep({ kind: "failed", message: started.message });
-      // Signed in already, as from another chat's button: nothing to open.
-      if (!started.signedIn) {
-        setStep({ kind: "waiting", id: started.id, url: started.url, code: started.code, paste: started.paste });
-        openPage(started.url);
-      }
+      setStep({ kind: "waiting", id: started.id, url: started.url, code: started.code, paste: started.paste });
+      openPage(started.url);
       const done = await signIn.wait(started.id);
       if (!done.ok) return setStep({ kind: "failed", message: done.message });
       setStep({ kind: "idle" });

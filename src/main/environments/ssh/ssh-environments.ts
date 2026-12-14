@@ -871,8 +871,6 @@ export class SshEnvironments {
     const step = (): string => randomUUID()
     const started = await owner.request('providers.signInStart', { commandId: step(), providerId })
     if (!started.ok) return { ok: false, message: `${started.message} ${over}` }
-    // Signed in already there: nothing to open, and its wait is answered at once.
-    if (started.signedIn) return owner.request('providers.signInWait', { commandId: step(), id: started.id })
     const cancel = () =>
       owner.request('providers.signInCancel', { commandId: step(), id: started.id }).catch(() => undefined)
     const finished = new AbortController()

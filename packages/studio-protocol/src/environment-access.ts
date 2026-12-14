@@ -166,19 +166,7 @@ export const MAX_ENVIRONMENT_GIT_STDIN_BYTES = 768 * 1024
 
 /** A sign-in that started: its link, the code to type there, and whether a code is pasted back. */
 export type StudioSignInStarted =
-  | {
-      ok: true
-      id: string
-      url: string
-      code: string | null
-      paste: boolean
-      /**
-       * The runtime was signed in already in that folder, so there is no page
-       * to open (`url` is empty), and its wait is answered done at once.
-       */
-      signedIn?: boolean
-    }
-  | { ok: false; message: string }
+  { ok: true; id: string; url: string; code: string | null; paste: boolean } | { ok: false; message: string }
 
 /** How a sign-in ended. */
 export type StudioSignInDone = { ok: true } | { ok: false; message: string }
