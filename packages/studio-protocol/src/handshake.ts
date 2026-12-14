@@ -649,6 +649,18 @@ export const STUDIO_AGENT_SYNC_SETUPS_CAPABILITY = 'agent-sync-setups' as const
 export const STUDIO_AGENT_SYNC_SETUP_CAPABILITY = 'agent-sync-setup' as const
 
 /**
+ * The one-time import of the person's existing agent setup into BuildDog's
+ * own folders, for the first-run setup of a new install
+ * (`agentSync.importOffer`, `agentSync.import`). The offer lists what each
+ * runtime's global folder holds, and the import copies the runtimes that the
+ * person picked, once: after the first answer, which may pick none, there is
+ * no import again. An upgrade imports by itself, with no screen, and answers
+ * the offer as done. Both are the owner's. A BuildDog before it does not list
+ * it, and has no import to offer.
+ */
+export const STUDIO_AGENT_SETUP_IMPORT_CAPABILITY = 'agent-setup-import' as const
+
+/**
  * A chat's container takes the agents' setup of the desktop that started it
  * (`agentSync.receiveSetups`, 2026-12-14). The desktop stages each runtime's
  * setup as one JSON upload (`uploads.begin` with `purpose: 'file'`), and the
@@ -781,6 +793,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_EDITOR_STATE_CAPABILITY,
   STUDIO_AGENT_SYNC_SETUP_CAPABILITY,
   STUDIO_AGENT_SYNC_SETUPS_CAPABILITY,
+  STUDIO_AGENT_SETUP_IMPORT_CAPABILITY,
   STUDIO_CONTAINER_AGENT_SETUPS_CAPABILITY,
 ] as const
 

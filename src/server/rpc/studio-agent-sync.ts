@@ -6,6 +6,7 @@ import type {
 } from '../../../packages/studio-protocol/src/public'
 import { copy } from '../../shared/copy'
 import type { AgentSyncResult, AgentSyncService } from '../agent-sync/agent-sync-service'
+import type { AgentSetupImportService } from '../agent-setup-import/agent-setup-import-service'
 import type { ContainerSetupReceiver } from '../agent-sync/container-setups'
 import type { AgentSetupModeService } from '../machine/agent-setup-mode-service'
 
@@ -16,9 +17,10 @@ import type { AgentSetupModeService } from '../machine/agent-setup-mode-service'
 // `read`, on its workspace read. A settings change is carried out once per
 // command id. Beside sync, which setup the agents here read: anyone who reads
 // the workspaces here reads it, and only an owner's connection chooses it,
-// once per command id. In a chat's container, the setups of the desktop that
-// started it are written from an upload that its owner connection staged,
-// once per command id.
+// once per command id. The one-time import of the person's existing setup is
+// an owner's too, and is carried out once per command id. In a chat's
+// container, the setups of the desktop that started it are written from an
+// upload that its owner connection staged, once per command id.
 
 type Asking = { grant: StudioGrant }
 
@@ -33,6 +35,8 @@ export type StudioAgentSyncHandlerOptions<A extends Asking = Asking> = {
   sync?: AgentSyncService
   /** Which setup the agents here read; without it `agentSync.setup` and `agentSync.setSetup` are answered `unavailable`. */
   setup?: AgentSetupModeService
+  /** The one-time import; without it `agentSync.importOffer` and `agentSync.import` are answered `unavailable`. */
+  importer?: AgentSetupImportService
   /** In a chat's container that BuildDog made, what writes the desktop's setups; without it `agentSync.receiveSetups` is answered `unavailable`. */
   containerSetups?: ContainerSetupReceiver
   /**
@@ -67,7 +71,7 @@ function answer<T, C extends string>(result: AgentSyncResult<T, C>): Answer<T, C
 export function createStudioAgentSyncHandlers<A extends Asking>(
   options: StudioAgentSyncHandlerOptions<A>,
 ): StudioAgentSyncHandlers<A> {
-  const { sync, setup, containerSetups } = options
+  const { sync, setup, importer, containerSetups } = options
   return {
     'agentSync.versions': async () =>
       sync ? { ok: true, result: await sync.versions() } : unserved('agentSync.versions'),
@@ -86,6 +90,17 @@ export function createStudioAgentSyncHandlers<A extends Asking>(
         ok: true,
         result: { setup: setup.set(chosen) },
       }))
+    },
+    'agentSync.importOffer': async () =>
+      importer ? { ok: true, result: await importer.offer() } : unserved('agentSync.importOffer'),
+    'agentSync.import': ({ commandId, runtimes }, asking) => {
+      if (!importer) return unserved('agentSync.import')
+      return options.kept('agentSync.import', asking, commandId, async () => {
+        const done = await importer.bringOver(runtimes)
+        return done.ok
+          ? { ok: true, result: { imported: done.imported } }
+          : { ok: false, error: { code: done.code, message: done.message } }
+      })
     },
     'agentSync.receiveSetups': ({ commandId, uploadId }, asking) => {
       if (!containerSetups) return unserved('agentSync.receiveSetups')

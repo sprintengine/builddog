@@ -385,6 +385,26 @@ only the instructions file with a machine that lists `agent-sync` without
 `agent-sync-setups`, as before. A machine built before `agent-sync` does not
 list it, and one that does skips it without asking.
 
+A machine's first-run setup can bring the person's existing agent setup
+into BuildDog's own folders, once (capability `agent-setup-import`,
+2026-12-14). `agentSync.importOffer` (`{}` to `{ state, runtimes }`) says
+whether the import is still to be answered (`offered`) or has been
+(`done`), and lists each runtime whose global folder has something to bring:
+its name as its folder in BuildDog's setup is named (`claude`, `codex`), its
+global folder written from `~`, and what it holds (its instructions file and
+how many skills, plugins and MCP servers). `agentSync.import`
+(`{ commandId, runtimes }` to `{ imported }`) copies the runtimes named and
+answers the import for good. Naming none is the person saying no. Once it
+is `done`, and on a machine whose agents use the person's global folders,
+it is refused `conflict`. An upgrade from a build before it imports by
+itself, with no screen, and the offer then reads `done`. The import never
+replaces what BuildDog's folder holds. One that fails part way is tried once
+more at the next start, and the offer reads `done` meanwhile. Both methods are an
+owner's (`files:read` and `settings:write`), because they read the person's
+own agent folders, which hold the keys of MCP servers and hooks that run
+commands. It is additive: a BuildDog before it does not list the
+capability, and has no import to offer.
+
 A chat's container takes the agents' setups of the desktop that made it
 (capability `container-agent-setups`, 2026-12-14). Only a server in a
 container that BuildDog made offers it. The desktop stages the setups as one

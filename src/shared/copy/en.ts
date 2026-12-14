@@ -14429,6 +14429,11 @@ export const en = {
       globalSetup: "This machine uses its existing setup, so it doesn't sync.",
       notSetups: 'That upload does not hold the agents’ setups.',
     },
+    // src/server/agent-setup-import/agent-setup-import-service.ts: why the one-time import of an existing setup did not run.
+    agentSetupImport: {
+      alreadyAnswered: 'This machine has already brought its existing setup over, or chosen not to.',
+      globalSetup: 'This machine uses its existing setup, so there is nothing to bring over.',
+    },
     // src/server/rpc/studio-shared-places.ts: a BuildDog that keeps no shared list of places.
     sharedPlaces: {
       notServed: 'This BuildDog does not share a list of places.',

@@ -102,6 +102,7 @@ import { createStudioDogHandlers } from './studio-dog'
 import type { StudioDog } from '../core/studio-dog'
 import { createStudioAgentSyncHandlers } from './studio-agent-sync'
 import type { AgentSyncService } from '../agent-sync/agent-sync-service'
+import type { AgentSetupImportService } from '../agent-setup-import/agent-setup-import-service'
 import type { ContainerSetupReceiver } from '../agent-sync/container-setups'
 import type { AgentSetupModeService } from '../machine/agent-setup-mode-service'
 import { createStudioSharedPlacesHandlers } from './studio-shared-places'
@@ -333,6 +334,8 @@ export type StudioRpcRouterOptions = {
   agentSync?: AgentSyncService
   /** Which setup the agents here read; without it, `agentSync.setup` and `agentSync.setSetup` are answered `unavailable`. */
   agentSetupMode?: AgentSetupModeService
+  /** The one-time import; without it, `agentSync.importOffer` and `agentSync.import` are answered `unavailable`. */
+  agentSetupImport?: AgentSetupImportService
   /** In a chat's container, what writes its desktop's setups; without it, `agentSync.receiveSetups` is answered `unavailable`. */
   containerSetups?: ContainerSetupReceiver
   /** The shared list of places; without it, `places.list` is answered `unavailable`. */
@@ -2731,6 +2734,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     ...createStudioAgentSyncHandlers({
       ...(options.agentSync ? { sync: options.agentSync } : {}),
       ...(options.agentSetupMode ? { setup: options.agentSetupMode } : {}),
+      ...(options.agentSetupImport ? { importer: options.agentSetupImport } : {}),
       ...(options.containerSetups ? { containerSetups: options.containerSetups } : {}),
       // A container's setups arrive as a file's bytes, staged by the desktop's owner connection.
       takeUpload: ({ grant }, uploadId, commandId) => {

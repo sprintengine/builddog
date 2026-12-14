@@ -445,6 +445,17 @@ export type ConversationRuntimeOptions = {
     workspaceRoot: string
     fresh?: boolean
   }) => Promise<{ ok: true } | { ok: false; message: string }>
+  // Asked before each session's agent starts, with the provider session that
+  // it resumes, if any: the server waits there for the one-time import of the
+  // person's existing setup, and copies a session that only the runtime's
+  // global folder has into BuildDog's folder for it
+  // (server/agent-setup-import/). It never refuses. Left out, nothing waits.
+  beforeSessionStart?: (input: {
+    workspaceId: string
+    agentId: string
+    providerId: string
+    resumeSessionId?: string
+  }) => Promise<void>
   // The holds on worktree paths (worktree-leases.ts). A session start, a
   // turn's start and a revert hold the chat's folder shared until the chat
   // shows among the live folders (`liveConversationWorkspaceRoots`), so the
@@ -641,6 +652,7 @@ export class ConversationRuntime {
   private readonly randomId: () => string
   private readonly resolveSkills: ConversationSkillsResolver
   private readonly prepareChatFolder: NonNullable<ConversationRuntimeOptions['prepareChatFolder']>
+  private readonly beforeSessionStart: ConversationRuntimeOptions['beforeSessionStart']
   private readonly knowledgeBaseFor: ConversationRuntimeOptions['knowledgeBaseFor']
   private readonly agentContextFor: (workspaceRoot: string) => Promise<readonly string[]>
   // The knowledge-base notices each chat has been told, by its transcript.
@@ -789,6 +801,7 @@ export class ConversationRuntime {
     this.chatInvoker = options.chatInvoker
     this.starterInvoker = options.starterInvoker
     this.prepareChatFolder = options.prepareChatFolder ?? (() => Promise.resolve({ ok: true }))
+    this.beforeSessionStart = options.beforeSessionStart
     this.knowledgeBaseFor = options.knowledgeBaseFor
     this.agentContextFor = options.agentContextFor ?? defaultAgentContextFor
     this.worktreeLeases = options.worktreeLeases ?? worktreeLeases
@@ -1233,6 +1246,12 @@ export class ConversationRuntime {
     const resume = stateful
       ? await this.readResumeCursor(session.workspaceRoot, session.workspaceId, session.agentId, session.providerId)
       : undefined
+    await this.beforeSessionStart?.({
+      workspaceId: session.workspaceId,
+      agentId: session.agentId,
+      providerId: session.providerId,
+      ...(resume?.sessionId ? { resumeSessionId: resume.sessionId } : {}),
+    }).catch(() => undefined)
     const start = () =>
       this.emitAll(
         session,
@@ -5643,6 +5662,21 @@ export class ConversationRuntime {
   // its file's pointer (`handoffPath`) the same way: until a message carries
   // it, which a completed message that was a command does not, and never once
   // a rewind took the conversation back before it.
+  /**
+   * The provider session that a chat's next start would resume, read from its
+   * transcript, or null for a chat with none. For the one-time import, which
+   * copies the sessions of the last week's chats before any agent starts.
+   */
+  async resumeSessionOf(input: {
+    workspaceRoot: string
+    workspaceId: string
+    agentId: string
+    providerId: string
+  }): Promise<string | null> {
+    const cursor = await this.readResumeCursor(input.workspaceRoot, input.workspaceId, input.agentId, input.providerId)
+    return cursor?.sessionId ?? null
+  }
+
   private async readResumeCursor(
     workspaceRoot: string,
     workspaceId: string,

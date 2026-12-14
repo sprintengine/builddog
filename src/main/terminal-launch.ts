@@ -1,3 +1,4 @@
+import { agentSessionCopyShellLines } from '../server/agent-setup-import/session-copy'
 import { createHash, randomUUID } from 'crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'fs'
 import { rm, stat, unlink } from 'fs/promises'
@@ -1457,6 +1458,8 @@ function buildWslShellScript(
     `cd ${quotePosix(toWslPath(cwd))}`,
     buildLaunchShellBootstrap(managedMcpEnv, providerLaunchEnv),
     ...agentConfigShellLines(cli, agentSetup),
+    // A chat from before BuildDog had its own folders finds its session there.
+    ...(resume ? agentSessionCopyShellLines(cli, sessionId, agentSetup) : []),
     buildAgentLaunchCommand(
       cli,
       sessionId,

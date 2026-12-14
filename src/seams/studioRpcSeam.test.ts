@@ -644,6 +644,9 @@ test('every method the server serves has its call in the SDK, under the same sco
     'agentSync.setSettings': 'request',
     'agentSync.setup': 'request',
     'agentSync.setSetup': 'request',
+    // And the one-time import of the existing setup, which the first-run setup uses, by name.
+    'agentSync.importOffer': 'request',
+    'agentSync.import': 'request',
     'agentSync.receiveSetups': 'request',
     // And the places that the owner's machines share, which a paired machine asks for, by name.
     'places.list': 'request',

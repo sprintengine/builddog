@@ -296,6 +296,7 @@ export function createStudioRpc(
   const service = createStudioRpcService({
     ...(agentSync ? { agentSync } : {}),
     agentSetupMode,
+    agentSetupImport: core.agentSetupImport,
     ...(containerSetups ? { containerSetups } : {}),
     ...(sharedPlaces ? { sharedPlaces } : {}),
     ...(options.hostKind ? { hostKind: options.hostKind } : {}),

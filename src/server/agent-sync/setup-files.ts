@@ -340,6 +340,130 @@ export function appliedText(shape: SetupFileShape, incoming: string | null, loca
   }
 }
 
+/** A shaped file of the person's global folder without BuildDog's own entries, as the one-time import takes it. */
+function importedGlobal(shape: SetupFileShape, global: string): string {
+  switch (shape) {
+    case 'toml-config': {
+      let rest = global
+      for (const block of managedBlocks(global)) rest = rest.replace(block, '')
+      return tidy(rest)
+    }
+    case 'claude-state': {
+      const state = parseObject(global)
+      // A file that does not read as JSON is the person's as it is.
+      if (!state || !isRecord(state.mcpServers)) return global
+      dropFrom(state, 'mcpServers', STUDIO_MCP_SERVER_ID)
+      return json(state)
+    }
+    default:
+      return offeredText(shape, global) ?? ''
+  }
+}
+
+/** `under`'s values with `over`'s on top: records are merged key by key, and anything else in `over` wins whole. */
+function mergedUnder(under: Record<string, unknown>, over: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...under }
+  for (const [key, value] of Object.entries(over)) {
+    const below = out[key]
+    out[key] = isRecord(below) && isRecord(value) ? mergedUnder(below, value) : value
+  }
+  return out
+}
+
+/**
+ * A JSON file of the global folder merged under the one that BuildDog's
+ * folder holds already, so that a value already there wins. A local file that
+ * does not read as JSON is kept as it is.
+ */
+export function jsonMergedUnder(global: string, local: string): string {
+  const over = parseObject(local)
+  if (!over) return local
+  const under = parseObject(global)
+  return under ? json(mergedUnder(under, over)) : local
+}
+
+/**
+ * A TOML config of the global folder merged under the one that BuildDog's
+ * folder holds already: the local file stays whole, and the global file's
+ * top-level keys and tables that it lacks are added. A table of an array
+ * (`[[hooks]]`) is added unless the local file has the same one already.
+ */
+function tomlMergedUnder(global: string, local: string): string {
+  const theirs = tomlSections(global)
+  const ours = tomlSections(local)
+  const ourKeys = new Set(tomlEntries(ours.preamble).map((entry) => entry.key))
+  const keys = tomlEntries(theirs.preamble)
+    .filter((entry) => !ourKeys.has(entry.key))
+    .map((entry) => entry.text)
+  const ourNames = new Set(ours.tables.map((table) => table.name))
+  const ourTexts = new Set(ours.tables.map((table) => table.text.trim()))
+  const tables = theirs.tables.filter((table) =>
+    /^\s*\[\[/u.test(table.text) ? !ourTexts.has(table.text.trim()) : !ourNames.has(table.name),
+  )
+  return tidy([...keys, local.trimEnd(), ...tables.map((table) => table.text.trimEnd())].join('\n\n'))
+}
+
+/**
+ * The top-level keys of a TOML preamble, each with every line of its value,
+ * because a string in triple quotes, an array or an inline table may span
+ * several lines.
+ */
+function tomlEntries(preamble: string): Array<{ key: string; text: string }> {
+  const entries: Array<{ key: string; text: string }> = []
+  const lines = preamble.split('\n')
+  let at = 0
+  while (at < lines.length) {
+    const key = /^\s*([A-Za-z0-9_.\-"']+)\s*=/u.exec(lines[at]!)?.[1]
+    if (!key) {
+      at += 1
+      continue
+    }
+    const start = at
+    const open = { depth: 0, quote: '' }
+    do scanTomlLine(lines[at]!, open)
+    while (++at < lines.length && (open.depth > 0 || open.quote.length === 3))
+    entries.push({ key, text: lines.slice(start, at).join('\n') })
+  }
+  return entries
+}
+
+/** Follow one line of TOML: which string is still open at its end, and how deep the brackets are. */
+function scanTomlLine(line: string, open: { depth: number; quote: string }): void {
+  for (let at = 0; at < line.length; at += 1) {
+    const char = line[at]!
+    if (open.quote) {
+      if (open.quote.startsWith('"') && char === '\\') at += 1
+      else if (line.startsWith(open.quote, at)) {
+        at += open.quote.length - 1
+        open.quote = ''
+      }
+      continue
+    }
+    if (char === '#') return
+    if (char === '"' || char === "'") {
+      open.quote = line.startsWith(char.repeat(3), at) ? char.repeat(3) : char
+      at += open.quote.length - 1
+    } else if (char === '[' || char === '{') open.depth += 1
+    else if (char === ']' || char === '}') open.depth -= 1
+  }
+  // A string in single quotes ends with its line.
+  if (open.quote.length === 1) open.quote = ''
+}
+
+/**
+ * A shaped file as the one-time import writes it into BuildDog's folder: the
+ * person's global file without BuildDog's own entries, merged under what
+ * BuildDog's folder holds already (`local`), so that nothing already there is
+ * lost or changed. Unlike sync, the parts that stay on one machine come too,
+ * because the import stays on this machine: all of Claude's `.claude.json`
+ * and Codex's trusted projects.
+ */
+export function importedText(shape: SetupFileShape, global: string, local: string | null): string {
+  const theirs = importedGlobal(shape, global)
+  if (local === null || !theirs.trim()) return local ?? theirs
+  return shape === 'toml-config' ? tomlMergedUnder(theirs, local) : jsonMergedUnder(theirs, local)
+}
+
 // ── Reading ──────────────────────────────────────────────────────────────────
 
 /**
@@ -486,8 +610,13 @@ function holdsOf(entry: SyncRuntime, files: readonly SetupFile[]): AgentSyncHold
   const opencode = parseObject(textOf(has('opencode.json')?.bytes ?? Buffer.alloc(0)))?.mcp
   if (isRecord(opencode)) mcpServers += Object.keys(opencode).length
   const toml = textOf(has('config.toml')?.bytes ?? Buffer.alloc(0))
-  if (toml) mcpServers += tomlSections(toml).tables.filter((table) => /^mcp_servers\.[^.]+$/u.test(table.name)).length
+  if (toml) mcpServers += tomlMcpServerCount(toml)
   return { instructions, skills: skills.size, plugins, mcpServers }
+}
+
+/** How many MCP servers a TOML config (Codex's, Grok's) names, one `[mcp_servers.<name>]` table each. */
+export function tomlMcpServerCount(text: string): number {
+  return tomlSections(text).tables.filter((table) => /^mcp_servers\.[^.]+$/u.test(table.name)).length
 }
 
 // ── Writing ──────────────────────────────────────────────────────────────────

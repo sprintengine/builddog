@@ -78,6 +78,7 @@ import {
   STUDIO_EDITOR_STATE_CAPABILITY,
   STUDIO_DOG_CAPABILITY,
   STUDIO_AGENT_SURFACES_CAPABILITY,
+  STUDIO_AGENT_SETUP_IMPORT_CAPABILITY,
   STUDIO_AGENT_SYNC_CAPABILITY,
   STUDIO_AGENT_SYNC_SETUPS_CAPABILITY,
   STUDIO_CONTAINER_AGENT_SETUPS_CAPABILITY,
@@ -129,6 +130,7 @@ import type { StudioCanvasDomain } from '../canvas/canvas-domain'
 import type { StudioChatStores } from '../chat-stores/chat-stores-domain'
 import type { StudioAgentSkills } from '../core/studio-agent-skills'
 import type { AgentSyncService } from '../agent-sync/agent-sync-service'
+import type { AgentSetupImportService } from '../agent-setup-import/agent-setup-import-service'
 import type { AgentSetupModeService } from '../machine/agent-setup-mode-service'
 import type { ContainerSetupReceiver } from '../agent-sync/container-setups'
 import type { SharedPlacesService } from '../places/shared-places-service'
@@ -272,6 +274,8 @@ export type StudioRpcServerOptions = {
   agentSync?: AgentSyncService
   /** Which setup the agents here read. Advertised as `agent-sync-setup` only when given. */
   agentSetupMode?: AgentSetupModeService
+  /** The one-time import of the person's existing setup. Advertised as `agent-setup-import` only when given. */
+  agentSetupImport?: AgentSetupImportService
   /** In a chat's container, what writes its desktop's setups. Advertised as `container-agent-setups` only when given. */
   containerSetups?: ContainerSetupReceiver
   /** The shared list of places. Advertised as `shared-places` only when given. */
@@ -424,6 +428,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         (capability !== STUDIO_AGENT_SYNC_CAPABILITY || options.agentSync !== undefined) &&
         (capability !== STUDIO_AGENT_SYNC_SETUPS_CAPABILITY || options.agentSync !== undefined) &&
         (capability !== STUDIO_AGENT_SYNC_SETUP_CAPABILITY || options.agentSetupMode !== undefined) &&
+        (capability !== STUDIO_AGENT_SETUP_IMPORT_CAPABILITY || options.agentSetupImport !== undefined) &&
         // The setups arrive as an upload, which the chat surface serves.
         (capability !== STUDIO_CONTAINER_AGENT_SETUPS_CAPABILITY ||
           (options.containerSetups !== undefined && chat() !== null)) &&
@@ -502,6 +507,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
     ...(options.agentSurfaces ? { agentSurfaces: options.agentSurfaces } : {}),
     ...(options.agentSync ? { agentSync: options.agentSync } : {}),
     ...(options.agentSetupMode ? { agentSetupMode: options.agentSetupMode } : {}),
+    ...(options.agentSetupImport ? { agentSetupImport: options.agentSetupImport } : {}),
     ...(options.containerSetups ? { containerSetups: options.containerSetups } : {}),
     ...(options.sharedPlaces ? { sharedPlaces: options.sharedPlaces } : {}),
     ...(options.canvas ? { canvas: options.canvas } : {}),
@@ -548,6 +554,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         ...(options.agentSkills ? { agentSkills: options.agentSkills } : {}),
         ...(options.agentSync ? { agentSync: options.agentSync } : {}),
         ...(options.agentSetupMode ? { agentSetupMode: options.agentSetupMode } : {}),
+        ...(options.agentSetupImport ? { agentSetupImport: options.agentSetupImport } : {}),
         ...(options.sharedPlaces ? { sharedPlaces: options.sharedPlaces } : {}),
         ...(options.schedules ? { schedules: options.schedules } : {}),
         ...(options.canvas ? { canvas: options.canvas } : {}),
@@ -609,6 +616,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         ...(options.agentSkills ? { agentSkills: options.agentSkills } : {}),
         ...(options.agentSync ? { agentSync: options.agentSync } : {}),
         ...(options.agentSetupMode ? { agentSetupMode: options.agentSetupMode } : {}),
+        ...(options.agentSetupImport ? { agentSetupImport: options.agentSetupImport } : {}),
         ...(options.sharedPlaces ? { sharedPlaces: options.sharedPlaces } : {}),
         ...(options.schedules ? { schedules: options.schedules } : {}),
         ...(options.canvas ? { canvas: options.canvas } : {}),
