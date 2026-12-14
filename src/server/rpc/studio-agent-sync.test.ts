@@ -65,17 +65,19 @@ const codeOf = (frame: { t: string; ok?: boolean; error?: { code: string } }) =>
 const resultOf = <T>(frame: { t: string; ok?: boolean; result?: unknown }) =>
   frame.t === 'res' && frame.ok ? (frame.result as T) : null
 
-test('a BuildDog given sync advertises agent-sync and agent-sync-setups; one without it does not, and answers unavailable', async () => {
+test('a BuildDog given sync advertises agent-sync, agent-sync-setups and agent-sync-taken; one without it does not, and answers unavailable', async () => {
   const withSync = await serverWith(syncOverTemporaryHome())
   const owner = await client(withSync.path, OWNER_TOKEN)
   assert.equal(owner.welcome.t === 'welcome' && owner.welcome.capabilities.includes('agent-sync'), true)
   assert.equal(owner.welcome.t === 'welcome' && owner.welcome.capabilities.includes('agent-sync-setups'), true)
+  assert.equal(owner.welcome.t === 'welcome' && owner.welcome.capabilities.includes('agent-sync-taken'), true)
 
   // An older BuildDog, as a newer machine meets it: no capability, so it is not asked.
   const older = await serverWith()
   const asking = await client(older.path, OWNER_TOKEN)
   assert.equal(asking.welcome.t === 'welcome' && asking.welcome.capabilities.includes('agent-sync'), false)
   assert.equal(asking.welcome.t === 'welcome' && asking.welcome.capabilities.includes('agent-sync-setups'), false)
+  assert.equal(asking.welcome.t === 'welcome' && asking.welcome.capabilities.includes('agent-sync-taken'), false)
   assert.equal(codeOf(await asking.request('agentSync.versions', {})), 'unavailable')
 })
 

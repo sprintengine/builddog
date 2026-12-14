@@ -635,6 +635,16 @@ export const STUDIO_AGENT_SYNC_CAPABILITY = 'agent-sync' as const
 export const STUDIO_AGENT_SYNC_SETUPS_CAPABILITY = 'agent-sync-setups' as const
 
 /**
+ * The push `agentSync.taken` (2026-12-14): each time that sync takes a newer
+ * setup or instructions file from a paired machine and that changes files
+ * here, it names the machine and the files, so that this machine's window can
+ * say so and open them. The owner's, as the rest of sync's state is. Offered
+ * beside `agent-sync`. A BuildDog before it does not list it, and a window
+ * says nothing when a take changes files there.
+ */
+export const STUDIO_AGENT_SYNC_TAKEN_CAPABILITY = 'agent-sync-taken' as const
+
+/**
  * Which setup the agents that a machine's BuildDog starts read
  * (`agentSync.setup`, `agentSync.setSetup` and the push
  * `agentSync.setupChanged`): BuildDog's own folder for each runtime, or the
@@ -818,6 +828,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_CONTAINER_AGENT_SETUPS_CAPABILITY,
   STUDIO_CONVERSATION_IMPORT_EVERY_AGENT_CAPABILITY,
   STUDIO_MACHINE_MARKS_SYNC_CAPABILITY,
+  STUDIO_AGENT_SYNC_TAKEN_CAPABILITY,
 ] as const
 
 /**

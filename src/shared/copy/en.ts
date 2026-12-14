@@ -19746,6 +19746,12 @@ export const en = {
         inFolder: (cwd: unknown) => `In ${cwd}`,
       },
     },
+    // src/renderer/src/components/workspace/useAgentSyncTakenToast.tsx
+    useAgentSyncTakenToast: {
+      oneFileUpdated: (file: string, machine: string) => `Your ${file} was updated from ${machine}`,
+      filesUpdated: (count: number, machine: string) => `${count} agent files were updated from ${machine}`,
+      andMore: (count: number) => (count === 1 ? 'and 1 more file' : `and ${count} more files`),
+    },
     // src/renderer/src/components/workspace/useConversationPullRequests.ts
     useConversationPullRequests: {
       pullRequestOpenedButThis: (url: unknown) =>

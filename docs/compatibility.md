@@ -385,6 +385,17 @@ only the instructions file with a machine that lists `agent-sync` without
 `agent-sync-setups`, as before. A machine built before `agent-sync` does not
 list it, and one that does skips it without asking.
 
+A machine says which files sync took from a paired machine and wrote there
+(capability `agent-sync-taken`, 2026-12-14). Its push `agentSync.taken`
+carries `{ machineName, files }`, once for each sync that changed files,
+with each file as a full path on that machine and the name that a person
+reads, which is the path from the agents' folder in BuildDog's setup
+(`claude/CLAUDE.md`). A file that the take left the same is not listed, and
+neither is one that it removed. It is an owner's (`files:read`), as the
+rest of sync's state is, and the desktop's own window is the one that
+follows it, to show the files and open them. A BuildDog before it does not
+list it, and a window says nothing there when a take changes files.
+
 A machine's first-run setup can bring the person's existing agent setup
 into BuildDog's own folders, once (capability `agent-setup-import`,
 2026-12-14). `agentSync.importOffer` (`{}` to `{ state, runtimes }`) says

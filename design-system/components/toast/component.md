@@ -240,6 +240,20 @@ answerable on its own persistent card, so a toast that left loses nothing. Every
 this variant grants the request's DEFAULT authority and nothing a checkbox
 would have chosen. A second consumer, or a second field, is a modal.
 
+**The body's second consumer (2026-12-14): files that sync took.** When agent
+sync takes a newer setup from a paired machine and that changes files in
+BuildDog's agent folders here, the primary window says so once for that sync:
+"Your CLAUDE.md was updated from mac-mini", or "3 agent files were updated
+from mac-mini" (neutral mark), with the files under the title as a column of
+[link buttons](../link-button/component.md) (`layout="row"`), each named by
+its path from the agents' folder, up to five and then "and 2 more files".
+It holds no field and asks nothing. A link opens its file in the app's
+editor and leaves the toast, so the person can open the next one. The list
+is the one place where a toast names the files it reports, because which
+files changed under the person's agents is the news itself. It runs on the
+tone's own timer, and missing it loses nothing: the server's log says the
+same, and the files are where they always are.
+
 ## States
 
 | State       | Treatment                                                                                                                                                       |

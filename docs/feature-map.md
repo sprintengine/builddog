@@ -452,6 +452,11 @@ folder); the wire `agentSync.*` behind the `agent-sync` and `agent-sync-setups` 
 Machines, and the phone's card in `mobile/src/features/settings/DesktopAgentSync.tsx`. Doc: `docs/compatibility.md`.
 Tests: `src/server/agent-sync/agent-sync-service.test.ts`, `src/server/rpc/studio-agent-sync.test.ts`,
 `packages/studio-protocol/test/agent-sync.test.ts`.
+When a sync takes a newer setup and that changes files here, the desktop's primary window shows one toast that names
+the machine and lists the files, each opening in the app's editor: the push `agentSync.taken` behind the
+`agent-sync-taken` capability, followed in `src/renderer/src/components/workspace/useAgentSyncTakenToast.tsx`. The
+phone is not told, since it has no file to open. Test:
+`src/renderer/src/components/workspace/useAgentSyncTakenToast.test.tsx`.
 A chat's own container takes the desktop's setups, whether sync is on or not: the desktop reads them as sync offers
 them and sends them when it makes the container, each time that it connects to it again, and each time that sync
 reads a setup that changed (`src/main/environments/container/container-agent-setups.ts`, told by the server's

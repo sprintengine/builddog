@@ -82,6 +82,7 @@ import {
   STUDIO_CONVERSATION_IMPORT_EVERY_AGENT_CAPABILITY,
   STUDIO_AGENT_SYNC_CAPABILITY,
   STUDIO_AGENT_SYNC_SETUPS_CAPABILITY,
+  STUDIO_AGENT_SYNC_TAKEN_CAPABILITY,
   STUDIO_CONTAINER_AGENT_SETUPS_CAPABILITY,
   STUDIO_AGENT_SYNC_SETUP_CAPABILITY,
   STUDIO_SHARED_PLACES_CAPABILITY,
@@ -433,6 +434,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         (capability !== STUDIO_AGENT_SURFACES_CAPABILITY || options.agentSurfaces !== undefined) &&
         (capability !== STUDIO_AGENT_SYNC_CAPABILITY || options.agentSync !== undefined) &&
         (capability !== STUDIO_AGENT_SYNC_SETUPS_CAPABILITY || options.agentSync !== undefined) &&
+        (capability !== STUDIO_AGENT_SYNC_TAKEN_CAPABILITY || options.agentSync !== undefined) &&
         (capability !== STUDIO_AGENT_SYNC_SETUP_CAPABILITY || options.agentSetupMode !== undefined) &&
         (capability !== STUDIO_AGENT_SETUP_IMPORT_CAPABILITY || options.agentSetupImport !== undefined) &&
         // The setups arrive as an upload, which the chat surface serves.

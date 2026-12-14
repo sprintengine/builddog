@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added (files that sync took)
+
+- Capability `agent-sync-taken`, with the push `agentSync.taken` (owner
+  only): `AgentSyncTaken`, the paired machine's name and each file that a
+  take from it changed here, as a full path and the name a person reads.
+
 ### Added (conversations from every agent)
 
 - Capability `conversation-import-every-agent`. `ConversationImportSource`
