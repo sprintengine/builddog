@@ -56,12 +56,36 @@ const STAGE_WORDS: Record<CloneProgress['stage'], string> = {
   checkout: copy.workspace.newWorkspace.githubClone.checkingOutFiles,
 }
 
-/** A clone's progress as one line: `Receiving objects · 45% · 12.30 MiB | 5.00 MiB/s`. */
-export function describeCloneProgress(progress: Pick<CloneProgress, 'stage' | 'percent' | 'detail'> | null): string {
+/**
+ * A clone's stage and speed as one line: `Receiving objects · 12.30 MiB | 5.00 MiB/s`.
+ * It sits beside a bar that shows how far the whole clone is
+ * (`cloneProgressShare`), so git's own percent for the stage is left out:
+ * next to the bar it would read as a second, different answer.
+ */
+export function describeCloneProgress(progress: Pick<CloneProgress, 'stage' | 'detail'> | null): string {
   if (!progress) return copy.workspace.newWorkspace.githubClone.starting
-  return [STAGE_WORDS[progress.stage], progress.percent === null ? null : `${progress.percent}%`, progress.detail]
-    .filter(Boolean)
-    .join(' · ')
+  return [STAGE_WORDS[progress.stage], progress.detail].filter(Boolean).join(' · ')
+}
+
+/**
+ * Where each stage sits on the whole clone's bar, as [start, end] in percent.
+ * Git counts each stage from 0 to 100 again, so a bar that showed git's own
+ * percent would fill and empty three times. Receiving objects is nearly all
+ * of the wait on any real repository, so it gets most of the bar.
+ */
+const STAGE_SPAN: Record<CloneProgress['stage'], [number, number]> = {
+  connecting: [0, 0],
+  counting: [0, 3],
+  receiving: [3, 88],
+  resolving: [88, 97],
+  checkout: [97, 100],
+}
+
+/** How far the whole clone is, 0 to 100, or null while there is nothing to measure yet. */
+export function cloneProgressShare(progress: Pick<CloneProgress, 'stage' | 'percent'> | null): number | null {
+  if (!progress || progress.stage === 'connecting') return null
+  const [start, end] = STAGE_SPAN[progress.stage]
+  return Math.round(start + ((end - start) * (progress.percent ?? 0)) / 100)
 }
 
 /**

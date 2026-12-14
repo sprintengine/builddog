@@ -13,14 +13,14 @@ import {
   PrimaryButton,
   SlidingMenu,
   SlidingMenuRow,
-  Spinner,
   Tooltip,
   type SlidingMenuPage,
 } from '../../ui'
 import { FolderTypeIcon, NoProjectGlyph } from '../../AppIcons'
 import { isProjectlessChatsRoot, PROJECTLESS_CHATS_LABEL } from '../../../../../shared/projectless-chats'
 import type { ProjectColor } from '../../../utils/projectColor'
-import { cloneParentFor, describeCloneProgress, resolveCloneSource } from '../newWorkspace/githubClone'
+import { cloneParentFor, cloneProgressShare, describeCloneProgress, resolveCloneSource } from '../newWorkspace/githubClone'
+import { Meter } from '../../ui/Meter'
 import { suggestedWorkspaceFolderName } from '../newWorkspace/folderCreation'
 import { NewProjectStep, type NewProjectRequest } from '../newWorkspace/NewProjectStep'
 import type { NewProjectResult } from '../../../../../shared/electron-api'
@@ -359,10 +359,18 @@ export function ProjectSourceMenu({
           // Its own line, full width: git's transfer detail (`131.77 MiB |
           // 26.00 MiB/s`) is the part that says the clone is moving, and
           // beside the buttons it was the part that got cut off.
-          <p className="flex min-w-0 items-center gap-1.5 text-micro text-[color:var(--text-muted)]" aria-live="polite">
-            <Spinner size={12} />
-            <span className="min-w-0 truncate">{describeCloneProgress(cloning.progress)}</span>
-          </p>
+          // The bar says how far the whole clone is, so the words under it
+          // only need to say which stage it is in and how fast it moves.
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <Meter
+              value={cloneProgressShare(cloning.progress)}
+              ariaValueText={describeCloneProgress(cloning.progress)}
+              className={cloneProgressShare(cloning.progress) === null ? 'stacked-progress-pulse' : undefined}
+            />
+            <p className="min-w-0 truncate text-micro text-[color:var(--text-muted)]" aria-live="polite">
+              {describeCloneProgress(cloning.progress)}
+            </p>
+          </div>
         ) : null}
 
         <div className="flex items-center justify-end gap-1.5">

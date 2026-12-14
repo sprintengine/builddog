@@ -478,7 +478,7 @@ test('ProjectSourceMenu', async () => {
       }
     })
 
-    await check('a running clone says its progress in words and can be cancelled quietly', async () => {
+    await check('a running clone shows its progress as a bar and in words, and can be cancelled quietly', async () => {
       let finish: (value: { ok: false; message: string; reason: string }) => void = () => {}
       const view = await mount(
         () =>
@@ -499,8 +499,13 @@ test('ProjectSourceMenu', async () => {
         })
         assert.match(
           surface()!.textContent ?? '',
-          /Receiving objects · 45% · 12\.30 MiB \| 5\.00 MiB\/s/,
+          /Receiving objects · 12\.30 MiB \| 5\.00 MiB\/s/,
           'its own progress, not another clone’s',
+        )
+        assert.equal(
+          surface()!.querySelector('[role="meter"]')?.getAttribute('aria-valuenow'),
+          '41',
+          'the bar shows how far the whole clone is, not the stage alone',
         )
         await click(buttonWithText(surface()!, 'Cancel'))
         assert.deepEqual(cancelled, [cloneId], 'cancel names the clone')
