@@ -57,18 +57,17 @@ const REVOKED = { owner: false, scopes: [] as string[] }
  * What a web tab asks of the Studio that served it (`web-tab.ts`): this
  * machine's folders and the ports its agents listen on.
  * The machines this computer offers (`hosts.ts`): a refresh starts WSL here.
- * Sync of the agents' instructions (`agent-sync.ts`): turning it on, comparing
- * and applying read and write the agents' files on this machine.
+ * Sync of the agents' setups (`agent-sync.ts`): turning it on, and a whole
+ * setup, which holds the keys of MCP servers and hooks that run commands.
  * Dog's chat (`dog.ts`): he sees and runs the owner's agents.
  * A method joins this list with its reason, in the change that makes it an
  * owner's; anything else reaches a paired client by its scope.
  */
 const OWNER_ONLY: ReadonlyArray<StudioMethod | StudioTopic> = [
   'agentConfig.adopt',
-  // Sync of the agents' instructions is settled by the person at the machine.
-  'agentSync.apply',
+  // Sync of the agents' setups is settled by the person at the machine, and a whole setup holds keys and hooks.
   'agentSync.changed',
-  'agentSync.compare',
+  'agentSync.readSetup',
   'agentSync.setSettings',
   'agentSync.state',
   // The places that the owner's machines share are the owner's own devices' only,
