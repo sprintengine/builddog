@@ -5,6 +5,7 @@ import type { FileViews } from '../../server/file-views/file-views'
 import type { EditorStates } from '../../server/editor-state/editor-state'
 import type { AgentSurfaces } from '../../server/agent-surfaces/agent-surfaces'
 import type { AgentSyncService } from '../../server/agent-sync/agent-sync-service'
+import type { AgentSetupModeService } from '../../server/machine/agent-setup-mode-service'
 import type { SharedPlacesService } from '../../server/places/shared-places-service'
 import type { StudioEditorSaveHooks } from '../../server/rpc/studio-file-system'
 import type { Duplex } from 'node:stream'
@@ -290,6 +291,8 @@ export type StudioRpcServiceOptions = {
   agentSurfaces?: Pick<AgentSurfaces, 'open' | 'act' | 'chatOfViewer'>
   /** Sync of the agents' instructions with the paired machines (`agent-sync`): a desktop's. */
   agentSync?: AgentSyncService
+  /** Which setup the agents here read (`agent-sync-setup`): a desktop's. */
+  agentSetupMode?: AgentSetupModeService
   /** The shared list of places (`shared-places`): a desktop's. */
   sharedPlaces?: SharedPlacesService
   /** The machine's boards, for another device (`canvas-boards`): where the canvas service runs in this process. */
@@ -609,6 +612,7 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       ...(options.dog ? { dog: options.dog } : {}),
       ...(options.agentSurfaces ? { agentSurfaces: options.agentSurfaces } : {}),
       ...(options.agentSync ? { agentSync: options.agentSync } : {}),
+      ...(options.agentSetupMode ? { agentSetupMode: options.agentSetupMode } : {}),
       ...(options.sharedPlaces ? { sharedPlaces: options.sharedPlaces } : {}),
       ...(options.canvas ? { canvas: options.canvas } : {}),
       ...(options.updates ? { updates: options.updates } : {}),

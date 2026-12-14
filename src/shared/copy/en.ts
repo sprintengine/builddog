@@ -10983,6 +10983,14 @@ export const en = {
       orRunItYourself: 'Or run this yourself:',
     },
     // src/renderer/src/components/settings/AgentSyncSection.tsx
+    agentSetupChoice: {
+      whichSetup: 'Which setup your agents use',
+      own: "Use BuildDog's own setup",
+      ownLine: 'Can sync across your machines.',
+      existing: 'Use your existing setup',
+      existingLine: "Shared with your terminal. Doesn't sync.",
+      couldNotChoose: (why: string) => `BuildDog could not change the setup. ${why}`,
+    },
     agentSyncSection: {
       syncInstructions: "Keep each agent's instructions file the same on your paired machines",
       applyWithoutAsking: 'Take updates from your other machines without asking',
@@ -14427,6 +14435,7 @@ export const en = {
       linkFolderMissing: (folder: string) =>
         `The file is a link into ${folder}, which is not there yet. Create that folder, or clone what belongs there, and sync again.`,
       notServed: (method: string) => `This BuildDog does not serve ${method}.`,
+      globalSetup: "This machine uses its existing setup, so it doesn't sync.",
     },
     // src/server/rpc/studio-shared-places.ts: a BuildDog that keeps no shared list of places.
     sharedPlaces: {

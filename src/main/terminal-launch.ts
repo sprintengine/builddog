@@ -33,7 +33,13 @@ import { buildLaunchStatusLineSetting } from './agent-state'
 import { usableLocalLauncherRef } from './integrations/launcher'
 import { resolveAgentStateSocketPath } from './agent-state-service'
 import { installedStudioPlatform, studioPlatform } from '../server/platform/platform'
-import { agentConfigShellLines, prepareAgentConfigLaunchEnv } from '../server/platform/agent-config-dirs'
+import {
+  agentConfigShellLines,
+  localAgentConfigContext,
+  prepareAgentConfigLaunchEnv,
+} from '../server/platform/agent-config-dirs'
+import { machineAgentSetup } from '../server/platform/agent-setup-mode'
+import type { AgentSetupMode } from '../../packages/studio-protocol/src/agent-sync'
 import { getPluginManifest } from './plugin-registry-instance'
 import { getColorScheme } from './color-scheme-store'
 import { ensureManagedRuntimeShims, withManagedRuntimePath } from './managed-runtime'
@@ -1440,6 +1446,7 @@ function buildWslShellScript(
   planOptions: AgentLaunchPlanOptions = { budget: launchArgBudgetFor('wsl') },
   onPlan?: (plan: PlannedAgentLaunch) => void,
   launchSkills: readonly string[] = [],
+  agentSetup: AgentSetupMode = machineAgentSetup(),
 ): string {
   const shellInitialPrompt = normalizeTextPaths(initialPrompt, 'wsl', [cwd, knowledgeRootPath])
   return [
@@ -1449,7 +1456,7 @@ function buildWslShellScript(
     wslIdentityExports(host),
     `cd ${quotePosix(toWslPath(cwd))}`,
     buildLaunchShellBootstrap(managedMcpEnv, providerLaunchEnv),
-    ...agentConfigShellLines(cli),
+    ...agentConfigShellLines(cli, agentSetup),
     buildAgentLaunchCommand(
       cli,
       sessionId,
@@ -1567,6 +1574,12 @@ export function getShellLaunchConfig(
      */
     launchSkills?: readonly string[]
     /**
+     * The setup that the chat's agent runs in (`chatAgentSetup`): BuildDog's
+     * own, which the launch points the agent at, unless it is the global one.
+     * This machine's when absent.
+     */
+    agentSetup?: AgentSetupMode
+    /**
      * What the app hands this launch through the CLI's own per-launch channels
      * instead of the repository: its flags (`--mcp-config <file>`, Codex's
      * `-c` overrides), its environment (OpenCode's `OPENCODE_CONFIG_CONTENT`),
@@ -1631,13 +1644,20 @@ export function getShellLaunchConfig(
     ]),
   })
   // The agent's config folder is BuildDog's own (`agentConfigDir`), set
-  // through the runtime's variable. It rides with the manifest's variables, so
-  // a POSIX launch exports it again after the login profile and BuildDog's
-  // value wins over one that the person's shell exported. On WSL the folder
-  // is the distribution's own, so the startup script works it out there
-  // (`agentConfigShellLines`).
+  // through the runtime's variable, unless the chat runs in the person's
+  // global setup, where nothing is set. It rides with the manifest's
+  // variables, so a POSIX launch exports it again after the login profile and
+  // BuildDog's value wins over one that the person's shell exported. On WSL
+  // the folder is the distribution's own, so the startup script works it out
+  // there (`agentConfigShellLines`).
+  const agentSetup = hostContextOptions.agentSetup ?? machineAgentSetup()
   const providerLaunchEnv =
-    launchHost.kind === 'wsl' ? manifestLaunchEnv : { ...manifestLaunchEnv, ...prepareAgentConfigLaunchEnv(cli) }
+    launchHost.kind === 'wsl'
+      ? manifestLaunchEnv
+      : {
+          ...manifestLaunchEnv,
+          ...prepareAgentConfigLaunchEnv(cli, localAgentConfigContext(homedir(), process.env, agentSetup)),
+        }
 
   if (launchHost.kind === 'windows') {
     const windowsCwd = wslToWindowsPath(cwd)
@@ -1721,6 +1741,7 @@ export function getShellLaunchConfig(
           promptDelivery = plan.promptDelivery
         },
         hostContextOptions.launchSkills,
+        agentSetup,
       ),
     )
     return {

@@ -106,6 +106,8 @@ import {
   localAgentConfigContext,
   prepareAgentConfigLaunchEnv,
 } from '../../server/platform/agent-config-dirs'
+import { chatAgentSetup, machineAgentSetup } from '../../server/platform/agent-setup-mode'
+import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
 import { contextBreakdownFromSdk } from './claude-context-usage'
 import { ensureResumableTranscript, transcriptCheckNote } from './claude-transcript-integrity'
 import { claudeTaskOutputRoot, createClaudeCommandOutput, type ClaudeCommandOutput } from './claude-command-output'
@@ -3255,17 +3257,18 @@ export function stripAnthropicAuthEnv(env: Record<string, string>): Record<strin
  * The environment every chat child starts from, before it is marked with the
  * conversation it belongs to: the terminal's, without the auth that would
  * take the child off the person's login, and with `CLAUDE_CONFIG_DIR` on
- * Claude's folder in BuildDog's own setup. The command probe asks with it, so
+ * Claude's folder in BuildDog's own setup, unless `setup` (the chat's own,
+ * else this machine's) is the global one. The command probe asks with it, so
  * the CLI it asks sees what a chat's CLI sees.
  */
-export async function claudeChatBaseEnv(): Promise<Record<string, string>> {
+export async function claudeChatBaseEnv(setup: AgentSetupMode = machineAgentSetup()): Promise<Record<string, string>> {
   // Deferred import keeps terminal-launch (and its transitive electron/pty
   // imports) out of unit tests that only exercise the mapping logic. It must
   // be import() — a bare require('../terminal-launch') survives bundling as a
   // runtime lookup relative to out/main/index.js and fails in the built app.
   const { getTerminalEnv } = await import('../terminal-launch')
   const env = stripAnthropicAuthEnv(getTerminalEnv())
-  return { ...env, ...prepareAgentConfigLaunchEnv('claude-agent', localAgentConfigContext(homedir(), env)) }
+  return { ...env, ...prepareAgentConfigLaunchEnv('claude-agent', localAgentConfigContext(homedir(), env, setup)) }
 }
 
 // Claude Code run headless offers no tool to keep a plan with unless asked:
@@ -3284,7 +3287,7 @@ async function defaultBuildEnv(input: {
   sessionId: string
 }): Promise<Record<string, string>> {
   const { applyAgentIdentityEnv } = await import('../terminal-launch')
-  const env = applyAgentIdentityEnv(await claudeChatBaseEnv(), {
+  const env = applyAgentIdentityEnv(await claudeChatBaseEnv(chatAgentSetup(input)), {
     workspaceId: input.workspaceId,
     agentId: input.agentId,
   })

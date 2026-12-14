@@ -76,6 +76,7 @@ import type { StudioChatStores } from '../chat-stores/chat-stores-domain'
 import { copy } from '../../shared/copy'
 import type { StudioAgentSkills } from '../core/studio-agent-skills'
 import type { AgentSyncService } from '../agent-sync/agent-sync-service'
+import type { AgentSetupModeService } from '../machine/agent-setup-mode-service'
 import type { SharedPlacesService } from '../places/shared-places-service'
 import { agentSurfaceInvokerOfGrant, extensionInvokerOfGrant, surfaceInvokerOfGrant } from './extension-invokers'
 import type { AgentSurfaces } from '../agent-surfaces/agent-surfaces'
@@ -227,6 +228,8 @@ export type StudioRpcConnectionOptions = {
   agentSkills?: StudioAgentSkills
   /** Sync of the agents' instructions: the `agentSync.changed` stream. */
   agentSync?: Pick<AgentSyncService, 'onChanged'>
+  /** Which setup the agents here read: the `agentSync.setupChanged` stream. */
+  agentSetupMode?: Pick<AgentSetupModeService, 'onChanged'>
   /** The shared list of places: the `places.changed` stream. */
   sharedPlaces?: Pick<SharedPlacesService, 'onChanged'>
   /** The scheduled agents: the `schedules.changed` stream. */
@@ -1860,6 +1863,8 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
       subscribeFeed(id, 'cliVersions.changed', options.runtimes?.onAdvisoriesChanged ?? null),
     'cliModels.changed': (id) => subscribeFeed(id, 'cliModels.changed', options.agentSettings?.onModelsChanged ?? null),
     'agentSync.changed': (id) => subscribeFeed(id, 'agentSync.changed', options.agentSync?.onChanged ?? null),
+    'agentSync.setupChanged': (id) =>
+      subscribeFeed(id, 'agentSync.setupChanged', options.agentSetupMode?.onChanged ?? null),
     'places.changed': (id) => subscribeFeed(id, 'places.changed', options.sharedPlaces?.onChanged ?? null),
     'launchSettings.changed': (id) =>
       subscribeFeed(id, 'launchSettings.changed', options.agentSettings?.onLaunchSettingsChanged ?? null),

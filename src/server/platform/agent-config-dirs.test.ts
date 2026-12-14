@@ -209,3 +209,33 @@ test('Cursor’s skills are read from its folder in the home, which it reads wha
   assert.equal(agentSkillsReadDir('cursor', context), '/Users/dev/.cursor')
   assert.equal(agentSkillsReadDir('claude', context), '/Users/dev/.builddog/agents/claude')
 })
+
+// A machine that uses the person's global setup instead of BuildDog's own.
+const macGlobal: AgentConfigContext = { ...mac, setup: 'global' }
+
+test('in global mode every agent that BuildDog starts uses the runtime’s global folder', () => {
+  for (const runtime of AGENT_CONFIG_RUNTIMES) {
+    assert.equal(agentConfigDir(runtime, macGlobal), GLOBAL_ON_MAC[runtime], runtime)
+    assert.equal(agentSkillsReadDir(runtime, macGlobal), GLOBAL_ON_MAC[runtime], runtime)
+  }
+  // The person's own variable still moves it, as in their terminal.
+  assert.equal(
+    agentConfigDir('claude', { ...macGlobal, env: { CLAUDE_CONFIG_DIR: '/Users/dev/claude-home' } }),
+    '/Users/dev/claude-home',
+  )
+  assert.equal(agentClaudeStateFile(macGlobal), '/Users/dev/.claude.json')
+})
+
+test('in global mode a launch sets no folder variable, here or on the far side', () => {
+  for (const runtime of AGENT_CONFIG_RUNTIMES) assert.deepEqual(agentConfigLaunchEnv(runtime, macGlobal), {}, runtime)
+  for (const cli of ['claude-code', 'codex', 'opencode', 'grok', 'kimi-code'])
+    assert.deepEqual(agentConfigShellLines(cli, 'global'), [], cli)
+  assert.notDeepEqual(agentConfigShellLines('claude-code', 'builddog'), [])
+})
+
+test('in global mode a skill installed for every project goes into the harness’s folder in the home', () => {
+  assert.equal(skillHarnessFolder('/Users/dev', 'claude', '.claude', macGlobal), '/Users/dev/.claude')
+  assert.equal(skillHarnessFolder('/Users/dev', 'cursor', '.cursor', macGlobal), '/Users/dev/.cursor')
+  assert.equal(skillHarnessFolder('/Users/dev', 'agents', '.agents', macGlobal), '/Users/dev/.agents')
+  assert.equal(skillHarnessFolder('/Users/dev/app', 'claude', '.claude', macGlobal), '/Users/dev/app/.claude')
+})

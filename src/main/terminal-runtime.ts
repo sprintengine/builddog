@@ -142,6 +142,8 @@ import { deliverTerminalEvent, type TerminalViewer } from '../server/terminals/t
 import { readTerminalOutputTail, type TerminalOutputTail } from './terminal-output-tail'
 import { worktreeLeases, type WorktreeLeases } from './worktree-leases'
 import { copy } from '../shared/copy'
+import { chatAgentSetup } from '../server/platform/agent-setup-mode'
+import type { AgentSetupMode } from '../../packages/studio-protocol/src/agent-sync'
 
 // The native pty module, loaded the first time a terminal starts rather than
 // when this file is: the Studio server runs this runtime in every process it
@@ -206,6 +208,8 @@ export type TerminalRuntimeOptions = {
     hostId?: string
     integration?: HostAgentIntegration | null
     connectorLaunch: boolean
+    /** The setup that the chat's agent runs in (`chatAgentSetup`): where a user-level skill copy goes. */
+    agentSetup?: AgentSetupMode
   }): Promise<{ ok: true; integration: LaunchIntegration | null } | { ok: false; message: string }>
   // Ensures a built-in skill is installed into the workspace before an agent
   // launches, so a prefilled invocation of it resolves to a real skill. Best-effort: the caller swallows failures and
@@ -246,6 +250,9 @@ export type TerminalRuntimeOptions = {
       integration?: HostAgentIntegration | null
       // The launch hands the CLI its hook itself: tidy, never install.
       launchCarriesHook?: boolean
+      // The setup that the chat's agent runs in: whose folder a hook kept in
+      // the runtime's config folder goes into.
+      agentSetup?: AgentSetupMode
     },
   ): Promise<void>
   // Durable suspend: per-terminal snapshot sidecars on disk, so a
@@ -3369,6 +3376,9 @@ async function spawnTerminalNow(
       disposeOtherAgentSessions(sessionId, workspaceId, agentId)
     }
 
+    // The setup that this chat's agent runs in: the one that its record
+    // names, which a chat with none takes from this machine now.
+    const agentSetup = chatAgentSetup({ workspaceId, agentId })
     let launchIntegration: LaunchIntegration | null = null
     if (!shellOnly && prepareLaunchIntegration) {
       const prepared = await prepareLaunchIntegration({
@@ -3379,6 +3389,7 @@ async function spawnTerminalNow(
         hostId: host.id,
         integration: hostIntegration,
         connectorLaunch: connectorLaunch === true,
+        agentSetup,
       })
       if (!prepared.ok) {
         retainFailedTerminalSession({
@@ -3584,6 +3595,7 @@ async function spawnTerminalNow(
             // it as a plugin of its own, and the install above wrote nothing
             // for it (`delivered-at-launch`).
             launchSkills: spawnSkillId ? [spawnSkillId] : [],
+            agentSetup,
             ...(launchIntegration
               ? {
                   integration: {
@@ -3618,6 +3630,7 @@ async function spawnTerminalNow(
         hostId: host.id,
         integration: hostIntegration,
         ...(launchIntegration?.carries.agentState ? { launchCarriesHook: true } : {}),
+        agentSetup,
       })
     }
 

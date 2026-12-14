@@ -677,6 +677,8 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     learnedPlaces: (shared) =>
       rpc.emit(SERVER_EVENTS.learnedContainers, learnedContainersOf(shared, readStudioEnvironmentId(envelope.dataDir))),
     forgottenPlace: (placeId) => rpc.emit(SERVER_EVENTS.forgottenPlace, placeId),
+    // The agents' setup chosen again: main holds it too, and moves BuildDog's own entries.
+    agentSetupChosen: (setup, previous) => rpc.emit(SERVER_EVENTS.agentSetupChosen, { setup, previous }),
   })
   const domains = provideServerChat({
     core,
