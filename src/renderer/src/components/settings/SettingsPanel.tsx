@@ -56,6 +56,7 @@ import type { RemoteSessionOpenSpec } from '../workspace/otherMachines/remoteSes
 import { WorktreesSettingsTab } from './WorktreesSettingsTab'
 import { LogSettingsTab } from './LogSettingsTab'
 import { AgentClisSection, AgentsMachineSwitcher, useAgentCliRuns } from './AgentClisSection'
+import { AgentSetupChoice } from './AgentSetupChoice'
 import { AgentSyncSection } from './AgentSyncSection'
 import { ConversationApprovalSettings } from './ConversationApprovalSettings'
 import { FollowUpBehaviorSetting } from './FollowUpBehaviorSetting'
@@ -1562,10 +1563,15 @@ export default function SettingsPanel({
           {agentsOnWsl ? (
             <WslGhSection hostId={agentsMachine.id} label={agentsMachine.label} recheck={agentsGhRecheck} />
           ) : null}
-          {/* Each agent's own instructions file, kept the same on the paired
-              machines. It is this machine's, so it is not drawn under a WSL
-              machine's list. */}
-          {agentsOnWsl ? null : <AgentSyncSection />}
+          {/* Which setup this machine's agents read, and under it, while that
+              is BuildDog's own, each agent's setup kept the same on the
+              paired machines. Both are this machine's, so neither is drawn
+              under a WSL machine's list. */}
+          {agentsOnWsl ? null : (
+            <AgentSetupChoice>
+              <AgentSyncSection />
+            </AgentSetupChoice>
+          )}
 
           <TextGenerationSettingsSection />
           <ConversationApprovalSettings />
