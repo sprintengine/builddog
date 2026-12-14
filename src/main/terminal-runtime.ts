@@ -3387,9 +3387,11 @@ async function spawnTerminalNow(
       disposeOtherAgentSessions(sessionId, workspaceId, agentId)
     }
 
-    // The setup that this chat's agent runs in: the one that its record
-    // names, which a chat with none takes from this machine now.
-    const agentSetup = chatAgentSetup({ workspaceId, agentId })
+    // The setup that this chat's agent runs in: the one that its launch
+    // record names, else the one on its agent record, which a chat with none
+    // takes from this machine now. An agent that is registered only after
+    // this spawn has no record yet, so its launch record carries the setup.
+    const agentSetup = agentRecord?.agentSetup ?? chatAgentSetup({ workspaceId, agentId })
     let launchIntegration: LaunchIntegration | null = null
     if (!shellOnly && prepareLaunchIntegration) {
       const prepared = await prepareLaunchIntegration({
@@ -3723,7 +3725,7 @@ async function spawnTerminalNow(
       worktreeId,
       worktreePath,
       agentSession: materializeAgentSessionIdentity(sessionId, workspaceId, agentSession),
-      agentRecord,
+      ...(agentRecord ? { agentRecord: shellOnly ? agentRecord : { ...agentRecord, agentSetup } } : {}),
       visible,
       startedAt,
       lastOutputAt: startedAt,

@@ -20,7 +20,7 @@
  *   Its lifetime is the session's: when the pty is gone, so is the record, and
  *   a window opened an hour later projects exactly the sessions still running.
  */
-import type { AgentLaunchCaller } from '../../packages/studio-protocol/src/public'
+import type { AgentLaunchCaller, AgentSetupMode } from '../../packages/studio-protocol/src/public'
 import type { CliPermissionPreset } from './electron-api'
 import type { ExecutionHostId } from './execution-host'
 import type { AgentStarter } from './agent-state'
@@ -85,6 +85,11 @@ export type AgentLaunchRequest = {
    * startup prompt. Refused for a CLI whose manifest declares no resume.
    */
   resumeCliSessionId?: string
+  /**
+   * The setup that the agent runs in. A resumed chat names its own, so that
+   * the session is found where it was written. Absent takes this machine's now.
+   */
+  agentSetup?: AgentSetupMode
   /**
    * The agent of this app whose tool call asked for the launch, and its chat.
    * Recorded on the session so the terminal tools show an agent the terminals

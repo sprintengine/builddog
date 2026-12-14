@@ -43,6 +43,8 @@ import { normalizeExecutionHostId, workspaceHostIdOf } from '../shared/execution
 import { DEFAULT_AGENT_SPAWN_PERMISSION_PRESET } from '../shared/launch-settings'
 import type { ConversationTerminalHandoffTarget } from './conversation-runtime'
 import { copy } from '../shared/copy'
+import { chatAgentSetup } from '../server/platform/agent-setup-mode'
+import type { AgentSetupMode } from '../../packages/studio-protocol/src/public'
 
 export type ConversationTerminalHandoffDeps = {
   runtime: {
@@ -159,6 +161,8 @@ export function createConversationTerminalHandoff(deps: ConversationTerminalHand
         terminalLaunchRequest(target, cli, {
           terminalPresets: deps.permissionPresetsForCli?.(cli) ?? null,
           chatName: deps.chatName?.(target.workspaceId, target.agentId) ?? null,
+          // The chat's own setup, where its session was written, not the machine's now.
+          agentSetup: chatAgentSetup({ workspaceId: target.workspaceId, agentId: target.agentId }),
         }),
       )
       // The chat is only suspended: its next message resumes the session as
@@ -218,7 +222,11 @@ export function chatHandoffStart(
 export function terminalLaunchRequest(
   target: ConversationTerminalHandoffTarget,
   cli: string,
-  { terminalPresets, chatName }: { terminalPresets: readonly CliPermissionPreset[] | null; chatName: string | null },
+  {
+    terminalPresets,
+    chatName,
+    agentSetup,
+  }: { terminalPresets: readonly CliPermissionPreset[] | null; chatName: string | null; agentSetup?: AgentSetupMode },
 ): AgentLaunchRequest {
   const host = normalizeExecutionHostId(target.cliRuntimes?.[cli]?.hostId)
   const preset =
@@ -238,6 +246,7 @@ export function terminalLaunchRequest(
     // own where its manifest does not have it.
     ...(preset && target.permissionMode ? { permissionMode: target.permissionMode } : {}),
     ...(model ? { cliModel: model } : {}),
+    ...(agentSetup ? { agentSetup } : {}),
   }
 }
 

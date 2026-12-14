@@ -48,5 +48,7 @@ export function agentStateFromLaunchRecord(
     ...(record.spawnSkillId ? { spawnSkillId: record.spawnSkillId } : {}),
     // Who asked for it: what the agent's later hooks run as.
     ...(record.startedBy ? { startedBy: record.startedBy } : {}),
+    // The setup that it started in, so that it resumes there.
+    ...(record.agentSetup ? { agentSetup: record.agentSetup } : {}),
   }
 }

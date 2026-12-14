@@ -990,6 +990,8 @@ test('terminal-runtime', async () => {
       assert.equal(snapshot?.agentRecord?.agentId, launched.agentId)
       assert.equal(snapshot?.agentRecord?.cli, 'claude-code')
       assert.equal(snapshot?.agentRecord?.cliPermissionPreset, 'bypass')
+      // The setup that the launch used, which the agent is registered with only after the spawn, so it resumes there.
+      assert.equal(snapshot?.agentRecord?.agentSetup, 'builddog')
 
       // The run's correlation key. An agent-backed automation finalizes on its
       // agent's exit, and the runtime only reports that exit for a session with an

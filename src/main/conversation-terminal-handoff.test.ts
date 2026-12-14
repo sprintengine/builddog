@@ -4,6 +4,7 @@ import { test } from 'vitest'
 import type { AgentLaunchRequest, AgentLaunchResult } from '../shared/agent-launch'
 import type { ConversationTerminalHandoffTarget } from './conversation-runtime'
 import { defaultAgent } from '../shared/agent-state'
+import { setChatAgentSetupResolver } from '../server/platform/agent-setup-mode'
 import type { ConversationSessionSummary, ConversationStartSessionInput } from '../shared/conversation-runtime'
 import {
   chatHandoffStart,
@@ -92,9 +93,21 @@ test('the chat is stopped and suspended before the terminal opens its session, a
       name: 'Fix the login bug (terminal)',
       permissionPreset: 'auto',
       cliModel: 'claude-opus-5-5',
+      agentSetup: 'builddog',
     },
   ])
   assert.match(app.notices[0] ?? '', /^This conversation continues in a terminal/)
+})
+
+test('the terminal resumes in the setup that the chat ran in, not the one that the machine uses now', async () => {
+  setChatAgentSetupResolver(({ agentId }) => (agentId === 'chat-1' ? 'global' : null))
+  try {
+    const app = harness()
+    await app.handoff({ sessionId: 'conv-1' })
+    assert.equal(app.launches[0]?.agentSetup, 'global')
+  } finally {
+    setChatAgentSetupResolver(null)
+  }
 })
 
 test('a chat stopped mid-turn hands over all the same, and its notice says the agent was stopped', async () => {

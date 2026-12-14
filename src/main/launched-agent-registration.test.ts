@@ -251,6 +251,15 @@ test('a terminal agent launched with a starter keeps it on its registered record
   assert.deepEqual(h.registry.getRecord(h.workspaceId)!.agents[launched.agentId]!.startedBy, starter)
 })
 
+// The setup that a terminal agent was launched in is kept on its registered
+// record, so it resumes there after the machine switches setups.
+test('a terminal agent keeps the setup that it was launched in on its registered record', async () => {
+  const h = host()
+  const launched = await h.launchService.launch({ workspaceId: h.workspaceId, agentSetup: 'global' })
+  assert.ok(launched.ok, JSON.stringify(launched))
+  assert.equal(h.registry.getRecord(h.workspaceId)!.agents[launched.agentId]!.agentSetup, 'global')
+})
+
 test('the registration persists with the registry like any other agent', async () => {
   const store = createInMemoryWorkspaceRegistryStore()
   const registry = createWorkspaceRegistryService({
