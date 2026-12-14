@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import type { McpToolResult } from '../../shared/modules/mcp-tools'
-import { cliTool, cliToolInstallCommand, cliToolSignInCommand } from '../../shared/cli-tools'
+import { cliTool, cliToolInstallCommand, cliToolSignInCommand, runOnceAndExit } from '../../shared/cli-tools'
 import { checkCliTool, type CliToolRun } from '../../server/git/cli-tool-check'
 import {
   cliToolOfferAction,
@@ -104,4 +104,11 @@ test('on Windows the terminal reads PATH again first, so a tool installed a mome
   assert.equal(cliToolInstallCommand(gh, 'darwin'), 'brew install gh')
   assert.equal(cliToolSignInCommand(gh, 'linux'), 'gh auth login --web')
   assert.equal(cliToolSignInCommand(cliTool('adb'), 'darwin'), null)
+})
+
+test('a run ends the terminal with its own outcome in any shell, and Windows keeps the terminal PATH', () => {
+  assert.equal(runOnceAndExit('brew install gh', 'darwin'), "exec sh -c 'brew install gh'")
+  assert.equal(runOnceAndExit("echo 'hi'", 'linux'), "exec sh -c 'echo '\\''hi'\\'''")
+  assert.match(runOnceAndExit('gh auth login --web', 'win32'), /; if \(\$\?\) \{ exit 0 \} else \{ exit 1 \}$/u)
+  assert.match(cliToolSignInCommand(cliTool('gh'), 'win32') ?? '', /\+ ';' \+ \$env:Path; gh auth login --web$/u)
 })
