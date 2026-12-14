@@ -667,6 +667,15 @@
     return S
   }
 
+  // With reduced motion the finale stands as a still of everything, so that
+  // nothing in it is dimmed.
+  function finaleStill(t, L) {
+    const S = beat4(t, L)
+    allOn(S)
+    for (const l of ['lLD', 'lBD', 'lPD', 'lDD']) S[l].o = 1
+    return S
+  }
+
   // What BuildDog says in each beat: when each bubble starts, what it says,
   // and the thing that it is about. A bubble stays up long enough to read: 2.5
   // seconds, and a quarter of a second for each word over ten, with its fade
@@ -1156,7 +1165,7 @@
   // The clock, BuildDog's bubbles and the progress dots. The drawing plays
   // only while it is on screen and the page is in view, and it pauses while
   // the mouse is over it. With reduced motion it shows the finished finale as
-  // a still, with every sentence listed under it, and it changes over at once
+  // a still, with every sentence on a card under it, and it changes over at once
   // when that setting changes. The same list is always there for a screen
   // reader, which would otherwise hear nothing of the drawing.
   const bub = stage.querySelector('.ar-bub'), bubP = bub.querySelector('p')
@@ -1165,6 +1174,7 @@
   const reduce = matchMedia('(prefers-reduced-motion: reduce)')
   const BLEND = 1.15
   let beat = 0, t = 0, T = 0, from = null, last = null, paused = false, seen = false, mode = null, lastS = null, raf = 0
+  let still = false
   let plan = null // where the bubble that is up sits, chosen once per bubble
 
   for (const B of BEATS) for (const [, text] of B.lines) { const li = document.createElement('li'); li.textContent = text; linesEl.appendChild(li) }
@@ -1260,7 +1270,7 @@
   }
 
   function stateAt() {
-    const B = BEATS[beat], cur = B.f(t, L)
+    const B = BEATS[beat], cur = (still ? finaleStill : B.f)(t, L)
     return from && t < BLEND ? blend(from, cur, eio(t / BLEND)) : cur
   }
 
@@ -1291,7 +1301,7 @@
   function wake() { if (!raf && running()) raf = requestAnimationFrame(tick) }
 
   function start() {
-    const still = reduce.matches
+    still = reduce.matches
     section.classList.toggle('ar-still', still)
     layout()
     from = null; plan = null
