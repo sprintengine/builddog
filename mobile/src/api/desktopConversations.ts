@@ -34,6 +34,8 @@ import {
   type StudioEditorShown,
   type StudioCommandMethod,
   type StudioMethod,
+  type StudioSignInDone,
+  type StudioSignInStarted,
 } from "../../../packages/studio-protocol/src/public";
 import {
   conversationSendProblem,
@@ -45,8 +47,10 @@ import { REAL_BACKGROUND_MS } from "../components/appForeground";
 import {
   DESKTOP_STUDIO_OUTDATED,
   desktopStudio,
+  holdContainerStudio,
   onDesktopStudioBack,
   onDesktopWelcome,
+  studioFailure,
   watchDesktopStudio,
   type DesktopStudioOptions,
   type DesktopTarget,
@@ -242,7 +246,24 @@ export interface ConversationApi {
    * over there.
    */
   skills(key: { workspaceId: string; agentId: string }): Promise<ConversationSkillsRead>;
+  /**
+   * The chat's agent's own sign-in, run with no terminal on the machine that
+   * runs the chat (`providers.signInStart` and the calls after it). That
+   * machine points it at the config folder that the chat's agent uses. The
+   * phone opens the link, shows the code or takes the one that the page
+   * gives back, and hears when it has finished. Used where the chat's
+   * `providerSignInFlow` is.
+   */
+  signIn?: ChatSignInCalls;
 }
+
+/** The calls of one sign-in on the machine that runs a chat. */
+export type ChatSignInCalls = {
+  start(input: { providerId: string; workspaceId: string; agentId: string }): Promise<StudioSignInStarted>;
+  paste(id: string, code: string): Promise<boolean>;
+  wait(id: string): Promise<StudioSignInDone>;
+  cancel(id: string): Promise<void>;
+};
 
 /**
  * A skill the chat's CLI runs, as the Skills sheet lists it, with its plugin's
@@ -406,6 +427,61 @@ export function createDesktopConversationsApi(
       return (await client.request("editorState.read", { key })).shown;
     },
     skills: (key) => skills(studio, key),
+    signIn: chatSignInCalls(target, studio),
+  };
+}
+
+/**
+ * A chat's sign-in on the machine that runs it. A chat container is held
+ * from the start of a sign-in until its wait settles, whatever the app does
+ * meanwhile: opening the sign-in page puts the app in the background, which
+ * would otherwise let the container's connection go and fail the wait. A
+ * wait that fails only because the connection dropped is asked again once,
+ * under the same command, so that it is answered as the first ask would be.
+ */
+function chatSignInCalls(target: DesktopTarget, studio: () => Promise<StudioClient>): ChatSignInCalls {
+  const held = new Map<string, () => void>();
+  const letGo = (id: string) => {
+    held.get(id)?.();
+    held.delete(id);
+  };
+  return {
+    start: async (input) => {
+      const release = holdContainerStudio(target);
+      try {
+        const started = await (await studio()).request("providers.signInStart", { commandId: identifier(), ...input });
+        if (started.ok) held.set(started.id, release);
+        else release();
+        return started;
+      } catch (error) {
+        release();
+        return { ok: false, message: studioFailure(error).message };
+      }
+    },
+    paste: async (id, code) => (await (await studio()).request("providers.signInPaste", { commandId: identifier(), id, code })).ok,
+    wait: async (id) => {
+      const commandId = identifier();
+      const ask = async () => (await studio()).request("providers.signInWait", { commandId, id });
+      try {
+        try {
+          return await ask();
+        } catch (error) {
+          if (presentStudioFailure(error).kind !== "connection") throw error;
+          return await ask();
+        }
+      } catch (error) {
+        return { ok: false, message: studioFailure(error).message };
+      } finally {
+        letGo(id);
+      }
+    },
+    cancel: async (id) => {
+      try {
+        await (await studio()).request("providers.signInCancel", { commandId: identifier(), id });
+      } finally {
+        letGo(id);
+      }
+    },
   };
 }
 

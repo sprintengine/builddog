@@ -1235,6 +1235,20 @@ auth status, that it is signed out fails its chat's start with the same sign-in 
 `packages/conversation-timeline/test/agentFailure.test.ts`, `src/main/providers/agent-failure-kinds.test.ts`,
 `src/main/providers/acp-conversation-provider.test.ts`.
 
+**Signing in from the chat** (a chat whose agent is not signed in shows one button, "Sign in to Claude Code", in place
+of the failure, on every client): the failure is the agent's own (Claude Code's `authentication_failed`, Codex's
+`unauthorized`, an ACP agent's `auth_required` through `acpSignInRequired`). The button runs the agent's own sign-in
+with no terminal on the server that runs the chat (`providers.signInStart` and the calls after it, in
+`src/server/machine/machine-sign-in.ts`), in the config folder of the setup that the chat started in, and sends the
+failed message again once it has finished. Which CLIs have such a sign-in, and what each is called:
+`agentSignInName` in `packages/client-runtime/src/capabilities/chatCapabilities.ts`. The desktop's card is
+`src/renderer/src/components/panels/agentChat/ChatSignIn.tsx`, wired in `AgentChatView.tsx` through the chat's
+services (`studioChat.ts`). The phone's is `ChatSignIn` in `mobile/src/features/conversations/conversationParts.tsx`,
+with `mobile/src/features/conversations/chatSignInLogic.ts`. A CLI with no such sign-in keeps the terminal or the
+command in words (`cliSignIn.ts`). Tests: `src/server/machine/machine-sign-in.test.ts`,
+`src/renderer/src/components/panels/agentChat/turnErrorBlock.test.tsx`,
+`mobile/src/features/conversations/chatSignInLogic.regression.test.js`.
+
 **Extensions page** (the rail's Extensions glyph: one page in the main area, beside the chats, with five filters, a
 search, the installed extensions with Open, this machine's MCP servers with their switches and Sign in or Retry, and
 Browse catalogue): `src/renderer/src/components/extensions/ExtensionsPage.tsx`, its filter and search rules in

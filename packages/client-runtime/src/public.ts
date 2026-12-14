@@ -14,6 +14,8 @@
 // and Node all provide. The fold of a conversation's events into rows is
 // `@builddog/conversation-timeline`, held to the same rule.
 export {
+  agentSignInClis,
+  agentSignInName,
   negotiateChatCapabilities,
   studioOffers,
   type ChatCapabilities,

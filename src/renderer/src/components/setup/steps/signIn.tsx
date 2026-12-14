@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react'
 
+import { agentSignInName } from '../../../../../../packages/client-runtime/src/public'
 import type { AgentSetupMode } from '../../../../../../packages/studio-protocol/src/public'
 import { agentConfigRuntimeOfCli } from '../../../../../shared/agent-config-runtimes'
-import { NO_TERMINAL_SIGN_IN_CLIS } from '../../../../../shared/conversation-harness'
 import { copy } from '../../../../../shared/copy'
 import type { AgentCliAvailabilityMap, PluginCatalogEntry } from '../../../../../shared/workspace'
 import { readWindowAgentSetup, readWindowAgentSignIns } from '../../../studio/agentSetupImport'
@@ -45,7 +45,7 @@ type Presence = 'found' | 'setup' | null
 
 /** Whether an agent is to be signed in to here, as the step decides it. */
 export function needsSignIn(cli: string, presence: Presence, known: SignInsKnown): boolean {
-  if (!presence || !NO_TERMINAL_SIGN_IN_CLIS.includes(cli)) return false
+  if (!presence || agentSignInName(cli) === null) return false
   const signedIn = known.signedIn[cli]
   if (signedIn === true) return false
   if (signedIn === false || presence === 'setup') return true

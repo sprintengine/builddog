@@ -4,7 +4,9 @@ import { homedir } from 'node:os'
 
 import { cliForConversationProvider, conversationClis } from '../../shared/conversation-harness'
 import { copy } from '../../shared/copy'
+import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
 import { localAgentConfigContext, prepareAgentConfigLaunchEnv } from '../platform/agent-config-dirs'
+import { cliSpawnTarget } from '../../main/providers/cli-child-process'
 
 // Signing a chat's CLI in on the server's own machine, with no terminal
 // (decision R34; phase 8): the CLI's own login runs here as a plain child,
@@ -150,8 +152,8 @@ export function readSignInOutput(
 type Running = { child: ChildProcessWithoutNullStreams; done: Promise<SignInDone> }
 
 export type SignInDeps = {
-  /** Where a CLI's command is on this machine (the login shell's PATH), or null. */
-  resolve(binary: string): Promise<string | null>
+  /** Where a CLI's command is on this machine (the login shell's PATH), or null. `cli` names the sign-in. */
+  resolve(binary: string, cli: string): Promise<string | null>
   /**
    * The environment that a login starts with, where it is not this process's.
    * On the desktop that is an agent's, with the login shell's PATH, so that a
@@ -170,9 +172,10 @@ const KILL_GRACE_MS = 5_000
 export function createSignIns(deps: SignInDeps) {
   const running = new Map<string, Running>()
   const spawnChild = deps.spawn ?? spawn
+  const platform = deps.platform ?? process.platform
   // A login runs in a process group of its own, so ending it ends whatever it
   // started too (a CLI's helper, a browser opener), not only the CLI.
-  const grouped = (deps.platform ?? process.platform) !== 'win32'
+  const grouped = platform !== 'win32'
   const killGraceMs = deps.killGraceMs ?? KILL_GRACE_MS
 
   function signal(child: ChildProcessWithoutNullStreams, name: NodeJS.Signals): void {
@@ -196,19 +199,42 @@ export function createSignIns(deps: SignInDeps) {
     })
   }
 
-  async function start(cli: string): Promise<SignInStarted> {
+  /**
+   * Start `cli`'s login. It signs in where the agents that BuildDog starts
+   * look for the sign-in: the runtime's folder in `setup`, which is a chat's
+   * own setup where a chat asked, and otherwise this machine's.
+   */
+  async function start(cli: string, setup?: AgentSetupMode): Promise<SignInStarted> {
     const flow = signInFlow(cli)
     if (!flow) return { ok: false, message: copy.server.machine.machineSignIn.hasNoSignInBuildDog(cli) }
-    const binary = await deps.resolve(flow.binary)
+    const binary = await deps.resolve(flow.binary, cli)
     if (!binary) return { ok: false, message: copy.server.machine.machineSignIn.isNotInstalledOnThis(flow.binary) }
-    const env = deps.env?.() ?? process.env
-    const child = spawnChild(binary, [...flow.args], {
-      // A runtime signs in where the agents that BuildDog starts look for
-      // its sign-in: its folder in BuildDog's own setup.
-      env: { ...env, ...flow.env, ...prepareAgentConfigLaunchEnv(cli, localAgentConfigContext(homedir(), env)) },
-      stdio: ['pipe', 'pipe', 'pipe'],
-      detached: grouped,
-    }) as ChildProcessWithoutNullStreams
+    const base = deps.env?.() ?? process.env
+    const env = {
+      ...base,
+      ...flow.env,
+      ...prepareAgentConfigLaunchEnv(cli, localAgentConfigContext(homedir(), base, setup)),
+    }
+    // On Windows a CLI is often the launcher that its package manager wrote
+    // (`codex.cmd`), which is started as a chat starts it.
+    let child: ChildProcessWithoutNullStreams
+    try {
+      const target = cliSpawnTarget(binary, [...flow.args], { env, platform })
+      child = spawnChild(target.file, target.args, {
+        env,
+        stdio: ['pipe', 'pipe', 'pipe'],
+        detached: grouped,
+        ...(target.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}),
+      }) as ChildProcessWithoutNullStreams
+    } catch (error) {
+      return {
+        ok: false,
+        message: copy.server.machine.machineSignIn.couldNotStart(
+          flow.binary,
+          error instanceof Error ? error.message : String(error),
+        ),
+      }
+    }
     child.stdin.on('error', () => undefined)
     let output = ''
     let settleReady: (() => void) | null = null

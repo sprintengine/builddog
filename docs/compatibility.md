@@ -1663,6 +1663,21 @@ replace the backend wire's `backend.sign-in`. Additive: an older BuildDog answer
 no capability marks it. An older BuildDog answers those in words ("This chat
 has no CLI to sign in"), and a container's BuildDog is always the desktop's
 own build.
+Since 2026-12-14 a chat whose agent is not signed in asks the server that
+runs it for the agent's sign-in through these methods, from a desktop window,
+a paired desktop's window or the phone. The owner's own paired devices reach
+them, as they reach every owner's method. `providers.signInStart` may name the
+chat (`workspaceId` and `agentId`), and the server then signs in to the config
+folder of the setup that the chat started in. No capability marks the two
+names. An older BuildDog drops them, as its check of the params keeps only
+what it knows, and signs in to the folder of the machine's setup now, which
+is the same folder for every chat that started after the last change of
+setup. A client offers the sign-in only where `provider-sign-in-flow` is
+served and the chat's CLI has a sign-in with no terminal. Otherwise it keeps
+the older ways: a terminal on the desktop, or the command to run, in words.
+A failed `session.start` may carry `failure` beside its message, as a failed
+turn does, so that a chat whose agent is not signed in offers its sign-in
+before its first turn. An older client ignores it.
 `chat-stores` (2026-11-12) is what a BuildDog keeps beside its chats, for every
 chat at once: `usageLimits.get` with `usageLimits.changed`,
 `usageLimitResumes.get`, `.update` (one chat's notice) and `.setAuto` (the

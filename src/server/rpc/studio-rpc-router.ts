@@ -37,6 +37,7 @@ import type {
   StudioLaunchTokenChange,
 } from '../../../packages/studio-protocol/src/environment-access'
 import { signInCli, type SignIns } from '../machine/machine-sign-in'
+import { chatAgentSetup } from '../platform/agent-setup-mode'
 import type { DistributionTerminalHost } from '../wsl/distribution-terminal-host'
 import type { DistributionMachine } from '../wsl/distribution-machine'
 import { createHash, randomBytes } from 'node:crypto'
@@ -2469,10 +2470,12 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     },
     // A CLI's login here: the provider (a chat's, a CLI's own id, or GitHub's)
     // names a flow this server knows, never a command line.
-    'providers.signInStart': ({ commandId, providerId }, { grant, voice }) =>
+    // A chat that it names signs in to the folder that its agent runs with.
+    'providers.signInStart': ({ commandId, providerId, workspaceId, agentId }, { grant, voice }) =>
       signInOnce('providers.signInStart', grant, commandId, voice, async (table) => {
         const cli = signInCli(providerId)
-        return cli ? table.start(cli) : { ok: false as const, message: copy.server.studioRpcRouter.thisChatHasNoCLI }
+        if (!cli) return { ok: false as const, message: copy.server.studioRpcRouter.thisChatHasNoCLI }
+        return table.start(cli, workspaceId && agentId ? chatAgentSetup({ workspaceId, agentId }) : undefined)
       }),
     'providers.signInPaste': ({ commandId, id, code }, { grant, voice }) =>
       signInOnce('providers.signInPaste', grant, commandId, voice, async (table) => table.paste(id, code)),
