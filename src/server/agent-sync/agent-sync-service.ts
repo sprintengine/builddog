@@ -349,12 +349,9 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
     // A take that stopped part way left the folder half written: that is not an edit here, and it waits for the retry.
     if (record.pending.includes(entry.item)) return { files: read.files, links, changed: false }
     const known = record.versions[entry.item] ?? null
-    // An empty setup has no version, so it takes whatever another machine has.
-    if (read.files.length === 0) {
-      if (!known) return { files: read.files, links, changed: false }
-      delete record.versions[entry.item]
-      return { files: read.files, links, changed: true }
-    }
+    // A setup that was never synced and holds nothing has no version, so it takes whatever another machine has.
+    // One that was synced and is now empty is a new version, so the deletion reaches the other machines.
+    if (read.files.length === 0 && !known) return { files: read.files, links, changed: false }
     const checksum = setupChecksum(read.files, ctx.home)
     if (known?.checksum === checksum) return { files: read.files, links, changed: false }
     record.versions[entry.item] = nextVersion(known, checksum, now())
@@ -700,7 +697,7 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
         }
         if (!read.files) return refuse('too_large', words.setupTooLarge)
         const version = record.versions[item]
-        if (!version || read.files.length === 0) return refuse('not_found', words.noFile)
+        if (!version) return refuse('not_found', words.noFile)
         return {
           ok: true as const,
           value: {

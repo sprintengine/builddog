@@ -576,3 +576,19 @@ test("a take keeps this machine's own agent-state hooks and status line in Claud
   // B's own entries are not part of its setup, so the two machines agree.
   assert.equal(itemOf(await a!.service.state()).version?.checksum, itemOf(await b!.service.state()).version?.checksum)
 })
+
+test('deleting the last file of a synced setup sticks, and the other machine deletes its copy', async () => {
+  const { a, b } = machines('a', 'b')
+  write(join(a!.claude, 'skills', 'only', 'SKILL.md'), 'the only skill\n')
+  await turnOn(a!, b!)
+  await settle(a!, b!)
+  assert.ok(existsSync(join(b!.claude, 'skills', 'only', 'SKILL.md')))
+
+  a!.tick(10_000)
+  rmSync(join(a!.claude, 'skills', 'only'), { recursive: true })
+  await a!.service.snapshot()
+  await settle(a!, b!)
+  assert.equal(existsSync(join(a!.claude, 'skills', 'only', 'SKILL.md')), false)
+  assert.equal(existsSync(join(b!.claude, 'skills', 'only', 'SKILL.md')), false)
+  assert.equal(itemOf(await a!.service.state()).version?.checksum, itemOf(await b!.service.state()).version?.checksum)
+})
