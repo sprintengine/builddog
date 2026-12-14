@@ -5,7 +5,9 @@ import { act, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, test } from 'vitest'
 
+import { machineIdOf } from '../../../../shared/machine-identity'
 import { useToastStore } from '../../store/toastStore'
+import { useWorkspaceStore } from '../../store/workspaceStore'
 import { showAgentSyncTakenToast } from './useAgentSyncTakenToast'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -58,6 +60,15 @@ test('several files: one toast that counts them and lists each, and says how man
   const host = drawn(useToastStore.getState().toasts[0]!.content)
   assert.equal(host.querySelectorAll('button').length, 5)
   assert.match(host.textContent ?? '', /and 3 more files/)
+})
+
+test('the machine is called by the name that the owner gave it', () => {
+  const id = machineIdOf({ kind: 'paired', name: 'mac-mini' })!
+  const { appSettings } = useWorkspaceStore.getState()
+  useWorkspaceStore.setState({ appSettings: { ...appSettings, machineMarks: { [id]: { name: 'Studio' } } } })
+  showAgentSyncTakenToast({ machineName: 'mac-mini', files: [file('claude/CLAUDE.md')] }, () => undefined)
+  useWorkspaceStore.setState({ appSettings })
+  assert.equal(useToastStore.getState().toasts[0]!.title, 'Your CLAUDE.md was updated from Studio')
 })
 
 test('a sync that changed no file shows nothing', () => {

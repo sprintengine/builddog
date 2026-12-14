@@ -5,7 +5,9 @@ import {
   type AgentSyncTaken,
 } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
+import { machineNameOf, resolveMachineIdentity } from '../../../../shared/machine-identity'
 import { showToast } from '../../store/toastStore'
+import { useWorkspaceStore } from '../../store/workspaceStore'
 import { followWindowStudioPush } from '../../studio/windowStudioPush'
 import { openPathOnThisComputer } from '../../utils/openAnyFile'
 import { LinkButton } from '../ui/LinkButton'
@@ -32,8 +34,14 @@ function baseName(name: string): string {
 /** Show the toast for one sync that changed files here. `open` opens one file by its full path. */
 export function showAgentSyncTakenToast(taken: AgentSyncTaken, open: (path: string) => void): void {
   const words = copy.workspace.useAgentSyncTakenToast
-  const { files, machineName } = taken
+  const { files } = taken
   if (files.length === 0) return
+  // The name that the owner gave the machine in Settings › Machines, else its own.
+  const marks = useWorkspaceStore.getState().appSettings.machineMarks
+  const machineName = machineNameOf(
+    resolveMachineIdentity({ kind: 'paired', name: taken.machineName }, marks),
+    taken.machineName,
+  )
   const listed = files.slice(0, LISTED)
   const more = files.length - listed.length
   showToast({
