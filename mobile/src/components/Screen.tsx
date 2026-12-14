@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme, useThemedStyles } from "../theme/ThemeProvider";
 import { space, type Theme } from "../theme/tokens";
 import { ScreenHeader } from "./ScreenHeader";
+import { SideLines } from "./SideLines";
 import { StaleSnapshotBanner } from "./StaleSnapshotBanner";
 
 interface ScreenChromeProps {
@@ -23,6 +24,8 @@ interface ScreenChromeProps {
   ground?: "app" | "agent";
   /** Over the top bar's row: a search grown from a trailing button. */
   overlay?: ReactNode;
+  /** The theme's diagonal lines behind the whole screen, bar included. Only the chat list draws them. */
+  lines?: boolean;
 }
 
 interface ScreenProps extends ScreenChromeProps {
@@ -74,6 +77,7 @@ export function ScreenFrame({
 
   return (
     <View style={[styles.root, chrome.ground === "agent" ? styles.agentGround : null]}>
+      {chrome.lines ? <SideLines /> : null}
       <ScreenHeader {...chrome} />
       {staleMessage ? <StaleSnapshotBanner message={staleMessage} /> : null}
       {/* Android resizes the window itself (`adjustResize` in the manifest), so
