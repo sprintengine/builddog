@@ -14412,6 +14412,8 @@ export const en = {
       tooLarge: 'That file is larger than 1 MB, so BuildDog does not sync it.',
       notText: 'That file is not plain text, so BuildDog does not sync it.',
       setupTooLarge: 'That setup is too large to sync.',
+      leadsOutside: (path: string) =>
+        `${path} is behind a link that leads out of the agent's folder, so sync did not write there.`,
       machineChanged: (machine: string) => `The setup on ${machine} changed while it was being read.`,
       cannotRead: (machine: string, why: string) => `BuildDog could not read the setup from ${machine}. ${why}`,
       cannotWrite: (why: string) => `BuildDog could not write the setup. ${why}`,

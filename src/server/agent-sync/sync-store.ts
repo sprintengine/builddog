@@ -5,7 +5,8 @@ import { readAgentSyncVersion, type AgentSyncVersion } from '../../../packages/s
 import { writeFileAtomicSync } from '../platform/atomic-file'
 
 // What sync keeps on this machine, in BuildDog's data folder: whether it is
-// on, and the version of each item this machine last knew. Nothing else: no
+// on, the version of each item this machine last knew, and the items whose
+// last take stopped part way. Nothing else: no
 // older contents, and nothing about other machines, which are asked again
 // each time they are reached. A record written by an earlier build may also
 // hold whether updates were taken without asking and a file for each runtime;
@@ -19,9 +20,15 @@ export type AgentSyncRecord = {
   enabled: boolean
   /** The version of each item this machine last knew. */
   versions: Record<string, AgentSyncVersion>
+  /**
+   * The items whose last take stopped part way. Until a take of one succeeds,
+   * what is on disk is not this machine's own edit, so no version is made
+   * from it.
+   */
+  pending: string[]
 }
 
-const empty = (): AgentSyncRecord => ({ enabled: false, versions: {} })
+const empty = (): AgentSyncRecord => ({ enabled: false, versions: {}, pending: [] })
 
 export type AgentSyncStore = {
   read(): AgentSyncRecord
@@ -72,5 +79,8 @@ function parseRecord(text: string | null): AgentSyncRecord {
       const read = readAgentSyncVersion(version)
       if (read) versions[item] = read
     }
-  return { enabled: record.enabled === true, versions }
+  const pending = Array.isArray(record.pending)
+    ? record.pending.filter((item): item is string => typeof item === 'string')
+    : []
+  return { enabled: record.enabled === true, versions, pending }
 }

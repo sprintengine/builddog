@@ -157,7 +157,7 @@ function message(error: unknown): string {
 }
 
 function cloneRecord(record: AgentSyncRecord): AgentSyncRecord {
-  return { enabled: record.enabled, versions: { ...record.versions } }
+  return { enabled: record.enabled, versions: { ...record.versions }, pending: [...record.pending] }
 }
 
 /** What one paired machine last said it has, and how this machine syncs with it. */
@@ -333,6 +333,8 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
     tooLarge.delete(entry.item)
     holds.set(entry.runtime, read.holds)
     if (!record) return { files: read.files, changed: false }
+    // A take that stopped part way left the folder half written: that is not an edit here, and it waits for the retry.
+    if (record.pending.includes(entry.item)) return { files: read.files, changed: false }
     const known = record.versions[entry.item] ?? null
     // An empty setup has no version, so it takes whatever another machine has.
     if (read.files.length === 0) {
@@ -505,14 +507,22 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
       const local = record.versions[entry.item] ?? null
       // A change here since step one, made later than what arrived, is kept.
       if (!takesOver(local, arrived.version)) return
+      // Checked again just before the write: a machine that stopped syncing during the read (its agents moved to
+      // their global folders) is not written to.
+      if (!syncOn() || rootOf(entry) !== root) return
       const ctx = context()
       try {
         await applySetup({ entry, root, context: ctx, from: arrived.home, files: arrived.files })
       } catch (error) {
+        if (!record.pending.includes(entry.item)) record.pending.push(entry.item)
+        store.write(record)
         failed(entry.item, offer, words.cannotWrite(message(error)))
         return
       }
-      record.versions[entry.item] = takenVersion(local, arrived.version, now())
+      record.pending = record.pending.filter((item) => item !== entry.item)
+      // The version keeps the time of the edit that it carries, so a machine that takes an older edit late does not
+      // make it beat a newer one.
+      record.versions[entry.item] = takenVersion(local, arrived.version, arrived.version.at)
       // What the setup holds now, and whether it reads back as the same setup here.
       const after = await checksumSetup(entry, root, null)
       if (after.files && after.files.length > 0 && setupChecksum(after.files, ctx.home) !== arrived.version.checksum)
@@ -564,6 +574,7 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
       if (read.changed) store.write(record)
       const local = record.versions[item] ?? null
       if (read.unsyncable || !takesOver(local, side.version)) return
+      if (!syncOn() || rootOf(entry) !== root) return
       const path = onDisk(root, entry.instructions.fileName, context().platform)
       try {
         await mkdir(dirname(path), { recursive: true })
@@ -572,7 +583,7 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
         failed(entry.item, offer, words.cannotWrite(message(error)))
         return
       }
-      record.versions[item] = takenVersion(local, side.version, now())
+      record.versions[item] = takenVersion(local, side.version, side.version.at)
       problems.delete(entry.item)
       store.write(record)
     })

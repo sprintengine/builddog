@@ -353,12 +353,16 @@ Each agent runtime's whole setup is kept the same across those machines
 that runtime's folder in BuildDog's own setup. `agentSync.readSetup`
 (`{ item }` to `{ version, home, files }`) gives every file at once, each as
 a path relative to the folder, its bytes in base64 (so a file need not be
-UTF-8 text), and whether it is executable, up to 8 MB and 4000 files. `home`
+UTF-8 text), and whether it is executable, up to 8 MB and 4000 files. The
+executable bit is not part of the checksum, because Windows reports none. A
+machine that takes a setup sets the bit where it arrives set, and never
+clears it. Symbolic links are neither offered nor followed. `home`
 is the sending machine's home folder, which the machine that takes the setup
 swaps for its own in full paths. Logins, history, sessions and caches are
 never in a setup, nor are the entries that BuildDog writes for itself, nor
-the settings that stay on each machine (Codex's trusted projects, and the
-parts of `.claude.json` other than `mcpServers`). It is an owner's
+the settings that stay on each machine (Codex's trusted projects, the
+parts of `.claude.json` other than `mcpServers`, and Claude's plugin records,
+since Claude installs plugins from `settings.json`). It is an owner's
 (`files:read`, with `machine:operate`), because a setup holds the keys of MCP
 servers and hooks that run commands. The newest version always wins: a
 machine takes a newer version without asking, takes the later of two

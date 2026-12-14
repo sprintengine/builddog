@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
-import { mkdir, readdir, readFile, realpath, rm, rmdir, stat } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { lstat, mkdir, readdir, readFile, realpath, rm, rmdir } from 'node:fs/promises'
+import { dirname, sep } from 'node:path'
 
 import {
   AGENT_SYNC_MAX_SETUP_BYTES,
@@ -22,6 +22,7 @@ import {
   STUDIO_PLUGIN_SOURCE_ID,
   studioClaudePluginKey,
 } from '../../main/skills/studio-plugin'
+import { copy } from '../../shared/copy'
 import { STUDIO_MCP_SERVER_ID } from '../../shared/product-identity'
 import type { AgentConfigContext } from '../platform/agent-config-dirs'
 import { writeFileAtomic } from '../platform/atomic-file'
@@ -149,7 +150,9 @@ export function setupChecksum(files: readonly SetupFile[], home: string): string
             swapHome(text, home, () => '\u0000~\u0000'),
             'utf8',
           )
-    hash.update(`${entry.path}\u0000${entry.executable ? 'x' : '-'}\u0000${body.length}\u0000`)
+    // The executable bit is left out: Windows has none to report, and a Mac that took a setup from it would
+    // otherwise read back another setup than the one it took.
+    hash.update(`${entry.path}\u0000${body.length}\u0000`)
     hash.update(body)
   }
   return hash.digest('hex')
@@ -273,9 +276,7 @@ export function offeredText(shape: SetupFileShape, text: string): string | null 
       if (shape === 'claude-settings') {
         dropFrom(parsed, 'enabledPlugins', studioClaudePluginKey())
         dropFrom(parsed, 'extraKnownMarketplaces', STUDIO_PLUGIN_MARKETPLACE_NAME)
-      } else if (shape === 'claude-installed-plugins') dropFrom(parsed, 'plugins', studioClaudePluginKey())
-      else if (shape === 'claude-marketplaces') delete parsed[STUDIO_PLUGIN_MARKETPLACE_NAME]
-      else dropFrom(parsed, 'mcp', STUDIO_MCP_SERVER_ID)
+      } else dropFrom(parsed, 'mcp', STUDIO_MCP_SERVER_ID)
       if (Object.keys(parsed).length === 0) return null
       const unchanged = JSON.stringify(parsed) === before
       if (shape === 'claude-settings')
@@ -319,10 +320,6 @@ export function appliedText(shape: SetupFileShape, incoming: string | null, loca
       if (shape === 'claude-settings') {
         keepFrom(next, localParsed, 'enabledPlugins', studioClaudePluginKey())
         keepFrom(next, localParsed, 'extraKnownMarketplaces', STUDIO_PLUGIN_MARKETPLACE_NAME)
-      } else if (shape === 'claude-installed-plugins') keepFrom(next, localParsed, 'plugins', studioClaudePluginKey())
-      else if (shape === 'claude-marketplaces') {
-        if (localParsed && STUDIO_PLUGIN_MARKETPLACE_NAME in localParsed)
-          next[STUDIO_PLUGIN_MARKETPLACE_NAME] = localParsed[STUDIO_PLUGIN_MARKETPLACE_NAME]
       } else keepFrom(next, localParsed, 'mcp', STUDIO_MCP_SERVER_ID)
       if (Object.keys(next).length === 0) return null
       // A file whose own parts were nothing to keep is written as it arrived, byte for byte.
@@ -333,9 +330,10 @@ export function appliedText(shape: SetupFileShape, incoming: string | null, loca
 
 // ── Reading ──────────────────────────────────────────────────────────────────
 
+/** A regular file's bytes. A symbolic link is never followed, so sync never reads outside the folder. */
 async function readIfFile(path: string): Promise<{ bytes: Buffer; executable: boolean } | null> {
   try {
-    const info = await stat(path)
+    const info = await lstat(path)
     if (!info.isFile()) return null
     return { bytes: await readFile(path), executable: process.platform !== 'win32' && (info.mode & 0o111) !== 0 }
   } catch {
@@ -379,6 +377,8 @@ export async function readSetup(entry: SyncRuntime, root: string, platform: Node
 
   async function walk(path: string, relative: string, depth: number, seen: Set<string>): Promise<void> {
     if (depth > MAX_DEPTH) return
+    // A folder that is a symbolic link is not walked: what it points at is outside the setup.
+    if (!(await lstat(path).catch(() => null))?.isDirectory()) return
     const real = await realpath(path).catch(() => null)
     if (!real || seen.has(real)) return
     const inner = new Set(seen).add(real)
@@ -388,8 +388,8 @@ export async function readSetup(entry: SyncRuntime, root: string, platform: Node
       const child = onDisk(path, name, platform)
       const rel = `${relative}/${name}`
       if (!isAgentSyncSetupPath(rel)) continue
-      const info = await stat(child).catch(() => null)
-      if (!info) continue
+      const info = await lstat(child).catch(() => null)
+      if (!info || info.isSymbolicLink()) continue
       if (info.isDirectory()) {
         if (depth === 0 && relative === 'skills' && (await isOwnSkill(child))) {
           ownSkills.add(name)
@@ -436,7 +436,9 @@ function holdsOf(entry: SyncRuntime, files: readonly SetupFile[]): AgentSyncHold
       .map((file) => file.path.split('/')[1]),
   )
   const instructions = has(entry.instructions.fileName) ? entry.instructions.fileName : null
-  const plugins = parseObject(textOf(has('plugins/installed_plugins.json')?.bytes ?? Buffer.alloc(0)))?.plugins
+  // The plugins that `settings.json` turns on, BuildDog's own already left out.
+  const enabled = parseObject(textOf(has('settings.json')?.bytes ?? Buffer.alloc(0)))?.enabledPlugins
+  const plugins = isRecord(enabled) ? Object.values(enabled).filter((on) => on === true).length : 0
   let mcpServers = 0
   const state = parseObject(textOf(has('.claude.json')?.bytes ?? Buffer.alloc(0)))?.mcpServers // agent-config-dir-allow: the file inside Claude's own folder.
   if (isRecord(state)) mcpServers += Object.keys(state).length
@@ -444,29 +446,56 @@ function holdsOf(entry: SyncRuntime, files: readonly SetupFile[]): AgentSyncHold
   if (isRecord(opencode)) mcpServers += Object.keys(opencode).length
   const toml = textOf(has('config.toml')?.bytes ?? Buffer.alloc(0))
   if (toml) mcpServers += tomlSections(toml).tables.filter((table) => /^mcp_servers\.[^.]+$/u.test(table.name)).length
-  return { instructions, skills: skills.size, plugins: isRecord(plugins) ? Object.keys(plugins).length : 0, mcpServers }
+  return { instructions, skills: skills.size, plugins, mcpServers }
 }
 
 // ── Writing ──────────────────────────────────────────────────────────────────
 
+/**
+ * Whether the folder that holds `path` is inside the folder `root`, which is
+ * already a real path, once every symbolic link on the way is followed. A
+ * folder that is not there yet is judged by the nearest one above it that is.
+ */
+async function parentInside(root: string, path: string): Promise<boolean> {
+  const prefix = root.endsWith(sep) ? root : root + sep
+  let folder = dirname(path)
+  for (;;) {
+    const real = await realpath(folder).catch(() => null)
+    if (real !== null) return real === root || real.startsWith(prefix)
+    const up = dirname(folder)
+    if (up === folder) return false
+    folder = up
+  }
+}
+
+/** Refuse a write or a removal whose folder leads out of the setup's own folder through a symbolic link. */
+async function mustStayInside(root: string, path: string): Promise<void> {
+  if (!(await parentInside(root, path))) throw new Error(copy.server.agentSync.leadsOutside(path))
+}
+
+/**
+ * Write a file. The executable bit is set when it arrives set, and a bit that
+ * the file here already has is kept, since a machine without the bit (Windows)
+ * says nothing about it.
+ */
 async function writeBytes(path: string, bytes: Buffer | string, executable: boolean): Promise<void> {
   await mkdir(dirname(path), { recursive: true })
   let mode: number | undefined
   try {
-    mode = (await stat(path)).mode & 0o777
+    mode = (await lstat(path)).mode & 0o777
   } catch {
     mode = undefined
   }
   if (executable) mode = (mode ?? 0o644) | 0o111
-  else if (mode !== undefined) mode &= ~0o111
   await writeFileAtomic(path, bytes, mode === undefined ? {} : { mode, exactMode: true })
 }
 
 /** Remove the folders under `root` that writing left empty, from `path` up to the part's own folder. */
-async function pruneUp(root: string, path: string, platform: NodeJS.Platform): Promise<void> {
+async function pruneUp(root: string, real: string, path: string, platform: NodeJS.Platform): Promise<void> {
   const parts = path.split('/')
   for (let depth = parts.length - 1; depth > 1; depth -= 1) {
     const folder = onDisk(root, parts.slice(0, depth).join('/'), platform)
+    if (!(await parentInside(real, folder))) return
     if (
       !(await rmdir(folder).then(
         () => true,
@@ -493,6 +522,8 @@ export async function applySetup(input: {
   files: readonly AgentSyncSetupFile[]
 }): Promise<void> {
   const { entry, root, context } = input
+  await mkdir(root, { recursive: true })
+  const real = await realpath(root)
   const local = await readSetup(entry, root, context.platform)
   const ownSkills = local.ok ? local.ownSkills : new Set<string>()
   const arrived = new Map<string, { bytes: Buffer; executable: boolean }>()
@@ -511,7 +542,9 @@ export async function applySetup(input: {
     if (part.kind === 'file' && part.shape) {
       const path = onDisk(root, part.path, context.platform)
       const incoming = arrived.get(part.path)
-      const localText = await readFile(path, 'utf8').catch(() => null)
+      await mustStayInside(real, path)
+      const localRead = await readIfFile(path)
+      const localText = localRead ? textOf(localRead.bytes) : null
       const next = appliedText(part.shape, incoming ? textOf(incoming.bytes) : null, localText)
       if (next === null) {
         if (localText !== null && (incoming !== undefined || offeredText(part.shape, localText) !== null))
@@ -520,14 +553,19 @@ export async function applySetup(input: {
       arrived.delete(part.path)
     }
 
-  for (const [path, file] of arrived)
-    await writeBytes(onDisk(root, path, context.platform), file.bytes, file.executable)
+  for (const [path, file] of arrived) {
+    const target = onDisk(root, path, context.platform)
+    await mustStayInside(real, target)
+    await writeBytes(target, file.bytes, file.executable)
+  }
 
   if (!local.ok) return
   for (const file of local.files) {
     const part = partOf(entry, file.path)
     if (!part || (part.kind === 'file' && part.shape) || input.files.some((other) => other.path === file.path)) continue
-    await rm(onDisk(root, file.path, context.platform), { force: true })
-    await pruneUp(root, file.path, context.platform)
+    const target = onDisk(root, file.path, context.platform)
+    await mustStayInside(real, target)
+    await rm(target, { force: true })
+    await pruneUp(root, real, file.path, context.platform)
   }
 }

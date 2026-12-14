@@ -26,7 +26,10 @@ import {
 // already reads that runtime's folder, says where each thing is kept:
 //
 // - Claude Code keeps its instructions, settings, key bindings, skills,
-//   agents, commands, hook scripts and plugin records in its folder. Its MCP
+//   agents, commands and hook scripts in its folder. Its plugins travel in
+//   `settings.json` (`enabledPlugins` and `extraKnownMarketplaces`), from
+//   which Claude installs them. The plugin records under `plugins/` point at
+//   caches that only this machine has, so they stay on each machine. Its MCP
 //   servers are in `.claude.json`, which also holds its login and its record
 //   of each project, so only `mcpServers` of that file is synced.
 // - Codex keeps `AGENTS.md`, `config.toml` (its settings and MCP servers),
@@ -51,10 +54,6 @@ import {
 export type SetupFileShape =
   /** Claude's `settings.json`: BuildDog's hooks, status line and plugin entries are its own. */
   | 'claude-settings'
-  /** Claude's `plugins/installed_plugins.json`: BuildDog's own plugin is its own. */
-  | 'claude-installed-plugins'
-  /** Claude's `plugins/known_marketplaces.json`: BuildDog's own marketplace is its own. */
-  | 'claude-marketplaces'
   /** Claude's `.claude.json`, of which only `mcpServers` is synced, without BuildDog's own server. */
   | 'claude-state'
   /** Codex's or Grok's `config.toml`: BuildDog's managed blocks and the trusted projects are each machine's. */
@@ -105,8 +104,6 @@ export const SYNC_RUNTIMES: readonly SyncRuntime[] = [
   runtime('claude-code', 'claude', 'CLAUDE.md', [
     file('settings.json', 'claude-settings'),
     file('keybindings.json'),
-    file('plugins/installed_plugins.json', 'claude-installed-plugins'),
-    file('plugins/known_marketplaces.json', 'claude-marketplaces'),
     file('.claude.json', 'claude-state'), // agent-config-dir-allow: the file inside Claude's own folder.
     skills,
     folder('agents'),

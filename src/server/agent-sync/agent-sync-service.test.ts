@@ -1,5 +1,15 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'vitest'
@@ -378,4 +388,97 @@ test('a record from an earlier build is read without its retired settings', asyn
   const state = await a!.service.state()
   assert.equal(state.enabled, true)
   assert.ok(!('autoApply' in state))
+})
+
+test('a symbolic link is never followed: what it points at is neither offered nor written, and a take that meets one waits', async () => {
+  const { a, b } = machines('a', 'b')
+  write(join(a!.claude, 'CLAUDE.md'), 'from a\n')
+  write(join(a!.claude, 'skills', 'review', 'SKILL.md'), "a's review\n")
+  // B's skills folder is a link to the person's own skills elsewhere, and B has an agent that A does not.
+  const elsewhere = join(b!.home, 'my-skills')
+  write(join(elsewhere, 'mine', 'SKILL.md'), 'my own skill\n')
+  mkdirSync(b!.claude, { recursive: true })
+  symlinkSync(elsewhere, join(b!.claude, 'skills'), 'dir')
+  symlinkSync(join(elsewhere, 'mine', 'SKILL.md'), join(b!.claude, 'linked.md'))
+  write(join(b!.claude, 'agents', 'b.md'), "b's agent\n")
+  await turnOn(a!)
+  b!.tick(60_000)
+  await turnOn(b!)
+  await settle(a!, b!)
+
+  // Nothing was written or removed through the link, and the take stopped part way.
+  assert.equal(read(join(elsewhere, 'mine', 'SKILL.md')), 'my own skill\n')
+  assert.equal(existsSync(join(elsewhere, 'review')), false)
+  assert.ok(itemOf(await b!.service.state()).problem)
+  // The half-written folder on B is not an edit there, so nothing of it reaches A.
+  assert.equal(existsSync(join(a!.claude, 'agents', 'b.md')), false)
+  assert.equal(existsSync(join(a!.claude, 'linked.md')), false)
+  assert.equal(read(join(a!.claude, 'CLAUDE.md')), 'from a\n')
+
+  // Once the link is gone, the next check takes the setup.
+  rmSync(join(b!.claude, 'skills'))
+  await settle(a!, b!)
+  assert.equal(read(join(b!.claude, 'skills', 'review', 'SKILL.md')), "a's review\n")
+  assert.equal(existsSync(join(b!.claude, 'agents', 'b.md')), false)
+  assert.equal(itemOf(await b!.service.state()).problem, undefined)
+  assert.equal(itemOf(await b!.service.state()).version?.checksum, itemOf(await a!.service.state()).version?.checksum)
+})
+
+test('a machine that takes an older edit late keeps its time, so the newest edit still wins', async () => {
+  const { a, b, c } = machines('a', 'b', 'c')
+  write(join(a!.claude, 'CLAUDE.md'), 'start\n')
+  await turnOn(a!, b!, c!)
+  await settle(a!, b!, c!)
+  for (const [machine, text] of [
+    [b!, 'from b\n'],
+    [a!, 'from a\n'],
+    [c!, 'from c, newest\n'],
+  ] as const) {
+    machine.tick(10_000)
+    write(join(machine.claude, 'CLAUDE.md'), text)
+    await machine.service.snapshot()
+  }
+  // B hears from A first, and only later from C.
+  b!.tick(10_000)
+  await b!.service.checkPeers('to-a')
+  assert.equal(read(join(b!.claude, 'CLAUDE.md')), 'from a\n')
+  await settle(a!, b!, c!)
+  for (const machine of [a!, b!, c!]) assert.equal(read(join(machine.claude, 'CLAUDE.md')), 'from c, newest\n')
+})
+
+test.skipIf(process.platform === 'win32')(
+  'the executable bit is not part of a setup: a machine without it changes nothing, and never clears it',
+  async () => {
+    const { a, b } = machines('a', 'b')
+    // A stands in for a Windows machine, which reports no file as executable.
+    write(join(a!.claude, 'hooks', 'check.sh'), '#!/bin/sh\nexit 0\n')
+    chmodSync(join(a!.claude, 'hooks', 'check.sh'), 0o644)
+    await turnOn(a!, b!)
+    await settle(a!, b!)
+    chmodSync(join(b!.claude, 'hooks', 'check.sh'), 0o755)
+    await b!.service.snapshot()
+    assert.equal(itemOf(await b!.service.state()).version?.checksum, itemOf(await a!.service.state()).version?.checksum)
+
+    a!.tick(10_000)
+    write(join(a!.claude, 'hooks', 'check.sh'), '#!/bin/sh\nexit 1\n')
+    await a!.service.snapshot()
+    await settle(a!, b!)
+    assert.equal(read(join(b!.claude, 'hooks', 'check.sh')), '#!/bin/sh\nexit 1\n')
+    assert.equal(statSync(join(b!.claude, 'hooks', 'check.sh')).mode & 0o111, 0o111)
+  },
+)
+
+test("Claude's plugins travel in settings.json, and the plugin records stay on each machine", async () => {
+  const { a, b } = machines('a', 'b')
+  write(
+    join(a!.claude, 'settings.json'),
+    JSON.stringify({ enabledPlugins: { 'review@tools': true }, extraKnownMarketplaces: { tools: {} } }),
+  )
+  write(join(a!.claude, 'plugins', 'installed_plugins.json'), '{"plugins":{}}')
+  write(join(a!.claude, 'plugins', 'known_marketplaces.json'), '{}')
+  await turnOn(a!, b!)
+  await settle(a!, b!)
+  assert.deepEqual(JSON.parse(read(join(b!.claude, 'settings.json'))).enabledPlugins, { 'review@tools': true })
+  assert.equal(existsSync(join(b!.claude, 'plugins')), false)
+  assert.equal(itemOf(await b!.service.state()).holds?.plugins, 1)
 })
