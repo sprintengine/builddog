@@ -390,13 +390,15 @@ launches in `src/main/terminal-launch.ts`, the chat providers in `src/main/provi
 `scripts/check-agent-config-dirs.mjs` (`npm run check:agent-config-dirs`) asks each installed CLI whether its variable
 keeps it away from its global folder. Tests: `src/server/platform/agent-config-dirs.test.ts`.
 
-**Agent instructions kept the same across paired machines** (each agent runtime's global instructions file, off
-until a machine turns it on in Settings ▸ Agents): the service that takes checksums, keeps versions and applies
-updates in `src/server/agent-sync/` (`agent-sync-service.ts`, `instruction-files.ts` for where each runtime's file
-lives, `sync-versions.ts` for how two versions relate, `sync-store.ts` for the record in the data folder); the wire
-`agentSync.*` behind the `agent-sync` capability in `packages/studio-protocol/src/agent-sync.ts`, answered in
-`src/server/rpc/studio-agent-sync.ts`; the Settings rows in `src/renderer/src/components/settings/AgentSyncSection.tsx`
-and the diff window in `src/renderer/src/components/auxWindows/AgentSyncDiffWindow.tsx`. Doc: `docs/compatibility.md`.
+**Agent setups kept the same across paired machines** (each agent runtime's whole setup in BuildDog's own folder,
+off until a machine turns it on in Settings ▸ Agents): the service that takes checksums, keeps versions and takes
+the newest setup in `src/server/agent-sync/` (`agent-sync-service.ts`, `runtime-setups.ts` for the files that each
+runtime's setup holds, `setup-files.ts` for reading and writing a setup, swapping home folders and leaving out
+BuildDog's own entries, `sync-versions.ts` for how two versions relate, `sync-store.ts` for the record in the data
+folder); the wire `agentSync.*` behind the `agent-sync` and `agent-sync-setups` capabilities in
+`packages/studio-protocol/src/agent-sync.ts`, answered in `src/server/rpc/studio-agent-sync.ts`; the Settings rows in
+`src/renderer/src/components/settings/AgentSyncSection.tsx`, which also sit under a paired machine in Settings ▸
+Machines, and the phone's card in `mobile/src/features/settings/DesktopAgentSync.tsx`. Doc: `docs/compatibility.md`.
 Tests: `src/server/agent-sync/agent-sync-service.test.ts`, `src/server/rpc/studio-agent-sync.test.ts`,
 `packages/studio-protocol/test/agent-sync.test.ts`.
 
