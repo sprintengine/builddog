@@ -3,8 +3,9 @@ import type React from 'react'
 import { AgentSurfaceCard } from './agentSurface/AgentSurfaceCard'
 import type { TranscriptToolEntry } from './conversationProjection'
 import { FileViewCard } from './fileView/FileViewCard'
+import { CliToolOfferCard } from './pluginOffer/CliToolOfferCard'
 import { PluginOfferCard } from './pluginOffer/PluginOfferCard'
-import { agentSurfaceCall, isFileView, isPluginOffer } from './turnFolds'
+import { agentSurfaceCall, isCliToolOffer, isFileView, isPluginOffer } from './turnFolds'
 
 // What a transcript draws as a card for the person instead of a step of the
 // agent's work: one entry for each of Studio's tools that shows the person
@@ -24,6 +25,8 @@ const TRANSCRIPT_CARDS: readonly TranscriptCard[] = [
   // A plugin the agent offered. One that cannot be drawn (gone from its
   // source, a chat on another machine) is its tool row.
   { takes: (tool) => isPluginOffer(tool) && tool.outputStatus !== 'error', Card: PluginOfferCard },
+  // A command-line tool the agent offered. One whose call was refused is its tool row.
+  { takes: (tool) => isCliToolOffer(tool) && tool.outputStatus !== 'error', Card: CliToolOfferCard },
   // Files the agent showed: an editor of each, in tabs. Still running, or
   // with an answer that names no file, the call is its tool row.
   {

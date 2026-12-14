@@ -210,6 +210,21 @@ export type VersionControlProviderProbe = (
   | { id: VersionControlProviderId; resolved: false; reason: VersionControlProbeFailure }
 ) & { machine?: VersionControlProbeMachine }
 
+/**
+ * The command-line tools that an agent may offer the person to install, by
+ * the ids of BuildDog's own short list (`plugin.offer_tool`). The commands that
+ * install and sign in each one are BuildDog's, never the agent's.
+ */
+export const CLI_TOOL_IDS = ['gh', 'wrangler', 'adb'] as const
+
+export type CliToolId = (typeof CLI_TOOL_IDS)[number]
+
+/**
+ * How one of those tools stands on this machine. `signedIn` is null for a
+ * tool that has no sign-in, or one that is not installed.
+ */
+export type CliToolCheck = { toolId: CliToolId; installed: boolean; signedIn: boolean | null }
+
 /** A forge's own command-line tool: the providers that hold a sign-in and list repositories. */
 export type VersionControlForgeId = Exclude<VersionControlProviderId, 'git'>
 

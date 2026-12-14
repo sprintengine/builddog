@@ -3,6 +3,7 @@ import { toolError, type McpToolRegistration, type McpToolResult } from '../../s
 import { scanPlugins, type ScannedPlugin, type SkillSource } from '../../shared/skills'
 import { STUDIO_PLUGIN_ID } from '../../shared/studio-plugin'
 import { copy } from '../../shared/copy'
+import { createCliToolOfferTool } from './cli-tool-offer'
 
 // How an agent puts a plugin in front of the person: `plugin.search` finds one
 // in the sources the Extensions door lists, and `plugin.offer` draws it in the
@@ -184,5 +185,6 @@ export function createPluginTools(deps: PluginToolsDeps): McpToolRegistration[] 
     },
   }
 
-  return [search, offer]
+  // `plugin.offer_tool` sits with them: the same kind of card, for a command-line tool.
+  return [search, offer, createCliToolOfferTool()]
 }

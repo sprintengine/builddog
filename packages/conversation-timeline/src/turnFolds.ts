@@ -23,6 +23,7 @@ export function stepShownToUser(tool: TranscriptToolEntry): boolean {
   return (
     tool.name === 'GenerateImage' ||
     isPluginOffer(tool) ||
+    isCliToolOffer(tool) ||
     isFileView(tool) ||
     agentSurfaceCall(tool) !== null ||
     isWorkflowCall(tool)
@@ -53,6 +54,16 @@ const STUDIO_SERVER_ID = 'sprintengine-studio'
 export function isPluginOffer(tool: Pick<TranscriptToolEntry, 'name' | 'serverName'>): boolean {
   const studio = tool.serverName === STUDIO_SERVER_ID || tool.name.includes(STUDIO_SERVER_ID)
   return studio && /(?:^|[_./])plugin[._]offer$/u.test(tool.name)
+}
+
+/**
+ * Studio's `plugin.offer_tool`, a command-line tool that the agent offered
+ * the person to install, under any runtime's spelling of it, as
+ * `isPluginOffer` reads one.
+ */
+export function isCliToolOffer(tool: Pick<TranscriptToolEntry, 'name' | 'serverName'>): boolean {
+  const studio = tool.serverName === STUDIO_SERVER_ID || tool.name.includes(STUDIO_SERVER_ID)
+  return studio && /(?:^|[_./])plugin[._]offer_tool$/u.test(tool.name)
 }
 
 /**

@@ -82,6 +82,7 @@ function blank(): Api {
     onRepositoryCloneProgress: () => () => undefined,
     probeVersionControlProviders: () => notStubbed('probeVersionControlProviders'),
     probeHostGh: () => notStubbed('probeHostGh'),
+    checkCliTool: () => notStubbed('checkCliTool'),
   } as Api
 }
 

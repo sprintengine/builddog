@@ -107,6 +107,7 @@ test("a card is Studio's call alone, under any runtime's spelling, and never a f
   assert.equal(shownCard({ name: "file_view", serverName: "sprintengine-studio", status: "ok" }, cards), "file-view");
   assert.equal(shownCard({ name: "mcp__other__file_view", status: "ok" }, cards), null, "another server's tool of the name");
   assert.equal(shownCard({ name: "mcp__sprintengine-studio__plugin_offer", status: "ok" }, { fileViews: false }), "plugin-offer");
+  assert.equal(shownCard({ name: "mcp__sprintengine-studio__plugin_offer_tool", status: "ok" }, { fileViews: false }), "plugin-offer");
   assert.equal(shownCard({ name: "mcp__sprintengine-studio__file_view", status: "ok" }, { fileViews: false }), null);
   assert.equal(shownCard({ name: "mcp__sprintengine-studio__plugin_offer", status: "error" }, cards), null);
   assert.equal(phoneShownToUser({ name: "GenerateImage", status: "ok" }, { fileViews: false }), true, "a picture, as before");

@@ -9,8 +9,11 @@ import {
 import { STUDIO_GIT_CAPABILITY } from './handshake.js'
 import { isStudioPath } from './key.js'
 import type { StudioScope } from './scopes.js'
+import { CLI_TOOL_IDS } from './git-types.js'
 import type {
   BranchStepDiff,
+  CliToolCheck,
+  CliToolId,
   BranchStepSelection,
   BranchStepsSnapshot,
   Changelist,
@@ -160,6 +163,8 @@ export type StudioGitMethodMap = {
   'versionControl.probeHostGh': { params: { hostId: string }; result: { status: HostGhStatus | null } }
   /** Install a forge's own tool here: with Homebrew where it is, else GitHub's checked release of `gh`. */
   'versionControl.install': Write<{ providerId: VersionControlForgeId }, VersionControlInstallResult>
+  /** Whether one of the command-line tools that an agent may offer is installed here, and signed in. */
+  'commandLineTools.check': Read<{ toolId: CliToolId }, CliToolCheck>
   /** A page of the repositories that a forge tool's sign-in reaches, from 1, with where a clone of them goes. */
   'versionControl.listRepositories': Read<
     { providerId: VersionControlForgeId; page: number },
@@ -314,6 +319,7 @@ const AGENT_WORKTREES = STUDIO_AGENT_WORKTREES_OWNER
 const GITHUB_ACCOUNT = 'It is this BuildDog’s GitHub account: its token, and what that account can see and create.'
 const FORGE_TOOLS = 'It installs a forge’s command-line tool on this machine, or reads what its sign-in here can see.'
 const FORGE = [oneOf(['gh', 'glab', 'tea'] as const), '"providerId" is gh, glab or tea.'] as const
+const CLI_TOOL = [oneOf(CLI_TOOL_IDS), '"toolId" is gh, wrangler or adb.'] as const
 const PAGE = [
   (value: unknown) => typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 1000,
   '"page" counts from 1.',
@@ -520,6 +526,10 @@ export const STUDIO_GIT_METHODS: StudioMethodTable<StudioGitMethodMap> = {
   'versionControl.install': {
     ...owners(FORGE_TOOLS, 'settings:write'),
     params: commanded(shaped({ providerId: FORGE })),
+  },
+  'commandLineTools.check': {
+    ...held('providers:read', false),
+    params: shaped({ toolId: CLI_TOOL }),
   },
   'versionControl.listRepositories': {
     ...owners(FORGE_TOOLS, 'workspaces:read', false),
