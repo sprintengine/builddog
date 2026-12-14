@@ -298,6 +298,26 @@ export { StudioDataDirBusyError, StudioDataDirUnusableError } from './take-data-
 export type StudioCore = ReturnType<typeof createStudioCore>
 
 /**
+ * What a chat's session start does before its agent starts. Everything that
+ * listens for an agent's launch hears it, as it does for a terminal agent, so
+ * that sync reads the agents' setups. Then the start waits for the one-time
+ * import of the person's setup, and for its session to be copied in.
+ */
+export function beforeChatSessionStart(deps: {
+  noteAgentLaunch: () => void
+  beforeAgentStart: (input: { cli: string; sessionId: string | null; setup: AgentSetupMode }) => Promise<void>
+}): NonNullable<ConversationRuntimeOptions['beforeSessionStart']> {
+  return ({ workspaceId, agentId, providerId, resumeSessionId }) => {
+    deps.noteAgentLaunch()
+    return deps.beforeAgentStart({
+      cli: providerId,
+      sessionId: resumeSessionId ?? null,
+      setup: chatAgentSetup({ workspaceId, agentId }),
+    })
+  }
+}
+
+/**
  * The searcher a paired device's mention searches run under: no window's
  * sender id is below zero, so its searches never supersede a window's, and
  * each device's own channel keeps its searches from superseding another's.
@@ -709,12 +729,10 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   }
   const conversationRuntime = new ConversationRuntime({
     database,
-    beforeSessionStart: ({ workspaceId, agentId, providerId, resumeSessionId }) =>
-      agentSetupImport.beforeAgentStart({
-        cli: providerId,
-        sessionId: resumeSessionId ?? null,
-        setup: chatAgentSetup({ workspaceId, agentId }),
-      }),
+    beforeSessionStart: beforeChatSessionStart({
+      noteAgentLaunch: () => noteAgentLaunch(),
+      beforeAgentStart: (input) => agentSetupImport.beforeAgentStart(input),
+    }),
     extensionHooks,
     chatInvoker,
     // A send that names who it is from (a launch's first message) runs as them.

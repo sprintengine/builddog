@@ -60,9 +60,9 @@ afterEach(() => {
   host.remove()
 })
 
-async function render(): Promise<void> {
+async function render(target?: { route: string; name: string }): Promise<void> {
   await act(async () => {
-    root.render(<AgentSyncSection />)
+    root.render(target ? <AgentSyncSection target={target} /> : <AgentSyncSection />)
   })
   await act(async () => {
     await Promise.resolve()
@@ -121,4 +121,22 @@ test('on, each row says how its sync stands with the paired machines', async () 
   expect(host.textContent).toContain('Only on this machine')
   // Nothing to press: updates are always taken.
   expect([...host.querySelectorAll('button')].some((button) => button.textContent === 'Sync')).toBe(false)
+})
+
+test('on, an agent with nothing set up says so, not that its setup is only here', async () => {
+  fixtures.state = {
+    enabled: true,
+    available: true,
+    items: [item({ item: 'setup:codex', runtime: 'codex', version: null, holds: null })],
+  }
+  await render()
+  expect(host.textContent).toContain('Nothing set up yet')
+  expect(host.textContent).not.toContain('Only on this machine')
+})
+
+test("under a paired machine's row, a setup that only it has is named as that machine's", async () => {
+  fixtures.state = { enabled: true, available: true, items: [item()] }
+  await render({ route: 'tailnet:conn-1', name: 'desk-b' })
+  expect(host.textContent).toContain('Only on desk-b')
+  expect(host.textContent).not.toContain('this machine')
 })
