@@ -491,6 +491,9 @@ type CachedFile = { size: number; mtimeMs: number; ctimeMs: number; ino: number;
  */
 const UNSETTLED_MS = 2_000
 
+/** A file larger than this is read again at each check rather than held: most of such a file is the machine's own. */
+const MAX_CACHED_FILE_BYTES = 1024 * 1024
+
 export function createSetupFileCache(now: () => number = Date.now): SetupFileCache {
   return { files: new Map(), now }
 }
@@ -528,7 +531,7 @@ async function readIfFile(
     }
     const bytes = await readFile(path)
     const settled = round.cache.now() - Math.max(info.mtimeMs, info.ctimeMs) > UNSETTLED_MS
-    if (settled && bytes.length === info.size)
+    if (settled && bytes.length === info.size && info.size <= MAX_CACHED_FILE_BYTES)
       round.kept.set(path, {
         size: info.size,
         mtimeMs: info.mtimeMs,

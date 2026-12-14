@@ -666,6 +666,8 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
   function startTimer(): void {
     if (timer) return
     timer = setInterval(() => {
+      // Read every file in full once a day, for an edit that a file system's times did not show.
+      fileCaches.clear()
       void snapshot().then(() => checkPeers())
     }, options.dailyMs ?? DAY_MS)
     timer.unref?.()
