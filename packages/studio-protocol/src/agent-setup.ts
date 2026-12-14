@@ -7,6 +7,7 @@ import {
   type StudioParsed,
 } from './contract.js'
 import type { McpClientTarget, McpSettings, McpTransport } from './agents.js'
+import type { AgentSetupMode } from './agent-sync.js'
 import {
   STUDIO_AGENT_SETUP_CAPABILITY,
   STUDIO_KNOWLEDGE_BASE_CAPABILITY,
@@ -187,6 +188,12 @@ export type McpSyncInput = {
   // preserving the connector-only isolation contract. Off (default) keeps the
   // normal workspace behavior of merging over the user's configured servers.
   pruneUnlistedServers?: boolean
+  /**
+   * The setup that the chat being launched runs in, which decides the folder
+   * of a server that a CLI reads from its own config folder. Absent, it is
+   * the machine's setup now.
+   */
+  agentSetup?: AgentSetupMode
 }
 
 // ── Adopting another CLI's configuration ───────────────────────────────────

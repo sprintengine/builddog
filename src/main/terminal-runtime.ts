@@ -188,6 +188,8 @@ export type TerminalRuntimeOptions = {
     // server restarting mid-launch cannot make the gateway entry and the
     // launch disagree.
     integration?: HostAgentIntegration | null
+    // The setup that the chat runs in, which decides the CLI's config folder.
+    agentSetup?: AgentSetupMode
   }): Promise<{ ok: true } | { ok: false; message: string }>
   // The sections that installed extensions add to the host context of an
   // agent starting in a folder (`contributes.agentContext`), matched against
@@ -3424,6 +3426,7 @@ async function spawnTerminalNow(
         executionPathStyle,
         hostId: host.id,
         integration: hostIntegration,
+        agentSetup,
         // A connector launch (connectorLaunch set, paired with the
         // single-server connectorMcpSettings) writes an isolated worktree
         // config that must contain only the connector — prune any MCP server
