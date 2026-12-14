@@ -6,7 +6,7 @@ import { showToast } from '../../store/toastStore'
 import { windowChatStores } from '../../studio/chatStores'
 import { formatRelativeMsAgo } from '../../utils/relativeTime'
 import { ChevronDownIcon } from '../AppIcons'
-import { CardButton, Checkbox, IconButton, LinkButton, RowButton, Spinner, Tooltip } from '../ui'
+import { CardButton, Checkbox, IconButton, RowButton, Spinner, Tooltip } from '../ui'
 import {
   DEFAULT_IMPORT_RANGE,
   IMPORT_RANGES,
@@ -110,7 +110,11 @@ export function ConversationImportPicker({
       </p>
     )
   if (scan.folders.every((folder) => importableSessions(folder).length === 0))
-    return <p className="py-6 text-meta text-[color:var(--text-muted)]">{words.noConversationsToImport}</p>
+    return (
+      <p className="py-6 text-meta text-[color:var(--text-muted)]">
+        {scan.folders.length > 0 ? words.allConversationsImported : words.noConversationsToImport}
+      </p>
+    )
   const now = Date.now()
   const folders = scan.folders
   const all = folders.flatMap((folder) => folder.sessions)
@@ -121,7 +125,6 @@ export function ConversationImportPicker({
     [picked, DEFAULT_IMPORT_RANGE, ...IMPORT_RANGES].find(
       (range) => range && sameSelection(ranges.find((entry) => entry.range === range)!.keys, selected),
     ) ?? null
-  const totals = selectionTotals(all, selected)
   return (
     <div className="flex flex-col gap-3">
       <div role="radiogroup" aria-label={words.howFarBack} className="grid grid-cols-3 gap-2">
@@ -163,20 +166,10 @@ export function ConversationImportPicker({
           <FolderList folders={folders} selected={selected} onSelectedChange={onSelectedChange} disabled={disabled} />
         ) : null}
       </div>
-      <div className="flex items-baseline gap-4">
-        <p className="text-meta text-[color:var(--text-muted)]">{describeTotals(totals)}</p>
-        {totals.count > 0 ? (
-          <LinkButton
-            ink="quiet"
-            underline="never"
-            className="ml-auto"
-            disabled={disabled}
-            onClick={() => onSelectedChange(new Set())}
-          >
-            {words.bringNone}
-          </LinkButton>
-        ) : null}
-      </div>
+      {/* While the ticks are chosen by hand, no range card says what they come to. */}
+      {byHand ? (
+        <p className="text-meta text-[color:var(--text-muted)]">{describeTotals(selectionTotals(all, selected))}</p>
+      ) : null}
     </div>
   )
 }

@@ -27,11 +27,8 @@ export default function ConversationImportCard({
       <div className="pointer-events-auto flex max-h-full w-full max-w-[520px] flex-col overflow-hidden rounded-[var(--radius-md)] border border-[color:var(--border-default)] bg-[color:var(--bg-surface)]">
         <div className="px-5 pb-2 pt-4">
           <h2 className="text-title font-semibold text-[color:var(--text-strong)]">
-            {copy.onboarding.conversationImportCard.bringYourConversations}
-          </h2>
-          <p className="mt-0.5 text-meta leading-5 text-[color:var(--text-muted)]">
             {copy.onboarding.conversationImportCard.importYourConversations}
-          </p>
+          </h2>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-2">
           <ConversationImportPicker

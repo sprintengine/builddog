@@ -6,7 +6,7 @@ import type { ConversationJsonValue } from '../../shared/conversation-runtime'
 import { asRecord } from '../../shared/records'
 import { acpToolKind } from '../providers/acp-conversation-provider'
 import { ImportedTranscriptBuilder, recordTime, type ImportedConversation } from './imported-transcript'
-import { readJsonLines, readJsonLinesWindow, stringField, type ScannedSession } from './session-files'
+import { folderSize, readJsonLines, readJsonLinesWindow, stringField, type ScannedSession } from './session-files'
 
 // Grok keeps each session in a folder of its own,
 // `<home>/sessions/<folder it ran in, encoded>/<id>/`. Its `summary.json`
@@ -71,7 +71,8 @@ async function scanSession(dir: string, id: string): Promise<ScannedSession | nu
     firstPrompt,
     startedAt: recordTime(summary.created_at) ?? updatedAt,
     updatedAt,
-    size: info.size,
+    // The whole folder is what a copy into BuildDog's folder takes.
+    size: await folderSize(dir),
   }
 }
 
@@ -103,30 +104,38 @@ function firstPromptOf(records: ReadonlyArray<Record<string, unknown>>): string 
 /** A session's whole history, in the chat's vocabulary. */
 export async function readGrokSession(session: ScannedSession): Promise<ImportedConversation> {
   const builder = new ImportedTranscriptBuilder(session.updatedAt)
-  // The person's message arrives in chunks, and is whole when something else follows it.
-  let prompt: { text: string; at: number | null } | null = null
-  const flushPrompt = () => {
-    if (prompt) builder.userMessage(prompt.text, prompt.at)
-    prompt = null
+  // The person's message, the model's reply and its thinking each arrive in
+  // chunks, and each is whole when an update of another kind follows it. A
+  // chunk handed to the builder on its own would read as a paragraph of its own.
+  type Pending = {
+    kind: 'user_message_chunk' | 'agent_message_chunk' | 'agent_thought_chunk'
+    text: string
+    at: number | null
+  }
+  const held: { pending: Pending | null } = { pending: null }
+  const flush = () => {
+    const pending = held.pending
+    held.pending = null
+    if (pending?.kind === 'user_message_chunk') builder.userMessage(pending.text, pending.at)
+    else if (pending?.kind === 'agent_message_chunk') builder.assistantText(pending.text, pending.at)
+    else if (pending?.kind === 'agent_thought_chunk') builder.reasoning(pending.text, pending.at)
   }
   const started = new Set<string>()
   for await (const record of readJsonLines(session.path)) {
     const entry = updateOf(record)
     if (!entry) continue
     const { update, at } = entry
-    if (update.sessionUpdate === 'user_message_chunk') {
-      prompt ??= { text: '', at }
-      prompt.text += chunkText(update) ?? ''
+    const kind = update.sessionUpdate
+    if (kind === 'user_message_chunk' || kind === 'agent_message_chunk' || kind === 'agent_thought_chunk') {
+      if (held.pending?.kind !== kind) {
+        flush()
+        held.pending = { kind, text: '', at }
+      }
+      held.pending.text += chunkText(update) ?? ''
       continue
     }
-    flushPrompt()
+    flush()
     switch (update.sessionUpdate) {
-      case 'agent_message_chunk':
-        builder.assistantText(chunkText(update) ?? '', at)
-        break
-      case 'agent_thought_chunk':
-        builder.reasoning(chunkText(update) ?? '', at)
-        break
       case 'tool_call':
       case 'tool_call_update': {
         const callId = stringField(update.toolCallId)
@@ -166,7 +175,7 @@ export async function readGrokSession(session: ScannedSession): Promise<Imported
         break
     }
   }
-  flushPrompt()
+  flush()
   return builder.finish(session.title)
 }
 

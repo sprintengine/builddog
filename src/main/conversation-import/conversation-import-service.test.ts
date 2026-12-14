@@ -89,7 +89,7 @@ function harness(
   home: string,
   workspaces: ConversationImportWorkspace[] = [],
   agentContext?: AgentConfigContext,
-  chatSessionIds?: (providerIds: readonly string[]) => Promise<string[]>,
+  chatSessionIds?: () => Promise<string[]>,
 ) {
   const created: WorkspaceCreateRequest[] = []
   const removed: string[] = []
@@ -410,7 +410,8 @@ async function grokFixture(home: string, folder: string): Promise<void> {
       update({ sessionUpdate: 'user_message_chunk', content: { type: 'text', text: 'the tests' } }),
       update({ sessionUpdate: 'tool_call', toolCallId: 't1', title: 'Read', kind: 'read', status: 'pending' }),
       update({ sessionUpdate: 'tool_call_update', toolCallId: 't1', status: 'completed', rawOutput: 'ok' }),
-      update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Tidied.' } }),
+      update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Tidied ' } }),
+      update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'them.' } }),
     ]),
   )
 }
@@ -432,16 +433,11 @@ test('the scan lists OpenCode and Grok sessions beside the others, each with its
   assert.ok(sessions.every((session) => typeof session.size === 'number' && session.size > 0))
 })
 
-test('an OpenCode session that a chat here already resumes is left out', async () => {
+test('an OpenCode session that a chat here has run is left out', async () => {
   const { home, app } = await fixture()
   await opencodeFixture(home, app)
-  const asked: string[][] = []
-  const scan = await harness(home, [], undefined, async (providerIds) => {
-    asked.push([...providerIds])
-    return ['ses_person']
-  }).service.scan()
+  const scan = await harness(home, [], undefined, async () => ['ses_person']).service.scan()
   assert.ok(scan.ok)
-  assert.deepEqual(asked, [['opencode-agent', 'grok-agent']])
   assert.ok(!scan.folders.some((folder) => folder.sessions.some((session) => session.source === 'opencode')))
 })
 
@@ -478,6 +474,9 @@ test('an OpenCode or Grok session comes in with its history', async () => {
     ],
   )
   assert.equal(t.transcripts[1]?.events[0]?.payload.text, 'Tidy the tests')
+  // A reply streamed in chunks reads back as the one sentence that it was.
+  const reply = t.transcripts[1]?.events.filter((entry) => entry.type === 'content_delta')
+  assert.equal(reply?.map((entry) => entry.payload.text).join(''), 'Tidied them.')
 })
 
 test('an imported session is copied into BuildDog’s folder for its agent, and the chat keeps that setup', async () => {

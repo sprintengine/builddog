@@ -126,3 +126,27 @@ test("a session row holds the toggle's column empty, so its last word ends where
   // The toggle is the same width: the kit's xs icon step is the hit-target square.
   expect(toggle().className).toContain('size-[var(--hit-target-min)]')
 })
+
+test('the total shows only while choosing by hand, where no range says it', async () => {
+  await render(new Set(['claude-code:one']))
+  assert.equal(host.textContent?.includes('Bring none'), false)
+  assert.equal(host.querySelectorAll('p').length, 0)
+  await chooseByHand()
+  assert.equal(host.querySelector('p')?.textContent, 'One conversation, 3 MB')
+})
+
+test('a computer whose conversations are all here already says so', async () => {
+  await act(async () =>
+    root.render(
+      <ConversationImportPicker
+        scan={{
+          status: 'ready',
+          folders: [{ ...FOLDER, sessions: FOLDER.sessions.map((session) => ({ ...session, imported: true })) }],
+        }}
+        selected={new Set()}
+        onSelectedChange={() => {}}
+      />,
+    ),
+  )
+  assert.equal(host.textContent, 'Every conversation on this computer is already here.')
+})

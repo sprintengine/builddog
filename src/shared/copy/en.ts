@@ -6490,7 +6490,6 @@ export const en = {
     },
     // src/renderer/src/components/onboarding/ConversationImportCard.tsx
     conversationImportCard: {
-      bringYourConversations: 'Bring your conversations',
       importYourConversations: 'Import your conversations into BuildDog.',
       notNow: 'Not now',
       importing: 'Importing…',
@@ -6502,12 +6501,12 @@ export const en = {
       lookingForSavedSessions: 'Looking for your conversations…',
       couldnTReadSavedSessions: 'Couldn’t read your conversations: ',
       noConversationsToImport: 'There are no conversations on this computer to import.',
+      allConversationsImported: 'Every conversation on this computer is already here.',
       howFarBack: 'Which conversations to import',
       theLastDay: 'The last day',
       theLastWeek: 'The last week',
       theLastThirtyDays: 'The last 30 days',
       chooseThemYourself: 'Choose them yourself',
-      bringNone: 'Bring none',
       sourceAndWhen: (source: string, when: string) => `${source}, ${when}`,
       foldersWithSavedSessions: 'Folders with saved sessions',
       hideSessions: 'Hide sessions',

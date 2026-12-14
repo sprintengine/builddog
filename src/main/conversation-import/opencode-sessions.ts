@@ -48,14 +48,14 @@ export async function scanOpencodeSessions(path: string): Promise<ScannedSession
   }
   const db = await openDatabase(path)
   try {
-    // The size is what the session's rows hold, summed by the database
-    // itself, so no transcript is brought into memory to count it.
+    // The size is what the session's rows hold, summed by the database from
+    // each row's header (`octet_length`), so no row is read to count it.
     const rows = db
       .prepare(
         `SELECT s.id AS id, s.directory AS directory, s.title AS title,
            s.time_created AS created, s.time_updated AS updated,
-           (SELECT COALESCE(SUM(LENGTH(CAST(data AS BLOB))), 0) FROM message WHERE session_id = s.id)
-             + (SELECT COALESCE(SUM(LENGTH(CAST(data AS BLOB))), 0) FROM part WHERE session_id = s.id) AS size
+           (SELECT COALESCE(SUM(octet_length(data)), 0) FROM message WHERE session_id = s.id)
+             + (SELECT COALESCE(SUM(octet_length(data)), 0) FROM part WHERE session_id = s.id) AS size
          FROM session s
          WHERE s.parent_id IS NULL AND s.time_archived IS NULL`,
       )

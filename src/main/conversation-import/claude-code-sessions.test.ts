@@ -146,7 +146,8 @@ test('the scan lists the sessions a person typed into, with their folder and tit
       firstPrompt: 'Fix the flaky login test',
       startedAt: Date.parse('2026-09-01T10:00:00Z'),
       updatedAt: Date.parse('2026-09-01T10:00:10Z'),
-      size: (await stat(file)).size,
+      // The session's file and its spawned agent's transcript beside it, which a copy takes too.
+      size: (await stat(file)).size + (await stat(file.replace(/\.jsonl$/, '/subagents/agent-1.jsonl'))).size,
     },
   ])
 })

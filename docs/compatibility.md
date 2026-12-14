@@ -409,7 +409,7 @@ The conversation import reads every agent whose saved sessions BuildDog can
 read and resume (capability `conversation-import-every-agent`, 2026-12-14).
 `conversationImport.scan` lists OpenCode's and Grok's sessions beside Claude
 Code's and Codex's, so `source` may also be `opencode` or `grok`, and each
-session carries `size`, the bytes that its history takes on disk. An import
+session carries `size`, the bytes that a copy of it into BuildDog's folder takes. An import
 copies each session into BuildDog's own folder for its agent before it makes
 the chat, except on a machine that uses the person's global folders. It is
 additive and needs no bump. A BuildDog before it lists only Claude Code and

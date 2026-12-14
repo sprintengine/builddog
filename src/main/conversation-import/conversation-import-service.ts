@@ -78,11 +78,12 @@ export type ConversationImportServiceDeps = {
   importTranscript: (input: ConversationImportTranscriptInput) => Promise<ConversationImportTranscriptResult>
   getLaunchSettings: () => AgentLaunchSettings
   /**
-   * The sessions that BuildDog's own chats on these providers resume. Claude
-   * Code and Codex mark each session that BuildDog ran in its own file, and
-   * OpenCode and Grok do not, so the scan asks here to leave those out.
+   * The OpenCode and Grok sessions that BuildDog's own chats have run
+   * (chat-session-record.ts). Claude Code and Codex mark each session that
+   * BuildDog ran in its own file, and OpenCode and Grok do not, so the scan
+   * asks here to leave those out.
    */
-  chatSessionIds?: (providerIds: readonly string[]) => Promise<Iterable<string>>
+  chatSessionIds?: () => Promise<Iterable<string>>
   /** The home the CLIs keep their state under. Injected so tests read a fixture. */
   homeDir?: () => string
   env?: () => NodeJS.ProcessEnv
@@ -181,8 +182,7 @@ export function createConversationImportService(deps: ConversationImportServiceD
    */
   async function scanAll(): Promise<{ sessions: ScannedSession[]; found: ConversationImportSource[] }> {
     const { resumed } = knownSessions()
-    const unmarked = (['opencode', 'grok'] as const).map((source) => conversationProviderForCli(SOURCE_CLI[source])!)
-    for (const id of (await deps.chatSessionIds?.(unmarked).catch(() => [])) ?? []) resumed.add(id)
+    for (const id of (await deps.chatSessionIds?.().catch(() => [])) ?? []) resumed.add(id)
     const found: ConversationImportSource[] = []
     const sessions: ScannedSession[] = []
     const seen = new Set<string>()

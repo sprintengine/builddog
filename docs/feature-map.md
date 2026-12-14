@@ -245,7 +245,8 @@ Tests: `src/renderer/src/components/workspace/agentComposer/schedule/ScheduleMen
 **Importing CLI sessions** (the conversations a person had outside BuildDog in Claude Code, Codex, OpenCode or
 Grok, each copied into BuildDog's folder for its agent): `src/main/conversation-import/conversation-import-service.ts`,
 with a reader for each agent beside it (`claude-code-sessions.ts`, `codex-sessions.ts`, `opencode-sessions.ts`,
-`grok-sessions.ts`). The picker, with its ranges and their counts and sizes, is
+`grok-sessions.ts`), and the record of the OpenCode and Grok sessions that BuildDog's own chats ran, which the import
+leaves out (`chat-session-record.ts`). The picker, with its ranges and their counts and sizes, is
 `src/renderer/src/components/onboarding/ConversationImportPicker.tsx`, its model `conversationImport.ts` beside it. It
 is shown by first-run setup's chats step (`src/renderer/src/components/setup/steps/chats.tsx`), the first-run card
 (`ConversationImportCard.tsx`) and Settings ▸ Agents (`src/renderer/src/components/settings/ConversationImportSettings.tsx`).
@@ -253,6 +254,7 @@ Setup's projects step reads the same scan (`src/renderer/src/components/setup/st
 `conversationImport.scan` and `.import` under `chat-stores` and `conversation-import-every-agent` in
 `packages/studio-protocol/src/chat-stores.ts`. Doc: `docs/compatibility.md`.
 Tests: `src/main/conversation-import/conversation-import-service.test.ts`,
+`src/main/conversation-import/chat-session-record.test.ts`,
 `src/renderer/src/components/onboarding/conversationImport.test.ts`,
 `src/renderer/src/components/onboarding/ConversationImportPicker.test.tsx`,
 `src/renderer/src/components/setup/steps/importedChats.test.ts`.
