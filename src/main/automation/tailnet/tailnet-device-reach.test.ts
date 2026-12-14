@@ -464,6 +464,8 @@ const NOT_FOR_DEVICES: Readonly<Record<string, string>> = Object.fromEntries(
           'builtinSkills.list',
           'builtinSkills.status',
           'agentSync.setSetup',
+          'agentSync.importOffer',
+          'agentSync.import',
         ],
       ],
       ['a project’s knowledge folder (files:read)', ['knowledge.resolveRoot']],

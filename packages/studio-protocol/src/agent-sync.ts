@@ -7,6 +7,7 @@ import {
   type StudioTopicTable,
 } from './contract.js'
 import {
+  STUDIO_AGENT_SETUP_IMPORT_CAPABILITY,
   STUDIO_AGENT_SYNC_CAPABILITY,
   STUDIO_AGENT_SYNC_SETUP_CAPABILITY,
   STUDIO_AGENT_SYNC_SETUPS_CAPABILITY,
@@ -196,6 +197,26 @@ export function isAgentSetupMode(value: unknown): value is AgentSetupMode {
   return value === 'builddog' || value === 'global'
 }
 
+/** One runtime whose global folder has something to import, as the first-run setup lists it. */
+export type AgentSetupImportRuntime = {
+  /** The runtime, named as its folder in BuildDog's setup is: `claude`, `codex` and the rest. */
+  runtime: string
+  /** Its global folder, written from `~` when it is in the home. */
+  folder: string
+  holds: AgentSyncHolds
+}
+
+/**
+ * Whether this machine's one-time import is still to be answered, and what it
+ * would bring. `done` once it has been answered or an upgrade has run it,
+ * and then `runtimes` is empty. Empty too on a machine whose agents use the
+ * person's global folders, which imports nothing.
+ */
+export type AgentSetupImportOffer = { state: 'offered' | 'done'; runtimes: AgentSetupImportRuntime[] }
+
+/** How many runtimes an import may name. */
+export const AGENT_SETUP_IMPORT_MAX_RUNTIMES = 16
+
 type Commanded<T> = { commandId: string } & T
 
 export type StudioAgentSyncMethodMap = {
@@ -245,6 +266,22 @@ export type StudioAgentSyncMethodMap = {
    * phone.
    */
   'agentSync.setSetup': { params: Commanded<{ setup: AgentSetupMode }>; result: { setup: AgentSetupMode } }
+  /**
+   * What the one-time import would bring to this machine, for the first-run
+   * setup of a new install, under `agent-setup-import`. The owner's.
+   */
+  'agentSync.importOffer': { params: Record<string, never>; result: AgentSetupImportOffer }
+  /**
+   * Import the runtimes named, from the offer, and answer the import for
+   * good: none named is the person saying no. Refused `conflict` once it has
+   * been answered, and on a machine whose agents use the person's global
+   * folders. The owner's.
+   */
+  'agentSync.import': {
+    params: Commanded<{ runtimes: string[] }>
+    result: { imported: string[] }
+    errors: 'conflict'
+  }
 }
 
 export type StudioAgentSyncMethod = keyof StudioAgentSyncMethodMap
@@ -396,6 +433,13 @@ const SETUP_CHOSEN_HERE =
 
 const setupReaders = { scope: 'workspaces:read', capability: STUDIO_AGENT_SYNC_SETUP_CAPABILITY } as const
 
+// What the person's own global folders hold, and copying them into BuildDog's
+// setup, are the person's own: only an owner's connection reaches either.
+const IMPORTED_HERE =
+  "It reads what the person's own agent folders on this machine hold, and copies them into BuildDog's setup, so only the owner reaches it."
+
+const RUNTIME_NAME = /^[a-z][a-z0-9-]{0,31}$/u
+
 export const STUDIO_AGENT_SYNC_METHODS: StudioMethodTable<StudioAgentSyncMethodMap> = {
   'agentSync.versions': { ...peers, params: studioNoParams },
   'agentSync.read': { ...peers, params: anItem },
@@ -418,6 +462,30 @@ export const STUDIO_AGENT_SYNC_METHODS: StudioMethodTable<StudioAgentSyncMethodM
       if (!id(value.commandId)) return refuse(COMMAND)
       if (!isAgentSetupMode(value.setup)) return refuse('"setup" is "builddog" or "global".')
       return studioParams({ commandId: value.commandId, setup: value.setup })
+    },
+  },
+  'agentSync.importOffer': {
+    scope: 'files:read',
+    mutation: false,
+    capability: STUDIO_AGENT_SETUP_IMPORT_CAPABILITY,
+    owner: IMPORTED_HERE,
+    params: studioNoParams,
+  },
+  'agentSync.import': {
+    scope: 'settings:write',
+    mutation: true,
+    capability: STUDIO_AGENT_SETUP_IMPORT_CAPABILITY,
+    owner: IMPORTED_HERE,
+    params: (value) => {
+      if (!id(value.commandId)) return refuse(COMMAND)
+      const runtimes = value.runtimes
+      if (
+        !Array.isArray(runtimes) ||
+        runtimes.length > AGENT_SETUP_IMPORT_MAX_RUNTIMES ||
+        !runtimes.every((name) => typeof name === 'string' && RUNTIME_NAME.test(name))
+      )
+        return refuse('"runtimes" is a list of runtimes from the offer, as "claude".')
+      return studioParams({ commandId: value.commandId, runtimes: [...new Set(runtimes as string[])] })
     },
   },
 }

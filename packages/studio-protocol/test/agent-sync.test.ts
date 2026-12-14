@@ -13,6 +13,7 @@ import {
 } from '../src/agent-sync'
 import {
   STUDIO_AGENT_SYNC_CAPABILITY,
+  STUDIO_AGENT_SETUP_IMPORT_CAPABILITY,
   STUDIO_AGENT_SYNC_SETUP_CAPABILITY,
   STUDIO_AGENT_SYNC_SETUPS_CAPABILITY,
   STUDIO_CAPABILITIES,
@@ -31,7 +32,9 @@ test('a paired machine reads versions on its workspace read; a whole setup, and 
         ? STUDIO_AGENT_SYNC_SETUPS_CAPABILITY
         : method === 'agentSync.setup' || method === 'agentSync.setSetup'
           ? STUDIO_AGENT_SYNC_SETUP_CAPABILITY
-          : STUDIO_AGENT_SYNC_CAPABILITY
+          : method === 'agentSync.importOffer' || method === 'agentSync.import'
+            ? STUDIO_AGENT_SETUP_IMPORT_CAPABILITY
+            : STUDIO_AGENT_SYNC_CAPABILITY
     assert.equal(spec.capability, capability, method)
     assert.equal(STUDIO_METHODS[method as keyof typeof STUDIO_METHODS], spec, method)
   }
@@ -137,4 +140,17 @@ test('anyone who reads the workspaces reads a machine’s setup, and only the ow
   })
   for (const bad of [{ commandId: 'c', setup: 'mine' }, { setup: 'global' }])
     assert.equal(refusal(parseStudioMethodParams('agentSync.setSetup', bad)), 'invalid_params', JSON.stringify(bad))
+})
+
+test('the one-time import is an owner’s, and names its runtimes', () => {
+  assert.ok((STUDIO_CAPABILITIES as readonly string[]).includes(STUDIO_AGENT_SETUP_IMPORT_CAPABILITY))
+  assert.ok(STUDIO_AGENT_SYNC_METHODS['agentSync.importOffer'].owner)
+  assert.ok(STUDIO_AGENT_SYNC_METHODS['agentSync.import'].owner)
+  assert.equal(STUDIO_AGENT_SYNC_METHODS['agentSync.import'].mutation, true)
+  assert.deepEqual(parseStudioMethodParams('agentSync.import', { commandId: 'c', runtimes: ['claude', 'claude'] }), {
+    ok: true,
+    params: { commandId: 'c', runtimes: ['claude'] },
+  })
+  for (const bad of [{ commandId: 'c' }, { commandId: 'c', runtimes: ['../x'] }, { runtimes: [] }])
+    assert.equal(refusal(parseStudioMethodParams('agentSync.import', bad)), 'invalid_params', JSON.stringify(bad))
 })
