@@ -1160,13 +1160,15 @@ export function createAppServices(
   // The person chose the agents' setup again (agent-setup-mode-service.ts).
   // Each CLI's hook is installed again at its next launch, into the folder of
   // that chat's setup. Back in BuildDog's own setup, what BuildDog wrote into
-  // the global folders comes out, through the ledger.
+  // the global folders comes out, through the ledger. While a chat still runs
+  // in the global folders, its hooks and status line stay, and the clean-up
+  // at quit and at the next start takes them out.
   server.rpc.on(SERVER_EVENTS.agentSetupChosen, (payload) => {
     const setup = isRecord(payload) && isAgentSetupMode(payload.setup) ? payload.setup : null
     if (!setup) return
     noteMachineAgentSetup(setup)
     agentStateService.forgetInstalls()
-    if (setup !== 'builddog') return
+    if (setup !== 'builddog' || (isRecord(payload) && payload.globalChatsRunning === true)) return
     void removeFromGlobalFolders({ ledger: integrationLedgerStore })
       .then((report) => {
         if (report.removed === 0 && report.failed === 0) return

@@ -300,11 +300,13 @@ export const SERVER_EVENTS = {
    */
   forgottenPlace: 'places.forgotten',
   /**
-   * Server → shell: `{ setup, previous }`, the person chose which setup the
-   * agents here read (`AgentSetupMode`). The shell holds it for what it
-   * writes into the agents' folders, and moves BuildDog's own hooks, skills
-   * and plugin entries out of the global folders when the choice is
-   * BuildDog's own setup again.
+   * Server → shell: `{ setup, previous, globalChatsRunning }`, the person
+   * chose which setup the agents here read (`AgentSetupMode`). The shell
+   * holds it for what it writes into the agents' folders, and moves
+   * BuildDog's own hooks, skills and plugin entries out of the global folders
+   * when the choice is BuildDog's own setup again. While a terminal chat
+   * still runs in the global folders (`globalChatsRunning`), it leaves them
+   * to the clean-up at quit and at the next start.
    */
   agentSetupChosen: 'agents.setup-chosen',
   /**

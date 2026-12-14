@@ -61,6 +61,7 @@ import type { MessagePortLike } from '../ipc/port-duplex'
 import { createStaticAppIdentity } from '../platform/app-identity'
 import { installStudioPlatform, type StudioPlatform } from '../platform/platform'
 import { createNodeStudioPaths } from '../platform/studio-paths'
+import { chatAgentSetup } from '../platform/agent-setup-mode'
 import { createRemoteShellBridge } from '../shell-bridge/remote'
 import { createShellSecretCipher, meshSealedTokens } from '../shell-bridge/shell-cipher'
 import { createServerGatewayBackends, launchSettingsGatewayDeps } from './gateway-backends'
@@ -678,7 +679,15 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       rpc.emit(SERVER_EVENTS.learnedContainers, learnedContainersOf(shared, readStudioEnvironmentId(envelope.dataDir))),
     forgottenPlace: (placeId) => rpc.emit(SERVER_EVENTS.forgottenPlace, placeId),
     // The agents' setup chosen again: main holds it too, and moves BuildDog's own entries.
-    agentSetupChosen: (setup, previous) => rpc.emit(SERVER_EVENTS.agentSetupChosen, { setup, previous }),
+    // A terminal chat that still runs in the global folders keeps them until quit.
+    agentSetupChosen: (setup, previous) =>
+      rpc.emit(SERVER_EVENTS.agentSetupChosen, {
+        setup,
+        previous,
+        globalChatsRunning: listLiveTerminalSessions().some(
+          (session) => session.kind === 'agent' && chatAgentSetup(session) === 'global',
+        ),
+      }),
   })
   const domains = provideServerChat({
     core,
