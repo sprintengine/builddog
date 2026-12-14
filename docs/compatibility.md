@@ -385,6 +385,28 @@ only the instructions file with a machine that lists `agent-sync` without
 `agent-sync-setups`, as before. A machine built before `agent-sync` does not
 list it, and one that does skips it without asking.
 
+A chat's container takes the agents' setups of the desktop that made it
+(capability `container-agent-setups`, 2026-12-14). Only a server in a
+container that BuildDog made offers it. The desktop stages the setups as one
+upload (`uploads.begin` with `purpose: 'file'` and the media type
+`application/json`), whose JSON is `{ home, setups }`. Each setup is
+`{ item, folder, files, links? }`, with `files` and `links` as in
+`agentSync.readSetup`, and `folder` the runtime's folder on the desktop.
+`agentSync.receiveSetups` (`{ commandId, uploadId }` to `{ applied, failed }`)
+spends the upload, once per command id. The container writes each setup into
+the folder that its agents read, which is in the volume of sign-ins that the
+containers on its Docker host share. It writes the files as a machine that
+takes a synced setup does, and swaps the desktop's home folder for its own.
+A full path, or a path from `~` or `$HOME`, that names the runtime's folder
+on the desktop is written as the runtime's folder in the container. Logins
+and the other parts that stay on each machine are kept, and a runtime that
+is not listed is left as it is. It is the owner's alone (`settings:write`),
+because the desktop reaches its container as the owner and a setup holds the
+keys of MCP servers and hooks that run commands. The desktop sends what sync
+would offer, so a desktop in global mode sends nothing. A container never
+sends a setup back. It is additive: a container whose server is older does
+not list the capability, and keeps the setup that its volume holds.
+
 A desktop shares the places that it knows with the owner's other devices
 (capability `shared-places`, 2026-12-12). `places.list` (`{}` →
 `{ lists, records }`) answers the desktop's own list of places and the lists

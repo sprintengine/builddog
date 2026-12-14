@@ -10,6 +10,7 @@ import { registerSshEnvironmentsIpc } from '../../ipc/ssh-environments-ipc'
 import { ContainerMachines } from '../container/container-machines'
 import { ChatContainers } from '../container/chat-containers'
 import { ContainerExtensions } from '../container/container-extensions'
+import { ContainerAgentSetups } from '../container/container-agent-setups'
 import { defaultUserModuleRoot } from '../../modules/user-module-registry'
 import type { StudioClient } from '../../../../packages/client-runtime/src/public'
 import { containerPlacesNow } from '../container/container-places'
@@ -145,24 +146,42 @@ export function createDesktopSsh(deps: {
       void writeDiagnosticLog({ level: 'info', title: 'Container', message, source: 'workspace' })
     },
   })
+  // The desktop's agents' setups, sent into each chat's container (container-agent-setups.ts).
+  const containerAgentSetups = new ContainerAgentSetups({
+    machines: sshEnvironments,
+    running: () =>
+      sshEnvironments
+        .list()
+        .filter((saved) => isChatContainer(saved) && !saved.container?.provisioning)
+        .filter((saved) => sshEnvironments.connection(saved.id) !== null)
+        .map((saved) => saved.id),
+    log: (message) => {
+      void writeDiagnosticLog({ level: 'info', title: 'Container', message, source: 'workspace' })
+    },
+  })
   // A chat's own container, which the server asks for on a chat's behalf.
   const chatContainers = new ChatContainers({
     containers,
     machines: sshEnvironments,
     hostLabel,
     extensions: containerExtensions,
+    agentSetups: containerAgentSetups,
     log: (message) => {
       void writeDiagnosticLog({ level: 'info', title: 'Container', message, source: 'workspace' })
     },
   })
   // Each time a chat's container is connected again, started after a rest or
-  // reached after a restart, it is brought to the desktop's extensions as they
-  // are now. One still being made is carried into by ChatContainers, before
-  // its chat starts.
+  // reached after a restart, it is brought to the desktop's extensions and
+  // agents' setups as they are now. One still being made is carried into by
+  // ChatContainers, before its chat starts.
   sshEnvironments.onConnected((connection) => {
     const saved = sshEnvironments.get(connection.id)
-    if (isChatContainer(saved) && !saved?.container?.provisioning) void containerExtensions.carry(connection.id)
+    if (!isChatContainer(saved) || saved?.container?.provisioning) return
+    void containerExtensions.carry(connection.id)
+    void containerAgentSetups.carry(connection.id)
   })
+  // While they run, each setup that changed on the desktop is sent into them again.
+  deps.server?.rpc.on(SERVER_EVENTS.agentSetupsChanged, () => void containerAgentSetups.carryChanged())
   registerSshEnvironmentsIpc(ipcMain, sshEnvironments, containers)
   // A chat's container is stopped while its chat rests, and started again when the chat is used.
   const rest = startChatContainerRest({
