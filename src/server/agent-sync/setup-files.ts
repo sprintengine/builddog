@@ -498,12 +498,9 @@ async function mustStayInside(root: string, path: string): Promise<void> {
  */
 async function writeBytes(path: string, bytes: Buffer | string, executable: boolean): Promise<void> {
   await mkdir(dirname(path), { recursive: true })
-  let mode: number | undefined
-  try {
-    mode = (await lstat(path)).mode & 0o777
-  } catch {
-    mode = undefined
-  }
+  // Only a regular file's mode is kept. A symbolic link reports 0777, which would make the new file world-writable.
+  const info = await lstat(path).catch(() => null)
+  let mode = info?.isFile() ? info.mode & 0o777 : undefined
   if (executable) mode = (mode ?? 0o644) | 0o111
   await writeFileAtomic(path, bytes, mode === undefined ? {} : { mode, exactMode: true })
 }
