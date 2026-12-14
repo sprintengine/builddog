@@ -314,6 +314,8 @@ const REFUSED_TO_DEVICES: Readonly<Record<string, string>> = {
   'agentSync.readSetup':
     'a whole setup, with the keys of MCP servers and hooks that run commands: the owner’s own machines only',
   'agentSync.changed': 'the push of the same state, for this machine’s own Settings',
+  'agentSync.receiveSetups':
+    'writes the setup that every agent in a container reads: the desktop that owns the container sends it',
   'places.list': 'every place that the owner’s machines know, for the owner’s own devices only',
   'places.changed': 'every place that the owner’s machines know, pushed to the owner’s own devices only',
   'places.introduce': 'lets one of the owner’s own devices into another machine: the owner’s own device asks',

@@ -59,6 +59,7 @@ import { tailnetDeviceGrant } from '../../main/automation/tailnet/tailnet-studio
 import { editorSaveDecision } from '../extensions/hooks/extension-hooks'
 import { invokerOfGrant } from '../extensions/hooks/hook-invokers'
 import { createAgentSyncService } from '../agent-sync/agent-sync-service'
+import { createContainerSetupReceiver } from '../agent-sync/container-setups'
 import { createAgentSetupModeService } from '../machine/agent-setup-mode-service'
 import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
 import { createIntroductions } from '../places/introductions'
@@ -125,6 +126,12 @@ export function createStudioRpc(
      * plugin entries into the setup chosen (a desktop's main process).
      */
     agentSetupChosen?: (setup: AgentSetupMode, previous: AgentSetupMode) => void
+    /**
+     * Told each time that sync reads the agents' setups or takes one, and
+     * when the setup is chosen again: for the shell, which sends the setups
+     * that changed into the chats' containers that it started.
+     */
+    agentSetupsChanged?: () => void
   } = {},
 ): StudioRpcService {
   // The dev servers this machine publishes on the tailnet: Settings and the
@@ -144,6 +151,7 @@ export function createStudioRpc(
     dataDir: () => core.platform.paths.dataDir(),
     onChosen: (setup, previous) => {
       options.agentSetupChosen?.(setup, previous)
+      options.agentSetupsChanged?.()
       // Back in BuildDog's own setup, this machine is brought in line
       // with what its paired machines have now.
       if (setup === 'builddog') void agentSync?.checkPeers()
@@ -173,8 +181,16 @@ export function createStudioRpc(
       : undefined
   if (agentSync) {
     core.onAgentLaunch(() => agentSync.beforeAgentLaunch())
+    const changed = options.agentSetupsChanged
+    if (changed) agentSync.onChanged(() => changed())
     agentSync.start()
   }
+  // In a chat's container that BuildDog made, the setups of the desktop that
+  // started it are written into the folders that its agents read
+  // (container-setups.ts). Anywhere else there is none.
+  const containerSetups = createContainerSetupReceiver({
+    log: (message) => void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Agent setup', message }),
+  })
   // The places that the owner's machines share (shared-places-service.ts): a
   // desktop's, since only a desktop pairs with other machines and holds a
   // registry of places. A WSL distribution's or an SSH machine's BuildDog is
@@ -280,6 +296,7 @@ export function createStudioRpc(
   const service = createStudioRpcService({
     ...(agentSync ? { agentSync } : {}),
     agentSetupMode,
+    ...(containerSetups ? { containerSetups } : {}),
     ...(sharedPlaces ? { sharedPlaces } : {}),
     ...(options.hostKind ? { hostKind: options.hostKind } : {}),
     ...(options.browserTabs ? { browserTabs: options.browserTabs } : {}),

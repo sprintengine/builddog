@@ -207,7 +207,7 @@ export function builddogAgentConfigDir(runtime: AgentConfigRuntime, context: Age
  * container on its Docker host shares (`LOGINS_ENV`), so they are read off the
  * environment, in a container made before this check as much as in a new one.
  */
-function inBuilddogContainer(env: AgentConfigContext['env']): boolean {
+export function inBuilddogContainer(env: AgentConfigContext['env']): boolean {
   return env.CLAUDE_CONFIG_DIR === LOGINS_ENV.CLAUDE_CONFIG_DIR && env.CODEX_HOME === LOGINS_ENV.CODEX_HOME
 }
 
