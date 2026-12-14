@@ -34,6 +34,8 @@
   position: absolute;
   inset: 0;
   padding: var(--sem-space-sm) var(--sem-space-md);
+  /* Its own stacking context, so that the close button and the done line, which follow it, paint over it. */
+  isolation: isolate;
   font-family: var(--sem-font-family-mono);
   font-size: var(--sem-font-size-meta);
   color: var(--sem-color-text-default);
@@ -45,7 +47,6 @@
   position: absolute;
   top: var(--sem-space-xs);
   right: var(--sem-space-xs);
-  z-index: 1;
 }
 
 /* The done line: over the foot of the terminal once the command ended well. */
@@ -54,7 +55,6 @@
   right: 0;
   bottom: 0;
   left: 0;
-  z-index: 1;
   padding: var(--sem-space-xs) var(--sem-space-md);
   background: var(--sem-color-bg-surface-raised);
   color: var(--sem-color-status-good);

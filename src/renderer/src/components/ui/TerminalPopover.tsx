@@ -81,15 +81,16 @@ export function TerminalPopover({
       onKeyDown={(event) => event.stopPropagation()}
       onPaste={(event) => event.stopPropagation()}
     >
-      <div className="absolute inset-0">{children}</div>
-      <div className="absolute right-1 top-1 z-10">
+      {/* Isolated, so that the terminal's own layers stay under the close button and the done line, which follow it. */}
+      <div className="absolute inset-0 isolate">{children}</div>
+      <div className="absolute right-1 top-1">
         <CloseIconButton aria-label={closeLabel} onClick={onClose} />
       </div>
       {done ? (
         <div
           role="status"
           className={
-            'absolute inset-x-0 bottom-0 z-10 bg-[color:var(--bg-surface-raised)] px-3 py-1.5 ' +
+            'absolute inset-x-0 bottom-0 bg-[color:var(--bg-surface-raised)] px-3 py-1.5 ' +
             'text-meta font-semibold text-[color:var(--tone-good)]'
           }
         >
