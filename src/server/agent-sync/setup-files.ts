@@ -13,6 +13,7 @@ import {
   AGENT_STATE_TOML_END,
   AGENT_STATE_TOML_START,
   LEGACY_AGENT_STATE_TOML_MARKERS,
+  keepAgentStateRegistration,
   withoutAgentStateRegistration,
 } from '../../main/agent-state'
 import { MANAGED_SKILL_MANIFEST_FILE } from '../../main/builtin-skills'
@@ -325,13 +326,16 @@ export function appliedText(shape: SetupFileShape, incoming: string | null, loca
       const parsed = parseObject(offered)
       if (offered !== null && !parsed) return offered
       const next = parsed ?? {}
+      // What arrived, before this machine's own parts are put into it.
+      const arrived = JSON.stringify(parsed)
       if (shape === 'claude-settings') {
         keepFrom(next, localParsed, 'enabledPlugins', studioClaudePluginKey())
         keepFrom(next, localParsed, 'extraKnownMarketplaces', STUDIO_PLUGIN_MARKETPLACE_NAME)
+        keepAgentStateRegistration(next, localParsed)
       } else keepFrom(next, localParsed, 'mcp', STUDIO_MCP_SERVER_ID)
       if (Object.keys(next).length === 0) return null
       // A file whose own parts were nothing to keep is written as it arrived, byte for byte.
-      return offered !== null && JSON.stringify(next) === JSON.stringify(parsed) ? offered : json(next)
+      return offered !== null && JSON.stringify(next) === arrived ? offered : json(next)
     }
   }
 }

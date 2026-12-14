@@ -540,3 +540,39 @@ test("a folder that is a link on the sending machine is not read as empty: the r
   assert.equal(read(join(b!.claude, 'skills', 'review', 'SKILL.md')), 'review\n')
   assert.equal(read(join(dotfiles, 'review', 'SKILL.md')), 'review\n')
 })
+
+test("a take keeps this machine's own agent-state hooks and status line in Claude's settings", async () => {
+  const { a, b } = machines('a', 'b')
+  // Claude writes its settings with two spaces, as sync does.
+  const pretty = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
+  write(join(a!.claude, 'CLAUDE.md'), 'start\n')
+  write(join(a!.claude, 'settings.json'), pretty({ model: 'opus', statusLine: { type: 'command', command: 'mine' } }))
+  await turnOn(a!, b!)
+  await settle(a!, b!)
+
+  // B's BuildDog installed its own hooks and wrapped the status line, as it does once per run.
+  const hook = { type: 'command', command: 'b-reporter', _sprintengine: AGENT_STATE_HOOK_TAG }
+  const forwarder = {
+    type: 'command',
+    command: 'b-forwarder',
+    _sprintengine: true,
+    _sprintengineWrapped: { type: 'command', command: 'mine' },
+  }
+  write(
+    join(b!.claude, 'settings.json'),
+    JSON.stringify({ model: 'opus', statusLine: forwarder, hooks: { Stop: [{ hooks: [hook] }] } }),
+  )
+  await b!.service.snapshot()
+
+  a!.tick(10_000)
+  write(join(a!.claude, 'settings.json'), pretty({ model: 'sonnet', statusLine: { type: 'command', command: 'mine' } }))
+  await a!.service.snapshot()
+  await settle(a!, b!)
+
+  const settings = JSON.parse(read(join(b!.claude, 'settings.json')))
+  assert.equal(settings.model, 'sonnet')
+  assert.deepEqual(settings.hooks, { Stop: [{ hooks: [hook] }] })
+  assert.deepEqual(settings.statusLine, forwarder)
+  // B's own entries are not part of its setup, so the two machines agree.
+  assert.equal(itemOf(await a!.service.state()).version?.checksum, itemOf(await b!.service.state()).version?.checksum)
+})
