@@ -39,6 +39,8 @@ import { withAddedBy } from '../../../../shared/place-states'
 import { forgetPlace, LearnedPlaceRows, useOpenLearnedPlace, usePlaceViews } from './LearnedPlaces'
 import { placeKey, samePlace, useFreshPlaces } from '../workspace/agentComposer/ContainerMenu'
 import { copy } from '../../../../shared/copy'
+import { pairedTarget } from '../../studio/environmentStudio'
+import { AgentSyncSection } from './AgentSyncSection'
 
 const ROW_FIELD = 'w-60 max-w-full font-mono'
 
@@ -184,6 +186,7 @@ export function MachinesSettingsTab({
                   ssh={parts.ssh}
                   sshMachines={sshMachines}
                   onOpenRemoteSettings={onOpenRemoteSettings}
+                  machineName={nameMachine(entry.machine, entry.displayName)}
                 />
               )
               return route.kind === 'local' ||
@@ -357,6 +360,7 @@ function RouteDetail({
   ssh,
   sshMachines,
   onOpenRemoteSettings,
+  machineName,
 }: {
   route: EnvironmentRoute
   host: ExecutionHostSummary | null
@@ -365,6 +369,8 @@ function RouteDetail({
   ssh: SshEnvironmentSummary | null
   sshMachines: readonly SshEnvironmentSummary[]
   onOpenRemoteSettings?: () => void
+  /** What the machine is called here. */
+  machineName: string
 }): React.JSX.Element | null {
   if (route.kind === 'wsl' && host && hostSettings)
     return <MachineDetail host={host} settings={hostSettings} onChange={onHostChange} />
@@ -373,13 +379,18 @@ function RouteDetail({
   if (route.kind === 'ssh' && ssh) return <SshMachineDetail machine={ssh} machines={sshMachines} api={window.api} />
   if (route.kind === 'tailnet')
     return (
-      <div className="flex items-center gap-3">
-        <p className={`${MUTED} min-w-0 flex-1`}>{copy.settings.machinesSettingsTab.pairedOverTheTailnetManage}</p>
-        {onOpenRemoteSettings ? (
-          <OutlineButton size="xs" onClick={onOpenRemoteSettings}>
-            {copy.settings.machinesSettingsTab.remoteSettings}
-          </OutlineButton>
-        ) : null}
+      <div className="space-y-3">
+        <div className="flex items-center gap-3">
+          <p className={`${MUTED} min-w-0 flex-1`}>{copy.settings.machinesSettingsTab.pairedOverTheTailnetManage}</p>
+          {onOpenRemoteSettings ? (
+            <OutlineButton size="xs" onClick={onOpenRemoteSettings}>
+              {copy.settings.machinesSettingsTab.remoteSettings}
+            </OutlineButton>
+          ) : null}
+        </div>
+        {/* That machine's agent sync, read and changed over this window's
+            connection to it, as its own Settings shows it. */}
+        <AgentSyncSection target={pairedTarget({ id: route.connection, machineName })} />
       </div>
     )
   return null
