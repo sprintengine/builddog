@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'vitest'
 
 import { LOGINS_ENV } from '../../main/environments/container/container-logins'
 import type { AgentConfigContext } from '../platform/agent-config-dirs'
-import { createContainerSetupReceiver, readDesktopAgentSetups } from './container-setups'
+import { createContainerSetupReceiver, readDesktopAgentSetups, wireAgentSetup } from './container-setups'
 
 // A desktop and a container, each with a home under a temporary folder. The
 // container's agents are pointed by their variables into a folder that stands
@@ -45,7 +45,7 @@ async function send(
   const { setups } = await readDesktopAgentSetups(from)
   const receiver = createContainerSetupReceiver({ context: () => to, inContainer: true })
   assert.ok(receiver)
-  const upload = { home: from.home, setups: setups.map(({ checksum: _checksum, ...setup }) => setup) }
+  const upload = { home: from.home, setups: setups.map(wireAgentSetup) }
   return receiver.receive(Buffer.from(JSON.stringify(upload), 'utf8'))
 }
 
@@ -126,4 +126,25 @@ test('only a server in a container that BuildDog made takes the setups, and it r
   const receiver = createContainerSetupReceiver({ context: () => container, inContainer: true })
   assert.equal(await receiver?.receive(Buffer.from('not json')), null)
   assert.equal(await receiver?.receive(Buffer.from(JSON.stringify({ home: '/Users/dev', setups: [{}] }))), null)
+})
+
+test('a setup whose files are links into a dotfiles folder reaches the container as what they lead to', async () => {
+  const { desktop, container, logins, claude } = place()
+  const dotfiles = join(desktop.home, 'dotfiles')
+  write(join(dotfiles, 'CLAUDE.md'), '# From dotfiles\n')
+  write(join(dotfiles, 'skills', 'review', 'SKILL.md'), 'Review well.\n')
+  write(join(dotfiles, 'commands', 'ship.md'), 'Ship it.\n')
+  mkdirSync(join(claude, 'commands'), { recursive: true })
+  symlinkSync(join(dotfiles, 'CLAUDE.md'), join(claude, 'CLAUDE.md'))
+  symlinkSync(join(dotfiles, 'skills'), join(claude, 'skills'))
+  symlinkSync(join(dotfiles, 'commands', 'ship.md'), join(claude, 'commands', 'ship.md'))
+  symlinkSync(join(dotfiles, 'gone.md'), join(claude, 'commands', 'gone.md'))
+
+  const [read] = (await readDesktopAgentSetups(desktop)).setups
+  // Only the link that leads nowhere is still a link.
+  assert.deepEqual(read?.links, ['commands/gone.md'])
+  await send(desktop, container)
+  assert.equal(readFileSync(join(logins, 'claude', 'CLAUDE.md'), 'utf8'), '# From dotfiles\n')
+  assert.equal(readFileSync(join(logins, 'claude', 'skills', 'review', 'SKILL.md'), 'utf8'), 'Review well.\n')
+  assert.equal(readFileSync(join(logins, 'claude', 'commands', 'ship.md'), 'utf8'), 'Ship it.\n')
 })

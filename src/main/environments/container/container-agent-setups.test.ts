@@ -15,7 +15,7 @@ function setup(item: string, checksum: string): DesktopAgentSetup {
   return {
     item,
     folder: '/Users/dev/.builddog/agents/claude',
-    files: [{ path: 'CLAUDE.md', data: '' }],
+    files: [{ path: 'CLAUDE.md', bytes: Buffer.from('hi'), executable: false }],
     checksum: checksum.repeat(64),
   }
 }

@@ -6,7 +6,11 @@ import {
   type ContainerAgentSetups as ContainerAgentSetupsUpload,
 } from '../../../../packages/studio-protocol/src/agent-sync'
 import { STUDIO_CONTAINER_AGENT_SETUPS_CAPABILITY } from '../../../../packages/studio-protocol/src/handshake'
-import { readDesktopAgentSetups, type DesktopAgentSetup } from '../../../server/agent-sync/container-setups'
+import {
+  readDesktopAgentSetups,
+  wireAgentSetup,
+  type DesktopAgentSetup,
+} from '../../../server/agent-sync/container-setups'
 import { localAgentConfigContext, type AgentConfigContext } from '../../../server/platform/agent-config-dirs'
 import { sendUpload } from './container-extensions'
 
@@ -113,7 +117,8 @@ export class ContainerAgentSetups {
     if (!owner.client.supports(STUDIO_CONTAINER_AGENT_SETUPS_CAPABILITY)) return
     const upload: ContainerAgentSetupsUpload = {
       home: read.home,
-      setups: changed.map(({ checksum: _checksum, ...setup }) => setup),
+      // Put in base64 only now, once the checksums said which changed.
+      setups: changed.map(wireAgentSetup),
     }
     const uploadId = await sendUpload(owner.client, Buffer.from(JSON.stringify(upload), 'utf8'), {
       mediaType: CONTAINER_AGENT_SETUPS_MEDIA_TYPE,

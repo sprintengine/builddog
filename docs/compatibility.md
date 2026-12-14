@@ -404,8 +404,13 @@ is not listed is left as it is. It is the owner's alone (`settings:write`),
 because the desktop reaches its container as the owner and a setup holds the
 keys of MCP servers and hooks that run commands. The desktop sends what sync
 would offer, so a desktop in global mode sends nothing. A container never
-sends a setup back. It is additive: a container whose server is older does
-not list the capability, and keeps the setup that its volume holds.
+sends a setup back. A symbolic link in the desktop's setup is sent as the
+file or folder that it leads to, since a container has none of the person's
+dotfiles. The desktop's settings go into its containers whole, so a setting
+that only works on the desktop, such as a helper that reads a key from the
+desktop's keychain, can break the agents in a container. It is additive: a
+container whose server is older does not list the capability, and keeps the
+setup that its volume holds.
 
 A desktop shares the places that it knows with the owner's other devices
 (capability `shared-places`, 2026-12-12). `places.list` (`{}` →

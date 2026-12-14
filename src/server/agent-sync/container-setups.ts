@@ -13,7 +13,7 @@ import {
   type AgentConfigContext,
 } from '../platform/agent-config-dirs'
 import { setupRuntimeOf, SYNC_RUNTIMES, syncedFolder } from './runtime-setups'
-import { applySetup, readSetup, rewriteHome, setupChecksum } from './setup-files'
+import { applySetup, readSetup, rewriteHome, setupChecksum, type SetupFile } from './setup-files'
 
 // A chat's container gets the agents' setup of the desktop that started it
 // (owner ruling, recorded in the agent setup design). The desktop reads each
@@ -38,8 +38,22 @@ import { applySetup, readSetup, rewriteHome, setupChecksum } from './setup-files
 // holds. A container never sends a setup back: its own agents use the volume's
 // folders, so sync there has nothing to offer.
 
-/** One runtime's setup on the desktop, as it is sent into a container, with its checksum. */
-export type DesktopAgentSetup = ContainerAgentSetups['setups'][number] & { checksum: string }
+/** One runtime's setup on the desktop, with its checksum. Its files are put in base64 only when it is sent. */
+export type DesktopAgentSetup = Omit<ContainerAgentSetups['setups'][number], 'files'> & {
+  files: SetupFile[]
+  checksum: string
+}
+
+/** A setup as it goes into the upload. */
+export function wireAgentSetup(setup: DesktopAgentSetup): ContainerAgentSetups['setups'][number] {
+  const { checksum: _checksum, files, ...rest } = setup
+  const wire: AgentSyncSetupFile[] = files.map((file) => ({
+    path: file.path,
+    data: file.bytes.toString('base64'),
+    ...(file.executable ? { executable: true } : {}),
+  }))
+  return { ...rest, files: wire }
+}
 
 /**
  * The setups that the desktop sends into its containers: each runtime whose
@@ -55,22 +69,18 @@ export async function readDesktopAgentSetups(
   for (const entry of SYNC_RUNTIMES) {
     const root = syncedFolder(entry, context)
     if (!root) continue
-    const read = await readSetup(entry, root, context.platform)
+    // A container has none of the person's dotfiles, so a link in the setup is sent as what it leads to.
+    const read = await readSetup(entry, root, context.platform, { followLinks: true })
     if (!read.ok) {
       tooLarge.push(entry.item)
       continue
     }
     // An empty setup is not sent, as sync takes none: it would empty what the container holds.
     if (read.files.length === 0) continue
-    const files: AgentSyncSetupFile[] = read.files.map((file) => ({
-      path: file.path,
-      data: file.bytes.toString('base64'),
-      ...(file.executable ? { executable: true } : {}),
-    }))
     setups.push({
       item: entry.item,
       folder: root,
-      files,
+      files: read.files,
       ...(read.links.length > 0 ? { links: read.links } : {}),
       checksum: setupChecksum(read.files, context.home),
     })
