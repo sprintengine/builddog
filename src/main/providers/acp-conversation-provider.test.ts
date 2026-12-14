@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { looksLikePermissionSettingRefusal } from '../../shared/conversation/permissionModes'
 import { saveToolResultImagesUnder } from './tool-result-images'
+import { agentFailureOf } from './agent-failure-error'
 import {
   ACP_PROFILES,
   acpAgentModels,
@@ -22,6 +23,7 @@ import {
   acpTodoTool,
   acpToolKind,
   acpReadRoot,
+  acpSignInRequired,
   confinedAcpPath,
   createAcpConversationProvider,
   cursorTransportFailure,
@@ -1367,6 +1369,21 @@ test("an Antigravity chat that is not signed in fails at once with the agent's o
   const pending = presetFixture('antigravity-agent', 'none', { AUTH_REQUIRED: '1' })
   await expect(pending).rejects.toThrow('Authentication required')
   await expect(pending).rejects.toThrow('agy acp --login')
+  // Marked as a sign-in by the agent's own error, not read from the words.
+  expect(agentFailureOf(await pending.catch((error: unknown) => error))).toEqual({
+    kind: 'auth_expired',
+    retryable: false,
+    cli: 'antigravity',
+  })
+})
+
+test("only the agent's own word that it is not signed in reads as a sign-in", () => {
+  expect(acpSignInRequired({ code: -32000, message: 'Authentication required' })).toBe(true)
+  expect(acpSignInRequired({ signInRequired: true, message: 'Grok is not signed in.' })).toBe(true)
+  // A server's own error that shares the code, and any other error, do not.
+  expect(acpSignInRequired({ code: -32000, message: 'Session limit reached' })).toBe(false)
+  expect(acpSignInRequired({ code: -32603, message: 'Authentication required' })).toBe(false)
+  expect(acpSignInRequired(new Error('spawn ENOENT'))).toBe(false)
 })
 
 test('an ACP agent that says it is signed out fails at the start with how to sign in, before a session opens', async () => {
@@ -1377,6 +1394,7 @@ test('an ACP agent that says it is signed out fails at the start with how to sig
     (error: Error) => error,
   )
   expect(inferAgentFailure((cursor as Error).message, undefined).kind).toBe('auth_expired')
+  expect(agentFailureOf(cursor)?.kind).toBe('auth_expired')
   // Signed in, or a state the protocol may add later, starts as before.
   for (const state of ['authenticated', 'not_required', 'unknown', 'expired']) {
     const f = await fixture(false, undefined, { AUTH_STATUS: state })

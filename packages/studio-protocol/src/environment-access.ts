@@ -354,8 +354,17 @@ export type StudioEnvironmentAccessMethodMap = {
   }
   /** Run a program here for the desktop (its `gh` checks, a CLI's install, MCP sync). The desktop's shell alone asks. */
   'environment.run': { params: StudioEnvironmentRunAsk; result: StudioEnvironmentRunOutcome }
-  /** Start the CLI's own login on this machine, for a provider whose CLI has one that needs no terminal. */
-  'providers.signInStart': { params: { commandId: string; providerId: string }; result: StudioSignInStarted }
+  /**
+   * Start the CLI's own login on this machine, for a provider whose CLI has
+   * one that needs no terminal. Naming a chat (`workspaceId` and `agentId`)
+   * signs in to the config folder that the chat's agent runs with, which is
+   * the setup that the chat started in. Without one, or on a server from
+   * before the chat could be named, it is this machine's setup now.
+   */
+  'providers.signInStart': {
+    params: { commandId: string; providerId: string; workspaceId?: string; agentId?: string }
+    result: StudioSignInStarted
+  }
   /** Send the code the browser showed back to a sign-in that asked for one. */
   'providers.signInPaste': { params: { commandId: string; id: string; code: string }; result: { ok: boolean } }
   /** Answered when the sign-in ends, however long the person takes (the login's own limit is fifteen minutes). */
@@ -740,7 +749,16 @@ export const STUDIO_ENVIRONMENT_ACCESS_METHODS: StudioMethodTable<StudioEnvironm
     params: (value) => {
       if (!commandId(value)) return studioParamsRefused(COMMAND_ID)
       if (!text(value.providerId, 100)) return studioParamsRefused('"providerId" names the provider to sign in.')
-      return studioParams({ commandId: value.commandId as string, providerId: value.providerId })
+      // A chat named in a way that this server cannot read is left out, so the
+      // sign-in still runs, in this machine's setup.
+      const chat =
+        typeof value.workspaceId === 'string' &&
+        TOKEN_ID.test(value.workspaceId) &&
+        typeof value.agentId === 'string' &&
+        TOKEN_ID.test(value.agentId)
+          ? { workspaceId: value.workspaceId, agentId: value.agentId }
+          : {}
+      return studioParams({ commandId: value.commandId as string, providerId: value.providerId, ...chat })
     },
   },
   'providers.signInPaste': {

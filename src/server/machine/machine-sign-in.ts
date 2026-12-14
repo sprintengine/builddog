@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 
 import { cliForConversationProvider, conversationClis } from '../../shared/conversation-harness'
 import { copy } from '../../shared/copy'
+import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
 import { localAgentConfigContext, prepareAgentConfigLaunchEnv } from '../platform/agent-config-dirs'
 
 // Signing a chat's CLI in on the server's own machine, with no terminal
@@ -196,16 +197,23 @@ export function createSignIns(deps: SignInDeps) {
     })
   }
 
-  async function start(cli: string): Promise<SignInStarted> {
+  /**
+   * Start `cli`'s login. It signs in where the agents that BuildDog starts
+   * look for the sign-in: the runtime's folder in `setup`, which is a chat's
+   * own setup where a chat asked, and otherwise this machine's.
+   */
+  async function start(cli: string, setup?: AgentSetupMode): Promise<SignInStarted> {
     const flow = signInFlow(cli)
     if (!flow) return { ok: false, message: copy.server.machine.machineSignIn.hasNoSignInBuildDog(cli) }
     const binary = await deps.resolve(flow.binary)
     if (!binary) return { ok: false, message: copy.server.machine.machineSignIn.isNotInstalledOnThis(flow.binary) }
     const env = deps.env?.() ?? process.env
     const child = spawnChild(binary, [...flow.args], {
-      // A runtime signs in where the agents that BuildDog starts look for
-      // its sign-in: its folder in BuildDog's own setup.
-      env: { ...env, ...flow.env, ...prepareAgentConfigLaunchEnv(cli, localAgentConfigContext(homedir(), env)) },
+      env: {
+        ...env,
+        ...flow.env,
+        ...prepareAgentConfigLaunchEnv(cli, localAgentConfigContext(homedir(), env, setup)),
+      },
       stdio: ['pipe', 'pipe', 'pipe'],
       detached: grouped,
     }) as ChildProcessWithoutNullStreams

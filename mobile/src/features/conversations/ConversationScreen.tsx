@@ -124,6 +124,7 @@ import type {
 import {
   AgentLaneCard,
   FailedTurnCard,
+  type PhoneChatSignIn,
   SubagentStartRow,
   ThinkingRow,
   ToolGroup,
@@ -134,6 +135,8 @@ import {
 } from "./conversationParts";
 import { markUnreadOffered } from "./chatLifecycleLogic";
 import { chatOpenedKey, cliForChatProvider } from "./conversationListLogic";
+import { lastSentWords, signInFailureRowId } from "./chatSignInLogic";
+import { agentSignInName } from "../../../../packages/client-runtime/src/public";
 import { dictatedDraft, dictationPlaceholder, joinDictation, messageWithDictation } from "../dictation/dictationLogic";
 import { ComposerTray, ComposerTrayAction, ComposerTrayRow } from "./ComposerTray";
 import { SendTimeSheet, SendTimeTag } from "../scheduled/ScheduleSheet";
@@ -1616,6 +1619,36 @@ export function ConversationScreen({
         : undefined,
     [onOpenSubagent, activeThread, thread.agentId, parent],
   );
+  // A chat whose agent is not signed in shows the agent's own sign-in in
+  // place of its latest failed turn. It runs on the machine that runs the
+  // chat, which points it at the config folder of the chat's agent, and the
+  // message that failed goes again once it has finished. Only the words of
+  // that message go again: pictures that it carried are not sent twice.
+  const signInName = agentSignInName(chatThreadCli(activeThread));
+  const signInCalls = chat.api?.signIn;
+  const signInProvider = activeThread.providerId;
+  const queueSendNow = useRef(chat.queueSend);
+  queueSendNow.current = chat.queueSend;
+  const setNoticeNow = useRef(chat.setNotice);
+  setNoticeNow.current = chat.setNotice;
+  const chatSignIn = useMemo((): PhoneChatSignIn | undefined => {
+    if (!chat.offers.providerSignInFlow || !canOperate || !signInName || !signInCalls || !signInProvider) return undefined;
+    return {
+      name: signInName,
+      start: () => signInCalls.start({ providerId: signInProvider, workspaceId: thread.workspaceId, agentId: thread.agentId }),
+      paste: (id, code) => signInCalls.paste(id, code),
+      wait: (id) => signInCalls.wait(id),
+      cancel: (id) => signInCalls.cancel(id),
+      onSignedIn: () => {
+        const last = lastSentWords(rowsNow.current);
+        if (last)
+          queueSendNow.current(last).catch((error: unknown) =>
+            setNoticeNow.current(error instanceof Error ? error.message : String(error)),
+          );
+      },
+    };
+  }, [chat.offers.providerSignInFlow, canOperate, signInName, signInCalls, signInProvider, thread.workspaceId, thread.agentId]);
+  const signInRowId = chatSignIn && !chat.turnBusy ? signInFailureRowId(chat.rows) : null;
   // Each row is handed only what it draws: the clock to an agent's card, the
   // thread to a turn's footer. Typing, the clock and a delta to another row
   // then leave a row's props as they were, and its memo keeps it as drawn.
@@ -1650,6 +1683,7 @@ export function ConversationScreen({
           }
           onOpenSubagent={openSubagent}
           onOpenAgents={onOpenAgents}
+          signIn={item.id === signInRowId ? chatSignIn : undefined}
         />
       );
       // The divider rides the row it stands above, so it scrolls with it and
@@ -1663,7 +1697,7 @@ export function ConversationScreen({
         drawn
       );
     },
-    [activeThread, replyText, source, now, onOpenAgent, onOpenPlan, onOpenChanges, unreadRowId, styles.unreadCell, liveTurn, chat.turnBusy, chat.subagents, openSubagent, onOpenAgents, openSentQuote, quoteReply, canOperate, marksByTurn],
+    [activeThread, replyText, source, now, onOpenAgent, onOpenPlan, onOpenChanges, unreadRowId, styles.unreadCell, liveTurn, chat.turnBusy, chat.subagents, openSubagent, onOpenAgents, openSentQuote, quoteReply, canOperate, marksByTurn, signInRowId, chatSignIn],
   );
   return (
     <ScreenFrame ground="agent">
@@ -2497,7 +2531,10 @@ const ConversationItem = memo(function ConversationItem({
   onOpenQuote,
   onQuoteReply,
   marks,
+  signIn,
 }: {
+  /** The agent's own sign-in; only the latest failed turn of an agent that is not signed in is handed it. */
+  signIn?: PhoneChatSignIn;
   /** The passages quotes mark in this reply; only an agent's reply is handed them. */
   marks?: readonly QuoteMark[];
   /** A sent message's quote, opened in its sheet; only a person's message draws one. */
@@ -2561,7 +2598,9 @@ const ConversationItem = memo(function ConversationItem({
       );
     }
     if (row.failure)
-      return <FailedTurnCard title={row.failure.title} sentence={row.failure.sentence} detail={row.failure.detail} />;
+      return (
+        <FailedTurnCard title={row.failure.title} sentence={row.failure.sentence} detail={row.failure.detail} signIn={signIn} />
+      );
     return (
       <View style={styles.message}>
         <MarkdownDocument

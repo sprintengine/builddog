@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 
-import { NO_TERMINAL_SIGN_IN_CLIS } from '../../../../../shared/conversation-harness'
+import { agentSignInName } from '../../../../../../packages/client-runtime/src/public'
 import { copy } from '../../../../../shared/copy'
 import { cancelForgeSignIn, pasteSignInCode, startAgentSignIn, waitForForgeSignIn } from '../../../studio/forgeSetup'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
@@ -194,7 +194,7 @@ function AgentsBody() {
           // Only an agent that setup installed is known not to be signed in.
           const signInRow =
             install?.status === 'installed' &&
-            NO_TERMINAL_SIGN_IN_CLIS.includes(entry.id) &&
+            agentSignInName(entry.id) !== null &&
             !signIns.signedIn.includes(entry.id)
               ? agentSignInRow(entry.id, entry.displayName, signIns, defaultControl)
               : null

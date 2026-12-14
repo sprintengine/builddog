@@ -12,6 +12,8 @@ import {
   resolveConversationPath,
 } from '../conversation-file-access'
 import { terminateCliChild } from './cli-child-process'
+import { AgentFailureError, failurePayload } from './agent-failure-error'
+import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
 import { copy } from '../../shared/copy'
 import { cliProbeEnv } from '../cli-probe-env'
 import { mergeJsonEnvValue } from '../json-env-value'
@@ -1728,7 +1730,9 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         if (hello.agentCapabilities?.auth?.status) {
           const status = await connection.authStatus().catch(() => null)
           if (status?.state === 'unauthenticated')
-            throw new Error(copy.server.acpConversationProvider.isNotSignedIn(profile.displayName))
+            throw Object.assign(new Error(copy.server.acpConversationProvider.isNotSignedIn(profile.displayName)), {
+              signInRequired: true,
+            })
         }
         // Replayed history is suppressed while loading. The flag must drop on
         // every exit, or the failure this startup reports is suppressed too
@@ -1849,6 +1853,11 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         // What it printed as it went is all read once it has closed.
         await Promise.race([childClosed, new Promise((resolve) => setTimeout(resolve, 250))])
         const message = withStderrTail(error instanceof Error ? error.message : String(error), stderrTail)
+        // The agent's own word that it is not signed in is marked as a
+        // sign-in, so that every client offers one in the chat. Any other
+        // failure keeps the hint and is read from its words as before.
+        if (acpSignInRequired(error))
+          throw new AgentFailureError(`${message} ${profile.authHint}`, acpSignInFailure(profile))
         throw new Error(`${message} ${profile.authHint}`)
       } finally {
         if (timer) clearTimeout(timer)
@@ -2052,6 +2061,11 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         } catch (error) {
           emit(state, 'turn_failed', {
             message: state.cancelled ? 'interrupted' : error instanceof Error ? error.message : String(error),
+            ...(state.cancelled
+              ? {}
+              : acpSignInRequired(error)
+                ? { failure: acpSignInFailure(profile) }
+                : failurePayload(error)),
           })
         } finally {
           input.signal?.removeEventListener('abort', abort)
@@ -2357,6 +2371,24 @@ function isModelState(value: unknown): value is { availableModels: unknown[]; cu
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/**
+ * Whether the agent said that it is not signed in: ACP's `auth_required`
+ * error (-32000, "Authentication required"), as Grok, Kimi Code and
+ * Antigravity answer a session or a prompt while signed out, or a sign-in
+ * status of `unauthenticated`. The words are checked as well as the code,
+ * because JSON-RPC leaves the codes near it to any error of a server's own.
+ */
+export function acpSignInRequired(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false
+  const { code, message, signInRequired } = error as { code?: unknown; message?: unknown; signInRequired?: unknown }
+  if (signInRequired === true) return true
+  return code === -32000 && typeof message === 'string' && /authenticat/i.test(message)
+}
+
+function acpSignInFailure(profile: AcpProfile): AgentFailure {
+  return { kind: 'auth_expired', retryable: false, cli: profile.cli }
 }
 
 // A model id the chat stored can stop being one the agent offers: retired,

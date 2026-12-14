@@ -87,7 +87,12 @@ import {
   TruncatedText,
 } from '../ui'
 import type { WorkspaceSkill } from '../../../../shared/electron-api'
-import { CONVERSATION_DEFAULT_MODEL_ID, cliForConversationProvider } from '../../../../shared/conversation-harness'
+import {
+  CONVERSATION_DEFAULT_MODEL_ID,
+  cliForConversationProvider,
+  conversationSignIn,
+} from '../../../../shared/conversation-harness'
+import { agentSignInName } from '../../../../../packages/client-runtime/src/public'
 import { isLooserCliPermissionPreset, parseCliPermissionPreset } from '../../../../shared/cli-permission-preset'
 import { parseCliPermissionModeId } from '../../../../shared/cli-permission-mode'
 import { pickRandomAgentName } from '../../../../shared/agent-names'
@@ -154,6 +159,7 @@ import { remoteProjectName } from '../workspace/sidebar/folderGroups'
 import { ChatViewErrorBoundary } from './agentChat/ChatViewErrorBoundary'
 import type { ChatCommandSource } from './agentChat/chatServices'
 import { chatSignInProviderId, openCliSignInTerminal, wslSignInRuntimes } from './agentChat/cliSignIn'
+import type { ChatSignInFlow } from './agentChat/ChatSignIn'
 import { useLocalChatBinding, type ChatBinding } from './agentChat/chatBinding'
 import { latestReplyTurnId } from './agentChat/turnFolds'
 import { useComposerDraft, type ComposerDraftMetadata } from './agentChat/useComposerDraft'
@@ -3150,6 +3156,27 @@ function ConversationChatBodyAt({
     wslHostId: wslSignInHostId,
     localSignIn: localConversationTransport.capabilities.providerSignIn,
   })
+  // The agent's own sign-in, run with no terminal on the server that runs the
+  // chat, whichever machine that is: this computer, a WSL distribution, an
+  // SSH machine, a container or a paired desktop. That server points it at
+  // the config folder that the chat's agent uses. The other ways (`signIn`)
+  // are for a CLI that has no such sign-in, or a server too old to run one.
+  const signInCli = cliForConversationProvider(conversation?.providerId)
+  const signInFlowName = agentSignInName(signInCli)
+  const signInProvider = conversation?.providerId
+  const providerSource = transport.services.providers
+  const signInFlow = useMemo((): ChatSignInFlow | undefined => {
+    const { signInStart, signInPaste, signInWait, signInCancel } = providerSource
+    if (!transport.capabilities.providerSignInFlow || !signInFlowName || !signInProvider) return undefined
+    if (!signInStart || !signInPaste || !signInWait || !signInCancel) return undefined
+    return {
+      name: signInFlowName,
+      start: () => signInStart({ providerId: signInProvider, workspaceId, agentId }),
+      paste: (id, code) => signInPaste({ id, code }),
+      wait: (id) => signInWait({ id }),
+      cancel: (id) => signInCancel({ id }),
+    }
+  }, [providerSource, transport.capabilities.providerSignInFlow, signInFlowName, signInProvider, workspaceId, agentId])
   const signIn = useCallback(async () => {
     if (!signInProviderId) return
     try {
@@ -3164,6 +3191,9 @@ function ConversationChatBodyAt({
       // Said as what did not happen, with the reason after it, rather than
       // the bare reason in the composer's error row.
       if (!result.ok) setActionError(appCopy.panels.agentChatView.signInDidNotOpen(result.message))
+      // A machine's sign-in is answered once it has finished, so the message
+      // that failed goes again. A terminal's is answered once it has opened.
+      else if (machineId) retry()
     } catch (err) {
       setActionError(
         appCopy.panels.agentChatView.signInDidNotOpen(
@@ -3171,8 +3201,9 @@ function ConversationChatBodyAt({
         ),
       )
     }
-  }, [signInProviderId, workspaceId, cliRuntimes, machineId, wslSignInHostId, hostSettings])
+  }, [signInProviderId, workspaceId, cliRuntimes, machineId, wslSignInHostId, hostSettings, retry])
   const onSignIn = signInProviderId ? signIn : undefined
+  const signInName = conversationSignIn(signInCli)?.name ?? signInFlowName ?? undefined
 
   // "Edit from here" went back to before a message: it returns to the
   // composer ahead of anything already typed there, with what it carried.
@@ -4294,15 +4325,6 @@ function ConversationChatBodyAt({
             forkFromHere({ side: 'assistant', turnId: latestTurnId, draft: { text: question } }),
         }
       : undefined
-  // Where the card's Sign in signs in, said where it could be mistaken: on
-  // Windows a chat on this PC and a chat in WSL have different logins.
-  const signInNote = !onSignIn
-    ? undefined
-    : wslSignInHostId
-      ? appCopy.panels.agentChatView.thisSignsInInsideWSL(assistantName, wslSignInHostId.replace(/^wsl:/u, ''))
-      : !machineId && hostPlatform() === 'win32'
-        ? appCopy.panels.agentChatView.thisSignsInForWindows(assistantName)
-        : undefined
   // A failure that needs a CLI installed or updated opens this machine's
   // Settings ▸ Agents on the machine the chat runs on; another machine's
   // chat (an SSH machine's, a paired desktop's) says where in words instead.
@@ -4315,7 +4337,8 @@ function ConversationChatBodyAt({
     oldChrome.onOpenAgentSettings === onOpenAgentSettings &&
     oldChrome.onCompact === onCompact &&
     oldChrome.assistantName === assistantName &&
-    oldChrome.signInNote === signInNote &&
+    oldChrome.signInFlow === signInFlow &&
+    oldChrome.signInName === signInName &&
     oldChrome.latestTurnId === latestTurnId &&
     oldChrome.retryTurnId === lastFailedTurnId &&
     oldChrome.onRetry === retry &&
@@ -4337,7 +4360,8 @@ function ConversationChatBodyAt({
           onRetry: retry,
           retryDisabled: composerDisabled,
           onSignIn,
-          signInNote,
+          signInFlow,
+          signInName,
           onOpenPrivacySettings,
           platform: hostPlatform(),
           checkpointsEnabled: capabilities?.checkpoints === true && !isSubagent,

@@ -26,6 +26,7 @@
     "src/api/tailnetControlClient.ts",
     "src/features/settings/browserTabsLogic.ts",
     "src/features/conversations/chatActivity.ts",
+    "src/features/conversations/chatSignInLogic.ts",
     "src/features/conversations/subagentLogic.ts",
     "src/features/conversations/quoteLogic.ts",
     "src/features/conversations/chatPanelLogic.ts",

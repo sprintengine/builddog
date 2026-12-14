@@ -73,6 +73,7 @@ import {
   useStopSubagent,
 } from './subagentStatus'
 import { StopGlyph } from './stopGlyph'
+import { ChatSignIn, type ChatSignInFlow } from './ChatSignIn'
 import {
   isAuthShapedFailure,
   isUpdateShapedFailure,
@@ -110,10 +111,17 @@ export type TimelineChrome = {
   // Opens a new chat holding the conversation up to a message ("Fork from
   // here"). Absent where the provider or the transport cannot fork.
   onFork?: (target: ForkFromHereTarget) => Promise<void>
-  // Opens a terminal running the chat CLI's own sign-in. Absent where Studio
-  // cannot run it: another machine's chat, or a provider that signs in with a
-  // key rather than the CLI's login.
+  // The chat CLI's own sign-in, run with no terminal on the machine that runs
+  // the chat, and shown in place of the failure (`ChatSignIn`). Absent where
+  // that machine cannot run one for this CLI.
+  signInFlow?: ChatSignInFlow
+  // Opens the chat CLI's own sign-in some other way: a terminal on this
+  // computer, or the dialog of an SSH machine or a container. Absent where
+  // Studio cannot run it: a provider that signs in with a key rather than the
+  // CLI's login, or a machine that this window does not reach.
   onSignIn?: () => Promise<void>
+  // What `onSignIn` signs in to, as its button names it: "Claude Code".
+  signInName?: string
   // Opens System Settings on Privacy & Security › Files and Folders, for a
   // turn macOS kept out of its folder. Absent where that is not this Mac's
   // setting to change: another machine's chat, a browser tab, not macOS.
@@ -123,10 +131,6 @@ export type TimelineChrome = {
   onOpenSideQuestion?: (entry: KeptSideQuestion) => void
   // `window.api.platform`.
   platform?: string
-  // Where the Sign in button signs in, in a sentence, where that could be
-  // mistaken: on Windows, a chat on this PC and one in WSL have different
-  // logins. Absent where there is nothing to tell apart.
-  signInNote?: string
   // The agent CLI the chat drives ('claude-code', 'codex', …), so a lapsed
   // login names that CLI's own sign-in command. Absent for a provider that is
   // not a CLI, which gets the command-free wording.
@@ -1149,6 +1153,10 @@ export function TurnErrorBlock({
 }) {
   const [showDetails, setShowDetails] = useState(false)
   const [signingIn, setSigningIn] = useState(false)
+  // The chrome as it is when a sign-in finishes, which may be minutes after
+  // it started: whether this turn is still the one to retry is read then.
+  const chromeNow = useRef(chrome)
+  chromeNow.current = chrome
   const words = appCopy.panels.agentChat.timelineRows
   const detail = entry.failureDetail ?? entry.failureReason
   const presented = presentAgentFailure(
@@ -1189,8 +1197,6 @@ export function TurnErrorBlock({
   const message: React.ReactNode =
     presented.kind !== 'auth_expired' ? (
       `${presented.sentence} ${kept}`
-    ) : onSignIn ? (
-      `${presented.sentence}${chrome.signInNote ? ` ${chrome.signInNote}` : ''} ${kept}`
     ) : command ? (
       <>
         {words.signInFailedRunCommand(
@@ -1210,6 +1216,70 @@ export function TurnErrorBlock({
     if (!onSignIn || signingIn) return
     setSigningIn(true)
     void onSignIn().finally(() => setSigningIn(false))
+  }
+  const detailsToggle = detail ? (
+    <LinkButton
+      ink="quiet"
+      aria-expanded={showDetails}
+      aria-controls={showDetails ? detailsId : undefined}
+      onClick={() => setShowDetails((value) => !value)}
+      className="ml-auto"
+    >
+      {showDetails
+        ? appCopy.panels.agentChat.timelineRows.hideDetails
+        : appCopy.panels.agentChat.timelineRows.showDetails}
+    </LinkButton>
+  ) : null
+  const details =
+    showDetails && detail ? (
+      // The provider's own words are what a bug report or a search needs,
+      // so they copy whole in one press rather than by drag-selecting a
+      // wrapped block.
+      <div id={detailsId} className="relative mt-2.5">
+        <pre className="overflow-x-auto whitespace-pre-wrap break-words rounded-sm border border-[color:var(--border-subtle)] bg-[color:var(--terminal-bg)] py-2 pl-3 pr-8 font-mono text-micro leading-[1.6] text-[color:var(--text-subtle)]">
+          {detail}
+        </pre>
+        {/* Placed by its own box: the glyph's wrapper is positioned relative. */}
+        <div className="absolute right-1 top-1">
+          <CopyGlyphButton size="xs" label={words.copyErrorDetails} text={detail} />
+        </div>
+      </div>
+    ) : null
+  const retryable = chrome.retryTurnId === entry.turnId
+  // An agent that is not signed in shows its sign-in button in place of the
+  // failure, with nothing around it. The message that failed is sent again
+  // once a sign-in with no terminal has finished. A sign-in in a terminal
+  // cannot be heard finishing, so Retry stays beside it.
+  const signInFlow = presented.kind === 'auth_expired' && has('sign_in') ? chrome.signInFlow : undefined
+  if (signInFlow || (presented.kind === 'auth_expired' && onSignIn)) {
+    return (
+      <div data-copy-exclude="" className="mt-1 max-w-[68ch]">
+        <div className="flex items-start gap-2">
+          {signInFlow ? (
+            <ChatSignIn
+              flow={signInFlow}
+              onSignedIn={() => {
+                const now = chromeNow.current
+                if (now.retryTurnId === entry.turnId && !now.retryDisabled) now.onRetry()
+              }}
+            />
+          ) : (
+            <div className="mt-1 flex items-center gap-2">
+              <OutlineButton size="sm" onClick={signIn} disabled={signingIn}>
+                {words.signInTo(chrome.signInName ?? chrome.assistantName)}
+              </OutlineButton>
+              {retryable ? (
+                <OutlineButton size="sm" onClick={chrome.onRetry} disabled={chrome.retryDisabled}>
+                  {words.retry}
+                </OutlineButton>
+              ) : null}
+            </div>
+          )}
+          {detailsToggle ? <div className="mt-1.5 ml-auto">{detailsToggle}</div> : null}
+        </div>
+        {details}
+      </div>
+    )
   }
   const settingsAction =
     chrome.onOpenAgentSettings && (has('update_cli') || has('install_cli') || has('open_settings:agents'))
@@ -1255,39 +1325,14 @@ export function TurnErrorBlock({
             {words.compact}
           </OutlineButton>
         ) : null}
-        {chrome.retryTurnId === entry.turnId ? (
+        {retryable ? (
           <OutlineButton size="sm" onClick={chrome.onRetry} disabled={chrome.retryDisabled}>
             {words.retry}
           </OutlineButton>
         ) : null}
-        {detail ? (
-          <LinkButton
-            ink="quiet"
-            aria-expanded={showDetails}
-            aria-controls={showDetails ? detailsId : undefined}
-            onClick={() => setShowDetails((value) => !value)}
-            className="ml-auto"
-          >
-            {showDetails
-              ? appCopy.panels.agentChat.timelineRows.hideDetails
-              : appCopy.panels.agentChat.timelineRows.showDetails}
-          </LinkButton>
-        ) : null}
+        {detailsToggle}
       </div>
-      {showDetails && detail ? (
-        // The provider's own words are what a bug report or a search needs,
-        // so they copy whole in one press rather than by drag-selecting a
-        // wrapped block.
-        <div id={detailsId} className="relative mt-2.5">
-          <pre className="overflow-x-auto whitespace-pre-wrap break-words rounded-sm border border-[color:var(--border-subtle)] bg-[color:var(--terminal-bg)] py-2 pl-3 pr-8 font-mono text-micro leading-[1.6] text-[color:var(--text-subtle)]">
-            {detail}
-          </pre>
-          {/* Placed by its own box: the glyph's wrapper is positioned relative. */}
-          <div className="absolute right-1 top-1">
-            <CopyGlyphButton size="xs" label={words.copyErrorDetails} text={detail} />
-          </div>
-        </div>
-      ) : null}
+      {details}
     </div>
   )
 }
