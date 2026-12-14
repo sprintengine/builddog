@@ -50,6 +50,7 @@ export type HostRequest =
   | { id: number; op: 'pairing'; scopes?: TailnetScope[] }
   | { id: number; op: 'transcript'; workspaceId: string; agentId: string }
   | { id: number; op: 'recordChat'; workspaceId: string; agentId: string; patch: Partial<AgentState> }
+  | { id: number; op: 'retryMachines' }
   | { id: number; op: 'stop' }
 
 const config = JSON.parse(process.argv[2] ?? '{}') as HostConfig
@@ -148,6 +149,12 @@ async function main(): Promise<void> {
             'system',
           )
           if (!written.ok) throw new Error(written.message ?? 'The chat could not be recorded.')
+          say({ id: request.id, result: true })
+        } else if (request.op === 'retryMachines') {
+          // What a paired machine's Retry in Settings asks of the shell, which
+          // the shell passes on to the mesh: every paired machine is checked
+          // now, and each one that answers is told to whoever listens for it.
+          await server.gateway.mesh().checkReachability()
           say({ id: request.id, result: true })
         } else if (request.op === 'stop') {
           say({ id: request.id, result: true })
