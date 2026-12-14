@@ -1,0 +1,81 @@
+/* Terminal popover — a small terminal that floats under the thing that
+ * opened it, for one command that the person may need to answer. Extracted
+ * from the source product's `TerminalPopover` primitive
+ * (src/renderer/src/components/ui/).
+ *
+ * Popover chrome and a popover-like entrance, fixed in the viewport under its
+ * anchor. Unlike a popover it does not close on an outside click or on
+ * Escape: the terminal takes every key, and the close button is the one way
+ * out. */
+
+.ds-terminal-popover {
+  position: fixed;
+  top: var(--ds-terminal-popover-top, auto);
+  left: var(--ds-terminal-popover-left, auto);
+  z-index: var(--sem-z-popover);
+  box-sizing: border-box;
+  /* About eight lines of the terminal's small text. A content measure, not a token. */
+  width: 380px; /* ds-lint-allow: the terminal's own measure, like a drawer's width */
+  height: 150px; /* ds-lint-allow: eight terminal lines */
+  overflow: hidden;
+  border: 1px solid var(--sem-color-border-default);
+  border-radius: var(--sem-radius-overlay);
+  background: var(--sem-color-bg-surface-raised);
+  box-shadow: var(--sem-shadow-popover);
+  animation: ds-terminal-popover-enter var(--sem-motion-duration-normal) var(--sem-motion-ease-standard);
+}
+
+/* The demo's inline variant: in the page flow, for a static picture of it. */
+.ds-terminal-popover--inline {
+  position: relative;
+}
+
+.ds-terminal-popover-screen {
+  position: absolute;
+  inset: 0;
+  padding: var(--sem-space-sm) var(--sem-space-md);
+  font-family: var(--sem-font-family-mono);
+  font-size: var(--sem-font-size-meta);
+  color: var(--sem-color-text-default);
+  white-space: pre;
+  overflow: hidden;
+}
+
+.ds-terminal-popover-close {
+  position: absolute;
+  top: var(--sem-space-xs);
+  right: var(--sem-space-xs);
+  z-index: 1;
+}
+
+/* The done line: over the foot of the terminal once the command ended well. */
+.ds-terminal-popover-done {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  padding: var(--sem-space-xs) var(--sem-space-md);
+  background: var(--sem-color-bg-surface-raised);
+  color: var(--sem-color-status-good);
+  font-family: var(--sem-font-family-ui);
+  font-size: var(--sem-font-size-meta);
+  font-weight: var(--sem-font-weight-emphasis);
+}
+
+@keyframes ds-terminal-popover-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-terminal-popover {
+    animation: none;
+  }
+}

@@ -1,35 +1,38 @@
-import React, { memo, useCallback, useEffect, useState } from 'react'
+import React, { lazy, memo, Suspense, useCallback, useEffect, useState } from 'react'
 
-import { LOCAL_HOST_ID } from '../../../../../../shared/execution-host'
 import { copy as appCopy } from '../../../../../../shared/copy'
-import { showToast } from '../../../../store/toastStore'
 import { gitApi } from '../../../../studio/git'
-import { openTerminal, writeTerminal } from '../../../../studio/terminals'
-import { focusOrAddTerminalTab } from '../../../../utils/modelRegistry'
 import { OfferFrame, OfferText } from './offerFrame'
 import { PrimaryButton } from '../../../ui'
 import { useConversationLinkContext } from '../conversationLinks'
 import type { TranscriptToolEntry } from '../conversationProjection'
 import { useConversationTransport } from '../conversationTransport'
 import { useShellReach } from '../shellReach'
-import { cliToolOfferAction, cliToolOfferId, type CliToolOfferAction } from './cliToolOfferModel'
+import { cliToolOfferAction, cliToolOfferId } from './cliToolOfferModel'
 import {
   cliTool,
   cliToolInstallCommand,
   cliToolSignInCommand,
+  runOnceAndExit,
   type CliToolCheck,
 } from '../../../../../../shared/cli-tools'
 
-// The command-line tool that an agent offered with Studio's `plugin.offer_tool`: its
-// name, one line, and one button. Install runs the tool's install in a
-// terminal on this computer that the person can see. Once it is in, Sign in
-// runs its sign-in the same way, and then the card rests. The card asks again
-// whether the tool is in each time the person comes back to the window.
+// The command-line tool that an agent offered with Studio's `plugin.offer_tool`:
+// its name, one line, and one button. Install runs the tool's install in a
+// small terminal that pops up under the card, where a password or a sign-in
+// can be answered. Once it is in, Sign in runs its sign-in the same way, and
+// then the card rests. The card asks again whether the tool is in when the
+// terminal closes, and each time the person comes back to the window.
 //
 // Everything on the card, and every command that it runs, is read from
 // BuildDog's own list (src/shared/cli-tools.ts). The agent only names the tool.
 
 const copy = appCopy.panels.agentChat.pluginOffer.cliToolOfferCard
+
+// The terminal brings xterm with it, so it loads only when a card first runs something.
+const CliToolTerminal = lazy(() => import('./CliToolTerminal').then((module) => ({ default: module.CliToolTerminal })))
+
+type Running = { kind: 'install' | 'sign-in'; command: string }
 
 export const CliToolOfferCard = memo(function CliToolOfferCard({
   tool,
@@ -47,7 +50,8 @@ export const CliToolOfferCard = memo(function CliToolOfferCard({
   const operable = transport.capabilities.operate && context !== null
   const [check, setCheck] = useState<CliToolCheck | null>(null)
   const [checks, setChecks] = useState(0)
-  const [starting, setStarting] = useState(false)
+  const [running, setRunning] = useState<Running | null>(null)
+  const [frame, setFrame] = useState<HTMLDivElement | null>(null)
   const recheck = useCallback(() => setChecks((count) => count + 1), [])
 
   useEffect(() => {
@@ -67,8 +71,7 @@ export const CliToolOfferCard = memo(function CliToolOfferCard({
     }
   }, [checks, operable, sameDisk, toolId])
 
-  // An install or a sign-in finishes in a terminal or a browser; coming back
-  // to the window is when to look again.
+  // A sign-in finishes in the browser; coming back to the window is when to look again.
   useEffect(() => {
     window.addEventListener('focus', recheck)
     return () => window.removeEventListener('focus', recheck)
@@ -88,66 +91,52 @@ export const CliToolOfferCard = memo(function CliToolOfferCard({
   const action = cliToolOfferAction(check)
   const line = action === 'install' ? offered.description : action === 'sign-in' ? copy.installed : copy.ready
 
-  const run = async (next: CliToolOfferAction): Promise<void> => {
+  const start = (kind: Running['kind']): void => {
     const platform = window.api?.platform ?? ''
     const command =
-      next === 'install' ? cliToolInstallCommand(offered, platform) : cliToolSignInCommand(offered, platform)
-    if (!command || starting) return
-    setStarting(true)
-    try {
-      const terminalId = `tool-${offered.id}-${Date.now()}`
-      const sessionId = `terminal-${terminalId}`
-      const spawned = await openTerminal(
-        sessionId,
-        100,
-        30,
-        context.cwd,
-        false,
-        undefined,
-        undefined,
-        undefined,
-        true,
-        {
-          kind: 'terminal',
-          workspaceId: context.workspaceId,
-          terminalId,
-          hostId: LOCAL_HOST_ID,
-        },
-      )
-      if (!spawned.ok) {
-        showToast({ tone: 'error', title: copy.couldNotStart(offered.name), description: spawned.message })
-        return
-      }
-      // The command is BuildDog's own, from its list, so it runs as it is typed.
-      await writeTerminal(sessionId, `${command}\r`)
-      focusOrAddTerminalTab(context.workspaceId, terminalId, offered.name)
-    } finally {
-      setStarting(false)
-    }
+      kind === 'install' ? cliToolInstallCommand(offered, platform) : cliToolSignInCommand(offered, platform)
+    if (!command || running) return
+    setRunning({ kind, command: runOnceAndExit(command, platform) })
   }
 
   return (
-    <OfferFrame>
-      <OfferText name={offered.name} line={line} />
-      {action === 'install' ? (
-        <PrimaryButton
-          size="sm"
-          aria-label={copy.install(offered.name)}
-          disabled={starting}
-          onClick={() => void run('install')}
-        >
-          {copy.installButton}
-        </PrimaryButton>
-      ) : action === 'sign-in' ? (
-        <PrimaryButton
-          size="sm"
-          aria-label={copy.signIn(offered.name)}
-          disabled={starting}
-          onClick={() => void run('sign-in')}
-        >
-          {copy.signInButton}
-        </PrimaryButton>
+    <>
+      <OfferFrame frameRef={setFrame}>
+        <OfferText name={offered.name} line={line} />
+        {action === 'install' ? (
+          <PrimaryButton
+            size="sm"
+            aria-label={copy.install(offered.name)}
+            disabled={running !== null}
+            onClick={() => start('install')}
+          >
+            {running?.kind === 'install' ? copy.installing : copy.installButton}
+          </PrimaryButton>
+        ) : action === 'sign-in' ? (
+          <PrimaryButton
+            size="sm"
+            aria-label={copy.signIn(offered.name)}
+            disabled={running !== null}
+            onClick={() => start('sign-in')}
+          >
+            {running?.kind === 'sign-in' ? copy.signingIn : copy.signInButton}
+          </PrimaryButton>
+        ) : null}
+      </OfferFrame>
+      {running ? (
+        <Suspense fallback={null}>
+          <CliToolTerminal
+            anchor={frame}
+            workspaceId={context.workspaceId}
+            cwd={context.cwd}
+            command={running.command}
+            onClosed={() => {
+              setRunning(null)
+              recheck()
+            }}
+          />
+        </Suspense>
       ) : null}
-    </OfferFrame>
+    </>
   )
 })

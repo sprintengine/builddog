@@ -3,9 +3,17 @@ import React, { type JSX } from 'react'
 // The frame and the two lines that the cards an agent's offers draw share:
 // the plugin card and the command-line tool card.
 
-export function OfferFrame({ children }: { children: React.ReactNode }): JSX.Element {
+export function OfferFrame({
+  children,
+  frameRef,
+}: {
+  children: React.ReactNode
+  /** The card's own box, for something drawn under it (the tool card's terminal). */
+  frameRef?: (element: HTMLDivElement | null) => void
+}): JSX.Element {
   return (
     <div
+      ref={frameRef}
       data-copy-exclude=""
       className={
         // One width whatever it says, so the card does not jump as it changes state.

@@ -89,6 +89,8 @@ export type CreateStudioTerminalInput = {
    * this straight into React state without re-rendering on every write.
    */
   onScrolledAwayChange?: (scrolledAway: boolean) => void
+  /** The text size in pixels, for a small terminal such as the terminal popover. Absent, the panes' 13. */
+  fontSize?: number
 }
 
 export type StudioTerminal = {
@@ -153,6 +155,7 @@ export function createStudioTerminal({
   oscHandlers,
   onWebLink,
   onScrolledAwayChange,
+  fontSize = 13,
 }: CreateStudioTerminalInput): StudioTerminal {
   const linkHandler: ILinkHandler = createTerminalOscLinkHandler(oscLinks)
   const terminal = new Terminal({
@@ -161,7 +164,7 @@ export function createStudioTerminal({
     fontFamily: currentCodeFontStack(),
     // Kept in step with the size `waitForMonoFontReady` preloads: a terminal
     // that fits itself against a fallback face reflows once the real one lands.
-    fontSize: 13,
+    fontSize,
     cursorBlink: true,
     scrollback: TERMINAL_RECENT_SCROLLBACK_LINES,
     linkHandler,

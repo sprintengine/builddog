@@ -7337,7 +7337,8 @@ export const en = {
           ready: 'Installed and ready.',
           installed: 'Installed. Sign in to use it.',
           otherMachine: 'This card installs tools on this computer only, and this chat runs on another machine.',
-          couldNotStart: (name: string) => `Could not open a terminal for ${name}`,
+          installing: 'Installing…',
+          signingIn: 'Signing in…',
         },
         // src/renderer/src/components/panels/agentChat/pluginOffer/pluginOfferModel.ts
         pluginOfferModel: {
@@ -16472,6 +16473,11 @@ export const en = {
     },
   },
   ui: {
+    // src/renderer/src/components/ui/TerminalPopover.tsx
+    terminalPopover: {
+      close: 'Close the terminal',
+      done: '✓ Done',
+    },
     // src/renderer/src/components/ui/AccessSummary.tsx
     accessSummary: {
       needsCare: (subject: unknown, join: unknown) => `${subject} needs care: ${join}`,

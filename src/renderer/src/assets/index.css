@@ -1839,6 +1839,27 @@ samp,
   }
 }
 
+/* The terminal popover arriving (design-system/components/terminal-popover):
+ * a fade with a small rise from just under its resting scale. */
+.terminal-popover-enter {
+  animation: terminal-popover-enter var(--motion-normal) var(--motion-ease);
+}
+@keyframes terminal-popover-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .terminal-popover-enter {
+    animation: none;
+  }
+}
+
 /* A workbench modal arriving (owner ruling 2026-11-03): a short fade and a
  * lift from just under its resting scale, so the dialog reads as coming up
  * over the page rather than replacing it. Opacity and transform only — both

@@ -62,6 +62,8 @@ interface Props {
   cwdOverride?: string | null
   killOnUnmount?: boolean
   shouldKillOnUnmount?: (sessionId: string) => boolean
+  /** The text size in pixels, for a small terminal (the terminal popover). Absent, the panes' own. */
+  fontSize?: number
 }
 
 function PlainTerminalPanelOnThisComputer({
@@ -70,6 +72,7 @@ function PlainTerminalPanelOnThisComputer({
   cwdOverride = null,
   killOnUnmount = false,
   shouldKillOnUnmount,
+  fontSize,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   // The padding-free box xterm is opened into; see TerminalMount.
@@ -204,6 +207,7 @@ function PlainTerminalPanelOnThisComputer({
     let markTracker: TerminalShellMarkTracker | null = null
     const studioTerminal = createStudioTerminal({
       surface: terminalSurface,
+      ...(fontSize !== undefined ? { fontSize } : {}),
       oscLinks: {
         inspectPath,
         onActivateFile: openFileLinkMenu,
@@ -602,6 +606,7 @@ function PlainTerminalPanelOnThisComputer({
   }, [
     cwdOverride,
     folderReadyPath,
+    fontSize,
     killOnUnmount,
     savedFolderPath,
     shouldKillOnUnmount,

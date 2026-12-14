@@ -116,3 +116,14 @@ export function cliToolSignInCommand(tool: CliTool, platform: string): string | 
   if (!tool.signIn) return null
   return platform === 'win32' ? `${WINDOWS_FRESH_PATH}${tool.signIn.command}` : tool.signIn.command
 }
+
+/**
+ * A line, as a terminal that runs it once and closes types it: the line, then
+ * the shell's exit with the line's own outcome, so that the terminal's exit
+ * code says whether it worked. Windows PowerShell's `$?` is false after a
+ * program that exits with anything but 0.
+ */
+export function runOnceAndExit(command: string, platform: string): string {
+  // not-copy: Shell syntax that the shell runs.
+  return platform === 'win32' ? `${command}; if ($?) { exit 0 } else { exit 1 }` : `${command}; exit $?`
+}

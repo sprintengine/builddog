@@ -874,6 +874,8 @@ code {
 #ds-view-component-tabs:checked ~ .ds-catalog #component-tabs { display: block; }
 #ds-view-component-task-card:checked ~ .ds-catalog #components { display: block; }
 #ds-view-component-task-card:checked ~ .ds-catalog #component-task-card { display: block; }
+#ds-view-component-terminal-popover:checked ~ .ds-catalog #components { display: block; }
+#ds-view-component-terminal-popover:checked ~ .ds-catalog #component-terminal-popover { display: block; }
 #ds-view-component-toast:checked ~ .ds-catalog #components { display: block; }
 #ds-view-component-toast:checked ~ .ds-catalog #component-toast { display: block; }
 #ds-view-component-toolbar:checked ~ .ds-catalog #components { display: block; }
@@ -1028,6 +1030,8 @@ code {
 #ds-view-component-tabs:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-component-tabs"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
 #ds-view-component-task-card:checked ~ .ds-catalog .catalog-nav label[for="ds-view-component-task-card"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
 #ds-view-component-task-card:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-component-task-card"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
+#ds-view-component-terminal-popover:checked ~ .ds-catalog .catalog-nav label[for="ds-view-component-terminal-popover"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
+#ds-view-component-terminal-popover:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-component-terminal-popover"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
 #ds-view-component-toast:checked ~ .ds-catalog .catalog-nav label[for="ds-view-component-toast"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
 #ds-view-component-toast:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-component-toast"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
 #ds-view-component-toolbar:checked ~ .ds-catalog .catalog-nav label[for="ds-view-component-toolbar"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
@@ -11309,6 +11313,89 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   }
 }
 
+/* components/terminal-popover/component.css */
+/* Terminal popover — a small terminal that floats under the thing that
+ * opened it, for one command that the person may need to answer. Extracted
+ * from the source product's `TerminalPopover` primitive
+ * (src/renderer/src/components/ui/).
+ *
+ * Popover chrome and a popover-like entrance, fixed in the viewport under its
+ * anchor. Unlike a popover it does not close on an outside click or on
+ * Escape: the terminal takes every key, and the close button is the one way
+ * out. */
+
+.ds-terminal-popover {
+  position: fixed;
+  top: var(--ds-terminal-popover-top, auto);
+  left: var(--ds-terminal-popover-left, auto);
+  z-index: var(--sem-z-popover);
+  box-sizing: border-box;
+  /* About eight lines of the terminal's small text. A content measure, not a token. */
+  width: 380px; /* ds-lint-allow: the terminal's own measure, like a drawer's width */
+  height: 150px; /* ds-lint-allow: eight terminal lines */
+  overflow: hidden;
+  border: 1px solid var(--sem-color-border-default);
+  border-radius: var(--sem-radius-overlay);
+  background: var(--sem-color-bg-surface-raised);
+  box-shadow: var(--sem-shadow-popover);
+  animation: ds-terminal-popover-enter var(--sem-motion-duration-normal) var(--sem-motion-ease-standard);
+}
+
+/* The demo's inline variant: in the page flow, for a static picture of it. */
+.ds-terminal-popover--inline {
+  position: relative;
+}
+
+.ds-terminal-popover-screen {
+  position: absolute;
+  inset: 0;
+  padding: var(--sem-space-sm) var(--sem-space-md);
+  font-family: var(--sem-font-family-mono);
+  font-size: var(--sem-font-size-meta);
+  color: var(--sem-color-text-default);
+  white-space: pre;
+  overflow: hidden;
+}
+
+.ds-terminal-popover-close {
+  position: absolute;
+  top: var(--sem-space-xs);
+  right: var(--sem-space-xs);
+  z-index: 1;
+}
+
+/* The done line: over the foot of the terminal once the command ended well. */
+.ds-terminal-popover-done {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  padding: var(--sem-space-xs) var(--sem-space-md);
+  background: var(--sem-color-bg-surface-raised);
+  color: var(--sem-color-status-good);
+  font-family: var(--sem-font-family-ui);
+  font-size: var(--sem-font-size-meta);
+  font-weight: var(--sem-font-weight-emphasis);
+}
+
+@keyframes ds-terminal-popover-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-terminal-popover {
+    animation: none;
+  }
+}
+
 /* components/toast/component.css */
 /* Toast — the transient report. Extracted from the source product's Toast
  * primitive (src/renderer/src/components/ui/).
@@ -15008,6 +15095,24 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+.ds-surface-stage .terminal-popover-enter {
+  animation: terminal-popover-enter var(--motion-normal) var(--motion-ease);
+}
+@keyframes terminal-popover-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+.ds-surface-stage .terminal-popover-enter {
+    animation: none;
   }
 }
 @keyframes overlay-shell-enter {
@@ -19493,6 +19598,21 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
     font-size: var(--sem-font-size-meta);
     color: var(--sem-color-text-subtle);
   }
+.ds-embed-component-terminal-popover {
+    margin: 0;
+    font-family: var(--sem-font-family-ui);
+  }
+.ds-embed-component-terminal-popover .demo-stage {
+    padding: var(--sem-space-3xl);
+    background: var(--sem-color-bg-app);
+    color: var(--sem-color-text-default);
+  }
+.ds-embed-component-terminal-popover .demo-row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--sem-space-lg);
+    flex-wrap: wrap;
+  }
 .ds-embed-component-toast {
     margin: 0;
     font-family: var(--sem-font-family-ui);
@@ -20529,6 +20649,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-table" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-tabs" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-task-card" />
+<input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-terminal-popover" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-toast" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-toolbar" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-tooltip" />
@@ -20683,6 +20804,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <label class="catalog-nav-item" for="ds-view-component-table">Table</label>
 <label class="catalog-nav-item" for="ds-view-component-tabs">Tabs</label>
 <label class="catalog-nav-item" for="ds-view-component-task-card">Task card</label>
+<label class="catalog-nav-item" for="ds-view-component-terminal-popover">Terminal popover</label>
 <label class="catalog-nav-item" for="ds-view-component-toast">Toast</label>
 <label class="catalog-nav-item" for="ds-view-component-toolbar">Toolbar</label>
 <label class="catalog-nav-item" for="ds-view-component-tooltip">Tooltip</label>
@@ -57659,6 +57781,206 @@ document.querySelectorAll('[data-demo-tabs]').forEach((list) =&gt; {
       &lt;/div&gt;
     &lt;/li&gt;
   &lt;/ul&gt;
+&lt;/div&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+</code></pre></details>
+</div>
+<div id="component-terminal-popover" class="catalog-view catalog-component">
+<h3>Terminal popover</h3>
+<div class="catalog-component-grid">
+<div class="catalog-stage ds-embed-component-terminal-popover">
+<div class="demo-stage">
+  <div class="demo-row">
+    <div class="ds-terminal-popover ds-terminal-popover--inline" role="dialog" aria-label="Close the terminal">
+      <div class="ds-terminal-popover-screen">PS C:\project&gt; winget install --id GitHub.cli -e
+Found GitHub CLI [GitHub.cli]
+Downloading the installer…
+Successfully installed</div>
+      <div class="ds-terminal-popover-close">
+        <button type="button" class="ds-button ds-button--icon" aria-label="Close the terminal">
+          <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M3.25 3.25L10.75 10.75M10.75 3.25L3.25 10.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="ds-terminal-popover-done" role="status">✓ Done</div>
+    </div>
+  </div>
+</div>
+<div class="demo-stage" data-mode="dark">
+  <div class="demo-row">
+    <div class="ds-terminal-popover ds-terminal-popover--inline" role="dialog" aria-label="Close the terminal">
+      <div class="ds-terminal-popover-screen">$ gh auth login --web
+! First copy your one-time code: 1A2B-3C4D
+Press Enter to open github.com in your browser...</div>
+      <div class="ds-terminal-popover-close">
+        <button type="button" class="ds-button ds-button--icon" aria-label="Close the terminal">
+          <svg viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M3.25 3.25L10.75 10.75M10.75 3.25L3.25 10.75" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+<div class="catalog-doc">
+<p>A small, real terminal that floats just under the thing that opened it, for one command that the person may need to answer: an install that asks for a password, or a sign-in that waits for Enter before it opens the browser. The tool card in a chat opens one for its Install and its Sign in. Extracted from the source product's <code>TerminalPopover</code> primitive (<code>src/renderer/src/components/ui/</code>).</p>
+<p>Use a terminal tab when the person will keep working in the shell. Use this when the shell exists for one command and should go away once it is done.</p>
+<h4>Anatomy</h4>
+<p>| Part | Class | Required | |---|---|---| | Root | <code>.ds-terminal-popover</code> | yes. Fixed under its anchor, <code>z.popover</code>, <code>role=&quot;dialog&quot;</code>, named by its close button's words | | Screen | <code>.ds-terminal-popover-screen</code> | yes. The terminal itself, edge to edge, in the mono family | | Close | <code>.ds-terminal-popover-close</code> | yes. One icon button at the top right, the <code>CloseIconButton</code> of [button](../button/component.md) | | Done line | <code>.ds-terminal-popover-done</code> | only once the command ended well. One line over the terminal's foot, in <code>status.good</code> |</p>
+<p>The root wears the popover's chrome: a hairline of <code>border.default</code>, <code>radius.overlay</code>, <code>bg.surface-raised</code> and <code>shadow.popover</code>. Its size is a content measure, not a token: 380 by 150 pixels, about eight lines of the terminal's small text. It sits a little in from its anchor's left edge and just under it, and above it when there is no room below.</p>
+<p>There is no title bar and no label. The terminal shows what runs, and the close button is the only chrome.</p>
+<h4>Variants</h4>
+<p>None in the product. The demo's <code>--inline</code> modifier draws it in the page flow so that the catalogue can show it at rest.</p>
+<p><strong>Rejected: a popover variant.</strong> The popover closes on a click outside and on Escape. A terminal takes every key, Escape included, and a stray click elsewhere must not end an install. The two differ in the one behaviour that defines a popover, so this is its own component.</p>
+<h4>States</h4>
+<p>| State | Treatment | |---|---| | Entering | A fade with a 4px rise from scale 0.97, over <code>motion.duration.normal</code> and <code>motion.ease.standard</code> | | Running | The terminal, live. The control that opened it says what runs (&quot;Installing…&quot;) and is disabled | | Done | The command exited with 0. The done line shows, and the popover closes itself a moment later | | Failed | The command exited with anything else. The popover stays open, so that the person can read why |</p>
+<p>Under <code>prefers-reduced-motion: reduce</code> it appears without the entrance.</p>
+<h4>Usage</h4>
+<p><strong>One command, then gone.</strong> The owner types the command into a fresh shell followed by the shell's own exit with the command's outcome, so that the shell's exit code is the command's. It never reuses a shell that the person works in.</p>
+<p><strong>Closing ends the process.</strong> The close button removes the popover and ends the shell, whether or not the command finished. The owner then reads the outcome again, as the tool card checks its tool again.</p>
+<p><strong>It follows its anchor.</strong> It is positioned in viewport coordinates from the anchor's box, and placed again as the page scrolls or the window resizes.</p>
+<h4>Accessibility</h4>
+<ul><li><code>role=&quot;dialog&quot;</code>, named by the close button's words (&quot;Close the terminal&quot;).</li><li>The terminal takes the keyboard while it is open. Keys and pastes stop at the popover's edge, so the page under it does not take them.</li><li>The close button has an <code>aria-label</code> that names what it closes.</li><li>The done line is <code>role=&quot;status&quot;</code>, so a screen reader hears that it is done.</li></ul>
+</div>
+</div>
+<details class="catalog-source"><summary>components/terminal-popover/component.css</summary><pre><code>/* Terminal popover — a small terminal that floats under the thing that
+ * opened it, for one command that the person may need to answer. Extracted
+ * from the source product's `TerminalPopover` primitive
+ * (src/renderer/src/components/ui/).
+ *
+ * Popover chrome and a popover-like entrance, fixed in the viewport under its
+ * anchor. Unlike a popover it does not close on an outside click or on
+ * Escape: the terminal takes every key, and the close button is the one way
+ * out. */
+
+.ds-terminal-popover {
+  position: fixed;
+  top: var(--ds-terminal-popover-top, auto);
+  left: var(--ds-terminal-popover-left, auto);
+  z-index: var(--sem-z-popover);
+  box-sizing: border-box;
+  /* About eight lines of the terminal's small text. A content measure, not a token. */
+  width: 380px; /* ds-lint-allow: the terminal's own measure, like a drawer's width */
+  height: 150px; /* ds-lint-allow: eight terminal lines */
+  overflow: hidden;
+  border: 1px solid var(--sem-color-border-default);
+  border-radius: var(--sem-radius-overlay);
+  background: var(--sem-color-bg-surface-raised);
+  box-shadow: var(--sem-shadow-popover);
+  animation: ds-terminal-popover-enter var(--sem-motion-duration-normal) var(--sem-motion-ease-standard);
+}
+
+/* The demo's inline variant: in the page flow, for a static picture of it. */
+.ds-terminal-popover--inline {
+  position: relative;
+}
+
+.ds-terminal-popover-screen {
+  position: absolute;
+  inset: 0;
+  padding: var(--sem-space-sm) var(--sem-space-md);
+  font-family: var(--sem-font-family-mono);
+  font-size: var(--sem-font-size-meta);
+  color: var(--sem-color-text-default);
+  white-space: pre;
+  overflow: hidden;
+}
+
+.ds-terminal-popover-close {
+  position: absolute;
+  top: var(--sem-space-xs);
+  right: var(--sem-space-xs);
+  z-index: 1;
+}
+
+/* The done line: over the foot of the terminal once the command ended well. */
+.ds-terminal-popover-done {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  padding: var(--sem-space-xs) var(--sem-space-md);
+  background: var(--sem-color-bg-surface-raised);
+  color: var(--sem-color-status-good);
+  font-family: var(--sem-font-family-ui);
+  font-size: var(--sem-font-size-meta);
+  font-weight: var(--sem-font-weight-emphasis);
+}
+
+@keyframes ds-terminal-popover-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-terminal-popover {
+    animation: none;
+  }
+}
+</code></pre></details>
+<details class="catalog-source"><summary>components/terminal-popover/component.html (demo)</summary><pre><code>&lt;!doctype html&gt;
+&lt;html lang=&quot;en&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;utf-8&quot; /&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot; /&gt;
+&lt;title&gt;Terminal popover&lt;/title&gt;
+&lt;link rel=&quot;stylesheet&quot; href=&quot;../../foundations/tokens.css&quot; /&gt;
+&lt;link rel=&quot;stylesheet&quot; href=&quot;../button/component.css&quot; /&gt;
+&lt;link rel=&quot;stylesheet&quot; href=&quot;component.css&quot; /&gt;
+&lt;style&gt;
+  body {
+    margin: 0;
+    font-family: var(--sem-font-family-ui);
+  }
+  .demo-stage {
+    padding: var(--sem-space-3xl);
+    background: var(--sem-color-bg-app);
+    color: var(--sem-color-text-default);
+  }
+  .demo-row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--sem-space-lg);
+    flex-wrap: wrap;
+  }
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;div class=&quot;demo-stage&quot;&gt;
+  &lt;div class=&quot;demo-row&quot;&gt;
+    &lt;div class=&quot;ds-terminal-popover ds-terminal-popover--inline&quot; role=&quot;dialog&quot; aria-label=&quot;Close the terminal&quot;&gt;
+      &lt;div class=&quot;ds-terminal-popover-screen&quot;&gt;PS C:\project&amp;gt; winget install --id GitHub.cli -e
+Found GitHub CLI [GitHub.cli]
+Downloading the installer…
+Successfully installed&lt;/div&gt;
+      &lt;div class=&quot;ds-terminal-popover-close&quot;&gt;
+        &lt;button type=&quot;button&quot; class=&quot;ds-button ds-button--icon&quot; aria-label=&quot;Close the terminal&quot;&gt;
+          &lt;svg viewBox=&quot;0 0 14 14&quot; fill=&quot;none&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M3.25 3.25L10.75 10.75M10.75 3.25L3.25 10.75&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;1.4&quot; stroke-linecap=&quot;round&quot;/&gt;&lt;/svg&gt;
+        &lt;/button&gt;
+      &lt;/div&gt;
+      &lt;div class=&quot;ds-terminal-popover-done&quot; role=&quot;status&quot;&gt;✓ Done&lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&quot;demo-stage&quot; data-mode=&quot;dark&quot;&gt;
+  &lt;div class=&quot;demo-row&quot;&gt;
+    &lt;div class=&quot;ds-terminal-popover ds-terminal-popover--inline&quot; role=&quot;dialog&quot; aria-label=&quot;Close the terminal&quot;&gt;
+      &lt;div class=&quot;ds-terminal-popover-screen&quot;&gt;$ gh auth login --web
+! First copy your one-time code: 1A2B-3C4D
+Press Enter to open github.com in your browser...&lt;/div&gt;
+      &lt;div class=&quot;ds-terminal-popover-close&quot;&gt;
+        &lt;button type=&quot;button&quot; class=&quot;ds-button ds-button--icon&quot; aria-label=&quot;Close the terminal&quot;&gt;
+          &lt;svg viewBox=&quot;0 0 14 14&quot; fill=&quot;none&quot; aria-hidden=&quot;true&quot;&gt;&lt;path d=&quot;M3.25 3.25L10.75 10.75M10.75 3.25L3.25 10.75&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;1.4&quot; stroke-linecap=&quot;round&quot;/&gt;&lt;/svg&gt;
+        &lt;/button&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/div&gt;
 &lt;/div&gt;
 &lt;/body&gt;
 &lt;/html&gt;
