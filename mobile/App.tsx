@@ -155,20 +155,22 @@ function AppShell() {
         (candidate) => readTailnetIdentity({ baseUrl: candidate.baseUrl, deviceToken: candidate.deviceToken }),
         async (candidate, identity) => {
           if (!live || !identity.ok || !identity.data) return;
+          // A rename made here that has not reached the desktop is sent again,
+          // and until it lands the desktop's older name does not replace it.
+          // The session is read after the send, so a rename made meanwhile is kept.
+          const held = sessionsRef.current.find((entry) => entry.deviceId === candidate.deviceId)?.pendingDesktopName;
+          const sent = held ? (await renameDesktop(candidate, held)).ok : false;
           const current = sessionsRef.current.find((entry) => entry.deviceId === candidate.deviceId);
-          if (!current) return;
+          if (!live || !current) return;
           // The grant, the declaration, how the desktop draws itself as a
           // machine, then which Studio it is, which chat links name it by. Any
           // may be unchanged; nothing is written when all are.
           const granted = withTailnetScopes(current, identity.data.scopes) ?? current;
           const declared = withTransportDeclaration(granted, identity.data.transport) ?? granted;
           const marked = withMachineMark(declared, identity.data.machine) ?? declared;
-          // A rename made here that has not reached the desktop is sent again,
-          // and until it lands the desktop's older name does not replace it.
           const pending = current.pendingDesktopName;
-          const sent = pending ? (await renameDesktop(current, pending)).ok : false;
           const named = pending
-            ? sent
+            ? sent && pending === held
               ? withoutPendingName(marked)
               : marked
             : (withDesktopName(marked, identity.data.name) ?? marked);
