@@ -13,7 +13,7 @@ export function createNavigationTheme(theme: Theme): NavigationTheme {
   return {
     dark: theme.isDark,
     colors: {
-      // Neutral: nothing in navigation chrome wears the brand green.
+      // Neutral: nothing in navigation chrome wears the accent.
       primary: theme.colors.textPrimary,
       background: theme.colors.bgApp,
       card: theme.colors.bgSurface,

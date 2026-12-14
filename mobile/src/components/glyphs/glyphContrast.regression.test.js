@@ -1,6 +1,5 @@
 /* global __dirname */
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
 
@@ -10,9 +9,9 @@ const test = require("node:test");
 // dropping the idea/archived/merged glyphs below the floor.
 //
 // The tone map and surface list come from the built lifecycleTone module (the
-// same one LifecycleGlyph renders from). The colours are parsed out of
-// src/theme/tokens.ts, which cannot be required here because it imports
-// react-native.
+// same one LifecycleGlyph renders from). The colours come from the built token
+// module, which works most of them out from the desktop's theme files, so they
+// are read as the app sees them rather than parsed out of the source.
 
 const repoRoot = path.resolve(__dirname, "../../..");
 const buildRoot = path.join(repoRoot, ".mobile-test-build/mobile");
@@ -22,17 +21,9 @@ const {
   lifecycleStates,
   nonTextContrastFloor,
 } = require(path.join(buildRoot, "src/components/glyphs/lifecycleTone.js"));
+const { themes } = require(path.join(buildRoot, "src/theme/tokens.js"));
 
-function themeTokens(constName) {
-  const src = fs.readFileSync(path.join(repoRoot, "src/theme/tokens.ts"), "utf8");
-  const match = new RegExp(`const ${constName}: ThemeColors = \\{([\\s\\S]*?)\\n\\};`).exec(src);
-  assert.ok(match, `could not find ${constName} in src/theme/tokens.ts`);
-  const out = {};
-  for (const m of match[1].matchAll(/^ {2}(\w+):\s*"([^"]+)"/gm)) out[m[1]] = m[2];
-  return out;
-}
-
-const THEMES = { dark: themeTokens("darkColors"), light: themeTokens("lightColors") };
+const THEMES = { dark: themes.dark.colors, light: themes.light.colors };
 
 const channel = (v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 

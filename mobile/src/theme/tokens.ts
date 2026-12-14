@@ -1,20 +1,22 @@
 // Token names mirror the design system's `--sem-*` names so a surface is
-// portable between the two apps by name. Values are the sprintengine.ai site's:
-// the phone wears the site's
-// white page in Light and its neutral-950 page in Dark — Tailwind's neutral
-// scale, one green that is brand rather than accent, and an inverse-ink primary
-// button. Every deviation from the site is a contrast floor and is called out
-// inline: the site sets 13–15px marketing copy in neutral-400/500, which is
-// below AA for the 11–13px identifiers and meta the phone sets, so the muted and
-// subtle tiers here are one or two steps darker (lighter, in Dark) than the site's.
+// portable between the two apps by name. The colours are the desktop's
+// BuildDog themes: BuildDog Light when the phone is set to light, and BuildDog
+// Dark when it is set to dark. They are read from the desktop's own theme files
+// (src/shared/themes/builddog-light.json and builddog-dark.json), through the
+// one mapping in `fromDesktopTheme` below, so that the two apps cannot drift
+// apart. A deviation from the desktop's value is a contrast floor that the
+// phone's smaller text owes, and it is called out where it is made.
 //
-// Green is brand, not accent. `accentPrimary` keeps its name for
-// the focus ring and the working mark; the primary action is `buttonBg`/`buttonInk`,
-// exactly the site's "Download now". Green fills only a control whose whole
-// point is "on" or "go": the composer's round send, which wears the accent on
-// both apps with `textOnAccent` for its arrow, a
-// switch's track while it is on, and the microphone while it listens. The
-// token lint (`accent-fill`) holds it to those three.
+// The accent is brand, not decoration. `accentPrimary` keeps its name for the
+// focus ring and the working mark; the primary action is `buttonBg` and
+// `buttonInk`, an inverse-ink button. The accent fills only a control whose
+// whole point is "on" or "go": the composer's round send, which wears the
+// accent on both apps with `textOnAccent` for its arrow, a switch's track while
+// it is on, and the microphone while it listens. The token lint
+// (`accent-fill`) holds it to those three.
+import builddogDark from "../../../src/shared/themes/builddog-dark.json";
+import builddogLight from "../../../src/shared/themes/builddog-light.json";
+
 export interface ThemeColors {
   bgApp: string;
   bgSurface: string;
@@ -98,15 +100,15 @@ export interface ThemeColors {
   toneError: string;
   /**
    * Merged-purple. The one tone the desktop declares once in `:root` and never
-   * re-states per theme, so both themes carry the same hex here. It only ever
-   * inks the `done_merged` branch glyph (LifecycleGlyph), never text.
+   * re-states per theme. It only ever inks the `done_merged` branch glyph
+   * (LifecycleGlyph), never text.
    *
-   * Against the surface it is *closest* to — Dark `bgSelected` — it clears the
-   * 3:1 non-text floor (WCAG 1.4.11) at ~3.7:1. It is kept as it is because
-   * merged-purple is cross-app identity, not theme ink; re-tinting it per theme
-   * would make the same merged task read as two different states across apps.
-   * `glyphContrast.regression.test.js` checks that pair by name, so a tweak to
-   * `bgSelected` fails CI rather than quietly dropping the glyph below the floor.
+   * The desktop's #8957e5 falls under the 3:1 non-text floor (WCAG 1.4.11) on
+   * both BuildDog themes' selected rows, so each mode carries the same hue moved
+   * just far enough to clear it (see `darkModeColors` and `lightModeColors`).
+   * No single purple clears 3:1 on both a cream and a near-black selected row.
+   * `glyphContrast.regression.test.js` checks the Dark pair by name, so a tweak
+   * to `bgSelected` fails CI rather than quietly dropping the glyph below the floor.
    */
   toneMerged: string;
 
@@ -209,85 +211,88 @@ export interface ThemeColors {
   iconChipBg: string;
   iconChipBorder: string;
   iconChipInk: string;
+
+  /**
+   * `sideLines` (`--side-lines`): the ink of the theme's fine diagonal lines,
+   * which the desktop draws beside its chat list. The phone draws them behind
+   * the loading screen, the chat list and the pairing screens only
+   * (`components/SideLines.tsx`).
+   */
+  sideLines: string;
 }
 
-// Dark — near black, every grey neutral (R = G = B), matched to the desktop's
-// dark theme: the hierarchy is tiny neutral steps and hairline borders, and
-// the ink does the work. Primary ink near white for what matters, muted ink
-// clearly quieter for what describes it.
-const darkColors: ThemeColors = {
-  bgApp: "#040404",
-  bgSurface: "#080808",
-  bgSurfaceRaised: "#0c0c0c",
-  bgHover: "#141414",
-  bgActive: "#181818",
-  bgSelected: "#1c1c1c",
-  bgSelectedResting: "#181818",
-  bgSurfaceSelected: "#181818",
+/** The colours that a desktop theme file sets, under the names that `src/shared/themes/*.json` gives them. */
+type DesktopThemeColors = (typeof builddogDark)["colors"];
 
-  agentSurface: "#0c0c0c",
-  agentInset: "#141414",
-  composerSurface: "#141414",
-  // #141414 at 55% over #0c0c0c.
-  composerSurfaceEnd: "#101010",
+/**
+ * The colours that the desktop declares once for each mode rather than for
+ * each theme: merged-purple, a quote's gold, a toast's lit edge, a machine's
+ * marks, the pills, the charts, the well and the icon chip. A theme file does
+ * not set them, so BuildDog Light wears the desktop's light values and BuildDog
+ * Dark its dark ones, as the desktop does.
+ */
+type ModeColors = Pick<
+  ThemeColors,
+  | "toneMerged"
+  | "quoteInk"
+  | "quoteBadge"
+  | "quoteBadgeSent"
+  | "quoteOnBadge"
+  | "quoteTint"
+  | "quoteTintSent"
+  | "toastEdge"
+  | "markBlue"
+  | "markTeal"
+  | "markCyan"
+  | "markOrange"
+  | "markYellow"
+  | "markViolet"
+  | "markRed"
+  | "pillAgents"
+  | "pillTasks"
+  | "pillPr"
+  | "pillRunning"
+  | "pillScheduled"
+  | "pillKnowledge"
+  | "pillMcp"
+  | "pillWorkflow"
+  | "chart1"
+  | "chart2"
+  | "chart3"
+  | "chart4"
+  | "chart5"
+  | "chart6"
+  | "chart7"
+  | "chart8"
+  | "chartOther"
+  | "bgWell"
+  | "pillSkills"
+  | "iconChipBg"
+  | "iconChipBorder"
+  | "iconChipInk"
+>;
 
-  borderSubtle: "rgba(255,255,255,0.11)",
-  borderDefault: "rgba(255,255,255,0.14)",
-  borderStrong: "rgba(255,255,255,0.18)",
-  borderFocus: "rgba(63,148,104,0.6)",
-  overlayScrim: "rgba(0,0,0,0.7)",
-
-  textPrimary: "#f4f4f4",
-  textDefault: "#d0d0d0",
-  textMuted: "#949494",
-  // The desktop's #808080 reads at ~4.3:1 as 11–13px identifiers on a
-  // selected row; lifted to the darkest grey that clears 4.5:1 on bgSelected.
-  textSubtle: "#848484",
-  // Inks the idea, canceled and archived glyphs: the desktop's #646464 is
-  // ~2.9:1 on bgSelected, under the 3:1 non-text floor; this clears it.
-  textDisabled: "#686868",
-  textOnAccent: "#0a0a0a",
-
-  accentPrimary: "#3f9468",
-  accentPrimaryHover: "#4daf7d",
-  accentPrimarySoft: "rgba(63,148,104,0.14)",
-  accentPrimarySoftStrong: "rgba(63,148,104,0.24)",
-
-  toneNeutral: "#a3a3a3",
-  toneAccent: "#3f9468",
-  toneGood: "#72ba88",
-  toneWarn: "#fcc030",
-  toneError: "#d17e75",
-  toneMerged: "#8957e5",
-
-  toneNeutralSoft: "rgba(163,163,163,0.18)",
-  toneAccentSoft: "rgba(63,148,104,0.16)",
-  toneGoodSoft: "rgba(114,186,136,0.18)",
-  toneWarnSoft: "rgba(252,192,48,0.18)",
-  toneErrorSoft: "rgba(209,126,117,0.18)",
+const darkModeColors: ModeColors = {
+  // The desktop's merged-purple, #8957e5, is 2.6:1 on BuildDog Dark's
+  // selected row, under the 3:1 floor that a glyph owes. This is the same hue
+  // lifted just far enough to clear it.
+  toneMerged: "#9466e7",
   quoteInk: "#fcc030",
   quoteBadge: "#fcc030",
   quoteBadgeSent: "rgba(252,192,48,0.55)",
   quoteOnBadge: "#2e1f00",
   quoteTint: "rgba(252,192,48,0.16)",
   quoteTintSent: "rgba(252,192,48,0.08)",
-
-  buttonBg: "#f5f5f5",
-  buttonInk: "#171717",
-  buttonOutline: "#404040",
-  // White at 0.11 over the page, as the desktop's subtle border lands.
-  cardRing: "#1d1d1d",
-  cardShadowColor: "#000000",
+  // White at 9%: anything brighter reads as a stray line rather than light.
   toastEdge: "rgba(255,255,255,0.09)",
 
-  // The desktop declares violet once for both themes, as it does merged-purple:
-  // ~3.7:1 on bgSelected, the same pair toneMerged sits on.
+  // A machine's violet is merged-purple, lifted the same way and for the same reason.
   markBlue: "#5ea0f2",
   markTeal: "#2dd4bf",
   markCyan: "#22d3ee",
   markOrange: "#fb923c",
   markYellow: "#fcc030",
-  markViolet: "#8957e5",
+  markViolet: "#9466e7",
   markRed: "#fc787c",
 
   pillAgents: "#69b88a",
@@ -315,78 +320,16 @@ const darkColors: ThemeColors = {
   iconChipInk: "#3c3c44",
 };
 
-// Light — the site's white page. Cards are white on white and lift on a faint
-// ring plus the site's `0 18px 40px -16px rgba(15,18,24,.18)` shadow; text is
-// neutral-900/700; hover/active/selected are neutral-100/150/200.
-const lightColors: ThemeColors = {
-  bgApp: "#ffffff",
-  bgSurface: "#ffffff",
-  bgSurfaceRaised: "#ffffff",
-  bgHover: "#f5f5f5",
-  bgActive: "#ebebeb",
-  bgSelected: "#e5e5e5",
-  bgSelectedResting: "#efefef",
-  bgSurfaceSelected: "#f0f0f0",
-
-  agentSurface: "#ffffff",
-  agentInset: "#f5f5f5",
-  composerSurface: "#ffffff",
-  composerSurfaceEnd: "#ffffff",
-
-  borderSubtle: "rgba(23,23,23,0.08)",
-  borderDefault: "rgba(23,23,23,0.16)",
-  borderStrong: "rgba(23,23,23,0.28)",
-  borderFocus: "rgba(47,106,74,0.6)",
-  overlayScrim: "rgba(10,10,10,0.35)",
-
-  textPrimary: "#171717",
-  textDefault: "#404040",
-  // The site's neutral-500 (#737373) is 3.8:1 as 13px meta on a selected row;
-  // two steps darker clears 4.5:1 there with a little room.
-  textMuted: "#5f5f5f",
-  // The site's neutral-400 (#a3a3a3) is 2.5:1 on white — fine for its 14px
-  // marketing captions, not for 11px ids. The lightest grey clearing 4.5:1 on
-  // bgSelected, one step above textMuted so the tiers still read in order.
-  textSubtle: "#666666",
-  // Inks the idea/archived glyphs: 3:1 on bgSelected.
-  textDisabled: "#808080",
-  textOnAccent: "#ffffff",
-
-  // The site's --brand-green. Wordmark, focus ring, a live mark, and the three
-  // fills the note at the top names.
-  accentPrimary: "#2f6a4a",
-  accentPrimaryHover: "#275842",
-  accentPrimarySoft: "rgba(47,106,74,0.10)",
-  accentPrimarySoftStrong: "rgba(47,106,74,0.18)",
-
-  // The system sheet's light status inks (sage-700 #467c58, amber-800 #9a6000)
-  // sit near 4:1 as 12px pill text on a selected row; each is darkened along
-  // its own hue to clear 4.5:1 on bgSelected. Its clay-700 #a14036 already
-  // clears it, so the error ink is the sheet's own.
-  toneNeutral: "#5f5f5f",
-  toneAccent: "#2f6a4a",
-  toneGood: "#396f49",
-  toneWarn: "#805000",
-  toneError: "#a14036",
-  toneMerged: "#8957e5",
-
-  toneNeutralSoft: "rgba(95,95,95,0.14)",
-  toneAccentSoft: "rgba(47,106,74,0.12)",
-  toneGoodSoft: "rgba(57,111,73,0.16)",
-  toneWarnSoft: "rgba(128,80,0,0.16)",
-  toneErrorSoft: "rgba(161,64,54,0.14)",
+const lightModeColors: ModeColors = {
+  // The desktop's merged-purple is 2.9:1 on BuildDog Light's selected row;
+  // the same hue, a little darker, clears the 3:1 floor that a glyph owes.
+  toneMerged: "#8554de",
   quoteInk: "#9a6000",
   quoteBadge: "#fcc030",
   quoteBadgeSent: "rgba(252,192,48,0.55)",
   quoteOnBadge: "#2e1f00",
   quoteTint: "rgba(252,192,48,0.3)",
   quoteTintSent: "rgba(252,192,48,0.14)",
-
-  buttonBg: "#171717",
-  buttonInk: "#ffffff",
-  buttonOutline: "#d4d4d4",
-  cardRing: "rgba(15,18,24,0.08)",
-  cardShadowColor: "#0f1218",
   toastEdge: "rgba(255,255,255,0.7)",
 
   markBlue: "#2b6cd4",
@@ -394,8 +337,10 @@ const lightColors: ThemeColors = {
   markCyan: "#0e7490",
   markOrange: "#c2410c",
   markYellow: "#9a6000",
-  markViolet: "#8957e5",
-  markRed: "#d92d2d",
+  // Violet is merged-purple, darkened the same way. The desktop's red,
+  // #d92d2d, sits a hair under 3:1 on the selected row, so it is one step darker.
+  markViolet: "#8554de",
+  markRed: "#d72d2d",
 
   pillAgents: "#2f8a5b",
   pillTasks: "#2b6cd4",
@@ -416,10 +361,115 @@ const lightColors: ThemeColors = {
   chart8: "#0581a3",
   chartOther: "#808088",
   bgWell: "rgba(32,36,40,0.05)",
-  pillSkills: "#c23b7e",
+  // The desktop's Skills pink, #c23b7e, is 2.6:1 on its own tile over the
+  // selected row's cream; this is the same hue, darkened to clear 3:1.
+  pillSkills: "#b13672",
   iconChipBg: "#f4f4f4",
   iconChipBorder: "rgba(12,12,16,0.12)",
   iconChipInk: "#3c3c44",
+};
+
+/** `from` moved toward `to` by `amount` (0 to 1), for two opaque `#rrggbb` colours. */
+function mixHex(from: string, to: string, amount: number): string {
+  const channels = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+  const a = channels(from);
+  const b = channels(to);
+  return `#${a
+    .map((value, index) => Math.round(value + (b[index]! - value) * amount).toString(16).padStart(2, "0"))
+    .join("")}`;
+}
+
+/**
+ * The one mapping from a desktop theme's colours to the phone's. Most names
+ * carry straight across. The surfaces that only the phone names are worked out
+ * from the theme's own colours, by the same rules that the desktop's
+ * stylesheet uses for its conversation and composer.
+ */
+function fromDesktopTheme(desktop: DesktopThemeColors, isDark: boolean, mode: ModeColors): ThemeColors {
+  // The composer sits one step above the conversation: the hover rung on a
+  // dark theme, and pure white on a light one, as the desktop's light mode has it.
+  const composerSurface = isDark ? desktop.bgHover : "#ffffff";
+  return {
+    bgApp: desktop.bgApp,
+    bgSurface: desktop.bgSurface,
+    bgSurfaceRaised: desktop.bgSurfaceRaised,
+    bgHover: desktop.bgHover,
+    bgActive: desktop.bgActive,
+    bgSelected: desktop.bgSelected,
+    bgSelectedResting: desktop.bgSelectedResting,
+    // A selected row that is opaque at rest takes the resting selection tier,
+    // which is already opaque, so nothing has to be composited.
+    bgSurfaceSelected: desktop.bgSelectedResting,
+
+    agentSurface: desktop.bgSurfaceRaised,
+    agentInset: desktop.bgHover,
+    composerSurface,
+    composerSurfaceEnd: mixHex(composerSurface, desktop.bgSurfaceRaised, 0.45),
+
+    borderSubtle: desktop.borderSubtle,
+    borderDefault: desktop.borderDefault,
+    borderStrong: desktop.borderStrong,
+    borderFocus: desktop.borderFocus,
+    overlayScrim: desktop.overlay,
+
+    textPrimary: desktop.textStrong,
+    textDefault: desktop.textDefault,
+    textMuted: desktop.textMuted,
+    textSubtle: desktop.textSubtle,
+    textDisabled: desktop.textDisabled,
+    textOnAccent: desktop.textOnAccent,
+
+    accentPrimary: desktop.accent,
+    accentPrimaryHover: desktop.accentHover,
+    accentPrimarySoft: desktop.accentSoft,
+    accentPrimarySoftStrong: desktop.accentSoftStrong,
+
+    toneNeutral: desktop.toneNeutral,
+    toneAccent: desktop.toneAccent,
+    toneGood: desktop.toneGood,
+    toneWarn: desktop.toneWarn,
+    toneError: desktop.toneError,
+    toneNeutralSoft: desktop.toneNeutralSoft,
+    toneAccentSoft: desktop.toneAccentSoft,
+    toneGoodSoft: desktop.toneGoodSoft,
+    toneWarnSoft: desktop.toneWarnSoft,
+    toneErrorSoft: desktop.toneErrorSoft,
+
+    // The inverse-ink button: the theme's strongest ink as the fill, and the
+    // far end of its paper as the words.
+    buttonBg: desktop.textStrong,
+    buttonInk: isDark ? desktop.bgApp : desktop.bgSurfaceRaised,
+    buttonOutline: desktop.borderStrong,
+    cardRing: desktop.borderSubtle,
+    cardShadowColor: isDark ? "#000000" : desktop.textStrong,
+
+    sideLines: desktop.sideLines,
+
+    ...mode,
+  };
+}
+
+const darkColors: ThemeColors = {
+  ...fromDesktopTheme(builddogDark.colors, true, darkModeColors),
+  // The desktop's disabled ink, #7c7061, inks the idea, canceled and archived
+  // glyphs at 2.5:1 on the selected row. This is the same ink moved a tenth of
+  // the way toward the strongest one, which clears the 3:1 floor.
+  textDisabled: "#897d6e",
+};
+
+const lightColors: ThemeColors = {
+  ...fromDesktopTheme(builddogLight.colors, false, lightModeColors),
+  // The working seat sets 11px text in the accent. The desktop's accent,
+  // #d82d1c, is 3.7:1 on the cream page, so the phone takes the theme's own
+  // darker accent, the one that the desktop uses for accent ink (toneAccent),
+  // which clears 4.5:1.
+  accentPrimary: builddogLight.colors.toneAccent,
+  // A chat that needs you sets its title in the warn ink on the warn wash, and
+  // a finished one in the good ink on a 10% good wash. On the cream page the
+  // desktop's inks read at 3.8:1 and 4.2:1, so each is darkened along its own
+  // hue until it clears 4.5:1.
+  toneWarn: "#774b01",
+  toneGood: "#36663f",
 };
 
 export type ThemeName = "light" | "dark";
@@ -429,7 +479,7 @@ export interface Theme {
   colors: ThemeColors;
   /** Drives status-bar style and native appearance. */
   isDark: boolean;
-  /** The card shadow's opacity: the site's 0.18 in Light, none in Dark (the ring lifts the card). */
+  /** The card shadow's opacity: 0.18 in Light, none in Dark (the ring lifts the card). */
   cardShadowOpacity: number;
 }
 
