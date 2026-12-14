@@ -661,6 +661,19 @@ export const STUDIO_AGENT_SYNC_SETUP_CAPABILITY = 'agent-sync-setup' as const
 export const STUDIO_AGENT_SETUP_IMPORT_CAPABILITY = 'agent-setup-import' as const
 
 /**
+ * A chat's container takes the agents' setup of the desktop that started it
+ * (`agentSync.receiveSetups`, 2026-12-14). The desktop stages each runtime's
+ * setup as one JSON upload (`uploads.begin` with `purpose: 'file'`), and the
+ * container's server writes it into the folders that its agents read, which
+ * are in the volume of sign-ins that the container shares with the others on
+ * its Docker host. Logins there stay as they are. Only the owner's connection
+ * sends it, and only a server in a container that BuildDog made offers it. A
+ * server before it does not list it, and its container keeps the setup that
+ * its volume already holds.
+ */
+export const STUDIO_CONTAINER_AGENT_SETUPS_CAPABILITY = 'container-agent-setups' as const
+
+/**
  * `localServers.share`: publish a server that one of the BuildDog's chats
  * linked, and that listens on that machine's loopback only, on the tailnet
  * through Tailscale Serve, and answer its https link. Named by the chat and
@@ -781,6 +794,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_AGENT_SYNC_SETUP_CAPABILITY,
   STUDIO_AGENT_SYNC_SETUPS_CAPABILITY,
   STUDIO_AGENT_SETUP_IMPORT_CAPABILITY,
+  STUDIO_CONTAINER_AGENT_SETUPS_CAPABILITY,
 ] as const
 
 /**

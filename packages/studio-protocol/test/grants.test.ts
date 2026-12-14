@@ -72,6 +72,8 @@ const OWNER_ONLY: ReadonlyArray<StudioMethod | StudioTopic> = [
   // Sync of the agents' setups is settled by the person at the machine, and a whole setup holds keys and hooks.
   'agentSync.changed',
   'agentSync.readSetup',
+  // A container's setup is written by the desktop that owns it.
+  'agentSync.receiveSetups',
   'agentSync.setSettings',
   'agentSync.setSetup',
   'agentSync.import',

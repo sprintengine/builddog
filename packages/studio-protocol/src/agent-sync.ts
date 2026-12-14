@@ -11,6 +11,7 @@ import {
   STUDIO_AGENT_SYNC_CAPABILITY,
   STUDIO_AGENT_SYNC_SETUP_CAPABILITY,
   STUDIO_AGENT_SYNC_SETUPS_CAPABILITY,
+  STUDIO_CONTAINER_AGENT_SETUPS_CAPABILITY,
 } from './handshake.js'
 
 // Keeping what the agents on a person's machines are set up with the same on
@@ -179,6 +180,35 @@ export type AgentSyncSetup = {
   links?: string[]
 }
 
+/**
+ * The setups that a desktop sends into a chat's container that it started
+ * (`agentSync.receiveSetups`), staged as one upload of this as JSON
+ * (`CONTAINER_AGENT_SETUPS_MEDIA_TYPE`). Each runtime that is listed is made
+ * the same as the desktop's, and a runtime that is not listed is left as it
+ * is. A runtime listed with no files has its setup emptied, with its login
+ * kept.
+ */
+export type ContainerAgentSetups = {
+  /** The desktop's home folder, which the container swaps for its own in full paths. */
+  home: string
+  setups: Array<{
+    /** `setup:<runtime>`. */
+    item: string
+    /**
+     * The runtime's folder on the desktop. A path that names it is written
+     * with the runtime's folder in the container, so a hook that runs a
+     * script from the setup finds it there.
+     */
+    folder: string
+    files: AgentSyncSetupFile[]
+    /** The paths that are symbolic links on the desktop, as in `AgentSyncSetup`. */
+    links?: string[]
+  }>
+}
+
+/** The media type of the upload that holds `ContainerAgentSetups`. */
+export const CONTAINER_AGENT_SETUPS_MEDIA_TYPE = 'application/json'
+
 export type AgentSyncSettingsPatch = { enabled?: boolean }
 /**
  * Which setup the agents that a machine's BuildDog starts read: `builddog`,
@@ -282,6 +312,18 @@ export type StudioAgentSyncMethodMap = {
     result: { imported: string[] }
     errors: 'conflict'
   }
+  /**
+   * In a chat's container that BuildDog made: write the setups of the
+   * desktop that started it, staged as an upload of `ContainerAgentSetups`,
+   * into the folders that the agents here read. Logins stay. `applied` names
+   * each item that was written, and `failed` each that was not, with why.
+   * The owner's alone, under `container-agent-setups`.
+   */
+  'agentSync.receiveSetups': {
+    params: Commanded<{ uploadId: string }>
+    result: { applied: string[]; failed: Array<{ item: string; message: string }> }
+    errors: 'not_found' | 'invalid_params'
+  }
 }
 
 export type StudioAgentSyncMethod = keyof StudioAgentSyncMethodMap
@@ -372,7 +414,17 @@ export function readAgentSyncSetup(value: unknown): AgentSyncSetup | null {
   const v = value as Record<string, unknown>
   const version = readAgentSyncVersion(v.version)
   if (!version) return null
-  if (typeof v.home !== 'string' || v.home.length === 0 || v.home.length > 4096) return null
+  if (!isFolder(v.home)) return null
+  const files = readSetupFiles(v)
+  return files ? { version, home: v.home, ...files } : null
+}
+
+function isFolder(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && value.length <= 4096
+}
+
+/** A setup's `files` and `links` as they were sent, or null when they are not those of one setup. */
+function readSetupFiles(v: Record<string, unknown>): { files: AgentSyncSetupFile[]; links?: string[] } | null {
   if (!Array.isArray(v.files) || v.files.length > AGENT_SYNC_MAX_SETUP_FILES) return null
   const files: AgentSyncSetupFile[] = []
   const seen = new Set<string>()
@@ -395,7 +447,31 @@ export function readAgentSyncSetup(value: unknown): AgentSyncSetup | null {
     if (!v.links.every(isAgentSyncSetupPath)) return null
     links = v.links
   }
-  return { version, home: v.home, files, ...(links && links.length > 0 ? { links } : {}) }
+  return { files, ...(links && links.length > 0 ? { links } : {}) }
+}
+
+/**
+ * The setups that a desktop sent into a container, or null when they are not
+ * those: each read as one setup is (`readAgentSyncSetup`), with an item of
+ * the kind `setup`, named once.
+ */
+export function readContainerAgentSetups(value: unknown): ContainerAgentSetups | null {
+  if (typeof value !== 'object' || value === null) return null
+  const v = value as Record<string, unknown>
+  if (!isFolder(v.home) || !Array.isArray(v.setups) || v.setups.length > 32) return null
+  const setups: ContainerAgentSetups['setups'] = []
+  const seen = new Set<string>()
+  for (const entry of v.setups) {
+    if (typeof entry !== 'object' || entry === null) return null
+    const setup = entry as Record<string, unknown>
+    if (!isAgentSyncItem(setup.item) || !setup.item.startsWith('setup:') || seen.has(setup.item)) return null
+    if (!isFolder(setup.folder)) return null
+    const files = readSetupFiles(setup)
+    if (!files) return null
+    seen.add(setup.item)
+    setups.push({ item: setup.item, folder: setup.folder, ...files })
+  }
+  return { home: v.home, setups }
 }
 
 function id(value: unknown): value is string {
@@ -430,6 +506,11 @@ const owners = (scope: 'files:read' | 'settings:write', mutation: boolean) =>
 // person's own decision, from any of their own devices.
 const SETUP_CHOSEN_HERE =
   'It chooses which setup every agent on this machine reads, and only the person whose machine it is decides that.'
+
+// A container takes the setup that every agent in it reads from the desktop
+// that started it, which reaches it as the owner.
+const SETUP_SENT_IN =
+  'It writes the setup that every agent in this container reads, with the keys of MCP servers and hooks that run commands, so only the desktop that owns the container sends it.'
 
 const setupReaders = { scope: 'workspaces:read', capability: STUDIO_AGENT_SYNC_SETUP_CAPABILITY } as const
 
@@ -486,6 +567,17 @@ export const STUDIO_AGENT_SYNC_METHODS: StudioMethodTable<StudioAgentSyncMethodM
       )
         return refuse('"runtimes" is a list of runtimes from the offer, as "claude".')
       return studioParams({ commandId: value.commandId, runtimes: [...new Set(runtimes as string[])] })
+    },
+  },
+  'agentSync.receiveSetups': {
+    scope: 'settings:write',
+    mutation: true,
+    capability: STUDIO_CONTAINER_AGENT_SETUPS_CAPABILITY,
+    owner: SETUP_SENT_IN,
+    params: (value) => {
+      if (!id(value.commandId)) return refuse(COMMAND)
+      if (!id(value.uploadId)) return refuse('"uploadId" names the upload that holds the setups.')
+      return studioParams({ commandId: value.commandId, uploadId: value.uploadId })
     },
   },
 }

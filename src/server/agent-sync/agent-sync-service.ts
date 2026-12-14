@@ -118,7 +118,7 @@ export type AgentSyncService = {
   snapshot(): Promise<void>
   /** Ask the paired machines (or one) what they have now, and take what is newer. */
   checkPeers(connectionId?: string): Promise<void>
-  /** BuildDog is about to launch an agent: take a checksum of every setup, without holding the launch up. */
+  /** BuildDog is about to launch an agent: read every setup, and take its checksum while sync is on, without holding the launch up. */
   beforeAgentLaunch(): void
   /** Every change to the state. Returns the unsubscriber. */
   onChanged(listener: (state: AgentSyncState) => void): () => void
@@ -721,7 +721,9 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
     checkPeers,
 
     beforeAgentLaunch() {
-      if (!syncOn()) return
+      // Read with sync off too, so that a change is heard by the chats' containers, which take the setup whatever
+      // sync says (container-setups.ts). With sync off, nothing is recorded or offered.
+      if (!available()) return
       void snapshot().catch((error: unknown) =>
         options.log?.(`Agent sync could not read the setups: ${message(error)}`),
       )

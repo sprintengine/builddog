@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { lstat, mkdir, readdir, readFile, realpath, rm, rmdir } from 'node:fs/promises'
+import { lstat, mkdir, readdir, readFile, realpath, rm, rmdir, stat } from 'node:fs/promises'
 import { dirname, sep } from 'node:path'
 
 import {
@@ -13,6 +13,7 @@ import {
   AGENT_STATE_TOML_END,
   AGENT_STATE_TOML_START,
   LEGACY_AGENT_STATE_TOML_MARKERS,
+  keepAgentStateRegistration,
   withoutAgentStateRegistration,
 } from '../../main/agent-state'
 import { MANAGED_SKILL_MANIFEST_FILE } from '../../main/builtin-skills'
@@ -325,13 +326,16 @@ export function appliedText(shape: SetupFileShape, incoming: string | null, loca
       const parsed = parseObject(offered)
       if (offered !== null && !parsed) return offered
       const next = parsed ?? {}
+      // What arrived, before this machine's own parts are put into it.
+      const arrived = JSON.stringify(parsed)
       if (shape === 'claude-settings') {
         keepFrom(next, localParsed, 'enabledPlugins', studioClaudePluginKey())
         keepFrom(next, localParsed, 'extraKnownMarketplaces', STUDIO_PLUGIN_MARKETPLACE_NAME)
+        keepAgentStateRegistration(next, localParsed)
       } else keepFrom(next, localParsed, 'mcp', STUDIO_MCP_SERVER_ID)
       if (Object.keys(next).length === 0) return null
       // A file whose own parts were nothing to keep is written as it arrived, byte for byte.
-      return offered !== null && JSON.stringify(next) === JSON.stringify(parsed) ? offered : json(next)
+      return offered !== null && JSON.stringify(next) === arrived ? offered : json(next)
     }
   }
 }
@@ -462,10 +466,13 @@ export function importedText(shape: SetupFileShape, global: string, local: strin
 
 // ── Reading ──────────────────────────────────────────────────────────────────
 
-/** A regular file's bytes. A symbolic link is never followed, so sync never reads outside the folder. */
-async function readIfFile(path: string): Promise<{ bytes: Buffer; executable: boolean } | null> {
+/**
+ * A regular file's bytes. For sync a symbolic link is never followed, so sync
+ * never reads outside the folder. `follow` reads what a link leads to.
+ */
+async function readIfFile(path: string, follow = false): Promise<{ bytes: Buffer; executable: boolean } | null> {
   try {
-    const info = await lstat(path)
+    const info = await (follow ? stat(path) : lstat(path))
     if (!info.isFile()) return null
     return { bytes: await readFile(path), executable: process.platform !== 'win32' && (info.mode & 0o111) !== 0 }
   } catch {
@@ -496,8 +503,19 @@ class TooLarge extends Error {}
  * is there, with BuildDog's own entries taken out, and every file in each
  * listed folder but the skills that BuildDog copied in. Past the limits, it is
  * not offered at all.
+ *
+ * Sync never follows a symbolic link, since the other machine has its own
+ * dotfiles to link to. `followLinks` reads what each link leads to when that
+ * is a regular file or folder, for a chat's container, which has none of the
+ * person's dotfiles. Only a link that leads nowhere is then listed in `links`.
  */
-export async function readSetup(entry: SyncRuntime, root: string, platform: NodeJS.Platform): Promise<SetupRead> {
+export async function readSetup(
+  entry: SyncRuntime,
+  root: string,
+  platform: NodeJS.Platform,
+  options: { followLinks?: boolean } = {},
+): Promise<SetupRead> {
+  const follow = options.followLinks === true
   const files: SetupFile[] = []
   const ownSkills = new Set<string>()
   const links: string[] = []
@@ -510,10 +528,11 @@ export async function readSetup(entry: SyncRuntime, root: string, platform: Node
 
   async function walk(path: string, relative: string, depth: number, seen: Set<string>): Promise<void> {
     if (depth > MAX_DEPTH) return
-    // A folder that is a symbolic link is not walked: what it points at is outside the setup.
+    // A folder that is a symbolic link is not walked for sync: what it points at is outside the setup.
     const self = await lstat(path).catch(() => null)
-    if (self?.isSymbolicLink()) links.push(relative)
-    if (!self?.isDirectory()) return
+    const info = follow && self?.isSymbolicLink() ? await stat(path).catch(() => null) : self
+    if (self?.isSymbolicLink() && !info?.isDirectory()) links.push(relative)
+    if (!info?.isDirectory()) return
     const real = await realpath(path).catch(() => null)
     if (!real || seen.has(real)) return
     const inner = new Set(seen).add(real)
@@ -523,11 +542,15 @@ export async function readSetup(entry: SyncRuntime, root: string, platform: Node
       const child = onDisk(path, name, platform)
       const rel = `${relative}/${name}`
       if (!isAgentSyncSetupPath(rel)) continue
-      const info = await lstat(child).catch(() => null)
+      let info = await lstat(child).catch(() => null)
       if (!info) continue
       if (info.isSymbolicLink()) {
-        links.push(rel)
-        continue
+        const target = follow ? await stat(child).catch(() => null) : null
+        if (!target || !(target.isFile() || target.isDirectory())) {
+          links.push(rel)
+          continue
+        }
+        info = target
       }
       if (info.isDirectory()) {
         if (depth === 0 && relative === 'skills' && (await isOwnSkill(child))) {
@@ -536,7 +559,7 @@ export async function readSetup(entry: SyncRuntime, root: string, platform: Node
         }
         await walk(child, rel, depth + 1, inner)
       } else if (info.isFile()) {
-        const read = await readIfFile(child)
+        const read = await readIfFile(child, follow)
         if (read) add({ path: rel, ...read })
       }
     }
@@ -549,7 +572,7 @@ export async function readSetup(entry: SyncRuntime, root: string, platform: Node
         await walk(path, part.path, 0, new Set())
         continue
       }
-      const read = await readIfFile(path)
+      const read = await readIfFile(path, follow)
       if (!read) {
         if ((await lstat(path).catch(() => null))?.isSymbolicLink()) links.push(part.path)
         continue

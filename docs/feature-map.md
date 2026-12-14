@@ -426,6 +426,14 @@ folder); the wire `agentSync.*` behind the `agent-sync` and `agent-sync-setups` 
 Machines, and the phone's card in `mobile/src/features/settings/DesktopAgentSync.tsx`. Doc: `docs/compatibility.md`.
 Tests: `src/server/agent-sync/agent-sync-service.test.ts`, `src/server/rpc/studio-agent-sync.test.ts`,
 `packages/studio-protocol/test/agent-sync.test.ts`.
+A chat's own container takes the desktop's setups, whether sync is on or not: the desktop reads them as sync offers
+them and sends them when it makes the container, each time that it connects to it again, and each time that sync
+reads a setup that changed (`src/main/environments/container/container-agent-setups.ts`, told by the server's
+`agents.setups-changed` event). The container's server writes them into its agents' folders in the volume of
+sign-ins, beside the logins, through `agentSync.receiveSetups` under `container-agent-setups`
+(`src/server/agent-sync/container-setups.ts`). A desktop in global mode sends nothing. Tests:
+`src/server/agent-sync/container-setups.test.ts` and
+`src/main/environments/container/container-agent-setups.test.ts`.
 
 **SSH machines**: `src/main/environments/ssh/` (`ssh-environments.ts`, `ssh-connect-script.ts`), Settings in
 `src/renderer/src/components/settings/SshMachinesSection.tsx`. They show only with the SSH machines preview on

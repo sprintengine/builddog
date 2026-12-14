@@ -14427,6 +14427,7 @@ export const en = {
       cannotWrite: (why: string) => `BuildDog could not write the setup. ${why}`,
       notServed: (method: string) => `This BuildDog does not serve ${method}.`,
       globalSetup: "This machine uses its existing setup, so it doesn't sync.",
+      notSetups: 'That upload does not hold the agents’ setups.',
     },
     // src/server/agent-setup-import/agent-setup-import-service.ts: why the one-time import of an existing setup did not run.
     agentSetupImport: {

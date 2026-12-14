@@ -2737,6 +2737,39 @@ export function withoutAgentStateRegistration(
   return JSON.stringify(parsed) === before ? raw : `${JSON.stringify(parsed, null, 2)}\n`
 }
 
+/**
+ * Put this machine's own agent-state registration back into Claude settings
+ * that agent sync is about to write: the reporter's hook entries from `local`,
+ * and its status-line forwarder while the status line that it wraps is still
+ * the one that arrived. Sync offers settings without them, since each machine
+ * writes them for itself, and the hooks are installed once per run, so a take
+ * that dropped them would leave agent state off until the app restarts.
+ */
+export function keepAgentStateRegistration(next: Record<string, unknown>, local: Record<string, unknown> | null): void {
+  if (!local) return
+  const localSettings = local as ClaudeSettings
+  if (isRecord(localSettings.hooks)) {
+    for (const [event, blocks] of Object.entries(localSettings.hooks)) {
+      if (!Array.isArray(blocks)) continue
+      for (const block of blocks) {
+        const ours = Array.isArray(block?.hooks) ? block.hooks.filter((entry) => isAgentStateEntry(entry)) : []
+        if (ours.length === 0) continue
+        const hooks = (isRecord(next.hooks) ? next.hooks : (next.hooks = {})) as Record<string, ClaudeMatcherBlock[]>
+        if (!Array.isArray(hooks[event])) hooks[event] = []
+        hooks[event]!.push({ ...block, hooks: ours })
+      }
+    }
+  }
+  if (isOurStatusLine(localSettings.statusLine)) {
+    // The forwarder wraps this machine's status line. A status line that changed on the other machine is taken
+    // as it is, and the forwarder is written around it again at the next install.
+    const unwrapped: ClaudeSettings = { statusLine: structuredClone(localSettings.statusLine) }
+    removeStatusLineForwarder(unwrapped)
+    if (JSON.stringify(unwrapped.statusLine) === JSON.stringify(next.statusLine))
+      next.statusLine = localSettings.statusLine
+  }
+}
+
 function ownedJsonIsOurs(raw: string): boolean {
   try {
     const parsed: unknown = JSON.parse(raw)
