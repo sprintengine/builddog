@@ -71,6 +71,7 @@ const OWNER_ONLY: ReadonlyArray<StudioMethod | StudioTopic> = [
   'agentConfig.adopt',
   // Sync of the agents' setups is settled by the person at the machine, and a whole setup holds keys and hooks.
   'agentSync.changed',
+  'agentSync.taken',
   'agentSync.readSetup',
   // A container's setup is written by the desktop that owns it.
   'agentSync.receiveSetups',
@@ -147,6 +148,9 @@ const OWNER_ONLY: ReadonlyArray<StudioMethod | StudioTopic> = [
   'launchSettings.changed',
   'launchSettings.get',
   'launchSettings.update',
+  // The names that the owner gave their machines, traded between the owner's own desktops.
+  'machineMarks.list',
+  'machineMarks.offer',
   'providers.signIn',
   'providers.signInCancel',
   'providers.signInPaste',

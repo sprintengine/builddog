@@ -11,6 +11,7 @@ import {
   STUDIO_AGENT_SYNC_CAPABILITY,
   STUDIO_AGENT_SYNC_SETUP_CAPABILITY,
   STUDIO_AGENT_SYNC_SETUPS_CAPABILITY,
+  STUDIO_AGENT_SYNC_TAKEN_CAPABILITY,
   STUDIO_CONTAINER_AGENT_SETUPS_CAPABILITY,
 } from './handshake.js'
 
@@ -147,6 +148,17 @@ export type AgentSyncState = {
    */
   available: boolean
   items: AgentSyncItemState[]
+}
+
+/**
+ * What one sync took from one paired machine and wrote here: each file whose
+ * contents changed, as a full path on this machine and as the name that a
+ * person reads, which is the path from the agents' folder in BuildDog's setup
+ * (`claude/CLAUDE.md`). A removed file is not listed.
+ */
+export type AgentSyncTaken = {
+  machineName: string
+  files: Array<{ path: string; name: string }>
 }
 
 /** An instructions file's text and the version it is, for an older machine. */
@@ -334,6 +346,8 @@ export type StudioAgentSyncTopicMap = {
   'agentSync.changed': { params: Record<string, never>; payload: AgentSyncState; stream: 'push' }
   /** This machine's setup, each time it is chosen. */
   'agentSync.setupChanged': { params: Record<string, never>; payload: { setup: AgentSetupMode }; stream: 'push' }
+  /** Files that sync just took from a paired machine and wrote here, once for each sync that changed any. */
+  'agentSync.taken': { params: Record<string, never>; payload: AgentSyncTaken; stream: 'push' }
 }
 
 // ── Validation ──────────────────────────────────────────────────────────────
@@ -592,4 +606,11 @@ export const STUDIO_AGENT_SYNC_TOPICS: StudioTopicTable<StudioAgentSyncTopicMap>
     params: studioNoParams,
   },
   'agentSync.setupChanged': { ...setupReaders, push: true, params: studioNoParams },
+  'agentSync.taken': {
+    scope: 'files:read',
+    capability: STUDIO_AGENT_SYNC_TAKEN_CAPABILITY,
+    owner: SETTLED_HERE,
+    push: true,
+    params: studioNoParams,
+  },
 }

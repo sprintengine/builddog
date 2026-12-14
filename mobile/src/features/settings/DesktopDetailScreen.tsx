@@ -92,9 +92,9 @@ export function DesktopDetailScreen({
       <ScrollView contentContainerStyle={contentStyle}>
         <Card variant="list">
           <View style={styles.nameField}>
-            <Text style={styles.fieldLabel}>{copy.phone.settings.desktopDetailScreen.nameOnThisPhone}</Text>
+            <Text style={styles.fieldLabel}>{copy.phone.settings.desktopDetailScreen.name}</Text>
             <TextInput
-              accessibilityHint={copy.phone.settings.desktopDetailScreen.onlyThisPhoneSeesThis}
+              accessibilityHint={copy.phone.settings.desktopDetailScreen.yourDevicesShowThisName}
               accessibilityLabel={copy.phone.settings.desktopDetailScreen.desktopName}
               autoCapitalize="words"
               autoCorrect={false}

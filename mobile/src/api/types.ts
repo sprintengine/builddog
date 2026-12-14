@@ -7,6 +7,12 @@ export interface MobileSession {
   deviceId: string;
   desktopName: string;
   /**
+   * A name the person gave the desktop on this phone that has not reached the
+   * desktop yet. While it is held, the name the desktop sends does not replace
+   * it, and it is sent again each time the desktop is read.
+   */
+  pendingDesktopName?: string;
+  /**
    * The desktop gateway's base URL on the tailnet (`http://<tailnet-host>:<port>`).
    * Client base URL, settings display, and the storage dedupe key.
    */

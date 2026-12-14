@@ -127,6 +127,9 @@ async function serve(given: { runtimes?: boolean; settings?: boolean } = { runti
   const started = await startTestServer({
     ...(given.runtimes ? { runtimes: domains.runtimes } : {}),
     ...(given.settings ? { agentSettings: domains.settings } : {}),
+    ...(given.runtimes && given.settings
+      ? { machineMarkSync: { list: async () => [], take: async (entries: readonly unknown[]) => entries.length } }
+      : {}),
   })
   cleanups.push(() => started.dispose())
   return { started, ...domains }
@@ -173,6 +176,8 @@ const CALLS: Record<StudioAgentSettingsMethod, Record<string, unknown>> = {
   'cliModels.discover': { clis: ['codex'] },
   'launchSettings.get': {},
   'launchSettings.update': { commandId: 'c-launch', patch: { lastSelectedCli: 'codex' } },
+  'machineMarks.list': {},
+  'machineMarks.offer': { commandId: 'c-marks', entries: [] },
   'textGeneration.setSettings': {
     commandId: 'c-text',
     settings: { enabled: true, engine: null, writingStyle: { mode: 'repository', instructions: '' } },

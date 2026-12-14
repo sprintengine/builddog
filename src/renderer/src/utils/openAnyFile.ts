@@ -32,10 +32,16 @@ export async function pickAnyFile(defaultPath?: string): Promise<string | null> 
 export async function openAnyFile(input: { workspaceId: string; defaultPath?: string }): Promise<boolean> {
   const path = await pickAnyFile(input.defaultPath)
   if (!path) return false
+  openPathOnThisComputer({ workspaceId: input.workspaceId, path })
+  return true
+}
+
+/** Open one file on this computer by its full path, for the workspace the person is in (empty for none). */
+export function openPathOnThisComputer(input: { workspaceId: string; path: string }): void {
+  const { path } = input
   const name = splitTreePath(path).name || path
   // With no workspace in front there is no editor pane to open it in; the
   // editor window needs none, and works the tree out from the file itself.
   if (!input.workspaceId) void openExternalFileWindow({ workspaceId: '', path, name })
   else openFileSurface({ workspaceId: input.workspaceId, path, name })
-  return true
 }

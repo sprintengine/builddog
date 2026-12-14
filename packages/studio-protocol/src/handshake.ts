@@ -635,6 +635,16 @@ export const STUDIO_AGENT_SYNC_CAPABILITY = 'agent-sync' as const
 export const STUDIO_AGENT_SYNC_SETUPS_CAPABILITY = 'agent-sync-setups' as const
 
 /**
+ * The push `agentSync.taken` (2026-12-14): each time that sync takes a newer
+ * setup or instructions file from a paired machine and that changes files
+ * here, it names the machine and the files, so that this machine's window can
+ * say so and open them. The owner's, as the rest of sync's state is. Offered
+ * beside `agent-sync`. A BuildDog before it does not list it, and a window
+ * says nothing when a take changes files there.
+ */
+export const STUDIO_AGENT_SYNC_TAKEN_CAPABILITY = 'agent-sync-taken' as const
+
+/**
  * Which setup the agents that a machine's BuildDog starts read
  * (`agentSync.setup`, `agentSync.setSetup` and the push
  * `agentSync.setupChanged`): BuildDog's own folder for each runtime, or the
@@ -708,6 +718,18 @@ export const STUDIO_LOCAL_SERVER_SHARE_CAPABILITY = 'local-server-share' as cons
  * that does skips it when it asks its paired machines what they know.
  */
 export const STUDIO_SHARED_PLACES_CAPABILITY = 'shared-places' as const
+
+/**
+ * The name, kind and colour that the owner gave each machine, kept the same
+ * on all of the owner's desktops (`machineMarks.list`, `machineMarks.offer`,
+ * 2026-12-14). Each desktop keeps the time of the last change to each
+ * machine's mark, and the later change wins. A desktop names itself by its
+ * short host name on the wire (`tailnet:<name>`), and reads that id as
+ * itself. Only the owner's own connections are answered. Offered by a
+ * desktop's BuildDog. A BuildDog before it does not list it, and a desktop
+ * that does skips it when it asks its paired machines.
+ */
+export const STUDIO_MACHINE_MARKS_SYNC_CAPABILITY = 'machine-marks-sync' as const
 
 /**
  * Every Studio capability this version of the package knows, in the order
@@ -805,6 +827,8 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_AGENT_SETUP_IMPORT_CAPABILITY,
   STUDIO_CONTAINER_AGENT_SETUPS_CAPABILITY,
   STUDIO_CONVERSATION_IMPORT_EVERY_AGENT_CAPABILITY,
+  STUDIO_MACHINE_MARKS_SYNC_CAPABILITY,
+  STUDIO_AGENT_SYNC_TAKEN_CAPABILITY,
 ] as const
 
 /**

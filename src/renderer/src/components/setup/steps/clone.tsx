@@ -15,7 +15,7 @@ import {
   startForgeSignIn,
   waitForForgeSignIn,
 } from '../../../studio/forgeSetup'
-import { describeCloneProgress } from '../../workspace/newWorkspace/githubClone'
+import { cloneProgressShare, describeCloneProgress } from '../../workspace/newWorkspace/githubClone'
 import { versionControlProviderSpec, type VersionControlProbeStatus } from '../../settings/versionControlProviders'
 import { Input } from '../../ui/Input'
 import { LinkButton } from '../../ui/LinkButton'
@@ -500,7 +500,7 @@ function cloneWords(state: CloneState | undefined): string | null {
 
 function cloneTrailing(state: CloneState | undefined, checked: boolean): React.ReactNode {
   if (state?.kind === 'cloning')
-    return <SetupProgressBar value={state.progress?.percent ?? null} label={describeCloneProgress(state.progress)} />
+    return <SetupProgressBar value={cloneProgressShare(state.progress)} label={describeCloneProgress(state.progress)} />
   if (state?.kind === 'cloned' || state?.kind === 'here') return <SetupOk />
   return <SetupTick checked={checked} />
 }

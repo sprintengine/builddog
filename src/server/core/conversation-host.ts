@@ -201,10 +201,10 @@ export async function readBoundedConversationUpload(path: string, expectedBytes:
 export type ConversationGatewayHost = {
   list(): Promise<ConversationThread[]>
   /**
-   * This machine's own kind and colour, for the identity endpoint's
-   * `machine`: how a paired device draws the desktop it is paired with.
+   * This machine's own kind, colour and name, for the identity endpoint's
+   * `machine`: how a paired device draws and names the desktop it is paired with.
    */
-  machine?(): { kind: string; color: string } | null
+  machine?(): { kind: string; color: string; name?: string } | null
   resolveKey(workspaceId: string, agentId: string): ConversationKey | null
   subscribe(
     key: ConversationKey,
@@ -525,7 +525,7 @@ export type ConversationListMarks = {
     keys: Array<{ workspaceId: string; agentId: string }>,
   ) => Promise<Map<string, ConversationWireLocalServer[]>>
   /** This machine's own kind and colour. */
-  selfMachine?: () => { kind: string; color: string }
+  selfMachine?: () => { kind: string; color: string; name?: string }
   /**
    * The branch each workspace's folder is checked out on, keyed by workspace
    * id; a folder that is not a repository, or sits on a detached HEAD, is

@@ -314,6 +314,7 @@ const REFUSED_TO_DEVICES: Readonly<Record<string, string>> = {
   'agentSync.readSetup':
     'a whole setup, with the keys of MCP servers and hooks that run commands: the owner’s own machines only',
   'agentSync.changed': 'the push of the same state, for this machine’s own Settings',
+  'agentSync.taken': 'the files that sync wrote here, for this machine’s own window to open',
   'agentSync.receiveSetups':
     'writes the setup that every agent in a container reads: the desktop that owns the container sends it',
   'places.list': 'every place that the owner’s machines know, for the owner’s own devices only',
@@ -322,6 +323,8 @@ const REFUSED_TO_DEVICES: Readonly<Record<string, string>> = {
   'places.admit': 'mints a device here for one that another machine introduces: that machine’s own device asks',
   'places.record': 'revokes the owner’s devices or forgets the owner’s places on every machine: the owner’s own only',
   'places.revokes': 'where the owner’s revokes have reached, for the owner’s own devices only',
+  'machineMarks.list': 'the names that the owner gave their machines, for the owner’s own machines only',
+  'machineMarks.offer': 'renames the owner’s machines on this desktop: the owner’s own machines only',
 }
 
 /**

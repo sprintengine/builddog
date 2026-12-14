@@ -82,9 +82,11 @@ import {
   STUDIO_CONVERSATION_IMPORT_EVERY_AGENT_CAPABILITY,
   STUDIO_AGENT_SYNC_CAPABILITY,
   STUDIO_AGENT_SYNC_SETUPS_CAPABILITY,
+  STUDIO_AGENT_SYNC_TAKEN_CAPABILITY,
   STUDIO_CONTAINER_AGENT_SETUPS_CAPABILITY,
   STUDIO_AGENT_SYNC_SETUP_CAPABILITY,
   STUDIO_SHARED_PLACES_CAPABILITY,
+  STUDIO_MACHINE_MARKS_SYNC_CAPABILITY,
   STUDIO_CANVAS_BOARDS_CAPABILITY,
   STUDIO_PROTOCOL_MIN_SUPPORTED,
   STUDIO_PROTOCOL_VERSION,
@@ -135,6 +137,7 @@ import type { AgentSetupImportService } from '../agent-setup-import/agent-setup-
 import type { AgentSetupModeService } from '../machine/agent-setup-mode-service'
 import type { ContainerSetupReceiver } from '../agent-sync/container-setups'
 import type { SharedPlacesService } from '../places/shared-places-service'
+import type { MachineMarkSync } from '../machine/machine-mark-sync'
 import type {
   StudioAuditEntry,
   StudioAuthenticator,
@@ -281,6 +284,8 @@ export type StudioRpcServerOptions = {
   containerSetups?: ContainerSetupReceiver
   /** The shared list of places. Advertised as `shared-places` only when given. */
   sharedPlaces?: SharedPlacesService
+  /** The machine marks kept the same on the owner's desktops. Advertised as `machine-marks-sync` only when given. */
+  machineMarkSync?: Pick<MachineMarkSync, 'list' | 'take'>
   /** The machine's boards, for another device. Advertised as `canvas-boards` only when given. */
   canvas?: StudioCanvasDomain
   /** How this Studio is updated (`update.*`); by hand when not given. */
@@ -429,12 +434,14 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         (capability !== STUDIO_AGENT_SURFACES_CAPABILITY || options.agentSurfaces !== undefined) &&
         (capability !== STUDIO_AGENT_SYNC_CAPABILITY || options.agentSync !== undefined) &&
         (capability !== STUDIO_AGENT_SYNC_SETUPS_CAPABILITY || options.agentSync !== undefined) &&
+        (capability !== STUDIO_AGENT_SYNC_TAKEN_CAPABILITY || options.agentSync !== undefined) &&
         (capability !== STUDIO_AGENT_SYNC_SETUP_CAPABILITY || options.agentSetupMode !== undefined) &&
         (capability !== STUDIO_AGENT_SETUP_IMPORT_CAPABILITY || options.agentSetupImport !== undefined) &&
         // The setups arrive as an upload, which the chat surface serves.
         (capability !== STUDIO_CONTAINER_AGENT_SETUPS_CAPABILITY ||
           (options.containerSetups !== undefined && chat() !== null)) &&
         (capability !== STUDIO_SHARED_PLACES_CAPABILITY || options.sharedPlaces !== undefined) &&
+        (capability !== STUDIO_MACHINE_MARKS_SYNC_CAPABILITY || options.machineMarkSync !== undefined) &&
         (capability !== STUDIO_CANVAS_BOARDS_CAPABILITY || options.canvas !== undefined) &&
         (capability !== STUDIO_EXTENSIONS_CAPABILITY || options.extensions !== undefined) &&
         (capability !== STUDIO_ACCESS_CAPABILITY || options.access !== undefined) &&
@@ -508,6 +515,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
     ...(options.dog ? { dog: options.dog } : {}),
     ...(options.agentSurfaces ? { agentSurfaces: options.agentSurfaces } : {}),
     ...(options.agentSync ? { agentSync: options.agentSync } : {}),
+    ...(options.machineMarkSync ? { machineMarkSync: options.machineMarkSync } : {}),
     ...(options.agentSetupMode ? { agentSetupMode: options.agentSetupMode } : {}),
     ...(options.agentSetupImport ? { agentSetupImport: options.agentSetupImport } : {}),
     ...(options.containerSetups ? { containerSetups: options.containerSetups } : {}),
@@ -555,6 +563,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         ...(options.chatStores ? { chatStores: options.chatStores } : {}),
         ...(options.agentSkills ? { agentSkills: options.agentSkills } : {}),
         ...(options.agentSync ? { agentSync: options.agentSync } : {}),
+        ...(options.machineMarkSync ? { machineMarkSync: options.machineMarkSync } : {}),
         ...(options.agentSetupMode ? { agentSetupMode: options.agentSetupMode } : {}),
         ...(options.agentSetupImport ? { agentSetupImport: options.agentSetupImport } : {}),
         ...(options.sharedPlaces ? { sharedPlaces: options.sharedPlaces } : {}),
@@ -617,6 +626,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         ...(options.chatStores ? { chatStores: options.chatStores } : {}),
         ...(options.agentSkills ? { agentSkills: options.agentSkills } : {}),
         ...(options.agentSync ? { agentSync: options.agentSync } : {}),
+        ...(options.machineMarkSync ? { machineMarkSync: options.machineMarkSync } : {}),
         ...(options.agentSetupMode ? { agentSetupMode: options.agentSetupMode } : {}),
         ...(options.agentSetupImport ? { agentSetupImport: options.agentSetupImport } : {}),
         ...(options.sharedPlaces ? { sharedPlaces: options.sharedPlaces } : {}),

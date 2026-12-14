@@ -80,9 +80,12 @@ export type ShowToastInput = {
    * has one (owner ruling 2026-09-05, recorded in the design system's toast
    * spec): the incoming pair request, whose whole answer is six digits typed
    * while looking at the screen that shows them — sending the person to
-   * another surface to type them was the friction the ruling spent. A second
-   * consumer is a design decision to record there, not a styling choice; a
-   * toast is still not a form.
+   * another surface to type them was the friction the ruling spent. The
+   * second, recorded there too (2026-12-14), is the list of agent files that
+   * sync took from a paired machine, each a link that opens it
+   * (workspace/useAgentSyncTakenToast.tsx). A third consumer is a design
+   * decision to record there, not a styling choice; a toast is still not a
+   * form.
    */
   content?: ReactNode
   autoDismissMs?: number | false

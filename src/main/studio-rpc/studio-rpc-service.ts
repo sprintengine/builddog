@@ -5,6 +5,7 @@ import type { FileViews } from '../../server/file-views/file-views'
 import type { EditorStates } from '../../server/editor-state/editor-state'
 import type { AgentSurfaces } from '../../server/agent-surfaces/agent-surfaces'
 import type { AgentSyncService } from '../../server/agent-sync/agent-sync-service'
+import type { MachineMarkSync } from '../../server/machine/machine-mark-sync'
 import type { AgentSetupImportService } from '../../server/agent-setup-import/agent-setup-import-service'
 import type { AgentSetupModeService } from '../../server/machine/agent-setup-mode-service'
 import type { SharedPlacesService } from '../../server/places/shared-places-service'
@@ -298,6 +299,8 @@ export type StudioRpcServiceOptions = {
   agentSetupImport?: AgentSetupImportService
   /** The shared list of places (`shared-places`): a desktop's. */
   sharedPlaces?: SharedPlacesService
+  /** The machine marks kept the same on the owner's desktops (`machine-marks-sync`): a desktop's. */
+  machineMarkSync?: MachineMarkSync
   /** The machine's boards, for another device (`canvas-boards`): where the canvas service runs in this process. */
   canvas?: StudioCanvasDomain
   /** How this Studio is updated (`update.*`); by hand when not given. */
@@ -618,6 +621,7 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       ...(options.agentSetupMode ? { agentSetupMode: options.agentSetupMode } : {}),
       ...(options.agentSetupImport ? { agentSetupImport: options.agentSetupImport } : {}),
       ...(options.sharedPlaces ? { sharedPlaces: options.sharedPlaces } : {}),
+      ...(options.machineMarkSync ? { machineMarkSync: options.machineMarkSync } : {}),
       ...(options.canvas ? { canvas: options.canvas } : {}),
       ...(options.updates ? { updates: options.updates } : {}),
       ...(options.modules ? { modules: options.modules } : {}),
@@ -658,6 +662,7 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       // Sync of the agents' instructions stops asking the paired machines with the server that answers for it.
       options.agentSync?.stop()
       options.sharedPlaces?.stop()
+      options.machineMarkSync?.stop()
       await server?.stop()
       await windows?.stop()
     },

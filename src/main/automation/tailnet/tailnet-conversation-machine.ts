@@ -45,8 +45,12 @@ import {
   type MachineRef,
 } from '../../../shared/machine-identity'
 
-/** This desktop as the identity endpoint names it to a paired device: its kind and colour. */
-export type TailnetSelfMachine = { kind: string; color: string }
+/**
+ * This desktop as the identity endpoint names it to a paired device: its kind
+ * and colour, and the name that the owner gave it, which the owner's desktops
+ * keep the same (machine-mark-sync.ts).
+ */
+export type TailnetSelfMachine = { kind: string; color: string; name?: string }
 
 /** What a workspace record says about where this computer runs its chat's terminals. */
 export type ConversationMachineRecord = {
@@ -68,7 +72,8 @@ export function tailnetSelfMachine(
   context: Pick<ConversationMachineContext, 'hostName' | 'marks'>,
 ): TailnetSelfMachine {
   const self = resolveLocalMachineIdentity(context.hostName, context.marks)
-  return { kind: self.kind, color: self.colour }
+  const name = context.marks?.[LOCAL_MACHINE_MARK_ID]?.name
+  return { kind: self.kind, color: self.colour, ...(name ? { name } : {}) }
 }
 
 /**
@@ -83,7 +88,7 @@ export function conversationHostOf(
 ): ConversationWireHost {
   const local = (): ConversationWireHost => {
     const self = tailnetSelfMachine(context)
-    const label = shortHostName(context.hostName) || executionHostLabel(LOCAL_HOST_ID, context.platform)
+    const label = self.name || shortHostName(context.hostName) || executionHostLabel(LOCAL_HOST_ID, context.platform)
     return { id: LOCAL_MACHINE_MARK_ID, kind: self.kind, label, color: self.color }
   }
   if (!workspace) return local()
