@@ -399,14 +399,18 @@ test("a flowchart label's line is one run of text, its spaces kept, centred wher
 });
 
 test("an edge label sits on a solid box in the well's colour, which the edge's line does not show through", () => {
-  const { themes } = require(path.join(buildRoot, "src/theme/tokens.js"));
+  // The well's colour that the fixture was captured with: the light theme's
+  // hover rung at the time (diagramSource.ts hands it to Mermaid as
+  // `edgeLabelBackground`). The fixture is a capture and does not follow a
+  // later change to the theme, so the colour is pinned to the capture.
+  const capturedWell = "#f5f5f5";
   for (const name of ["flowchart", "labels"]) {
     const { svg } = sanitizeSvg(mermaid[name].svg);
     // An edge label's group: its box, then its text. (A node's label has an empty box.)
     const boxes = [...svg.matchAll(/<g><rect (x="[^>]*)\/><text [^>]*>(?:(?!<\/text>).)*?<tspan [^>]*>([^<]+)<\/tspan>/g)];
     assert.ok(boxes.length >= 2, name);
     for (const [, box, label] of boxes) {
-      assert.match(box, new RegExp(`fill="${themes.light.colors.bgHover}"`), `${name}: ${label}`);
+      assert.match(box, new RegExp(`fill="${capturedWell}"`), `${name}: ${label}`);
       assert.doesNotMatch(box, /opacity/, `${name}: ${label}`);
       assert.match(box, /width="[\d.]+" height="[\d.]+"/, `${name}: ${label}`);
     }

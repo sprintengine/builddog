@@ -47,6 +47,8 @@ interface ScreenHeaderProps {
    * of a trailing button (`ExpandingSearch`) and covers the bar while open.
    */
   overlay?: ReactNode;
+  /** The screen draws the theme's diagonal lines behind it, so the bar leaves its ground clear for them to show. */
+  lines?: boolean;
 }
 
 /**
@@ -67,6 +69,7 @@ export function ScreenHeader({
   flush = false,
   ground = "app",
   overlay,
+  lines = false,
 }: ScreenHeaderProps) {
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
@@ -78,6 +81,7 @@ export function ScreenHeader({
       style={[
         styles.header,
         ground === "agent" ? styles.agentGround : null,
+        lines ? styles.clearGround : null,
         hasContent && !flush ? styles.headerBar : null,
         { paddingTop: insets.top },
       ]}
@@ -129,6 +133,9 @@ const createStyles = ({ colors }: Theme) =>
     },
     agentGround: {
       backgroundColor: colors.agentSurface,
+    },
+    clearGround: {
+      backgroundColor: "transparent",
     },
     // The site's 56px bar: a hairline under a canvas-coloured strip, the
     // monogram or title left and at most two icon actions right.

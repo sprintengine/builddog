@@ -3,6 +3,7 @@ import { Image, StyleSheet, Text, View } from "react-native";
 import iconCard from "../../assets/brand/build-dog-card.png";
 import { BuildDogWordmark } from "../../components/BuildDogWordmark";
 import { PrimaryButton } from "../../components/PrimaryButton";
+import { SideLines } from "../../components/SideLines";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { space, type Theme, typography } from "../../theme/tokens";
 import { copy } from "../../../../src/shared/copy";
@@ -20,6 +21,7 @@ export function WelcomeScreen({ onStartPairing }: { onStartPairing: () => void }
 
   return (
     <View style={styles.root}>
+      <SideLines />
       <View style={styles.centre}>
         {/* The one place the app draws a mark, and it is the app icon itself:
             the hound on its graphite tile that BuildDog wears on the Mac, cut

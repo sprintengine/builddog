@@ -12,6 +12,7 @@ import { ChatsProvider } from "./src/features/conversations/ChatsContext";
 import { NoticesProvider } from "./src/features/notices/NoticesContext";
 import { readTailnetIdentity, withTailnetScopes } from "./src/api/tailnetControlClient";
 import { withEnvironmentId, withMachineMark, withTransportDeclaration } from "./src/api/tailnetTransport";
+import { SideLines } from "./src/components/SideLines";
 import { ToastProvider } from "./src/components/Toast";
 import { watchReturnFromBackground } from "./src/components/appForeground";
 import { AppUpdateProvider } from "./src/features/updates/useAppUpdate";
@@ -229,8 +230,15 @@ function AppShell() {
             list is one flat list across machines. */}
         <ChatsProvider activeDeviceId={activeDeviceId} notesStore={notesStore} sessions={sessions}>
           <NoticesProvider store={notesStore}>
-            {/* The app's own background, which the splash screen matches. */}
-            {pairingsRead ? <RootNavigator /> : <View style={{ flex: 1, backgroundColor: theme.colors.bgApp }} />}
+            {/* The app's own background, with the theme's diagonal lines over
+                it, while the stored pairings are read. */}
+            {pairingsRead ? (
+              <RootNavigator />
+            ) : (
+              <View style={{ flex: 1, backgroundColor: theme.colors.bgApp }}>
+                <SideLines />
+              </View>
+            )}
           </NoticesProvider>
         </ChatsProvider>
       </SessionDataProvider>

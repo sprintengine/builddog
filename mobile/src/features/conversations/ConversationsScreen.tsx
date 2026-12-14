@@ -515,6 +515,7 @@ export function ConversationsScreen({
         </Animated.View>
       }
       monogram
+      lines
     >
       <SectionList<ChatListRow, Section>
         contentContainerStyle={content}

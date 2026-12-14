@@ -7,6 +7,7 @@ import { BottomSheet } from "../../components/BottomSheet";
 import { PairingScanner } from "./PairingScanner";
 import { Card } from "../../components/Card";
 import { PrimaryButton } from "../../components/PrimaryButton";
+import { SideLines } from "../../components/SideLines";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
 import { radius, space, type Theme, typography } from "../../theme/tokens";
@@ -138,6 +139,7 @@ export function PairingScreen({ onCancel, onConnected, initialPairingLink }: Pai
 
   return (
     <View style={styles.root}>
+      <SideLines />
       <View style={styles.content}>
         {/* A task screen, not a brand moment: one title, one line of where the
             link comes from, the link field in a card. */}

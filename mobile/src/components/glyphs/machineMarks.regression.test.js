@@ -101,9 +101,12 @@ test("the drawings are the desktop's design-system/glyphs, coordinate for coordi
 });
 
 test("the palette is the desktop's mark hues in each theme, and the neutral is muted text", () => {
+  // Violet in both modes, and red in Light, are the desktop's hues moved just
+  // far enough to clear the 3:1 floor on the BuildDog themes' selected rows
+  // (see the notes beside them in src/theme/tokens.ts).
   const expected = {
-    light: { blue: "#2b6cd4", teal: "#0f766e", cyan: "#0e7490", orange: "#c2410c", yellow: "#9a6000", violet: "#8957e5", red: "#d92d2d" },
-    dark: { blue: "#5ea0f2", teal: "#2dd4bf", cyan: "#22d3ee", orange: "#fb923c", yellow: "#fcc030", violet: "#8957e5", red: "#fc787c" },
+    light: { blue: "#2b6cd4", teal: "#0f766e", cyan: "#0e7490", orange: "#c2410c", yellow: "#9a6000", violet: "#8554de", red: "#d72d2d" },
+    dark: { blue: "#5ea0f2", teal: "#2dd4bf", cyan: "#22d3ee", orange: "#fb923c", yellow: "#fcc030", violet: "#9466e7", red: "#fc787c" },
   };
   for (const [name, theme] of Object.entries(themes)) {
     for (const colour of MACHINE_COLOURS) {
