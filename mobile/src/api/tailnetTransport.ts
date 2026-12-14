@@ -65,6 +65,23 @@ export function withMachineMark<T extends { machineMark?: { kind: string; color:
 }
 
 /**
+ * The session with the name that the owner gave the desktop folded in, or
+ * null when it is the one already held. A desktop that sends no name keeps
+ * the name the phone has for it.
+ */
+export function withDesktopName<T extends { desktopName: string }>(session: T, name: string | null): T | null {
+  if (!name || name === session.desktopName) return null;
+  return { ...session, desktopName: name };
+}
+
+/** The session with its pending rename dropped, once the desktop has it. */
+export function withoutPendingName<T extends { pendingDesktopName?: string }>(session: T): T {
+  const next = { ...session };
+  delete next.pendingDesktopName;
+  return next;
+}
+
+/**
  * The session with the desktop's environment id folded in, or null when it is
  * the one already held or the identity said none. An id once said is kept
  * when a later answer says none (a Studio rolled back to a build before ids):

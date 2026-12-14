@@ -10616,8 +10616,8 @@ export const en = {
         desktop: 'Desktop',
         thisDesktopIsNoLonger: 'This desktop is no longer paired with the phone.',
         tailnet: ' · tailnet',
-        nameOnThisPhone: 'Name on this phone',
-        onlyThisPhoneSeesThis: 'Only this phone sees this name.',
+        name: 'Name',
+        yourDevicesShowThisName: 'Your other desktops and phones show this name too.',
         desktopName: 'Desktop name',
         endpoint: 'Endpoint',
         thisPhone: 'This phone',
@@ -19745,6 +19745,12 @@ export const en = {
         commandTooltip: (pid: unknown, command: unknown) => `Process ${pid}: ${command}`,
         inFolder: (cwd: unknown) => `In ${cwd}`,
       },
+    },
+    // src/renderer/src/components/workspace/useAgentSyncTakenToast.tsx
+    useAgentSyncTakenToast: {
+      oneFileUpdated: (file: string, machine: string) => `Your ${file} was updated from ${machine}`,
+      filesUpdated: (count: number, machine: string) => `${count} agent files were updated from ${machine}`,
+      andMore: (count: number) => (count === 1 ? 'and 1 more file' : `and ${count} more files`),
     },
     // src/renderer/src/components/workspace/useConversationPullRequests.ts
     useConversationPullRequests: {

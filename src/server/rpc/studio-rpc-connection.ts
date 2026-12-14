@@ -226,8 +226,8 @@ export type StudioRpcConnectionOptions = {
   /** What the Studio keeps beside its chats: the `usageLimits.changed` and `usageLimitResumes.changed` streams. */
   chatStores?: StudioChatStores
   agentSkills?: StudioAgentSkills
-  /** Sync of the agents' instructions: the `agentSync.changed` stream. */
-  agentSync?: Pick<AgentSyncService, 'onChanged'>
+  /** Sync of the agents' setups: the `agentSync.changed` and `agentSync.taken` streams. */
+  agentSync?: Pick<AgentSyncService, 'onChanged' | 'onTaken'>
   /** Which setup the agents here read: the `agentSync.setupChanged` stream. */
   agentSetupMode?: Pick<AgentSetupModeService, 'onChanged'>
   /** The shared list of places: the `places.changed` stream. */
@@ -1863,6 +1863,7 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
       subscribeFeed(id, 'cliVersions.changed', options.runtimes?.onAdvisoriesChanged ?? null),
     'cliModels.changed': (id) => subscribeFeed(id, 'cliModels.changed', options.agentSettings?.onModelsChanged ?? null),
     'agentSync.changed': (id) => subscribeFeed(id, 'agentSync.changed', options.agentSync?.onChanged ?? null),
+    'agentSync.taken': (id) => subscribeFeed(id, 'agentSync.taken', options.agentSync?.onTaken ?? null),
     'agentSync.setupChanged': (id) =>
       subscribeFeed(id, 'agentSync.setupChanged', options.agentSetupMode?.onChanged ?? null),
     'places.changed': (id) => subscribeFeed(id, 'places.changed', options.sharedPlaces?.onChanged ?? null),

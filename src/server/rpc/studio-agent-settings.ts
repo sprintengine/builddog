@@ -6,6 +6,7 @@ import type {
 } from '../../../packages/studio-protocol/src/public'
 import type { CliRuntimes } from '../../main/cli-runtimes'
 import type { StudioAgentSettings } from '../agent-settings/agent-settings-domain'
+import type { MachineMarkSync } from '../machine/machine-mark-sync'
 import type { StudioPathPurpose, StudioRequestContext } from './studio-rpc-types'
 import { copy } from '../../shared/copy'
 
@@ -28,6 +29,8 @@ export type StudioAgentSettingsHandlerOptions = {
   runtimes?: CliRuntimes
   /** The launch settings and the CLIs' texts; without them, the rest are answered `unavailable`. */
   settings?: StudioAgentSettings
+  /** The machine marks kept the same on the owner's desktops; without them, `machineMarks.*` is answered `unavailable`. */
+  machineMarks?: Pick<MachineMarkSync, 'list' | 'take'>
   /** Whether the asker may name this folder to read or write there: any, for an owner's own connection; else one Studio knows for it. */
   mayName(path: string, asking: Asking, purpose: StudioPathPurpose): Promise<boolean>
 }
@@ -47,7 +50,7 @@ function ok<T>(result: T): { ok: true; result: T } {
 export function createStudioAgentSettingsHandlers(
   options: StudioAgentSettingsHandlerOptions,
 ): StudioAgentSettingsHandlers {
-  const { runtimes, settings } = options
+  const { runtimes, settings, machineMarks } = options
   const draftKey = (grant: StudioGrant, draftId: string) => `${grant.clientId}:${draftId}`
   return {
     'cliRuntimes.detect': async ({ cli, runtime }) =>
@@ -70,6 +73,11 @@ export function createStudioAgentSettingsHandlers(
     'launchSettings.get': async () => (settings ? ok(await settings.launchSettings()) : unserved('launchSettings.get')),
     'launchSettings.update': async ({ patch }) =>
       settings ? ok(await settings.updateLaunchSettings(patch)) : unserved('launchSettings.update'),
+    'machineMarks.list': async () =>
+      machineMarks ? ok({ entries: await machineMarks.list() }) : unserved('machineMarks.list'),
+    // Taking an offer twice takes nothing the second time, so a retried command needs no record of its first answer.
+    'machineMarks.offer': async ({ entries }) =>
+      machineMarks ? ok({ taken: await machineMarks.take(entries) }) : unserved('machineMarks.offer'),
     'textGeneration.setSettings': ({ settings: chosen }) => {
       if (!settings) return unserved('textGeneration.setSettings')
       settings.setTextGenerationSettings(chosen)

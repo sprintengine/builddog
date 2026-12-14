@@ -496,6 +496,7 @@ test("a chat's host label carries the name the person gave the machine on this d
   const plain = conversationHostOf({ hostId: 'wsl:Ubuntu' }, windows)
   assert.notEqual(plain.label, 'Linux box')
   assert.ok(plain.label.includes('Ubuntu'))
-  // This machine does not rename itself for the devices paired with it.
-  assert.equal(conversationHostOf(null, { ...windows, marks }).label, 'build-box')
+  // The name that the owner gave this machine, which their desktops keep the same, is the one its own chats carry.
+  assert.equal(conversationHostOf(null, { ...windows, marks }).label, 'Renamed')
+  assert.equal(conversationHostOf(null, windows).label, 'build-box')
 })

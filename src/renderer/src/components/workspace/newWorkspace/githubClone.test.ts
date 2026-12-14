@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
-import { cloneParentFor, describeCloneProgress, resolveCloneSource } from './githubClone'
+import { cloneParentFor, cloneProgressShare, describeCloneProgress, resolveCloneSource } from './githubClone'
 
 test('a blank draft is nothing chosen yet, not an error', () => {
   const blank = resolveCloneSource('   ')
@@ -23,13 +23,25 @@ test('a draft that does not parse carries its error inline', () => {
   assert.ok(invalid.error)
 })
 
-test('progress reads as one line of words', () => {
+test('progress reads as one line of words, without the percent that the bar shows', () => {
   assert.equal(describeCloneProgress(null), 'Starting…')
-  assert.equal(describeCloneProgress({ stage: 'connecting', percent: null, detail: null }), 'Connecting')
+  assert.equal(describeCloneProgress({ stage: 'connecting', detail: null }), 'Connecting')
   assert.equal(
-    describeCloneProgress({ stage: 'receiving', percent: 45, detail: '12.30 MiB | 5.00 MiB/s' }),
-    'Receiving objects · 45% · 12.30 MiB | 5.00 MiB/s',
+    describeCloneProgress({ stage: 'receiving', detail: '12.30 MiB | 5.00 MiB/s' }),
+    'Receiving objects · 12.30 MiB | 5.00 MiB/s',
   )
+})
+
+test('the bar fills once across the whole clone, not once for each stage of git', () => {
+  assert.equal(cloneProgressShare(null), null)
+  assert.equal(cloneProgressShare({ stage: 'connecting', percent: null }), null)
+  assert.equal(cloneProgressShare({ stage: 'receiving', percent: 0 }), 3)
+  assert.equal(cloneProgressShare({ stage: 'receiving', percent: 100 }), 88)
+  assert.ok(
+    cloneProgressShare({ stage: 'resolving', percent: 0 })! >=
+      cloneProgressShare({ stage: 'receiving', percent: 100 })!,
+  )
+  assert.equal(cloneProgressShare({ stage: 'checkout', percent: 100 }), 100)
 })
 
 test('picking a folder already named for the clone clones into it, not into a folder inside it', () => {

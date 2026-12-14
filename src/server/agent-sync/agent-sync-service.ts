@@ -15,6 +15,7 @@ import {
   type AgentSyncSetup,
   type AgentSyncSide,
   type AgentSyncState,
+  type AgentSyncTaken,
   type AgentSyncVersion,
 } from '../../../packages/studio-protocol/src/agent-sync'
 import {
@@ -136,6 +137,8 @@ export type AgentSyncService = {
   beforeAgentLaunch(): void
   /** Every change to the state. Returns the unsubscriber. */
   onChanged(listener: (state: AgentSyncState) => void): () => void
+  /** The files that each sync took from a paired machine changed here, once for each sync that changed any. Returns the unsubscriber. */
+  onTaken(listener: (taken: AgentSyncTaken) => void): () => void
   /** Take the first checksums, ask the paired machines, and keep doing both daily. */
   start(): void
   /** Stop asking: the daily timer and the presence check's hook end. */
@@ -212,6 +215,14 @@ function filesOf(setup: AgentSyncSetup): SetupFile[] {
 /** An offer of one item from one paired machine. */
 type Offer = { connectionId: string; machineName: string; version: AgentSyncVersion }
 
+/** A file that a take changed here. */
+type TakenFile = AgentSyncTaken['files'][number]
+
+/** A file of a runtime's setup as a person reads it: from the agents' folder in BuildDog's setup. */
+function takenFile(entry: SyncRuntime, root: string, path: string, platform: NodeJS.Platform): TakenFile {
+  return { path: onDisk(root, path, platform), name: `${entry.folder}/${path}` }
+}
+
 /** How long after a paired machine read from this one that its versions are asked for again. */
 const RECHECK_MS = 3_000
 
@@ -223,6 +234,7 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
   const now = options.now ?? Date.now
   const peers = () => options.peers?.() ?? null
   const listeners = new Set<(state: AgentSyncState) => void>()
+  const takenListeners = new Set<(taken: AgentSyncTaken) => void>()
   const peerViews = new Map<string, PeerView>()
   /** What each runtime's setup holds, as it was last read. */
   const holds = new Map<string, AgentSyncHolds>()
@@ -512,15 +524,29 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
     emit()
   }
 
-  /** Take every update that a paired machine offers. */
+  /** Take every update that a paired machine offers, and say once which files that changed here, for each machine. */
   async function takeUpdates(): Promise<void> {
+    const taken = new Map<string, TakenFile[]>()
+    const note = (offer: Offer, files: TakenFile[]) => {
+      if (files.length > 0) taken.set(offer.machineName, [...(taken.get(offer.machineName) ?? []), ...files])
+    }
     for (const { entry } of synced()) {
-      if (!syncOn()) return
+      if (!syncOn()) break
       const setup = bestOffer(entry.item, true, store.read().versions[entry.item] ?? null)
-      if (setup) await takeSetup(entry, setup)
+      if (setup) note(setup, await takeSetup(entry, setup))
       const item = entry.instructions.item
       const instructions = bestOffer(item, false, store.read().versions[item] ?? null)
-      if (instructions) await takeInstructions(entry, instructions)
+      if (instructions) note(instructions, await takeInstructions(entry, instructions))
+    }
+    for (const [machineName, files] of taken) {
+      options.log?.(`Took ${files.map((file) => file.name).join(', ')} from ${machineName}.`)
+      for (const listener of [...takenListeners]) {
+        try {
+          listener({ machineName, files })
+        } catch (error) {
+          options.log?.(`A listener to agent sync failed: ${message(error)}`)
+        }
+      }
     }
   }
 
@@ -534,9 +560,9 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
    * read this machine's setup and judge the offer against it. Step two,
    * outside it: read the other machine's setup and check its checksum. Step
    * three, inside it again: read this machine's setup once more, judge again,
-   * and write.
+   * and write. Answers the files that the write changed here.
    */
-  async function takeSetup(entry: SyncRuntime, offer: Offer): Promise<void> {
+  async function takeSetup(entry: SyncRuntime, offer: Offer): Promise<TakenFile[]> {
     const wanted = await serial(async () => {
       const root = rootOf(entry)
       const record = cloneRecord(store.read())
@@ -544,10 +570,10 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
       if ((await checksumSetup(entry, root, record)).changed) store.write(record)
       return takesOver(record.versions[entry.item] ?? null, offer.version)
     })
-    if (!wanted) return
+    if (!wanted) return []
 
     const reach = peers()
-    if (!reach) return
+    if (!reach) return []
     let setup: AgentSyncSetup | null
     try {
       setup = readAgentSyncSetup(
@@ -555,30 +581,31 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
       )
     } catch (error) {
       failed(entry.item, offer, words.cannotRead(offer.machineName, message(error)))
-      return
+      return []
     }
     if (!setup || setupChecksum(filesOf(setup), setup.home) !== setup.version.checksum) {
       failed(entry.item, offer, words.machineChanged(offer.machineName))
-      return
+      return []
     }
     const arrived = setup
 
-    await serial(async () => {
+    return serial(async (): Promise<TakenFile[]> => {
       const root = rootOf(entry)
       const record = cloneRecord(store.read())
-      if (!root || !syncOn(record)) return
+      if (!root || !syncOn(record)) return []
       if ((await checksumSetup(entry, root, record)).changed) store.write(record)
       const local = record.versions[entry.item] ?? null
       // A change here since step one, made later than what arrived, is kept.
-      if (!takesOver(local, arrived.version)) return
+      if (!takesOver(local, arrived.version)) return []
       // Checked again just before the write: a machine that stopped syncing during the read (its agents moved to
       // their global folders) is not written to.
-      if (!syncOn() || rootOf(entry) !== root) return
+      if (!syncOn() || rootOf(entry) !== root) return []
       const ctx = context()
       // What the take writes is read in full next time, whatever its times say.
       fileCaches.delete(entry.item)
+      let written: string[]
       try {
-        await applySetup({
+        written = await applySetup({
           entry,
           root,
           context: ctx,
@@ -590,7 +617,7 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
         if (!record.pending.includes(entry.item)) record.pending.push(entry.item)
         store.write(record)
         failed(entry.item, offer, words.cannotWrite(message(error)))
-        return
+        return []
       }
       record.pending = record.pending.filter((item) => item !== entry.item)
       // The version keeps the time of the edit that it carries, so a machine that takes an older edit late does not
@@ -602,11 +629,12 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
         options.log?.(`${entry.item} from ${offer.machineName} reads back with another checksum here.`)
       problems.delete(entry.item)
       store.write(record)
+      return written.map((path) => takenFile(entry, root, path, ctx.platform))
     })
   }
 
-  /** Take one instructions file from an older machine, in the same three steps as a setup. */
-  async function takeInstructions(entry: SyncRuntime, offer: Offer): Promise<void> {
+  /** Take one instructions file from an older machine, in the same three steps as a setup, and answer it if it changed. */
+  async function takeInstructions(entry: SyncRuntime, offer: Offer): Promise<TakenFile[]> {
     const item = entry.instructions.item
     const wanted = await serial(async () => {
       const root = rootOf(entry)
@@ -616,10 +644,10 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
       if (read.changed) store.write(record)
       return !read.unsyncable && takesOver(record.versions[item] ?? null, offer.version)
     })
-    if (!wanted) return
+    if (!wanted) return []
 
     const reach = peers()
-    if (!reach) return
+    if (!reach) return []
     let side: AgentSyncSide
     try {
       const answer = await reach.ask(offer.connectionId, (client) => client.request('agentSync.read', { item }))
@@ -631,35 +659,37 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
         checksumOf(Buffer.from(answer.text, 'utf8')) !== version.checksum
       ) {
         failed(entry.item, offer, words.machineChanged(offer.machineName))
-        return
+        return []
       }
       side = { text: answer.text, version }
     } catch (error) {
       failed(entry.item, offer, words.cannotRead(offer.machineName, message(error)))
-      return
+      return []
     }
 
-    await serial(async () => {
+    return serial(async (): Promise<TakenFile[]> => {
       const root = rootOf(entry)
       const record = cloneRecord(store.read())
-      if (!root || !syncOn(record)) return
+      if (!root || !syncOn(record)) return []
       const read = await checksumInstructions(entry, root, record)
       if (read.changed) store.write(record)
       const local = record.versions[item] ?? null
-      if (read.unsyncable || !takesOver(local, side.version)) return
-      if (!syncOn() || rootOf(entry) !== root) return
-      const path = onDisk(root, entry.instructions.fileName, context().platform)
+      if (read.unsyncable || !takesOver(local, side.version)) return []
+      if (!syncOn() || rootOf(entry) !== root) return []
+      const platform = context().platform
+      const path = onDisk(root, entry.instructions.fileName, platform)
       fileCaches.delete(entry.item)
       try {
         await mkdir(dirname(path), { recursive: true })
         await writeFileAtomic(path, side.text)
       } catch (error) {
         failed(entry.item, offer, words.cannotWrite(message(error)))
-        return
+        return []
       }
       record.versions[item] = takenVersion(local, side.version, side.version.at)
       problems.delete(entry.item)
       store.write(record)
+      return read.text === side.text ? [] : [takenFile(entry, root, entry.instructions.fileName, platform)]
     })
   }
 
@@ -798,6 +828,11 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
     onChanged(listener) {
       listeners.add(listener)
       return () => void listeners.delete(listener)
+    },
+
+    onTaken(listener) {
+      takenListeners.add(listener)
+      return () => void takenListeners.delete(listener)
     },
 
     start() {

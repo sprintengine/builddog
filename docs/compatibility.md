@@ -385,6 +385,17 @@ only the instructions file with a machine that lists `agent-sync` without
 `agent-sync-setups`, as before. A machine built before `agent-sync` does not
 list it, and one that does skips it without asking.
 
+A machine says which files sync took from a paired machine and wrote there
+(capability `agent-sync-taken`, 2026-12-14). Its push `agentSync.taken`
+carries `{ machineName, files }`, once for each sync that changed files,
+with each file as a full path on that machine and the name that a person
+reads, which is the path from the agents' folder in BuildDog's setup
+(`claude/CLAUDE.md`). A file that the take left the same is not listed, and
+neither is one that it removed. It is an owner's (`files:read`), as the
+rest of sync's state is, and the desktop's own window is the one that
+follows it, to show the files and open them. A BuildDog before it does not
+list it, and a window says nothing there when a take changes files.
+
 A machine's first-run setup can bring the person's existing agent setup
 into BuildDog's own folders, once (capability `agent-setup-import`,
 2026-12-14). `agentSync.importOffer` (`{}` to `{ state, runtimes }`) says
@@ -467,6 +478,28 @@ in its data folder. It never takes another machine's copy of its own list. A
 WSL distribution's or an SSH machine's BuildDog does not list the capability.
 It is additive: a machine built before it does not list the capability, and
 one that does skips it without asking. The list only names places.
+
+The owner's desktops keep the same name, kind and colour for each machine
+(capability `machine-marks-sync`, 2026-12-14). `machineMarks.list` (`{}` →
+`{ entries }`) answers every mark that a desktop trades, and
+`machineMarks.offer` (`{ commandId, entries }` → `{ taken }`) hands a desktop
+marks that changed elsewhere. An entry is `{ id, mark, at }`: the machine's id
+as the sender keys it, its mark or null for one returned to its defaults, and
+the time of its last change. The sender names itself `tailnet:<its short host
+name>`, and a desktop reads that id as its own (`local`). Only paired machines
+(`tailnet:`) and SSH machines (`ssh:`) are traded; a WSL distribution's id
+names a different machine on each Windows desktop. For each machine the later
+change wins, and a time more than five minutes ahead of the reader's clock is
+not taken. A mark set before the capability has no time: it counts as older
+than any change, so it spreads to a desktop that has no mark for that machine
+and replaces none. Both methods are the owner's own connections' only. A
+desktop's server offers each change at once to the paired machines on which
+it holds `machine:operate`, and lists their marks each time one is reached.
+The times are kept in `machine-mark-sync.json` in its data folder. A phone
+renames its desktop with `launchSettings.update`, which the desktop then
+offers on. A WSL distribution's or an SSH machine's BuildDog does not list the
+capability. It is additive: a desktop built before it does not list it, and
+one that does skips it without asking.
 
 A desktop that learns a machine on the tailnet from the list asks to be
 introduced to it (`places.introduce` and `places.admit`, under the same
@@ -1492,9 +1525,12 @@ field when it reads the settings, so its own new chats open the switch on, as
 they always did; a client that sees no `new-chat-memory` on a machine opens
 the switch on there and remembers nothing, with nothing to say about it.
 A machine's mark in the launch settings (`machineMarks`) carries an optional
-`name` (2026-12-08): what this client calls the machine in place of its host
-name. It is this client's own. It is not synced, and a machine is never told
-what another calls it. A build before it drops the member when it reads the
+`name` (2026-12-08): what the owner calls the machine in place of its host
+name. Since 2026-12-14 the owner's desktops keep their marks the same
+(`machine-marks-sync`, below), and a desktop tells a paired phone its own name
+in its identity's `machine` (`{ kind, color, name? }`). A phone that has no
+`name` keeps the name that it gave the desktop itself, and a desktop that
+sends none leaves it so. A build before it drops the member when it reads the
 settings, so a mark that holds only a name reads there as no mark and the
 machine goes by its own name, as it always did. The label that a listed chat's
 `host` carries is the chosen name where there is one, so a phone or a paired

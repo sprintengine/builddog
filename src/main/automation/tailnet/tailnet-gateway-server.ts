@@ -181,7 +181,7 @@ export type TailnetGatewayServerOptions = {
    * and colour the person chose, else the defaults another desktop gives it.
    * Absent, or throwing, `identity` leaves it out and the device draws its own.
    */
-  machine?: () => { kind: string; color: string } | null
+  machine?: () => { kind: string; color: string; name?: string } | null
   /**
    * Where the files a device sends with a message are kept: they go with the
    * device when it is removed.
@@ -743,9 +743,10 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
   const httpRoutes: { readonly [R in TailnetHttpRoute]: (call: RouteCall) => Promise<void> | void } = {
     identity: ({ response, device }) => {
       // How the device should draw this desktop: the kind and colour the
-      // person chose, else the defaults another desktop gives it. Absent from
+      // person chose, else the defaults another desktop gives it, and the
+      // name the person gave it, where they gave one. Absent from
       // a desktop built before it was sent; a device draws its own default then.
-      let machine: { kind: string; color: string } | null = null
+      let machine: { kind: string; color: string; name?: string } | null = null
       try {
         machine = options.machine?.() ?? null
       } catch {

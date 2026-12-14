@@ -150,6 +150,30 @@ export function readDesktopAgentSetup(
   );
 }
 
+/**
+ * Give the desktop a name, which it keeps the same on the owner's other
+ * desktops. Its kind and colour are kept as they are. Answers false where the
+ * desktop does not share names or this pairing may not change them.
+ */
+export function renameDesktop(
+  target: DesktopTarget,
+  name: string,
+  options: DesktopStudioOptions = {},
+): Promise<ApiResult<boolean>> {
+  return ask(
+    target,
+    async (client) => {
+      if (!may(client, "machine-marks-sync", "launchSettings.update") || !studioGrantAllows(client.welcome.grant, "launchSettings.get")) return false;
+      const { settings } = await client.rpc["launchSettings.get"]({});
+      const commandId = `rename-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+      const mark = { ...settings.machineMarks.local, name };
+      await client.rpc["launchSettings.update"]({ commandId, patch: { machineMarks: { local: mark } } });
+      return true;
+    },
+    options,
+  );
+}
+
 /** Choose the setup that the desktop's agents read from now on. */
 export function chooseDesktopAgentSetup(
   target: DesktopTarget,

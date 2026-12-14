@@ -387,17 +387,21 @@ Tests: `src/shared/shared-places.test.ts`, `src/server/places/shared-places-serv
 with three real servers paired over their tailnet listeners (the list, introductions, the editor across machines,
 revokes, forgets, removed machines and the active client): `src/server/places/machine-hub-e2e.test.ts`.
 
-**A machine's name, kind and colour** (how another machine is drawn and what it is called on this client; the
-name is the person's own choice and is not synced): the identity, the stored override and the one resolver
+**A machine's name, kind and colour** (how another machine is drawn and what it is called; the owner's desktops
+keep them the same, and a phone shows the name that its desktop sends): the identity, the stored override and the one resolver
 `machineNameOf` in `src/shared/machine-identity.ts`, kept in the launch settings as `machineMarks`
 (`packages/studio-protocol/src/agent-settings.ts`); the window's hooks in
 `src/renderer/src/hooks/useMachineIdentity.ts`; the name field in
 `src/renderer/src/components/remote/MachineNameField.tsx`, drawn on a paired desktop's row in Settings ▸ Remote access
 (`src/renderer/src/components/remote/MachineRow.tsx`) and in the popover in Settings ▸ Machines
 (`src/renderer/src/components/settings/MachineMarkPicker.tsx`); the label a phone is sent in
-`src/main/automation/tailnet/tailnet-conversation-machine.ts`. Doc: `docs/compatibility.md`. Tests:
+`src/main/automation/tailnet/tailnet-conversation-machine.ts`. The sync between the owner's desktops, which keeps
+when each mark changed and trades it (`machineMarks.list`, `machineMarks.offer` under `machine-marks-sync` in
+`packages/studio-protocol/src/agent-settings.ts`): `src/server/machine/machine-mark-sync.ts`. The phone takes its
+desktop's name in `withDesktopName` (`mobile/src/api/tailnetTransport.ts`) and sends a rename with `renameDesktop`
+(`mobile/src/api/desktopReads.ts`). Doc: `docs/compatibility.md`. Tests:
 `src/shared/machine-identity.test.ts`, `src/renderer/src/components/remote/MachineRow.test.tsx`,
-`src/main/automation/tailnet/tailnet-conversation-machine.test.ts`.
+`src/main/automation/tailnet/tailnet-conversation-machine.test.ts`, `src/server/machine/machine-mark-sync.test.ts`.
 
 **Where each agent runtime keeps its config folder**: `src/server/platform/agent-config-dirs.ts` answers it for
 every runtime that BuildDog starts, both for the agents that BuildDog starts and for the person's own global folder,
@@ -448,6 +452,11 @@ folder); the wire `agentSync.*` behind the `agent-sync` and `agent-sync-setups` 
 Machines, and the phone's card in `mobile/src/features/settings/DesktopAgentSync.tsx`. Doc: `docs/compatibility.md`.
 Tests: `src/server/agent-sync/agent-sync-service.test.ts`, `src/server/rpc/studio-agent-sync.test.ts`,
 `packages/studio-protocol/test/agent-sync.test.ts`.
+When a sync takes a newer setup and that changes files here, the desktop's primary window shows one toast that names
+the machine and lists the files, each opening in the app's editor: the push `agentSync.taken` behind the
+`agent-sync-taken` capability, followed in `src/renderer/src/components/workspace/useAgentSyncTakenToast.tsx`. The
+phone is not told, since it has no file to open. Test:
+`src/renderer/src/components/workspace/useAgentSyncTakenToast.test.tsx`.
 A chat's own container takes the desktop's setups, whether sync is on or not: the desktop reads them as sync offers
 them and sends them when it makes the container, each time that it connects to it again, and each time that sync
 reads a setup that changed (`src/main/environments/container/container-agent-setups.ts`, told by the server's

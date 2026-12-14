@@ -750,7 +750,9 @@ async function pruneUp(root: string, real: string, path: string, platform: NodeJ
  * its files, with the sending machine's home folder written as this
  * machine's, and remove each file that this machine has and it does not. A
  * shaped file keeps this machine's own parts. A skill that BuildDog copied in
- * here is never touched.
+ * here is never touched. Answers the paths in the setup of the files whose
+ * contents it changed or created, in the order they were written; a file that
+ * it removed is not among them.
  */
 export async function applySetup(input: {
   entry: SyncRuntime
@@ -761,8 +763,9 @@ export async function applySetup(input: {
   files: readonly AgentSyncSetupFile[]
   /** The paths that are symbolic links on the machine that sent it: what is under them here stays as it is. */
   links?: readonly string[]
-}): Promise<void> {
+}): Promise<string[]> {
   const { entry, root, context } = input
+  const written: string[] = []
   await mkdir(root, { recursive: true })
   const real = await realpath(root)
   const linked = input.links ?? []
@@ -792,17 +795,22 @@ export async function applySetup(input: {
       if (next === null) {
         if (localText !== null && (incoming !== undefined || offeredText(part.shape, localText) !== null))
           await rm(path, { force: true })
-      } else if (next !== localText) await writeBytes(path, next, false)
+      } else if (next !== localText) {
+        await writeBytes(path, next, false)
+        written.push(part.path)
+      }
       arrived.delete(part.path)
     }
 
   for (const [path, file] of arrived) {
     const target = onDisk(root, path, context.platform)
     await mustStayInside(real, target)
+    const before = await readIfFile(target)
     await writeBytes(target, file.bytes, file.executable)
+    if (!before || !before.bytes.equals(file.bytes)) written.push(path)
   }
 
-  if (!local.ok) return
+  if (!local.ok) return written
   for (const file of local.files) {
     const part = partOf(entry, file.path)
     if (!part || (part.kind === 'file' && part.shape) || input.files.some((other) => other.path === file.path)) continue
@@ -813,4 +821,5 @@ export async function applySetup(input: {
     await rm(target, { force: true })
     await pruneUp(root, real, file.path, context.platform)
   }
+  return written
 }

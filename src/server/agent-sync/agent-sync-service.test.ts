@@ -15,7 +15,7 @@ import { join } from 'node:path'
 import { test } from 'vitest'
 
 import { STUDIO_AGENT_SYNC_SETUPS_CAPABILITY } from '../../../packages/studio-protocol/src/handshake'
-import type { AgentSyncState } from '../../../packages/studio-protocol/src/agent-sync'
+import type { AgentSyncState, AgentSyncTaken } from '../../../packages/studio-protocol/src/agent-sync'
 import { AGENT_STATE_HOOK_TAG } from '../../main/agent-state'
 import { LOGINS_ENV } from '../../main/environments/container/container-logins'
 import { MANAGED_END, MANAGED_START } from '../../main/mcp-config-service'
@@ -200,6 +200,40 @@ test('a change on one machine is taken by the other without asking, and the same
   assert.equal(statSync(join(a!.claude, 'CLAUDE.md')).mtimeMs, before)
 })
 
+test('a take says once which files it changed here and where they came from, and a take that changes nothing says nothing', async () => {
+  const { a, b } = machines('a', 'b')
+  const heardOnA: AgentSyncTaken[] = []
+  const heardOnB: AgentSyncTaken[] = []
+  a!.service.onTaken((taken) => heardOnA.push(taken))
+  b!.service.onTaken((taken) => heardOnB.push(taken))
+  const names = (taken: AgentSyncTaken | undefined) => taken?.files.map((file) => file.name).sort()
+  write(join(a!.claude, 'CLAUDE.md'), '# rules\n')
+  write(join(a!.claude, 'skills', 'review', 'SKILL.md'), 'Review well.\n')
+  await turnOn(a!, b!)
+  await settle(a!, b!)
+  assert.equal(heardOnB.length, 1)
+  assert.equal(heardOnB[0]!.machineName, 'a')
+  assert.deepEqual(names(heardOnB[0]), ['claude/CLAUDE.md', 'claude/skills/review/SKILL.md'])
+  assert.deepEqual(heardOnB[0]!.files.map((file) => file.path).sort(), [
+    join(b!.claude, 'CLAUDE.md'),
+    join(b!.claude, 'skills', 'review', 'SKILL.md'),
+  ])
+  assert.deepEqual(heardOnA, [])
+
+  // Only the file that differs is named; the skill that is already the same is not.
+  a!.tick(10_000)
+  write(join(a!.claude, 'CLAUDE.md'), '# rules, edited\n')
+  await a!.service.snapshot()
+  await settle(a!, b!)
+  assert.equal(heardOnB.length, 2)
+  assert.deepEqual(names(heardOnB[1]), ['claude/CLAUDE.md'])
+
+  // Nothing changed since: nothing is said.
+  await settle(a!, b!)
+  assert.equal(heardOnB.length, 2)
+  assert.deepEqual(heardOnA, [])
+})
+
 test('a file deleted on one machine goes on the other', async () => {
   const { a, b } = machines('a', 'b')
   write(join(a!.claude, 'CLAUDE.md'), 'x\n')
@@ -362,9 +396,14 @@ test('an older machine keeps the single instructions files, with that machine al
   await turnOn(b!)
   a!.tick(60_000)
   await turnOn(a!)
+  const heard: AgentSyncTaken[] = []
+  a!.service.onTaken((taken) => heard.push(taken))
   await a!.service.checkPeers()
   assert.equal(read(join(a!.claude, 'CLAUDE.md')), 'from the older machine\n')
   assert.equal(existsSync(join(a!.claude, 'skills', 'x')), false)
+  assert.deepEqual(heard, [
+    { machineName: 'b', files: [{ path: join(a!.claude, 'CLAUDE.md'), name: 'claude/CLAUDE.md' }] },
+  ])
   // A row counts only the machines that sync whole setups.
   assert.deepEqual(itemOf(await a!.service.state()).peers, [])
 })

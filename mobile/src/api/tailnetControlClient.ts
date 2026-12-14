@@ -117,6 +117,8 @@ export async function readTailnetIdentity(input: {
     scopes: string[] | null;
     transport: TailnetTransportDeclaration;
     machine: DesktopMachineMark | null;
+    /** The name the owner gave the desktop, which their desktops keep the same; null where it has none. */
+    name: string | null;
     environmentId: string | null;
   }>
 > {
@@ -142,6 +144,7 @@ export async function readTailnetIdentity(input: {
       scopes,
       transport: readTransportDeclaration(body),
       machine: readIdentityMachine(body.machine),
+      name: readIdentityName(body.machine),
       environmentId: isLinkId(body.environmentId) ? body.environmentId : null,
     },
   };
@@ -158,6 +161,19 @@ export function readIdentityMachine(value: unknown): DesktopMachineMark | null {
   const { kind, color } = value as Record<string, unknown>;
   if (typeof kind !== "string" || typeof color !== "string") return null;
   return { kind, color };
+}
+
+/**
+ * The name in the identity's `machine`: what the owner called the desktop on
+ * any of their devices. Null when the desktop sends none, from a desktop that
+ * has not been named or one built before names were sent.
+ */
+export function readIdentityName(value: unknown): string | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const { name } = value as Record<string, unknown>;
+  if (typeof name !== "string") return null;
+  const trimmed = name.trim();
+  return trimmed ? trimmed : null;
 }
 
 /**
