@@ -20,9 +20,10 @@ import { AgentSetupImportRows } from './AgentSetupImportRows'
 // that this window may not choose shows the tiles, without letting them be
 // pressed.
 //
-// When this machine switches from the existing setup to BuildDog's own and
-// the one-time import is still to be answered (the existing setup was chosen
-// in first-run setup), the import's rows show under the tiles until it is.
+// While this machine uses BuildDog's own setup and the one-time import is
+// still to be answered (the existing setup was chosen in first-run setup and
+// has since been switched away from, or setup was left part way), the
+// import's rows show under the tiles until it is.
 
 const CHOICES: ReadonlyArray<{ setup: AgentSetupMode; title: string; line: string }> = [
   { setup: 'builddog', title: copy.settings.agentSetupChoice.own, line: copy.settings.agentSetupChoice.ownLine },
@@ -58,26 +59,33 @@ export function AgentSetupChoice({
     }
   }, [route, name])
 
+  const own = route === null && view?.setup === 'builddog'
+  useEffect(() => {
+    setImportRows(null)
+    if (!own) return
+    let alive = true
+    readAgentSetupImportOffer().then(
+      (offer) => {
+        if (alive && offer?.state === 'offered' && offer.runtimes.length > 0) setImportRows(offer.runtimes)
+      },
+      () => undefined,
+    )
+    return () => {
+      alive = false
+    }
+  }, [own])
+
   if (!view) return null
 
   const choose = (setup: AgentSetupMode) => {
     if (!view.canChoose || setup === view.setup) return
     const before = view
     setView({ ...view, setup })
-    setImportRows(null)
-    held.current?.choose(setup).then(
-      async () => {
-        // The offer is read once the switch is made: a machine on the existing setup offers nothing.
-        if (target || setup !== 'builddog') return
-        const offer = await readAgentSetupImportOffer().catch(() => null)
-        if (offer?.state === 'offered' && offer.runtimes.length > 0) setImportRows(offer.runtimes)
-      },
-      (error: unknown) => {
-        setView(before)
-        const why = error instanceof Error ? error.message : String(error)
-        showToast({ tone: 'error', title: copy.settings.agentSetupChoice.couldNotChoose(why) })
-      },
-    )
+    held.current?.choose(setup).catch((error: unknown) => {
+      setView(before)
+      const why = error instanceof Error ? error.message : String(error)
+      showToast({ tone: 'error', title: copy.settings.agentSetupChoice.couldNotChoose(why) })
+    })
   }
 
   const onKeyDown = (event: React.KeyboardEvent, index: number) => {

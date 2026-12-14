@@ -13,12 +13,16 @@ import { SetupFrameContext, type SetupContinueHandler, type SetupSkipHandler } f
 
 const fixtures = vi.hoisted(() => ({
   offer: null as AgentSetupImportOffer | null,
+  /** A read of the offer that has not answered yet, or one that fails, when set. */
+  offerRead: null as Promise<AgentSetupImportOffer | null> | null,
+  setup: 'builddog' as 'builddog' | 'global',
   chosen: [] as string[],
   answered: [] as string[][],
 }))
 
 vi.mock('../../../studio/agentSetupImport', () => ({
-  readAgentSetupImportOffer: async () => fixtures.offer,
+  readAgentSetupImportOffer: () => fixtures.offerRead ?? Promise.resolve(fixtures.offer),
+  readWindowAgentSetup: async () => fixtures.setup,
   chooseWindowAgentSetup: async (setup: string) => {
     fixtures.chosen.push(setup)
   },
@@ -50,6 +54,8 @@ beforeEach(() => {
       },
     ],
   }
+  fixtures.offerRead = null
+  fixtures.setup = 'builddog'
   fixtures.chosen = []
   fixtures.answered = []
   onContinue = null
@@ -147,4 +153,37 @@ test('the step shows while the offer is open, and never on an upgrade, which has
   expect(await step.shows!()).toBe(false)
   fixtures.offer = null
   expect(await step.shows!()).toBe(false)
+})
+
+test('Continue answers nothing until the offer has been read, and a failed read can be tried again', async () => {
+  let finish: (offer: AgentSetupImportOffer) => void = () => undefined
+  fixtures.offerRead = new Promise((resolve) => (finish = resolve))
+  await render()
+  expect(await onContinue!()).toBe(false)
+  expect(fixtures.answered).toEqual([])
+  await act(async () => finish(fixtures.offer!))
+  expect(rows()).toHaveLength(2)
+
+  await act(async () => root.unmount())
+  root = createRoot(host)
+  fixtures.offerRead = Promise.reject(new Error('The server did not answer.'))
+  await render()
+  expect(await onContinue!()).toBe(false)
+  expect(fixtures.answered).toEqual([])
+  fixtures.offerRead = null
+  const retry = [...host.querySelectorAll('button')].find((button) => button.textContent === 'Try again')!
+  await act(async () => retry.click())
+  expect(rows()).toHaveLength(2)
+})
+
+test('setup that runs again starts on the machine’s own choice, and keeps it', async () => {
+  fixtures.setup = 'global'
+  await render()
+  expect(choice('Use your existing setup').getAttribute('aria-checked')).toBe('true')
+  expect(rows()).toHaveLength(0)
+  await act(async () => {
+    await onContinue!()
+  })
+  expect(fixtures.chosen).toEqual(['global'])
+  expect(fixtures.answered).toEqual([])
 })

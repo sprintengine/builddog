@@ -2,9 +2,10 @@
 //
 // First-run setup's sign-in step: one row for each installed agent that is
 // not signed in, in the setup that is chosen, and no step at all when every
-// agent is signed in. With BuildDog's own setup an agent whose sign-in cannot
-// be read is listed; with the existing setup only one known not to be signed
-// in is.
+// agent is signed in. An agent whose sign-in cannot be read is listed only
+// with BuildDog's own setup, and only when BuildDog gives it a folder. One
+// that setup is installing is counted, so that the step is not passed over
+// while the install runs.
 import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -23,7 +24,14 @@ vi.mock('../../../studio/agentSetupImport', () => ({
   readWindowAgentSignIns: async () => fixtures.signedIn,
 }))
 
-const { step } = await import('./signIn')
+const installs = vi.hoisted(() => ({ status: {} as Record<string, { status: 'installing' }> }))
+vi.mock('../setupAgents', async (original) => ({
+  ...(await original<typeof import('../setupAgents')>()),
+  setupAgentInstall: (cli: string) => installs.status[cli],
+  useSetupAgentInstalls: () => (cli: string) => installs.status[cli],
+}))
+
+const { step, needsSignIn } = await import('./signIn')
 
 function entry(id: string, displayName: string): PluginCatalogEntry {
   return {
@@ -47,6 +55,7 @@ beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   fixtures.setup = 'builddog'
   fixtures.signedIn = { 'claude-code': true, codex: true }
+  installs.status = {}
   // Claude Code and Codex are on this computer, and Cursor is not.
   useWorkspaceStore.setState({
     pluginCatalogEntries: [entry('claude-code', 'Claude Code'), entry('codex', 'Codex'), entry('cursor', 'Cursor')],
@@ -81,6 +90,19 @@ test('with the existing setup, only an agent known not to be signed in is listed
   fixtures.signedIn = { 'claude-code': null, codex: true }
   expect(await step.shows!()).toBe(false)
   fixtures.signedIn = { 'claude-code': null, codex: false }
+  expect(await step.shows!()).toBe(true)
+})
+
+test('an agent whose sign-in cannot be read is listed only when BuildDog’s own setup gives it a folder', () => {
+  const own = { setup: 'builddog' as const, signedIn: {} }
+  expect(needsSignIn('claude-code', 'found', own)).toBe(true)
+  expect(needsSignIn('muse', 'found', own)).toBe(false)
+  expect(needsSignIn('muse', 'setup', own)).toBe(true)
+  expect(needsSignIn('claude-code', 'found', { ...own, setup: 'global' })).toBe(false)
+})
+
+test('an agent that setup is still installing keeps the step', async () => {
+  installs.status = { cursor: { status: 'installing' } }
   expect(await step.shows!()).toBe(true)
 })
 

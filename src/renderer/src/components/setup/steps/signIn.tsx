@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 
 import type { AgentSetupMode } from '../../../../../../packages/studio-protocol/src/public'
+import { agentConfigRuntimeOfCli } from '../../../../../shared/agent-config-runtimes'
 import { NO_TERMINAL_SIGN_IN_CLIS } from '../../../../../shared/conversation-harness'
 import { copy } from '../../../../../shared/copy'
 import type { AgentCliAvailabilityMap, PluginCatalogEntry } from '../../../../../shared/workspace'
@@ -21,11 +22,13 @@ import { useSetupState, type SetupStep } from '../setupStep'
 // its terminals. The row shows the page to open and any code to type there,
 // or a box for the code that the page gives back.
 //
-// With BuildDog's own setup, an agent signs in once inside BuildDog, so an
-// agent whose sign-in cannot be read there (Claude Code keeps it in the macOS
-// keychain) is listed. With the existing setup, the agents share their
-// sign-in with the terminal, so only an agent that is known not to be signed
-// in is listed. The step shows only when some agent is listed.
+// An agent that is known not to be signed in is listed, and so is one that
+// setup's agents step has just installed, or is still installing, unless it
+// is known to be signed in. Some sign-ins cannot be read (Claude Code keeps
+// its own in the macOS keychain). With BuildDog's own setup, such an agent is
+// listed when BuildDog gives it a folder of its own, because the agent signs
+// in once inside BuildDog. With the existing setup, it shares its sign-in
+// with the terminal and is not listed. The step shows only when some agent is.
 
 const words = copy.setup.signIn
 
@@ -37,39 +40,43 @@ async function readSignIns(): Promise<SignInsKnown> {
   return { setup, signedIn }
 }
 
+/** How an agent came to be on this computer: found there, or installed (or being installed) by setup. */
+type Presence = 'found' | 'setup' | null
+
 /** Whether an agent is to be signed in to here, as the step decides it. */
-export function needsSignIn(cli: string, known: SignInsKnown): boolean {
-  if (!NO_TERMINAL_SIGN_IN_CLIS.includes(cli)) return false
+export function needsSignIn(cli: string, presence: Presence, known: SignInsKnown): boolean {
+  if (!presence || !NO_TERMINAL_SIGN_IN_CLIS.includes(cli)) return false
   const signedIn = known.signedIn[cli]
-  return known.setup === 'global' ? signedIn === false : signedIn !== true
+  if (signedIn === true) return false
+  if (signedIn === false || presence === 'setup') return true
+  return known.setup === 'builddog' && agentConfigRuntimeOfCli(cli) !== null
 }
 
 /** The agents on this computer that are to be signed in to, in the order that the agents step lists them. */
 export function agentsToSignIn(
   entries: readonly PluginCatalogEntry[],
   availability: Readonly<Partial<AgentCliAvailabilityMap>>,
-  installed: (id: string) => boolean,
+  presence: (id: string) => Presence,
   known: SignInsKnown,
 ): PluginCatalogEntry[] {
   const { first, rest } = splitAgentRows(orderInstalledPlugins([...entries]), availability)
-  return [...first, ...rest].filter((entry) => installed(entry.id) && needsSignIn(entry.id, known))
+  return [...first, ...rest].filter((entry) => needsSignIn(entry.id, presence(entry.id), known))
 }
 
 type AvailabilityRead = Pick<ReturnType<typeof useWorkspaceStore.getState>, 'cliAvailability' | 'cliAvailabilityStatus'>
 
-/** Whether an agent is on this computer: found there, or installed by setup's agents step. */
-function isInstalled(id: string, read: AvailabilityRead, install: (cli: string) => AgentInstall | undefined): boolean {
-  return (
-    resolveCliProviderState(read.cliAvailability[id], read.cliAvailabilityStatus).installed ||
-    install(id)?.status === 'installed'
-  )
+/** Whether an agent is on this computer. One that setup's agents step is still installing counts. */
+function presenceOf(id: string, read: AvailabilityRead, install: (cli: string) => AgentInstall | undefined): Presence {
+  const status = install(id)?.status
+  if (status === 'installed' || status === 'installing') return 'setup'
+  return resolveCliProviderState(read.cliAvailability[id], read.cliAvailabilityStatus).installed ? 'found' : null
 }
 
 async function shows(): Promise<boolean> {
   const known = await readSignIns()
   const state = useWorkspaceStore.getState()
-  const installed = (id: string) => isInstalled(id, state, setupAgentInstall)
-  return agentsToSignIn(state.pluginCatalogEntries, state.cliAvailability, installed, known).length > 0
+  const presence = (id: string) => presenceOf(id, state, setupAgentInstall)
+  return agentsToSignIn(state.pluginCatalogEntries, state.cliAvailability, presence, known).length > 0
 }
 
 type AgentSignIn =
@@ -81,10 +88,15 @@ function openLink(url: string): void {
   void window.api?.openExternal?.(url)
 }
 
-/** The sign-ins that this step started. One still waiting when the person moves on is ended. */
-function useAgentSignIns() {
+/**
+ * The sign-ins that this step started. One still waiting when the person
+ * moves on is ended. A finished one is kept by setup and agent, so a sign-in
+ * to one setup does not show as done in the other.
+ */
+function useAgentSignIns(setup: AgentSetupMode) {
   const [flows, setFlows] = useState<Record<string, AgentSignIn>>({})
-  const [signedIn, setSignedIn] = useSetupState<string[]>('signIn.done', [])
+  const [done, setDone] = useSetupState<string[]>('signIn.done', [])
+  const signedIn = (cli: string) => done.includes(`${setup}:${cli}`)
   const running = useRef(new Map<string, string>())
 
   useEffect(() => {
@@ -120,7 +132,8 @@ function useAgentSignIns() {
         return
       }
       put(cli, null)
-      setSignedIn((previous) => [...previous.filter((other) => other !== cli), cli])
+      const key = `${setup}:${cli}`
+      setDone((previous) => [...previous.filter((other) => other !== key), key])
     } catch (error) {
       running.current.delete(cli)
       put(cli, { kind: 'failed', message: error instanceof Error ? error.message : String(error) })
@@ -165,8 +178,8 @@ function SignInBody() {
   const cliAvailability = useWorkspaceStore((s) => s.cliAvailability)
   const cliAvailabilityStatus = useWorkspaceStore((s) => s.cliAvailabilityStatus)
   const installOf = useSetupAgentInstalls()
-  const signIns = useAgentSignIns()
   const [known, setKnown] = useState<SignInsKnown | null>(null)
+  const signIns = useAgentSignIns(known?.setup ?? 'builddog')
 
   useEffect(() => {
     let alive = true
@@ -183,16 +196,20 @@ function SignInBody() {
 
   if (!known) return null
   // An agent signed in here stays listed, with a tick, until the person moves on.
-  const installed = (id: string) => isInstalled(id, { cliAvailability, cliAvailabilityStatus }, installOf)
-  const rows = agentsToSignIn(entries, cliAvailability, installed, known)
+  const presence = (id: string) => presenceOf(id, { cliAvailability, cliAvailabilityStatus }, installOf)
+  const rows = agentsToSignIn(entries, cliAvailability, presence, known)
 
   return (
     <SetupCard>
       {rows.map((entry) => {
-        const done = signIns.signedIn.includes(entry.id)
-        const row = done
-          ? { description: words.signedIn, trailing: <SetupOk /> }
-          : signInRow(entry.id, entry.displayName, signIns)
+        const row = signIns.signedIn(entry.id)
+          ? { description: null, trailing: <SetupOk /> }
+          : installOf(entry.id)?.status === 'installing'
+            ? {
+                description: null,
+                trailing: <SetupProgressBar value={null} label={copy.setup.agents.installingName(entry.displayName)} />,
+              }
+            : signInRow(entry.id, entry.displayName, signIns)
         return (
           <SetupRow
             key={entry.id}
@@ -220,7 +237,7 @@ function signInRow(
   const flow = signIns.flows[cli]
   if (!flow || flow.kind === 'failed')
     return {
-      description: flow ? words.signInFailed(flow.message) : words.notSignedIn,
+      description: flow ? words.signInFailed(flow.message) : null,
       trailing: (
         <SetupSmallButton onClick={() => void signIns.signIn(cli)} aria-label={words.signInName(name)}>
           {words.signIn}

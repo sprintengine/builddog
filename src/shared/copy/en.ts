@@ -12625,6 +12625,8 @@ export const en = {
       headline: ['Start from', 'your setup.'],
       sentence: 'BuildDog manages your conversations, hooks, skills and MCPs.',
       couldNotApply: (why: string) => `BuildDog could not set up your agents. ${why}`,
+      couldNotRead: (why: string) => `BuildDog could not read your agents' setup. ${why}`,
+      tryAgain: 'Try again',
     },
 
     // src/renderer/src/components/setup/steps/agents.tsx
@@ -12667,8 +12669,6 @@ export const en = {
     signIn: {
       headline: ['Sign in to', 'your agents'],
       sentence: '',
-      notSignedIn: 'Not signed in',
-      signedIn: 'Signed in',
       signIn: 'Sign in',
       signInName: (name: string) => `Sign in to ${name}`,
       startingSignIn: 'Starting the sign-in.',

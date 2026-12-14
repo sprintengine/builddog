@@ -7,9 +7,10 @@ import {
   answerAgentSetupImport,
   chooseWindowAgentSetup,
   readAgentSetupImportOffer,
+  readWindowAgentSetup,
 } from '../../../studio/agentSetupImport'
 import CliIcon from '../../CliIcon'
-import { SetupCard, SetupGlyphTile, SetupNote, SetupPick, SetupRow, SetupTick } from '../parts'
+import { SetupCard, SetupGlyphTile, SetupNote, SetupPick, SetupRow, SetupSmallButton, SetupTick } from '../parts'
 import { useSetupContinue, useSetupSkip, useSetupState, type SetupStep } from '../setupStep'
 
 // The setup step: which setup this computer's agents read, and, with
@@ -18,8 +19,10 @@ import { useSetupContinue, useSetupSkip, useSetupState, type SetupStep } from '.
 // while that is still to be answered. That is only ever on a new install: an
 // upgrade answers it by itself before setup could open.
 //
-// BuildDog's own setup is picked to begin with, with a row for each agent
-// that has something to bring and every row ticked. Continue chooses the setup
+// The machine's own choice is picked to begin with, which on a new install is
+// BuildDog's own setup, with a row for each agent that has something to bring
+// and every row ticked. Continue waits until both have been read, so that it
+// never answers the offer before seeing it. Continue chooses the setup
 // and, with BuildDog's own, imports the ticked rows. The existing setup hides
 // the rows and leaves the offer open, so that a later switch to BuildDog's own
 // in Settings ▸ Agents can still make it. Skip answers the offer with nothing.
@@ -33,34 +36,43 @@ async function shows(): Promise<boolean> {
   return offer?.state === 'offered'
 }
 
+/** What the step starts from: the machine's choice now, and what the import would bring. */
+type Read = { setup: AgentSetupMode; runtimes: AgentSetupImportRuntime[] }
+
 function AgentSetupBody() {
-  const [choice, setChoice] = useSetupState<AgentSetupMode>('agentSetup.choice', 'builddog')
-  // Read once while setup is open: with the existing setup chosen, the offer lists nothing.
-  const [runtimes, setRuntimes] = useSetupState<AgentSetupImportRuntime[] | null>('agentSetup.runtimes', null)
+  // Null until the person picks, so the machine's own choice shows.
+  const [picked, setChoice] = useSetupState<AgentSetupMode | null>('agentSetup.choice', null)
+  const [read, setRead] = useSetupState<Read | null>('agentSetup.read', null)
+  const [attempt, setAttempt] = useState(0)
+  const [readFailed, setReadFailed] = useState<string | null>(null)
   const [unticked, setUnticked] = useSetupState<string[]>('agentSetup.unticked', [])
   const [problem, setProblem] = useState<string | null>(null)
 
   useEffect(() => {
-    if (runtimes) return
+    if (read) return
     let alive = true
-    readAgentSetupImportOffer().then(
-      (offer) => {
-        if (alive) setRuntimes(offer?.runtimes ?? [])
+    setReadFailed(null)
+    Promise.all([readWindowAgentSetup(), readAgentSetupImportOffer()]).then(
+      ([setup, offer]) => {
+        if (alive) setRead({ setup, runtimes: offer?.runtimes ?? [] })
       },
-      () => {
-        if (alive) setRuntimes([])
+      (error: unknown) => {
+        if (alive) setReadFailed(words.couldNotRead(error instanceof Error ? error.message : String(error)))
       },
     )
     return () => {
       alive = false
     }
-    // Read once, when the step first shows.
+    // Read once while setup is open, and again only when the person asks.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [attempt])
 
-  const ticked = (runtimes ?? []).map((row) => row.runtime).filter((runtime) => !unticked.includes(runtime))
+  const choice = picked ?? read?.setup ?? 'builddog'
+  const runtimes = read?.runtimes ?? []
+  const ticked = runtimes.map((row) => row.runtime).filter((runtime) => !unticked.includes(runtime))
 
   useSetupContinue(async () => {
+    if (!read) return false
     setProblem(null)
     try {
       await chooseWindowAgentSetup(choice)
@@ -81,6 +93,16 @@ function AgentSetupBody() {
       before.includes(runtime) ? before.filter((other) => other !== runtime) : [...before, runtime],
     )
 
+  if (!read)
+    return readFailed ? (
+      <SetupNote>
+        {readFailed}{' '}
+        <SetupSmallButton quiet onClick={() => setAttempt((n) => n + 1)}>
+          {words.tryAgain}
+        </SetupSmallButton>
+      </SetupNote>
+    ) : null
+
   return (
     <>
       <SetupPick<AgentSetupMode>
@@ -92,7 +114,7 @@ function AgentSetupBody() {
           { value: 'global', title: choiceWords.existing, description: choiceWords.existingLine },
         ]}
       />
-      {choice === 'builddog' && runtimes && runtimes.length > 0 ? (
+      {choice === 'builddog' && runtimes.length > 0 ? (
         <SetupCard>
           {runtimes.map((row) => {
             const cli = agentSetupImportCli(row.runtime)
