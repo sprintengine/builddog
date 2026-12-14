@@ -80,6 +80,21 @@ async function until(what: string, check: () => Promise<string | null> | string 
   }
 }
 
+/**
+ * Hold for `ms` that `check` stays null, and fail as soon as it does not. For
+ * a claim that nothing happens: a machine that rightly does nothing says
+ * nothing, so no event can end the wait sooner.
+ */
+async function holds(what: string, ms: number, check: () => string | null): Promise<void> {
+  const end = Date.now() + ms
+  for (;;) {
+    const wrong = check()
+    if (wrong !== null) throw new Error(`${what}: ${wrong}`)
+    if (Date.now() > end) return
+    await sleep(200)
+  }
+}
+
 /** The SHA-256 of every file under a path, with each file's path, or of nothing when it is not there. */
 function treeChecksum(path: string): string {
   const hash = createHash('sha256')
@@ -194,6 +209,27 @@ export async function runAgentSyncLeg(input: {
   /** Press Retry on the paired machine's row there. */
   const retry = (machine: Machine) => machine.host.request({ op: 'retryMachines' })
 
+  /**
+   * Press Retry there, and wait until the check of the paired machine that it
+   * set off has ended, which tells Settings at its last step
+   * (`agentSync.changed`). Nothing else there tells Settings meanwhile: its
+   * folder is not edited, and no paired machine takes from it.
+   */
+  async function retryChecked(machine: Machine): Promise<AgentSyncState> {
+    const studio = await machine.desktop.studio()
+    let heard: AgentSyncState | null = null
+    const stop = studio.subscribe('agentSync.changed', {}, { onPayload: (state) => void (heard ??= state) })
+    try {
+      // Asked after the subscription, on the same connection, so the subscription is in place before the check.
+      await studio.request('agentSync.setup', {})
+      await retry(machine)
+      await until(`the check on ${machine.name}`, () => (heard ? null : 'sync has not said that it ended'))
+      return heard!
+    } finally {
+      stop()
+    }
+  }
+
   const file = (machine: Machine, path: string) => join(machine.claude, path)
 
   /** Wait until a file in Claude Code's setup there holds `text`, or is gone for null. */
@@ -279,15 +315,30 @@ export async function runAgentSyncLeg(input: {
       globalsUnchanged()
     })
 
-    // 3. The newest edit wins, from B to A and then from A to B.
+    // 3. Of two edits made on the two machines before either asks, the newer one wins on both.
     await matrix.run('peer', 'newest', async () => {
-      writeText(file(b, 'CLAUDE.md'), instructions('Edited on B.'))
-      await retry(a)
-      await arrives(a, 'CLAUDE.md', instructions('Edited on B.'))
-      await statusTrue()
-      writeText(file(a, 'CLAUDE.md'), instructions('Edited on A after B.'))
+      const older = instructions('The older of two edits, on B.')
+      const newer = instructions('The newer of two edits, on A.')
+      writeText(file(b, 'CLAUDE.md'), older)
+      // Each machine records its edit as it does when Settings is open there: B first, then A.
+      const atB = (await stateOf(b)).items.find((item) => item.item === CLAUDE)?.version?.at ?? 0
+      await until('a moment after B recorded its edit', () => (Date.now() > atB ? null : 'the clock has not moved'))
+      writeText(file(a, 'CLAUDE.md'), newer)
+      const atA = (await stateOf(a)).items.find((item) => item.item === CLAUDE)?.version?.at ?? 0
+      if (!(atA > atB)) throw new Error(`A's edit was not recorded as the newer one (${atA} against ${atB})`)
+      // A asks first, and keeps its own edit over B's older one.
+      await retryChecked(a)
+      if (readText(file(a, 'CLAUDE.md')) !== newer) throw new Error('A took the older edit from B')
+      // B asks, and takes A's.
       await retry(b)
-      await arrives(b, 'CLAUDE.md', instructions('Edited on A after B.'))
+      await arrives(b, 'CLAUDE.md', newer)
+      await statusTrue()
+      // Asked again both ways, both keep the newer edit.
+      await retryChecked(a)
+      await retryChecked(b)
+      for (const machine of [a, b])
+        if (readText(file(machine, 'CLAUDE.md')) !== newer)
+          throw new Error(`${machine.name} does not hold the newer edit after both asked again`)
       await statusTrue()
       globalsUnchanged()
     })
@@ -323,9 +374,13 @@ export async function runAgentSyncLeg(input: {
           const line = item ? agentSyncRowLine(item, state.enabled) : 'no row'
           return line === words.onlyHere ? null : `it says "${line}"`
         })
-        // A's check runs while A uses the global setup: it takes nothing.
+        // A's check runs while A uses the global setup, and takes nothing. It
+        // says nothing either, so A's folder is watched for longer than a take
+        // between these two machines takes (well under a second).
         await retry(a)
-        if (readText(file(a, 'CLAUDE.md')) !== kept) throw new Error('A took an edit while it used the global setup')
+        await holds('A while it used the global setup', 3_000, () =>
+          readText(file(a, 'CLAUDE.md')) !== kept ? 'it took the edit from B' : null,
+        )
         globalsUnchanged()
       } finally {
         // Back on its BuildDog setup, whatever happened above, so that the next leg starts from there.
