@@ -48,8 +48,9 @@ it.
     The drawing pauses while the mouse is over it, and it plays only while
     it is on screen and the page is in view. At phone width it uses a tall
     layout. With reduced motion it shows the finished finale as a still,
-    with every sentence that the bubbles say listed under it. The same list
-    is always there for a screen reader. The section's ground is cream, so
+    with nothing in it dimmed, and every sentence that the bubbles say
+    stands under it on white cards in two columns. The same list is always
+    there for a screen reader. The section's ground is cream, so
     the drawing has only a light look.
   - `fonts/` holds Inter, and JetBrains Mono for code, served from the site
     itself, with their licences.

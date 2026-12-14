@@ -42,9 +42,10 @@
 
 /* What the bubbles say, as a list. While the drawing plays, only a screen
    reader reads it. With reduced motion the stage shows one finished
-   picture, and the list stands under it in place of the dots. */
-.ar-lines { max-width: 40rem; margin: 0 auto; padding: 0; list-style: none; font-size: clamp(1rem, 0.94rem + 0.3vw, 1.2rem); line-height: 1.42; }
-.ar-lines li { margin: 0 0 10px; padding-left: 18px; position: relative; text-wrap: pretty; }
-.ar-lines li::before { content: ''; position: absolute; left: 0; top: 0.6em; width: 7px; height: 7px; border-radius: 50%; background: var(--orange); }
+   picture, and the list stands under it in place of the dots, as white
+   cards in two columns. */
+.ar-lines { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; max-width: 60rem; margin: 8px auto 0; padding: 0; list-style: none; }
+.ar-lines li { padding: 16px 20px; border-radius: 14px; background: #fff; color: var(--ink); font-size: clamp(0.95rem, 0.9rem + 0.25vw, 1.08rem); font-weight: 500; line-height: 1.4; letter-spacing: -0.01em; text-wrap: pretty; box-shadow: 0 14px 34px -16px rgba(70, 40, 16, 0.4), 0 1px 3px rgba(70, 40, 16, 0.12); }
+@media (max-width: 620px) { .ar-lines { grid-template-columns: 1fr; gap: 10px; } }
 .arch:not(.ar-still) .ar-lines { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .ar-still .ar-dots { display: none; }
