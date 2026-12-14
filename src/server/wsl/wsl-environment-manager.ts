@@ -446,7 +446,9 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
     const listed = listing.distros.find((entry) => entry.name === distro)
     if (!listed) {
       const fresh = await deps.listDistros({ force: true })
-      if (!fresh.distros?.some((entry) => entry.name === distro))
+      // The fresh listing did not answer either: the start decides, as above.
+      if (!fresh.distros) return
+      if (!fresh.distros.some((entry) => entry.name === distro))
         throw new WslSetupError(copy.server.wsl.wslEnvironmentManager.couldntSetUpWSLIs(distro), {
           fatal: true,
           code: 'distro-missing',

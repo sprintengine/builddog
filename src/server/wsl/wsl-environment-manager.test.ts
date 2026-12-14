@@ -952,6 +952,15 @@ test('a listing that WSL did not answer in time is not taken for WSL missing: th
   })
   await wsl.connect('Ubuntu')
   assert.equal(wsl.status('Ubuntu').state, 'ready')
+  // A cached listing without it, then a fresh one that does not answer: the start goes ahead too.
+  let lists = 0
+  const stale = { distros: [{ name: 'Debian', isDefault: true, state: 'Running', version: 2 }], at: Date.now() }
+  const { manager: later } = manager({
+    homes: { Ubuntu: fakeHome('slow-relisting') },
+    listing: () => (lists++ === 0 ? stale : { distros: null, at: Date.now() }),
+  })
+  await later.connect('Ubuntu')
+  assert.equal(later.status('Ubuntu').state, 'ready')
 }, 30_000)
 
 test('a distribution that is not installed is said in words', async () => {
