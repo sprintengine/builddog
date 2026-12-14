@@ -74,6 +74,13 @@ export function withDesktopName<T extends { desktopName: string }>(session: T, n
   return { ...session, desktopName: name };
 }
 
+/** The session with its pending rename dropped, once the desktop has it. */
+export function withoutPendingName<T extends { pendingDesktopName?: string }>(session: T): T {
+  const next = { ...session };
+  delete next.pendingDesktopName;
+  return next;
+}
+
 /**
  * The session with the desktop's environment id folded in, or null when it is
  * the one already held or the identity said none. An id once said is kept

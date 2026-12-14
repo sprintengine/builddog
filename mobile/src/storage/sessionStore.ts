@@ -618,6 +618,7 @@ export function isStoredSession(value: unknown): value is MobileSession {
     (session.tailnetTransportVersion === undefined || Number.isInteger(session.tailnetTransportVersion)) &&
     (session.machineMark === undefined || isStoredMachineMark(session.machineMark)) &&
     (session.environmentId === undefined || isLinkId(session.environmentId)) &&
+    (session.pendingDesktopName === undefined || typeof session.pendingDesktopName === "string") &&
     (session.introducedBy === undefined || isLinkId(session.introducedBy)) &&
     (session.status === undefined || sessionStatuses.includes(session.status)) &&
     (session.lastSeenAt === undefined || typeof session.lastSeenAt === "string") &&

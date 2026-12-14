@@ -11,7 +11,7 @@ import { SessionDataProvider } from "./src/navigation/SessionDataProvider";
 import { ChatsProvider } from "./src/features/conversations/ChatsContext";
 import { NoticesProvider } from "./src/features/notices/NoticesContext";
 import { readTailnetIdentity, withTailnetScopes } from "./src/api/tailnetControlClient";
-import { withDesktopName, withEnvironmentId, withMachineMark, withTransportDeclaration } from "./src/api/tailnetTransport";
+import { withDesktopName, withEnvironmentId, withMachineMark, withoutPendingName, withTransportDeclaration } from "./src/api/tailnetTransport";
 import { renameDesktop } from "./src/api/desktopReads";
 import { ToastProvider } from "./src/components/Toast";
 import { watchReturnFromBackground } from "./src/components/appForeground";
@@ -163,7 +163,15 @@ function AppShell() {
           const granted = withTailnetScopes(current, identity.data.scopes) ?? current;
           const declared = withTransportDeclaration(granted, identity.data.transport) ?? granted;
           const marked = withMachineMark(declared, identity.data.machine) ?? declared;
-          const named = withDesktopName(marked, identity.data.name) ?? marked;
+          // A rename made here that has not reached the desktop is sent again,
+          // and until it lands the desktop's older name does not replace it.
+          const pending = current.pendingDesktopName;
+          const sent = pending ? (await renameDesktop(current, pending)).ok : false;
+          const named = pending
+            ? sent
+              ? withoutPendingName(marked)
+              : marked
+            : (withDesktopName(marked, identity.data.name) ?? marked);
           const identified = withEnvironmentId(named, identity.data.environmentId) ?? named;
           if (identified !== current) applySessionList(await sessionListStore.updateSession(identified));
         },
@@ -207,14 +215,17 @@ function AppShell() {
         }
         // The name is kept here at once, and sent to the desktop, which keeps
         // it the same on the owner's other desktops. Those desktops send it to
-        // the phones that are paired with them. A desktop that cannot take it
-        // (away, or from before names were shared) leaves it as this phone's
-        // own name for the desktop.
+        // the phones that are paired with them. Until the desktop has it, it
+        // is held as pending and sent again each time the desktop is read. A
+        // desktop from before names were shared answers that it keeps none,
+        // and the name stays this phone's own.
         onRenameSession={async (deviceId, name) => {
           const existing = sessions.find((candidate) => candidate.deviceId === deviceId);
           if (!existing) return;
-          applySessionList(await sessionListStore.updateSession({ ...existing, desktopName: name }));
-          void renameDesktop(existing, name);
+          applySessionList(await sessionListStore.updateSession({ ...existing, desktopName: name, pendingDesktopName: name }));
+          if (!(await renameDesktop(existing, name)).ok) return;
+          const latest = sessionsRef.current.find((candidate) => candidate.deviceId === deviceId);
+          if (latest?.pendingDesktopName === name) applySessionList(await sessionListStore.updateSession(withoutPendingName(latest)));
         }}
         onSelectSession={async (deviceId) => applySessionList(await sessionListStore.setActiveSession(deviceId))}
         onSessionConnected={async (nextSession) => applySessionList(await sessionListStore.upsertSession(nextSession))}

@@ -62,6 +62,7 @@ import { createAgentSyncService } from '../agent-sync/agent-sync-service'
 import { createContainerSetupReceiver } from '../agent-sync/container-setups'
 import { createAgentSetupModeService } from '../machine/agent-setup-mode-service'
 import { createMachineMarkSync } from '../machine/machine-mark-sync'
+import { readSelfDnsName } from '../../main/automation/tailnet/tailscale-serve'
 import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
 import { createIntroductions } from '../places/introductions'
 import { createIntroductionDriver } from '../places/introduction-driver'
@@ -194,13 +195,8 @@ export function createStudioRpc(
       ? createMachineMarkSync({
           dataDir: () => core.platform.paths.dataDir(),
           settings: core.agentLaunchSettings,
-          hostName: () => {
-            try {
-              return hostname()
-            } catch {
-              return ''
-            }
-          },
+          // The name that the other desktops paired with this one under.
+          selfName: () => readSelfDnsName(),
           peers: () => {
             const mesh = gateway.mesh()
             return {

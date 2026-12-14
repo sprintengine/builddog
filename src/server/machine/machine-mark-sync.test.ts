@@ -66,7 +66,7 @@ function pair(options: {
     const sync = createMachineMarkSync({
       dataDir: () => mkdtempSync(join(tmpdir(), 'machine-marks-')),
       settings,
-      hostName: () => `${name}.example.ts.net`,
+      selfName: async () => `${name}.example.ts.net.`,
       now: () => clock.t,
       peers: () => ({
         list: () => [{ id: other, scopes: options.scopes ?? OWNERS }],
@@ -190,4 +190,23 @@ test('a time far ahead of this clock is not taken, so one wrong clock cannot win
   const { laptop } = pair({ clock: { t: 10_000 } })
   const taken = await laptop.sync.take([{ id: 'ssh:build-box', mark: { name: 'Future' }, at: 10_000 + 60 * 60_000 }])
   assert.equal(taken, 0)
+})
+
+test('this desktop knows itself by its name on the tailnet, not by its OS host name, and trades nothing as itself until it has one', async () => {
+  const settings = settingsWith({ local: { name: 'Studio' } })
+  let tailnetName: string | null = null
+  const sync = createMachineMarkSync({
+    dataDir: () => mkdtempSync(join(tmpdir(), 'machine-marks-')),
+    settings,
+    selfName: async () => tailnetName,
+    now: () => 10_000,
+  })
+  assert.deepEqual(await sync.list(), [], 'no name yet: its own mark is not sent')
+  assert.equal(await sync.take([{ id: 'tailnet:macbook-pro', mark: { name: 'Other' }, at: 9_000 }]), 1)
+  assert.equal(settings.marks().local?.name, 'Studio', 'a machine of the same OS name is not taken for this one')
+  tailnetName = 'macbook-pro-1.example.ts.net'
+  assert.deepEqual(await sync.list(), [
+    { id: 'tailnet:macbook-pro-1', mark: { name: 'Studio' }, at: 1 },
+    { id: 'tailnet:macbook-pro', mark: { name: 'Other' }, at: 9_000 },
+  ])
 })

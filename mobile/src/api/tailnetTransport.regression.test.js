@@ -4,7 +4,7 @@ const path = require("node:path");
 const test = require("node:test");
 
 const buildRoot = path.resolve(__dirname, "../../.mobile-test-build/mobile");
-const { describeTransport, readTransportDeclaration, withTransportDeclaration, withEnvironmentId, withDesktopName } = require(
+const { describeTransport, readTransportDeclaration, withTransportDeclaration, withEnvironmentId, withDesktopName, withoutPendingName } = require(
   path.join(buildRoot, "src/api/tailnetTransport.js"),
 );
 
@@ -53,4 +53,11 @@ test("the name that the owner gave a desktop replaces the phone's, and a desktop
   assert.equal(named.desktopName, "Studio");
   assert.equal(withDesktopName(named, "Studio"), null, "nothing is written when nothing moved");
   assert.equal(withDesktopName(named, null), null);
+});
+
+test("a rename that has reached the desktop is no longer held as pending", () => {
+  const held = { deviceId: "d1", desktopName: "Studio", pendingDesktopName: "Studio" };
+  const sent = withoutPendingName(held);
+  assert.equal("pendingDesktopName" in sent, false);
+  assert.equal(sent.desktopName, "Studio");
 });

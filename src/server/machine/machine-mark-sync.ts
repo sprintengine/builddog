@@ -30,8 +30,12 @@ import { writeFileAtomic } from '../platform/atomic-file'
 // wins.
 //
 // This machine keeps its own mark under `local`. On the wire it goes by its
-// short host name (`tailnet:<name>`), which is how the other desktops key it,
-// and an entry with that id is read here as `local`. Only paired machines and
+// short name on the tailnet (`tailnet:<name>`), which is the name that the
+// other desktops paired with it under and key it by, and an entry with that id
+// is read here as `local`. The OS host name is not used: two Macs can share
+// one (a Mac set up from another copies it), and the tailnet tells them apart.
+// Until the tailnet says this machine's name, its own mark is not traded and
+// no entry is read as its own. Only paired machines and
 // SSH machines are traded: a WSL distribution's id (`wsl:Ubuntu`) names a
 // different machine on each Windows desktop.
 //
@@ -72,8 +76,8 @@ export type MachineMarkSyncOptions = {
   /** BuildDog's data folder: where the times are kept. */
   dataDir: () => string
   settings: MachineMarkSettingsStore
-  /** This machine's host name: its id on the wire is its short form. */
-  hostName: () => string
+  /** This machine's name on the tailnet (its MagicDNS name), or null while it cannot be read. */
+  selfName: () => Promise<string | null>
   /** The paired machines; null where this BuildDog drives none. */
   peers?: () => MachineMarkSyncPeers | null
   now?: () => number
@@ -143,19 +147,21 @@ export function createMachineMarkSync(options: MachineMarkSyncOptions): MachineM
     return writes
   }
 
-  /** This machine's id on the wire, or null when the OS gives no host name. */
-  function selfId(): string | null {
-    const name = shortHostName(options.hostName())
-    return name ? `tailnet:${name}` : null
+  /** This machine's id on the wire, once the tailnet has said its name; read again until it has. */
+  let self: string | null = null
+  async function selfId(): Promise<string | null> {
+    if (self) return self
+    const name = shortHostName((await options.selfName().catch(() => null)) ?? '')
+    if (name) self = `tailnet:${name}`
+    return self
   }
 
   function stampOf(id: string, marks: MachineMarkSettings): number {
     return stamps[id] ?? (marks[id] ? BEFORE_SYNC : 0)
   }
 
-  function entriesFor(ids: Iterable<string>): MachineMarkSyncEntry[] {
+  function entriesFor(ids: Iterable<string>, self: string | null): MachineMarkSyncEntry[] {
     const marks = options.settings.get().machineMarks
-    const self = selfId()
     const entries: MachineMarkSyncEntry[] = []
     for (const id of ids) {
       if (!traded(id)) continue
@@ -202,12 +208,12 @@ export function createMachineMarkSync(options: MachineMarkSyncOptions): MachineM
     // this machine's clock is behind the machine that made that one.
     for (const id of changed) stamps[id] = Math.max(now(), (stamps[id] ?? 0) + 1)
     void keep()
-    offer(entriesFor(changed))
+    void selfId().then((self) => offer(entriesFor(changed, self)))
   }
 
   async function take(entries: readonly MachineMarkSyncEntry[]): Promise<number> {
     await loaded
-    const self = selfId()
+    const self = await selfId()
     const marks = options.settings.get().machineMarks
     const latest = now() + MACHINE_MARK_SYNC_CLOCK_SKEW_MS
     const patch: Record<string, MachineMarkSetting | null> = {}
@@ -255,7 +261,7 @@ export function createMachineMarkSync(options: MachineMarkSyncOptions): MachineM
     async list() {
       await loaded
       const marks = options.settings.get().machineMarks
-      return entriesFor(new Set([...Object.keys(marks), ...Object.keys(stamps)]))
+      return entriesFor(new Set([...Object.keys(marks), ...Object.keys(stamps)]), await selfId())
     },
     take,
     askPeers,
