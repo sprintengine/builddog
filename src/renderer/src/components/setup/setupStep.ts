@@ -12,11 +12,20 @@ import React, { useCallback, useContext, useEffect, useRef } from 'react'
 // `useWorkspaceStore` and the setters that Settings itself calls. Choices that
 // should only take effect when the person presses Continue (or Done, on a
 // sub-step) are applied in the handler that the step gives `useSetupContinue`.
-// Skip and Not now leave without calling it.
+// Skip and Not now leave without calling it. A step whose Skip is itself an
+// answer, such as saying no to an offer that is made once, gives that answer
+// in the handler that it gives `useSetupSkip`.
+//
+// A step that is not always wanted says so with `shows`. The frame asks it
+// when setup opens, so that the progress marks count only the steps that
+// show, and asks again each time the walk reaches the step, because an
+// earlier step may have changed the answer.
 
 export type SetupStepId =
   | 'welcome'
+  | 'agentSetup'
   | 'agents'
+  | 'signIn'
   | 'look'
   | 'behave'
   | 'projects'
@@ -32,7 +41,7 @@ export type SetupStepId =
 export type SetupStepWords = {
   /** Two lines. The second is drawn in cream. */
   readonly headline: readonly string[]
-  /** The one sentence under the headline. */
+  /** The one sentence under the headline, or '' for a step whose headline says it all. */
   readonly sentence: string
   /** The step's short name: the crumb, and a sub-step's tile on its hub. */
   readonly name?: string
@@ -48,6 +57,11 @@ export type SetupStep = {
   Body?: React.ComponentType
   /** Drawn on the orange side, under the sentence (the theme step's live preview). */
   Aside?: React.ComponentType
+  /**
+   * Whether the step shows now. False passes the step over, and so does a
+   * rejection. Absent: the step always shows.
+   */
+  shows?: () => Promise<boolean>
 }
 
 /**
@@ -58,12 +72,16 @@ export type SetupContinueResult = boolean | void
 
 export type SetupContinueHandler = () => SetupContinueResult | Promise<SetupContinueResult>
 
+/** What a step does when the person presses Skip. The frame moves on whatever it does. */
+export type SetupSkipHandler = () => void | Promise<void>
+
 type SetupFrame = {
   /** Open a sub-step of the step that is showing (`clone` from `projects`, a tile of `pack`). */
   openSubStep: (id: SetupStepId) => void
   /** Whether a sub-step was left with Done. The hub marks its tile. */
   subStepDone: (id: SetupStepId) => boolean
   setContinueHandler: (handler: SetupContinueHandler | null) => void
+  setSkipHandler: (handler: SetupSkipHandler | null) => void
   readState: (key: string) => { found: boolean; value: unknown }
   writeState: (key: string, value: unknown) => void
 }
@@ -96,6 +114,20 @@ export function useSetupContinue(handler: SetupContinueHandler): void {
     setContinueHandler(() => latest.current())
     return () => setContinueHandler(null)
   }, [setContinueHandler])
+}
+
+/**
+ * Give an answer when the person presses Skip. The frame waits for a promise,
+ * with the button busy, and moves on even when it fails.
+ */
+export function useSetupSkip(handler: SetupSkipHandler): void {
+  const { setSkipHandler } = useFrame()
+  const latest = useRef(handler)
+  latest.current = handler
+  useEffect(() => {
+    setSkipHandler(() => latest.current())
+    return () => setSkipHandler(null)
+  }, [setSkipHandler])
 }
 
 /**

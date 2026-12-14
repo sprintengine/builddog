@@ -10999,6 +10999,11 @@ export const en = {
       existing: 'Use your existing setup',
       existingLine: "Shared with your terminal. Doesn't sync.",
       couldNotChoose: (why: string) => `BuildDog could not change the setup. ${why}`,
+      // The import that a switch to BuildDog's own setup offers (AgentSetupImportRows.tsx).
+      importRows: 'What to bring over from your existing setup',
+      bringOver: (name: string) => `Bring over ${name}`,
+      importSetup: 'Import',
+      couldNotImport: (why: string) => `BuildDog could not import your setup. ${why}`,
     },
     agentSyncSection: {
       syncSetup: "Keep your agents' setup the same on your paired machines",
@@ -11007,6 +11012,8 @@ export const en = {
         codex: 'Codex',
         opencode: 'OpenCode',
         grok: 'Grok',
+        cursor: 'Cursor',
+        'kimi-code': 'Kimi Code',
       } as Record<string, string>,
       agents: 'Agents',
       inSyncWith: (machines: string[]) => `In sync with ${andList(machines)}`,
@@ -12613,6 +12620,13 @@ export const en = {
       action: 'Get started',
     },
 
+    // src/renderer/src/components/setup/steps/agentSetup.tsx
+    agentSetup: {
+      headline: ['Start from', 'your setup.'],
+      sentence: 'BuildDog manages your conversations, hooks, skills and MCPs.',
+      couldNotApply: (why: string) => `BuildDog could not set up your agents. ${why}`,
+    },
+
     // src/renderer/src/components/setup/steps/agents.tsx
     agents: {
       headline: ['Pick your', 'agents.'],
@@ -12647,8 +12661,14 @@ export const en = {
           : `${name} could not be installed with ${method} on this computer.`,
       installFailed: (name: string, reason: string | null) =>
         reason ? `${name} could not be installed: ${reason}` : `${name} could not be installed.`,
-      // The sign-in in the row of an agent that setup installed.
-      signInToFinish: 'Installed. Sign in through your browser to finish.',
+    },
+
+    // src/renderer/src/components/setup/steps/signIn.tsx
+    signIn: {
+      headline: ['Sign in to', 'your agents'],
+      sentence: '',
+      notSignedIn: 'Not signed in',
+      signedIn: 'Signed in',
       signIn: 'Sign in',
       signInName: (name: string) => `Sign in to ${name}`,
       startingSignIn: 'Starting the sign-in.',

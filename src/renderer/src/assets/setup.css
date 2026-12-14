@@ -209,7 +209,7 @@ body:has(> .setup-surface) {
   opacity: 0.55;
 }
 
-/* Progress: the brand's slash, one for each of the five short steps. */
+/* Progress: the brand's slash, one for each of the short steps that shows. */
 .setup-marks {
   display: flex;
   gap: var(--sem-space-xs);

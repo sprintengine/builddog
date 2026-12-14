@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react'
 
-import type { AgentSetupMode } from '../../../../../packages/studio-protocol/src/public'
+import type { AgentSetupImportRuntime, AgentSetupMode } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
 import { showToast } from '../../store/toastStore'
+import { readAgentSetupImportOffer } from '../../studio/agentSetupImport'
 import { holdAgentSetup, type AgentSetupView, type HeldAgentSetup } from '../../studio/agentSetupMode'
 import type { EnvironmentTarget } from '../../studio/environmentStudio'
 import { CardButton } from '../ui'
+import { AgentSetupImportRows } from './AgentSetupImportRows'
 
 // The choice between BuildDog's own setup for the agents on a machine and the
 // person's existing global setup, as two tiles side by side. Settings ▸ Agents
@@ -17,6 +19,10 @@ import { CardButton } from '../ui'
 // Nothing is drawn until the machine has answered. A machine that answers
 // that this window may not choose shows the tiles, without letting them be
 // pressed.
+//
+// When this machine switches from the existing setup to BuildDog's own and
+// the one-time import is still to be answered (the existing setup was chosen
+// in first-run setup), the import's rows show under the tiles until it is.
 
 const CHOICES: ReadonlyArray<{ setup: AgentSetupMode; title: string; line: string }> = [
   { setup: 'builddog', title: copy.settings.agentSetupChoice.own, line: copy.settings.agentSetupChoice.ownLine },
@@ -37,6 +43,7 @@ export function AgentSetupChoice({
   children?: React.ReactNode
 }): React.JSX.Element | null {
   const [view, setView] = useState<AgentSetupView | null>(null)
+  const [importRows, setImportRows] = useState<readonly AgentSetupImportRuntime[] | null>(null)
   const held = useRef<HeldAgentSetup | null>(null)
   const route = target?.route ?? null
   const name = target?.name ?? null
@@ -57,11 +64,20 @@ export function AgentSetupChoice({
     if (!view.canChoose || setup === view.setup) return
     const before = view
     setView({ ...view, setup })
-    held.current?.choose(setup).catch((error: unknown) => {
-      setView(before)
-      const why = error instanceof Error ? error.message : String(error)
-      showToast({ tone: 'error', title: copy.settings.agentSetupChoice.couldNotChoose(why) })
-    })
+    setImportRows(null)
+    held.current?.choose(setup).then(
+      async () => {
+        // The offer is read once the switch is made: a machine on the existing setup offers nothing.
+        if (target || setup !== 'builddog') return
+        const offer = await readAgentSetupImportOffer().catch(() => null)
+        if (offer?.state === 'offered' && offer.runtimes.length > 0) setImportRows(offer.runtimes)
+      },
+      (error: unknown) => {
+        setView(before)
+        const why = error instanceof Error ? error.message : String(error)
+        showToast({ tone: 'error', title: copy.settings.agentSetupChoice.couldNotChoose(why) })
+      },
+    )
   }
 
   const onKeyDown = (event: React.KeyboardEvent, index: number) => {
@@ -106,6 +122,9 @@ export function AgentSetupChoice({
           )
         })}
       </div>
+      {view.setup === 'builddog' && importRows ? (
+        <AgentSetupImportRows runtimes={importRows} onAnswered={() => setImportRows(null)} />
+      ) : null}
       {view.setup === 'builddog' ? children : null}
     </>
   )

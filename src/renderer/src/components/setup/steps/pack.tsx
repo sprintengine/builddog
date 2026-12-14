@@ -5,7 +5,7 @@ import { CardButton } from '../../ui/CardButton'
 import { SetupGlyphTile } from '../parts'
 import { useSetupNavigation, type SetupStep, type SetupStepId } from '../setupStep'
 
-// Your pack: the hub after the five short steps. Each tile opens an optional
+// Your pack: the hub after the short steps. Each tile opens an optional
 // sub-step, and a sub-step left with Done turns its tile into a tick. Setup
 // needs none of them, so Finish is always one press away.
 
