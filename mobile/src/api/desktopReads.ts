@@ -1,6 +1,7 @@
 import type { StudioClient } from "../../../packages/client-runtime/src/public";
 import {
   studioGrantAllows,
+  type AgentSetupMode,
   type StudioBrowserTab,
   type StudioPullRequestDetail,
   type StudioPullRequestDiffPage,
@@ -123,4 +124,36 @@ export function closeDesktopBrowserTab(
 ): Promise<ApiResult<{ closed: boolean }>> {
   const commandId = `tab-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
   return ask(target, (client) => client.rpc["browserTabs.close"]({ tabId, commandId }), options);
+}
+
+/**
+ * Which setup the desktop's agents read, and whether this pairing may choose
+ * it there. A desktop from before the choice is answered as using BuildDog's
+ * own setup, which is all that it can use, with nothing to choose. Null where
+ * this pairing may not read the desktop, so the phone draws nothing.
+ */
+export function readDesktopAgentSetup(
+  target: DesktopTarget,
+  options: DesktopStudioOptions = {},
+): Promise<ApiResult<{ setup: AgentSetupMode; canChoose: boolean } | null>> {
+  return ask(
+    target,
+    async (client) => {
+      if (!client.supports("agent-sync-setup")) return { setup: "builddog", canChoose: false };
+      if (!studioGrantAllows(client.welcome.grant, "agentSync.setup")) return null;
+      const { setup } = await client.rpc["agentSync.setup"]({});
+      return { setup, canChoose: studioGrantAllows(client.welcome.grant, "agentSync.setSetup") };
+    },
+    options,
+  );
+}
+
+/** Choose the setup that the desktop's agents read from now on. */
+export function chooseDesktopAgentSetup(
+  target: DesktopTarget,
+  setup: AgentSetupMode,
+  options: DesktopStudioOptions = {},
+): Promise<ApiResult<{ setup: AgentSetupMode }>> {
+  const commandId = `setup-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  return ask(target, (client) => client.rpc["agentSync.setSetup"]({ setup, commandId }), options);
 }

@@ -4,6 +4,8 @@ import { lstat, mkdtemp, rm } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { homedir, tmpdir } from 'node:os'
 import { localAgentConfigContext, prepareAgentConfigLaunchEnv } from '../../server/platform/agent-config-dirs'
+import { chatAgentSetup, machineAgentSetup } from '../../server/platform/agent-setup-mode'
+import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
 import {
   openConfinedExistingFile,
   readBoundedConversationFile,
@@ -905,10 +907,15 @@ function acpLaunchToken(
 /**
  * The environment with the runtime's variable on its folder in BuildDog's own
  * setup, which is made if it is not there (`prepareAgentConfigLaunchEnv`).
- * Set last, so it wins over a value of the person's own.
+ * Set last, so it wins over a value of the person's own. None in global mode:
+ * `setup` is a chat's own, else this machine's.
  */
-function withAgentConfigDir(cli: string, env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  return { ...env, ...prepareAgentConfigLaunchEnv(cli, localAgentConfigContext(homedir(), env)) }
+function withAgentConfigDir(
+  cli: string,
+  env: NodeJS.ProcessEnv,
+  setup: AgentSetupMode = machineAgentSetup(),
+): NodeJS.ProcessEnv {
+  return { ...env, ...prepareAgentConfigLaunchEnv(cli, localAgentConfigContext(homedir(), env, setup)) }
 }
 
 async function acpEnvironment(): Promise<NodeJS.ProcessEnv> {
@@ -1503,7 +1510,11 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     if (state.starting) return state.starting
     state.starting = (async () => {
       const command = await (options.detect ?? ((input) => detectAcpCommand(profile, input.cliRuntimes)))(state.input)
-      const env = withAgentConfigDir(profile.cli, { ...(await environment(state.input)), ...profile.env })
+      const env = withAgentConfigDir(
+        profile.cli,
+        { ...(await environment(state.input)), ...profile.env },
+        chatAgentSetup(state.input),
+      )
       // A JSON document the preset sets (OpenCode's config content) joins the
       // person's own rather than replacing it.
       for (const [key, value] of Object.entries(

@@ -9,6 +9,7 @@ import {
   AGENT_CONFIG_RUNTIMES,
   agentConfigDir,
   agentConfigFolderInHome,
+  agentSkillsReadDir,
   globalAgentConfigDir,
   localAgentConfigContext,
 } from '../../server/platform/agent-config-dirs'
@@ -206,6 +207,50 @@ function startCleansEntry(entry: IntegrationLedgerEntry, home: string, env: Node
     const global = globalAgentConfigDir(runtime, context)
     return global !== agentConfigDir(runtime, context) && isPathStrictlyInside(global, entry.path)
   })
+}
+
+/**
+ * Whether an entry lies in a runtime's global folder that BuildDog's own setup
+ * does not use: the entries that switching to BuildDog's own setup takes out.
+ * Cursor's folder in the home stays, because Cursor reads its hooks there in
+ * either setup.
+ */
+function inGlobalFolderOutsideOwnSetup(entry: IntegrationLedgerEntry, home: string, env: NodeJS.ProcessEnv): boolean {
+  const context = localAgentConfigContext(home, env, 'builddog')
+  return AGENT_CONFIG_RUNTIMES.some((runtime) => {
+    const global = globalAgentConfigDir(runtime, context)
+    if (global === agentConfigDir(runtime, context) || global === agentSkillsReadDir(runtime, context)) return false
+    return isPathStrictlyInside(global, entry.path)
+  })
+}
+
+export type GlobalFolderCleanupInput = {
+  ledger: IntegrationLedger
+  runGit?: (cwd: string, args: string[]) => Promise<GitCommandResult>
+  /** This machine's home and environment, whose global agent folders are cleaned. Default: this process's. */
+  home?: string
+  env?: NodeJS.ProcessEnv
+}
+
+/**
+ * The person chose BuildDog's own setup again, after the agents here used
+ * their global folders: BuildDog takes its own hooks, status line, skill
+ * copies and plugin entries back out of those folders. The ledger says which
+ * entries are BuildDog's, so nothing of the person's is touched. Switching the
+ * other way needs nothing here: each launch writes what it needs into the
+ * folder of its chat's setup, and BuildDog's folder is left as it is.
+ */
+export async function removeFromGlobalFolders(input: GlobalFolderCleanupInput): Promise<IntegrationRemovalReport> {
+  return removeIntegrations(
+    { ledger: input.ledger, scan: false, ...(input.runGit ? { runGit: input.runGit } : {}) },
+    {
+      kinds: new Set([...BOOT_CLEANUP_KINDS, ...GLOBAL_FOLDER_CLEANUP_KINDS]),
+      where: (entry) => inGlobalFolderOutsideOwnSetup(entry, input.home ?? homedir(), input.env ?? process.env),
+      hostId: 'local',
+      keepCommitted: true,
+      keepLauncher: true,
+    },
+  )
 }
 
 export async function cleanRepositoriesAtBoot(input: BootCleanupInput): Promise<IntegrationRemovalReport> {

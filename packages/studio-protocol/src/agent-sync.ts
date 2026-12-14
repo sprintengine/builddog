@@ -6,7 +6,7 @@ import {
   type StudioParsed,
   type StudioTopicTable,
 } from './contract.js'
-import { STUDIO_AGENT_SYNC_CAPABILITY } from './handshake.js'
+import { STUDIO_AGENT_SYNC_CAPABILITY, STUDIO_AGENT_SYNC_SETUP_CAPABILITY } from './handshake.js'
 
 // Keeping what the agents on a person's machines are set up with the same on
 // each of them. Step one keeps each runtime's own global instructions file in
@@ -147,6 +147,23 @@ export type AgentSyncSettingsPatch = {
   paths?: Record<string, string | null>
 }
 
+/**
+ * Which setup the agents that a machine's BuildDog starts read: `builddog`,
+ * BuildDog's own folder for each runtime (`~/.builddog/agents/<runtime>`),
+ * which can sync across the person's machines; or `global`, the runtime's own
+ * folder (`~/.claude`, `~/.codex`), which the person's terminal uses too and
+ * which never syncs. `builddog` unless the person chose otherwise.
+ */
+export type AgentSetupMode = 'builddog' | 'global'
+
+/** Every setup a machine can use, the default first. */
+export const AGENT_SETUP_MODES = ['builddog', 'global'] as const satisfies readonly AgentSetupMode[]
+
+/** Whether a value names a setup. */
+export function isAgentSetupMode(value: unknown): value is AgentSetupMode {
+  return value === 'builddog' || value === 'global'
+}
+
 type Commanded<T> = { commandId: string } & T
 
 export type StudioAgentSyncMethodMap = {
@@ -202,6 +219,19 @@ export type StudioAgentSyncMethodMap = {
     result: AgentSyncState
     errors: 'not_found' | 'conflict'
   }
+  /**
+   * Which setup the agents that this machine starts read. Reached on
+   * `workspaces:read`, so a paired machine and a phone can show it, under
+   * `agent-sync-setup`.
+   */
+  'agentSync.setup': { params: Record<string, never>; result: { setup: AgentSetupMode } }
+  /**
+   * Choose the setup that the agents that this machine starts read from now
+   * on. A chat that has started already keeps the setup that it started in.
+   * The owner's: the person's own windows, and their own paired machines and
+   * phone.
+   */
+  'agentSync.setSetup': { params: Commanded<{ setup: AgentSetupMode }>; result: { setup: AgentSetupMode } }
 }
 
 export type StudioAgentSyncMethod = keyof StudioAgentSyncMethodMap
@@ -209,6 +239,8 @@ export type StudioAgentSyncMethod = keyof StudioAgentSyncMethodMap
 export type StudioAgentSyncTopicMap = {
   /** Sync on this machine, whole, each time it changes: a file changed, an update arrived, one was applied. */
   'agentSync.changed': { params: Record<string, never>; payload: AgentSyncState; stream: 'push' }
+  /** This machine's setup, each time it is chosen. */
+  'agentSync.setupChanged': { params: Record<string, never>; payload: { setup: AgentSetupMode }; stream: 'push' }
 }
 
 // ── Validation ──────────────────────────────────────────────────────────────
@@ -314,6 +346,13 @@ const peers = { scope: 'workspaces:read', mutation: false, capability: STUDIO_AG
 const owners = (scope: 'files:read' | 'settings:write', mutation: boolean) =>
   ({ scope, mutation, capability: STUDIO_AGENT_SYNC_CAPABILITY, owner: SETTLED_HERE }) as const
 
+// Choosing the setup changes which files every agent here reads: the
+// person's own decision, from any of their own devices.
+const SETUP_CHOSEN_HERE =
+  'It chooses which setup every agent on this machine reads, and only the person whose machine it is decides that.'
+
+const setupReaders = { scope: 'workspaces:read', capability: STUDIO_AGENT_SYNC_SETUP_CAPABILITY } as const
+
 export const STUDIO_AGENT_SYNC_METHODS: StudioMethodTable<StudioAgentSyncMethodMap> = {
   'agentSync.versions': { ...peers, params: studioNoParams },
   'agentSync.read': {
@@ -344,6 +383,18 @@ export const STUDIO_AGENT_SYNC_METHODS: StudioMethodTable<StudioAgentSyncMethodM
       })
     },
   },
+  'agentSync.setup': { ...setupReaders, mutation: false, params: studioNoParams },
+  'agentSync.setSetup': {
+    scope: 'settings:write',
+    mutation: true,
+    capability: STUDIO_AGENT_SYNC_SETUP_CAPABILITY,
+    owner: SETUP_CHOSEN_HERE,
+    params: (value) => {
+      if (!id(value.commandId)) return refuse(COMMAND)
+      if (!isAgentSetupMode(value.setup)) return refuse('"setup" is "builddog" or "global".')
+      return studioParams({ commandId: value.commandId, setup: value.setup })
+    },
+  },
 }
 
 export const STUDIO_AGENT_SYNC_TOPICS: StudioTopicTable<StudioAgentSyncTopicMap> = {
@@ -354,4 +405,5 @@ export const STUDIO_AGENT_SYNC_TOPICS: StudioTopicTable<StudioAgentSyncTopicMap>
     push: true,
     params: studioNoParams,
   },
+  'agentSync.setupChanged': { ...setupReaders, push: true, params: studioNoParams },
 }

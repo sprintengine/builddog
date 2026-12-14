@@ -623,6 +623,20 @@ export const STUDIO_NEW_CHAT_MEMORY_CAPABILITY = 'new-chat-memory' as const
 export const STUDIO_AGENT_SYNC_CAPABILITY = 'agent-sync' as const
 
 /**
+ * Which setup the agents that a machine's BuildDog starts read
+ * (`agentSync.setup`, `agentSync.setSetup` and the push
+ * `agentSync.setupChanged`): BuildDog's own folder for each runtime, or the
+ * person's global folders, which their terminal uses too. It is a setting of
+ * the machine, so a window or a phone can read and change a paired machine's
+ * choice. Anyone who reads the workspaces there reads it, and only the owner's
+ * connections change it. A machine in global mode is not part of sync.
+ * Offered by a desktop's BuildDog. A BuildDog before it does not list it, and
+ * a client shows that machine as using BuildDog's own setup, which is all
+ * that it can use.
+ */
+export const STUDIO_AGENT_SYNC_SETUP_CAPABILITY = 'agent-sync-setup' as const
+
+/**
  * `localServers.share`: publish a server that one of the BuildDog's chats
  * linked, and that listens on that machine's loopback only, on the tailnet
  * through Tailscale Serve, and answer its https link. Named by the chat and
@@ -740,6 +754,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_DOG_MARK_CAPABILITY,
   STUDIO_SHARED_PLACES_CAPABILITY,
   STUDIO_EDITOR_STATE_CAPABILITY,
+  STUDIO_AGENT_SYNC_SETUP_CAPABILITY,
 ] as const
 
 /**

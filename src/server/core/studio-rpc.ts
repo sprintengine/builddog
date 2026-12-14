@@ -59,6 +59,8 @@ import { tailnetDeviceGrant } from '../../main/automation/tailnet/tailnet-studio
 import { editorSaveDecision } from '../extensions/hooks/extension-hooks'
 import { invokerOfGrant } from '../extensions/hooks/hook-invokers'
 import { createAgentSyncService } from '../agent-sync/agent-sync-service'
+import { createAgentSetupModeService, syncOutsideGlobalSetup } from '../machine/agent-setup-mode-service'
+import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
 import { createIntroductions } from '../places/introductions'
 import { createIntroductionDriver } from '../places/introduction-driver'
 import { createRemovedPlaces, type RemovedPlaces } from '../places/removed-places'
@@ -117,6 +119,12 @@ export function createStudioRpc(
     learnedPlaces?: (shared: SharedPlaces) => void
     /** Told each place that the owner forgot, once: for the shell, which drops its own saved route to it. */
     forgottenPlace?: (placeId: EnvironmentId) => void
+    /**
+     * Told each time the person chooses the agents' setup on this machine
+     * again: for the shell, which moves BuildDog's own hooks, skills and
+     * plugin entries into the setup chosen (a desktop's main process).
+     */
+    agentSetupChosen?: (setup: AgentSetupMode, previous: AgentSetupMode) => void
   } = {},
 ): StudioRpcService {
   // The dev servers this machine publishes on the tailnet: Settings and the
@@ -125,20 +133,37 @@ export function createStudioRpc(
   // Each agent runtime's instructions file, kept the same as on the paired
   // machines: a desktop's, since only a desktop drives other machines. A WSL
   // distribution's or an SSH machine's BuildDog leaves it out.
-  const agentSync =
-    options.hostKind === 'wsl' || options.hostKind === 'ssh'
-      ? undefined
-      : createAgentSyncService({
+  //
+  // Beside it, which setup the agents here read: BuildDog's own, which can
+  // sync, or the person's global one, which does not. A machine in global
+  // mode asks no paired machine, and offers and takes nothing
+  // (`syncOutsideGlobalSetup`). An SSH machine keeps its own choice. A WSL
+  // distribution keeps one too, which its desktop sets to the desktop's own
+  // (studio-core.ts). Neither of them syncs.
+  const agentSetupMode = createAgentSetupModeService({
+    dataDir: () => core.platform.paths.dataDir(),
+    onChosen: (setup, previous) => {
+      options.agentSetupChosen?.(setup, previous)
+      // Back in BuildDog's own setup, this machine is brought in line
+      // with what its paired machines have now.
+      if (setup === 'builddog') void agentSync?.checkPeers()
+    },
+  })
+  const syncing =
+    options.hostKind !== 'wsl' && options.hostKind !== 'ssh'
+      ? createAgentSyncService({
           dataDir: () => core.platform.paths.dataDir(),
           peers: () => {
             const mesh = gateway.mesh()
             return {
               list: () =>
-                mesh.listConnections().map((connection) => ({
-                  id: connection.id,
-                  machineName: connection.machineName,
-                  scopes: connection.scopes,
-                })),
+                agentSetupMode.get() === 'global'
+                  ? []
+                  : mesh.listConnections().map((connection) => ({
+                      id: connection.id,
+                      machineName: connection.machineName,
+                      scopes: connection.scopes,
+                    })),
               ask: (connectionId, work) => mesh.askStudio(connectionId, work),
               onReached: (listener) => mesh.onMachineReached(listener),
             }
@@ -146,6 +171,8 @@ export function createStudioRpc(
           log: (message) =>
             void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Agent sync', message }),
         })
+      : undefined
+  const agentSync = syncing ? syncOutsideGlobalSetup(syncing, agentSetupMode.get) : undefined
   if (agentSync) {
     core.onAgentLaunch(() => agentSync.beforeAgentLaunch())
     agentSync.start()
@@ -254,6 +281,7 @@ export function createStudioRpc(
     })
   const service = createStudioRpcService({
     ...(agentSync ? { agentSync } : {}),
+    agentSetupMode,
     ...(sharedPlaces ? { sharedPlaces } : {}),
     ...(options.hostKind ? { hostKind: options.hostKind } : {}),
     ...(options.browserTabs ? { browserTabs: options.browserTabs } : {}),

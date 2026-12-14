@@ -8,7 +8,7 @@ import {
   isAgentSyncItem,
   readAgentSyncVersion,
 } from '../src/agent-sync'
-import { STUDIO_AGENT_SYNC_CAPABILITY, STUDIO_CAPABILITIES } from '../src/handshake'
+import { STUDIO_AGENT_SYNC_CAPABILITY, STUDIO_AGENT_SYNC_SETUP_CAPABILITY, STUDIO_CAPABILITIES } from '../src/handshake'
 import { STUDIO_METHODS, STUDIO_TOPICS, parseStudioMethodParams } from '../src/methods'
 
 const SUM = 'a'.repeat(64)
@@ -16,8 +16,13 @@ const refusal = (parsed: { ok: boolean; code?: string }) => (parsed.ok ? null : 
 
 test('a paired machine reads on its workspace read; everything that settles sync is an owner’s', () => {
   assert.ok((STUDIO_CAPABILITIES as readonly string[]).includes(STUDIO_AGENT_SYNC_CAPABILITY))
+  const setupMethods = new Set(['agentSync.setup', 'agentSync.setSetup'])
   for (const [method, spec] of Object.entries(STUDIO_AGENT_SYNC_METHODS)) {
-    assert.equal(spec.capability, STUDIO_AGENT_SYNC_CAPABILITY, method)
+    assert.equal(
+      spec.capability,
+      setupMethods.has(method) ? STUDIO_AGENT_SYNC_SETUP_CAPABILITY : STUDIO_AGENT_SYNC_CAPABILITY,
+      method,
+    )
     assert.equal(STUDIO_METHODS[method as keyof typeof STUDIO_METHODS], spec, method)
   }
   for (const method of ['agentSync.versions', 'agentSync.read'] as const) {
@@ -101,4 +106,20 @@ test('params are read member by member, and anything else is refused', () => {
     { ...apply, localChecksum: 'abc' },
   ])
     assert.equal(refusal(parseStudioMethodParams('agentSync.apply', bad)), 'invalid_params', JSON.stringify(bad))
+})
+
+test('anyone who reads the workspaces reads a machine’s setup, and only the owner chooses it', () => {
+  assert.ok((STUDIO_CAPABILITIES as readonly string[]).includes(STUDIO_AGENT_SYNC_SETUP_CAPABILITY))
+  assert.equal(STUDIO_AGENT_SYNC_METHODS['agentSync.setup'].scope, 'workspaces:read')
+  assert.equal(STUDIO_AGENT_SYNC_METHODS['agentSync.setup'].owner, undefined)
+  assert.ok(STUDIO_AGENT_SYNC_METHODS['agentSync.setSetup'].owner)
+  assert.equal(STUDIO_AGENT_SYNC_METHODS['agentSync.setSetup'].mutation, true)
+  assert.equal(STUDIO_AGENT_SYNC_TOPICS['agentSync.setupChanged'].owner, undefined)
+  assert.equal(STUDIO_TOPICS['agentSync.setupChanged'], STUDIO_AGENT_SYNC_TOPICS['agentSync.setupChanged'])
+  assert.deepEqual(parseStudioMethodParams('agentSync.setSetup', { commandId: 'c', setup: 'global', x: 1 }), {
+    ok: true,
+    params: { commandId: 'c', setup: 'global' },
+  })
+  for (const bad of [{ commandId: 'c', setup: 'mine' }, { setup: 'global' }])
+    assert.equal(refusal(parseStudioMethodParams('agentSync.setSetup', bad)), 'invalid_params', JSON.stringify(bad))
 })

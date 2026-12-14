@@ -48,6 +48,7 @@ import {
   agentConfigRuntimeOfCli,
   localAgentConfigContext,
 } from '../../server/platform/agent-config-dirs'
+import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
 import { holdsVariableReference } from '../../../packages/extension-sdk/src/agent-contributions'
 import { registeredAgentStateEvents, renderAgentStatePluginTemplate } from '../agent-state'
 import { writeSkillPlugin } from '../agent-integration-home'
@@ -369,6 +370,8 @@ export type PrepareLaunchIntegrationInput = {
   hostId?: string
   integration?: HostAgentIntegration | null
   connectorLaunch: boolean
+  /** The setup that the chat's agent runs in: whose config folder a user-level skill copy goes into. */
+  agentSetup?: AgentSetupMode
 }
 
 export type PrepareLaunchIntegrationDeps = {
@@ -577,7 +580,8 @@ async function writeModuleSkillPlugin(dir: string, skillId: string, sourceDir: s
  * Copy each launch skill into `<folder>/<userSkillsDir>/<id>`, for a CLI with
  * no launch-time skill folder (Codex measured on 2026-10-16: no flag, no `-c`
  * key adds one). The folder is the runtime's config folder for the agents
- * that BuildDog starts (`agentConfigDir`), never the person's global one. The
+ * that BuildDog starts (`agentConfigDir`), in the chat's setup: BuildDog's
+ * own, or the person's global one when the chat runs in global mode. The
  * copy carries the managed manifest and is listed in the ledger, so the quit
  * takes it back out; a skill of that name kept there already is the setup's
  * own, and is what the launch then runs. Returns the ids present.
@@ -590,7 +594,7 @@ async function userLevelLaunchSkills(
 ): Promise<string[]> {
   const runtime = agentConfigRuntimeOfCli(input.cli)
   if (!spec.userSkillsDir || !runtime) return []
-  const folder = agentConfigDir(runtime, localAgentConfigContext(deps.homeDir()))
+  const folder = agentConfigDir(runtime, localAgentConfigContext(deps.homeDir(), process.env, input.agentSetup))
   const skillsDir = join(folder, ...spec.userSkillsDir.split('/'))
   const present: string[] = []
   const owner = deps.skillCopyOwner?.()

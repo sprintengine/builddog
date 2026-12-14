@@ -422,6 +422,9 @@
   "src/server/platform/agent-config-dirs.ts": {
     "fs": 1
   },
+  "src/server/platform/agent-setup-mode.ts": {
+    "fs": 2
+  },
   "src/server/platform/atomic-file.ts": {
     "fs": 10
   },

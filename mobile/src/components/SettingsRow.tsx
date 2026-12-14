@@ -104,29 +104,42 @@ export function SettingsRow({
 /**
  * One of a few choices on a screen of its own (Appearance, Group chats): a
  * row with a check, filled while chosen. Rows rather than a segmented tray,
- * where the screen has room for them.
+ * where the screen has room for them. `sub` is a short line under the label,
+ * for a choice that needs one to say what is different.
  */
 export function SettingsChoice({
   label,
+  sub,
   selected,
   onPress,
   accessibilityLabel,
+  disabled = false,
 }: {
   label: string;
+  sub?: string;
   selected: boolean;
   onPress: () => void;
   accessibilityLabel: string;
+  disabled?: boolean;
 }) {
   const styles = useThemedStyles(createStyles);
   return (
     <Pressable
       accessibilityLabel={accessibilityLabel}
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected, disabled }}
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [styles.choice, selected ? styles.choiceOn : null, pressed && !selected ? styles.pressed : null]}
     >
-      <Text style={[styles.choiceLabel, selected ? styles.choiceLabelOn : null]}>{label}</Text>
+      {sub ? (
+        <View style={styles.choiceText}>
+          <Text style={[styles.choiceLabel, selected ? styles.choiceLabelOn : null]}>{label}</Text>
+          <Text style={[styles.choiceSub, selected ? styles.choiceLabelOn : null]}>{sub}</Text>
+        </View>
+      ) : (
+        <Text style={[styles.choiceLabel, selected ? styles.choiceLabelOn : null]}>{label}</Text>
+      )}
       {selected ? <CheckIcon size={iconSize.sm} tone="buttonInk" /> : null}
     </Pressable>
   );
@@ -213,6 +226,14 @@ const createStyles = ({ colors }: Theme) =>
     },
     choiceLabelOn: {
       color: colors.buttonInk,
+    },
+    choiceText: {
+      flex: 1,
+      gap: space["3xs"],
+    },
+    choiceSub: {
+      ...typography.meta,
+      color: colors.textMuted,
     },
     group: {
       ...typography.meta,

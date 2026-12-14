@@ -10,6 +10,7 @@ import {
   createMcpConfigService,
   removeCodexManagedBlockFromWorkspace,
   removeCodexManagedServers,
+  resolveMcpConfigPath,
   RETIRED_SPRINTENGINE_MCP_SERVER_ID,
   type PluginLookup,
 } from './mcp-config-service'
@@ -1190,4 +1191,13 @@ test('taking the managed block out of a workspace also takes a block under the f
   await writeFile(path, `model = "x"\n\n${LEGACY_CODEX_MCP_BLOCK}\n\n${CURRENT_CODEX_MCP_BLOCK}\n`, 'utf8')
   assert.equal(await removeCodexManagedBlockFromWorkspace(root, async () => true), true)
   assert.equal(await readFile(path, 'utf8'), 'model = "x"\n')
+})
+
+test("a CLI's own config folder follows the setup of the chat that is launched", () => {
+  const spec = { path: '{{agentConfigDir}}/config.toml', format: 'codex' } as const
+  const home = () => '/home/dev'
+  const path = (setup: 'builddog' | 'global') =>
+    resolveMcpConfigPath(spec, 'workspace', '/home/dev/app', home, 'grok', setup)
+  assert.equal(path('builddog'), join('/home/dev', '.builddog', 'agents', 'grok', 'config.toml'))
+  assert.equal(path('global'), join('/home/dev', '.grok', 'config.toml'))
 })

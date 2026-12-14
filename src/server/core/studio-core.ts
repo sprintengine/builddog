@@ -185,6 +185,9 @@ import {
   type StudioTerminalHost,
 } from './studio-agent-terminals'
 import { copy } from '../../shared/copy'
+import { machineAgentSetup, onMachineAgentSetupNoted, setChatAgentSetupResolver } from '../platform/agent-setup-mode'
+import type { StudioClient } from '../../../packages/client-runtime/src/public'
+import { STUDIO_AGENT_SYNC_SETUP_CAPABILITY, type AgentSetupMode } from '../../../packages/studio-protocol/src/public'
 
 // The client id that Dog's own model switches are sent under.
 const DOG_CLIENT_ID = 'studio-dog'
@@ -462,6 +465,21 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     wslServers.onConnected((connection) =>
       followCliPathsChanged(connection, (distro) => invalidateCliAvailabilityOnHost(wslHostId(distro))),
     )
+    // A distribution's agents are this desktop's to start, so they follow this
+    // desktop's choice of setup: each new connection is told it, and each
+    // connected distribution is told again when it changes.
+    const owners = new Map<string, StudioClient>()
+    const tellSetup = (owner: StudioClient, setup: AgentSetupMode) => {
+      if (!owner.supports(STUDIO_AGENT_SYNC_SETUP_CAPABILITY)) return
+      void owner.request('agentSync.setSetup', { commandId: randomUUID(), setup }).catch(() => undefined)
+    }
+    wslServers.onConnected((connection) => {
+      owners.set(connection.distro, connection.owner)
+      tellSetup(connection.owner, machineAgentSetup())
+    })
+    onMachineAgentSetupNoted((setup) => {
+      for (const owner of owners.values()) tellSetup(owner, setup)
+    })
   }
   const environmentClients = combineEnvironmentClients(
     wslServers
@@ -619,6 +637,23 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   agents.setup.newChatMemory = createStudioNewChatMemory({
     settings: agentLaunchSettings,
     projectRootOf: projectRootOfFolder,
+  })
+  // The setup that each chat's agent runs in, as every launch on this server
+  // asks it (`chatAgentSetup`): the one on the chat's record, else this
+  // machine's now, which is written onto the record so that the chat resumes
+  // in it whatever the machine uses later.
+  setChatAgentSetupResolver(({ workspaceId, agentId }) => {
+    const agent = workspaceRegistry.getRecord(workspaceId)?.agents[agentId]
+    if (!agent) return null
+    if (agent.agentSetup) return agent.agentSetup
+    const setup = machineAgentSetup()
+    // A chat from before the setting takes its setup here too. One that ran
+    // already (it has a session id) has its history in the global folder, so
+    // the step that copies that history into BuildDog's folder, before such
+    // a chat resumes in BuildDog's own setup, belongs at this point. It is not
+    // built yet, and this answer would have to wait for it.
+    workspaceSyncService.updateWorkspaceAgent(workspaceId, agentId, { agentSetup: setup }, 'system', 0)
+    return setup
   })
   const conversationRuntime = new ConversationRuntime({
     database,
