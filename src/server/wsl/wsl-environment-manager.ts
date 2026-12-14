@@ -437,12 +437,12 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
 
   async function checkDistro(distro: string): Promise<void> {
     const listing = await deps.listDistros({ force: false })
-    if (!listing.distros) {
-      throw new WslSetupError(copy.server.wsl.wslEnvironmentManager.couldntSetUpWSLWSL, {
-        fatal: true,
-        code: 'wsl-missing',
-      })
-    }
+    // WSL did not answer the listing in time, or the listing failed. A cold
+    // WSL service right after Windows starts, or one that is updating, can be
+    // slower than the listing's deadline, so that is no proof that WSL is
+    // missing. The start goes ahead: it has its own deadlines, and it says in
+    // words what `wsl.exe` printed when WSL really is not installed.
+    if (!listing.distros) return
     const listed = listing.distros.find((entry) => entry.name === distro)
     if (!listed) {
       const fresh = await deps.listDistros({ force: true })

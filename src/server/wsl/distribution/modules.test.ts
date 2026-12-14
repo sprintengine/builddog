@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, test } from 'vitest'
 
+import { LOGIN_SHELL_PROVIDER_VARIABLES } from '../../../main/login-shell-path'
 import {
   loadDistributionModule,
   type CliDetectModule,
@@ -200,7 +201,14 @@ test('only the listed variables are kept from the login shell, and only after th
   })
   assert.equal(loginEnv.parseEnvDump('no sentinel'), null)
   assert.equal(loginEnv.keepVariable('GIT_SSH_COMMAND'), true)
-  assert.equal(loginEnv.keepVariable('OPENAI_API_KEY'), false)
+  assert.equal(loginEnv.keepVariable('PS1'), false)
+})
+
+test('the provider variables that the desktop keeps from a login shell are kept inside WSL too', () => {
+  for (const name of LOGIN_SHELL_PROVIDER_VARIABLES) assert.equal(loginEnv.keepVariable(name), true, name)
+  // A Claude chat signs in with the subscription, inside WSL as on the desktop.
+  for (const name of ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_BASE_URL'])
+    assert.equal(loginEnv.keepVariable(name), false, name)
 })
 
 test("the login shell is the person's from the password database, bash when it cannot be read", () => {

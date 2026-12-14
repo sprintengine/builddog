@@ -944,9 +944,17 @@ test('a WSL 1 distribution is refused with the command that converts it, and not
   assert.equal(wsl.status('Legacy').state, 'unavailable')
 })
 
-test('a distribution that is not installed, or no WSL at all, is said in words', async () => {
-  const { manager: none } = manager({ homes: {}, listing: () => ({ distros: null, at: Date.now() }) })
-  await assert.rejects(none.connect('Ubuntu'), /wsl --install/u)
+test('a listing that WSL did not answer in time is not taken for WSL missing: the start goes ahead', async () => {
+  // Every listing fails, as a cold WSL service's can for a while after Windows starts.
+  const { manager: wsl } = manager({
+    homes: { Ubuntu: fakeHome('slow-listing') },
+    listing: () => ({ distros: null, at: Date.now() }),
+  })
+  await wsl.connect('Ubuntu')
+  assert.equal(wsl.status('Ubuntu').state, 'ready')
+}, 30_000)
+
+test('a distribution that is not installed is said in words', async () => {
   const { manager: other } = manager({
     homes: {},
     listing: () => ({ distros: [{ name: 'Debian', isDefault: true, state: 'Running', version: 2 }], at: Date.now() }),

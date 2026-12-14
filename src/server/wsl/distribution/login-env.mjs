@@ -8,8 +8,9 @@
 // terminal works fine.
 //
 // So once per start, one login shell prints its environment and the
-// server keeps a fixed list of variables from it: PATH and the locale, and the
-// ones git, ssh and the forges read. Nothing outside that list is kept, and
+// server keeps a fixed list of variables from it: PATH and the locale, the
+// ones git, ssh and the forges read, and the ones that point an agent CLI at
+// its provider. Nothing outside that list is kept, and
 // none of it is ever logged or sent to the desktop.
 
 import { spawn } from 'node:child_process'
@@ -64,6 +65,33 @@ const EXACT = new Set([
   'SSL_CERT_DIR',
   'NODE_EXTRA_CA_CERTS',
   'CURL_CA_BUNDLE',
+  // What a person exports to point an agent CLI at its provider. These are the
+  // same names that the desktop keeps from its own login shell
+  // (`LOGIN_SHELL_PROVIDER_VARIABLES` in src/main/login-shell-path.ts), and a
+  // change to one list belongs in the other. `ANTHROPIC_API_KEY`,
+  // `ANTHROPIC_AUTH_TOKEN` and `ANTHROPIC_BASE_URL` are left out on purpose,
+  // as they are there: a Claude chat signs in with the subscription.
+  'ANTHROPIC_MODEL',
+  'ANTHROPIC_DEFAULT_OPUS_MODEL',
+  'ANTHROPIC_DEFAULT_SONNET_MODEL',
+  'ANTHROPIC_DEFAULT_HAIKU_MODEL',
+  'ANTHROPIC_DEFAULT_FABLE_MODEL',
+  'CLAUDE_CODE_USE_BEDROCK',
+  'CLAUDE_CODE_USE_VERTEX',
+  'AWS_PROFILE',
+  'AWS_REGION',
+  'AWS_DEFAULT_REGION',
+  'CLOUD_ML_REGION',
+  'ANTHROPIC_VERTEX_PROJECT_ID',
+  'GOOGLE_CLOUD_PROJECT',
+  'GOOGLE_APPLICATION_CREDENTIALS',
+  'OPENAI_BASE_URL',
+  'OPENAI_API_KEY',
+  'GEMINI_API_KEY',
+  'GOOGLE_API_KEY',
+  'XAI_API_KEY',
+  'OPENROUTER_API_KEY',
+  'OPENCODE_CONFIG',
 ])
 // Every `GIT_*` (committer identity, ssh command, askpass, config paths) and
 // the locale categories.
