@@ -402,6 +402,19 @@ Settings ▸ Machines is `src/renderer/src/components/settings/AgentSetupChoice.
 `mobile/src/features/settings/DesktopAgentSetup.tsx`. Tests: `src/server/machine/agent-setup-mode-service.test.ts`,
 `src/server/platform/agent-config-dirs.test.ts`, `src/main/integrations/integration-boot.test.ts`.
 
+**The one-time import of the person's existing agent setup** (each runtime's global folder copied into its
+folder in BuildDog's own setup, without logins, history, sessions or caches, and an older chat's session copied the
+first time that it resumes): `src/server/agent-setup-import/` (`setup-import.ts` for what is copied and the paths
+pointed at BuildDog's folder, `session-copy.ts` for one session, which the conversation import can call, and its
+shell lines for a WSL terminal chat, `agent-setup-import-service.ts` for when it runs and the record in the data
+folder). The core runs it on an upgrade and makes every agent start wait for it (`src/server/core/studio-core.ts`,
+`beforeSessionStart` in `src/main/conversation-runtime.ts`, `beforeAgentStart` in `src/main/terminal-runtime.ts`).
+The first-run setup's wire is `agentSync.importOffer` and `agentSync.import` under `agent-setup-import` in
+`packages/studio-protocol/src/agent-sync.ts`, answered in `src/server/rpc/studio-agent-sync.ts`. Doc:
+`docs/compatibility.md`. Tests: `src/server/agent-setup-import/setup-import.test.ts`,
+`src/server/agent-setup-import/session-copy.test.ts`,
+`src/server/agent-setup-import/agent-setup-import-service.test.ts`.
+
 **Agent setups kept the same across paired machines** (each agent runtime's whole setup in BuildDog's own folder,
 off until a machine turns it on in Settings ▸ Agents): the service that takes checksums, keeps versions and takes
 the newest setup in `src/server/agent-sync/` (`agent-sync-service.ts`, `runtime-setups.ts` for the files that each

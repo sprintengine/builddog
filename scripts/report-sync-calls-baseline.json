@@ -355,6 +355,9 @@
   "src/server/core/studio-agent-skills.ts": {
     "fs": 2
   },
+  "src/server/core/studio-core.ts": {
+    "fs": 1
+  },
   "src/server/core/take-data-dir.ts": {
     "fs": 3
   },

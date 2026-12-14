@@ -104,6 +104,8 @@ export type StudioAgentTerminalsDeps = {
   agentInvoker?: (agent: { startedBy?: AgentStarter; cliPermissionPreset?: unknown }) => ExtensionInvoker
   /** An agent is about to launch: told without waiting on it. */
   beforeLaunch?: () => void
+  /** An agent CLI is about to be spawned: waited on (terminal-runtime.ts `beforeAgentStart`). */
+  beforeAgentStart?: TerminalRuntimeOptions['beforeAgentStart']
 }
 
 export type StudioAgentTerminals = NonNullable<ReturnType<typeof createStudioAgentTerminals>>
@@ -162,6 +164,7 @@ export function createStudioAgentTerminals(deps: StudioAgentTerminalsDeps) {
   const runtime = createTerminalRuntime({
     diagnosticsEnabled: host.diagnosticsEnabled ?? false,
     logMainPerfEvent: host.logMainPerfEvent ?? (() => undefined),
+    ...(deps.beforeAgentStart ? { beforeAgentStart: deps.beforeAgentStart } : {}),
     ...(host.isAppFocused ? { isAppFocused: host.isAppFocused } : {}),
     // Asked at every turn end and session start, which is when a checkout's
     // working tree most likely moved: the shell's git view hears it.
