@@ -20,10 +20,11 @@ import { describeGlobalSetup, importAgentSetup, importedRuntimes } from './setup
 // It runs once (owner, 2026-12-13). The record in the data folder says
 // whether it is still to be answered (`offered`), has been (`done`), or was
 // answered and failed part way (`retry`), and is written on the first start
-// of a build that has it. An import is recorded `done` only when every file
-// came over. Otherwise it is tried again at the next start, and since the
-// import never overwrites what BuildDog's folder holds, a retry only fills in
-// the gaps.
+// of a build that has it. An import in which some file failed is tried once
+// more at the next start, and is then `done` whatever happens, so that a
+// failure that never goes away does not fill BuildDog's folder again on every
+// start with what the person has removed since. The import never overwrites
+// what BuildDog's folder holds, so the retry only fills in the gaps.
 //
 // - On an upgrade, it runs by itself with no screen, before any agent starts.
 //   Agents wait only for the setup. The transcripts of BuildDog's own chats
@@ -157,7 +158,7 @@ export function createAgentSetupImportService(options: AgentSetupImportServiceOp
     return { imported, whole }
   }
 
-  /** Record an answered import: `done` when every file came over, else `retry` with the runtimes picked. */
+  /** Record an answered import: `done` when every file came over, else `retry` with the runtimes picked, once. */
   async function answered(dataDir: string, picked: readonly string[], result: { imported: string[]; whole: boolean }) {
     await writeRecord(
       dataDir,
@@ -191,7 +192,9 @@ export function createAgentSetupImportService(options: AgentSetupImportServiceOp
     const record = await readAgentSetupImportRecord(dataDir)
     if (record?.state === 'retry') {
       const picked = record.runtimes ?? []
-      await answered(dataDir, picked, await importAll(picked, context()))
+      const result = await importAll(picked, context())
+      if (!result.whole) log("The import of the agents' setup failed again, and is not tried any more")
+      await writeRecord(dataDir, { state: 'done', at: now(), runtimes: result.imported })
       return null
     }
     if (record) return null
@@ -200,9 +203,9 @@ export function createAgentSetupImportService(options: AgentSetupImportServiceOp
       return null
     }
     const ctx = context()
-    const result = await importAll(importedRuntimes(ctx), ctx)
-    // An upgrade that failed part way leaves no record, so the next start runs it again.
-    if (result.whole) await writeRecord(dataDir, { state: 'done', at: now(), runtimes: result.imported })
+    const all = importedRuntimes(ctx)
+    const result = await importAll(all, ctx)
+    await answered(dataDir, all, result)
     return result.imported.length > 0 ? ctx : null
   }
 
@@ -227,8 +230,9 @@ export function createAgentSetupImportService(options: AgentSetupImportServiceOp
       await ready
       const record = await readAgentSetupImportRecord(options.dataDir())
       const ctx = context()
-      // An answer that is being tried again is still an answer.
-      if (record && record.state !== 'offered') return { state: 'done', runtimes: [] }
+      // An answer that is being tried again is still an answer, and an upgrade
+      // never shows the screen of a new install, even when its record could not be written.
+      if (record ? record.state !== 'offered' : options.earlierUse()) return { state: 'done', runtimes: [] }
       if (ctx.setup === 'global') return { state: 'offered', runtimes: [] }
       const runtimes: AgentSetupImportOffer['runtimes'] = []
       for (const runtime of importedRuntimes(ctx)) {

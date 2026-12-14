@@ -1,4 +1,18 @@
-import { chmod, copyFile, lstat, mkdir, readdir, readFile, readlink, stat, symlink, writeFile } from 'node:fs/promises'
+import { randomBytes } from 'node:crypto'
+import {
+  chmod,
+  copyFile,
+  lstat,
+  mkdir,
+  readdir,
+  readFile,
+  readlink,
+  rename,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from 'node:fs/promises'
 import { constants, type Stats } from 'node:fs'
 import { posix, win32 } from 'node:path'
 
@@ -269,9 +283,18 @@ async function importFile(from: string, to: string, rel: string, info: Stats, jo
   if (existing) return
   const bytes = info.size <= REWRITE_LIMIT ? await readFile(from) : null
   const next = bytes ? job.rewrite(bytes) : null
-  if (bytes && next && next !== bytes) await writeFile(to, next, { mode, flag: 'wx' })
-  else await copyFile(from, to, constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE)
-  await chmod(to, mode).catch(() => undefined)
+  // Written under another name first, so that a write that fails leaves no
+  // half file that a later import would take for a whole one.
+  const part = `${to}.part-${randomBytes(4).toString('hex')}`
+  try {
+    if (bytes && next && next !== bytes) await writeFile(part, next, { mode })
+    else await copyFile(from, part, constants.COPYFILE_FICLONE)
+    await chmod(part, mode).catch(() => undefined)
+    if (await lstatOrNull(to)) return
+    await rename(part, to)
+  } finally {
+    await rm(part, { force: true }).catch(() => undefined)
+  }
   job.copied += 1
 }
 

@@ -387,18 +387,63 @@ export function jsonMergedUnder(global: string, local: string): string {
 function tomlMergedUnder(global: string, local: string): string {
   const theirs = tomlSections(global)
   const ours = tomlSections(local)
-  const keyOf = (line: string) => /^\s*([A-Za-z0-9_.\-"']+)\s*=/u.exec(line)?.[1] ?? null
-  const ourKeys = new Set(ours.preamble.split('\n').map(keyOf).filter(Boolean))
-  const keys = theirs.preamble.split('\n').filter((line) => {
-    const key = keyOf(line)
-    return key !== null && !ourKeys.has(key)
-  })
+  const ourKeys = new Set(tomlEntries(ours.preamble).map((entry) => entry.key))
+  const keys = tomlEntries(theirs.preamble)
+    .filter((entry) => !ourKeys.has(entry.key))
+    .map((entry) => entry.text)
   const ourNames = new Set(ours.tables.map((table) => table.name))
   const ourTexts = new Set(ours.tables.map((table) => table.text.trim()))
   const tables = theirs.tables.filter((table) =>
     /^\s*\[\[/u.test(table.text) ? !ourTexts.has(table.text.trim()) : !ourNames.has(table.name),
   )
   return tidy([...keys, local.trimEnd(), ...tables.map((table) => table.text.trimEnd())].join('\n\n'))
+}
+
+/**
+ * The top-level keys of a TOML preamble, each with every line of its value,
+ * because a string in triple quotes, an array or an inline table may span
+ * several lines.
+ */
+function tomlEntries(preamble: string): Array<{ key: string; text: string }> {
+  const entries: Array<{ key: string; text: string }> = []
+  const lines = preamble.split('\n')
+  let at = 0
+  while (at < lines.length) {
+    const key = /^\s*([A-Za-z0-9_.\-"']+)\s*=/u.exec(lines[at]!)?.[1]
+    if (!key) {
+      at += 1
+      continue
+    }
+    const start = at
+    const open = { depth: 0, quote: '' }
+    do scanTomlLine(lines[at]!, open)
+    while (++at < lines.length && (open.depth > 0 || open.quote.length === 3))
+    entries.push({ key, text: lines.slice(start, at).join('\n') })
+  }
+  return entries
+}
+
+/** Follow one line of TOML: which string is still open at its end, and how deep the brackets are. */
+function scanTomlLine(line: string, open: { depth: number; quote: string }): void {
+  for (let at = 0; at < line.length; at += 1) {
+    const char = line[at]!
+    if (open.quote) {
+      if (open.quote.startsWith('"') && char === '\\') at += 1
+      else if (line.startsWith(open.quote, at)) {
+        at += open.quote.length - 1
+        open.quote = ''
+      }
+      continue
+    }
+    if (char === '#') return
+    if (char === '"' || char === "'") {
+      open.quote = line.startsWith(char.repeat(3), at) ? char.repeat(3) : char
+      at += open.quote.length - 1
+    } else if (char === '[' || char === '{') open.depth += 1
+    else if (char === ']' || char === '}') open.depth -= 1
+  }
+  // A string in single quotes ends with its line.
+  if (open.quote.length === 1) open.quote = ''
 }
 
 /**

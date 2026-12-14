@@ -297,3 +297,30 @@ test('what BuildDog’s folder already holds is kept, and the settings that Buil
   assert.match(toml, /^approval_policy = "never"$/mu)
   assert.match(toml, /\[projects\."\/Users\/dev\/app"\]\ntrust_level = "trusted"/u)
 })
+
+test('a value that spans several lines in the global config.toml comes over whole', async () => {
+  const ctx = home()
+  const own = join(ctx.home, '.builddog', 'agents', 'codex')
+  write(
+    join(ctx.home, '.codex', 'config.toml'),
+    [
+      'developer_instructions = """',
+      'Be brief.',
+      'key = "not a key"',
+      '"""',
+      'notify = [',
+      '  "say", # a comment with a ] in it',
+      '  "done",',
+      ']',
+      'model = "o3"',
+      '',
+    ].join('\n'),
+  )
+  write(join(own, 'config.toml'), 'model = "gpt-5"\n')
+  await importAgentSetup('codex', ctx)
+  const toml = read(join(own, 'config.toml'))
+  assert.match(toml, /developer_instructions = """\nBe brief\.\nkey = "not a key"\n"""/u)
+  assert.match(toml, /notify = \[\n {2}"say", # a comment with a \] in it\n {2}"done",\n\]/u)
+  assert.match(toml, /^model = "gpt-5"$/mu)
+  assert.doesNotMatch(toml, /"o3"/u)
+})

@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test } from 'vitest'
@@ -94,4 +103,17 @@ test.skipIf(process.platform === 'win32')('the shell lines copy the same session
 
   assert.deepEqual(agentSessionCopyShellLines('claude-code', ID, 'global'), [])
   assert.deepEqual(agentSessionCopyShellLines('claude-code', "x'; rm -rf /", 'builddog'), [])
+})
+
+test('two copies of one session at once leave the first copy and what was written into it since', async () => {
+  const ctx = home()
+  write(join(ctx.home, '.claude', 'projects', 'p', `${ID}.jsonl`), 'old\n')
+  const own = join(ctx.home, '.builddog', 'agents', 'claude', 'projects', 'p', `${ID}.jsonl`)
+  const first = copyAgentSession({ runtime: 'claude', sessionId: ID, context: ctx }).then((result) => {
+    appendFileSync(own, 'new turn\n')
+    return result
+  })
+  const second = copyAgentSession({ runtime: 'claude', sessionId: ID, context: ctx })
+  assert.deepEqual(await Promise.all([first, second]), ['copied', 'present'])
+  assert.equal(readFileSync(own, 'utf8'), 'old\nnew turn\n')
 })

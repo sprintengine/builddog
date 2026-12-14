@@ -151,14 +151,36 @@ export function sessionsMoveFor(cli: string): boolean {
  * entry is copied under a name of its own and then renamed, so a copy cut
  * short is never taken for a whole one.
  */
-export async function copyAgentSession(input: {
+export async function copyAgentSession(input: SessionCopyInput): Promise<SessionCopyResult> {
+  const folders = sessionFolders(input.runtime, input.context)
+  if (!folders) return 'stays'
+  // Copies of one session run one after another. The background copy of the
+  // last week and the copy when a chat resumes may ask for the same one, and
+  // the later of them then finds the copy there and leaves it, with whatever
+  // the agent has written into it since.
+  const key = `${folders.to}\u0000${input.sessionId.trim()}`
+  const run = (copying.get(key) ?? Promise.resolve()).catch(() => undefined).then(() => copySession(input, folders))
+  copying.set(key, run)
+  try {
+    return await run
+  } finally {
+    if (copying.get(key) === run) copying.delete(key)
+  }
+}
+
+type SessionCopyInput = {
   runtime: AgentConfigRuntime
   sessionId: string
   context: AgentConfigContext
   newerThan?: number
-}): Promise<SessionCopyResult> {
-  const folders = sessionFolders(input.runtime, input.context)
-  if (!folders) return 'stays'
+}
+
+const copying = new Map<string, Promise<SessionCopyResult>>()
+
+async function copySession(
+  input: SessionCopyInput,
+  folders: NonNullable<ReturnType<typeof sessionFolders>>,
+): Promise<SessionCopyResult> {
   const id = input.sessionId.trim()
   if (!SESSION_ID.test(id)) return 'missing'
   const paths = pathsFor(input.context)

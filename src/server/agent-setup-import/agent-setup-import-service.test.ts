@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { test, vi } from 'vitest'
@@ -147,14 +147,16 @@ test('agents wait for the setup, not for the week of transcripts', async () => {
 })
 
 test.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
-  'an import that fails part way is tried again at the next start',
+  'an upgrade that fails part way is tried again at the next start, and never offers the first-run screen',
   async () => {
     const m = machine({ earlierUse: true })
     const locked = join(m.homeDir, '.claude', 'agents', 'helper.md')
     write(locked, 'Help.\n')
     chmodSync(locked, 0o000)
-    await m.start().whenReady()
-    assert.equal(existsSync(join(m.dataDir, AGENT_SETUP_IMPORT_FILE)), false)
+    const first = m.start()
+    await first.whenReady()
+    assert.equal(m.record().state, 'retry')
+    assert.deepEqual(await first.offer(), { state: 'done', runtimes: [] })
     assert.equal(readFileSync(join(m.own, 'CLAUDE.md'), 'utf8'), 'Be brief.\n')
 
     // The next start fills in the gap and keeps what came over the first time.
@@ -184,5 +186,23 @@ test.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
     await m.start().whenReady()
     assert.equal(m.record().state, 'done')
     assert.equal(readFileSync(join(m.own, 'agents', 'helper.md'), 'utf8'), 'Help.\n')
+  },
+)
+
+test.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+  'a failure that never goes away is tried once more, and then left',
+  async () => {
+    const m = machine({ earlierUse: true })
+    const locked = join(m.homeDir, '.claude', 'agents', 'helper.md')
+    write(locked, 'Help.\n')
+    chmodSync(locked, 0o000)
+    await m.start().whenReady()
+    await m.start().whenReady()
+    assert.equal(m.record().state, 'done')
+
+    // What the person removes from BuildDog's folder afterwards stays removed.
+    rmSync(join(m.own, 'CLAUDE.md'))
+    await m.start().whenReady()
+    assert.equal(existsSync(join(m.own, 'CLAUDE.md')), false)
   },
 )
