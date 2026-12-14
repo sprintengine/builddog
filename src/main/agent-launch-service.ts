@@ -332,6 +332,7 @@ export function createAgentLaunchService(deps: AgentLaunchServiceDeps): AgentLau
           }
         : {}),
       ...(startedBy ? { startedBy } : {}),
+      ...(request.agentSetup ? { agentSetup: request.agentSetup } : {}),
     }
     // The caller's machine, else the workspace's. Absent from both, the spawn
     // reads the folder (a folder inside a distribution runs there) and
