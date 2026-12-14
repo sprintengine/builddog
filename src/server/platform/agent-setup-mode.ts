@@ -14,8 +14,9 @@ import { writeFileAtomicSync } from './atomic-file'
 // setting, and the desktop's main process, which writes BuildDog's hooks and
 // skills into the agents' folders. Each says once where the data folder is
 // (`setAgentSetupFolder`), and the server tells main when the person chooses
-// again. A process that never says, such as a WSL distribution's or an SSH
-// machine's server, uses BuildDog's own setup, which is the default.
+// again. A process that never says uses BuildDog's own setup, which is the
+// default. A WSL distribution's server keeps the setting too, and its desktop
+// tells it the desktop's choice (studio-core.ts).
 //
 // Each chat keeps the setup that it started in, on its agent record
 // (`AgentState.agentSetup`), and resumes in it. `chatAgentSetup` answers for
@@ -29,6 +30,7 @@ export const DEFAULT_AGENT_SETUP: AgentSetupMode = 'builddog'
 
 let dataDir: string | null = null
 let held: AgentSetupMode | null = null
+const noted = new Set<(setup: AgentSetupMode) => void>()
 
 /** The setup recorded in `folder`, or the default when there is none or it cannot be read. */
 export function readAgentSetupFile(folder: string): AgentSetupMode {
@@ -66,7 +68,15 @@ export function machineAgentSetup(): AgentSetupMode {
  */
 export function noteMachineAgentSetup(setup: AgentSetupMode, options: { write?: boolean } = {}): void {
   if (options.write && dataDir) writeAgentSetupFile(dataDir, setup)
+  const changed = held !== setup
   held = setup
+  if (changed) for (const listener of noted) listener(setup)
+}
+
+/** Hear each change of this machine's setup in this process. Returns the unsubscriber. */
+export function onMachineAgentSetupNoted(listener: (setup: AgentSetupMode) => void): () => void {
+  noted.add(listener)
+  return () => noted.delete(listener)
 }
 
 /** A chat, by its workspace and agent ids. */

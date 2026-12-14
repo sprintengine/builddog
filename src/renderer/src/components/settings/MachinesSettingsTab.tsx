@@ -373,9 +373,23 @@ function RouteDetail({
 }): React.JSX.Element | null {
   if (route.kind === 'wsl' && host && hostSettings)
     return <MachineDetail host={host} settings={hostSettings} onChange={onHostChange} />
-  if (route.kind === 'ssh' && ssh?.container)
-    return <ContainerMachineDetail machine={ssh} machines={sshMachines} api={window.api} />
-  if (route.kind === 'ssh' && ssh) return <SshMachineDetail machine={ssh} machines={sshMachines} api={window.api} />
+  if (route.kind === 'ssh' && ssh) {
+    const detail = ssh.container ? (
+      <ContainerMachineDetail machine={ssh} machines={sshMachines} api={window.api} />
+    ) : (
+      <SshMachineDetail machine={ssh} machines={sshMachines} api={window.api} />
+    )
+    // An SSH machine runs its own agents, so it has its own choice of setup.
+    // It is read only while the machine is connected, so that opening the row
+    // does not start a connection.
+    if (ssh.state !== 'connected') return detail
+    return (
+      <div className="space-y-3">
+        <AgentSetupChoice target={{ route: formatEnvironmentRoute(route), name: machineName }} />
+        {detail}
+      </div>
+    )
+  }
   if (route.kind === 'tailnet')
     return (
       <div className="space-y-3">
