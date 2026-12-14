@@ -32,6 +32,11 @@ export const SCENARIOS = [
   'worker',
   'away',
   'refusal',
+  'sync',
+  'newest',
+  'deletion',
+  'global',
+  'pickup',
 ] as const
 export type ScenarioId = (typeof SCENARIOS)[number]
 
@@ -70,6 +75,12 @@ export const SCENARIO_WORDS: Record<ScenarioId, string> = {
   away: 'cut off from its desktop with a panel open, it says so; once the desktop answers again, a press there is answered',
   refusal:
     'a press that the worker refuses, a panel written for a newer catalogue and a press by a pairing that may only read are each refused in a sentence, a panel written for an older catalogue is drawn, and the client goes on',
+  sync: 'two paired desktops turn agent sync on: Claude Code’s instructions, a skill, its settings and its MCP servers reach the other, its login stays behind, and each Settings says that the two are in sync (each leg of agent sync also checks that the global ~/.claude is unchanged and what Settings says on both)',
+  newest: 'an edit on the second desktop reaches the first, then a newer edit on the first reaches the second',
+  deletion: 'a skill deleted on one desktop is deleted on the other, and a later sync does not bring it back',
+  global:
+    'a desktop whose agents use the global setup takes nothing and offers nothing, and catches up once it is back on its BuildDog setup',
+  pickup: 'an edit is read when a chat starts on that desktop, with Settings closed there, and reaches the other one',
 }
 
 /** Which rows each client is held to. A read-only embed is not asked to write. */
@@ -108,6 +119,11 @@ export const ROWS: Record<ClientId, readonly ScenarioId[]> = {
     'action',
     'worker',
     'refusal',
+    'sync',
+    'newest',
+    'deletion',
+    'global',
+    'pickup',
   ],
   phone: [
     'create',
