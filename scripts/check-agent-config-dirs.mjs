@@ -20,6 +20,11 @@
 // own (`~/.agents/skills`, and Claude's `~/.claude.json` and `~/.claude/skills`),
 // and says which of them each runtime still reads.
 //
+// It runs in both of a machine's setups. In BuildDog's own setup the
+// variable is set, as above. In the person's global setup it is not set, as
+// BuildDog launches then, and every runtime must see only the global marker
+// (`ignored` above): it behaves as it does in the person's terminal.
+//
 // The person's real home is never read or written: every CLI runs with
 // `HOME` on the throwaway home. A CLI that is not installed is skipped.
 // Gemini and Antigravity are not here, because their variable is not known.
@@ -29,6 +34,7 @@
 //   node scripts/check-agent-config-dirs.mjs --dir <folder>  # make the throwaway homes in <folder>
 //   node scripts/check-agent-config-dirs.mjs --only codex,grok
 //   node scripts/check-agent-config-dirs.mjs --json
+//   node scripts/check-agent-config-dirs.mjs --mode global   # one setup only: builddog or global
 //
 // Exit 1 when a runtime's answer is not the one recorded in EXPECTED below,
 // which is what the module and the design were built on: a CLI that changed
@@ -167,14 +173,15 @@ function onPath(binary) {
     .some((folder) => folder && suffixes.some((suffix) => existsSync(join(folder, binary + suffix))))
 }
 
-function run(spec, home, folder, project, args) {
+function run(spec, home, folder, project, args, mode) {
   const env = {
     PATH: process.env.PATH ?? '',
     HOME: home,
     USERPROFILE: home,
     TERM: 'dumb',
     NO_COLOR: '1',
-    [spec.variable]: folder,
+    // In global mode BuildDog sets no folder variable.
+    ...(mode === 'builddog' ? { [spec.variable]: folder } : {}),
   }
   if (process.env.SYSTEMROOT) env.SYSTEMROOT = process.env.SYSTEMROOT
   const result = spawnSync(spec.binary, args, {
@@ -197,42 +204,49 @@ function verdict(sawGlobal, sawBuilddog) {
 }
 
 const only = argValue('--only')?.split(',') ?? null
+const modeArg = argValue('--mode')
+if (modeArg !== null && modeArg !== 'builddog' && modeArg !== 'global') {
+  console.error('--mode is builddog or global.')
+  process.exit(2)
+}
+const modes = modeArg ? [modeArg] : ['builddog', 'global']
 const parent = argValue('--dir') ?? tmpdir()
 mkdirSync(parent, { recursive: true })
 const results = []
 
-for (const spec of RUNTIMES) {
-  if (only && !only.includes(spec.runtime)) continue
-  if (!onPath(spec.binary)) {
-    results.push({ runtime: spec.runtime, verdict: 'not installed', alsoReads: [] })
-    continue
+for (const mode of modes)
+  for (const spec of RUNTIMES) {
+    if (only && !only.includes(spec.runtime)) continue
+    if (!onPath(spec.binary)) {
+      results.push({ mode, runtime: spec.runtime, verdict: 'not installed', alsoReads: [] })
+      continue
+    }
+    const root = mkdtempSync(join(parent, `agent-config-check-${mode}-${spec.runtime}-`))
+    try {
+      const home = join(root, 'home')
+      const folder = join(home, 'builddog-folder', spec.runtime)
+      mkdirSync(folder, { recursive: true })
+      plantShared(home)
+      spec.plant(home, folder)
+      const project = join(root, 'project')
+      mkdirSync(project, { recursive: true })
+      const output = spec.probes.map((args) => run(spec, home, folder, project, args, mode)).join('\n')
+      const globalMark = spec.folderMarks ? join(home, '.kimi-code') : MARK_GLOBAL
+      const builddogMark = spec.folderMarks ? folder : MARK_BUILDDOG
+      const result = verdict(output.includes(globalMark), output.includes(builddogMark))
+      const alsoReads = [
+        ...(output.includes(MARK_AGENTS) ? ['~/.agents/skills'] : []),
+        ...(output.includes(MARK_CLAUDE) ? ["Claude's global folder"] : []),
+      ]
+      results.push({ mode, runtime: spec.runtime, verdict: result, alsoReads })
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   }
-  const root = mkdtempSync(join(parent, `agent-config-check-${spec.runtime}-`))
-  try {
-    const home = join(root, 'home')
-    const folder = join(home, 'builddog-folder', spec.runtime)
-    mkdirSync(folder, { recursive: true })
-    plantShared(home)
-    spec.plant(home, folder)
-    const project = join(root, 'project')
-    mkdirSync(project, { recursive: true })
-    const output = spec.probes.map((args) => run(spec, home, folder, project, args)).join('\n')
-    const globalMark = spec.folderMarks ? join(home, '.kimi-code') : MARK_GLOBAL
-    const builddogMark = spec.folderMarks ? folder : MARK_BUILDDOG
-    const result = verdict(output.includes(globalMark), output.includes(builddogMark))
-    const alsoReads = [
-      ...(output.includes(MARK_AGENTS) ? ['~/.agents/skills'] : []),
-      ...(output.includes(MARK_CLAUDE) ? ["Claude's global folder"] : []),
-    ]
-    results.push({ runtime: spec.runtime, verdict: result, alsoReads })
-  } finally {
-    rmSync(root, { recursive: true, force: true })
-  }
-}
 
 let failed = false
 for (const result of results) {
-  const expected = EXPECTED[result.runtime]
+  const expected = result.mode === 'global' ? 'ignored' : EXPECTED[result.runtime]
   result.expected = expected
   result.ok = result.verdict === 'not installed' || result.verdict === expected
   if (!result.ok) failed = true
@@ -244,7 +258,7 @@ if (process.argv.includes('--json')) {
   for (const result of results) {
     const also = result.alsoReads.length > 0 ? `; also reads ${result.alsoReads.join(' and ')}` : ''
     const note = result.ok ? '' : ` (expected ${result.expected})`
-    console.log(`${result.runtime.padEnd(9)} ${result.verdict}${note}${also}`)
+    console.log(`${result.mode.padEnd(9)} ${result.runtime.padEnd(9)} ${result.verdict}${note}${also}`)
   }
 }
 process.exit(failed ? 1 : 0)

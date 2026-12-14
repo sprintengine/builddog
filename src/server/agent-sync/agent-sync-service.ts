@@ -3,6 +3,7 @@ import { homedir } from 'node:os'
 import { dirname } from 'node:path'
 
 import {
+  type AgentSetupMode,
   AGENT_SYNC_MAX_BYTES,
   readAgentSyncSetup,
   readAgentSyncVersion,
@@ -24,6 +25,7 @@ import type { StudioClient } from '../../../packages/client-runtime/src/public'
 import { copy } from '../../shared/copy'
 import { normalizeTailnetScopes, tailnetDeviceIsOwners, tailnetScopeGrantsAccess } from '../../shared/tailnet'
 import type { AgentConfigContext } from '../platform/agent-config-dirs'
+import { machineAgentSetup } from '../platform/agent-setup-mode'
 import { writeFileAtomic } from '../platform/atomic-file'
 import {
   fromHome,
@@ -89,6 +91,8 @@ export type AgentSyncServiceOptions = {
   dataDir: () => string
   /** This machine's user and system; the real ones unless a test gives its own. */
   pathContext?: () => AgentConfigContext
+  /** Which setup this machine's agents use (platform/agent-setup-mode.ts). In the person's global setup nothing syncs. */
+  setup?: () => AgentSetupMode
   /** The paired machines; null where this BuildDog drives none. */
   peers?: () => AgentSyncPeers | null
   store?: AgentSyncStore
@@ -198,6 +202,7 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
   const words = copy.server.agentSync
   const store = options.store ?? createAgentSyncStore(options.dataDir, options.log)
   const context = options.pathContext ?? realPathContext
+  const setupMode = options.setup ?? machineAgentSetup
   const now = options.now ?? Date.now
   const peers = () => options.peers?.() ?? null
   const listeners = new Set<(state: AgentSyncState) => void>()
@@ -222,8 +227,8 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
 
   const refuse = <C extends string>(code: C, text: string): Refused<C> => ({ ok: false, code, message: text })
 
-  /** The runtimes that this machine syncs, with their BuildDog folders. */
-  function synced(): Array<{ entry: SyncRuntime; root: string }> {
+  /** The runtimes whose agents use their BuildDog folders here, with those folders. */
+  function builddogFolders(): Array<{ entry: SyncRuntime; root: string }> {
     const ctx = context()
     return SYNC_RUNTIMES.flatMap((entry) => {
       const root = syncedFolder(entry, ctx)
@@ -232,12 +237,19 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
   }
 
   /**
-   * Whether this machine can sync at all: some runtime's agents use their
-   * BuildDog folder here. A machine whose agents use the person's global
-   * folders does not sync, so that sync never writes there.
+   * Whether this machine can sync at all: it uses BuildDog's own setup, and
+   * some runtime's agents use their BuildDog folder here. A machine whose
+   * agents use the person's global folders does not sync, so that a global
+   * setup is never offered or taken. The one place that says so: every read,
+   * offer and write asks it, the last of them just before it writes.
    */
   function available(): boolean {
-    return synced().length > 0
+    return setupMode() !== 'global' && builddogFolders().length > 0
+  }
+
+  /** The runtimes that this machine syncs, with their BuildDog folders. None while sync is not available. */
+  function synced(): Array<{ entry: SyncRuntime; root: string }> {
+    return available() ? builddogFolders() : []
   }
 
   function syncOn(record: AgentSyncRecord = store.read()): boolean {
@@ -249,7 +261,7 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
   }
 
   function rootOf(entry: SyncRuntime): string | null {
-    return syncedFolder(entry, context())
+    return available() ? syncedFolder(entry, context()) : null
   }
 
   /** The paired machines that this machine syncs an item with, and what each has of it. */
@@ -611,7 +623,8 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
       return serial(async () => {
         const before = store.read()
         const record = cloneRecord(before)
-        if (patch.enabled === true && !available()) return refuse('unavailable', words.notAvailable)
+        if (patch.enabled === true && !available())
+          return refuse('unavailable', setupMode() === 'global' ? words.globalSetup : words.notAvailable)
         if (patch.enabled !== undefined) record.enabled = patch.enabled
         store.write(record)
         const turnedOn = syncOn(record) && !before.enabled

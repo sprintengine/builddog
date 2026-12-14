@@ -13,6 +13,7 @@ import {
 } from '../src/agent-sync'
 import {
   STUDIO_AGENT_SYNC_CAPABILITY,
+  STUDIO_AGENT_SYNC_SETUP_CAPABILITY,
   STUDIO_AGENT_SYNC_SETUPS_CAPABILITY,
   STUDIO_CAPABILITIES,
 } from '../src/handshake'
@@ -26,7 +27,11 @@ test('a paired machine reads versions on its workspace read; a whole setup, and 
   assert.ok((STUDIO_CAPABILITIES as readonly string[]).includes(STUDIO_AGENT_SYNC_SETUPS_CAPABILITY))
   for (const [method, spec] of Object.entries(STUDIO_AGENT_SYNC_METHODS)) {
     const capability =
-      method === 'agentSync.readSetup' ? STUDIO_AGENT_SYNC_SETUPS_CAPABILITY : STUDIO_AGENT_SYNC_CAPABILITY
+      method === 'agentSync.readSetup'
+        ? STUDIO_AGENT_SYNC_SETUPS_CAPABILITY
+        : method === 'agentSync.setup' || method === 'agentSync.setSetup'
+          ? STUDIO_AGENT_SYNC_SETUP_CAPABILITY
+          : STUDIO_AGENT_SYNC_CAPABILITY
     assert.equal(spec.capability, capability, method)
     assert.equal(STUDIO_METHODS[method as keyof typeof STUDIO_METHODS], spec, method)
   }
@@ -114,4 +119,20 @@ test('params are read member by member, and anything else is refused', () => {
     refusal(parseStudioMethodParams('agentSync.setSettings', { commandId: 'c', enabled: 'yes' })),
     'invalid_params',
   )
+})
+
+test('anyone who reads the workspaces reads a machine’s setup, and only the owner chooses it', () => {
+  assert.ok((STUDIO_CAPABILITIES as readonly string[]).includes(STUDIO_AGENT_SYNC_SETUP_CAPABILITY))
+  assert.equal(STUDIO_AGENT_SYNC_METHODS['agentSync.setup'].scope, 'workspaces:read')
+  assert.equal(STUDIO_AGENT_SYNC_METHODS['agentSync.setup'].owner, undefined)
+  assert.ok(STUDIO_AGENT_SYNC_METHODS['agentSync.setSetup'].owner)
+  assert.equal(STUDIO_AGENT_SYNC_METHODS['agentSync.setSetup'].mutation, true)
+  assert.equal(STUDIO_AGENT_SYNC_TOPICS['agentSync.setupChanged'].owner, undefined)
+  assert.equal(STUDIO_TOPICS['agentSync.setupChanged'], STUDIO_AGENT_SYNC_TOPICS['agentSync.setupChanged'])
+  assert.deepEqual(parseStudioMethodParams('agentSync.setSetup', { commandId: 'c', setup: 'global', x: 1 }), {
+    ok: true,
+    params: { commandId: 'c', setup: 'global' },
+  })
+  for (const bad of [{ commandId: 'c', setup: 'mine' }, { setup: 'global' }])
+    assert.equal(refusal(parseStudioMethodParams('agentSync.setSetup', bad)), 'invalid_params', JSON.stringify(bad))
 })

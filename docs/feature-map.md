@@ -390,6 +390,18 @@ launches in `src/main/terminal-launch.ts`, the chat providers in `src/main/provi
 `scripts/check-agent-config-dirs.mjs` (`npm run check:agent-config-dirs`) asks each installed CLI whether its variable
 keeps it away from its global folder. Tests: `src/server/platform/agent-config-dirs.test.ts`.
 
+**Which setup a machine's agents use** (BuildDog's own, the default, or the person's existing global setup, which
+does not sync): the setting in `src/server/platform/agent-setup-mode.ts`, kept in the data folder and read by every
+launch through the context that `agent-config-dirs.ts` takes; the service and the gate that keeps sync out of global
+mode in `src/server/machine/agent-setup-mode-service.ts`; `agentSync.setup`, `agentSync.setSetup` and the push
+`agentSync.setupChanged` under `agent-sync-setup` in `packages/studio-protocol/src/agent-sync.ts`. Each chat records
+the setup that it started in on its agent record (`AgentState.agentSetup`, written in `src/server/core/studio-core.ts`).
+Switching back to BuildDog's own setup takes BuildDog's entries out of the global folders (`removeFromGlobalFolders` in
+`src/main/integrations/integration-boot.ts`). The choice in Settings ▸ Agents and on a paired desktop's row in
+Settings ▸ Machines is `src/renderer/src/components/settings/AgentSetupChoice.tsx`, and on the phone
+`mobile/src/features/settings/DesktopAgentSetup.tsx`. Tests: `src/server/machine/agent-setup-mode-service.test.ts`,
+`src/server/platform/agent-config-dirs.test.ts`, `src/main/integrations/integration-boot.test.ts`.
+
 **Agent setups kept the same across paired machines** (each agent runtime's whole setup in BuildDog's own folder,
 off until a machine turns it on in Settings ▸ Agents): the service that takes checksums, keeps versions and takes
 the newest setup in `src/server/agent-sync/` (`agent-sync-service.ts`, `runtime-setups.ts` for the files that each

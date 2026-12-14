@@ -13,6 +13,7 @@ import { isClaudeUsageWindowId } from '../shared/usage-limits'
 import type { StatusLineRateLimit } from './usage-limits/sources'
 import type { ChangelistEdit } from '../shared/git/changelists'
 import { agentConfigDir, agentConfigRuntimeOfCli, localAgentConfigContext } from '../server/platform/agent-config-dirs'
+import type { AgentSetupMode } from '../../packages/studio-protocol/src/agent-sync'
 import { withConfigFileLock, writeFileAtomically } from './config-file-write'
 import {
   buildLauncherCommand,
@@ -2227,13 +2228,13 @@ function resolveRegistrationPath(
   workspaceRoot: string,
   registration: PluginAgentStateSpec['registration'],
   homeDir: string,
-  agent: { cli?: string; env?: NodeJS.ProcessEnv } = {},
+  agent: { cli?: string; env?: NodeJS.ProcessEnv; setup?: AgentSetupMode } = {},
 ): string {
   if (registration.scope === 'agent-config') {
     const runtime = agent.cli ? agentConfigRuntimeOfCli(agent.cli) : null
     // not-copy: only a manifest that names a CLI with no config folder reaches this, and it goes to the diagnostics log.
     if (!runtime) throw new Error(`${agent.cli ?? 'This CLI'} has no config folder for its hook registration.`)
-    const folder = agentConfigDir(runtime, localAgentConfigContext(homeDir, agent.env ?? process.env))
+    const folder = agentConfigDir(runtime, localAgentConfigContext(homeDir, agent.env ?? process.env, agent.setup))
     return resolve(folder, ...registration.path.split('/'))
   }
   const base = registration.scope === 'user' ? homeDir : workspaceRoot
@@ -2259,6 +2260,9 @@ export async function installAgentStateReporter(
     // For the integration ledger: which CLI this is for, and on which machine.
     cli?: string
     hostId?: string
+    // The setup that the agent runs in: whose config folder an `agent-config`
+    // registration goes into. This machine's when absent.
+    agentSetup?: AgentSetupMode
   },
 ): Promise<AgentStateInstallResult> {
   // not-copy: the only caller writes a failure to the diagnostics log file, which no window shows.
@@ -2277,6 +2281,7 @@ export async function installAgentStateReporter(
     const targetPath = resolveRegistrationPath(workspaceRoot, registration, homeDir, {
       ...(options.cli ? { cli: options.cli } : {}),
       ...(options.env ? { env: options.env } : {}),
+      ...(options.agentSetup ? { setup: options.agentSetup } : {}),
     })
     // Under the per-file lock every writer of these CLI configs shares: the MCP
     // sync read-modify-writes `.claude/settings.local.json` and Codex's

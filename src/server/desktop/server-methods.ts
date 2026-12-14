@@ -300,6 +300,16 @@ export const SERVER_EVENTS = {
    */
   forgottenPlace: 'places.forgotten',
   /**
+   * Server → shell: `{ setup, previous, globalChatsRunning }`, the person
+   * chose which setup the agents here read (`AgentSetupMode`). The shell
+   * holds it for what it writes into the agents' folders, and moves
+   * BuildDog's own hooks, skills and plugin entries out of the global folders
+   * when the choice is BuildDog's own setup again. While a terminal chat
+   * still runs in the global folders (`globalChatsRunning`), it leaves them
+   * to the clean-up at quit and at the next start.
+   */
+  agentSetupChosen: 'agents.setup-chosen',
+  /**
    * Server → shell: `{ machine }`, a paired device has the chat of this chat
    * container open, through a socket that this desktop carries: it counts as
    * used, as a window that has the chat open does, so it is not stopped under

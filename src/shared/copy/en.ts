@@ -10982,6 +10982,14 @@ export const en = {
       orRunItYourself: 'Or run this yourself:',
     },
     // src/renderer/src/components/settings/AgentSyncSection.tsx
+    agentSetupChoice: {
+      whichSetup: 'Which setup your agents use',
+      own: "Use BuildDog's own setup",
+      ownLine: 'Can sync across your machines.',
+      existing: 'Use your existing setup',
+      existingLine: "Shared with your terminal. Doesn't sync.",
+      couldNotChoose: (why: string) => `BuildDog could not change the setup. ${why}`,
+    },
     agentSyncSection: {
       syncSetup: "Keep your agents' setup the same on your paired machines",
       runtimeNames: {
@@ -14418,6 +14426,7 @@ export const en = {
       cannotRead: (machine: string, why: string) => `BuildDog could not read the setup from ${machine}. ${why}`,
       cannotWrite: (why: string) => `BuildDog could not write the setup. ${why}`,
       notServed: (method: string) => `This BuildDog does not serve ${method}.`,
+      globalSetup: "This machine uses its existing setup, so it doesn't sync.",
     },
     // src/server/rpc/studio-shared-places.ts: a BuildDog that keeps no shared list of places.
     sharedPlaces: {

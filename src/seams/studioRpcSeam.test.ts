@@ -642,6 +642,8 @@ test('every method the server serves has its call in the SDK, under the same sco
     'agentSync.readSetup': 'request',
     'agentSync.state': 'request',
     'agentSync.setSettings': 'request',
+    'agentSync.setup': 'request',
+    'agentSync.setSetup': 'request',
     // And the places that the owner's machines share, which a paired machine asks for, by name.
     'places.list': 'request',
     'places.introduce': 'request',

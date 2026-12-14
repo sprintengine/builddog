@@ -5,6 +5,8 @@ import { posix, win32 } from 'node:path'
 import { LOGINS_ENV } from '../../main/environments/container/container-logins'
 import { studioHomeDirName } from '../../main/studio-home'
 import { LEGACY_STUDIO_HOME_DIR, STUDIO_HOME_DIR } from '../../shared/data-folder-names'
+import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
+import { machineAgentSetup } from './agent-setup-mode'
 
 // Where each agent runtime that BuildDog starts keeps its config folder.
 //
@@ -18,7 +20,9 @@ import { LEGACY_STUDIO_HOME_DIR, STUDIO_HOME_DIR } from '../../shared/data-folde
 //
 // - `agentConfigDir`: the folder for agents that BuildDog starts, which is
 //   BuildDog's own: `~/.builddog/agents/<runtime>` (`builddogAgentConfigDir`).
-//   It is the one that almost every caller wants.
+//   It is the one that almost every caller wants. On a machine that uses the
+//   person's global setup instead (`AgentSetupMode`, in the context), it is
+//   the global folder.
 // - `globalAgentConfigDir`: the person's own folder, which the runtime uses
 //   when it is started outside BuildDog (`~/.claude`, `~/.codex` and the
 //   rest). Only code that reads the person's own setup, such as an import of
@@ -28,7 +32,12 @@ import { LEGACY_STUDIO_HOME_DIR, STUDIO_HOME_DIR } from '../../shared/data-folde
 // Every launch points the agent at its folder through the runtime's own
 // variable, and `agentConfigLaunchEnv` is the one place that says which
 // variables a launch sets. A runtime whose variable is not known keeps its
-// global folder, because no launch can move it.
+// global folder, because no launch can move it. In global mode a launch sets
+// none, so the agent behaves as it does in the person's terminal.
+//
+// The mode is read here and nowhere else: a caller passes the context, and
+// `localAgentConfigContext` fills in this machine's mode unless the caller
+// names a chat's own.
 //
 // Every answer is worked out from a context of home folder, environment and
 // platform rather than from this process, so the same code answers for a WSL
@@ -53,6 +62,13 @@ export type AgentConfigContext = {
   home: string
   env: Readonly<Record<string, string | undefined>>
   platform: NodeJS.Platform
+  /** Which setup the agents use: BuildDog's own unless this says `global`. */
+  setup?: AgentSetupMode
+}
+
+/** Whether the agents in this context use the person's global folders rather than BuildDog's own. */
+function usesGlobalSetup(context: AgentConfigContext): boolean {
+  return context.setup === 'global'
 }
 
 type FolderRule = {
@@ -197,7 +213,8 @@ function inBuilddogContainer(env: AgentConfigContext['env']): boolean {
 
 /**
  * The config folder of an agent that BuildDog starts: BuildDog's own folder
- * for the runtime, which the launch points it at.
+ * for the runtime, which the launch points it at, or the global folder in
+ * global mode.
  *
  * Two kinds of folder stay where they are, because the launch does not move
  * them. A runtime whose variable is not known (Gemini and Antigravity) keeps
@@ -207,20 +224,22 @@ function inBuilddogContainer(env: AgentConfigContext['env']): boolean {
  * and moving them would sign every container out.
  */
 export function agentConfigDir(runtime: AgentConfigRuntime, context: AgentConfigContext): string {
-  if (!FOLDERS[runtime].variable || inBuilddogContainer(context.env)) return globalAgentConfigDir(runtime, context)
+  if (usesGlobalSetup(context) || !FOLDERS[runtime].variable || inBuilddogContainer(context.env))
+    return globalAgentConfigDir(runtime, context)
   return builddogAgentConfigDir(runtime, context)
 }
 
 /**
  * The variables that a launch of an agent on `runtime` sets, so that the
  * agent uses `agentConfigDir`. Empty where the launch moves nothing (see
- * `agentConfigDir`). Each launch sets them after the person's own
+ * `agentConfigDir`), and in global mode, where the agent finds its folder as
+ * it does in the person's terminal. Each launch sets them after the person's own
  * environment, so BuildDog's value wins over one that the person exported in
  * their shell.
  */
 export function agentConfigLaunchEnv(runtime: AgentConfigRuntime, context: AgentConfigContext): Record<string, string> {
   const variable = FOLDERS[runtime].variable
-  if (!variable || inBuilddogContainer(context.env)) return {}
+  if (usesGlobalSetup(context) || !variable || inBuilddogContainer(context.env)) return {}
   return { [variable]: agentConfigDir(runtime, context) }
 }
 
@@ -264,12 +283,13 @@ export function prepareAgentConfigLaunchEnv(
  * so the far side's own home is the one used, and is made there before the
  * CLI starts. The app folder there is found by the rule that `studioHomeDir`
  * follows: `.builddog` when it exists, else `.sprintengine` when that exists,
- * else `.builddog`.
+ * else `.builddog`. None in global mode (`setup`, this machine's unless a
+ * chat's own is given).
  */
-export function agentConfigShellLines(cli: string): string[] {
+export function agentConfigShellLines(cli: string, setup: AgentSetupMode = machineAgentSetup()): string[] {
   const runtime = agentConfigRuntimeOfCli(cli)
   const variable = runtime ? FOLDERS[runtime].variable : null
-  if (!runtime || !variable) return []
+  if (setup === 'global' || !runtime || !variable) return []
   const folder = `"$HOME/${STUDIO_HOME_DIR}"`
   const legacy = `"$HOME/${LEGACY_STUDIO_HOME_DIR}"`
   return [
@@ -288,7 +308,8 @@ export function agentConfigShellLines(cli: string): string[] {
  * into the person's global folder. Null where BuildDog's setup has no place
  * that the runtime reads: the shared `.agents` harness, which is not one
  * runtime's, a runtime whose variable is not known, and a runtime that reads
- * its skills only from its global folder (`homeForTheRest`).
+ * its skills only from its global folder (`homeForTheRest`). In global mode
+ * every harness has its folder in the home, as in a project.
  */
 export function skillHarnessFolder(
   root: string,
@@ -297,7 +318,7 @@ export function skillHarnessFolder(
   context: AgentConfigContext = localAgentConfigContext(),
 ): string | null {
   const path = pathsFor(context.platform)
-  if (path.resolve(root) !== path.resolve(context.home)) return path.join(root, harnessDir)
+  if (path.resolve(root) !== path.resolve(context.home) || usesGlobalSetup(context)) return path.join(root, harnessDir)
   if (!isAgentConfigRuntime(harness)) return null
   const rule = FOLDERS[harness]
   if (!rule.variable || rule.homeForTheRest) return null
@@ -329,10 +350,15 @@ export function agentClaudeStateFile(context: AgentConfigContext): string {
   return pathsFor(context.platform).join(folder, '.claude.json')
 }
 
-/** The context of this machine and this process: its home folder, its environment and its platform. */
+/**
+ * The context of this machine and this process: its home folder, its
+ * environment, its platform, and the setup that its agents use. That is this
+ * machine's choice unless `setup` names a chat's own (`chatAgentSetup`).
+ */
 export function localAgentConfigContext(
   home: string = homedir(),
   env: AgentConfigContext['env'] = process.env,
+  setup: AgentSetupMode = machineAgentSetup(),
 ): AgentConfigContext {
-  return { home, env, platform: process.platform }
+  return { home, env, platform: process.platform, setup }
 }

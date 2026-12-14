@@ -35,11 +35,11 @@ import { SettingCard, SettingsPageHeader, SettingsRow, SettingsSectionTitle } fr
 import { AddSshMachine, SshMachineActions, SshMachineDetail, useSshMachines } from './SshMachinesSection'
 import { ContainerMachineDetail, containerHostWords } from './ContainerMachinesSection'
 import { ContainerPlacesSection } from './ContainerPlacesSection'
+import { AgentSetupChoice } from './AgentSetupChoice'
 import { withAddedBy } from '../../../../shared/place-states'
 import { forgetPlace, LearnedPlaceRows, useOpenLearnedPlace, usePlaceViews } from './LearnedPlaces'
 import { placeKey, samePlace, useFreshPlaces } from '../workspace/agentComposer/ContainerMenu'
 import { copy } from '../../../../shared/copy'
-import { pairedTarget } from '../../studio/environmentStudio'
 import { AgentSyncSection } from './AgentSyncSection'
 
 const ROW_FIELD = 'w-60 max-w-full font-mono'
@@ -369,17 +369,33 @@ function RouteDetail({
   ssh: SshEnvironmentSummary | null
   sshMachines: readonly SshEnvironmentSummary[]
   onOpenRemoteSettings?: () => void
-  /** What the machine is called here. */
+  /** The machine's name, as its row shows it. */
   machineName: string
 }): React.JSX.Element | null {
   if (route.kind === 'wsl' && host && hostSettings)
     return <MachineDetail host={host} settings={hostSettings} onChange={onHostChange} />
-  if (route.kind === 'ssh' && ssh?.container)
-    return <ContainerMachineDetail machine={ssh} machines={sshMachines} api={window.api} />
-  if (route.kind === 'ssh' && ssh) return <SshMachineDetail machine={ssh} machines={sshMachines} api={window.api} />
+  if (route.kind === 'ssh' && ssh) {
+    const detail = ssh.container ? (
+      <ContainerMachineDetail machine={ssh} machines={sshMachines} api={window.api} />
+    ) : (
+      <SshMachineDetail machine={ssh} machines={sshMachines} api={window.api} />
+    )
+    // An SSH machine runs its own agents, so it has its own choice of setup.
+    // It is read only while the machine is connected, so that opening the row
+    // does not start a connection.
+    if (ssh.state !== 'connected') return detail
+    return (
+      <div className="space-y-3">
+        <AgentSetupChoice target={{ route: formatEnvironmentRoute(route), name: machineName }} />
+        {detail}
+      </div>
+    )
+  }
   if (route.kind === 'tailnet')
     return (
       <div className="space-y-3">
+        {/* Which setup that machine's agents read, chosen from here. */}
+        <AgentSetupChoice target={{ route: formatEnvironmentRoute(route), name: machineName }} />
         <div className="flex items-center gap-3">
           <p className={`${MUTED} min-w-0 flex-1`}>{copy.settings.machinesSettingsTab.pairedOverTheTailnetManage}</p>
           {onOpenRemoteSettings ? (
@@ -390,7 +406,7 @@ function RouteDetail({
         </div>
         {/* That machine's agent sync, read and changed over this window's
             connection to it, as its own Settings shows it. */}
-        <AgentSyncSection target={pairedTarget({ id: route.connection, machineName })} />
+        <AgentSyncSection target={{ route: formatEnvironmentRoute(route), name: machineName }} />
       </div>
     )
   return null

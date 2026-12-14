@@ -51,6 +51,10 @@ type Machine = {
   codex: string
   /** Move the shared clock on before the next version is made. */
   tick(ms: number): void
+  /** Which setup this machine's agents use. */
+  setup: 'builddog' | 'global'
+  /** Called as this machine reads a setup from another, before the answer comes back. */
+  whileReading?: () => void
 }
 
 function machines(...names: string[]): Record<string, Machine> {
@@ -72,6 +76,7 @@ function machines(...names: string[]): Record<string, Machine> {
       codex: join(home, '.builddog', 'agents', 'codex'),
       service: null as unknown as AgentSyncService,
       tick: (ms) => void (clock += ms),
+      setup: 'builddog',
     }
     const scopesTo = (other: string) => machine.scopes.get(other) ?? ['machine:operate']
     const peers: AgentSyncPeers = {
@@ -91,12 +96,13 @@ function machines(...names: string[]): Record<string, Machine> {
             if (method === 'agentSync.versions') return other.service.versions()
             let answer
             if (method === 'agentSync.read') answer = await other.service.read(params.item!)
-            else if (method === 'agentSync.readSetup')
+            else if (method === 'agentSync.readSetup') {
+              machine.whileReading?.()
               // Only an owner's connection reads a whole setup, as the router holds it there.
               answer = pairingMayReadSetups(scopesTo(other.name))
                 ? await other.service.readSetup(params.item!)
                 : { ok: false as const, message: 'owner_required' }
-            else throw new Error(`unexpected ${method}`)
+            } else throw new Error(`unexpected ${method}`)
             if (!answer.ok) throw new Error(answer.message)
             return answer.value
           },
@@ -107,6 +113,7 @@ function machines(...names: string[]): Record<string, Machine> {
     machine.service = createAgentSyncService({
       dataDir: () => dataDir,
       pathContext: () => ({ home, env: {}, platform: process.platform }),
+      setup: () => machine.setup,
       peers: () => peers,
       now: () => (clock += 1),
     })
@@ -481,4 +488,32 @@ test("Claude's plugins travel in settings.json, and the plugin records stay on e
   assert.deepEqual(JSON.parse(read(join(b!.claude, 'settings.json'))).enabledPlugins, { 'review@tools': true })
   assert.equal(existsSync(join(b!.claude, 'plugins')), false)
   assert.equal(itemOf(await b!.service.state()).holds?.plugins, 1)
+})
+
+test("a machine in the person's global setup does not sync: it offers nothing, takes nothing, and a switch during a read writes nothing", async () => {
+  const { a, b } = machines('a', 'b')
+  write(join(a!.claude, 'CLAUDE.md'), 'from a\n')
+  await turnOn(a!)
+  b!.setup = 'global'
+  const state = await b!.service.state()
+  assert.equal(state.available, false)
+  assert.deepEqual(state.items, [])
+  assert.equal((await b!.service.setSettings({ enabled: true })).ok, false)
+
+  // Turned on before the switch, it still neither offers nor takes.
+  b!.setup = 'builddog'
+  write(join(b!.claude, 'agents', 'b.md'), "b's agent\n")
+  await turnOn(b!)
+  b!.setup = 'global'
+  await settle(a!, b!)
+  assert.equal(existsSync(join(b!.claude, 'CLAUDE.md')), false)
+  assert.deepEqual(await b!.service.versions(), { enabled: false, items: [] })
+  assert.equal((await b!.service.readSetup(SETUP)).ok, false)
+  assert.equal(existsSync(join(a!.claude, 'agents', 'b.md')), false)
+
+  // A switch to the global setup while a setup is being read stops the write.
+  b!.setup = 'builddog'
+  b!.whileReading = () => void (b!.setup = 'global')
+  await b!.service.checkPeers()
+  assert.equal(existsSync(join(b!.claude, 'CLAUDE.md')), false)
 })

@@ -11,6 +11,8 @@ import {
 } from './agent-state'
 import type { HostAgentIntegration } from './hosts/execution-host'
 import { agentConfigFolderInHome, agentConfigRuntimeOfCli } from '../server/platform/agent-config-dirs'
+import { machineAgentSetup } from '../server/platform/agent-setup-mode'
+import type { AgentSetupMode } from '../../packages/studio-protocol/src/agent-sync'
 
 // =============================================================================
 // Agent-state service — the shell's half of authoritative agent state.
@@ -155,6 +157,7 @@ export function createAgentStateService(options: AgentStateServiceOptions) {
       hostId?: string
       integration?: HostAgentIntegration | null
       launchCarriesHook?: boolean
+      agentSetup?: AgentSetupMode
     } = {},
   ): Promise<void> {
     const root = workspaceRoot.trim()
@@ -204,9 +207,12 @@ export function createAgentStateService(options: AgentStateServiceOptions) {
     // the status line it wraps), from the home of the machine it runs on.
     const homeDir = integration ? integration.home.native : options.resolveHomeDir?.()
     // A user-scoped key names the home it wrote to: a CLI run natively and the
-    // same CLI run through WSL keep separate user configurations.
+    // same CLI run through WSL keep separate user configurations. It names the
+    // setup too, because a registration in the runtime's config folder goes
+    // into BuildDog's folder or the global one by the chat's setup.
     const keyRoot = userScoped ? `user:${homeDir ?? ''}` : root
-    const key = `${cli}::${keyRoot}::${pathStyle}::${execution.hostId ?? ''}`
+    const setup = execution.agentSetup ?? machineAgentSetup()
+    const key = `${cli}::${keyRoot}::${pathStyle}::${execution.hostId ?? ''}::${setup}`
     if (installed.has(key)) return
 
     // Serialization is keyed by the TARGET FILE, not the CLI: claude-code, zai
@@ -237,6 +243,7 @@ export function createAgentStateService(options: AgentStateServiceOptions) {
         ...(homeDir ? { homeDir } : {}),
         cli,
         hostId: execution.hostId ?? 'local',
+        agentSetup: setup,
       })
       if (result.ok) {
         installed.add(key)
@@ -313,6 +320,12 @@ export function createAgentStateService(options: AgentStateServiceOptions) {
     shutdown,
     getSocketPath,
     installForWorkspace,
+    /**
+     * Install again at each CLI's next launch: the person chose the agents'
+     * setup again, so a registration in a runtime's config folder may have
+     * been taken out of the folder that it was written to.
+     */
+    forgetInstalls: () => installed.clear(),
   }
 }
 
