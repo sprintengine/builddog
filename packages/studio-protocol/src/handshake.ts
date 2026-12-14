@@ -661,6 +661,15 @@ export const STUDIO_AGENT_SYNC_SETUP_CAPABILITY = 'agent-sync-setup' as const
 export const STUDIO_AGENT_SETUP_IMPORT_CAPABILITY = 'agent-setup-import' as const
 
 /**
+ * `conversationImport.scan` lists the saved sessions of every agent whose
+ * sessions this BuildDog can read and resume (Claude Code, Codex, OpenCode
+ * and Grok), each with its size on disk (`size`), and an import copies each
+ * session into BuildDog's own folder for its agent before the chat is made. A
+ * BuildDog before it lists only Claude Code and Codex, with no sizes.
+ */
+export const STUDIO_CONVERSATION_IMPORT_EVERY_AGENT_CAPABILITY = 'conversation-import-every-agent' as const
+
+/**
  * A chat's container takes the agents' setup of the desktop that started it
  * (`agentSync.receiveSetups`, 2026-12-14). The desktop stages each runtime's
  * setup as one JSON upload (`uploads.begin` with `purpose: 'file'`), and the
@@ -795,6 +804,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_AGENT_SYNC_SETUPS_CAPABILITY,
   STUDIO_AGENT_SETUP_IMPORT_CAPABILITY,
   STUDIO_CONTAINER_AGENT_SETUPS_CAPABILITY,
+  STUDIO_CONVERSATION_IMPORT_EVERY_AGENT_CAPABILITY,
 ] as const
 
 /**

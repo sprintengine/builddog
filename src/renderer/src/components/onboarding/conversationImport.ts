@@ -6,35 +6,95 @@ import type {
 } from '../../../../shared/electron-api'
 import { copy } from '../../../../shared/copy'
 
-// The import picker's model: which sessions are ticked, what a folder's box
-// shows, and what the screen says about what it found and what it did. Pure,
-// so the card and the dialog that both show the picker agree on every line.
+// The import picker's model: the ranges it offers and what each holds, which
+// sessions are ticked, what a folder's box shows, and what the screen says
+// about what it did. Pure, so the setup step, the card and the dialog that all
+// show the picker agree on every line.
 
 // not-copy: these are the names of the agent tools that a session came from, which are names and not words.
 export const IMPORT_SOURCE_LABEL: Record<ConversationImportSource, string> = {
   'claude-code': 'Claude Code',
   codex: 'Codex',
+  opencode: 'OpenCode',
+  grok: 'Grok',
 }
 
+/** The spans of time that the picker offers to bring in whole. */
+export type ImportRange = 'day' | 'week' | 'month'
+
+export const IMPORT_RANGES: readonly ImportRange[] = ['day', 'week', 'month']
+
+const RANGE_DAYS: Record<ImportRange, number> = { day: 1, week: 7, month: 30 }
+
 /**
- * How far back the picker reaches on its own. A session older than this is
- * listed and can be ticked, but is not ticked for the person: a first import
- * brings what they were working on, not every experiment they ever ran.
+ * The range that is ticked to begin with. An older session is listed and can
+ * be ticked, but is not ticked for the person: a first import brings what they
+ * were working on, not every experiment they ever ran.
  */
-export const RECENT_IMPORT_DAYS = 30
+export const DEFAULT_IMPORT_RANGE: ImportRange = 'week'
 
 export function sessionKey(session: Pick<ConversationImportSession, 'source' | 'sessionId'>): string {
   return `${session.source}:${session.sessionId}`
 }
 
-/** The sessions ticked to begin with: every recent one that is not a chat here yet. */
-export function defaultImportSelection(folders: readonly ConversationImportFolder[], now: number): Set<string> {
-  const since = now - RECENT_IMPORT_DAYS * 24 * 60 * 60 * 1000
+/** Every session of a range that is not a chat here yet: those last active within it. */
+export function rangeSelection(
+  folders: readonly ConversationImportFolder[],
+  range: ImportRange,
+  now: number,
+): Set<string> {
+  const since = now - RANGE_DAYS[range] * 24 * 60 * 60 * 1000
   const selected = new Set<string>()
   for (const folder of folders)
-    for (const session of folder.sessions)
-      if (!session.imported && session.updatedAt >= since) selected.add(sessionKey(session))
+    for (const session of importableSessions(folder)) if (session.updatedAt >= since) selected.add(sessionKey(session))
   return selected
+}
+
+/** The sessions ticked to begin with: the default range's. */
+export function defaultImportSelection(folders: readonly ConversationImportFolder[], now: number): Set<string> {
+  return rangeSelection(folders, DEFAULT_IMPORT_RANGE, now)
+}
+
+/** Whether two selections hold the same sessions, which is how a range shows as the one picked. */
+export function sameSelection(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean {
+  if (a.size !== b.size) return false
+  for (const key of a) if (!b.has(key)) return false
+  return true
+}
+
+/**
+ * How many of `sessions` are ticked and how many bytes they take. The size is
+ * null when a session does not say its own, as a BuildDog before sizes does
+ * not, so a total is never passed off as whole when it is not.
+ */
+export function selectionTotals(
+  sessions: readonly ConversationImportSession[],
+  selected: ReadonlySet<string> | null = null,
+): { count: number; size: number | null } {
+  let count = 0
+  let size: number | null = 0
+  for (const session of sessions) {
+    if (session.imported || (selected && !selected.has(sessionKey(session)))) continue
+    count += 1
+    size = size === null || session.size === undefined ? null : size + session.size
+  }
+  return { count, size }
+}
+
+/** How many conversations, and how big they are when that is known: "46 conversations, 337 MB". */
+export function describeTotals(totals: { count: number; size: number | null }): string {
+  const words = copy.onboarding.conversationImport
+  if (totals.count === 0) return words.noConversations
+  const count = words.conversations(totals.count)
+  return totals.size === null ? count : words.countAndSize(count, formatImportSize(totals.size))
+}
+
+/** A size on disk, in the unit that keeps it short. */
+export function formatImportSize(bytes: number): string {
+  const words = copy.onboarding.conversationImport
+  if (bytes >= 1e9) return words.gigabytes((bytes / 1e9).toFixed(1))
+  if (bytes >= 1e6) return words.megabytes(String(Math.round(bytes / 1e6)))
+  return words.kilobytes(String(Math.max(1, Math.round(bytes / 1e3))))
 }
 
 /** The sessions a folder offers: the ones not imported already. */
@@ -61,24 +121,6 @@ export function withFolder(
     if (checked) next.add(sessionKey(session))
     else next.delete(sessionKey(session))
   return next
-}
-
-export function countNoun(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? '' : 's'}`
-}
-
-/** What the scan found, as the card's opening line says it: "143 from Claude Code and 18 from Codex". */
-export function describeFound(folders: readonly ConversationImportFolder[]): string {
-  const bySource = new Map<ConversationImportSource, number>()
-  for (const folder of folders)
-    for (const session of importableSessions(folder))
-      bySource.set(session.source, (bySource.get(session.source) ?? 0) + 1)
-  const parts = [...bySource.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .map(([source, count]) => copy.onboarding.conversationImport.fromSource(count, IMPORT_SOURCE_LABEL[source]))
-  return parts.length > 1
-    ? copy.onboarding.conversationImport.andLast(parts.slice(0, -1).join(', '), parts.at(-1)!)
-    : (parts[0] ?? '')
 }
 
 /** How many sessions the scan offers in all. */

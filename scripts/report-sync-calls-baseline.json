@@ -96,6 +96,9 @@
   "src/main/command-on-path.ts": {
     "fs": 1
   },
+  "src/main/conversation-import/opencode-sessions.ts": {
+    "db": 1
+  },
   "src/main/conversation-runtime.ts": {
     "setInterval": 1
   },

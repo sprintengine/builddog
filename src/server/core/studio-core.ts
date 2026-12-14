@@ -72,6 +72,7 @@ import {
 import { createSubagentLifecycle, subagentChangesOf } from '../../main/subagent-lifecycle'
 import { createConversationCheckoutChanges } from '../../main/conversation-checkout-changes'
 import { createConversationImportService } from '../../main/conversation-import/conversation-import-service'
+import { createChatSessionRecord, RECORDED_CHAT_PROVIDERS } from '../../main/conversation-import/chat-session-record'
 import { createConversationModelCatalog } from '../../main/conversation-model-catalog'
 import { ConversationPlanStore } from '../../main/conversation-plan-store'
 import { ConversationOutbox } from '../../main/conversation-outbox'
@@ -1116,6 +1117,18 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     },
   })
 
+  // The OpenCode and Grok sessions that the chats here run, kept so that the
+  // import never offers one back (chat-session-record.ts).
+  const chatSessionRecord = createChatSessionRecord(() => dataDir)
+  conversationRuntime.onEvent((event) => {
+    const sessionId = event.payload?.providerSessionId
+    if (
+      (event.type === 'session_started' || event.type === 'session_updated') &&
+      typeof sessionId === 'string' &&
+      RECORDED_CHAT_PROVIDERS.includes(event.providerId)
+    )
+      chatSessionRecord.note(sessionId)
+  })
   // The sessions a person ran in an agent CLI's own terminal, brought in as
   // chats (conversation-import-service.ts). The CLIs' homes it reads are this
   // machine's, so the chats it writes are this process's own runtime's: a
@@ -1131,6 +1144,25 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     },
     importTranscript: (input) => conversationRuntime.importTranscript(input),
     getLaunchSettings: () => agentLaunchSettings.get(),
+    // The sessions on record, and those that the chats here resume now, for
+    // a chat that has not run since the record began.
+    chatSessionIds: async () => {
+      const ids = [...(await chatSessionRecord.ids())]
+      for (const record of workspaceRegistry.getRecords())
+        for (const [agentId, agent] of Object.entries(record.agents ?? {})) {
+          const providerId = agent.runtimeKind === 'conversation' ? agent.conversation?.providerId : undefined
+          const root =
+            providerId && RECORDED_CHAT_PROVIDERS.includes(providerId)
+              ? conversationWorkingRoot(agent, record.folderPath)
+              : null
+          if (!providerId || !root) continue
+          const sessionId = await conversationRuntime
+            .resumeSessionOf({ workspaceRoot: root, workspaceId: record.id, agentId, providerId })
+            .catch(() => null)
+          if (sessionId) ids.push(sessionId)
+        }
+      return ids
+    },
   })
 
   // The pull requests the conversations opened (pull-request-domain.ts): heard

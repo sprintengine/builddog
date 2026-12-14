@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added (conversations from every agent)
+
+- Capability `conversation-import-every-agent`. `ConversationImportSource`
+  may also be `opencode` or `grok`, and `ConversationImportSession` carries
+  `size`, the bytes that the session's history takes on disk. A BuildDog
+  before it leaves `size` out.
+
 ### Added (agent setups in containers)
 
 - Capability `container-agent-setups`, with `agentSync.receiveSetups`

@@ -79,6 +79,7 @@ import {
   STUDIO_DOG_CAPABILITY,
   STUDIO_AGENT_SURFACES_CAPABILITY,
   STUDIO_AGENT_SETUP_IMPORT_CAPABILITY,
+  STUDIO_CONVERSATION_IMPORT_EVERY_AGENT_CAPABILITY,
   STUDIO_AGENT_SYNC_CAPABILITY,
   STUDIO_AGENT_SYNC_SETUPS_CAPABILITY,
   STUDIO_CONTAINER_AGENT_SETUPS_CAPABILITY,
@@ -411,6 +412,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         (capability !== STUDIO_KNOWLEDGE_BASE_CAPABILITY || options.agentSetup?.knowledgeBases !== undefined) &&
         (capability !== STUDIO_NEW_CHAT_MEMORY_CAPABILITY || options.agentSetup?.newChatMemory !== undefined) &&
         (capability !== STUDIO_CHAT_STORES_CAPABILITY || options.chatStores !== undefined) &&
+        (capability !== STUDIO_CONVERSATION_IMPORT_EVERY_AGENT_CAPABILITY || options.chatStores !== undefined) &&
         ((capability !== STUDIO_SHARES_CAPABILITY && capability !== STUDIO_PULL_REQUEST_READS_CAPABILITY) ||
           options.phoneReads !== undefined) &&
         (capability !== STUDIO_AGENT_SKILLS_CAPABILITY || options.agentSkills !== undefined) &&

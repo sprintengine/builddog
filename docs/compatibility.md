@@ -405,6 +405,16 @@ own agent folders, which hold the keys of MCP servers and hooks that run
 commands. It is additive: a BuildDog before it does not list the
 capability, and has no import to offer.
 
+The conversation import reads every agent whose saved sessions BuildDog can
+read and resume (capability `conversation-import-every-agent`, 2026-12-14).
+`conversationImport.scan` lists OpenCode's and Grok's sessions beside Claude
+Code's and Codex's, so `source` may also be `opencode` or `grok`, and each
+session carries `size`, the bytes that a copy of it into BuildDog's folder takes. An import
+copies each session into BuildDog's own folder for its agent before it makes
+the chat, except on a machine that uses the person's global folders. It is
+additive and needs no bump. A BuildDog before it lists only Claude Code and
+Codex, with no sizes, and a client then shows the counts without sizes.
+
 A chat's container takes the agents' setups of the desktop that made it
 (capability `container-agent-setups`, 2026-12-14). Only a server in a
 container that BuildDog made offers it. The desktop stages the setups as one
