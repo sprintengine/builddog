@@ -40,6 +40,7 @@ import { withAddedBy } from '../../../../shared/place-states'
 import { forgetPlace, LearnedPlaceRows, useOpenLearnedPlace, usePlaceViews } from './LearnedPlaces'
 import { placeKey, samePlace, useFreshPlaces } from '../workspace/agentComposer/ContainerMenu'
 import { copy } from '../../../../shared/copy'
+import { AgentSyncSection } from './AgentSyncSection'
 
 const ROW_FIELD = 'w-60 max-w-full font-mono'
 
@@ -403,6 +404,9 @@ function RouteDetail({
             </OutlineButton>
           ) : null}
         </div>
+        {/* That machine's agent sync, read and changed over this window's
+            connection to it, as its own Settings shows it. */}
+        <AgentSyncSection target={{ route: formatEnvironmentRoute(route), name: machineName }} />
       </div>
     )
   return null

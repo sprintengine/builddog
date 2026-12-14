@@ -59,7 +59,7 @@ import { tailnetDeviceGrant } from '../../main/automation/tailnet/tailnet-studio
 import { editorSaveDecision } from '../extensions/hooks/extension-hooks'
 import { invokerOfGrant } from '../extensions/hooks/hook-invokers'
 import { createAgentSyncService } from '../agent-sync/agent-sync-service'
-import { createAgentSetupModeService, syncOutsideGlobalSetup } from '../machine/agent-setup-mode-service'
+import { createAgentSetupModeService } from '../machine/agent-setup-mode-service'
 import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
 import { createIntroductions } from '../places/introductions'
 import { createIntroductionDriver } from '../places/introduction-driver'
@@ -136,8 +136,8 @@ export function createStudioRpc(
   //
   // Beside it, which setup the agents here read: BuildDog's own, which can
   // sync, or the person's global one, which does not. A machine in global
-  // mode asks no paired machine, and offers and takes nothing
-  // (`syncOutsideGlobalSetup`). An SSH machine keeps its own choice. A WSL
+  // mode asks no paired machine, and offers and takes nothing: the sync
+  // service's `available()` says so. An SSH machine keeps its own choice. A WSL
   // distribution keeps one too, which its desktop sets to the desktop's own
   // (studio-core.ts). Neither of them syncs.
   const agentSetupMode = createAgentSetupModeService({
@@ -149,21 +149,20 @@ export function createStudioRpc(
       if (setup === 'builddog') void agentSync?.checkPeers()
     },
   })
-  const syncing =
+  const agentSync =
     options.hostKind !== 'wsl' && options.hostKind !== 'ssh'
       ? createAgentSyncService({
           dataDir: () => core.platform.paths.dataDir(),
+          setup: agentSetupMode.get,
           peers: () => {
             const mesh = gateway.mesh()
             return {
               list: () =>
-                agentSetupMode.get() === 'global'
-                  ? []
-                  : mesh.listConnections().map((connection) => ({
-                      id: connection.id,
-                      machineName: connection.machineName,
-                      scopes: connection.scopes,
-                    })),
+                mesh.listConnections().map((connection) => ({
+                  id: connection.id,
+                  machineName: connection.machineName,
+                  scopes: connection.scopes,
+                })),
               ask: (connectionId, work) => mesh.askStudio(connectionId, work),
               onReached: (listener) => mesh.onMachineReached(listener),
             }
@@ -172,7 +171,6 @@ export function createStudioRpc(
             void writeDiagnosticLog({ level: 'warning', source: 'workspace', title: 'Agent sync', message }),
         })
       : undefined
-  const agentSync = syncing ? syncOutsideGlobalSetup(syncing, agentSetupMode.get) : undefined
   if (agentSync) {
     core.onAgentLaunch(() => agentSync.beforeAgentLaunch())
     agentSync.start()

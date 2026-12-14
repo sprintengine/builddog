@@ -1,72 +1,72 @@
-import { lstat, mkdir, readFile, readlink, realpath, stat } from 'node:fs/promises'
+import { mkdir, readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { dirname, resolve } from 'node:path'
+import { dirname } from 'node:path'
 
 import {
+  type AgentSetupMode,
   AGENT_SYNC_MAX_BYTES,
+  readAgentSyncSetup,
   readAgentSyncVersion,
   type AgentSyncAdvert,
-  type AgentSyncComparison,
-  type AgentSyncIncoming,
+  type AgentSyncHolds,
   type AgentSyncItemState,
+  type AgentSyncPeerState,
   type AgentSyncSettingsPatch,
+  type AgentSyncSetup,
   type AgentSyncSide,
   type AgentSyncState,
   type AgentSyncVersion,
 } from '../../../packages/studio-protocol/src/agent-sync'
-import { STUDIO_AGENT_SYNC_CAPABILITY } from '../../../packages/studio-protocol/src/handshake'
+import {
+  STUDIO_AGENT_SYNC_CAPABILITY,
+  STUDIO_AGENT_SYNC_SETUPS_CAPABILITY,
+} from '../../../packages/studio-protocol/src/handshake'
 import type { StudioClient } from '../../../packages/client-runtime/src/public'
 import { copy } from '../../shared/copy'
-import { normalizeTailnetScopes, tailnetScopeGrantsAccess } from '../../shared/tailnet'
+import { normalizeTailnetScopes, tailnetDeviceIsOwners, tailnetScopeGrantsAccess } from '../../shared/tailnet'
+import type { AgentConfigContext } from '../platform/agent-config-dirs'
+import { machineAgentSetup } from '../platform/agent-setup-mode'
 import { writeFileAtomic } from '../platform/atomic-file'
 import {
-  INSTRUCTIONS_RUNTIMES,
+  fromHome,
   instructionsRuntimeOf,
-  readCustomPath,
-  resolveInstructionsPath,
-  type InstructionsPathContext,
-  type InstructionsRuntime,
-} from './instruction-files'
+  onDisk,
+  setupRuntimeOf,
+  SYNC_RUNTIMES,
+  syncedFolder,
+  type SyncRuntime,
+} from './runtime-setups'
+import { applySetup, readSetup, setupChecksum, type SetupFile } from './setup-files'
 import { createAgentSyncStore, type AgentSyncRecord, type AgentSyncStore } from './sync-store'
-import {
-  alignedVersion,
-  checksumOf,
-  descendsFrom,
-  keptVersion,
-  nextVersion,
-  relateVersions,
-  takenVersion,
-} from './sync-versions'
+import { alignedVersion, checksumOf, descendsFrom, nextVersion, takenVersion, takesOver } from './sync-versions'
 
-// Sync of each agent runtime's global instructions file between a person's
-// paired machines (owner's design, step one).
+// Sync of each agent runtime's setup between a person's paired machines.
 //
 // Off until the person turns it on, on each machine. While it is on, this
-// machine takes a checksum of each file when it starts, just before it
-// launches an agent, and once a day; a checksum it has not seen is a new
-// version (sync-versions.ts). There is no file watcher.
+// machine takes a checksum of each runtime's setup when it starts, just before
+// it launches an agent, and once a day; a checksum it has not seen is a new
+// version (sync-versions.ts). There is no file watcher. What a setup holds is
+// listed beside each runtime in runtime-setups.ts.
 //
 // Each machine says what it has when a paired machine asks (`versions`), and
 // asks its paired machines in turn each time the mesh finds one reachable:
-// the same check that keeps a machine's row in Settings right. It asks only
-// a machine whose pairing lets it read that machine's workspaces, and only one
-// whose BuildDog says `agent-sync`; an older one is skipped without a word. A
-// version that descends from this machine's is an update, shown in Settings
-// as a CLI update is, and taken without asking only when the person said so.
-// One changed on both machines from the same point is a conflict, which waits
-// for the person.
+// the same check that keeps a machine's row in Settings right. With a machine
+// whose BuildDog says `agent-sync-setups`, over a pairing that is the owner's
+// own, whole setups are synced. With a machine whose BuildDog says only
+// `agent-sync`, the single instructions files are synced as before, with that
+// machine alone. A file taken that way changes the setup that holds it, and
+// so the version that every other machine reads. A machine from before sync
+// is skipped without a word.
 //
-// Nothing another machine sends is written until this machine applies it: the
-// file is read from that machine, its checksum checked, and written here in
-// one step (a file beside it, then a rename), through a symbolic link to the
-// file it points at. Each machine writes only its own files.
+// Updates are always taken. An offer that this machine's version is behind is
+// read from that machine, its checksum checked, and written here. Of two that
+// were both changed from the same point, the later one wins (`takesOver`).
+// Nothing another machine sends is written outside this machine's BuildDog
+// folders. No step that holds this machine's record waits on another machine,
+// so two machines that take from each other at once do not wait on each other.
 //
-// Applying is three steps. This machine's file is looked at and the offer
-// judged against it; the other machine's file is read, with nothing here held
-// while it is; then this machine's file is looked at once more, just before
-// it is written, and a file that moved in between is left alone. No step that
-// holds this machine's record waits on another machine, so two machines that
-// take from each other at once do not wait on each other.
+// Whether this machine syncs at all is `available`: its agents must use their
+// BuildDog folders. That is the one place that answers it.
 
 type Refused<C extends string> = { ok: false; code: C; message: string }
 export type AgentSyncResult<T, C extends string = never> = { ok: true; value: T } | Refused<C | 'unavailable'>
@@ -90,37 +90,35 @@ export type AgentSyncServiceOptions = {
   /** BuildDog's data folder, as the platform names it: where the record is kept. */
   dataDir: () => string
   /** This machine's user and system; the real ones unless a test gives its own. */
-  pathContext?: () => InstructionsPathContext
+  pathContext?: () => AgentConfigContext
+  /** Which setup this machine's agents use (platform/agent-setup-mode.ts). In the person's global setup nothing syncs. */
+  setup?: () => AgentSetupMode
   /** The paired machines; null where this BuildDog drives none. */
   peers?: () => AgentSyncPeers | null
   store?: AgentSyncStore
   now?: () => number
-  /** How often the files are read again without anything else asking. A day unless a test says. */
+  /** How often the setups are read again without anything else asking. A day unless a test says. */
   dailyMs?: number
   log?: (message: string) => void
 }
 
-type AgentSyncCompareInput = { item: string; connectionId: string; checksum: string }
-type AgentSyncApplyInput = AgentSyncCompareInput & {
-  keep: 'incoming' | 'local'
-  localChecksum?: string | null
-}
-
 export type AgentSyncService = {
+  /** Whether this machine can sync at all: its agents use BuildDog's own folders. */
+  available(): boolean
   /** Sync on this machine, as Settings shows it. */
   state(): Promise<AgentSyncState>
-  setSettings(patch: AgentSyncSettingsPatch): Promise<AgentSyncResult<AgentSyncState, 'invalid_params'>>
+  setSettings(patch: AgentSyncSettingsPatch): Promise<AgentSyncResult<AgentSyncState>>
   /** What this machine has, for a paired machine: nothing while sync is off here. */
   versions(): Promise<{ enabled: boolean; items: AgentSyncAdvert[] }>
-  /** One file as this machine has it, for a paired machine. */
+  /** One instructions file as this machine has it, for an older machine. */
   read(item: string): Promise<AgentSyncResult<AgentSyncSide, 'not_found' | 'too_large'>>
-  compare(input: AgentSyncCompareInput): Promise<AgentSyncResult<AgentSyncComparison, 'not_found'>>
-  apply(input: AgentSyncApplyInput): Promise<AgentSyncResult<AgentSyncState, 'not_found' | 'conflict'>>
-  /** Take a checksum of every file now. */
+  /** One runtime's whole setup as this machine has it, for a paired machine. */
+  readSetup(item: string): Promise<AgentSyncResult<AgentSyncSetup, 'not_found' | 'too_large'>>
+  /** Take a checksum of every setup now. */
   snapshot(): Promise<void>
-  /** Ask the paired machines (or one) what they have now. */
+  /** Ask the paired machines (or one) what they have now, and take what is newer. */
   checkPeers(connectionId?: string): Promise<void>
-  /** BuildDog is about to launch an agent: take a checksum of every file, without holding the launch up. */
+  /** BuildDog is about to launch an agent: take a checksum of every setup, without holding the launch up. */
   beforeAgentLaunch(): void
   /** Every change to the state. Returns the unsubscriber. */
   onChanged(listener: (state: AgentSyncState) => void): () => void
@@ -131,9 +129,6 @@ export type AgentSyncService = {
 }
 
 const DAY_MS = 24 * 60 * 60_000
-
-/** Why a file is not synced, when it is not. */
-type Unsyncable = 'too_large' | 'not_text'
 
 const UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
 
@@ -146,35 +141,18 @@ function utf8Text(bytes: Uint8Array): string | null {
   }
 }
 
-/**
- * Where writing a path lands: the file a symbolic link points at, followed
- * link by link, even when that file is not there yet. A path that is not a
- * link is itself.
- */
-async function writeTarget(path: string): Promise<string> {
-  try {
-    return await realpath(path)
-  } catch {
-    // Missing, or a link to something missing: follow the links by hand.
-  }
-  let target = path
-  for (let hops = 0; hops < 40; hops += 1) {
-    try {
-      if (!(await lstat(target)).isSymbolicLink()) return target
-    } catch {
-      return target
-    }
-    target = resolve(dirname(target), await readlink(target))
-  }
-  return target
-}
-
-/** Whether a pairing lets this machine read the other's instructions: its workspace read, as `agentSync.*` asks. */
+/** Whether a pairing lets this machine read the other's versions and instructions files: its workspace read, which an owner's pairing also carries. */
 export function pairingMayReadInstructions(scopes: readonly string[]): boolean {
+  if (tailnetDeviceIsOwners(scopes)) return true
   return tailnetScopeGrantsAccess(new Set(normalizeTailnetScopes([...scopes])), 'workspace:read')
 }
 
-function realPathContext(): InstructionsPathContext {
+/** Whether a pairing lets this machine read the other's whole setups: it is the owner's own (`agentSync.readSetup`). */
+export function pairingMayReadSetups(scopes: readonly string[]): boolean {
+  return tailnetDeviceIsOwners(scopes)
+}
+
+function realPathContext(): AgentConfigContext {
   return { home: homedir(), env: process.env, platform: process.platform }
 }
 
@@ -183,39 +161,58 @@ function message(error: unknown): string {
 }
 
 function cloneRecord(record: AgentSyncRecord): AgentSyncRecord {
-  return {
-    enabled: record.enabled,
-    autoApply: record.autoApply,
-    paths: { ...record.paths },
-    versions: { ...record.versions },
-  }
+  return { enabled: record.enabled, versions: { ...record.versions }, pending: [...record.pending] }
 }
 
-/** Adverts as a paired machine sent them: only kinds and runtimes this build syncs, each read with care. */
-function readAdverts(value: unknown): Map<string, AgentSyncVersion> {
+/** What one paired machine last said it has, and how this machine syncs with it. */
+type PeerView = {
+  /** Whole setups, or only the instructions files of a machine from before them. */
+  setups: boolean
+  adverts: Map<string, AgentSyncVersion>
+}
+
+/** Adverts as a paired machine sent them: only the items this machine syncs with it, each read with care. */
+function readAdverts(value: unknown, setups: boolean): Map<string, AgentSyncVersion> {
   const adverts = new Map<string, AgentSyncVersion>()
   if (!Array.isArray(value)) return adverts
   for (const entry of value) {
     if (typeof entry !== 'object' || entry === null) continue
     const advert = entry as Record<string, unknown>
-    if (typeof advert.item !== 'string' || !instructionsRuntimeOf(advert.item)) continue
+    if (typeof advert.item !== 'string') continue
+    if (!(setups ? setupRuntimeOf(advert.item) : instructionsRuntimeOf(advert.item))) continue
     const version = readAgentSyncVersion(advert.version)
     if (version) adverts.set(advert.item, version)
   }
   return adverts
 }
 
+/** A setup's files as they arrived, as bytes. */
+function filesOf(setup: AgentSyncSetup): SetupFile[] {
+  return setup.files.map((file) => ({
+    path: file.path,
+    bytes: Buffer.from(file.data, 'base64'),
+    executable: file.executable === true,
+  }))
+}
+
+/** An offer of one item from one paired machine. */
+type Offer = { connectionId: string; machineName: string; version: AgentSyncVersion }
+
 export function createAgentSyncService(options: AgentSyncServiceOptions): AgentSyncService {
   const words = copy.server.agentSync
   const store = options.store ?? createAgentSyncStore(options.dataDir, options.log)
   const context = options.pathContext ?? realPathContext
+  const setupMode = options.setup ?? machineAgentSetup
   const now = options.now ?? Date.now
   const peers = () => options.peers?.() ?? null
   const listeners = new Set<(state: AgentSyncState) => void>()
-  /** What each paired machine last said it has, by pairing. Kept in memory only: it is asked again when reached. */
-  const peerViews = new Map<string, Map<string, AgentSyncVersion>>()
-  /** Items whose file is not synced, and why, as the last checksum found. */
-  const unsyncable = new Map<string, Unsyncable>()
+  const peerViews = new Map<string, PeerView>()
+  /** What each runtime's setup holds, as it was last read. */
+  const holds = new Map<string, AgentSyncHolds>()
+  /** The items that are past the limits, as the last checksum found. */
+  const tooLarge = new Set<string>()
+  /** Why the last update of an item from another machine was not taken, until one is. */
+  const problems = new Map<string, string>()
   let timer: ReturnType<typeof setInterval> | null = null
   let stopReached: (() => void) | null = null
 
@@ -230,95 +227,95 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
 
   const refuse = <C extends string>(code: C, text: string): Refused<C> => ({ ok: false, code, message: text })
 
-  function pathOf(entry: InstructionsRuntime, record: AgentSyncRecord): string {
-    return resolveInstructionsPath(entry, context(), record.paths[entry.runtime])
+  /** The runtimes whose agents use their BuildDog folders here, with those folders. */
+  function builddogFolders(): Array<{ entry: SyncRuntime; root: string }> {
+    const ctx = context()
+    return SYNC_RUNTIMES.flatMap((entry) => {
+      const root = syncedFolder(entry, ctx)
+      return root ? [{ entry, root }] : []
+    })
+  }
+
+  /**
+   * Whether this machine can sync at all: it uses BuildDog's own setup, and
+   * some runtime's agents use their BuildDog folder here. A machine whose
+   * agents use the person's global folders does not sync, so that a global
+   * setup is never offered or taken. The one place that says so: every read,
+   * offer and write asks it, the last of them just before it writes.
+   */
+  function available(): boolean {
+    return setupMode() !== 'global' && builddogFolders().length > 0
+  }
+
+  /** The runtimes that this machine syncs, with their BuildDog folders. None while sync is not available. */
+  function synced(): Array<{ entry: SyncRuntime; root: string }> {
+    return available() ? builddogFolders() : []
+  }
+
+  function syncOn(record: AgentSyncRecord = store.read()): boolean {
+    return record.enabled && available()
   }
 
   function peerList() {
     return peers()?.list() ?? []
   }
 
-  function unsyncableWords(reason: Unsyncable): string {
-    return reason === 'too_large' ? words.tooLarge : words.notText
+  function rootOf(entry: SyncRuntime): string | null {
+    return available() ? syncedFolder(entry, context()) : null
   }
 
-  /** The newer and conflicting versions paired machines offer of one item, against this machine's. */
-  function incomingFor(item: string, local: AgentSyncVersion | null): AgentSyncIncoming[] {
-    if (unsyncable.has(item)) return []
+  /** The paired machines that this machine syncs an item with, and what each has of it. */
+  function offersOf(item: string, setups: boolean): Offer[] {
     const names = new Map(peerList().map((peer) => [peer.id, peer.machineName]))
-    const found: AgentSyncIncoming[] = []
-    for (const [connectionId, adverts] of peerViews) {
-      const machine = names.get(connectionId)
-      const version = adverts.get(item)
-      if (machine === undefined || !version) continue
-      const relation = relateVersions(local, version)
-      if (relation === 'newer' || relation === 'conflict')
-        found.push({ connectionId, machineName: machine, version, conflict: relation === 'conflict' })
+    const found: Offer[] = []
+    for (const [connectionId, view] of peerViews) {
+      const machineName = names.get(connectionId)
+      const version = view.adverts.get(item)
+      if (view.setups === setups && machineName !== undefined && version)
+        found.push({ connectionId, machineName, version })
     }
-    // A version another offer already descends from is not worth taking
-    // first. Of what is left, two machines offering the same text is one offer.
-    const latest = found.filter((offer) => !found.some((other) => descendsFrom(other.version, offer.version)))
-    return latest.filter(
-      (offer, index) => latest.findIndex((other) => other.version.checksum === offer.version.checksum) === index,
-    )
+    return found
   }
 
-  function findOffer(item: string, local: AgentSyncVersion | null, connectionId: string, checksum: string) {
-    return (
-      incomingFor(item, local).find(
-        (candidate) => candidate.connectionId === connectionId && candidate.version.checksum === checksum,
-      ) ?? null
-    )
+  /** The offer this machine takes of an item: the latest of those that win over its own, or none. */
+  function bestOffer(item: string, setups: boolean, local: AgentSyncVersion | null): Offer | null {
+    if (tooLarge.has(item)) return null
+    const winning = offersOf(item, setups).filter((offer) => takesOver(local, offer.version))
+    const latest = winning.filter((offer) => !winning.some((other) => descendsFrom(other.version, offer.version)))
+    return latest.sort((a, b) => b.version.at - a.version.at)[0] ?? null
   }
 
-  function notOffered(connectionId: string): Refused<'not_found'> {
-    const machine = peerList().find((peer) => peer.id === connectionId)?.machineName
-    return refuse('not_found', machine ? words.notOffered(machine) : words.unknownMachine)
+  function peerStates(item: string, local: AgentSyncVersion | null): AgentSyncPeerState[] {
+    return offersOf(item, true).map((offer) => ({
+      machineName: offer.machineName,
+      same: local !== null && offer.version.checksum === local.checksum,
+      newer: takesOver(local, offer.version),
+    }))
   }
 
-  async function isFolder(path: string): Promise<boolean> {
-    try {
-      return (await stat(path)).isDirectory()
-    } catch {
-      return false
-    }
-  }
-
-  async function exists(path: string): Promise<boolean> {
-    try {
-      return (await stat(path)).isFile()
-    } catch {
-      return false
-    }
-  }
-
-  async function describe(record: AgentSyncRecord = store.read()): Promise<AgentSyncState> {
-    const items: AgentSyncItemState[] = []
-    for (const entry of INSTRUCTIONS_RUNTIMES) {
-      const custom = record.paths[entry.runtime] ?? null
-      const path = pathOf(entry, record)
+  function describe(record: AgentSyncRecord = store.read()): AgentSyncState {
+    const on = syncOn(record)
+    const ctx = context()
+    const items: AgentSyncItemState[] = synced().map(({ entry, root }) => {
       const version = record.versions[entry.item] ?? null
-      const reason = unsyncable.get(entry.item)
-      items.push({
+      const problem = problems.get(entry.item)
+      return {
         item: entry.item,
-        kind: 'instructions',
         runtime: entry.runtime,
-        path,
-        defaultPath: entry.defaultPath(context()),
-        customPath: custom,
-        exists: await exists(path),
+        folder: fromHome(root, ctx),
         version,
-        incoming: record.enabled ? incomingFor(entry.item, version) : [],
-        ...(reason === 'too_large' ? { tooLarge: true } : {}),
-        ...(reason === 'not_text' ? { notText: true } : {}),
-      })
-    }
-    return { enabled: record.enabled, autoApply: record.autoApply, items }
+        holds: holds.get(entry.runtime) ?? null,
+        peers: on ? peerStates(entry.item, version) : [],
+        ...(tooLarge.has(entry.item) ? { tooLarge: true } : {}),
+        ...(on && problem ? { problem } : {}),
+      }
+    })
+    return { enabled: record.enabled, available: available(), items }
   }
 
-  async function emit(): Promise<void> {
+  function emit(): void {
     if (listeners.size === 0) return
-    const state = await describe()
+    const state = describe()
     for (const listener of [...listeners]) {
       try {
         listener(state)
@@ -329,62 +326,85 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
   }
 
   /**
-   * Read one file and record a new version when its checksum differs from the
-   * one this machine has. Answers its text, or null when it is missing or is
-   * not synced (too large, or not UTF-8 text); `changed` says the record moved.
+   * Read one runtime's setup, and record a new version when its checksum
+   * differs from the one this machine has. With `record` null, only what it
+   * holds is read. Answers its files, or null when it is past the limits;
+   * `changed` says the record moved.
    */
-  async function checksumItem(
-    entry: InstructionsRuntime,
+  async function checksumSetup(
+    entry: SyncRuntime,
+    root: string,
+    record: AgentSyncRecord | null,
+  ): Promise<{ files: SetupFile[] | null; links: string[]; changed: boolean }> {
+    const ctx = context()
+    const read = await readSetup(entry, root, ctx.platform)
+    if (!read.ok) {
+      tooLarge.add(entry.item)
+      return { files: null, links: [], changed: false }
+    }
+    const links = read.links
+    tooLarge.delete(entry.item)
+    holds.set(entry.runtime, read.holds)
+    if (!record) return { files: read.files, links, changed: false }
+    // A take that stopped part way left the folder half written: that is not an edit here, and it waits for the retry.
+    if (record.pending.includes(entry.item)) return { files: read.files, links, changed: false }
+    const known = record.versions[entry.item] ?? null
+    // An empty setup has no version, so it takes whatever another machine has.
+    if (read.files.length === 0) {
+      if (!known) return { files: read.files, links, changed: false }
+      delete record.versions[entry.item]
+      return { files: read.files, links, changed: true }
+    }
+    const checksum = setupChecksum(read.files, ctx.home)
+    if (known?.checksum === checksum) return { files: read.files, links, changed: false }
+    record.versions[entry.item] = nextVersion(known, checksum, now())
+    return { files: read.files, links, changed: true }
+  }
+
+  /** Read one instructions file, for an older machine, and record a new version when it changed. */
+  async function checksumInstructions(
+    entry: SyncRuntime,
+    root: string,
     record: AgentSyncRecord,
-  ): Promise<{ text: string | null; changed: boolean }> {
-    const path = pathOf(entry, record)
+  ): Promise<{ text: string | null; changed: boolean; unsyncable?: 'too_large' | 'not_text' }> {
+    const item = entry.instructions.item
     let bytes: Buffer
     try {
+      const path = onDisk(root, entry.instructions.fileName, context().platform)
       const info = await stat(path)
-      if (!info.isFile()) {
-        unsyncable.delete(entry.item)
-        return { text: null, changed: false }
-      }
-      if (info.size > AGENT_SYNC_MAX_BYTES) {
-        unsyncable.set(entry.item, 'too_large')
-        return { text: null, changed: false }
-      }
+      if (!info.isFile()) return { text: null, changed: false }
+      if (info.size > AGENT_SYNC_MAX_BYTES) return { text: null, changed: false, unsyncable: 'too_large' }
       bytes = await readFile(path)
-    } catch (error) {
-      unsyncable.delete(entry.item)
-      const code = (error as NodeJS.ErrnoException).code
-      if (code !== 'ENOENT' && code !== 'ENOTDIR') options.log?.(`Could not read ${path}: ${message(error)}`)
+    } catch {
       return { text: null, changed: false }
     }
-    if (bytes.length > AGENT_SYNC_MAX_BYTES) {
-      unsyncable.set(entry.item, 'too_large')
-      return { text: null, changed: false }
-    }
+    if (bytes.length > AGENT_SYNC_MAX_BYTES) return { text: null, changed: false, unsyncable: 'too_large' }
     const text = utf8Text(bytes)
-    if (text === null) {
-      unsyncable.set(entry.item, 'not_text')
-      return { text: null, changed: false }
-    }
-    unsyncable.delete(entry.item)
+    if (text === null) return { text: null, changed: false, unsyncable: 'not_text' }
     const checksum = checksumOf(bytes)
-    const known = record.versions[entry.item] ?? null
+    const known = record.versions[item] ?? null
     if (known?.checksum === checksum) return { text, changed: false }
-    record.versions[entry.item] = nextVersion(known, checksum, now())
+    record.versions[item] = nextVersion(known, checksum, now())
     return { text, changed: true }
   }
 
+  /** Take a checksum of every setup and instructions file. With sync off, only read what each setup holds. */
   async function checksumAllNow(): Promise<boolean> {
     const record = cloneRecord(store.read())
-    if (!record.enabled) return false
+    const on = syncOn(record)
     let changed = false
-    for (const entry of INSTRUCTIONS_RUNTIMES) if ((await checksumItem(entry, record)).changed) changed = true
+    for (const { entry, root } of synced()) {
+      if ((await checksumSetup(entry, root, on ? record : null)).changed) changed = true
+      if (on && (await checksumInstructions(entry, root, record)).changed) changed = true
+    }
     if (changed) store.write(record)
     return changed
   }
 
   function snapshot(): Promise<void> {
     return serial(async () => {
-      if (await checksumAllNow()) await emit()
+      await checksumAllNow()
+      emit()
     })
   }
 
@@ -400,23 +420,26 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
       const answer = await reach.ask(peer.id, async (client) => {
         // A BuildDog from before sync: nothing to ask, and nothing to say about it.
         if (!client.supports(STUDIO_AGENT_SYNC_CAPABILITY)) return null
-        return client.request('agentSync.versions', {})
+        const setups = client.supports(STUDIO_AGENT_SYNC_SETUPS_CAPABILITY)
+        // A machine that syncs setups, over a pairing that may not read them, is not synced with.
+        if (setups && !pairingMayReadSetups(peer.scopes)) return null
+        return { setups, versions: await client.request('agentSync.versions', {}) }
       })
-      if (!answer || answer.enabled !== true) peerViews.delete(peer.id)
-      else peerViews.set(peer.id, readAdverts(answer.items))
+      if (!answer || answer.versions.enabled !== true) peerViews.delete(peer.id)
+      else peerViews.set(peer.id, { setups: answer.setups, adverts: readAdverts(answer.versions.items, answer.setups) })
     } catch (error) {
       // Away, or refused: what it last said stands until it answers again.
       options.log?.(`Could not ask ${peer.machineName} about agent sync: ${message(error)}`)
     }
   }
 
-  /** Where a paired machine has the same text under another id, both take one id (sync-versions.ts). */
+  /** Where a paired machine has the same contents under another id, both take one id (sync-versions.ts). */
   async function alignWithPeers(): Promise<void> {
     const record = cloneRecord(store.read())
-    if (!record.enabled) return
+    if (!syncOn(record)) return
     let changed = false
-    for (const adverts of peerViews.values())
-      for (const [item, theirs] of adverts) {
+    for (const view of peerViews.values())
+      for (const [item, theirs] of view.adverts) {
         const mine = record.versions[item]
         const aligned = mine ? alignedVersion(mine, theirs) : null
         if (!aligned) continue
@@ -427,184 +450,179 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
   }
 
   async function checkPeers(connectionId?: string): Promise<void> {
-    if (!store.read().enabled) return
+    if (!syncOn()) return
     const list = peerList()
     for (const id of [...peerViews.keys()]) if (!list.some((peer) => peer.id === id)) peerViews.delete(id)
     await Promise.all(
       list.filter((peer) => connectionId === undefined || peer.id === connectionId).map((peer) => askVersions(peer)),
     )
     await serial(alignWithPeers)
-    await autoApplyNow()
-    await emit()
+    await takeUpdates()
+    emit()
   }
 
-  /**
-   * Take each plain update without asking, where the person said so. A
-   * conflict is never taken this way: apply refuses the incoming side of one
-   * to a caller that did not show the person this machine's file, which this
-   * never does, so a hand edit made since the last checksum is never lost.
-   */
-  async function autoApplyNow(): Promise<void> {
-    for (const entry of INSTRUCTIONS_RUNTIMES) {
-      const record = store.read()
-      if (!record.enabled || !record.autoApply) return
-      const update = incomingFor(entry.item, record.versions[entry.item] ?? null).find((offer) => !offer.conflict)
-      if (!update) continue
-      const applied = await apply({
-        item: entry.item,
-        connectionId: update.connectionId,
-        checksum: update.version.checksum,
-        keep: 'incoming',
-      })
-      if (!applied.ok) options.log?.(`Did not take ${entry.item} from ${update.machineName}: ${applied.message}`)
+  /** Take every update that a paired machine offers. */
+  async function takeUpdates(): Promise<void> {
+    for (const { entry } of synced()) {
+      if (!syncOn()) return
+      const setup = bestOffer(entry.item, true, store.read().versions[entry.item] ?? null)
+      if (setup) await takeSetup(entry, setup)
+      const item = entry.instructions.item
+      const instructions = bestOffer(item, false, store.read().versions[item] ?? null)
+      if (instructions) await takeInstructions(entry, instructions)
     }
   }
 
-  /** One file as a paired machine has it now, checked against the version it says it is. */
-  async function readFromPeer(offer: AgentSyncIncoming, item: string): Promise<AgentSyncResult<AgentSyncSide>> {
+  function failed(item: string, offer: Offer, text: string): void {
+    problems.set(item, text)
+    options.log?.(`Did not take ${item} from ${offer.machineName}: ${text}`)
+  }
+
+  /**
+   * Take one runtime's setup from a paired machine. Step one, inside `serial`:
+   * read this machine's setup and judge the offer against it. Step two,
+   * outside it: read the other machine's setup and check its checksum. Step
+   * three, inside it again: read this machine's setup once more, judge again,
+   * and write.
+   */
+  async function takeSetup(entry: SyncRuntime, offer: Offer): Promise<void> {
+    const wanted = await serial(async () => {
+      const root = rootOf(entry)
+      const record = cloneRecord(store.read())
+      if (!root || !syncOn(record)) return false
+      if ((await checksumSetup(entry, root, record)).changed) store.write(record)
+      return takesOver(record.versions[entry.item] ?? null, offer.version)
+    })
+    if (!wanted) return
+
     const reach = peers()
-    if (!reach) return refuse('unavailable', words.unknownMachine)
+    if (!reach) return
+    let setup: AgentSyncSetup | null
     try {
-      const side = await reach.ask(offer.connectionId, async (client) => {
-        if (!client.supports(STUDIO_AGENT_SYNC_CAPABILITY)) throw new Error(words.machineNeedsUpdate(offer.machineName))
-        return client.request('agentSync.read', { item })
-      })
-      const version = readAgentSyncVersion(side.version)
-      if (typeof side.text !== 'string' || side.text.length > AGENT_SYNC_MAX_BYTES)
-        return refuse('unavailable', words.machineChanged(offer.machineName))
-      const bytes = Buffer.from(side.text, 'utf8')
-      if (!version || bytes.length > AGENT_SYNC_MAX_BYTES || checksumOf(bytes) !== version.checksum)
-        return refuse('unavailable', words.machineChanged(offer.machineName))
-      return { ok: true, value: { text: side.text, version } }
+      setup = readAgentSyncSetup(
+        await reach.ask(offer.connectionId, (client) => client.request('agentSync.readSetup', { item: entry.item })),
+      )
     } catch (error) {
-      return refuse('unavailable', words.cannotRead(offer.machineName, message(error)))
+      failed(entry.item, offer, words.cannotRead(offer.machineName, message(error)))
+      return
     }
-  }
-
-  /** Replace this machine's file whole, through a symbolic link to what it points at, keeping its mode. */
-  async function writeInstructions(path: string, text: string): Promise<void> {
-    const target = await writeTarget(path)
-    // A link into a folder that is not there (a dotfiles repository not
-    // cloned yet) is left alone: making the folder would stop the clone.
-    if (target !== path && !(await isFolder(dirname(target)))) throw new Error(words.linkFolderMissing(dirname(target)))
-    await mkdir(dirname(target), { recursive: true })
-    let mode: number | undefined
-    try {
-      mode = (await stat(target)).mode & 0o777
-    } catch {
-      mode = undefined
+    if (!setup || setupChecksum(filesOf(setup), setup.home) !== setup.version.checksum) {
+      failed(entry.item, offer, words.machineChanged(offer.machineName))
+      return
     }
-    await writeFileAtomic(target, text, mode === undefined ? {} : { mode, exactMode: true })
-  }
+    const arrived = setup
 
-  /**
-   * This machine's file as it is now, read inside `serial`: a hand edit since
-   * the last checksum is a version of its own, and changes what an offer is
-   * against. `seen` is its checksum, null when there is no file.
-   */
-  async function lookHere(item: string): Promise<
-    AgentSyncResult<
-      {
-        entry: InstructionsRuntime
-        record: AgentSyncRecord
-        local: AgentSyncVersion | null
-        text: string | null
-        seen: string | null
-      },
-      'not_found'
-    >
-  > {
-    const record = cloneRecord(store.read())
-    if (!record.enabled) return refuse('unavailable', words.syncOff)
-    const entry = instructionsRuntimeOf(item)
-    if (!entry) return refuse('not_found', words.unknownItem)
-    const read = await checksumItem(entry, record)
-    if (read.changed) {
-      store.write(record)
-      await emit()
-    }
-    const reason = unsyncable.get(entry.item)
-    if (reason) return refuse('not_found', unsyncableWords(reason))
-    const local = record.versions[entry.item] ?? null
-    const seen = read.text === null ? null : (local?.checksum ?? null)
-    return { ok: true, value: { entry, record, local, text: read.text, seen } }
-  }
-
-  /**
-   * Settle an offer. Step one, inside `serial`: look at this machine's file and
-   * judge the offer against it; keeping this machine's side ends there. Step
-   * two, outside it: read the other machine's file. Step three, inside it
-   * again: look at this machine's file once more, just before writing it.
-   */
-  async function apply(input: AgentSyncApplyInput): Promise<AgentSyncResult<AgentSyncState, 'not_found' | 'conflict'>> {
-    type Judged =
-      | { settled: AgentSyncState }
-      | { settled: null; entry: InstructionsRuntime; offer: AgentSyncIncoming; seen: string | null }
-    const judged = await serial(async (): Promise<AgentSyncResult<Judged, 'not_found' | 'conflict'>> => {
-      const here = await lookHere(input.item)
-      if (!here.ok) return here
-      const { entry, record, local, text, seen } = here.value
-      if (input.localChecksum !== undefined && seen !== input.localChecksum)
-        return refuse('conflict', words.changedSince)
-      const offer = findOffer(entry.item, local, input.connectionId, input.checksum)
-      if (!offer) return notOffered(input.connectionId)
-      if (input.keep === 'local') {
-        if (!offer.conflict || !local || text === null) return refuse('conflict', words.notAConflict)
-        record.versions[entry.item] = keptVersion(local, offer.version, now())
-        store.write(record)
-        await emit()
-        return { ok: true, value: { settled: await describe(record) } }
-      }
-      // Only a person who saw this machine's file takes the other side of a conflict.
-      if (offer.conflict && input.localChecksum === undefined) return refuse('conflict', words.conflictNeedsPerson)
-      return { ok: true, value: { settled: null, entry, offer, seen } }
-    })
-    if (!judged.ok) return judged
-    if (judged.value.settled) return { ok: true, value: judged.value.settled }
-    const { entry, offer, seen } = judged.value
-
-    const read = await readFromPeer(offer, entry.item)
-    if (!read.ok) return read
-    if (read.value.version.checksum !== input.checksum)
-      return refuse('conflict', words.machineChanged(offer.machineName))
-
-    return serial(async () => {
-      const here = await lookHere(entry.item)
-      if (!here.ok) return here
-      const { record, local } = here.value
-      // A save here since step one: whatever it was, it is not written over.
-      if (here.value.seen !== seen) return refuse('conflict', words.changedSince)
-      const relation = relateVersions(local, read.value.version)
-      if (relation === 'equal' || relation === 'older') return notOffered(input.connectionId)
-      if (relation === 'conflict' && input.localChecksum === undefined)
-        return refuse('conflict', words.conflictNeedsPerson)
+    await serial(async () => {
+      const root = rootOf(entry)
+      const record = cloneRecord(store.read())
+      if (!root || !syncOn(record)) return
+      if ((await checksumSetup(entry, root, record)).changed) store.write(record)
+      const local = record.versions[entry.item] ?? null
+      // A change here since step one, made later than what arrived, is kept.
+      if (!takesOver(local, arrived.version)) return
+      // Checked again just before the write: a machine that stopped syncing during the read (its agents moved to
+      // their global folders) is not written to.
+      if (!syncOn() || rootOf(entry) !== root) return
+      const ctx = context()
       try {
-        await writeInstructions(pathOf(entry, record), read.value.text)
+        await applySetup({
+          entry,
+          root,
+          context: ctx,
+          from: arrived.home,
+          files: arrived.files,
+          links: arrived.links ?? [],
+        })
       } catch (error) {
-        return refuse('unavailable', words.cannotWrite(message(error)))
+        if (!record.pending.includes(entry.item)) record.pending.push(entry.item)
+        store.write(record)
+        failed(entry.item, offer, words.cannotWrite(message(error)))
+        return
       }
-      record.versions[entry.item] = takenVersion(local, read.value.version, now())
+      record.pending = record.pending.filter((item) => item !== entry.item)
+      // The version keeps the time of the edit that it carries, so a machine that takes an older edit late does not
+      // make it beat a newer one.
+      record.versions[entry.item] = takenVersion(local, arrived.version, arrived.version.at)
+      // What the setup holds now, and whether it reads back as the same setup here.
+      const after = await checksumSetup(entry, root, null)
+      if (after.files && after.files.length > 0 && setupChecksum(after.files, ctx.home) !== arrived.version.checksum)
+        options.log?.(`${entry.item} from ${offer.machineName} reads back with another checksum here.`)
+      problems.delete(entry.item)
       store.write(record)
-      await emit()
-      return { ok: true as const, value: await describe(record) }
     })
   }
 
-  function startTimers(): void {
-    if (!timer) {
-      timer = setInterval(() => {
-        void snapshot().then(() => checkPeers())
-      }, options.dailyMs ?? DAY_MS)
-      timer.unref?.()
+  /** Take one instructions file from an older machine, in the same three steps as a setup. */
+  async function takeInstructions(entry: SyncRuntime, offer: Offer): Promise<void> {
+    const item = entry.instructions.item
+    const wanted = await serial(async () => {
+      const root = rootOf(entry)
+      const record = cloneRecord(store.read())
+      if (!root || !syncOn(record)) return false
+      const read = await checksumInstructions(entry, root, record)
+      if (read.changed) store.write(record)
+      return !read.unsyncable && takesOver(record.versions[item] ?? null, offer.version)
+    })
+    if (!wanted) return
+
+    const reach = peers()
+    if (!reach) return
+    let side: AgentSyncSide
+    try {
+      const answer = await reach.ask(offer.connectionId, (client) => client.request('agentSync.read', { item }))
+      const version = readAgentSyncVersion(answer.version)
+      if (
+        !version ||
+        typeof answer.text !== 'string' ||
+        Buffer.byteLength(answer.text) > AGENT_SYNC_MAX_BYTES ||
+        checksumOf(Buffer.from(answer.text, 'utf8')) !== version.checksum
+      ) {
+        failed(entry.item, offer, words.machineChanged(offer.machineName))
+        return
+      }
+      side = { text: answer.text, version }
+    } catch (error) {
+      failed(entry.item, offer, words.cannotRead(offer.machineName, message(error)))
+      return
     }
+
+    await serial(async () => {
+      const root = rootOf(entry)
+      const record = cloneRecord(store.read())
+      if (!root || !syncOn(record)) return
+      const read = await checksumInstructions(entry, root, record)
+      if (read.changed) store.write(record)
+      const local = record.versions[item] ?? null
+      if (read.unsyncable || !takesOver(local, side.version)) return
+      if (!syncOn() || rootOf(entry) !== root) return
+      const path = onDisk(root, entry.instructions.fileName, context().platform)
+      try {
+        await mkdir(dirname(path), { recursive: true })
+        await writeFileAtomic(path, side.text)
+      } catch (error) {
+        failed(entry.item, offer, words.cannotWrite(message(error)))
+        return
+      }
+      record.versions[item] = takenVersion(local, side.version, side.version.at)
+      problems.delete(entry.item)
+      store.write(record)
+    })
+  }
+
+  function startTimer(): void {
+    if (timer) return
+    timer = setInterval(() => {
+      void snapshot().then(() => checkPeers())
+    }, options.dailyMs ?? DAY_MS)
+    timer.unref?.()
   }
 
   return {
+    available,
+
     state() {
       return serial(async () => {
-        // The same reading of each file that compare and apply make, so an
-        // update shown here is not a conflict once it is opened.
-        if (await checksumAllNow()) await emit()
+        await checksumAllNow()
         return describe()
       })
     },
@@ -613,48 +631,35 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
       return serial(async () => {
         const before = store.read()
         const record = cloneRecord(before)
-        if (patch.paths) {
-          for (const [runtime, path] of Object.entries(patch.paths)) {
-            if (!INSTRUCTIONS_RUNTIMES.some((entry) => entry.runtime === runtime))
-              return refuse('invalid_params', words.unknownItem)
-            if (path === null) {
-              delete record.paths[runtime]
-              continue
-            }
-            if (!readCustomPath(path, context())) return refuse('invalid_params', words.pathNotAbsolute)
-            record.paths[runtime] = path.trim()
-          }
-        }
+        if (patch.enabled === true && !available())
+          return refuse('unavailable', setupMode() === 'global' ? words.globalSetup : words.notAvailable)
         if (patch.enabled !== undefined) record.enabled = patch.enabled
-        if (patch.autoApply !== undefined) record.autoApply = patch.autoApply
-        // A runtime pointed at another file starts again from that file: the
-        // old file's version says nothing about it, and with none, what the
-        // other machines have is an update (which makes the file, if it is not there).
-        for (const entry of INSTRUCTIONS_RUNTIMES)
-          if (pathOf(entry, before) !== pathOf(entry, record)) {
-            delete record.versions[entry.item]
-            unsyncable.delete(entry.item)
-          }
         store.write(record)
-        const turnedOn = record.enabled && !before.enabled
-        if (!record.enabled) peerViews.clear()
-        // Turned on, or pointed at another file: what is there now is the version this machine has.
-        if (record.enabled && (turnedOn || patch.paths)) await checksumAllNow()
-        await emit()
+        const turnedOn = syncOn(record) && !before.enabled
+        if (!record.enabled) {
+          peerViews.clear()
+          problems.clear()
+        }
+        // Turned on: what is there now is the version this machine has.
+        if (turnedOn) await checksumAllNow()
+        emit()
         // What the paired machines have is asked once the answer is back, not before it.
-        if (turnedOn || (record.autoApply && !before.autoApply) || (record.enabled && patch.paths)) void checkPeers()
-        return { ok: true as const, value: await describe() }
+        if (turnedOn) void checkPeers()
+        return { ok: true as const, value: describe() }
       })
     },
 
     async versions() {
       const record = store.read()
-      if (!record.enabled) return { enabled: false, items: [] }
+      if (!syncOn(record)) return { enabled: false, items: [] }
       const items: AgentSyncAdvert[] = []
-      for (const entry of INSTRUCTIONS_RUNTIMES) {
-        const version = record.versions[entry.item]
-        if (!version || unsyncable.has(entry.item) || !(await exists(pathOf(entry, record)))) continue
-        items.push({ item: entry.item, kind: 'instructions', runtime: entry.runtime, version })
+      for (const { entry } of synced()) {
+        const setup = record.versions[entry.item]
+        if (setup && !tooLarge.has(entry.item))
+          items.push({ item: entry.item, kind: 'setup', runtime: entry.runtime, version: setup })
+        const item = entry.instructions.item
+        const instructions = record.versions[item]
+        if (instructions) items.push({ item, kind: 'instructions', runtime: entry.runtime, version: instructions })
       }
       return { enabled: true, items }
     },
@@ -662,65 +667,64 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
     read(item) {
       return serial(async () => {
         const record = cloneRecord(store.read())
-        if (!record.enabled) return refuse('not_found', words.syncOff)
+        if (!syncOn(record)) return refuse('not_found', words.syncOff)
         const entry = instructionsRuntimeOf(item)
-        if (!entry) return refuse('not_found', words.unknownItem)
+        const root = entry ? rootOf(entry) : null
+        if (!entry || !root) return refuse('not_found', words.unknownItem)
         // The text and the version it is must agree, so the file is read once and checked here.
-        const read = await checksumItem(entry, record)
+        const read = await checksumInstructions(entry, root, record)
         if (read.changed) {
           store.write(record)
-          await emit()
+          emit()
         }
-        const reason = unsyncable.get(entry.item)
-        if (reason) return refuse(reason === 'too_large' ? 'too_large' : 'not_found', unsyncableWords(reason))
-        const version = record.versions[entry.item]
+        if (read.unsyncable === 'too_large') return refuse('too_large', words.tooLarge)
+        if (read.unsyncable === 'not_text') return refuse('not_found', words.notText)
+        const version = record.versions[item]
         if (read.text === null || !version) return refuse('not_found', words.noFile)
         return { ok: true as const, value: { text: read.text, version } }
       })
     },
 
-    async compare(input) {
-      const looked = await serial(async () => {
-        const here = await lookHere(input.item)
-        if (!here.ok) return here
-        const { entry, local, text } = here.value
-        const offer = findOffer(entry.item, local, input.connectionId, input.checksum)
-        if (!offer) return notOffered(input.connectionId)
-        return { ok: true as const, value: { entry, local, text, offer } }
+    readSetup(item) {
+      return serial(async () => {
+        const record = cloneRecord(store.read())
+        if (!syncOn(record)) return refuse('not_found', words.syncOff)
+        const entry = setupRuntimeOf(item)
+        const root = entry ? rootOf(entry) : null
+        if (!entry || !root) return refuse('not_found', words.unknownItem)
+        // The files and the version they are must agree, so the setup is read once and checked here.
+        const read = await checksumSetup(entry, root, record)
+        if (read.changed) {
+          store.write(record)
+          emit()
+        }
+        if (!read.files) return refuse('too_large', words.setupTooLarge)
+        const version = record.versions[item]
+        if (!version || read.files.length === 0) return refuse('not_found', words.noFile)
+        return {
+          ok: true as const,
+          value: {
+            version,
+            home: context().home,
+            files: read.files.map((file) => ({
+              path: file.path,
+              data: file.bytes.toString('base64'),
+              ...(file.executable ? { executable: true } : {}),
+            })),
+            ...(read.links.length > 0 ? { links: read.links } : {}),
+          },
+        }
       })
-      if (!looked.ok) return looked
-      const { entry, local, text, offer } = looked.value
-      const read = await readFromPeer(offer, entry.item)
-      if (!read.ok) return read
-      // The machine moved on since it said: what it has now is the offer.
-      if (read.value.version.checksum !== offer.version.checksum) {
-        peerViews.get(offer.connectionId)?.set(entry.item, read.value.version)
-        void emit()
-      }
-      const relation = relateVersions(local, read.value.version)
-      // What it has now may be what this machine has, or behind it: nothing to sync.
-      if (relation !== 'newer' && relation !== 'conflict') return notOffered(input.connectionId)
-      return {
-        ok: true as const,
-        value: {
-          item: entry.item,
-          runtime: entry.runtime,
-          fileName: entry.fileName,
-          machineName: offer.machineName,
-          local: text !== null && local ? { text, version: local } : null,
-          incoming: read.value,
-          conflict: relation === 'conflict',
-        },
-      }
     },
 
-    apply,
     snapshot,
     checkPeers,
 
     beforeAgentLaunch() {
-      if (!store.read().enabled) return
-      void snapshot().catch((error: unknown) => options.log?.(`Agent sync could not read its files: ${message(error)}`))
+      if (!syncOn()) return
+      void snapshot().catch((error: unknown) =>
+        options.log?.(`Agent sync could not read the setups: ${message(error)}`),
+      )
     },
 
     onChanged(listener) {
@@ -736,8 +740,8 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
             void checkPeers(connectionId)
           }) ?? null
       }
-      startTimers()
-      if (store.read().enabled) void snapshot().then(() => checkPeers())
+      startTimer()
+      if (syncOn()) void snapshot().then(() => checkPeers())
     },
 
     stop() {

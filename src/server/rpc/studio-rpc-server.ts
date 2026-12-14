@@ -79,6 +79,7 @@ import {
   STUDIO_DOG_CAPABILITY,
   STUDIO_AGENT_SURFACES_CAPABILITY,
   STUDIO_AGENT_SYNC_CAPABILITY,
+  STUDIO_AGENT_SYNC_SETUPS_CAPABILITY,
   STUDIO_AGENT_SYNC_SETUP_CAPABILITY,
   STUDIO_SHARED_PLACES_CAPABILITY,
   STUDIO_CANVAS_BOARDS_CAPABILITY,
@@ -417,6 +418,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         (capability !== STUDIO_DOG_CAPABILITY || options.dog !== undefined) &&
         (capability !== STUDIO_AGENT_SURFACES_CAPABILITY || options.agentSurfaces !== undefined) &&
         (capability !== STUDIO_AGENT_SYNC_CAPABILITY || options.agentSync !== undefined) &&
+        (capability !== STUDIO_AGENT_SYNC_SETUPS_CAPABILITY || options.agentSync !== undefined) &&
         (capability !== STUDIO_AGENT_SYNC_SETUP_CAPABILITY || options.agentSetupMode !== undefined) &&
         (capability !== STUDIO_SHARED_PLACES_CAPABILITY || options.sharedPlaces !== undefined) &&
         (capability !== STUDIO_CANVAS_BOARDS_CAPABILITY || options.canvas !== undefined) &&

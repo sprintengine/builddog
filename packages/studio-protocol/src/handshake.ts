@@ -611,16 +611,28 @@ export const STUDIO_NEW_CHAT_MEMORY_CAPABILITY = 'new-chat-memory' as const
 
 /**
  * Keeping what the agents on a person's machines are set up with the same on
- * each of them (`agentSync.*`). Step one keeps each runtime's global
- * instructions file (`CLAUDE.md`, `AGENTS.md`) in step; an item names its kind,
- * so skills and MCP servers join later as kinds of their own, and a reader
+ * each of them (`agentSync.*`). It began with each runtime's instructions file
+ * (`CLAUDE.md`, `AGENTS.md`) as one item; an item names its kind, and a reader
  * skips a kind it does not know. A paired machine reads another's versions and
- * files on `workspaces:read`; only an owner turns it on, compares and applies,
- * and every machine writes only its own files. Offered by a desktop's BuildDog.
- * A BuildDog before it does not list it, and a machine that does skips it when
+ * instructions files on `workspaces:read`; only an owner turns it on, and every
+ * machine writes only its own files. Offered by a desktop's BuildDog. A
+ * BuildDog before it does not list it, and a machine that does skips it when
  * it asks its paired machines what they have.
  */
 export const STUDIO_AGENT_SYNC_CAPABILITY = 'agent-sync' as const
+
+/**
+ * Agent sync carries each runtime's whole setup as one item (`setup:<runtime>`,
+ * 2026-12-13): its version is taken over the files in the runtime's BuildDog
+ * folder, and `agentSync.readSetup` reads all of them in one step, each in
+ * base64, so a skill's files need not be text. Only an owner's connection
+ * reads a setup, since it holds the keys of MCP servers and hooks that run
+ * commands. Offered beside `agent-sync`. A machine syncs setups only with a
+ * machine that says it, and with one that does not it keeps the single
+ * instructions files (`instructions:<runtime>`) as before, with that machine
+ * alone.
+ */
+export const STUDIO_AGENT_SYNC_SETUPS_CAPABILITY = 'agent-sync-setups' as const
 
 /**
  * Which setup the agents that a machine's BuildDog starts read
@@ -755,6 +767,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_SHARED_PLACES_CAPABILITY,
   STUDIO_EDITOR_STATE_CAPABILITY,
   STUDIO_AGENT_SYNC_SETUP_CAPABILITY,
+  STUDIO_AGENT_SYNC_SETUPS_CAPABILITY,
 ] as const
 
 /**

@@ -230,8 +230,8 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'browserTabs.list': WORKSPACE,
   'browserTabs.close': WORKSPACE_OPERATE,
 
-  // Another desktop's sync of the agents' instructions: what this machine has
-  // of each file, and the file itself, on a workspace read, the read that
+  // Another desktop's sync of the agents' setups: what this machine has of
+  // each one, and an older machine's instructions file, on a workspace read, the read that
   // already lists this machine's CLIs and a project's skills. Nothing a device
   // holds writes them here.
   'agentSync.versions': WORKSPACE,
@@ -309,10 +309,10 @@ const REFUSED_TO_DEVICES: Readonly<Record<string, string>> = {
   'textGeneration.chatTitle': 'runs an agent CLI here outside any chat, for the window’s own boxes',
   'commitMessage.draft': 'the same, over a checkout on this disk',
   'commitMessage.cancel': 'the same',
-  'agentSync.state': 'sync on this machine, with the paths of the agents’ files here: the person’s own Settings',
+  'agentSync.state': 'sync on this machine, with what each agent’s setup holds here: the person’s own Settings',
   'agentSync.setSettings': 'turns sync on or off here: only the person at this machine decides that',
-  'agentSync.compare': 'this machine’s own file beside another machine’s, for the person deciding here',
-  'agentSync.apply': 'writes an agent’s instructions file on this machine: only this machine applies an update',
+  'agentSync.readSetup':
+    'a whole setup, with the keys of MCP servers and hooks that run commands: the owner’s own machines only',
   'agentSync.changed': 'the push of the same state, for this machine’s own Settings',
   'places.list': 'every place that the owner’s machines know, for the owner’s own devices only',
   'places.changed': 'every place that the owner’s machines know, pushed to the owner’s own devices only',
@@ -888,7 +888,7 @@ test('a device paired the standard way is the owner’s own: it reaches everythi
       'terminal.open',
       'terminal.write',
       'files.listDirectory',
-      'agentSync.apply',
+      'agentSync.readSetup',
       'processes.list',
       'worktrees.create',
     ])

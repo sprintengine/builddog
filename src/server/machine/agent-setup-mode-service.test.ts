@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, test } from 'vitest'
 
-import type { AgentSyncService } from '../agent-sync/agent-sync-service'
 import {
   AGENT_SETUP_FILE,
   chatAgentSetup,
@@ -13,11 +12,12 @@ import {
   setAgentSetupFolder,
   setChatAgentSetupResolver,
 } from '../platform/agent-setup-mode'
-import { createAgentSetupModeService, syncOutsideGlobalSetup } from './agent-setup-mode-service'
+import { createAgentSetupModeService } from './agent-setup-mode-service'
 
 // The machine's choice between BuildDog's own setup and the person's global
-// one: kept in the data folder, told to the shell and to each window, and
-// keeping sync from offering or taking anything while it is global.
+// one: kept in the data folder, and told to the shell and to each window. That
+// sync offers and takes nothing while it is global is tested with sync
+// (agent-sync-service.test.ts).
 
 afterEach(() => {
   setAgentSetupFolder(null)
@@ -72,37 +72,4 @@ test('a chat runs in the setup on its record, and one with none takes the machin
   service.set('builddog')
   assert.equal(chatAgentSetup({ workspaceId: 'w', agentId: 'new' }), 'global', 'its first answer is kept')
   assert.equal(chatAgentSetup(null), 'builddog', 'an agent that is no chat’s uses the machine’s')
-})
-
-test('sync on a machine in global mode offers nothing, takes nothing and reads nothing before a launch', async () => {
-  let setup: 'builddog' | 'global' = 'global'
-  let launches = 0
-  const inner = {
-    versions: async () => ({ enabled: true, items: [] }),
-    read: async () => ({ ok: true, value: { text: 'x' } }),
-    apply: async () => ({ ok: true, value: {} }),
-    beforeAgentLaunch: () => void (launches += 1),
-  } as unknown as AgentSyncService
-  const sync = syncOutsideGlobalSetup(inner, () => setup)
-  assert.deepEqual(await sync.versions(), { enabled: false, items: [] })
-  assert.equal((await sync.read('instructions:claude-code')).ok, false)
-  assert.equal(
-    (
-      await sync.apply({
-        item: 'instructions:claude-code',
-        connectionId: 'c',
-        checksum: 'a'.repeat(64),
-        keep: 'incoming',
-      })
-    ).ok,
-    false,
-  )
-  sync.beforeAgentLaunch()
-  assert.equal(launches, 0)
-
-  setup = 'builddog'
-  assert.deepEqual(await sync.versions(), { enabled: true, items: [] })
-  assert.equal((await sync.read('instructions:claude-code')).ok, true)
-  sync.beforeAgentLaunch()
-  assert.equal(launches, 1)
 })

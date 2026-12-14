@@ -1,6 +1,4 @@
 import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
-import { copy } from '../../shared/copy'
-import type { AgentSyncService } from '../agent-sync/agent-sync-service'
 import { machineAgentSetup, noteMachineAgentSetup, setAgentSetupFolder } from '../platform/agent-setup-mode'
 
 // The setting that says which setup the agents that this machine starts read
@@ -44,27 +42,6 @@ export function createAgentSetupModeService(options: AgentSetupModeServiceOption
     onChanged(listener) {
       listeners.add(listener)
       return () => listeners.delete(listener)
-    },
-  }
-}
-
-/**
- * Sync as a machine in global mode answers it: it neither offers its setup to
- * its paired machines nor takes one from them, and it takes no checksums
- * before a launch. In BuildDog's own setup every call goes straight through.
- * The paired machines are kept from it too, where it is made
- * (`peers`, core/studio-rpc.ts), so it asks none of them.
- */
-export function syncOutsideGlobalSetup(sync: AgentSyncService, setup: () => AgentSetupMode): AgentSyncService {
-  const global = () => setup() === 'global'
-  const refused = { ok: false, code: 'not_found', message: copy.server.agentSync.globalSetup } as const
-  return {
-    ...sync,
-    versions: async () => (global() ? { enabled: false, items: [] } : sync.versions()),
-    read: async (item) => (global() ? refused : sync.read(item)),
-    apply: async (input) => (global() ? refused : sync.apply(input)),
-    beforeAgentLaunch: () => {
-      if (!global()) sync.beforeAgentLaunch()
     },
   }
 }

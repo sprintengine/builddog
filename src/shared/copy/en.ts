@@ -26,6 +26,12 @@
 // Text that is only formatting (`${name} · ${count}`) stays in its file. So do
 // prompts sent to an agent, log lines and anything code compares.
 
+/** Names joined as a person says them: "a", "a and b", "a, b and c". */
+function andList(names: readonly string[]): string {
+  if (names.length <= 1) return names.join('')
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+}
+
 export const en = {
   appUpdate: {
     check: 'Check for updates',
@@ -76,18 +82,6 @@ export const en = {
         `Working on ${branch}. There is no branch to measure, so this is what is uncommitted in the folder — not this chat’s work alone.`,
       noBranchToMeasureSo:
         'No branch to measure, so this is what is uncommitted in the folder — not this chat’s work alone.',
-    },
-    // src/renderer/src/components/auxWindows/AgentSyncDiffWindow.tsx
-    agentSyncDiffWindow: {
-      title: (fileName: string, machine: string) => `${fileName} from ${machine}`,
-      conflictTitle: (fileName: string, machine: string) => `${fileName} changed here and on ${machine}`,
-      reading: 'Reading both files…',
-      sync: 'Sync',
-      keepThisMachines: "Keep this machine's",
-      useTheirs: (machine: string) => `Use ${machine}'s`,
-      retry: 'Retry',
-      noRequest: 'This window was opened without a file to compare.',
-      diffLabel: (fileName: string, machine: string) => `${fileName} on this machine, beside the one from ${machine}`,
     },
     // src/renderer/src/components/auxWindows/CheckpointDiffWindow.tsx
     checkpointDiffWindow: {
@@ -10591,6 +10585,11 @@ export const en = {
         close: (name: unknown) => `Close ${name}`,
         couldNotClose: 'The desktop did not close that tab.',
       },
+      // mobile/src/features/settings/DesktopAgentSync.tsx
+      desktopAgentSync: {
+        syncSetup: "Keep this desktop's agents' setup the same on your paired machines",
+        couldNotChange: 'The desktop did not change the setting.',
+      },
       // mobile/src/features/settings/DesktopDetailScreen.tsx
       desktopDetailScreen: {
         backToDesktops: 'Back to desktops',
@@ -10992,25 +10991,24 @@ export const en = {
       couldNotChoose: (why: string) => `BuildDog could not change the setup. ${why}`,
     },
     agentSyncSection: {
-      syncInstructions: "Keep each agent's instructions file the same on your paired machines",
-      applyWithoutAsking: 'Take updates from your other machines without asking',
+      syncSetup: "Keep your agents' setup the same on your paired machines",
       runtimeNames: {
         'claude-code': 'Claude Code',
         codex: 'Codex',
         opencode: 'OpenCode',
-        gemini: 'Gemini CLI',
-        antigravity: 'Antigravity',
+        grok: 'Grok',
       } as Record<string, string>,
-      files: 'Agent instructions files',
-      update: (fileName: string, machine: string) => `${fileName} from ${machine}`,
-      conflict: (fileName: string, machine: string) => `${fileName} changed here and on ${machine}`,
-      updateWaiting: (fileName: string, machine: string) => `An update to ${fileName} is waiting from ${machine}`,
-      sync: 'Sync',
-      tooLarge: (path: string) => `${path} is larger than 1 MB, so it is not synced.`,
-      notText: (path: string) => `${path} is not plain text, so it is not synced.`,
-      fileFor: (runtime: string) => `The instructions file for ${runtime}`,
+      agents: 'Agents',
+      inSyncWith: (machines: string[]) => `In sync with ${andList(machines)}`,
+      notYetOn: (machines: string[]) => `Not yet on ${andList(machines)}`,
+      updatingFrom: (machine: string) => `Updating from ${machine}`,
+      onlyHere: 'Only on this machine',
+      nothingYet: 'Nothing set up yet',
+      tooLarge: 'Too large to sync',
+      skills: (count: number) => (count === 1 ? '1 skill' : `${count} skills`),
+      plugins: (count: number) => (count === 1 ? '1 plugin' : `${count} plugins`),
+      mcpServers: (count: number) => (count === 1 ? '1 MCP server' : `${count} MCP servers`),
       couldNotChange: (why: string) => `The setting did not change. ${why}`,
-      couldNotOpen: (why: string) => `The two files could not be shown. ${why}`,
     },
     // src/renderer/src/components/settings/AgentNotificationsSetting.tsx
     agentNotificationsSetting: {
@@ -14413,27 +14411,20 @@ export const en = {
       noEffortLevels: (cli: string, effort: string) =>
         `"${cli}" has no effort levels, so it cannot run at "${effort}".`,
     },
-    // src/server/agent-sync/agent-sync-service.ts: why sync of an agent's instructions file did not go ahead.
+    // src/server/agent-sync/agent-sync-service.ts: why sync of an agent's setup did not go ahead.
     agentSync: {
-      syncOff: 'Sync of agent instructions is off on this machine. Turn it on in Settings, under Agents.',
-      unknownItem: 'BuildDog does not sync that file.',
-      noFile: 'That file is not on this machine.',
+      syncOff: 'Agent sync is off on this machine. Turn it on in Settings, under Agents.',
+      notAvailable: "This machine's agents use your own folders, so it does not sync.",
+      unknownItem: 'BuildDog does not sync that.',
+      noFile: 'That is not on this machine.',
       tooLarge: 'That file is larger than 1 MB, so BuildDog does not sync it.',
       notText: 'That file is not plain text, so BuildDog does not sync it.',
-      conflictNeedsPerson:
-        "This machine's file changed too, so BuildDog will not write over it without you. Open it in Settings to choose.",
-      unknownMachine: 'That machine is not paired with this one any more.',
-      notOffered: (machine: string) =>
-        `${machine} no longer offers that version. It may have changed again; it will show here once BuildDog has asked.`,
-      changedSince: "This machine's file changed after you looked at it. Open it again to see the change.",
-      machineChanged: (machine: string) => `The file on ${machine} changed while it was being read. Try again.`,
-      notAConflict: "This machine's file does not conflict with that version, so there is nothing to keep instead.",
-      pathNotAbsolute: "Give the file's full path, or start it with ~ for your home folder.",
-      machineNeedsUpdate: (machine: string) => `Update BuildDog on ${machine} to sync agent instructions with it.`,
-      cannotRead: (machine: string, why: string) => `BuildDog could not read the file from ${machine}. ${why}`,
-      cannotWrite: (why: string) => `BuildDog could not write the file. ${why}`,
-      linkFolderMissing: (folder: string) =>
-        `The file is a link into ${folder}, which is not there yet. Create that folder, or clone what belongs there, and sync again.`,
+      setupTooLarge: 'That setup is too large to sync.',
+      leadsOutside: (path: string) =>
+        `${path} is behind a link that leads out of the agent's folder, so sync did not write there.`,
+      machineChanged: (machine: string) => `The setup on ${machine} changed while it was being read.`,
+      cannotRead: (machine: string, why: string) => `BuildDog could not read the setup from ${machine}. ${why}`,
+      cannotWrite: (why: string) => `BuildDog could not write the setup. ${why}`,
       notServed: (method: string) => `This BuildDog does not serve ${method}.`,
       globalSetup: "This machine uses its existing setup, so it doesn't sync.",
     },

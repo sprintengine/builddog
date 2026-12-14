@@ -1,6 +1,7 @@
 import type { StudioClient } from "../../../packages/client-runtime/src/public";
 import {
   studioGrantAllows,
+  type AgentSyncState,
   type AgentSetupMode,
   type StudioBrowserTab,
   type StudioPullRequestDetail,
@@ -13,7 +14,8 @@ import { copy } from "../../../src/shared/copy";
 
 // What the phone reads of a paired desktop beside its chats, on the desktop's
 // Studio protocol (desktopStudio.ts): the pages it shares on the tailnet, the
-// tabs open in its browser, and a pull request read in full.
+// tabs open in its browser, a pull request read in full, and whether it keeps
+// its agents' setup the same as the person's other machines.
 //
 // What the phone may do is the desktop's answer, never a guess: a control is
 // drawn only where the desktop serves the method and this pairing's grant, as
@@ -156,4 +158,30 @@ export function chooseDesktopAgentSetup(
 ): Promise<ApiResult<{ setup: AgentSetupMode }>> {
   const commandId = `setup-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
   return ask(target, (client) => client.rpc["agentSync.setSetup"]({ setup, commandId }), options);
+}
+
+/**
+ * Whether the desktop keeps its agents' setup the same as the person's other
+ * machines, and how each agent's sync stands. Null where the desktop does not
+ * serve it or this pairing is not the owner's own, so the phone draws nothing.
+ */
+export function readDesktopAgentSync(
+  target: DesktopTarget,
+  options: DesktopStudioOptions = {},
+): Promise<ApiResult<AgentSyncState | null>> {
+  return ask(
+    target,
+    async (client) => (may(client, "agent-sync", "agentSync.state") ? client.rpc["agentSync.state"]({}) : null),
+    options,
+  );
+}
+
+/** Turn the desktop's agent sync on or off, as its own Settings switch would. */
+export function setDesktopAgentSync(
+  target: DesktopTarget,
+  enabled: boolean,
+  options: DesktopStudioOptions = {},
+): Promise<ApiResult<AgentSyncState>> {
+  const commandId = `sync-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  return ask(target, (client) => client.rpc["agentSync.setSettings"]({ commandId, enabled }), options);
 }

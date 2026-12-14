@@ -1,61 +1,67 @@
 import {
+  studioGrantAllows,
   STUDIO_AGENT_SYNC_CAPABILITY,
-  type AgentSyncComparison,
-  type AgentSyncSettingsPatch,
   type AgentSyncState,
 } from '../../../../packages/studio-protocol/src/public'
-import { followWindowStudioPush, rereadOnReopen } from './windowStudioPush'
-import { windowStudioClient } from './windowStudioClient'
+import { environmentCommandId, holdEnvironmentStudio, type EnvironmentTarget } from './environmentStudio'
 
-// The window's way to sync of the agents' instructions on its own machine
-// (`agentSync.*`): Settings reads and follows it, and the diff window
-// compares and applies. Every machine settles its own sync, so this is only
-// ever asked of the window's own BuildDog. One from before sync answers
-// `null` to `readAgentSync`, and Settings shows nothing for it.
+// Agent sync on one machine (`agentSync.*`), for Settings: this window's own
+// machine under Agents, and a paired machine under its row in Machines. Both
+// are asked over the window's connection to that machine, held while the
+// section is on screen. Reading and changing sync is an owner's, so a machine
+// whose pairing with this one is not the owner's own answers null, as does
+// one from before sync, and Settings shows nothing for it.
 
-function commandId(): string {
-  const crypto = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto
-  return crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+export type AgentSyncHold = {
+  /** Sync there, or null where it is not served or this window may not read it. */
+  read(): Promise<AgentSyncState | null>
+  /** Every change to sync there, and the state again once the connection is back. Returns the unsubscriber. */
+  follow(deliver: (state: AgentSyncState) => void): () => void
+  /** Turn sync there on or off. */
+  setEnabled(enabled: boolean): Promise<AgentSyncState>
+  release(): void
 }
 
-/** Sync on this machine, or null where its BuildDog does not serve it. */
-export async function readAgentSync(): Promise<AgentSyncState | null> {
-  const client = await windowStudioClient()
-  if (!client.supports(STUDIO_AGENT_SYNC_CAPABILITY)) return null
-  return client.request('agentSync.state', {})
-}
-
-/** Every change to sync on this machine, read again after the window's connection comes back. */
-export function followAgentSync(deliver: (state: AgentSyncState) => void): () => void {
-  return followWindowStudioPush({
-    topic: 'agentSync.changed',
-    params: {},
-    capability: STUDIO_AGENT_SYNC_CAPABILITY,
-    onPayload: deliver,
-    reread: rereadOnReopen(
-      () => readAgentSync(),
-      (state) => {
-        if (state) deliver(state)
-      },
-    ),
-  })
-}
-
-export async function setAgentSyncSettings(patch: AgentSyncSettingsPatch): Promise<AgentSyncState> {
-  const client = await windowStudioClient()
-  return client.request('agentSync.setSettings', { commandId: commandId(), ...patch })
-}
-
-export type AgentSyncTarget = { item: string; connectionId: string; checksum: string }
-
-export async function compareAgentSync(target: AgentSyncTarget): Promise<AgentSyncComparison> {
-  const client = await windowStudioClient()
-  return client.request('agentSync.compare', target)
-}
-
-export async function applyAgentSync(
-  target: AgentSyncTarget & { keep: 'incoming' | 'local'; localChecksum: string | null },
-): Promise<AgentSyncState> {
-  const client = await windowStudioClient()
-  return client.request('agentSync.apply', { commandId: commandId(), ...target })
+export function holdAgentSync(target: EnvironmentTarget): AgentSyncHold {
+  const held = holdEnvironmentStudio(target)
+  const read = async (): Promise<AgentSyncState | null> => {
+    const client = await held.client
+    if (!client.supports(STUDIO_AGENT_SYNC_CAPABILITY) || !studioGrantAllows(client.grant, 'agentSync.state'))
+      return null
+    return client.request('agentSync.state', {})
+  }
+  return {
+    read,
+    follow(deliver) {
+      let ended = false
+      let stop: (() => void) | null = null
+      void held.client.then(
+        (client) => {
+          if (ended || !client.supports(STUDIO_AGENT_SYNC_CAPABILITY)) return
+          if (!studioGrantAllows(client.grant, 'agentSync.state')) return
+          stop = client.subscribe('agentSync.changed', {}, { onPayload: deliver })
+        },
+        () => undefined,
+      )
+      const unwatch = held.onState((state) => {
+        if (state === 'open')
+          void read().then(
+            (next) => {
+              if (next && !ended) deliver(next)
+            },
+            () => undefined,
+          )
+      })
+      return () => {
+        ended = true
+        stop?.()
+        unwatch()
+      }
+    },
+    async setEnabled(enabled) {
+      const client = await held.client
+      return client.request('agentSync.setSettings', { commandId: environmentCommandId(), enabled })
+    },
+    release: () => held.release(),
+  }
 }
