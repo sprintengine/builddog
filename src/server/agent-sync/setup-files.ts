@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import type { Stats } from 'node:fs'
 import { lstat, mkdir, readdir, readFile, realpath, rm, rmdir, stat } from 'node:fs/promises'
 import { dirname, sep } from 'node:path'
 
@@ -467,14 +468,78 @@ export function importedText(shape: SetupFileShape, global: string, local: strin
 // ── Reading ──────────────────────────────────────────────────────────────────
 
 /**
- * A regular file's bytes. For sync a symbolic link is never followed, so sync
- * never reads outside the folder. `follow` reads what a link leads to.
+ * What the last read of one runtime's setup kept of each file that it read:
+ * its size, its times and its inode as it found them, and its bytes. The next
+ * read of the setup reads again only the files whose size, times or inode
+ * differ, as git's index does, so a check where nothing changed costs one
+ * listing and one stat of each file. Held in memory by whoever reads the same
+ * setup again and again.
  */
-async function readIfFile(path: string, follow = false): Promise<{ bytes: Buffer; executable: boolean } | null> {
+export type SetupFileCache = {
+  files: Map<string, CachedFile>
+  /** The clock that a file's times are compared with; the real one unless a test says. */
+  now: () => number
+}
+
+type CachedFile = { size: number; mtimeMs: number; ctimeMs: number; ino: number; bytes: Buffer }
+
+/**
+ * A file whose times are this close to the moment that it was read, or later,
+ * may change again without its times showing it, so it is read again next
+ * time. The bytes of one that has been still for longer are trusted while its
+ * size, times and inode are the same.
+ */
+const UNSETTLED_MS = 2_000
+
+/** A file larger than this is read again at each check rather than held: most of such a file is the machine's own. */
+const MAX_CACHED_FILE_BYTES = 1024 * 1024
+
+export function createSetupFileCache(now: () => number = Date.now): SetupFileCache {
+  return { files: new Map(), now }
+}
+
+/** The files that one read kept: those it reads now, to replace what the cache held. */
+type CacheRound = { cache: SetupFileCache; kept: Map<string, CachedFile> }
+
+/**
+ * A regular file's bytes. For sync a symbolic link is never followed, so sync
+ * never reads outside the folder. `follow` reads what a link leads to. With a
+ * cache, the bytes that the last read kept are used while the file is the same.
+ */
+async function readIfFile(
+  path: string,
+  follow = false,
+  round?: CacheRound,
+  /** What a stat of the path (or of what its link leads to, with `follow`) just found, so it is not asked twice. */
+  found?: Stats,
+): Promise<{ bytes: Buffer; executable: boolean } | null> {
   try {
-    const info = await (follow ? stat(path) : lstat(path))
+    const info = found ?? (await (follow ? stat(path) : lstat(path)))
     if (!info.isFile()) return null
-    return { bytes: await readFile(path), executable: process.platform !== 'win32' && (info.mode & 0o111) !== 0 }
+    const executable = process.platform !== 'win32' && (info.mode & 0o111) !== 0
+    if (!round) return { bytes: await readFile(path), executable }
+    const known = round.cache.files.get(path)
+    if (
+      known &&
+      known.size === info.size &&
+      known.mtimeMs === info.mtimeMs &&
+      known.ctimeMs === info.ctimeMs &&
+      known.ino === info.ino
+    ) {
+      round.kept.set(path, known)
+      return { bytes: known.bytes, executable }
+    }
+    const bytes = await readFile(path)
+    const settled = round.cache.now() - Math.max(info.mtimeMs, info.ctimeMs) > UNSETTLED_MS
+    if (settled && bytes.length === info.size && info.size <= MAX_CACHED_FILE_BYTES)
+      round.kept.set(path, {
+        size: info.size,
+        mtimeMs: info.mtimeMs,
+        ctimeMs: info.ctimeMs,
+        ino: info.ino,
+        bytes,
+      })
+    return { bytes, executable }
   } catch {
     return null
   }
@@ -508,14 +573,18 @@ class TooLarge extends Error {}
  * dotfiles to link to. `followLinks` reads what each link leads to when that
  * is a regular file or folder, for a chat's container, which has none of the
  * person's dotfiles. Only a link that leads nowhere is then listed in `links`.
+ *
+ * With `cache`, a file that is the same as when the last read with that cache
+ * read it is not read again (`SetupFileCache`).
  */
 export async function readSetup(
   entry: SyncRuntime,
   root: string,
   platform: NodeJS.Platform,
-  options: { followLinks?: boolean } = {},
+  options: { followLinks?: boolean; cache?: SetupFileCache } = {},
 ): Promise<SetupRead> {
   const follow = options.followLinks === true
+  const round: CacheRound | undefined = options.cache ? { cache: options.cache, kept: new Map() } : undefined
   const files: SetupFile[] = []
   const ownSkills = new Set<string>()
   const links: string[] = []
@@ -559,7 +628,7 @@ export async function readSetup(
         }
         await walk(child, rel, depth + 1, inner)
       } else if (info.isFile()) {
-        const read = await readIfFile(child, follow)
+        const read = await readIfFile(child, follow, round, info)
         if (read) add({ path: rel, ...read })
       }
     }
@@ -572,7 +641,7 @@ export async function readSetup(
         await walk(path, part.path, 0, new Set())
         continue
       }
-      const read = await readIfFile(path, follow)
+      const read = await readIfFile(path, follow, round)
       if (!read) {
         if ((await lstat(path).catch(() => null))?.isSymbolicLink()) links.push(part.path)
         continue
@@ -586,9 +655,12 @@ export async function readSetup(
       if (offered !== null) add({ path: part.path, bytes: Buffer.from(offered, 'utf8'), executable: read.executable })
     }
   } catch (error) {
+    if (round) round.cache.files = new Map()
     if (error instanceof TooLarge) return { ok: false, tooLarge: true }
     throw error
   }
+  // The files that are no longer there, and those that changed too lately to trust, are dropped.
+  if (round) round.cache.files = round.kept
   return { ok: true, files, holds: holdsOf(entry, files), ownSkills, links }
 }
 

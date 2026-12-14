@@ -36,7 +36,14 @@ import {
   syncedFolder,
   type SyncRuntime,
 } from './runtime-setups'
-import { applySetup, readSetup, setupChecksum, type SetupFile } from './setup-files'
+import {
+  applySetup,
+  createSetupFileCache,
+  readSetup,
+  setupChecksum,
+  type SetupFile,
+  type SetupFileCache,
+} from './setup-files'
 import { createAgentSyncStore, type AgentSyncRecord, type AgentSyncStore } from './sync-store'
 import { alignedVersion, checksumOf, descendsFrom, nextVersion, takenVersion, takesOver } from './sync-versions'
 
@@ -223,6 +230,13 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
   const tooLarge = new Set<string>()
   /** Why the last update of an item from another machine was not taken, until one is. */
   const problems = new Map<string, string>()
+  /** What the last read of each runtime's setup kept of its files, so that a check reads only what changed. */
+  const fileCaches = new Map<string, SetupFileCache>()
+  function fileCacheOf(entry: SyncRuntime): SetupFileCache {
+    let cache = fileCaches.get(entry.item)
+    if (!cache) fileCaches.set(entry.item, (cache = createSetupFileCache()))
+    return cache
+  }
   let timer: ReturnType<typeof setInterval> | null = null
   let recheck: ReturnType<typeof setTimeout> | null = null
   let stopReached: (() => void) | null = null
@@ -377,7 +391,7 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
     record: AgentSyncRecord | null,
   ): Promise<{ files: SetupFile[] | null; links: string[]; changed: boolean }> {
     const ctx = context()
-    const read = await readSetup(entry, root, ctx.platform)
+    const read = await readSetup(entry, root, ctx.platform, { cache: fileCacheOf(entry) })
     if (!read.ok) {
       tooLarge.add(entry.item)
       return { files: null, links: [], changed: false }
@@ -561,6 +575,8 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
       // their global folders) is not written to.
       if (!syncOn() || rootOf(entry) !== root) return
       const ctx = context()
+      // What the take writes is read in full next time, whatever its times say.
+      fileCaches.delete(entry.item)
       try {
         await applySetup({
           entry,
@@ -633,6 +649,7 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
       if (read.unsyncable || !takesOver(local, side.version)) return
       if (!syncOn() || rootOf(entry) !== root) return
       const path = onDisk(root, entry.instructions.fileName, context().platform)
+      fileCaches.delete(entry.item)
       try {
         await mkdir(dirname(path), { recursive: true })
         await writeFileAtomic(path, side.text)
@@ -649,6 +666,8 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
   function startTimer(): void {
     if (timer) return
     timer = setInterval(() => {
+      // Read every file in full once a day, for an edit that a file system's times did not show.
+      fileCaches.clear()
       void snapshot().then(() => checkPeers())
     }, options.dailyMs ?? DAY_MS)
     timer.unref?.()
