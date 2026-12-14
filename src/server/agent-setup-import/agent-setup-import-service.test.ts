@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 
 import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
 import type { AgentConfigContext } from '../platform/agent-config-dirs'
@@ -22,7 +22,11 @@ function write(path: string, text: string): void {
   writeFileSync(path, text)
 }
 
-function machine(options: { earlierUse: boolean; setup?: AgentSetupMode; sessions?: RecentChatSession[] }) {
+function machine(options: {
+  earlierUse: boolean
+  setup?: AgentSetupMode
+  sessions?: RecentChatSession[] | (() => Promise<RecentChatSession[]>)
+}) {
   const root = mkdtempSync(join(tmpdir(), 'setup-import-service-'))
   const homeDir = join(root, 'home')
   const dataDir = join(root, 'data')
@@ -33,7 +37,8 @@ function machine(options: { earlierUse: boolean; setup?: AgentSetupMode; session
     const service = createAgentSetupImportService({
       dataDir: () => dataDir,
       earlierUse: () => options.earlierUse,
-      recentSessions: async () => options.sessions ?? [],
+      recentSessions: async () =>
+        typeof options.sessions === 'function' ? options.sessions() : (options.sessions ?? []),
       context: (chosen?: AgentSetupMode): AgentConfigContext => ({
         home: homeDir,
         env: {},
@@ -55,7 +60,7 @@ test('an upgrade imports by itself, with the last week of chats, and only once',
   const first = m.start()
   await first.whenReady()
   assert.equal(readFileSync(join(m.own, 'CLAUDE.md'), 'utf8'), 'Be brief.\n')
-  assert.ok(existsSync(join(m.own, 'projects', 'p', `${ID}.jsonl`)))
+  await vi.waitFor(() => assert.ok(existsSync(join(m.own, 'projects', 'p', `${ID}.jsonl`))))
   assert.equal(m.record().state, 'done')
   assert.deepEqual(m.record().runtimes, ['claude'])
   assert.deepEqual(await first.offer(), { state: 'done', runtimes: [] })
@@ -127,3 +132,57 @@ test('an older chat’s session is copied the first time that it resumes, in its
   await service.beforeAgentStart({ cli: 'generic-shell', sessionId: ID, setup: 'builddog' })
   await service.beforeAgentStart({ cli: 'codex', setup: 'builddog' })
 })
+
+test('agents wait for the setup, not for the week of transcripts', async () => {
+  let release: (sessions: RecentChatSession[]) => void = () => undefined
+  const listed = new Promise<RecentChatSession[]>((resolve) => (release = resolve))
+  const m = machine({ earlierUse: true, sessions: () => listed })
+  write(join(m.homeDir, '.claude', 'projects', 'p', `${ID}.jsonl`), '{}\n')
+  const service = m.start()
+  await service.whenReady()
+  assert.equal(m.record().state, 'done')
+  assert.equal(existsSync(join(m.own, 'projects')), false)
+  release([{ cli: 'claude-code', sessionId: ID }])
+  await vi.waitFor(() => assert.ok(existsSync(join(m.own, 'projects', 'p', `${ID}.jsonl`))))
+})
+
+test.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+  'an import that fails part way is tried again at the next start',
+  async () => {
+    const m = machine({ earlierUse: true })
+    const locked = join(m.homeDir, '.claude', 'agents', 'helper.md')
+    write(locked, 'Help.\n')
+    chmodSync(locked, 0o000)
+    await m.start().whenReady()
+    assert.equal(existsSync(join(m.dataDir, AGENT_SETUP_IMPORT_FILE)), false)
+    assert.equal(readFileSync(join(m.own, 'CLAUDE.md'), 'utf8'), 'Be brief.\n')
+
+    // The next start fills in the gap and keeps what came over the first time.
+    chmodSync(locked, 0o644)
+    writeFileSync(join(m.own, 'CLAUDE.md'), 'Edited in BuildDog.\n')
+    await m.start().whenReady()
+    assert.equal(m.record().state, 'done')
+    assert.equal(readFileSync(join(m.own, 'agents', 'helper.md'), 'utf8'), 'Help.\n')
+    assert.equal(readFileSync(join(m.own, 'CLAUDE.md'), 'utf8'), 'Edited in BuildDog.\n')
+  },
+)
+
+test.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+  'a first-run answer that fails part way is tried again at the next start',
+  async () => {
+    const m = machine({ earlierUse: false })
+    const locked = join(m.homeDir, '.claude', 'agents', 'helper.md')
+    write(locked, 'Help.\n')
+    chmodSync(locked, 0o000)
+    const service = m.start()
+    assert.deepEqual(await service.bringOver(['claude']), { ok: true, imported: ['claude'] })
+    assert.deepEqual(m.record().state, 'retry')
+    assert.deepEqual(await service.offer(), { state: 'done', runtimes: [] })
+    assert.equal((await service.bringOver(['claude'])).ok, false)
+
+    chmodSync(locked, 0o644)
+    await m.start().whenReady()
+    assert.equal(m.record().state, 'done')
+    assert.equal(readFileSync(join(m.own, 'agents', 'helper.md'), 'utf8'), 'Help.\n')
+  },
+)

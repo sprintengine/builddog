@@ -1,11 +1,11 @@
-import { chmod, copyFile, lstat, mkdir, readdir, readFile, readlink, rm, symlink, writeFile } from 'node:fs/promises'
-import type { Stats } from 'node:fs'
+import { chmod, copyFile, lstat, mkdir, readdir, readFile, readlink, stat, symlink, writeFile } from 'node:fs/promises'
+import { constants, type Stats } from 'node:fs'
 import { posix, win32 } from 'node:path'
 
 import type { AgentSyncHolds } from '../../../packages/studio-protocol/src/agent-sync'
 import { STUDIO_PLUGIN_MARKETPLACE_NAME, studioClaudePluginKey } from '../../main/skills/studio-plugin'
 import { STUDIO_MCP_SERVER_ID } from '../../shared/product-identity'
-import { importedText, rewriteHome, tomlMcpServerCount } from '../agent-sync/setup-files'
+import { importedText, jsonMergedUnder, rewriteHome, tomlMcpServerCount } from '../agent-sync/setup-files'
 import type { SetupFileShape } from '../agent-sync/runtime-setups'
 import {
   agentClaudeStateFile,
@@ -17,6 +17,7 @@ import {
   type AgentConfigContext,
   type AgentConfigRuntime,
 } from '../platform/agent-config-dirs'
+import { writeFileAtomic } from '../platform/atomic-file'
 
 // The one-time import of a person's existing setup: each runtime's global
 // folder (`~/.claude`, `~/.codex` and the rest) copied into its folder in
@@ -28,9 +29,10 @@ import {
 // Everything is copied except logins, history, sessions and caches, which
 // each runtime's entry below leaves out by name. Claude's `.claude.json`
 // comes whole, with the account that it names, so that Claude does not ask
-// again about what the person has already answered. Its token files do not:
-// Codex's `auth.json` and Claude's `.credentials.json` (on Linux and Windows).
-// The person signs in once inside BuildDog.
+// again about what the person has already answered. Token files do not:
+// Codex's `auth.json`, and the `.credentials.json` where Claude keeps its
+// login, and Codex its MCP servers' tokens, when there is no keyring (Linux,
+// WSL and SSH machines). The person signs in once inside BuildDog.
 //
 // Full paths that point into the global folder are pointed at BuildDog's
 // folder, in every text file that is copied: the hook entries in the
@@ -40,8 +42,17 @@ import {
 // and MCP server, which earlier builds wrote there) are left out, and the ones
 // that BuildDog's folder holds already are kept.
 //
+// Nothing that BuildDog's folder holds already is overwritten: the person may
+// have used BuildDog before answering the first-run offer, and an import that
+// failed part way is tried again at the next start. A file that is there
+// stays. A file that BuildDog writes into as well (Claude's `settings.json`
+// and `.claude.json`, Codex's `config.toml` and the rest that have a shape
+// below) has the global values merged under its own, so a value that is
+// already there wins.
+//
 // The global folder is only ever read. A symbolic link is copied as a link,
-// never followed, and a link in BuildDog's folder is left as it is.
+// never followed: a target inside the global folder is pointed at the same
+// place in BuildDog's folder, and any other target is written out in full.
 
 /** How the import reads and writes a file whose contents are more than its bytes. */
 type ImportShape =
@@ -65,10 +76,11 @@ type ImportSpec = {
   instructions?: string
 }
 
-// Left out of every runtime's folder: binaries, caches, logs, sessions,
-// databases, locks and leftovers.
+// Left out of every runtime's folder: token files, binaries, caches, logs,
+// sessions, databases, locks and leftovers. A plugin's `node_modules` stays,
+// because the plugin needs it.
 const LEFT_OUT_EVERYWHERE =
-  /^(?:bin|cache|caches|logs?|tmp|\.tmp|sessions|node_modules|telemetry|\.DS_Store|Thumbs\.db)$|\.(?:lock|log|tmp|bak|pid|sock|sqlite|sqlite-shm|sqlite-wal|db|db-shm|db-wal)$/iu
+  /^(?:\.credentials\.json|bin|cache|caches|logs?|tmp|\.tmp|sessions|telemetry|\.DS_Store|Thumbs\.db)$|\.(?:lock|log|tmp|bak|pid|sock|sqlite|sqlite-shm|sqlite-wal|db|db-shm|db-wal)$/iu
 
 // What each runtime keeps in its folder besides its setup, read off the
 // runtimes' own folders on 2026-12-14. OpenCode is not here: its agents read
@@ -79,7 +91,7 @@ const IMPORT_SPECS: readonly ImportSpec[] = [
   {
     runtime: 'claude',
     leaveOut:
-      /^(?:projects|session-env|shell-snapshots|history\.jsonl|todos|tasks|file-history|plans|debug|paste-cache|image-cache|statsig|downloads|backups|ide|local|jobs|state|channels|usage-data|stats-cache\.json|mcp-needs-auth-cache\.json|\.credentials\.json|daemon.*|\.last-.*)$/u,
+      /^(?:projects|session-env|shell-snapshots|history\.jsonl|todos|tasks|file-history|plans|debug|paste-cache|image-cache|statsig|downloads|backups|ide|local|jobs|state|channels|usage-data|stats-cache\.json|mcp-needs-auth-cache\.json|daemon.*|\.last-.*)$/u,
     shaped: {
       'settings.json': 'claude-settings',
       // With `CLAUDE_CONFIG_DIR` set, the person's state file is inside the folder.
@@ -115,7 +127,11 @@ const IMPORT_SPECS: readonly ImportSpec[] = [
   { runtime: 'cursor', only: ['cli-config.json'], shaped: { 'cli-config.json': 'cursor-config' } },
 ]
 
-/** Files up to this size are read as text, so that the paths in them can be pointed at BuildDog's folder. */
+/**
+ * Files up to this size are read, so that the paths in the ones that read as
+ * UTF-8 text can be pointed at BuildDog's folder. Larger ones are cloned
+ * where the file system can, and copied otherwise.
+ */
 const REWRITE_LIMIT = 2 * 1024 * 1024
 
 type Paths = typeof posix
@@ -164,14 +180,16 @@ function withoutKey(text: string, at: string | null, key: string): string {
   return `${JSON.stringify(parsed, null, 2)}\n`
 }
 
+/** A shaped file as it is written: the global file without what is not carried, merged under `local` when there is one. */
 function shapedText(shape: ImportShape, global: string, local: string | null): string {
+  const json = (theirs: string) => (local === null ? theirs : jsonMergedUnder(theirs, local))
   switch (shape) {
     case 'claude-marketplaces':
-      return withoutKey(global, null, STUDIO_PLUGIN_MARKETPLACE_NAME)
+      return json(withoutKey(global, null, STUDIO_PLUGIN_MARKETPLACE_NAME))
     case 'claude-plugins':
-      return withoutKey(global, 'plugins', studioClaudePluginKey())
+      return json(withoutKey(global, 'plugins', studioClaudePluginKey()))
     case 'cursor-config':
-      return withoutKey(global, null, 'authInfo')
+      return json(withoutKey(global, null, 'authInfo'))
     default:
       return importedText(shape, global, local)
   }
@@ -217,30 +235,65 @@ function folderRewriter(runtime: AgentConfigRuntime, context: AgentConfigContext
 
 type Job = {
   spec: ImportSpec
+  /** The global folder and BuildDog's folder, for the targets of links. */
+  from: string
+  to: string
+  paths: Paths
+  platform: NodeJS.Platform
   rewrite: (bytes: Buffer) => Buffer
   copied: number
   failed: string[]
 }
 
-/** Write one file into BuildDog's folder: by its shape, with its paths pointed there, or as its bytes. */
+/**
+ * Write one file into BuildDog's folder: by its shape, merged under the file
+ * that is there; otherwise, only when nothing is there, with its paths
+ * pointed at BuildDog's folder, or as its bytes.
+ */
 async function importFile(from: string, to: string, rel: string, info: Stats, job: Job): Promise<void> {
   const shape = job.spec.shaped?.[rel]
   const mode = info.mode & 0o777
+  const existing = await lstatOrNull(to)
   if (shape) {
-    const global = await readFile(from, 'utf8')
-    const next = shapedText(shape, global, await readOrNull(to))
+    if (existing && !existing.isFile()) return
+    const global = job.rewrite(await readFile(from)).toString('utf8')
+    const local = existing ? await readFile(to, 'utf8') : null
+    const next = shapedText(shape, global, local)
     // A file that held only BuildDog's own entries leaves nothing to write.
-    if (!next.trim()) return
-    await writeFile(to, job.rewrite(Buffer.from(next, 'utf8')), { mode })
-  } else if (info.size <= REWRITE_LIMIT) {
-    const bytes = await readFile(from)
-    const next = job.rewrite(bytes)
-    if (next === bytes) await copyFile(from, to)
-    else await writeFile(to, next, { mode })
-  } else {
-    await copyFile(from, to)
+    if (!next.trim() || next === local) return
+    // In one step, so that an agent that starts meanwhile never reads half of it.
+    await writeFileAtomic(to, next, { mode: existing ? existing.mode & 0o777 : mode })
+    job.copied += 1
+    return
   }
+  if (existing) return
+  const bytes = info.size <= REWRITE_LIMIT ? await readFile(from) : null
+  const next = bytes ? job.rewrite(bytes) : null
+  if (bytes && next && next !== bytes) await writeFile(to, next, { mode, flag: 'wx' })
+  else await copyFile(from, to, constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE)
   await chmod(to, mode).catch(() => undefined)
+  job.copied += 1
+}
+
+/**
+ * Copy a link. Its target is read against the link's place in the global
+ * folder: one inside the global folder is pointed at the same place in
+ * BuildDog's folder, and any other is written out in full, so that a relative
+ * link still reaches it from BuildDog's folder. On Windows a link to a folder
+ * is a junction, which needs no Developer Mode and takes a full path.
+ */
+async function importLink(from: string, to: string, job: Job): Promise<void> {
+  const { paths } = job
+  const target = paths.resolve(paths.dirname(from), await readlink(from))
+  const inside = paths.relative(job.from, target)
+  const within = inside === '' || !(inside.startsWith('..') || paths.isAbsolute(inside))
+  const next = within ? paths.join(job.to, inside) : target
+  if (job.platform === 'win32') {
+    const folder = (await stat(from).catch(() => null))?.isDirectory() === true
+    await symlink(next, to, folder ? 'junction' : 'file')
+  } else {
+    await symlink(next, to)
+  }
   job.copied += 1
 }
 
@@ -253,16 +306,15 @@ async function importEntry(from: string, to: string, rel: string, job: Job, path
   if (existing?.isSymbolicLink()) return
   try {
     if (info.isSymbolicLink()) {
-      if (existing) await rm(to, { recursive: true, force: true })
-      await symlink(await readlink(from), to)
-      job.copied += 1
+      if (!existing) await importLink(from, to, job)
     } else if (info.isDirectory()) {
-      if (existing && !existing.isDirectory()) await rm(to, { force: true })
+      // A file in BuildDog's folder where the global folder has a folder stays.
+      if (existing && !existing.isDirectory()) return
       await mkdir(to, { recursive: true })
       for (const name of await readdir(from))
         await importEntry(paths.join(from, name), paths.join(to, name), `${rel}/${name}`, job, paths)
     } else if (info.isFile()) {
-      if (existing?.isDirectory()) await rm(to, { recursive: true, force: true })
+      if (existing?.isDirectory()) return
       await importFile(from, to, rel, info, job)
     }
   } catch (error) {
@@ -284,9 +336,9 @@ export type SetupImportReport = { runtime: AgentConfigRuntime; copied: number; f
 
 /**
  * Copy one runtime's global folder into its folder in BuildDog's setup, as
- * the notes at the top of this file say. Over what BuildDog's folder holds
- * already, which on a machine where the import runs is little or nothing.
- * Null for a runtime that is not imported in this context.
+ * the notes at the top of this file say, beside what BuildDog's folder holds
+ * already. Run again, it fills in only what is missing. Null for a runtime
+ * that is not imported in this context.
  */
 export async function importAgentSetup(
   runtime: AgentConfigRuntime,
@@ -296,7 +348,16 @@ export async function importAgentSetup(
   const folders = spec ? foldersOf(spec, context) : null
   if (!spec || !folders) return null
   const paths = pathsFor(context)
-  const job: Job = { spec, rewrite: folderRewriter(runtime, context, folders.from, folders.to), copied: 0, failed: [] }
+  const job: Job = {
+    spec,
+    from: folders.from,
+    to: folders.to,
+    paths,
+    platform: context.platform,
+    rewrite: folderRewriter(runtime, context, folders.from, folders.to),
+    copied: 0,
+    failed: [],
+  }
   let names: string[] = []
   try {
     names = await readdir(folders.from)

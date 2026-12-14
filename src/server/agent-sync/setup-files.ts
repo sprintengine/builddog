@@ -336,37 +336,83 @@ export function appliedText(shape: SetupFileShape, incoming: string | null, loca
   }
 }
 
-/**
- * A shaped file as the one-time import writes it into BuildDog's folder: the
- * person's global file whole, without BuildDog's own entries, and with the
- * ones that BuildDog's folder holds already (`local`) kept. Unlike sync, the
- * parts that stay on one machine come too, because the import stays on this
- * machine: all of Claude's `.claude.json` and Codex's trusted projects.
- */
-export function importedText(shape: SetupFileShape, global: string, local: string | null): string {
+/** A shaped file of the person's global folder without BuildDog's own entries, as the one-time import takes it. */
+function importedGlobal(shape: SetupFileShape, global: string): string {
   switch (shape) {
     case 'toml-config': {
       let rest = global
       for (const block of managedBlocks(global)) rest = rest.replace(block, '')
-      const own = local === null ? [] : managedBlocks(local).map((block) => block.trimEnd())
-      return tidy([rest.trimEnd(), ...own].filter(Boolean).join('\n\n'))
+      return tidy(rest)
     }
     case 'claude-state': {
       const state = parseObject(global)
       // A file that does not read as JSON is the person's as it is.
-      if (!state) return global
-      const own = parseObject(local)?.mcpServers
-      const kept = isRecord(own) ? own[STUDIO_MCP_SERVER_ID] : undefined
-      const servers = isRecord(state.mcpServers) ? { ...state.mcpServers } : {}
-      delete servers[STUDIO_MCP_SERVER_ID]
-      if (kept !== undefined) servers[STUDIO_MCP_SERVER_ID] = kept
-      if (Object.keys(servers).length > 0) state.mcpServers = servers
-      else delete state.mcpServers
+      if (!state || !isRecord(state.mcpServers)) return global
+      dropFrom(state, 'mcpServers', STUDIO_MCP_SERVER_ID)
       return json(state)
     }
     default:
-      return appliedText(shape, global, local) ?? ''
+      return offeredText(shape, global) ?? ''
   }
+}
+
+/** `under`'s values with `over`'s on top: records are merged key by key, and anything else in `over` wins whole. */
+function mergedUnder(under: Record<string, unknown>, over: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...under }
+  for (const [key, value] of Object.entries(over)) {
+    const below = out[key]
+    out[key] = isRecord(below) && isRecord(value) ? mergedUnder(below, value) : value
+  }
+  return out
+}
+
+/**
+ * A JSON file of the global folder merged under the one that BuildDog's
+ * folder holds already, so that a value already there wins. A local file that
+ * does not read as JSON is kept as it is.
+ */
+export function jsonMergedUnder(global: string, local: string): string {
+  const over = parseObject(local)
+  if (!over) return local
+  const under = parseObject(global)
+  return under ? json(mergedUnder(under, over)) : local
+}
+
+/**
+ * A TOML config of the global folder merged under the one that BuildDog's
+ * folder holds already: the local file stays whole, and the global file's
+ * top-level keys and tables that it lacks are added. A table of an array
+ * (`[[hooks]]`) is added unless the local file has the same one already.
+ */
+function tomlMergedUnder(global: string, local: string): string {
+  const theirs = tomlSections(global)
+  const ours = tomlSections(local)
+  const keyOf = (line: string) => /^\s*([A-Za-z0-9_.\-"']+)\s*=/u.exec(line)?.[1] ?? null
+  const ourKeys = new Set(ours.preamble.split('\n').map(keyOf).filter(Boolean))
+  const keys = theirs.preamble.split('\n').filter((line) => {
+    const key = keyOf(line)
+    return key !== null && !ourKeys.has(key)
+  })
+  const ourNames = new Set(ours.tables.map((table) => table.name))
+  const ourTexts = new Set(ours.tables.map((table) => table.text.trim()))
+  const tables = theirs.tables.filter((table) =>
+    /^\s*\[\[/u.test(table.text) ? !ourTexts.has(table.text.trim()) : !ourNames.has(table.name),
+  )
+  return tidy([...keys, local.trimEnd(), ...tables.map((table) => table.text.trimEnd())].join('\n\n'))
+}
+
+/**
+ * A shaped file as the one-time import writes it into BuildDog's folder: the
+ * person's global file without BuildDog's own entries, merged under what
+ * BuildDog's folder holds already (`local`), so that nothing already there is
+ * lost or changed. Unlike sync, the parts that stay on one machine come too,
+ * because the import stays on this machine: all of Claude's `.claude.json`
+ * and Codex's trusted projects.
+ */
+export function importedText(shape: SetupFileShape, global: string, local: string | null): string {
+  const theirs = importedGlobal(shape, global)
+  if (local === null || !theirs.trim()) return local ?? theirs
+  return shape === 'toml-config' ? tomlMergedUnder(theirs, local) : jsonMergedUnder(theirs, local)
 }
 
 // ── Reading ──────────────────────────────────────────────────────────────────

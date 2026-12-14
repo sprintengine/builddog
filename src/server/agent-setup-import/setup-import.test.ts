@@ -1,5 +1,16 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  realpathSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import { test } from 'vitest'
@@ -228,4 +239,61 @@ test('a machine in global mode imports nothing, and OpenCode is never copied', a
   assert.equal(await importAgentSetup('claude', ctx), null)
   assert.equal(existsSync(join(ctx.home, '.builddog')), false)
   assert.equal(importedRuntimes(home()).includes('opencode'), false)
+})
+
+// Making a link on Windows needs a privilege that a test run may lack.
+test.skipIf(process.platform === 'win32')(
+  'links keep pointing at the same thing, inside BuildDog’s folder when they pointed inside the global one',
+  async () => {
+    const ctx = home()
+    const global = join(ctx.home, '.claude')
+    const own = join(ctx.home, '.builddog', 'agents', 'claude')
+    const outside = join(ctx.home, 'notes', 'rules.md')
+    write(join(global, 'skills', 'review', 'SKILL.md'), 'Review.\n')
+    write(outside, 'Rules.\n')
+    mkdirSync(join(global, 'commands'), { recursive: true })
+    symlinkSync(join('..', 'skills', 'review'), join(global, 'commands', 'review'), 'dir')
+    symlinkSync(relative(global, outside), join(global, 'RULES.md'), 'file')
+    await importAgentSetup('claude', ctx)
+    assert.equal(realpathSync(join(own, 'commands', 'review')), realpathSync(join(own, 'skills', 'review')))
+    assert.equal(readlinkSync(join(own, 'RULES.md')), outside)
+    assert.equal(read(join(own, 'RULES.md')), 'Rules.\n')
+  },
+)
+
+test('a token file at the top of any folder stays behind', async () => {
+  const ctx = home()
+  write(join(ctx.home, '.codex', '.credentials.json'), '{"token":"secret"}')
+  write(join(ctx.home, '.codex', 'AGENTS.md'), 'Be brief.\n')
+  await importAgentSetup('codex', ctx)
+  const own = join(ctx.home, '.builddog', 'agents', 'codex')
+  assert.equal(read(join(own, 'AGENTS.md')), 'Be brief.\n')
+  assert.equal(existsSync(join(own, '.credentials.json')), false)
+})
+
+test('what BuildDog’s folder already holds is kept, and the settings that BuildDog writes are merged under it', async () => {
+  const ctx = home()
+  const global = join(ctx.home, '.claude')
+  const own = join(ctx.home, '.builddog', 'agents', 'claude')
+  write(join(global, 'CLAUDE.md'), 'Global.\n')
+  write(join(global, 'settings.json'), JSON.stringify({ model: 'opus', theme: 'dark', env: { A: '1', B: '1' } }))
+  write(join(own, 'CLAUDE.md'), 'Local.\n')
+  write(join(own, 'settings.json'), JSON.stringify({ model: 'sonnet', env: { B: '2' } }))
+  await importAgentSetup('claude', ctx)
+  assert.equal(read(join(own, 'CLAUDE.md')), 'Local.\n')
+  assert.deepEqual(json(join(own, 'settings.json')), { model: 'sonnet', theme: 'dark', env: { A: '1', B: '2' } })
+
+  const codex = join(ctx.home, '.codex')
+  const ownCodex = join(ctx.home, '.builddog', 'agents', 'codex')
+  write(
+    join(codex, 'config.toml'),
+    'model = "o3"\napproval_policy = "never"\n\n[projects."/Users/dev/app"]\ntrust_level = "trusted"\n',
+  )
+  write(join(ownCodex, 'config.toml'), 'model = "gpt-5"\n')
+  await importAgentSetup('codex', ctx)
+  const toml = read(join(ownCodex, 'config.toml'))
+  assert.match(toml, /^model = "gpt-5"$/mu)
+  assert.doesNotMatch(toml, /"o3"/u)
+  assert.match(toml, /^approval_policy = "never"$/mu)
+  assert.match(toml, /\[projects\."\/Users\/dev\/app"\]\ntrust_level = "trusted"/u)
 })

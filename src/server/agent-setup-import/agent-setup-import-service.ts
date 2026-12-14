@@ -18,12 +18,17 @@ import { describeGlobalSetup, importAgentSetup, importedRuntimes } from './setup
 // machine (setup-import.ts does the copying), and the record that says it has.
 //
 // It runs once (owner, 2026-12-13). The record in the data folder says
-// whether it is still to be answered (`offered`) or has been (`done`), and
-// is written on the first start of a build that has it:
+// whether it is still to be answered (`offered`), has been (`done`), or was
+// answered and failed part way (`retry`), and is written on the first start
+// of a build that has it. An import is recorded `done` only when every file
+// came over. Otherwise it is tried again at the next start, and since the
+// import never overwrites what BuildDog's folder holds, a retry only fills in
+// the gaps.
 //
-// - On an upgrade, it runs by itself with no screen, before any agent starts:
-//   every runtime's setup, and the transcripts of BuildDog's own chats from
-//   the last week. An upgrade is told from a new install by BuildDog's own
+// - On an upgrade, it runs by itself with no screen, before any agent starts.
+//   Agents wait only for the setup. The transcripts of BuildDog's own chats
+//   from the last week are copied after it, in the background, and a chat that
+//   resumes meanwhile copies its own first. An upgrade is told from a new install by BuildDog's own
 //   data: the data folder held its database before this start, or the
 //   workspaces hold a chat. Any earlier build ran its agents in the global
 //   folders, so either means the person's agents have a setup there.
@@ -50,10 +55,10 @@ export const AGENT_SETUP_IMPORT_FILE = 'agent-setup-import.json'
 export const RECENT_CHATS_MS = 7 * 24 * 60 * 60 * 1000
 
 export type AgentSetupImportRecord = {
-  state: 'offered' | 'done'
+  state: 'offered' | 'retry' | 'done'
   /** When it was written. */
   at: number
-  /** The runtimes that were imported, once it is done. */
+  /** The runtimes that were imported, once it is done, or that are to be imported again. */
   runtimes?: string[]
 }
 
@@ -61,7 +66,7 @@ export type AgentSetupImportRecord = {
 export async function readAgentSetupImportRecord(dataDir: string): Promise<AgentSetupImportRecord | null> {
   try {
     const value = JSON.parse(await readFile(join(dataDir, AGENT_SETUP_IMPORT_FILE), 'utf8')) as Record<string, unknown>
-    if (value.state !== 'offered' && value.state !== 'done') return null
+    if (value.state !== 'offered' && value.state !== 'retry' && value.state !== 'done') return null
     const runtimes = Array.isArray(value.runtimes)
       ? value.runtimes.filter((name): name is string => typeof name === 'string')
       : undefined
@@ -129,8 +134,13 @@ export function createAgentSetupImportService(options: AgentSetupImportServiceOp
   // Imports one at a time, so an answer that arrives while the upgrade runs waits for it.
   let queue: Promise<unknown> = ready
 
-  async function importAll(names: readonly string[], ctx: AgentConfigContext): Promise<string[]> {
+  /** Import the runtimes named, and say which came over and whether every file did. */
+  async function importAll(
+    names: readonly string[],
+    ctx: AgentConfigContext,
+  ): Promise<{ imported: string[]; whole: boolean }> {
     const imported: string[] = []
+    let whole = true
     for (const runtime of importedRuntimes(ctx)) {
       if (!names.includes(runtime)) continue
       try {
@@ -138,26 +148,31 @@ export function createAgentSetupImportService(options: AgentSetupImportServiceOp
         if (!report) continue
         imported.push(runtime)
         for (const failure of report.failed) log(`The import of ${runtime}'s setup could not copy ${failure}`)
+        if (report.failed.length > 0) whole = false
       } catch (error) {
+        whole = false
         log(`The import of ${runtime}'s setup stopped: ${String(error)}`)
       }
     }
-    return imported
+    return { imported, whole }
   }
 
-  async function upgrade(): Promise<void> {
-    const dataDir = options.dataDir()
-    if (await readAgentSetupImportRecord(dataDir)) return
-    if (!options.earlierUse()) {
-      await writeRecord(dataDir, { state: 'offered', at: now() })
-      return
-    }
-    const ctx = context()
-    const imported = await importAll(importedRuntimes(ctx), ctx)
+  /** Record an answered import: `done` when every file came over, else `retry` with the runtimes picked. */
+  async function answered(dataDir: string, picked: readonly string[], result: { imported: string[]; whole: boolean }) {
+    await writeRecord(
+      dataDir,
+      result.whole
+        ? { state: 'done', at: now(), runtimes: result.imported }
+        : { state: 'retry', at: now(), runtimes: [...picked] },
+    )
+  }
+
+  /** Copy the sessions of BuildDog's own chats from the last week. Never waited on by an agent. */
+  async function copyRecent(ctx: AgentConfigContext): Promise<void> {
     const since = now() - RECENT_CHATS_MS
     let sessions: RecentChatSession[] = []
     try {
-      sessions = imported.length > 0 ? await options.recentSessions(since) : []
+      sessions = await options.recentSessions(since)
     } catch (error) {
       log(`The import could not list the chats of the last week: ${String(error)}`)
     }
@@ -168,15 +183,42 @@ export function createAgentSetupImportService(options: AgentSetupImportServiceOp
         (error: unknown) => log(`The import could not copy session ${session.sessionId}: ${String(error)}`),
       )
     }
-    await writeRecord(dataDir, { state: 'done', at: now(), runtimes: imported })
+  }
+
+  /** Decide and run what this start does. Answers the context whose chats of the last week are copied, on an upgrade. */
+  async function decide(): Promise<AgentConfigContext | null> {
+    const dataDir = options.dataDir()
+    const record = await readAgentSetupImportRecord(dataDir)
+    if (record?.state === 'retry') {
+      const picked = record.runtimes ?? []
+      await answered(dataDir, picked, await importAll(picked, context()))
+      return null
+    }
+    if (record) return null
+    if (!options.earlierUse()) {
+      await writeRecord(dataDir, { state: 'offered', at: now() })
+      return null
+    }
+    const ctx = context()
+    const result = await importAll(importedRuntimes(ctx), ctx)
+    // An upgrade that failed part way leaves no record, so the next start runs it again.
+    if (result.whole) await writeRecord(dataDir, { state: 'done', at: now(), runtimes: result.imported })
+    return result.imported.length > 0 ? ctx : null
   }
 
   return {
     start() {
       if (started) return
-      started = upgrade()
-        .catch((error: unknown) => log(`The import of the agents' setup stopped: ${String(error)}`))
-        .finally(markReady)
+      started = decide()
+        .catch((error: unknown) => {
+          log(`The import of the agents' setup stopped: ${String(error)}`)
+          return null
+        })
+        .then(async (recent) => {
+          markReady()
+          if (recent) await copyRecent(recent)
+        })
+        .catch((error: unknown) => log(`The import could not copy the chats of the last week: ${String(error)}`))
     },
 
     whenReady: () => ready,
@@ -185,7 +227,9 @@ export function createAgentSetupImportService(options: AgentSetupImportServiceOp
       await ready
       const record = await readAgentSetupImportRecord(options.dataDir())
       const ctx = context()
-      if (record?.state === 'done' || ctx.setup === 'global') return { state: record?.state ?? 'offered', runtimes: [] }
+      // An answer that is being tried again is still an answer.
+      if (record && record.state !== 'offered') return { state: 'done', runtimes: [] }
+      if (ctx.setup === 'global') return { state: 'offered', runtimes: [] }
       const runtimes: AgentSetupImportOffer['runtimes'] = []
       for (const runtime of importedRuntimes(ctx)) {
         const found = await describeGlobalSetup(runtime, ctx).catch(() => null)
@@ -197,14 +241,16 @@ export function createAgentSetupImportService(options: AgentSetupImportServiceOp
     bringOver(runtimes) {
       const run = queue.then(async (): Promise<{ ok: true; imported: string[] } | Refusal> => {
         const dataDir = options.dataDir()
-        if ((await readAgentSetupImportRecord(dataDir))?.state === 'done')
+        const record = await readAgentSetupImportRecord(dataDir)
+        if (record && record.state !== 'offered')
           return { ok: false, code: 'conflict', message: copy.server.agentSetupImport.alreadyAnswered }
         const ctx = context()
         if (ctx.setup === 'global')
           return { ok: false, code: 'conflict', message: copy.server.agentSetupImport.globalSetup }
-        const imported = await importAll(runtimes.filter(isAgentConfigRuntime), ctx)
-        await writeRecord(dataDir, { state: 'done', at: now(), runtimes: imported })
-        return { ok: true, imported }
+        const picked = runtimes.filter(isAgentConfigRuntime)
+        const result = await importAll(picked, ctx)
+        await answered(dataDir, picked, result)
+        return { ok: true, imported: result.imported }
       })
       queue = run.catch(() => undefined)
       return run

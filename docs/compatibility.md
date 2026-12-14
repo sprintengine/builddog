@@ -397,7 +397,9 @@ how many skills, plugins and MCP servers). `agentSync.import`
 answers the import for good. Naming none is the person saying no. Once it
 is `done`, and on a machine whose agents use the person's global folders,
 it is refused `conflict`. An upgrade from a build before it imports by
-itself, with no screen, and the offer then reads `done`. Both methods are an
+itself, with no screen, and the offer then reads `done`. The import never
+replaces what BuildDog's folder holds, and one that fails part way is tried
+again at the next start while the offer reads `done`. Both methods are an
 owner's (`files:read` and `settings:write`), because they read the person's
 own agent folders, which hold the keys of MCP servers and hooks that run
 commands. It is additive: a BuildDog before it does not list the
