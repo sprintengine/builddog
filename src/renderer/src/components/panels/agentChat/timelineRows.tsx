@@ -122,6 +122,9 @@ export type TimelineChrome = {
   onSignIn?: () => Promise<void>
   // What `onSignIn` signs in to, as its button names it: "Claude Code".
   signInName?: string
+  // Sends the failed turn's message again after a sign-in, if that turn is
+  // still the chat's latest and nothing runs, as the chat stands then.
+  retryAfterSignIn?: (turnId: string | undefined) => void
   // Opens System Settings on Privacy & Security › Files and Folders, for a
   // turn macOS kept out of its folder. Absent where that is not this Mac's
   // setting to change: another machine's chat, a browser tab, not macOS.
@@ -1153,10 +1156,6 @@ export function TurnErrorBlock({
 }) {
   const [showDetails, setShowDetails] = useState(false)
   const [signingIn, setSigningIn] = useState(false)
-  // The chrome as it is when a sign-in finishes, which may be minutes after
-  // it started: whether this turn is still the one to retry is read then.
-  const chromeNow = useRef(chrome)
-  chromeNow.current = chrome
   const words = appCopy.panels.agentChat.timelineRows
   const detail = entry.failureDetail ?? entry.failureReason
   const presented = presentAgentFailure(
@@ -1164,7 +1163,10 @@ export function TurnErrorBlock({
     { agentName: chrome.assistantName },
   )
   const has = (action: AgentFailureAction) => presented.actions.includes(action)
-  const onSignIn = has('sign_in') ? chrome.onSignIn : undefined
+  // Only the chat's latest turn, failed, offers a sign-in: an older failure
+  // in the history is drawn as it always was.
+  const latestFailure = chrome.retryTurnId === entry.turnId && chrome.latestTurnId === entry.turnId
+  const onSignIn = has('sign_in') && latestFailure ? chrome.onSignIn : undefined
   // A config file the CLI could not read opens on the chat's own machine: as
   // it is for a chat of the window's own Studio, and an SSH machine's or a WSL
   // distribution's by the spelling the file pane asks that machine by
@@ -1250,19 +1252,14 @@ export function TurnErrorBlock({
   // failure, with nothing around it. The message that failed is sent again
   // once a sign-in with no terminal has finished. A sign-in in a terminal
   // cannot be heard finishing, so Retry stays beside it.
-  const signInFlow = presented.kind === 'auth_expired' && has('sign_in') ? chrome.signInFlow : undefined
+  const signInFlow =
+    presented.kind === 'auth_expired' && has('sign_in') && latestFailure ? chrome.signInFlow : undefined
   if (signInFlow || (presented.kind === 'auth_expired' && onSignIn)) {
     return (
       <div data-copy-exclude="" className="mt-1 max-w-[68ch]">
         <div className="flex items-start gap-2">
           {signInFlow ? (
-            <ChatSignIn
-              flow={signInFlow}
-              onSignedIn={() => {
-                const now = chromeNow.current
-                if (now.retryTurnId === entry.turnId && !now.retryDisabled) now.onRetry()
-              }}
-            />
+            <ChatSignIn flow={signInFlow} onSignedIn={() => chrome.retryAfterSignIn?.(entry.turnId)} />
           ) : (
             <div className="mt-1 flex items-center gap-2">
               <OutlineButton size="sm" onClick={signIn} disabled={signingIn}>

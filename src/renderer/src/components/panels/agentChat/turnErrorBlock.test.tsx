@@ -49,6 +49,7 @@ const failedTurn = (failureDetail: string): AssistantEntry =>
 const chrome = (extra: Partial<TimelineChrome> = {}): TimelineChrome => ({
   assistantName: 'Claude Code',
   retryTurnId: 'turn-1',
+  latestTurnId: 'turn-1',
   onRetry: () => undefined,
   retryDisabled: false,
   ...extra,
@@ -73,6 +74,12 @@ test('a chat whose agent is not signed in shows one sign-in button in place of t
   expect(html).not.toContain('then retry')
   expect(html).not.toContain('Retry</button>')
   expect(html).toContain('Show details')
+})
+
+test('an older failure in the history is drawn as before, with no sign-in button', () => {
+  const html = render(failedTurn(EXPIRED), chrome({ signInFlow: flow, latestTurnId: 'turn-2', retryTurnId: undefined }))
+  expect(html).not.toContain('Sign in to Claude Code</button>')
+  expect(html).toContain('needs you to sign in')
 })
 
 test('a sign-in that runs some other way names the agent, with Retry beside it', () => {

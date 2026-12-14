@@ -6,6 +6,7 @@ import { cliForConversationProvider, conversationClis } from '../../shared/conve
 import { copy } from '../../shared/copy'
 import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
 import { localAgentConfigContext, prepareAgentConfigLaunchEnv } from '../platform/agent-config-dirs'
+import { cliSpawnTarget } from '../../main/providers/cli-child-process'
 
 // Signing a chat's CLI in on the server's own machine, with no terminal
 // (decision R34; phase 8): the CLI's own login runs here as a plain child,
@@ -46,6 +47,13 @@ export type SignInFlow = {
   args: readonly string[]
   env?: Readonly<Record<string, string>>
   kind: 'device-code' | 'browser' | 'paste'
+  /**
+   * The CLI's own question of whether it is signed in, which exits 0 when it
+   * is, and prints `signedIn` too where that is given. A sign-in finds out
+   * first and is done at once for a runtime that is signed in already. Absent
+   * for a CLI that has no such question.
+   */
+  status?: { args: readonly string[]; signedIn?: RegExp }
   /** How the one-time code looks, where it is not GitHub's `ABCD-1234`. */
   code?: RegExp
 }
@@ -72,9 +80,28 @@ export function giteaSignInFlow(host: string): SignInFlow | null {
 
 // not-copy-block: A table of the command-line tools that sign in here, whose names are product names and not words.
 export const SIGN_IN_FLOWS: Readonly<Record<string, SignInFlow>> = {
-  codex: { name: 'Codex', binary: 'codex', args: ['login', '--device-auth'], kind: 'device-code' },
-  cursor: { name: 'Cursor', binary: 'cursor-agent', args: ['login'], env: { NO_OPEN_BROWSER: '1' }, kind: 'browser' },
-  'claude-code': { name: 'Claude Code', binary: 'claude', args: ['auth', 'login'], kind: 'paste' },
+  codex: {
+    name: 'Codex',
+    binary: 'codex',
+    args: ['login', '--device-auth'],
+    kind: 'device-code',
+    status: { args: ['login', 'status'] },
+  },
+  cursor: {
+    name: 'Cursor',
+    binary: 'cursor-agent',
+    args: ['login'],
+    env: { NO_OPEN_BROWSER: '1' },
+    kind: 'browser',
+    status: { args: ['status'], signedIn: /^\W*logged in as/imu },
+  },
+  'claude-code': {
+    name: 'Claude Code',
+    binary: 'claude',
+    args: ['auth', 'login'],
+    kind: 'paste',
+    status: { args: ['auth', 'status'] },
+  },
   grok: { name: 'Grok', binary: 'grok', args: ['login', '--device-auth'], kind: 'device-code' },
   'kimi-code': { name: 'Kimi Code', binary: 'kimi', args: ['login'], kind: 'device-code' },
   muse: { name: 'Muse', binary: 'muse', args: ['login'], kind: 'device-code' },
@@ -122,7 +149,8 @@ export function signInCli(name: string): string | null {
 }
 
 export type SignInStarted =
-  { ok: true; id: string; url: string; code: string | null; paste: boolean } | { ok: false; message: string }
+  | { ok: true; id: string; url: string; code: string | null; paste: boolean; signedIn?: boolean }
+  | { ok: false; message: string }
 
 export type SignInDone = { ok: true } | { ok: false; message: string }
 
@@ -151,8 +179,8 @@ export function readSignInOutput(
 type Running = { child: ChildProcessWithoutNullStreams; done: Promise<SignInDone> }
 
 export type SignInDeps = {
-  /** Where a CLI's command is on this machine (the login shell's PATH), or null. */
-  resolve(binary: string): Promise<string | null>
+  /** Where a CLI's command is on this machine (the login shell's PATH), or null. `cli` names the sign-in. */
+  resolve(binary: string, cli: string): Promise<string | null>
   /**
    * The environment that a login starts with, where it is not this process's.
    * On the desktop that is an agent's, with the login shell's PATH, so that a
@@ -170,10 +198,13 @@ const KILL_GRACE_MS = 5_000
 
 export function createSignIns(deps: SignInDeps) {
   const running = new Map<string, Running>()
+  // Sign-ins that were done at once, because the runtime was signed in already.
+  const finished = new Set<string>()
   const spawnChild = deps.spawn ?? spawn
+  const platform = deps.platform ?? process.platform
   // A login runs in a process group of its own, so ending it ends whatever it
   // started too (a CLI's helper, a browser opener), not only the CLI.
-  const grouped = (deps.platform ?? process.platform) !== 'win32'
+  const grouped = platform !== 'win32'
   const killGraceMs = deps.killGraceMs ?? KILL_GRACE_MS
 
   function signal(child: ChildProcessWithoutNullStreams, name: NodeJS.Signals): void {
@@ -205,18 +236,44 @@ export function createSignIns(deps: SignInDeps) {
   async function start(cli: string, setup?: AgentSetupMode): Promise<SignInStarted> {
     const flow = signInFlow(cli)
     if (!flow) return { ok: false, message: copy.server.machine.machineSignIn.hasNoSignInBuildDog(cli) }
-    const binary = await deps.resolve(flow.binary)
+    const binary = await deps.resolve(flow.binary, cli)
     if (!binary) return { ok: false, message: copy.server.machine.machineSignIn.isNotInstalledOnThis(flow.binary) }
-    const env = deps.env?.() ?? process.env
-    const child = spawnChild(binary, [...flow.args], {
-      env: {
-        ...env,
-        ...flow.env,
-        ...prepareAgentConfigLaunchEnv(cli, localAgentConfigContext(homedir(), env, setup)),
-      },
-      stdio: ['pipe', 'pipe', 'pipe'],
-      detached: grouped,
-    }) as ChildProcessWithoutNullStreams
+    const base = deps.env?.() ?? process.env
+    const env = {
+      ...base,
+      ...flow.env,
+      ...prepareAgentConfigLaunchEnv(cli, localAgentConfigContext(homedir(), base, setup)),
+    }
+    // On Windows a CLI is often the launcher that its package manager wrote
+    // (`codex.cmd`), which is started as a chat starts it.
+    const launch = (args: readonly string[]) => {
+      const target = cliSpawnTarget(binary, [...args], { env, platform })
+      return spawnChild(target.file, target.args, {
+        env,
+        stdio: ['pipe', 'pipe', 'pipe'],
+        detached: grouped,
+        ...(target.windowsVerbatimArguments ? { windowsVerbatimArguments: true } : {}),
+      }) as ChildProcessWithoutNullStreams
+    }
+    // Signed in already in this folder, as when another chat's button signed
+    // the runtime in: done at once, so the chat only sends its message again.
+    if (flow.status && (await signedInAlready(launch(flow.status.args), flow.status.signedIn))) {
+      const id = randomBytes(8).toString('hex')
+      finished.add(id)
+      return { ok: true, id, url: '', code: null, paste: false, signedIn: true }
+    }
+    let child: ChildProcessWithoutNullStreams
+    try {
+      child = launch(flow.args)
+    } catch (error) {
+      return {
+        ok: false,
+        message: copy.server.machine.machineSignIn.couldNotStart(
+          flow.binary,
+          error instanceof Error ? error.message : String(error),
+        ),
+      }
+    }
     child.stdin.on('error', () => undefined)
     let output = ''
     let settleReady: (() => void) | null = null
@@ -281,6 +338,7 @@ export function createSignIns(deps: SignInDeps) {
       return { ok: true }
     },
     wait(id: string): Promise<SignInDone> {
+      if (finished.delete(id)) return Promise.resolve({ ok: true })
       return (
         running.get(id)?.done ??
         Promise.resolve({ ok: false, message: copy.server.machine.machineSignIn.thatSignInHasAlready })
@@ -305,6 +363,38 @@ export function createSignIns(deps: SignInDeps) {
 }
 
 export type SignIns = ReturnType<typeof createSignIns>
+
+/** How long a CLI is given to say whether it is signed in. */
+const STATUS_TIMEOUT_MS = 15_000
+
+/**
+ * Whether a CLI's status question says that it is signed in: it exits 0, and
+ * prints `signedIn` where that is given. Anything else, a CLI that takes too
+ * long included, reads as not signed in, so the sign-in runs.
+ */
+function signedInAlready(child: ChildProcessWithoutNullStreams, signedIn?: RegExp): Promise<boolean> {
+  return new Promise((resolve) => {
+    let output = ''
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL')
+      resolve(false)
+    }, STATUS_TIMEOUT_MS)
+    timer.unref?.()
+    child.stdin.on('error', () => undefined)
+    child.stdin.end()
+    const take = (chunk: Buffer) => (output = (output + chunk.toString('utf8')).slice(-4_096))
+    child.stdout.on('data', take)
+    child.stderr.on('data', take)
+    child.once('error', () => {
+      clearTimeout(timer)
+      resolve(false)
+    })
+    child.once('close', (code) => {
+      clearTimeout(timer)
+      resolve(code === 0 && (!signedIn || signedIn.test(output.replace(ESCAPES, ''))))
+    })
+  })
+}
 
 /** Where a command is on this process's PATH (a detached server's is its login shell's), or null. */
 export function resolveOnPath(binary: string): Promise<string | null> {

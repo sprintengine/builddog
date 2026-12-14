@@ -1,6 +1,7 @@
 import type { ConversationWireModelOption, ConversationWirePermissionPreset } from './index.js'
 import type { ConversationBackgroundTask, ConversationEvent, ConversationSessionStatus } from './events.js'
 import type { ConversationJsonValue, ConversationToolKind, ConversationToolStatus } from './tool-types.js'
+import type { AgentFailure } from './failure.js'
 
 // A live session as Studio's runtime summarises it, and what its session
 // methods answer: the shapes every client of a chat reads, whichever way it
@@ -145,7 +146,9 @@ export type ConversationPlanDocumentResult = { ok: true; path: string } | { ok: 
 export type ConversationMcpServerAction = 'reconnect' | 'enable' | 'disable' | 'sign-in'
 
 export type ConversationStartSessionResult =
-  { ok: true; session: ConversationSessionSummary } | { ok: false; message: string; event?: ConversationEvent }
+  | { ok: true; session: ConversationSessionSummary }
+  /** `failure` says what kind of failure it was, where the agent said, as a failed turn does. */
+  | { ok: false; message: string; event?: ConversationEvent; failure?: AgentFailure }
 
 export type ConversationSessionActionResult =
   // `notice` is a plain sentence for the user about a change that was accepted

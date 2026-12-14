@@ -49,8 +49,11 @@ export function ChatSignIn({ flow, onSignedIn }: { flow: ChatSignInFlow; onSigne
         setStep({ kind: 'failed', message: started.message })
         return
       }
-      setStep({ kind: 'waiting', id: started.id, url: started.url, code: started.code, paste: started.paste })
-      openPage(started.url)
+      // Signed in already, as from another chat's button: nothing to open.
+      if (!started.signedIn) {
+        setStep({ kind: 'waiting', id: started.id, url: started.url, code: started.code, paste: started.paste })
+        openPage(started.url)
+      }
       const done = await flow.wait(started.id)
       if (!done.ok) {
         setStep({ kind: 'failed', message: done.message })

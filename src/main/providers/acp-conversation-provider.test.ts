@@ -64,6 +64,7 @@ createInterface({input:process.stdin}).on('line',async line=>{
  if(m.method==='auth/status')return result(m.id,{state:process.env.AUTH_STATUS});
  // AUTH_REQUIRED: as Antigravity answers every request before it is signed in.
  if(process.env.AUTH_REQUIRED&&m.method.startsWith('session/'))return send({id:m.id,error:{code:-32000,message:'Authentication required'}});
+ if(process.env.FAIL_NEW&&m.method==='session/new')return send({id:m.id,error:{code:-32603,message:'Internal error'}});
  // AGY_MODELS: a session with a model option and, beside it, a separate thinking level option. The ids are stand-ins, not Antigravity's own.
  if(process.env.AGY_MODELS&&m.method==='session/new'){opened=m.method;return result(m.id,{sessionId:'native',configOptions:[{id:'model',name:'Model',category:'model',type:'select',currentValue:'agy-model-one',options:[{value:'agy-model-one',name:'Model One'},{value:'agy-model-two',name:'Model Two'}]},{id:'thinking',name:'Thinking level',category:'thought_level',type:'select',currentValue:'medium',options:[{value:'low',name:'Low'},{value:'medium',name:'Medium'},{value:'high',name:'High'}]}]})}
  if(m.method==='session/new'||m.method==='session/load'){
@@ -1375,6 +1376,11 @@ test("an Antigravity chat that is not signed in fails at once with the agent's o
     retryable: false,
     cli: 'antigravity',
   })
+})
+
+test('an ACP start that fails for another reason keeps the hint but is not marked as a sign-in', async () => {
+  const failed = await fixture(false, undefined, { FAIL_NEW: '1' }).catch((error: unknown) => error)
+  expect(agentFailureOf(failed)?.kind).toBe('unknown')
 })
 
 test("only the agent's own word that it is not signed in reads as a sign-in", () => {

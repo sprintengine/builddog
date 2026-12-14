@@ -47,6 +47,7 @@ import { REAL_BACKGROUND_MS } from "../components/appForeground";
 import {
   DESKTOP_STUDIO_OUTDATED,
   desktopStudio,
+  holdContainerStudio,
   onDesktopStudioBack,
   onDesktopWelcome,
   studioFailure,
@@ -426,26 +427,60 @@ export function createDesktopConversationsApi(
       return (await client.request("editorState.read", { key })).shown;
     },
     skills: (key) => skills(studio, key),
-    signIn: {
-      start: async (input) => {
+    signIn: chatSignInCalls(target, studio),
+  };
+}
+
+/**
+ * A chat's sign-in on the machine that runs it. A chat container is held
+ * from the start of a sign-in until its wait settles, whatever the app does
+ * meanwhile: opening the sign-in page puts the app in the background, which
+ * would otherwise let the container's connection go and fail the wait. A
+ * wait that fails only because the connection dropped is asked again once,
+ * under the same command, so that it is answered as the first ask would be.
+ */
+function chatSignInCalls(target: DesktopTarget, studio: () => Promise<StudioClient>): ChatSignInCalls {
+  const held = new Map<string, () => void>();
+  const letGo = (id: string) => {
+    held.get(id)?.();
+    held.delete(id);
+  };
+  return {
+    start: async (input) => {
+      const release = holdContainerStudio(target);
+      try {
+        const started = await (await studio()).request("providers.signInStart", { commandId: identifier(), ...input });
+        if (started.ok) held.set(started.id, release);
+        else release();
+        return started;
+      } catch (error) {
+        release();
+        return { ok: false, message: studioFailure(error).message };
+      }
+    },
+    paste: async (id, code) => (await (await studio()).request("providers.signInPaste", { commandId: identifier(), id, code })).ok,
+    wait: async (id) => {
+      const commandId = identifier();
+      const ask = async () => (await studio()).request("providers.signInWait", { commandId, id });
+      try {
         try {
-          return await (await studio()).request("providers.signInStart", { commandId: identifier(), ...input });
+          return await ask();
         } catch (error) {
-          return { ok: false, message: studioFailure(error).message };
+          if (presentStudioFailure(error).kind !== "connection") throw error;
+          return await ask();
         }
-      },
-      paste: async (id, code) =>
-        (await (await studio()).request("providers.signInPaste", { commandId: identifier(), id, code })).ok,
-      wait: async (id) => {
-        try {
-          return await (await studio()).request("providers.signInWait", { commandId: identifier(), id });
-        } catch (error) {
-          return { ok: false, message: studioFailure(error).message };
-        }
-      },
-      cancel: async (id) => {
+      } catch (error) {
+        return { ok: false, message: studioFailure(error).message };
+      } finally {
+        letGo(id);
+      }
+    },
+    cancel: async (id) => {
+      try {
         await (await studio()).request("providers.signInCancel", { commandId: identifier(), id });
-      },
+      } finally {
+        letGo(id);
+      }
     },
   };
 }

@@ -27,15 +27,15 @@ beforeAll(() => {
   }
   script(
     'codex',
-    `printf 'Follow these steps to sign in with ChatGPT using device code authorization:\\n\\n1. Open this link in your browser and sign in to your account\\n   \\033[94mhttps://auth.openai.com/codex/device\\033[0m\\n\\n2. Enter this one-time code \\033[90m(expires in 15 minutes)\\033[0m\\n   \\033[94mABCD-EFGHI\\033[0m\\n'\nsleep 0.5\nexit 0`,
+    `[ "$2" = status ] && { echo 'Not logged in'; exit 1; }\nprintf 'Follow these steps to sign in with ChatGPT using device code authorization:\\n\\n1. Open this link in your browser and sign in to your account\\n   \\033[94mhttps://auth.openai.com/codex/device\\033[0m\\n\\n2. Enter this one-time code \\033[90m(expires in 15 minutes)\\033[0m\\n   \\033[94mABCD-EFGHI\\033[0m\\n'\nsleep 0.5\nexit 0`,
   )
   script(
     'claude',
-    `printf 'If the browser did not open, visit: \\033]8;;https://claude.com/cai/oauth/authorize?code=true&state=x\\007https://claude.com/cai/oauth/authorize?code=true&state=x\\033]8;;\\007\\nPaste code here if prompted > '\nread code\n[ "$code" = "the-code" ] && exit 0\necho "wrong code: $code"\nexit 1`,
+    `[ "$2" = status ] && { echo '{"loggedIn": false}'; exit 1; }\nprintf 'If the browser did not open, visit: \\033]8;;https://claude.com/cai/oauth/authorize?code=true&state=x\\007https://claude.com/cai/oauth/authorize?code=true&state=x\\033]8;;\\007\\nPaste code here if prompted > '\nread code\n[ "$code" = "the-code" ] && exit 0\necho "wrong code: $code"\nexit 1`,
   )
   script(
     'cursor-agent',
-    `echo "Open a browser and navigate to this link: https://cursor.com/loginDeepControl?challenge=c"\nsleep 30`,
+    `[ "$1" = status ] && { echo 'Not logged in'; exit 1; }\necho "Open a browser and navigate to this link: https://cursor.com/loginDeepControl?challenge=c"\nsleep 30`,
   )
 })
 afterAll(() => rmSync(dir, { recursive: true, force: true }))
@@ -222,6 +222,24 @@ test("a runtime signs in to the folder of the chat's own setup", async () => {
     }
   } finally {
     vi.unstubAllEnvs()
+  }
+})
+
+test('a runtime that is signed in already in that folder is done at once, with no login', async () => {
+  const signedIn = mkdtempSync(join(tmpdir(), 'se-signed-in-'))
+  try {
+    writeFileSync(
+      join(signedIn, 'cursor-agent'),
+      `#!/bin/sh\n[ "$1" = status ] && { echo '✓ Logged in as dev@example.com'; exit 0; }\necho "login ran" > "${join(signedIn, 'ran')}"\n`,
+    )
+    chmodSync(join(signedIn, 'cursor-agent'), 0o755)
+    const signIns = createSignIns({ resolve: async (binary) => join(signedIn, binary) })
+    const started = await signIns.start('cursor')
+    assert.ok(started.ok && started.signedIn)
+    if (started.ok) assert.deepEqual(await signIns.wait(started.id), { ok: true })
+    assert.throws(() => readFileSync(join(signedIn, 'ran')))
+  } finally {
+    rmSync(signedIn, { recursive: true, force: true })
   }
 })
 

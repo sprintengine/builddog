@@ -159,7 +159,7 @@ import { remoteProjectName } from '../workspace/sidebar/folderGroups'
 import { ChatViewErrorBoundary } from './agentChat/ChatViewErrorBoundary'
 import type { ChatCommandSource } from './agentChat/chatServices'
 import { chatSignInProviderId, openCliSignInTerminal, wslSignInRuntimes } from './agentChat/cliSignIn'
-import type { ChatSignInFlow } from './agentChat/ChatSignIn'
+import { ChatSignIn, type ChatSignInFlow } from './agentChat/ChatSignIn'
 import { useLocalChatBinding, type ChatBinding } from './agentChat/chatBinding'
 import { latestReplyTurnId } from './agentChat/turnFolds'
 import { useComposerDraft, type ComposerDraftMetadata } from './agentChat/useComposerDraft'
@@ -1037,6 +1037,9 @@ function ConversationChatBodyAt({
   // text instead of jumping to the end of it.
   const pendingCaretRef = useRef<number | null>(null)
   const [actionError, setActionError] = useState<ComposerActionError | null>(null)
+  // The words of a start that failed because the agent is not signed in: while
+  // the composer shows them, it shows the agent's sign-in in their place.
+  const [startSignInFor, setStartSignInFor] = useState<string | null>(null)
   const skillReader = useComposerSkillReader(workspaceRoot)
   const listRef = useRef<LegendListRef | null>(null)
   // Unfiled ('') until the chat's environment says its id: remembered in this session only.
@@ -1766,7 +1769,7 @@ function ConversationChatBodyAt({
   // this view held is gone (its server restarted under an open window), which
   // resumes it from its transcript as an app restart does.
   const startSession = useCallback(async (): Promise<
-    { ok: true; sessionId: string } | { ok: false; message: string } | null
+    { ok: true; sessionId: string } | { ok: false; message: string; signIn?: boolean } | null
   > => {
     if (!conversation || !workspaceRoot || !transport.capabilities.startSession || !transport.startSession) return null
     try {
@@ -1790,7 +1793,8 @@ function ConversationChatBodyAt({
         permissionPreset,
         ...(permissionMode ? { permissionMode } : {}),
       })
-      if (!result.ok) return { ok: false, message: result.message }
+      // An agent that is not signed in fails here, before its first turn.
+      if (!result.ok) return { ok: false, message: result.message, signIn: result.failure?.kind === 'auth_expired' }
       setSession(result.session)
       return { ok: true, sessionId: result.session.sessionId }
     } catch (error) {
@@ -1814,6 +1818,7 @@ function ConversationChatBodyAt({
     if (!started) return null
     if (!started.ok) {
       setActionError(started.message)
+      setStartSignInFor(started.signIn ? started.message : null)
       // A start the agent turned down (a model it no longer offers) still
       // heard its list: read it again, so the picker offers what it takes.
       if (conversation) fetchProviderCatalog(conversation.providerId)
@@ -3105,6 +3110,18 @@ function ConversationChatBodyAt({
     })
   }
   const retry = useCallback(() => void retryLatestRef.current(), [])
+  // Where the chat stands now, for a sign-in that finishes minutes after it
+  // began: the failed turn that it was for goes again only while that turn is
+  // still the chat's latest and nothing runs. Kept current below.
+  const signInRetryNow = useRef<{ failed?: string; latest?: string; disabled: boolean }>({ disabled: true })
+  const retryAfterSignIn = useCallback(
+    (turnId: string | undefined) => {
+      const now = signInRetryNow.current
+      if (!turnId || now.disabled || now.failed !== turnId || now.latest !== turnId) return
+      retry()
+    },
+    [retry],
+  )
   // A failed turn's card can compact the chat (a turn that outgrew its
   // context) and open Settings ▸ Agents (a CLI to install or update). Both
   // stable, so the card's chrome only changes when whether they apply does.
@@ -3137,6 +3154,10 @@ function ConversationChatBodyAt({
     void sendTurn(failedSend.text, failedSend.attachments, failedSend.metadata, fromDraft, rest !== null)
     setAttachments((current) => (current === failedSend.attachments ? [] : current))
   }
+  // The held first message goes once the agent is signed in, if it is still
+  // the one that the composer holds.
+  const retryFailedSendRef = useRef(retryFailedSend)
+  retryFailedSendRef.current = retryFailedSend
   // Only this machine's chats on a CLI Studio can open a sign-in for (Claude
   // Code, Kimi Code) sign in through it; a paired machine's chat would need
   // signing in over there.
@@ -3179,6 +3200,7 @@ function ConversationChatBodyAt({
   }, [providerSource, transport.capabilities.providerSignInFlow, signInFlowName, signInProvider, workspaceId, agentId])
   const signIn = useCallback(async () => {
     if (!signInProviderId) return
+    const failedTurn = signInRetryNow.current.failed
     try {
       const result = await openCliSignInTerminal({
         workspaceId,
@@ -3193,7 +3215,7 @@ function ConversationChatBodyAt({
       if (!result.ok) setActionError(appCopy.panels.agentChatView.signInDidNotOpen(result.message))
       // A machine's sign-in is answered once it has finished, so the message
       // that failed goes again. A terminal's is answered once it has opened.
-      else if (machineId) retry()
+      else if (machineId) retryAfterSignIn(failedTurn)
     } catch (err) {
       setActionError(
         appCopy.panels.agentChatView.signInDidNotOpen(
@@ -3201,7 +3223,7 @@ function ConversationChatBodyAt({
         ),
       )
     }
-  }, [signInProviderId, workspaceId, cliRuntimes, machineId, wslSignInHostId, hostSettings, retry])
+  }, [signInProviderId, workspaceId, cliRuntimes, machineId, wslSignInHostId, hostSettings, retryAfterSignIn])
   const onSignIn = signInProviderId ? signIn : undefined
   const signInName = conversationSignIn(signInCli)?.name ?? signInFlowName ?? undefined
 
@@ -4233,6 +4255,7 @@ function ConversationChatBodyAt({
   const lastFailedTurnId = !projection.activeTurn && ready ? shape.lastFailedTurnId : undefined
 
   const latestTurnId = shape.latestTurnId
+  signInRetryNow.current = { failed: lastFailedTurnId, latest: latestTurnId, disabled: composerDisabled }
   const oldChrome = chromeRef.current
   const checkpointSeqs = shape.checkpointSeqs
   const stableCheckpointSeqs =
@@ -4339,6 +4362,7 @@ function ConversationChatBodyAt({
     oldChrome.assistantName === assistantName &&
     oldChrome.signInFlow === signInFlow &&
     oldChrome.signInName === signInName &&
+    oldChrome.retryAfterSignIn === retryAfterSignIn &&
     oldChrome.latestTurnId === latestTurnId &&
     oldChrome.retryTurnId === lastFailedTurnId &&
     oldChrome.onRetry === retry &&
@@ -4362,6 +4386,7 @@ function ConversationChatBodyAt({
           onSignIn,
           signInFlow,
           signInName,
+          retryAfterSignIn,
           onOpenPrivacySettings,
           platform: hostPlatform(),
           checkpointsEnabled: capabilities?.checkpoints === true && !isSubagent,
@@ -4572,6 +4597,12 @@ function ConversationChatBodyAt({
   // the machine is what the banner already says.
   const shownHistoryError = lastKnown ? null : historyError
   const composerError = actionErrorMessage ?? persistenceError ?? shownHistoryError ?? orphanTurnError
+  // A first message that could not start the agent because it is not signed
+  // in: the agent's sign-in in place of the error, and the message held.
+  const startSignIn =
+    signInFlow && failedSend && startSignInFor !== null && actionErrorMessage === startSignInFor
+      ? signInFlow
+      : undefined
   // Retry only where there is something to send again: the send that failed,
   // or a turn that failed without a transcript entry to carry its own Retry.
   const composerRetry = actionError
@@ -5939,7 +5970,15 @@ function ConversationChatBodyAt({
                     {appCopy.panels.agentChatView.partOfThisChatWas}
                   </ComposerTrayRow>
                 ) : null}
-                {composerError && composerError !== dismissedError ? (
+                {composerError && composerError !== dismissedError && startSignIn ? (
+                  <ComposerTrayRow
+                    tone="warn"
+                    summary={appCopy.panels.agentChat.timelineRows.signInTo(startSignIn.name)}
+                    onDismiss={dismissComposerError}
+                  >
+                    <ChatSignIn flow={startSignIn} onSignedIn={() => retryFailedSendRef.current()} />
+                  </ComposerTrayRow>
+                ) : composerError && composerError !== dismissedError ? (
                   <ComposerTrayRow
                     tone="error"
                     onDismiss={dismissComposerError}

@@ -1332,6 +1332,8 @@ export class ConversationRuntime {
       return {
         ok: false,
         message: error instanceof Error ? error.message : copy.main.conversationRuntime.conversationCouldNotStart,
+        // An agent that is not signed in says so, so that the chat offers its sign-in.
+        ...failurePayload(error),
       }
     }
   }

@@ -1855,10 +1855,16 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
         const message = withStderrTail(error instanceof Error ? error.message : String(error), stderrTail)
         // The agent's own word that it is not signed in is marked as a
         // sign-in, so that every client offers one in the chat. Any other
-        // failure keeps the hint and is read from its words as before.
+        // failure keeps the hint in its words but is marked as not a sign-in,
+        // or the hint alone would read as one and send the person round a
+        // sign-in that cannot help.
         if (acpSignInRequired(error))
           throw new AgentFailureError(`${message} ${profile.authHint}`, acpSignInFailure(profile))
-        throw new Error(`${message} ${profile.authHint}`)
+        throw new AgentFailureError(`${message} ${profile.authHint}`, {
+          kind: 'unknown',
+          retryable: true,
+          cli: profile.cli,
+        })
       } finally {
         if (timer) clearTimeout(timer)
       }

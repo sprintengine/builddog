@@ -32,6 +32,8 @@ import { createConversationAttentionListener } from '../../main/conversation-att
 import { setDiagnosticsLogName, writeDiagnosticLog } from '../../main/diagnostics-service'
 import { GitHubTokenStore } from '../../main/github-token-store'
 import { findPersonalTool } from '../../main/forge-cli-install'
+import { resolveCliExecutable } from '../../main/cli-runtime-install'
+import { agentSignInName } from '../../../packages/client-runtime/src/public'
 import { getTerminalEnv } from '../../main/terminal-launch'
 import type { SignIns } from '../machine/machine-sign-in'
 import { buildLauncherMcpServer, usableLocalLauncherRef } from '../../main/integrations/launcher'
@@ -664,7 +666,14 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     signIns: () =>
       import('../machine/machine-sign-in').then(
         ({ createSignIns }) =>
-          (signInTable ??= createSignIns({ resolve: (binary) => findPersonalTool(binary), env: getTerminalEnv })),
+          (signInTable ??= createSignIns({
+            // An agent's CLI is found where its chats find it, a launcher on
+            // Windows included; any other tool is found on the login PATH.
+            resolve: async (binary, cli) =>
+              (agentSignInName(cli) ? (await resolveCliExecutable(cli).catch(() => null))?.path : null) ??
+              findPersonalTool(binary),
+            env: getTerminalEnv,
+          })),
       ),
     // Another device's boards, through the shell's canvas service, which its
     // windows and agents draw through too (canvas-shell-bridge.ts).

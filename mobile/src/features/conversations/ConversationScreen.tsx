@@ -135,7 +135,7 @@ import {
 } from "./conversationParts";
 import { markUnreadOffered } from "./chatLifecycleLogic";
 import { chatOpenedKey, cliForChatProvider } from "./conversationListLogic";
-import { lastSentWords, signInFailureRowId } from "./chatSignInLogic";
+import { afterSignIn, signInFailureRowId } from "./chatSignInLogic";
 import { agentSignInName } from "../../../../packages/client-runtime/src/public";
 import { dictatedDraft, dictationPlaceholder, joinDictation, messageWithDictation } from "../dictation/dictationLogic";
 import { ComposerTray, ComposerTrayAction, ComposerTrayRow } from "./ComposerTray";
@@ -1621,18 +1621,26 @@ export function ConversationScreen({
   );
   // A chat whose agent is not signed in shows the agent's own sign-in in
   // place of its latest failed turn. It runs on the machine that runs the
-  // chat, which points it at the config folder of the chat's agent, and the
-  // message that failed goes again once it has finished. Only the words of
-  // that message go again: pictures that it carried are not sent twice.
+  // chat, which points it at the config folder of the chat's agent. Once it
+  // has finished, and only while that turn is still the chat's latest and
+  // nothing runs, the failed message goes again once the chat's stream is
+  // live. A message that cannot be repeated exactly goes back to the
+  // composer instead (`afterSignIn`).
   const signInName = agentSignInName(chatThreadCli(activeThread));
   const signInCalls = chat.api?.signIn;
   const signInProvider = activeThread.providerId;
-  const queueSendNow = useRef(chat.queueSend);
-  queueSendNow.current = chat.queueSend;
-  const setNoticeNow = useRef(chat.setNotice);
-  setNoticeNow.current = chat.setNotice;
+  const signInRowId = !chat.turnBusy ? signInFailureRowId(chat.rows) : null;
+  const turnBusyNow = useRef(chat.turnBusy);
+  turnBusyNow.current = chat.turnBusy;
+  const [resendWhenLive, setResendWhenLive] = useState<string | null>(null);
+  useEffect(() => {
+    if (resendWhenLive === null || chat.state !== "live") return;
+    setResendWhenLive(null);
+    chat.queueSend(resendWhenLive).catch((error: unknown) => chat.setNotice(error instanceof Error ? error.message : String(error)));
+  }, [resendWhenLive, chat]);
   const chatSignIn = useMemo((): PhoneChatSignIn | undefined => {
-    if (!chat.offers.providerSignInFlow || !canOperate || !signInName || !signInCalls || !signInProvider) return undefined;
+    if (!chat.offers.providerSignInFlow || !canOperate || !signInName || !signInCalls || !signInProvider || !signInRowId)
+      return undefined;
     return {
       name: signInName,
       start: () => signInCalls.start({ providerId: signInProvider, workspaceId: thread.workspaceId, agentId: thread.agentId }),
@@ -1640,15 +1648,13 @@ export function ConversationScreen({
       wait: (id) => signInCalls.wait(id),
       cancel: (id) => signInCalls.cancel(id),
       onSignedIn: () => {
-        const last = lastSentWords(rowsNow.current);
-        if (last)
-          queueSendNow.current(last).catch((error: unknown) =>
-            setNoticeNow.current(error instanceof Error ? error.message : String(error)),
-          );
+        const next = turnBusyNow.current ? null : afterSignIn(rowsNow.current, signInRowId);
+        if (!next) return;
+        if ("send" in next) setResendWhenLive(next.send);
+        else setText((typed) => (typed.trim() ? typed : next.putBack));
       },
     };
-  }, [chat.offers.providerSignInFlow, canOperate, signInName, signInCalls, signInProvider, thread.workspaceId, thread.agentId]);
-  const signInRowId = chatSignIn && !chat.turnBusy ? signInFailureRowId(chat.rows) : null;
+  }, [chat.offers.providerSignInFlow, canOperate, signInName, signInCalls, signInProvider, signInRowId, thread.workspaceId, thread.agentId]);
   // Each row is handed only what it draws: the clock to an agent's card, the
   // thread to a turn's footer. Typing, the clock and a delta to another row
   // then leave a row's props as they were, and its memo keeps it as drawn.

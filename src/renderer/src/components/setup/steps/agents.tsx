@@ -80,7 +80,7 @@ function useAgentSignIns() {
       }
       running.current.set(cli, started.id)
       put(cli, { kind: 'waiting', id: started.id, url: started.url, code: started.code, paste: started.paste })
-      openLink(started.url)
+      if (!started.signedIn) openLink(started.url)
       const done = await waitForForgeSignIn(started.id)
       running.current.delete(cli)
       if (!done.ok) {
