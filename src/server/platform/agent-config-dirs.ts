@@ -4,6 +4,11 @@ import { posix, win32 } from 'node:path'
 
 import { LOGINS_ENV } from '../../main/environments/container/container-logins'
 import { studioHomeDirName } from '../../main/studio-home'
+import {
+  AGENT_CONFIG_RUNTIMES,
+  agentConfigRuntimeOfCli,
+  type AgentConfigRuntime,
+} from '../../shared/agent-config-runtimes'
 import { LEGACY_STUDIO_HOME_DIR, STUDIO_HOME_DIR } from '../../shared/data-folder-names'
 import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
 import { machineAgentSetup } from './agent-setup-mode'
@@ -43,19 +48,11 @@ import { machineAgentSetup } from './agent-setup-mode'
 // platform rather than from this process, so the same code answers for a WSL
 // distribution, an SSH machine or a container as well as for this machine.
 
-/** The runtimes whose config folder BuildDog knows, named as their folders in `~/.builddog/agents/` are. */
-export const AGENT_CONFIG_RUNTIMES = [
-  'claude',
-  'codex',
-  'opencode',
-  'cursor',
-  'grok',
-  'kimi',
-  'gemini',
-  'antigravity',
-] as const
-
-export type AgentConfigRuntime = (typeof AGENT_CONFIG_RUNTIMES)[number]
+export {
+  AGENT_CONFIG_RUNTIMES,
+  agentConfigRuntimeOfCli,
+  type AgentConfigRuntime,
+} from '../../shared/agent-config-runtimes'
 
 /** What a folder is worked out against: the user and system of the machine that the runtime runs on. */
 export type AgentConfigContext = {
@@ -123,29 +120,6 @@ const FOLDERS: Readonly<Record<AgentConfigRuntime, FolderRule>> = {
   antigravity: { variable: null, inHome: ['.gemini'] },
 }
 
-// The id of each agent CLI and provider that BuildDog starts
-// (`resources/plugins/*/plugin.json`), and the runtime whose folder it uses.
-// Muse is left out because BuildDog does not start it yet: it declares no
-// agent state, and its config folder is not documented.
-const RUNTIME_OF_CLI: Readonly<Record<string, AgentConfigRuntime>> = {
-  'claude-code': 'claude',
-  'claude-agent': 'claude',
-  'kimi-claude': 'claude',
-  zai: 'claude',
-  codex: 'codex',
-  'codex-agent': 'codex',
-  opencode: 'opencode',
-  'opencode-agent': 'opencode',
-  cursor: 'cursor',
-  'cursor-agent': 'cursor',
-  grok: 'grok',
-  'grok-agent': 'grok',
-  'kimi-code': 'kimi',
-  'kimi-code-agent': 'kimi',
-  antigravity: 'antigravity',
-  'antigravity-agent': 'antigravity',
-}
-
 function pathsFor(platform: NodeJS.Platform): typeof posix {
   return platform === 'win32' ? win32 : posix
 }
@@ -158,11 +132,6 @@ function setting(env: AgentConfigContext['env'], name: string): string | null {
 /** Whether a name, such as a skill harness's id, is one of the runtimes here. */
 export function isAgentConfigRuntime(name: string): name is AgentConfigRuntime {
   return (AGENT_CONFIG_RUNTIMES as readonly string[]).includes(name)
-}
-
-/** The runtime whose config folder an agent CLI or provider uses, or null for one that has none. */
-export function agentConfigRuntimeOfCli(cli: string): AgentConfigRuntime | null {
-  return Object.hasOwn(RUNTIME_OF_CLI, cli) ? RUNTIME_OF_CLI[cli] : null
 }
 
 /** The variable that moves a runtime's config folder, or null while it is not known. */
@@ -207,7 +176,7 @@ export function builddogAgentConfigDir(runtime: AgentConfigRuntime, context: Age
  * container on its Docker host shares (`LOGINS_ENV`), so they are read off the
  * environment, in a container made before this check as much as in a new one.
  */
-function inBuilddogContainer(env: AgentConfigContext['env']): boolean {
+export function inBuilddogContainer(env: AgentConfigContext['env']): boolean {
   return env.CLAUDE_CONFIG_DIR === LOGINS_ENV.CLAUDE_CONFIG_DIR && env.CODEX_HOME === LOGINS_ENV.CODEX_HOME
 }
 

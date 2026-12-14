@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { hostname } from 'node:os'
 import { readRouteEnvironmentIds } from '../environment/route-environment-ids'
 import { readKeptStudioEnvironmentId } from '../environment/environment-id'
+import { existsSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -71,6 +72,7 @@ import {
 import { createSubagentLifecycle, subagentChangesOf } from '../../main/subagent-lifecycle'
 import { createConversationCheckoutChanges } from '../../main/conversation-checkout-changes'
 import { createConversationImportService } from '../../main/conversation-import/conversation-import-service'
+import { createChatSessionRecord, RECORDED_CHAT_PROVIDERS } from '../../main/conversation-import/chat-session-record'
 import { createConversationModelCatalog } from '../../main/conversation-model-catalog'
 import { ConversationPlanStore } from '../../main/conversation-plan-store'
 import { ConversationOutbox } from '../../main/conversation-outbox'
@@ -79,7 +81,7 @@ import { createExtensionEvents } from '../extensions/events/extension-events'
 import { followStudioEvents } from '../extensions/events/studio-events'
 import { createExtensionTerminals, workspacesShownIn } from '../../main/module-host/extension-terminals'
 import { headlessTerminalViewer } from '../terminals/terminal-viewer'
-import { LOCAL_HOST_ID, workspaceHostIdOf } from '../../shared/execution-host'
+import { isWslHostId, LOCAL_HOST_ID, workspaceHostIdOf } from '../../shared/execution-host'
 import { createHookInvokers } from '../extensions/hooks/hook-invokers'
 import { activeInvoker } from '../../main/module-host/extension-invocation'
 import { ConversationRuntime, type ConversationRuntimeOptions } from '../../main/conversation-runtime'
@@ -185,7 +187,16 @@ import {
   type StudioTerminalHost,
 } from './studio-agent-terminals'
 import { copy } from '../../shared/copy'
-import { machineAgentSetup, onMachineAgentSetupNoted, setChatAgentSetupResolver } from '../platform/agent-setup-mode'
+import {
+  chatAgentSetup,
+  machineAgentSetup,
+  onMachineAgentSetupNoted,
+  setChatAgentSetupResolver,
+} from '../platform/agent-setup-mode'
+import { createAgentSetupImportService, type RecentChatSession } from '../agent-setup-import/agent-setup-import-service'
+import { sessionsMoveFor } from '../agent-setup-import/session-copy'
+import { STUDIO_DATABASE_FILENAME } from '../db/database'
+import { workspaceLastActiveAt } from '../../shared/workspace-lifecycle'
 import type { StudioClient } from '../../../packages/client-runtime/src/public'
 import { STUDIO_AGENT_SYNC_SETUP_CAPABILITY, type AgentSetupMode } from '../../../packages/studio-protocol/src/public'
 
@@ -299,6 +310,10 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // installed one. The desktop's entry has already installed the same one.
   if (installedStudioPlatform() !== platform) installStudioPlatform(platform)
   const dataDir = platform.paths.dataDir()
+  // Read before anything opens the database: whether this data folder was
+  // used by an earlier build, which is how the one-time import of the
+  // agents' setup tells an upgrade from a new install.
+  const databaseExisted = existsSync(join(dataDir, STUDIO_DATABASE_FILENAME))
   const taken = takeDataDir(platform, options.role)
   const dataDirLock = taken.lock
   // Opened once the data is in this build's format, before any store is
@@ -648,15 +663,58 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     if (agent.agentSetup) return agent.agentSetup
     const setup = machineAgentSetup()
     // A chat from before the setting takes its setup here too. One that ran
-    // already (it has a session id) has its history in the global folder, so
-    // the step that copies that history into BuildDog's folder, before such
-    // a chat resumes in BuildDog's own setup, belongs at this point. It is not
-    // built yet, and this answer would have to wait for it.
+    // already has its history in the global folder: each start copies the
+    // session that it resumes into BuildDog's folder first
+    // (`agentSetupImport.beforeAgentStart`, below).
     workspaceSyncService.updateWorkspaceAgent(workspaceId, agentId, { agentSetup: setup }, 'system', 0)
     return setup
   })
+  // The one-time import of the person's existing setup into BuildDog's own
+  // folders (server/agent-setup-import/). On an upgrade it runs by itself,
+  // with the last week of BuildDog's own chats, and every agent start below
+  // waits for it. Started once the terminals and chats are wired.
+  const agentSetupImport = createAgentSetupImportService({
+    dataDir: () => dataDir,
+    earlierUse: () =>
+      databaseExisted || workspaceRegistry.getRecords().some((record) => Object.keys(record.agents ?? {}).length > 0),
+    recentSessions: (since) => recentChatSessions(since),
+    log: (message) =>
+      void writeDiagnosticLog({ level: 'warning', source: 'agents', title: 'Agent setup import', message }),
+  })
+  // The sessions of BuildDog's own chats that ran in the last week and have
+  // no setup on record yet, which ran in the global folders. A terminal chat
+  // in a WSL distribution is left to its launch, which copies its session there.
+  async function recentChatSessions(since: number): Promise<RecentChatSession[]> {
+    const found: RecentChatSession[] = []
+    for (const record of workspaceRegistry.getRecords()) {
+      if (workspaceLastActiveAt(record) < since) continue
+      for (const [agentId, agent] of Object.entries(record.agents ?? {})) {
+        if (agent.agentSetup) continue
+        const providerId = agent.runtimeKind === 'conversation' ? agent.conversation?.providerId : undefined
+        if (providerId) {
+          const root = conversationWorkingRoot(agent, record.folderPath)
+          if (!root || !sessionsMoveFor(providerId)) continue
+          const sessionId = await conversationRuntime
+            .resumeSessionOf({ workspaceRoot: root, workspaceId: record.id, agentId, providerId })
+            .catch(() => null)
+          if (sessionId) found.push({ cli: providerId, sessionId })
+        } else if (agent.cli && sessionsMoveFor(agent.cli) && !isWslHostId(agent.hostId)) {
+          const sessionId =
+            agent.harnessSessionId ?? (cliResumeCapabilities(agent.cli).sessionIdFromCaller ? agent.cliSessionId : null)
+          if (sessionId) found.push({ cli: agent.cli, sessionId })
+        }
+      }
+    }
+    return found
+  }
   const conversationRuntime = new ConversationRuntime({
     database,
+    beforeSessionStart: ({ workspaceId, agentId, providerId, resumeSessionId }) =>
+      agentSetupImport.beforeAgentStart({
+        cli: providerId,
+        sessionId: resumeSessionId ?? null,
+        setup: chatAgentSetup({ workspaceId, agentId }),
+      }),
     extensionHooks,
     chatInvoker,
     // A send that names who it is from (a launch's first message) runs as them.
@@ -853,7 +911,9 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     setChatIdleThresholdMs: (value) => conversationRuntime.setIdleThresholdMs(value),
     ...(options.terminalHost ? { host: options.terminalHost } : {}),
     beforeLaunch: noteAgentLaunch,
+    beforeAgentStart: (input) => agentSetupImport.beforeAgentStart(input),
   })
+  agentSetupImport.start()
   // What extensions' workers reach of the terminals here, and which they opened
   // (extension-terminals.ts); a workspace on another machine keeps its own.
   const extensionTerminals = createExtensionTerminals({
@@ -1057,6 +1117,18 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     },
   })
 
+  // The OpenCode and Grok sessions that the chats here run, kept so that the
+  // import never offers one back (chat-session-record.ts).
+  const chatSessionRecord = createChatSessionRecord(() => dataDir)
+  conversationRuntime.onEvent((event) => {
+    const sessionId = event.payload?.providerSessionId
+    if (
+      (event.type === 'session_started' || event.type === 'session_updated') &&
+      typeof sessionId === 'string' &&
+      RECORDED_CHAT_PROVIDERS.includes(event.providerId)
+    )
+      chatSessionRecord.note(sessionId)
+  })
   // The sessions a person ran in an agent CLI's own terminal, brought in as
   // chats (conversation-import-service.ts). The CLIs' homes it reads are this
   // machine's, so the chats it writes are this process's own runtime's: a
@@ -1072,6 +1144,25 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     },
     importTranscript: (input) => conversationRuntime.importTranscript(input),
     getLaunchSettings: () => agentLaunchSettings.get(),
+    // The sessions on record, and those that the chats here resume now, for
+    // a chat that has not run since the record began.
+    chatSessionIds: async () => {
+      const ids = [...(await chatSessionRecord.ids())]
+      for (const record of workspaceRegistry.getRecords())
+        for (const [agentId, agent] of Object.entries(record.agents ?? {})) {
+          const providerId = agent.runtimeKind === 'conversation' ? agent.conversation?.providerId : undefined
+          const root =
+            providerId && RECORDED_CHAT_PROVIDERS.includes(providerId)
+              ? conversationWorkingRoot(agent, record.folderPath)
+              : null
+          if (!providerId || !root) continue
+          const sessionId = await conversationRuntime
+            .resumeSessionOf({ workspaceRoot: root, workspaceId: record.id, agentId, providerId })
+            .catch(() => null)
+          if (sessionId) ids.push(sessionId)
+        }
+      return ids
+    },
   })
 
   // The pull requests the conversations opened (pull-request-domain.ts): heard
@@ -2095,6 +2186,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       agentLaunchListeners.add(listener)
       return () => void agentLaunchListeners.delete(listener)
     },
+    /** The one-time import of the person's existing agent setup (`agentSync.importOffer`, `agentSync.import`). */
+    agentSetupImport,
     /** Extensions' agent hooks, bound to the workers by whoever holds them. */
     extensionHooks,
     /** Studio's events, as extensions hear them; bound to the workers by whoever holds them. */

@@ -333,8 +333,10 @@ const DESKTOP_STUDIO_ENTRIES = new Set([
   'studio.sqlite-shm',
   // Files.
   'agent-browser-tools.json',
+  'agent-chat-sessions.json',
   'agent-launch-settings.json',
   'agent-notifications.json',
+  'agent-setup-import.json',
   'agent-sync.json',
   'agent-state.sock',
   'artifacts-cloudflare-token.bin',

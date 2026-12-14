@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react'
 
-import type { AgentSetupMode } from '../../../../../packages/studio-protocol/src/public'
+import type { AgentSetupImportRuntime, AgentSetupMode } from '../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../shared/copy'
 import { showToast } from '../../store/toastStore'
+import { readAgentSetupImportOffer } from '../../studio/agentSetupImport'
 import { holdAgentSetup, type AgentSetupView, type HeldAgentSetup } from '../../studio/agentSetupMode'
 import type { EnvironmentTarget } from '../../studio/environmentStudio'
 import { CardButton } from '../ui'
+import { AgentSetupImportRows } from './AgentSetupImportRows'
 
 // The choice between BuildDog's own setup for the agents on a machine and the
 // person's existing global setup, as two tiles side by side. Settings ▸ Agents
@@ -17,6 +19,11 @@ import { CardButton } from '../ui'
 // Nothing is drawn until the machine has answered. A machine that answers
 // that this window may not choose shows the tiles, without letting them be
 // pressed.
+//
+// While this machine uses BuildDog's own setup and the one-time import is
+// still to be answered (the existing setup was chosen in first-run setup and
+// has since been switched away from, or setup was left part way), the
+// import's rows show under the tiles until it is.
 
 const CHOICES: ReadonlyArray<{ setup: AgentSetupMode; title: string; line: string }> = [
   { setup: 'builddog', title: copy.settings.agentSetupChoice.own, line: copy.settings.agentSetupChoice.ownLine },
@@ -37,6 +44,7 @@ export function AgentSetupChoice({
   children?: React.ReactNode
 }): React.JSX.Element | null {
   const [view, setView] = useState<AgentSetupView | null>(null)
+  const [importRows, setImportRows] = useState<readonly AgentSetupImportRuntime[] | null>(null)
   const held = useRef<HeldAgentSetup | null>(null)
   const route = target?.route ?? null
   const name = target?.name ?? null
@@ -50,6 +58,22 @@ export function AgentSetupChoice({
       if (held.current === hold) held.current = null
     }
   }, [route, name])
+
+  const own = route === null && view?.setup === 'builddog'
+  useEffect(() => {
+    setImportRows(null)
+    if (!own) return
+    let alive = true
+    readAgentSetupImportOffer().then(
+      (offer) => {
+        if (alive && offer?.state === 'offered' && offer.runtimes.length > 0) setImportRows(offer.runtimes)
+      },
+      () => undefined,
+    )
+    return () => {
+      alive = false
+    }
+  }, [own])
 
   if (!view) return null
 
@@ -106,6 +130,9 @@ export function AgentSetupChoice({
           )
         })}
       </div>
+      {view.setup === 'builddog' && importRows ? (
+        <AgentSetupImportRows runtimes={importRows} onAnswered={() => setImportRows(null)} />
+      ) : null}
       {view.setup === 'builddog' ? children : null}
     </>
   )

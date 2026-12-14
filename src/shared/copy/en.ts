@@ -3004,6 +3004,7 @@ export const en = {
         sessionsCannotBeImported: (source: unknown) => `${source} sessions cannot be imported.`,
         theSessionCouldNotBe: 'The session could not be read.',
         theSessionHoldsNoMessages: 'The session holds no messages to import.',
+        theSessionCouldNotBeCopied: (reason: string) => `The session could not be copied into BuildDog: ${reason}`,
         theConversationCouldNotBe: 'The conversation could not be imported.',
         importedChat: 'Imported chat',
       },
@@ -6480,24 +6481,33 @@ export const en = {
       failed: (count: number) => `${count} conversation${count === 1 ? '' : 's'} failed. `,
       importedConversations: (count: number) => `Imported ${count} conversation${count === 1 ? '' : 's'}.`,
       couldNotImportConversations: (count: number) => `Couldn't import ${count} conversation${count === 1 ? '' : 's'}.`,
-      fromSource: (count: number, source: string) => `${count} from ${source}`,
-      andLast: (first: string, last: string) => `${first} and ${last}`,
+      conversations: (count: number) => (count === 1 ? 'One conversation' : `${count} conversations`),
+      noConversations: 'No conversations',
+      countAndSize: (count: string, size: string) => `${count}, ${size}`,
+      kilobytes: (amount: string) => `${amount} KB`,
+      megabytes: (amount: string) => `${amount} MB`,
+      gigabytes: (amount: string) => `${amount} GB`,
     },
     // src/renderer/src/components/onboarding/ConversationImportCard.tsx
     conversationImportCard: {
-      bringYourConversations: 'Bring your conversations',
+      importYourConversations: 'Import your conversations into BuildDog.',
       notNow: 'Not now',
-      foundSessions: (count: number, sources: string) =>
-        `${count === 1 ? 'Found 1 session' : `Found ${count} sessions`} you ran in the terminal (${sources}). Each becomes a chat with its history and continues the same session.`,
       importing: 'Importing…',
-      importSessions: (count: number) => (count === 1 ? 'Import 1 session' : `Import ${count} sessions`),
+      importSessions: (count: number) => (count === 1 ? 'Import one conversation' : `Import ${count} conversations`),
     },
     // src/renderer/src/components/onboarding/ConversationImportPicker.tsx
     conversationImportPicker: {
       couldnTImport: (value: unknown) => `Couldn’t import: ${value}`,
-      lookingForSavedSessions: 'Looking for saved sessions…',
-      couldnTReadSavedSessions: 'Couldn’t read saved sessions: ',
-      noClaudeCodeOrCodex: 'No Claude Code or Codex sessions to import.',
+      lookingForSavedSessions: 'Looking for your conversations…',
+      couldnTReadSavedSessions: 'Couldn’t read your conversations: ',
+      noConversationsToImport: 'There are no conversations on this computer to import.',
+      allConversationsImported: 'Every conversation on this computer is already here.',
+      howFarBack: 'Which conversations to import',
+      theLastDay: 'The last day',
+      theLastWeek: 'The last week',
+      theLastThirtyDays: 'The last 30 days',
+      chooseThemYourself: 'Choose them yourself',
+      sourceAndWhen: (source: string, when: string) => `${source}, ${when}`,
       foldersWithSavedSessions: 'Folders with saved sessions',
       hideSessions: 'Hide sessions',
       chooseSessions: 'Choose sessions',
@@ -10994,6 +11004,11 @@ export const en = {
       existing: 'Use your existing setup',
       existingLine: "Shared with your terminal. Doesn't sync.",
       couldNotChoose: (why: string) => `BuildDog could not change the setup. ${why}`,
+      // The import that a switch to BuildDog's own setup offers (AgentSetupImportRows.tsx).
+      importRows: 'What to bring over from your existing setup',
+      bringOver: (name: string) => `Bring over ${name}`,
+      importSetup: 'Import',
+      couldNotImport: (why: string) => `BuildDog could not import your setup. ${why}`,
     },
     agentSyncSection: {
       syncSetup: "Keep your agents' setup the same on your paired machines",
@@ -11002,6 +11017,8 @@ export const en = {
         codex: 'Codex',
         opencode: 'OpenCode',
         grok: 'Grok',
+        cursor: 'Cursor',
+        'kimi-code': 'Kimi Code',
       } as Record<string, string>,
       agents: 'Agents',
       inSyncWith: (machines: string[]) => `In sync with ${andList(machines)}`,
@@ -11289,12 +11306,11 @@ export const en = {
     // src/renderer/src/components/settings/ConversationImportSettings.tsx
     conversationImportSettings: {
       importConversations: 'Import conversations',
-      chooseSessions: 'Choose sessions…',
-      picksSessionsFromTheLast: 'Only sessions from the last 30 days are listed.',
+      chooseSessions: 'Choose conversations…',
       close: 'Close',
       cancel: 'Cancel',
       importing: 'Importing…',
-      importSessions: (count: number) => (count === 1 ? 'Import 1 session' : `Import ${count} sessions`),
+      importSessions: (count: number) => (count === 1 ? 'Import one conversation' : `Import ${count} conversations`),
     },
     // src/renderer/src/components/settings/extensionContributions.ts
     extensionContributions: {
@@ -12609,6 +12625,15 @@ export const en = {
       action: 'Get started',
     },
 
+    // src/renderer/src/components/setup/steps/agentSetup.tsx
+    agentSetup: {
+      headline: ['Start from', 'your setup.'],
+      sentence: 'BuildDog manages your conversations, hooks, skills and MCPs.',
+      couldNotApply: (why: string) => `BuildDog could not set up your agents. ${why}`,
+      couldNotRead: (why: string) => `BuildDog could not read your agents' setup. ${why}`,
+      tryAgain: 'Try again',
+    },
+
     // src/renderer/src/components/setup/steps/agents.tsx
     agents: {
       headline: ['Pick your', 'agents.'],
@@ -12643,8 +12668,12 @@ export const en = {
           : `${name} could not be installed with ${method} on this computer.`,
       installFailed: (name: string, reason: string | null) =>
         reason ? `${name} could not be installed: ${reason}` : `${name} could not be installed.`,
-      // The sign-in in the row of an agent that setup installed.
-      signInToFinish: 'Installed. Sign in through your browser to finish.',
+    },
+
+    // src/renderer/src/components/setup/steps/signIn.tsx
+    signIn: {
+      headline: ['Sign in to', 'your agents'],
+      sentence: '',
       signIn: 'Sign in',
       signInName: (name: string) => `Sign in to ${name}`,
       startingSignIn: 'Starting the sign-in.',
@@ -12695,11 +12724,11 @@ export const en = {
       addFolderFailed: (message: string) => `That folder could not be added. ${message}`,
       remove: 'Remove',
       found: 'Folders where you already use an agent',
-      foundLooking: 'Claude Code and Codex keep their chats by folder. We are looking through them now.',
+      foundLooking: 'Your agents keep their chats by folder. We are looking through them now.',
       foundCount: (count: number) =>
         count === 1
-          ? 'Claude Code and Codex keep their chats by folder, so we can see one of them.'
-          : `Claude Code and Codex keep their chats by folder, so we can see ${count} of them.`,
+          ? 'Your agents keep their chats by folder, so we can see one of them.'
+          : `Your agents keep their chats by folder, so we can see ${count} of them.`,
       folderDetail: (chats: number, lastUsed: string) =>
         `${chats} ${chats === 1 ? 'chat' : 'chats'}, last used ${lastUsed}`,
       lastUsedToday: 'today',
@@ -12774,21 +12803,7 @@ export const en = {
     // src/renderer/src/components/setup/steps/chats.tsx
     chats: {
       headline: ['Bring your', 'chats along.'],
-      sentence:
-        'Your Claude Code and Codex chats can carry on here. We copy them, and the originals stay where they are.',
-      today: 'Today',
-      thisWeek: 'This week',
-      thisMonth: 'This month',
-      older: 'Older',
-      chooseOneByOne: (group: string) => `Choose each chat in the ${group} group`,
-      sessionPlace: (agent: string, folder: string) => `${agent}, in ${folder}`,
-      willArrive: (count: number) =>
-        count === 1 ? 'One chat will be here when you finish.' : `${count} chats will be here when you finish.`,
-      noneWillArrive: 'No chats will come across. You can bring them in later from Settings.',
-      bringNone: 'Bring none',
-      looking: 'We are looking for the chats that Claude Code and Codex keep on this computer.',
-      nothingToBring: 'There are no Claude Code or Codex chats on this computer to bring in.',
-      scanFailed: (message: string) => `We could not read the chats that Claude Code and Codex keep. ${message}`,
+      sentence: 'Import your conversations into BuildDog.',
     },
 
     // src/renderer/src/components/setup/steps/pack.tsx
@@ -14432,6 +14447,12 @@ export const en = {
       cannotWrite: (why: string) => `BuildDog could not write the setup. ${why}`,
       notServed: (method: string) => `This BuildDog does not serve ${method}.`,
       globalSetup: "This machine uses its existing setup, so it doesn't sync.",
+      notSetups: 'That upload does not hold the agents’ setups.',
+    },
+    // src/server/agent-setup-import/agent-setup-import-service.ts: why the one-time import of an existing setup did not run.
+    agentSetupImport: {
+      alreadyAnswered: 'This machine has already brought its existing setup over, or chosen not to.',
+      globalSetup: 'This machine uses its existing setup, so there is nothing to bring over.',
     },
     // src/server/rpc/studio-shared-places.ts: a BuildDog that keeps no shared list of places.
     sharedPlaces: {

@@ -452,13 +452,19 @@ export type UsageReportResult = { ok: true; report: UsageReport } | { ok: false;
 
 /**
  * The CLIs whose saved sessions the import reads. Each one keeps every session
- * it ran as a transcript on disk, under the CLI's own home, and resumes one by
- * its id; a chat made from one carries that id, so its next message continues
- * the same session rather than starting over.
+ * it ran on disk, under the CLI's own home, and resumes one by its id; a chat
+ * made from one carries that id, so its next message continues the same
+ * session rather than starting over. OpenCode and Grok joined Claude Code and
+ * Codex with `conversation-import-every-agent`.
  */
-export type ConversationImportSource = 'claude-code' | 'codex'
+export type ConversationImportSource = 'claude-code' | 'codex' | 'opencode' | 'grok'
 
-export const CONVERSATION_IMPORT_SOURCES: readonly ConversationImportSource[] = ['claude-code', 'codex']
+export const CONVERSATION_IMPORT_SOURCES: readonly ConversationImportSource[] = [
+  'claude-code',
+  'codex',
+  'opencode',
+  'grok',
+]
 
 /** One session a CLI saved, as the picker lists it. */
 export type ConversationImportSession = {
@@ -471,6 +477,11 @@ export type ConversationImportSession = {
   startedAt: number
   /** When the session was last active: its newest record's time, else its file's. */
   updatedAt: number
+  /**
+   * How many bytes the session's history takes on disk. Absent from a
+   * BuildDog before `conversation-import-every-agent`.
+   */
+  size?: number
   /** A chat here already carries this session. */
   imported: boolean
 }
@@ -673,7 +684,9 @@ function importSessions(value: Record<string, unknown>): StudioParsed<Conversati
   for (const entry of list) {
     const source = record(entry) ? CONVERSATION_IMPORT_SOURCES.find((known) => known === entry.source) : undefined
     if (!source || !record(entry) || !id(entry.sessionId))
-      return refuse('Each session is { source: "claude-code" | "codex", sessionId }.')
+      return refuse(
+        `Each session is { source, sessionId }, where source is one of ${CONVERSATION_IMPORT_SOURCES.join(', ')}.`,
+      )
     sessions.push({ source, sessionId: entry.sessionId })
   }
   return studioParams({ sessions })

@@ -385,6 +385,63 @@ only the instructions file with a machine that lists `agent-sync` without
 `agent-sync-setups`, as before. A machine built before `agent-sync` does not
 list it, and one that does skips it without asking.
 
+A machine's first-run setup can bring the person's existing agent setup
+into BuildDog's own folders, once (capability `agent-setup-import`,
+2026-12-14). `agentSync.importOffer` (`{}` to `{ state, runtimes }`) says
+whether the import is still to be answered (`offered`) or has been
+(`done`), and lists each runtime whose global folder has something to bring:
+its name as its folder in BuildDog's setup is named (`claude`, `codex`), its
+global folder written from `~`, and what it holds (its instructions file and
+how many skills, plugins and MCP servers). `agentSync.import`
+(`{ commandId, runtimes }` to `{ imported }`) copies the runtimes named and
+answers the import for good. Naming none is the person saying no. Once it
+is `done`, and on a machine whose agents use the person's global folders,
+it is refused `conflict`. An upgrade from a build before it imports by
+itself, with no screen, and the offer then reads `done`. The import never
+replaces what BuildDog's folder holds. One that fails part way is tried once
+more at the next start, and the offer reads `done` meanwhile. Both methods are an
+owner's (`files:read` and `settings:write`), because they read the person's
+own agent folders, which hold the keys of MCP servers and hooks that run
+commands. It is additive: a BuildDog before it does not list the
+capability, and has no import to offer.
+
+The conversation import reads every agent whose saved sessions BuildDog can
+read and resume (capability `conversation-import-every-agent`, 2026-12-14).
+`conversationImport.scan` lists OpenCode's and Grok's sessions beside Claude
+Code's and Codex's, so `source` may also be `opencode` or `grok`, and each
+session carries `size`, the bytes that a copy of it into BuildDog's folder takes. An import
+copies each session into BuildDog's own folder for its agent before it makes
+the chat, except on a machine that uses the person's global folders. It is
+additive and needs no bump. A BuildDog before it lists only Claude Code and
+Codex, with no sizes, and a client then shows the counts without sizes.
+
+A chat's container takes the agents' setups of the desktop that made it
+(capability `container-agent-setups`, 2026-12-14). Only a server in a
+container that BuildDog made offers it. The desktop stages the setups as one
+upload (`uploads.begin` with `purpose: 'file'` and the media type
+`application/json`), whose JSON is `{ home, setups }`. Each setup is
+`{ item, folder, files, links? }`, with `files` and `links` as in
+`agentSync.readSetup`, and `folder` the runtime's folder on the desktop.
+`agentSync.receiveSetups` (`{ commandId, uploadId }` to `{ applied, failed }`)
+spends the upload, once per command id. The container writes each setup into
+the folder that its agents read, which is in the volume of sign-ins that the
+containers on its Docker host share. It writes the files as a machine that
+takes a synced setup does, and swaps the desktop's home folder for its own.
+A full path, or a path from `~` or `$HOME`, that names the runtime's folder
+on the desktop is written as the runtime's folder in the container. Logins
+and the other parts that stay on each machine are kept, and a runtime that
+is not listed is left as it is. It is the owner's alone (`settings:write`),
+because the desktop reaches its container as the owner and a setup holds the
+keys of MCP servers and hooks that run commands. The desktop sends what sync
+would offer, so a desktop in global mode sends nothing. A container never
+sends a setup back. A symbolic link in the desktop's setup is sent as the
+file or folder that it leads to, since a container has none of the person's
+dotfiles. The desktop's settings go into its containers whole, so a setting
+that only works on the desktop, such as a helper that reads a key from the
+desktop's keychain, can break the agents in a container. It is additive: a
+container whose server is older does not list the capability, and keeps the
+setup that its volume holds.
+
 A desktop shares the places that it knows with the owner's other devices
 (capability `shared-places`, 2026-12-12). `places.list` (`{}` →
 `{ lists, records }`) answers the desktop's own list of places and the lists

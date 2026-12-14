@@ -697,6 +697,8 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
           (session) => session.kind === 'agent' && chatAgentSetup(session) === 'global',
         ),
       }),
+    // The agents' setups read or taken again: main sends what changed into the chats' containers.
+    agentSetupsChanged: () => rpc.emit(SERVER_EVENTS.agentSetupsChanged, {}),
   })
   const domains = provideServerChat({
     core,

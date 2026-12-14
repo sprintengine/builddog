@@ -6,7 +6,14 @@ import type { ConversationToolOutputPayload, ConversationToolStartedPayload } fr
 import { globalAgentConfigDir, localAgentConfigContext } from '../../server/platform/agent-config-dirs'
 import { mapSdkMessage } from '../providers/claude-agent-provider'
 import { ImportedTranscriptBuilder, recordTime, type ImportedConversation } from './imported-transcript'
-import { newestRecordTime, readJsonLines, readJsonLinesWindow, stringField, type ScannedSession } from './session-files'
+import {
+  folderSize,
+  newestRecordTime,
+  readJsonLines,
+  readJsonLinesWindow,
+  stringField,
+  type ScannedSession,
+} from './session-files'
 
 // Claude Code saves each session as `<config>/projects/<folder>/<id>.jsonl`,
 // one record per line: the person's messages and the tool results the CLI
@@ -82,6 +89,9 @@ async function scanSessionFile(path: string): Promise<ScannedSession | null> {
     startedAt: head.startedAt ?? info.mtimeMs,
     // The file's end, or all of it when it is short enough to have been read whole.
     updatedAt: newestRecordTime(tail.length > 0 ? tail : headRecords) ?? info.mtimeMs,
+    // The folder beside the file, with its spawned agents' transcripts and
+    // its long tool results, is copied with it.
+    size: info.size + (await folderSize(path.slice(0, -'.jsonl'.length))),
   }
 }
 

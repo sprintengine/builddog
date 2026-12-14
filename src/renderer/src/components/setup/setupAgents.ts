@@ -165,6 +165,9 @@ const agentInstalls = createAgentInstalls({
 /** Start installing an agent. It keeps going whichever step is showing. */
 export const installSetupAgent = agentInstalls.install
 
+/** The install that setup started for an agent, as it stands now. */
+export const setupAgentInstall = agentInstalls.get
+
 /** Every install that setup started, by CLI, redrawn as one moves. */
 export function useSetupAgentInstalls(): (cli: string) => AgentInstall | undefined {
   useSyncExternalStore(agentInstalls.subscribe, agentInstalls.version, agentInstalls.version)

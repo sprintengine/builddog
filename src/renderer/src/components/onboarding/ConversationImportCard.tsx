@@ -1,12 +1,11 @@
 import { GhostButton, PrimaryButton } from '../ui'
 import { useHoldCliUpdateToasts } from '../workspace/manager/cliUpdateToast'
-import { describeFound, importableCount } from './conversationImport'
 import { ConversationImportPicker, useConversationImportSelection } from './ConversationImportPicker'
 import type { ConversationImportScan } from './useConversationImportScan'
 import { copy } from '../../../../shared/copy'
 
-// The first-run offer of the conversations this person already had in Claude
-// Code or Codex. The same plain centred card as the CLI question beside it,
+// The first-run offer of the conversations this person already had with their
+// agents outside BuildDog. The same plain centred card as the CLI question beside it,
 // not a modal: the sidebar stays live, and "Not now" leaves the import in
 // Settings → Agents for whenever they want it.
 //
@@ -23,17 +22,13 @@ export default function ConversationImportCard({
   // corner is where this card's own buttons are.
   useHoldCliUpdateToasts()
   const { selected, setSelected, importing, runImport } = useConversationImportSelection(scan.folders)
-  const found = importableCount(scan.folders)
   return (
     <div className="pointer-events-none absolute inset-0 z-[var(--z-float)] grid place-items-center p-8">
       <div className="pointer-events-auto flex max-h-full w-full max-w-[520px] flex-col overflow-hidden rounded-[var(--radius-md)] border border-[color:var(--border-default)] bg-[color:var(--bg-surface)]">
         <div className="px-5 pb-2 pt-4">
           <h2 className="text-title font-semibold text-[color:var(--text-strong)]">
-            {copy.onboarding.conversationImportCard.bringYourConversations}
+            {copy.onboarding.conversationImportCard.importYourConversations}
           </h2>
-          <p className="mt-0.5 text-meta leading-5 text-[color:var(--text-muted)]">
-            {copy.onboarding.conversationImportCard.foundSessions(found, describeFound(scan.folders))}
-          </p>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-2">
           <ConversationImportPicker

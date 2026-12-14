@@ -96,6 +96,9 @@
   "src/main/command-on-path.ts": {
     "fs": 1
   },
+  "src/main/conversation-import/opencode-sessions.ts": {
+    "db": 1
+  },
   "src/main/conversation-runtime.ts": {
     "setInterval": 1
   },
@@ -354,6 +357,9 @@
   },
   "src/server/core/studio-agent-skills.ts": {
     "fs": 2
+  },
+  "src/server/core/studio-core.ts": {
+    "fs": 1
   },
   "src/server/core/take-data-dir.ts": {
     "fs": 3

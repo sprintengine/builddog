@@ -61,6 +61,8 @@ const REVOKED = { owner: false, scopes: [] as string[] }
  * setup, which holds the keys of MCP servers and hooks that run commands.
  * Which setup the agents read (`agent-sync.ts`): choosing it changes which
  * files every agent on this machine reads.
+ * The one-time import of the existing setup (`agent-sync.ts`): it reads the
+ * person's own agent folders and copies them into BuildDog's setup.
  * Dog's chat (`dog.ts`): he sees and runs the owner's agents.
  * A method joins this list with its reason, in the change that makes it an
  * owner's; anything else reaches a paired client by its scope.
@@ -70,8 +72,12 @@ const OWNER_ONLY: ReadonlyArray<StudioMethod | StudioTopic> = [
   // Sync of the agents' setups is settled by the person at the machine, and a whole setup holds keys and hooks.
   'agentSync.changed',
   'agentSync.readSetup',
+  // A container's setup is written by the desktop that owns it.
+  'agentSync.receiveSetups',
   'agentSync.setSettings',
   'agentSync.setSetup',
+  'agentSync.import',
+  'agentSync.importOffer',
   'agentSync.state',
   // The places that the owner's machines share are the owner's own devices' only,
   // and only the owner's own device asks to be introduced to one.

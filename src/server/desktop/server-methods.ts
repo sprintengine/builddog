@@ -310,6 +310,13 @@ export const SERVER_EVENTS = {
    */
   agentSetupChosen: 'agents.setup-chosen',
   /**
+   * Server → shell: `{}`, sync read the agents' setups or took one, or the
+   * setup was chosen again. The shell reads the setups and sends each one
+   * that changed into the chats' containers that it started
+   * (container-agent-setups.ts).
+   */
+  agentSetupsChanged: 'agents.setups-changed',
+  /**
    * Server → shell: `{ machine }`, a paired device has the chat of this chat
    * container open, through a socket that this desktop carries: it counts as
    * used, as a window that has the chat open does, so it is not stopped under

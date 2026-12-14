@@ -240,6 +240,13 @@ export type TerminalRuntimeOptions = {
   // Installs the authoritative-agent-state reporter hook into the workspace
   // before a supported agent (Claude Code / Codex) launches, so the agent's
   // lifecycle hooks report its true phase over the agent-state socket. The
+  // Asked before an agent CLI is spawned, with the session that it resumes when
+  // it resumes one on this machine: the server waits there for the one-time
+  // import of the person's existing setup, and copies a session that only the
+  // runtime's global folder has into BuildDog's folder for it
+  // (server/agent-setup-import/). A WSL launch copies its session in the
+  // distribution instead (`agentSessionCopyShellLines`). Never refuses.
+  beforeAgentStart?(input: { cli: string; sessionId?: string; setup: AgentSetupMode }): Promise<void>
   // installer dispatches on `cli`. Strictly best-effort: the implementation
   // swallows its own failures, so awaiting it never blocks or fails a launch.
   // Absent in tests / when the feature is unwired (no-op).
@@ -420,6 +427,7 @@ let agentContextFor: TerminalRuntimeOptions['agentContextFor']
 let ensureBuiltinSkillInstalled: TerminalRuntimeOptions['ensureBuiltinSkillInstalled']
 let excludeWorktreeMcpConfig: TerminalRuntimeOptions['excludeWorktreeMcpConfig']
 let prepareAgentStateHook: TerminalRuntimeOptions['prepareAgentStateHook']
+let beforeAgentStart: TerminalRuntimeOptions['beforeAgentStart']
 let resolveWorkspaceHostId: TerminalRuntimeOptions['resolveWorkspaceHostId']
 let snapshotSidecars: TerminalRuntimeOptions['snapshotSidecars']
 let agentPrompts: TerminalRuntimeOptions['agentPrompts']
@@ -471,6 +479,7 @@ export function createTerminalRuntime(options: TerminalRuntimeOptions): Terminal
   ensureBuiltinSkillInstalled = options.ensureBuiltinSkillInstalled
   excludeWorktreeMcpConfig = options.excludeWorktreeMcpConfig
   prepareAgentStateHook = options.prepareAgentStateHook
+  beforeAgentStart = options.beforeAgentStart
   resolveWorkspaceHostId = options.resolveWorkspaceHostId
   snapshotSidecars = options.snapshotSidecars
   agentPrompts = options.agentPrompts
@@ -3516,6 +3525,12 @@ async function spawnTerminalNow(
     const launchSessionId = resume
       ? (cliSessionId ?? existingSession?.cliSessionId ?? (cliResumesWithCallerSessionId(cli) ? sessionId : ''))
       : sessionId
+    if (!shellOnly)
+      await beforeAgentStart?.({
+        cli: agentCli,
+        setup: agentSetup,
+        ...(resume && launchSessionId && host.kind !== 'wsl' ? { sessionId: launchSessionId } : {}),
+      }).catch(() => undefined)
     // Resolve a CLI auth token (only CLIs whose manifest declares `auth`, e.g.
     // Z.AI, return one) from the shared credential store so the manifest's
     // `launch.env` `{{secret}}` resolves into the spawned process env. Skipped

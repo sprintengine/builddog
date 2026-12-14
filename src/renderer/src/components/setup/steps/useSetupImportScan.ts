@@ -4,10 +4,10 @@ import { useConversationImportScan, type ConversationImportScan } from '../../on
 import { useSetupState } from '../setupStep'
 
 /**
- * The sessions that Claude Code and Codex saved, read once while setup is
+ * The conversations that the agents saved, read once while setup is
  * open. The projects step lists their folders and the chats step lists the
  * sessions themselves, so the answer is held in setup's state and the second
- * step does not walk both homes again. A scan that failed is not held, so the
+ * step does not walk the agents' homes again. A scan that failed is not held, so the
  * next step tries once more.
  */
 export function useSetupImportScan(): ConversationImportScan {

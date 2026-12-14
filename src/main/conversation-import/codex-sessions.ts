@@ -98,6 +98,7 @@ async function scanRollout(path: string): Promise<ScannedSession | null> {
       firstPrompt,
       startedAt: recordTime(meta.timestamp) ?? recordTime(records[0]?.timestamp) ?? info.mtimeMs,
       updatedAt: newestRecordTime(tail) ?? info.mtimeMs,
+      size: info.size,
     }
   }
   return null
