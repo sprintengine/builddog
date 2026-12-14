@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import type { ScheduledAgent } from '../../shared/scheduled-agents'
+import { noteMachineAgentSetup } from '../platform/agent-setup-mode'
 import { cliSignedInHere, createEnvironmentReadiness, type EnvironmentReadinessDeps } from './environment-readiness'
 
 const schedule = (over: Partial<ScheduledAgent> = {}): ScheduledAgent => ({
@@ -187,4 +188,21 @@ test('a CLI is signed in where it keeps a key or a sign-in file; a keychain cann
     null,
   )
   assert.equal(cliSignedInHere('codex', {}, 'linux', '/home/dev', none, config('model = "o4"\n')), false)
+})
+
+test("a schedule reads the sign-in from the folders of the machine's setup", () => {
+  // Codex is signed in only in its global folder, as a terminal sign-in leaves it.
+  const globalOnly = (path: string) => path === '/home/dev/.codex/auth.json'
+  const waiting = () =>
+    readiness({
+      cliSignedIn: (id) => cliSignedInHere(id, {}, 'linux', '/home/dev', globalOnly, () => null),
+    }).scheduleWaitingFor(schedule())
+  try {
+    noteMachineAgentSetup('builddog')
+    assert.equal(waiting(), 'Codex is not signed in on build-box')
+    noteMachineAgentSetup('global')
+    assert.equal(waiting(), null)
+  } finally {
+    noteMachineAgentSetup('builddog')
+  }
 })

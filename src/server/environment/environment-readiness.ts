@@ -4,6 +4,8 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 import { agentClaudeStateFile, agentConfigDir, type AgentConfigContext } from '../platform/agent-config-dirs'
+import { machineAgentSetup } from '../platform/agent-setup-mode'
+import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
 import type {
   StudioEnvironmentReadiness,
   StudioReadinessCli,
@@ -77,9 +79,11 @@ export function cliSignedInHere(
   home: string = homedir(),
   exists: (path: string) => boolean = existsSync,
   read: (path: string) => string | null = readText,
+  setup: AgentSetupMode = machineAgentSetup(),
 ): boolean | null {
   const has = (...names: string[]) => names.some((name) => Boolean(env[name]?.trim()))
-  const context: AgentConfigContext = { home, env, platform }
+  // The folders that a scheduled run here would read: the machine's setup now.
+  const context: AgentConfigContext = { home, env, platform, setup }
   if (cliId === 'claude-code') {
     if (
       has(
