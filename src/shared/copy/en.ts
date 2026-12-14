@@ -11031,6 +11031,7 @@ export const en = {
       notYetOn: (machines: string[]) => `Not yet on ${andList(machines)}`,
       updatingFrom: (machine: string) => `Updating from ${machine}`,
       onlyHere: 'Only on this machine',
+      onlyOn: (machine: string) => `Only on ${machine}`,
       nothingYet: 'Nothing set up yet',
       tooLarge: 'Too large to sync',
       skills: (count: number) => (count === 1 ? '1 skill' : `${count} skills`),

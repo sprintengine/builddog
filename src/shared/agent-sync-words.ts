@@ -23,22 +23,31 @@ export function agentSyncHoldsWords(holds: AgentSyncHolds | null): string {
   return parts.join(', ')
 }
 
-/** How a runtime's sync stands, in words, while sync is on. */
-function syncWords(item: AgentSyncItemState): string {
+/**
+ * How a runtime's sync stands, in words, while sync is on. `there` names the
+ * machine whose sync it is when that is not the one showing it.
+ */
+function syncWords(item: AgentSyncItemState, there: string | undefined): string {
   if (item.problem) return item.problem
   if (item.tooLarge) return words.tooLarge
   const newer = item.peers.find((peer) => peer.newer)
   if (newer) return words.updatingFrom(newer.machineName)
+  // A runtime that has never had anything to sync has no version.
+  if (!item.version) return words.nothingYet
   const same = item.peers.filter((peer) => peer.same).map((peer) => peer.machineName)
   const behind = item.peers.filter((peer) => !peer.same).map((peer) => peer.machineName)
   if (same.length > 0) return words.inSyncWith(same)
   if (behind.length > 0) return words.notYetOn(behind)
-  return words.onlyHere
+  return there ? words.onlyOn(there) : words.onlyHere
 }
 
-/** A row's line: how its sync stands while sync is on, and what the setup holds while it is off. */
-export function agentSyncRowLine(item: AgentSyncItemState, syncing: boolean): string {
-  if (syncing) return syncWords(item)
+/**
+ * A row's line: how its sync stands while sync is on, and what the setup
+ * holds while it is off. `there` is the name of the machine whose sync it is,
+ * when another machine or a phone shows it.
+ */
+export function agentSyncRowLine(item: AgentSyncItemState, syncing: boolean, there?: string): string {
+  if (syncing) return syncWords(item, there)
   return agentSyncHoldsWords(item.holds) || words.nothingYet
 }
 

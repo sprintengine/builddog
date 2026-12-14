@@ -86,6 +86,7 @@ export function AgentSyncSection({ target = THIS_MACHINE }: { target?: Environme
               key={item.item}
               item={item}
               syncing={state.enabled}
+              there={target.name || undefined}
               expanded={open === item.item}
               onExpandedChange={(next) => setOpen(next ? item.item : null)}
             />
@@ -99,17 +100,20 @@ export function AgentSyncSection({ target = THIS_MACHINE }: { target?: Environme
 function AgentSyncRow({
   item,
   syncing,
+  there,
   expanded,
   onExpandedChange,
 }: {
   item: AgentSyncItemState
   syncing: boolean
+  /** The machine whose sync it is, when it is not this one. */
+  there: string | undefined
   expanded: boolean
   onExpandedChange: (next: boolean) => void
 }): React.JSX.Element {
   const holds = agentSyncHoldsWords(item.holds)
   const empty = !holds
-  const line = agentSyncRowLine(item, syncing)
+  const line = agentSyncRowLine(item, syncing, there)
   return (
     <ProviderRow
       as="li"
