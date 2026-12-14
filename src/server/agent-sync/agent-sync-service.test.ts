@@ -36,6 +36,9 @@ import { AGENT_SYNC_STATE_FILE } from './sync-store'
 
 const SETUP = 'setup:claude-code'
 
+/** How long after serving a read each machine asks again. Off unless a test turns it on. */
+let recheckMs: number | null = null
+
 type Machine = {
   name: string
   home: string
@@ -116,6 +119,7 @@ function machines(...names: string[]): Record<string, Machine> {
       setup: () => machine.setup,
       peers: () => peers,
       now: () => (clock += 1),
+      recheckMs,
     })
     all[name] = machine
   }
@@ -591,4 +595,37 @@ test('deleting the last file of a synced setup sticks, and the other machine del
   assert.equal(existsSync(join(a!.claude, 'skills', 'only', 'SKILL.md')), false)
   assert.equal(existsSync(join(b!.claude, 'skills', 'only', 'SKILL.md')), false)
   assert.equal(itemOf(await a!.service.state()).version?.checksum, itemOf(await b!.service.state()).version?.checksum)
+})
+
+test("a paired machine's check notices an edit here without anything else reading the folder first", async () => {
+  const { a, b } = machines('a', 'b')
+  write(join(a!.claude, 'CLAUDE.md'), 'start\n')
+  await turnOn(a!, b!)
+  await settle(a!, b!)
+  a!.tick(10_000)
+  write(join(a!.claude, 'CLAUDE.md'), 'edited on a\n')
+  // Only B asks: A neither starts an agent nor opens its Settings.
+  await b!.service.checkPeers()
+  assert.equal(read(join(b!.claude, 'CLAUDE.md')), 'edited on a\n')
+})
+
+test('once a paired machine takes the setup from here, this machine says so without waiting for its own check', async () => {
+  recheckMs = 0
+  try {
+    const { a, b } = machines('a', 'b')
+    write(join(a!.claude, 'CLAUDE.md'), 'from a\n')
+    await turnOn(a!, b!)
+    await a!.service.checkPeers()
+    assert.deepEqual(itemOf(await a!.service.state()).peers, [])
+    await b!.service.checkPeers()
+    assert.equal(read(join(b!.claude, 'CLAUDE.md')), 'from a\n')
+    let peers = itemOf(await a!.service.state()).peers
+    for (let tries = 0; tries < 100 && peers.length === 0; tries += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      peers = itemOf(await a!.service.state()).peers
+    }
+    assert.deepEqual(peers, [{ machineName: 'b', same: true, newer: false }])
+  } finally {
+    recheckMs = null
+  }
 })

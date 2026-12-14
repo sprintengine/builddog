@@ -99,6 +99,13 @@ export type AgentSyncServiceOptions = {
   now?: () => number
   /** How often the setups are read again without anything else asking. A day unless a test says. */
   dailyMs?: number
+  /**
+   * How long after a paired machine read a setup or a file from this one that
+   * this machine asks its paired machines again, so that the state it shows
+   * says that the other machine took it. A few seconds unless a test says;
+   * null asks nothing.
+   */
+  recheckMs?: number | null
   log?: (message: string) => void
 }
 
@@ -198,6 +205,9 @@ function filesOf(setup: AgentSyncSetup): SetupFile[] {
 /** An offer of one item from one paired machine. */
 type Offer = { connectionId: string; machineName: string; version: AgentSyncVersion }
 
+/** How long after a paired machine read from this one that its versions are asked for again. */
+const RECHECK_MS = 3_000
+
 export function createAgentSyncService(options: AgentSyncServiceOptions): AgentSyncService {
   const words = copy.server.agentSync
   const store = options.store ?? createAgentSyncStore(options.dataDir, options.log)
@@ -214,6 +224,7 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
   /** Why the last update of an item from another machine was not taken, until one is. */
   const problems = new Map<string, string>()
   let timer: ReturnType<typeof setInterval> | null = null
+  let recheck: ReturnType<typeof setTimeout> | null = null
   let stopReached: (() => void) | null = null
 
   // One change at a time: a checksum, an apply and a settings change each read
@@ -323,6 +334,35 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
         options.log?.(`A listener to agent sync failed: ${message(error)}`)
       }
     }
+  }
+
+  /** What this machine offers its paired machines: each item's version that it has, but a setup past the limits. */
+  function adverts(record: AgentSyncRecord): AgentSyncAdvert[] {
+    const items: AgentSyncAdvert[] = []
+    for (const { entry } of synced()) {
+      const setup = record.versions[entry.item]
+      if (setup && !tooLarge.has(entry.item))
+        items.push({ item: entry.item, kind: 'setup', runtime: entry.runtime, version: setup })
+      const item = entry.instructions.item
+      const instructions = record.versions[item]
+      if (instructions) items.push({ item, kind: 'instructions', runtime: entry.runtime, version: instructions })
+    }
+    return items
+  }
+
+  /**
+   * Ask the paired machines again shortly. A machine that read something from
+   * this one is taking it, and it asks over its own connection, so the take
+   * is given a moment to finish before its versions are asked for.
+   */
+  function recheckSoon(): void {
+    const delay = options.recheckMs === undefined ? RECHECK_MS : options.recheckMs
+    if (delay === null || recheck) return
+    recheck = setTimeout(() => {
+      recheck = null
+      void checkPeers()
+    }, delay)
+    recheck.unref?.()
   }
 
   /**
@@ -646,23 +686,17 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
       })
     },
 
-    async versions() {
-      const record = store.read()
-      if (!syncOn(record)) return { enabled: false, items: [] }
-      const items: AgentSyncAdvert[] = []
-      for (const { entry } of synced()) {
-        const setup = record.versions[entry.item]
-        if (setup && !tooLarge.has(entry.item))
-          items.push({ item: entry.item, kind: 'setup', runtime: entry.runtime, version: setup })
-        const item = entry.instructions.item
-        const instructions = record.versions[item]
-        if (instructions) items.push({ item, kind: 'instructions', runtime: entry.runtime, version: instructions })
-      }
-      return { enabled: true, items }
+    versions() {
+      return serial(async () => {
+        if (!syncOn()) return { enabled: false, items: [] }
+        // The folders are read first, so that an edit since the last read is offered when a paired machine asks.
+        if (await checksumAllNow()) emit()
+        return { enabled: true, items: adverts(store.read()) }
+      })
     },
 
     read(item) {
-      return serial(async () => {
+      const answer = serial(async () => {
         const record = cloneRecord(store.read())
         if (!syncOn(record)) return refuse('not_found', words.syncOff)
         const entry = instructionsRuntimeOf(item)
@@ -680,10 +714,18 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
         if (read.text === null || !version) return refuse('not_found', words.noFile)
         return { ok: true as const, value: { text: read.text, version } }
       })
+      void answer.then(
+        // The other machine is taking it: what it has is asked again once it has.
+        (served) => {
+          if (served.ok) recheckSoon()
+        },
+        () => undefined,
+      )
+      return answer
     },
 
     readSetup(item) {
-      return serial(async () => {
+      const answer = serial(async () => {
         const record = cloneRecord(store.read())
         if (!syncOn(record)) return refuse('not_found', words.syncOff)
         const entry = setupRuntimeOf(item)
@@ -712,6 +754,14 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
           },
         }
       })
+      void answer.then(
+        // The other machine is taking it: what it has is asked again once it has.
+        (served) => {
+          if (served.ok) recheckSoon()
+        },
+        () => undefined,
+      )
+      return answer
     },
 
     snapshot,
@@ -746,6 +796,8 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
     stop() {
       if (timer) clearInterval(timer)
       timer = null
+      if (recheck) clearTimeout(recheck)
+      recheck = null
       stopReached?.()
       stopReached = null
     },
