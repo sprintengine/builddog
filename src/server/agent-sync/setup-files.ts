@@ -336,6 +336,39 @@ export function appliedText(shape: SetupFileShape, incoming: string | null, loca
   }
 }
 
+/**
+ * A shaped file as the one-time import writes it into BuildDog's folder: the
+ * person's global file whole, without BuildDog's own entries, and with the
+ * ones that BuildDog's folder holds already (`local`) kept. Unlike sync, the
+ * parts that stay on one machine come too, because the import stays on this
+ * machine: all of Claude's `.claude.json` and Codex's trusted projects.
+ */
+export function importedText(shape: SetupFileShape, global: string, local: string | null): string {
+  switch (shape) {
+    case 'toml-config': {
+      let rest = global
+      for (const block of managedBlocks(global)) rest = rest.replace(block, '')
+      const own = local === null ? [] : managedBlocks(local).map((block) => block.trimEnd())
+      return tidy([rest.trimEnd(), ...own].filter(Boolean).join('\n\n'))
+    }
+    case 'claude-state': {
+      const state = parseObject(global)
+      // A file that does not read as JSON is the person's as it is.
+      if (!state) return global
+      const own = parseObject(local)?.mcpServers
+      const kept = isRecord(own) ? own[STUDIO_MCP_SERVER_ID] : undefined
+      const servers = isRecord(state.mcpServers) ? { ...state.mcpServers } : {}
+      delete servers[STUDIO_MCP_SERVER_ID]
+      if (kept !== undefined) servers[STUDIO_MCP_SERVER_ID] = kept
+      if (Object.keys(servers).length > 0) state.mcpServers = servers
+      else delete state.mcpServers
+      return json(state)
+    }
+    default:
+      return appliedText(shape, global, local) ?? ''
+  }
+}
+
 // ── Reading ──────────────────────────────────────────────────────────────────
 
 /** A regular file's bytes. A symbolic link is never followed, so sync never reads outside the folder. */
@@ -463,8 +496,13 @@ function holdsOf(entry: SyncRuntime, files: readonly SetupFile[]): AgentSyncHold
   const opencode = parseObject(textOf(has('opencode.json')?.bytes ?? Buffer.alloc(0)))?.mcp
   if (isRecord(opencode)) mcpServers += Object.keys(opencode).length
   const toml = textOf(has('config.toml')?.bytes ?? Buffer.alloc(0))
-  if (toml) mcpServers += tomlSections(toml).tables.filter((table) => /^mcp_servers\.[^.]+$/u.test(table.name)).length
+  if (toml) mcpServers += tomlMcpServerCount(toml)
   return { instructions, skills: skills.size, plugins, mcpServers }
+}
+
+/** How many MCP servers a TOML config (Codex's, Grok's) names, one `[mcp_servers.<name>]` table each. */
+export function tomlMcpServerCount(text: string): number {
+  return tomlSections(text).tables.filter((table) => /^mcp_servers\.[^.]+$/u.test(table.name)).length
 }
 
 // ── Writing ──────────────────────────────────────────────────────────────────
