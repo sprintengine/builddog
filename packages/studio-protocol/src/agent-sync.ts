@@ -169,6 +169,13 @@ export type AgentSyncSetup = {
    */
   home: string
   files: AgentSyncSetupFile[]
+  /**
+   * The paths that are symbolic links on the machine that sent it. Sync never
+   * follows a link, so nothing under one is sent. A machine that takes the
+   * setup leaves its own files under these paths as they are, rather than
+   * reading the missing files as removed.
+   */
+  links?: string[]
 }
 
 export type AgentSyncSettingsPatch = { enabled?: boolean }
@@ -345,7 +352,13 @@ export function readAgentSyncSetup(value: unknown): AgentSyncSetup | null {
     seen.add(file.path)
     files.push({ path: file.path, data: file.data, ...(file.executable ? { executable: true } : {}) })
   }
-  return { version, home: v.home, files }
+  let links: string[] | undefined
+  if (v.links !== undefined) {
+    if (!Array.isArray(v.links) || v.links.length > AGENT_SYNC_MAX_SETUP_FILES) return null
+    if (!v.links.every(isAgentSyncSetupPath)) return null
+    links = v.links
+  }
+  return { version, home: v.home, files, ...(links && links.length > 0 ? { links } : {}) }
 }
 
 function id(value: unknown): value is string {

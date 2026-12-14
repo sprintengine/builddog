@@ -51,7 +51,15 @@ export type SetupFile = { path: string; bytes: Buffer; executable: boolean }
 
 /** A runtime's setup as this machine holds it now. */
 export type SetupRead =
-  { ok: true; files: SetupFile[]; holds: AgentSyncHolds; ownSkills: Set<string> } | { ok: false; tooLarge: true }
+  | {
+      ok: true
+      files: SetupFile[]
+      holds: AgentSyncHolds
+      ownSkills: Set<string>
+      /** The paths in the setup that are symbolic links here, which are not followed. */
+      links: string[]
+    }
+  | { ok: false; tooLarge: true }
 
 const SKIPPED_NAMES = new Set(['.DS_Store', 'Thumbs.db', '.git'])
 /** How deep a folder of a setup is walked: deeper than any skill needs, and a stop for a link back up. */
@@ -368,6 +376,7 @@ class TooLarge extends Error {}
 export async function readSetup(entry: SyncRuntime, root: string, platform: NodeJS.Platform): Promise<SetupRead> {
   const files: SetupFile[] = []
   const ownSkills = new Set<string>()
+  const links: string[] = []
   let bytes = 0
   const add = (file: SetupFile): void => {
     bytes += file.bytes.length
@@ -378,7 +387,9 @@ export async function readSetup(entry: SyncRuntime, root: string, platform: Node
   async function walk(path: string, relative: string, depth: number, seen: Set<string>): Promise<void> {
     if (depth > MAX_DEPTH) return
     // A folder that is a symbolic link is not walked: what it points at is outside the setup.
-    if (!(await lstat(path).catch(() => null))?.isDirectory()) return
+    const self = await lstat(path).catch(() => null)
+    if (self?.isSymbolicLink()) links.push(relative)
+    if (!self?.isDirectory()) return
     const real = await realpath(path).catch(() => null)
     if (!real || seen.has(real)) return
     const inner = new Set(seen).add(real)
@@ -389,7 +400,11 @@ export async function readSetup(entry: SyncRuntime, root: string, platform: Node
       const rel = `${relative}/${name}`
       if (!isAgentSyncSetupPath(rel)) continue
       const info = await lstat(child).catch(() => null)
-      if (!info || info.isSymbolicLink()) continue
+      if (!info) continue
+      if (info.isSymbolicLink()) {
+        links.push(rel)
+        continue
+      }
       if (info.isDirectory()) {
         if (depth === 0 && relative === 'skills' && (await isOwnSkill(child))) {
           ownSkills.add(name)
@@ -411,7 +426,10 @@ export async function readSetup(entry: SyncRuntime, root: string, platform: Node
         continue
       }
       const read = await readIfFile(path)
-      if (!read) continue
+      if (!read) {
+        if ((await lstat(path).catch(() => null))?.isSymbolicLink()) links.push(part.path)
+        continue
+      }
       if (!part.shape) {
         add({ path: part.path, ...read })
         continue
@@ -424,7 +442,7 @@ export async function readSetup(entry: SyncRuntime, root: string, platform: Node
     if (error instanceof TooLarge) return { ok: false, tooLarge: true }
     throw error
   }
-  return { ok: true, files, holds: holdsOf(entry, files), ownSkills }
+  return { ok: true, files, holds: holdsOf(entry, files), ownSkills, links }
 }
 
 /** What a setup holds, counted for its row in Settings. */
@@ -520,10 +538,14 @@ export async function applySetup(input: {
   /** The home folder of the machine that sent it. */
   from: string
   files: readonly AgentSyncSetupFile[]
+  /** The paths that are symbolic links on the machine that sent it: what is under them here stays as it is. */
+  links?: readonly string[]
 }): Promise<void> {
   const { entry, root, context } = input
   await mkdir(root, { recursive: true })
   const real = await realpath(root)
+  const linked = input.links ?? []
+  const underLink = (path: string) => linked.some((link) => path === link || path.startsWith(`${link}/`))
   const local = await readSetup(entry, root, context.platform)
   const ownSkills = local.ok ? local.ownSkills : new Set<string>()
   const arrived = new Map<string, { bytes: Buffer; executable: boolean }>()
@@ -539,7 +561,7 @@ export async function applySetup(input: {
   }
 
   for (const part of entry.parts)
-    if (part.kind === 'file' && part.shape) {
+    if (part.kind === 'file' && part.shape && !underLink(part.path)) {
       const path = onDisk(root, part.path, context.platform)
       const incoming = arrived.get(part.path)
       await mustStayInside(real, path)
@@ -563,6 +585,8 @@ export async function applySetup(input: {
   for (const file of local.files) {
     const part = partOf(entry, file.path)
     if (!part || (part.kind === 'file' && part.shape) || input.files.some((other) => other.path === file.path)) continue
+    // The sender sent nothing under a link of its own, which says nothing about the files here.
+    if (underLink(file.path)) continue
     const target = onDisk(root, file.path, context.platform)
     await mustStayInside(real, target)
     await rm(target, { force: true })

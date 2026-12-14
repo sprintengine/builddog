@@ -517,3 +517,26 @@ test("a machine in the person's global setup does not sync: it offers nothing, t
   await b!.service.checkPeers()
   assert.equal(existsSync(join(b!.claude, 'CLAUDE.md')), false)
 })
+
+test("a folder that is a link on the sending machine is not read as empty: the receiving machine's files under it stay", async () => {
+  const { a, b } = machines('a', 'b')
+  write(join(a!.claude, 'CLAUDE.md'), 'start\n')
+  write(join(a!.claude, 'skills', 'review', 'SKILL.md'), 'review\n')
+  await turnOn(a!, b!)
+  await settle(a!, b!)
+  assert.equal(read(join(b!.claude, 'skills', 'review', 'SKILL.md')), 'review\n')
+
+  // A's skills move into a folder of its own that a link points at, and A edits its instructions later.
+  const dotfiles = join(a!.home, 'dotfiles', 'skills')
+  write(join(dotfiles, 'review', 'SKILL.md'), 'review\n')
+  rmSync(join(a!.claude, 'skills'), { recursive: true })
+  symlinkSync(dotfiles, join(a!.claude, 'skills'), 'dir')
+  a!.tick(10_000)
+  write(join(a!.claude, 'CLAUDE.md'), 'edited on a\n')
+  await a!.service.snapshot()
+  await settle(a!, b!)
+
+  assert.equal(read(join(b!.claude, 'CLAUDE.md')), 'edited on a\n')
+  assert.equal(read(join(b!.claude, 'skills', 'review', 'SKILL.md')), 'review\n')
+  assert.equal(read(join(dotfiles, 'review', 'SKILL.md')), 'review\n')
+})

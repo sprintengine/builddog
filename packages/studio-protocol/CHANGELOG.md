@@ -7,7 +7,8 @@
 - Capability `agent-sync-setups`, with `agentSync.readSetup` (`{ item }` →
   `AgentSyncSetup`, owner only): a runtime's whole setup, item
   `setup:<runtime>`, as files with base64 bytes, the executable flag, and the
-  sending machine's home folder. `readAgentSyncSetup` reads one with care.
+  sending machine's home folder, and `links`, the paths that are symbolic
+  links there. `readAgentSyncSetup` reads one with care.
 - `AgentSyncState` carries `available` and, for each item, `folder`,
   `holds` and `peers`, which say what the setup holds and how it stands with
   each paired machine.

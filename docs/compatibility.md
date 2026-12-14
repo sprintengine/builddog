@@ -356,7 +356,9 @@ a path relative to the folder, its bytes in base64 (so a file need not be
 UTF-8 text), and whether it is executable, up to 8 MB and 4000 files. The
 executable bit is not part of the checksum, because Windows reports none. A
 machine that takes a setup sets the bit where it arrives set, and never
-clears it. Symbolic links are neither offered nor followed. `home`
+clears it. Symbolic links are neither offered nor followed. `links` lists
+the paths that are links on the sending machine, and the machine that takes
+the setup leaves its own files under those paths as they are. `home`
 is the sending machine's home folder, which the machine that takes the setup
 swaps for its own in full paths. Logins, history, sessions and caches are
 never in a setup, nor are the entries that BuildDog writes for itself, nor

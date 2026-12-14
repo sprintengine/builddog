@@ -94,6 +94,8 @@ test('a setup another machine sends stays inside its folder, names each file onc
   assert.equal(readAgentSyncSetup({ ...setup, files: [{ path: 'a', data: 'not base64!' }] }), null)
   assert.equal(readAgentSyncSetup({ ...setup, files: [{ path: 'a', data: '', executable: 'yes' }] }), null)
   assert.equal(readAgentSyncSetup({ ...setup, home: '' }), null)
+  assert.deepEqual(readAgentSyncSetup({ ...setup, links: ['skills'] }), { ...setup, links: ['skills'] })
+  assert.equal(readAgentSyncSetup({ ...setup, links: ['../out'] }), null)
   assert.equal(readAgentSyncSetup({ ...setup, version: null }), null)
 })
 

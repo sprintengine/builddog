@@ -335,29 +335,30 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
     entry: SyncRuntime,
     root: string,
     record: AgentSyncRecord | null,
-  ): Promise<{ files: SetupFile[] | null; changed: boolean }> {
+  ): Promise<{ files: SetupFile[] | null; links: string[]; changed: boolean }> {
     const ctx = context()
     const read = await readSetup(entry, root, ctx.platform)
     if (!read.ok) {
       tooLarge.add(entry.item)
-      return { files: null, changed: false }
+      return { files: null, links: [], changed: false }
     }
+    const links = read.links
     tooLarge.delete(entry.item)
     holds.set(entry.runtime, read.holds)
-    if (!record) return { files: read.files, changed: false }
+    if (!record) return { files: read.files, links, changed: false }
     // A take that stopped part way left the folder half written: that is not an edit here, and it waits for the retry.
-    if (record.pending.includes(entry.item)) return { files: read.files, changed: false }
+    if (record.pending.includes(entry.item)) return { files: read.files, links, changed: false }
     const known = record.versions[entry.item] ?? null
     // An empty setup has no version, so it takes whatever another machine has.
     if (read.files.length === 0) {
-      if (!known) return { files: read.files, changed: false }
+      if (!known) return { files: read.files, links, changed: false }
       delete record.versions[entry.item]
-      return { files: read.files, changed: true }
+      return { files: read.files, links, changed: true }
     }
     const checksum = setupChecksum(read.files, ctx.home)
-    if (known?.checksum === checksum) return { files: read.files, changed: false }
+    if (known?.checksum === checksum) return { files: read.files, links, changed: false }
     record.versions[entry.item] = nextVersion(known, checksum, now())
-    return { files: read.files, changed: true }
+    return { files: read.files, links, changed: true }
   }
 
   /** Read one instructions file, for an older machine, and record a new version when it changed. */
@@ -524,7 +525,14 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
       if (!syncOn() || rootOf(entry) !== root) return
       const ctx = context()
       try {
-        await applySetup({ entry, root, context: ctx, from: arrived.home, files: arrived.files })
+        await applySetup({
+          entry,
+          root,
+          context: ctx,
+          from: arrived.home,
+          files: arrived.files,
+          links: arrived.links ?? [],
+        })
       } catch (error) {
         if (!record.pending.includes(entry.item)) record.pending.push(entry.item)
         store.write(record)
@@ -703,6 +711,7 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
               data: file.bytes.toString('base64'),
               ...(file.executable ? { executable: true } : {}),
             })),
+            ...(read.links.length > 0 ? { links: read.links } : {}),
           },
         }
       })
