@@ -37,7 +37,10 @@ test('the bar fills once across the whole clone, not once for each stage of git'
   assert.equal(cloneProgressShare({ stage: 'connecting', percent: null }), null)
   assert.equal(cloneProgressShare({ stage: 'receiving', percent: 0 }), 3)
   assert.equal(cloneProgressShare({ stage: 'receiving', percent: 100 }), 88)
-  assert.ok(cloneProgressShare({ stage: 'resolving', percent: 0 })! >= cloneProgressShare({ stage: 'receiving', percent: 100 })!)
+  assert.ok(
+    cloneProgressShare({ stage: 'resolving', percent: 0 })! >=
+      cloneProgressShare({ stage: 'receiving', percent: 100 })!,
+  )
   assert.equal(cloneProgressShare({ stage: 'checkout', percent: 100 }), 100)
 })
 

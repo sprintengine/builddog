@@ -19,7 +19,12 @@ import {
 import { FolderTypeIcon, NoProjectGlyph } from '../../AppIcons'
 import { isProjectlessChatsRoot, PROJECTLESS_CHATS_LABEL } from '../../../../../shared/projectless-chats'
 import type { ProjectColor } from '../../../utils/projectColor'
-import { cloneParentFor, cloneProgressShare, describeCloneProgress, resolveCloneSource } from '../newWorkspace/githubClone'
+import {
+  cloneParentFor,
+  cloneProgressShare,
+  describeCloneProgress,
+  resolveCloneSource,
+} from '../newWorkspace/githubClone'
 import { Meter } from '../../ui/Meter'
 import { suggestedWorkspaceFolderName } from '../newWorkspace/folderCreation'
 import { NewProjectStep, type NewProjectRequest } from '../newWorkspace/NewProjectStep'

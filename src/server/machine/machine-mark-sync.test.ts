@@ -23,7 +23,10 @@ function settingsWith(initial: MachineMarkSettings = {}) {
   let marks: MachineMarkSettings = { ...initial }
   let revision = 0
   const listeners = new Set<(record: AgentLaunchSettingsRecord) => void>()
-  const store: MachineMarkSettingsStore & { marks(): MachineMarkSettings; set(id: string, mark: MachineMarkSetting | null): void } = {
+  const store: MachineMarkSettingsStore & {
+    marks(): MachineMarkSettings
+    set(id: string, mark: MachineMarkSetting | null): void
+  } = {
     get: () => ({ machineMarks: marks }) as never,
     update(patch) {
       const changes = (patch as { machineMarks?: Record<string, MachineMarkSetting | null> }).machineMarks ?? {}
@@ -106,11 +109,19 @@ test('a desktop named on one desktop is named the same on the other at once', as
 
   studio.settings.set('tailnet:laptop', { name: 'Travel', colour: 'teal' })
   await settle()
-  assert.deepEqual(laptop.settings.marks().local, { name: 'Travel', colour: 'teal' }, 'the laptop keeps its own mark as local')
+  assert.deepEqual(
+    laptop.settings.marks().local,
+    { name: 'Travel', colour: 'teal' },
+    'the laptop keeps its own mark as local',
+  )
 
   laptop.settings.set('local', { name: 'Road' })
   await settle()
-  assert.deepEqual(studio.settings.marks()['tailnet:laptop'], { name: 'Road' }, 'and a change there comes back the same way')
+  assert.deepEqual(
+    studio.settings.marks()['tailnet:laptop'],
+    { name: 'Road' },
+    'and a change there comes back the same way',
+  )
 })
 
 test('a change made while the other desktop was away arrives when it is reached again', async () => {
@@ -177,7 +188,10 @@ test('a WSL distribution is not shared, since its id names a different machine o
 })
 
 test('a pairing that is not the owner’s own is not asked and not told', async () => {
-  const { studio, laptop, settle } = pair({ scopes: ['workspaces:read'], studio: { 'ssh:build-box': { name: 'Builder' } } })
+  const { studio, laptop, settle } = pair({
+    scopes: ['workspaces:read'],
+    studio: { 'ssh:build-box': { name: 'Builder' } },
+  })
   studio.sync.start()
   laptop.sync.start()
   await settle()

@@ -88,8 +88,7 @@ export function conversationHostOf(
 ): ConversationWireHost {
   const local = (): ConversationWireHost => {
     const self = tailnetSelfMachine(context)
-    const label =
-      self.name || shortHostName(context.hostName) || executionHostLabel(LOCAL_HOST_ID, context.platform)
+    const label = self.name || shortHostName(context.hostName) || executionHostLabel(LOCAL_HOST_ID, context.platform)
     return { id: LOCAL_MACHINE_MARK_ID, kind: self.kind, label, color: self.color }
   }
   if (!workspace) return local()

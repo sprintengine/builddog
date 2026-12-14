@@ -200,7 +200,8 @@ export function createStudioRpc(
           peers: () => {
             const mesh = gateway.mesh()
             return {
-              list: () => mesh.listConnections().map((connection) => ({ id: connection.id, scopes: connection.scopes })),
+              list: () =>
+                mesh.listConnections().map((connection) => ({ id: connection.id, scopes: connection.scopes })),
               ask: (connectionId, work) => mesh.askStudio(connectionId, work),
               onReached: (listener) => mesh.onMachineReached(listener),
             }
