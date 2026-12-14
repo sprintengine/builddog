@@ -46,6 +46,24 @@ npm run dist:mac      # or dist:win / dist:linux — packages an installer
 The `dist:*` scripts download the bundled agent runtimes first, so the first
 run of one takes a while and needs network access.
 
+## How the code is laid out
+
+| Path             | What is in it                                                                                                                                                                                                                              |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/main`       | The Electron main process: agent launch and state, terminal and conversation runtimes, the capability-module host, the plugin registry, CLI detection and installation, MCP configuration, the workspace registry, and the IPC handlers.   |
+| `src/server`     | The BuildDog server, which owns conversations, agents and the machine's files and git. The desktop runs one, and so does every WSL distribution, SSH machine and container.                                                                |
+| `src/preload`    | The preload bridge, which is the typed API that the renderer is allowed to call.                                                                                                                                                           |
+| `src/renderer`   | The React user interface.                                                                                                                                                                                                                  |
+| `src/shared`     | Types and contracts that are shared across processes, including the IPC contract and the plugin and skill manifest schemas. It is deliberately free of Node APIs.                                                                          |
+| `packages/`      | The published packages, such as the extension SDK, the agent SDK and the conversation protocol.                                                                                                                                            |
+| `resources/`     | Everything that is bundled with the app rather than compiled into it: the agent CLI plugin manifests, the marketplace registry, MCP definitions, hooks, the BuildDog plugin and its skills, the fetched agent runtimes, and the app icons. |
+| `design-system/` | A self-contained design system with tokens, components, patterns and a catalog. Its own lint is enforced by the app's build gates.                                                                                                         |
+| `mobile/`        | The phone app, a React Native (Expo) app for iOS and Android. It is its own package, with its own lockfile and checks (`npm run ci` inside it), and the desktop build leaves it alone.                                                     |
+
+Extension authors should start with
+[docs/extension-authors/drop-in-extensions.md](docs/extension-authors/drop-in-extensions.md)
+and [docs/extension-authors/permissions.md](docs/extension-authors/permissions.md).
+
 ## Running the gates
 
 ```
