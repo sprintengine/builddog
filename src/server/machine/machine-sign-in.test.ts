@@ -6,6 +6,7 @@ import { afterAll, beforeAll, test, vi } from 'vitest'
 
 import { agentSignInClis } from '../../../packages/client-runtime/src/public'
 import {
+  signInFailureReason,
   createSignIns,
   giteaSignInFlow,
   readSignInOutput,
@@ -114,7 +115,24 @@ test('a paste-back: the code typed in the dialog goes to the login, which finish
   signIns.paste(again.id, 'not-it')
   const failed = await signIns.wait(again.id)
   assert.equal(failed.ok, false)
-  assert.match(failed.ok ? '' : failed.message, /claude did not sign in: .*wrong code: not-it/u)
+  assert.match(failed.ok ? '' : failed.message, /^Claude Code did not sign in\. .*wrong code: not-it/u)
+})
+
+test("a failed login is told in the CLI's own words, without its link and its paste prompt", () => {
+  // What Claude Code prints when the browser's code came back but the login
+  // could not be kept: the link, then the prompt with the error on its line.
+  const printed = [
+    'Opening browser to sign in…',
+    "If the browser didn't open, visit: https://claude.ai/oauth/authorize?code=true&state=abc",
+    "Paste code here if prompted > Couldn't log in: Couldn't save your login. If your Mac's keychain is locked, unlock it and log in again.",
+    '',
+  ].join('\n')
+  assert.equal(
+    signInFailureReason(printed),
+    "Couldn't log in: Couldn't save your login. If your Mac's keychain is locked, unlock it and log in again.",
+  )
+  assert.equal(signInFailureReason('https://example.com/login\nPaste code here if prompted > '), '')
+  assert.equal(signInFailureReason('\u001b[31merror: token expired\u001b[0m\n'), 'error: token expired')
 })
 
 test('a browser link that is cancelled; a CLI that is missing; a CLI with no flow', async () => {

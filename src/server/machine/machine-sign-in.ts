@@ -149,6 +149,24 @@ export function readSignInOutput(
   return { url, code: code ?? null, paste: PASTE_PROMPT.test(plain) }
 }
 
+/**
+ * Why a login failed, in the CLI's own words: its last line, without the link
+ * and the paste prompt that it printed before. Claude Code prints its error on
+ * the line of its prompt ("Paste code here if prompted > Couldn't log in: …"),
+ * so a line that holds the prompt keeps only what comes after the prompt.
+ */
+export function signInFailureReason(output: string): string {
+  const lines = output
+    .replace(ESCAPES, '')
+    .split(/\r?\n/u)
+    .map((line) => {
+      const prompt = PASTE_PROMPT.test(line) ? line.lastIndexOf('>') : -1
+      return (prompt >= 0 ? line.slice(prompt + 1) : line).replace(new RegExp(URL, 'gu'), '').trim()
+    })
+    .filter((line) => line && !PASTE_PROMPT.test(line))
+  return lines.at(-1) ?? ''
+}
+
 type Running = { child: ChildProcessWithoutNullStreams; done: Promise<SignInDone> }
 
 export type SignInDeps = {
@@ -254,11 +272,13 @@ export function createSignIns(deps: SignInDeps) {
       )
       child.once('close', (code) => {
         settleReady?.()
-        const tail = output.replace(ESCAPES, '').trim().split('\n').slice(-2).join(' ')
         resolve(
           code === 0
             ? { ok: true }
-            : { ok: false, message: copy.server.machine.machineSignIn.didNotSignIn(flow.binary, tail) },
+            : {
+                ok: false,
+                message: copy.server.machine.machineSignIn.didNotSignIn(flow.name, signInFailureReason(output)),
+              },
         )
       })
     })
