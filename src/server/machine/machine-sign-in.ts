@@ -150,23 +150,27 @@ export function readSignInOutput(
 }
 
 /**
- * Why a login failed, in the CLI's own words: its last line, leaving out the
- * lines that gave the link and the paste prompt. Claude Code prints its error
- * on the line of its prompt ("Paste code here if prompted > Couldn't log in:
- * …"), so a line that holds the prompt keeps only what comes after it. A login
- * that the CLI ended itself names its error last.
+ * Why a login failed, in the CLI's own words. Claude Code prints its error on
+ * the line of its paste prompt ("Paste code here if prompted > Couldn't log
+ * in: …") or after it, so where there is a prompt the reason is what follows
+ * the last one, and nothing when nothing does. Otherwise it is the last line.
+ * A line that only pointed at the link ("…, visit: <link>") is not a reason.
  */
 export function signInFailureReason(output: string): string {
-  const lines = output
-    .replace(ESCAPES, '')
-    .split(/\r?\n/u)
-    .map((line) => {
-      const prompt = PASTE_PROMPT.exec(line)
-      const end = prompt ? line.indexOf('>', prompt.index) : -1
-      return (end >= 0 ? line.slice(end + 1) : line).trim()
-    })
-    .filter((line) => line && !PASTE_PROMPT.test(line) && !URL.test(line))
-  return lines.at(-1) ?? ''
+  let lines = output.replace(ESCAPES, '').split(/\r?\n/u)
+  let promptLine = -1
+  lines.forEach((line, index) => {
+    if (PASTE_PROMPT.test(line)) promptLine = index
+  })
+  if (promptLine >= 0) {
+    const line = lines[promptLine]!
+    const end = line.indexOf('>', PASTE_PROMPT.exec(line)!.index)
+    lines = [end >= 0 ? line.slice(end + 1) : '', ...lines.slice(promptLine + 1)]
+  }
+  const reasons = lines
+    .map((line) => line.replace(new RegExp(URL, 'gu'), '').replace(/\s+/gu, ' ').trim())
+    .filter((line) => line && !line.endsWith(':'))
+  return reasons.at(-1) ?? ''
 }
 
 type Running = { child: ChildProcessWithoutNullStreams; done: Promise<SignInDone> }
