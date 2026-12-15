@@ -7663,7 +7663,6 @@ export const en = {
         signInTo: (name: string) => `Sign in to ${name}`,
         waitingForTheBrowser: 'Waiting for the browser…',
         openTheSignInPageAgain: 'Open the sign-in page again',
-        signedInOnAnotherDevice: 'Signed in on another device? Paste the code',
         openThePage: 'Open the page',
         pasteTheCodeFromThePage: 'Paste the code from the page',
         thatCodeWasNotTaken: 'That code was not taken. Sign in again to get a new one.',

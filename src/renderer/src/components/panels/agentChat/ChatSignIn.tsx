@@ -9,9 +9,9 @@ import { Input, LifecycleGlyph, LinkButton, OutlineButton, WorkingMark } from '.
 // machine that runs the chat, with no terminal, pointed at the config folder
 // that the chat's agent uses (`providers.signInStart`). The page opens in the
 // browser here. While the sign-in waits, the button says so, beside the code
-// to type on that page where there is one. A box for a code that the page
-// gives back is there for a sign-in finished on another device. Once the
-// sign-in has finished, the message that failed is sent again.
+// to type on that page where there is one, above a box for the code that the
+// page gives back. Once the sign-in has finished, the message that failed is
+// sent again.
 
 /** The sign-in of one chat's agent, on the server that runs the chat. */
 export type ChatSignInFlow = {
@@ -41,14 +41,12 @@ export function ChatSignIn({ flow, onSignedIn }: { flow: ChatSignInFlow; onSigne
   const [step, setStep] = useState<Step>({ kind: 'idle' })
   const [code, setCode] = useState('')
   const [sending, setSending] = useState(false)
-  const [pasting, setPasting] = useState(false)
   const words = appCopy.panels.agentChat.timelineRows
 
   const signIn = async () => {
     setStep({ kind: 'starting' })
     setCode('')
     setSending(false)
-    setPasting(false)
     try {
       const started = await flow.start()
       if (!started.ok) {
@@ -92,10 +90,11 @@ export function ChatSignIn({ flow, onSignedIn }: { flow: ChatSignInFlow; onSigne
 
   if (step.kind === 'waiting') {
     // The button stays where it was, held while the browser finishes the
-    // sign-in. On this computer that is all: the page hands the sign-in back
-    // by itself. A code is only for a sign-in finished on another device, so
-    // its box waits behind a link. A sign-in by device code shows the code to
-    // type on the page beside the button.
+    // sign-in, with the code to type on the page for a sign-in by device code.
+    // The box for a code that the page gives back is always in view: the page
+    // that this window opens ends on such a code, and only the tab that the
+    // CLI opens on its own machine hands the sign-in back by itself, which for
+    // a chat on another machine is not this screen.
     return (
       <div className="mt-1 flex flex-col items-start gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
@@ -114,18 +113,12 @@ export function ChatSignIn({ flow, onSignedIn }: { flow: ChatSignInFlow; onSigne
             {words.openTheSignInPageAgain}
           </LinkButton>
         </div>
-        {step.paste && !pasting ? (
-          <LinkButton ink="quiet" onClick={() => setPasting(true)}>
-            {words.signedInOnAnotherDevice}
-          </LinkButton>
-        ) : null}
-        {step.paste && pasting ? (
+        {step.paste ? (
           <div className="flex flex-wrap items-center gap-2">
             <Input
               size="sm"
               fullWidth={false}
               className="w-64"
-              autoFocus
               placeholder={words.pasteTheCodeFromThePage}
               aria-label={words.pasteTheCodeFromThePage}
               value={code}

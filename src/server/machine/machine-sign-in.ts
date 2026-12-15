@@ -150,20 +150,22 @@ export function readSignInOutput(
 }
 
 /**
- * Why a login failed, in the CLI's own words: its last line, without the link
- * and the paste prompt that it printed before. Claude Code prints its error on
- * the line of its prompt ("Paste code here if prompted > Couldn't log in: …"),
- * so a line that holds the prompt keeps only what comes after the prompt.
+ * Why a login failed, in the CLI's own words: its last line, leaving out the
+ * lines that gave the link and the paste prompt. Claude Code prints its error
+ * on the line of its prompt ("Paste code here if prompted > Couldn't log in:
+ * …"), so a line that holds the prompt keeps only what comes after it. A login
+ * that the CLI ended itself names its error last.
  */
 export function signInFailureReason(output: string): string {
   const lines = output
     .replace(ESCAPES, '')
     .split(/\r?\n/u)
     .map((line) => {
-      const prompt = PASTE_PROMPT.test(line) ? line.lastIndexOf('>') : -1
-      return (prompt >= 0 ? line.slice(prompt + 1) : line).replace(new RegExp(URL, 'gu'), '').trim()
+      const prompt = PASTE_PROMPT.exec(line)
+      const end = prompt ? line.indexOf('>', prompt.index) : -1
+      return (end >= 0 ? line.slice(end + 1) : line).trim()
     })
-    .filter((line) => line && !PASTE_PROMPT.test(line))
+    .filter((line) => line && !PASTE_PROMPT.test(line) && !URL.test(line))
   return lines.at(-1) ?? ''
 }
 
@@ -277,7 +279,11 @@ export function createSignIns(deps: SignInDeps) {
             ? { ok: true }
             : {
                 ok: false,
-                message: copy.server.machine.machineSignIn.didNotSignIn(flow.name, signInFailureReason(output)),
+                // Ended by a signal (timed out, cancelled): the CLI gave no reason.
+                message: copy.server.machine.machineSignIn.didNotSignIn(
+                  flow.name,
+                  code === null ? '' : signInFailureReason(output),
+                ),
               },
         )
       })

@@ -133,6 +133,8 @@ test("a failed login is told in the CLI's own words, without its link and its pa
   )
   assert.equal(signInFailureReason('https://example.com/login\nPaste code here if prompted > '), '')
   assert.equal(signInFailureReason('\u001b[31merror: token expired\u001b[0m\n'), 'error: token expired')
+  // The line that gave the link is left out, not cut down to its first words.
+  assert.equal(signInFailureReason(printed.split('\n').slice(0, 2).join('\n')), 'Opening browser to sign in…')
 })
 
 test('a browser link that is cancelled; a CLI that is missing; a CLI with no flow', async () => {
