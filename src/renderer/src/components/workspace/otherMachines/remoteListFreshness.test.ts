@@ -72,7 +72,8 @@ test('a last-known row says why in words, and offers Pair again where a pairing 
   assert.ok(!signedOut.spoken.includes('mac-mini'), 'what a screen reader hears on the row does not repeat the name')
 
   const quiet = remoteLastKnownWords({ reason: 'not-answering', since: now - 2 * DAY }, 'mac-mini', now)
-  assert.equal(quiet.text, 'Offline · 2d')
+  assert.equal(quiet.text, 'Offline')
+  assert.match(quiet.detail, /2d ago/, 'how old the list is goes in the sentence on hover')
   assert.equal(quiet.pairAgain, false)
   assert.equal(remoteLastKnownWords({ reason: 'not-answering', since: null }, 'mac-mini', now).text, 'Offline')
   assert.equal(remoteLastKnownWords({ reason: 'outdated', since: null }, 'mac-mini', now).pairAgain, false)

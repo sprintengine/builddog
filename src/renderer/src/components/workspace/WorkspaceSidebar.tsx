@@ -3116,7 +3116,9 @@ function WorkspaceSidebar({
     // shows wherever no By connection fold already names the machine.
     const pieceLines = rowLinesOf(resolvedRowLayout, { tree: !flatProject, machine: !options?.inConnectionFold })
     const placed = placeRowPieces(pieceLines, flatProject !== null)
-    const seatOnAgentLines = placed.seatMayRideAgentLines && lines.length > 0
+    // A last-known row has no live agent status to put on its agent lines,
+    // so its seat stays on the row, where it says that the machine is offline.
+    const seatOnAgentLines = placed.seatMayRideAgentLines && lines.length > 0 && !conversation.lastKnown
     // The local rows' hover-and-focus-revealed action, in the same place:
     // Settle, which waits while the agent works. The menu is the right-click
     // and the keyboard's menu key, as on a local row.
@@ -3169,7 +3171,16 @@ function WorkspaceSidebar({
     const idleText = !working && idleSince !== null ? formatRelativeMs(idleSince, now) : ''
     const statusContent = (overlaid: boolean) => (
       <span className={`inline-flex items-center gap-1 ${overlaid ? SEAT_STEPS_ASIDE_CLASS : ''}`}>
-        {asleepUntil !== null ? (
+        {/* Its machine's list is a last-known one: the row says so, and why,
+        where its time would be, so the title keeps its full width. */}
+        {conversation.lastKnown ? (
+          <RemoteLastKnownMark
+            lastKnown={conversation.lastKnown}
+            machineName={conversation.machineName}
+            machine={conversation.machine}
+            now={now}
+          />
+        ) : asleepUntil !== null ? (
           <Tooltip
             content={appCopy.workspace.workspaceSidebar.wakes(
               relativeFromNow(asleepUntil, now),
@@ -3331,15 +3342,6 @@ function WorkspaceSidebar({
                     )}
                     {placed.afterTitle.length > 0 ? (
                       <RowPieces pieces={placed.afterTitle} project={flatProject} machine={machine} dim={false} />
-                    ) : null}
-                    {/* Its machine's list is a last-known one: the row says so, and why. */}
-                    {conversation.lastKnown && renamingRemote?.key !== conversation.key ? (
-                      <RemoteLastKnownMark
-                        lastKnown={conversation.lastKnown}
-                        machineName={conversation.machineName}
-                        machine={conversation.machine}
-                        now={now}
-                      />
                     ) : null}
                     <span className="sr-only">
                       {appCopy.workspace.workspaceSidebar.onMachine(
