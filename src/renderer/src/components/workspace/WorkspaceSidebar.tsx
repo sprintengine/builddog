@@ -3116,11 +3116,15 @@ function WorkspaceSidebar({
     // shows wherever no By connection fold already names the machine.
     const pieceLines = rowLinesOf(resolvedRowLayout, { tree: !flatProject, machine: !options?.inConnectionFold })
     const placed = placeRowPieces(pieceLines, flatProject !== null)
-    const seatOnAgentLines = placed.seatMayRideAgentLines && lines.length > 0
+    // A last-known row has no live agent status to put on its agent lines,
+    // so its seat stays on the row, where it says that the machine is offline.
+    const seatOnAgentLines = placed.seatMayRideAgentLines && lines.length > 0 && !conversation.lastKnown
     // The local rows' hover-and-focus-revealed action, in the same place:
     // Settle, which waits while the agent works. The menu is the right-click
-    // and the keyboard's menu key, as on a local row.
-    const actions = (
+    // and the keyboard's menu key, as on a local row. A last-known row has
+    // none: its machine cannot take them, and its seat holds the mark, whose
+    // "pair again" has to stay where the pointer can reach it.
+    const actions = conversation.lastKnown ? null : (
       <span className="pointer-events-none absolute inset-y-0 right-0 inline-flex items-center gap-0.5 opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100">
         {/* A sleeping row's seat is Wake, as a local one's is. */}
         {asleepUntil !== null && conversation.rowMenu ? (
@@ -3168,8 +3172,17 @@ function WorkspaceSidebar({
     const idleSince = lines[0]?.idleSince ?? (working ? null : conversation.lastTurnEndedAt)
     const idleText = !working && idleSince !== null ? formatRelativeMs(idleSince, now) : ''
     const statusContent = (overlaid: boolean) => (
-      <span className={`inline-flex items-center gap-1 ${overlaid ? SEAT_STEPS_ASIDE_CLASS : ''}`}>
-        {asleepUntil !== null ? (
+      <span className={`inline-flex items-center gap-1 ${overlaid && actions ? SEAT_STEPS_ASIDE_CLASS : ''}`}>
+        {/* Its machine's list is a last-known one: the row says so, and why,
+        where its time would be, so the title keeps its full width. */}
+        {conversation.lastKnown ? (
+          <RemoteLastKnownMark
+            lastKnown={conversation.lastKnown}
+            machineName={conversation.machineName}
+            machine={conversation.machine}
+            now={now}
+          />
+        ) : asleepUntil !== null ? (
           <Tooltip
             content={appCopy.workspace.workspaceSidebar.wakes(
               relativeFromNow(asleepUntil, now),
@@ -3332,8 +3345,8 @@ function WorkspaceSidebar({
                     {placed.afterTitle.length > 0 ? (
                       <RowPieces pieces={placed.afterTitle} project={flatProject} machine={machine} dim={false} />
                     ) : null}
-                    {/* Its machine's list is a last-known one: the row says so, and why. */}
-                    {conversation.lastKnown && renamingRemote?.key !== conversation.key ? (
+                    {/* A layout without the status still says that the list is last-known. */}
+                    {conversation.lastKnown && placed.statusLine < 0 && renamingRemote?.key !== conversation.key ? (
                       <RemoteLastKnownMark
                         lastKnown={conversation.lastKnown}
                         machineName={conversation.machineName}

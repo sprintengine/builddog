@@ -1,5 +1,5 @@
 import type { EnvironmentStatusKind } from '../../../../../../packages/client-runtime/src/environments/environmentStatus'
-import { formatRelativeMs, formatRelativeMsAgo } from '../../../utils/relativeTime'
+import { formatRelativeMsAgo } from '../../../utils/relativeTime'
 import { copy } from '../../../../../shared/copy'
 import type { EnvironmentListFailure } from '../../../studio/environmentChatsFreshness'
 
@@ -12,7 +12,8 @@ import type { EnvironmentListFailure } from '../../../studio/environmentChatsFre
 // that nothing said so. A paired laptop whose pairing the other machine had
 // dropped kept drawing that machine's list from days before, every row
 // looking current, with nothing to say why the newest chats were missing.
-// So a row from a last-known list says which it is, in words, on the row.
+// So a row from a last-known list says which it is, in words, where its time
+// would be. How old the list is goes in the sentence on hover.
 //
 // No notices still holds (owner ruling 2026-09-05): there is no sentence
 // under a machine and nothing for a scope the pairing lacks. A row says what
@@ -59,7 +60,7 @@ export function remoteLastKnownOf(
 
 /** What a row from a last-known list says: its words, whether Pair again is offered, and the sentence on hover. */
 export type RemoteLastKnownWords = {
-  /** "Signed out", "Offline · 2d". */
+  /** "Signed out", "Offline". */
   text: string
   /** The machine no longer takes this pairing, or it is gone from here: Pair again is the remedy. */
   pairAgain: boolean
@@ -79,7 +80,6 @@ export function remoteLastKnownWords(
   now: number,
 ): RemoteLastKnownWords {
   const words = copy.workspace.otherMachines.remoteListFreshness
-  const age = lastKnown.since !== null ? formatRelativeMs(lastKnown.since, now) : ''
   const read = lastKnown.since !== null ? words.readAt(formatRelativeMsAgo(lastKnown.since, now)) : words.readEarlier
   const said = (headline: string, text: string, pairAgain: boolean, sentence: string): RemoteLastKnownWords => ({
     text,
@@ -95,11 +95,6 @@ export function remoteLastKnownWords(
     case 'outdated':
       return said(words.outOfDate, words.outOfDate, false, words.shareNoProtocol(machineName))
     case 'not-answering':
-      return said(
-        words.notAnswering,
-        age ? `${words.notAnswering} · ${age}` : words.notAnswering,
-        false,
-        words.isNotAnswering(machineName),
-      )
+      return said(words.notAnswering, words.notAnswering, false, words.isNotAnswering(machineName))
   }
 }
