@@ -172,8 +172,6 @@ function act<M extends StudioMethod>(
 // One stream per checkout for the whole window, however many views follow it.
 const checkoutFollows = new Map<string, { listeners: Set<CheckoutChangeListener>; stop: () => void }>()
 
-export { windowHasStudio } from './windowStudioClient'
-
 export const gitApi: GitApi = {
   watchGitCheckout(checkoutPath, cb) {
     // A checkout on an SSH machine is not followed: its views refresh by asking again.

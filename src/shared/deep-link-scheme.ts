@@ -1,10 +1,9 @@
-import { STUDIO_LINK_SCHEME, STUDIO_LINK_SCHEMES } from '../../packages/studio-protocol/src/chat-link'
+import { STUDIO_LINK_SCHEMES } from '../../packages/studio-protocol/src/chat-link'
 
 // The URL scheme the app answers to, registered with the OS in
 // `main/app-lifecycle`: the one the link grammar reads and writes
 // (`packages/studio-protocol/src/chat-link.ts`), so what the OS hands over is
 // what the parser takes.
-export const CURRENT_DEEP_LINK_SCHEME = STUDIO_LINK_SCHEME
 
 export const DEEP_LINK_SCHEMES = STUDIO_LINK_SCHEMES
 

@@ -15,7 +15,6 @@ import type {
 export const WORKSPACE_STORAGE_KEY = 'sprintengine-workspaces'
 export const APP_SETTINGS_STORAGE_KEY = 'sprintengine-app-settings'
 export const WORKSPACE_STORE_VERSION = 78
-export const PRIMARY_WORKSPACE_WINDOW_ID: WorkspaceWindowId = 'primary'
 
 /**
  * A window's stored settings, as an older or newer build left them: read as

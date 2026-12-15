@@ -16,11 +16,7 @@ import { isExtensionPermission } from '../../../packages/extension-sdk/src/permi
 import { copy } from '../copy'
 import type { ExtensionTier } from '../../../packages/extension-sdk/src/manifest-schema'
 
-export {
-  EXTENSION_PERMISSIONS,
-  isExtensionPermission,
-  type ExtensionPermission,
-} from '../../../packages/extension-sdk/src/permissions'
+export { EXTENSION_PERMISSIONS } from '../../../packages/extension-sdk/src/permissions'
 
 /** A scope a signed package's plugin.json lists: shown as it is, never checked. */
 export type CapabilityPermission = string

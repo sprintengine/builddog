@@ -100,8 +100,6 @@ type AutomationServiceOptions = {
   logDiagnostic?: (diagnostic: { level: 'warning'; title: string; message: string; details?: string }) => void
 }
 
-export type AutomationService = ReturnType<typeof createAutomationService>
-
 export function createAutomationService(options: AutomationServiceOptions) {
   // Who follows the tailnet's and the mesh's changes: the Studio protocol's
   // streams, one listener per following connection.

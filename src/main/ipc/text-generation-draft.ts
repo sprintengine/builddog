@@ -1,39 +1,5 @@
 import path from 'node:path'
 
-import type { TextGenerationCliRuntimeOverrides, TextGenerationEngine } from '../../shared/text-generation/contract'
-import { normalizeWritingStyle, type TextGenerationWritingStyle } from '../../shared/text-generation/writing-style'
-
-// What the two drafting channels share — the chat's "Create PR" and the Git
-// panel's "Write commit message": how a window's request names the engine,
-// the per-CLI runtime overrides and the writing style, and how a draft the
-// window stopped stops its CLI. One reading, so the two cannot disagree about
-// what a well-formed request is.
-
-export type DraftRequest = {
-  engine: TextGenerationEngine
-  cliRuntimes?: TextGenerationCliRuntimeOverrides
-  /** Names the draft, so the window can stop it. Null when the window sent none. */
-  draftId: string | null
-  /** The person's writing style; anything unreadable is the default, match the repository. */
-  writingStyle: TextGenerationWritingStyle
-}
-
-/** The engine, runtimes, id and style out of a window's request, or null when the engine is unreadable. */
-export function readDraftRequest(record: Record<string, unknown>): DraftRequest | null {
-  const { engine, cliRuntimes, draftId, writingStyle } = record
-  if (!engine || typeof engine !== 'object') return null
-  const { cli, model, reasoning } = engine as Record<string, unknown>
-  if (typeof cli !== 'string' || typeof model !== 'string') return null
-  return {
-    engine: { cli, model, ...(typeof reasoning === 'string' && reasoning ? { reasoning } : {}) },
-    ...(cliRuntimes && typeof cliRuntimes === 'object'
-      ? { cliRuntimes: cliRuntimes as TextGenerationCliRuntimeOverrides }
-      : {}),
-    draftId: typeof draftId === 'string' && draftId.length > 0 && draftId.length <= 200 ? draftId : null,
-    writingStyle: normalizeWritingStyle(writingStyle),
-  }
-}
-
 /**
  * Drafts in flight, by the id the window gave each. A second draft under the
  * same id stops the first; `cancel` stops one by id, which is how closing a

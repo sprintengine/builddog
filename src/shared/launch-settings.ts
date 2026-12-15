@@ -51,7 +51,6 @@ import {
 // protocol carries them (`launchSettings.*`). What each member means is said
 // there, once.
 export type {
-  AgentLaunchCliRuntimeSettings,
   AgentLaunchSettings,
   AgentLaunchSettingsActor,
   AgentLaunchSettingsPatch,

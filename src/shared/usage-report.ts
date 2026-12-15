@@ -20,7 +20,6 @@ export type {
   UsageReportPoint,
   UsageReportRequest,
   UsageReportResult,
-  UsageReportSource,
   UsageReportTokens,
 } from '../../packages/studio-protocol/src/public'
 import type { UsageAgentId, UsageReportTokens } from '../../packages/studio-protocol/src/public'

@@ -1,6 +1,6 @@
 import React, { type JSX } from 'react'
 
-import { PullRequestGlyph, SplitButton, Tooltip, IconButton, type SplitButtonItem } from '../ui'
+import { PullRequestGlyph, SplitButton, Tooltip, type SplitButtonItem } from '../ui'
 import { formatRelativeMs, relativeFromNow } from '../../utils/relativeTime'
 import { openUrlInPane } from './pane/browser/openInPane'
 import {
@@ -356,11 +356,6 @@ export function openPullRequestExternally(url: string): void {
   openPullRequest(url)
 }
 
-function withPaneHint(copy: PullRequestCopy): PullRequestCopy {
-  const hint = appCopy.workspace.pullRequestMark.opensInTheBrowserPane(window.api?.platform === 'darwin')
-  return { ...copy, lines: [...copy.lines, hint], ariaLabel: `${copy.ariaLabel} ${hint}` }
-}
-
 /**
  * A click on a row's mark: the pull request in the chat's own browser pane,
  * beside the conversation that opened it, or with Cmd (Ctrl elsewhere) held
@@ -395,70 +390,6 @@ function MarkTooltip({ copy }: { copy: PullRequestCopy }) {
         </span>
       ))}
     </>
-  )
-}
-
-/**
- * The SIDEBAR line's mark — right after the branch chip and before the ±lines,
- * because it belongs to the branch: "this branch, this much changed, and here
- * is where it went."
- *
- * The glyph is `icon-xs` and the control around it is the kit's smallest icon
- * step, whose transparent overlay pads a 16px drawing out to the 24px hit floor
- * without growing the 20px line it sits on. It is a real control and not an
- * anchor: a click opens the pull request in the chat's browser pane, and a
- * Cmd/Ctrl-click hands the URL to the app's one external-open path
- * (`openPullRequestFromMark`).
- *
- * The ink is the state's tone, inline from the shared map — the idiom every
- * other tone-driven mark in the app already uses (`StatusDot`) — so no per-state class literal exists here to fall out of step
- * with the map. Inline also outranks the kit's own ink at every state, which is
- * what keeps a merged mark violet under the pointer instead of reverting to the
- * button's neutral hover ink.
- */
-export function PullRequestMark({
-  pullRequests,
-  dim = false,
-  workspaceId,
-}: {
-  pullRequests: readonly BranchPullRequest[]
-  /** The row is background: the mark recedes with the rest of its line. */
-  dim?: boolean
-  /**
-   * The chat whose browser pane a click opens the pull request in; absent, a
-   * click opens the system browser (a paired machine's row, which has no pane here).
-   */
-  workspaceId?: string
-}): JSX.Element | null {
-  // Open asks for you and merged says it went in; a pull request closed
-  // unmerged says neither, so the row does not wear it (owner, 2026-10-02).
-  // The peek's menu still lists it.
-  const shown = pullRequests.filter((pr) => pr.state !== 'closed')
-  const primary = primaryPullRequest(shown)
-  const listed = sidebarMarkCopy(shown)
-  if (!primary || !listed) return null
-  // Into the pane by default, so the tooltip says how to reach the system browser.
-  const copy = workspaceId ? withPaneHint(listed) : listed
-  return (
-    <Tooltip content={<MarkTooltip copy={copy} />} multiline wrapperClassName="flex shrink-0 items-center">
-      <IconButton
-        size="3xs"
-        aria-label={copy.ariaLabel}
-        data-pull-request-mark={primary.url}
-        className={`shrink-0 ${dim ? 'opacity-60' : ''}`}
-        style={{ color: PULL_REQUEST_TONE_VAR[pullRequestTone(primary.state)] }}
-        onClick={(event) => {
-          // Into the pane, the click goes on to the row, which selects the
-          // chat so the pane it opened in is the one in front. Outside, the
-          // row underneath must not take it: opening the pull request would
-          // also select the chat.
-          const inPane = openPullRequestFromMark(primary.url, workspaceId, event)
-          if (!inPane) event.stopPropagation()
-        }}
-      >
-        <PullRequestGlyph state={primary.state} className="icon-xs" />
-      </IconButton>
-    </Tooltip>
   )
 }
 

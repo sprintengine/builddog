@@ -75,12 +75,10 @@ export {
   DEFAULT_SKILL_REPO_HOST,
   isGithubDotComRepo,
   joinSkillRepo,
-  normalizeSkillRepoHost,
   skillRepoCloneUrl,
   skillRepoLabel,
   skillRepoWebUrl,
   splitSkillRepo,
-  type SkillRepoLocation,
 } from './skill-repo'
 
 /** True when a check has seen the source's repository move past the scanned commit. */
@@ -112,8 +110,6 @@ export const SOURCE_SHAPE_LABEL: Record<SourceShape, string> = {
  * paired machine and the phone, and every client must refuse the same things.
  */
 export {
-  MAX_PLUGIN_ICON_CODE_POINTS,
-  MAX_PLUGIN_ICON_GRAPHEMES,
   glyphGraphemeCount,
   pluginIconGlyph,
   pluginLogoUrl,

@@ -2,7 +2,6 @@ export type {
   DiffHunk,
   GitHunkScope,
   GitHunkView,
-  GitHunkUnsupported,
   GitFileHunks,
   GitFileHunksResult,
   GitHunkRef,

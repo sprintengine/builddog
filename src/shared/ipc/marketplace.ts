@@ -5,14 +5,9 @@
 export type {
   MarketplaceInstallEnvelope,
   MarketplacePluginInstalledComponent,
-  MarketplacePluginInstallResult,
-  MarketplacePluginRegistryInstallInput,
   MarketplacePluginRegistryInstallResult,
-  MarketplacePluginTrustClassification,
   MarketplacePluginUninstallInput,
   MarketplacePluginUninstallResult,
-  MarketplacePluginVerifyInput,
   MarketplacePluginVerifyResult,
-  MarketplaceRegistryState,
   MarketplaceTrustPin,
 } from '../../../packages/studio-protocol/src/public'

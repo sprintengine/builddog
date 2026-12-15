@@ -14,11 +14,7 @@
 import type { KnowledgeBaseSetting, ProjectKnowledgeValue } from '../../packages/studio-protocol/src/agent-setup'
 import { isAbsoluteFilePath, joinFilePath, pathSeparatorFor, trimPath } from './paths'
 
-export type {
-  KnowledgeBaseChoice,
-  KnowledgeBaseSetting,
-  ProjectKnowledgeValue,
-} from '../../packages/studio-protocol/src/agent-setup'
+export type { KnowledgeBaseSetting, ProjectKnowledgeValue } from '../../packages/studio-protocol/src/agent-setup'
 // Where it is as a person reads it, shared with the phone, which reads the
 // protocol package and not this tree.
 export {

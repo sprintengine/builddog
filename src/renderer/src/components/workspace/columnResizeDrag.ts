@@ -16,7 +16,7 @@
 //   1. Pointer capture on the handle. This is the design system's ruling for
 //      the side-pane resize contract (components/side-pane/component.md:
 //      "panes routinely host iframes that would otherwise swallow pointermove
-//      mid-drag"), and ui/SidePane.tsx already follows it. Capture asks the
+//      mid-drag"). Capture asks the
 //      browser to force every pointer event of this gesture at the handle,
 //      whatever it is over.
 //   2. A drag shield: one transparent fixed element over the whole window for

@@ -367,4 +367,4 @@ function MachineRow({
 // title-bar trigger can read it without pulling this popover into the eager
 // boot chunk. Re-exported here because this module is the surface those helpers
 // describe, and every existing importer names it.
-export { remoteGlyphState, remoteGlyphTooltip, remoteGlyphToneClass, useOpenRemoteSettings } from './remoteGlyph'
+export { remoteGlyphState, remoteGlyphTooltip, remoteGlyphToneClass } from './remoteGlyph'

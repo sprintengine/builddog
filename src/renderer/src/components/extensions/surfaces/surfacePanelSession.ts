@@ -17,12 +17,7 @@ import { randomId } from '../../../../../shared/random-id'
 // `getRandomValues`, since a browser tab that reaches its server over plain
 // HTTP is not a secure context and has no `randomUUID`.
 
-export type {
-  SurfaceChannel,
-  SurfacePanelClient,
-  SurfacePanelSession,
-  SurfacePanelState,
-} from '../../../../../../packages/surface-reader/src/session'
+export type { SurfacePanelClient, SurfacePanelSession } from '../../../../../../packages/surface-reader/src/session'
 
 /** The sentences that a session says itself, when the surface cannot be drawn or an action cannot be sent. */
 export type SurfaceSessionWords = SurfacePanelWords

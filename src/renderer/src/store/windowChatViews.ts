@@ -89,13 +89,6 @@ export function workspaceOfChatView(
   return byChatId ?? first
 }
 
-export function workspaceOfChat(
-  state: { workspaces: readonly Workspace[]; chatViews: readonly ChatView[]; ownEnvironmentId?: string | null },
-  key: ChatViewKey | null | undefined,
-): Workspace | undefined {
-  return workspaceOfChatView(state, chatViewByKey(state, key))
-}
-
 /**
  * What a window's layer of a view is called: the record behind it, for this
  * Studio's own chat, else the view's own key. Another machine's chat is
@@ -261,13 +254,6 @@ export function selectActiveWorkspace(state: {
 }): Workspace | undefined {
   const id = selectActiveWorkspaceId(state)
   return id === null ? undefined : state.workspaces.find((workspace) => workspace.id === id)
-}
-
-export function selectActiveChatView<V extends ChatView>(state: {
-  activeChat: ChatViewKey | null
-  chatViews: readonly V[]
-}): V | undefined {
-  return chatViewByKey(state, state.activeChat)
 }
 
 /** The layer of a window's active view (`layerIdOfChatView`). */

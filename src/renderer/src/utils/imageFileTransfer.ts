@@ -62,11 +62,6 @@ function isAttachableImageFile(file: File): boolean {
   return (ATTACHABLE_IMAGE_TYPES as readonly string[]).includes(file.type) && !isDngFile(file)
 }
 
-/** The image files in a paste or drop, filtered to the types agents accept. */
-export function imageFilesFromDataTransfer(data: DataTransfer | null): File[] {
-  return filesFromDataTransfer(data).filter(isAttachableImageFile)
-}
-
 /**
  * Whether a drag carries anything a composer can take: files from the OS, or
  * the studio's own file drag (the Files pane). The studio's drag

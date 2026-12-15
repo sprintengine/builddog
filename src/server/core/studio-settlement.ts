@@ -87,8 +87,6 @@ export type StudioSettlementDeps = {
   log?: (message: string) => void
 }
 
-export type StudioSettlement = ReturnType<typeof createStudioSettlement>
-
 export function createStudioSettlement(deps: StudioSettlementDeps) {
   // The pull request record is read from disk once; until then "no pull
   // requests" is not known, and the rules that read them wait.

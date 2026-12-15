@@ -1,7 +1,6 @@
 import type { Workspace } from '../workspace'
 export type {
   ModuleWorkspaceGitRemote,
-  ModuleWorkspaceGitInfoErrorCode,
   ModuleWorkspaceGitInfoResult,
 } from '../../../packages/studio-protocol/src/public'
 

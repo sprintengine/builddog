@@ -32,12 +32,6 @@ function isFile(path: string): boolean {
   }
 }
 
-/** Whether this Node can load TypeScript as written: it has `registerHooks` and `stripTypeScriptTypes`. */
-export function canLoadTypeScript(): boolean {
-  const { registerHooks, stripTypeScriptTypes } = nodeModule as Partial<typeof nodeModule>
-  return typeof registerHooks === 'function' && typeof stripTypeScriptTypes === 'function'
-}
-
 function real(path: string): string {
   try {
     return realpathSync(path)

@@ -77,8 +77,6 @@ export const CLI_ERROR_CODES = [
   'not_permitted',
 ] as const
 
-export type CliErrorCode = (typeof CLI_ERROR_CODES)[number]
-
 /** Exit codes: 0 ok, 1 an error, 2 the extension is invalid, 3 it needs approval. */
 export function exitCodeOf(code: string): number {
   if (code === 'extension_invalid') return 2

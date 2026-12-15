@@ -6,8 +6,6 @@ export type {
   AgentCliAvailabilityMap,
   AgentLaunchPreview,
   AgentLaunchPreviewInput,
-  AgentLaunchPreviewResult,
   CliAvailability,
-  PluginAvailabilityResult,
   PluginDetectAvailabilityInput,
 } from '../../../packages/studio-protocol/src/public'

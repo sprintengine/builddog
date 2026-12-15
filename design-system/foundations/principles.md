@@ -668,7 +668,7 @@ walks. Its anatomy:
 4. **Extensions opens its home, and the sidebar becomes the drawer.** The
    drawer starts with three product rows in a fixed order — Design, Plugins,
    Skills — and installed module doors follow in stable registry order, all
-   with the same `SidebarNavButton` chrome. (Agent CLIs was a fourth until
+   with the same nav-row chrome. (Agent CLIs was a fourth until
    2026-09-25: the owner moved agent CLIs to Settings ▸ Agents, which already
    listed every CLI per machine.) Registry `order` never moves the product rows; an installed door contributes its
    name, glyph and behaviour, then takes the next available place. The drawer

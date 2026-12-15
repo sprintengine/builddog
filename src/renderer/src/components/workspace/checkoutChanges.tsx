@@ -4,7 +4,6 @@ import type { ChangedFileCounts, WorkspaceChangeSummary } from '../../../../shar
 import type { BranchPullRequest } from '../../../../shared/git/pull-request'
 import { changedFileMarks, lineDiffOf } from './terminalLines'
 import { useSidebarGitSummaries } from './useSidebarGitSummaries'
-import { formatDiffCount } from '../../utils/diffCount'
 
 // How many files a checkout carries, as "+N −M": the reading the title bar's
 // branch chip used to be the only one to show, and which an open conversation's
@@ -65,26 +64,4 @@ export function checkoutChangesOf(
   // counts would be a different unit wearing the same clothes.
   const marks = diff.files ? changedFileMarks(diff.files) : null
   return { files: diff.files, marks, hasCounts: marks !== null && (marks.plus > 0 || marks.minus > 0) }
-}
-
-/**
- * "+N −M" in the good and error inks, decorative: the control that wears it
- * says the counts in words (`changedFilesPhrase`) for assistive technology.
- */
-export function ChangeCountBadge({
-  marks,
-  className = '',
-}: {
-  marks: { plus: number; minus: number }
-  className?: string
-}): React.JSX.Element {
-  return (
-    <span
-      aria-hidden="true"
-      className={`shrink-0 whitespace-nowrap font-mono text-micro font-semibold leading-none tabular-nums ${className}`}
-    >
-      <span className="text-[color:var(--tone-good)]">+{formatDiffCount(marks.plus)}</span>
-      <span className="ml-1 text-[color:var(--tone-error)]">−{formatDiffCount(marks.minus)}</span>
-    </span>
-  )
 }

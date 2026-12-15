@@ -17,7 +17,6 @@ import {
   moduleFileDigestIssuesSync,
   parseExtensionSignature,
   verifyExtensionSignature,
-  verifyModuleSignature,
 } from '../../../packages/extension-sdk/src/signing'
 import { compareModuleFileDigests } from '../../../packages/extension-sdk/src/manifest-validate'
 import { EXTENSION_SIGNATURE_FILENAME } from '../../../packages/extension-sdk/src/extension-manifest'
@@ -35,7 +34,7 @@ import {
 } from './extension-approvals'
 import { copy } from '../../shared/copy'
 
-export { moduleFileDigestIssuesSync, verifyModuleSignature }
+export { moduleFileDigestIssuesSync }
 
 /** What an installed extension is judged against: the person's approvals, and the trusted publisher keys. */
 export type ExtensionStandingContext = {

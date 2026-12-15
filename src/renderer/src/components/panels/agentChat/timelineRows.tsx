@@ -669,7 +669,6 @@ function replyHtml(entry: Extract<TranscriptEntry, { kind: 'assistant' }>): stri
 // Settled steps share a summary disclosure; live work stays outside it.
 // Retained as a compatibility export for consumers measuring old transcript
 // fixtures. The viewport now windows rows instead of hiding earlier work.
-export const MAX_VISIBLE_WORK_STEPS = 12
 
 // Split a turn's steps where the model paused to think or to write: each part
 // opens with the reasoning and prose that came before its first step. A part

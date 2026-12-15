@@ -50,13 +50,7 @@
 
 import type { CSSProperties } from 'react'
 
-import {
-  PROJECT_KEY_FOLDER_PREFIX,
-  PROJECT_KEY_REPOSITORY_PREFIX,
-  isProjectColor,
-  projectColorKey,
-  projectHue,
-} from '../../../shared/project-hue'
+import { isProjectColor, projectColorKey, projectHue } from '../../../shared/project-hue'
 import type { ProjectColor, ProjectColorSetting } from '../../../shared/workspace'
 import { copy } from '../../../shared/copy'
 
@@ -68,7 +62,7 @@ export type { ProjectColor, ProjectColorSetting }
 
 // The hash, the key and the guard come from shared/project-hue.ts; every
 // existing importer of this module keeps its import path.
-export { PROJECT_KEY_FOLDER_PREFIX, PROJECT_KEY_REPOSITORY_PREFIX, isProjectColor, projectColorKey, projectHue }
+export { isProjectColor, projectColorKey, projectHue }
 
 /**
  * A stored override: a hue, or `'none'`. The six hue NAMES the 2026-09-09

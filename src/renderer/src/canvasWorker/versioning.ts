@@ -21,11 +21,6 @@ import type { CanvasElement } from '../../../shared/canvas/types'
 /** Fields that say when an element changed, not what it is. */
 const BOOKKEEPING_KEYS = new Set(['version', 'versionNonce', 'updated'])
 
-/** A fresh nonce, in the range the file format uses. */
-export function freshNonce(random: () => number = Math.random): number {
-  return Math.floor(random() * 2 ** 31)
-}
-
 /**
  * Whether two versions of an element differ in anything that matters.
  *
@@ -48,8 +43,6 @@ function stableKey(element: CanvasElement): string {
 }
 
 export type Stamp = { now: () => number; nonce: () => number }
-
-export const defaultStamp: Stamp = { now: () => Date.now(), nonce: () => freshNonce() }
 
 /**
  * `next` on a version main will accept over `previous`.

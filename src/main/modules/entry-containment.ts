@@ -1,4 +1,4 @@
-import { isAbsolute, relative, resolve } from 'node:path'
+import { relative, resolve } from 'node:path'
 import { copy } from '../../shared/copy'
 
 // Shared safety rules for serving an extension's code. Every entry (its
@@ -29,29 +29,6 @@ export function resolveContainedPath(moduleRoot: string, candidate: string, fiel
     throw new Error(copy.main.modules.entryContainment.mustResolveInsideTheModule(field))
   }
   return resolved
-}
-
-/**
- * Where a module's registered skill directory really is. A third-party module
- * has a root on disk, so `sourceDir` is relative to it and must stay inside
- * it. A bundled module has no root of its own — its code is the app's — so it
- * passes an absolute path, which is the only thing there is to resolve.
- */
-export function resolveModuleSkillDirectory(
-  moduleRoot: string | null | undefined,
-  sourceDir: string,
-  field = copy.main.modules.entryContainment.skillSourceDir,
-): string {
-  if (!sourceDir || sourceDir.includes('\0')) {
-    throw new Error(copy.main.modules.entryContainment.mustBeANonEmpty(field))
-  }
-  if (!moduleRoot) {
-    if (!isAbsolute(sourceDir)) {
-      throw new Error(copy.main.modules.entryContainment.mustBeAnAbsolutePath(field))
-    }
-    return resolve(sourceDir)
-  }
-  return resolveContainedPath(moduleRoot, sourceDir, field)
 }
 
 // The message-sanitation half lives in shared code (the renderer-side loader

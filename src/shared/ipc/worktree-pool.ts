@@ -18,7 +18,6 @@ import { comparablePath } from '../host-paths'
 export type {
   WorktreeDependencyInstallReason,
   WorktreeDependencyInstallSetting,
-  WorktreeDependencyInstallState,
   WorktreeDependencyInstallView,
   WorktreeDiskUsage,
   WorktreeInventory,

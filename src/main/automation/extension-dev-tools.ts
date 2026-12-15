@@ -59,16 +59,6 @@ export const EXTENSION_DEV_TOOL_NAMES = [
   'extension.dev.studioEvent',
 ] as const
 
-/** Change something: registering, removing, a worker's operate, a hook, a push. */
-export const EXTENSION_DEV_MUTATION_TOOL_NAMES: readonly string[] = [
-  'extension.dev.load',
-  'extension.dev.unload',
-  'extension.dev.request',
-  'extension.dev.hook',
-  'extension.dev.emit',
-  'extension.dev.studioEvent',
-]
-
 /** What the tools reach of the Studio that serves them; null before its extensions load. */
 export type ExtensionDevBackend = {
   lifecycle(): ModuleLifecycle | null

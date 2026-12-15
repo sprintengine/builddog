@@ -3,9 +3,6 @@
 
 export type WorkspaceBackupWriteResult = { ok: boolean; message?: string }
 
-export type ModuleEnablementOverrides = Record<string, boolean>
-export type ModuleEnablementWriteResult = { ok: boolean; message?: string }
-
 // Light/dark surface preference of the active app theme. The renderer resolves
 // its chosen theme to one of these and pushes it to main so spawned agent CLIs
 // can be launched matching the app's appearance (e.g. Claude Code's --settings

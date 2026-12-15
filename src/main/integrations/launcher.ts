@@ -40,7 +40,7 @@
 
 import { existsSync } from 'node:fs'
 import { chmod, mkdir, readFile } from 'node:fs/promises'
-import { join, posix, resolve, win32 } from 'node:path'
+import { join, posix, win32 } from 'node:path'
 
 import { STUDIO_HOME_DIR, STUDIO_HOME_DIR_PATTERN } from '../../shared/data-folder-names'
 import { writeFileAtomically } from '../config-file-write'
@@ -463,9 +463,4 @@ export async function ensureStudioLauncher(input: {
     }
   }
   return { dir, wrote }
-}
-
-/** Whether a directory is the launcher directory of some home. */
-export function isLauncherDir(path: string): boolean {
-  return new RegExp(`[\\\\/]${STUDIO_HOME_DIR_PATTERN}[\\\\/]bin[\\\\/]?$`, 'u').test(resolve(path))
 }

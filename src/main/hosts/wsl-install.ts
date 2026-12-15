@@ -51,7 +51,7 @@ import {
 import { WSL_NODE_VERSION, type WslNodePackage } from './wsl-node-runtime'
 import { copy } from '../../shared/copy'
 
-export { COMMITTED_MARKER, commitFailure, FAIL_MARKER, PRUNE_GLOBS, serverTreeName } from './remote-install'
+export { COMMITTED_MARKER, commitFailure, PRUNE_GLOBS, serverTreeName } from './remote-install'
 
 /** The data root, relative to the Linux home: the same on every POSIX host. */
 export const WSL_DATA_REL = REMOTE_DATA_REL

@@ -33,7 +33,6 @@ export type {
   TailnetLiveDevice,
   TailnetLiveState,
   TailnetPairRequestPhase,
-  TailnetLiveEvent,
   TailnetPushPayload,
 } from '../../packages/studio-protocol/src/tailnet-types'
 

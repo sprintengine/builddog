@@ -533,8 +533,6 @@ export function createPullRequestCreator(deps: PullRequestCreateDeps = {}) {
   return { state, draftInput, push, create }
 }
 
-export type PullRequestCreator = ReturnType<typeof createPullRequestCreator>
-
 function readinessMessage(readiness: Extract<CreatePullRequestReadiness, { ready: false }>): string {
   switch (readiness.reason) {
     case 'detached':

@@ -1,5 +1,5 @@
 import type { ComponentType, LazyExoticComponent } from 'react'
-import type { RowBadge } from '../components/workspace/SidebarNavButton'
+import type { Tone } from '../components/ui/tokens'
 
 import type { ModuleEventEnvelope } from '../../../shared/modules/events'
 import type {
@@ -392,10 +392,24 @@ export type SidebarNavEntryRenderProps = {
    * The unread count the host has derived for this row (`useExtensionsBadges`),
    * or null for none. The host counts because the count spans things the
    * module cannot see — log rows, the rail's sum — and a row that drew its
-   * own would disagree with the square above it. The row wears it through
-   * `SidebarNavButton`'s `badge`, in place of any status dot it would draw.
+   * own would disagree with the square above it. The row wears it in place
+   * of any status dot it would draw.
    */
   badge?: RowBadge | null
+}
+
+/** A row's unread count. Null or a zero draws nothing — a badge never says 0. */
+export type RowBadge = {
+  count: number
+  tone: Tone
+  /** The count's full accessible name ("Plugins: 1 new") — what the app rail's square says. */
+  label: string
+  /**
+   * The same without the place ("1 new"). A row already names its place in
+   * its own label, so this is what its badge announces; the full form after
+   * the row's name read "Plugins Plugins: 1 new" (review, 2026-09-09).
+   */
+  detail?: string
 }
 
 export type SidebarNavEntryComponent =

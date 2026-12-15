@@ -1,9 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import type {
-  ConversationChangedFileSide,
-  ConversationChangedFileSides,
-} from '../../../../../packages/conversation-protocol/src/checkoutChanges'
+import type { ConversationChangedFileSides } from '../../../../../packages/conversation-protocol/src/checkoutChanges'
 import type { BranchStepDiff, BranchStepSelection, BranchStepsSnapshot } from '../../../../shared/electron-api'
 import type { MeshConversationKey } from '../../../../shared/tailnet-mesh'
 import type { StudioClient } from '../../../../../packages/client-runtime/src/public'
@@ -41,8 +38,6 @@ export type DiffViewerSource = {
   /** One file's two sides, by its path as the step lists it. Throws with the machine's words when it cannot. */
   file(selection: BranchStepSelection, path: string): Promise<ConversationChangedFileSides>
 }
-
-export type { ConversationChangedFileSide }
 
 /** What the files of a paired machine's chat are kept under here: the chat, as no folder of this disk names it. */
 export function pairedChangesRoot(key: MeshConversationKey): string {

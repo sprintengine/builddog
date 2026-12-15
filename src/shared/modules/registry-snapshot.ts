@@ -28,7 +28,6 @@ import { isRecord } from '../records'
 import { extensionSurfaceId } from './extension-ids'
 
 export type {
-  ModuleAbsence,
   ModuleBuildChannel,
   ModuleContributedSurfaces,
   ModuleRegistryEntry,

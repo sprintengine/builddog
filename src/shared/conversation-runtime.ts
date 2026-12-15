@@ -8,34 +8,24 @@ import type { ExtensionPromptInputKind } from '../../packages/extension-sdk/src/
 import type {
   ConversationApprovalKind,
   ConversationEvent,
-  ConversationJsonValue,
   ConversationMessageOrigin,
   ConversationSubagentMessage,
   ConversationPage,
-  ConversationToolKind,
-  ConversationToolOutputPayload,
-  ConversationToolStartedPayload,
-  ConversationToolStatus,
 } from '../../packages/conversation-protocol/src/public'
 export type {
   ConversationAgentNotice,
   ConversationApprovalKind,
-  ConversationApprovalRequestedPayload,
   ConversationBackgroundTask,
   ConversationBackgroundTaskKind,
-  ConversationApprovalResolvedPayload,
-  ConversationCursor,
   ConversationEvent,
   ConversationEventType,
   ConversationGoal,
   ConversationGoalStatus,
-  ConversationHandoffPayload,
   ConversationJsonValue,
   ConversationMessageOrigin,
   ConversationSubagentMessage,
   ConversationPage,
   ConversationQuestion,
-  ConversationQuestionOption,
   ConversationSessionStatus,
   ConversationStreamFrame as ConversationSessionFrame,
   ConversationSubagentMessagePayload,
@@ -426,26 +416,6 @@ export type ConversationListSessionsInput = {
 export type ConversationToolDetailInput = ConversationTranscriptInput & { toolUseId: string }
 /** An event by the sequence and id a wire sent it under (`ConversationEventReadResult`). */
 export type ConversationEventReadInput = ConversationTranscriptInput & { seq: number; id: string }
-export type ConversationToolEvent =
-  | (Omit<ConversationEvent, 'type' | 'payload'> & {
-      type: 'tool_started'
-      payload: ConversationToolStartedPayload & {
-        toolUseId: string
-        kind: ConversationToolKind
-        name: string
-        input: ConversationJsonValue
-      }
-    })
-  | (Omit<ConversationEvent, 'type' | 'payload'> & {
-      type: 'tool_output'
-      payload: ConversationToolOutputPayload & {
-        toolUseId: string
-        preview: string
-        totalBytes: number
-        truncated: boolean
-        status: ConversationToolStatus
-      }
-    })
 export type ConversationTurnDiffInput = { key: ConversationKey; turnSeq: number; path?: string }
 /** A confirmed revert names the exact paths the preview showed; any drift refuses with `changed`. */
 export type ConversationRevertInput = {

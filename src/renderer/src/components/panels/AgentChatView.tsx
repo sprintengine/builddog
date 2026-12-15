@@ -354,10 +354,8 @@ import { withRequestedTurn, type RequestedTurnRowCache } from './agentChat/reque
 import { useEnvironmentAway } from '../../hooks/useEnvironmentReach'
 import { ComposerActionButton, ComposerContextMenu, type ComposerMenuState } from './agentChat/composerControls'
 export { ComposerContextMenu, editingShortcut } from './agentChat/composerControls'
-export type { ComposerMenuState } from './agentChat/composerControls'
 
 export { readinessLabel } from './agentChat/chatStates'
-export type { ChatReadiness } from './agentChat/chatStates'
 
 export { ResolvedDecisions, UserTimelineRow, WorkTimeline, isAuthShapedFailure } from './agentChat/timelineRows'
 export { formatStepDuration } from './agentChat/stepDuration'
@@ -388,19 +386,10 @@ export {
   toolObject,
   toolVerb,
 } from './agentChat/conversationTimeline'
-export type {
-  ConversationApprovalEntry,
-  ConversationDecisionRow,
-  ConversationTimelineRow,
-} from './agentChat/conversationTimeline'
+export type { ConversationApprovalEntry, ConversationTimelineRow } from './agentChat/conversationTimeline'
 
 export { projectConversation } from './agentChat/conversationProjection'
-export type {
-  ConversationProjection,
-  TranscriptEntry,
-  TranscriptToolEntry,
-  UserTurn,
-} from './agentChat/conversationProjection'
+export type { TranscriptEntry, TranscriptToolEntry } from './agentChat/conversationProjection'
 import { clientSupports, hostPlatform } from '../../clientCapabilities'
 import { MACOS_FILES_AND_FOLDERS_SETTINGS_URL } from '../../../../shared/conversation/macosPrivacyFolders'
 import { useFileDropTarget } from '../../hooks/useFileDropTarget'
@@ -435,12 +424,7 @@ import {
   resolvePermissionMode,
   resolvePermissionPreset,
 } from './agentChat/chatPermissions'
-export {
-  chatPermissionRefusals,
-  isConversationModelLocked,
-  resolvePermissionMode,
-  resolvePermissionPreset,
-} from './agentChat/chatPermissions'
+export { chatPermissionRefusals, isConversationModelLocked, resolvePermissionPreset } from './agentChat/chatPermissions'
 import {
   MODEL_PICKER_TOGGLE_COMMAND,
   registerMountedChatView,
@@ -460,7 +444,6 @@ import { buildModelGroups } from './agentChat/modelGroups'
 import { agentDisplayTitle } from '../../../../shared/agent-state'
 import { copy as appCopy } from '../../../../shared/copy'
 export { buildModelGroups } from './agentChat/modelGroups'
-export type { ModelGroup } from './agentChat/modelGroups'
 
 // The DataTransfer plumbing lives in utils/imageFileTransfer (shared with the
 // new-chat launch surface); re-exported here because this module declared it

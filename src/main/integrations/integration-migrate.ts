@@ -34,12 +34,10 @@ import {
   isLauncherMcpServer,
   launcherCommandPattern,
   launcherRefForHome,
-  type LauncherShell,
   type LauncherTarget,
   type StudioLauncherRef,
 } from './launcher'
 import type { IntegrationLedgerEntry } from './ledger'
-import { studioHomeDirName } from '../studio-home'
 
 /** Mirrors the install's `MAX_STATUS_LINE_RENDERED_COMMAND_LENGTH` (agent-state.ts). */
 const MAX_MIGRATED_STATUS_LINE_LENGTH = 7000
@@ -458,8 +456,4 @@ export async function removeUnnamedHookScript(scriptPath: string, namers: readon
   }
   await rm(resolve(scriptPath), { force: true })
   return true
-}
-
-export function localMigrationContext(home: string, shell: LauncherShell): MigrationContext {
-  return { localLauncher: launcherRefForHome(home, shell, studioHomeDirName(home)) }
 }

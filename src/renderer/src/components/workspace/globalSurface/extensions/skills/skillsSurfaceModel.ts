@@ -46,38 +46,6 @@ export function pluralSkills(count: number): string {
   return appCopy.workspace.globalSurface.extensions.skills.skillsSurfaceModel.skillCount(count)
 }
 
-/**
- * How many skills the app's sources hold, and whether that is knowable yet.
- *
- * One derivation, two readers: this state line and the Extensions home's
- * Skills tile. The tile used to re-implement the sum, which is the setup for
- * two places stating different totals of the same thing the day either rule
- * moves.
- */
-export function skillsTotal(
-  sourcesLoad: SkillSourcesLoad,
-  sources: readonly SkillSource[],
-  scans: Readonly<Record<string, SkillScanLoad>>,
-): { state: 'loading' | 'error' | 'ready'; ready: boolean; sourceCount: number; skillCount: number } {
-  if (sourcesLoad.status === 'loading') {
-    return { state: 'loading', ready: false, sourceCount: sources.length, skillCount: 0 }
-  }
-  if (sourcesLoad.status === 'error') {
-    return { state: 'error', ready: false, sourceCount: sources.length, skillCount: 0 }
-  }
-  const loads = sources.map((source) => scans[source.id])
-  // A total is only a total once EVERY source has answered: a partial sum
-  // presented as the total is a lie that settles into a different number a
-  // second later.
-  const ready = loads.every((load) => load && load.status === 'ready')
-  return {
-    state: 'ready',
-    ready,
-    sourceCount: sources.length,
-    skillCount: loads.reduce((sum, load) => sum + (load && load.status === 'ready' ? load.scan.skills.length : 0), 0),
-  }
-}
-
 // ── The source page ──────────────────────────────────────────────────────────
 
 export type SkillListItem = {

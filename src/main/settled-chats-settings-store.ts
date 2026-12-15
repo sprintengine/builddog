@@ -33,8 +33,6 @@ export type SettledChatsSettingsStoreDeps = {
   logDiagnostic?: (input: { level: 'warning'; title: string; message: string; details?: string }) => void
 }
 
-export type SettledChatsSettingsStore = ReturnType<typeof createSettledChatsSettingsStore>
-
 export function createSettledChatsSettingsStore(deps: SettledChatsSettingsStoreDeps) {
   let cached: SettledChatsSettings | null = null
   // A file that was read, or a window's push this run.

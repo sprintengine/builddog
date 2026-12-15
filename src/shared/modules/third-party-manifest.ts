@@ -11,7 +11,6 @@ import type { CapabilityManifest } from './manifest'
 
 export {
   EXTENSION_MANIFEST_FILENAME,
-  EXTENSION_SIGNATURE_FILENAME,
   EXTENSION_SURFACE_POINTS,
   LOCAL_EXTENSION_PUBLISHER,
   extensionInstallKey,
@@ -24,15 +23,12 @@ export {
   type ExtensionIcon,
   type ExtensionKeybindingContribution,
   type ExtensionManifest,
-  type ExtensionMenuContribution,
   type ExtensionSettingContribution,
   type ExtensionSettingValue,
-  type ExtensionStatusBarItemContribution,
   type ExtensionSurfaceContribution,
   type ExtensionSyntaxContribution,
   type ExtensionThemeContribution,
   type ExtensionSurfacePoint,
-  type ExtensionTopBarItemContribution,
 } from '../../../packages/extension-sdk/src/extension-manifest'
 
 /**

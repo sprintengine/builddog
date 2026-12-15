@@ -29,14 +29,6 @@ import {
 // these, so an agent on a WSL distribution or an SSH machine draws in its
 // chat there.
 
-export const SURFACE_TOOLS = [
-  'surface.show',
-  'surface.ask',
-  'surface.update',
-  'surface.close',
-  'surface.check',
-] as const
-
 /** How long `surface.ask` waits by default, and at most, in seconds. */
 export const SURFACE_ASK_WAIT_DEFAULT_S = 300
 export const SURFACE_ASK_WAIT_MAX_S = 600

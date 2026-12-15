@@ -60,7 +60,7 @@ change something else (2026-12-07):
   focus as it closes. While it is open the panel's content under it is inert.
   The lifecycle and the three ways out are unchanged.
 
-**Rejected: side pane as a drawer variant.** The shipped `SidePane` shares
+**Rejected: side pane as a drawer variant.** A side pane shares
 nothing that matters with this component — no portal, no scrim, no shadow, no
 focus capture, no `z` layer; it is flex chrome inside the page with a
 hairline. Folding it in here would put "overlay" and "in flow" —

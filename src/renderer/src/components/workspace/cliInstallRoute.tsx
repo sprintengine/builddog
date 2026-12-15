@@ -89,22 +89,3 @@ export function CliInstallCta() {
 
 // The same route as a picker roster row: on a machine with no agent CLI it is
 // the only row a picker can honestly offer.
-export function CliInstallRosterRow({ onNavigate }: { onNavigate?: () => void }) {
-  const openInstall = useOpenCliInstall()
-  return (
-    // `bleed`: the row reaches the picker list's own edges, so it draws no
-    // radius and takes the inset focus ring an edge-touching row needs.
-    <RowButton
-      density="bleed"
-      onClick={() => {
-        openInstall()
-        onNavigate?.()
-      }}
-      className="pl-2.5 text-body"
-    >
-      <CliInstallIcon className="icon-sm shrink-0 text-[color:var(--accent-primary)]" />
-      {copy.workspace.cliInstallRoute.installAnAgentCLI}
-      <ChevronRightIcon className="ml-auto h-3.5 w-3.5 shrink-0 text-[color:var(--text-subtle)]" />
-    </RowButton>
-  )
-}

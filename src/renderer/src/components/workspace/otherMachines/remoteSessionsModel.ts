@@ -353,27 +353,6 @@ export function branchPullRequestsOfWire(listed: readonly ConversationWirePullRe
 }
 
 /**
- * The agent finished a turn nobody has had on screen since, on any device:
- * the green "finished while you were away" row a local chat wears, by the
- * rule a local row is marked by (`finishedUnseen`). Only a machine that keeps
- * its chats' read state can say so, and a chat with no visit recorded reads
- * as seen, as the list's contract has it. A chat snoozed over there is not
- * marked until it wakes, as its machine's own row is not.
- */
-export function remoteFinishUnseen(
-  row: Pick<RemoteSessionRow, 'activity' | 'lastTurnEndedAt' | 'lastVisitedAt'> &
-    Partial<Pick<RemoteSessionRow, 'snoozedUntil'>>,
-  now: number = Date.now(),
-): boolean {
-  if (typeof row.snoozedUntil === 'number' && row.snoozedUntil > now) return false
-  return finishedUnseen({
-    idle: row.activity === 'idle',
-    finishedAt: row.lastTurnEndedAt,
-    visitedAt: row.lastVisitedAt,
-  })
-}
-
-/**
  * What opening a row asks the app to do: focus the record here that holds the
  * chat, or, until windows arrange chats by address, open one onto it.
  */

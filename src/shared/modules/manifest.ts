@@ -32,9 +32,7 @@ export type {
   ThirdPartyModuleLaunchView,
   ThirdPartyModuleListResult,
   ThirdPartyModuleView,
-  ExtensionContributions,
   ExtensionContributionsResult,
-  ThirdPartyRendererEntryView,
 } from '../../../packages/studio-protocol/src/public'
 
 // Ids of the bundled (first-party) modules — the reserved set a third-party

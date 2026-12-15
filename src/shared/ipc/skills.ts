@@ -3,9 +3,7 @@
 // app has always used. ../electron-api.ts re-exports everything here.
 
 export type {
-  AgentSkillSkipReason,
   AgentSkillTarget,
-  AgentSkillTargetStatus,
   AgentSkillWriteInput,
   AgentSkillWriteResult,
   InstalledPluginRecord,
@@ -17,7 +15,6 @@ export type {
   SkillInstallScope,
   SkillInstalledPluginsInput,
   SkillInstalledPluginsOutcome,
-  SkillPluginInstallHarness,
   SkillPluginInstallInput,
   SkillPluginInstallOutcome,
   SkillPluginScanLinkedInput,
@@ -36,14 +33,12 @@ export type {
   SkillSourceUpdateCheck,
   SkillSourceUpdateEntry,
   SkillSourcesResult,
-  SkillSyncFailure,
   SkillSyncSourceInput,
   SkillSyncSourceOutcome,
   SkillUninstallInput,
   SkillUninstallOutcome,
   SkillPluginArtwork,
   WorkspaceSkill,
-  WorkspaceSkillInstallState,
   WorkspaceSkillSource,
   WorkspaceSkillsListInput,
   WorkspaceSkillsListResult,

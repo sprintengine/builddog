@@ -38,8 +38,8 @@ import type {
   HostedCardKind,
 } from '../../packages/studio-protocol/src/public'
 import { copy } from './copy'
-export type { CardAction, CardActionVerb, CardSurfaceView } from '../../packages/studio-protocol/src/public'
-export type { HostedCard, HostedCardFeed, HostedCardKind } from '../../packages/studio-protocol/src/public'
+export type { CardAction, CardSurfaceView } from '../../packages/studio-protocol/src/public'
+export type { HostedCardFeed } from '../../packages/studio-protocol/src/public'
 
 export const HOSTED_CARD_FEED_SCHEMA_VERSION = 1 as const
 

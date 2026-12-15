@@ -213,5 +213,3 @@ export function createAgentWorktreeSweeps(deps: AgentWorktreeSweepsDeps) {
     },
   }
 }
-
-export type AgentWorktreeSweeps = ReturnType<typeof createAgentWorktreeSweeps>

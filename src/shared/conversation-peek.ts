@@ -34,11 +34,7 @@ export const MAX_PEEK_FIRST_CHARS = 1_200
 export const MAX_PEEK_MESSAGES = 50
 
 // The shapes are the Studio protocol's (`terminal.peek`).
-export type {
-  ConversationPeek,
-  ConversationPeekMessage,
-  ConversationPeekSource,
-} from '../../packages/studio-protocol/src/public'
+export type { ConversationPeek, ConversationPeekMessage } from '../../packages/studio-protocol/src/public'
 import type { ConversationPeek } from '../../packages/studio-protocol/src/public'
 
 /**

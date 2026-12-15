@@ -64,8 +64,6 @@ const STALL_THRESHOLD_MS = 1_000
 /** The most often a report is written while stalls keep coming. */
 const REPORT_EVERY_MS = 60_000
 
-export type MainThreadStallMonitor = ReturnType<typeof createMainThreadStallMonitor>
-
 export function createMainThreadStallMonitor(deps: MainThreadStallMonitorDeps) {
   const now = deps.now ?? (() => performance.now())
   const timers = deps.timers ?? {

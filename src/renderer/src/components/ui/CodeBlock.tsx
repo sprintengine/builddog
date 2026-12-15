@@ -72,9 +72,6 @@ export type CodeBlockNoteAction = { label: string; onClick: () => void }
  */
 export const COLLAPSE_AFTER_LINES = 20
 
-/** Lines a folded block keeps visible — set in component.css as `12lh`; keep the two together. */
-export const COLLAPSED_LINES = 12
-
 const TokenLine = memo(function TokenLine({ line }: { line: CodeLine }) {
   return (
     <>

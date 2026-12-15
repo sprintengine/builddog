@@ -23,11 +23,7 @@ export const MAX_ATTACHMENT_BYTES = SHARED_MAX_ATTACHMENT_BYTES
 export const MAX_ATTACHMENTS_PER_TURN = SHARED_MAX_ATTACHMENTS_PER_TURN
 // The resampling policy is shared with main, which shrinks a paired device's
 // uploads by the same rules (src/shared/conversation-attachments.ts).
-export {
-  ATTACHMENT_JPEG_QUALITY,
-  MAX_ATTACHMENT_EDGE,
-  scaledImageDimensions,
-} from '../../../../../shared/conversation-attachments'
+export { MAX_ATTACHMENT_EDGE, scaledImageDimensions } from '../../../../../shared/conversation-attachments'
 
 // Providers whose adapter actually composes image content blocks from a turn's
 // `attachments` — the claude-agent harness today (T2/D3). Every other provider

@@ -9,7 +9,6 @@
 export type {
   SettledChatDeletionOutcome,
   SettledChatDeletionPlan,
-  SettledChatWorktreeKeptBecause,
   SettledChatWorktreeOutcome,
   SettledChatWorktreePlan,
 } from '../../../packages/studio-protocol/src/public'

@@ -377,5 +377,3 @@ export function createStudioFileSystemHandlers(options: StudioFileSystemHandlerO
 
   return { handlers, byPath, watch }
 }
-
-export type StudioFileSystemRouting = ReturnType<typeof createStudioFileSystemHandlers>

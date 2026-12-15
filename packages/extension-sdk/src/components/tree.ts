@@ -354,18 +354,3 @@ export function parseComponentTree(raw: unknown): ComponentTreeResult {
   if (isHidden(raw)) return { ok: true, tree: null, nodes: nodes + texts, warnings: [...warnings] }
   return { ok: false, error: 'tree: expected a component' }
 }
-
-/** Every callback id a checked tree binds, for the window to know what a press may name. */
-export function componentTreeCallbacks(tree: ComponentChild | null): Set<string> {
-  const ids = new Set<string>()
-  const pending: unknown[] = tree ? [tree] : []
-  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-    if (typeof next !== 'object' || next === null) continue
-    const node = next as ComponentNode
-    for (const value of Object.values(node.props ?? {})) {
-      if (isPlainObject(value) && typeof value.$callback === 'string') ids.add(value.$callback)
-    }
-    if (Array.isArray(node.children)) pending.push(...node.children)
-  }
-  return ids
-}
