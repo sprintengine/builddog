@@ -417,6 +417,13 @@ const windowServices: ChatServices = {
     models: (input) => windowChatServices().providers.models(input),
     secretStatus: (input) => windowChatServices().providers.secretStatus(input),
     signIn: (input) => windowChatServices().providers.signIn(input),
+    // The sign-in with no terminal, which signs in to the config folder that
+    // the chat's agent uses. Without these, a chat on this computer fell back
+    // to a terminal's sign-in, which signs in to the global folder instead.
+    signInStart: (input) => windowChatServices().providers.signInStart!(input),
+    signInPaste: (input) => windowChatServices().providers.signInPaste!(input),
+    signInWait: (input) => windowChatServices().providers.signInWait!(input),
+    signInCancel: (input) => windowChatServices().providers.signInCancel!(input),
     setSecret: (input) => windowChatServices().providers.setSecret(input),
     clearSecret: (input) => windowChatServices().providers.clearSecret(input),
   },

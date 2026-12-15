@@ -149,6 +149,30 @@ export function readSignInOutput(
   return { url, code: code ?? null, paste: PASTE_PROMPT.test(plain) }
 }
 
+/**
+ * Why a login failed, in the CLI's own words. Claude Code prints its error on
+ * the line of its paste prompt ("Paste code here if prompted > Couldn't log
+ * in: …") or after it, so where there is a prompt the reason is what follows
+ * the last one, and nothing when nothing does. Otherwise it is the last line.
+ * A line that only pointed at the link ("…, visit: <link>") is not a reason.
+ */
+export function signInFailureReason(output: string): string {
+  let lines = output.replace(ESCAPES, '').split(/\r?\n/u)
+  let promptLine = -1
+  lines.forEach((line, index) => {
+    if (PASTE_PROMPT.test(line)) promptLine = index
+  })
+  if (promptLine >= 0) {
+    const line = lines[promptLine]!
+    const end = line.indexOf('>', PASTE_PROMPT.exec(line)!.index)
+    lines = [end >= 0 ? line.slice(end + 1) : '', ...lines.slice(promptLine + 1)]
+  }
+  const reasons = lines
+    .map((line) => line.replace(new RegExp(URL, 'gu'), '').replace(/\s+/gu, ' ').trim())
+    .filter((line) => line && !line.endsWith(':'))
+  return reasons.at(-1) ?? ''
+}
+
 type Running = { child: ChildProcessWithoutNullStreams; done: Promise<SignInDone> }
 
 export type SignInDeps = {
@@ -254,11 +278,17 @@ export function createSignIns(deps: SignInDeps) {
       )
       child.once('close', (code) => {
         settleReady?.()
-        const tail = output.replace(ESCAPES, '').trim().split('\n').slice(-2).join(' ')
         resolve(
           code === 0
             ? { ok: true }
-            : { ok: false, message: copy.server.machine.machineSignIn.didNotSignIn(flow.binary, tail) },
+            : {
+                ok: false,
+                // Ended by a signal (timed out, cancelled): the CLI gave no reason.
+                message: copy.server.machine.machineSignIn.didNotSignIn(
+                  flow.name,
+                  code === null ? '' : signInFailureReason(output),
+                ),
+              },
         )
       })
     })

@@ -3195,6 +3195,11 @@ function ConversationChatBodyAt({
     const { signInStart, signInPaste, signInWait, signInCancel } = providerSource
     if (!transport.capabilities.providerSignInFlow || !signInFlowName || !signInProvider) return undefined
     if (!signInStart || !signInPaste || !signInWait || !signInCancel) return undefined
+    // This PC's chat in a folder inside a WSL distribution runs its agent
+    // there, through wsl.exe. This PC's sign-in with no terminal is not told
+    // that host, so it would sign in to Windows' folder. Such a chat keeps the
+    // terminal that opens in the distribution (`onSignIn`).
+    if (wslSignInHostId && chatRoute?.kind !== 'wsl') return undefined // chat-locality-allow: a WSL folder's chat signs in inside the distribution
     return {
       name: signInFlowName,
       start: () => signInStart({ providerId: signInProvider, workspaceId, agentId }),
@@ -3202,7 +3207,16 @@ function ConversationChatBodyAt({
       wait: (id) => signInWait({ id }),
       cancel: (id) => signInCancel({ id }),
     }
-  }, [providerSource, transport.capabilities.providerSignInFlow, signInFlowName, signInProvider, workspaceId, agentId])
+  }, [
+    providerSource,
+    transport.capabilities.providerSignInFlow,
+    signInFlowName,
+    signInProvider,
+    workspaceId,
+    agentId,
+    wslSignInHostId,
+    chatRoute?.kind,
+  ])
   const signIn = useCallback(async () => {
     if (!signInProviderId) return
     const failedTurn = signInRetryNow.current.failed

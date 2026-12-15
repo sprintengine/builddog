@@ -1041,6 +1041,7 @@ function ChatSignIn({ signIn }: { signIn: PhoneChatSignIn }) {
   if (step.kind === "waiting")
     return (
       <View style={styles.signInRow}>
+        <PrimaryButton variant="secondary" label={words.openThePage} onPress={() => openPage(step.url)} />
         {step.paste ? (
           <TextInput
             accessibilityLabel={words.pasteTheCodeFromThePage}
@@ -1059,7 +1060,14 @@ function ChatSignIn({ signIn }: { signIn: PhoneChatSignIn }) {
             {step.code}
           </Text>
         ) : null}
-        <PrimaryButton variant="secondary" label={words.openThePage} onPress={() => openPage(step.url)} />
+        {step.paste ? (
+          <PrimaryButton
+            variant="secondary"
+            label={words.signIn}
+            disabled={!code.trim()}
+            onPress={() => sendCode(step.id)}
+          />
+        ) : null}
       </View>
     );
   return (
