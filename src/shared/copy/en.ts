@@ -17545,6 +17545,8 @@ export const en = {
         toolsForMyIssueTracker: 'Tools for my issue tracker',
         guardForAgentCommands: 'A guard for agents’ commands',
         refuseRiskyCommandsBefore: 'Refuse risky commands before an agent runs them.',
+        myOwnSpeechServer: 'My own speech server',
+        dictateWithASpeechServer: 'Dictate with a speech server that you run.',
         releaseNotesKit: 'Release notes kit',
         aSkillAndAServerForReleaseNotes: 'A skill and an MCP server every agent can use for release notes.',
         letAnyAgentSearchAnd: 'Let any agent search and update your tracker.',
@@ -17573,6 +17575,7 @@ export const en = {
         pageInExtensions: 'Page in Extensions',
         panel: 'Panel',
         agentHooks: 'Agent hooks',
+        dictation: 'Dictation',
         editor: 'Editor',
         filesAction: 'Files action',
         chats: 'Chats',
@@ -17591,6 +17594,8 @@ export const en = {
           'A panel drawn with BuildDog’s own controls that lists the feature flags in this project’s flags file as switches, with a search box to find one.',
         aGuardThatRefusesAny:
           'A guard that refuses any agent’s shell command that force-pushes or deletes outside the project, and tells the agent why.',
+        aSpeechProviderThatSends:
+          'A speech provider that sends what I dictate to the speech server that I run on my network, with its address set in Settings.',
         anEditorThatOpensEnv:
           'An editor that opens .env files as a form of names and values, marks the ones left empty, and keeps the comments as they are.',
         aFilesActionThatOpens:

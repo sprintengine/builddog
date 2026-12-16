@@ -53,6 +53,7 @@ scaffolds a project that already loads in BuildDog and passes its own tests. The
 | `file-action` | A Files-tree menu command whose worker keeps a list of the picked files | `worker` |
 | `mcp-tools` | A worker serving declared tools to any agent through BuildDog's MCP server | `worker` |
 | `hook-guard` | A worker hooking agents' tool calls: refuses one that matches a rule, and logs each that finishes | `worker` |
+| `speech-provider` | A worker that turns dictation into text by sending each recording to a speech server that you host | `worker` |
 
 Templates combine. `--with` adds parts on top of the one you start from, and
 `builddog-extension add <part>...` adds them to a project you already have:
@@ -320,6 +321,7 @@ runs on this machine with full access, and the approval says so.
 | `secrets:own` | `getSecretsService` |
 | `github:api` | `getGitHubService` (only the person may set it off) |
 | `tools:contribute` | `registerMcpTools`, and declaring `contributes.mcpTools` |
+| `speech:provide` | Declaring `contributes.speechProviders`, whose methods BuildDog alone calls (worker tier only) |
 | `agents:companion` | `getCompanionAgentsService` |
 | `agents:generate` | `getTextGenerationService(studio).generate` |
 | `schedules:own` | `getScheduledAgentsService` |

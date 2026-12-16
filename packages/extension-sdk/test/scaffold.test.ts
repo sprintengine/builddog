@@ -359,6 +359,7 @@ test('the templates on offer, what no template or part carries, and the refusals
     'file-action',
     'mcp-tools',
     'hook-guard',
+    'speech-provider',
     'agent-kit',
   ])
   assert.deepEqual(

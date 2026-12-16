@@ -716,6 +716,20 @@ container is given the desktop's extensions through those same methods
 `src/main/modules/extension-archive.test.ts`, `src/server/rpc/studio-extension-upload.test.ts`, and
 `src/main/environments/ssh/ssh-extensions.docker.test.ts` for an SSH machine in a container.
 
+**Dictation** (turning a recording into text with the speech providers that extensions contribute): the
+contract for providers in `packages/extension-sdk/src/speech.ts` (`contributes.speechProviders`, permission
+`speech:provide`, guide `packages/extension-sdk/guide/speech-providers.md`, template
+`packages/extension-sdk/templates/speech-provider/`); the service that picks the provider, writes the recording to a
+temporary file, calls the worker and cleans and polishes the text in `src/server/speech/speech-service.ts`, with the
+providers read from the installed extensions in `src/server/speech/extension-speech-source.ts`; the rule-based
+cleanup, the WAV format and the settings in `src/shared/speech/` (`cleanup.ts`, `wav.ts`, `settings.ts`), the
+settings stored in the launch settings (`speech`). Wire: `speech.status`, `speech.transcribe` and the push
+`speech.changed` (`packages/studio-protocol/src/speech.ts`, capability `speech`), with the recording staged by
+`uploads.begin` as `purpose: 'audio'`; the handlers in `src/server/rpc/studio-speech.ts`. Tests:
+`src/server/speech/speech-service.test.ts`, `src/server/speech/extension-speech-source.test.ts` (a real worker, with
+the provider in `tests/speech-provider.ts`), `src/server/rpc/studio-speech.test.ts`,
+`src/shared/speech/cleanup.test.ts`, `packages/extension-sdk/test/speech.test.ts`.
+
 **The manifest** (`extension.json`: id, tier, permissions, `main`, `contributes`): the one validator
 `packages/extension-sdk/src/extension-manifest.ts` (the field table, tiers in `manifest-schema.ts`), the
 shipped `packages/extension-sdk/extension.schema.json`, the guide's `packages/extension-sdk/guide/manifest.md`;

@@ -113,6 +113,7 @@ const TEMPLATE_ORDER = [
   'file-action',
   'mcp-tools',
   'hook-guard',
+  'speech-provider',
   'agent-kit',
 ]
 

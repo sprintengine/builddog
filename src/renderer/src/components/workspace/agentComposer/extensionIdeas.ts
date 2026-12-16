@@ -64,6 +64,13 @@ export const EXTENSION_IDEAS: readonly ExtensionIdea[] = [
     prompt: copy.workspace.agentComposer.extensionIdeas.aGuardThatRefusesAny,
   },
   {
+    id: 'speech-provider',
+    surface: copy.workspace.agentComposer.extensionIdeas.dictation,
+    title: copy.workspace.agentComposer.extensionIdeas.myOwnSpeechServer,
+    description: copy.workspace.agentComposer.extensionIdeas.dictateWithASpeechServer,
+    prompt: copy.workspace.agentComposer.extensionIdeas.aSpeechProviderThatSends,
+  },
+  {
     id: 'editor',
     surface: copy.workspace.agentComposer.extensionIdeas.editor,
     title: copy.workspace.agentComposer.extensionIdeas.envFileForm,

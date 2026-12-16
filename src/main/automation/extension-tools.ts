@@ -51,6 +51,7 @@ export const EXTENSION_TEMPLATE_IDS: readonly string[] = [
   'file-action',
   'mcp-tools',
   'hook-guard',
+  'speech-provider',
   'agent-kit',
 ]
 export const EXTENSION_PART_IDS: readonly string[] = ['main', 'mcp', 'settings', 'door']
@@ -164,7 +165,8 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
             'must own its pixels), door (a page of its own in a frame, opened from the Extensions page), ' +
             'editor (a custom editor for a file type, in a frame), chat-companion (an agent working in chats ' +
             'it starts), top-bar-item, settings-section, file-action, mcp-tools (tools agents ' +
-            'call), hook-guard (agent hooks), agent-kit (skills and an MCP server).',
+            'call), hook-guard (agent hooks), speech-provider (dictation turned into text by a speech server that ' +
+            'the person hosts), agent-kit (skills and an MCP server).',
         },
         parts: {
           type: 'array',

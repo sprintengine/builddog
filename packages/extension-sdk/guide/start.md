@@ -236,6 +236,7 @@ among them.
 | `api-renderer` | The frame kind: the `studio` that a frame's `mount` is handed |
 | `api-main` | The worker's `activate(studio)`: methods, commands, MCP tools, services, storage |
 | `hooks` | Checking, changing or refusing agents' tool calls, prompts, launches and saves, and hearing what they did |
+| `speech-providers` | Turning dictation into text with a speech server or model that you host, and polishing it |
 | `events` | Hearing BuildDog's events (workspaces made, removed or changed, agents' status) in a worker or a frame, and reaching the person's terminals from a worker |
 | `conversations` | Starting, prompting and reading the extension's own chats; one-shot text generation |
 | `brokers` | API keys and GitHub through the host |

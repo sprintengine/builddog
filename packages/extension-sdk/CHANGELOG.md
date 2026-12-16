@@ -2,6 +2,28 @@
 
 ## 4.0.0-beta.1
 
+### Speech providers
+
+- `contributes.speechProviders` lets a worker extension turn dictation into
+  text. Each entry has an `id`, a `name`, the worker method that answers
+  `transcribe`, an optional `polish` method and an optional list of
+  `languages`. It needs the new `speech:provide` permission, which only the
+  worker tier may hold.
+- BuildDog calls `transcribe` with the path of a WAV file of 16 kHz, mono,
+  16-bit PCM, and with the language and the person's vocabulary when it has
+  them, and takes back `{ text, cleaned? }`. It calls `polish` with
+  `{ text, before?, after?, vocabulary? }` and takes back `{ text }`. These
+  methods are BuildDog's own to call: a window, a device or another app is
+  refused them.
+- `speechProviderMethods` builds the registrations for both methods, and
+  `parseSpeechTranscribeParams`, `parseSpeechPolishParams`, the result checks
+  and the constants (`SPEECH_AUDIO_FORMAT`, `SPEECH_TRANSCRIBE_TIMEOUT_MS`,
+  `SPEECH_POLISH_TIMEOUT_MS` and the limits) are exported.
+- The `speech-providers` guide topic describes the contract, and the
+  `speech-provider` template starts a project from a worker that sends each
+  recording to a speech server whose address the person sets in Settings.
+- `inspect` lists each provider with its methods.
+
 ### Agent context
 
 - `contributes.agentContext` adds a section to the standing instructions of
