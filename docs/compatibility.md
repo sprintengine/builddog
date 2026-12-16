@@ -1,13 +1,13 @@
 # Wire compatibility
 
-BuildDog talks to software it does not ship with in one respect only: the
+BuildDog talks to two kinds of software that it does not ship with: the
 extensions that people install into it, and the MCP clients that other companies
 make. Every other end of every wire is BuildDog itself. Every BuildDog, phone
 and server tree that talks to another one is the same build, because one person
 owns them all and updates them together.
 
-That gives the rule this file states. **A version mismatch is refused, by a
-message that names both versions and says to update. A wire format is still not
+That gives the rule that this file states. **A version mismatch is refused, by a
+message that names both versions and says to update.** A wire format is still not
 a private data structure, so changing one is not a local edit: it changes the
 version, and every end moves together.
 
