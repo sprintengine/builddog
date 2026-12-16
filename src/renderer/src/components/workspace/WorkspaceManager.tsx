@@ -3546,6 +3546,9 @@ export default function WorkspaceManager() {
       message: caught instanceof Error ? caught.message : appCopy.workspace.workspaceManager.couldNotCloneTheRepository,
     }))
     if (!cloned.ok) return cloned
+    // The clone is a project from now on, whether or not a chat is started in
+    // it: New chat lists it the next time it opens.
+    useWorkspaceStore.getState().rememberProjectFolder(cloned.path)
     setNewChatPanelState((prev) =>
       prev
         ? { ...prev, folderPath: cloned.path, folderLabel: newChatFolderLabel(cloned.path) }

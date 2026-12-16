@@ -319,6 +319,16 @@ test('settingsSlice', async () => {
     normalizeRecentWorkspaceFolders(['/Users/dev/.builddog/dog', '/Users/dev/app'], ['/Users/dev/.builddog/dog/']),
     ['/Users/dev/app'],
   )
+  // A project cloned or made from New chat is listed straight away, at the
+  // head of the recent folders, before any chat is started in it.
+  useWorkspaceStore.setState((state) => {
+    state.appSettings.recentWorkspaceFolders = ['/Users/dev/app', '/Users/dev/clone']
+  })
+  useWorkspaceStore.getState().rememberProjectFolder('/Users/dev/clone/')
+  assert.deepEqual(useWorkspaceStore.getState().appSettings.recentWorkspaceFolders, [
+    '/Users/dev/clone/',
+    '/Users/dev/app',
+  ])
 
   const carrier = {
     workspaces: [
