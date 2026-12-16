@@ -8,7 +8,6 @@ import assert from 'node:assert/strict'
 import {
   DEFAULT_CHANGELIST_ID,
   activeChangelist,
-  changelistIdForPath,
   changelistOwnerId,
   createChangelist,
   createDefaultChangelists,
@@ -101,8 +100,6 @@ test('changelists', async () => {
     const afterMove = moveChangelistPaths(overlapping, 'feature', ['src/a.ts'])
     assert.deepEqual(pathsOf(afterMove, DEFAULT_CHANGELIST_ID), [])
     assert.deepEqual(pathsOf(afterMove, 'feature'), ['src/a.ts', 'src/b.ts'])
-    assert.equal(changelistIdForPath(afterMove, 'src/a.ts'), 'feature')
-    assert.equal(changelistIdForPath(afterMove, 'src/never-seen.ts'), DEFAULT_CHANGELIST_ID)
 
     // Windows spellings and `./` prefixes are the same path, so they cannot end
     // up as two rows in two lists.

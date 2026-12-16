@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
-import { BUILDDOG_EXTENSION_VERSION } from '../../../packages/extension-sdk/src/extension-manifest'
+import {
+  BUILDDOG_EXTENSION_VERSION,
+  isExtensionInstallKey,
+} from '../../../packages/extension-sdk/src/extension-manifest'
 import { extensionManifest } from '../../../tests/extension-folder'
 import {
   LOCAL_EXTENSION_PUBLISHER,
   capabilityManifestOf,
   extensionInstallKey,
-  isExtensionInstallKey,
   isReservedExtensionId,
   parseExtensionInstallKey,
   parseExtensionManifest,

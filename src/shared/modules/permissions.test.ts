@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import {
-  EXTENSION_PERMISSIONS,
   capabilityAccess,
   describeCapabilityPermission,
   extensionApprovalCopy,
@@ -11,8 +10,9 @@ import {
   isBroadCapabilityPermission,
   isKnownCapabilityPermission,
   partitionCapabilityAccess,
-  validateCapabilityPermissions,
 } from './permissions'
+import { EXTENSION_PERMISSIONS } from '../../../packages/extension-sdk/src/permissions'
+import { validateCapabilityPermissions } from '../../../packages/extension-sdk/src/manifest-validate'
 
 test('a bundle’s permissions validate structurally and dedupe; an unknown one is flagged', () => {
   const result = validateCapabilityPermissions(['storage:own', 'storage:own', 'totally-made-up'])

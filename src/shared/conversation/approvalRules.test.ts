@@ -1,10 +1,5 @@
 import { expect, test } from 'vitest'
-import {
-  approvalRememberLabels,
-  approvalRuleCandidate,
-  isNeverAutoApprovableCommand,
-  matchesApprovalRule,
-} from './approvalRules'
+import { approvalRememberLabels, approvalRuleCandidate, matchesApprovalRule } from './approvalRules'
 
 test.each([
   'rm -rf /tmp/work',
@@ -85,7 +80,6 @@ test.each([
   'ls *',
   'cp evil .git/hooks/pre-commit',
 ])('never remembers unsafe command %s', (command) => {
-  expect(isNeverAutoApprovableCommand(command)).toBe(true)
   expect(approvalRuleCandidate({ action: 'Bash', input: { command } }, '/workspace/app')).toBeNull()
 })
 

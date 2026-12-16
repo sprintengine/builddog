@@ -74,7 +74,6 @@ export type { SkillHarness } from '../../packages/studio-protocol/src/public'
 export {
   DEFAULT_SKILL_REPO_HOST,
   isGithubDotComRepo,
-  joinSkillRepo,
   skillRepoCloneUrl,
   skillRepoLabel,
   skillRepoWebUrl,

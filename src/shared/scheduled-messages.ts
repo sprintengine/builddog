@@ -13,7 +13,7 @@
 
 import { isProviderWideUsageWindow, type UsageLimitSnapshot } from './usage-limits'
 
-export { MAX_SCHEDULED_MESSAGE_LENGTH, parseScheduledMessageUpdate } from '../../packages/studio-protocol/src/public'
+export { MAX_SCHEDULED_MESSAGE_LENGTH } from '../../packages/studio-protocol/src/public'
 export type {
   ScheduledMessage,
   ScheduledMessageCarries,

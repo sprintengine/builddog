@@ -13,7 +13,6 @@ import {
   knowledgeBaseOf,
   knowledgeRelativeFolder,
   normalizeProjectRootKey,
-  relativePathBetween,
   type KnowledgeBaseSetting,
   type ProjectKnowledgeValue,
 } from './knowledge-base'
@@ -85,7 +84,7 @@ export type ProjectKnowledgeEntry = {
   workspaceCount: number
 }
 
-export { normalizeProjectRootKey, relativePathBetween }
+export { normalizeProjectRootKey }
 
 /**
  * The knowledge folder a terminal launch in `workspaceRoot` names, relative to

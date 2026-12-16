@@ -743,11 +743,6 @@ export function activeChangelist(lists: Changelist[]): Changelist | null {
   return lists.find((list) => list.active) ?? lists.find(isDefaultChangelist) ?? lists[0] ?? null
 }
 
-export function changelistIdForPath(lists: Changelist[], path: string): string {
-  const normalized = normalizeChangelistPath(path)
-  return lists.find((list) => list.paths.includes(normalized))?.id ?? DEFAULT_CHANGELIST_ID
-}
-
 /**
  * Render order: the active list, then the rest as they were made, then the
  * default last when it is not the active one.

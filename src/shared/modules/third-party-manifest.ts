@@ -14,7 +14,6 @@ export {
   EXTENSION_SURFACE_POINTS,
   LOCAL_EXTENSION_PUBLISHER,
   extensionInstallKey,
-  isExtensionInstallKey,
   isReservedExtensionId,
   parseExtensionInstallKey,
   parseExtensionManifest,

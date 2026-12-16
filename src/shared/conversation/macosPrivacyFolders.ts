@@ -53,8 +53,3 @@ export function withMacosPrivacyFolderHint(
   const separator = /[.!?)]$/u.test(message.trim()) ? ' ' : '. '
   return `${message.trim()}${separator}${MACOS_PRIVACY_FOLDER_HINT}`
 }
-
-/** Whether a failure carries the hint, so the transcript can lead with it and offer the settings. */
-export function hasMacosPrivacyFolderHint(text: string | null | undefined): boolean {
-  return Boolean(text?.includes(MACOS_PRIVACY_FOLDER_HINT))
-}

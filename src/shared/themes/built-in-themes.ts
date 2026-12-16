@@ -24,8 +24,6 @@ import slate from './slate.json'
 import tokyoNight from './tokyo-night.json'
 import vellum from './vellum.json'
 
-export const BASE_THEMES = { dark: { scheme: 'dark', colors: {} }, light: { scheme: 'light', colors: {} } } as const
-
 export const BUILT_IN_THEME_FILES = {
   'builddog-light': builddogLight as ThemeFile,
   'builddog-dark': builddogDark as ThemeFile,

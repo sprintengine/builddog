@@ -1,12 +1,6 @@
 import assert from 'node:assert/strict'
 
-import type {
-  CanvasWorkerRequest,
-  CanvasWorkerRequestOf,
-  CanvasWorkerResponse,
-  CanvasWorkerResponseOf,
-} from './worker-protocol'
-import { isCanvasWorkerFailure } from './worker-protocol'
+import type { CanvasWorkerRequest, CanvasWorkerRequestOf, CanvasWorkerResponse } from './worker-protocol'
 import { test } from 'vitest'
 
 test('worker-protocol', async () => {
@@ -66,26 +60,8 @@ test('worker-protocol', async () => {
     assert.equal(applyEdit.kind, 'apply-edit')
   })
 
-  run('a failure is recognised by ok alone, whatever it was a reply to', () => {
-    const failure: CanvasWorkerResponse = {
-      requestId: 'r1',
-      ok: false,
-      error: { code: 'worker_unavailable', message: 'The canvas worker window is not up.' },
-    }
-    assert.equal(isCanvasWorkerFailure(failure), true)
-
-    const success: CanvasWorkerResponseOf<'layout'> = {
-      kind: 'layout',
-      requestId: 'r2',
-      ok: true,
-      elements: [],
-      changed: [],
-    }
-    assert.equal(isCanvasWorkerFailure(success), false)
-  })
-
   run('apply-edit answers with the full next array, not a patch', () => {
-    const response: CanvasWorkerResponseOf<'apply-edit'> = {
+    const response: Extract<CanvasWorkerResponse, { kind: 'apply-edit' }> = {
       kind: 'apply-edit',
       requestId: 'r1',
       ok: true,
@@ -94,15 +70,12 @@ test('worker-protocol', async () => {
       files: {},
       result: { created: ['a'], updated: [], deleted: [], tempIds: { t1: 'a' }, warnings: [] },
     }
-    assert.equal(isCanvasWorkerFailure(response), false)
-    if (!isCanvasWorkerFailure(response)) {
-      assert.equal(response.elements.length, 1)
-      assert.deepEqual(response.result.tempIds, { t1: 'a' })
-      // `changed` is the WIDER list: what the worker moved, including elements
-      // nobody named. `result.updated` stays the agent's own.
-      assert.deepEqual(response.changed, ['a', 'container'])
-      assert.deepEqual(response.result.updated, [])
-    }
+    assert.equal(response.elements.length, 1)
+    assert.deepEqual(response.result.tempIds, { t1: 'a' })
+    // `changed` is the WIDER list: what the worker moved, including elements
+    // nobody named. `result.updated` stays the agent's own.
+    assert.deepEqual(response.changed, ['a', 'container'])
+    assert.deepEqual(response.result.updated, [])
   })
 
   console.log('canvas worker-protocol tests passed')

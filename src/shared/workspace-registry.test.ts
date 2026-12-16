@@ -11,11 +11,9 @@ import {
   parseWorkspaceRegistryFile,
   parseWorkspaceRegistryRecord,
   pruneWorkspaceRegistryTombstones,
-  serializeWorkspaceRegistryFile,
+  serializeWorkspaceRegistryContent,
   shouldApplyFieldEdit,
   toWorkspaceRegistryRecord,
-  workspaceRegistryContentEqual,
-  workspaceRegistryFolderKey,
   WORKSPACE_REGISTRY_SCHEMA_VERSION,
   WORKSPACE_REGISTRY_TOMBSTONE_LIMIT,
   WORKSPACE_REGISTRY_TOMBSTONE_TTL_MS,
@@ -62,7 +60,7 @@ test('a registry file round-trips through serialize and parse', () => {
   }
   file.workspaceWindows[0]!.chats = [k('ws-1')]
   file.workspaceWindows[0]!.activeChat = k('ws-1')
-  const parsed = parseWorkspaceRegistryFile(JSON.parse(serializeWorkspaceRegistryFile(file)))
+  const parsed = parseWorkspaceRegistryFile(JSON.parse(JSON.stringify(file)))
   assert.ok(parsed, 'a well-formed current-schema file parses')
   assert.equal(parsed.file.revision, 7)
   assert.equal(parsed.file.workspaces.length, 1)
@@ -92,7 +90,7 @@ test('a default-named record locked at birth is healed on read', () => {
       toWorkspaceRegistryRecord(workspace({ id: 'ws-renamed', name: 'jean', titleLocked: true }), 3),
     ],
   }
-  const parsed = parseWorkspaceRegistryFile(JSON.parse(serializeWorkspaceRegistryFile(file)))
+  const parsed = parseWorkspaceRegistryFile(JSON.parse(JSON.stringify(file)))
   assert.ok(parsed)
   const byId = new Map(parsed.file.workspaces.map((record) => [record.id, record]))
   assert.equal(
@@ -169,13 +167,17 @@ test('content equality ignores the revision so an unchanged write is a no-op', (
     lastWrite: { actor: 'gateway', at: 'later' },
     workspaces: [toWorkspaceRegistryRecord(workspace(), 4)],
   }
-  assert.equal(workspaceRegistryContentEqual(base, bumped), true, 'same content, newer revision, no write')
+  assert.equal(
+    serializeWorkspaceRegistryContent(base) === serializeWorkspaceRegistryContent(bumped),
+    true,
+    'same content, newer revision, no write',
+  )
 
   const changed: WorkspaceRegistryFile = {
     ...base,
     workspaces: [toWorkspaceRegistryRecord(workspace({ name: 'Renamed' }), 3)],
   }
-  assert.equal(workspaceRegistryContentEqual(base, changed), false)
+  assert.equal(serializeWorkspaceRegistryContent(base) === serializeWorkspaceRegistryContent(changed), false)
 })
 
 test('durability normalization strips the arrangement a window keeps, and live agent noise', () => {
@@ -282,13 +284,6 @@ test('tombstones reject a command against a removed id and prune at both bounds'
   const pruned = pruneWorkspaceRegistryTombstones(many, now)
   assert.equal(pruned.length, WORKSPACE_REGISTRY_TOMBSTONE_LIMIT)
   assert.equal(pruned.at(-1)?.id, `ws-${WORKSPACE_REGISTRY_TOMBSTONE_LIMIT + 9}`, 'the newest survive the cap')
-})
-
-test('folder keys are case- and separator-insensitive with no trailing slash', () => {
-  assert.equal(workspaceRegistryFolderKey('/Repo/App/'), '/repo/app')
-  assert.equal(workspaceRegistryFolderKey('C:\\Repo\\App'), 'c:/repo/app')
-  assert.equal(workspaceRegistryFolderKey('  '), null)
-  assert.equal(workspaceRegistryFolderKey(null), null)
 })
 
 test('classification: every hydration row of the migration table', () => {

@@ -4,11 +4,9 @@ import { test } from 'vitest'
 import { formatEnvironmentRoute } from '../../packages/studio-protocol/src/environment'
 import {
   environmentRouteOfHostId,
-  environmentRouteOfMachinePath,
   environmentRouteOfMeshConnection,
   hostIdOfEnvironmentRoute,
   localEnvironmentSource,
-  machinePathOnEnvironmentRoute,
   meshConnectionIdOfEnvironmentRoute,
   meshEnvironmentSource,
   sshEnvironmentSource,
@@ -16,7 +14,6 @@ import {
 } from './environment-keys'
 import { emptyExecutionHostSettings, LOCAL_HOST_ID, wslHostId, type ExecutionHostId } from './execution-host'
 import { machineIdOf } from './machine-identity'
-import { machinePath, parseMachinePath } from './machine-paths'
 
 const LOCAL_ID = '6f1c2a9e-4b7d-4e2f-9a1b-0c3d5e7f9a1b'
 const PAIRED_ID = '3c2b1a09-8f7e-4d6c-9b5a-4f3e2d1c0b9a'
@@ -32,17 +29,6 @@ test('a host id is a route on this computer, and back', () => {
   }
   assert.equal(hostIdOfEnvironmentRoute({ kind: 'ssh', machine: 'm1' }), null)
   assert.equal(hostIdOfEnvironmentRoute({ kind: 'tailnet', connection: 'tnc_1' }), null)
-})
-
-test('a folder spelled on an SSH machine is that machine, and the route spells it back', () => {
-  const spelled = machinePath('ssh_k3J9x', '/home/dev/repo')
-  const route = environmentRouteOfMachinePath(spelled)
-  assert.deepEqual(route, { kind: 'ssh', machine: 'ssh_k3J9x' })
-  assert.ok(route?.kind === 'ssh')
-  assert.equal(machinePathOnEnvironmentRoute(route, '/home/dev/repo'), spelled)
-  assert.deepEqual(parseMachinePath(spelled), { id: 'ssh_k3J9x', path: '/home/dev/repo' })
-  for (const plain of ['/Users/dev/repo', 'C:\\Users\\dev\\repo', '\\\\wsl.localhost\\Ubuntu\\home', '', null])
-    assert.equal(environmentRouteOfMachinePath(plain), null, String(plain))
 })
 
 test('a pairing id is a route, and comes back', () => {

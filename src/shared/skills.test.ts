@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 
+import { joinSkillRepo } from './skill-repo'
+
 import {
   isGithubDotComRepo,
-  joinSkillRepo,
   parseSkillFragment,
   parseSkillFrontmatter,
   skillDirName,
