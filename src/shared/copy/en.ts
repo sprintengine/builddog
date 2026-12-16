@@ -16426,11 +16426,6 @@ export const en = {
       remaining: (count: number) => `${count} remaining`,
       nothing: 'Nothing yet',
     },
-    // src/renderer/src/components/ui/CardScroller.tsx
-    cardScroller: {
-      scrollBack: 'Scroll back',
-      scrollOn: 'Scroll on',
-    },
     // src/renderer/src/components/ui/CliModelPicker.tsx
     cliModelPicker: {
       starred: 'Starred',

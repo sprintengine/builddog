@@ -758,8 +758,6 @@ code {
 #ds-view-component-callout:checked ~ .ds-catalog #component-callout { display: block; }
 #ds-view-component-card-button:checked ~ .ds-catalog #components { display: block; }
 #ds-view-component-card-button:checked ~ .ds-catalog #component-card-button { display: block; }
-#ds-view-component-card-scroller:checked ~ .ds-catalog #components { display: block; }
-#ds-view-component-card-scroller:checked ~ .ds-catalog #component-card-scroller { display: block; }
 #ds-view-component-chat-pill:checked ~ .ds-catalog #components { display: block; }
 #ds-view-component-chat-pill:checked ~ .ds-catalog #component-chat-pill { display: block; }
 #ds-view-component-check-row:checked ~ .ds-catalog #components { display: block; }
@@ -914,8 +912,6 @@ code {
 #ds-view-component-callout:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-component-callout"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
 #ds-view-component-card-button:checked ~ .ds-catalog .catalog-nav label[for="ds-view-component-card-button"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
 #ds-view-component-card-button:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-component-card-button"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
-#ds-view-component-card-scroller:checked ~ .ds-catalog .catalog-nav label[for="ds-view-component-card-scroller"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
-#ds-view-component-card-scroller:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-component-card-scroller"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
 #ds-view-component-chat-pill:checked ~ .ds-catalog .catalog-nav label[for="ds-view-component-chat-pill"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
 #ds-view-component-chat-pill:focus-visible ~ .ds-catalog .catalog-nav label[for="ds-view-component-chat-pill"] { outline: 2px solid var(--sem-color-accent-hover, #275842); outline-offset: 2px; }
 #ds-view-component-check-row:checked ~ .ds-catalog .catalog-nav label[for="ds-view-component-check-row"] { color: var(--sem-color-accent-primary, #2f6a4a); font-weight: var(--sem-font-weight-emphasis, 600); box-shadow: inset 2px 0 0 currentColor; }
@@ -2708,47 +2704,6 @@ code {
   font-size: var(--sem-font-size-meta);
   color: var(--sem-color-text-subtle);
   line-height: var(--sem-font-line-default);
-}
-
-/* components/card-scroller/component.css */
-/* Card scroller — a heading over a row of tiles that scrolls sideways. Extracted
- * from the shipped `CardScroller` primitive
- * (src/renderer/src/components/ui/CardScroller.tsx). */
-
-.ds-card-scroller {
-  container-type: inline-size;
-}
-
-.ds-card-scroller-head {
-  display: flex;
-  align-items: center;
-  gap: var(--sem-space-sm);
-  height: var(--sem-size-control-sm);
-  padding-inline: var(--sem-space-2xs);
-  color: var(--sem-color-text-muted);
-  font-family: var(--sem-font-family-ui);
-  font-size: var(--sem-font-size-meta);
-  font-weight: var(--sem-font-weight-medium);
-}
-
-.ds-card-scroller-row {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 85%;
-  gap: var(--sem-space-sm);
-  margin-block-start: var(--sem-space-2xs);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.ds-card-scroller-row::-webkit-scrollbar {
-  display: none;
-}
-
-@container (min-width: 520px) {
-  .ds-card-scroller-row {
-    grid-auto-columns: calc((100% - 2 * var(--sem-space-sm) - var(--sem-space-3xl)) / 3);
-  }
 }
 
 /* components/chat-pill/component.css */
@@ -20591,7 +20546,6 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-button" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-callout" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-card-button" />
-<input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-card-scroller" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-chat-pill" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-check-row" />
 <input type="radio" name="ds-view" class="ds-view-switch" id="ds-view-component-checkbox" />
@@ -20746,7 +20700,6 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <label class="catalog-nav-item" for="ds-view-component-button">Button</label>
 <label class="catalog-nav-item" for="ds-view-component-callout">Callout</label>
 <label class="catalog-nav-item" for="ds-view-component-card-button">Card button</label>
-<label class="catalog-nav-item" for="ds-view-component-card-scroller">Card scroller</label>
 <label class="catalog-nav-item" for="ds-view-component-chat-pill">Chat pill</label>
 <label class="catalog-nav-item" for="ds-view-component-check-row">Check row</label>
 <label class="catalog-nav-item" for="ds-view-component-checkbox">Checkbox</label>
@@ -21893,7 +21846,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <ul><li><code>accent.primary</code> as a <strong>solid fill</strong> appears on the <strong>primary action</strong> and nowhere else. One per view — an inspector aside counts as its own view.</li><li><code>accent.primary</code> as <strong>ink or a hairline</strong> may mark focus (<code>focus.ring</code>) and a genuinely live process.</li><li>Everything else earns its weight from the neutral ink and surface ramps.</li><li>The brand monogram's &quot;e&quot; is drawn in <code>accent.primary</code> ink, the way the application icon draws it. Ink on two letters, not a fill and not a signal.</li></ul>
 <p>If a surface needs a second accent, it is missing hierarchy, not color. Status hues (<code>status.*</code>) are not accents: never a button background, section border, chrome tint, or category code. (Identity hues on vendor marks and file-type glyphs are a different thing — see &quot;Identity colour&quot; below.)</p>
 <p><strong>The storefront exception</strong> (2026-09-06). A grid of offers — cards in a catalogue, each with one identical action in the same place — takes the accent on *every* card's action, not on one. The budget above is a rule about a <strong>working</strong> surface, where a second accent means the hierarchy is missing; in a storefront the picture and the title do the ranking and the button is furniture that has to be findable. Spending the accent once there leaves every card but one with its call to action as the quietest thing on it.</p>
-<p>Two conditions, and both are load-bearing: the actions must be <strong>the same action repeated</strong> (a row of unlike accented controls is a category code, which the rule above forbids), and the surrounding chrome must stay neutral — the Extensions home accents its cards' buttons and deliberately leaves its tile glyphs in neutral ink for exactly this reason.</p>
+<p>Two conditions, and both are load-bearing: the actions must be <strong>the same action repeated</strong> (a row of unlike accented controls is a category code, which the rule above forbids), and the surrounding chrome must stay neutral — a storefront keeps its tile glyphs in neutral ink for exactly this reason.</p>
 <p><strong>Identity colour</strong> (ruled 2026-09-06, revising the 2026-09-02 monochrome ruling for two families; a third added 2026-10-04). Three kinds of glyph carry a colour of their own, and the accent budget does not count them, because the colour is not ours: it names something.</p>
 <ul><li><strong>A vendor's mark wears the vendor's colour.</strong> The editor marks on the open-in-editor control, the CLI badges, the product mark. A monochrome logo is a drawing of a logo; every other app on the machine shows the real one, and the neutral version read as a placeholder. These are brand assets with hex of their own, exempted by file from the token guard.</li><li><strong>A file-type glyph may wear its language's hue</strong> — the <code>color.mark.*</code> tokens (blue for TypeScript, yellow for JavaScript, orange for HTML …), so a tree of forty files scans by colour before it is read. This is opt-in per surface (<code>FileTypeGlyph tone=&quot;kind&quot;</code>).</li></ul>
 <p><strong>Amended 2026-09-09 (owner's ruling, the Commit-window epic).</strong> The condition used to be <strong>&quot;only where nothing else in the row is coloured&quot;</strong>, and it named the Git changes list as the surface that did not qualify. It qualifies now. A file row may carry <strong>both</strong> the kind hue on its glyph and a status tint on its name, because the two answer different questions in different channels: <strong>the hue identifies and the tint grades.</strong> A <code>.ts</code> glyph is the same blue on the modified row, the added row and the deleted row — it never moves with state, so it cannot be read as a grade — and the name's tint is the only thing in the row that does move. Those two channels remain distinct; the old condition made readers give one of them up.</p>
@@ -21967,7 +21920,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 <p>1. <strong>The thing underneath is still the subject.</strong> The workspace being configured, the layout the diff is a bigger view of, the change being reviewed. If the surface replaces the subject rather than acting on it, it wants the region, not a scrim. 2. <strong>Nothing that names a PLACE leads to it.</strong> No section glyph, no drawer row, no history entry — a destination reached by navigation has to be somewhere the region can go, or back and forward step to a page that mounts invisibly behind the scrim. Note the test is about naming a place, not about being chrome: Settings is opened from the rail's FOOT, and the foot is deliberately not navigation — the account and the gear belong to the window rather than to any section of the product, so they route nothing and no history entry records them. 3. <strong>It is a task with an end.</strong> Opened, done, dismissed. A surface a person navigates around inside, or comes back to and expects to find as they left it, is a place, and places are doors.</p>
 <p><strong>A heading must separate something from something else.</strong> Do not label an ungrouped list (&quot;Skills&quot; over a field that already reads &quot;Search skills…&quot;), and do not render a group heading when there is only one group — &quot;Recent&quot; spanning every row groups nothing. Headings appear when there are at least two groups to tell apart; the list's accessible name carries the label otherwise.</p>
 <p><strong>The app rail</strong> (ruled 2026-09-05; glyphs-only and then three-glyph, same day) — the window's far-left column of glyphs — is chrome, not a rail in the context-rail sense. It names AREAS of the product (Home, Extensions) and holds its one standing tool (Automations), never things inside an area; the sidebar column beside it lists the things, and a drilled-in surface still replaces that column's content rather than standing beside it. &quot;One rail, ever&quot; is unchanged: the app rail holds no list a person walks. Its anatomy:</p>
-<p>1. <strong>A fixed set of glyphs on <code>size.control.lg</code> squares, no captions.</strong> A house and a tile grid do not need &quot;Home&quot; and &quot;Extensions&quot; written under them, and the caption is what made the first cut 76px wide. The name is the glyph's tooltip and accessible name — the idiom the sidebar's collapsed rows already use. The column is one square plus a <code>space.sm</code> gutter each side: 56px, and no wider. (Revised 2026-09-07 from <code>control.md</code> squares in a 46px column: the rail squares are a step above the largest in-panel control, and that step is what lets the column be found from across the window rather than read. <code>size.control.lg</code> exists for this column and nothing else; the glyphs on it are <code>icon.size.lg</code>.) 2. <strong>Selection is <code>bg.selected</code> on the square.</strong> Never the accent, never a bar on the window's edge. A section glyph is current while its column shows; a tool glyph is pressed while its surface floats. The two can light together, and they say different things. 3. <strong>Three glyphs: Home, Automations, Extensions.</strong> Automations stands on the rail because it is what the product DOES, not something added to it; it is the module's own registered surface, gated on the module's enablement, so a turned-off module's glyph is simply absent. Plugins does not: it is one of the product things under Extensions, and a glyph of its own said it stood beside them. 4. <strong>Extensions opens its home, and the sidebar becomes the drawer.</strong> The drawer starts with three product rows in a fixed order — Design, Plugins, Skills — and installed module doors follow in stable registry order, all with the same nav-row chrome. (Agent CLIs was a fourth until 2026-09-25: the owner moved agent CLIs to Settings ▸ Agents, which already listed every CLI per machine.) Registry <code>order</code> never moves the product rows; an installed door contributes its name, glyph and behaviour, then takes the next available place. The drawer STAYS PUT while the card region swaps, which is what makes it the navigation rather than a menu: a door that is one of its rows renders its own rail beside its canvas instead of taking the column. Only Automations replaces it for the length of its visit — and it is not a drawer row at all, because the automations it lists ARE the navigation while it is open. <strong>Add extension leads the drawer.</strong> It is the dashed add-row used by the other door rails, opening the native folder chooser for an installable module directory. Selection runs through the same validation, copying, signature, and trust workflow as Settings → Extensions, then opens that settings page for access review; choosing a folder never silently grants trust. A drawer row reads <code>aria-current</code> while its page is showing (it is navigation, exactly like a workspace row); the rail's square reads <code>aria-pressed</code>. Two honest readings of one state — what would be wrong is one row of the drawer disagreeing with the row above it. <strong>The home is those same rows, said again as tiles</strong> — glyph, name, a one-line summary, a live count, a chevron — resolved from the one function the drawer's rows are resolved by, so a tile cannot open something its row does not, and a module that is off takes both away together. A count on a tile is LIVE or ABSENT: a number nobody has measured yet is no line at all, and a number that really is nothing is words (&quot;No runs&quot;, &quot;None installed&quot;), because &quot;0 running&quot; reads as a counter that has not started rather than as an answer. No module list on the page: those switches live in Settings → Modules, and one choice in two shapes on two surfaces is two things to keep in agreement. 5. <strong>The update glyph, Settings and the account pin to its foot</strong>, in that order, the account last (ruled 2026-12-04, keeping the rail). They belong to the window, not to whichever section the sidebar is showing. They sit on the same <code>control.lg</code> squares as the sections, and no rule separates them from the glyphs above: the rail is one column from its first square to its last, and the space does the separating (*Hairlines carry the structure*). The sidebar's chrome makes the same call — no rule under New chat. The account is one square: the account's photo or initials when someone is signed in, and the app's logo when nobody is, so the brand shows exactly once in the window. Usage is the first row of its menu, not a square of its own. 6. <strong>Its top reserves the title strip's height</strong> on every platform, so its first glyph sits below the chrome row beside it. On macOS the native traffic lights start in that reserve and run past the rail's edge; the sidebar's chrome row insets for the remainder. 7. <strong>The divider starts level with New chat, never at the top</strong> (ruled 2026-12-04). The rail's right-hand hairline (<code>border.subtle</code>) is a positioned strip from the top of the New chat row down, not a full-height <code>border-r</code>: the traffic lights are wider than the rail, so an edge that ran the whole height drew a line straight through the green light. Across the title row the rail and the chrome beside it are one unbroken band. With the sidebar hidden the rail stays, and the same hairline is its own right edge from the same height. Resting on Home, or reaching it with the keyboard, brings the sidebar out beside the rail for a moment; the control that shows it for good stands in the title strip beside the traffic lights, in both states. 8. <strong>The rail has no ground of its own</strong> (ruled 2026-12-09). It takes the ground of whatever stands beside it, in every theme and window material: the sidebar's while the sidebar shows, so the rail, the sidebar and the title strip above them read as one surface, and the chat's while the sidebar is hidden, so the rail, the title strip and the chat read as one. That is why the rail need not be as wide as the traffic lights. 9. <strong>A square with news wears the badge's corner count</strong> (2026-09-07) — an unread activity count. Home counts chats wanting you (blocked on a prompt, crashed, or finished while you were away) other than the one on screen; Automations counts scheduled runs that ended while its door was closed; Extensions counts unread news from anything under it, cards published since its home was last open, and an installed door's items waiting on an answer. The tone is the loudest thing counted — danger, then warn, then good or the accent. A thing still waiting on the person stays counted. Never a toast: a glass card for every chat that finished would be over the top, and the count is what says &quot;come back here&quot; without interrupting. 10. <strong>Each product drawer row wears its own count, and the square is their sum</strong> (2026-09-08). The Extensions square used to read everything under it the moment the section opened, and the drawer that appeared said nothing about which row the news belonged to — a count that vanished on the click it asked for. Now the news goes on the row it came from: a source drift notice on Plugins, a run waiting on an answer on the door that lists it, entries arrived since the bundle was last shown on Design. Installed module rows carry no inferred count: a module owns its status inside its door until it contributes a notification contract. A counted row draws the same corner counter — trailing when the column is expanded, docked on the icon when collapsed — in place of any status mark it would otherwise wear (one status idiom per surface), with the row's name in its accessible name. Opening a ROW reads its news; opening the section reads nothing, and the square keeps counting while the drawer is on screen, the way a workspace icon does above its unread channels. The one thing the square counts that no row wears is the hosted cards: the square's own click opens the home that shows them, so the square is their row. The home reads its own cards as it mounts, and marks the ones that were new with the New mark, so what the count pointed at is still on screen when the person arrives. 11. <strong>The Settings gear counts the updates waiting inside Settings</strong> (owner ruling 2026-09-25): an agent CLI behind its release, and a newer BuildDog. The same corner counter, and the same count follows the person in — onto General or Agents in the Settings nav, onto the machine's segment on the Agents switcher, and beside the CLI row's Update button (the badge entry, &quot;In Settings&quot;). Unlike news, opening Settings reads nothing: an update is not seen by being looked at, it is answered — installed, or dismissed from its toast for that version.</p>
+<p>1. <strong>A fixed set of glyphs on <code>size.control.lg</code> squares, no captions.</strong> A house and a tile grid do not need &quot;Home&quot; and &quot;Extensions&quot; written under them, and the caption is what made the first cut 76px wide. The name is the glyph's tooltip and accessible name — the idiom the sidebar's collapsed rows already use. The column is one square plus a <code>space.sm</code> gutter each side: 56px, and no wider. (Revised 2026-09-07 from <code>control.md</code> squares in a 46px column: the rail squares are a step above the largest in-panel control, and that step is what lets the column be found from across the window rather than read. <code>size.control.lg</code> exists for this column and nothing else; the glyphs on it are <code>icon.size.lg</code>.) 2. <strong>Selection is <code>bg.selected</code> on the square.</strong> Never the accent, never a bar on the window's edge. A section glyph is current while its column shows; a tool glyph is pressed while its surface floats. The two can light together, and they say different things. 3. <strong>Three glyphs: Home, Automations, Extensions.</strong> Automations stands on the rail because it is what the product DOES, not something added to it; it is the module's own registered surface, gated on the module's enablement, so a turned-off module's glyph is simply absent. Plugins does not: it is one of the product things under Extensions, and a glyph of its own said it stood beside them. 4. <strong>Extensions opens its home, and the sidebar becomes the drawer.</strong> The drawer starts with three product rows in a fixed order — Design, Plugins, Skills — and installed module doors follow in stable registry order, all with the same nav-row chrome. (Agent CLIs was a fourth until 2026-09-25: the owner moved agent CLIs to Settings ▸ Agents, which already listed every CLI per machine.) Registry <code>order</code> never moves the product rows; an installed door contributes its name, glyph and behaviour, then takes the next available place. The drawer STAYS PUT while the card region swaps, which is what makes it the navigation rather than a menu: a door that is one of its rows renders its own rail beside its canvas instead of taking the column. Only Automations replaces it for the length of its visit — and it is not a drawer row at all, because the automations it lists ARE the navigation while it is open. <strong>Add extension leads the drawer.</strong> It is the dashed add-row used by the other door rails, opening the native folder chooser for an installable module directory. Selection runs through the same validation, copying, signature, and trust workflow as Settings → Extensions, then opens that settings page for access review; choosing a folder never silently grants trust. A drawer row reads <code>aria-current</code> while its page is showing (it is navigation, exactly like a workspace row); the rail's square reads <code>aria-pressed</code>. Two honest readings of one state — what would be wrong is one row of the drawer disagreeing with the row above it. <strong>The home is those same rows, said again as tiles</strong> — glyph, name, a one-line summary, a live count, a chevron — resolved from the one function the drawer's rows are resolved by, so a tile cannot open something its row does not, and a module that is off takes both away together. A count on a tile is LIVE or ABSENT: a number nobody has measured yet is no line at all, and a number that really is nothing is words (&quot;No runs&quot;, &quot;None installed&quot;), because &quot;0 running&quot; reads as a counter that has not started rather than as an answer. No module list on the page: those switches live in Settings → Modules, and one choice in two shapes on two surfaces is two things to keep in agreement. 5. <strong>The update glyph, Settings and the account pin to its foot</strong>, in that order, the account last (ruled 2026-12-04, keeping the rail). They belong to the window, not to whichever section the sidebar is showing. They sit on the same <code>control.lg</code> squares as the sections, and no rule separates them from the glyphs above: the rail is one column from its first square to its last, and the space does the separating (*Hairlines carry the structure*). The sidebar's chrome makes the same call — no rule under New chat. The account is one square: the account's photo or initials when someone is signed in, and the app's logo when nobody is, so the brand shows exactly once in the window. Usage is the first row of its menu, not a square of its own. 6. <strong>Its top reserves the title strip's height</strong> on every platform, so its first glyph sits below the chrome row beside it. On macOS the native traffic lights start in that reserve and run past the rail's edge; the sidebar's chrome row insets for the remainder. 7. <strong>The divider starts level with New chat, never at the top</strong> (ruled 2026-12-04). The rail's right-hand hairline (<code>border.subtle</code>) is a positioned strip from the top of the New chat row down, not a full-height <code>border-r</code>: the traffic lights are wider than the rail, so an edge that ran the whole height drew a line straight through the green light. Across the title row the rail and the chrome beside it are one unbroken band. With the sidebar hidden the rail stays, and the same hairline is its own right edge from the same height. Resting on Home, or reaching it with the keyboard, brings the sidebar out beside the rail for a moment; the control that shows it for good stands in the title strip beside the traffic lights, in both states. 8. <strong>The rail has no ground of its own</strong> (ruled 2026-12-09). It takes the ground of whatever stands beside it, in every theme and window material: the sidebar's while the sidebar shows, so the rail, the sidebar and the title strip above them read as one surface, and the chat's while the sidebar is hidden, so the rail, the title strip and the chat read as one. That is why the rail need not be as wide as the traffic lights. 9. <strong>A square with news wears the badge's corner count</strong> (2026-09-07) — an unread activity count. Home counts chats wanting you (blocked on a prompt, crashed, or finished while you were away) other than the one on screen; Automations counts scheduled runs that ended while its door was closed; Extensions counts unread news from anything under it, such as an installed door's items waiting on an answer. The tone is the loudest thing counted — danger, then warn, then good or the accent. A thing still waiting on the person stays counted. Never a toast: a glass card for every chat that finished would be over the top, and the count is what says &quot;come back here&quot; without interrupting. 10. <strong>Each product drawer row wears its own count, and the square is their sum</strong> (2026-09-08). The Extensions square used to read everything under it the moment the section opened, and the drawer that appeared said nothing about which row the news belonged to — a count that vanished on the click it asked for. Now the news goes on the row it came from: a source drift notice on Plugins, a run waiting on an answer on the door that lists it, entries arrived since the bundle was last shown on Design. Installed module rows carry no inferred count: a module owns its status inside its door until it contributes a notification contract. A counted row draws the same corner counter — trailing when the column is expanded, docked on the icon when collapsed — in place of any status mark it would otherwise wear (one status idiom per surface), with the row's name in its accessible name. Opening a ROW reads its news; opening the section reads nothing, and the square keeps counting while the drawer is on screen, the way a workspace icon does above its unread channels. 11. <strong>The Settings gear counts the updates waiting inside Settings</strong> (owner ruling 2026-09-25): an agent CLI behind its release, and a newer BuildDog. The same corner counter, and the same count follows the person in — onto General or Agents in the Settings nav, onto the machine's segment on the Agents switcher, and beside the CLI row's Update button (the badge entry, &quot;In Settings&quot;). Unlike news, opening Settings reads nothing: an update is not seen by being looked at, it is answered — installed, or dismissed from its toast for that version.</p>
 <p><strong>A dialog is header, content, actions — separated by space.</strong> No rule under the title, none above the buttons. See *Hairlines carry the structure*.</p>
 <h4>Status is earned</h4>
 <ul><li>Status reads by <strong>shape first, color second</strong> — every state survives grayscale. Healthy, done, and idle render no mark at all.</li><li>One status idiom per surface. A status mark or a lifecycle glyph — never a mark and a tinted pill saying the same thing.</li><li><strong>No status dots, anywhere</strong> (owner ruling 2026-09-28). A 6px disc has no shape, so every tone was the same circle and &quot;working&quot; read like &quot;waiting&quot;. A state is a word, a timer or a shape-coded glyph in its tone's ink (<code>status-dot</code>); something running right now is the working mark (<code>liveness</code>), the one &quot;working&quot; mark every surface shares, or a spawned agent's character (<code>agent-glyph</code>). One exception: an MCP server's connection in the composer's Skills &amp; MCPs picker is a dot beside the server's name (owner ruling 2026-10-09) — filled green connected, amber needs sign-in, red failed, grey connecting, and a hollow ring disabled — with the state's word as its accessible name and tooltip. A list of servers is scanned down its names for the one that is not connected, and the dot is the mark that sits in that column.</li><li>A status is never text-only with no glyph, nor glyph-only with no accessible name.</li><li>The accent green (forest) and the success green (bright emerald) are held apart by brightness and saturation. Never retune one toward the other.</li></ul>
@@ -25656,98 +25609,6 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   &lt;/div&gt;
 &lt;/div&gt;
 &lt;/body&gt;
-&lt;/html&gt;
-</code></pre></details>
-</div>
-<div id="component-card-scroller" class="catalog-view catalog-component">
-<h3>Card scroller</h3>
-<div class="catalog-component-grid">
-<div class="catalog-stage ds-embed-component-card-scroller">
-<section class="ds-card-scroller" aria-label="Things to try">
-      <div class="ds-card-scroller-head"><span>Things to try</span></div>
-      <div class="ds-card-scroller-row">
-        <button class="ds-card-button" type="button">Check the docs against the code</button>
-        <button class="ds-card-button" type="button">Find the untested paths</button>
-        <button class="ds-card-button" type="button">Audit dependencies</button>
-        <button class="ds-card-button" type="button">Review the open pull requests</button>
-      </div>
-    </section>
-</div>
-<div class="catalog-doc">
-<p>A heading over a row of tiles that scrolls sideways: more choices than a column holds, each at its full size, rather than shrunk to fit or stacked until the page scrolls. Extracted from the shipped <code>CardScroller</code> primitive (<code>src/renderer/src/components/ui/CardScroller.tsx</code>). New chat's starting points are the first use.</p>
-<h4>Anatomy</h4>
-<p>| Part | Class | Required | |---|---|---| | Heading | <code>.ds-card-scroller-head</code> | yes — what the tiles are, with an optional leading glyph | | Scroll buttons | <code>.ds-card-scroller-head .ds-icon-button</code> | only while the row overflows | | Row | <code>.ds-card-scroller-row</code> | yes — one line of [card buttons](../card-button/component.md) |</p>
-<h4>Variants</h4>
-<p>None. A row is three tiles wide in a column of 520px or more, and most of one tile wide below that. Either way the next tile's edge shows in the fade, so the last whole tile is never faded and the row says it goes on.</p>
-<h4>States</h4>
-<ul><li><strong>Fits</strong>: no buttons, no fade. Nothing says it scrolls, because it does not.</li><li><strong>Overflowing</strong>: each edge with tiles past it fades to transparent, and the two buttons appear. A button with nothing past it in its direction is disabled.</li><li><strong>Reduced motion</strong>: a press jumps a page rather than gliding one.</li></ul>
-<h4>Usage</h4>
-<p>The scrollbar stays out of it, as a [tab strip's](../tabs/component.md) does: the fade and the buttons are what say there is more. Unlike a tab strip it leaves a vertical wheel alone: the row sits in a page that scrolls, and a person scrolling that page should not be caught by the tiles passing under the pointer.</p>
-<p>Use it for a handful of optional things to try, where seeing them all at once does not matter. A choice someone has to compare side by side belongs in a grid. Tiles in a row keep <code>card-button</code>'s rule: hover changes the ground and nothing else.</p>
-<h4>Accessibility</h4>
-<p>The row is a <code>section</code> named by its heading. The tiles stay in reading order and take focus normally, so tabbing through them brings each one into view; a person on a keyboard never needs the buttons. The buttons are named &quot;Scroll back&quot; and &quot;Scroll on&quot;, and a disabled one says there is nothing more that way.</p>
-</div>
-</div>
-<details class="catalog-source"><summary>components/card-scroller/component.css</summary><pre><code>/* Card scroller — a heading over a row of tiles that scrolls sideways. Extracted
- * from the shipped `CardScroller` primitive
- * (src/renderer/src/components/ui/CardScroller.tsx). */
-
-.ds-card-scroller {
-  container-type: inline-size;
-}
-
-.ds-card-scroller-head {
-  display: flex;
-  align-items: center;
-  gap: var(--sem-space-sm);
-  height: var(--sem-size-control-sm);
-  padding-inline: var(--sem-space-2xs);
-  color: var(--sem-color-text-muted);
-  font-family: var(--sem-font-family-ui);
-  font-size: var(--sem-font-size-meta);
-  font-weight: var(--sem-font-weight-medium);
-}
-
-.ds-card-scroller-row {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 85%;
-  gap: var(--sem-space-sm);
-  margin-block-start: var(--sem-space-2xs);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.ds-card-scroller-row::-webkit-scrollbar {
-  display: none;
-}
-
-@container (min-width: 520px) {
-  .ds-card-scroller-row {
-    grid-auto-columns: calc((100% - 2 * var(--sem-space-sm) - var(--sem-space-3xl)) / 3);
-  }
-}
-</code></pre></details>
-<details class="catalog-source"><summary>components/card-scroller/component.html (demo)</summary><pre><code>&lt;!doctype html&gt;
-&lt;html lang=&quot;en&quot;&gt;
-  &lt;head&gt;
-    &lt;meta charset=&quot;utf-8&quot; /&gt;
-    &lt;title&gt;Card scroller&lt;/title&gt;
-    &lt;link rel=&quot;stylesheet&quot; href=&quot;../../foundations/tokens.css&quot; /&gt;
-    &lt;link rel=&quot;stylesheet&quot; href=&quot;../card-button/component.css&quot; /&gt;
-    &lt;link rel=&quot;stylesheet&quot; href=&quot;component.css&quot; /&gt;
-  &lt;/head&gt;
-  &lt;body&gt;
-    &lt;section class=&quot;ds-card-scroller&quot; aria-label=&quot;Things to try&quot;&gt;
-      &lt;div class=&quot;ds-card-scroller-head&quot;&gt;&lt;span&gt;Things to try&lt;/span&gt;&lt;/div&gt;
-      &lt;div class=&quot;ds-card-scroller-row&quot;&gt;
-        &lt;button class=&quot;ds-card-button&quot; type=&quot;button&quot;&gt;Check the docs against the code&lt;/button&gt;
-        &lt;button class=&quot;ds-card-button&quot; type=&quot;button&quot;&gt;Find the untested paths&lt;/button&gt;
-        &lt;button class=&quot;ds-card-button&quot; type=&quot;button&quot;&gt;Audit dependencies&lt;/button&gt;
-        &lt;button class=&quot;ds-card-button&quot; type=&quot;button&quot;&gt;Review the open pull requests&lt;/button&gt;
-      &lt;/div&gt;
-    &lt;/section&gt;
-  &lt;/body&gt;
 &lt;/html&gt;
 </code></pre></details>
 </div>
