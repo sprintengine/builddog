@@ -1736,6 +1736,11 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
       const modules = options.modules
       subscribeFeed(id, 'extension.changed', modules ? (deliver) => modules.onChanged(() => deliver({})) : null)
     },
+    // Dictation's status, whole, each time that its providers or the person's choice change.
+    'speech.changed': (id) => {
+      const speech = options.modules?.speech()
+      subscribeFeed(id, 'speech.changed', speech ? (deliver) => speech.onChanged(deliver) : null)
+    },
     // Whose settings values changed; the client reads them again.
     'extension.settingsChanged': (id) => {
       const modules = options.modules

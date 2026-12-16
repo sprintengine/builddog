@@ -1,0 +1,7 @@
+{
+  "id": "speech-provider",
+  "title": "Speech provider",
+  "summary": "A worker that turns dictation into text by sending each recording to a speech server that you host.",
+  "permissions": ["speech:provide", "settings:own"],
+  "capabilities": ["speech", "worker"]
+}

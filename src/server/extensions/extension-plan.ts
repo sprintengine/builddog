@@ -1,4 +1,7 @@
-import type { ExtensionMcpToolContribution } from '../../../packages/extension-sdk/src/extension-manifest'
+import type {
+  ExtensionMcpToolContribution,
+  ExtensionSpeechProviderContribution,
+} from '../../../packages/extension-sdk/src/extension-manifest'
 import type { ModuleFileDigests, ModuleResolutionErrorCode } from '../../shared/modules/manifest'
 import type { CapabilityModule, MainModuleLoadError } from '../../main/module-host/load-modules'
 import { isExtensionRunnable } from '../../main/modules/module-signature'
@@ -37,6 +40,13 @@ export type InstalledExtensionsPlan = {
   verifiedFiles: Record<string, ModuleFileDigests>
   /** The MCP tools each extension's extension.json declares. */
   mcpTools: Record<string, readonly ExtensionMcpToolContribution[]>
+  /**
+   * The speech providers of each extension whose worker runs here (approved
+   * as it is), with its name: BuildDog's dictation lists them while the
+   * extension is switched on and its approval holds `speech:provide`
+   * (server/speech/speech-service.ts).
+   */
+  speechProviders: Record<string, { name: string; providers: readonly ExtensionSpeechProviderContribution[] }>
   /** What each extension that runs was approved for, as it was loaded: the host's gate reads it. */
   approvals: Record<string, ExtensionLoadedApproval>
   ineligible: Record<string, ModuleResolutionErrorCode>
@@ -59,6 +69,7 @@ export function planInstalledExtensions(
     moduleRoots: {},
     verifiedFiles: {},
     mcpTools: {},
+    speechProviders: {},
     approvals: {},
     ineligible: {},
     identities: {},
@@ -94,6 +105,11 @@ export function planInstalledExtensions(
       continue
     }
     const fingerprint = standing.approval.fingerprint
+    if (extension.contributes.speechProviders.length > 0)
+      plan.speechProviders[key] = {
+        name: installed.manifest.displayName?.trim() || key,
+        providers: extension.contributes.speechProviders,
+      }
     plan.modules.push({
       manifest: installed.manifest,
       registerMain: (host) =>

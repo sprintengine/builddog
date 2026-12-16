@@ -463,6 +463,12 @@ const windowServices: ChatServices = {
     list: () => windowChatServices().approvalRules.list(),
     revoke: (ruleId) => windowChatServices().approvalRules.revoke(ruleId),
   },
+  speech: {
+    status: () => windowChatServices().speech!.status(),
+    stage: (wav) => windowChatServices().speech!.stage(wav),
+    transcribe: (input) => windowChatServices().speech!.transcribe(input),
+    discard: (uploadId) => windowChatServices().speech!.discard(uploadId),
+  },
 }
 
 /** What a transport over one Studio is built from: its chat parts and services, read at each call. */
@@ -631,6 +637,7 @@ const SERVICE_READS: Record<string, true | ReadonlySet<string>> = {
   sessions: new Set(['list', 'onLifecycleEvent']),
   history: new Set(['threads', 'search', 'cancelSearch']),
   approvalRules: new Set(['list']),
+  speech: new Set(['status']),
 }
 
 const readOnlyOf = new WeakMap<ConversationTransport, ConversationTransport>()

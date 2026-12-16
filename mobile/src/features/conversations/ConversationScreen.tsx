@@ -137,13 +137,13 @@ import { markUnreadOffered } from "./chatLifecycleLogic";
 import { chatOpenedKey, cliForChatProvider } from "./conversationListLogic";
 import { afterSignIn, signInFailureRowId } from "./chatSignInLogic";
 import { agentSignInName } from "../../../../packages/client-runtime/src/public";
-import { dictatedDraft, dictationPlaceholder, joinDictation, messageWithDictation } from "../dictation/dictationLogic";
+import { dictatedDraft, joinDictation, messageWithDictation } from "../dictation/dictationLogic";
 import { ComposerTray, ComposerTrayAction, ComposerTrayRow } from "./ComposerTray";
 import { SendTimeSheet, SendTimeTag } from "../scheduled/ScheduleSheet";
 import { scheduledMessageStatus } from "../scheduled/scheduledMessages";
 import { defaultSendAt } from "../scheduled/sendTime";
 import type { PhoneScheduleMenu } from "../scheduled/schedulePage";
-import { useDictation } from "../dictation/useDictation";
+import { useComposerDictation } from "../dictation/useComposerDictation";
 import { usePublishConversation } from "./liveConversation";
 import { ComposerQuoteChips, QuotedWords, QuotePicker, QuoteReplyButton, QuoteSheet } from "./QuoteViews";
 import {
@@ -481,8 +481,13 @@ export function ConversationScreen({
   }, [draftId, text]);
   useEffect(() => flushComposerDrafts, []);
   // Dictation adds to the draft; it never sends. What was said lands where
-  // typing would, to be read and fixed before it goes.
-  const dictation = useDictation((spoken) => setText((draft) => joinDictation(draft, spoken)));
+  // typing would, to be read and fixed before it goes. It is turned into text
+  // on this phone or on the chat's desktop, as Settings says.
+  const dictation = useComposerDictation(
+    session ?? null,
+    (spoken) => setText((draft) => joinDictation(draft, spoken)),
+    () => draft.current,
+  );
   // The draft as it is now, for a send that waited on the microphone.
   const draft = useRef(text);
   draft.current = text;
@@ -817,7 +822,7 @@ export function ConversationScreen({
       uploading ||
       sending ||
       sendHeld.current ||
-      (!dictatedDraft(text, dictation.interim).trim() && !uploads.length)
+      (!dictatedDraft(text, dictation.interim).trim() && !uploads.length && !dictation.wordsComing)
     )
       return;
     sendHeld.current = true;
@@ -1181,7 +1186,7 @@ export function ConversationScreen({
   // Messages drawn in the queued bubble rather than at the transcript's foot:
   // the phone's own and those on their way to the desktop.
   const queuedIds = new Set([...chat.queued, ...chat.handing].map((item) => item.commandId));
-  const hasText = !!dictatedDraft(text, dictation.interim).trim() || uploads.length > 0;
+  const hasText = !!dictatedDraft(text, dictation.interim).trim() || uploads.length > 0 || dictation.wordsComing;
   // A desktop that stops keeping scheduled messages after a redial takes
   // Schedule with it: the next Send goes as usual.
   useEffect(() => {
@@ -2228,16 +2233,24 @@ export function ConversationScreen({
                   onRemove: () => setUploads((previous) => previous.filter((item) => item.id !== upload.id)),
                 }))}
                 attachmentsLocked={sending}
-                dictation={{ state: dictation.state, onToggle: dictation.toggle, disabled: sending }}
+                dictation={{
+                  state: dictation.state,
+                  onToggle: dictation.toggle,
+                  disabled: sending,
+                  meter: dictation.meter,
+                  retry: dictation.retry,
+                }}
                 input={{
-                  // Dictation types into the box as it hears; the box holds
-                  // still while the microphone does the typing.
+                  // The phone's recogniser types into the box as it hears,
+                  // and the box holds still while it does. Recording for a
+                  // desktop types nothing until the text comes back, so the
+                  // box stays the person's.
                   accessibilityLabel: appCopy.phone.conversations.conversationScreen.message,
-                  editable: !sending && dictation.state === "idle",
+                  editable: !sending && dictation.typing,
                   // The box holds the words; the quotes ride in front of them
                   // as chips.
                   onChangeText: (words) => setText(joinQuoteDraft(draftQuotes.quotes.map((quote) => quote.token), words)),
-                  placeholder: dictationPlaceholder(dictation.state, dictation.source) ?? appCopy.phone.conversations.conversationScreen.reply,
+                  placeholder: dictation.placeholder ?? appCopy.phone.conversations.conversationScreen.reply,
                   value: dictatedDraft(draftQuotes.words, dictation.interim),
                 }}
                 quotes={

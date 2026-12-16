@@ -153,6 +153,12 @@ import { STUDIO_CHAT_LIFECYCLE_METHODS, type StudioChatLifecycleMethodMap } from
 import { STUDIO_FILE_VIEWS_METHODS, type StudioFileViewsMethodMap } from './file-views.js'
 import { STUDIO_DOG_METHODS, type StudioDogMethodMap } from './dog.js'
 import {
+  STUDIO_SPEECH_METHODS,
+  STUDIO_SPEECH_TOPICS,
+  type StudioSpeechMethodMap,
+  type StudioSpeechTopicMap,
+} from './speech.js'
+import {
   STUDIO_AGENT_SURFACES_METHODS,
   STUDIO_AGENT_SURFACES_TOPICS,
   type StudioAgentSurfacesMethodMap,
@@ -388,7 +394,8 @@ export type StudioMethodMap = StudioConversationMethodMap &
   StudioFileViewsMethodMap &
   StudioDogMethodMap &
   StudioAgentSyncMethodMap &
-  StudioPlacesMethodMap
+  StudioPlacesMethodMap &
+  StudioSpeechMethodMap
 
 /** The `server` and `conversation` methods phase 2 shipped; the chat surface's are in `chat.ts`. */
 type StudioConversationMethodMap = {
@@ -945,6 +952,7 @@ export const STUDIO_METHODS: StudioMethodTable<StudioMethodMap> = {
   ...STUDIO_AGENT_SYNC_METHODS,
   ...STUDIO_DOG_METHODS,
   ...STUDIO_PLACES_METHODS,
+  ...STUDIO_SPEECH_METHODS,
 }
 
 /**
@@ -1014,7 +1022,8 @@ export type StudioTopicMap = {
   StudioHostsTopicMap &
   StudioEnvironmentAccessTopicMap &
   StudioAgentSyncTopicMap &
-  StudioPlacesTopicMap
+  StudioPlacesTopicMap &
+  StudioSpeechTopicMap
 
 export type StudioTopic = keyof StudioTopicMap
 export type StudioTopicParams<T extends StudioTopic> = StudioTopicMap[T]['params']
@@ -1069,6 +1078,7 @@ export const STUDIO_TOPICS: StudioTopicTable<StudioTopicMap> = {
   ...STUDIO_ENVIRONMENT_ACCESS_TOPICS,
   ...STUDIO_AGENT_SYNC_TOPICS,
   ...STUDIO_PLACES_TOPICS,
+  ...STUDIO_SPEECH_TOPICS,
 }
 
 /** Whether a string names a topic this version of the protocol defines. */

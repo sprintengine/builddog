@@ -158,6 +158,7 @@ function module(
         settings: [],
         skills: [],
         mcpServers: [],
+        speechProviders: [],
         ...contributes,
       },
     },

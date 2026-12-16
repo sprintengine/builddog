@@ -12,6 +12,7 @@ import {
   studioGrantAllows,
   STUDIO_SESSION_FILES_CAPABILITY,
   STUDIO_SESSION_FILE_UPLOADS_CAPABILITY,
+  STUDIO_SPEECH_AUDIO,
   STUDIO_TERMINAL_HANDOFF_CAPABILITY,
   type StudioMethod,
   type StudioMethodParams,
@@ -27,7 +28,8 @@ import type {
   ConversationSendTurnInput,
   ConversationSessionFrame,
 } from '../../../../../shared/conversation-runtime'
-import type { ChatServices } from './chatServices'
+import type { ChatServices, ChatSpeechAnswer } from './chatServices'
+import { bytesToBase64 } from '../../../modules/extension-editor-session'
 import type { AttachedFileBytes } from '../../../../../shared/attached-files'
 import type { ConversationTransport } from './conversationTransport'
 import { copy } from '../../../../../shared/copy'
@@ -155,14 +157,15 @@ function base64Bytes(base64: string): number {
 }
 
 /**
- * Stage a picture (or, `purpose: 'attachment'`, a file a keyed send carries)
- * in pieces and answer its upload id. Pieces are cut on whole base64 quanta,
- * so each is base64 on its own and none is decoded here.
+ * Stage a picture (or, `purpose: 'attachment'`, a file a keyed send carries,
+ * or, `purpose: 'audio'`, a recording to dictate) in pieces and answer its
+ * upload id. Pieces are cut on whole base64 quanta, so each is base64 on its
+ * own and none is decoded here.
  */
 export async function upload(
   client: ClientSource,
   attachment: Pick<ConversationImageAttachment, 'mediaType' | 'dataBase64' | 'name'>,
-  purpose?: 'attachment',
+  purpose?: 'attachment' | 'audio',
 ): Promise<string> {
   const byteLength = base64Bytes(attachment.dataBase64)
   const begun = await ask(client, 'uploads.begin', {
@@ -460,6 +463,26 @@ export function createStudioChatServices(
     commands: {
       list: async (input) => (await ask(client, 'conversation.commands', input)).catalog,
       onChanged: (listener) => followPush(client, 'conversation.commands', listener),
+    },
+    speech: {
+      status: () => ask(client, 'speech.status', {}),
+      stage: (wav) =>
+        upload(client, { mediaType: STUDIO_SPEECH_AUDIO.mediaType, dataBase64: bytesToBase64(wav) }, 'audio'),
+      transcribe: async (input): Promise<ChatSpeechAnswer> => {
+        try {
+          return { ok: true, result: await askUntilAnswered(client, 'speech.transcribe', input) }
+        } catch (error) {
+          return {
+            ok: false,
+            // not-copy: a code that the dictation compares, never shown.
+            code: error instanceof StudioError ? error.code : 'failed',
+            message: messageOf(error),
+          }
+        }
+      },
+      discard: async (uploadId) => {
+        await ask(client, 'uploads.discard', { uploadIds: [uploadId] })
+      },
     },
   }
 }

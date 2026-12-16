@@ -51,6 +51,7 @@ import {
   STUDIO_WORKSPACES_CAPABILITY,
   STUDIO_EXTENSION_EDITORS_CAPABILITY,
   STUDIO_EXTENSION_UPLOAD_CAPABILITY,
+  STUDIO_SPEECH_CAPABILITY,
   STUDIO_EXTENSION_HOST_CAPABILITY,
   STUDIO_SURFACE_PANELS_CAPABILITY,
   STUDIO_TERMINALS_CAPABILITY,
@@ -460,7 +461,9 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         (capability !== STUDIO_CHAT_CONTAINERS_CAPABILITY || options.backend.chatContainers === true) &&
         (capability !== STUDIO_CHAT_CONTAINER_SETUP_CAPABILITY || options.backend.watchContainerSetup !== undefined) &&
         // An extension's archive is staged with `uploads.*`, which the chat surface serves.
-        (capability !== STUDIO_EXTENSION_UPLOAD_CAPABILITY || (options.modules !== undefined && chat() !== null)),
+        (capability !== STUDIO_EXTENSION_UPLOAD_CAPABILITY || (options.modules !== undefined && chat() !== null)) &&
+        // Dictation's providers are the extensions', and a recording is staged with `uploads.*`.
+        (capability !== STUDIO_SPEECH_CAPABILITY || (options.modules?.speech() != null && chat() !== null)),
     ),
     conversation: {
       protocolVersion: CONVERSATION_PROTOCOL_VERSION,

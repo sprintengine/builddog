@@ -74,6 +74,10 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   // chat's shown files are.
   'editorState.read': CHAT_READ,
   'editorState.diff': CHAT_READ,
+  // Dictation: a device that follows chats sees whether it can dictate, and
+  // one that drives them turns a recording into text, as a send does.
+  'speech.status': CHAT_READ,
+  'speech.transcribe': CHAT_OPERATE,
   'conversation.planDocument': CHAT_READ,
   'conversation.threads': CHAT_READ,
   'conversation.search': CHAT_READ,
@@ -287,6 +291,7 @@ const DEVICE_TOPICS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'extension.commandRuns': CHAT_READ,
   'surfaces.panel': CHAT_READ,
   'agentSurfaces.surface': CHAT_READ,
+  'speech.changed': CHAT_READ,
   'agentSync.setupChanged': WORKSPACE,
 }
 
@@ -919,6 +924,7 @@ test('a read-only device follows chats and reads workspaces, and drives, starts 
     'schedules.create',
     'schedules.runNow',
     'pullRequests.detail',
+    'speech.transcribe',
   ])
     assert.ok(!reach.methods.includes(method), method)
   assert.ok(reach.methods.includes('conversation.list'))

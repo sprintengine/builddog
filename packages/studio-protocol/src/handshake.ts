@@ -730,6 +730,18 @@ export const STUDIO_SHARED_PLACES_CAPABILITY = 'shared-places' as const
 export const STUDIO_MACHINE_MARKS_SYNC_CAPABILITY = 'machine-marks-sync' as const
 
 /**
+ * This Studio turns a recording into text with a speech provider that one of
+ * its extensions contributes (`speech.ts`): `speech.status`, the
+ * `speech.changed` push and `speech.transcribe`, and `uploads.begin` takes
+ * `purpose: 'audio'` for the recording, a WAV file of 16 kHz, mono, 16-bit
+ * PCM. Offered where the Studio runs an extension kernel and stages uploads,
+ * whether or not a provider is installed: `speech.status` says which there
+ * are. A Studio before it has no dictation, and a client shows no microphone
+ * for it.
+ */
+export const STUDIO_SPEECH_CAPABILITY = 'speech' as const
+
+/**
  * Every Studio capability this version of the package knows, in the order
  * they shipped. A Studio advertises the ones it serves; a client reads a name
  * it does not know as a feature it does not use.
@@ -827,6 +839,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_CONVERSATION_IMPORT_EVERY_AGENT_CAPABILITY,
   STUDIO_MACHINE_MARKS_SYNC_CAPABILITY,
   STUDIO_AGENT_SYNC_TAKEN_CAPABILITY,
+  STUDIO_SPEECH_CAPABILITY,
 ] as const
 
 /**

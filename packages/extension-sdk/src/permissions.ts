@@ -62,6 +62,9 @@ export const EXTENSION_PERMISSIONS = [
   'github:api',
   // Tools that agents reach through Studio's MCP server.
   'tools:contribute',
+  // Be a speech engine for BuildDog's dictation (`contributes.speechProviders`):
+  // it is handed what the person says aloud, as a recording (worker tier only).
+  'speech:provide',
   // ── The person's terminals (worker tier only) ──
   // Type into a terminal and press Enter, open a terminal in a workspace
   // (running a command in it), and close the terminals it opened.

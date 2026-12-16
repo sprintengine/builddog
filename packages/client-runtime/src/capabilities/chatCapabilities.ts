@@ -95,6 +95,12 @@ export type ChatCapabilities = {
    * loopback, on its tailnet, so a window on another machine can open it.
    */
   hostLocalServerShare: boolean
+  /**
+   * The chat's server turns a recording into text (`speech.status` and
+   * `speech.transcribe`), and this client may drive the chat, as a send
+   * needs. Whether a provider is installed there is `speech.status`'s answer.
+   */
+  dictation: boolean
 }
 
 /**
@@ -169,6 +175,7 @@ export function negotiateChatCapabilities(offer: ChatServerOffer | null): ChatCa
     resumeInTerminal: offers('session.terminalHandoff') && offers('terminal.open'),
     transcriptExport: offers('conversation.exportPage'),
     hostLocalServerShare: offers('localServers.share'),
+    dictation: sends && offers('speech.status') && offers('speech.transcribe'),
   }
 }
 

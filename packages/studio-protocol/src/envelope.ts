@@ -328,6 +328,10 @@ export const STUDIO_ERROR_CODES = [
   // An extension's hook refused the action (a save the person made); the
   // message names the extension and its reason.
   'refused_by_extension',
+  // Dictation (`speech`): no speech provider to use here, or the provider
+  // failed, timed out or answered something that was not text.
+  'speech_unavailable',
+  'speech_failed',
 ] as const
 
 export type StudioErrorCode = (typeof STUDIO_ERROR_CODES)[number]

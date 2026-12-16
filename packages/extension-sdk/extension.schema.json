@@ -177,6 +177,7 @@
           "agents:companion",
           "github:api",
           "tools:contribute",
+          "speech:provide",
           "terminals:send",
           "terminals:read"
         ]
@@ -1584,6 +1585,86 @@
           "description": "MCP servers the person’s agents get, in every workspace on this machine. A `stdio` server’s command, arguments, environment and the extension’s files are part of what the person approves at install, so an update that changes any of them asks again; an `http` server is listed when the extension is installed in Settings and asks nothing there (installed from outside BuildDog’s window, by an agent or the command line, it waits for the person’s approval like code, unless it comes from the official catalogue).",
           "x-since": "0.13.0",
           "x-tier": "declarative"
+        },
+        "speechProviders": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "title": "SpeechProviderContribution",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 63,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "description": "Id, unique among this extension’s speech providers. BuildDog knows it, and keeps the person’s choice of it, as `<publisher>.<id>/<provider id>`.",
+                "x-since": "0.13.0",
+                "examples": [
+                  "speech-server"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "Its name where the person picks the speech provider, in Settings.",
+                "x-since": "0.13.0",
+                "examples": [
+                  "My speech server"
+                ]
+              },
+              "transcribe": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^[a-z][a-zA-Z0-9.-]*$",
+                "description": "The worker method that turns a recording into text, served with `registerMethods` (`access: 'read'`). It is handed `{ audio: { path, format: 'wav', sampleRate: 16000, channels: 1, bitsPerSample: 16, durationMs }, language?, vocabulary? }` and answers `{ text, cleaned? }`. `audio.path` is a temporary WAV file that BuildDog deletes once the call is answered. BuildDog waits 120 s for it.",
+                "x-since": "0.13.0",
+                "examples": [
+                  "transcribe"
+                ]
+              },
+              "polish": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^[a-z][a-zA-Z0-9.-]*$",
+                "description": "A worker method that tidies text that BuildDog already cleaned, called only when the person turned polish on. It is handed `{ text, before?, after?, vocabulary? }`, where `before` and `after` are up to 1000 characters of the draft around the cursor, and answers `{ text }`. When it fails or takes more than 30 s, the person gets the text without polish.",
+                "x-since": "0.13.0",
+                "examples": [
+                  "polish"
+                ]
+              },
+              "languages": {
+                "type": "array",
+                "maxItems": 64,
+                "items": {
+                  "type": "string",
+                  "minLength": 2,
+                  "maxLength": 35,
+                  "pattern": "^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$"
+                },
+                "description": "The languages it understands, as BCP 47 tags. Absent, it takes whatever it is given.",
+                "x-since": "0.13.0",
+                "examples": [
+                  [
+                    "en",
+                    "de"
+                  ]
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "transcribe"
+            ]
+          },
+          "description": "Speech engines for BuildDog’s dictation. BuildDog records the person, on the desktop or the phone, and hands the worker the recording; the worker answers the text. Needs the `speech:provide` permission. The guide’s speech-providers topic describes the calls.",
+          "x-since": "0.13.0",
+          "x-tier": "worker"
         },
         "providers": {
           "type": "array",

@@ -438,6 +438,21 @@ export const COMMAND_REGISTRY = [
     allowInEditableTarget: true,
     handlerPath: { kind: 'panel-event', eventId: 'chat.sideQuestion' },
   }),
+  // Dictate into the composer of the chat in front: a press starts and a
+  // second press stops, and a press held down records until it is let go
+  // (agentChat/dictation/dictationPress.ts). D for "dictate"; ⌘⇧D is spoken
+  // for nowhere in the app, its menus or its modules, and the person reaches
+  // for it from the composer, so it works there too.
+  command({
+    id: 'chat.dictate',
+    title: appCopy.commands.commandRegistry.startOrStopDictation,
+    category: 'panel',
+    scopes: ['workspace'],
+    defaultKeybindings: ['Primary+Shift+D'],
+    availability: ['activeWorkspace'],
+    allowInEditableTarget: true,
+    handlerPath: { kind: 'panel-event', eventId: 'chat.dictate' },
+  }),
   command({
     id: 'workspace.switch.next',
     title: appCopy.commands.commandRegistry.switchWorkspaceForward,

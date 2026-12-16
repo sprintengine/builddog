@@ -104,6 +104,7 @@ import {
   AppearanceSettingsIcon,
   SidebarSettingsIcon,
   ChatsSettingsIcon,
+  DictationSettingsIcon,
   ShortcutsSettingsIcon,
   AgentsSettingsIcon,
   BrowserSettingsIcon,
@@ -131,6 +132,7 @@ import { sourceUpdateCadenceLine, type SkillRepoTransport } from '../../../../sh
 import { clientSupports, hostPlatform } from '../../clientCapabilities'
 import { isImeKey } from '../../utils/imeKey'
 import { DogSettingsTab } from './DogSettingsTab'
+import { DictationSettingsTab } from './DictationSettingsTab'
 import { DogSettingsIcon } from '../dog/DogSettingsIcon'
 import { agentSkillsApi } from '../../studio/agentSkills'
 import { gitApi } from '../../studio/git'
@@ -176,6 +178,7 @@ const SETTINGS_TAB_IDS = [
   'appearance',
   'sidebar',
   'chats',
+  'dictation',
   'shortcuts',
   'agents',
   'dog',
@@ -212,6 +215,9 @@ const settingsTabs: Array<{ id: SettingsTabId; label: string; icon: SettingsTabI
   // How a chat behaves, the extras around its message box, and the chats that
   // have come to rest (the Settled chats page folded in here).
   { id: 'chats', label: appCopy.settings.settingsPanel.chats, icon: ChatsSettingsIcon },
+  // Dictation: the speech provider, its polish, the language and the
+  // dictionary that the composer's microphone uses.
+  { id: 'dictation', label: appCopy.settings.dictationSettingsTab.dictation, icon: DictationSettingsIcon },
   { id: 'shortcuts', label: appCopy.settings.settingsPanel.shortcuts, icon: ShortcutsSettingsIcon },
   // The agent CLIs on a machine, each a row that opens in place, and the
   // settings that are about the agents themselves.
@@ -245,7 +251,7 @@ const settingsTabs: Array<{ id: SettingsTabId; label: string; icon: SettingsTabI
 // restate the rail's own grouping. Module-contributed
 // sections render after these under the trailing 'extensions' group.
 const settingsTabGroups: Array<{ label: string; ids: SettingsTabId[] }> = [
-  { label: 'app', ids: ['general', 'appearance', 'sidebar', 'chats', 'shortcuts'] },
+  { label: 'app', ids: ['general', 'appearance', 'sidebar', 'chats', 'dictation', 'shortcuts'] },
   { label: 'agents', ids: ['agents', 'dog', 'browser', 'worktrees'] },
   { label: 'workspace', ids: ['git', 'knowledge', 'modules'] },
   { label: 'reach', ids: ['machines', 'remote'] },
@@ -1645,6 +1651,8 @@ export default function SettingsPanel({
       {activeSettingsTab === 'worktrees' ? <WorktreesSettingsTab onOpenChat={openSettledChat} /> : null}
 
       {activeSettingsTab === 'dog' ? <DogSettingsTab /> : null}
+
+      {activeSettingsTab === 'dictation' ? <DictationSettingsTab /> : null}
 
       {activeSettingsTab === 'modules' ? <ModulesSettingsTab /> : null}
 

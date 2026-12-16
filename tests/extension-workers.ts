@@ -19,7 +19,7 @@ import { approvedContext } from '../src/main/modules/extension-approvals.test-he
 import { developmentFolderApproval } from '../src/main/modules/extension-approvals'
 import { discoverUserModulesSync } from '../src/main/modules/user-module-registry'
 import type { ModuleNotifyInput } from '../src/shared/modules/notifications'
-import { planInstalledExtensions } from '../src/server/extensions/extension-plan'
+import { planInstalledExtensions, type InstalledExtensionsPlan } from '../src/server/extensions/extension-plan'
 import {
   ExtensionWorkers,
   type ExtensionWorkersOptions,
@@ -46,6 +46,8 @@ export type TestExtension = {
   hooks?: Array<{ point: string; onError?: 'pass' | 'deny' }>
   /** The events it lists (`contributes.events`). */
   events?: string[]
+  /** The speech providers it contributes (`contributes.speechProviders`). */
+  speechProviders?: Array<{ id: string; name: string; transcribe: string; polish?: string; languages?: string[] }>
   /** Its display name; the id when absent. */
   name?: string
   /** Registered as an approved development folder (`<scratch>/work/<id>`), not installed. */
@@ -54,6 +56,8 @@ export type TestExtension = {
 
 export type WorkerHarness = {
   load: LoadMainModulesResult
+  /** What the installed extensions were planned as, as server-modules.ts plans them. */
+  plan: InstalledExtensionsPlan
   workers: ExtensionWorkers
   /** The approvals the workers hold each extension to, by install key; change them to revoke one. */
   approvals: Map<string, { fingerprint: string }>
@@ -112,12 +116,13 @@ export function startWorkerHarness(
         permissions: extension.permissions ?? [],
         ...(extension.mainPath ? { main: extension.mainPath } : {}),
         ...(extension.background ? { background: true } : {}),
-        ...(extension.mcpTools || extension.hooks || extension.events
+        ...(extension.mcpTools || extension.hooks || extension.events || extension.speechProviders
           ? {
               contributes: {
                 ...(extension.mcpTools ? { mcpTools: extension.mcpTools } : {}),
                 ...(extension.hooks ? { hooks: extension.hooks } : {}),
                 ...(extension.events ? { events: extension.events.map((on) => ({ on })) } : {}),
+                ...(extension.speechProviders ? { speechProviders: extension.speechProviders } : {}),
               },
             }
           : {}),
@@ -176,6 +181,7 @@ export function startWorkerHarness(
   })
   return {
     load,
+    plan,
     workers,
     approvals,
     revoke: (key) => {

@@ -157,6 +157,14 @@ export type ExtensionMcpServerContributionView = {
   env?: Array<{ name: string; value: string }>
   url?: string
 }
+/** A speech engine for BuildDog's dictation: the worker methods that transcribe and, optionally, polish. */
+export type ExtensionSpeechProviderContributionView = {
+  id: string
+  name: string
+  transcribe: string
+  polish?: string
+  languages?: string[]
+}
 export type ExtensionContributionsView = {
   commands: ExtensionCommandContributionView[]
   menus: ExtensionMenuContributionView[]
@@ -177,6 +185,7 @@ export type ExtensionContributionsView = {
   /** Absent from a server older than the point. */
   agentContext?: ExtensionAgentContextContributionView[]
   mcpServers: ExtensionMcpServerContributionView[]
+  speechProviders: ExtensionSpeechProviderContributionView[]
 }
 export type ExtensionManifestView = {
   manifestVersion: 1

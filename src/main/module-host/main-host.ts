@@ -537,6 +537,12 @@ export type ModuleMethodCallRequest = {
   commandId?: string
   /** Who sent it: the handler runs on their behalf. Never assumed: a caller names it. */
   invoker: ExtensionInvoker
+  /**
+   * How long a worker has to answer, when not the usual 30 seconds: only
+   * BuildDog's own callers set it (a speech provider's `transcribe` takes
+   * longer), never a client.
+   */
+  timeoutMs?: number
 }
 
 /** What a call came to: the module's answer, or why the host refused it before the module heard it. */

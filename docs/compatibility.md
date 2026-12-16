@@ -191,6 +191,31 @@ the chat on its BuildDog, read with `editorState.read` and, for a diff,
 `conversation:read`). Its files are read and saved with `fileViews.read` and
 `fileViews.write`, as the files that a chat showed are.
 
+Dictation (capability `speech`, 2026-12-16) turns a recording into text on
+the BuildDog whose chat the person dictates into, with the speech providers
+that its extensions contribute. `speech.status` (`conversation:read`) lists
+the providers, the one in use and whether polishing is on, and the
+`speech.changed` push carries the same status when it changes. A client
+stages a recording with `uploads.begin` as `purpose: 'audio'` (a WAV file of
+16 kHz, mono, 16-bit PCM, `mediaType: 'audio/wav'`, at most 32 MiB, which is
+about seventeen minutes) and spends it with `speech.transcribe { commandId,
+uploadId, language?, context? }` (`conversation:operate`, as a send is). The
+answer is `{ text, raw, polished, polishFailed?, provider }`. It is a
+mutation, so a client does not time it out and a retry under the same
+command id is answered from the first answer. Two error codes come with it:
+`speech_unavailable` (no provider, several and none chosen, or the chosen one
+is gone) and `speech_failed` (the provider failed or answered something that
+is not text). A paired phone that holds `conversation:operate` may dictate;
+one that only reads may not. A BuildDog lists the capability only where it
+both serves chats and hosts extensions. A server that shares the desktop's
+data directory hosts none, so it does not list it. A client shows no
+microphone for a chat there, except a desktop window, which dictates through
+its own BuildDog on the same computer when the chat's BuildDog has no
+provider. A browser tab never sends a recording anywhere but to the chat's
+own BuildDog. Before the first message there is no chat yet, so New chat
+treats the BuildDog where the chat will be created as the chat's: the machine
+that it has picked, and the same rule holds from there.
+
 The surfaces that a chat's agent draws in its chat (`surface.show` and
 `surface.ask`) are records of the chat on its BuildDog, followed with
 `agentSurfaces.surface` and pressed with `agentSurfaces.act` (capability

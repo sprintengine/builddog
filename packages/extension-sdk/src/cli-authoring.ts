@@ -302,6 +302,12 @@ export function inspectExtension(validated: ValidatedExtension): Record<string, 
       localMcpServers: manifest.contributes.mcpServers
         .filter((server) => server.transport === 'stdio')
         .map((server) => ({ id: server.id, command: server.command, args: server.args ?? [] })),
+      // The worker methods that BuildDog hands what the person says aloud.
+      speechProviders: manifest.contributes.speechProviders.map((provider) => ({
+        id: provider.id,
+        transcribe: provider.transcribe,
+        ...(provider.polish === undefined ? {} : { polish: provider.polish }),
+      })),
     },
     contributes,
     // When each agent context section is added: the file the agent's project must hold.

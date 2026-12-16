@@ -1,5 +1,8 @@
 import type {
   StudioCapability,
+  StudioMethodParams,
+  StudioSpeechStatus,
+  StudioSpeechTranscription,
   StudioSignInDone,
   StudioSignInStarted,
   StudioPushTopic,
@@ -148,6 +151,30 @@ export type ChatPushFollower = <T extends StudioPushTopic>(input: {
   onPayload: (payload: StudioTopicPayload<T>) => void
 }) => () => void
 
+/** What `speech.transcribe` answered: the text, or the error's code and its words. */
+export type ChatSpeechAnswer =
+  { ok: true; result: StudioSpeechTranscription } | { ok: false; code: string; message: string }
+
+/**
+ * Dictation on the chat's own Studio (`speech.*`), used where
+ * `capabilities.dictation` is: which speech providers it has, and a recording
+ * staged there and turned into text.
+ */
+export type ChatSpeechSource = {
+  status(): Promise<StudioSpeechStatus>
+  /** Stage a recording, a WAV file of 16 kHz, mono, 16-bit PCM, and answer its upload id. */
+  stage(wav: Uint8Array): Promise<string>
+  /**
+   * Turn a staged recording into text. A refusal is answered rather than
+   * thrown, with its code (`speech_failed`, `speech_unavailable`,
+   * `not_found`, …); an answer lost with the connection is asked for again
+   * under the same command id.
+   */
+  transcribe(input: StudioMethodParams<'speech.transcribe'>): Promise<ChatSpeechAnswer>
+  /** Give back a staged recording that will not be transcribed. */
+  discard(uploadId: string): Promise<void>
+}
+
 export type ChatServices = {
   /** The chat's own Studio's push topics (held and scheduled messages, usage limits); absent where it serves none. */
   followPush?: ChatPushFollower
@@ -158,4 +185,6 @@ export type ChatServices = {
   sessions: ChatSessionSource
   history: ChatHistorySource
   approvalRules: ChatApprovalRuleSource
+  /** Dictation, where the Studio serves it; absent from a source that never does. */
+  speech?: ChatSpeechSource
 }

@@ -716,6 +716,47 @@ container is given the desktop's extensions through those same methods
 `src/main/modules/extension-archive.test.ts`, `src/server/rpc/studio-extension-upload.test.ts`, and
 `src/main/environments/ssh/ssh-extensions.docker.test.ts` for an SSH machine in a container.
 
+**Dictation** (turning a recording into text with the speech providers that extensions contribute): the
+contract for providers in `packages/extension-sdk/src/speech.ts` (`contributes.speechProviders`, permission
+`speech:provide`, guide `packages/extension-sdk/guide/speech-providers.md`, template
+`packages/extension-sdk/templates/speech-provider/`); the service that picks the provider, writes the recording to a
+temporary file, calls the worker and cleans and polishes the text in `src/server/speech/speech-service.ts`, with the
+providers read from the installed extensions in `src/server/speech/extension-speech-source.ts`; the rule-based
+cleanup, the WAV format and the settings in `src/shared/speech/` (`cleanup.ts`, `wav.ts`, `settings.ts`), the
+settings stored in the launch settings (`speech`). Wire: `speech.status`, `speech.transcribe` and the push
+`speech.changed` (`packages/studio-protocol/src/speech.ts`, capability `speech`), with the recording staged by
+`uploads.begin` as `purpose: 'audio'`; the handlers in `src/server/rpc/studio-speech.ts`. Tests:
+`src/server/speech/speech-service.test.ts`, `src/server/speech/extension-speech-source.test.ts` (a real worker, with
+the provider in `tests/speech-provider.ts`), `src/server/rpc/studio-speech.test.ts`,
+`src/shared/speech/cleanup.test.ts`, `packages/extension-sdk/test/speech.test.ts`. The desktop and web client: the
+microphone in a chat's composer and in New chat's
+(`src/renderer/src/components/workspace/agentComposer/NewAgentPanel.tsx`), from
+`src/renderer/src/components/panels/agentChat/dictation/` (`DictationButton.tsx`
+draws it, `useDictation.ts` ties a session to the composer, `dictationSession.ts` is the state machine of recording,
+transcribing, retrying and sending while recording, `dictationText.ts` puts the text at the cursor, `dictationAudio.ts`
+and `dictationWorklet.ts` turn the microphone into a 16 kHz WAV, `dictationRecorder.ts` opens the microphone,
+`dictationPress.ts` tells a press of the shortcut from a hold, and `dictationReach.ts` decides which BuildDog
+transcribes, for New chat the one where the chat will be created); the shortcut reaches the composer that
+`src/renderer/src/components/panels/agentChat/mountedChatViews.ts` picks; the speech calls on a chat's services in `src/renderer/src/components/panels/agentChat/studioChat.ts`
+(`ChatServices.speech`); the flag `ChatCapabilities.dictation` in
+`packages/client-runtime/src/capabilities/chatCapabilities.ts`; the command `chat.dictate` (default ⌘⇧D, Ctrl+Shift+D
+elsewhere); Settings › Dictation in `src/renderer/src/components/settings/DictationSettingsTab.tsx`. The app's page
+may use the microphone (`src/main/app-window-permissions.ts`, the macOS entitlement
+`com.apple.security.device.audio-input` and `NSMicrophoneUsageDescription`, and `microphone=(self)` in the web
+server's Permissions-Policy in `src/server/web/web-http.ts`). Tests: the files beside each module in that folder,
+`src/main/app-window-permissions.test.ts`.
+
+**Dictation on the phone through a desktop** (the phone records and the chat's paired desktop turns the recording
+into text): the steps in `mobile/src/features/dictation/machineDictation.ts`, with its rules (where the voice goes,
+the context, the upload pieces and the WAV file) in `machineDictationLogic.ts`, wired to the app in
+`useMachineDictation.ts` and chosen against the phone's own recogniser in `useComposerDictation.ts`; the choice in
+Settings in `DictationChoice.tsx`, kept in `mobile/src/storage/chatPrefs.ts`; the meter and the clock on the
+microphone in `DictationButton.tsx`; the recorder in `voiceRecorder.ts` and the app's own native module
+`mobile/modules/voice-recorder/` (iOS and Android). The desktop's side, what each desktop offers and the upload in
+`mobile/src/api/desktopSpeech.ts`. Tests: `mobile/src/features/dictation/machineDictation.regression.test.js`,
+`mobile/src/features/dictation/machineDictationLogic.regression.test.js`,
+`mobile/src/api/desktopSpeech.regression.test.js`.
+
 **The manifest** (`extension.json`: id, tier, permissions, `main`, `contributes`): the one validator
 `packages/extension-sdk/src/extension-manifest.ts` (the field table, tiers in `manifest-schema.ts`), the
 shipped `packages/extension-sdk/extension.schema.json`, the guide's `packages/extension-sdk/guide/manifest.md`;
@@ -1211,6 +1252,19 @@ the page that it folded into, scrolled to its part (`resolveInitialSettingsTab` 
 `src/renderer/src/components/settings/settingsSections.test.ts`,
 `src/renderer/src/components/settings/settingsSearch.test.ts`,
 `src/renderer/src/components/workspace/windowNavigationHistory.test.tsx`.
+
+**Open-source licences** (Settings ▸ General, the link under the app's version): the copyright and licence notice of
+every package that the app ships, in `resources/third-party-notices.txt`. The file is generated by
+`scripts/third-party-notices.mjs` (`npm run notices`) from the production packages in `package-lock.json` and from
+the packages that the main, preload and renderer bundles hold, which each production build records
+(`bundledPackagesPlugin` in `renderer.vite.config.ts`). `npm run notices:check`, run by `npm run verify:app`, fails
+when the file is out of date or a package ships under a licence outside the allowed list in the script. The build
+also records every font file that it ships and where it came from, and the file's fonts section gives each family's
+licence and copyright notice from the script's `FONTS` list, with the licence texts from `scripts/notice-texts/`. A
+shipped font that the list does not record fails the check.
+electron-builder ships the file beside the app (`extraResources` in `package.json`), and the view
+(`src/renderer/src/components/settings/OpenSourceLicences.tsx`) loads it as a chunk of its own when it opens.
+Tests: `src/renderer/src/components/settings/OpenSourceLicences.test.tsx`.
 
 **Colour themes** (Settings ▸ Appearance: BuildDog's fourteen themes, then the ones that the window's server serves from
 extensions, and the theme for each side of System): Dark and Light are the base stylesheet in

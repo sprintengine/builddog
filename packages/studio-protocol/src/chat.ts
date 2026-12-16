@@ -65,6 +65,7 @@ import {
   type StudioFileStat,
 } from './files.js'
 import { STUDIO_EXTENSION_ARCHIVE_LIMITS, STUDIO_EXTENSION_ARCHIVE_MEDIA_TYPE } from './modules.js'
+import { STUDIO_SPEECH_AUDIO } from './speech.js'
 import type { StudioProviderListResult, StudioProviderModelsResult, StudioSecretStatusResult } from './providers.js'
 import type { StudioParsed } from './contract.js'
 import type { StudioScope } from './scopes.js'
@@ -266,13 +267,14 @@ export type StudioChatMethodMap = {
      * words (`purpose: 'attachment'`, named); or (`purpose: 'file'`, owners) a
      * file's bytes for `files.write`; or, under `extension-upload`
      * (`purpose: 'extension'`, an owner's alone), an extension's archive for
-     * `extension.install`.
+     * `extension.install`; or, under `speech` (`purpose: 'audio'`), a
+     * recording for `speech.transcribe`.
      */
     params: {
       mediaType: string
       byteLength: number
       name?: string
-      purpose?: 'picture' | 'attachment' | 'file' | 'extension'
+      purpose?: 'picture' | 'attachment' | 'file' | 'extension' | 'audio'
     }
     result: { uploadId: string; chunkBytes: number }
   }
@@ -815,6 +817,24 @@ export const STUDIO_CHAT_METHODS: StudioMethodTable<StudioChatMethodMap> = {
           purpose: 'extension' as const,
         })
       }
+      if (value.purpose === 'audio') {
+        if (value.mediaType !== STUDIO_SPEECH_AUDIO.mediaType)
+          return refuse(
+            `A recording is sent as a WAV file of 16 kHz, mono, 16-bit PCM ("${STUDIO_SPEECH_AUDIO.mediaType}").`,
+          )
+        if (!(integer(value.byteLength) && value.byteLength > 44))
+          return refuse('"byteLength" is the recording’s size in bytes, its header included.')
+        if (value.byteLength > STUDIO_SPEECH_AUDIO.maxBytes)
+          return refuse(
+            `A recording may be at most ${STUDIO_SPEECH_AUDIO.maxBytes / (1024 * 1024)} MB, a little over 17 minutes.`,
+            'too_large',
+          )
+        return studioParams({
+          mediaType: STUDIO_SPEECH_AUDIO.mediaType,
+          byteLength: value.byteLength,
+          purpose: 'audio' as const,
+        })
+      }
       if (value.purpose === 'attachment') {
         if (!(typeof value.mediaType === 'string' && /^[\w.+-]{1,64}\/[\w.+-]{1,64}$/.test(value.mediaType)))
           return refuse('"mediaType" is the file’s media type.')
@@ -834,7 +854,7 @@ export const STUDIO_CHAT_METHODS: StudioMethodTable<StudioChatMethodMap> = {
         })
       }
       if (value.purpose !== undefined && value.purpose !== 'picture')
-        return refuse('"purpose" is picture, attachment, file or extension.')
+        return refuse('"purpose" is picture, attachment, file, extension or audio.')
       if (!(
         typeof value.mediaType === 'string' &&
         (STUDIO_UPLOAD_MEDIA_TYPES as readonly string[]).includes(value.mediaType)

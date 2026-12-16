@@ -24,6 +24,7 @@ import {
 import { defaultPermissionPresetFor, parseCliPermissionModeId } from './cli-permission-mode'
 import { normalizeMachineMarkSetting, normalizeMachineMarkSettings } from './machine-identity'
 import { applyDogSettingsPatch, normalizeDogSettings, normalizeDogSettingsPatch } from './dog'
+import { applySpeechSettingsPatch, normalizeSpeechSettings, normalizeSpeechSettingsPatch } from './speech/settings'
 import {
   normalizeExecutionHostId,
   normalizeExecutionHostSettings,
@@ -279,12 +280,18 @@ export function normalizeAgentLaunchSettings(raw: unknown): AgentLaunchSettings 
     autoCompactChats: typeof raw.autoCompactChats === 'boolean' ? raw.autoCompactChats : null,
     projectNewChatWorktree: normalizeProjectNewChatWorktree(raw.projectNewChatWorktree),
     ...dogOf(raw.dog),
+    ...speechOf(raw.speech),
   }
 }
 
 function dogOf(raw: unknown): Pick<AgentLaunchSettings, 'dog'> {
   const dog = normalizeDogSettings(raw)
   return dog ? { dog } : {}
+}
+
+function speechOf(raw: unknown): Pick<AgentLaunchSettings, 'speech'> {
+  const speech = normalizeSpeechSettings(raw)
+  return speech ? { speech } : {}
 }
 
 /**
@@ -411,6 +418,8 @@ export function normalizeAgentLaunchSettingsPatch(raw: unknown): AgentLaunchSett
   if (newChatWorktree) patch.projectNewChatWorktree = newChatWorktree
   const dog = normalizeDogSettingsPatch(raw.dog)
   if (dog) patch.dog = dog
+  const speech = normalizeSpeechSettingsPatch(raw.speech)
+  if (speech) patch.speech = speech
   return patch
 }
 
@@ -480,6 +489,7 @@ export function applyAgentLaunchSettingsPatch(
     if (on !== null) next.projectNewChatWorktree[key] = on
   }
   if (patch.dog) next.dog = applyDogSettingsPatch(next.dog, patch.dog)
+  if (patch.speech) next.speech = applySpeechSettingsPatch(next.speech, patch.speech)
   return next
 }
 

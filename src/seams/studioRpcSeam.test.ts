@@ -635,6 +635,9 @@ test('every method the server serves has its call in the SDK, under the same sco
     // What a chat's editor shows, which Studio's own clients draw.
     'editorState.read': 'request',
     'editorState.diff': 'request',
+    // Dictation, which the composers on every client use, by name.
+    'speech.status': 'request',
+    'speech.transcribe': 'request',
     'dog.chat': 'request',
     // And the agents' setups kept the same across paired machines, which Settings and the paired machines use, by name.
     'agentSync.versions': 'request',

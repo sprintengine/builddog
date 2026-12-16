@@ -347,6 +347,14 @@ import { PendingFirstMessage } from './agentChat/pendingFirstMessage'
 import { withRequestedTurn, type RequestedTurnRowCache } from './agentChat/requestedTurnRow'
 import { useEnvironmentAway } from '../../hooks/useEnvironmentReach'
 import { ComposerActionButton, ComposerContextMenu, type ComposerMenuState } from './agentChat/composerControls'
+import { DictationButton } from './agentChat/dictation/DictationButton'
+import { dictationUnsupportedReason } from './agentChat/dictation/dictationReach'
+import {
+  chatDictationHome,
+  useDictation,
+  type DictationBinding,
+  type DictationSendAction,
+} from './agentChat/dictation/useDictation'
 
 import { clientSupports, hostPlatform } from '../../clientCapabilities'
 import { MACOS_FILES_AND_FOLDERS_SETTINGS_URL } from '../../../../shared/conversation/macosPrivacyFolders'
@@ -376,6 +384,7 @@ import {
   MODEL_PICKER_TOGGLE_COMMAND,
   registerMountedChatView,
   SIDE_QUESTION_COMMAND,
+  DICTATE_COMMAND,
   type ChatQuoteMemory,
 } from './agentChat/mountedChatViews'
 import { useChatFind } from './agentChat/useChatFind'
@@ -2170,8 +2179,12 @@ function ConversationChatBodyAt({
   // or for one message by Primary+Enter (`commitComposerNow`). A steer the
   // turn cannot take now queues instead, and one the runtime refuses goes back
   // to the queue, so a message is never lost to the race with the turn's end.
+  // Dictation in this composer (set further down): a send pressed while it
+  // records, or while its text is on the way, waits for the text.
+  const dictationRef = useRef<DictationBinding | null>(null)
   const commitDraft = useCallback(
     (forceQueue: boolean): boolean => {
+      if (dictationRef.current && !dictationRef.current.requestSend(forceQueue ? 'queue' : 'send')) return false
       const text = draft.trim()
       // Typed while a New chat is still setting up, before its first message
       // has gone: queued behind it, as a reply typed while a turn runs is. Any
@@ -2927,6 +2940,7 @@ function ConversationChatBodyAt({
   // at once: steered into the turn, or, where the provider cannot take it,
   // sent once the turn is stopped. With nothing typed, the queue goes now.
   const commitComposerNow = () => {
+    if (dictationRef.current && !dictationRef.current.requestSend('now')) return
     // A time is picked: ⌘↵ schedules, as Enter does.
     if (sendAt !== null) {
       submitComposer()
@@ -2979,6 +2993,60 @@ function ConversationChatBodyAt({
     setActionError(queuedDropNotice(dropped))
     sendQueuedNow(turn)
   }
+  // Dictation into this composer (agentChat/dictation/): on the chat's own
+  // BuildDog, or this window's own where that one has no speech provider
+  // (`dictationReach.ts`). Its text goes through the draft hook above, and a
+  // send that waited for it goes the way that the person pressed it.
+  const dictationSendRef = useRef<(action: DictationSendAction) => void>(() => undefined)
+  dictationSendRef.current = (action) => {
+    if (action === 'queue') submitQueued()
+    else if (action === 'now') commitComposerNow()
+    else if (action === 'sendAndNew') {
+      if (submitComposer()) runAppCommand('chat.new')
+    } else submitComposer()
+  }
+  const [dictationUnsupported] = useState(() => dictationUnsupportedReason())
+  const dictation = useDictation({
+    home: chatDictationHome(address, agentId),
+    transport,
+    unsupported: dictationUnsupported,
+    draft,
+    setDraft,
+    caret: () => composerCaretRef.current,
+    composerFocused: () => {
+      const active = document.activeElement
+      return Boolean(active && shellRef.current?.contains(active) && active.closest('[data-composer-field]'))
+    },
+    placeCaret: (caret) => {
+      pendingCaretRef.current = caret
+    },
+    send: (action) => dictationSendRef.current(action),
+  })
+  dictationRef.current = dictation.reach && !dogThread ? dictation : null
+  // Esc throws a recording away from anywhere in this chat's view, once a
+  // menu or a dialog that is open has had it. In the composer its own key
+  // handler takes it first, below.
+  const dictationDiscard = dictation.discard
+  const dictationHolds =
+    dictation.snapshot.phase === 'recording' ||
+    dictation.snapshot.phase === 'starting' ||
+    dictation.snapshot.phase === 'failed'
+  useEffect(() => {
+    if (!dictationHolds) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.repeat) return
+      const shell = shellRef.current
+      // A chat drawn in a workspace layer that is not in front is not the one the person means.
+      if (!shell || shell.checkVisibility?.({ visibilityProperty: true }) === false) return
+      const overlays = document.querySelectorAll(
+        '[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]',
+      )
+      if ([...overlays].some((overlay) => overlay.checkVisibility?.({ visibilityProperty: true }) !== false)) return
+      if (dictationDiscard()) event.preventDefault()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [dictationHolds, dictationDiscard])
   // Esc stops a running turn, as it does in an agent CLI's own terminal. It
   // gets here only once the composer's pickers and prompt recall have passed
   // it on, and never while a menu is open over the composer or text in the
@@ -3677,6 +3745,7 @@ function ConversationChatBodyAt({
         restartSession: () => void restartSessionRef.current(),
         openFind: openChatFind,
         openSideQuestion: () => openSideQuestionRef.current(),
+        toggleDictation: () => dictationRef.current?.pressFromShortcut(),
         ensureSession: () => ensureSessionRef.current(),
         hasMessages: () => hasMessagesRef.current,
         // A chat is read from this window's Studio; one followed over a paired
@@ -3697,6 +3766,12 @@ function ConversationChatBodyAt({
   )
   const modelPickerShortcutLabel = useMemo(() => {
     const keybinding = getEffectiveKeybindings(MODEL_PICKER_TOGGLE_COMMAND, keybindingSettings)[0]
+    if (!keybinding) return null
+    const platform = window.api.platform === 'darwin' ? 'darwin' : window.api.platform === 'win32' ? 'windows' : 'linux'
+    return renderKeybinding(keybinding, platform)
+  }, [keybindingSettings])
+  const dictationShortcutLabel = useMemo(() => {
+    const keybinding = getEffectiveKeybindings(DICTATE_COMMAND, keybindingSettings)[0]
     if (!keybinding) return null
     const platform = window.api.platform === 'darwin' ? 'darwin' : window.api.platform === 'win32' ? 'windows' : 'linux'
     return renderKeybinding(keybinding, platform)
@@ -6080,6 +6155,17 @@ function ConversationChatBodyAt({
                         }
                       }
                       if (handleRecallKeyDown(event)) return
+                      // Esc throws a recording away before it stops a turn.
+                      if (
+                        event.key === 'Escape' &&
+                        !event.repeat &&
+                        !modelMenuOpen &&
+                        !composerMenu &&
+                        dictationRef.current?.discard()
+                      ) {
+                        event.preventDefault()
+                        return
+                      }
                       if (event.key === 'Escape' && stopsTurnOnEscape(event)) {
                         event.preventDefault()
                         void interrupt()
@@ -6089,6 +6175,7 @@ function ConversationChatBodyAt({
                       // only once the message has gone or been queued.
                       if (keydownMatchesKeybindings(event, sendAndNewKeys, keyPlatform)) {
                         event.preventDefault()
+                        if (dictationRef.current && !dictationRef.current.requestSend('sendAndNew')) return
                         if (submitComposer()) runAppCommand('chat.new')
                         return
                       }
@@ -6233,6 +6320,11 @@ function ConversationChatBodyAt({
                       className="max-w-[180px] px-1.5 text-meta text-[color:var(--text-muted)]"
                     />
                   )}
+                  {/* The microphone, where the chat's BuildDog or this window's
+                    own turns speech into text (`dictationReach.ts`). */}
+                  {dictationRef.current ? (
+                    <DictationButton dictation={dictationRef.current} shortcut={dictationShortcutLabel} />
+                  ) : null}
                   {/* With a time picked the send schedules, whatever the turn is
                     doing: Stop is not what a press means then. */}
                   {sendAt !== null ? (

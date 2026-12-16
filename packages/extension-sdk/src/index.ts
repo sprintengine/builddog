@@ -1607,6 +1607,7 @@ export {
   type ExtensionMenuContribution,
   type ExtensionSkillContribution,
   type ExtensionAgentContextContribution,
+  type ExtensionSpeechProviderContribution,
   type ExtensionMenuPlace,
   type ExtensionSurfaceContribution,
   type ExtensionSurfacePoint,
@@ -1709,6 +1710,35 @@ export {
   type ExtensionTerminalRegistry,
   type ExtensionTerminalService,
 } from './terminals.js'
+
+// A speech engine for BuildDog's dictation (`contributes.speechProviders`,
+// `speech:provide`): what `transcribe` and `polish` are handed and answer, the
+// validators that both sides read, and the registrations for a worker.
+export {
+  SPEECH_AUDIO_FORMAT,
+  SPEECH_CONTEXT_MAX_CHARS,
+  SPEECH_LANGUAGE_RE,
+  SPEECH_POLISH_TIMEOUT_MS,
+  SPEECH_PROVIDER_FAILED,
+  SPEECH_TERM_MAX_CHARS,
+  SPEECH_TEXT_MAX_CHARS,
+  SPEECH_TRANSCRIBE_TIMEOUT_MS,
+  SPEECH_VOCABULARY_MAX_TERMS,
+  isSpeechLanguage,
+  parseSpeechPolishParams,
+  parseSpeechTranscribeParams,
+  speechPolishResultProblem,
+  speechProviderMethods,
+  speechTranscribeResultProblem,
+  type SpeechAudio,
+  type SpeechPolishContract,
+  type SpeechPolishParams,
+  type SpeechPolishResult,
+  type SpeechProviderHandlers,
+  type SpeechTranscribeContract,
+  type SpeechTranscribeParams,
+  type SpeechTranscribeResult,
+} from './speech.js'
 
 // What a content extension's syntax files hold, checked the same way by the
 // author's tools, at install and each time Studio serves them.

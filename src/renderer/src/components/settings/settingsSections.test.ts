@@ -20,8 +20,8 @@ test('a section that folded into another page lands on that page, at its part', 
 test('the sections that folded long ago still land where they did', () => {
   expect(resolveInitialSettingsTab('updates')).toBe('general')
   expect(resolveInitialSettingsTab('mobile')).toBe('remote')
-  expect(resolveInitialSettingsTab('voice-dictation')).toBe('general')
-  expect(resolveInitialSettingsTab(moduleSectionTabId('voice-dictation'))).toBe('general')
+  expect(resolveInitialSettingsTab('voice-dictation')).toBe('dictation')
+  expect(resolveInitialSettingsTab(moduleSectionTabId('voice-dictation'))).toBe('dictation')
 })
 
 test('a page that still exists is its own page, with no part', () => {

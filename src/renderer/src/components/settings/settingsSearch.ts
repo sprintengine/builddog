@@ -44,6 +44,7 @@ const SECTION_TERMS: Readonly<Record<string, string>> = {
   appearance: 'theme look colours colors display',
   sidebar: 'chat list rows projects',
   chats: 'conversations messages composer settled archive archived done finished old',
+  dictation: 'voice speech microphone talk transcribe',
   shortcuts: 'keyboard keybindings hotkeys keys bindings',
   agents: 'cli runtime models permissions',
   dog: 'orchestrator mascot pet assistant',
@@ -105,6 +106,12 @@ const SETTINGS: ReadonlyArray<SettingsSearchEntry> = [
   { tab: 'chats', label: words.settledChatsSettingsTab.settleAfterQuietDays, terms: 'archive idle' },
   { tab: 'chats', label: words.settledChatsSettingsTab.settleWhenItsPullRequests, terms: 'archive merged' },
   { tab: 'chats', label: words.settledChatsSettingsTab.keepChatsWithAnOpen, terms: 'archive' },
+
+  // Dictation
+  { tab: 'dictation', label: words.dictationSettingsTab.provider, terms: 'voice speech transcription engine' },
+  { tab: 'dictation', label: words.dictationSettingsTab.polish, terms: 'voice speech clean tidy' },
+  { tab: 'dictation', label: words.dictationSettingsTab.language, terms: 'voice speech' },
+  { tab: 'dictation', label: words.dictationSettingsTab.dictionary, terms: 'voice speech words names vocabulary' },
 
   // Shortcuts
   { tab: 'shortcuts', label: words.keyboardShortcutsTab.resetAllKeyboardShortcutsTo },

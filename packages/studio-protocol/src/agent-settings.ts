@@ -24,6 +24,7 @@ import {
 import type { AgentFailure } from './conversation.js'
 import type { ProjectKnowledgeValue } from './agent-setup.js'
 import type { DogSettings } from './dog.js'
+import type { SpeechSettings } from './speech.js'
 
 // How a Studio runs its agents' CLIs, and the settings every launch reads.
 //
@@ -508,6 +509,13 @@ export type AgentLaunchSettings = {
    * no window open (`dog.ts`).
    */
   dog?: DogSettings
+  /**
+   * The person's dictation settings (`speech.ts`): the speech provider to
+   * use, whether its polish runs, the language spoken and the dictionary.
+   * Absent until someone chooses, which reads as the defaults. Kept here
+   * because the Studio transcribes with no window open, for the phone.
+   */
+  speech?: SpeechSettings
 }
 
 /** The schema of the record the Studio keeps. */
@@ -556,6 +564,9 @@ export type AgentLaunchSettingsRecord = {
  *   chat leaves the Worktree switch and `null` removes the entry.
  * - `dog`: each member named replaces Dog's setting; `null` returns it to its
  *   default. Members it does not name are untouched.
+ * - `speech`: each member named replaces that dictation setting (`dictionary`
+ *   whole); `null` returns it to its default. Members it does not name are
+ *   untouched.
  */
 export type AgentLaunchSettingsPatch = {
   cliRuntimes?: Record<string, AgentLaunchCliRuntimeSettings | null>
@@ -577,6 +588,7 @@ export type AgentLaunchSettingsPatch = {
   autoCompactChats?: boolean | null
   projectNewChatWorktree?: Record<string, boolean | null>
   dog?: Partial<DogSettings>
+  speech?: Partial<SpeechSettings>
 }
 
 /** What a client reads first: the record (null until anything was written) and what launches use either way. */

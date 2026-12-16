@@ -106,6 +106,7 @@ const CONTRIBUTION_WORDS: Record<string, string> = {
   skills: copy.settings.extensionCatalogueModel.skill,
   agentContext: copy.settings.extensionCatalogueModel.agentContext,
   mcpServers: copy.settings.extensionCatalogueModel.mCPServer,
+  speechProviders: copy.settings.extensionCatalogueModel.speechProvider,
   providers: copy.settings.extensionCatalogueModel.modelProvider,
 }
 

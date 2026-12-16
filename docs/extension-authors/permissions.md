@@ -126,6 +126,7 @@ whoever set the call off must hold, in the BuildDog protocol's permission names.
 | `agents:companion` | Run its own background agents | `getCompanionAgentsService` | `conversation:create` |
 | `github:api` | Call the GitHub API with your sign-in | `getGitHubService` | the person alone |
 | `tools:contribute` | Add tools that agents can call | `registerMcpTools`, `contributes.mcpTools` | — |
+| `speech:provide` | Hear what you dictate, and turn it into text | `contributes.speechProviders`, served with `registerMethods` (worker tier only) | — (BuildDog alone calls a provider, for a client that may drive chats) |
 | `terminals:send` | Type into your terminals and run commands: open terminals in your workspaces, type into the ones it opened and the ones in a workspace you have open, and close the ones it opened | `getTerminalService` `send`, `create`, `close` (worker tier only) | the person alone, from any of their clients; an agent that asks before running commands cannot set it off |
 | `terminals:read` | Read what your terminals show, which can include what commands print | `getTerminalService` `read`, `list` (worker tier only) | the person alone, from any of their clients |
 

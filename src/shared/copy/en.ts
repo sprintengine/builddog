@@ -358,6 +358,7 @@ export const en = {
       findInChat: 'Find in chat',
       quoteSelectionInReply: 'Quote selection in reply',
       askASideQuestion: 'Ask a side question',
+      startOrStopDictation: 'Start or stop dictation',
       switchWorkspaceForward: 'Switch workspace forward',
       switchWorkspaceBack: 'Switch workspace back',
       goBackRecentWorkspace: 'Go back (recent workspace)',
@@ -6150,6 +6151,7 @@ export const en = {
       sendsPromptsToYourModels: 'Sends prompts to your models',
       runsBackgroundAgents: 'Runs background agents',
       addsToolsForAgents: 'Adds tools for agents',
+      hearsWhatYouDictate: 'Hears what you dictate',
       unrecognized: (permission: unknown) => `Unrecognized: ${permission}`,
       makesWorkspacesWhy: 'Writes skills into your projects',
       readsAllYourChatsWhy: 'Every chat on this machine',
@@ -6161,6 +6163,7 @@ export const en = {
       typesIntoYourTerminalsWhy: 'Runs commands as you',
       readsYourTerminalsWhy: 'Sees what your commands print',
       changesYourProjectFilesWhy: 'Full access: project files run code',
+      hearsWhatYouDictateWhy: 'Your recordings, sent where it chooses',
       unrecognizedWhy: 'Not a permission this version knows',
       seeYourWorkspacesTheirFolders: 'See your workspaces, their folders, branches and remotes',
       makeWorkspacesAndPutBuildDogs: 'Make workspaces and put BuildDog’s skills in them',
@@ -6186,6 +6189,8 @@ export const en = {
       runItsOwnBackgroundAgents: 'Run its own background agents inside a workspace',
       useYourGitHubSignIn: 'Use your GitHub sign-in to call the GitHub API (the token is never shown to the extension)',
       addToolsThatAgentsIn: 'Add tools that agents in your workspaces can call',
+      turnWhatYouDictateInto:
+        'Turn what you dictate into text: it is handed each recording that you make with the microphone, and may send it to a speech server of its choosing',
       typeIntoYourTerminalsAnd:
         'Type into your terminals and run commands: open terminals in your workspaces, type into the ones it opened and the ones in a workspace you have open, and close the ones it opened',
       readWhatYourTerminalsShow: 'Read what your terminals show, which can include what commands print',
@@ -7907,6 +7912,44 @@ export const en = {
       // src/renderer/src/components/panels/agentChat/composerQuoteChips.ts
       composerQuoteChips: {
         quote: (n: number) => `Quote ${n}`,
+      },
+      // src/renderer/src/components/panels/agentChat/dictation/
+      dictation: {
+        dictate: 'Dictate',
+        dictateTip: (shortcut: string | null) =>
+          shortcut
+            ? `Dictate (${shortcut}). Hold ${shortcut} to talk until you let go. Esc throws a recording away.`
+            : 'Dictate. Esc throws a recording away.',
+        stopAndPutTheTextIn: 'Stop and put the text in',
+        recordingTip: (shortcut: string | null) =>
+          shortcut
+            ? `Stop and put the text in (${shortcut}). Esc throws the recording away.`
+            : 'Stop and put the text in. Esc throws the recording away.',
+        turningTheRecordingIntoText: 'Turning the recording into text',
+        theMessageGoesOnceTheTextIsIn: 'The message goes once the text is in.',
+        tryTheRecordingAgain: 'Try the recording again',
+        failedTip: (shortcut: string | null) =>
+          `The recording did not come to text. Press to try the same recording again${
+            shortcut ? ` (${shortcut})` : ''
+          }, without recording it again. Esc throws it away.`,
+        theMicrophoneIsOff: 'The microphone is off for BuildDog',
+        allowOnMac: 'Allow BuildDog under Microphone in System Settings › Privacy & Security, then dictate again.',
+        allowOnWindows:
+          'Let desktop apps use the microphone in Settings › Privacy & security › Microphone, then dictate again.',
+        allowOnLinux: 'Allow BuildDog to use the microphone in your system’s privacy settings, then dictate again.',
+        allowInTheBrowser: 'Allow the microphone for this page in your browser’s site settings, then dictate again.',
+        noMicrophoneWasFound: 'No microphone was found',
+        connectAMicrophone: 'Connect a microphone, or choose one in your system’s sound settings.',
+        theMicrophoneDidNotStart: 'The microphone did not start',
+        somethingElseMayBeUsingIt: 'Something else may be using it. Try again in a moment.',
+        dictationHasNoSpeechProvider: 'Dictation has no speech provider',
+        installOrChoose: 'Install an extension that turns speech into text, or choose one in Settings › Dictation.',
+        theRecordingDidNotComeToText: 'The recording did not come to text',
+        theRecordingIsKept: 'The recording is kept. Press the microphone to try it again.',
+        dictatedTextWentInWithoutPolish: 'Dictated text went in without polish',
+        noMicrophoneHere: 'The composer shows no microphone in this page',
+        thisPageCannotRecord: (reason: string) =>
+          `Dictation needs a page that may record, and here ${reason}. Open BuildDog on this computer’s own address or over HTTPS to dictate.`,
       },
     },
     // src/renderer/src/components/panels/AgentChatView.tsx
@@ -10171,6 +10214,10 @@ export const en = {
         dictateInsteadOfTyping: 'Dictate instead of typing.',
         stopDictating: 'Stop dictating',
         dictate: 'Dictate',
+        tryAgain: 'Try the recording again',
+        sendsTheRecordingAgain: 'Sends the recording that was not written out to the desktop again.',
+        writingOut: 'Writing out what you said',
+        recordingFor: (clock: string) => `Recording, ${clock}. Tap to stop and write it out.`,
       },
       // mobile/src/features/dictation/dictationLogic.ts
       dictationLogic: {
@@ -10188,6 +10235,35 @@ export const en = {
         dictationStoppedTryAgain: 'Dictation stopped. Try again.',
         allowTheMicrophoneAndSpeech: 'Allow the microphone and speech recognition for BuildDog in Settings to dictate.',
         allowTheMicrophone: 'Allow the microphone for BuildDog in Settings to dictate.',
+        writingOut: (name: string) => `${name} is writing out what you said…`,
+      },
+      // mobile/src/features/dictation/machineDictation.ts, useMachineDictation.ts and mobile/src/api/desktopSpeech.ts
+      machineDictation: {
+        onDesktop: (name: string) => `on ${name}`,
+        didNotAnswer: (name: string) => `${name} did not answer`,
+        nothingWasRecorded: (name: string) =>
+          `Dictation goes through ${name}, so nothing was recorded. To dictate on this phone instead, choose it in Settings.`,
+        noProvider: (name: string) => `${name} has no speech provider`,
+        noProviderChosen: (name: string) => `${name} has no speech provider chosen`,
+        installAProvider: (name: string) =>
+          `Install a speech provider from Extensions on ${name}, or choose to dictate on this phone in Settings.`,
+        chooseAProvider: (name: string) =>
+          `Choose which speech provider to use in BuildDog's settings on ${name}, or choose to dictate on this phone in Settings.`,
+        notServed: (name: string) =>
+          `This phone cannot dictate through ${name}: it may not drive chats there, or BuildDog there runs no extensions. Choose to dictate on this phone in Settings.`,
+        notWrittenOut: (name: string) => `${name} did not write out what you said`,
+        tapToTryAgain: (reason: string) => `${reason} Tap the microphone to try again.`,
+        notSent: 'Your message was not sent',
+        notWrittenOutThenSend: (name: string, reason: string) =>
+          `${name} did not write out what you said. ${reason} Tap the microphone to try again, then send.`,
+        theDesktopDidNotAnswer: 'The desktop did not answer.',
+        cannotRecord: 'This build of BuildDog cannot record for a desktop',
+        updateTheApp: 'Update the app to dictate through a desktop, or choose to dictate on this phone in Settings.',
+      },
+      // mobile/src/features/dictation/DictationChoice.tsx
+      dictationChoice: {
+        onThisPhone: 'Dictate on this phone',
+        onTheChatsDesktop: "Dictate on the chat's desktop",
       },
     },
     diff: {
@@ -10889,6 +10965,27 @@ export const en = {
       thisBuildDogHasNoDog: 'This BuildDog is older than Dog. Update it to use him.',
       dogsSettingsWereNotSaved: "Dog's settings were not saved",
     },
+    // src/renderer/src/components/settings/DictationSettingsTab.tsx
+    dictationSettingsTab: {
+      dictation: 'Dictation',
+      provider: 'Speech provider',
+      chooseAProvider: 'Choose a provider',
+      providerFrom: (provider: string, extension: string) => `${provider}, from ${extension}`,
+      polish: 'Polish the dictated text',
+      polishHelp: 'The provider tidies what you said into written sentences before it goes in.',
+      language: 'Language',
+      anyLanguage: 'Let the provider decide',
+      dictionary: 'Dictionary',
+      newTerm: 'Add a word or a name',
+      misspellings: 'What it is misheard as, with commas between',
+      misspellingsOf: (term: string) => `What ${term} is misheard as`,
+      termField: (term: string) => `The word ${term}`,
+      removeTerm: (term: string) => `Remove ${term}`,
+      noProvider:
+        'Install an extension that turns speech into text, and a microphone shows in the message box of every chat.',
+      thisBuildDogCannotDictate: 'This BuildDog cannot turn speech into text. Update it to dictate.',
+      settingsWereNotSaved: 'The dictation settings were not saved',
+    },
     // src/renderer/src/components/settings/addThirdPartyModuleFromFolder.ts
     addThirdPartyModuleFromFolder: {
       canTInstallExtensionsIn: "Can't install extensions in this build.",
@@ -11045,6 +11142,11 @@ export const en = {
       nightly: 'Nightly',
       development: 'Development',
       unknown: 'Unknown',
+    },
+    // src/renderer/src/components/settings/OpenSourceLicences.tsx
+    openSourceLicences: {
+      openSourceLicences: 'Open-source licences',
+      couldNotLoad: 'The licences could not be loaded here. They also ship with the app, in third-party-notices.txt.',
     },
     // src/renderer/src/components/settings/AutomationServerSettings.tsx
     automationServerSettings: {
@@ -12549,6 +12651,7 @@ export const en = {
       skill: 'Skill',
       agentContext: 'Instructions for agents',
       mCPServer: 'MCP server',
+      speechProvider: 'Speech engine for dictation',
       modelProvider: 'Model provider',
       contentOnlyNothingRuns: 'Content only: nothing runs.',
       declarativeItAddsWhatIts:
@@ -14378,6 +14481,26 @@ export const en = {
       noEffortLevels: (cli: string, effort: string) =>
         `"${cli}" has no effort levels, so it cannot run at "${effort}".`,
     },
+    // src/server/speech/speech-service.ts and studio-speech.ts: why dictation did not turn a recording into text.
+    speech: {
+      noProvider:
+        'Dictation needs a speech provider, and none is installed on this machine. Install an extension that provides one, in Settings, under Extensions.',
+      severalProvidersNoneChosen:
+        'More than one speech provider is installed on this machine. Choose the one to use for dictation in Settings.',
+      chosenProviderIsGone:
+        'The speech provider chosen for dictation is no longer installed or is switched off. Choose another one in Settings, or switch it back on.',
+      notTheRightAudio: 'That recording is not a WAV file of 16 kHz, mono, 16-bit sound.',
+      providerFailed: (provider: string, why: string) => `${provider} could not turn the recording into text. ${why}`,
+      providerAnsweredBadly: (provider: string) =>
+        `${provider} answered something that was not text, so the recording was not turned into text.`,
+      polishFailed: (provider: string, why: string) =>
+        `${provider} could not polish the text, so it is shown as heard. ${why}`,
+      polishAnsweredBadly: (provider: string) =>
+        `${provider} answered something that was not text when it polished, so the text is shown as heard.`,
+      notServed: 'This BuildDog has no dictation.',
+      speechMethodIsBuildDogs: (extension: string, method: string) =>
+        `${method} of ${extension} turns recordings into text for BuildDog's dictation, and only BuildDog calls it.`,
+    },
     // src/server/agent-sync/agent-sync-service.ts: why sync of an agent's setup did not go ahead.
     agentSync: {
       syncOff: 'Agent sync is off on this machine. Turn it on in Settings, under Agents.',
@@ -15419,6 +15542,9 @@ export const en = {
         moreBytesThanTheUpload: 'More bytes than the upload said it would carry.',
         thatUploadIsAPicture: 'That upload is a picture, not a file.',
         thatUploadIsAFile: 'That upload is a file, not a picture.',
+        thatUploadIsNotARecording: 'That upload is not a recording for dictation.',
+        thatRecordingWasAlreadyTranscribed: 'That recording was already turned into text.',
+        thatRecordingHasNotFinished: 'That recording has not finished uploading.',
         aPictureInThisSend: 'A picture in this send was already sent with another message.',
         aPictureInThisSend2: 'A picture in this send has not finished uploading.',
         aPictureInThisSend3:
@@ -17517,6 +17643,8 @@ export const en = {
         toolsForMyIssueTracker: 'Tools for my issue tracker',
         guardForAgentCommands: 'A guard for agents’ commands',
         refuseRiskyCommandsBefore: 'Refuse risky commands before an agent runs them.',
+        myOwnSpeechServer: 'My own speech server',
+        dictateWithASpeechServer: 'Dictate with a speech server that you run.',
         releaseNotesKit: 'Release notes kit',
         aSkillAndAServerForReleaseNotes: 'A skill and an MCP server every agent can use for release notes.',
         letAnyAgentSearchAnd: 'Let any agent search and update your tracker.',
@@ -17545,6 +17673,7 @@ export const en = {
         pageInExtensions: 'Page in Extensions',
         panel: 'Panel',
         agentHooks: 'Agent hooks',
+        dictation: 'Dictation',
         editor: 'Editor',
         filesAction: 'Files action',
         chats: 'Chats',
@@ -17563,6 +17692,8 @@ export const en = {
           'A panel drawn with BuildDog’s own controls that lists the feature flags in this project’s flags file as switches, with a search box to find one.',
         aGuardThatRefusesAny:
           'A guard that refuses any agent’s shell command that force-pushes or deletes outside the project, and tells the agent why.',
+        aSpeechProviderThatSends:
+          'A speech provider that sends what I dictate to the speech server that I run on my network, with its address set in Settings.',
         anEditorThatOpensEnv:
           'An editor that opens .env files as a form of names and values, marks the ones left empty, and keeps the comments as they are.',
         aFilesActionThatOpens:
