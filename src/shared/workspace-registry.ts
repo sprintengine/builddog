@@ -15,7 +15,6 @@
  * holds the fs/clock seam and `src/main/workspace-registry-service.ts` the
  * authority that mutates through it.
  */
-import { isDefaultWorkspaceName } from './workspace-title'
 import { isRecord } from './records'
 import { parseChatView, splitRecordArrangement, type ChatView, type ChatViewKey } from './chat-views'
 import type {
@@ -387,29 +386,6 @@ export function parseWorkspaceRegistryRecord(raw: unknown): RecordParse {
     revision,
     fieldEditedAt: normalizeFieldStamps(raw.fieldEditedAt),
   }
-  // Heal a lock that contradicts the name. Between 2026-07-29 and 2026-09-01 the
-  // creation paths locked every New chat at birth (an equality test against the
-  // wrong ordinal), so on disk "Chat 63" sits with `titleLocked: true` and the
-  // first prompt can never name it. A default-shaped name has nothing worth
-  // protecting, so the lock is dropped on read; the auto-title re-locks it with
-  // a real name, which is the state the record should have reached.
-  if (record.titleLocked && isDefaultWorkspaceName(record.name)) delete record.titleLocked
-  // Heal the retired archive stamp into the settle stamp (settled-chats,
-  // 2026-09-07). The startup archive sweep hid rows it stamped `archivedAt`
-  // with nothing to list or restore them; a chat at rest is now `settledAt`,
-  // shown in its folder's Settled shelf. Same no-migration idiom as the lock
-  // above: the record reads as it should have been written, its old
-  // last-write-wins stamp carried across so a lagging window's stale archive
-  // command cannot outrank it.
-  const legacy = record as WorkspaceRegistryRecord & { archivedAt?: unknown }
-  if (typeof legacy.archivedAt === 'number') {
-    if (typeof record.settledAt !== 'number') record.settledAt = legacy.archivedAt
-    const legacyStamp = isRecord(raw.fieldEditedAt) ? raw.fieldEditedAt.archivedAt : undefined
-    if (typeof legacyStamp === 'number' && legacyStamp > record.fieldEditedAt.settledAt) {
-      record.fieldEditedAt.settledAt = legacyStamp
-    }
-  }
-  delete legacy.archivedAt
   return { record }
 }
 

@@ -78,30 +78,6 @@ test('the retired modes are named, and a live or module mode is not one', () => 
   assert.equal(isRetiredWorkspaceMode('weather-deck'), false, 'a module-registered mode is not retired')
 })
 
-test('a default-named record locked at birth is healed on read', () => {
-  // Between 2026-07-29 and 2026-09-01 every New chat was persisted as
-  // "Chat N" + titleLocked, so the first prompt could never name it.
-  const file: WorkspaceRegistryFile = {
-    ...emptyWorkspaceRegistryFile(5_000),
-    revision: 3,
-    workspaces: [
-      toWorkspaceRegistryRecord(workspace({ id: 'ws-chat', name: 'Chat 63', titleLocked: true }), 3),
-      toWorkspaceRegistryRecord(workspace({ id: 'ws-named', name: 'Release prep', titleLocked: true }), 3),
-      toWorkspaceRegistryRecord(workspace({ id: 'ws-renamed', name: 'jean', titleLocked: true }), 3),
-    ],
-  }
-  const parsed = parseWorkspaceRegistryFile(JSON.parse(JSON.stringify(file)))
-  assert.ok(parsed)
-  const byId = new Map(parsed.file.workspaces.map((record) => [record.id, record]))
-  assert.equal(
-    byId.get('ws-chat')?.titleLocked,
-    undefined,
-    'a "Chat N" lock is dropped so the first prompt can name it',
-  )
-  assert.equal(byId.get('ws-named')?.titleLocked, true, 'a chosen name keeps its lock')
-  assert.equal(byId.get('ws-renamed')?.titleLocked, true, 'a hand rename keeps its lock')
-})
-
 test('an unknown schemaVersion parses to null rather than being half-read', () => {
   const file = { ...emptyWorkspaceRegistryFile(0), schemaVersion: WORKSPACE_REGISTRY_SCHEMA_VERSION + 1 }
   assert.equal(parseWorkspaceRegistryFile(file), null)
@@ -222,24 +198,6 @@ test('per-field last-write-wins accepts equal and newer stamps, drops older ones
   assert.equal(shouldApplyFieldEdit(100, 99), false)
   assert.equal(shouldApplyFieldEdit(0, 0), true, 'a never-edited field accepts the first write')
   assert.equal(shouldApplyFieldEdit(100, Number.NaN), false)
-})
-
-test('a record still carrying the retired archive stamp reads as settled', () => {
-  const raw = {
-    ...toWorkspaceRegistryRecord(workspace(), 1),
-    archivedAt: 5_000,
-    fieldEditedAt: { name: 1, archivedAt: 9_000 },
-  }
-  const parsed = parseWorkspaceRegistryRecord(raw)
-  assert.ok('record' in parsed)
-  assert.equal(parsed.record.settledAt, 5_000, 'the archive stamp heals into the settle stamp')
-  assert.equal('archivedAt' in parsed.record, false, 'and the retired field is gone from the record')
-  assert.equal(parsed.record.fieldEditedAt.settledAt, 9_000, 'its last-write-wins stamp carries across')
-  assert.equal(parsed.record.fieldEditedAt.name, 1, 'other stamps are untouched')
-
-  const already = parseWorkspaceRegistryRecord({ ...raw, settledAt: 7_000 })
-  assert.ok('record' in already)
-  assert.equal(already.record.settledAt, 7_000, 'a settle stamp already present is the newer fact and wins')
 })
 
 test('a fresh record carries zeroed stamps unless seeded', () => {
