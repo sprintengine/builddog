@@ -20,10 +20,7 @@ import { copy } from '../../shared/copy'
 // at once, and on anything else that changed the folder (another window's
 // process, a hand edit) at the next poll.
 //
-// Older builds kept workspace keys in `<project>/.sprintengine/modules/`. The
-// store's one-time move takes them out, except files git tracks: a project
-// that committed a module's data keeps those files, and the module no longer
-// reads them. Data too large for a value goes in the
+// Data too large for a value goes in the
 // module's private directory (`dataDir`), which is the module's to lay out.
 
 export type ModuleStorageErrorCode =
@@ -159,8 +156,7 @@ export function createModuleStorageRegistry(options: {
     return { ok: true, dir: join(options.userDataDir(), 'module-storage', moduleId), workspaceRoot: null }
   }
 
-  // A workspace scope's first read after an upgrade waits out the store's
-  // one-time move, so it sees the values the move brings in.
+  // A workspace scope's first read waits for the store to exist.
   const ready = async (dir: { workspaceRoot: string | null }): Promise<void> => {
     if (dir.workspaceRoot) await workspaceStoreReady(dir.workspaceRoot)
   }
