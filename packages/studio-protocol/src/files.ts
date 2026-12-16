@@ -24,9 +24,8 @@ import { STUDIO_BOARD_FILES_CAPABILITY } from './handshake.js'
  * Where a path is read from: the workspace's own folder, the board store
  * Studio keeps for it, or the project's store, where Studio keeps the rest of
  * what it knows about the project (the browser's captures and recordings, chat
- * transcripts) in the person's home rather than in the project. `store` is
- * additive: a Studio that serves it says `store: true` from `files.roots`, and
- * one built before it leaves the member out and refuses the kind.
+ * transcripts) in the person's home rather than in the project. A Studio
+ * that serves `store` says `store: true` from `files.roots`.
  */
 export type StudioFileRoot = { kind: 'boards' | 'workspace' | 'store'; workspaceId: string }
 

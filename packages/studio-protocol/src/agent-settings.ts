@@ -89,7 +89,7 @@ export type CliInstallInput = { cli: AgentCli; methodId: string }
  * newer, so nothing ran. `unchanged`: it ran and the version did not move
  * (`ok` is false). `manual`: nothing ran, because the Studio could not tell
  * what installed the CLI or could not run what did; `manualCommand` is what to
- * run by hand. Absent from a Studio built before it, and on an install.
+ * run by hand. Absent on an install.
  */
 export type CliUpdateOutcome = 'updated' | 'up_to_date' | 'unchanged' | 'manual' | 'failed'
 
@@ -113,7 +113,7 @@ export type CliInstallResult = {
   failure?: AgentFailure
   /**
    * The code that an update's command exited with, when it ran and exited
-   * with a code other than 0. Absent from a Studio built before it.
+   * with a code other than 0.
    */
   exitCode?: number
 }
@@ -286,7 +286,7 @@ export type CliModelDiscoveryResult = {
   entries: CliModelDiscoveryEntry[]
   startedAt: string
   finishedAt: string
-  /** The Studio's model manifest, newest it holds. Absent from a Studio built before it. */
+  /** The Studio's model manifest, newest it holds. */
   manifest?: CliModelManifest
 }
 

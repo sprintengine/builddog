@@ -192,13 +192,13 @@ export type TerminalSessionSnapshot = {
   processAlive: boolean
   kind: TerminalKind
   pathStyle?: TerminalPathStyle
-  // The machine the session runs on. Absent on sessions from before hosts
-  // existed, which ran on this machine or, for a `wsl` path style, in WSL.
+  // The machine the session runs on. Absent for a session that runs on this
+  // machine or, for a `wsl` path style, in WSL.
   hostId?: ExecutionHostId
   workspaceId?: string
   // The workspace the process was launched with, which its hooks, MCP calls and
   // tours go on naming after the agent is moved to another chat (`workspaceId`
-  // follows the move). Absent on sessions from before it was recorded.
+  // follows the move). Absent for a session that was never moved.
   launchWorkspaceId?: string
   agentId?: string
   // Display name from spawn metadata. The session-manager label for agent
@@ -245,8 +245,7 @@ export type TerminalSessionSnapshot = {
   lastOutputAt: number | null
   lastInputAt: number | null
   // `lastInputAt` without the focus reports and query answers the terminal
-  // sends on its own: when something was last typed or pasted. Absent from a
-  // main that predates it.
+  // sends on its own: when something was last typed or pasted. Absent until a key has been typed.
   lastKeyInputAt?: number | null
   lastVisibleAt: number | null
   // When the agent's last turn ended — the hook-reported Stop, epoch ms. Kept
@@ -300,8 +299,7 @@ export type TerminalSessionSnapshot = {
   // last known reading stands until a real one replaces it.
   contextUsage: SessionContextUsage | null
   // The main conversation's prompt cache, from the same status line: when it
-  // goes cold and what a cold resume re-caches. Null (or absent, from a main
-  // that predates it) for a session whose CLI reports none; surfaces derive
+  // goes cold and what a cold resume re-caches. Null (or absent) for a session whose CLI reports none; surfaces derive
   // warm / expiring / cold from it and a clock (shared/prompt-cache.ts).
   promptCache?: PromptCacheReading | null
   exitedAt: number | null

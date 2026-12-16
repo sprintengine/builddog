@@ -57,31 +57,25 @@ export type MeshWorkspace = {
   folderPath: string | null
   /**
    * Which repository the folder is a clone of, as the remote read it off its
-   * own `git remote`. Null when the remote is
-   * an older build, the folder is not a repository, or it has no remote —
-   * three different facts with one consequence: no grouping across machines.
+   * own `git remote`. Null when the folder is not
+   * a repository or has no remote: two different facts with one consequence,
+   * no grouping across machines.
    */
   repository: RepositoryIdentity | null
   /**
    * When the workspace was settled there, or null while it is in that
-   * machine's list. Null too from a machine built before it said; a resting
-   * workspace is one this machine draws no row for.
+   * machine's list. A resting workspace is one this machine draws no row for.
    */
   settledAt?: number | null
   /**
    * What the chat's row draws, as its machine's record says (`chat-rows`).
-   * Absent from a machine built before it said, whose listed chats
-   * (`conversation.list`) carry those facts instead.
    */
   row?: MeshWorkspaceRow
   /**
-   * The chat is Dog's own (shared/dog.ts). `marked`: its machine's list says
-   * so (`dog-mark`), and it is in no list of chats or projects here.
-   * `by-folder`: a machine from before the mark, which cannot say which chat
-   * is his, so the chat in his folder there is drawn as his thread, as it
-   * was, and stays listed as the ordinary chat its machine says it is.
+   * The chat is Dog's own (shared/dog.ts): its machine's list says so
+   * (`dog-mark`), and it is in no list of chats or projects here.
    */
-  dog?: 'marked' | 'by-folder'
+  dog?: 'marked'
 }
 
 /** A workspace's row facts on the machine that holds it (`StudioWorkspace`'s chat-row members); each absent when it has none. */
@@ -508,8 +502,7 @@ export type MeshConversationListResult =
  * Whether a machine's listed chat is at work, waiting on a person, or neither.
  * A turn in flight is at work, and so is a chat whose turn is over while its
  * `backgroundWork` goes on, as the machine's own sidebar counts it
- * (`phaseWithBackgroundWork`). A machine from before it listed background work
- * says only the turn's phase, which is read as before.
+ * (`phaseWithBackgroundWork`).
  */
 export function meshConversationPresence(
   phase: MeshConversation['phase'],

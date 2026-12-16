@@ -1057,6 +1057,7 @@ test('tailnet', async () => {
       devices: [],
       pairing: null,
       pairRequests: [],
+      mcp: { url: null, httpUrl: null, https: { enabled: false, state: 'off', origin: null, message: null } },
     }
     let status: TailnetRemoteStatus = { ...base }
     const minted: Array<{ scopes?: unknown }> = []

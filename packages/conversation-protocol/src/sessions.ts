@@ -93,8 +93,7 @@ export type ConversationSessionSummary = {
   // still works, where `turnStartedAt` restarts with each. The sidebar's
   // "working for" count, here and on a paired machine. Present only while the
   // summary reads as working (`conversationSummaryPhase` running or
-  // starting), and absent from a server built before it, where the sidebar
-  // keeps its own reading.
+  // starting).
   workingSince?: number
   // When the chat began waiting on the person: the request (an approval or a
   // question) that stopped it, by the event's own time, so a resume restores
@@ -117,9 +116,7 @@ export type ConversationSessionSummary = {
   promptCache?: PromptCacheReading
   // The files the conversation's tool calls are reading and editing, and the
   // ones they finished with in the last minute (shared/conversation/
-  // fileActivity.ts): what the Files tree marks. Absent when there are none,
-  // and from a server built before it existed, which the tree reads as an
-  // agent touching nothing.
+  // fileActivity.ts): what the Files tree marks. Absent when there are none.
   fileActivity?: ConversationFileActivity[]
   // The preset currently in force, when the session carries one. Absent means
   // the session never set one and the provider passes no permission override,

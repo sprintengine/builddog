@@ -114,11 +114,9 @@ export type TailnetRemoteStatus = {
   /** Requests from other machines waiting to be approved or denied here. */
   pairRequests: TailnetPairRequest[]
   /**
-   * Where an outside MCP client connects, and whether HTTPS is on. Optional
-   * because a status from a main process built before MCP sign-in carried
-   * none; a surface reads its absence as "say nothing about it".
+   * Where an outside MCP client connects, and whether HTTPS is on.
    */
-  mcp?: TailnetMcpAccess
+  mcp: TailnetMcpAccess
 }
 
 /**

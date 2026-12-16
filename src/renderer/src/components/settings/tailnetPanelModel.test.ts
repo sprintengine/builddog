@@ -35,6 +35,7 @@ test('tailnetPanelModel', async () => {
       devices: [],
       pairing: null,
       pairRequests: [],
+      mcp: { url: null, httpUrl: null, https: { enabled: false, state: 'off', origin: null, message: null } },
       ...overrides,
     }
   }

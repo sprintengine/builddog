@@ -135,8 +135,7 @@ export type StudioWorkspacesMethodMap = {
   'workspaces.extensions': {
     /**
      * With `agentId`, read where that chat runs: its worktree when it runs in
-     * one apart from the workspace's folder, else that folder. A Studio from before it drops
-     * the id and answers for the folder, as it always has.
+     * one apart from the workspace's folder, else that folder.
      */
     params: { workspaceId: string; cli?: string; agentId?: string }
     result: StudioWorkspaceExtensions

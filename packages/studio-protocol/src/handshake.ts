@@ -46,9 +46,7 @@ export const STUDIO_WORKSPACES_CAPABILITY = 'workspaces' as const
  * `workspaces.list` rows carry what a chat's row draws beyond its name and
  * folder (`StudioWorkspace`'s chat-row members): its clocks, the row menu's
  * marks, how it began and the worktree it works in. A client lists a machine's
- * chats from these rows alone, a chat with no session there included; a
- * Studio from before them gives those facts only on its listed chats
- * (`conversation.list`).
+ * chats from these rows alone, a chat with no session there included.
  */
 export const STUDIO_CHAT_ROWS_CAPABILITY = 'chat-rows' as const
 /**

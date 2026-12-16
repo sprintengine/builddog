@@ -367,8 +367,7 @@ export type StudioChatMethodMap = {
   /**
    * A picture on the Studio's disk, as a data URL. `purpose: 'attach'` reads
    * it to be attached to a message, which allows a larger file than a preview
-   * does: the client shrinks it before it is sent. A Studio that predates
-   * `purpose` ignores it and reads under the preview's ceiling.
+   * does: the client shrinks it before it is sent.
    */
   'files.readImage': {
     params: { path: string; purpose?: 'attach' }

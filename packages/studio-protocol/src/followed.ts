@@ -65,8 +65,7 @@ export type StudioForkParams = Keyed & {
 
 /**
  * A fork made and joined to the chat's records: where it is (the Studio that
- * holds it, the chat, the new agent) and what the Studio called it. `ok` is
- * there for a client from before the address, which read `{ ok: true }`.
+ * holds it, the chat, the new agent) and what the Studio called it.
  */
 export type StudioForkResult = { ok: true; address: ConversationAddress; name: string }
 

@@ -121,7 +121,7 @@ export type ConversationWireThread = ConversationWireKey & {
   sessionId?: string
   /**
    * The permission preset the conversation runs under, or resumes under when
-   * no session is live. Absent from a desktop built before it was listed.
+   * no session is live. Absent when none is known.
    */
   permissionPreset?: ConversationWirePermissionPreset
   /**

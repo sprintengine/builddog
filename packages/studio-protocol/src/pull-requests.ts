@@ -315,7 +315,7 @@ export const STUDIO_PULL_REQUESTS_METHODS: StudioMethodTable<StudioPullRequestsM
     },
   },
   // Its own capability: a client that runs agents asks for it before it
-  // forwards a call, and a Studio from before it has none to offer.
+  // forwards a call.
   'pullRequests.noteToolCall': {
     ...reported,
     capability: STUDIO_PULL_REQUEST_TOOL_CALLS_CAPABILITY,
