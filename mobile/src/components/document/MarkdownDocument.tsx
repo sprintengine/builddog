@@ -48,8 +48,7 @@ interface MarkdownDocumentProps {
 
 // Stable instance: the library's default is constructed inside a default
 // parameter, so it re-parses the whole document on every render. Its options
-// are `MARKDOWN_OPTIONS`; HTML bodies go to HtmlDocument's sandbox instead of
-// being spliced into the native tree.
+// are `MARKDOWN_OPTIONS`; HTML is not rendered into the native tree.
 const markdownParser = linkOnlyWholeAddresses(MarkdownIt(MARKDOWN_OPTIONS) as unknown as LinkFindingParser) as unknown as ReturnType<typeof MarkdownIt>;
 // An agent's reply: the same, and its display math, inline math and each
 // fence's completeness besides.

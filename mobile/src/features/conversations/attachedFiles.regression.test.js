@@ -1,11 +1,9 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const {
-  MAX_ATTACHED_FILES,
   attachedFileName,
   attachedFileType,
   middleTruncateFileName,
-  parseAttachedFiles,
 } = require("../../../.mobile-test-build/mobile/src/features/conversations/attachedFiles.js");
 const { projectPhoneConversation } = require("../../../.mobile-test-build/mobile/src/features/conversations/conversationLogic.js");
 
@@ -13,49 +11,6 @@ const POSIX = "/Users/dev/Documents/Quarterly report.pdf";
 const DRIVE = "C:\\Users\\dev\\Documents\\Pairing plan.docx";
 const DRIVE_SLASHED = "D:/exports/budget.xlsx";
 const UNC = "\\\\build-box\\share\\finance\\Deck.pptx";
-
-test("a message's files are absolute desktop paths on any system, each once", () => {
-  assert.deepEqual(
-    parseAttachedFiles([{ path: POSIX }, { path: DRIVE }, { path: DRIVE_SLASHED }, { path: UNC }, { path: POSIX, extra: true }]),
-    [{ path: POSIX }, { path: DRIVE }, { path: DRIVE_SLASHED }, { path: UNC }],
-  );
-});
-
-test("no list, or a list in another shape, draws no cards", () => {
-  for (const value of [undefined, null, "notes.pdf", 3, { path: POSIX }, {}]) assert.deepEqual(parseAttachedFiles(value), [], JSON.stringify(value));
-});
-
-test("a malformed entry is skipped, and the message keeps its other cards", () => {
-  const files = parseAttachedFiles([
-    { path: POSIX },
-    POSIX,
-    null,
-    [POSIX],
-    {},
-    { path: 42 },
-    { path: "" },
-    { path: "notes.pdf" },
-    { path: "./notes.pdf" },
-    { path: "C:notes.pdf" },
-    { path: "\\\\\\triple" },
-    { path: "/Users/dev/re\nport.pdf" },
-    { path: "/Users/dev/bell\u0007.pdf" },
-    { path: `/${"a".repeat(4096)}` },
-    { path: UNC },
-  ]);
-  assert.deepEqual(files, [{ path: POSIX }, { path: UNC }]);
-});
-
-test("no more cards than the desktop lets a message attach", () => {
-  assert.equal(MAX_ATTACHED_FILES, 50);
-  const many = Array.from({ length: 60 }, (_, index) => ({ path: `/Users/dev/${index}.pdf` }));
-  const files = parseAttachedFiles(many);
-  assert.equal(files.length, 50);
-  assert.equal(files[49].path, "/Users/dev/49.pdf");
-  // Skipped entries do not use up the bound.
-  const mixed = [...Array.from({ length: 10 }, () => ({ path: "relative.pdf" })), ...many];
-  assert.equal(parseAttachedFiles(mixed).length, 50);
-});
 
 test("a card names a file by its path's last segment, whichever separator it uses", () => {
   assert.equal(attachedFileName(POSIX), "Quarterly report.pdf");

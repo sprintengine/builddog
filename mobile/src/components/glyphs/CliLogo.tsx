@@ -5,7 +5,6 @@ import { useTheme } from "../../theme/ThemeProvider";
 import { iconSize } from "./Glyph";
 import { resolveCliLogoKind } from "./cliLogoKind";
 
-export { resolveCliLogoKind, type CliLogoKind } from "./cliLogoKind";
 
 // The coding CLI marks, ported path-for-path from the desktop's CliIcon so a
 // runtime wears the same logo on both screens. The viewBoxes are the desktop's

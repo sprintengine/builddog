@@ -612,16 +612,6 @@ export function chatRowState(thread: ChatAttentionThread, input: ChatAttentionIn
   }
 }
 
-/** "38s", "4m 12s", "1h 4m": the working timer, precise enough to see it move. */
-export function formatChatElapsed(since: number, now: number): string {
-  if (!Number.isFinite(since)) return "";
-  const seconds = Math.floor(Math.max(0, now - since) / 1000);
-  if (seconds < 60) return `${seconds}s`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m ${seconds % 60}s`;
-  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
-}
-
 const WEEKDAYS = [copy.phone.conversations.conversationListLogic.sun, copy.phone.conversations.conversationListLogic.mon, copy.phone.conversations.conversationListLogic.tue, copy.phone.conversations.conversationListLogic.wed, copy.phone.conversations.conversationListLogic.thu, copy.phone.conversations.conversationListLogic.fri, copy.phone.conversations.conversationListLogic.sat] as const;
 const MONTHS = [copy.phone.conversations.conversationListLogic.jan, copy.phone.conversations.conversationListLogic.feb, copy.phone.conversations.conversationListLogic.mar, copy.phone.conversations.conversationListLogic.apr, copy.phone.conversations.conversationListLogic.may, copy.phone.conversations.conversationListLogic.jun, copy.phone.conversations.conversationListLogic.jul, copy.phone.conversations.conversationListLogic.aug, copy.phone.conversations.conversationListLogic.sep, copy.phone.conversations.conversationListLogic.oct, copy.phone.conversations.conversationListLogic.nov, copy.phone.conversations.conversationListLogic.dec] as const;
 

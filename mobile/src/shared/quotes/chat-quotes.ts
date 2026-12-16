@@ -341,7 +341,6 @@ export function clipKeepingQuotes(text: string, max: number): string {
   return text.slice(0, split ? split.from : max)
 }
 
-
 // ── Reading it as words ──────────────────────────────────────────────────
 
 const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})/u

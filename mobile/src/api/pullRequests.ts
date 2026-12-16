@@ -20,8 +20,6 @@ import { copy } from "../../../src/shared/copy";
 // no answer, never half of one. Pure and exported, so the regression suite
 // reads the same rules the screens run.
 
-export type PullRequestState = StudioPullRequestDetail["state"];
-export type PullRequestCheckStatus = StudioPullRequestCheck["status"];
 export type PullRequestCheck = StudioPullRequestCheck;
 export type PullRequestRemark = StudioPullRequestRemark;
 export type PullRequestChangedFile = NonNullable<StudioPullRequestDetail["files"]>["items"][number];

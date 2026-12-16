@@ -569,41 +569,6 @@ export const fontWeight = {
   emphasis: "600",
 } as const;
 
-/** `--sem-font-line-*`. Line height by context, not one default everywhere. */
-export const lineHeightRatio = {
-  tight: 1.25,
-  default: 1.4,
-  relaxed: 1.5,
-} as const;
-
-/**
- * `--sem-font-tracking-*`, in RN's `letterSpacing` points rather than `em`.
- *
- * The system expresses tracking in `em` because CSS can; RN cannot, so these are
- * the em values resolved against the compact ramp's body size (15pt):
- * -0.01em -> -0.15, 0.02em -> 0.3. Applied to other steps the drift is under a
- * quarter of a point, which is below the rendering floor.
- */
-export const tracking = {
-  tight: -0.15,
-  normal: 0,
-  wide: 0.3,
-} as const;
-
-/**
- * `--sem-z-*`. A surface that needs to sit between two of these is the wrong kind
- * of surface.
- */
-export const zIndex = {
-  base: 0,
-  sticky: 10,
-  drawer: 40,
-  popover: 50,
-  menu: 60,
-  modal: 70,
-  toast: 80,
-} as const;
-
 // The design system's `compact` type ramp — the touch-scale counterpart of its
 // pointer scale. Same step NAMES and same step COUNT, different values, recorded
 // in the system itself at `sem.font.size.*.$extensions["com.multicode"].platforms.compact`

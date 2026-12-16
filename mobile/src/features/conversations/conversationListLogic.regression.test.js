@@ -37,7 +37,6 @@ const {
   groupChatsByProject,
   chatSections,
   cliForChatProvider,
-  formatChatElapsed,
   formatChatSettledAt,
   matchesChatSearch,
   moveTargets,
@@ -174,11 +173,7 @@ test("the connection view groups by desktop or machine, the one last written in 
   assert.notEqual(chatConnection({ ...rows[1], deviceId: "other" }).key, chatConnection(rows[1]).key);
 });
 
-test("elapsed and settled times read as the mockup's", () => {
-  assert.equal(formatChatElapsed(NOW, NOW), "0s");
-  assert.equal(formatChatElapsed(NOW + 5_000, NOW), "0s", "a clock ahead of ours never reads negative");
-  assert.equal(formatChatElapsed(NOW - 59_999, NOW), "59s");
-  assert.equal(formatChatElapsed(NOW - (HOUR + 4 * MIN), NOW), "1h 4m");
+test("settled times read as the mockup's", () => {
   assert.equal(formatChatSettledAt(NOW - 30_000, NOW), "now");
   assert.equal(formatChatSettledAt(NOW - 59 * MIN, NOW), "59m");
   assert.equal(formatChatSettledAt(NOW - 23 * HOUR, NOW), "23h");

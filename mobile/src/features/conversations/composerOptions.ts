@@ -162,11 +162,6 @@ export function composerOptionsLabel(rows: readonly ComposerOption[]): string {
   return photos && files ? copy.phone.conversations.composerOptions.attachAPhotoOrFile : files ? copy.phone.conversations.composerOptions.attachAFile : copy.phone.conversations.composerOptions.attachAPhoto;
 }
 
-/** Whether the composer draws a "+" at all: only when its sheet would hold a row. */
-export function composerHasOptions(rows: readonly ComposerOption[]): boolean {
-  return rows.length > 0;
-}
-
 /** The image types a chat takes, as the desktop's upload accepts them. */
 export const CHAT_IMAGE_TYPES: readonly string[] = ["image/jpeg", "image/png", "image/gif", "image/webp"];
 /** The largest picture a desktop's upload takes (`uploads.begin` holds a picture to it). */

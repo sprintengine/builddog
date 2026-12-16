@@ -8,8 +8,7 @@ import { richRenderer, type RendererPort } from "./richRenderer";
 /**
  * The hidden page every reply's diagrams and formulas are drawn in: one for
  * the app, mounted the first time anything asks for a drawing and kept for
- * the session. `HtmlDocument`, the artifact preview, stays as inert as it
- * was; this is a second, separate WebView, and the only one that runs script.
+ * the session. It is its own WebView, and the only one that runs script.
  *
  * It runs only its own: the document is built into the app
  * (`richRendererDocument.generated.ts`, from `scripts/build-rich-renderer.mjs`)
@@ -92,8 +91,7 @@ function RendererPage() {
         }}
         onShouldStartLoadWithRequest={(request) => gate.allow(request.url)}
         // Everything passes the whitelist so the gate above is the only exit
-        // (a URL that fails it is handed to the system browser), as in
-        // `HtmlDocument`.
+        // (a URL that fails it is handed to the system browser).
         originWhitelist={["*"]}
         ref={webViewRef}
         scrollEnabled={false}

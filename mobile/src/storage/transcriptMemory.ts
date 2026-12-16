@@ -100,7 +100,6 @@ export function createTranscriptMemory(limits: TranscriptMemoryLimits = TRANSCRI
   };
 }
 
-export type TranscriptMemory = ReturnType<typeof createTranscriptMemory>;
 
 /** The app's one memory: every chat screen reads and writes it. */
 export const conversationTranscripts = createTranscriptMemory();

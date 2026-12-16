@@ -26,7 +26,6 @@ import {
 // composer's top, so the composer paints over the seam and the tray reads as
 // something that slid out from under the field. No row, no tray.
 
-export type { ComposerTrayTone } from "./composerTrayLogic";
 
 /** How far the tray runs under the composer. */
 const TUCK = space.lg;

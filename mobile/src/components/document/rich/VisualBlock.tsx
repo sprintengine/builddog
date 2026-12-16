@@ -186,8 +186,7 @@ function VisualPage({ source, onFail }: { source: string; onFail: (note: string)
       onRenderProcessGone={() => onFail(VISUAL_DID_NOT_DRAW)}
       onShouldStartLoadWithRequest={(request) => gate.allow(request.url)}
       // Everything passes the whitelist so the gate above is the only exit
-      // (a URL that fails it is handed to the system browser), as in
-      // `HtmlDocument`.
+      // (a URL that fails it is handed to the system browser).
       originWhitelist={["*"]}
       overScrollMode="never"
       ref={webViewRef}

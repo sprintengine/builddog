@@ -12,7 +12,6 @@ const {
   laneLabel,
   laneGlyphState,
   placeAgentMessages,
-  summarizeAgents,
   workingLabel,
   formatDuration,
   formatElapsed,
@@ -84,18 +83,13 @@ test("an agent's words sit before the first step it started after, and its last 
   assert.deepEqual(finished.afterSteps, [], "the report already says it");
 });
 
-test("the Agents screen lists the working first and the finished newest first, with totals", () => {
+test("the working line counts the lanes still running", () => {
   const lanes = [
     lane({ id: "a", status: "done", agent: { state: "completed", usage: { totalTokens: 20000, toolUses: 4, durationMs: 0 } } }),
     lane({ id: "b", agent: { state: "running", usage: { totalTokens: 12000, toolUses: 7, durationMs: 0 } } }),
     lane({ id: "c", status: "done", agent: { state: "failed", usage: { totalTokens: 13000, toolUses: 1, durationMs: 0 } } }),
     lane({ id: "d" }),
   ];
-  const summary = summarizeAgents(lanes);
-  assert.deepEqual(summary.working.map((item) => item.id), ["b", "d"]);
-  assert.deepEqual(summary.finished.map((item) => item.id), ["c", "a"]);
-  assert.equal(summary.footer, "2 working · 2 finished · 45k tokens");
-  assert.equal(summarizeAgents([]).footer, "");
   assert.equal(workingLabel(lanes), "2 subagents working");
   assert.equal(workingLabel([lanes[1]]), "1 subagent working");
   assert.equal(workingLabel([lanes[0]]), "Working");

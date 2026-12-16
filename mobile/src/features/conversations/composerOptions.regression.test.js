@@ -16,7 +16,6 @@ const {
   PHONE_START_AS,
   bytesFromBase64,
   chatAttach,
-  composerHasOptions,
   composerOptions,
   composerOptionsLabel,
   pictureTypeOf,
@@ -65,7 +64,6 @@ test("a chat whose agent reads no pictures still takes a file, where the desktop
   assert.equal(composerOptionsLabel(rows), "Attach a file");
   const neither = composerOptions({ startAs: phone, attach: { held: 0, max: 4, busy: false, pictures: false } });
   assert.deepEqual(neither, []);
-  assert.equal(composerHasOptions(neither), false);
 });
 
 test("photos and files share one limit, and the reason says attachments", () => {
@@ -79,7 +77,6 @@ test("photos and files share one limit, and the reason says attachments", () => 
 test("where the chat's agent reads no pictures there is nothing behind the +, and no + is drawn", () => {
   const rows = composerOptions({ startAs: phone, attach: null });
   assert.deepEqual(rows, []);
-  assert.equal(composerHasOptions(rows), false);
 });
 
 test("a full tray, or a picture still being added, keeps the rows and says why they are off", () => {
@@ -201,7 +198,7 @@ test("New's + ends with the Schedule switch, which takes words alone", () => {
     assert.equal(row.disabledReason, "A scheduled run starts from words alone.");
   }
   const alone = composerOptions({ startAs: phone, attach: null, schedule: { on: false, busy: false } });
-  assert.equal(composerHasOptions(alone), true);
+  assert.equal(alone.length > 0, true);
   assert.equal(composerOptionsLabel(alone), "Schedule");
   assert.equal(
     composerOptions({ startAs: phone, attach: { held: 0, max: 4, busy: false }, schedule: null }).some((row) => row.kind === "schedule"),

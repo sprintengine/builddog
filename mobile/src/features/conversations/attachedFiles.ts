@@ -4,55 +4,15 @@
 // only what the person wrote (the desktop's `attachedFiles.ts` in
 // conversation-timeline).
 //
-// `files` is an optional payload member the contract leaves open on the
-// event, so it is read here off the payload, defensively. The paths are
-// absolute paths on the desktop (POSIX, a Windows drive, or a Windows UNC
-// share), which the phone cannot open: a card names the file and its kind, and
-// a long press says the whole path.
-//
-// The desktop refuses a send whose list breaks its rules, so a recorded list
-// is a good one. The phone is only reading, and draws what it can: an entry
-// that is not an absolute path within bounds is skipped rather than costing
-// the message its other cards, each path once, and no more than the desktop's
-// limit of cards.
+// The conversation projection reads `files` off the payload, so this file only
+// says how a card draws one. The paths are absolute paths on the desktop
+// (POSIX, a Windows drive, or a Windows UNC share), which the phone cannot
+// open: a card names the file and its kind, and a long press says the whole
+// path.
 
 import { copy } from "../../../../src/shared/copy";
 
 export type AttachedFile = { path: string };
-
-/** The most files one message may attach: the desktop's limit, and the most cards drawn. */
-export const MAX_ATTACHED_FILES = 50;
-const MAX_PATH_CHARS = 4096;
-
-// Absolute on any system a conversation may run on: POSIX, a Windows drive,
-// or a Windows UNC share.
-function isAbsoluteFilePath(path: string): boolean {
-  return path.startsWith("/") || /^[A-Za-z]:[\\/]/u.test(path) || /^\\\\[^\\]/u.test(path);
-}
-
-/** A `user_message` payload's `files`, as the cards it draws; empty for anything else. */
-export function parseAttachedFiles(value: unknown): AttachedFile[] {
-  if (!Array.isArray(value)) return [];
-  const files: AttachedFile[] = [];
-  const seen = new Set<string>();
-  for (const candidate of value) {
-    if (files.length >= MAX_ATTACHED_FILES) break;
-    if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) continue;
-    const path = (candidate as Record<string, unknown>).path;
-    if (
-      typeof path !== "string" ||
-      !path ||
-      path.length > MAX_PATH_CHARS ||
-      /[\u0000-\u001f\u007f]/u.test(path) ||
-      !isAbsoluteFilePath(path) ||
-      seen.has(path)
-    )
-      continue;
-    seen.add(path);
-    files.push({ path });
-  }
-  return files;
-}
 
 /** The last segment of a path, whichever separator it uses. */
 export function attachedFileName(path: string): string {

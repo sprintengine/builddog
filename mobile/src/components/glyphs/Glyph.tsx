@@ -33,7 +33,6 @@ export const iconSize = {
   lg: 22,
 } as const;
 
-export type GlyphSizeName = keyof typeof iconSize;
 
 export interface GlyphProps {
   /** Rendered box in points. Defaults to `iconSize.sm` (16). */

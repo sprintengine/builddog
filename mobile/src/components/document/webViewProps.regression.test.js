@@ -22,7 +22,6 @@ const spec = fs.readFileSync(
 );
 
 const WEBVIEW_FILES = [
-  "src/components/document/HtmlDocument.tsx",
   "src/components/document/rich/RichRendererHost.tsx",
   "src/components/document/rich/VisualBlock.tsx",
 ];

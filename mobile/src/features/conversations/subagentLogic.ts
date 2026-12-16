@@ -175,17 +175,6 @@ export function subagentEntries(input: {
   };
 }
 
-/** A row's name and status words, whichever kind it is. */
-export function subagentEntryWords(entry: SubagentEntry, now: number): { name: string; text: string; tone: SubagentTone } {
-  if (entry.kind === "chat") return { name: chatSubagentName(entry.subagent), ...chatSubagentStatus(entry.subagent, now) };
-  const status = laneStatus(entry.lane, now);
-  return {
-    name: entry.lane.task.trim() || laneLabel(entry.lane),
-    text: status.text,
-    tone: status.tone === "working" ? "working" : status.tone === "failed" ? "failed" : "quiet",
-  };
-}
-
 /** "2 working · 3 finished", what the foot of the list says. */
 export function subagentsFooter(working: number, finished: number): string {
   return [working ? `${working} working` : null, finished ? `${finished} finished` : null].filter(Boolean).join(" · ");
@@ -393,29 +382,6 @@ export function placeAgentMessages(lane: AgentLane): {
   const last = afterSteps.at(-1)?.trim()
   if (lane.status !== 'running' && report && last && report.startsWith(last.slice(0, 200))) afterSteps.pop()
   return { beforeSteps, afterSteps }
-}
-
-/**
- * The Agents screen: the ones still working, then the finished ones newest
- * first, and the footer's totals ("2 working · 3 finished · 45k tokens").
- */
-export function summarizeAgents(lanes: AgentLane[]): {
-  working: AgentLane[]
-  finished: AgentLane[]
-  tokens: number
-  footer: string
-} {
-  const working = lanes.filter((lane) => lane.status === 'running')
-  const finished = lanes.filter((lane) => lane.status !== 'running').reverse()
-  const tokens = lanes.reduce((sum, lane) => sum + (lane.agent?.usage?.totalTokens ?? 0), 0)
-  const footer = [
-    working.length ? `${working.length} working` : null,
-    finished.length ? `${finished.length} finished` : null,
-    tokens ? formatTokens(tokens) : null,
-  ]
-    .filter(Boolean)
-    .join(' · ')
-  return { working, finished, tokens, footer }
 }
 
 /** The working line's words: "2 subagents working" while they run, else "Working". */
