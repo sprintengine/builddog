@@ -53,7 +53,8 @@ export function pageHeaders(input: CspInput): Record<string, string> {
     'Referrer-Policy': 'no-referrer',
     'Cross-Origin-Opener-Policy': 'same-origin',
     'Cross-Origin-Resource-Policy': 'same-origin',
-    'Permissions-Policy': 'camera=(), geolocation=(), microphone=()',
+    // The page may ask for the microphone, for dictation; frames from elsewhere may not.
+    'Permissions-Policy': 'camera=(), geolocation=(), microphone=(self)',
     'Cache-Control': 'no-store',
   }
 }

@@ -248,6 +248,7 @@
       "notarize": false,
       "extendInfo": {
         "NSLocalNetworkUsageDescription": "BuildDog uses your local network to reach your SSH machines and the devices you pair with it, to preview servers running on this Mac or nearby, and for the commands your terminals and agents run.",
+        "NSMicrophoneUsageDescription": "BuildDog uses the microphone while you dictate a message to an agent, and turns what you say into text.",
         "NSAutoFillRequiresTextContentTypeForOneTimeCodeOnMac": true
       }
     },

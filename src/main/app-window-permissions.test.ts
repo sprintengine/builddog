@@ -15,10 +15,40 @@ test('a tab recording’s display capture reaches its own handler', () => {
   assert.equal(allowAppWindowPermissionRequest('media', {}, APP), true)
 })
 
-test('the microphone and the camera are refused', () => {
-  assert.equal(allowAppWindowPermissionRequest('media', { mediaTypes: ['audio'] }, APP), false)
-  assert.equal(allowAppWindowPermissionRequest('media', { mediaTypes: ['video'] }, APP), false)
-  assert.equal(allowAppWindowPermissionRequest('media', { mediaTypes: ['audio', 'video'] }, APP), false)
+test('the app’s own page may use the microphone, for dictation', () => {
+  assert.equal(allowAppWindowPermissionRequest('media', { ...APP_PAGE, mediaTypes: ['audio'] }, APP), true)
+  assert.equal(allowAppWindowPermissionCheck('media', { ...APP_PAGE, mediaType: 'audio' }, APP), true)
+  const devPage = { requestingUrl: 'http://localhost:5173/?windowId=primary', isMainFrame: true }
+  assert.equal(allowAppWindowPermissionRequest('media', { ...devPage, mediaTypes: ['audio'] }, DEV_APP), true)
+})
+
+test('the camera is refused, even to the app’s own page', () => {
+  for (const mediaTypes of [['video'], ['audio', 'video'], ['video', 'audio']]) {
+    assert.equal(allowAppWindowPermissionRequest('media', { ...APP_PAGE, mediaTypes }, APP), false, mediaTypes.join())
+    assert.equal(allowAppWindowPermissionRequest('media', { mediaTypes }, APP), false, mediaTypes.join())
+  }
+  assert.equal(allowAppWindowPermissionCheck('media', { ...APP_PAGE, mediaType: 'video' }, APP), false)
+  assert.equal(allowAppWindowPermissionCheck('media', { ...APP_PAGE, mediaType: 'unknown' }, APP), false)
+})
+
+test('the microphone is refused to every page and frame that is not the app’s own', () => {
+  for (const [requester, app] of [
+    // Nobody said who asked.
+    [{}, APP],
+    // An agent's HTML preview, and the app's page seen from a frame inside it.
+    [{ requestingUrl: 'about:srcdoc', isMainFrame: false }, APP],
+    [{ requestingUrl: APP_PAGE.requestingUrl, isMainFrame: false }, APP],
+    // The canvas worker's page beside the app's, on the same origin.
+    [{ requestingUrl: APP.href.replace('index.html', 'canvas-worker.html'), isMainFrame: true }, APP],
+    [{ requestingUrl: 'http://localhost:5173/canvas-worker.html', isMainFrame: true }, DEV_APP],
+    // Another origin altogether.
+    [{ requestingUrl: 'https://example.com/', isMainFrame: true }, APP],
+    [{ requestingUrl: 'http://localhost:5174/', isMainFrame: true }, DEV_APP],
+  ] as const) {
+    const name = 'requestingUrl' in requester ? requester.requestingUrl : 'nobody'
+    assert.equal(allowAppWindowPermissionRequest('media', { ...requester, mediaTypes: ['audio'] }, app), false, name)
+    assert.equal(allowAppWindowPermissionCheck('media', { ...requester, mediaType: 'audio' }, app), false, name)
+  }
 })
 
 test('every other permission is refused', () => {
@@ -69,7 +99,9 @@ test('a request that does not say who is asking is refused', () => {
 })
 
 test('every other permission check is refused, even from the app’s own page', () => {
-  for (const permission of ['media', 'notifications', 'geolocation', 'clipboard-read', 'display-capture']) {
+  // A media check that names no device says nothing to grant.
+  assert.equal(allowAppWindowPermissionCheck('media', APP_PAGE, APP), false)
+  for (const permission of ['notifications', 'geolocation', 'clipboard-read', 'display-capture']) {
     assert.equal(allowAppWindowPermissionCheck(permission, APP_PAGE, APP), false, permission)
   }
 })

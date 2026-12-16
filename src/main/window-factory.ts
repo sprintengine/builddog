@@ -321,10 +321,11 @@ export function createMainWindow({
 
   guardPrivilegedWindow(win.webContents, appDocument(), (url) => shell.openExternal(url))
 
-  // Refuse the microphone, the camera and everything else; let a tab recording's
-  // display capture through to its own handler, and Settings read the installed
-  // font families. Without these handlers the
-  // session would grant every request. See app-window-permissions.ts.
+  // Let the app's own page use the microphone, for dictation, and read the
+  // installed font families; let a tab recording's display capture through to
+  // its own handler; refuse the camera and everything else. Without these
+  // handlers the session would grant every request. See
+  // app-window-permissions.ts.
   const app = appDocument()
   win.webContents.session.setPermissionRequestHandler((_webContents, permission, callback, details) => {
     callback(
@@ -336,8 +337,8 @@ export function createMainWindow({
     )
   })
   // Checks (`navigator.permissions.query`, device labels) are refused but for
-  // the font list, asked by the app's own page; a display capture does not
-  // depend on one.
+  // the font list and the microphone, asked by the app's own page; a display
+  // capture does not depend on one.
   win.webContents.session.setPermissionCheckHandler((_webContents, permission, _origin, details) =>
     allowAppWindowPermissionCheck(permission, details, app),
   )
