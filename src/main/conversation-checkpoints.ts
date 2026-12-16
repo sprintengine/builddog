@@ -24,11 +24,6 @@ const PREFIX = 'refs/sprintengine/checkpoints/'
 // Refs removed by one `update-ref --stdin`, and untracked files measured at once.
 const REF_BATCH = 1000
 const LSTAT_BATCH = 64
-// The folders older builds kept the app's state in, inside the checkout
-// (`.multi-code` before the rename). This build keeps it in the project's
-// store (workspace-store.ts), but one an older build left is still the app's,
-// never a turn's work.
-const SIDECARS = ['.sprintengine', '.multi-code']
 // The line a checkpoint's message records HEAD on, so a turn can tell its own
 // work from what a pull or rebase brought in (see `authoredPaths`).
 // not-copy: The trailer goes into a checkpoint commit's message and is read back with a regular expression, so no person reads it.
@@ -415,8 +410,7 @@ export class ConversationCheckpoints {
     return refs
       .split('\n')
       .map((ref) => {
-        // The unnumbered `<turn>-undo` is what earlier builds wrote.
-        const match = ref === base ? ['', '0'] : new RegExp(`^${base}-(\\d+)$`, 'u').exec(ref)
+        const match = new RegExp(`^${base}-(\\d+)$`, 'u').exec(ref)
         return match ? { ref, n: Number(match[1]) } : null
       })
       .filter((entry) => entry !== null)
@@ -462,7 +456,7 @@ export class ConversationCheckpoints {
   private async checkSize(root: string): Promise<string | null> {
     const paths = (await this.git(root, [...LONG_PATHS_CONFIG, 'ls-files', '--others', '--exclude-standard', '-z']))
       .split('\0')
-      .filter((path) => path && !isSidecar(path))
+      .filter((path) => path)
     if (paths.length > this.limits.files) return copy.main.conversationCheckpoints.checkpointsSkippedTooManyUntracked
     let bytes = 0
     for (let start = 0; start < paths.length; start += LSTAT_BATCH) {
@@ -553,17 +547,8 @@ export class ConversationCheckpoints {
   }
 
   private async snapshot(root: string, env: NodeJS.ProcessEnv, include: string[]): Promise<string> {
-    // An exclude pathspec naming an ignored path fails the whole add, so only
-    // sidecars that exist and are not already ignored are excluded by name.
-    const excludes: string[] = []
-    for (const sidecar of SIDECARS)
-      if (
-        (await lstat(join(root, sidecar)).catch(() => null)) &&
-        !(await runGitCommand(root, ['check-ignore', '-q', `${sidecar}/`], env)).ok
-      )
-        excludes.push(`:(exclude)${sidecar}`)
     const add = (more: string[] = []) =>
-      this.git(root, [...SNAPSHOT_CONFIG, 'add', '-A', '--', '.', ...excludes, ...more], env, undefined, {
+      this.git(root, [...SNAPSHOT_CONFIG, 'add', '-A', '--', '.', ...more], env, undefined, {
         timeoutMs: SNAPSHOT_ADD_TIMEOUT_MS,
       })
     try {
@@ -583,7 +568,7 @@ export class ConversationCheckpoints {
       const captured = new Set((await this.git(root, ['ls-files', '--cached', '-z'], env)).split('\0'))
       const extra: string[] = []
       for (const path of new Set(include))
-        if (!captured.has(path) && !isSidecar(path) && (await lstatIn(root, path))?.isFile()) extra.push(path)
+        if (!captured.has(path) && (await lstatIn(root, path))?.isFile()) extra.push(path)
       if (extra.length)
         await this.git(
           root,
@@ -611,7 +596,7 @@ export class ConversationCheckpoints {
     if (!listed.ok) return []
     const candidates = listed.stdout
       .split('\0')
-      .filter((path) => path.endsWith('/') && !isSidecar(path))
+      .filter((path) => path.endsWith('/'))
       .slice(0, MAX_UNBORN_REPOSITORIES)
     const unborn: string[] = []
     for (const folder of candidates) {
@@ -760,7 +745,4 @@ async function lstatIn(root: string, path: string): Promise<Stats | null> {
   } catch {
     return null
   }
-}
-function isSidecar(path: string): boolean {
-  return SIDECARS.some((sidecar) => path === sidecar || path.startsWith(`${sidecar}/`))
 }
