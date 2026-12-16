@@ -164,7 +164,6 @@
     "fs": 1
   },
   "src/main/integrations/live-instances.ts": {
-    "fs": 2,
     "setInterval": 1
   },
   "src/main/integrations/removal-sources.ts": {
@@ -313,7 +312,7 @@
     "fs": 8
   },
   "src/main/workspace-store.ts": {
-    "fs": 16
+    "fs": 11
   },
   "src/main/worktree-pool/worktree-pool-service.ts": {
     "setInterval": 1
