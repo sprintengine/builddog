@@ -1,11 +1,6 @@
 import React from 'react'
 
-import {
-  PAIR_REQUEST_CODE_ATTEMPTS,
-  TAILNET_LEGACY_REQUEST_SCOPES,
-  type TailnetPairRequest,
-  type TailnetScope,
-} from '../../../../shared/tailnet'
+import { PAIR_REQUEST_CODE_ATTEMPTS, type TailnetPairRequest, type TailnetScope } from '../../../../shared/tailnet'
 import { Input, OutlineButton, PrimaryButton, StatusDot } from '../ui'
 import { pairRequestAnswerable } from '../settings/tailnetPanelModel'
 import { ScopePicker } from './ScopePicker'
@@ -48,13 +43,7 @@ export function PairRequestCard({
   now: number
   variant?: 'card' | 'flush'
 }) {
-  // A request from a build older than `requestedScopes` carries none, and reads
-  // as the structured set — what every pairing path defaulted to before the
-  // field existed.
-  const requested = React.useMemo<TailnetScope[]>(
-    () => [...(request.requestedScopes ?? TAILNET_LEGACY_REQUEST_SCOPES)],
-    [request.requestedScopes],
-  )
+  const requested = React.useMemo<TailnetScope[]>(() => [...request.requestedScopes], [request.requestedScopes])
   const signIn = request.oauth ?? null
   const initial = React.useMemo(() => (signIn ? signInDefaultScopes(requested) : requested), [signIn, requested])
   const [scopes, setScopesRaw] = React.useState<TailnetScope[]>(initial)

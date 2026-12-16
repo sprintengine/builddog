@@ -153,19 +153,13 @@ test('settingsSlice', async () => {
     'standalone keybinding normalization rejects duplicates and invalid chords',
   )
 
-  // The migration table. Each of the four presets reads as itself, and each
-  // pre-rename spelling as the preset its label promised; none of them that
-  // asked is ever widened into bypass. Only the pre-rename spelling of bypass
-  // itself, an absent value, or one no version ever wrote reads as `bypass`,
-  // the default.
+  // Each of the four presets reads as itself. An absent value, or one that is
+  // not a preset, reads as the default.
   const migration: Array<[unknown, 'none' | 'manual' | 'auto' | 'bypass']> = [
     ['none', 'none'],
     ['bypass', 'bypass'],
     ['manual', 'manual'],
     ['auto', 'auto'],
-    ['default', 'manual'],
-    ['auto_workspace', 'auto'],
-    ['bypass_all', 'bypass'],
     [undefined, 'auto'],
     [null, 'auto'],
     ['nonsense', 'auto'],
@@ -553,12 +547,6 @@ test('settingsSlice', async () => {
   assert.equal(carrier.appSettings.lastAgentSpawnPermissionPreset, 'none')
   slice.setLastAgentSpawnPermissionPreset('manual')
   assert.equal(carrier.appSettings.lastAgentSpawnPermissionPreset, 'manual')
-  slice.setLastAgentSpawnPermissionPreset('auto_workspace' as never)
-  assert.equal(
-    carrier.appSettings.lastAgentSpawnPermissionPreset,
-    'auto',
-    'a pre-rename pick from an older window keeps what its label promised',
-  )
 
   const store = useWorkspaceStore.getState()
   store.setLastSelectedCli('codex')

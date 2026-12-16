@@ -33,12 +33,6 @@ test('the four presets read as themselves', () => {
   for (const preset of CLI_PERMISSION_PRESETS) assert.equal(parseCliPermissionPreset(preset), preset)
 })
 
-test('retired spellings read as the mode that kept their promise', () => {
-  assert.equal(parseCliPermissionPreset('default'), 'manual')
-  assert.equal(parseCliPermissionPreset('auto_workspace'), 'auto')
-  assert.equal(parseCliPermissionPreset('bypass_all'), 'bypass')
-})
-
 test('a value no version wrote is not a preset, and only normalizing gives it the default', () => {
   assert.equal(parseCliPermissionPreset('yolo'), null)
   assert.equal(parseCliPermissionPreset(undefined), null)

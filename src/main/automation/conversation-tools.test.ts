@@ -84,7 +84,7 @@ test('conversation.create forwards the launch and answers with the ids a pane fo
       sessionId: 'conv_1',
     }
   }).handler
-  const result = await handler({ workspaceId: ' ws-1 ', cli: 'codex', prompt: 'hi', permissionPreset: 'bypass_all' })
+  const result = await handler({ workspaceId: ' ws-1 ', cli: 'codex', prompt: 'hi', permissionPreset: 'bypass' })
   assert.deepEqual(withoutStarter(requests), [
     { workspaceId: 'ws-1', cli: 'codex', prompt: 'hi', permissionPreset: 'bypass' },
   ])

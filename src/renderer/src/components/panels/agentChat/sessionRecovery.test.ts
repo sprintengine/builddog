@@ -78,9 +78,9 @@ test('a restart that fails says why, and any other refusal is answered as it cam
   expect(sessionWasLost({ ok: true })).toBe(false)
 })
 
-test('a server of an older build, which names no code, is read by its words; other refusals with a code are not', () => {
-  expect(sessionWasLost({ ok: false, message: 'Conversation session is invalid.' })).toBe(true)
-  expect(sessionWasLost({ ok: false, message: 'Conversation session is stopped.' })).toBe(false)
+test('only a refusal that carries the session-not-found code is a lost session', () => {
+  expect(sessionWasLost({ ok: false, code: 'session_not_found' })).toBe(true)
+  expect(sessionWasLost({ ok: false, message: 'Conversation session is invalid.' })).toBe(false)
   expect(sessionWasLost({ ok: false, code: 'command_id_conflict', message: 'Conversation session is invalid.' })).toBe(
     false,
   )

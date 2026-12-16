@@ -7,7 +7,6 @@ import type { TailnetPeerIdentity } from './tailnet-peer-identity'
 import {
   normalizeTailnetScopes,
   PAIR_REQUEST_CODE_ATTEMPTS,
-  TAILNET_LEGACY_REQUEST_SCOPES,
   type TailnetDevice,
   type TailnetDeviceOrigin,
   type TailnetOAuthRequestView,
@@ -815,7 +814,7 @@ export function createTailnetDeviceStore(options: {
       // person narrows a sign-in, and widens one later from Settings if they
       // mean to. A client that asked for less than it then needs signs in
       // again for more, which is OAuth's own shape.
-      const asked = entry.request.oauth ? new Set(entry.request.requestedScopes ?? []) : null
+      const asked = entry.request.oauth ? new Set(entry.request.requestedScopes) : null
       const scopes = asked ? ticked.filter((scope) => asked.has(scope)) : ticked
       // Bound to the node that ASKED, as whois saw the request arrive: that is
       // the machine the person here just agreed to let in. An OAuth client is
@@ -920,19 +919,17 @@ export function createTailnetDeviceStore(options: {
   }
 }
 
+/** The scopes that a pairing request gets when it names none that this build knows. */
+const DEFAULT_REQUEST_SCOPES: readonly TailnetScope[] = ['workspace:read', 'workspace:operate']
+
 /**
- * What an asker asked for, or the legacy set when it asked for nothing (or only
- * for scopes this build no longer has).
- *
- * The default is the server's, not the client's: an older build sends no
- * scopes at all, and a request that arrived asking for nothing must read as the
- * same request it would have been before this field existed rather than as one
- * asking for no access at all.
+ * What an asker asked for, or the default set when it asked for nothing (or
+ * only for scopes this build does not have), so that such a request does not
+ * read as one asking for no access at all.
  */
 function readRequestedScopes(value: unknown): TailnetScope[] {
-  if (value === undefined || value === null) return [...TAILNET_LEGACY_REQUEST_SCOPES]
   const named = normalizeTailnetScopes(value)
-  return named.length > 0 ? named : [...TAILNET_LEGACY_REQUEST_SCOPES]
+  return named.length > 0 ? named : [...DEFAULT_REQUEST_SCOPES]
 }
 
 /** An OAuth sign-in's display fields, bounded: every one of them is the client's own claim. */

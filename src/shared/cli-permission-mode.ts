@@ -28,7 +28,7 @@ const MODE_ID = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/
 
 /**
  * A runtime's own mode id from a stored or received value, or null. A generic
- * preset, or a retired spelling of one, is not a mode id of its own: it is the
+ * preset is not a mode id of its own: it is the
  * level, which the preset field beside it already says, so it reads as none.
  */
 export function parseCliPermissionModeId(input: unknown): string | null {

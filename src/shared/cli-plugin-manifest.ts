@@ -329,8 +329,7 @@ export type CliPluginManifest = {
   variables?: Record<string, CliVariableDecl>
   /**
    * The CLI's permission modes, keyed by id. `manual`, `auto` and `bypass` key
-   * the mode that stands for that preset (the retired keys `default`,
-   * `auto_workspace` and `bypass_all` are still read for them); any other key
+   * the mode that stands for that preset; any other key
    * is a mode of the CLI's own when it names the preset it sits at in
    * `level`, and is ignored when it does not. `none` passes no permission
    * flag: it may be keyed for its label alone (bundled manifests give it no

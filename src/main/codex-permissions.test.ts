@@ -25,22 +25,6 @@ const permissionArgs: Record<CliPermissionPreset, string[]> = {
   bypass: ['--dangerously-bypass-approvals-and-sandbox'],
 }
 
-test('a retired Codex spelling renders the preset that kept its promise', () => {
-  for (const [retired, preset] of [
-    ['default', 'manual'],
-    ['auto_workspace', 'auto'],
-  ] as const) {
-    const rendered = renderAgentLaunchArgv({
-      cli: 'codex',
-      sessionId: 'session-example',
-      resume: false,
-      cliPermissionPreset: retired as unknown as CliPermissionPreset,
-      initialPrompt: 'fix the parser',
-    })
-    assert.deepEqual(rendered.argv, ['codex', ...permissionArgs[preset], '--', 'fix the parser'], retired)
-  }
-})
-
 function scriptArgs(script: string): string[] {
   const line = script.split('\r\n').find((entry) => entry.startsWith('$arguments = @('))!
   return [...line.matchAll(/FromBase64String\('([^']*)'\)/g)].map(([, value]) =>

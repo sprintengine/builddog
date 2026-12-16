@@ -40,7 +40,7 @@ export function useConnectorSources(activeWorkspaceRoot: string | null): Connect
 
   const loadRegistry = useCallback(async (forceRefresh?: boolean) => {
     if (!windowHasStudio()) {
-      // An older build with no registry API is not a hard failure — the
+      // A window with no Studio connection yet is not a hard failure: the
       // marketplace source degrades to a notice, so treat it as an empty,
       // reachable registry.
       setRegistryLoad({ status: 'ready', data: [] })

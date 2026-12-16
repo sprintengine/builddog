@@ -22,19 +22,9 @@ import type { CliPermissionPreset } from '../../packages/studio-protocol/src/pub
 export type { CliPermissionPreset }
 
 /**
- * Four modes again (owner request 2026-09-30). For three days there were only
- * `bypass` and `none`; before that the same four existed, and a chat could not
- * change its mode once it had started. Values written in either period read
- * back as what they were chosen as.
- *
- * Retired spellings map to the mode that kept their promise: `default` (whose
- * label promised "prompts for permissions") to `manual`, `auto_workspace`
- * ("auto-approve workspace edits") to `auto`, `bypass_all` to `bypass`. They
- * are accepted forever on read (persisted settings, saved automations, agent
- * records, third-party plugin manifests, external MCP callers, older paired
- * clients) and never emitted; this is the one place that maps them. Only the
- * absence of a value, or one no version ever wrote, takes the default, which
- * is `auto` (owner request 2026-10-01; `bypass` before then).
+ * There are four presets: `none`, `manual`, `auto` and `bypass`. Any other
+ * value, or the absence of one, is not a preset, and the caller applies the
+ * default, which is `auto`.
  *
  * A CLI's own modes (Claude Code's Accept edits, Codex's Default) are not
  * presets: each sits at one of these four, and travels beside it as a mode id
@@ -48,12 +38,6 @@ export function parseCliPermissionPreset(input: unknown): CliPermissionPreset | 
     case 'auto':
     case 'bypass':
       return input
-    case 'bypass_all':
-      return 'bypass'
-    case 'default':
-      return 'manual'
-    case 'auto_workspace':
-      return 'auto'
     default:
       return null
   }

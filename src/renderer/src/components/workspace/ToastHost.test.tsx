@@ -108,6 +108,7 @@ test('ToastHost', async () => {
       peerAddress: '100.4.4.4',
       createdAt: new Date().toISOString(),
       expiresAt: new Date(Date.now() + 4 * 60_000).toISOString(),
+      requestedScopes: ['workspace:read', 'workspace:operate'],
     }
     return {
       revision: ++revision,

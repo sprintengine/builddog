@@ -1,6 +1,6 @@
 import React from 'react'
 
-import { TAILNET_LEGACY_REQUEST_SCOPES, type TailnetPairRequest } from '../../../../shared/tailnet'
+import type { TailnetPairRequest } from '../../../../shared/tailnet'
 import { GhostButton, Input, PrimaryButton } from '../ui'
 import { shortMachineName } from './machineRowModel'
 import { usePairRequestAnswer } from './pairRequestAnswer'
@@ -28,11 +28,7 @@ export function PairRequestToastAccept({ request }: { request: TailnetPairReques
   // the machine a person is looking at, not by its tailnet FQDN.
   const asker = shortMachineName(request.peerNode ?? request.peerAddress)
   const disabled = busy !== null
-  // Absent on a request from a build older than the field, which reads as the
-  // set every pairing path defaulted to before it existed — never a scope added
-  // since, such as the conversation pair, which that build could not have
-  // asked for. The same fallback the pair-request card and the store use.
-  const asked = [...(request.requestedScopes ?? TAILNET_LEGACY_REQUEST_SCOPES)]
+  const asked = [...request.requestedScopes]
   // An MCP client signing in is allowed Read only from here; more is chosen on
   // the card, where the scopes are shown.
   const requested = request.oauth ? signInDefaultScopes(asked) : asked

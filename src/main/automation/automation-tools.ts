@@ -384,9 +384,6 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
     if (typeof args.permissionPreset !== 'string') {
       return failure('invalid_arguments', copy.main.automation.automationTools.permissionPresetMustBeAString)
     }
-    // Parsed, not compared: an external caller written before the preset
-    // rename still sends `bypass_all`, `default` or `auto_workspace`. Each
-    // keeps meaning what its caller meant rather than failing on a spelling.
     const requested = parseCliPermissionPreset(args.permissionPreset)
     if (!requested) {
       return failure(
@@ -763,7 +760,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
             'decides. A terminal agent takes only the presets its CLI has a setting for (cli.runtime.list names ' +
             'them, with the name each mode has in that CLI). Omitted, the launch takes the preset chosen for ' +
             'that CLI on this machine, else the app default "auto" ("none" for a CLI with no auto mode), ' +
-            'exactly as the desktop launcher would. The older "bypass_all" is read as "bypass". ' +
+            'exactly as the desktop launcher would. ' +
             CALLER_PRESET_CAP_SENTENCE,
         },
         permissionMode: {
@@ -1238,7 +1235,7 @@ export function createAutomationTools(backends: AutomationBackends): McpToolRegi
             'decides. A terminal agent takes only the presets its CLI has a setting for (cli.runtime.list names ' +
             'them, with the name each mode has in that CLI). Omitted, the launch takes the preset chosen for ' +
             'that CLI on this machine, else the app default "auto" ("none" for a CLI with no auto mode), ' +
-            'exactly as the desktop launcher would. The older "bypass_all" is read as "bypass". ' +
+            'exactly as the desktop launcher would. ' +
             CALLER_PRESET_CAP_SENTENCE,
         },
       },

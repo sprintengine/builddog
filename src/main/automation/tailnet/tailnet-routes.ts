@@ -84,41 +84,11 @@ export const TAILNET_OAUTH_REVOKE_PATH = `${TAILNET_OAUTH_PREFIX}/revoke`
 // here.
 
 /**
- * Bumped when the wire changes in a way a client must know about.
- * 2 (2026-09-06): the change feed, sliced replay frames, git only for running sessions.
- * 3 (2026-11-14): the conversation lane, the change feed and the canvas lane are gone; a paired
- * device speaks the Studio protocol at `TAILNET_STUDIO_PATH`.
+ * The version of the wire. Every BuildDog, phone and server tree that talks to
+ * another one speaks the same version: a change to the wire bumps it, and a peer
+ * on any other version is refused at the handshake.
  */
 export const TAILNET_TRANSPORT_VERSION = 3
-
-/**
- * The oldest wire this build will still drive: none older. Version 3 took
- * away every route an older client used for its chats, so a build on 2 or
- * below has nothing it can do here, and is told to update (its own reading
- * of `health` says so; a retired route answers `426`). Skew between current
- * builds is met inside the Studio protocol's handshake, not by a window here.
- */
-export const TAILNET_MIN_SUPPORTED_TRANSPORT_VERSION = 3
-
-/**
- * The routes version 3 took away. A client that still asks for one is a build
- * from before it, and is answered `426 client_update_required` with
- * `TAILNET_CLIENT_UPDATE_MESSAGE`, never a bare not-found.
- */
-export const TAILNET_RETIRED_PATHS: ReadonlySet<string> = new Set(
-  [
-    'conversation',
-    'events',
-    'canvas',
-    'upload',
-    'conversation-image',
-    'conversation-files',
-    'conversation-commands',
-  ].map((name) => `${TAILNET_ROUTE_PREFIX}/${name}`),
-)
-
-/** What a build from before version 3 is told when it asks for a route that went. */
-export const TAILNET_CLIENT_UPDATE_MESSAGE = copy.main.automation.tailnet.tailnetRoutes.thisBuildDogServesPairedApps
 
 /** A handshake refused for speaking a wire this build does not. */
 export type TailnetTransportRefusal = {
@@ -126,14 +96,9 @@ export type TailnetTransportRefusal = {
   message: string
 }
 
-/** The versions this build speaks, as a range (`2–3`) or one (`3`). */
-function supportedTransportVersions(): string {
-  return [...new Set<number>([TAILNET_MIN_SUPPORTED_TRANSPORT_VERSION, TAILNET_TRANSPORT_VERSION])].join('–')
-}
-
 /**
- * Check a peer's advertised transport version, returning null when it is one we
- * speak and a refusal when it is not.
+ * Check a peer's advertised transport version, returning null when it is the
+ * one this build speaks and a refusal when it is not.
  *
  * The whole point is that this fires at the handshake. Until it did, a peer on
  * an incompatible wire was accepted and then failed somewhere downstream on a
@@ -143,23 +108,17 @@ function supportedTransportVersions(): string {
  *
  * The refusal names both versions because that is the whole diagnosis. "Cannot
  * connect" sends someone to the network; "that machine speaks 4, this one
- * speaks 1–2" tells them which of the two installs to update.
+ * speaks 3" tells them which of the two installs to update.
  */
 export function checkTailnetTransportVersion(seen: unknown): TailnetTransportRefusal | null {
-  if (
-    Number.isInteger(seen) &&
-    (seen as number) >= TAILNET_MIN_SUPPORTED_TRANSPORT_VERSION &&
-    (seen as number) <= TAILNET_TRANSPORT_VERSION
-  ) {
-    return null
-  }
+  if (seen === TAILNET_TRANSPORT_VERSION) return null
   // A peer that states nothing readable gets its own sentence: "speaks version
   // undefined" would read as a bug here rather than as a fact about that machine.
   return {
     code: 'unsupported_transport_version',
     message: copy.main.automation.tailnet.tailnetRoutes.transportVersionMismatch(
       Number.isInteger(seen) ? (seen as number) : null,
-      supportedTransportVersions(),
+      String(TAILNET_TRANSPORT_VERSION),
     ),
   }
 }

@@ -193,17 +193,10 @@ export type TailnetPairRequest = {
    * rather than to a house default the asker never wanted — the difference
    * between answering the question that was put and answering a different one.
    *
-   * An asker that names nothing (an older build, or a client that does not
-   * care) is recorded as `TAILNET_LEGACY_REQUEST_SCOPES`, the same set every
-   * pairing path defaulted to before this field existed.
-   *
-   * Optional in the TYPE, always present at runtime: this machine's store fills
-   * it on every request it accepts. It is optional because a status payload
-   * from a main process older than this field would not carry one, and a
-   * consumer must read it as `request.requestedScopes ?? TAILNET_LEGACY_REQUEST_SCOPES`
-   * rather than as an empty grant.
+   * An asker that names nothing is recorded with the default pairing scopes.
+   * This machine's store fills the field on every request it accepts.
    */
-  requestedScopes?: TailnetScope[]
+  requestedScopes: TailnetScope[]
   /**
    * Present when the request is an MCP client signing in with OAuth rather
    * than a Studio or a phone asking to pair. The name is the client's own
