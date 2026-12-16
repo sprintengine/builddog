@@ -5,6 +5,7 @@ import { formatRelativeMsAgo } from '../../utils/relativeTime'
 import { ReleaseNotesIcon } from '../AppIcons'
 import BuildDogMark from '../brand/BuildDogMark'
 import { IconButton, PrimaryButton, RefreshIcon, Spinner, Tooltip } from '../ui'
+import { OpenSourceLicencesLink } from './OpenSourceLicences'
 import { copy } from '../../../../shared/copy'
 
 // Settings ▸ General's version row: which SprintEngine Studio this is, and —
@@ -140,6 +141,9 @@ export function AppVersionRow({
               }`}
             >
               {formatUpdateChannel(state?.channel)} · {formatUpdateStatus(state)}
+            </div>
+            <div className="mt-0.5">
+              <OpenSourceLicencesLink />
             </div>
           </div>
         </div>
