@@ -59,9 +59,8 @@ test('a project is its folder, however the folder is spelled', () => {
   assert.equal(projectUsageKey('C:\\Users\\dev\\app'), 'c:/users/dev/app')
   assert.equal(projectUsageKey('  '), null)
   assert.equal(projectUsageKey(null), null)
-  // Dog's working directory is not a project, in either spelling of the app's folder.
+  // Dog's working directory is not a project.
   assert.equal(projectUsageKey('/Users/dev/.builddog/dog'), null)
-  assert.equal(projectUsageKey('/Users/dev/.sprintengine/dog/'), null)
   assert.equal(projectUsageKey('/Users/dev/projects/dog'), '/users/dev/projects/dog')
   const usage = withProjectUse({}, '/Users/dev/App/', T0)
   assert.deepEqual(Object.keys(usage), ['/users/dev/app'])

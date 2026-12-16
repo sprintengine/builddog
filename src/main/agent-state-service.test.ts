@@ -143,7 +143,7 @@ test('agent-state-service', async () => {
         commandRuntime: {
           executable: node,
           toCommandPath: (nativePath) => nativePath.replace(wslRoot, '/home/dev/repo').split('\\').join('/'),
-          launcher: { path: '/home/dev/.sprintengine/bin/studio-run', shell: 'posix' },
+          launcher: { path: '/home/dev/.builddog/bin/studio-run', shell: 'posix' },
         },
         pluginDirs: [],
         statusLineScriptPath: null,
@@ -154,7 +154,7 @@ test('agent-state-service', async () => {
     wslConfig = await readFile(join(wslRoot, '.codex', 'config.toml'), 'utf8')
     assert.ok(
       wslConfig.includes(
-        `/bin/sh '/home/dev/.sprintengine/bin/studio-run' agent-state --socket '/run/user/1000/sprintengine/abc123def456/agent.sock'`,
+        `/bin/sh '/home/dev/.builddog/bin/studio-run' agent-state --socket '/run/user/1000/sprintengine/abc123def456/agent.sock'`,
       ),
       `the WSL hook runs the distribution's launcher and reports to the helper: ${wslConfig}`,
     )
@@ -179,7 +179,7 @@ test('agent-state-service', async () => {
               hooks: [
                 {
                   type: 'command',
-                  command: "/bin/sh '/Users/dev/.sprintengine/bin/studio-run' agent-state --socket '/x.sock'",
+                  command: "/bin/sh '/Users/dev/.builddog/bin/studio-run' agent-state --socket '/x.sock'",
                 },
               ],
             },

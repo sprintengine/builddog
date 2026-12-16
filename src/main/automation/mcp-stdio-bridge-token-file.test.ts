@@ -30,16 +30,8 @@ function bridge(home: string, tokenFile: string): string {
   return run.stderr
 }
 
-test('a token file in ~/.builddog is read from ~/.sprintengine while only that folder exists', () => {
-  const home = homeWith(['.sprintengine'])
-  // An empty file is refused by name, which shows the path the bridge read.
-  writeFileSync(join(home, '.sprintengine', 'build-box.json'), '')
-  const stderr = bridge(home, join(home, '.builddog', 'build-box.json'))
-  assert.match(stderr, /\.sprintengine[\\/]build-box\.json is empty/u)
-})
-
-test('a token file in ~/.builddog is read from there once that folder exists', () => {
-  const home = homeWith(['.sprintengine', '.builddog'])
+test('a token file in ~/.builddog is read from there', () => {
+  const home = homeWith(['.builddog'])
   writeFileSync(join(home, '.builddog', 'build-box.json'), '')
   const stderr = bridge(home, join(home, '.builddog', 'build-box.json'))
   assert.match(stderr, /\.builddog[\\/]build-box\.json is empty/u)
