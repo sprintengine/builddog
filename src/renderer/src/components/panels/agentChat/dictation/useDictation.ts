@@ -19,19 +19,50 @@ import {
   type DictationSnapshot,
 } from './dictationSession'
 
-// Dictation in one chat's composer: the session that records and inserts
-// (`dictationSession.ts`), held for the chat rather than for its view, the
-// BuildDog that it transcribes on (`dictationReach.ts`), and what it tells the
-// person.
+// Dictation in a composer: the session that records and inserts
+// (`dictationSession.ts`), held for the draft rather than for the view that
+// draws it, the BuildDog that it transcribes on (`dictationReach.ts`), and
+// what it tells the person. Two composers use it: a chat's, whose draft is the
+// chat's, and New chat's, whose draft is the window's New chat draft
+// (`agentComposer/newChatDraft.ts`).
 //
-// While the chat's view is drawn, the session writes into the view's draft,
-// through the composer's own draft hook, and sends through the view's own
-// Send. Once the view is gone it writes into the chat's stored draft
-// (`draftStore.ts`) and sends nothing: text that came back after the chat was
-// closed waits there for when it is opened again.
+// While the composer is drawn, the session writes into its draft, through the
+// composer's own draft hook, and sends through the composer's own Send. Once
+// the view is gone it writes into the stored draft (`DictationHome`) and sends
+// nothing: text that came back after the composer was closed waits there for
+// when it is opened again.
 
-/** What a send that waited for the text does once the text is in. */
+/**
+ * What a send that waited for the text does once the text is in. New chat
+ * uses two of them: `send` starts the chat, and `sendAndNew` starts it and
+ * stays on a fresh New chat.
+ */
 export type DictationSendAction = 'send' | 'queue' | 'now' | 'sendAndNew'
+
+/**
+ * Where a composer's dictation is kept while no view draws the composer: the
+ * draft that it belongs to, and that draft as it is stored.
+ */
+export type DictationHome = {
+  /** Names the draft. One session is kept for each, across the views that draw it. */
+  key: string
+  read(): string
+  write(text: string): void
+}
+
+/** A chat's stored draft (`draftStore.ts`), or null for a chat with no address yet, which keeps nothing. */
+export function chatDictationHome(address: string | null, agentId: string): DictationHome | null {
+  if (address === null) return null
+  return {
+    key: `chat\u0000${address}\u0000${agentId}`,
+    read: () => composerDraftStore().getState().read(address, agentId).text,
+    write: (text) => {
+      const drafts = composerDraftStore().getState()
+      drafts.put(address, agentId, { ...drafts.read(address, agentId), text })
+      composerDraftStore().flushDrafts()
+    },
+  }
+}
 
 const words = copy.panels.agentChat.dictation
 
@@ -89,29 +120,24 @@ type Entry = {
 
 const entries = new Map<string, Entry>()
 
-/** The chat's stored draft, as dictation writes into it while no view draws the chat. */
-function storedComposer(address: string | null, agentId: string): DictationComposer<DictationSendAction> {
+/** The stored draft, as dictation writes into it while no view draws the composer. */
+function storedComposer(home: DictationHome | null): DictationComposer<DictationSendAction> {
   return {
     drawn: false,
-    read: () => (address === null ? '' : composerDraftStore().getState().read(address, agentId).text),
-    caret: () => (address === null ? 0 : composerDraftStore().getState().read(address, agentId).text.length),
-    write: (text) => {
-      if (address === null) return
-      const drafts = composerDraftStore().getState()
-      drafts.put(address, agentId, { ...drafts.read(address, agentId), text })
-      composerDraftStore().flushDrafts()
-    },
+    read: () => home?.read() ?? '',
+    caret: () => home?.read().length ?? 0,
+    write: (text) => home?.write(text),
     send: () => undefined,
   }
 }
 
-function createEntry(address: string | null, agentId: string): Entry {
+function createEntry(home: DictationHome | null): Entry {
   const entry: Entry = {
     attached: null,
     source: null,
     session: createDictationSession<DictationSendAction>({
       record: async (events) => (await import('./dictationRecorder')).startDictationRecording(events),
-      composer: () => entry.attached ?? storedComposer(address, agentId),
+      composer: () => entry.attached ?? storedComposer(home),
       speech: () => entry.source,
       report: reporter,
       commandId: () => randomId(),
@@ -120,18 +146,17 @@ function createEntry(address: string | null, agentId: string): Entry {
   return entry
 }
 
-/** The chat's dictation, kept for the chat (its address and agent) across its views. */
-function entryFor(address: string | null, agentId: string): Entry {
-  // A chat with no address yet keeps nothing to come back to.
-  if (address === null) return createEntry(null, agentId)
-  const key = `${address}\u0000${agentId}`
-  const known = entries.get(key)
+/** The draft's dictation, kept for the draft across the views that draw it. */
+function entryFor(home: DictationHome | null): Entry {
+  // A draft that is stored nowhere keeps nothing to come back to.
+  if (home === null) return createEntry(null)
+  const known = entries.get(home.key)
   if (known) return known
-  const made = createEntry(address, agentId)
-  entries.set(key, made)
-  // An entry at rest is let go of once no view draws its chat.
+  const made = createEntry(home)
+  entries.set(home.key, made)
+  // An entry at rest is let go of once no view draws its composer.
   made.session.subscribe(() => {
-    if (made.attached === null && made.session.getSnapshot().phase === 'idle') entries.delete(key)
+    if (made.attached === null && made.session.getSnapshot().phase === 'idle') entries.delete(home.key)
   })
   return made
 }
@@ -152,8 +177,9 @@ export type DictationBinding = {
 }
 
 export function useDictation(input: {
-  address: string | null
-  agentId: string
+  /** Where the dictation is kept while no view draws the composer (`chatDictationHome`), or null for nowhere. */
+  home: DictationHome | null
+  /** The chat's transport, or for New chat the transport of the BuildDog where the chat will be created. */
   transport: ConversationTransport
   /** Why this page cannot record, or null (`dictationUnsupportedReason`). */
   unsupported: string | null
@@ -169,7 +195,11 @@ export function useDictation(input: {
   send(action: DictationSendAction): void
 }): DictationBinding {
   const reach = useDictationReach(input.transport, input.unsupported)
-  const entry = useMemo(() => entryFor(input.address, input.agentId), [input.address, input.agentId])
+  // The home is named by its key: a view that hands a new object for the same draft keeps its session.
+  const homeKey = input.home?.key ?? null
+  const homeRef = useRef(input.home)
+  homeRef.current = input.home
+  const entry = useMemo(() => entryFor(homeKey === null ? null : homeRef.current), [homeKey])
   const { session } = entry
   const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot)
   entry.source = reach?.source ?? null
@@ -209,10 +239,9 @@ export function useDictation(input: {
       // Nobody sees a microphone that is open with its view gone: the
       // recording stops, and its text goes to the stored draft.
       session.stop()
-      if (session.getSnapshot().phase === 'idle' && input.address !== null)
-        entries.delete(`${input.address}\u0000${input.agentId}`)
+      if (session.getSnapshot().phase === 'idle' && homeKey !== null) entries.delete(homeKey)
     }
-    // The entry names the chat; the rest is read through refs.
+    // The entry names the draft; the rest is read through refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entry])
 

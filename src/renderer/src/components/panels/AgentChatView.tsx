@@ -349,7 +349,12 @@ import { useEnvironmentAway } from '../../hooks/useEnvironmentReach'
 import { ComposerActionButton, ComposerContextMenu, type ComposerMenuState } from './agentChat/composerControls'
 import { DictationButton } from './agentChat/dictation/DictationButton'
 import { dictationUnsupportedReason } from './agentChat/dictation/dictationReach'
-import { useDictation, type DictationBinding, type DictationSendAction } from './agentChat/dictation/useDictation'
+import {
+  chatDictationHome,
+  useDictation,
+  type DictationBinding,
+  type DictationSendAction,
+} from './agentChat/dictation/useDictation'
 
 import { clientSupports, hostPlatform } from '../../clientCapabilities'
 import { MACOS_FILES_AND_FOLDERS_SETTINGS_URL } from '../../../../shared/conversation/macosPrivacyFolders'
@@ -3002,8 +3007,7 @@ function ConversationChatBodyAt({
   }
   const [dictationUnsupported] = useState(() => dictationUnsupportedReason())
   const dictation = useDictation({
-    address,
-    agentId,
+    home: chatDictationHome(address, agentId),
     transport,
     unsupported: dictationUnsupported,
     draft,
