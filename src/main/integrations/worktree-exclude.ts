@@ -30,7 +30,6 @@ import { isAbsolute, join, resolve } from 'node:path'
 import { writeFileAtomically } from '../config-file-write'
 import type { GitCommandResult } from '../git'
 import { runGitCommand } from '../git-utils'
-import { runGitWorktreeListPorcelain } from '../git-worktree-list'
 import { hostIdForPath, recordIntegrationWrite } from './ledger'
 import { copy } from '../../shared/copy'
 
@@ -44,13 +43,6 @@ export const WORKTREE_EXCLUDE_START = '# >>> sprintengine worktree excludes'
 export const WORKTREE_EXCLUDE_END = '# <<< sprintengine worktree excludes'
 // not-copy: The prefix is found again by code that reads the exclude file.
 const INHERITED_PREFIX = '# inherited from: '
-
-/**
- * The exact lines an earlier build appended to the SHARED `info/exclude`, in
- * the order it appended them. Only this contiguous pair is ever taken back
- * out: either line alone may be the person's own.
- */
-export const LEGACY_SHARED_EXCLUDE_LINES = ['.mcp.json', '.codex/config.toml'] as const // agent-config-dir-allow: files inside a project's worktree.
 
 async function gitOut(runGit: RunGit, cwd: string, args: string[]): Promise<string | null> {
   const result = await runGit(cwd, args)
@@ -128,15 +120,12 @@ function unionEntries(held: readonly string[], adding: readonly string[]): strin
  * it, so its entries go into the shared `info/exclude` between markers the
  * removal can find — the one case where shared and own are the same thing.
  *
- * Also takes back the unmarked pair an earlier build appended to the shared
- * file for this repository. Throws when git fails; callers treat it as
- * best-effort.
+ * Throws when git fails; callers treat it as best-effort.
  */
 export async function excludeFromWorktree(
   worktreePath: string,
   entries: readonly string[],
   runGit: RunGit = runGitCommand,
-  options: { skipLegacy?: boolean } = {},
 ): Promise<WorktreeExcludeResult> {
   const gitDirRaw = await gitOut(runGit, worktreePath, ['rev-parse', '--absolute-git-dir'])
   const commonRaw = await gitOut(runGit, worktreePath, ['rev-parse', '--git-common-dir'])
@@ -144,16 +133,6 @@ export async function excludeFromWorktree(
   const gitDir = resolve(gitDirRaw)
   const commonDir = resolve(absoluteFrom(worktreePath, commonRaw))
   const sharedExclude = join(commonDir, 'info', 'exclude')
-  if (!options.skipLegacy && (await sharedHasLegacyPair(sharedExclude))) {
-    // Every linked worktree the old pair was hiding the files in keeps them
-    // hidden — each gets its own excludes first — and only then does the pair
-    // come out of the file every worktree, and the main checkout, reads.
-    for (const other of await linkedWorktrees(worktreePath, runGit)) {
-      if (resolve(other) === resolve(worktreePath)) continue
-      await excludeFromWorktree(other, entries, runGit, { skipLegacy: true }).catch(() => undefined)
-    }
-    await removeLegacySharedExcludeLines(sharedExclude)
-  }
 
   if (gitDir === commonDir) {
     const shared = (await readFile(sharedExclude, 'utf8').catch(() => null)) ?? ''
@@ -228,41 +207,6 @@ export function removeMarkedBlock(text: string): string {
 }
 
 /**
- * `text` without the unmarked pair an earlier build appended: the two lines,
- * adjacent and in that order, each a whole line. Returns null when the pair
- * is not there.
- */
-export function withoutLegacySharedPair(text: string): string | null {
-  const lines = text.split('\n')
-  for (let index = 0; index + 1 < lines.length; index += 1) {
-    if (
-      lines[index].trim() === LEGACY_SHARED_EXCLUDE_LINES[0] &&
-      lines[index + 1].trim() === LEGACY_SHARED_EXCLUDE_LINES[1]
-    ) {
-      lines.splice(index, 2)
-      return lines.join('\n')
-    }
-  }
-  return null
-}
-
-async function sharedHasLegacyPair(sharedExclude: string): Promise<boolean> {
-  const text = await readFile(sharedExclude, 'utf8').catch(() => null)
-  return text !== null && withoutLegacySharedPair(text) !== null
-}
-
-/** Every linked worktree of the repository (the main checkout, listed first, excluded). */
-async function linkedWorktrees(worktreePath: string, runGit: RunGit): Promise<string[]> {
-  const listing = await runGitWorktreeListPorcelain(runGit, worktreePath)
-  if (!listing.ok) return []
-  const paths = listing.stdout
-    .split('\0')
-    .filter((line) => line.startsWith('worktree '))
-    .map((line) => line.slice('worktree '.length))
-  return paths.slice(1).filter((path) => existsSync(path))
-}
-
-/**
  * `text` with each line in `entries` taken out of our marked block, and with
  * everything outside the block, and the block's comment lines, left byte for
  * byte. Returns null when the block holds none of them.
@@ -309,14 +253,4 @@ export async function forgetWorktreeExcludeEntries(
   if (next === null) return null
   await writeFileAtomically(file, next)
   return file
-}
-
-/** Take the earlier build's pair back out of a shared exclude file. True when it was there. */
-export async function removeLegacySharedExcludeLines(sharedExclude: string): Promise<boolean> {
-  const text = await readFile(sharedExclude, 'utf8').catch(() => null)
-  if (text === null) return false
-  const next = withoutLegacySharedPair(text)
-  if (next === null) return false
-  await writeFileAtomically(sharedExclude, next)
-  return true
 }

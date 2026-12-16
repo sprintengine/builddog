@@ -1,6 +1,6 @@
 // What the app does with its integrations on every start, before any agent
-// launches: write the launcher and point it at this build, list what an
-// earlier build wrote (once), and take out what launches no longer write.
+// launches: write the launcher and point it at this build, and take out what
+// launches no longer write.
 
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -13,7 +13,7 @@ import {
   localAgentConfigContext,
 } from '../../server/platform/agent-config-dirs'
 import { isPathStrictlyInside } from '../path-containment'
-import { scanForIntegrations, type ScanHome, type ScanRoot } from './integration-scan'
+import { scanForIntegrations, type ScanRoot } from './integration-scan'
 import { ensureStudioLauncher, setLocalLauncherWritten, type LauncherPointer, type LauncherShell } from './launcher'
 import { type IntegrationLedger, type IntegrationLedgerEntry } from './ledger'
 import { studioHomeDir } from '../studio-home'
@@ -27,24 +27,14 @@ export type PrepareIntegrationsInput = {
   home: string
   shell: LauncherShell
   pointer: LauncherPointer
-  /** The checkouts the app knows (workspace folders), for the one-time scan. */
-  listRoots: () => ScanRoot[]
-  /** Homes besides this machine's to scan once (none today: a distribution is scanned when it is prepared). */
-  extraHomes?: ScanHome[]
-  runGit?: (cwd: string, args: string[]) => Promise<GitCommandResult>
-  env?: NodeJS.ProcessEnv
-  log?: (message: string) => void
   /**
    * Called once the launcher and its pointer are on disk — the only part an
-   * agent launch has to wait for. The scan and the migration after it touch
-   * every known checkout and must not hold up the first launch.
+   * agent launch has to wait for.
    */
   onLauncherReady?: () => void
 }
 
-export type PrepareIntegrationsResult = { scanned: number | null }
-
-export async function prepareStudioIntegrations(input: PrepareIntegrationsInput): Promise<PrepareIntegrationsResult> {
+export async function prepareStudioIntegrations(input: PrepareIntegrationsInput): Promise<void> {
   let launcher: Awaited<ReturnType<typeof ensureStudioLauncher>>
   try {
     launcher = await ensureStudioLauncher({ nativeHome: input.home, shell: input.shell, pointer: input.pointer })
@@ -59,22 +49,6 @@ export async function prepareStudioIntegrations(input: PrepareIntegrationsInput)
   await input.ledger.record([
     { kind: 'launcher', path: launcher.dir, marker: 'owned', hostId: 'local', createdFile: true },
   ])
-
-  let scanned: number | null = null
-  if ((await input.ledger.scannedAt()) === null) {
-    const found = await scanForIntegrations({
-      roots: input.listRoots(),
-      homes: [{ native: input.home, hostId: 'local' }, ...(input.extraHomes ?? [])],
-      ...(input.runGit ? { runGit: input.runGit } : {}),
-      ...(input.env ? { env: input.env } : {}),
-    })
-    await input.ledger.record(found)
-    await input.ledger.markScanned()
-    scanned = found.length
-    input.log?.(`Listed ${found.length} integration entries an earlier build wrote.`)
-  }
-
-  return { scanned }
 }
 
 /** The ledger's mirror inside a distribution, as this process opens it. */

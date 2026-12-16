@@ -45,12 +45,7 @@ import { scanForIntegrations, type ScanHome, type ScanRoot } from './integration
 import { LAUNCHER_POINTER_NAME, POSIX_LAUNCHER_NAME, WINDOWS_EMPTY_MCP_NAME, WINDOWS_LAUNCHER_NAME } from './launcher'
 import { LAUNCH_SKILL_COPY_MARKER } from './launch-integration'
 import { ledgerKey, type IntegrationLedger, type IntegrationLedgerEntry } from './ledger'
-import {
-  removeLegacySharedExcludeLines,
-  removeMarkedBlock,
-  WORKTREE_EXCLUDE_FILE,
-  WORKTREE_EXCLUDE_START,
-} from './worktree-exclude'
+import { removeMarkedBlock, WORKTREE_EXCLUDE_FILE, WORKTREE_EXCLUDE_START } from './worktree-exclude'
 import { copy } from '../../shared/copy'
 
 type RunGit = (cwd: string, args: string[]) => Promise<GitCommandResult>
@@ -460,9 +455,6 @@ async function removeOwnedLauncherDir(dir: string): Promise<Result> {
 }
 
 async function removeGitExclude(entry: IntegrationLedgerEntry, runGit: RunGit): Promise<Result> {
-  if (entry.marker === 'legacy-shared-pair') {
-    return (await removeLegacySharedExcludeLines(entry.path)) ? removed : skip(ALREADY_GONE)
-  }
   if (entry.marker === WORKTREE_EXCLUDE_START) {
     return editText(
       entry.path,

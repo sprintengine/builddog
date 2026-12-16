@@ -63,10 +63,9 @@ import type {
 import { wslSessionPidKey, type WslDistro } from './wsl-distro'
 import { WslSetupError } from './wsl-setup-error'
 import { WSL_DATA_REL } from './wsl-install'
-import { scanHomeIntegrations } from '../integrations/integration-scan'
 import { buildLauncherMcpServer, ensureStudioLauncher, launcherRefForHome } from '../integrations/launcher'
 import { noteDistributionHomeDirName, studioHomeDirName } from '../studio-home'
-import { integrationLedger, recordIntegrationWrite } from '../integrations/ledger'
+import { recordIntegrationWrite } from '../integrations/ledger'
 import { copy } from '../../shared/copy'
 
 /**
@@ -349,15 +348,6 @@ export function createWslHost(distro: string, deps: WslHostDeps): ExecutionHost 
         detail: { hostHome: home.host },
       },
     )
-    // What an earlier build wrote in this distribution, listed in the
-    // background: it reads files across the distribution boundary, and a
-    // launch has no need to wait for it.
-    const ledger = integrationLedger()
-    if (ledger) {
-      void scanHomeIntegrations({ native: home.native, hostId: id })
-        .then((found) => ledger.record(found))
-        .catch(() => undefined)
-    }
     return true
   }
 

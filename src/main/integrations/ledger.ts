@@ -9,9 +9,6 @@
 // identifies, so a stale entry (the person already deleted the file, or edited
 // our block out) costs a no-op, never someone's content.
 //
-// A write the ledger missed — one from a build before the ledger existed — is
-// found by the first-run scan (`integration-scan.ts`) and recorded the same way.
-//
 // Entries for a WSL distribution are mirrored into that distribution, under
 // its own app folder (`~/.sprintengine`, or `~/.builddog` in one set up
 // since the rename), so what was written there is listed there too.
@@ -110,8 +107,6 @@ export type IntegrationWrite = Omit<IntegrationLedgerEntry, 'source' | 'firstRec
 
 type LedgerFile = {
   version: number
-  /** When the first-run scan finished; absent until it has. */
-  scannedAt?: string
   /** The last repository clean-up a start ran (`cleanRepositoriesAtBoot`), by its version. */
   cleanedVersion?: number
   entries: IntegrationLedgerEntry[]
@@ -139,7 +134,6 @@ export function parseLedger(text: string | null): LedgerFile {
     const parsed = JSON.parse(text) as Partial<LedgerFile>
     return {
       version: LEDGER_VERSION,
-      ...(typeof parsed.scannedAt === 'string' ? { scannedAt: parsed.scannedAt } : {}),
       ...(typeof parsed.cleanedVersion === 'number' ? { cleanedVersion: parsed.cleanedVersion } : {}),
       entries: Array.isArray(parsed.entries) ? parsed.entries.filter(isEntry) : [],
     }
@@ -156,8 +150,6 @@ export type IntegrationLedger = {
   /** Remove every entry `match` accepts (a share the person stopped from the app). */
   forgetWhere: (match: (entry: IntegrationLedgerEntry) => boolean) => Promise<void>
   list: () => Promise<IntegrationLedgerEntry[]>
-  scannedAt: () => Promise<string | null>
-  markScanned: () => Promise<void>
   cleanedVersion: () => Promise<number>
   markCleaned: (version: number) => Promise<void>
   /** Settles once every queued write has reached disk. */
@@ -290,12 +282,6 @@ export function createIntegrationLedger(options: IntegrationLedgerOptions): Inte
     },
     forgetWhere,
     list: () => serialize(async () => (await load()).entries),
-    scannedAt: () => serialize(async () => (await load()).scannedAt ?? null),
-    markScanned: () =>
-      serialize(async () => {
-        const file = await load()
-        await save({ ...file, scannedAt: now().toISOString() }, new Set())
-      }),
     cleanedVersion: () => serialize(async () => (await load()).cleanedVersion ?? 0),
     markCleaned: (version) =>
       serialize(async () => {
@@ -321,8 +307,8 @@ export function hostIdForPath(path: string): string {
 //
 // Writers all over main record through this one function, so none of them has
 // to be handed the ledger. Until app-services installs it (and in tests that do
-// not), a record is dropped: the first-run scan is what catches a write the
-// ledger never saw.
+// not), a record is dropped, and the removal's own scan is what catches a write
+// the ledger never saw.
 
 let installed: IntegrationLedger | null = null
 

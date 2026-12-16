@@ -13,7 +13,6 @@ import {
   excludeFromWorktree,
   forgetWorktreeExcludeEntries,
   removeMarkedBlock,
-  withoutLegacySharedPair,
   WORKTREE_EXCLUDE_START,
 } from './worktree-exclude'
 
@@ -59,20 +58,6 @@ async function untracked(cwd: string): Promise<string> {
   return git(cwd, 'status', '--porcelain', '--untracked-files=all')
 }
 
-test("taking the old shared pair out keeps the files hidden in every other linked worktree, and shows the main checkout's", async () => {
-  const { repo, worktrees } = await repoWithWorktrees(2)
-  const shared = join(repo, '.git', 'info', 'exclude')
-  await writeFile(shared, '# mine\n.mcp.json\n.codex/config.toml\n')
-  for (const path of [repo, ...worktrees]) await writeFile(join(path, '.mcp.json'), '{}\n')
-
-  await excludeFromWorktree(worktrees[0], ENTRIES)
-
-  assert.equal(await readFile(shared, 'utf8'), '# mine\n')
-  assert.ok(!(await untracked(worktrees[0])).includes('.mcp.json'))
-  assert.ok(!(await untracked(worktrees[1])).includes('.mcp.json'), 'the other connector worktree was set up first')
-  assert.ok((await untracked(repo)).includes('.mcp.json'), "the main checkout's own file is visible again")
-})
-
 test('the ledger keeps "the app turned on worktreeConfig" across a repeat that finds it already on', async () => {
   const { root, worktrees } = await repoWithWorktrees(1)
   const ledger = createIntegrationLedger({ path: join(root, 'ledger.json') })
@@ -95,12 +80,6 @@ test('the main checkout gets a marked block in the shared file, which comes back
   const text = await readFile(shared, 'utf8')
   assert.ok(text.includes(WORKTREE_EXCLUDE_START))
   assert.equal(removeMarkedBlock(text), '# mine\nbuild/\n')
-})
-
-test('only the exact pair, adjacent and in order, counts as the old lines', () => {
-  assert.equal(withoutLegacySharedPair('.codex/config.toml\n.mcp.json\n'), null)
-  assert.equal(withoutLegacySharedPair('.mcp.json\n# x\n.codex/config.toml\n'), null)
-  assert.equal(withoutLegacySharedPair('a\n.mcp.json\n.codex/config.toml\nb\n'), 'a\nb\n')
 })
 
 test('a second caller adds its entries beside the first, in a linked worktree and in the main checkout', async () => {

@@ -1,6 +1,5 @@
-// The start-up pass over what earlier builds wrote: the one-time scan lists
-// it, and the clean-up takes out what launches no longer write. Fixtures are a temporary home
-// and repository; nothing here reads this machine's own.
+// The start-up pass: it writes the launcher, and the clean-up takes out what
+// launches no longer write. Fixtures are a temporary home and repository; nothing here reads this machine's own.
 
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
@@ -154,61 +153,24 @@ async function legacyWorld() {
   return { root, home, repo }
 }
 
-test('the first start lists what an earlier build wrote, and lists nothing again on the second', async () => {
-  const { root, home, repo } = await legacyWorld()
+test('a start writes the launcher and records it, and lists nothing else', async () => {
+  const { root, home } = await legacyWorld()
   const ledger = createIntegrationLedger({ path: join(root, 'userData', 'integration-ledger.json') })
   // An earlier build's home, whose folder has not moved: the launcher goes where its files are.
   const launcher = launcherRefForHome(home, 'posix', studioHomeDirName(home)).path
   assert.equal(launcher, join(home, '.sprintengine', 'bin', 'studio-run'))
-  const pointer = {
-    node: process.execPath,
-    runAsNode: false,
-    payload: join(process.cwd(), 'resources'),
-    packaged: false,
-  }
-  const result = await prepareStudioIntegrations({
+  await prepareStudioIntegrations({
     ledger,
     home,
     shell: 'posix',
-    pointer,
-    listRoots: () => [{ path: repo, hostId: 'local' }],
-    env: {},
+    pointer: { node: process.execPath, runAsNode: false, payload: join(process.cwd(), 'resources'), packaged: false },
   })
   assert.ok(existsSync(launcher), 'the launcher is written')
-
-  const kinds = new Set((await ledger.list()).map((entry) => `${entry.kind}:${entry.marker}`))
-  for (const expected of [
-    'agent-state-hooks:settings-json',
-    'status-line:statusLine',
-    'mcp-approval:enabledMcpjsonServers.sprintengine-studio',
-    'claude-plugin-setting:extraKnownMarketplaces.sprintengine-studio',
-    'claude-plugin-setting:enabledPlugins.sprintengine-studio@sprintengine-studio',
-    'mcp-gateway:mcpServers.sprintengine-studio',
-    'mcp-gateway:mcp.sprintengine-studio',
-    'agent-state-hooks:toml-block',
-    'agent-state-hooks:flat-hooks-json',
-    'agent-state-hooks:owned-json',
-    'agent-state-hooks:toml-array-block',
-    'skill-copy:provenance:sprintengine-studio',
-    'git-exclude:legacy-shared-pair',
-    'launcher:owned',
-  ]) {
-    assert.ok(kinds.has(expected), `the scan lists ${expected}; got ${[...kinds].join(', ')}`)
-  }
-  assert.ok(result.scanned && result.scanned > 10)
-  assert.ok(![...kinds].some((kind) => kind.includes('mine')), "the person's own skill is not ours")
-
-  const again = await prepareStudioIntegrations({
-    ledger,
-    home,
-    shell: 'posix',
-    pointer,
-    listRoots: () => [{ path: repo, hostId: 'local' }],
-    env: {},
-  })
-  assert.equal(again.scanned, null, 'the scan runs once')
+  assert.deepEqual(
+    (await ledger.list()).map((entry) => `${entry.kind}:${entry.marker}`),
+    ['launcher:owned'],
+  )
 })
-
 test('the scan reaches the worktrees of a repository it was pointed at', async () => {
   const { root, repo } = await legacyWorld()
   assert.ok((await runGitCommand(repo, ['worktree', 'add', '-q', join(root, 'wt')])).ok)

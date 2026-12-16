@@ -51,7 +51,7 @@ import {
 import { launcherDirForHome } from './launcher'
 import { studioHomeDir } from '../studio-home'
 import type { IntegrationWrite } from './ledger'
-import { withoutLegacySharedPair, WORKTREE_EXCLUDE_FILE } from './worktree-exclude'
+import { WORKTREE_EXCLUDE_FILE } from './worktree-exclude'
 
 type RunGit = (cwd: string, args: string[]) => Promise<GitCommandResult>
 
@@ -320,9 +320,8 @@ export async function scanHomeIntegrations(
 }
 
 /**
- * What this app left in a repository's git: the earlier build's unmarked pair
- * in the shared exclude file, per-worktree excludes files, and this profile's
- * worktree locks. Returns the repository's worktrees too, so the caller can
+ * What this app left in a repository's git: per-worktree excludes files, and
+ * this profile's worktree locks. Returns the repository's worktrees too, so the caller can
  * scan each checkout.
  */
 export async function scanGitIntegrations(
@@ -340,11 +339,6 @@ export async function scanGitIntegrations(
   const realRoot = await realpath(root.path).catch(() => root.path)
   const commonDir = resolve(realRoot, common.stdout.trim())
   const base = { hostId: root.hostId, source: 'scan' as const }
-  const sharedExclude = join(commonDir, 'info', 'exclude')
-  const sharedText = await readText(sharedExclude)
-  if (sharedText !== null && withoutLegacySharedPair(sharedText) !== null) {
-    found.push({ kind: 'git-exclude', path: sharedExclude, marker: 'legacy-shared-pair', repo: root.path, ...base })
-  }
   const listing = await runGitWorktreeListPorcelain(runGit, root.path)
   const worktrees: string[] = []
   if (listing.ok) {
@@ -372,7 +366,7 @@ export async function scanGitIntegrations(
 }
 
 /**
- * The whole first-run scan: every root, every worktree of each root's
+ * The whole scan: every root, every worktree of each root's
  * repository, and every home. Each root is read once however many ways it was
  * reached; a root that is gone is skipped.
  */
