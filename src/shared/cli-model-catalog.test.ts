@@ -132,3 +132,39 @@ test('hiding a manifest model hides it, and the listing still shows it to switch
     ['claude-next-1'],
   )
 })
+
+test('the manifest decides whether a model it knows is new, whenever this machine first listed it', () => {
+  const justNow = new Date(NOW - 60 * 1000).toISOString()
+  const listed: DiscoveredCliModelCatalog = {
+    models: [
+      { id: 'claude-old-4', firstSeenAt: justNow },
+      { id: 'claude-old-4-20251001', firstSeenAt: justNow },
+      { id: 'claude-old-4[1m]', firstSeenAt: justNow },
+      { id: 'claude-fable-5-2', firstSeenAt: justNow },
+      { id: 'claude-stale-1', firstSeenAt: justNow },
+      { id: 'something-unknown', firstSeenAt: justNow },
+    ],
+    fetchedAt: justNow,
+    source: 'agent-sdk',
+  }
+  const manifest = {
+    ...MANIFEST,
+    models: [
+      ...MANIFEST.models,
+      {
+        id: 'claude-stale-1',
+        displayName: 'Stale 1',
+        status: 'current' as const,
+        releasedAt: new Date(NOW - 60 * 24 * 60 * 60 * 1000).toISOString(),
+      },
+    ],
+  }
+  const merged = mergeCliModelCatalog(DECLARED, undefined, listed, NOW, undefined, { manifest })
+  const isNew = (id: string) => merged?.options.find((option) => option.id === id)?.isNew === true
+  assert.equal(isNew('claude-old-4'), false, 'a legacy model is never new')
+  assert.equal(isNew('claude-old-4-20251001'), false, 'nor is its dated id')
+  assert.equal(isNew('claude-old-4[1m]'), false, 'nor its long-window id')
+  assert.equal(isNew('claude-stale-1'), false, 'a release date two months back beats a recent first listing')
+  assert.equal(isNew('claude-fable-5-2'), true, 'a current model with no date falls back to its first listing')
+  assert.equal(isNew('something-unknown'), true, 'and so does a model the manifest does not know')
+})

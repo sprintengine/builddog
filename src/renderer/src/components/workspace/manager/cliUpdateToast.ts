@@ -3,7 +3,7 @@
 
 import { useEffect } from 'react'
 
-import type { CliVersionAdvisory } from '../../../../../shared/electron-api'
+import type { CliVersionAdvisory, CliVersionHostAdvisories } from '../../../../../shared/electron-api'
 import { executionHostLabel, LOCAL_HOST_ID } from '../../../../../shared/execution-host'
 import { useNotificationStore } from '../../../store/notificationStore'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
@@ -93,6 +93,28 @@ export function holdCliUpdateToasts(): () => void {
 /** Hold CLI-update toasts while the calling surface is mounted. */
 export function useHoldCliUpdateToasts(): void {
   useEffect(() => holdCliUpdateToasts(), [])
+}
+
+/**
+ * Take back the offers that are no longer true: a CLI that is no longer
+ * behind the version that its toast offers, on its machine, because it was
+ * updated some other way (it updated itself, or the person ran its updater).
+ * Only an offer still waiting to be pressed goes. An update already running,
+ * or one that has finished, is the answer to a press and stays.
+ */
+export function retractSettledCliUpdateToasts(advisories: CliVersionHostAdvisories): void {
+  const stillOffered = (advisory: CliVersionAdvisory): boolean => {
+    const now = advisories[advisory.hostId]?.[advisory.cli]
+    return now?.status === 'behind_latest' && now.latestVersion === advisory.latestVersion
+  }
+  for (const [id, advisory] of heldAdvisories) if (!stillOffered(advisory)) heldAdvisories.delete(id)
+  const { toasts, dismissToast } = useToastStore.getState()
+  for (const [id, advisory] of offeredAdvisories) {
+    if (stillOffered(advisory)) continue
+    offeredAdvisories.delete(id)
+    const shown = toasts.find((toast) => toast.id === id)
+    if (shown?.actions?.some((action) => action.id === 'update')) dismissToast(id)
+  }
 }
 
 export function showCliUpdateToast(advisory: CliVersionAdvisory): void {

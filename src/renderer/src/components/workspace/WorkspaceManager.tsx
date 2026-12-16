@@ -331,7 +331,7 @@ import { useModuleNotificationIngest } from './useModuleNotificationIngest'
 import { useAgentSyncTakenToast } from './useAgentSyncTakenToast'
 import { createAppUpdateToastDriver, showAppUpdateOutcomeToast } from './manager/appUpdateToast'
 import { AppUpdateRailButton } from './AppUpdateRailButton'
-import { showCliUpdateToast } from './manager/cliUpdateToast'
+import { retractSettledCliUpdateToasts, showCliUpdateToast } from './manager/cliUpdateToast'
 import { showWorktreeInstallToast } from './manager/worktreeInstallToast'
 import { subscribeAppUpdateState } from '../../store/appUpdateStore'
 import { useSettingsUpdateBadges } from '../settings/useSettingsUpdateBadges'
@@ -1931,7 +1931,9 @@ export default function WorkspaceManager() {
       subscribeCliVersionAdvisoryChanges((result) => {
         const store = useWorkspaceStore.getState()
         store.applyCliVersionAdvisories(result)
-        if (!result.ok || !result.newlyOutdated?.length) return
+        if (!result.ok) return
+        retractSettledCliUpdateToasts(result.advisories)
+        if (!result.newlyOutdated?.length) return
         for (const advisory of result.newlyOutdated) showCliUpdateToast(advisory)
       }),
     [],
@@ -3546,6 +3548,9 @@ export default function WorkspaceManager() {
       message: caught instanceof Error ? caught.message : appCopy.workspace.workspaceManager.couldNotCloneTheRepository,
     }))
     if (!cloned.ok) return cloned
+    // The clone is a project from now on, whether or not a chat is started in
+    // it: New chat lists it the next time it opens.
+    useWorkspaceStore.getState().rememberProjectFolder(cloned.path)
     setNewChatPanelState((prev) =>
       prev
         ? { ...prev, folderPath: cloned.path, folderLabel: newChatFolderLabel(cloned.path) }

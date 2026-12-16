@@ -410,15 +410,15 @@ test("a provider retrying a failed call says why until the turn reports anything
     event(3, "turn_retrying", { turnId: "t", attempt: 3, maxAttempts: 10, retryInMs: 8000, error: "authentication_failed", status: 401 }),
   ];
   const waiting = projectPhoneConversation(events);
-  assert.equal(retryLabel(waiting.retrying), "Couldn\u2019t authenticate · retrying (3 of 10)…");
+  assert.equal(retryLabel(waiting.retrying), "Couldn\u2019t authenticate · retry 3 of 10…");
   assert.equal(waiting.rows.some((row) => row.kind === "message" && row.role === "assistant"), false, "a retry notice is never a row");
   // An event without the turn's id says nothing about the call.
   events.push(event(4, "usage_updated", { promptCache: {} }));
   assert.ok(projectPhoneConversation(events).retrying);
   events.push(event(5, "content_delta", { turnId: "t", text: "Here." }));
   assert.equal(projectPhoneConversation(events).retrying, null);
-  assert.equal(retryLabel({ attempt: 1, maxAttempts: 5 }), "Couldn\u2019t connect · retrying (1 of 5)…");
-  assert.equal(retryLabel({ attempt: 2, maxAttempts: 5, status: 500 }), "Request failed (500) · retrying (2 of 5)…");
+  assert.equal(retryLabel({ attempt: 1, maxAttempts: 5 }), "No response · retry 1 of 5…");
+  assert.equal(retryLabel({ attempt: 2, maxAttempts: 5, status: 500 }), "Request failed (500) · retry 2 of 5…");
   const ended = projectPhoneConversation([...events.slice(0, 3), event(6, "turn_failed", { turnId: "t", message: "Gave up." })]);
   assert.equal(ended.retrying, null, "a turn that ended is not retrying");
 });

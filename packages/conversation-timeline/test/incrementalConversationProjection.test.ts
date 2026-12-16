@@ -396,9 +396,9 @@ test('a retry notice is the working line until the turn says anything else, in b
   }
   assert.deepEqual(labels.slice(1), [
     'Thinking…',
-    'Couldn’t authenticate · retrying (1 of 10)…',
+    'Couldn’t authenticate · retry 1 of 10…',
     // A later notice replaces the earlier one; no response at all is a connection failure.
-    'Couldn’t connect · retrying (2 of 10)…',
+    'No response · retry 2 of 10…',
     // The call went through: the notice is gone for good.
     'Replying…',
     'Replying…',
@@ -409,14 +409,11 @@ test('a retry notice is the working line until the turn says anything else, in b
 
 test('a retry after a 403 says access was refused, not that the sign-in failed', () => {
   const retry = { attempt: 1, maxAttempts: 10 }
-  assert.equal(
-    retryLabel({ ...retry, error: 'authentication_failed', status: 403 }),
-    'Access refused · retrying (1 of 10)…',
-  )
-  assert.equal(retryLabel({ ...retry, status: 403 }), 'Access refused · retrying (1 of 10)…')
+  assert.equal(retryLabel({ ...retry, error: 'authentication_failed', status: 403 }), 'Access refused · retry 1 of 10…')
+  assert.equal(retryLabel({ ...retry, status: 403 }), 'Access refused · retry 1 of 10…')
   assert.equal(
     retryLabel({ ...retry, error: 'authentication_failed', status: 401 }),
-    'Couldn’t authenticate · retrying (1 of 10)…',
+    'Couldn’t authenticate · retry 1 of 10…',
   )
 })
 

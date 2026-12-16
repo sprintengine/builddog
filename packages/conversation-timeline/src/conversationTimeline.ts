@@ -307,11 +307,12 @@ export function latestTurnThought(
   return best?.text
 }
 
-// The live line while the provider waits to retry a failed call: what went
-// wrong, and how far through its attempts it is. The reason is the one thing a
+// The live line while the provider retries a failed call: what went wrong,
+// and which retry it is on ("retry 1 of 1", not "retrying", since the retry is
+// usually already sent and is waiting for its answer). The reason is the one thing a
 // person can act on (an expired sign-in, a limit), so it leads.
 export function retryLabel(retry: Pick<TurnRetry, 'attempt' | 'maxAttempts' | 'error' | 'status'>): string {
-  return `${retryReason(retry)} · retrying (${retry.attempt} of ${retry.maxAttempts})…`
+  return `${retryReason(retry)} · retry ${retry.attempt} of ${retry.maxAttempts}…`
 }
 
 function retryReason({ error, status }: Pick<TurnRetry, 'error' | 'status'>): string {
@@ -333,8 +334,10 @@ function retryReason({ error, status }: Pick<TurnRetry, 'error' | 'status'>): st
   if (status === 401) return 'Couldn’t authenticate'
   if (status === 429) return 'Rate limited'
   if (status === 529) return 'Service overloaded'
-  // No response at all: the request never reached the service.
-  if (status === undefined) return 'Couldn’t connect'
+  // No status at all: the service sent nothing back in time, or the connection
+  // dropped or timed out. It is usually reached first, so "couldn't connect"
+  // would say the wrong thing.
+  if (status === undefined) return 'No response'
   return `Request failed (${status})`
 }
 

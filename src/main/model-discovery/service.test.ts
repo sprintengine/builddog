@@ -394,3 +394,38 @@ test('an empty stored catalog is no baseline, so the next answer dates no row', 
   const result = await discoverCliModels({ clis: ['codex'], previous: { codex: empty } }, h.deps)
   assert.deepEqual(entryFor(result, 'codex')?.catalog?.models, [{ id: 'gpt-6-astra' }, { id: 'gpt-6-sol' }])
 })
+
+test('carryFirstSeenAt dates none of the models that one read adds in bulk', () => {
+  const now = iso(T0)
+  const before: DiscoveredCliModelCatalog = {
+    models: [{ id: 'opus', firstSeenAt: '2026-09-01T00:00:00.000Z' }, { id: 'sonnet' }],
+    fetchedAt: now,
+    source: 'agent-sdk',
+  }
+  // A CLI that starts listing its back catalogue beside its aliases has not
+  // released four models today.
+  assert.deepEqual(
+    carryFirstSeenAt(
+      [{ id: 'opus' }, { id: 'sonnet' }, { id: 'old-1' }, { id: 'old-2' }, { id: 'old-3' }, { id: 'old-4' }],
+      [before],
+      now,
+    ),
+    [
+      { id: 'opus', firstSeenAt: '2026-09-01T00:00:00.000Z' },
+      { id: 'sonnet' },
+      { id: 'old-1' },
+      { id: 'old-2' },
+      { id: 'old-3' },
+      { id: 'old-4' },
+    ],
+  )
+  // A model and its long-window twin are one model: three of them still date.
+  assert.deepEqual(
+    carryFirstSeenAt(
+      [{ id: 'opus' }, { id: 'new-1' }, { id: 'new-1[1m]' }, { id: 'new-2' }, { id: 'new-3' }],
+      [before],
+      now,
+    ).map((row) => row.firstSeenAt),
+    ['2026-09-01T00:00:00.000Z', now, now, now, now],
+  )
+})

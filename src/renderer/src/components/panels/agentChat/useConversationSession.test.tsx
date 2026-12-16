@@ -1011,12 +1011,12 @@ test('a provider retry is said aloud on its first attempt and when its reason ch
     expect(hook.announcement).toBe('Assistant is replying.')
 
     await retrying(1, { error: 'rate_limit', status: 429 })
-    expect(hook.announcement).toBe('Rate limited · retrying (1 of 10)…')
+    expect(hook.announcement).toBe('Rate limited · retry 1 of 10…')
     await retrying(2, { error: 'rate_limit', status: 429 })
     await retrying(3, { error: 'rate_limit', status: 429 })
-    expect(hook.announcement, 'the same trouble again is not said again').toBe('Rate limited · retrying (1 of 10)…')
+    expect(hook.announcement, 'the same trouble again is not said again').toBe('Rate limited · retry 1 of 10…')
     await retrying(4, { error: 'overloaded', status: 529 })
-    expect(hook.announcement).toBe('Service overloaded · retrying (4 of 10)…')
+    expect(hook.announcement).toBe('Service overloaded · retry 4 of 10…')
   } finally {
     await act(async () => root.unmount())
     dom.window.close()

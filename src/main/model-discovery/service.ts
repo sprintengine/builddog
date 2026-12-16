@@ -3,14 +3,16 @@
 //
 // - A CLI that is not installed, or has no probe, is skipped and keeps whatever
 //   catalog it had.
-// - A catalog is fresh for 24 hours, and only while the CLI's detected version
+// - A catalog is fresh for an hour, and only while the CLI's detected version
 //   is the one that produced it: an update re-probes at once. `force` (Settings
 //   "Refresh") ignores both.
 // - A failed probe changes nothing. It writes no cache and returns plain words
 //   for the Settings line; the last good catalog stays where it is.
 // - `firstSeenAt` is carried forward by id from the previous catalog, so "New"
 //   means new on this machine. A CLI's first-ever catalog carries none, or a
-//   fresh install would light up every model it lists.
+//   fresh install would light up every model it lists. Nor does a read that
+//   adds more than a few models at once, which is a CLI listing its back
+//   catalogue rather than a release.
 //
 // The gating reads a cache kept here in main, under userData, rather than only
 // the renderer's persisted copy: a renderer reload must not re-probe every CLI,
@@ -38,6 +40,9 @@ import { copy } from '../../shared/copy'
 
 export const MODEL_DISCOVERY_TIMEOUT_MS = 20_000
 export const MODEL_CATALOG_FRESH_FOR_MS = 60 * 60 * 1000
+// The most models that one read may add and still date as first listed now.
+// See carryFirstSeenAt.
+export const MOST_MODELS_DATED_IN_ONE_READ = 3
 const CACHE_FILE_NAME = 'model-discovery-cache.json'
 const CACHE_FILE_VERSION = 1
 // Room past the probe's own deadline for it to tear its child down and report,
@@ -192,12 +197,26 @@ export function carryFirstSeenAt(
   )
   const undated = models.map(({ firstSeenAt: _ignored, ...row }) => row)
   if (known.length === 0) return undated
-  return undated.map((row) => {
+  const previousOf = (id: string): DiscoveredCliModel | undefined => {
     for (const catalog of known) {
-      const previous = catalog.models.find((model) => model.id === row.id)
-      if (previous) return previous.firstSeenAt ? { ...row, firstSeenAt: previous.firstSeenAt } : row
+      const previous = catalog.models.find((model) => model.id === id)
+      if (previous) return previous
     }
-    return { ...row, firstSeenAt: nowIso }
+    return undefined
+  }
+  // A read that adds many models at once means that the CLI changed how it
+  // lists them (a new version listing its back catalogue, a provider's list
+  // synced), not that they were all released. Like a first read, it dates none
+  // of the ones that it adds. Models are counted by family, so that `x` and
+  // `x[1m]` are one.
+  const addedFamilies = new Set(
+    undated.filter((row) => !previousOf(row.id)).map((row) => row.id.replace(/\[[^\]]*\]$/u, '')),
+  )
+  const datesAdded = addedFamilies.size <= MOST_MODELS_DATED_IN_ONE_READ
+  return undated.map((row) => {
+    const previous = previousOf(row.id)
+    if (previous) return previous.firstSeenAt ? { ...row, firstSeenAt: previous.firstSeenAt } : row
+    return datesAdded ? { ...row, firstSeenAt: nowIso } : row
   })
 }
 

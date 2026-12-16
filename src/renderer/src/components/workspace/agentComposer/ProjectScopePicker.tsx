@@ -235,6 +235,7 @@ export function ProjectScopePicker({
             : copy.workspace.agentComposer.projectScopePicker.couldNotCloneTheRepository,
       }))
       if (!cloned.ok) return cloned
+      useWorkspaceStore.getState().rememberProjectFolder(cloned.path)
       showToast({
         tone: 'good',
         title: copy.workspace.agentComposer.projectScopePicker.cloned(basename(cloned.path) || cloned.path),
@@ -259,6 +260,9 @@ export function ProjectScopePicker({
             : copy.workspace.agentComposer.projectScopePicker.couldNotCreateTheProject,
       }))
       if (!made.ok) return made
+      // A project made here is listed from now on, as a clone is, whether or
+      // not a chat is started in it.
+      useWorkspaceStore.getState().rememberProjectFolder(made.path)
       const label = basename(made.path) || made.path
       showToast(
         made.warning

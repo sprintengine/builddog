@@ -406,6 +406,9 @@ const DRAFTS_SHELF_KEY = '__drafts__'
 const NO_SCHEDULED_AGENTS: ScheduledAgentView[] = []
 // The Working section's fold (sidebar/workingSection.ts), keyed beside the shelves' in the same state.
 const WORKING_SHELF_KEY = '__working__'
+// The Starred section's fold, at the head of the list, open by default.
+const STARRED_SHELF_KEY = '__starred__'
+const STARRED_SHELF_ID = 'ws-starred-chats'
 const WORKING_SHELF_ID = 'ws-working-chats'
 // The By status list's Working shelf, at the foot of the stream. A key of its
 // own because it starts closed where the section above starts open.
@@ -1020,7 +1023,6 @@ function WorkspaceSidebar({
   // Which Snoozed shelves are open. Session-only and closed by default: the
   // shelf is where rows go to stop asking for attention.
   const [expandedShelves, setExpandedShelves] = useState<Record<string, boolean>>({})
-  const [starredCollapsed, setStarredCollapsed] = useState(false)
   const [renamingId, setRenamingId] = useState<WorkspaceId | null>(null)
   const [renameValue, setRenameValue] = useState('')
   const [contextMenu, setContextMenu] = useState<{ workspaceId: WorkspaceId; x: number; y: number } | null>(null)
@@ -2483,7 +2485,6 @@ function WorkspaceSidebar({
     starredWorkspaces,
     collapsedFolders,
     expandedShelves,
-    starredCollapsed,
     activeWorkspaceId,
     globalSurfaceActive,
   ])
@@ -3584,6 +3585,46 @@ function WorkspaceSidebar({
     )
   }
 
+  // The Starred section: a fold at the head of the list like Today's or
+  // Drafts', open unless the person closed it. Its rows are the flat rows of
+  // the date list, each with the project line that says where it lives, and
+  // the star before the title is what marks them (owner, 2026-12-16: no
+  // heading row with a big star over rows indented beneath it). A paired
+  // machine's starred chats sit among this computer's, by when each was last
+  // written to.
+  const renderStarredSection = () => {
+    const rows = interleaveChats(starredWorkspaces, starredRemote, chatRecency)
+    if (rows.length === 0) return null
+    const expanded = expandedShelves[STARRED_SHELF_KEY] !== false
+    return (
+      <section role="group" className="relative pt-1" aria-label={appCopy.workspace.workspaceSidebar.starredWorkspaces}>
+        <ShelfFoldRow
+          label={appCopy.workspace.workspaceSidebar.starred}
+          count={rows.length}
+          expanded={expanded}
+          flush
+          controlsId={STARRED_SHELF_ID}
+          onToggle={() => setExpandedShelves((prev) => ({ ...prev, [STARRED_SHELF_KEY]: !expanded }))}
+        />
+        <div id={STARRED_SHELF_ID} role="group" hidden={!expanded}>
+          {expanded
+            ? rows.map((entry) =>
+                entry.kind === 'local'
+                  ? renderWorkspaceRow(entry.workspace, keyOf(entry.workspace), {
+                      keyPrefix: 'starred-',
+                      flatProject: flatProjectOf(entry.workspace),
+                    })
+                  : renderRemoteConversationRow(entry.conversation, {
+                      keyPrefix: 'starred-',
+                      flatProject: flatProjectOfRemote(entry.conversation),
+                    }),
+              )
+            : null}
+        </div>
+      </section>
+    )
+  }
+
   // A row of the Working section or shelf, with the project line it does not
   // otherwise have there.
   const renderWorkingRow = (entry: ChatListEntry) =>
@@ -4278,63 +4319,7 @@ function WorkspaceSidebar({
             treeScrollTopRef.current = event.currentTarget.scrollTop
           }}
         >
-          {starredWorkspaces.length > 0 || starredRemote.length > 0 ? (
-            <section
-              role="group"
-              className="relative pt-1"
-              aria-label={appCopy.workspace.workspaceSidebar.starredWorkspaces}
-            >
-              {/* The kit's nav row. `group/folder` is the hover scope the icon
-                slot below reads, and the insets are the tree's own grid. */}
-              <RowButton
-                density="nav"
-                onClick={() => setStarredCollapsed((prev) => !prev)}
-                aria-expanded={!starredCollapsed}
-                aria-controls="ws-starred-body"
-                className="group/folder relative select-none pl-4 pr-2"
-              >
-                {/* One icon slot: the star at rest, the collapse
-                  chevron swapped in on hover — no dedicated chevron column, so
-                  child rows don't have to indent past it. */}
-                <span className="relative flex size-icon-sm shrink-0 items-center justify-center">
-                  <StarGlyph
-                    filled
-                    className="icon-sm shrink-0 text-[color:var(--tone-warn)] transition-opacity group-hover/folder:opacity-0"
-                  />
-                  <svg
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    aria-hidden="true"
-                    className={`icon-xs absolute inset-0 m-auto text-[color:var(--text-muted)] opacity-0 transition-[opacity,transform] group-hover/folder:opacity-100 ${
-                      starredCollapsed ? '-rotate-90' : ''
-                    }`}
-                  >
-                    <path
-                      d="M5 6L8 9L11 6"
-                      stroke="currentColor"
-                      strokeWidth="1.6"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </span>
-                <span className="min-w-0 flex-1 truncate text-heading font-semibold text-[color:var(--text-strong)]">
-                  {appCopy.workspace.workspaceSidebar.starred}
-                </span>
-              </RowButton>
-              <div id="ws-starred-body" hidden={starredCollapsed}>
-                {/* A paired machine's starred chats among them, as each
-                    sits by when it was last written to. */}
-                {!starredCollapsed
-                  ? interleaveChats(starredWorkspaces, starredRemote, chatRecency).map((entry) =>
-                      entry.kind === 'local'
-                        ? renderWorkspaceRow(entry.workspace, keyOf(entry.workspace), STARRED_ROW)
-                        : renderRemoteConversationRow(entry.conversation, { keyPrefix: 'starred-' }),
-                    )
-                  : null}
-              </div>
-            </section>
-          ) : null}
+          {renderStarredSection()}
           {/* No "Remote" band (owner, 2026-09-11). The sessions on paired
             machines used to be listed here, above the projects, under a
             heading named after the transport — which filed a chat by the
@@ -4825,7 +4810,6 @@ const EMPTY_PULL_REQUESTS: readonly BranchPullRequest[] = []
 // A row's options, as constants: a fresh `{ snoozed: true }` on every sidebar
 // render was a new prop for a memoized row, which re-rendered it every time.
 const SNOOZED_ROW: WorkspaceRowOptions = { snoozed: true }
-const STARRED_ROW: WorkspaceRowOptions = { keyPrefix: 'starred-' }
 
 function rowOptionsEqual(left: WorkspaceRowOptions, right: WorkspaceRowOptions): boolean {
   const a = left.flatProject

@@ -194,7 +194,7 @@ test('WorkspaceSidebar.messageOrder', async () => {
     // sidebar does. Starred chats have moved out of the folder, so they are
     // scoped out here and asserted on separately.
     const rowOrder = (): string[] => {
-      const starredBody = container.querySelector('#ws-starred-body')
+      const starredBody = container.querySelector('#ws-starred-chats')
       const starred = new Set(starredBody ? [...starredBody.querySelectorAll('[role="treeitem"]')] : [])
       return [...container.querySelectorAll('[role="treeitem"]')]
         .filter((row) => !starred.has(row))
@@ -202,7 +202,7 @@ test('WorkspaceSidebar.messageOrder', async () => {
         .filter((name): name is string => name !== undefined)
     }
 
-    const starredOrder = (): string[] => namesIn(container.querySelector('#ws-starred-body'))
+    const starredOrder = (): string[] => namesIn(container.querySelector('#ws-starred-chats'))
 
     // The row element for one chat, for reading the classes its state paints on
     // it. A starred chat has one row, in Starred; an unstarred chat has one row

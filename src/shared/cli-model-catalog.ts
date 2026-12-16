@@ -100,9 +100,11 @@ export type CliModelMergeExtras = {
 // while it actually resolves to `claude-opus-5[1m]`), so trusting it would
 // merge two different models and mislabel the survivor.
 //
-// "New" is per machine: a discovered row is new while its `firstSeenAt` — when
-// a probe on this machine first listed the id — is within NEW_FOR_DAYS of
-// `now`. The first-ever probe for a CLI writes no `firstSeenAt`, so a fresh
+// "New" is decided by the manifest for a model that it knows: a legacy model is
+// never new, and one with a release date is new for MODEL_RELEASE_NEW_FOR_DAYS
+// after it. Otherwise it is per machine: a discovered row is new while its
+// `firstSeenAt` — when a probe on this machine first listed the id — is within
+// NEW_FOR_DAYS of `now`. The first-ever probe for a CLI writes no `firstSeenAt`, so a fresh
 // install does not light up every model. A future `firstSeenAt` (the clock
 // moved back) still counts as new, as the Design door reads its own dates.
 //
@@ -168,7 +170,7 @@ export function mergeCliModelCatalog(
       id: model.id,
       ...(label ? { label } : fallbackLabel ? { label: fallbackLabel } : {}),
       origin: 'discovered',
-      ...(isRecentlyFirstSeen(model.firstSeenAt, now) || isRecentlyReleased(known?.releasedAt, now)
+      ...(isNewDiscoveredRow(model.firstSeenAt, manifestEntryOf(model.id.trim(), manifestByName), now)
         ? { isNew: true as const }
         : {}),
       ...tagsOf(known, model.id.trim()),
@@ -247,6 +249,36 @@ export function cliModelListing(
     needsUpdate: all?.needsUpdate ?? [],
     reportedIds: new Set(offered.map((option) => option.id)),
   }
+}
+
+// The manifest entry that a listed id names, for deciding whether it is new:
+// by its id or an alias, then without its context-window suffix (`opus[1m]`)
+// and without a trailing release date (`claude-haiku-4-5-20251001`). Only the
+// New mark reads this wider match. Labels and the rows the manifest adds keep
+// the exact one, so a dated id is never relabelled as its undated twin.
+function manifestEntryOf(
+  id: string,
+  byName: ReadonlyMap<string, CliModelManifestModel>,
+): CliModelManifestModel | undefined {
+  const withoutWindow = id.replace(/\[[^\]]*\]$/u, '')
+  return byName.get(id) ?? byName.get(withoutWindow) ?? byName.get(withoutWindow.replace(/-\d{8}$/u, ''))
+}
+
+// Whether a model that the CLI listed is new. The manifest decides for a model
+// that it knows: one it marks legacy is never new, however recently this
+// machine first listed it, and a release date it gives is what counts. Only a
+// model it does not know, or a current one with no date, falls back to when a
+// probe on this machine first listed it. A CLI that starts listing its back
+// catalogue (Claude Code 2.1.349 began listing its older versioned models
+// beside its aliases) therefore lights nothing up.
+function isNewDiscoveredRow(
+  firstSeenAt: string | undefined,
+  entry: CliModelManifestModel | undefined,
+  now: number,
+): boolean {
+  if (entry?.status === 'legacy') return false
+  if (entry?.releasedAt) return isRecentlyReleased(entry.releasedAt, now)
+  return isRecentlyFirstSeen(firstSeenAt, now)
 }
 
 function isRecentlyReleased(releasedAt: string | undefined, now: number): boolean {

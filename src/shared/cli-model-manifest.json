@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-29T00:00:00.000Z",
+  "updatedAt": "2026-12-16T00:00:00.000Z",
   "clis": {
     "claude-code": {
       "models": [
@@ -31,19 +31,128 @@
           "aliases": ["haiku"],
           "status": "current",
           "reasoning": true
+        },
+        {
+          "id": "claude-fable-5-1",
+          "displayName": "Fable 5.1",
+          "status": "legacy",
+          "reasoning": true
+        },
+        {
+          "id": "claude-fable-5",
+          "displayName": "Fable 5",
+          "status": "legacy",
+          "reasoning": true
+        },
+        {
+          "id": "claude-opus-5",
+          "displayName": "Opus 5",
+          "status": "legacy",
+          "reasoning": true
+        },
+        {
+          "id": "claude-sonnet-5",
+          "displayName": "Sonnet 5",
+          "status": "legacy",
+          "reasoning": true
+        },
+        {
+          "id": "claude-opus-4-8",
+          "displayName": "Opus 4.8",
+          "status": "legacy",
+          "reasoning": true
+        },
+        {
+          "id": "claude-opus-4-7",
+          "displayName": "Opus 4.7",
+          "status": "legacy",
+          "reasoning": true
+        },
+        {
+          "id": "claude-opus-4-6",
+          "displayName": "Opus 4.6",
+          "status": "legacy",
+          "reasoning": true
+        },
+        {
+          "id": "claude-sonnet-4-6",
+          "displayName": "Sonnet 4.6",
+          "status": "legacy",
+          "reasoning": true
+        },
+        {
+          "id": "claude-opus-4-5",
+          "displayName": "Opus 4.5",
+          "aliases": ["claude-opus-4-5-20251101"],
+          "status": "legacy",
+          "reasoning": true
+        },
+        {
+          "id": "claude-sonnet-4-5",
+          "displayName": "Sonnet 4.5",
+          "aliases": ["claude-sonnet-4-5-20250929"],
+          "status": "legacy",
+          "reasoning": true
+        },
+        {
+          "id": "claude-haiku-4-5",
+          "displayName": "Haiku 4.5",
+          "aliases": ["claude-haiku-4-5-20251001"],
+          "status": "legacy",
+          "reasoning": true
         }
       ]
     },
     "codex": {
       "models": [
-        { "id": "gpt-6.1-sol", "displayName": "GPT-6.1-Sol", "status": "current", "reasoning": true },
-        { "id": "gpt-6.1-terra", "displayName": "GPT-6.1 Terra", "status": "current", "reasoning": true },
-        { "id": "gpt-6-sol", "displayName": "GPT-6-Sol", "status": "current", "reasoning": true },
-        { "id": "gpt-6-astra", "displayName": "GPT-6-Astra", "status": "current", "reasoning": true },
-        { "id": "gpt-6-luna", "displayName": "GPT-6-Luna", "status": "current", "reasoning": true },
-        { "id": "gpt-5.6-sol", "displayName": "GPT-5.6-Sol", "status": "legacy", "reasoning": true },
-        { "id": "gpt-5.6-terra", "displayName": "GPT-5.6-Terra", "status": "legacy", "reasoning": true },
-        { "id": "gpt-5.6-luna", "displayName": "GPT-5.6-Luna", "status": "legacy", "reasoning": true }
+        {
+          "id": "gpt-6.1-sol",
+          "displayName": "GPT-6.1-Sol",
+          "status": "current",
+          "reasoning": true
+        },
+        {
+          "id": "gpt-6.1-terra",
+          "displayName": "GPT-6.1 Terra",
+          "status": "current",
+          "reasoning": true
+        },
+        {
+          "id": "gpt-6-sol",
+          "displayName": "GPT-6-Sol",
+          "status": "current",
+          "reasoning": true
+        },
+        {
+          "id": "gpt-6-astra",
+          "displayName": "GPT-6-Astra",
+          "status": "current",
+          "reasoning": true
+        },
+        {
+          "id": "gpt-6-luna",
+          "displayName": "GPT-6-Luna",
+          "status": "current",
+          "reasoning": true
+        },
+        {
+          "id": "gpt-5.6-sol",
+          "displayName": "GPT-5.6-Sol",
+          "status": "legacy",
+          "reasoning": true
+        },
+        {
+          "id": "gpt-5.6-terra",
+          "displayName": "GPT-5.6-Terra",
+          "status": "legacy",
+          "reasoning": true
+        },
+        {
+          "id": "gpt-5.6-luna",
+          "displayName": "GPT-5.6-Luna",
+          "status": "legacy",
+          "reasoning": true
+        }
       ]
     }
   }

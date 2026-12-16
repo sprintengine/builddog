@@ -239,11 +239,11 @@ export function keepUnchangedRows(previous: readonly ConversationRow[], next: Co
 /**
  * The working line while the provider waits to retry a failed call: what went
  * wrong, and how far through its attempts it is ("Couldn't authenticate ·
- * retrying (3 of 10)…"). The reason leads because it is the one thing a
+ * retry 3 of 10…"). The reason leads because it is the one thing a
  * person can act on: an expired sign-in, a limit.
  */
 export function retryLabel(retry: Pick<TurnRetry, "attempt" | "maxAttempts" | "error" | "status">): string {
-  return `${retryReason(retry)} · retrying (${retry.attempt} of ${retry.maxAttempts})…`;
+  return `${retryReason(retry)} · retry ${retry.attempt} of ${retry.maxAttempts}…`;
 }
 function retryReason({ error, status }: Pick<TurnRetry, "error" | "status">): string {
   switch (error) {
@@ -261,8 +261,8 @@ function retryReason({ error, status }: Pick<TurnRetry, "error" | "status">): st
   if (status === 401 || status === 403) return copy.phone.conversations.conversationLogic.couldntAuthenticate;
   if (status === 429) return copy.phone.conversations.conversationLogic.rateLimited;
   if (status === 529) return copy.phone.conversations.conversationLogic.serviceOverloaded;
-  // No response at all: the request never reached the service.
-  if (status === undefined) return copy.phone.conversations.conversationLogic.couldntConnect;
+  // No status at all: the service sent nothing back in time, or the connection dropped or timed out.
+  if (status === undefined) return copy.phone.conversations.conversationLogic.noResponse;
   return copy.phone.conversations.conversationLogic.requestFailed(status);
 }
 

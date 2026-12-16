@@ -37,7 +37,8 @@ vi.mock('../../../store/workspaceStore', () => ({
 
 vi.mock('../../../studio/agentSettings', () => import('../../../studio/agentSettings.double'))
 const { agentSettingsDouble, resetAgentSettingsDouble } = await import('../../../studio/agentSettings.double')
-const { CLI_UPDATE_PROGRESS_INTERVAL_MS, holdCliUpdateToasts, showCliUpdateToast } = await import('./cliUpdateToast')
+const { CLI_UPDATE_PROGRESS_INTERVAL_MS, holdCliUpdateToasts, retractSettledCliUpdateToasts, showCliUpdateToast } =
+  await import('./cliUpdateToast')
 
 const ADVISORY: CliVersionAdvisory = {
   cli: 'codex' as CliVersionAdvisory['cli'],
@@ -257,4 +258,23 @@ test('progress does not bring back an updating toast the person dismissed', asyn
   } finally {
     vi.useRealTimers()
   }
+})
+
+test('an offer is taken back once its CLI is no longer behind, and one still behind stays', () => {
+  showCliUpdateToast(ADVISORY)
+  retractSettledCliUpdateToasts({ local: { codex: { ...ADVISORY } } })
+  assert.ok(toast(), 'still behind at the version it offers: the offer stands')
+  // Codex updated itself: the next read says it is current.
+  retractSettledCliUpdateToasts({
+    local: { codex: { ...ADVISORY, status: 'current', currentVersion: '0.41.0' } },
+  })
+  assert.equal(toast(), undefined, 'an offer that is no longer true goes')
+})
+
+test('a held offer whose CLI became current is not shown on release', () => {
+  const release = holdCliUpdateToasts()
+  showCliUpdateToast(ADVISORY)
+  retractSettledCliUpdateToasts({ local: { codex: { ...ADVISORY, status: 'current', currentVersion: '0.41.0' } } })
+  release()
+  assert.equal(toast(), undefined)
 })

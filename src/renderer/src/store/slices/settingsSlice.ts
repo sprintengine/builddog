@@ -1076,6 +1076,13 @@ export interface SettingsSliceActions {
   /** Set how long an idle agent terminal waits before it is paused (minutes). */
   setTerminalIdleSuspendMinutes: (minutes: number) => void
   setTerminalKeepRecentAlive: (count: number) => void
+  /**
+   * Put a folder at the head of the recent folders, which New chat's project
+   * picker lists. A chat started in a folder does this as it is made; a project
+   * cloned or created from the picker does it straight away, so that it stays
+   * listed even when no chat is started in it.
+   */
+  rememberProjectFolder: (folderPath: string) => void
   setSettleOnPullRequestMerge: (enabled: boolean) => void
   /** Keep a chat with an open pull request out of the idle rule (Settings ▸ Agents). */
   setKeepChatsWithOpenPullRequest: (enabled: boolean) => void
@@ -1811,6 +1818,14 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
     setTerminalKeepRecentAlive: (count) =>
       set((state) => {
         state.appSettings.terminalKeepRecentAlive = normalizeTerminalKeepRecentAlive(count)
+      }),
+
+    rememberProjectFolder: (folderPath) =>
+      set((state) => {
+        state.appSettings.recentWorkspaceFolders = normalizeRecentWorkspaceFolders(
+          [folderPath],
+          state.appSettings.recentWorkspaceFolders,
+        )
       }),
 
     setFollowUpBehavior: (behavior) =>
