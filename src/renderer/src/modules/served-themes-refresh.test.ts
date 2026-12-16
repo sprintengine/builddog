@@ -31,6 +31,7 @@ const NONE = {
   settings: [],
   skills: [],
   mcpServers: [],
+  speechProviders: [],
   providers: [],
 }
 

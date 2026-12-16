@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+### Added (dictation)
+
+- Capability `speech`, with `speech.status` (`conversation:read`):
+  `StudioSpeechStatus`, the speech providers that the BuildDog's extensions
+  contribute, the one in use, and whether polishing is available and on. The
+  push `speech.changed` carries the same status when it changes.
+- `speech.transcribe` (`{ commandId, uploadId, language?, context? }` →
+  `StudioSpeechTranscription`, under `conversation:operate`, a mutation):
+  spends a recording that the client staged with `uploads.begin` as
+  `purpose: 'audio'` (`STUDIO_SPEECH_AUDIO`: a WAV file of 16 kHz, mono,
+  16-bit PCM, at most 32 MiB) and answers `{ text, raw, polished,
+  polishFailed?, provider }`.
+- Error codes `speech_unavailable` and `speech_failed`.
+- `AgentLaunchSettings.speech` (`SpeechSettings`): the chosen provider,
+  whether to polish, the language and the dictionary, changed with
+  `launchSettings.update { patch: { speech } }`.
+
 ### Added (command-line tool offers)
 
 - `commandLineTools.check` (`{ toolId }` → `CliToolCheck`, under

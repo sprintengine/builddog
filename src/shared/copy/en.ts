@@ -6150,6 +6150,7 @@ export const en = {
       sendsPromptsToYourModels: 'Sends prompts to your models',
       runsBackgroundAgents: 'Runs background agents',
       addsToolsForAgents: 'Adds tools for agents',
+      hearsWhatYouDictate: 'Hears what you dictate',
       unrecognized: (permission: unknown) => `Unrecognized: ${permission}`,
       makesWorkspacesWhy: 'Writes skills into your projects',
       readsAllYourChatsWhy: 'Every chat on this machine',
@@ -6161,6 +6162,7 @@ export const en = {
       typesIntoYourTerminalsWhy: 'Runs commands as you',
       readsYourTerminalsWhy: 'Sees what your commands print',
       changesYourProjectFilesWhy: 'Full access: project files run code',
+      hearsWhatYouDictateWhy: 'Your recordings, sent where it chooses',
       unrecognizedWhy: 'Not a permission this version knows',
       seeYourWorkspacesTheirFolders: 'See your workspaces, their folders, branches and remotes',
       makeWorkspacesAndPutBuildDogs: 'Make workspaces and put BuildDog’s skills in them',
@@ -6186,6 +6188,8 @@ export const en = {
       runItsOwnBackgroundAgents: 'Run its own background agents inside a workspace',
       useYourGitHubSignIn: 'Use your GitHub sign-in to call the GitHub API (the token is never shown to the extension)',
       addToolsThatAgentsIn: 'Add tools that agents in your workspaces can call',
+      turnWhatYouDictateInto:
+        'Turn what you dictate into text: it is handed each recording that you make with the microphone, and may send it to a speech server of its choosing',
       typeIntoYourTerminalsAnd:
         'Type into your terminals and run commands: open terminals in your workspaces, type into the ones it opened and the ones in a workspace you have open, and close the ones it opened',
       readWhatYourTerminalsShow: 'Read what your terminals show, which can include what commands print',
@@ -12549,6 +12553,7 @@ export const en = {
       skill: 'Skill',
       agentContext: 'Instructions for agents',
       mCPServer: 'MCP server',
+      speechProvider: 'Speech engine for dictation',
       modelProvider: 'Model provider',
       contentOnlyNothingRuns: 'Content only: nothing runs.',
       declarativeItAddsWhatIts:
@@ -14378,6 +14383,26 @@ export const en = {
       noEffortLevels: (cli: string, effort: string) =>
         `"${cli}" has no effort levels, so it cannot run at "${effort}".`,
     },
+    // src/server/speech/speech-service.ts and studio-speech.ts: why dictation did not turn a recording into text.
+    speech: {
+      noProvider:
+        'Dictation needs a speech provider, and none is installed on this machine. Install an extension that provides one, in Settings, under Extensions.',
+      severalProvidersNoneChosen:
+        'More than one speech provider is installed on this machine. Choose the one to use for dictation in Settings.',
+      chosenProviderIsGone:
+        'The speech provider chosen for dictation is no longer installed or is switched off. Choose another one in Settings, or switch it back on.',
+      notTheRightAudio: 'That recording is not a WAV file of 16 kHz, mono, 16-bit sound.',
+      providerFailed: (provider: string, why: string) => `${provider} could not turn the recording into text. ${why}`,
+      providerAnsweredBadly: (provider: string) =>
+        `${provider} answered something that was not text, so the recording was not turned into text.`,
+      polishFailed: (provider: string, why: string) =>
+        `${provider} could not polish the text, so it is shown as heard. ${why}`,
+      polishAnsweredBadly: (provider: string) =>
+        `${provider} answered something that was not text when it polished, so the text is shown as heard.`,
+      notServed: 'This BuildDog has no dictation.',
+      speechMethodIsBuildDogs: (extension: string, method: string) =>
+        `${method} of ${extension} turns recordings into text for BuildDog's dictation, and only BuildDog calls it.`,
+    },
     // src/server/agent-sync/agent-sync-service.ts: why sync of an agent's setup did not go ahead.
     agentSync: {
       syncOff: 'Agent sync is off on this machine. Turn it on in Settings, under Agents.',
@@ -15419,6 +15444,9 @@ export const en = {
         moreBytesThanTheUpload: 'More bytes than the upload said it would carry.',
         thatUploadIsAPicture: 'That upload is a picture, not a file.',
         thatUploadIsAFile: 'That upload is a file, not a picture.',
+        thatUploadIsNotARecording: 'That upload is not a recording for dictation.',
+        thatRecordingWasAlreadyTranscribed: 'That recording was already turned into text.',
+        thatRecordingHasNotFinished: 'That recording has not finished uploading.',
         aPictureInThisSend: 'A picture in this send was already sent with another message.',
         aPictureInThisSend2: 'A picture in this send has not finished uploading.',
         aPictureInThisSend3:

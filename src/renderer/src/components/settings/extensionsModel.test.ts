@@ -61,6 +61,7 @@ function view(
         settings: [],
         skills: [],
         mcpServers: [],
+        speechProviders: [],
       },
     },
     ...rest,

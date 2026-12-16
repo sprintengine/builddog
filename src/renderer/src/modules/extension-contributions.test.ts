@@ -55,6 +55,7 @@ function extension(id: string, contributes: Partial<Contributes> = {}, over: Par
       settings: [],
       skills: [],
       mcpServers: [],
+      speechProviders: [],
       providers: [],
       ...contributes,
     },

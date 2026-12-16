@@ -46,9 +46,9 @@ type Upload = {
   mediaType: string
   /**
    * A picture for a send, a file a keyed send attaches by its path
-   * (`attachment`), a file's bytes for `files.write`, or an extension's
-   * archive for `extension.install`: each is spent only as what it was begun
-   * as.
+   * (`attachment`), a file's bytes for `files.write`, an extension's archive
+   * for `extension.install`, or a recording for `speech.transcribe`: each is
+   * spent only as what it was begun as.
    */
   purpose: StudioUploadPurpose
   name?: string
@@ -60,7 +60,7 @@ type Upload = {
   spentBy?: { commandId: string; at: number }
 }
 
-export type StudioUploadPurpose = 'picture' | 'attachment' | 'file' | 'extension'
+export type StudioUploadPurpose = 'picture' | 'attachment' | 'file' | 'extension' | 'audio'
 
 const PICTURE_TOO_LARGE = copy.server.rpc.studioUploads.aPictureInThisSend3
 
@@ -233,19 +233,29 @@ export function createStudioUploads(options: { now?: () => number; sweepEveryMs?
           return {
             ok: false,
             code: 'invalid_params',
-            message:
-              upload.purpose === 'picture'
+            message: allowed.includes('audio')
+              ? copy.server.rpc.studioUploads.thatUploadIsNotARecording
+              : upload.purpose === 'picture'
                 ? copy.server.rpc.studioUploads.thatUploadIsAPicture
                 : copy.server.rpc.studioUploads.thatUploadIsAFile,
           }
+        const recording = upload.purpose === 'audio'
         if (upload.spentBy && upload.spentBy.commandId !== commandId)
           return {
             ok: false,
             code: 'invalid_params',
-            message: copy.server.rpc.studioUploads.aPictureInThisSend,
+            message: recording
+              ? copy.server.rpc.studioUploads.thatRecordingWasAlreadyTranscribed
+              : copy.server.rpc.studioUploads.aPictureInThisSend,
           }
         if (upload.received !== upload.byteLength || (upload.spentBy && upload.chunks.length === 0))
-          return { ok: false, code: 'invalid_params', message: copy.server.rpc.studioUploads.aPictureInThisSend2 }
+          return {
+            ok: false,
+            code: 'invalid_params',
+            message: recording
+              ? copy.server.rpc.studioUploads.thatRecordingHasNotFinished
+              : copy.server.rpc.studioUploads.aPictureInThisSend2,
+          }
         // Measured before anything decodes it: a small file can declare a vast picture.
         if (upload.purpose === 'picture' && upload.chunks.length > 0 && !imageWithinDecodeLimits(bytesOf(upload)))
           return { ok: false, code: 'invalid_params', message: PICTURE_TOO_LARGE }

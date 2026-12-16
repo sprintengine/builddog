@@ -107,6 +107,7 @@ export function createExtensionReloader(deps: ExtensionReloaderDeps): ExtensionR
     replaceContents(current.moduleRoots, next.moduleRoots)
     replaceContents(current.verifiedFiles, next.verifiedFiles)
     replaceContents(current.mcpTools, next.mcpTools)
+    replaceContents(current.speechProviders, next.speechProviders)
     replaceContents(current.approvals, next.approvals)
     replaceContents(current.ineligible, next.ineligible)
     replaceContents(current.identities, next.identities)

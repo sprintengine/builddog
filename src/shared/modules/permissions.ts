@@ -42,6 +42,7 @@ const PERMISSION_DESCRIPTIONS: Record<string, string> = {
   'agents:companion': copy.modules.permissions.runItsOwnBackgroundAgents,
   'github:api': copy.modules.permissions.useYourGitHubSignIn,
   'tools:contribute': copy.modules.permissions.addToolsThatAgentsIn,
+  'speech:provide': copy.modules.permissions.turnWhatYouDictateInto,
   'terminals:send': copy.modules.permissions.typeIntoYourTerminalsAnd,
   'terminals:read': copy.modules.permissions.readWhatYourTerminalsShow,
 }
@@ -195,6 +196,12 @@ const CAPABILITY_ACCESS: Record<string, CapabilityAccess> = {
     title: copy.modules.permissions.readsYourTerminals,
     care: true,
     why: copy.modules.permissions.readsYourTerminalsWhy,
+  },
+  // What the person says aloud is handed to it, and its worker may send it anywhere.
+  'speech:provide': {
+    title: copy.modules.permissions.hearsWhatYouDictate,
+    care: true,
+    why: copy.modules.permissions.hearsWhatYouDictateWhy,
   },
   'workspace-files:write': {
     title: copy.modules.permissions.changesYourProjectFiles,

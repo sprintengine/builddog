@@ -81,6 +81,7 @@ test('the smallest manifest validates, with no permissions and every point empty
     skills: [],
     agentContext: [],
     mcpServers: [],
+    speechProviders: [],
   })
 })
 
@@ -452,6 +453,44 @@ test('every MCP tool names its parameters, as a JSON Schema for an object', () =
   assert.deepEqual(accepted(worker({ ...tool, inputSchema: schema })).contributes.mcpTools[0]?.inputSchema, schema)
 })
 
+test('a speech provider names its worker methods, and needs the worker tier and speech:provide', () => {
+  const provider = { id: 'speech-server', name: 'My speech server', transcribe: 'transcribe', polish: 'polish' }
+  const worker = (providers: Raw[], permissions: string[] = ['speech:provide']) =>
+    base({ tier: 'worker', main: 'dist/main.cjs', permissions, contributes: { speechProviders: providers } })
+  assert.deepEqual(accepted(worker([provider])).contributes.speechProviders, [provider])
+  refusedAt(worker([provider], []), 'contributes.speechProviders', /needs the "speech:provide" permission/)
+  refusedAt(
+    base({ tier: 'ui', permissions: ['speech:provide'], contributes: { speechProviders: [provider] } }),
+    'tier',
+    /needs "worker"/,
+  )
+  // transcribe is required; polish and languages are not.
+  refusedAt(worker([{ id: 'speech-server', name: 'Speech' }]), 'contributes.speechProviders[0].transcribe', /required/)
+  accepted(worker([{ id: 'speech-server', name: 'Speech', transcribe: 'speech.transcribe' }]))
+  // A method name is one that registerMethods takes.
+  refusedAt(
+    worker([{ ...provider, transcribe: 'Transcribe now' }]),
+    'contributes.speechProviders[0].transcribe',
+    /worker method/,
+  )
+  refusedAt(
+    worker([{ ...provider, polish: 'transcribe' }]),
+    'contributes.speechProviders[0].polish',
+    /different method/,
+  )
+  // Languages are BCP 47 tags, each once whatever its case.
+  accepted(worker([{ ...provider, languages: ['en', 'pt-BR', 'zh-Hant-TW'] }]))
+  refusedAt(worker([{ ...provider, languages: ['english'] }]), 'contributes.speechProviders[0].languages[0]', /BCP 47/)
+  refusedAt(
+    worker([{ ...provider, languages: ['en', 'EN'] }]),
+    'contributes.speechProviders[0].languages[1]',
+    /duplicate/,
+  )
+  // Ids are unique, and nothing else is accepted on a provider.
+  refusedAt(worker([provider, provider]), 'contributes.speechProviders[1]', /duplicate id/)
+  refusedAt(worker([{ ...provider, url: 'http://localhost:9000' }]), 'contributes.speechProviders[0].url')
+})
+
 test('ids are unique within a point', () => {
   refusedAt(
     base({ tier: 'ui', contributes: { panels: [panel(), panel({ entry: 'dist/other.js' })] } }),
@@ -592,8 +631,8 @@ test('events are the worker tier’s, at most five, each once, each with the per
   refusedAt(worker(Array.from({ length: 6 }, () => ({ on: 'workspace.created' }))), 'contributes.events', /at most 5/)
 })
 
-test('the terminal permissions are the worker tier’s: no surface has a way to a terminal', () => {
-  for (const permission of ['terminals:send', 'terminals:read']) {
+test('the terminal and speech permissions are the worker tier’s: no surface could use them', () => {
+  for (const permission of ['terminals:send', 'terminals:read', 'speech:provide']) {
     refusedAt(
       base({ tier: 'ui', permissions: [permission], contributes: { panels: [panel()] } }),
       'tier',

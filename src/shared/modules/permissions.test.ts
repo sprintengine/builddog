@@ -77,6 +77,7 @@ const NEEDS_CARE = [
   'workspace-files:write',
   'terminals:send',
   'terminals:read',
+  'speech:provide',
 ]
 
 test('every permission has a short title, and exactly the sensitive ones need care', () => {

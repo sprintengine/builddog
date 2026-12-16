@@ -35,6 +35,8 @@ export * from './agent-setup.js'
 export * from './agent-sync.js'
 // The places that the owner's machines share with each other.
 export * from './places.js'
+// Dictation: a recording turned into text by an extension's speech provider.
+export * from './speech.js'
 export * from './chat-stores.js'
 // The pages the machine shares, and a pull request read in full.
 export * from './shares.js'

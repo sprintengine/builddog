@@ -429,6 +429,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
           },
         },
         request.invoker,
+        request.timeoutMs,
       )
     } catch (error) {
       if (error instanceof WorkerCallError && error.invalidParams)

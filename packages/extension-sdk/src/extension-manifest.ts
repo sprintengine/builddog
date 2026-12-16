@@ -37,6 +37,13 @@ import {
   type ExtensionHookPoint,
 } from './hooks.js'
 import { EXTENSION_EVENTS, EXTENSION_EVENTS_MAX, EXTENSION_EVENT_SPECS, type ExtensionEventName } from './events.js'
+import { MODULE_METHOD_MAX_CHARS } from './methods.js'
+import {
+  SPEECH_CONTEXT_MAX_CHARS,
+  SPEECH_LANGUAGE_RE,
+  SPEECH_POLISH_TIMEOUT_MS,
+  SPEECH_TRANSCRIBE_TIMEOUT_MS,
+} from './speech.js'
 import {
   EXTENSION_PATH_TOKEN,
   agentEndpointUrlProblem,
@@ -210,6 +217,15 @@ const idNode = (): SchemaNode => ({
   pattern: ID_RE,
   patternMessage: 'must be kebab-case: a–z, 0–9 and single dashes.',
   check: idCheck,
+})
+
+/** The name of a method that the worker serves with `registerMethods` (`isModuleMethodName`). */
+const methodNameNode = (): SchemaNode => ({
+  kind: 'string',
+  min: 1,
+  max: MODULE_METHOD_MAX_CHARS,
+  pattern: /^[a-z][a-zA-Z0-9.-]*$/,
+  patternMessage: 'must name a worker method: a lower-case letter, then letters, digits, dots and dashes.',
 })
 
 const displayText = (max: number, min = 1): SchemaNode => ({
@@ -1210,6 +1226,66 @@ const CONTRIBUTES: ObjectNode = {
       since: V1,
       tier: 'declarative',
     },
+    speechProviders: {
+      node: {
+        kind: 'array',
+        max: 8,
+        unique: byId,
+        items: {
+          kind: 'object',
+          title: 'SpeechProviderContribution',
+          fields: {
+            id: {
+              node: idNode(),
+              required: true,
+              doc: 'Id, unique among this extension’s speech providers. BuildDog knows it, and keeps the person’s choice of it, as `<publisher>.<id>/<provider id>`.',
+              since: V1,
+              example: 'speech-server',
+            },
+            name: {
+              node: displayText(64),
+              required: true,
+              doc: 'Its name where the person picks the speech provider, in Settings.',
+              since: V1,
+              example: 'My speech server',
+            },
+            transcribe: {
+              node: methodNameNode(),
+              required: true,
+              doc: `The worker method that turns a recording into text, served with \`registerMethods\` (\`access: 'read'\`). It is handed \`{ audio: { path, format: 'wav', sampleRate: 16000, channels: 1, bitsPerSample: 16, durationMs }, language?, vocabulary? }\` and answers \`{ text, cleaned? }\`. \`audio.path\` is a temporary WAV file that BuildDog deletes once the call is answered. BuildDog waits ${SPEECH_TRANSCRIBE_TIMEOUT_MS / 1000} s for it.`,
+              since: V1,
+              example: 'transcribe',
+            },
+            polish: {
+              node: methodNameNode(),
+              doc: `A worker method that tidies text that BuildDog already cleaned, called only when the person turned polish on. It is handed \`{ text, before?, after?, vocabulary? }\`, where \`before\` and \`after\` are up to ${SPEECH_CONTEXT_MAX_CHARS} characters of the draft around the cursor, and answers \`{ text }\`. When it fails or takes more than ${SPEECH_POLISH_TIMEOUT_MS / 1000} s, the person gets the text without polish.`,
+              since: V1,
+              example: 'polish',
+            },
+            languages: {
+              node: {
+                kind: 'array',
+                max: 64,
+                unique: { key: (item) => String(item).toLowerCase(), label: 'language' },
+                items: {
+                  kind: 'string',
+                  min: 2,
+                  max: 35,
+                  pattern: SPEECH_LANGUAGE_RE,
+                  patternMessage: 'must be a BCP 47 language tag, such as "en" or "pt-BR".',
+                },
+              },
+              doc: 'The languages it understands, as BCP 47 tags. Absent, it takes whatever it is given.',
+              since: V1,
+              example: ['en', 'de'],
+            },
+          },
+        },
+      },
+      doc: 'Speech engines for BuildDog’s dictation. BuildDog records the person, on the desktop or the phone, and hands the worker the recording; the worker answers the text. Needs the `speech:provide` permission. The guide’s speech-providers topic describes the calls.',
+      since: V1,
+      tier: 'worker',
+    },
     providers: {
       node: {
         kind: 'array',
@@ -1528,6 +1604,19 @@ export type ExtensionMcpServerContribution = {
   url?: string
 }
 
+/**
+ * A speech engine for BuildDog's dictation: the worker methods that turn a
+ * recording into text (`transcribe`) and, optionally, tidy that text
+ * (`polish`). See speech.ts for what each is handed and answers.
+ */
+export type ExtensionSpeechProviderContribution = {
+  id: string
+  name: string
+  transcribe: string
+  polish?: string
+  languages?: string[]
+}
+
 export type ExtensionContributions = {
   commands: ExtensionCommandContribution[]
   menus: ExtensionMenuContribution[]
@@ -1547,6 +1636,7 @@ export type ExtensionContributions = {
   skills: ExtensionSkillContribution[]
   agentContext: ExtensionAgentContextContribution[]
   mcpServers: ExtensionMcpServerContribution[]
+  speechProviders: ExtensionSpeechProviderContribution[]
 }
 
 export type ExtensionManifest = {
@@ -1603,6 +1693,7 @@ const EMPTY_CONTRIBUTIONS = (): ExtensionContributions => ({
   skills: [],
   agentContext: [],
   mcpServers: [],
+  speechProviders: [],
 })
 
 /** Compare two `x.y.z` versions. */
@@ -1621,7 +1712,11 @@ export function compareBuildDogVersions(a: string, b: string): number {
  * terminal, so a lower tier asking for one would ask the person for something
  * it could never use.
  */
-export const WORKER_ONLY_PERMISSIONS: readonly ExtensionPermission[] = ['terminals:send', 'terminals:read']
+export const WORKER_ONLY_PERMISSIONS: readonly ExtensionPermission[] = [
+  'terminals:send',
+  'terminals:read',
+  'speech:provide',
+]
 
 /** The least tier a manifest's contents need. */
 export function requiredExtensionTier(
@@ -1775,6 +1870,17 @@ function crossFieldIssues(manifest: ExtensionManifest, options: ExtensionManifes
   if (contributes.mcpTools.length > 0 && !manifest.permissions.includes('tools:contribute')) {
     issues.push({ path: 'contributes.mcpTools', message: 'needs the "tools:contribute" permission.' })
   }
+  if (contributes.speechProviders.length > 0 && !manifest.permissions.includes('speech:provide')) {
+    issues.push({ path: 'contributes.speechProviders', message: 'needs the "speech:provide" permission.' })
+  }
+  // A provider's two calls are handed different things, so one method cannot serve both.
+  contributes.speechProviders.forEach((provider, index) => {
+    if (provider.polish !== undefined && provider.polish === provider.transcribe)
+      issues.push({
+        path: `contributes.speechProviders[${index}].polish`,
+        message: 'must name a different method from transcribe.',
+      })
+  })
   const engine = manifest.engines.studio.slice(2)
   if (compareBuildDogVersions(engine, EXTENSION_MANIFEST_SINCE) < 0) {
     issues.push({

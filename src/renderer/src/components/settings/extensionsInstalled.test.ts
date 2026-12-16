@@ -76,6 +76,7 @@ test('extensionsInstalled', async () => {
           settings: [],
           skills: [],
           mcpServers: [],
+          speechProviders: [],
         },
       },
       approval: approved

@@ -12,7 +12,14 @@ import type { PanelOpenBudgets } from '../../../packages/extension-sdk/src/panel
 import type { ExtensionOpener } from '../../shared/extension-open'
 import type { ExtensionRunView } from '../../main/modules/third-party-module-view'
 import { scheduledAgentsSwitchModule } from '../../main/modules/scheduled-agents-switch'
-import { frameStandingOf, installedStandingOf, planInstalledExtensions } from './extension-plan'
+import {
+  frameStandingOf,
+  installedStandingOf,
+  planInstalledExtensions,
+  type InstalledExtensionsPlan,
+} from './extension-plan'
+import { createSpeechService } from '../speech/speech-service'
+import { createExtensionSpeechSource, speechMethodOwner } from '../speech/extension-speech-source'
 import { createExtensionDiscovery } from './extension-discovery'
 import { createExtensionReloader, type ExtensionReloader } from './extension-reload'
 import { watchDevFolders } from './dev/dev-folder-watch'
@@ -128,16 +135,26 @@ export function createServerModules(deps: {
         write: () => ({ ok: false, message: copy.server.extensions.noWindowToReport }),
       }
   hub.readRecentFrom(() => load?.kernel.recentNotifications() ?? [])
-  // A module's declared methods, called over the Studio RPC's `extension.read` and `extension.operate`.
-  hub.serveCallsFrom(async (request) =>
-    load
+  // A module's declared methods, called over the Studio RPC's `extension.read`
+  // and `extension.operate`. A speech provider's methods are BuildDog's own to
+  // call: a client that could call one would hand the worker a path of its
+  // choosing to read.
+  hub.serveCallsFrom(async (request) => {
+    const speechOwner = speechMethodOwner(plan, request.moduleId, request.method)
+    if (speechOwner !== null)
+      return {
+        ok: false,
+        code: 'extension_method_unknown',
+        message: copy.server.speech.speechMethodIsBuildDogs(speechOwner, request.method),
+      }
+    return load
       ? load.kernel.callModuleMethod(request)
       : {
           ok: false,
           code: 'extension_unavailable',
           message: copy.server.desktop.serverModules.extensionIsNotRunningOn(request.moduleId),
-        },
-  )
+        }
+  })
   // The host calls an extension's frames make, over the Studio RPC's `extension.call`.
   hub.serveFrameCallsFrom(async (request) =>
     load
@@ -149,6 +166,8 @@ export function createServerModules(deps: {
         },
   )
   let load: LoadMainModulesResult | null = null
+  // What the kernel loaded the installed extensions as; the reloader keeps it in step with the disk.
+  let plan: InstalledExtensionsPlan | null = null
   let gateway: StudioGateway | null = null
   const approvals = createExtensionApprovalReader(dataDir)
   // The extensions on disk, discovered once per change (extension-discovery.ts).
@@ -169,6 +188,24 @@ export function createServerModules(deps: {
     log: (message) => deps.log(`[extensions] ${message}`),
   })
   hub.serveSurfacesFrom(surfaces)
+  // Dictation's speech providers: those of the extensions that are switched
+  // on here, whose worker may run, and whose approval holds `speech:provide`
+  // as it stands now.
+  const speechSource = createExtensionSpeechSource({
+    plan: () => plan,
+    kernel: () => load?.kernel ?? null,
+    running: (extensionId) => enabled.has(extensionId) && workers.status(extensionId)?.state !== 'stopped',
+  })
+  const speech = createSpeechService({
+    source: speechSource,
+    settings: () => core.agentLaunchSettings.get().speech,
+    log: (message) => deps.log(`[speech] ${message}`),
+  })
+  hub.serveSpeechFrom(speech)
+  // Clients show their microphone while there is a provider: what changes the
+  // list (an install, an approval, a switch) or the choice is told to them.
+  hub.onChanged(() => speech.recheck())
+  const stopFollowingSpeechSettings = core.agentLaunchSettings.subscribe(() => speech.recheck())
   // Every worker extension's code runs in a process of its own.
   const { workers, bind: bindWorkers } = createExtensionWorkers({
     surfaces: surfaces.workers,
@@ -225,6 +262,7 @@ export function createServerModules(deps: {
     // The rest of the change was applied even when one module's half
     // failed, so the gate follows it either way.
     recompute(overrides)
+    speech.recheck()
     // The gateway reads the registry and enablement per request; connected
     // clients only need telling that their lists changed.
     gateway?.notifyToolsListChanged()
@@ -370,9 +408,10 @@ export function createServerModules(deps: {
     load(nextGateway) {
       gateway = nextGateway
       const overrides = readOverrides()
-      const plan = planInstalledExtensions(discoverNow(), () => workers)
-      ineligible = plan.ineligible
-      moduleRootsById = plan.moduleRoots
+      const planned = planInstalledExtensions(discoverNow(), () => workers)
+      plan = planned
+      ineligible = planned.ineligible
+      moduleRootsById = planned.moduleRoots
       // The schedules are the core's; the kernel holds them under the
       // person's Scheduled agents switch.
       const bundled = [
@@ -383,7 +422,7 @@ export function createServerModules(deps: {
         ),
       ]
       const byId = new Map<string, CapabilityManifest>(
-        [AGENT_RUNTIME_MANIFEST, ...bundled.map((m) => m.manifest), ...plan.modules.map((m) => m.manifest)].map(
+        [AGENT_RUNTIME_MANIFEST, ...bundled.map((m) => m.manifest), ...planned.modules.map((m) => m.manifest)].map(
           (manifest) => [manifest.id, manifest],
         ),
       )
@@ -414,13 +453,13 @@ export function createServerModules(deps: {
         },
       )
       load = loadMainModules({
-        modules: [agentRuntime, ...bundled, ...plan.modules],
+        modules: [agentRuntime, ...bundled, ...planned.modules],
         overrides,
-        moduleRoots: plan.moduleRoots,
-        moduleVerifiedFiles: plan.verifiedFiles,
-        moduleMcpTools: plan.mcpTools,
+        moduleRoots: planned.moduleRoots,
+        moduleVerifiedFiles: planned.verifiedFiles,
+        moduleMcpTools: planned.mcpTools,
         // What each extension runs under; its calls are refused once that approval is gone.
-        extensionApprovals: plan.approvals,
+        extensionApprovals: planned.approvals,
         currentApprovals: approvals,
         resolveFrameGrant: createExtensionFrameGrant({
           approvals,
@@ -441,15 +480,15 @@ export function createServerModules(deps: {
         frameFileExclusions: () => [dataDir, moduleRoot()],
         // A save in a custom text editor meets the save hooks as one in Studio's text editor does.
         frameEditorSaveHooks: ({ invoker, ...event }) => editorSaveDecision(core.extensionHooks, event, invoker),
-        ineligible: plan.ineligible,
-        launchErrors: plan.launchErrors,
+        ineligible: planned.ineligible,
+        launchErrors: planned.launchErrors,
         deliverModuleEvent: (event) => hub.deliverEvent(event),
         deliverModuleNotification: (notification) => hub.deliverNotification(notification),
         // A module tool that would shadow one of the gateway's own is refused
         // at registration, naming the tool it collides with.
         coreMcpToolNames: () => nextGateway.coreToolNames(),
       })
-      manifests = [agentRuntime.manifest, ...bundled.map((m) => m.manifest), ...plan.modules.map((m) => m.manifest)]
+      manifests = [agentRuntime.manifest, ...bundled.map((m) => m.manifest), ...planned.modules.map((m) => m.manifest)]
       recompute(overrides)
       // An extension's schedules are held to its permissions, and wait while it is not here.
       core.attachModules({
@@ -458,15 +497,19 @@ export function createServerModules(deps: {
       })
       // Changes while it runs load live: a development folder's save, an install, an approval.
       reloader = createExtensionReloader({
-        plan,
+        plan: planned,
         discover: discoverNow,
         workers: () => workers,
         load: () => load,
         overrides: readOverrides,
         reloaded: ({ removed }) => {
           for (const key of removed) byId.delete(key)
-          for (const module of plan.modules) byId.set(module.manifest.id, module.manifest)
-          manifests = [agentRuntime.manifest, ...bundled.map((m) => m.manifest), ...plan.modules.map((m) => m.manifest)]
+          for (const module of planned.modules) byId.set(module.manifest.id, module.manifest)
+          manifests = [
+            agentRuntime.manifest,
+            ...bundled.map((m) => m.manifest),
+            ...planned.modules.map((m) => m.manifest),
+          ]
           recompute(readOverrides())
           gateway?.notifyToolsListChanged()
           hub.deliverChanged()
@@ -474,6 +517,7 @@ export function createServerModules(deps: {
         log: (message) => deps.log(`[extensions] ${message}`),
       })
       devWatch.follow(readDevFoldersSync(dataDir))
+      speech.recheck()
       if (load.report.errors.length > 0) {
         deps.log(`module load errors: ${load.report.errors.map((error) => `${error.id}: ${error.message}`).join('; ')}`)
       }
@@ -503,6 +547,7 @@ export function createServerModules(deps: {
     shutdown: async () => {
       stopWatchingModules?.()
       stopWatchingModules = null
+      stopFollowingSpeechSettings()
       devWatch.close()
       stopCatalogue()
       await lifecycle.catalogue.dispose()

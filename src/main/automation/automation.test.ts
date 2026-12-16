@@ -2883,6 +2883,7 @@ test('automation', async () => {
           settings: [],
           skills: [],
           mcpServers: [],
+          speechProviders: [],
         },
       },
       approval:

@@ -102,6 +102,7 @@ import type { EditorStates } from '../editor-state/editor-state'
 import { createStudioDogHandlers } from './studio-dog'
 import type { StudioDog } from '../core/studio-dog'
 import { createStudioAgentSyncHandlers } from './studio-agent-sync'
+import { createStudioSpeechHandlers } from './studio-speech'
 import type { AgentSyncService } from '../agent-sync/agent-sync-service'
 import type { MachineMarkSync } from '../machine/machine-mark-sync'
 import type { AgentSetupImportService } from '../agent-setup-import/agent-setup-import-service'
@@ -2768,6 +2769,31 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       // owner's connections that sends the same command id is checked afresh, never handed the first answer.
       kept: (method, { grant, voice }, commandId, work) =>
         once(`${keptId(method, grant, commandId)}:${grant.clientId}`, work, voice, method),
+    }),
+
+    // ── Dictation ──────────────────────────────────────────────────────────
+    // The speech providers that this Studio's extensions contribute. A
+    // recording is staged with `uploads.*` and spent by `speech.transcribe`,
+    // once per command id, as the asking connection.
+
+    ...createStudioSpeechHandlers({
+      speech: () => options.modules?.speech() ?? null,
+      invokerOf: ({ grant, context }) => extensionInvokerOf(grant, context),
+      takeRecording: ({ grant }, uploadId, commandId) => {
+        const id = runtimeId(grant, commandId)
+        const spent = uploads.spend(grant.clientId, [uploadId], id, 'audio')
+        if (!spent.ok)
+          return {
+            ok: false,
+            error: { code: spent.code === 'not_found' ? 'not_found' : 'invalid_params', message: spent.message },
+          }
+        return {
+          ok: true,
+          bytes: spent.pictures[0]!.bytes,
+          settle: (transcribed) => uploads.settle(grant.clientId, id, transcribed),
+        }
+      },
+      kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
     }),
 
     // ── Canvas boards ──────────────────────────────────────────────────────
