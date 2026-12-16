@@ -205,14 +205,14 @@ test('WorkspaceSidebar.allChats', async () => {
         .filter((name): name is string => name !== undefined)
 
     const starredNames = (): string[] =>
-      [...(container.querySelector('#ws-starred-body')?.querySelectorAll('[role="treeitem"]') ?? [])]
+      [...(container.querySelector('#ws-starred-chats')?.querySelectorAll('[role="treeitem"]') ?? [])]
         .map((row) => NAMES.find((name) => row.textContent?.includes(name)))
         .filter((name): name is string => name !== undefined)
 
     const streamOrFolderNames = (): string[] => {
       const starred = new Set(
-        container.querySelector('#ws-starred-body')
-          ? [...container.querySelector('#ws-starred-body')!.querySelectorAll('[role="treeitem"]')]
+        container.querySelector('#ws-starred-chats')
+          ? [...container.querySelector('#ws-starred-chats')!.querySelectorAll('[role="treeitem"]')]
           : [],
       )
       return [...container.querySelectorAll('[role="treeitem"]')]
@@ -268,6 +268,18 @@ test('WorkspaceSidebar.allChats', async () => {
         'and not also under its project — starring moves the row, it does not copy it',
       )
       assert.equal(rowNames().filter((name) => name === 'Echo').length, 1, 'so it is drawn once')
+      // Starred is a fold like Today's: its label and count, and a flat row
+      // under it that names its project and keeps the star before its title.
+      const starredFold = container.querySelector<HTMLElement>('[aria-controls="ws-starred-chats"]')
+      assert.ok(starredFold, 'Starred folds like the other sections')
+      assert.equal(starredFold.textContent?.replace(/\s+/gu, ''), 'Starred1')
+      const echoRow = container.querySelector('#ws-starred-chats [role="treeitem"]')
+      assert.ok(echoRow?.textContent?.includes('apples'), 'the starred row names its project')
+      assert.ok(echoRow?.querySelector('[aria-label="Starred"]'), 'and keeps the star before its title')
+      act(() => starredFold.click())
+      assert.deepEqual(starredNames(), [], 'closing the fold hides its rows')
+      act(() => starredFold.click())
+      assert.deepEqual(starredNames(), ['Echo'], 'and opening it shows them again')
 
       chooseView('all')
       await settle()
