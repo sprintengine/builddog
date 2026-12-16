@@ -2155,8 +2155,6 @@ export const en = {
           installing: (name: string, where: string) => `Installing ${name} for the containers on ${where}…`,
           couldNotBeInstalled: (name: string, where: string, said: string) =>
             `${name} could not be installed for the containers on ${where}${said ? `: ${said.replace(/[.\s]+$/u, '')}.` : '.'} It will be tried again the next time that a chat starts it.`,
-          isNotInThisContainersImage: (name: string) =>
-            `This chat's container was made before agents were installed on demand, and ${name} is not in its image.`,
         },
         // src/main/environments/container/container-places.ts
         containerPlaces: {
@@ -5141,8 +5139,6 @@ export const en = {
       workspaceWasRemovedTheEdit: (workspaceId: unknown) =>
         `Workspace "${workspaceId}" was removed; the edit was not applied.`,
       workspaceIsNotInThe: (workspaceId: unknown) => `Workspace "${workspaceId}" is not in the registry.`,
-      workspaceModeWasRetiredThe: (mode: unknown) =>
-        `Workspace mode "${mode}" was retired; the workspace was not added to the registry.`,
       aNewerEditToFieldIsApplied: (field: string, workspaceId: string) =>
         `A newer edit to "${field}" on workspace "${workspaceId}" is already applied; this window is behind and converges on the current value.`,
       aNewerEditToAgentIsApplied: (agentId: string, workspaceId: string) =>
@@ -5257,8 +5253,6 @@ export const en = {
         somethingIsRunningOrStarting: 'Something is running or starting in that worktree.',
         gitCleanFailed: 'git clean failed.',
         clearedTheNextAgentIn: 'Cleared. The next agent in it runs the install from the start.',
-        holdsTheHistoryOfChats: (chats: number) =>
-          `holds the history of ${chats === 1 ? 'a chat' : `${chats} chats`} not settled`,
         itsSubmodulesCouldNotBeChecked: (detail: string) =>
           `Its submodules could not be checked, so it is held in the pool now: ${detail}`,
         gitCouldNotRemoveIt: (message: string | null) => `Git could not remove it: ${message ?? 'unknown error'}`,
@@ -5270,8 +5264,6 @@ export const en = {
         editsHiddenFromGitStatus: (paths: unknown) => `edits hidden from git status: ${paths}`,
         itHasEditsGitStatus: 'It has edits git status does not show, and is held in the pool now.',
         couldNotCheckItsIgnored: 'could not check its ignored files',
-        itHoldsTheHistoryOf:
-          'It holds the history of a chat that is not settled. Settle or delete the chat to let it go.',
         foundWhileEvicting2: (detail: unknown) => `found while evicting: ${detail}`,
         itsSubmodulesHoldWorkThat: (detail: unknown) =>
           `Its submodules hold work that exists nowhere else (${detail}), and it is held in the pool now.`,
@@ -5339,8 +5331,6 @@ export const en = {
         itIsNoLongerA: 'it is no longer a git worktree',
         aIsInProgress: (operation: unknown) => `a ${operation} is in progress`,
         itHasCommitsNotPushed: 'it has commits not pushed',
-        itsIgnoredFilesCouldNot: (message: unknown) => `its ignored files could not be checked (${message})`,
-        itHoldsTheHistoryOf: 'it holds the history of a chat that is not settled',
         itsChat: 'its chat',
         noChatOnRecord: 'no chat on record',
       },
@@ -5451,8 +5441,6 @@ export const en = {
         itHoldsCommitsNoBranch: 'It holds commits no branch has. Put them on a branch first.',
         itHasEditsGitStatus: (paths: unknown) => `It has edits git status does not show (${paths}), so it is kept.`,
         couldNotCheckItsIgnored: 'Could not check its ignored files, so it is kept.',
-        itHoldsTheHistoryOf:
-          'It holds the history of a chat that is not settled. Settle or delete the chat to let it go.',
         removingWorktreesIsNotAvailable: 'Removing worktrees is not available here.',
         gitDidNotRemoveIt: 'Git did not remove it.',
         itHasIgnoredFilesThat: (shown: string, more: number) =>
@@ -7320,8 +7308,6 @@ export const en = {
         unreadable: 'The surface held something that this window could not read.',
         chatNotHere: 'A surface in a chat does not open another chat.',
         tryAgain: 'Try again',
-        needsNewerStudio:
-          'The copy of BuildDog that this chat runs on is older than this window and cannot draw surfaces in a chat. Update it to see them here.',
       },
       // src/renderer/src/components/panels/agentChat/fileView/FileViewCard.tsx
       fileView: {
@@ -7377,8 +7363,6 @@ export const en = {
       // src/renderer/src/components/panels/agentChat/pullRequestHost.ts
       pullRequestHost: {
         itWasNotRecorded: 'Could not link the pull request to this chat.',
-        thisCopyOfBuildDogIs:
-          'This copy of BuildDog is older than this window and cannot open a pull request. Update it.',
         theDraftCouldNotBe: (message: unknown) => `The draft could not be written: ${message}`,
       },
       // src/renderer/src/components/panels/agentChat/queuedTurnBubble.tsx
@@ -7505,8 +7489,6 @@ export const en = {
           'BuildDog on that machine cannot take files from this computer. Update it in Settings › Machines, or remove them, and send again.',
         thisCopyOfBuildDogIs:
           'This copy of BuildDog is older than this window and cannot fork a chat. Update it, then try again.',
-        theCopyOfBuildDogThis:
-          'The copy of BuildDog this chat runs on is older than this window and cannot open files shown in a chat. Update it to edit them here.',
         thisWindowLostItsConnection:
           'This window lost its connection to BuildDog. It reconnects by itself; try again in a moment.',
       },
@@ -13250,9 +13232,6 @@ export const en = {
       mustBeANonEmpty2: (key: unknown) => `${key} must be a non-empty string.`,
       mustBeABooleanWhen2: (key: unknown) => `${key} must be a boolean when present.`,
       mentionPrefixMustBeASingle: 'mentionPrefix must be a single non-space character when present.',
-      mentionTemplateMustBeANon: 'mentionTemplate must be a non-empty string.',
-      mentionTemplateNeedsAMentionPrefix:
-        'mentionTemplate needs a mentionPrefix — without one there is no trigger to insert it from.',
       unsupportedTemplateVariableAllowed: (name: unknown, allowed: unknown) =>
         `Unsupported template variable {{${name}}}. Allowed variables: ${allowed}.`,
       isRequiredAndMustBe: (path: unknown) => `${path} is required and must be a non-empty string.`,
@@ -14106,8 +14085,6 @@ export const en = {
     environmentDiscovery: {
       makesNoChatContainers: (machine: string) =>
         `${machine} does not make chats their own containers. Start the chat without one, or update BuildDog there.`,
-      updateToStartInAFolder: (machineName: unknown) =>
-        `${machineName} can't start a chat in a folder named from here yet. Update BuildDog there, or pick one of its projects.`,
       thisPairingMayNotRead: "This pairing may not read that machine's workspaces.",
       nameTheWorkspaceWhoseCheckout: 'Select a workspace to inspect.',
       nameTheWorkspaceWhoseSkills: 'Name the workspace whose skills to list.',
