@@ -63,7 +63,6 @@ import type {
 import { wslSessionPidKey, type WslDistro } from './wsl-distro'
 import { WslSetupError } from './wsl-setup-error'
 import { WSL_DATA_REL } from './wsl-install'
-import { migrateHostEntries } from '../integrations/integration-boot'
 import { scanHomeIntegrations } from '../integrations/integration-scan'
 import { buildLauncherMcpServer, ensureStudioLauncher, launcherRefForHome } from '../integrations/launcher'
 import { noteDistributionHomeDirName, studioHomeDirName } from '../studio-home'
@@ -350,20 +349,14 @@ export function createWslHost(distro: string, deps: WslHostDeps): ExecutionHost 
         detail: { hostHome: home.host },
       },
     )
-    // What an earlier build wrote in this distribution: its home's hook and,
-    // for every listed entry, the move onto the launcher written just above.
-    // In the background: it reads files across the distribution boundary, and
-    // a launch has no need to wait for it.
+    // What an earlier build wrote in this distribution, listed in the
+    // background: it reads files across the distribution boundary, and a
+    // launch has no need to wait for it.
     const ledger = integrationLedger()
     if (ledger) {
-      void (async () => {
-        await ledger.record(await scanHomeIntegrations({ native: home.native, hostId: id }))
-        // A bare `node` command here was written for this distribution's own
-        // shell, so it moves to this distribution's launcher.
-        await migrateHostEntries(ledger, id, {
-          localLauncher: launcherRefForHome(home.host, 'posix', studioHomeDirName(home.native)),
-        })
-      })().catch(() => undefined)
+      void scanHomeIntegrations({ native: home.native, hostId: id })
+        .then((found) => ledger.record(found))
+        .catch(() => undefined)
     }
     return true
   }

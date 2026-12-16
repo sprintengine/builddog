@@ -1,6 +1,5 @@
 // The start-up pass over what earlier builds wrote: the one-time scan lists
-// it, and every listed entry moves onto the Studio launcher in place, with
-// everything around it left exactly as it was. Fixtures are a temporary home
+// it, and the clean-up takes out what launches no longer write. Fixtures are a temporary home
 // and repository; nothing here reads this machine's own.
 
 import assert from 'node:assert/strict'
@@ -18,15 +17,6 @@ import {
   removeFromGlobalFolders,
   REPOSITORY_CLEANUP_VERSION,
 } from './integration-boot'
-import {
-  migrateCodexGatewayBlock,
-  migrateGatewayServer,
-  migrateHookCommand,
-  migrateLedgerEntry,
-  migrateTomlHookBlock,
-  parseLegacyHookCommand,
-  splitCommandLine,
-} from './integration-migrate'
 import { scanForIntegrations } from './integration-scan'
 import { launcherRefForHome } from './launcher'
 import { createIntegrationLedger } from './ledger'
@@ -164,7 +154,7 @@ async function legacyWorld() {
   return { root, home, repo }
 }
 
-test('the first start lists what an earlier build wrote and moves every entry onto the launcher, leaving the rest alone', async () => {
+test('the first start lists what an earlier build wrote, and lists nothing again on the second', async () => {
   const { root, home, repo } = await legacyWorld()
   const ledger = createIntegrationLedger({ path: join(root, 'userData', 'integration-ledger.json') })
   // An earlier build's home, whose folder has not moved: the launcher goes where its files are.
@@ -208,67 +198,6 @@ test('the first start lists what an earlier build wrote and moves every entry on
   assert.ok(result.scanned && result.scanned > 10)
   assert.ok(![...kinds].some((kind) => kind.includes('mine')), "the person's own skill is not ours")
 
-  // Every command now runs the launcher; the person's content is untouched.
-  const local = await json(join(repo, '.claude', 'settings.local.json'))
-  assert.deepEqual(local.permissions, { allow: ['Bash(ls:*)'] })
-  const stop = local.hooks.Stop[0].hooks
-  assert.equal(stop[0].command, 'say done')
-  assert.equal(stop[1].command, `/bin/sh '${launcher}' agent-state --socket '${SOCKET}'`)
-  assert.equal(
-    local.statusLine.command,
-    `/bin/sh '${launcher}' status-line --socket '${SOCKET}' --wrap "eyJjb21tYW5kIjoibHMifQ=="`,
-    'the wrapped status line rides along',
-  )
-  assert.deepEqual(local.statusLine._sprintengineWrapped, { type: 'command', command: 'ls' })
-
-  const mcp = await json(join(repo, '.mcp.json'))
-  assert.deepEqual(mcp.mcpServers.theirs, { command: 'npx', args: ['theirs'] })
-  assert.deepEqual(mcp.mcpServers['sprintengine-studio'], {
-    type: 'stdio',
-    command: '/bin/sh',
-    args: [launcher, 'mcp'],
-    env: { SPRINTENGINE_USER_DATA_DIR: '/Users/dev/ud' },
-  })
-  assert.equal((await json(join(repo, '.cursor', 'mcp.json'))).mcpServers['sprintengine-studio'].command, '/bin/sh')
-  const cursorHooks = await json(join(repo, '.cursor', 'hooks.json'))
-  assert.equal(cursorHooks.hooks.stop[0].command, 'notify-send hi')
-  assert.ok(cursorHooks.hooks.stop[1].command.includes(`'${launcher}' agent-state`))
-  assert.ok(
-    (await json(join(repo, '.grok', 'hooks', 'sprintengine-agent-state.json'))).hooks.Stop[0].hooks[0].command.includes(
-      launcher,
-    ),
-  )
-  assert.deepEqual((await json(join(repo, 'opencode.json'))).mcp['sprintengine-studio'], {
-    type: 'local',
-    command: ['/bin/sh', launcher, 'mcp'],
-  })
-
-  const codex = await readFile(join(repo, '.codex', 'config.toml'), 'utf8')
-  assert.ok(codex.startsWith('model = "gpt-5-codex"\n'))
-  assert.ok(
-    codex.includes('[mcp_servers.theirs]\ncommand = "npx"\nenabled = true'),
-    'a synced server of theirs is untouched',
-  )
-  assert.ok(
-    codex.includes(
-      `command = "/bin/sh"\nargs = [${JSON.stringify(launcher)}, "mcp"]\nenv = { "SPRINTENGINE_USER_DATA_DIR" = "/Users/dev/ud" }`,
-    ),
-    codex,
-  )
-  assert.ok(codex.includes(JSON.stringify(`/bin/sh '${launcher}' agent-state --socket '${SOCKET}'`)), codex)
-  assert.ok(!codex.includes(APP_EXE) && !codex.includes('node \\"'), 'nothing names the app or a bare node any more')
-
-  const kimi = await readFile(join(home, '.kimi-code', 'config.toml'), 'utf8')
-  assert.ok(kimi.startsWith('default_model = "k2"\n'))
-  assert.ok(kimi.includes(`'${launcher}' agent-state`), kimi)
-
-  // The reporter copies nothing names any more are gone, with their directory.
-  assert.equal(existsSync(join(repo, '.sprintengine')), false)
-  assert.equal(existsSync(join(home, '.sprintengine', 'hooks')), false)
-  assert.ok(result.removedScripts >= 3)
-
-  // A second start lists nothing new and changes nothing.
-  const snapshot = await readFile(join(repo, '.codex', 'config.toml'), 'utf8')
   const again = await prepareStudioIntegrations({
     ledger,
     home,
@@ -278,226 +207,6 @@ test('the first start lists what an earlier build wrote and moves every entry on
     env: {},
   })
   assert.equal(again.scanned, null, 'the scan runs once')
-  assert.equal(again.migrated, 0)
-  assert.equal(await readFile(join(repo, '.codex', 'config.toml'), 'utf8'), snapshot)
-})
-
-test('a reporter copy another registration still names is kept', async () => {
-  const { root, home, repo } = await legacyWorld()
-  // A registration nobody listed — in a shape the scan does not claim — still
-  // names the copy, and a CLI still runs it.
-  await write(join(repo, '.claude', 'settings.json'), {
-    hooks: {
-      Stop: [{ hooks: [{ type: 'command', command: `node "${repo}/.sprintengine/hooks/agent-state.mjs" --by-hand` }] }],
-    },
-  })
-  const ledger = createIntegrationLedger({ path: join(root, 'integration-ledger.json') })
-  await prepareStudioIntegrations({
-    ledger,
-    home,
-    shell: 'posix',
-    pointer: { node: process.execPath, runAsNode: false, payload: join(process.cwd(), 'resources'), packaged: false },
-    listRoots: () => [{ path: repo, hostId: 'local' }],
-    env: {},
-  })
-  assert.equal(existsSync(join(repo, '.sprintengine', 'hooks', 'agent-state.mjs')), true)
-})
-
-test('legacy commands are taken apart the way the shell read them', () => {
-  assert.deepEqual(splitCommandLine(`env A='x y' '/n/node' '/r/.sprintengine/hooks/agent-state.mjs' --socket '/s'`), [
-    'env',
-    'A=x y',
-    '/n/node',
-    '/r/.sprintengine/hooks/agent-state.mjs',
-    '--socket',
-    '/s',
-  ])
-  assert.deepEqual(splitCommandLine('node "C:/r/.sprintengine/hooks/agent-state.mjs" --socket "\\\\.\\pipe\\x"'), [
-    'node',
-    'C:/r/.sprintengine/hooks/agent-state.mjs',
-    '--socket',
-    '\\\\.\\pipe\\x',
-  ])
-  assert.equal(splitCommandLine('node "unterminated'), null)
-  assert.equal(parseLegacyHookCommand('echo "/r/.sprintengine/hooks/agent-state.mjs"'), null, 'only node or env')
-  assert.equal(parseLegacyHookCommand('node "/r/other.mjs" --socket "/s"'), null, 'only our scripts')
-})
-
-test("a distribution's command moves to that distribution's launcher, found from the Node it ran", () => {
-  const context = { localLauncher: launcherRefForHome('C:\\Users\\dev', 'windows') }
-  const wsl = `env '/home/dev/.local/share/sprintengine-studio/runtime/node-v24.21.0/bin/node' '/home/dev/repo/.sprintengine/hooks/agent-state.mjs' --socket '/run/user/1000/sprintengine/abc/agent.sock'`
-  assert.equal(
-    migrateHookCommand(wsl, context),
-    `/bin/sh '/home/dev/.sprintengine/bin/studio-run' agent-state --socket '/run/user/1000/sprintengine/abc/agent.sock'`,
-  )
-  const windows = 'node "C:/r/.sprintengine/hooks/agent-state.mjs" --socket "\\\\.\\pipe\\sprintengine-agent-state-abc"'
-  assert.equal(
-    migrateHookCommand(windows, context),
-    'C:/Users/dev/.builddog/bin/studio-run.cmd agent-state --socket "\\\\.\\pipe\\sprintengine-agent-state-abc"',
-  )
-  assert.equal(
-    migrateHookCommand("env '/usr/bin/node' '/r/.sprintengine/hooks/agent-state.mjs' --socket '/s'", context),
-    null,
-    'an unknown Node is left as it is',
-  )
-
-  assert.deepEqual(
-    migrateGatewayServer(
-      {
-        command: '/home/dev/.local/share/sprintengine-studio/runtime/node-v24.21.0/bin/node',
-        args: ['/home/dev/.local/share/sprintengine-studio/0.4.0/automation/mcp-stdio-bridge.mjs'],
-        env: { ELECTRON_RUN_AS_NODE: '1', SPRINTENGINE_USER_DATA_DIR: '/run/user/1000/x' },
-      },
-      context,
-    ),
-    {
-      command: '/bin/sh',
-      args: ['/home/dev/.sprintengine/bin/studio-run', 'mcp'],
-      env: { SPRINTENGINE_USER_DATA_DIR: '/run/user/1000/x' },
-    },
-  )
-  assert.equal(migrateGatewayServer({ command: 'npx', args: ['server'] }, context), null)
-  assert.equal(migrateCodexGatewayBlock('model = "x"\n', context), null)
-})
-
-// A launcher command written before the home folder moved names
-// `~/.sprintengine/bin/studio-run`, which is a link now. It is rewritten to name
-// the launcher where it is, with everything else in it kept as written.
-test('a launcher command that names the old home folder names the new one, with its arguments and variables kept', () => {
-  const posix = { localLauncher: launcherRefForHome('/Users/dev', 'posix') }
-  const wrap = Buffer.from(JSON.stringify({ command: 'my-status' })).toString('base64')
-  assert.equal(
-    migrateHookCommand(
-      `env SPRINTENGINE_HOOK='x y' /bin/sh '/Users/dev/.sprintengine/bin/studio-run' status-line --socket '/s' --wrap "${wrap}"`,
-      posix,
-    ),
-    `env SPRINTENGINE_HOOK='x y' /bin/sh '/Users/dev/.builddog/bin/studio-run' status-line --socket '/s' --wrap "${wrap}"`,
-  )
-  assert.equal(
-    migrateHookCommand(`/bin/sh '/Users/dev/.builddog/bin/studio-run' agent-state --socket '/s'`, posix),
-    null,
-    'one that names the new folder already is left as it is',
-  )
-  assert.equal(
-    migrateHookCommand(`/bin/sh '/home/dev/.sprintengine/bin/studio-run' agent-state --socket '/s'`, posix),
-    null,
-    "another home's launcher is not this machine's",
-  )
-  assert.equal(
-    migrateHookCommand(`'/Users/dev/.sprintengine/bin/studio-run' my-own-thing`, posix),
-    null,
-    "a person's own command is left alone",
-  )
-  assert.equal(
-    migrateHookCommand(`/bin/sh '/Users/dev/.sprintengine/bin/studio-run' agent-state`, {
-      localLauncher: launcherRefForHome('/Users/dev', 'posix', '.sprintengine'),
-    }),
-    null,
-    'nothing moves while the launcher is still in the old folder',
-  )
-
-  const windows = { localLauncher: launcherRefForHome('C:\\Users\\dev', 'windows') }
-  assert.equal(
-    migrateHookCommand('C:/Users/dev/.sprintengine/bin/studio-run.cmd agent-state --socket "\\\\.\\pipe\\x"', windows),
-    'C:/Users/dev/.builddog/bin/studio-run.cmd agent-state --socket "\\\\.\\pipe\\x"',
-  )
-  assert.deepEqual(
-    migrateGatewayServer(
-      {
-        command: 'cmd',
-        args: ['/d', '/c', 'C:\\Users\\dev\\.sprintengine\\bin\\studio-run.cmd', 'mcp'],
-        env: { A: '1' },
-      },
-      windows,
-    ),
-    { command: 'cmd', args: ['/d', '/c', 'C:\\Users\\dev\\.builddog\\bin\\studio-run.cmd', 'mcp'], env: { A: '1' } },
-  )
-  assert.deepEqual(
-    migrateGatewayServer({ command: '/bin/sh', args: ['/Users/dev/.sprintengine/bin/studio-run', 'mcp'] }, posix),
-    { command: '/bin/sh', args: ['/Users/dev/.builddog/bin/studio-run', 'mcp'] },
-  )
-  assert.equal(
-    migrateGatewayServer({ command: '/bin/sh', args: ['/Users/dev/.builddog/bin/studio-run', 'mcp'] }, posix),
-    null,
-  )
-  assert.equal(
-    migrateGatewayServer({ command: '/bin/sh', args: ['/home/dev/.sprintengine/bin/studio-run', 'mcp'] }, posix),
-    null,
-    "a distribution's launcher stays where its folder is",
-  )
-})
-
-test("the files a start migrates have their old launcher renamed, and the person's own entries are left alone", async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'launcher-rename-'))
-  const context = { localLauncher: launcherRefForHome('/Users/dev', 'posix') }
-  const old = "/bin/sh '/Users/dev/.sprintengine/bin/studio-run'"
-  const entry = (kind: 'agent-state-hooks' | 'status-line' | 'mcp-gateway', path: string, marker: string) => ({
-    kind,
-    path,
-    marker,
-    hostId: 'local',
-    source: 'scan' as const,
-    firstRecordedAt: '2026-11-01T00:00:00.000Z',
-    lastRecordedAt: '2026-11-01T00:00:00.000Z',
-  })
-
-  const settings = join(dir, 'settings.json')
-  await writeFile(
-    settings,
-    JSON.stringify({
-      hooks: {
-        Stop: [{ hooks: [{ type: 'command', command: `${old} agent-state --socket '/s'` }] }],
-        PreToolUse: [{ hooks: [{ type: 'command', command: "/bin/sh '/Users/dev/.sprintengine/bin/mine.sh'" }] }],
-      },
-      statusLine: { type: 'command', command: `${old} status-line --socket '/s'` },
-    }),
-  )
-  assert.equal(await migrateLedgerEntry(entry('agent-state-hooks', settings, 'tag'), context), true)
-  assert.equal(await migrateLedgerEntry(entry('status-line', settings, 'statusLine'), context), true)
-  const written = JSON.parse(await readFile(settings, 'utf8')) as {
-    hooks: Record<string, Array<{ hooks: Array<{ command: string }> }>>
-    statusLine: { command: string }
-  }
-  assert.equal(
-    written.hooks.Stop[0].hooks[0].command,
-    "/bin/sh '/Users/dev/.builddog/bin/studio-run' agent-state --socket '/s'",
-  )
-  assert.equal(written.hooks.PreToolUse[0].hooks[0].command, "/bin/sh '/Users/dev/.sprintengine/bin/mine.sh'")
-  assert.equal(written.statusLine.command, "/bin/sh '/Users/dev/.builddog/bin/studio-run' status-line --socket '/s'")
-
-  const mcp = join(dir, '.mcp.json')
-  await writeFile(
-    mcp,
-    JSON.stringify({
-      mcpServers: {
-        'sprintengine-studio': {
-          command: '/bin/sh',
-          args: ['/Users/dev/.sprintengine/bin/studio-run', 'mcp'],
-          env: { A: '1' },
-        },
-        mine: { command: '/bin/sh', args: ['/Users/dev/.sprintengine/bin/studio-run', 'mcp'] },
-      },
-    }),
-  )
-  assert.equal(await migrateLedgerEntry(entry('mcp-gateway', mcp, 'key'), context), true)
-  const servers = (JSON.parse(await readFile(mcp, 'utf8')) as { mcpServers: Record<string, unknown> }).mcpServers
-  assert.deepEqual(servers['sprintengine-studio'], {
-    command: '/bin/sh',
-    args: ['/Users/dev/.builddog/bin/studio-run', 'mcp'],
-    env: { A: '1' },
-  })
-  assert.deepEqual(servers.mine, { command: '/bin/sh', args: ['/Users/dev/.sprintengine/bin/studio-run', 'mcp'] })
-
-  const toml = `# BEGIN\n${AGENT_STATE_TOML_START}\ncommand = ${JSON.stringify(`${old} agent-state --socket '/s'`)}\n${AGENT_STATE_TOML_END}\n`
-  assert.equal(
-    migrateTomlHookBlock(toml, context),
-    toml.replace('.sprintengine/bin/studio-run', '.builddog/bin/studio-run'),
-  )
-  assert.equal(
-    await migrateLedgerEntry(entry('mcp-gateway', mcp, 'key'), context),
-    false,
-    'a second start changes nothing',
-  )
 })
 
 test('the scan reaches the worktrees of a repository it was pointed at', async () => {

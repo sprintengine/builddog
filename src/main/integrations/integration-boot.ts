@@ -1,31 +1,22 @@
 // What the app does with its integrations on every start, before any agent
 // launches: write the launcher and point it at this build, list what an
-// earlier build wrote (once), and move those entries onto the launcher.
+// earlier build wrote (once), and take out what launches no longer write.
 
 import { homedir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 
 import {
   AGENT_CONFIG_RUNTIMES,
   agentConfigDir,
-  agentConfigFolderInHome,
   agentSkillsReadDir,
   globalAgentConfigDir,
   localAgentConfigContext,
 } from '../../server/platform/agent-config-dirs'
 import { isPathStrictlyInside } from '../path-containment'
-import { removeHooksDirIfOnlyOurs } from '../agent-state'
 import { scanForIntegrations, type ScanHome, type ScanRoot } from './integration-scan'
-import { migrateLedgerEntry, removeUnnamedHookScript, type MigrationContext } from './integration-migrate'
-import {
-  ensureStudioLauncher,
-  launcherRefForHome,
-  setLocalLauncherWritten,
-  type LauncherPointer,
-  type LauncherShell,
-} from './launcher'
-import { ledgerKey, type IntegrationLedger, type IntegrationLedgerEntry } from './ledger'
-import { studioHomeDir, studioHomeDirName } from '../studio-home'
+import { ensureStudioLauncher, setLocalLauncherWritten, type LauncherPointer, type LauncherShell } from './launcher'
+import { type IntegrationLedger, type IntegrationLedgerEntry } from './ledger'
+import { studioHomeDir } from '../studio-home'
 import type { GitCommandResult } from '../git'
 import type { IntegrationRemovalReport } from '../../shared/integration-removal'
 import { removeIntegrations, SESSION_INTEGRATION_KINDS } from './remove-integrations'
@@ -51,7 +42,7 @@ export type PrepareIntegrationsInput = {
   onLauncherReady?: () => void
 }
 
-export type PrepareIntegrationsResult = { scanned: number | null; migrated: number; removedScripts: number }
+export type PrepareIntegrationsResult = { scanned: number | null }
 
 export async function prepareStudioIntegrations(input: PrepareIntegrationsInput): Promise<PrepareIntegrationsResult> {
   let launcher: Awaited<ReturnType<typeof ensureStudioLauncher>>
@@ -83,70 +74,7 @@ export async function prepareStudioIntegrations(input: PrepareIntegrationsInput)
     input.log?.(`Listed ${found.length} integration entries an earlier build wrote.`)
   }
 
-  const context: MigrationContext = {
-    localLauncher: launcherRefForHome(input.home, input.shell, studioHomeDirName(input.home)),
-  }
-  const result = await migrateHostEntries(input.ledger, 'local', context)
-  return { scanned, ...result }
-}
-
-/**
- * Move one machine's listed entries onto the launcher, then delete the
- * reporter copies nothing names any more. Also run for a WSL distribution once
- * its helper is up, with that distribution's launcher as the context.
- */
-export async function migrateHostEntries(
-  ledger: IntegrationLedger,
-  hostId: string,
-  context: MigrationContext,
-): Promise<{ migrated: number; removedScripts: number }> {
-  const entries = (await ledger.list()).filter((entry) => entry.hostId === hostId)
-  let migrated = 0
-  for (const entry of entries) {
-    if (await migrateLedgerEntry(entry, context)) migrated += 1
-  }
-  let removedScripts = 0
-  const gone: string[] = []
-  for (const script of entries.filter((entry) => entry.kind === 'hook-script')) {
-    const namers = namersFor(script, entries)
-    if (await removeUnnamedHookScript(script.path, namers).catch(() => false)) {
-      removedScripts += 1
-      gone.push(ledgerKey(script))
-      await removeHooksDirIfOnlyOurs(dirname(script.path)).catch(() => undefined)
-    }
-  }
-  await ledger.forget(gone)
-  return { migrated, removedScripts }
-}
-
-// The files that could name a reporter copy: every hook or status-line config
-// listed under the same checkout (or home) — the directory holding the
-// copy's `.sprintengine/hooks` (in a home, `.builddog/hooks`). Matched on the
-// path rather than on the recorded repository, which a symlinked or
-// differently-spelled route to the same checkout would miss.
-//
-// Every config file a CLI registration could live in under that directory is
-// read too, listed or not: a registration the ledger never saw (a spelling of
-// the path the scan did not reach) must still keep the copy it runs. Each
-// runtime's folder has the same name in a checkout as in a home.
-const KNOWN_REGISTRATION_FILES: ReadonlyArray<readonly string[]> = [
-  [...agentConfigFolderInHome('claude'), 'settings.local.json'],
-  [...agentConfigFolderInHome('claude'), 'settings.json'],
-  [...agentConfigFolderInHome('codex'), 'config.toml'],
-  [...agentConfigFolderInHome('cursor'), 'hooks.json'],
-  [...agentConfigFolderInHome('grok'), 'hooks', 'sprintengine-agent-state.json'],
-  [...agentConfigFolderInHome('kimi'), 'config.toml'],
-  [...agentConfigFolderInHome('antigravity'), 'config', 'hooks.json'],
-]
-
-function namersFor(script: IntegrationLedgerEntry, entries: readonly IntegrationLedgerEntry[]): string[] {
-  const configKinds = new Set(['agent-state-hooks', 'status-line'])
-  const owner = dirname(dirname(dirname(script.path)))
-  const under = (path: string) => path.startsWith(`${owner}/`) || path.startsWith(`${owner}\\`)
-  return [
-    ...entries.filter((entry) => configKinds.has(entry.kind) && under(entry.path)).map((entry) => entry.path),
-    ...KNOWN_REGISTRATION_FILES.map((parts) => join(owner, ...parts)),
-  ].filter((path, index, all) => all.indexOf(path) === index)
+  return { scanned }
 }
 
 /** The ledger's mirror inside a distribution, as this process opens it. */
