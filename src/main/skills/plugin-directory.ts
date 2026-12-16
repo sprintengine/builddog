@@ -49,9 +49,6 @@ import { copy } from '../../shared/copy'
 /** Where a source's plugins land inside a workspace's store. */
 export const PLUGIN_STORE_DIR = 'claude-plugins'
 
-/** Where an earlier build put them, inside the workspace itself. */
-export const LEGACY_PLUGIN_WORKSPACE_DIR = join('.sprintengine', 'claude-plugins')
-
 /**
  * The provenance marker, written last into each copied plugin directory so a
  * plugin shipping a file of this name cannot forge its own provenance.
@@ -96,15 +93,6 @@ export function pluginDirectoryPath(workspaceRoot: string, pluginId: string): st
   if (name === '') return ''
   const root = workspaceStorePath(workspaceRoot, PLUGIN_STORE_DIR)
   const path = resolve(root, name)
-  return isPathStrictlyInside(root, path) ? path : ''
-}
-
-/** Where an earlier build installed it, inside the workspace. */
-function legacyPluginDirectoryPath(workspaceRoot: string, pluginId: string): string {
-  const name = pluginDirectoryName(pluginId)
-  if (name === '') return ''
-  const root = resolve(workspaceRoot)
-  const path = resolve(root, LEGACY_PLUGIN_WORKSPACE_DIR, name)
   return isPathStrictlyInside(root, path) ? path : ''
 }
 
@@ -275,19 +263,17 @@ export async function uninstallPluginDirectory(options: {
   if (stored === '') {
     return { ok: false, message: copy.main.skills.pluginDirectory.isNotAPluginDirectory(options.pluginId) }
   }
-  const legacy = legacyPluginDirectoryPath(options.workspaceRoot, options.pluginId)
-  const destination = !(await exists(stored)) && legacy !== '' && (await exists(legacy)) ? legacy : stored
-  const standing = await readPluginDirectoryProvenance(destination)
+  const standing = await readPluginDirectoryProvenance(stored)
   if (standing && standing.pluginId !== options.pluginId) {
     return {
       ok: true,
       removedPaths: [],
-      warnings: [copy.main.skills.pluginDirectory.nowHoldsSoItWas(destination, standing.pluginId)],
+      warnings: [copy.main.skills.pluginDirectory.nowHoldsSoItWas(stored, standing.pluginId)],
     }
   }
   try {
-    await rm(destination, { recursive: true })
-    return { ok: true, removedPaths: [destination], warnings: [] }
+    await rm(stored, { recursive: true })
+    return { ok: true, removedPaths: [stored], warnings: [] }
   } catch (error) {
     if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') return { ok: true, removedPaths: [], warnings: [] }
     return { ok: false, message: error instanceof Error ? error.message : String(error) }

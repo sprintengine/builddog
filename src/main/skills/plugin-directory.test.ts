@@ -8,7 +8,6 @@ import { join } from 'node:path'
 
 import { DEFAULT_SKILL_INSTALL_MAX_FILES, DEFAULT_SKILL_INSTALL_MAX_TOTAL_BYTES } from './install'
 import {
-  LEGACY_PLUGIN_WORKSPACE_DIR,
   PLUGIN_PROVENANCE_FILE,
   installPluginDirectory,
   pluginDirectoryName,
@@ -217,23 +216,6 @@ test('plugin-directory', async () => {
     assert.deepEqual(again.removedPaths, [], 'already gone is not a failure')
   }
 
-  /** A plugin an earlier build installed inside the workspace is still found, and taken out. */
-  async function anEarlierInstallInTheWorkspaceIsRemoved(): Promise<void> {
-    const root = await workspace()
-    const legacy = join(root, LEGACY_PLUGIN_WORKSPACE_DIR, 'telegram')
-    await mkdir(legacy, { recursive: true })
-    await writeFile(
-      join(legacy, PLUGIN_PROVENANCE_FILE),
-      JSON.stringify({ sourceId: 's', pluginId: 'telegram', commitSha: '' }),
-      'utf8',
-    )
-    const removed = await uninstallPluginDirectory({ workspaceRoot: root, pluginId: 'telegram' })
-    assert.equal(removed.ok, true)
-    if (!removed.ok) return
-    assert.deepEqual(removed.removedPaths, [legacy])
-    assert.equal(existsSync(legacy), false)
-  }
-
   /** A directory that now holds a different plugin is reported, not deleted. */
   async function aDirectoryThatMovedOnIsLeftAlone(): Promise<void> {
     const root = await workspace()
@@ -260,7 +242,6 @@ test('plugin-directory', async () => {
     await anEscapingPathStopsTheInstall()
     anUnusableIdIsRefused()
     await removeTakesItBackOut()
-    await anEarlierInstallInTheWorkspaceIsRemoved()
     await aDirectoryThatMovedOnIsLeftAlone()
     console.log('plugin directory tests passed')
   }
