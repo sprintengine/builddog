@@ -110,22 +110,7 @@ export async function buildWslServerTree({ outDir = DEFAULT_WSL_SERVER_DIR } = {
   // (another copy of the app replaced the tree between the launch script's
   // check and its exec) is told apart before it is handed anything.
   const identity = buildIdentity()
-  await build({
-    ...common(),
-    outfile: join(outDir, 'server.cjs'),
-    // Inlined, so the tree runs with no node_modules beside it, but for the
-    // pty module, which it does without (see SHELL_ONLY). The ESM runtime
-    // packages read `import.meta.url` (to make a `require`), which a
-    // CommonJS bundle answers with this file's own URL.
-    external: ['electron', 'electron-updater', 'node-pty'],
-    sourcemap: false,
-    define: {
-      __STUDIO_SERVER_BUILD__: JSON.stringify(identity),
-      __STUDIO_SERVER_SELF_CONTAINED__: 'true',
-      'import.meta.url': '__studioImportMetaUrl',
-    },
-    banner: { js: "const __studioImportMetaUrl = require('node:url').pathToFileURL(__filename).href;" },
-  })
+  await build({ ...wslServerOptions(identity), outfile: join(outDir, 'server.cjs') })
   await buildWorkerEntry(join(outDir, 'extension-worker.cjs'), false)
   writeFileSync(join(outDir, 'build.json'), `${JSON.stringify(identity, null, 2)}\n`)
   // The relay: WSL's stdio bridge, and an SSH machine's multiplexing relay
@@ -178,6 +163,47 @@ function ensureExtensionSdk() {
 }
 
 /** The worker entry: one file, Node's own modules only. */
+/** The WSL tree's server bundle, but for where it is written. */
+function wslServerOptions(identity) {
+  return {
+    ...common(),
+    // Inlined, so the tree runs with no node_modules beside it, but for the
+    // pty module, which it does without (see SHELL_ONLY). The ESM runtime
+    // packages read `import.meta.url` (to make a `require`), which a
+    // CommonJS bundle answers with this file's own URL.
+    external: ['electron', 'electron-updater', 'node-pty'],
+    sourcemap: false,
+    define: {
+      __STUDIO_SERVER_BUILD__: JSON.stringify(identity),
+      __STUDIO_SERVER_SELF_CONTAINED__: 'true',
+      'import.meta.url': '__studioImportMetaUrl',
+    },
+    banner: { js: "const __studioImportMetaUrl = require('node:url').pathToFileURL(__filename).href;" },
+  }
+}
+
+/**
+ * The npm packages that the WSL tree's server and extension worker inline, as
+ * folders from the checkout's root (`node_modules/a/node_modules/b`). The
+ * desktop installer carries the tree, so its packages need their notices too
+ * (scripts/third-party-notices.mjs). It bundles without writing anything.
+ */
+export async function wslServerBundledPackages() {
+  const folders = new Set()
+  const bundles = [
+    { ...wslServerOptions(buildIdentity()), outfile: join(DEFAULT_WSL_SERVER_DIR, 'server.cjs') },
+    { ...common(), entryPoints: [WORKER_ENTRY], outfile: join(DEFAULT_WSL_SERVER_DIR, 'extension-worker.cjs') },
+  ]
+  for (const options of bundles) {
+    const { metafile } = await build({ ...options, write: false, metafile: true, logLevel: 'error' })
+    for (const input of Object.keys(metafile.inputs)) {
+      const folder = /^(.*node_modules\/(?:@[^/]+\/[^/]+|[^/]+))\//u.exec(input)?.[1]
+      if (folder) folders.add(folder)
+    }
+  }
+  return folders
+}
+
 async function buildWorkerEntry(outfile, sourcemap) {
   await build({
     ...common(),

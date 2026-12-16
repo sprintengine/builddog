@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
-import { readFileSync, readdirSync, statSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { join, relative, resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import type { Plugin, UserConfig } from 'vite'
@@ -205,6 +205,58 @@ function canvasSceneFontsPlugin(options: { cjk: boolean }): Plugin {
   }
 }
 
+// Which npm packages a production bundle carries, for the open-source notices
+// that the app ships (scripts/third-party-notices.mjs). The bundler's own
+// module graph is the only honest answer: a package can be listed in
+// package.json and tree-shaken away, or reach the bundle through another
+// package without being listed at all. So each desktop build (main, the
+// preloads and the renderer) writes the packages of the modules that its
+// chunks hold to node_modules/.cache, under the production build's stamp,
+// and the notices script reads every record of the newest build. The records
+// sit outside `out/`, so they never ship.
+export const BUNDLED_PACKAGES_DIR = resolve('node_modules/.cache/sprintengine/bundled-packages')
+
+/** The package folder (`node_modules/a/node_modules/@b/c`) a module id lives in, relative to the checkout, or null. */
+function bundledPackageDir(moduleId: string): string | null {
+  const path = moduleId.replace(/^\0/u, '').split('?')[0].replace(/\\/gu, '/')
+  const at = path.lastIndexOf('/node_modules/')
+  if (at < 0) return null
+  const rest = path.slice(at + '/node_modules/'.length).split('/')
+  const name = rest[0]?.startsWith('@') ? rest.slice(0, 2).join('/') : rest[0]
+  if (!name || name.startsWith('.')) return null
+  return relative(resolve('.'), `${path.slice(0, at)}/node_modules/${name}`).replace(/\\/gu, '/')
+}
+
+export function bundledPackagesPlugin(target: 'main' | 'preload' | 'renderer'): Plugin {
+  return {
+    name: 'sprintengine-bundled-packages',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      const packages = new Set<string>()
+      const entries: string[] = []
+      for (const output of Object.values(bundle)) {
+        if (output.type !== 'chunk') continue
+        if (output.isEntry) entries.push(output.name)
+        for (const id of output.moduleIds) {
+          const dir = bundledPackageDir(id)
+          if (dir) packages.add(dir)
+        }
+      }
+      // A run with no entry has nothing to record (the preload build makes one).
+      if (entries.length === 0) return
+      entries.sort()
+      const stamp = (productionBuildStamp ??= mintBuildStamp(false))
+      mkdirSync(BUNDLED_PACKAGES_DIR, { recursive: true })
+      // One file for each rollup run: the preloads are built one entry at a
+      // time, so a file for each target alone would keep only the last.
+      writeFileSync(
+        join(BUNDLED_PACKAGES_DIR, `${target}-${entries.join('+')}.json`),
+        `${JSON.stringify({ build: stamp.builtAt, target, entries, packages: [...packages].sort() }, null, 2)}\n`,
+      )
+    },
+  }
+}
+
 function rendererDevPort(): number {
   const value = readStudioEnv('SPRINTENGINE_RENDERER_PORT')?.trim()
   if (!value) return 5173
@@ -288,6 +340,7 @@ export function rendererViteConfig(options: { client: StudioClient; devBuild: bo
       buildStampPlugin(options.devBuild),
       ...(options.client === 'desktop' ? [buildIdMetaPlugin()] : []),
       canvasSceneFontsPlugin({ cjk: options.client === 'web' }),
+      ...(options.client === 'desktop' && !options.devBuild ? [bundledPackagesPlugin('renderer')] : []),
     ],
   }
 }
