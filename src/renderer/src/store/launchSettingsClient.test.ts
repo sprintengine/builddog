@@ -1,13 +1,11 @@
 /**
- * The renderer half of main's ownership of the agent-launch settings, on the
- * first boot after the change: this profile's localStorage still holds the
- * five launch fields and main has no record yet.
+ * The renderer half of main's ownership of the agent-launch settings: this
+ * profile's localStorage holds launch fields that the window ignores.
  *
  * The store is loaded against a fake window and a fake main. The suite checks
- * that the boot reads main and offers the old values exactly once, that the
- * envelope is stripped, that main's broadcast lands in the store, that every
- * setter round-trips through main, and that nothing launch-shaped is written
- * to localStorage again. The client's ordering rules are covered on their own
+ * that the boot reads main and sends nothing, that the envelope is stripped,
+ * that main's broadcast lands in the store, that every setter round-trips
+ * through main, and that nothing launch-shaped is written to localStorage. The client's ordering rules are covered on their own
  * at the end, without the store.
  */
 import assert from 'node:assert/strict'

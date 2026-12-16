@@ -3,8 +3,7 @@
  *
  * Thirteen `appSettings` fields are a read model of main's record rather than
  * settings this window owns: they are filled from main, never persisted to
- * localStorage, and ignored when a persisted envelope is read back (except
- * once, as the migration offer — see `launchSettingsClient`). Everything that
+ * localStorage, and ignored when a persisted envelope is read back. Everything that
  * needs to know which fields those are, or to convert between the two shapes,
  * goes through here so the list cannot drift.
  */
@@ -77,8 +76,8 @@ export function launchSettingsFromAppSettings(appSettings: AppSettings): AgentLa
     cliPermissionPresets: normalizeCliPermissionPresets(appSettings.cliPermissionPresets),
     cliPermissionModes: normalizeCliPermissionModes(appSettings.cliPermissionModes),
     projectUsage: normalizeProjectUsageMap(appSettings.projectUsage),
-    // The default is what every window held before it could be chosen, so it
-    // is offered as never chosen.
+    // The default is what a window holds until a prefix is chosen, so it
+    // reads as never chosen.
     worktreeBranchPrefix:
       appSettings.worktreeBranchPrefix === AGENT_BRANCH_PREFIX ? null : appSettings.worktreeBranchPrefix,
     autoCompactChats: appSettings.autoCompactChats ? true : null,

@@ -99,9 +99,8 @@ export function createLaunchSettingsClient(): LaunchSettingsClient {
       const record = snapshot?.record ?? null
       if (record) offer(record)
       else if (snapshot?.settings && !latest) {
-        // Main has never been written: show what main would launch with (an
-        // old unrevisioned file, or the defaults), so the two agree before
-        // the first write.
+        // Main has never been written: show what main would launch with (the
+        // defaults), so the two agree before the first write.
         active.apply(snapshot.settings)
       }
     } catch (error) {
