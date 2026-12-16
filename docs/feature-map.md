@@ -743,6 +743,17 @@ may use the microphone (`src/main/app-window-permissions.ts`, the macOS entitlem
 server's Permissions-Policy in `src/server/web/web-http.ts`). Tests: the files beside each module in that folder,
 `src/main/app-window-permissions.test.ts`.
 
+**Dictation on the phone through a desktop** (the phone records and the chat's paired desktop turns the recording
+into text): the steps in `mobile/src/features/dictation/machineDictation.ts`, with its rules (where the voice goes,
+the context, the upload pieces and the WAV file) in `machineDictationLogic.ts`, wired to the app in
+`useMachineDictation.ts` and chosen against the phone's own recogniser in `useComposerDictation.ts`; the choice in
+Settings in `DictationChoice.tsx`, kept in `mobile/src/storage/chatPrefs.ts`; the meter and the clock on the
+microphone in `DictationButton.tsx`; the recorder in `voiceRecorder.ts` and the app's own native module
+`mobile/modules/voice-recorder/` (iOS and Android). The desktop's side, what each desktop offers and the upload in
+`mobile/src/api/desktopSpeech.ts`. Tests: `mobile/src/features/dictation/machineDictation.regression.test.js`,
+`mobile/src/features/dictation/machineDictationLogic.regression.test.js`,
+`mobile/src/api/desktopSpeech.regression.test.js`.
+
 **The manifest** (`extension.json`: id, tier, permissions, `main`, `contributes`): the one validator
 `packages/extension-sdk/src/extension-manifest.ts` (the field table, tiers in `manifest-schema.ts`), the
 shipped `packages/extension-sdk/extension.schema.json`, the guide's `packages/extension-sdk/guide/manifest.md`;

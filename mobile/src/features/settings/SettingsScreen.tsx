@@ -18,6 +18,7 @@ import { SettingsGroupLabel, SettingsNote, SettingsRow } from "../../components/
 import { Toggle } from "../../components/Toggle";
 import { themePreferenceLabel, useThemePreference, useThemedStyles } from "../../theme/ThemeProvider";
 import { space, typography, type Theme } from "../../theme/tokens";
+import { DictationChoice } from "../dictation/DictationChoice";
 import { CHAT_GROUPING_LABEL, type ChatGrouping, type ChatRowStyle } from "../conversations/chatGrouping";
 import { copy as appCopy } from "../../../../src/shared/copy";
 
@@ -158,6 +159,7 @@ export function SettingsScreen({
             ? appCopy.phone.settings.settingsScreen.steerOn
             : appCopy.phone.settings.settingsScreen.steerOff}
         </SettingsNote>
+        <DictationChoice desktops={sessions} />
 
         <Text style={styles.version}>{versionLine()}</Text>
       </ScrollView>

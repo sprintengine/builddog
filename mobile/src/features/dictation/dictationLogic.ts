@@ -237,11 +237,18 @@ export function shouldKeepDictating(session: {
 
 /**
  * What an empty composer says while the microphone is on, in place of its
- * usual hint: that it is listening, and where the audio is going.
+ * usual hint: that it is listening, and where the audio is going. While a
+ * paired desktop writes out a recording (`transcribing`), it says which
+ * desktop is at work.
  */
-export function dictationPlaceholder(state: "idle" | "starting" | "listening", source: string | null): string | null {
+export function dictationPlaceholder(
+  state: "idle" | "starting" | "listening" | "transcribing",
+  source: string | null,
+  desktop: string | null = null,
+): string | null {
   if (state === "starting") return copy.phone.dictation.dictationLogic.startingTheMicrophone;
   if (state === "listening") return copy.phone.dictation.dictationLogic.listening(source);
+  if (state === "transcribing" && desktop) return copy.phone.dictation.dictationLogic.writingOut(desktop);
   return null;
 }
 
