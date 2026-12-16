@@ -564,7 +564,8 @@ status mark.
 
 `GeneralSettingsIcon` (sliders),
 `AppearanceSettingsIcon` (half-filled disc), `SidebarSettingsIcon` (a window
-with its rail), `ChatsSettingsIcon` (speech bubble), `ShortcutsSettingsIcon`
+with its rail), `ChatsSettingsIcon` (speech bubble), `DictationSettingsIcon`
+(microphone), `ShortcutsSettingsIcon`
 (keyboard), `AgentsSettingsIcon` (robot), `BrowserSettingsIcon` (globe),
 `WorktreesSettingsIcon` (forked branch), `GithubSettingsIcon` (branch),
 `KnowledgeSettingsIcon` (node

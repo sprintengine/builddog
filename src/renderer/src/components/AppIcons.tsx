@@ -753,6 +753,20 @@ export function ChatsSettingsIcon({ className }: IconProps) {
   )
 }
 
+export function DictationSettingsIcon({ className }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M9 6.5a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0ZM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"
+        stroke="currentColor"
+        strokeWidth={iconStroke}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
 // A globe, rim, meridian and equator: the Browser page holds the built-in
 // browser that agents use.
 export function BrowserSettingsIcon({ className }: IconProps) {

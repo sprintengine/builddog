@@ -10932,6 +10932,27 @@ export const en = {
       thisBuildDogHasNoDog: 'This BuildDog is older than Dog. Update it to use him.',
       dogsSettingsWereNotSaved: "Dog's settings were not saved",
     },
+    // src/renderer/src/components/settings/DictationSettingsTab.tsx
+    dictationSettingsTab: {
+      dictation: 'Dictation',
+      provider: 'Speech provider',
+      chooseAProvider: 'Choose a provider',
+      providerFrom: (provider: string, extension: string) => `${provider}, from ${extension}`,
+      polish: 'Polish the dictated text',
+      polishHelp: 'The provider tidies what you said into written sentences before it goes in.',
+      language: 'Language',
+      anyLanguage: 'Let the provider decide',
+      dictionary: 'Dictionary',
+      newTerm: 'Add a word or a name',
+      misspellings: 'What it is misheard as, with commas between',
+      misspellingsOf: (term: string) => `What ${term} is misheard as`,
+      termField: (term: string) => `The word ${term}`,
+      removeTerm: (term: string) => `Remove ${term}`,
+      noProvider:
+        'Install an extension that turns speech into text, and a microphone shows in the message box of every chat.',
+      thisBuildDogCannotDictate: 'This BuildDog cannot turn speech into text. Update it to dictate.',
+      settingsWereNotSaved: 'The dictation settings were not saved',
+    },
     // src/renderer/src/components/settings/addThirdPartyModuleFromFolder.ts
     addThirdPartyModuleFromFolder: {
       canTInstallExtensionsIn: "Can't install extensions in this build.",

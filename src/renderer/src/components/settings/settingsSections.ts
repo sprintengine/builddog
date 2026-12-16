@@ -26,10 +26,11 @@ const FOLDED_SECTIONS: Readonly<Record<string, { page: string; part?: string }>>
   // The Mobile tab paired a phone through the hosted relay, which was removed
   // (owner ruling 2026-09-27). A phone pairs over the tailnet now, from Remote.
   mobile: { page: 'remote' },
-  // Voice dictation was removed (2026-10-09). A persisted route to its tab, in
-  // either the built-in or the module-section spelling, lands on General.
-  'voice-dictation': { page: 'general' },
-  [moduleSectionTabId('voice-dictation')]: { page: 'general' },
+  // Voice dictation was removed (2026-10-09) and came back as Dictation
+  // (2026-12-16). A persisted route to its old tab, in either the built-in or
+  // the module-section spelling, lands on the new page.
+  'voice-dictation': { page: 'dictation' },
+  [moduleSectionTabId('voice-dictation')]: { page: 'dictation' },
 }
 
 /** The page that a request names, with an old section's id mapped onto the page it folded into. */
