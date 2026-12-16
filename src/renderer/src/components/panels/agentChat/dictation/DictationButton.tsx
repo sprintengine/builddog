@@ -1,4 +1,4 @@
-import { useEffect, useState, type JSX } from 'react'
+import { useEffect, useState, type JSX, type MouseEvent } from 'react'
 
 import { copy } from '../../../../../../shared/copy'
 import { ChatToolButton } from '../../../ui/ChatPill'
@@ -19,6 +19,11 @@ import type { DictationBinding, DictationSendAction } from './useDictation'
 // The button is the whole control: a press starts, stops or tries again.
 
 const words = copy.panels.agentChat.dictation
+
+// A click leaves the focus where it was, so that the person can keep typing in
+// the message box while the recording runs. The keyboard still reaches the
+// button with Tab.
+const keepFocus = (event: MouseEvent) => event.preventDefault()
 
 /** The voice's level as the compact meter, redrawn as the audio thread reports it. */
 function VoiceLevel({ session }: { session: DictationSession<DictationSendAction> }): JSX.Element {
@@ -47,6 +52,7 @@ export function DictationButton({
             data-dictation="recording"
             glyph={<VoiceLevel session={session} />}
             label={<LiveElapsed startedAt={snapshot.startedAt ?? Date.now()} />}
+            onMouseDown={keepFocus}
             onClick={dictation.press}
           />
         </Tooltip>
@@ -72,6 +78,7 @@ export function DictationButton({
             data-dictation="failed"
             glyph={<MicrophoneGlyph className="icon-sm" />}
             label={formatElapsedMs(snapshot.durationMs ?? 0)}
+            onMouseDown={keepFocus}
             onClick={dictation.press}
           />
         </Tooltip>
@@ -84,6 +91,7 @@ export function DictationButton({
             aria-label={words.dictate}
             pressed={snapshot.phase === 'starting' ? true : undefined}
             data-dictation={snapshot.phase}
+            onMouseDown={keepFocus}
             onClick={dictation.press}
             className="shrink-0"
           >
