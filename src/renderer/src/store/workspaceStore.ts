@@ -1074,6 +1074,11 @@ export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
       // The middleware's option type is widened to `unknown` by the explicit
       // hook type above; partialize and this storage agree on the slice.
       storage: workspaceStateStorage as PersistStorage<unknown>,
+      // Nothing converts settings that an older build wrote: they are read as
+      // they are, through the normalizers that every hydration runs. The
+      // middleware still needs a migrate function, because without one it
+      // drops a stored state whose version is not the current one.
+      migrate: (persisted) => persisted,
       merge: (persisted, current) => {
         const state = persisted as
           | Partial<{

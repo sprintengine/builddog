@@ -137,20 +137,10 @@ test('host settings normalize fail-soft', () => {
   assert.equal('serverTransport' in unknown, false, 'an unknown value is the default')
 })
 
-test('a version-1 launch settings record is read, without the retired WSL switch', () => {
-  const record = parseAgentLaunchSettingsRecord({
-    schemaVersion: 1,
-    revision: 4,
-    settings: { cliRuntimes: { codex: { command: '/Users/dev/bin/codex', useWsl: true } } },
-    changedAt: 1,
-    lastWrite: { actor: 'ui', at: '' },
-  })
-  assert.ok(record)
-  assert.equal(record.schemaVersion, 2)
-  assert.equal(record.revision, 4, 'the revision survives, so no window re-offers a migration')
-  assert.deepEqual(record.settings.cliRuntimes, { codex: { command: '/Users/dev/bin/codex' } })
-  assert.deepEqual(record.settings.hosts, {})
-  assert.equal(parseAgentLaunchSettingsRecord({ schemaVersion: 3, revision: 1, settings: {} }), null)
+test('a launch settings record of another version is refused', () => {
+  for (const schemaVersion of [1, 3]) {
+    assert.equal(parseAgentLaunchSettingsRecord({ schemaVersion, revision: 1, settings: {} }), null)
+  }
 })
 
 test('off Windows a WSL host id names nothing: no distribution, this machine, and no runtime host', () => {

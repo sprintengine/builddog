@@ -159,16 +159,15 @@ test('server-from-scanned', async () => {
   // ── One declaration ──────────────────────────────────────────────────────────
   // `McpServerConfig` and its provenance were declared twice (the IPC contract
   // and the agent-state module) and drifted once. They are declared once now,
-  // in the Studio protocol, where a terminal's launch record carries them; both
-  // modules only re-export it, so a provenance field cannot reach one and not
-  // the other.
+  // in the Studio protocol, where a terminal's launch record carries them;
+  // neither module declares them again, so a provenance field cannot reach one
+  // and not the other.
 
-  run('the MCP types are declared once, in the protocol, and only re-exported here', () => {
+  run('the MCP types are declared once, in the protocol, and not again here', () => {
     const read = (path: string): string => readFileSync(join(process.cwd(), path), 'utf8')
     for (const path of ['src/shared/ipc/mcp.ts', 'src/shared/agent-state.ts']) {
       const source = read(path)
       assert.doesNotMatch(source, /export type (McpServerSourceRef|McpServerConfig|McpSettings) = /, path)
-      assert.match(source, /McpServerSourceRef,[\s\S]*from '[./]+packages\/studio-protocol\/src\/public'/, path)
     }
     assert.match(
       read('packages/studio-protocol/src/agents.ts'),
