@@ -263,7 +263,7 @@ export type StudioCoreOptions = {
    */
   agentServices?: StudioAgentServices
   /** What the desktop's shell adds to the agents' skills and cards: its Trash and its window focus. */
-  agentSkills?: Omit<StudioAgentSkillsDeps, 'mcpConfig'>
+  agentSkills?: StudioAgentSkillsDeps
   /**
    * What a desktop's Studio is extended with (`extensions`): given, the core
    * holds the marketplace, the CLI catalogue, the extension scaffold and the

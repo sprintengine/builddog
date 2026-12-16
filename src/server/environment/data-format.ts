@@ -349,8 +349,6 @@ const DESKTOP_STUDIO_ENTRIES = new Set([
   'background-mode.json',
   'browser-tab-auto-close.json',
   'builddog-mcp-info.json',
-  'card-feed-cache.json',
-  'cards-feed.json',
   'chat-container-rows.json',
   'checkpoint-index.json',
   'clerk-refresh-token.bin',

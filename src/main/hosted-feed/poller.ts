@@ -1,5 +1,5 @@
 // The one background scheduler for what the studio pulls from the network on
-// its own: app updates, the hosted card and sources feeds, and CLI version
+// its own: app updates, the hosted sources feed, and CLI version
 // advisories.
 // The cadence: feed and versions 15 s after the window is up and then hourly
 // with a few minutes of jitter, updates hourly. A leg never overlaps itself,

@@ -1,10 +1,6 @@
-// Fetches the hosted sources feed (src/shared/hosted-sources-feed.ts) the way
-// card-feed-client.ts fetches the card feed: HTTPS only, ETag/304, a cache
-// file under userData, a bundled seed for the first boot and for offline, and
-// honest source/state reporting. Deliberately a sibling and not a shared
-// abstraction over the feeds — the card feed states the reason and it
-// holds here too: the schemas ship on their own clocks and must be free to
-// drift, and a shared client would make one feed's change the others' problem.
+// Fetches the hosted sources feed (src/shared/hosted-sources-feed.ts): HTTPS
+// only, ETag/304, a cache file under userData, a bundled seed for the first
+// boot and for offline, and honest source/state reporting.
 //
 // The rules the feed follows:
 //   - precedence is remote > disk cache > bundled seed, EXCEPT a seed whose

@@ -5,7 +5,6 @@ import { afterEach, test } from 'vitest'
 import {
   STUDIO_EXTENSIONS_METHODS,
   STUDIO_METHOD_ACCESS,
-  type HostedCardFeedReadResult,
   type StudioScope,
 } from '../../../packages/studio-protocol/src/public'
 import type { StudioExtensions } from '../extensions/extensions-domain'
@@ -39,13 +38,11 @@ const CALLS: Record<Method, Record<string, unknown>> = {
   'extensionScaffold.home': {},
   'extensionScaffold.target': { id: 'pr-radar' },
   'extensionScaffold.create': { commandId: 'c-create', id: 'pr-radar' },
-  'cardFeed.get': {},
   'sourcesFeed.get': {},
 }
 
 function stub() {
   const asked: Array<[string, unknown]> = []
-  const cardListeners = new Set<(result: HostedCardFeedReadResult) => void>()
   const failed = { ok: false as const, message: 'stub' }
   const note =
     <R>(name: string, answer: R) =>
@@ -68,13 +65,8 @@ function stub() {
       create: note('create', { ok: true, folder: '/Users/dev/x', existing: false }),
     } as never,
     feeds: {
-      cardFeed: async () => ({ ok: false, state: 'offline', feedUrl: '', message: 'stub' }),
       sourcesFeed: async () => ({ ok: false, state: 'offline', feedUrl: '', message: 'stub' }),
       refresh: async () => undefined,
-      onCardFeedChanged: (listener) => {
-        cardListeners.add(listener)
-        return () => void cardListeners.delete(listener)
-      },
     },
     cliPlugins: () => ({ ok: true, plugins: [] }),
     cliAvailability: note('availability', { ok: true, availability: {} }),
@@ -89,11 +81,9 @@ function stub() {
         hooksAcknowledgedAt: '',
       })
     },
-    cardFeed: async () => ({ ok: false, state: 'offline', feedUrl: '', message: 'stub' }),
     sourcesFeed: async () => ({ ok: false, state: 'offline', feedUrl: '', message: 'stub' }),
   }
-  const changed = (result: HostedCardFeedReadResult) => cardListeners.forEach((listener) => listener(result))
-  return { extensions, asked, changed }
+  return { extensions, asked }
 }
 
 async function serve(withExtensions = true) {
@@ -205,14 +195,4 @@ test('a project is made on this Studio’s own disk: a folder on an SSH machine 
     asked.some(([name]) => name === 'create'),
     false,
   )
-})
-
-test('a follower of the card feed hears each read that changed it', async () => {
-  const { started, changed } = await serve()
-  const owner = await client(started.path, OWNER_TOKEN)
-  const sub = await owner.subscribe('cardFeed.changed')
-  await new Promise((resolve) => setTimeout(resolve, 20))
-  changed({ ok: false, state: 'offline', feedUrl: 'https://example.invalid/cards.json', message: 'changed' })
-  const pushed = await owner.line.next((frame) => frame.t === 'push' && frame.sub === sub)
-  assert.equal(pushed.t === 'push' && (pushed.payload as { message: string }).message, 'changed')
 })

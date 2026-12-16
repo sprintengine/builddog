@@ -1,14 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
-import {
-  STUDIO_EXTENSIONS_METHODS,
-  STUDIO_EXTENSIONS_TOPICS,
-  STUDIO_MARKETPLACE_OWNER,
-  STUDIO_SCAFFOLD_OWNER,
-} from '../src/extensions'
+import { STUDIO_EXTENSIONS_METHODS, STUDIO_MARKETPLACE_OWNER, STUDIO_SCAFFOLD_OWNER } from '../src/extensions'
 import { STUDIO_EXTENSIONS_CAPABILITY, STUDIO_EXTENSION_HOST_CAPABILITY } from '../src/handshake'
-import { STUDIO_METHODS, STUDIO_TOPICS, authorizeStudioMethod, parseStudioMethodParams } from '../src/methods'
+import { STUDIO_METHODS, authorizeStudioMethod, parseStudioMethodParams } from '../src/methods'
 import { STUDIO_MODULES_METHODS, STUDIO_MODULES_REPORT_OWNER, STUDIO_MODULES_TOPICS } from '../src/modules'
 import { STUDIO_SCOPES } from '../src/scopes'
 
@@ -42,13 +37,10 @@ test('reading what could be installed and what can run is the narrowest read eac
     'cliPlugins.list',
     'cliPlugins.availability',
     'cliPlugins.launchPreview',
-    'cardFeed.get',
     'sourcesFeed.get',
   ] as const)
     assert.equal(STUDIO_EXTENSIONS_METHODS[method].scope, 'providers:read', method)
   assert.equal(STUDIO_EXTENSIONS_METHODS['studioPlugin.status'].scope, 'files:read')
-  assert.equal(STUDIO_EXTENSIONS_TOPICS['cardFeed.changed'].scope, 'providers:read')
-  assert.equal(STUDIO_TOPICS['cardFeed.changed'], STUDIO_EXTENSIONS_TOPICS['cardFeed.changed'])
 })
 
 test('the installed extensions and what they add to a client are read under extensions:read', () => {

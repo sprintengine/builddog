@@ -103,8 +103,7 @@ test('accessibility-contracts', async () => {
   expectIncludes(popover, 'OVERLAY_SURFACE_CLASS', 'Popover uses the canonical popover shell')
   // The handler was named `reposition` until af6585509 renamed it `onScroll`, and
   // this assertion kept naming the old one — so it failed, and because verify:app
-  // is one long `&&` chain it took the 224 steps after it down with it, including
-  // every card-feed suite. A source-literal assertion is only as good as the
+  // is one long `&&` chain it took the steps after it down with it. A source-literal assertion is only as good as the
   // literal: match the capture, not the handler's name.
   expectIncludes(popover, "addEventListener('scroll'", 'Popover tracks its trigger on scroll')
   expectIncludes(popover, "removeEventListener('scroll'", 'Popover releases the scroll listener')

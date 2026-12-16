@@ -14,16 +14,16 @@ import { copy } from '../../shared/copy'
 
 // The router's answers to `agent-skills` (`skillSources.*`, `skills.*`,
 // `skillPlugins.*`, `workspaceSkills.list`, `installedSkills.*`,
-// `agentCapabilities.resolve`, `agentSkills.attach` and `cards.run`): each
+// `agentCapabilities.resolve` and `agentSkills.attach`): each
 // method's domain call, once the router has held the grant to the method's
 // scope and refused an owner's method to anyone else.
 //
 // The rule of their own: every folder a client that is not an owner names is
 // held to the folders the Studio knows, on the path it resolves to (the
-// router's `mayName`, which follows links): a workspace, a local source, a
-// card's workspace, and a local source's own folder (anything naming the
+// router's `mayName`, which follows links): a workspace, a local source,
+// and a local source's own folder (anything naming the
 // source). A folder a method writes into (the workspace a skill or plugin
-// goes into, a card's workspace) is held to the folders such a client may
+// goes into) is held to the folders such a client may
 // change, never Studio's own stores. The list of sources shows such a client
 // only the entries it could name. A folder on an SSH machine is answered in
 // words until that machine's own server serves it.
@@ -230,10 +230,5 @@ export function createStudioAgentSkillsHandlers(options: StudioAgentSkillsHandle
       at('agentSkills.attach', { write: [workspaceFolder] }, asking, (d) =>
         d.agentSkillInstaller.attach({ workspaceRoot: workspaceFolder, skillId }),
       ),
-    // Owner-only (the table says why): the workspace a card installs into. A
-    // clone only makes a new folder beside it (run-card.ts refuses to adopt one
-    // that is not that repository's).
-    'cards.run': ({ commandId: _commandId, ...input }, asking) =>
-      at('cards.run', { write: [input.workspaceRoot] }, asking, (d) => d.runCard(input)),
   }
 }

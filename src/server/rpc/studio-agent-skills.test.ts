@@ -60,7 +60,7 @@ const CHECK: SkillSourceUpdateCheck = {
   skipped: [],
 }
 
-/** A domain that writes down each call by its path (`skills.install`, `runCard`) and answers `{ ok: true }`. */
+/** A domain that writes down each call by its path (`skills.install`) and answers `{ ok: true }`. */
 function stub() {
   const asked: string[] = []
   const sources = new Set<(check: SkillSourceUpdateCheck) => void>()
@@ -117,7 +117,6 @@ function stub() {
     agentCapabilities: group('agentCapabilities', ['resolve']),
     agentSkillInstaller: group('agentSkillInstaller', ['attach']),
     installedSkills: group('installedSkills', ['list', 'remove']),
-    runCard: record('runCard'),
   } as unknown as StudioAgentSkills
   return {
     domain,
@@ -191,18 +190,9 @@ const CALLS: Record<StudioAgentSkillsMethod, () => Record<string, unknown>> = {
   }),
   'agentCapabilities.resolve': () => ({ workspaceFolder: ELSEWHERE, pluginId: 'claude-code' }),
   'agentSkills.attach': () => ({ commandId: c(), workspaceFolder: ELSEWHERE, skillId: 'studio-ship' }),
-  'cards.run': () => ({
-    commandId: c(),
-    slug: 'card',
-    actions: [],
-    workspaceRoot: null,
-    cloneParentDir: null,
-    mcpServers: [],
-    mcpSyncEnabled: false,
-  }),
 }
 
-const OWNERS_ONLY = ['cards.run', 'skillPlugins.install', 'skillPlugins.uninstall']
+const OWNERS_ONLY = ['skillPlugins.install', 'skillPlugins.uninstall']
 const ownersOnly = (method: string) => {
   const access = STUDIO_METHOD_ACCESS[method as StudioAgentSkillsMethod]
   return 'permissions' in access && access.owner !== undefined
@@ -210,7 +200,7 @@ const ownersOnly = (method: string) => {
 /** Whether a call names a folder outside what Studio knows. */
 const namesAFolder = (params: Record<string, unknown>) => JSON.stringify(params).includes(ELSEWHERE)
 
-test('every method of the family has a call here, and only those three are an owner’s', () => {
+test('every method of the family has a call here, and only those two are an owner’s', () => {
   assert.deepEqual(Object.keys(CALLS).sort(), Object.keys(STUDIO_AGENT_SKILLS_METHODS).sort())
   assert.deepEqual(Object.keys(CALLS).filter(ownersOnly).sort(), OWNERS_ONLY)
 })
@@ -230,7 +220,7 @@ test('an owner reaches every method, names any folder and hears the sources', as
   const owner = await client(started.path, OWNER_TOKEN)
   for (const [method, params] of Object.entries(CALLS))
     assert.deepEqual([method, codeOf(await owner.request(method, params()))], [method, null])
-  assert.ok(asked.includes('runCard') && asked.includes('skills.installPlugin'))
+  assert.ok(asked.includes('skills.installPlugin'))
   const listed = resultOf(await owner.request('skillSources.list', {})) as { sources: Array<{ id: string }> }
   assert.deepEqual(
     listed.sources.map((source) => source.id),
@@ -278,7 +268,6 @@ test('a paired app names only the folders Studio knows, on what they resolve to,
     'installedSkills.remove',
     'agentCapabilities.resolve',
     'agentSkillInstaller.attach',
-    'runCard',
   ]
   assert.deepEqual(
     asked.filter((path) => aboutAFolder.includes(path)),
@@ -436,19 +425,6 @@ test('a grant that may only read chats reaches none of it', async () => {
   assert.deepEqual(asked, [])
 })
 
-test('a card whose params are not one is refused before anything runs', async () => {
-  const { started, asked } = await serve()
-  const owner = await client(started.path, OWNER_TOKEN)
-  for (const bad of [
-    { ...CALLS['cards.run'](), actions: 'install everything' },
-    { ...CALLS['cards.run'](), workspaceRoot: 42 },
-    { ...CALLS['cards.run'](), permissionPreset: 'root' },
-    { ...CALLS['cards.run'](), mcpServers: ['not a server'] },
-  ])
-    assert.equal(codeOf(await owner.request('cards.run', bad)), 'invalid_params')
-  assert.deepEqual(asked, [])
-})
-
 test('an owner names any folder, by id as by path, whichever connection it asks on', async () => {
   const { domain } = stub()
   const router = createStudioRpcRouter({
@@ -462,9 +438,7 @@ test('an owner names any folder, by id as by path, whichever connection it asks 
   const paired = { connectionId: 'w1', slot: 1, ownWindow: false, audited: true }
   const loopback = { connectionId: 'w2', slot: 2, ownWindow: false }
   const code = (answer: { ok: boolean; error?: { code: string } }) => (answer.ok ? null : (answer.error?.code ?? null))
-  const card = (workspaceRoot: string | null) => ({ ...CALLS['cards.run'](), workspaceRoot })
   const calls = [
-    ['cards.run', card(ELSEWHERE)],
     ['skillPlugins.install', { ...CALLS['skillPlugins.install'](), sourceId: LOCAL_ELSEWHERE, workspaceRoot: HERE }],
     ['skills.readFile', CALLS['skills.readFile']()],
   ] as const

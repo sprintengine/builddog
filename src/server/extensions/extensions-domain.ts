@@ -1,7 +1,6 @@
 import type {
   AgentLaunchPreviewInput,
   AgentLaunchPreviewResult,
-  HostedCardFeedReadResult,
   HostedSourcesFeedReadResult,
   PluginAvailabilityResult,
   PluginDetectAvailabilityInput,
@@ -12,7 +11,6 @@ import { renderAgentLaunchPreview } from '../../main/agent-launch-render'
 import { detectAgentCliAvailability } from '../../main/cli-availability'
 import { createExtensionScaffoldHandlers } from '../../main/extension-scaffold'
 import {
-  cardFeedFailure,
   createHostedFeeds,
   hostedFeedClients,
   sourcesFeedFailure,
@@ -45,7 +43,6 @@ export type StudioExtensions = {
   launchPreview(input: AgentLaunchPreviewInput): AgentLaunchPreviewResult
   /** Studio's own plugin in a workspace; null where no process here installs it. */
   studioPluginStatus(workspaceRoot: string | null): Promise<StudioPluginStatus> | null
-  cardFeed(): Promise<HostedCardFeedReadResult>
   sourcesFeed(): Promise<HostedSourcesFeedReadResult>
 }
 
@@ -116,7 +113,6 @@ export function createStudioExtensions(deps: StudioExtensionsDeps): StudioExtens
       }
     },
     studioPluginStatus: (workspaceRoot) => deps.studioPluginStatus?.(workspaceRoot) ?? null,
-    cardFeed: () => feeds.cardFeed().catch(cardFeedFailure),
     sourcesFeed: () => feeds.sourcesFeed().catch(sourcesFeedFailure),
   }
 }

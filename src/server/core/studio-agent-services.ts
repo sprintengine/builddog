@@ -72,7 +72,7 @@ export function createStudioAgents(
     agentLaunchSettings: AgentLaunchSettingsStore
     services?: StudioAgentServices
     /** What a desktop's shell adds to the skills (studio-agent-skills.ts). */
-    skills?: Omit<StudioAgentSkillsDeps, 'mcpConfig'>
+    skills?: StudioAgentSkillsDeps
   },
 ): StudioAgents {
   const services = deps.services ?? createStudioAgentServices()
@@ -109,7 +109,7 @@ export function createStudioAgents(
       agentConfig: services.agentConfigImport,
       builtinSkills: services.builtinSkills,
     }),
-    skills: createStudioAgentSkills(platform, { ...deps.skills, mcpConfig: services.mcpConfig }),
+    skills: createStudioAgentSkills(platform, deps.skills ?? {}),
     stop() {
       stopFollowingDetection()
       stopFollowingMachines()

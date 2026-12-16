@@ -378,7 +378,6 @@ test('skillSourcesSeam', async () => {
         attach: unused,
         detach: unused,
       },
-      runCard: unused,
     } as unknown as import('../server/core/studio-agent-skills').StudioAgentSkills
     // The real Studio server, answering `agent-skills` from those services,
     // and the window's client of it, as the app's own window connects.

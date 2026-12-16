@@ -442,8 +442,8 @@ export function registerAppLifecycle({
       markStartup('main.discovery-settled')
     })
 
-    // What the studio pulls on its own after boot: the hosted card and sources
-    // feeds and the CLI version advisories 15 s after the window is up and then
+    // What the studio pulls on its own after boot: the hosted sources
+    // feed and the CLI version advisories 15 s after the window is up and then
     // hourly, and app updates hourly plus on waking from sleep and on coming
     // back to the app after half an hour — so a session left open all day still
     // learns about a same-day release without a network wake every few minutes.
@@ -458,15 +458,10 @@ export function registerAppLifecycle({
       },
       // Three riders on one hour. The plugin-source update check rides the feed
       // leg for the cadence it wants and one fewer timer,
-      // and the card feed rides it for
-      // the same reason — this is the ONLY thing in the app that ever fetches
-      // the card feed, and without it a shipped machine serves the bundled seed
-      // until the next release, which is the whole point of hosting the file.
-      // The sources feed rides it for the same reason again: a client's read
+      // and the sources feed rides it for the same reason: a client's read
       // only ever reads disk, so this leg is the only thing that refreshes the
-      // recommended list a machine offers. Both feeds are the Studio's
-      // (`cardFeed.get`, `sourcesFeed.get`): the server
-      // fetches them when this leg asks.
+      // recommended list a machine offers. The feed is the Studio's
+      // (`sourcesFeed.get`): the server fetches it when this leg asks.
       //
       // The tick is a heartbeat and not a schedule: every rider owns its own
       // window, so an hourly knock on a feed fetched forty minutes ago costs
