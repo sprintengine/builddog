@@ -358,6 +358,7 @@ export const en = {
       findInChat: 'Find in chat',
       quoteSelectionInReply: 'Quote selection in reply',
       askASideQuestion: 'Ask a side question',
+      startOrStopDictation: 'Start or stop dictation',
       switchWorkspaceForward: 'Switch workspace forward',
       switchWorkspaceBack: 'Switch workspace back',
       goBackRecentWorkspace: 'Go back (recent workspace)',
@@ -7911,6 +7912,44 @@ export const en = {
       // src/renderer/src/components/panels/agentChat/composerQuoteChips.ts
       composerQuoteChips: {
         quote: (n: number) => `Quote ${n}`,
+      },
+      // src/renderer/src/components/panels/agentChat/dictation/
+      dictation: {
+        dictate: 'Dictate',
+        dictateTip: (shortcut: string | null) =>
+          shortcut
+            ? `Dictate (${shortcut}). Hold ${shortcut} to talk until you let go. Esc throws a recording away.`
+            : 'Dictate. Esc throws a recording away.',
+        stopAndPutTheTextIn: 'Stop and put the text in',
+        recordingTip: (shortcut: string | null) =>
+          shortcut
+            ? `Stop and put the text in (${shortcut}). Esc throws the recording away.`
+            : 'Stop and put the text in. Esc throws the recording away.',
+        turningTheRecordingIntoText: 'Turning the recording into text',
+        theMessageGoesOnceTheTextIsIn: 'The message goes once the text is in.',
+        tryTheRecordingAgain: 'Try the recording again',
+        failedTip: (shortcut: string | null) =>
+          `The recording did not come to text. Press to try the same recording again${
+            shortcut ? ` (${shortcut})` : ''
+          }, without recording it again. Esc throws it away.`,
+        theMicrophoneIsOff: 'The microphone is off for BuildDog',
+        allowOnMac: 'Allow BuildDog under Microphone in System Settings › Privacy & Security, then dictate again.',
+        allowOnWindows:
+          'Let desktop apps use the microphone in Settings › Privacy & security › Microphone, then dictate again.',
+        allowOnLinux: 'Allow BuildDog to use the microphone in your system’s privacy settings, then dictate again.',
+        allowInTheBrowser: 'Allow the microphone for this page in your browser’s site settings, then dictate again.',
+        noMicrophoneWasFound: 'No microphone was found',
+        connectAMicrophone: 'Connect a microphone, or choose one in your system’s sound settings.',
+        theMicrophoneDidNotStart: 'The microphone did not start',
+        somethingElseMayBeUsingIt: 'Something else may be using it. Try again in a moment.',
+        dictationHasNoSpeechProvider: 'Dictation has no speech provider',
+        installOrChoose: 'Install an extension that turns speech into text, or choose one in Settings › Dictation.',
+        theRecordingDidNotComeToText: 'The recording did not come to text',
+        theRecordingIsKept: 'The recording is kept. Press the microphone to try it again.',
+        dictatedTextWentInWithoutPolish: 'Dictated text went in without polish',
+        noMicrophoneHere: 'The composer shows no microphone in this page',
+        thisPageCannotRecord: (reason: string) =>
+          `Dictation needs a page that may record, and here ${reason}. Open BuildDog on this computer’s own address or over HTTPS to dictate.`,
       },
     },
     // src/renderer/src/components/panels/AgentChatView.tsx

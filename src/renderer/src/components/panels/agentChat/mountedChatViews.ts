@@ -38,6 +38,8 @@ export type MountedChatView = {
   quoteMemory?: () => ChatQuoteMemory
   /** Open the side question drawer (`chat.sideQuestion`); absent where the chat cannot answer one. */
   openSideQuestion?: () => void
+  /** Start or stop dictation (`chat.dictate`), from its shortcut or the palette. */
+  toggleDictation?: () => void
   /** The chat's session, started if it has none: what a message to one of its subagents goes through. */
   ensureSession?: () => Promise<string | null>
   /** Whether the conversation has a message in it yet: what Export chat offers itself on. */
@@ -67,6 +69,7 @@ const RESUME_IN_TERMINAL_COMMAND = 'chat.resumeInTerminal'
 const REPLAY_COMMAND = 'chat.replay.start'
 const RESTART_SESSION_COMMAND = 'chat.restartSession'
 export const SIDE_QUESTION_COMMAND = 'chat.sideQuestion'
+export const DICTATE_COMMAND = 'chat.dictate'
 /** The palette's Export chat commands, by the export each asks for. */
 export const CHAT_EXPORT_COMMANDS: Readonly<Record<string, ChatExportAction>> = {
   'chat.export.copy': 'copy',
@@ -154,6 +157,14 @@ function onModelPickerPanelCommand(event: Event): void {
         .reverse()
         .find((view) => view.workspaceId === selectActiveWorkspaceId(useWorkspaceStore.getState()))
     responder?.openSideQuestion?.()
+  }
+  if (detail?.id === DICTATE_COMMAND) {
+    const responder =
+      mountedChatViews.find((view) => view.isFocused()) ??
+      [...mountedChatViews]
+        .reverse()
+        .find((view) => view.workspaceId === selectActiveWorkspaceId(useWorkspaceStore.getState()))
+    responder?.toggleDictation?.()
   }
   // From the keyboard the shell only takes ⌘F inside a chat
   // (`shellTakesChordFrom`), so the focused view answers; from the palette,

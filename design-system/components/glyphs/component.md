@@ -239,6 +239,7 @@ The New chat composer's own marks (owner ruling 2026-10-04). Stroke 1.4,
 | `TerminalPromptGlyph` | `glyphs/terminal-prompt.svg` | The plain terminal (Code block actions, above): Start as Terminal                                                                                        |
 | `AttachGlyph`         | `glyphs/attach.svg`          | A paper clip: Attach files                                                                                                                               |
 | `PluginsGlyph`        | `glyphs/plugins.svg`         | A puzzle piece: Skills, plugins & MCPs                                                                                                                   |
+| `MicrophoneGlyph`     | `glyphs/microphone.svg`      | A microphone on its stand: Dictate, beside the send                                                                                                      |
 | `SendGlyph`           | `glyphs/send.svg`            | An arrow up, inside the round send                                                                                                                       |
 | `QueueGlyph`          | `glyphs/queue.svg`           | Three lines of a list with a plus: the round send while the agent works, when it queues the message for the turn's end                                   |
 | `SteerGlyph`          | `glyphs/steer.svg`           | An arrow that turns up and to the right: the round send while the agent works, when it hands the message to the running turn                             |

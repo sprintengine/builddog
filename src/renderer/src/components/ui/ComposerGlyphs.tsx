@@ -68,6 +68,13 @@ export function PluginsGlyph({ className }: GlyphProps): React.JSX.Element {
   return <Stroke className={className} d="M3 5.4h2.4a1.4 1.4 0 1 1 2.8 0h2.4v2.4a1.4 1.4 0 1 1 0 2.8V13H3Z" />
 }
 
+/** A microphone on its stand: dictate into the message box. `glyphs/microphone.svg`. */
+export function MicrophoneGlyph({ className }: GlyphProps): React.JSX.Element {
+  return (
+    <Stroke className={className} d="M6 4.2a2 2 0 0 1 4 0v3.4a2 2 0 0 1-4 0ZM3.6 7.4a4.4 4.4 0 0 0 8.8 0M8 11.8v2" />
+  )
+}
+
 /** An arrow up: the round send. `glyphs/send.svg`. */
 export function SendGlyph({ className }: GlyphProps): React.JSX.Element {
   return <Stroke className={className} d="M8 12.8V3.6M4.3 7.3 8 3.6l3.7 3.7" />
