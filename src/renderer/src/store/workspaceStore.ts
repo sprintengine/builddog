@@ -126,7 +126,6 @@ import {
   type HydrationDiagnostic,
   type HydrationStorageSource,
   type PersistedStateClassification,
-  type WorkspaceMigrationState,
   classifyPersistedWorkspaceState,
   isDangerousEmptyClassification,
 } from './slices/persistenceSlice'
@@ -1078,7 +1077,14 @@ export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
       merge: (persisted, current) => {
         const state = persisted as
           | Partial<
-              WorkspaceMigrationState & {
+              {
+                // The registry fields are main's; they are read here only to be left out.
+                workspaces?: unknown
+                activeWorkspaceId?: unknown
+                workspaceWindows?: unknown
+                primaryWorkspaceWindowId?: unknown
+                workspaceRegistryEmptyState?: unknown
+                appSettings?: Partial<AppSettings>
                 sidebarCollapsed?: boolean
                 chatListView?: string
                 chatRowLayout?: unknown

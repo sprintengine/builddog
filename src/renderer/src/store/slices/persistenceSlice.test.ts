@@ -1,12 +1,8 @@
 import assert from 'node:assert/strict'
 
 import {
-  WORKSPACE_STORAGE_KEY,
-  WORKSPACE_STORE_VERSION,
   classifyPersistedWorkspaceState,
   isDangerousEmptyClassification,
-  nonEmptyPersistedWorkspaceState,
-  readPersistedWorkspaceState,
 } from './persistenceSlice'
 import { test } from 'vitest'
 
@@ -63,38 +59,6 @@ test('persistenceSlice', async () => {
   // workspaceRegistryEmptyState field on WorkspacesSliceState. The T22 helpers
   // (markValidEmptyWorkspaceIntent etc.) were removed in T23 when intent moved
   // onto the persisted state shape itself.
-
-  // readPersistedWorkspaceState + nonEmptyPersistedWorkspaceState ---------------
-
-  const stored: Record<string, string> = {}
-  const fakeLocalStorage = {
-    getItem: (key: string) => stored[key] ?? null,
-    setItem: (key: string, value: string) => {
-      stored[key] = value
-    },
-    removeItem: (key: string) => {
-      delete stored[key]
-    },
-  }
-  Object.defineProperty(globalThis, 'window', {
-    value: { localStorage: fakeLocalStorage },
-    configurable: true,
-  })
-
-  assert.equal(readPersistedWorkspaceState(), null)
-  assert.equal(nonEmptyPersistedWorkspaceState(), null)
-
-  stored[WORKSPACE_STORAGE_KEY] = JSON.stringify({
-    state: { workspaces: [{ id: 'ws-1' }], activeWorkspaceId: 'ws-1' },
-    version: WORKSPACE_STORE_VERSION,
-  })
-  const persisted = readPersistedWorkspaceState()
-  assert.ok(persisted)
-  assert.equal(persisted?.workspaces?.length, 1)
-  assert.equal((nonEmptyPersistedWorkspaceState()?.workspaces ?? []).length, 1)
-
-  stored[WORKSPACE_STORAGE_KEY] = JSON.stringify({ state: { workspaces: [] } })
-  assert.equal(nonEmptyPersistedWorkspaceState(), null)
 
   console.log('persistenceSlice.test.ts: ok')
 })

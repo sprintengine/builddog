@@ -1,69 +1,6 @@
-import type { IJsonModel } from 'flexlayout-react'
-import type {
-  AppSettings,
-  EditorState,
-  Workspace,
-  WorkspaceFileExplorerState,
-  WorkspaceGitPanelState,
-  WorkspaceId,
-  WorkspaceModuleStateBag,
-  WorkspacePaneState,
-  WorkspaceWindowId,
-  WorkspaceWindowState,
-} from '../../../../shared/workspace'
-
 export const WORKSPACE_STORAGE_KEY = 'sprintengine-workspaces'
 export const APP_SETTINGS_STORAGE_KEY = 'sprintengine-app-settings'
 export const WORKSPACE_STORE_VERSION = 78
-
-/**
- * A record as the frozen legacy key (`sprintengine-workspaces`, v78) holds it:
- * with the arrangement a chat's view keeps now.
- * Read at hydration only, and offered to main in this shape.
- */
-export type LegacyWorkspace = Workspace & {
-  layoutModel: IJsonModel
-  editorState?: EditorState
-  fileExplorerState?: WorkspaceFileExplorerState
-  gitPanelState?: WorkspaceGitPanelState
-  paneState?: WorkspacePaneState
-  moduleState?: WorkspaceModuleStateBag
-}
-
-/** A window as the frozen legacy key holds it: its chats by record id. */
-export type LegacyWorkspaceWindowState = Omit<WorkspaceWindowState, 'chats' | 'activeChat'> & {
-  workspaceIds: WorkspaceId[]
-  activeWorkspaceId: WorkspaceId | null
-}
-
-export type WorkspaceMigrationState = {
-  workspaces: LegacyWorkspace[]
-  activeWorkspaceId?: WorkspaceId | null
-  workspaceWindows?: LegacyWorkspaceWindowState[]
-  primaryWorkspaceWindowId?: WorkspaceWindowId
-  appSettings?: Partial<AppSettings>
-  sidebarCollapsed?: boolean
-  openFilesInExternalWindow?: boolean
-  workspaceRegistryEmptyState?: import('../../../../shared/workspace').WorkspaceRegistryEmptyState | null
-}
-
-export function readPersistedWorkspaceState(): Partial<WorkspaceMigrationState> | null {
-  if (typeof window === 'undefined') return null
-
-  try {
-    const raw = window.localStorage.getItem(WORKSPACE_STORAGE_KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as { state?: Partial<WorkspaceMigrationState> }
-    return parsed.state && typeof parsed.state === 'object' ? parsed.state : null
-  } catch {
-    return null
-  }
-}
-
-export function nonEmptyPersistedWorkspaceState(): Partial<WorkspaceMigrationState> | null {
-  const persisted = readPersistedWorkspaceState()
-  return Array.isArray(persisted?.workspaces) && persisted.workspaces.length > 0 ? persisted : null
-}
 
 // The persisted-state classifier moved to `src/shared/workspace-registry.ts`
 // so main's registry hydration and this window's wipe guard share one
