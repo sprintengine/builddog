@@ -75,7 +75,6 @@ test('a burst is delivered as the set of paths that changed, with churn filtered
   emit('rename', '.git/index.lock')
   emit('change', 'src/app.ts')
   emit('change', 'dist/bundle.js')
-  emit('change', '.sprintengine/conversations/c1.jsonl')
   assert.equal(timers.length, 1, 'one timer per window, not a reset per raw event')
   flushTimers()
 
@@ -97,10 +96,10 @@ test('a caller that asks for everything still shares the watcher and hears the i
   hub.subscribe('/Users/dev/app', (event) => everything.push(event), { includeIgnored: true })
   assert.equal(watchers.length, 1)
 
-  watchers[0].emit('change', '.sprintengine/modules/state.json')
+  watchers[0].emit('change', 'node_modules/x/state.json')
   flushTimers()
   assert.equal(plain.length, 0)
-  assert.deepEqual(everything[0]?.paths, ['.sprintengine/modules/state.json'])
+  assert.deepEqual(everything[0]?.paths, ['node_modules/x/state.json'])
 })
 
 test('an event with no filename, or too many, is delivered as "re-read" rather than dropped', () => {
@@ -122,7 +121,6 @@ test('the ignore rules', () => {
   assert.equal(isIgnoredWatchPath('node_modules/a/b.js'), true)
   assert.equal(isIgnoredWatchPath('packages/web/node_modules/a.js'), true)
   assert.equal(isIgnoredWatchPath('.git/refs/heads/main'), true)
-  assert.equal(isIgnoredWatchPath('.sprintengine/x.json'), true)
   assert.equal(isIgnoredWatchPath('dist/index.js'), true)
   assert.equal(isIgnoredWatchPath('out'), false, 'the directory itself appearing is still news to the tree')
   assert.equal(isIgnoredWatchPath('src/build/index.ts'), false, 'a nested build/ may be source')

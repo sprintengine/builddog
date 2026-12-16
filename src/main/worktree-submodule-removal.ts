@@ -1,7 +1,7 @@
 import { lstat, readdir, realpath } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { hiddenEditPaths, ignoredPathsAtRisk, type IgnoredFilesOptions } from './agent-worktree-keep-checks'
+import { hiddenEditPaths, ignoredPathsAtRisk } from './agent-worktree-keep-checks'
 import type { GitCommandResult } from './git'
 import { toFilesystemPath } from './git-utils'
 import { removeLinkedWorktree, SUBMODULE_REFUSAL } from './worktree-removal'
@@ -65,12 +65,11 @@ export async function removeWorktreeKeepingSubmoduleWork(
   repoRoot: string,
   worktreePath: string,
   runGit: RunGit,
-  options: IgnoredFilesOptions = {},
 ): Promise<WorktreeRemoval> {
   const plain = await removeLinkedWorktree(repoRoot, worktreePath, runGit)
   if (plain.ok) return { outcome: 'removed', forced: false }
   if (!refusedForSubmodules(plain)) return { outcome: 'failed', result: plain }
-  const atRisk = await submoduleWorkAtRisk(repoRoot, worktreePath, runGit, options)
+  const atRisk = await submoduleWorkAtRisk(repoRoot, worktreePath, runGit)
   if (atRisk) return { outcome: 'kept', why: atRisk }
   // What git checks itself before a plain removal, and skips under --force:
   // a tracked edit or a new file written since the caller's own status read.
@@ -119,7 +118,6 @@ export async function submoduleWorkAtRisk(
   repoRoot: string,
   worktreePath: string,
   runGit: RunGit,
-  options: IgnoredFilesOptions = {},
 ): Promise<SubmoduleWork | null> {
   const admin = await runGit(worktreePath, ['rev-parse', '--absolute-git-dir'])
   if (!admin.ok || !admin.stdout.trim()) return unreadable(admin, copy.main.worktreeSubmoduleRemoval.couldNotFindItsGit)
@@ -214,7 +212,7 @@ export async function submoduleWorkAtRisk(
         paths: hidden.paths.length,
       }
     }
-    const ignored = await ignoredPathsAtRisk(join(repoRoot, sub), path, runGit, options)
+    const ignored = await ignoredPathsAtRisk(join(repoRoot, sub), path, runGit)
     if (!ignored.ok)
       return { kind: 'unreadable', detail: copy.main.worktreeSubmoduleRemoval.submoduleDetail(sub, ignored.message) }
     if (ignored.paths.length > 0) {

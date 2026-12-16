@@ -3,8 +3,6 @@ import { basename, dirname, isAbsolute, join } from 'node:path'
 
 import { comparablePath } from '../shared/host-paths'
 import { SKILL_HARNESS_DIR } from '../shared/skill-harnesses'
-import { SIDECAR_DIR_NAME } from '../shared/workspace-sidecar'
-import { conversationStorageSegment } from './conversation-index'
 import type { GitCommandResult } from './git'
 import { toFilesystemPath } from './git-utils'
 import { SKILL_PROVENANCE_FILE } from './skills/install'
@@ -239,81 +237,6 @@ function isRebuildable(path: string): boolean {
 
 // --- What the app and the agent CLIs write ----------------------------------
 
-/**
- * Where an older build kept a chat's transcripts, in the folder the chat
- * worked in. A chat's history now lives in its project's store in the
- * person's home (workspace-store.ts), which outlives every worktree; a
- * worktree only holds one until the store's one-time move has taken it.
- */
-const CONVERSATIONS_DIR = 'conversations'
-
-/** Whether a path `ignoredPathsAtRisk` returned is a chat's history rather than a file. */
-export function isChatTranscriptPath(path: string): boolean {
-  return path.startsWith(`${SIDECAR_DIR_NAME}/${CONVERSATIONS_DIR}/`)
-}
-
-/**
- * The ids of the chats a registry holds that are not settled, or null when it
- * holds none at all: an empty registry is as likely one that could not be read
- * as a machine with no chats, and read as "no chat owns these" it would delete
- * every history it found. A registry whose every chat is settled answers an
- * empty list, which it can only be once read.
- *
- * Settled chats are left out (owner ruling 2026-10-08: "settled chats are
- * effectively deleted"): the history one left in a worktree no longer keeps
- * that worktree, so a settled chat's folder is released like a deleted one's.
- */
-export function chatIdsOnRecord(workspaces: ReadonlyArray<{ id: string; settledAt?: number | null }>): string[] | null {
-  if (workspaces.length === 0) return null
-  return workspaces.filter((workspace) => typeof workspace.settledAt !== 'number').map((workspace) => workspace.id)
-}
-
-export type IgnoredFilesOptions = {
-  /**
-   * The ids of every chat on record that is not settled; null when they
-   * cannot be read. A transcript folder no chat on record owns is a leftover
-   * and goes; without the list, every transcript keeps the worktree.
-   */
-  knownWorkspaceIds?: (() => Iterable<string> | null) | null
-}
-
-/**
- * The transcript folders an older build left in a worktree's sidecar
- * (`.sprintengine/conversations/<chat>/`) that belong to a chat still on
- * record. A settled chat's worktree is given back (to the pool, or removed by
- * the cleanup) while the chat stays, to be checked out again when it is
- * reopened (`chatWorktreeRestore.ts`); until the store's one-time move has
- * taken such a folder, removing the worktree would take the chat's history
- * with it. Once moved there is nothing here, and the history no longer keeps
- * the worktree.
- */
-async function transcriptsOnRecord(worktreeRoot: string, options: IgnoredFilesOptions): Promise<string[]> {
-  const directory = join(toFilesystemPath(worktreeRoot), SIDECAR_DIR_NAME, CONVERSATIONS_DIR)
-  let entries
-  try {
-    entries = await readdir(directory, { withFileTypes: true })
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
-    return [`${SIDECAR_DIR_NAME}/${CONVERSATIONS_DIR}/`]
-  }
-  let known: Set<string> | null = null
-  try {
-    const ids = options.knownWorkspaceIds?.() ?? null
-    known = ids ? new Set([...ids].map(conversationStorageSegment)) : null
-  } catch {
-    known = null
-  }
-  const kept: string[] = []
-  for (const entry of entries) {
-    if (!entry.isDirectory() || (known && !known.has(entry.name))) continue
-    const files = await readdir(join(directory, entry.name)).catch(() => null)
-    if (files === null || files.some((name) => name.endsWith('.jsonl'))) {
-      kept.push(`${SIDECAR_DIR_NAME}/${CONVERSATIONS_DIR}/${entry.name}/`)
-    }
-  }
-  return kept
-}
-
 /** The folders the app installs skills into, one per agent CLI (`.claude`, `.codex`, `.agents`, …). */
 const HARNESS_DIRS = new Set(Object.values(SKILL_HARNESS_DIR))
 
@@ -329,10 +252,6 @@ const MAX_WALKED_ENTRIES = 5_000
  * Whether an ignored path is only what the app itself, or an agent CLI it
  * launched, wrote into the worktree:
  *
- * - the sidecar folder an older build wrote (`.sprintengine/`): tool output,
- *   captures and caches written for the chats that ran here, which the store's
- *   one-time move empties. Its transcripts are the one exception, checked on
- *   their own ({@link transcriptsOnRecord}).
  * - the per-agent files every launch writes (`.mcp.json`, the CLIs' local
  *   approvals), which the pool deletes on every return anyway.
  * - the skills the app installs into each CLI's folder (`.claude/skills/<id>`
@@ -346,7 +265,6 @@ async function isAppWritten(worktreeRoot: string, path: string): Promise<boolean
   const segments = path.split('/').filter(Boolean)
   const [top] = segments
   if (!top) return false
-  if (top === SIDECAR_DIR_NAME) return true
   const bare = segments.join('/')
   if ((PER_AGENT_IGNORED_FILES as readonly string[]).includes(bare)) return true
   if (!HARNESS_DIRS.has(top)) return false
@@ -508,8 +426,7 @@ async function sameBytes(a: string, b: string, size: number): Promise<boolean> {
  * is ignored as a whole (`node_modules/`), else the file. One is disposable
  * when it is rebuildable output (`REBUILDABLE_DIRS`, `DISPOSABLE_FILES`, or a
  * dependency folder linked in), when the app or an agent CLI it launched wrote
- * it ({@link isAppWritten}) and it is not the history of a chat that is not settled
- * ({@link transcriptsOnRecord}, returned as its folder), or when `.worktreeinclude` copied it in at
+ * it ({@link isAppWritten}), or when `.worktreeinclude` copied it in at
  * creation and it is still exactly the source checkout's copy. Everything else
  * — an edited `.env`, notes in an ignored folder, a `todo.local` — is
  * returned, and keeps the worktree.
@@ -518,7 +435,6 @@ export async function ignoredPathsAtRisk(
   repoRoot: string,
   worktreePath: string,
   runGit: RunGit,
-  options: IgnoredFilesOptions = {},
 ): Promise<{ ok: true; paths: string[] } | { ok: false; message: string }> {
   // `--untracked-files=normal` explicitly: a `status.showUntrackedFiles=no` in
   // the person's config makes git refuse `--ignored=matching` outright.
@@ -541,11 +457,6 @@ export async function ignoredPathsAtRisk(
   const includes = await readIncludeEntries(repoRoot)
   const budget = { entries: MAX_COMPARED_ENTRIES, bytes: MAX_COMPARED_BYTES }
   const atRisk: string[] = []
-  // A chat's history in the sidecar is looked for once, whichever way git
-  // names the ignored sidecar (whole, or file by file).
-  if (ignored.some((path) => path.split('/')[0] === SIDECAR_DIR_NAME)) {
-    atRisk.push(...(await transcriptsOnRecord(worktreePath, options)))
-  }
   for (const path of ignored) {
     if (await isLinkedDependencyFolder(worktreePath, path)) continue
     if (await isAppWritten(worktreePath, path)) continue

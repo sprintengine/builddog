@@ -1,15 +1,15 @@
 import { createHash } from 'node:crypto'
-import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
+import { lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 import { distroOfUncPath, toWslPath, wslToWindowsPath } from '../shared/host-paths'
 import { isMachinePath } from '../shared/machine-paths'
 import { slugify } from '../shared/paths'
-import { LEGACY_STUDIO_HOME_DIR, STUDIO_HOME_DIR } from '../shared/data-folder-names'
+import { STUDIO_HOME_DIR } from '../shared/data-folder-names'
 import { PROJECTLESS_CHATS_DIR, projectlessScopeOf } from '../shared/projectless-chats'
 import { repoRootFromWorktreePath } from '../shared/worktree-paths'
-import { distributionHomeDirName, studioHomeDir } from './studio-home'
+import { studioHomeDir } from './studio-home'
 import { copy } from '../shared/copy'
 
 // Where Studio keeps what it knows about a project: the chats' transcripts and
@@ -46,7 +46,7 @@ export function studioStoreHome(): string {
   return process.env.SPRINTENGINE_STORE_HOME?.trim() || homedir()
 }
 
-/** `<home>/.builddog/workspaces`, or under `.sprintengine` while that folder has not moved. */
+/** `<home>/.builddog/workspaces`. */
 export function workspaceStoresRoot(home: string = studioStoreHome()): string {
   return join(studioHomeDir(home), WORKSPACE_STORES_DIR)
 }
@@ -131,13 +131,9 @@ function resolveWslShare(root: string, distro: string): Resolved {
   const home = /^(\/home\/[^/]+|\/root)(?:\/|$)/u.exec(project)?.[1]
   const key = storeKey(project)
   if (!home) return { project: root, store: join(workspaceStoresRoot(), key) }
-  // The distribution's server picks its folder by the same rule, from its
-  // side, and says which when it is asked for its home. Until then the folder
-  // has its old name. Nothing here looks across the share for it.
-  const folder = distributionHomeDirName(distro)
   return {
     project: wslToWindowsPath(project, { distro }),
-    store: wslToWindowsPath(`${home}/${folder}/${WORKSPACE_STORES_DIR}/${key}`, { distro }),
+    store: wslToWindowsPath(`${home}/${STUDIO_HOME_DIR}/${WORKSPACE_STORES_DIR}/${key}`, { distro }),
   }
 }
 
@@ -150,63 +146,14 @@ export function storeKey(canonicalProject: string): string {
 }
 
 /**
- * The file in the app's home folder that holds the key of the store that the
- * chats without a project share, when that key is not the one that
- * `projectlessStoreKey` would work out by itself (`keepProjectlessStoreKey`).
- */
-export const PROJECTLESS_STORE_KEY_FILE = 'projectless-store-key'
-
-/**
- * The key of the store that the chats without a project share. The database
- * names each chat's history by its store's key (`chatKey` in chat-logs.ts), so
- * the key must not change when the home folder moves, or the history of every
- * chat started before the move would be under a name that nothing asks for.
- *
- * Builds from before the move keyed it by the real path of
- * `~/.sprintengine/chats`. That is `<real home>/.sprintengine/chats` unless the
- * folder, or its `chats`, was a link to storage elsewhere. In that case the
- * move writes the old key into the home folder first, and it is read from
- * there. Otherwise the key is that of `<real home>/.sprintengine/chats`,
- * whatever the folder is called now.
+ * The key of the store that the chats without a project share: that of the
+ * real path of `<home>/.builddog/chats`. The database names each chat's
+ * history by its store's key (`chatKey` in chat-logs.ts), so the key must stay
+ * the same for as long as the folder is where it is.
  */
 function projectlessStoreKey(root: string): string {
-  const folder = dirname(resolve(root))
-  try {
-    const recorded = readFileSync(join(folder, PROJECTLESS_STORE_KEY_FILE), 'utf8').trim()
-    if (/^[^\s/\\]{1,120}$/u.test(recorded)) return recorded
-  } catch {
-    // None was written: the key is worked out below.
-  }
-  return defaultProjectlessStoreKey(dirname(folder))
-}
-
-function defaultProjectlessStoreKey(home: string): string {
-  return storeKey(join(canonical(home), LEGACY_STUDIO_HOME_DIR, PROJECTLESS_CHATS_DIR))
-}
-
-/**
- * Before the home folder moves, write down the key that the chats without a
- * project had their store under, when it is not the one that would be worked
- * out after the move. That is when `~/.sprintengine`, or its `chats` folder, is
- * a link to storage elsewhere. The file goes in the old folder, so it moves
- * with it. Returns whether a key was written.
- */
-export function keepProjectlessStoreKey(home: string): boolean {
-  const legacy = join(home, LEGACY_STUDIO_HOME_DIR)
-  const chats = join(legacy, PROJECTLESS_CHATS_DIR)
-  const file = join(legacy, PROJECTLESS_STORE_KEY_FILE)
-  try {
-    if (!existsSync(chats) || existsSync(file)) return false
-    // Moved already: the old path leads into the new folder.
-    if (existsSync(join(home, STUDIO_HOME_DIR)) && canonical(legacy) === canonical(join(home, STUDIO_HOME_DIR)))
-      return false
-    const before = storeKey(canonical(chats))
-    if (before === defaultProjectlessStoreKey(home)) return false
-    writeFileSync(file, `${before}\n`, 'utf8')
-    return true
-  } catch {
-    return false
-  }
+  const home = dirname(dirname(resolve(root)))
+  return storeKey(join(canonical(home), STUDIO_HOME_DIR, PROJECTLESS_CHATS_DIR))
 }
 
 const resolved = new Map<string, Resolved>()
@@ -215,10 +162,8 @@ const MAX_RESOLVED = 1024
 function resolveStore(root: string): Resolved {
   const distro = process.platform === 'win32' ? distroOfUncPath(root) : null
   // Keyed by the home too, so a test that moves it between cases is answered
-  // afresh. A distribution's project is keyed by the name of the app's folder
-  // in its home as well: that name is known only once the distribution's
-  // server has said it, and a store resolved before then must not outlive it.
-  const cacheKey = `${studioStoreHome()}\0${distro ? `${distributionHomeDirName(distro)}\0` : ''}${root}`
+  // afresh.
+  const cacheKey = `${studioStoreHome()}\0${root}`
   const known = resolved.get(cacheKey)
   if (known) return known
   if (!root.trim() || isMachinePath(root) || !isAbsolute(root)) {

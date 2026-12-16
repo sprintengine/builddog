@@ -1,6 +1,5 @@
-import { createHash } from 'crypto'
 import type { WorktreePoolActionResult } from '../../shared/ipc/worktree-pool'
-import { hiddenEditPaths, ignoredPathsAtRisk, isChatTranscriptPath } from '../agent-worktree-keep-checks'
+import { hiddenEditPaths, ignoredPathsAtRisk } from '../agent-worktree-keep-checks'
 import { pathExists } from '../git-utils'
 import { removeWorktreeLeftovers } from '../worktree-leftovers'
 import { withWorktreeRegistryLock } from '../worktree-registry-lock'
@@ -21,16 +20,13 @@ import { copy } from '../../shared/copy'
  * Remove an idle slot from disk and from the pool. True when it is gone;
  * otherwise why not, worded for the person who asked (Settings): the slot is
  * left idle, or held when it turned out to hold work.
- *
- * `keptKey`: an automatic eviction's verdict key for the slot; a slot kept
- * for its ignored files is remembered under it (`keptVerdicts`).
+
  */
 export async function evictSlot(
   ctx: PoolContext,
   pool: PoolRuntime,
   slot: SlotRecord,
   why: string,
-  keptKey: string | null = null,
 ): Promise<true | string> {
   const putBack = async (kept: string | null = slot.kept): Promise<void> => {
     await ctx.withPool(pool, async () => {
@@ -112,24 +108,11 @@ export async function evictSlot(
       // every used slot of a project, and its pool never shrank. They go with
       // the slot, named in the log. (A worktree outside the pool still keeps
       // them: agent-worktree-cleanup.ts, worktree-inventory.ts.)
-      // The history of a chat that is not settled keeps its slot; a settled
-      // chat counts as deleted (owner ruling 2026-10-08), so its history
-      // goes with the slot and reopening it finds the slot gone.
-      const ignored = await ignoredPathsAtRisk(pool.record.repoRoot, slot.path, ctx.git, {
-        knownWorkspaceIds: ctx.deps.knownWorkspaceIds ?? null,
-      })
+      const ignored = await ignoredPathsAtRisk(pool.record.repoRoot, slot.path, ctx.git)
       if (!ignored.ok) {
         await putBack(copy.main.worktreePool.poolEviction.couldNotCheckItsIgnored)
         ctx.log(`${slot.path}: kept (could not check its ignored files: ${ignored.message})`)
         return copy.main.worktreePool.poolEviction.couldNotCheckItsIgnoredSoKept
-      }
-      const chats = ignored.paths.filter(isChatTranscriptPath).length
-      if (chats > 0) {
-        const reason = copy.main.worktreePool.poolEviction.holdsTheHistoryOfChats(chats)
-        await putBack(reason)
-        if (keptKey !== null) pool.keptVerdicts.set(slot.id, keptKey)
-        ctx.log(`${slot.path}: kept (${reason})`)
-        return copy.main.worktreePool.poolEviction.itHoldsTheHistoryOf
       }
       if (ignored.paths.length > 0) {
         const more = ignored.paths.length > 5 ? ` and ${ignored.paths.length - 5} more` : ''
@@ -142,9 +125,7 @@ export async function evictSlot(
       // above never look inside a submodule, and --force deletes each one's
       // repository with the slot (worktree-submodule-removal.ts).
       const removal = await withWorktreeRegistryLock(pool.record.repoRoot, async () => {
-        const outcome = await removeWorktreeKeepingSubmoduleWork(pool.record.repoRoot, slot.path, ctx.git, {
-          knownWorkspaceIds: ctx.deps.knownWorkspaceIds ?? null,
-        })
+        const outcome = await removeWorktreeKeepingSubmoduleWork(pool.record.repoRoot, slot.path, ctx.git)
         // Git for Windows reports success with junctions still in place,
         // and a new slot could not be made at this path again.
         if (outcome.outcome === 'removed' && !(await removeWorktreeLeftovers(slot.path))) {
@@ -231,38 +212,14 @@ export async function evictOverLimit(ctx: PoolContext, pool: PoolRuntime): Promi
   const others = pool.record.slots.length - spares.length
   const limit = enabled ? Math.min(keepIdle, Math.max(0, maxSlots - others)) : 0
   const now = ctx.now()
-  const chats = chatsKey(ctx)
   let index = 0
   for (const slot of idle) {
     const over = slot.parked ? !enabled : index++ >= limit
     if (!over && now - usedAt(slot) < IDLE_SLOT_EXPIRY_MS) continue
     if (ctx.stopped) return
-    // Kept last time for the same reasons: every return and every settings
-    // change would otherwise re-read each such slot's ignored files.
-    const key = keptKey(slot, chats)
-    if (pool.keptVerdicts.get(slot.id) === key) continue
     // not-copy: This reason goes only into the pool's log line about the eviction, which no window shows.
-    await evictSlot(ctx, pool, slot, over ? 'over the idle limit' : 'unused for a day', key)
+    await evictSlot(ctx, pool, slot, over ? 'over the idle limit' : 'unused for a day')
   }
-}
-
-/** The chats on record, as one comparable string; a slot kept for one's history waits on this changing. */
-function chatsKey(ctx: PoolContext): string {
-  const ids = ctx.deps.knownWorkspaceIds?.()
-  if (!ids) return 'unknown'
-  return createHash('sha256')
-    .update([...ids].sort().join('\0'))
-    .digest('hex')
-}
-
-/**
- * What an automatic eviction's "kept" verdict on a slot rests on: when it
- * was last used (a lease and its return change what is in it) and which
- * chats are on record (one deleted lets its history go). Clearing the
- * slot's ignored files forgets the verdict outright.
- */
-function keptKey(slot: SlotRecord, chats: string): string {
-  return `${slot.lastUsedAt ?? slot.createdAt}\0${chats}`
 }
 
 // ── Disk ─────────────────────────────────────────────────────────────────
@@ -331,14 +288,11 @@ export async function enforceDiskLimit(ctx: PoolContext): Promise<void> {
     .flatMap((pool) => pool.record.slots.map((slot) => ({ pool, slot })))
     .filter(({ pool, slot }) => slot.state === 'idle' && !pool.busy.has(slot.id))
     .sort((a, b) => (a.slot.lastUsedAt ?? a.slot.createdAt) - (b.slot.lastUsedAt ?? b.slot.createdAt))
-  const chats = chatsKey(ctx)
   for (const { pool, slot } of idle) {
     if (total <= limit || ctx.stopped) break
     const bytes = slot.size?.bytes ?? 0
-    const key = keptKey(slot, chats)
-    if (pool.keptVerdicts.get(slot.id) === key) continue
     // not-copy: This reason goes only into the pool's log line about the eviction, which no window shows.
-    if ((await evictSlot(ctx, pool, slot, 'over the disk limit', key)) === true) total -= bytes
+    if ((await evictSlot(ctx, pool, slot, 'over the disk limit')) === true) total -= bytes
   }
 }
 
@@ -376,18 +330,12 @@ export async function clearIgnored(
       return true
     })
     if (!began) return notReady
-    // Never the sidecar an older build wrote: it holds the history of chats
-    // that ran here, and nothing is deleted of an older build's data. This
-    // build writes nothing there. `-e` with a negation takes the folder out of
-    // the ignored set for this run (a pathspec exclusion does not stop `clean`
-    // removing an ignored folder).
-    const cleaned = await ctx.git(slot.path, ['clean', '-fdX', '--quiet', '-e', '!/.sprintengine/'])
+    const cleaned = await ctx.git(slot.path, ['clean', '-fdX', '--quiet'])
     if (!cleaned.ok)
       return { ok: false, message: cleaned.message ?? copy.main.worktreePool.poolEviction.gitCleanFailed }
     ctx.log(`${slot.path}: ignored files cleared`)
     await ctx.withPool(pool, async () => {
       slot.kept = null
-      pool.keptVerdicts.delete(slot.id)
       await ctx.persist(pool)
     })
   } finally {

@@ -179,13 +179,6 @@ export type WorktreePoolServiceDeps = {
    */
   branchLedger?: Pick<WorktreeBranchLedger, 'record'>
   /**
-   * The ids of every chat on record that is not settled (the workspace
-   * registry), or null when unknown. A slot holding the history of one of them
-   * is never removed (agent-worktree-keep-checks.ts); a settled chat counts
-   * as deleted.
-   */
-  knownWorkspaceIds?: () => Iterable<string> | null
-  /**
    * The chats on record that are not settled, or are open in a window, with
    * the folders they name, whether one is on screen, and when each was last
    * active (server/core/studio-worktree-pool.ts, from the workspace
@@ -462,7 +455,6 @@ export function createWorktreePoolService(deps: WorktreePoolServiceDeps) {
         fetch: null,
         fetchFailedAt: null,
         recovered: null,
-        keptVerdicts: new Map(),
       }
       pools.set(record.poolId, pool)
     }

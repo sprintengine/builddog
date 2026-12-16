@@ -35,7 +35,6 @@ import { withConfigFileLock, writeFileAtomically } from '../config-file-write'
 import type { GitCommandResult } from '../git'
 import { runGitCommand } from '../git-utils'
 import { runGitWorktreeListPorcelain } from '../git-worktree-list'
-import { removeDanglingLegacyHomeLink } from '../studio-home'
 import { isManagedStudioGatewayEntry, removeCodexManagedServers } from '../mcp-config-service'
 import { isOwnUrlHandlerEntry } from '../linux-url-handler'
 import { hashSkillDirectory, MANAGED_SKILL_MANIFEST_FILE, readManagedSkillManifest } from '../builtin-skills'
@@ -403,8 +402,6 @@ function slashes(path: string): string {
   return path.split('\\').join('/').replace(/\/+$/u, '')
 }
 
-// The app's folder in a home is `.builddog` now and `.sprintengine` before the
-// move; a ledger written before it names the old one.
 const LAUNCHER_DIR_TAIL = new RegExp(`/${STUDIO_HOME_DIR_PATTERN}/bin$`, 'u')
 const HOOK_SCRIPT_TAIL = new RegExp(`/${STUDIO_HOME_DIR_PATTERN}/hooks/[^/]+$`, 'u')
 
@@ -434,7 +431,7 @@ const LAUNCHER_TEMP_FILE = new RegExp(
 )
 
 /**
- * Remove the launcher directory: only `~/.builddog/bin` (or `~/.sprintengine/bin`), only the files
+ * Remove the launcher directory: only `~/.builddog/bin`, only the files
  * this app writes there, and the directory only once that leaves it empty.
  * A ledger entry naming any other directory is refused outright.
  */
@@ -447,10 +444,8 @@ async function removeOwnedLauncherDir(dir: string): Promise<Result> {
   }
   await rmdir(dir).catch(() => undefined)
   // `~/.builddog` itself only when this leaves it empty: it also holds the
-  // person's own extensions and skills. The link a move left at the old name
-  // goes with it, once it leads nowhere.
+  // person's own extensions and skills.
   await rmdir(dirname(dir)).catch(() => undefined)
-  removeDanglingLegacyHomeLink(dirname(dirname(dir)))
   return existsSync(dir) ? skip(copy.main.integrations.removeIntegrations.otherFilesAreInTheFolder) : removed
 }
 

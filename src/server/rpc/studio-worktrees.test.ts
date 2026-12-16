@@ -75,7 +75,6 @@ function fakePool() {
       cancel: (id: string) => (asked.push(['cancel', id]), id === 'install-1'),
     },
     liveWorkPaths: async () => [],
-    knownWorkspaceIds: () => null,
     onPoolChanged: (listener: (snapshot: WorktreePoolSnapshot) => void) => {
       poolListeners.add(listener)
       return () => poolListeners.delete(listener)

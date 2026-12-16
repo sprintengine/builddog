@@ -18,7 +18,6 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 
 import { classifyPullRequestUrl } from '../shared/git/pr-url'
-import { SIDECAR_DIR_NAME } from '../shared/workspace-sidecar'
 import {
   createPullRequestReadiness,
   forgeOfRemote,
@@ -166,17 +165,7 @@ export function createPullRequestCreator(deps: PullRequestCreateDeps = {}) {
       out(gitRoot, [...HEAD_BRANCH_REF_ARGS]).then(branchNameFromHeadRef),
       out(gitRoot, ['rev-parse', '--verify', '--quiet', 'HEAD']),
       out(gitRoot, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']),
-      // The sidecar folder an older build wrote is not the person's work, so
-      // it is never counted among the changes the confirm step says stay
-      // behind (this build keeps that state in the project's store instead).
-      git(gitRoot, [
-        'status',
-        '--porcelain=v1',
-        '--untracked-files=normal',
-        '--',
-        '.',
-        `:(top,exclude)${SIDECAR_DIR_NAME}`,
-      ]),
+      git(gitRoot, ['status', '--porcelain=v1', '--untracked-files=normal']),
       out(gitRoot, ['remote', 'get-url', 'origin']),
     ])
     const defaultBranch = await originDefaultBranch(out, gitRoot, originHead)

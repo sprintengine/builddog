@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { promisify } from 'node:util'
@@ -81,12 +81,10 @@ test('a branch with committed, unproposed work is ready, uncommitted work or not
 
   await writeFile(path.join(clone, 'scratch.txt'), 'wip\n')
   await writeFile(path.join(clone, 'marks.ts'), 'export const marks = 2\n')
-  await mkdir(path.join(clone, '.sprintengine'), { recursive: true })
-  await writeFile(path.join(clone, '.sprintengine', 'capture.png'), 'png\n')
   const dirty = await creator.state(clone)
   assert.deepEqual(dirty.readiness, { ready: true }, 'uncommitted work does not hide the button')
-  assert.equal(dirty.uncommittedChanges, 2, "an edit and an untracked file, never the app's own sidecar")
-  await exec('rm', ['-r', path.join(clone, 'scratch.txt'), path.join(clone, '.sprintengine')])
+  assert.equal(dirty.uncommittedChanges, 2, 'an edit and an untracked file')
+  await exec('rm', [path.join(clone, 'scratch.txt')])
   await git(clone, 'checkout', '--', 'marks.ts')
 
   const open = createPullRequestCreator({

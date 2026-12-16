@@ -9,7 +9,6 @@ import {
   holdLauncher,
   launcherHeldByOthers,
   leaveLiveInstances,
-  liveInstanceInFolderSync,
   registerLiveInstance,
   releaseLauncher,
 } from './live-instances'
@@ -45,15 +44,4 @@ test("a profile's hold on the launcher is seen by the others until it is release
   await releaseLauncher(dir, 'packaged')
   assert.equal(await launcherHeldByOthers(dir, 'dev'), false)
   assert.equal(existsSync(join(dir, '.builddog')), false, 'and nothing of it is left')
-})
-
-test('the move at start sees a running instance in a folder without changing anything', async () => {
-  const dir = await home()
-  for (const pid of [101, 202]) await registerLiveInstance(dir, pid)
-  const folder = join(dir, '.builddog')
-  assert.equal(liveInstanceInFolderSync(folder, 101, { alive: (pid) => pid === 202 }), true)
-  assert.equal(liveInstanceInFolderSync(folder, 101, { alive: () => false }), false, 'a crashed one does not count')
-  assert.equal(liveInstanceInFolderSync(folder, 202, { alive: (pid) => pid === 202 }), false, 'nor does this process')
-  assert.deepEqual((await readdir(join(folder, 'instances'))).sort(), ['101', '202'], 'and nothing was pruned')
-  assert.equal(liveInstanceInFolderSync(join(dir, 'nowhere')), false)
 })

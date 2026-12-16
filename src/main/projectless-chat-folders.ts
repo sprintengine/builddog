@@ -3,7 +3,6 @@ import { join } from 'node:path'
 
 import { projectlessChatFolderName, projectlessChatsRootIn } from '../shared/projectless-chats'
 import { randomId } from '../shared/random-id'
-import { studioHomeDirName } from './studio-home'
 import { studioStoreHome } from './workspace-store'
 import { copy } from '../shared/copy'
 
@@ -23,7 +22,7 @@ export type ProjectlessChatFolderDeps = {
 /** `~/.builddog/chats`, made if it is not there yet. */
 export async function ensureProjectlessChatsRoot(deps: ProjectlessChatFolderDeps = {}): Promise<string> {
   const home = (deps.home ?? studioStoreHome)()
-  const root = projectlessChatsRootIn(home, studioHomeDirName(home))
+  const root = projectlessChatsRootIn(home)
   await (deps.makeDir ?? mkdir)(root, { recursive: true })
   return root
 }

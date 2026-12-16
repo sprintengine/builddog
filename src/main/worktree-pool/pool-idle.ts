@@ -1,13 +1,6 @@
 import { comparablePath } from '../../shared/host-paths'
 import { changesAlreadyIn } from '../agent-worktree-cleanup'
-import {
-  hiddenEditPaths,
-  ignoredPathsAtRisk,
-  insideAny,
-  isChatTranscriptPath,
-  pathSpellings,
-  worktreeLastUsedAt,
-} from '../agent-worktree-keep-checks'
+import { hiddenEditPaths, insideAny, pathSpellings, worktreeLastUsedAt } from '../agent-worktree-keep-checks'
 import { UNCLAIMED_LEASE_MS, type SlotKeeper, type SlotRecord } from './pool-store'
 import { operationInProgress, patchesAlreadyIn, readSlotGitDir, readSlotStatus, resolvePoolBaseRef } from './slot-git'
 import type { PoolContext, PoolRuntime } from './pool-context'
@@ -309,14 +302,9 @@ export async function judgeIdle(
   if (!hidden.ok) return no(hidden.message)
   if (hidden.paths.length > 0)
     return no(copy.main.worktreePool.poolIdle.editsHiddenFromGitStatus(hidden.paths.slice(0, 3).join(', ')))
-  const ignored = await ignoredPathsAtRisk(pool.record.repoRoot, slot.path, ctx.git, {
-    knownWorkspaceIds: ctx.deps.knownWorkspaceIds ?? null,
-  })
-  if (!ignored.ok) return no(copy.main.worktreePool.poolIdle.itsIgnoredFilesCouldNot(ignored.message))
-  // Only a chat's history: the rest of a slot's ignored files are the pool's,
-  // which a lease hands on as they are and an eviction lets go
-  // (pool-eviction.ts `evictSlot`).
-  if (ignored.paths.some(isChatTranscriptPath)) return no(copy.main.worktreePool.poolIdle.itHoldsTheHistoryOf)
+  // A slot's ignored files are the pool's, which a lease hands on as they are
+  // and an eviction lets go (pool-eviction.ts `evictSlot`), so they do not
+  // keep it.
   return {
     ok: true,
     keeper: { branch, agentId, workspaceId: lease.workspaceId, since: now },

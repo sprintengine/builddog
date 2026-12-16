@@ -12,7 +12,7 @@ import {
   resolveGroups,
 } from './folderGroups'
 
-const ROOT = '/Users/dev/.sprintengine/chats'
+const ROOT = '/Users/dev/.builddog/chats'
 
 function chat(id: string, folderPath: string | null): Workspace {
   return { id, name: id, folderPath, createdAt: 1 } as unknown as Workspace
@@ -55,7 +55,7 @@ test('New chat from a chat without a project starts another one, not a chat in i
   assert.equal(newChatProjectTarget(chat('a', `${ROOT}/2026-10-10-hello-ab12cd34`)), ROOT)
 })
 
-const MINI_ROOT = '/Users/me/.sprintengine/chats'
+const MINI_ROOT = '/Users/me/.builddog/chats'
 
 // Which header a chat files under, whichever environment it is on (`projectKeyOf`).
 const key = (

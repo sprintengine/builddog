@@ -105,7 +105,6 @@ function makeService(
     now?: () => number
     instanceId?: string
     measure?: MeasureDiskUsage
-    knownWorkspaceIds?: () => Iterable<string> | null
     git?: SlotGitRunner
     fetchBackoffMs?: number
     userData?: string
@@ -162,7 +161,6 @@ function makeService(
     now: options.now ?? (() => Date.now() + clock.offset),
     instanceId: options.instanceId,
     measure: options.measure ?? fakeMeasure(GB),
-    ...(options.knownWorkspaceIds ? { knownWorkspaceIds: options.knownWorkspaceIds } : {}),
     ...(prefix !== undefined ? { branchPrefix: () => prefix } : {}),
     branchLedger: {
       record: async (repoRoot: string, branch: string) => {
@@ -1114,34 +1112,6 @@ test('an idle slot’s ignored files are the pool’s: they never keep it from b
   assert.deepEqual((await snapshot(harness)).slots, [])
 })
 
-test('an idle slot kept for a chat’s history is not checked again until it is used or the chats change', async () => {
-  await appendFile(join(repo, '.git', 'info', 'exclude'), '.sprintengine/\n')
-  let calls = 0
-  const counting: SlotGitRunner = (cwd, args, options) => {
-    calls += 1
-    return defaultSlotGitRunner(cwd, args, options)
-  }
-  let chats = ['chat-1']
-  const harness = makeService({ git: counting, knownWorkspaceIds: () => chats })
-  const first = await lease(harness, 'first')
-  const history = join(first.path, '.sprintengine', 'conversations', 'chat-1')
-  await mkdir(history, { recursive: true })
-  await writeFile(join(history, 'agent-1.jsonl'), '{}\n')
-  await returnAll(harness)
-  await harness.service.updateSettings({ keepIdle: 0 })
-  assert.match((await slotAt(harness, 'app-01')).kept ?? '', /history of a chat/)
-
-  const before = calls
-  await harness.service.updateSettings({ keepIdle: 0, maxSlots: 8 })
-  assert.equal(calls, before, 'the same verdict, with no git asked again')
-
-  // Another chat on record since: checked again (and kept again, for chat-1's history).
-  chats = ['chat-1', 'chat-2']
-  await harness.service.updateSettings({ keepIdle: 0, maxSlots: 6 })
-  assert.ok(calls > before)
-  assert.equal((await slotAt(harness, 'app-01')).state, 'idle')
-})
-
 test('an idle slot holding only what tools rebuild (a virtualenv, logs, caches) is removed', async () => {
   const harness = makeService()
   const first = await lease(harness, 'first')
@@ -1159,20 +1129,11 @@ test('an idle slot holding only what tools rebuild (a virtualenv, logs, caches) 
 })
 
 test('what the app and the agent CLIs wrote, and a linked node_modules, do not keep an idle slot', async () => {
-  await appendFile(
-    join(repo, '.git', 'info', 'exclude'),
-    '.sprintengine/\n.agents/\n.claude/\n.opencode/\nnode_modules\n',
-  )
-  // The chat that ran here was deleted since: only `chat-now` is on record.
-  const harness = makeService({ knownWorkspaceIds: () => ['chat-now'] })
+  await appendFile(join(repo, '.git', 'info', 'exclude'), '.agents/\n.claude/\n.opencode/\nnode_modules\n')
+  const harness = makeService()
   const first = await lease(harness, 'first')
-  // A deleted chat's leftover transcript, the pane's captures, a skill the
-  // app installed, what OpenCode installs for itself, an empty folder a CLI
-  // made, and dependencies linked in.
-  await mkdir(join(first.path, '.sprintengine', 'conversations', 'ws-1'), { recursive: true })
-  await writeFile(join(first.path, '.sprintengine', 'conversations', 'ws-1', 'agent-1.jsonl'), '{}\n')
-  await mkdir(join(first.path, '.sprintengine', 'browser'), { recursive: true })
-  await writeFile(join(first.path, '.sprintengine', 'browser', 'shot.png'), 'png')
+  // A skill the app installed, what OpenCode installs for itself, an empty
+  // folder a CLI made, and dependencies linked in.
   const skill = join(first.path, '.agents', 'skills', 'design-system')
   await mkdir(skill, { recursive: true })
   await writeFile(join(skill, 'SKILL.md'), '# design system\n')
@@ -1189,49 +1150,6 @@ test('what the app and the agent CLIs wrote, and a linked node_modules, do not k
   await harness.service.updateSettings({ keepIdle: 0 })
   assert.equal(await exists(first.path), false)
   assert.equal(await exists(join(shared, 'left-pad')), true, 'the linked folder itself is untouched')
-})
-
-test('a slot keeps the history of a chat that is not settled, and lets it go once the chat settles', async () => {
-  await appendFile(join(repo, '.git', 'info', 'exclude'), '.sprintengine/\nnode_modules/\n')
-  // The chats not settled (chatIdsOnRecord): a settled chat counts as deleted.
-  const onRecord = ['settled-chat', 'another-chat']
-  const harness = makeService({ knownWorkspaceIds: () => onRecord })
-  const first = await lease(harness, 'first')
-  const history = join(first.path, '.sprintengine', 'conversations', 'settled-chat')
-  await mkdir(history, { recursive: true })
-  await writeFile(join(history, 'agent-1.jsonl'), '{"type":"user_message"}\n')
-  await mkdir(join(first.path, 'node_modules', 'pkg'), { recursive: true })
-  // Its slot went back to the pool (its agent was removed) while the chat stays open.
-  await returnAll(harness)
-  assert.equal((await slotAt(harness, 'app-01')).state, 'idle')
-
-  await harness.service.updateSettings({ keepIdle: 0 })
-  assert.equal(await exists(join(history, 'agent-1.jsonl')), true, 'the idle limit leaves it')
-  assert.match((await slotAt(harness, 'app-01')).kept ?? '', /history of a chat not settled/)
-  const asked = await harness.service.action({ kind: 'evict', repoRoot: repo, slotId: 'app-01' })
-  assert.equal(asked.ok, false)
-  assert.match(asked.message ?? '', /history of a chat/)
-  // Clearing the slot's ignored files frees the space and keeps the history.
-  await harness.service.action({ kind: 'clear-ignored', repoRoot: repo, slotId: 'app-01' })
-  assert.equal(await exists(join(first.path, 'node_modules')), false)
-  assert.equal(await exists(join(history, 'agent-1.jsonl')), true)
-
-  // Settled (or deleted), the chat's history is a leftover, and the slot goes.
-  onRecord.splice(0, 1)
-  assert.equal((await harness.service.action({ kind: 'evict', repoRoot: repo, slotId: 'app-01' })).ok, true)
-  assert.equal(await exists(first.path), false)
-})
-
-test('with the chats on record unknown, a slot holding any chat’s history is kept', async () => {
-  await appendFile(join(repo, '.git', 'info', 'exclude'), '.sprintengine/\n')
-  const harness = makeService({ knownWorkspaceIds: () => null })
-  const first = await lease(harness, 'first')
-  const history = join(first.path, '.sprintengine', 'conversations', 'some-chat')
-  await mkdir(history, { recursive: true })
-  await writeFile(join(history, 'agent-1.jsonl'), '{}\n')
-  await returnAll(harness)
-  assert.equal((await harness.service.action({ kind: 'evict', repoRoot: repo, slotId: 'app-01' })).ok, false)
-  assert.equal(await exists(join(history, 'agent-1.jsonl')), true)
 })
 
 test('a skill folder the app did not install goes with its idle slot, as every ignored file does', async () => {
@@ -2370,7 +2288,6 @@ test('removing a worktree outside the pool from Settings is checked as an evicti
   const inventory = createWorktreeInventory({
     pool: harness.service,
     livePaths: () => live,
-    knownWorkspaceIds: () => [],
     removeWorktree: removeGitWorktree,
   })
   const byHand = join(caseDir, 'by-hand')

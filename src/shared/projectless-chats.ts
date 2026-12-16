@@ -20,7 +20,7 @@
  *
  * String-only, no Node `path`, so the renderer and main share it.
  */
-import { isStudioHomeDirName, STUDIO_HOME_DIR } from './data-folder-names'
+import { STUDIO_HOME_DIR } from './data-folder-names'
 import { parentPath, pathJoin, slugify, trimPath } from './paths'
 import { copy } from './copy'
 
@@ -31,11 +31,10 @@ export const PROJECTLESS_CHATS_DIR = 'chats'
 export const PROJECTLESS_CHATS_LABEL = copy.shared.projectlessChats.noProject
 
 /**
- * `<home>/.builddog/chats`, in the home folder's own separator. `homeDirName`
- * is the app's folder's name in that home, when it has not moved yet.
+ * `<home>/.builddog/chats`, in the home folder's own separator.
  */
-export function projectlessChatsRootIn(home: string, homeDirName: string = STUDIO_HOME_DIR): string {
-  return pathJoin(home, homeDirName, PROJECTLESS_CHATS_DIR)
+export function projectlessChatsRootIn(home: string): string {
+  return pathJoin(home, STUDIO_HOME_DIR, PROJECTLESS_CHATS_DIR)
 }
 
 /** True for the root itself: the "No project" scope. */
@@ -47,17 +46,7 @@ export function isProjectlessChatsRoot(pathValue: string | null | undefined): bo
   // a relative path that only looks like the root.
   if (segments.length < 3) return false
   const [folder, chats] = segments.slice(-2).map((segment) => segment.toLowerCase())
-  return chats === PROJECTLESS_CHATS_DIR && isStudioHomeDirName(folder ?? '')
-}
-
-/**
- * The root spelled with the app's current folder name, so a chat started
- * before the move and one started after it are filed under one "No project"
- * header. Any other path comes back as it was.
- */
-export function sameProjectlessRootSpelling(pathValue: string): string {
-  if (!isProjectlessChatsRoot(pathValue)) return pathValue
-  return trimPath(pathValue.trim()).replace(/([\\/])\.sprintengine([\\/]+chats)$/iu, `$1${STUDIO_HOME_DIR}$2`)
+  return chats === PROJECTLESS_CHATS_DIR && folder === STUDIO_HOME_DIR
 }
 
 /**

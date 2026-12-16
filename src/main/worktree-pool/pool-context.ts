@@ -26,12 +26,6 @@ export type PoolRuntime = {
   fetchFailedAt: number | null
   /** Recovery, run once this instance holds the pool's container. */
   recovered: Promise<void> | null
-  /**
-   * Slots the automatic eviction last kept for their ignored files, by the
-   * verdict key they were kept under (`keptKey`): not checked again until it
-   * changes. Not persisted.
-   */
-  keptVerdicts: Map<string, string>
 }
 
 export type ResolvedRepo = { repoRoot: string; commonDir: string }

@@ -106,17 +106,6 @@ test('commands name the launcher, quote for the shell that runs them, and are re
   assert.ok(!isLauncherMcpServer({ command: '/bin/sh', args: [posix.path, 'agent-state'] }))
   assert.ok(!isLauncherMcpServer({ command: 'node', args: ['/x/studio-run', 'mcp'] }), 'only our directory counts')
 
-  // An entry an earlier build wrote names the folder's old name, which a link now leads through.
-  const legacy = launcherRefForHome('/Users/dev', 'posix', '.sprintengine')
-  assert.equal(legacy.path, '/Users/dev/.sprintengine/bin/studio-run')
-  assert.ok(launcherCommandPattern('agent-state').test(buildLauncherCommand(legacy, 'agent-state', ['--socket', '/s'])))
-  assert.ok(isLauncherMcpServer(buildLauncherMcpServer(legacy)))
-  assert.ok(
-    isLauncherMcpServer({
-      command: 'cmd',
-      args: ['/d', '/c', 'C:\\Users\\dev\\.sprintengine\\bin\\studio-run.cmd', 'mcp'],
-    }),
-  )
   assert.ok(!isLauncherMcpServer({ command: '/bin/sh', args: ['/Users/dev/.other/bin/studio-run', 'mcp'] }))
 })
 

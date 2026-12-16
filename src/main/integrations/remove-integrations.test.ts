@@ -163,7 +163,7 @@ test("removal takes out only what Studio wrote, leaving the person's content byt
 test('a file Studio created is deleted when emptied, unless git tracks it', async () => {
   const { repo, ledger } = await world()
   const tracked = join(repo, 'opencode.json')
-  const gateway = { type: 'local', command: ['/bin/sh', '/Users/dev/.sprintengine/bin/studio-run', 'mcp'] }
+  const gateway = { type: 'local', command: ['/bin/sh', '/Users/dev/.builddog/bin/studio-run', 'mcp'] }
   await write(tracked, { mcp: { 'sprintengine-studio': gateway } })
   await git(repo, 'add', 'opencode.json')
   await git(

@@ -16,7 +16,6 @@ import {
   hiddenEditPaths,
   ignoredPathsAtRisk,
   insideAny,
-  isChatTranscriptPath,
   pathSpellings,
   worktreeLastUsedAt,
 } from '../agent-worktree-keep-checks'
@@ -58,8 +57,6 @@ export type WorktreeInventoryDeps = {
   now?: () => number
   /** Where live work sits (terminals, chats working now): a worktree one is in is never removed. */
   livePaths?: () => string[] | Promise<string[]>
-  /** The ids of every chat on record, or null when unknown: a worktree holding one's history is kept. */
-  knownWorkspaceIds?: () => Iterable<string> | null
   /** The removal itself, once every check passed (git.ts `removeGitWorktree`, which checks status again). */
   removeWorktree?: (input: { repoRoot: string; path: string }) => Promise<{ ok: boolean; message: string | null }>
 }
@@ -267,21 +264,14 @@ export function createWorktreeInventory(deps: WorktreeInventoryDeps) {
         message: copy.main.worktreePool.worktreeInventory.itHasEditsGitStatus(hidden.paths.slice(0, 3).join(', ')),
       }
     }
-    const ignored = await ignoredPathsAtRisk(repoRoot, path, git, { knownWorkspaceIds: deps.knownWorkspaceIds ?? null })
+    const ignored = await ignoredPathsAtRisk(repoRoot, path, git)
     if (!ignored.ok) return { ok: false, message: copy.main.worktreePool.worktreeInventory.couldNotCheckItsIgnored }
     if (ignored.paths.length > 0) {
-      const files = ignored.paths.filter((entry) => !isChatTranscriptPath(entry))
-      if (files.length === 0) {
-        return {
-          ok: false,
-          message: copy.main.worktreePool.worktreeInventory.itHoldsTheHistoryOf,
-        }
-      }
       return {
         ok: false,
         message: copy.main.worktreePool.worktreeInventory.itHasIgnoredFilesThat(
-          files.slice(0, 3).join(', '),
-          files.length - 3,
+          ignored.paths.slice(0, 3).join(', '),
+          ignored.paths.length - 3,
         ),
       }
     }

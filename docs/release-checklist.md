@@ -77,9 +77,8 @@ of the first release that ships it, then delete the line.
   Shortcuts is opened. A board or Architect Plan tab dragged into another
   workspace is removed from its layout.
   A workspace saved in the run-backed mode is DROPPED from the Projects list -
-  everything a run wrote is on disk and untouched under the workspace's
-  `.sprintengine/` sidecar, so open the project as a normal chat to keep working
-  on those files. A Backlog item's `sprints:` frontmatter field is no longer read
+  everything a run wrote is on disk and untouched in the project, so open the
+  project as a normal chat to keep working on those files. A Backlog item's `sprints:` frontmatter field is no longer read
   or written; `pr:` is unchanged, and its links now resolve through the Backlog
   itself rather than through the engine. The engine returns as an installable
   capability module under the reserved id `sprint-engine`, published separately -
