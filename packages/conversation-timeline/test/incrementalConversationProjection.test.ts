@@ -409,10 +409,7 @@ test('a retry notice is the working line until the turn says anything else, in b
 
 test('a retry after a 403 says access was refused, not that the sign-in failed', () => {
   const retry = { attempt: 1, maxAttempts: 10 }
-  assert.equal(
-    retryLabel({ ...retry, error: 'authentication_failed', status: 403 }),
-    'Access refused · retry 1 of 10…',
-  )
+  assert.equal(retryLabel({ ...retry, error: 'authentication_failed', status: 403 }), 'Access refused · retry 1 of 10…')
   assert.equal(retryLabel({ ...retry, status: 403 }), 'Access refused · retry 1 of 10…')
   assert.equal(
     retryLabel({ ...retry, error: 'authentication_failed', status: 401 }),
