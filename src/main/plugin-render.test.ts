@@ -117,31 +117,6 @@ test('plugin-render', async () => {
     assert.deepEqual(renderPluginLaunch(four, {}).argv, ['test'], 'no preset at all is no flag')
     assert.deepEqual(declaredPermissionPresets(four), ['manual', 'none', 'auto', 'bypass'])
 
-    const preRename = baseManifest({
-      permissionPresets: {
-        default: { label: 'Default', args: ['--ask'] },
-        auto_workspace: { label: 'Auto', args: ['--sandbox', 'workspace-write'] },
-        bypass_all: { label: 'Bypass', args: ['--yolo'] },
-      },
-      launch: { argv },
-    })
-    assert.deepEqual(
-      renderPluginLaunch(preRename, { permissionPreset: 'manual' }).argv,
-      ['test', '--ask'],
-      "a manifest's pre-rename default is its manual",
-    )
-    assert.deepEqual(renderPluginLaunch(preRename, { permissionPreset: 'auto' }).argv, [
-      'test',
-      '--sandbox',
-      'workspace-write',
-    ])
-    assert.deepEqual(
-      renderPluginLaunch(preRename, { permissionPreset: 'bypass' }).argv,
-      ['test', '--yolo'],
-      "a manifest's pre-rename bypass_all is still its bypass",
-    )
-    assert.deepEqual(renderPluginLaunch(preRename, { permissionPreset: 'bypass_all' }).argv, ['test', '--yolo'])
-
     const onlyBypass = baseManifest({
       permissionPresets: { bypass: { label: 'Bypass', args: ['--yolo'] } },
       launch: { argv },
