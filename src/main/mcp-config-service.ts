@@ -49,16 +49,6 @@ export const MANAGED_START = '# >>> sprintengine mcp managed'
 export const MANAGED_END = '# <<< sprintengine mcp managed'
 const MANAGED_MARKERS: ManagedBlockMarkers = { start: MANAGED_START, end: MANAGED_END }
 
-/**
- * The id the deleted in-tree Sprint Engine wrote its per-run HTTP server under.
- * Nothing serves it any more, so a workspace that ran a sprint keeps an entry
- * pointing at a dead hub and the CLI shows a failed server. The Studio sync
- * pass forgets it (`studio-mcp-sync.ts`) and the Claude settings writer keeps
- * it out of the enabled/disabled lists. A filter, not a migration: nothing is
- * carried forward.
- */
-export const RETIRED_SPRINTENGINE_MCP_SERVER_ID = 'sprintengine-sprintengine'
-
 export type PluginLookup = (id: string) => { manifest: PluginManifest } | undefined
 
 /**
@@ -548,8 +538,7 @@ async function approveStudioMcpInClaudeSettings(
   }
   const strings = (value: unknown): string[] =>
     Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : []
-  const withoutManagedIds = (values: string[]): string[] =>
-    values.filter((id) => id !== STUDIO_MCP_SERVER_ID && id !== RETIRED_SPRINTENGINE_MCP_SERVER_ID)
+  const withoutManagedIds = (values: string[]): string[] => values.filter((id) => id !== STUDIO_MCP_SERVER_ID)
   const enabled = [...withoutManagedIds(strings(existing.enabledMcpjsonServers)), STUDIO_MCP_SERVER_ID]
   const disabled = withoutManagedIds(strings(existing.disabledMcpjsonServers))
   const next: Record<string, unknown> = {
@@ -1133,10 +1122,6 @@ export async function removeManagedStudioGatewayFromClaudeWorkspace(workspaceRoo
       delete servers[STUDIO_MCP_SERVER_ID]
       touched = true
     }
-    if (RETIRED_SPRINTENGINE_MCP_SERVER_ID in servers) {
-      delete servers[RETIRED_SPRINTENGINE_MCP_SERVER_ID]
-      touched = true
-    }
     return touched && (await writeOrRemoveJsonObject(mcpJsonPath, { ...mcpJson, mcpServers: servers }, ['mcpServers']))
   })
   if (mcpJsonChanged) changed.push('.mcp.json')
@@ -1147,7 +1132,7 @@ export async function removeManagedStudioGatewayFromClaudeWorkspace(workspaceRoo
     const settings = await readJsonObject(settingsPath)
     if (!settings || !Array.isArray(settings.enabledMcpjsonServers)) return false
     const enabled = settings.enabledMcpjsonServers as unknown[]
-    const kept = enabled.filter((id) => id !== STUDIO_MCP_SERVER_ID && id !== RETIRED_SPRINTENGINE_MCP_SERVER_ID)
+    const kept = enabled.filter((id) => id !== STUDIO_MCP_SERVER_ID)
     if (kept.length === enabled.length) return false
     const next: Record<string, unknown> = { ...settings }
     if (kept.length > 0) next.enabledMcpjsonServers = kept

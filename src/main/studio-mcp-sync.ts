@@ -1,8 +1,4 @@
-import {
-  removeManagedStudioGatewayFromClaudeWorkspace,
-  RETIRED_SPRINTENGINE_MCP_SERVER_ID,
-  type McpConfigService,
-} from './mcp-config-service'
+import { removeManagedStudioGatewayFromClaudeWorkspace, type McpConfigService } from './mcp-config-service'
 import type { McpServerConfig, McpSyncInput } from '../shared/electron-api'
 import type { TerminalPathStyle } from '../shared/electron-api'
 import { STUDIO_MCP_SERVER_ID, STUDIO_MCP_SERVER_NAME } from '../shared/product-identity'
@@ -142,10 +138,6 @@ export async function syncStudioMcpConfig(
       {
         ...syncInput,
         pruneUnlistedServers: false,
-        // The deleted Sprint Engine's per-run server: forgotten on every pass
-        // that pins the gateway, so a workspace that once ran a sprint stops
-        // listing a server nothing answers.
-        forgetServerIds: [...(syncInput.forgetServerIds ?? []), RETIRED_SPRINTENGINE_MCP_SERVER_ID],
         settings: {
           syncEnabled: true,
           servers: { [studioServer.id]: studioServer },

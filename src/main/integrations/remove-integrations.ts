@@ -36,11 +36,7 @@ import type { GitCommandResult } from '../git'
 import { runGitCommand } from '../git-utils'
 import { runGitWorktreeListPorcelain } from '../git-worktree-list'
 import { removeDanglingLegacyHomeLink } from '../studio-home'
-import {
-  isManagedStudioGatewayEntry,
-  removeCodexManagedServers,
-  RETIRED_SPRINTENGINE_MCP_SERVER_ID,
-} from '../mcp-config-service'
+import { isManagedStudioGatewayEntry, removeCodexManagedServers } from '../mcp-config-service'
 import { isOwnUrlHandlerEntry } from '../linux-url-handler'
 import { hashSkillDirectory, MANAGED_SKILL_MANIFEST_FILE, readManagedSkillManifest } from '../builtin-skills'
 import { readSkillProvenance } from '../skills/install'
@@ -279,7 +275,7 @@ const COMMITTED = copy.main.integrations.removeIntegrations.repositoryHasThisEnt
 const COMMITTED_TEXT: Partial<Record<LedgerKind, readonly string[]>> = {
   'agent-state-hooks': ['studio-run', 'sprintengine-agent-state'],
   'status-line': ['studio-run', 'sprintengine-status-line'],
-  'mcp-gateway': [STUDIO_MCP_SERVER_ID, RETIRED_SPRINTENGINE_MCP_SERVER_ID],
+  'mcp-gateway': [STUDIO_MCP_SERVER_ID],
   'mcp-approval': [STUDIO_MCP_SERVER_ID],
 }
 
@@ -653,11 +649,7 @@ async function removeEntry(
       }
       return editJson(
         entry.path,
-        (value) => {
-          const gateway = dropKey(value, 'mcpServers', STUDIO_MCP_SERVER_ID, isManagedStudioGatewayEntry)
-          const retired = dropKey(value, 'mcpServers', RETIRED_SPRINTENGINE_MCP_SERVER_ID, () => true)
-          return gateway || retired
-        },
+        (value) => dropKey(value, 'mcpServers', STUDIO_MCP_SERVER_ID, isManagedStudioGatewayEntry),
         deleteIfEmpty,
       )
     }
