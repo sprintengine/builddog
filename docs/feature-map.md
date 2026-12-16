@@ -1255,7 +1255,10 @@ every package that the app ships, in `resources/third-party-notices.txt`. The fi
 `scripts/third-party-notices.mjs` (`npm run notices`) from the production packages in `package-lock.json` and from
 the packages that the main, preload and renderer bundles hold, which each production build records
 (`bundledPackagesPlugin` in `renderer.vite.config.ts`). `npm run notices:check`, run by `npm run verify:app`, fails
-when the file is out of date or a package ships under a licence outside the allowed list in the script.
+when the file is out of date or a package ships under a licence outside the allowed list in the script. The build
+also records every font file that it ships and where it came from, and the file's fonts section gives each family's
+licence and copyright notice from the script's `FONTS` list, with the licence texts from `scripts/notice-texts/`. A
+shipped font that the list does not record fails the check.
 electron-builder ships the file beside the app (`extraResources` in `package.json`), and the view
 (`src/renderer/src/components/settings/OpenSourceLicences.tsx`) loads it as a chunk of its own when it opens.
 Tests: `src/renderer/src/components/settings/OpenSourceLicences.test.tsx`.

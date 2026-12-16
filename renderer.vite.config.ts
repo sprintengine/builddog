@@ -199,7 +199,7 @@ function canvasSceneFontsPlugin(options: { cjk: boolean }): Plugin {
     // are the parts of the layout that are not ours to choose.
     generateBundle() {
       for (const { urlPath, filePath } of canvasSceneFontFiles(options)) {
-        this.emitFile({ type: 'asset', fileName: urlPath, source: readFileSync(filePath) })
+        this.emitFile({ type: 'asset', fileName: urlPath, originalFileName: filePath, source: readFileSync(filePath) })
       }
     },
   }
@@ -216,6 +216,8 @@ function canvasSceneFontsPlugin(options: { cjk: boolean }): Plugin {
 // sit outside `out/`, so they never ship.
 export const BUNDLED_PACKAGES_DIR = resolve('node_modules/.cache/sprintengine/bundled-packages')
 
+const FONT_FILE = /\.(woff2?|ttf|otf|eot)$/iu
+
 /** The package folder (`node_modules/a/node_modules/@b/c`) a module id lives in, relative to the checkout, or null. */
 function bundledPackageDir(moduleId: string): string | null {
   const path = moduleId.replace(/^\0/u, '').split('?')[0].replace(/\\/gu, '/')
@@ -228,14 +230,37 @@ function bundledPackageDir(moduleId: string): string | null {
 }
 
 export function bundledPackagesPlugin(target: 'main' | 'preload' | 'renderer'): Plugin {
+  // An asset's original file name is relative to the build's root, which for
+  // the renderer is src/renderer rather than the checkout.
+  let root = resolve('.')
   return {
     name: 'sprintengine-bundled-packages',
     apply: 'build',
+    configResolved(config) {
+      root = config.root
+    },
     generateBundle(_options, bundle) {
       const packages = new Set<string>()
       const entries: string[] = []
+      const fonts: Array<{ file: string; source: string | null }> = []
       for (const output of Object.values(bundle)) {
-        if (output.type !== 'chunk') continue
+        if (output.type === 'asset') {
+          // A font is an asset rather than a module, and the licence of a
+          // font (most are under the SIL Open Font License) is often not its
+          // package's, so each one is recorded with the file it came from.
+          const origin = output.originalFileNames[0] ? resolve(root, output.originalFileNames[0]) : null
+          if (origin) {
+            const dir = bundledPackageDir(origin)
+            if (dir) packages.add(dir)
+          }
+          if (FONT_FILE.test(output.fileName)) {
+            fonts.push({
+              file: output.fileName,
+              source: origin ? relative(resolve('.'), origin).replace(/\\/gu, '/') : null,
+            })
+          }
+          continue
+        }
         if (output.isEntry) entries.push(output.name)
         for (const id of output.moduleIds) {
           const dir = bundledPackageDir(id)
@@ -251,7 +276,17 @@ export function bundledPackagesPlugin(target: 'main' | 'preload' | 'renderer'): 
       // time, so a file for each target alone would keep only the last.
       writeFileSync(
         join(BUNDLED_PACKAGES_DIR, `${target}-${entries.join('+')}.json`),
-        `${JSON.stringify({ build: stamp.builtAt, target, entries, packages: [...packages].sort() }, null, 2)}\n`,
+        `${JSON.stringify(
+          {
+            build: stamp.builtAt,
+            target,
+            entries,
+            packages: [...packages].sort(),
+            fonts: fonts.sort((a, b) => a.file.localeCompare(b.file)),
+          },
+          null,
+          2,
+        )}\n`,
       )
     },
   }

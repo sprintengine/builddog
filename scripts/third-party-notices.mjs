@@ -32,10 +32,17 @@
 // are the ones that electron-builder already packs beside the app
 // (LICENSES.chromium.html), and the file points to them.
 //
+// Fonts are assets rather than modules, and their licences are often not
+// their packages', so the build records every font file that it ships with
+// the file that it came from, and FONTS below records each family's licence
+// and copyright notice from its own upstream source. The fonts get a section
+// of their own, with the full text of each licence that they name.
+//
 // The check rebuilds the text and compares it with the file in the tree, so a
 // change to the lockfile or to what a bundle imports fails it until the file
 // is written again. It also fails for every package whose licence is outside
-// ALLOWED_LICENCES and that PACKAGE_EXCEPTIONS does not name.
+// ALLOWED_LICENCES and that PACKAGE_EXCEPTIONS does not name, and for every
+// shipped font that FONTS does not record.
 
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -72,6 +79,14 @@ const ALLOWED_LICENCES = new Set([
   // MPL-2.0 is: a changed file stays under it, and the source of what ships
   // has to be available, which npm publishes for the unchanged package.
   'EPL-2.0',
+  // The fonts' licences. The SIL Open Font License lets a font be used and
+  // shipped with any software, as long as its copyright notice and the
+  // licence's text go with it and it is not sold on its own.
+  'OFL-1.1',
+  // The Codicons icon font, which the code editor (monaco-editor) draws its
+  // icons with. Creative Commons' attribution licence asks for credit, a link
+  // to the licence and a note of any change, which the fonts section gives.
+  'CC-BY-4.0',
 ])
 
 // Packages that ship under terms outside the list, each with the reason that
@@ -98,6 +113,161 @@ const DECLARED_LICENCE_FIXES = {
 // window's stylesheet holds Tailwind's base styles, which the Tailwind
 // compiler writes from the tailwindcss package as it builds the CSS.
 const EXTRA_BUNDLED = ['node_modules/tailwindcss']
+
+// Every font that the desktop app ships, matched on the file that the build
+// took it from. A font's licence is often not its package's (the canvas fonts
+// come in @excalidraw/excalidraw, which is MIT, but most of them are under
+// the SIL Open Font License), so each family's licence and copyright notice
+// are recorded here from its own upstream source, and the check fails for a
+// shipped font that no entry matches. `text` names a licence whose full text
+// is in scripts/notice-texts/ and is printed once, after the fonts.
+const EXCALIDRAW_FONTS = 'node_modules/@excalidraw/excalidraw/dist/prod/fonts'
+const FONTS = [
+  {
+    family: 'Inter',
+    source: /^node_modules\/@fontsource\/inter\//u,
+    licence: 'OFL-1.1',
+    notice: ['Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)'],
+  },
+  {
+    family: 'JetBrains Mono',
+    source: /^node_modules\/@fontsource\/jetbrains-mono\//u,
+    licence: 'OFL-1.1',
+    notice: ['Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)'],
+  },
+  {
+    family: 'KaTeX fonts',
+    source: /^node_modules\/(?:.+\/)?katex\/dist\/fonts\//u,
+    licence: 'OFL-1.1',
+    notice: [
+      'Copyright (c) 2009-2010, Design Science, Inc. (<www.mathjax.org>)',
+      'Copyright (c) 2014-2018 Khan Academy (<www.khanacademy.org>),',
+      'with Reserved Font Names KaTeX_AMS, KaTeX_Caligraphic, KaTeX_Fraktur, KaTeX_Main, KaTeX_Math,',
+      'KaTeX_SansSerif, KaTeX_Script, KaTeX_Size1, KaTeX_Size2, KaTeX_Size3, KaTeX_Size4 and KaTeX_Typewriter.',
+      'Source: https://github.com/KaTeX/katex-fonts',
+    ],
+  },
+  {
+    family: 'Codicons',
+    source: /^node_modules\/monaco-editor\/.*\/codicon\.ttf$/u,
+    licence: 'CC-BY-4.0',
+    notice: [
+      'The Codicons icon font, by Microsoft Corporation (https://github.com/microsoft/vscode-codicons),',
+      'shipped unchanged as monaco-editor publishes it. Licence: https://creativecommons.org/licenses/by/4.0/',
+    ],
+  },
+  {
+    family: 'Assistant',
+    source: new RegExp(`^${EXCALIDRAW_FONTS}/Assistant/`, 'u'),
+    licence: 'OFL-1.1',
+    notice: [
+      'Copyright 2020 The Assistant Project Authors (https://github.com/hafontia/Assistant).',
+      'Copyright 2010 The Source Sans Pro Authors (https://github.com/adobe-fonts/source-sans-pro),',
+      "with Reserved Font Name 'Source'. Source is a trademark of Adobe Systems Incorporated in the United States",
+      'and/or other countries.',
+    ],
+  },
+  {
+    family: 'Cascadia Code',
+    source: new RegExp(`^${EXCALIDRAW_FONTS}/Cascadia/`, 'u'),
+    licence: 'OFL-1.1',
+    notice: [
+      'Copyright (c) 2019 - Present, Microsoft Corporation, with Reserved Font Name Cascadia Code.',
+      'Source: https://github.com/microsoft/cascadia-code',
+    ],
+  },
+  {
+    family: 'Comic Shanns',
+    source: new RegExp(`^${EXCALIDRAW_FONTS}/ComicShanns/`, 'u'),
+    licence: 'MIT',
+    notice: [
+      'Copyright (c) 2018 Shannon Miwa',
+      'Copyright (c) 2023 Jesus Gonzalez',
+      'Copyright (c) 2023 Rodrigo Batista de Moraes',
+      'Copyright (c) 2024 Fini Jastrow',
+      'Copyright (c) 2024 Kyle Beechly',
+      'Source: https://github.com/jesusmgg/comic-shanns-mono',
+      '',
+      'Permission is hereby granted, free of charge, to any person obtaining a copy',
+      'of this software and associated documentation files (the "Software"), to deal',
+      'in the Software without restriction, including without limitation the rights',
+      'to use, copy, modify, merge, publish, distribute, sublicense, and/or sell',
+      'copies of the Software, and to permit persons to whom the Software is',
+      'furnished to do so, subject to the following conditions:',
+      '',
+      'The above copyright notice and this permission notice shall be included in all',
+      'copies or substantial portions of the Software.',
+      '',
+      'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR',
+      'IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,',
+      'FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE',
+      'AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER',
+      'LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,',
+      'OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE',
+      'SOFTWARE.',
+    ],
+  },
+  {
+    family: 'Excalifont',
+    source: new RegExp(`^${EXCALIDRAW_FONTS}/Excalifont/`, 'u'),
+    licence: 'OFL-1.1',
+    notice: [
+      'Copyright (c) 2024 by Excalidraw.',
+      'Source: https://github.com/excalidraw/excalidraw/tree/master/packages/excalidraw/fonts/Excalifont',
+    ],
+  },
+  {
+    family: 'Liberation Sans 1.05',
+    source: new RegExp(`^${EXCALIDRAW_FONTS}/Liberation/`, 'u'),
+    licence: 'LicenseRef-Liberation-1',
+    exception:
+      'Liberation fonts before version 2 are under the GNU General Public License, version 2, with an ' +
+      'exception for documents that embed them. A font under it does not make the app that ships it GPL, ' +
+      'but its licence text has to go with it and its source has to be available. It is listed here so that ' +
+      'shipping it is a decision on record.',
+    notice: [
+      'Digitized data copyright (c) 2007 Ascender Corporation. All rights reserved.',
+      'Copyright (c) 2007-2011 Red Hat, Inc. All rights reserved. LIBERATION is a trademark of Red Hat, Inc.',
+      'The font is the one that @excalidraw/excalidraw publishes. Its source is the Liberation Sans 1.05',
+      'TrueType font that Red Hat released under this licence.',
+    ],
+  },
+  {
+    family: 'Lilita One',
+    source: new RegExp(`^${EXCALIDRAW_FONTS}/Lilita/`, 'u'),
+    licence: 'OFL-1.1',
+    notice: [
+      'Copyright (c) 2011 Juan Montoreano (juan@remolacha.biz), with Reserved Font Name Lilita.',
+      'Source: https://github.com/google/fonts/tree/main/ofl/lilitaone',
+    ],
+  },
+  {
+    family: 'Nunito',
+    source: new RegExp(`^${EXCALIDRAW_FONTS}/Nunito/`, 'u'),
+    licence: 'OFL-1.1',
+    notice: ['Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)'],
+  },
+  {
+    family: 'Virgil',
+    source: new RegExp(`^${EXCALIDRAW_FONTS}/Virgil/`, 'u'),
+    licence: 'OFL-1.1',
+    notice: [
+      'Copyright (c) 2021 - Present, Ellinor Rapp, with Reserved Font Name Virgil.',
+      'Source: https://github.com/excalidraw/virgil',
+    ],
+  },
+]
+
+// The full texts of the licences that the fonts name, printed once each.
+const FONT_LICENCE_TEXTS = {
+  'OFL-1.1': { title: 'SIL Open Font License, Version 1.1', file: 'OFL-1.1.txt' },
+  'CC-BY-4.0': { title: 'Creative Commons Attribution 4.0 International', file: 'CC-BY-4.0.txt' },
+  'LicenseRef-Liberation-1': {
+    title: 'The Liberation font licence (GNU General Public License, version 2, with exceptions)',
+    file: 'Liberation-1.txt',
+  },
+}
+const NOTICE_TEXTS_DIR = join(ROOT, 'scripts', 'notice-texts')
 
 const LICENCE_FILE = /^(licen[cs]e|copying|notice|third[-_ ]?party[-_ ]?notices?)([-._ ].*)?$/iu
 const RULE = '='.repeat(80)
@@ -199,8 +369,8 @@ function runProductionBuild() {
   }
 }
 
-/** The package folders that the newest build's bundles hold, from its records. */
-function bundledPackageFolders() {
+/** The package folders that the newest build's bundles hold, and the fonts that it ships, from its records. */
+function readBuildRecords() {
   const records = existsSync(RECORDS_DIR)
     ? readdirSync(RECORDS_DIR)
         .filter((file) => file.endsWith('.json'))
@@ -220,7 +390,10 @@ function bundledPackageFolders() {
   for (const record of records) {
     if (record.build !== newest) rmSync(join(RECORDS_DIR, record.file), { force: true })
   }
-  return new Set([...ofBuild.flatMap((record) => record.packages), ...EXTRA_BUNDLED])
+  return {
+    packages: new Set([...ofBuild.flatMap((record) => record.packages), ...EXTRA_BUNDLED]),
+    fonts: ofBuild.flatMap((record) => record.fonts ?? []),
+  }
 }
 
 // --- the notices ----------------------------------------------------------------
@@ -307,7 +480,7 @@ function renderNotice(notice) {
   return lines.join('\n')
 }
 
-function renderNotices(notices) {
+function renderNotices(notices, fonts) {
   const width = Math.max(...notices.map((notice) => `${notice.name} ${notice.version}`.length))
   return [
     'Generated by scripts/third-party-notices.mjs. Do not edit it by hand: run `npm run notices` to write it again.',
@@ -317,9 +490,54 @@ function renderNotices(notices) {
     ...notices.map((notice) => `${`${notice.name} ${notice.version}`.padEnd(width)}  ${notice.licence}`),
     '',
     ...notices.map(renderNotice),
+    ...renderFonts(fonts),
   ]
     .join('\n')
     .replace(/\n+$/u, '\n')
+}
+
+// --- the fonts ------------------------------------------------------------------
+
+/**
+ * The font families that ship, each with the package version that it came
+ * in, and every shipped font file that no entry in FONTS matches.
+ */
+function collectFonts(fonts) {
+  const families = new Map()
+  const unmatched = []
+  for (const font of fonts) {
+    const entry = font.source ? FONTS.find((candidate) => candidate.source.test(font.source)) : null
+    if (!entry) {
+      unmatched.push(font)
+      continue
+    }
+    const folder = /^(.*node_modules\/(?:@[^/]+\/[^/]+|[^/]+))\//u.exec(font.source)?.[1]
+    const manifest = readJson(join(ROOT, folder, 'package.json'))
+    families.set(entry.family, { ...entry, from: `${manifest.name} ${manifest.version}` })
+  }
+  const shipped = [...families.values()].sort((a, b) => a.family.localeCompare(b.family, 'en'))
+  return { shipped, unmatched }
+}
+
+function renderFonts(fonts) {
+  if (fonts.length === 0) return []
+  const texts = [...new Set(fonts.map((font) => font.licence))].filter((licence) => FONT_LICENCE_TEXTS[licence]).sort()
+  return [
+    RULE,
+    'Fonts',
+    '',
+    'The app ships these fonts. Their licences are often not the licence of the package that they come in, so each',
+    'one is listed with its own copyright notice, and the full text of each licence that they name follows them.',
+    '',
+    ...fonts.flatMap((font) => [`${font.family}, in ${font.from} (${font.licence})`, ...font.notice, '']),
+    ...texts.flatMap((licence) => [
+      RULE,
+      FONT_LICENCE_TEXTS[licence].title,
+      '',
+      readFileSync(join(NOTICE_TEXTS_DIR, FONT_LICENCE_TEXTS[licence].file), 'utf8').trim(),
+      '',
+    ]),
+  ]
 }
 
 // --- the licence gate -----------------------------------------------------------
@@ -382,25 +600,42 @@ async function main() {
   const check = process.argv.includes('--check')
   const lock = readJson(join(ROOT, 'package-lock.json'))
   runProductionBuild()
-  const bundled = new Set([...bundledPackageFolders(), ...(await wslServerBundledPackages())])
+  const records = readBuildRecords()
+  const bundled = new Set([...records.packages, ...(await wslServerBundledPackages())])
   const notices = [electronNotice(), ...collectNotices(lock, bundled)]
-  const text = renderNotices(notices)
+  const fonts = collectFonts(records.fonts)
+  const text = renderNotices(notices, fonts.shipped)
 
   const refused = disallowed(notices)
   for (const notice of refused) {
     console.error(`${notice.name} ${notice.version} ships under ${notice.licence}, which is not an allowed licence.`)
   }
-  if (refused.length > 0) {
+  const refusedFonts = fonts.shipped.filter((font) => !font.exception && !licenceAllowed(font.licence))
+  for (const font of refusedFonts) {
+    console.error(`The ${font.family} font ships under ${font.licence}, which is not an allowed licence.`)
+  }
+  for (const font of fonts.unmatched) {
+    console.error(`The font ${font.file} (from ${font.source ?? 'an unknown file'}) ships with no recorded licence.`)
+  }
+  if (fonts.unmatched.length > 0) {
+    console.error('Record the licence of every shipped font in FONTS in scripts/third-party-notices.mjs.')
+  }
+  if (refused.length + refusedFonts.length > 0) {
     console.error(
-      `${refused.length} shipped package(s) are outside the allowed licences. Remove them, or add a reasoned entry ` +
-        'to ALLOWED_LICENCES or PACKAGE_EXCEPTIONS in scripts/third-party-notices.mjs.',
+      `${refused.length + refusedFonts.length} shipped package(s) or font(s) are outside the allowed licences. ` +
+        'Remove them, or add a reasoned entry to ALLOWED_LICENCES, PACKAGE_EXCEPTIONS or FONTS in ' +
+        'scripts/third-party-notices.mjs.',
     )
   }
+  const failed = refused.length + refusedFonts.length + fonts.unmatched.length > 0
 
   if (!check) {
     writeFileSync(NOTICES_FILE, text)
-    console.log(`Wrote the notices of ${notices.length} packages to resources/third-party-notices.txt.`)
-    process.exitCode = refused.length > 0 ? 1 : 0
+    console.log(
+      `Wrote the notices of ${notices.length} packages and ${fonts.shipped.length} font families to ` +
+        'resources/third-party-notices.txt.',
+    )
+    process.exitCode = failed ? 1 : 0
     return
   }
 
@@ -414,10 +649,13 @@ async function main() {
       'resources/third-party-notices.txt is out of date with the lockfile or the bundles. Run `npm run notices` and commit the result.',
     )
     process.exitCode = 1
-  } else if (refused.length === 0) {
-    console.log(`The notices of ${notices.length} packages are up to date, and every licence is allowed.`)
+  } else if (!failed) {
+    console.log(
+      `The notices of ${notices.length} packages and ${fonts.shipped.length} font families are up to date, ` +
+        'and every licence is allowed.',
+    )
   }
-  if (refused.length > 0) process.exitCode = 1
+  if (failed) process.exitCode = 1
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main()

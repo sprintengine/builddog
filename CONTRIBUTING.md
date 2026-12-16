@@ -375,7 +375,11 @@ by hand. After a change to the dependencies, or to what the main, preload or
 renderer code imports from them, run `npm run notices` and commit the file
 that it writes. `npm run verify:app` fails while the file is out of date, and
 it also fails when a package that ships has a licence outside the allowed list
-in `scripts/third-party-notices.mjs`.
+in `scripts/third-party-notices.mjs`. A font's licence is often not its
+package's, so every font that the app ships needs an entry, with its licence
+and copyright notice, in that script's `FONTS` list, and the check fails for a
+font that has none. The full licence texts that the fonts name are in
+`scripts/notice-texts/`.
 
 When you contribute, you licence your contribution under MIT. You keep the
 copyright in what you wrote.
