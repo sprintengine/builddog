@@ -369,6 +369,14 @@ The repository is licensed under the MIT License. See [LICENSE](LICENSE).
 `packages/extension-sdk` and `packages/conversation-protocol` each carry their
 own MIT licence file as well.
 
+The desktop app ships the licence notices of the packages that it includes in
+`resources/third-party-notices.txt`. The file is generated, so do not edit it
+by hand. After a change to the dependencies, or to what the main, preload or
+renderer code imports from them, run `npm run notices` and commit the file
+that it writes. `npm run verify:app` fails while the file is out of date, and
+it also fails when a package that ships has a licence outside the allowed list
+in `scripts/third-party-notices.mjs`.
+
 When you contribute, you licence your contribution under MIT. You keep the
 copyright in what you wrote.
 
