@@ -104,7 +104,6 @@ import {
   WorkingMark,
 } from '../ui'
 import {
-  canonicalMeshPaneComponent,
   isMeshConversationPane,
   meshConversationPresence,
   meshConversationSessionId,
@@ -859,8 +858,7 @@ function WorkspaceLayoutBody({
 
   const renderTabBody = useCallback(
     (node: TabNode) => {
-      // A remote pane saved under its pre-rename name renders as the same pane.
-      const component = canonicalMeshPaneComponent(node.getComponent())
+      const component = node.getComponent()
       const devToolsEnabled = selectModuleEnabled(moduleOverrides, 'dev-tools')
       const gitEnabled = selectModuleEnabled(moduleOverrides, 'git')
       const config = node.getConfig() as
