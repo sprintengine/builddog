@@ -331,7 +331,7 @@ import { useModuleNotificationIngest } from './useModuleNotificationIngest'
 import { useAgentSyncTakenToast } from './useAgentSyncTakenToast'
 import { createAppUpdateToastDriver, showAppUpdateOutcomeToast } from './manager/appUpdateToast'
 import { AppUpdateRailButton } from './AppUpdateRailButton'
-import { showCliUpdateToast } from './manager/cliUpdateToast'
+import { retractSettledCliUpdateToasts, showCliUpdateToast } from './manager/cliUpdateToast'
 import { showWorktreeInstallToast } from './manager/worktreeInstallToast'
 import { subscribeAppUpdateState } from '../../store/appUpdateStore'
 import { useSettingsUpdateBadges } from '../settings/useSettingsUpdateBadges'
@@ -1931,7 +1931,9 @@ export default function WorkspaceManager() {
       subscribeCliVersionAdvisoryChanges((result) => {
         const store = useWorkspaceStore.getState()
         store.applyCliVersionAdvisories(result)
-        if (!result.ok || !result.newlyOutdated?.length) return
+        if (!result.ok) return
+        retractSettledCliUpdateToasts(result.advisories)
+        if (!result.newlyOutdated?.length) return
         for (const advisory of result.newlyOutdated) showCliUpdateToast(advisory)
       }),
     [],

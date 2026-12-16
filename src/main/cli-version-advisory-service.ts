@@ -15,9 +15,10 @@
 // presses Re-check (`detect: true`), and for one CLI after the app installed or
 // updated it (`noteCliDetected`). The hourly poll asks only the second
 // question: it compares the installed versions detection last found
-// (`knownCliAvailability`) against the registry, so it starts no process, never
-// starts a stopped WSL distribution, and never asks about a CLI that is not
-// installed.
+// (`knownCliAvailability`) against the registry, so it never starts a stopped
+// WSL distribution and never asks about a CLI that is not installed. The one
+// process that it starts is a fresh `--version` for a CLI on this machine that
+// looks behind, since a CLI that updates itself may already be current.
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
@@ -44,6 +45,7 @@ import {
   resolveCliVersionAdvisories,
 } from './cli-version-advisory'
 import { planUpdateCommand } from './cli-update-plan'
+import { detectCli } from './cli-runtime-install'
 import { getPluginManifest, listPluginRegistryEntries } from './plugin-registry-instance'
 
 /** One machine whose CLIs are checked, with each CLI's command on it. */
@@ -85,6 +87,8 @@ export type CliVersionServiceDeps = {
   /** What detection last found, without probing. */
   known: (input: Pick<PluginDetectAvailabilityInput, 'cliRuntimes'>) => AgentCliAvailabilityMap
   record: (runtime: Partial<CliRuntimeSettings> | undefined, detected: CliDetectResult) => void
+  /** One CLI on this machine detected afresh: a check before it is called behind. */
+  verify: (cli: AgentCli, runtime: Partial<CliRuntimeSettings> | undefined) => Promise<CliDetectResult>
   getManifest: (cli: string) => PluginManifest | null | undefined
   fetchLatest: (packageName: string, force: boolean) => Promise<string | null>
   noticesPath: () => string
@@ -115,6 +119,7 @@ function defaultDeps(): CliVersionServiceDeps {
     detect: (input) => detectAgentCliAvailability(input),
     known: (input) => knownCliAvailability(input),
     record: (runtime, detected) => recordCliDetection(runtime, detected),
+    verify: (cli, runtime) => detectCli(cli, runtime, undefined, { force: true }),
     getManifest: (cli) => getPluginManifest(cli),
     fetchLatest: (pkg, force) => fetchNpmLatestVersion(pkg, { force }),
     noticesPath: () => join(studioPlatform().paths.dataDir(), CLI_UPDATE_NOTICES_FILENAME),
@@ -309,14 +314,34 @@ export async function readCliVersionAdvisories(
         // Not detected yet (startup has not reached it, or its helper would
         // not start): nothing to compare, and nothing is probed to find out.
         if (Object.keys(availability).length === 0) return
-        advisories[machine.hostId] = await resolveCliVersionAdvisories(availability, {
-          hostId: machine.hostId,
-          getManifest: service.getManifest,
-          fetchLatest,
-          force,
-          fs: localCliInstallFs,
-          planUpdate: planUpdateCommand,
-        })
+        const resolve = (from: AgentCliAvailabilityMap) =>
+          resolveCliVersionAdvisories(from, {
+            hostId: machine.hostId,
+            getManifest: service.getManifest,
+            fetchLatest,
+            force,
+            fs: localCliInstallFs,
+            planUpdate: planUpdateCommand,
+          })
+        let resolved = await resolve(availability)
+        // Claude Code's native install and Codex's standalone one update
+        // themselves, so the version that detection last found here may be
+        // behind the one installed now. A CLI that looks behind is detected
+        // again before anyone is told, so a version already installed is never
+        // offered. This machine only: probing a WSL machine could start it.
+        // A Re-check has just detected every CLI, so it needs no second look.
+        const behind = machine.hostId === LOCAL_HOST_ID && !input.detect ? outdatedClis(resolved) : []
+        if (behind.length > 0) {
+          await Promise.all(
+            behind.map(async (advisory) => {
+              const runtime = machine.cliRuntimes[advisory.cli]
+              const detected = await service.verify(advisory.cli, runtime).catch(() => null)
+              if (detected && detected.error === null) service.record(runtime, detected)
+            }),
+          )
+          resolved = await resolve(service.known({ cliRuntimes: machine.cliRuntimes }))
+        }
+        advisories[machine.hostId] = resolved
       }),
     )
     const newlyOutdated = await takeNewlyOutdated(advisories)

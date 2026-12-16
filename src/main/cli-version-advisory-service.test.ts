@@ -87,6 +87,7 @@ function configure(machines: CliMachine[]): void {
     detect: (input) => detectAgentCliAvailability(input, { listEntries: () => ENTRIES, detect: probe }),
     known: (input) => knownCliAvailability(input, { listEntries: () => ENTRIES }),
     record: (runtime, detected) => recordCliDetection(runtime, detected),
+    verify: (cli, runtime) => probe(cli, runtime),
     getManifest: (cli) => (MANIFESTS[cli] ? ({ id: cli, ...MANIFESTS[cli] } as PluginManifest) : null),
     fetchLatest: async (pkg) => {
       fetched.push(pkg)
@@ -408,4 +409,23 @@ test("Update everything lists each machine's CLIs behind the registry, with the 
   )
   assert.deepEqual(pushed, [], 'the windows are not told: the badges already say it')
   assert.ok(fetched.includes('@openai/codex'), 'the registry is asked afresh')
+})
+
+test('a CLI that updated itself since detection is checked again, and is never offered', async () => {
+  INSTALLED.local!.codex = '0.40.0'
+  try {
+    await detectCliMachines({ which: 'local' })
+    // Codex updates itself in the background; detection still holds 0.40.0.
+    INSTALLED.local!.codex = '0.41.0'
+    probes = []
+    pushed = []
+    const result = await readCliVersionAdvisories()
+    assert.ok(result.ok)
+    assert.equal(result.advisories.local?.codex?.status, 'current', 'the version installed now is compared')
+    assert.equal(result.advisories.local?.codex?.currentVersion, '0.41.0')
+    assert.equal(result.newlyOutdated, undefined, 'and no update is announced')
+    assert.deepEqual(probes, [{ cli: 'codex', hostId: 'local' }], 'only the CLI that looked behind is probed')
+  } finally {
+    INSTALLED.local!.codex = '0.41.0'
+  }
 })
