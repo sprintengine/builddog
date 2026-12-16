@@ -6,7 +6,6 @@ import {
   createWorkspacePaneSlice,
   normalizeWorkspacePaneState,
   paneShowsMenu,
-  paneStateFromLegacyLayout,
   partializeWorkspacePaneState,
 } from './workspacePaneSlice'
 import { test } from 'vitest'
@@ -70,40 +69,6 @@ test('workspacePaneSlice', async () => {
       activeTabId: 'f',
       tabs: [{ id: 'f', kind: 'browser', url: 'http://localhost:5173' }],
     })
-  })
-
-  // --- the v73 seed from a rail layout --------------------------------------
-
-  run('a layout with Files and Git docked comes back as an open pane with both tabs', () => {
-    const seeded = paneStateFromLegacyLayout({
-      layout: {
-        type: 'row',
-        children: [
-          {
-            type: 'tabset',
-            children: [
-              { type: 'tab', component: 'explorer' },
-              { type: 'tab', component: 'git' },
-            ],
-          },
-          { type: 'tabset', children: [{ type: 'tab', component: 'agent' }] },
-        ],
-      },
-    })
-    assert.ok(seeded)
-    assert.equal(seeded.open, true)
-    assert.deepEqual(
-      seeded.tabs.map((tab) => tab.kind),
-      ['files', 'git'],
-    )
-    assert.equal(seeded.activeTabId, seeded.tabs[0].id)
-    assert.equal(
-      paneStateFromLegacyLayout({
-        layout: { type: 'row', children: [{ type: 'tabset', children: [{ type: 'tab', component: 'agent' }] }] },
-      }),
-      undefined,
-      'a layout without either surface seeds nothing',
-    )
   })
 
   // --- the actions ------------------------------------------------------------

@@ -14,7 +14,7 @@ import {
   hasReasoningLevels,
   reasoningTriggerLabel,
 } from './ReasoningSelector'
-import { isLegacyCompositionKey, modelFavouriteKey, toggleModelFavourite, useModelFavourites } from './modelFavourites'
+import { modelFavouriteKey, toggleModelFavourite, useModelFavourites } from './modelFavourites'
 import {
   buildModelFamilies,
   familyForModel,
@@ -241,12 +241,10 @@ export function CliModelPopoverSurface({
   )
   const rowByKey = React.useMemo(() => new Map(rows.map((row) => [row.key, row])), [rows])
   // Every stored star that still resolves on this machine, in the order they
-  // were starred. A legacy model+role star is skipped: there is no role to
-  // spawn it as.
+  // were starred.
   const starredEntries = React.useMemo<VisibleEntry[]>(() => {
     const entries: VisibleEntry[] = []
     for (const key of favourites) {
-      if (isLegacyCompositionKey(key)) continue
       const row = rowByKey.get(key)
       if (row) entries.push({ row, key })
     }

@@ -66,7 +66,6 @@ const template: LayoutTemplate = {
   id: 'editor-disk-test',
   name: 'Editor',
   description: 'Editor disk sync test template',
-  previewSlots: [],
   layout: {
     global: {},
     borders: [],

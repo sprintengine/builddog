@@ -608,7 +608,6 @@ test('workspaceStore.persistence', async () => {
     id: 'race-template',
     name: 'Race',
     description: 'Race test template',
-    previewSlots: [],
     layout: { global: {}, borders: [], layout: { type: 'row', children: [] } },
   }
 

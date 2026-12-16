@@ -4,10 +4,8 @@ import type { AppNotification } from '../../../shared/workspace'
 import { test } from 'vitest'
 
 test('notificationStore', async () => {
-  // Notifications persist to localStorage, so one published by a source that has
-  // since been removed (the in-tree Sprint Engine's `sprintengine`) would sit in
-  // the bell forever. The store drops them when it loads. The storage is seeded
-  // before the store module is imported, so this exercises the real rehydrate.
+  // Notifications persist to localStorage. The storage is seeded before the
+  // store module is imported, so this exercises the real rehydrate.
 
   const STORAGE_KEY = 'sprintengine-notifications'
 
@@ -41,15 +39,7 @@ test('notificationStore', async () => {
     JSON.stringify({
       version: 1,
       state: {
-        notifications: [
-          notification('keep-terminal', 'terminal'),
-          notification('drop-sprint', 'sprintengine'),
-          notification('drop-automations', 'automations'),
-          notification('keep-marketplace', 'marketplace'),
-          // Saved before the bell narrowed to errors and warnings.
-          notification('drop-update-ready', 'update', 'info'),
-          notification('drop-new-model', 'models', 'info'),
-        ],
+        notifications: [notification('keep-terminal', 'terminal'), notification('keep-marketplace', 'marketplace')],
         sectionSeenAt: { extensions: '2026-09-02T00:00:00.000Z' },
         dismissedUpdates: ['app@0.7.0'],
       },
@@ -57,32 +47,22 @@ test('notificationStore', async () => {
   )
 
   async function main(): Promise<void> {
-    const {
-      useNotificationStore,
-      dropRetiredNotifications,
-      dismissedUpdatesFromStorage,
-      mergePersistedNotificationState,
-    } = await import('./notificationStore')
+    const { useNotificationStore, dismissedUpdatesFromStorage, mergePersistedNotificationState } =
+      await import('./notificationStore')
 
-    // --- the real rehydrate drops the retired source, keeps everything else ---
+    // --- the real rehydrate keeps the stored rows ---
     await useNotificationStore.persist.rehydrate()
     const state = useNotificationStore.getState()
     assert.deepEqual(
       state.notifications.map((n) => n.id),
       ['keep-terminal', 'keep-marketplace'],
-      'a persisted notification from a retired source, or a routine one, is dropped on load',
+      'persisted notifications come back as they were stored',
     )
     assert.deepEqual(state.dismissedUpdates, ['app@0.7.0'], 'other persisted state survives')
     assert.equal('sectionSeenAt' in state, false, 'the retired seen stamp for the hosted cards is dropped')
     assert.equal(typeof state.addNotification, 'function', 'actions survive the merge')
 
     // --- the pure helpers ---
-    assert.deepEqual(dropRetiredNotifications(undefined), [], 'a missing list reads as empty')
-    assert.deepEqual(
-      dropRetiredNotifications([null, notification('a', 'sprintengine')]),
-      [],
-      'junk and retired rows go',
-    )
     const current = {
       notifications: [],
       dismissedUpdates: [] as string[],

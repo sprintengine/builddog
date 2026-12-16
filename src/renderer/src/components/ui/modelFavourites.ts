@@ -10,23 +10,11 @@ import type { AgentCli } from '../../../../shared/workspace'
 // is the empty model part). Ids, not labels: a catalog that relabels a model
 // keeps the star, and a model that leaves the catalog simply stops matching
 // any row rather than resurrecting as a ghost entry.
-//
-// An older build could also star a model composed with a role, stored as the
-// plain key plus a `:role:<id>` suffix. Roles are gone, so such a key is simply
-// never shown (see isLegacyCompositionKey); it stays in the store untouched.
 
 const STORAGE_KEY = 'sprintengine.model-favourites'
 
-const ROLE_MARKER = ':role:'
-
 export function modelFavouriteKey(cli: AgentCli, model: string | null | undefined): string {
   return `${cli}:${model ?? ''}`
-}
-
-/** True for a star an older build saved as a model composed with a role. */
-export function isLegacyCompositionKey(key: string): boolean {
-  const at = key.lastIndexOf(ROLE_MARKER)
-  return at >= 0 && key.length > at + ROLE_MARKER.length
 }
 
 /** The stored list; null when localStorage itself cannot be read. */

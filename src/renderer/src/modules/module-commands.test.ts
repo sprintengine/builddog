@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict'
 
 import { isCommandEnabled } from '../commands/availability'
-import { getEffectiveKeybindings } from '../commands/effectiveKeybindings'
-import { LEGACY_COMMAND_ID_ALIASES } from '../commands/keybindings'
 import { createRendererHost, type RendererModule } from './renderer-host'
 import { test } from 'vitest'
 
@@ -56,28 +54,6 @@ test('module-commands', async () => {
   assert.equal(toggle.availabilityPredicate, undefined)
   assert.equal(isCommandEnabled(toggle, ['global', 'workspace'], {}), true)
   assert.equal(isCommandEnabled(toggle, ['workspace'], {}), false, 'out of scope stays unoffered')
-
-  // Persisted overrides keyed by the LEGACY shell id keep working. No command
-  // is migrating today, so a fixture alias stands in for one.
-  LEGACY_COMMAND_ID_ALIASES['fixture-module.toggle'] = 'fixture.toggle'
-  try {
-    assert.deepEqual(
-      getEffectiveKeybindings(
-        'fixture-module.toggle',
-        { overrides: { 'fixture.toggle': ['Primary+Shift+R'] } },
-        toggle,
-      ),
-      ['Primary+Shift+R'],
-      'a legacy-id override resolves for the re-namespaced id',
-    )
-    assert.deepEqual(
-      getEffectiveKeybindings('fixture-module.toggle', { disabled: { 'fixture.toggle': true } }, toggle),
-      [],
-      'a legacy-id disable suppresses the re-namespaced id',
-    )
-  } finally {
-    delete LEGACY_COMMAND_ID_ALIASES['fixture-module.toggle']
-  }
 
   // An availability predicate is evaluated against the published context view,
   // and fails closed when no context is wired.

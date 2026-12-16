@@ -56,7 +56,6 @@ const template: LayoutTemplate = {
   id: 'binding-test',
   name: 'Binding',
   description: 'Chat binding test template',
-  previewSlots: [],
   layout: {
     global: {},
     borders: [],

@@ -38,7 +38,6 @@ const template: LayoutTemplate = {
   id: 'solo-test',
   name: 'Chat',
   description: '',
-  previewSlots: [],
   layout: { global: {}, borders: [], layout: { type: 'row', children: [] } },
 }
 

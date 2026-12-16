@@ -548,25 +548,6 @@ test('CliModelPicker', async () => {
       dom.window.localStorage.clear()
     })
 
-    // ── Legacy stars ────────────────────────────────────────────────────────
-
-    await run('a model+role star saved by an older build is never shown', async () => {
-      dom.window.localStorage.setItem(
-        'sprintengine.model-favourites',
-        JSON.stringify([`${modelFavouriteKey('claude-code', 'claude-fable-5')}:role:architect`]),
-      )
-      __resetModelFavouritesForTest()
-      const view = mountSurface({})
-      assert.deepEqual(
-        view.tabs().map((tab) => tab.getAttribute('aria-label')),
-        ['Claude Code', 'Codex'],
-        'the legacy composition does not surface a ★ entry',
-      )
-      view.unmount()
-      dom.window.localStorage.clear()
-      __resetModelFavouritesForTest()
-    })
-
     await run('unstarring the last favourite from the ★ filter does not strand the list', async () => {
       dom.window.localStorage.clear()
       const view = mountSurface({})

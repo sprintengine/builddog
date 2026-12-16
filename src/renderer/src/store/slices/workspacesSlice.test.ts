@@ -41,7 +41,6 @@ test('workspacesSlice', async () => {
     id: 'standard-test',
     name: 'Standard',
     description: 'Standard workspace test template',
-    previewSlots: [],
     layout: {
       global: { tabSetEnableDrop: true, tabEnableClose: false },
       borders: [],

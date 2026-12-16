@@ -28,7 +28,6 @@ import type {
   AgentCli,
   AgentCliModelSelection,
   AgentConfigAdoptionResult,
-  AgentConversationRuntime,
   AppSettings,
   CliRuntimeSettings,
   FollowUpBehavior,
@@ -80,7 +79,7 @@ import {
   type WorkspacesSlice,
   type WorkspacesSliceDependencies,
 } from './slices/workspacesSlice'
-import { createLayoutSlice, healRetiredRailLayout, stripRetiredRailTabsFromLayout } from './slices/layoutSlice'
+import { createLayoutSlice, healRetiredLayout, stripRetiredModuleTabsFromLayout } from './slices/layoutSlice'
 import {
   createAgentsSlice,
   defaultAgent,
@@ -124,7 +123,6 @@ import {
   APP_SETTINGS_STORAGE_KEY,
   WORKSPACE_STORAGE_KEY,
   WORKSPACE_STORE_VERSION,
-  migrateWindowSettings,
   type HydrationDiagnostic,
   type HydrationStorageSource,
   type PersistedStateClassification,
@@ -318,7 +316,6 @@ export interface WorkspaceStore
   setWorktreeBranchPrefix: (prefix: string) => void
   setAutoCompactChats: (enabled: boolean) => void
   recordProjectUse: (folderPath: string) => void
-  setLastSelectedConversationModel: (selection: AgentConversationRuntime | null) => void
   setTextGenerationEnabled: (enabled: boolean) => void
   setTextGenerationEngine: (selection: AgentCliModelSelection | null) => void
   setTextGenerationWritingStyle: (style: Partial<TextGenerationWritingStyle>) => void
@@ -1078,7 +1075,6 @@ export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
       // The middleware's option type is widened to `unknown` by the explicit
       // hook type above; partialize and this storage agree on the slice.
       storage: workspaceStateStorage as PersistStorage<unknown>,
-      migrate: migrateWindowSettings,
       merge: (persisted, current) => {
         const state = persisted as
           | Partial<
@@ -1251,9 +1247,9 @@ function adoptRegistrySnapshot(snapshot: import('../../../shared/workspace-sync'
     })
     const currentViews = new Map(current.chatViews.map((view) => [view.key, view] as const))
     const chatViews = snapshot.state.chatViews.map((raw) => {
-      // Main's copy of a layout can still dock Files/Git in the rail until a
+      // Main's copy of a layout can still hold a retired module's tab until a
       // window's next layout write; heal it here as merge() does.
-      const incoming = healRetiredRailLayout(raw)
+      const incoming = healRetiredLayout(raw)
       if (incoming.layoutModel !== raw.layoutModel) {
         healedLayouts.push({ chat: incoming.key, layoutModel: incoming.layoutModel })
       }
@@ -1410,9 +1406,9 @@ function initWorkspaceSyncClient(): void {
             view.key === apply.chat
               ? {
                   ...view,
-                  // A window on an older build can still broadcast a layout
-                  // docking a retired rail tab; this window never renders one.
-                  layoutModel: stripRetiredRailTabsFromLayout(apply.layoutModel) as IJsonModel,
+                  // A layout can still hold a retired module's tab; this window
+                  // never renders one.
+                  layoutModel: stripRetiredModuleTabsFromLayout(apply.layoutModel) as IJsonModel,
                   layoutEditedAt: apply.editedAt,
                 }
               : view,

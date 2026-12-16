@@ -42,7 +42,6 @@ test('workspaceRunGlyph', async () => {
         id,
         name: id,
         description: 'Test-only workspace type.',
-        previewSlots: [],
         layout: { global: {}, borders: [], layout: { type: 'row', children: [] } },
       }),
       ...options,

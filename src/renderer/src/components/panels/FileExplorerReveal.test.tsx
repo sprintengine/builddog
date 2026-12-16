@@ -56,7 +56,6 @@ const template: LayoutTemplate = {
   id: 'files-test',
   name: 'Files',
   description: 'Files reveal test template',
-  previewSlots: [],
   layout: {
     global: {},
     borders: [],

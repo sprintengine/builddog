@@ -412,22 +412,6 @@ function normalizeRecentUrls(input: unknown): string[] {
   return out
 }
 
-// Kinds that were tabs once. A profile from an older build still names them, and
-// a tab of one has nothing to draw: a chat's subagents are on the right-hand panel
-// now (owner ruling 2026-11-07).
-const RETIRED_PANE_TAB_KINDS: ReadonlySet<string> = new Set(['agents'])
-
-/**
- * A record with its retired tabs gone, and the same record back (by reference)
- * when it holds none. Run on hydration: main hands the renderer records that
- * never pass the normalizer above, and it is the only thing that drops a kind.
- */
-export function dropRetiredPaneTabs(paneState: WorkspacePaneState): WorkspacePaneState {
-  if (!Array.isArray(paneState.tabs)) return paneState
-  if (!paneState.tabs.some((tab) => RETIRED_PANE_TAB_KINDS.has(tab.kind))) return paneState
-  return normalizeWorkspacePaneState(paneState) ?? defaultWorkspacePaneState()
-}
-
 /**
  * What persists: the favicon is a per-load cache and is fetched again on load,
  * and whether a tab floats or sits in a pop-out window is this session's alone.
@@ -458,32 +442,6 @@ export function partializeWorkspacePaneState(input: unknown): WorkspacePaneState
       return rest
     }),
   }
-}
-
-type JsonLayoutNode = { type?: string; component?: string; children?: JsonLayoutNode[] }
-
-function layoutHasComponent(layoutModel: unknown, component: string): boolean {
-  const layout = (layoutModel as { layout?: JsonLayoutNode } | null | undefined)?.layout
-  const visit = (node: JsonLayoutNode | undefined): boolean => {
-    if (!node) return false
-    if (node.type === 'tab' && node.component === component) return true
-    return (node.children ?? []).some(visit)
-  }
-  return visit(layout)
-}
-
-/**
- * The pane a retired rail layout implies (store v73): a persisted FlexLayout
- * that still had Files or Git docked left comes back with the same surfaces
- * open as pane tabs, so the migration moves the person's panels rather than
- * closing them. Undefined when the layout carried neither.
- */
-export function paneStateFromLegacyLayout(layoutModel: unknown): WorkspacePaneState | undefined {
-  const tabs: WorkspacePaneTab[] = []
-  if (layoutHasComponent(layoutModel, 'explorer')) tabs.push({ id: nanoid(8), kind: 'files' })
-  if (layoutHasComponent(layoutModel, 'git')) tabs.push({ id: nanoid(8), kind: 'git' })
-  if (tabs.length === 0) return undefined
-  return { open: true, activeTabId: tabs[0].id, tabs }
 }
 
 export type WorkspacePaneOpenInput = {

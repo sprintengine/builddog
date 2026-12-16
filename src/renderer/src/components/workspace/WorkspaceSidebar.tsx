@@ -2710,7 +2710,6 @@ function WorkspaceSidebar({
         id: `extracted-tab-${Date.now()}`,
         name: payload.name || appCopy.workspace.workspaceSidebar.workspace,
         description: '',
-        previewSlots: [],
         layout: buildSingleTabLayoutModel(spec),
       }
 

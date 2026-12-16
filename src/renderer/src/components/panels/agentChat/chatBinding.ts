@@ -90,8 +90,6 @@ export type ChatBinding = {
    * does not keep; absent, a fork opens by its record here.
    */
   openFork?: ForkOpener
-  /** Remember a picked model as the next chat's default. */
-  rememberModel?(choice: ChatAgentFields['conversation']): void
   /**
    * The chat's CLI and its models as the machine running the chat lists them,
    * for a chat on another machine. Absent, the picker reads this machine's own
@@ -168,7 +166,6 @@ export function useLocalChatBinding(workspaceId: string, agentId: string): ChatB
   )
   const updateAgent = useWorkspaceStore((s) => s.updateAgent)
   const recordWorkspaceUserMessage = useWorkspaceStore((s) => s.recordWorkspaceUserMessage)
-  const rememberModel = useWorkspaceStore((s) => s.setLastSelectedConversationModel)
   const update = useCallback(
     (patch: Partial<ChatAgentFields>) => updateAgent(workspaceId, agentId, patch),
     [updateAgent, workspaceId, agentId],
@@ -240,12 +237,11 @@ export function useLocalChatBinding(workspaceId: string, agentId: string): ChatB
             workspaceRoot: pendingGate ? null : conversationWorkingRoot(agent, workspace?.folderPath),
             ...(agent.dog === true ? { dog: true } : {}),
             recordUserMessage,
-            rememberModel,
             ...held,
             listed,
             ...pendingGate,
           }
         : null,
-    [agent, update, workspace, recordUserMessage, rememberModel, held, listed, pendingGate],
+    [agent, update, workspace, recordUserMessage, held, listed, pendingGate],
   )
 }

@@ -15,7 +15,6 @@ test('worktreesSlice', async () => {
     id: 'worktrees-slice-standard',
     name: 'Standard',
     description: 'Standard workspace test template',
-    previewSlots: [],
     layout: {
       global: { tabSetEnableDrop: true, tabEnableClose: false },
       borders: [],

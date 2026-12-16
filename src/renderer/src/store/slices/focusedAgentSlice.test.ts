@@ -30,18 +30,6 @@ test('focusedAgentSlice', async () => {
     assert.equal(h.writes(), 2)
   }
 
-  // Forgetting is scoped: only the agent named, only when it is the focused one.
-  {
-    const h = harness()
-    h.slice.setFocusedAgent('ws', 'a1')
-    h.slice.setFocusedAgent('other', 'b1')
-    h.slice.forgetFocusedAgent('ws', 'a9')
-    assert.equal(h.carrier.focusedAgentByWorkspaceId.ws, 'a1', 'a different agent leaves the focus alone')
-    h.slice.forgetFocusedAgent('ws', 'a1')
-    assert.equal('ws' in h.carrier.focusedAgentByWorkspaceId, false)
-    assert.equal(h.carrier.focusedAgentByWorkspaceId.other, 'b1', 'another workspace is untouched')
-  }
-
   function session(over: Partial<FocusFallbackSession>): FocusFallbackSession {
     return {
       agentId: 'a1',

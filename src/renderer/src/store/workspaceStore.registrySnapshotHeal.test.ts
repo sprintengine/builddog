@@ -8,10 +8,10 @@ import type { WorkspaceSyncEvent, WorkspaceSyncSnapshot } from '../../../shared/
 import { test } from 'vitest'
 
 test('workspaceStore.registrySnapshotHeal', async () => {
-  // The registry-snapshot half of the rail-to-pane heal (store v73). Main owns
+  // The registry-snapshot half of the retired-tab heal. Main owns
   // the registry and never carries a pane record, so a snapshot whose layout
-  // still docks a retired rail loses that rail and keeps the pane record the
-  // window already has. The stripped layout is written back to main once, so
+  // still holds a retired module's tab loses that tab and keeps the pane record
+  // the window already has. The stripped layout is written back to main once, so
   // the heal converges.
 
   const stored: Record<string, string> = {}
@@ -29,7 +29,7 @@ test('workspaceStore.registrySnapshotHeal', async () => {
   const broadcastListeners: Array<(event: WorkspaceSyncEvent) => void> = []
   const dispatchCalls: Array<{ type: string; payload: Record<string, unknown> }> = []
 
-  const railLayout = {
+  const retiredLayout = {
     global: {},
     borders: [],
     layout: {
@@ -39,7 +39,7 @@ test('workspaceStore.registrySnapshotHeal', async () => {
           type: 'tabset',
           weight: 18,
           enableTabStrip: false,
-          children: [{ type: 'tab', name: 'Files', component: 'explorer' }],
+          children: [{ type: 'tab', name: 'Memory graph', component: 'memory-graph' }],
         },
         {
           type: 'tabset',
@@ -69,7 +69,7 @@ test('workspaceStore.registrySnapshotHeal', async () => {
   }
 
   // What main answers when the client asks for its registry: empty at boot, then
-  // the rail layout once the test swaps it in.
+  // the retired layout once the test swaps it in.
   let snapshot: WorkspaceSyncSnapshot = {
     sequence: 0,
     state: { workspaces: [], chatViews: [], activeChat: null, primaryWorkspaceWindowId: 'A', workspaceWindows: [] },
@@ -106,7 +106,7 @@ test('workspaceStore.registrySnapshotHeal', async () => {
   await __workspaceStoreBackupRecoveryPromise
 
   // This window already renders the workspace with a pane of its own (closed, on
-  // a Git tab) and a layout that never docked the rail.
+  // a Git tab) and a layout without the retired tab.
   useWorkspaceStore.setState({
     workspaces: [workspace('ws-heal')],
     chatViews: [
@@ -121,14 +121,14 @@ test('workspaceStore.registrySnapshotHeal', async () => {
     workspaceRegistryEmptyState: null,
   })
 
-  // Main's copy still docks the Files rail. A broadcast with an unbridgeable
+  // Main's copy still holds the retired tab. A broadcast with an unbridgeable
   // sequence gap makes the client take main's whole registry as its baseline —
   // the production path a stale snapshot arrives through.
   snapshot = {
     sequence: 50,
     state: {
       workspaces: [workspace('ws-heal')],
-      chatViews: [ownChatView('ws-heal', railLayout as unknown as IJsonModel)],
+      chatViews: [ownChatView('ws-heal', retiredLayout as unknown as IJsonModel)],
       activeChat: ownChatKey('ws-heal'),
       primaryWorkspaceWindowId: 'A',
       workspaceWindows: [windowState('A', ['ws-heal'], 'ws-heal')],
@@ -151,9 +151,9 @@ test('workspaceStore.registrySnapshotHeal', async () => {
   assert.ok(healed, 'the snapshot was adopted')
   assert.equal(healed.layoutEditedAt, 1, "the view is main's")
   assert.equal(
-    JSON.stringify(healed.layoutModel).includes('"component":"explorer"'),
+    JSON.stringify(healed.layoutModel).includes('"component":"memory-graph"'),
     false,
-    'the rail tab is stripped from the adopted layout',
+    'the retired tab is stripped from the adopted layout',
   )
   assert.deepEqual(
     healed.paneState?.tabs.map((tab) => tab.kind),
@@ -165,9 +165,9 @@ test('workspaceStore.registrySnapshotHeal', async () => {
   const layoutWriteBacks = dispatchCalls.filter((command) => command.type === 'workspace.update_layout')
   assert.equal(layoutWriteBacks.length, 1, 'the stripped layout is written back to main once so the heal converges')
   assert.equal(
-    JSON.stringify(layoutWriteBacks[0].payload).includes('"component":"explorer"'),
+    JSON.stringify(layoutWriteBacks[0].payload).includes('"component":"memory-graph"'),
     false,
-    'and what goes back carries no rail tab',
+    'and what goes back carries no retired tab',
   )
   assert.equal(layoutWriteBacks[0].payload.chat, ownChatKey('ws-heal'), 'to the view, by its key')
 
@@ -208,7 +208,7 @@ test('workspaceStore.registrySnapshotHeal', async () => {
     sequence: 120,
     state: {
       workspaces: [workspace('ws-heal'), workspace('ws-other')],
-      chatViews: [ownChatView('ws-heal'), ownChatView('ws-other', railLayout as unknown as IJsonModel)],
+      chatViews: [ownChatView('ws-heal'), ownChatView('ws-other', retiredLayout as unknown as IJsonModel)],
       activeChat: ownChatKey('ws-heal'),
       primaryWorkspaceWindowId: 'A',
       workspaceWindows: [
@@ -229,7 +229,11 @@ test('workspaceStore.registrySnapshotHeal', async () => {
   }
   await new Promise<void>((resolve) => setTimeout(resolve, 20))
   const otherHealed = useWorkspaceStore.getState().chatViews.find((view) => view.key === ownChatKey('ws-other'))
-  assert.equal(JSON.stringify(otherHealed?.layoutModel).includes('"component":"explorer"'), false, 'healed here too')
+  assert.equal(
+    JSON.stringify(otherHealed?.layoutModel).includes('"component":"memory-graph"'),
+    false,
+    'healed here too',
+  )
   assert.equal(
     dispatchCalls.filter((command) => command.type === 'workspace.update_layout').length,
     writesBefore,

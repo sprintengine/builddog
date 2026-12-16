@@ -59,7 +59,6 @@ const template: LayoutTemplate = {
   id: 'files-shared-test',
   name: 'Files',
   description: 'Shared file tree test template',
-  previewSlots: [],
   layout: {
     global: {},
     borders: [],

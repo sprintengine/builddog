@@ -8,7 +8,6 @@ const template: LayoutTemplate = {
   id: 'solo-test',
   name: 'Solo',
   description: 'A one-tab chat',
-  previewSlots: [],
   layout: {
     global: {},
     borders: [],

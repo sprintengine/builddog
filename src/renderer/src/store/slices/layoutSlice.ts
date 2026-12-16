@@ -1,7 +1,6 @@
 import type { IJsonModel } from 'flexlayout-react'
-import { dropRetiredPaneTabs, paneStateFromLegacyLayout } from './workspacePaneSlice'
 import { workspaceSyncClient } from '../workspaceSyncClient'
-import type { Workspace, WorkspaceId, WorkspacePaneState, WorkspaceWindowState } from '../../../../shared/workspace'
+import type { Workspace, WorkspaceId, WorkspaceWindowState } from '../../../../shared/workspace'
 import { chatViewOfWorkspace, type WindowChatView } from '../windowChatViews'
 import { getCurrentWorkspaceWindowIdForSlice } from './workspacesSlice'
 
@@ -72,39 +71,11 @@ export function stripSettingsTabsFromLayout(layoutModel: unknown): unknown {
   return stripComponentTabsFromLayout(layoutModel, 'settings')
 }
 
-// Files and Git moved from the left rail into the workspace pane, and the
-// Skills aside was deleted (browser-pane epic, store v73). A persisted layout
-// still carrying their tabs would render the unavailable surface; drop them.
-// `paneStateFromLegacyLayout` reads the same layout first so the person's
-// open panels come back as pane tabs.
-export function stripRetiredRailTabsFromLayout(layoutModel: unknown): unknown {
-  return ['explorer', 'git', 'skills'].reduce(
-    (model, component) => stripComponentTabsFromLayout(model, component),
-    layoutModel,
-  )
-}
-
 // Components whose modules were retired. A profile written by an older build
 // still names them in its persisted layout, and the model registry no longer
 // resolves them, so a surviving tab would render an empty surface — drop them
 // on hydration the same way the rail-to-pane move drops its tabs.
 export const RETIRED_MODULE_TAB_COMPONENTS: readonly string[] = [
-  'switchboard-workspace',
-  'switchboard-board',
-  // The Design Wizard (`design-wizard` module) was deleted 2026-09-08. Its
-  // workspace layout was a single sticky 'guided-brief' tab; this covers one
-  // dragged into some other workspace's layout.
-  'guided-brief',
-  // The in-tree sprint engine was deleted 2026-09-16. These cover a board or one of its
-  // pre-v48 segment tabs dragged into some other workspace's layout, plus the
-  // survey tab that used to sit on the per-workspace nav rail, and the
-  // Architect Plan reader the board opened beside itself.
-  'sprintengine',
-  'sprintengine-plan-reader',
-  'sprintengine-inbox',
-  'sprintengine-roster',
-  'sprintengine-tasks',
-  'sprint-engines',
   // The knowledge graph panel (`memory-graph` module) was removed 2026-11-21.
   // It docked in the strip-less left rail, so a surviving tab would be an
   // unavailable surface with no strip to close it from.
@@ -119,24 +90,15 @@ export function stripRetiredModuleTabsFromLayout(layoutModel: unknown): unknown 
 }
 
 /**
- * The whole rail-to-pane move for one workspace record: seed the pane from a
- * layout that still docks Files/Git (only when the record carries no pane
- * yet), then strip the retired tabs, those of the layout and those of the
- * pane alike.
+ * A chat view with the tabs of retired modules stripped from its layout.
  * Reference-preserving when there is nothing to do, so it is safe on every
- * hydration — which is where it has to run: main owns the registry
- * and hands the renderer records that never pass the persist ladder, so the
- * versioned rungs alone would miss them.
+ * hydration, which is where it has to run: main owns the registry and hands
+ * the renderer records that never pass the persist ladder.
  */
-export function healRetiredRailLayout<T extends { layoutModel: IJsonModel; paneState?: WorkspacePaneState }>(ws: T): T {
-  const paneState = ws.paneState ? dropRetiredPaneTabs(ws.paneState) : paneStateFromLegacyLayout(ws.layoutModel)
-  const layoutModel = stripRetiredModuleTabsFromLayout(stripRetiredRailTabsFromLayout(ws.layoutModel))
-  if (paneState === ws.paneState && layoutModel === ws.layoutModel) return ws
-  return {
-    ...ws,
-    layoutModel: layoutModel as IJsonModel,
-    ...(paneState ? { paneState } : {}),
-  }
+export function healRetiredLayout<T extends { layoutModel: IJsonModel }>(ws: T): T {
+  const layoutModel = stripRetiredModuleTabsFromLayout(ws.layoutModel)
+  if (layoutModel === ws.layoutModel) return ws
+  return { ...ws, layoutModel: layoutModel as IJsonModel }
 }
 
 // A chat's layout lives on its view (`chatViews`, by key); the layout slice

@@ -13,7 +13,7 @@ import type { ContainerHost } from './containers'
 // documentation — live in `src/shared/agent-state.ts`; the imports pull in the
 // names this module still references and the re-export block below keeps every
 // existing renderer import site working unchanged.
-import type { AgentCli, AgentId, AgentConversationRuntime, AgentState, McpSettings } from './agent-state'
+import type { AgentCli, AgentId, AgentState, McpSettings } from './agent-state'
 
 export type {
   AgentCli,
@@ -69,20 +69,10 @@ export type ProjectColor = number
  */
 export type ProjectColorSetting = ProjectColor | 'none'
 
-export type PreviewSlot = {
-  x: number
-  y: number
-  w: number
-  h: number
-  type: 'agent' | 'editor' | 'explorer'
-  label: string
-}
-
 export type LayoutTemplate = {
   id: string
   name: string
   description: string
-  previewSlots: PreviewSlot[]
   layout: IJsonModel
 }
 
@@ -244,13 +234,6 @@ export type AppSettings = {
    * runtime of its own, and settable directly in Settings.
    */
   lastSelectedCli: AgentCli
-  /**
-   * Last provider/model pair spawned as a conversation agent, so a new
-   * Conversation agent reopens with it. `null` until the user spawns one; a
-   * remembered pair that is no longer installed falls back to the first
-   * available option at spawn time.
-   */
-  lastSelectedConversationModel: AgentConversationRuntime | null
   /**
    * Whether, and on which of the person's own agent CLIs, small pieces of
    * text are written by a model instead of a heuristic — today the chat

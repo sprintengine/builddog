@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 
 import type { AppSettings, CliRuntimeSettings } from '../../../../shared/workspace'
 import type { Workspace } from '../../../../shared/workspace'
-import { LEGACY_COMMAND_ID_ALIASES } from '../../commands/keybindings'
 import { useWorkspaceStore } from '../workspaceStore'
 import type { ChatListView, DiffViewMode, SettingsOverlayState } from './settingsSlice'
 import { DEFAULT_CHAT_ROW_LAYOUT } from '../../components/workspace/sidebar/chatRowLayout'
@@ -45,8 +44,7 @@ test('settingsSlice', async () => {
   const normalized = normalizeAppSettings(
     {
       cliRuntimes: {
-        // A copy persisted before the per-CLI WSL switch was retired.
-        codex: { command: 'codex-next', useWsl: true } as CliRuntimeSettings,
+        codex: { command: 'codex-next' } as CliRuntimeSettings,
       },
       mcp: {
         syncEnabled: true,
@@ -84,7 +82,6 @@ test('settingsSlice', async () => {
   )
 
   assert.equal(normalized.cliRuntimes.codex.command, 'codex-next')
-  assert.equal('useWsl' in normalized.cliRuntimes.codex, false, 'the retired WSL switch is dropped on read')
   assert.deepEqual(normalized.hosts, {}, 'no machine settings reads as none')
   assert.equal(normalized.cliRuntimes['claude-code'].command, defaultAppSettings().cliRuntimes['claude-code'].command)
   assert.equal(normalized.cliRuntimes.claude, undefined)
@@ -716,47 +713,6 @@ test('settingsSlice', async () => {
     'resetAllKeybindings clears all persisted keybinding deltas',
   )
 
-  // Writes through a migrated command id must clear state persisted under its
-  // legacy id (LEGACY_COMMAND_ID_ALIASES), or the legacy-honoring read paths
-  // resurrect it and e.g. a pre-rename disable can never be undone. No command
-  // is migrating today, so a fixture alias stands in for one.
-  LEGACY_COMMAND_ID_ALIASES['fixture-module.toggle'] = 'fixture.toggle'
-  try {
-    store.setCommandKeybindingDisabled('fixture.toggle', true)
-    store.setCommandKeybindingDisabled('fixture-module.toggle', false)
-    assert.equal(
-      useWorkspaceStore.getState().appSettings.keybindings.disabled['fixture.toggle'],
-      undefined,
-      're-enabling under the current id clears a legacy-id disabled flag',
-    )
-    store.setCommandKeybindings('fixture.toggle', ['Primary+R'])
-    store.setCommandKeybindings('fixture-module.toggle', ['Primary+Shift+R'])
-    assert.equal(
-      useWorkspaceStore.getState().appSettings.keybindings.overrides['fixture.toggle'],
-      undefined,
-      'overriding under the current id drops the legacy-id override',
-    )
-    store.setCommandKeybindings('fixture-module.toggle', [])
-    assert.equal(
-      useWorkspaceStore.getState().appSettings.keybindings.overrides['fixture-module.toggle'],
-      undefined,
-      'clearing under the current id removes its override',
-    )
-    store.setCommandKeybindings('fixture.toggle', ['Primary+R'])
-    store.setCommandKeybindingDisabled('fixture.toggle', true)
-    store.resetCommandKeybindings('fixture-module.toggle')
-    assert.deepEqual(
-      [
-        useWorkspaceStore.getState().appSettings.keybindings.overrides['fixture.toggle'],
-        useWorkspaceStore.getState().appSettings.keybindings.disabled['fixture.toggle'],
-      ],
-      [undefined, undefined],
-      'resetCommandKeybindings clears legacy-id override and disabled flag',
-    )
-  } finally {
-    delete LEGACY_COMMAND_ID_ALIASES['fixture-module.toggle']
-  }
-
   // setCliRuntime on a plugin-id key (no bundled default) must NOT pin the command
   // to the plugin id when only its models are set; a blank command resolves
   // to the manifest binary at launch.
@@ -974,10 +930,7 @@ test('settingsSlice', async () => {
     'unknown theme and material values both fall back to defaults',
   )
 
-  // --- Retired onboarding wizard: the migration off `onboardingStep` -----------
-  // These are the acceptance guard for "an upgrade never sees the first-run card".
-  // The wizard's two persisted signals are read here, once, and converted into one
-  // boolean; getting this wrong asks a five-year user to set up their agent CLI.
+  // --- The first-run card is offered only to a profile that has not been used ---
   {
     const someWorkspace = [{ id: 'w1' } as unknown as Workspace]
 
@@ -995,25 +948,6 @@ test('settingsSlice', async () => {
       normalizeAppSettings({ modulesChosen: true }, []).firstRunCliCardDismissed,
       true,
       'the legacy modulesChosen signal marks a returning profile',
-    )
-    assert.equal(
-      normalizeAppSettings({ onboardingStep: 'complete' } as never, []).firstRunCliCardDismissed,
-      true,
-      'a profile that finished the wizard is a returning profile',
-    )
-    assert.equal(
-      normalizeAppSettings({ onboardingStep: 'modules' } as never, []).firstRunCliCardDismissed,
-      true,
-      'a profile part-way through the wizard was already in use',
-    )
-    // The deliberate exception: this profile installed the app, saw the very first
-    // screen, quit, and upgraded. It never used anything — it is the fresh user
-    // the card exists for, and treating it as returning would hide the card from
-    // exactly the person who needs it.
-    assert.equal(
-      normalizeAppSettings({ onboardingStep: 'welcome' } as never, []).firstRunCliCardDismissed,
-      false,
-      'a profile parked at welcome with no workspaces is fresh, not returning',
     )
     // An explicit persisted value always wins, in both directions.
     assert.equal(normalizeAppSettings({ firstRunCliCardDismissed: true }, []).firstRunCliCardDismissed, true)

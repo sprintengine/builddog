@@ -17,7 +17,6 @@ test('workspace-opener', async () => {
           id: 'game',
           name: 'Game',
           description: 'Game',
-          previewSlots: [],
           layout: { global: {}, borders: [], layout: { type: 'row', children: [] } },
         }),
       },
