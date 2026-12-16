@@ -89,6 +89,8 @@ test('a Studio that does not serve a feature is not offered it, and nothing else
     ['conversation-permanent-approvals', ['permanentApprovals']],
     ['conversation-checkpoints', ['checkpointRevert']],
     ['session-controls', ['agentMessages']],
+    // Dictation needs the server to turn a recording into text.
+    ['speech', ['dictation']],
     // Sending is a session's: without it the chat is followed, not driven.
     [
       'conversation-sessions',
@@ -97,6 +99,7 @@ test('a Studio that does not serve a feature is not offered it, and nothing else
         'attachFiles',
         'hostQueueAttachments',
         'hostPullRequests',
+        'dictation',
       ],
     ],
   ] as const) {
