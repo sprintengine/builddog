@@ -149,21 +149,6 @@ test('canvasPickerModel', async () => {
     assert.equal(collidingCanvasBoardPath('diagrams/other.excalidraw', taken, true), null)
   })
 
-  run('a new board in the store collides with a legacy board of the same name', () => {
-    const taken = ['diagrams/arch.excalidraw', 'docs/flow.excalidraw']
-    assert.equal(
-      collidingCanvasBoardPath('arch.excalidraw', taken, false),
-      'diagrams/arch.excalidraw',
-      'a bare name would find the legacy board, so a second one would take its name',
-    )
-    assert.equal(
-      collidingCanvasBoardPath('flow.excalidraw', taken, false),
-      null,
-      'only the legacy folder is one a bare name reaches',
-    )
-    assert.equal(collidingCanvasBoardPath('docs/arch.excalidraw', taken, false), null)
-  })
-
   run('the changed column is short, and never says "ago"', () => {
     const now = Date.UTC(2026, 8, 17, 12, 0, 0)
     assert.equal(formatCanvasChangedAt(now - 20_000, now), 'now')

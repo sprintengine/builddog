@@ -49,7 +49,7 @@ export type ScheduledAgentAttachment = { id: string; name: string }
 
 /**
  * Whether the last run started its chat, and where. `agentId` is the run's
- * chat agent in `workspaceId`; absent on a run recorded before it was kept.
+ * chat agent in `workspaceId`.
  */
 export type ScheduledAgentLastRun =
   { at: number; ok: true; workspaceId: string; agentId?: string } | { at: number; ok: false; message: string }

@@ -1,4 +1,4 @@
-import { quotesToReadableMarkdown } from "../../shared/quotes/chat-quotes";
+import { quotesToReadableMarkdown } from "../../../../src/shared/chat-quotes";
 import type { ConversationRow } from "../../../../packages/conversation-timeline/src/public";
 
 // What Copy puts on the clipboard from a chat, worked out here rather than in

@@ -84,13 +84,13 @@ export type DesktopStudioOptions = {
   WebSocket?: StudioWebSocketConstructor;
 };
 
-/** The words a desktop from before the Studio protocol earns. */
+/** The words a desktop whose Studio speaks a different protocol window earns. */
 export const DESKTOP_STUDIO_OUTDATED = copy.phone.api.desktopStudio.updateBuildDogOnTheDesktop;
 
 /**
  * A ticket for one connection, refused in the runtime's terms: `unauthorized`
- * for a pairing the desktop no longer knows (nothing to retry), `outdated` for
- * a desktop from before the protocol, `unavailable` for one that did not answer.
+ * for a pairing the desktop no longer knows (nothing to retry), `unavailable`
+ * for one that did not answer.
  */
 async function mintTicket(target: DesktopTarget, fetchImpl: typeof fetch): Promise<{ url: string; token: string }> {
   const container = target.container;
@@ -124,12 +124,8 @@ async function mintTicket(target: DesktopTarget, fetchImpl: typeof fetch): Promi
   const refusal = body?.error as { message?: unknown } | undefined;
   if (container && !response.ok && typeof refusal?.message === "string")
     throw new StudioError(response.status === 404 ? "not_found" : "unavailable", refusal.message);
-  if (!response.ok || !body || typeof body.ticket !== "string")
+  if (!response.ok || !body || typeof body.ticket !== "string" || typeof body.studioPath !== "string")
     throw new StudioError("unavailable", copy.phone.api.desktopStudio.theDesktopAnswered(response.status));
-  if (typeof body.studioPath !== "string") throw new StudioError("outdated", DESKTOP_STUDIO_OUTDATED);
-  // A desktop from before carried sockets ignores the container and answers with its own path.
-  if (container && body.studioPath !== `/tailnet/v1/environments/${container}/studio`)
-    throw new StudioError("outdated", DESKTOP_STUDIO_OUTDATED);
   const socketBase = target.baseUrl.replace(/^http(s?):/u, "ws$1:");
   return { url: `${socketBase}${body.studioPath}?ticket=${encodeURIComponent(body.ticket)}`, token: body.ticket };
 }
@@ -332,7 +328,7 @@ export function studioFailure(error: unknown): { errorCode: ApiErrorCode; messag
     isStudioVersionFailure(failure.kind) || (error instanceof Error && error.message) ? failure.message : copy.phone.api.desktopStudio.theDesktopCouldNotAnswer;
   switch (failure.kind) {
     case "server-outdated":
-      // A desktop whose Studio predates what was asked: said about the desktop.
+      // A desktop whose Studio speaks an older protocol window: said about the desktop.
       return { errorCode: "command_not_supported", message: code === "unsupported_protocol_version" ? message : DESKTOP_STUDIO_OUTDATED, code };
     case "client-outdated":
     case "incompatible":

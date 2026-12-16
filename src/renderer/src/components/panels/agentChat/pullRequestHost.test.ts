@@ -3,8 +3,7 @@ import { expect, test } from 'vitest'
 import { studioPullRequestHost } from './pullRequestHost'
 
 // Create PR for a chat on this window's Studio: every step asked of that
-// Studio (`pull-request-create`). A Studio from before does not serve it and
-// is not asked; a creation it recorded, or could not, is said by `link`.
+// Studio (`pull-request-create`). A creation it recorded, or could not, is said by `link`.
 
 const CHAT = { workspaceId: 'ws-1', agentId: 'agent-1' }
 
@@ -19,19 +18,6 @@ function studio(serves: boolean, answers: Record<string, unknown>) {
   }
   return { asked, client: async () => client as never }
 }
-
-test('a Studio from before Create PR was a protocol method is not asked: no state, and no step goes', async () => {
-  const { asked, client } = studio(false, {})
-  const host = studioPullRequestHost(CHAT, client)
-  expect(await host.state()).toBe(null)
-  expect(await host.push()).toEqual({ ok: false, message: expect.stringContaining('older than this window') })
-  const draft = host.draft('d1')
-  expect('written' in draft && (await draft.written)).toEqual({
-    ok: false,
-    message: expect.stringContaining('older than this window'),
-  })
-  expect(asked).toEqual([])
-})
 
 test('every step names the chat, never a folder; a push and a creation carry a command id and the pin', async () => {
   const pin = { branch: 'feature/marks', headSha: 'abc1234def' }

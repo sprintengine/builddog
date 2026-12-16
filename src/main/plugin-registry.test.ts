@@ -432,9 +432,7 @@ test('plugin-registry', async () => {
           continue
         }
         assert.ok(
-          ['manual', 'auto', 'bypass'].includes(name) ||
-            (!['default', 'auto_workspace', 'bypass_all'].includes(name) &&
-              ['manual', 'auto', 'bypass'].includes(preset.level ?? '')),
+          ['manual', 'auto', 'bypass'].includes(name) || ['manual', 'auto', 'bypass'].includes(preset.level ?? ''),
           `${manifest.id}: declares a "${name}" preset`,
         )
       }

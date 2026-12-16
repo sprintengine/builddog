@@ -14,10 +14,10 @@
 // which holds for every worktree the desktop cuts itself, and takes the
 // recorded root too should a desktop send it.
 
-import { copy } from "../../../../src/shared/copy";
+import { copy } from '../../../../src/shared/copy'
 
 /** The directory every worktree container sits under, as the desktop names it. */
-export const WORKTREE_CONTAINER_DIR = ".sprintengine-worktrees";
+export const WORKTREE_CONTAINER_DIR = '.sprintengine-worktrees'
 
 /**
  * The checkout a path inside a worktree container was cut from, or null for
@@ -25,13 +25,13 @@ export const WORKTREE_CONTAINER_DIR = ".sprintengine-worktrees";
  * may itself hold a "/", and is dropped. The desktop's `repoRootFromWorktreePath`.
  */
 export function repoRootFromWorktreePath(path: string): string | null {
-  const trimmed = trimPath(path);
-  const segments = trimmed.split(/[\\/]/u);
-  const marker = segments.lastIndexOf(WORKTREE_CONTAINER_DIR);
+  const trimmed = trimPath(path)
+  const segments = trimmed.split(/[\\/]/u)
+  const marker = segments.lastIndexOf(WORKTREE_CONTAINER_DIR)
   // Nothing before the marker is no parent to rebuild from; fewer than three
   // segments from it is no `<repo>` with a slug under it.
-  if (marker < 1 || segments.length - marker < 3) return null;
-  return [...segments.slice(0, marker), segments[marker + 1]].join(separatorOf(trimmed));
+  if (marker < 1 || segments.length - marker < 3) return null
+  return [...segments.slice(0, marker), segments[marker + 1]].join(separatorOf(trimmed))
 }
 
 /**
@@ -41,38 +41,35 @@ export function repoRootFromWorktreePath(path: string): string | null {
  * Bounded, since it runs on strings off the wire.
  */
 export function projectFolderOf(folderPath: string | null, recordedRoot?: string | null): string | null {
-  const folder = folderPath?.trim() || null;
-  if (!folder) return null;
-  let current = recordedRoot?.trim() || folder;
+  const folder = folderPath?.trim() || null
+  if (!folder) return null
+  let current = recordedRoot?.trim() || folder
   for (let depth = 0; depth < 8; depth += 1) {
-    const parent = repoRootFromWorktreePath(current);
-    if (!parent) break;
-    current = parent;
+    const parent = repoRootFromWorktreePath(current)
+    if (!parent) break
+    current = parent
   }
-  return current;
+  return current
 }
 
 /**
  * The root a chat started without a project runs under, below the home
  * folder: each such chat gets a folder of its own there,
- * `~/.builddog/chats/<date>-<words>-<id>`, and the root plays the project. A
- * chat started before the desktop's folder took that name keeps its path under
- * `~/.sprintengine/chats`, so both spellings are the root. The desktop's
- * `isProjectlessChatsRoot`.
+ * `~/.builddog/chats/<date>-<words>-<id>`, and the root plays the project. The desktop's `isProjectlessChatsRoot`.
  */
-const STUDIO_HOME_DIR_NAMES: readonly string[] = [".builddog", ".sprintengine"];
-const PROJECTLESS_CHATS_DIR = "chats";
+const STUDIO_HOME_DIR_NAME = '.builddog'
+const PROJECTLESS_CHATS_DIR = 'chats'
 
 /** What the root is called wherever a project's name would be. The desktop's `PROJECTLESS_CHATS_LABEL`. */
-export const PROJECTLESS_CHATS_LABEL = copy.phone.projects.worktreeProjectLogic.noProject;
+export const PROJECTLESS_CHATS_LABEL = copy.phone.projects.worktreeProjectLogic.noProject
 
 function isProjectlessChatsRoot(path: string): boolean {
-  const segments = trimPath(path.trim()).split(/[\\/]+/u);
+  const segments = trimPath(path.trim()).split(/[\\/]+/u)
   // Something must stand above `.builddog` (the home folder), or this is
   // a relative path that only looks like the root.
-  if (segments.length < 3) return false;
-  const [folder, chats] = segments.slice(-2).map((segment) => segment.toLowerCase());
-  return chats === PROJECTLESS_CHATS_DIR && STUDIO_HOME_DIR_NAMES.includes(folder ?? "");
+  if (segments.length < 3) return false
+  const [folder, chats] = segments.slice(-2).map((segment) => segment.toLowerCase())
+  return chats === PROJECTLESS_CHATS_DIR && folder === STUDIO_HOME_DIR_NAME
 }
 
 /**
@@ -82,12 +79,12 @@ function isProjectlessChatsRoot(path: string): boolean {
  * desktop's `projectlessScopeOf`, by path shape alone, as the desktop reads it.
  */
 export function projectlessScopeOf(path: string | null | undefined): string | null {
-  const trimmed = path?.trim() ? trimPath(path.trim()) : "";
-  if (!trimmed) return null;
-  if (isProjectlessChatsRoot(trimmed)) return trimmed;
-  const cut = Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf("\\"));
-  const parent = cut > 0 ? trimmed.slice(0, cut) : "";
-  return parent && isProjectlessChatsRoot(parent) ? parent : null;
+  const trimmed = path?.trim() ? trimPath(path.trim()) : ''
+  if (!trimmed) return null
+  if (isProjectlessChatsRoot(trimmed)) return trimmed
+  const cut = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'))
+  const parent = cut > 0 ? trimmed.slice(0, cut) : ''
+  return parent && isProjectlessChatsRoot(parent) ? parent : null
 }
 
 /**
@@ -100,40 +97,44 @@ export function projectlessScopeOf(path: string | null | undefined): string | nu
  * (`2026-10-10-hello-ab12cd34`), which made every such chat a project of its
  * own in a colour of its own.
  */
-export function workspaceProject(input: {
-  folderPath: string | null;
-  recordedRoot?: string | null;
-}): { projectFolder: string | null; projectName: string | null; worktree: string | null; projectless: boolean } {
-  const projectless = projectlessScopeOf(input.folderPath);
-  if (projectless) return { projectFolder: projectless, projectName: PROJECTLESS_CHATS_LABEL, worktree: null, projectless: true };
-  const projectFolder = projectFolderOf(input.folderPath, input.recordedRoot);
-  if (!projectFolder || !input.folderPath) return { projectFolder: null, projectName: null, worktree: null, projectless: false };
-  const own = comparablePath(input.folderPath) !== comparablePath(projectFolder);
+export function workspaceProject(input: { folderPath: string | null; recordedRoot?: string | null }): {
+  projectFolder: string | null
+  projectName: string | null
+  worktree: string | null
+  projectless: boolean
+} {
+  const projectless = projectlessScopeOf(input.folderPath)
+  if (projectless)
+    return { projectFolder: projectless, projectName: PROJECTLESS_CHATS_LABEL, worktree: null, projectless: true }
+  const projectFolder = projectFolderOf(input.folderPath, input.recordedRoot)
+  if (!projectFolder || !input.folderPath)
+    return { projectFolder: null, projectName: null, worktree: null, projectless: false }
+  const own = comparablePath(input.folderPath) !== comparablePath(projectFolder)
   return {
     projectFolder,
     projectName: lastPathSegment(projectFolder),
     worktree: own ? lastPathSegment(input.folderPath) : null,
     projectless: false,
-  };
+  }
 }
 
 /** A path as two spellings of one folder compare: forward slashes, no trailing one, lower case. */
 export function comparablePath(path: string): string {
-  return path.replace(/\\/gu, "/").replace(/\/+$/u, "").toLowerCase();
+  return path.replace(/\\/gu, '/').replace(/\/+$/u, '').toLowerCase()
 }
 
 /** The folder's own name, which is what a person calls it. */
 export function lastPathSegment(path: string | null): string | null {
-  if (!path) return null;
-  const segment = trimPath(path).split(/[\\/]/u).pop();
-  return segment || null;
+  if (!path) return null
+  const segment = trimPath(path).split(/[\\/]/u).pop()
+  return segment || null
 }
 
 function trimPath(path: string): string {
-  return path.replace(/[\\/]+$/u, "");
+  return path.replace(/[\\/]+$/u, '')
 }
 
 /** A Windows path keeps its backslashes; anything with a "/" is joined with one. */
-function separatorOf(path: string): "/" | "\\" {
-  return path.includes("\\") && !path.includes("/") ? "\\" : "/";
+function separatorOf(path: string): '/' | '\\' {
+  return path.includes('\\') && !path.includes('/') ? '\\' : '/'
 }

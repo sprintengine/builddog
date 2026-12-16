@@ -312,9 +312,9 @@ export async function runWslLeg(input: {
   const bound = async (agent: { workspaceId: string; agentId: string }, token: string, other: string) => {
     const connection = manager.current(DISTRO)
     if (!connection) throw new Error('wsl: the server is not running')
-    const { socketPath } = JSON.parse(
-      readFileSync(join(connection.dataDir, 'sprintengine-studio-mcp-info.json'), 'utf8'),
-    ) as { socketPath: string }
+    const { socketPath } = JSON.parse(readFileSync(join(connection.dataDir, 'builddog-mcp-info.json'), 'utf8')) as {
+      socketPath: string
+    }
     const session = await agentSession(socketPath)
     try {
       void session.call('sprintengine.studio/connect', { ...agent, launchToken: token })
@@ -522,9 +522,9 @@ export async function runWslLeg(input: {
       await discoveredThere('wsl', await windowStudio(), key.workspaceId, { git: true })
       const connection = manager.current(DISTRO)
       if (!connection) throw new Error('wsl: the server is not running')
-      const { socketPath } = JSON.parse(
-        readFileSync(join(connection.dataDir, 'sprintengine-studio-mcp-info.json'), 'utf8'),
-      ) as { socketPath: string }
+      const { socketPath } = JSON.parse(readFileSync(join(connection.dataDir, 'builddog-mcp-info.json'), 'utf8')) as {
+        socketPath: string
+      }
       const session = await agentSession(socketPath)
       try {
         await agentDiscoveredThere(

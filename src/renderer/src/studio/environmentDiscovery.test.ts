@@ -162,36 +162,25 @@ test('a first message that is refused before its turn begins still says why', as
   assert.equal(air.stopped.length, 1)
 })
 
-test('a browse reads which chat is Dog’s from its mark, and from his folder only on a Studio before the mark', async () => {
+test('a browse reads which chat is Dog’s from its mark alone', async () => {
   const listed = [
     { id: 'w-dog', name: 'Dog', folderPath: '/Users/dev/.builddog/dog', dog: true },
-    // A chat that lost his mark still stands in his folder.
+    // A chat that lost his mark still stands in his folder, and is an ordinary chat.
     { id: 'w-old', name: 'Dog', folderPath: '/Users/dev/.builddog/dog' },
     { id: 'w-app', name: 'Port the parser', folderPath: '/Users/dev/app' },
   ]
-  const browseWith = async (capabilities: string[]) => {
-    const browse = await browseEnvironmentThrough(MACHINE, (work) =>
-      work({
-        supports: (capability: string) => capabilities.includes(capability),
-        grant: { scopes: ['workspaces:read'], owner: true },
-        rpc: { 'workspaces.list': async () => ({ workspaces: listed }) },
-      } as never),
-    )
-    return Object.fromEntries(browse.workspaces.map((workspace) => [workspace.id, workspace.dog]))
-  }
-  assert.deepEqual(await browseWith(['workspaces', 'dog', 'dog-mark']), {
+  const browse = await browseEnvironmentThrough(MACHINE, (work) =>
+    work({
+      supports: () => true,
+      grant: { scopes: ['workspaces:read'], owner: true },
+      rpc: { 'workspaces.list': async () => ({ workspaces: listed }) },
+    } as never),
+  )
+  assert.deepEqual(Object.fromEntries(browse.workspaces.map((workspace) => [workspace.id, workspace.dog])), {
     'w-dog': 'marked',
     'w-old': undefined,
     'w-app': undefined,
   })
-  // Before the mark, the Studio cannot say which chat is his: both in his folder read as his thread.
-  assert.deepEqual(await browseWith(['workspaces', 'dog']), {
-    'w-dog': 'marked',
-    'w-old': 'by-folder',
-    'w-app': undefined,
-  })
-  // A Studio with no Dog at all has no chat of his.
-  assert.deepEqual(await browseWith(['workspaces']), { 'w-dog': 'marked', 'w-old': undefined, 'w-app': undefined })
 })
 
 // A chat started in a WSL distribution's own Studio, in a folder this

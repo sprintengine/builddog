@@ -30,7 +30,7 @@ export type CanvasesChat = { deviceId: string; workspaceId: string; projectName:
  * project, a removed project's as "Deleted project", as the desktop's Canvas
  * pane lists All boards. A board opens as a picture drawn on its desktop;
  * changing it is a new chat there. Opened from a chat, it lists that chat's
- * desktop alone, and an older desktop answers for the chat's project.
+ * desktop alone.
  */
 export function CanvasesScreen({
   sessions,

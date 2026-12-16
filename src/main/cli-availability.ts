@@ -123,29 +123,6 @@ function normalizeCommand(runtime: Partial<CliRuntimeSettings> | undefined): str
   return typeof runtime?.command === 'string' ? runtime.command.trim() : ''
 }
 
-// Drop cached availability for a CLI (every command and machine) or, with no
-// argument, the whole cache. Called after a successful install so the next
-// probe re-detects instead of returning a stale "not installed".
-export function invalidateCliAvailability(cli?: AgentCli): void {
-  // An install is what adds a directory to the person's shell config, so the
-  // login-shell PATH is asked again as well.
-  invalidateLoginShellPath()
-  // A probe already running was started before whatever made the caller
-  // invalidate, so its answer is as stale as the cache entry: forget it too.
-  if (!cli) {
-    cache.clear()
-    inFlight.clear()
-    return
-  }
-  const prefix = `${cli}${KEY_SEP}`
-  for (const key of [...cache.keys()]) {
-    if (key.startsWith(prefix)) cache.delete(key)
-  }
-  for (const key of [...inFlight.keys()]) {
-    if (key.startsWith(prefix)) inFlight.delete(key)
-  }
-}
-
 // Drop cached availability for everything on one machine: a WSL distribution's
 // Studio saw a PATH directory change there (a CLI installed or removed from a terminal).
 export function invalidateCliAvailabilityOnHost(hostId: ExecutionHostId): void {

@@ -12,12 +12,6 @@ import type { ConversationProjection } from './conversationProjection'
 
 type ActionResult = { ok: true } | { ok: false; message: string; code?: string }
 
-// What a runtime from before the refusal carried a code (an SSH machine's
-// server of an older build) says about a session it does not hold, and only
-// about one: every other refusal has words of its own. An older server sends
-// only these words, so the code is checked first and the words after.
-const LOST_SESSION_WORDS = copy.main.conversationRuntime.conversationSessionIsInvalid
-
 /**
  * What an approval or an answer to a lost session is told: nothing waits for
  * it any more, and the next message starts the chat again.
@@ -27,8 +21,7 @@ export const LOST_REQUEST = copy.panels.agentChat.sessionRecovery.thisRequestEnd
 /** Whether a refusal says the session the view holds is gone. */
 export function sessionWasLost(result: { ok: boolean; code?: unknown; message?: unknown }): boolean {
   if (result.ok) return false
-  if (result.code !== undefined) return result.code === CONVERSATION_SESSION_NOT_FOUND
-  return result.message === LOST_SESSION_WORDS
+  return result.code === CONVERSATION_SESSION_NOT_FOUND
 }
 
 /**

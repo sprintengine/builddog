@@ -84,8 +84,8 @@ export function normalizeAgentConversation(
   return { providerId, modelId }
 }
 
-// Resolve the persisted runtime selection into a safe pair. Older persisted
-// agents have no `runtimeKind` and stay terminal. A `conversation` kind only
+// Resolve the persisted runtime selection into a safe pair. An agent with no
+// `runtimeKind` stays terminal. A `conversation` kind only
 // holds when a valid provider/model pair is present; a partial or corrupt
 // selection falls back to terminal so an agent is never stranded in a chat
 // runtime with no provider to talk to.

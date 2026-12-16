@@ -2,10 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 import {
   addWorkspaceRegistryTombstone,
-  classifyPersistedWorkspaceState,
   emptyWorkspaceRegistryFieldStamps,
   emptyWorkspaceRegistryFile,
-  isDangerousEmptyClassification,
   isWorkspaceTombstoned,
   normalizeWorkspaceForRegistry,
   parseWorkspaceRegistryFile,
@@ -23,7 +21,6 @@ import {
 import type { Workspace } from './workspace'
 import type { ChatView } from './chat-views'
 import { ownChatKey as k, TEST_OWN_ENVIRONMENT_ID } from './chat-views.test-helper'
-import { isRetiredWorkspaceMode, RETIRED_WORKSPACE_MODES } from './workspace-mode'
 
 function workspace(overrides: Partial<Workspace> = {}): Workspace {
   return {
@@ -69,13 +66,6 @@ test('a registry file round-trips through serialize and parse', () => {
   assert.deepEqual(parsed.file.chatViews, [view('ws-1')])
   assert.deepEqual(parsed.file.workspaceWindows[0]?.chats, [k('ws-1')])
   assert.deepEqual(parsed.droppedRecords, [])
-})
-
-test('the retired modes are named, and a live or module mode is not one', () => {
-  assert.ok(RETIRED_WORKSPACE_MODES.includes('sprintengine'))
-  assert.ok(RETIRED_WORKSPACE_MODES.includes('automations-host'))
-  assert.equal(isRetiredWorkspaceMode('standard'), false)
-  assert.equal(isRetiredWorkspaceMode('weather-deck'), false, 'a module-registered mode is not retired')
 })
 
 test('an unknown schemaVersion parses to null rather than being half-read', () => {
@@ -242,35 +232,4 @@ test('tombstones reject a command against a removed id and prune at both bounds'
   const pruned = pruneWorkspaceRegistryTombstones(many, now)
   assert.equal(pruned.length, WORKSPACE_REGISTRY_TOMBSTONE_LIMIT)
   assert.equal(pruned.at(-1)?.id, `ws-${WORKSPACE_REGISTRY_TOMBSTONE_LIMIT + 9}`, 'the newest survive the cap')
-})
-
-test('classification: every hydration row of the migration table', () => {
-  const present = JSON.stringify({ state: { workspaces: [{ id: 'ws-1' }] } })
-  assert.equal(classifyPersistedWorkspaceState({ rawLocalStorage: present }), 'present')
-  assert.equal(isDangerousEmptyClassification('present'), false)
-
-  assert.equal(classifyPersistedWorkspaceState({ rawLocalStorage: null }), 'dangerous_empty_missing_storage')
-  assert.equal(
-    classifyPersistedWorkspaceState({ rawLocalStorage: '{not json', parseError: undefined }),
-    'dangerous_empty_unreadable',
-  )
-  assert.equal(
-    classifyPersistedWorkspaceState({ rawLocalStorage: present, parseError: new Error('read failed') }),
-    'dangerous_empty_unreadable',
-  )
-  assert.equal(
-    classifyPersistedWorkspaceState({ rawLocalStorage: JSON.stringify({ state: { workspaces: [] } }) }),
-    'dangerous_empty_no_workspaces',
-  )
-  assert.equal(
-    classifyPersistedWorkspaceState({ rawLocalStorage: JSON.stringify({ nostate: true }) }),
-    'dangerous_empty_unreadable',
-  )
-  for (const classification of [
-    'dangerous_empty_missing_storage',
-    'dangerous_empty_unreadable',
-    'dangerous_empty_no_workspaces',
-  ] as const) {
-    assert.equal(isDangerousEmptyClassification(classification), true)
-  }
 })

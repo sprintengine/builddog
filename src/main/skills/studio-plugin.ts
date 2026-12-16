@@ -19,9 +19,6 @@
 //   - Nothing in any harness's skill directory. The plugin ships no skills
 //     since 2026-12-06 (owner ruling): what an agent needs to know about
 //     BuildDog is in its MCP tools' descriptions and the guides they serve.
-//     Earlier builds copied the plugin's "area skills" into those directories
-//     with a provenance marker naming this plugin, and every workspace pass
-//     takes those copies back out (`pruneStudioPluginSkillCopies`).
 //   - The agent-state hook, merged into `.claude/settings.local.json` — the
 //     path the claude-code manifest names — for the event set the plugin's OWN
 //     `hooks/hooks.json` declares. The plugin is the declaration; the merge is
@@ -51,18 +48,14 @@ import { dirname, join, resolve } from 'node:path'
 
 import { STUDIO_MCP_SERVER_ID } from '../../shared/product-identity'
 import { buildLauncherMcpServer, usableLocalLauncherRef, type StudioLauncherRef } from '../integrations/launcher'
-import { hostIdForPath, integrationLedger, recordIntegrationWrite } from '../integrations/ledger'
-import { forgetWorktreeExcludeEntries } from '../integrations/worktree-exclude'
+import { hostIdForPath, recordIntegrationWrite } from '../integrations/ledger'
 
-import { SKILL_HARNESS_DIR } from '../../shared/skill-harnesses'
 import { STUDIO_PLUGIN_ID } from '../../shared/studio-plugin'
 import type { PluginAgentStateSpec } from '../../shared/plugin-manifest'
 import { buildLauncherHookCommand, mergeAgentStateHooks, removeWorkspaceAgentStateRegistration } from '../agent-state'
 import { agentConfigDir, localAgentConfigContext } from '../../server/platform/agent-config-dirs'
 import { withConfigFileLock } from '../config-file-write'
 import { runGitCommand } from '../git-utils'
-import { readSkillProvenance } from './install'
-import { skillDirStaysInRoot } from './skill-dir-containment'
 import { CLAUDE_SETTINGS_RELATIVE_PATH } from './install-plugin'
 import { isRecord } from '../../shared/records'
 import { copy } from '../../shared/copy'
@@ -732,94 +725,6 @@ export async function installStudioPlugin(options: StudioPluginInstallOptions): 
 }
 
 /**
- * Remove every skill copy this plugin wrote into a workspace. The plugin ships
- * no skills any more (2026-12-06), so every one of them is retired: the eight
- * area skills (`studio-ship`, `studio-extensions`, `studio-backlog`,
- * `studio-canvas`, `studio-design-system`, `studio-diff-tours`,
- * `studio-scheduled-agents` and `studio-workspaces`, the first of them on by
- * default), and `studio-sprints`, which went with the sprint tools. A copy left
- * behind is a standing instruction to every agent that reads it, and nothing
- * else would ever take it out.
- *
- * Only a directory whose provenance marker names this plugin, and names the
- * skill the directory is called (or no skill, as the earliest markers did), is
- * touched. A person's own skill, or one another source installed under the
- * same name, carries a different marker (or none) and stays. So does one the
- * repository committed, the way the quit removal leaves it
- * (integrations/remove-integrations.ts): deleting it would leave the checkout
- * modified, and it is the project's now. Every harness directory is swept,
- * because the harness set changed between versions and a copy could sit where
- * no install looks now. A skills folder that is reached through a link is
- * skipped, because what it holds lives outside the workspace. Never throws: returns the directories removed and a
- * warning for each removal that failed.
- */
-export async function pruneStudioPluginSkillCopies(
-  workspaceRoot: string,
-): Promise<{ removed: string[]; warnings: string[]; excludeFile: string | null }> {
-  const root = workspaceRoot.trim()
-  const warnings: string[] = []
-  const removed: string[] = []
-  if (root === '') return { removed, warnings, excludeFile: null }
-  for (const harnessDir of new Set(Object.values(SKILL_HARNESS_DIR))) {
-    const skillsRoot = join(root, harnessDir, 'skills')
-    // A skills folder that is reached through a link, such as a `.claude`
-    // linked to the person's dotfiles, holds skills that live outside this
-    // workspace. Nothing is removed through it.
-    if (!(await skillDirStaysInRoot(root, skillsRoot).catch(() => false))) continue
-    const entries = await readdir(skillsRoot, { withFileTypes: true }).catch(() => null)
-    for (const entry of entries ?? []) {
-      if (!entry.isDirectory()) continue
-      const directory = join(skillsRoot, entry.name)
-      const provenance = await readSkillProvenance(directory).catch(() => null)
-      if (provenance?.sourceId !== STUDIO_PLUGIN_SOURCE_ID) continue
-      if (provenance.skillId !== '' && provenance.skillId !== entry.name) continue
-      if (await gitTracksPath(skillsRoot, entry.name)) continue
-      try {
-        await rm(directory, { recursive: true, force: true })
-        removed.push(directory)
-      } catch (error) {
-        warnings.push(`${join(harnessDir, 'skills', entry.name)} could not be removed: ${describe(error)}`)
-      }
-    }
-  }
-  if (removed.length > 0) {
-    // Gone, so the quit removal has nothing left to do for them.
-    const gone = new Set(removed)
-    void integrationLedger()
-      ?.forgetWhere((entry) => entry.kind === 'skill-copy' && gone.has(entry.path))
-      .catch(() => undefined)
-  }
-  // The pass that copied an area skill in also kept it out of git, with a
-  // line in BuildDog's marked block of the exclude file. Those lines go too,
-  // and nothing outside that block is touched.
-  const excludeFile = await forgetWorktreeExcludeEntries(root, RETIRED_AREA_SKILL_EXCLUDE_ENTRIES).catch(
-    (error: unknown) => {
-      // not-copy: The only caller writes these warnings to the diagnostics log file, which no window shows.
-      warnings.push(`The git exclude lines for the retired skills could not be removed: ${describe(error)}`)
-      return null
-    },
-  )
-  return { removed, warnings, excludeFile }
-}
-
-/** The eight area skills that the plugin shipped until 2026-12-06. */
-const RETIRED_AREA_SKILL_IDS = [
-  'studio-backlog',
-  'studio-canvas',
-  'studio-design-system',
-  'studio-diff-tours',
-  'studio-extensions',
-  'studio-scheduled-agents',
-  'studio-ship',
-  'studio-workspaces',
-] as const
-
-/** The exclude lines that the workspace pass wrote for them, one per harness folder. */
-const RETIRED_AREA_SKILL_EXCLUDE_ENTRIES: readonly string[] = [...new Set(Object.values(SKILL_HARNESS_DIR))].flatMap(
-  (harnessDir) => RETIRED_AREA_SKILL_IDS.map((skillId) => `/${harnessDir}/skills/${skillId}/`),
-)
-
-/**
  * Whether git tracks anything under `name` in `cwd`. Fails closed, like the
  * quit removal's own check: any answer but "not a repository" or an empty
  * listing counts as tracked, because the wrong guess deletes committed files.
@@ -844,8 +749,6 @@ export function studioClaudePluginKey(): string {
  * Every workspace opened before the launch carried these plugins still holds
  * the older arrangement: the reporter merged into `.claude/settings.local.json`
  * pointing at a script under `.sprintengine/hooks`, and the two settings keys.
- * The skill copies that it also wrote under `.claude/skills` are removed by
- * `pruneStudioPluginSkillCopies`, which every workspace pass runs.
  *
  * Left alone, the stale hook and the one the launch now registers would BOTH
  * fire for every event — the doubling
@@ -907,10 +810,6 @@ export async function removeStudioPluginClaudeRegistration(
   ) {
     removed.push(CLAUDE_SETTINGS_RELATIVE_PATH)
   }
-
-  // The skill copies under `.claude/skills` are not touched here. The
-  // workspace pass removes them with `pruneStudioPluginSkillCopies`, which
-  // keeps a copy the repository committed or the person renamed.
 
   return removed
 }

@@ -28,8 +28,8 @@ function commandId(): string {
 
 /**
  * Whether a desktop, by its welcome, serves Dog to this pairing and lets it
- * read whether he is turned on. A desktop from before him does not serve him,
- * and a pairing that is not the owner's own device is refused his chat.
+ * read whether he is turned on. A desktop that does not serve him is not
+ * offered him, and a pairing that is not the owner's own device is refused his chat.
  */
 export function dogOffered(welcome: Pick<StudioWelcomeFrame, "capabilities" | "grant"> | null): boolean {
   return (

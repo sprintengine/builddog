@@ -37,8 +37,8 @@ export function checkCanvasExport(directory: string, images: CanvasExportImages)
  * Each file through a temp and a rename, like the board itself: a re-export
  * over a copy already committed must never leave a half-written file in the
  * person's repository. An existing file of the same name is replaced.
- * `isBoardItself` names a file that already is this board (a legacy board
- * exported into its own folder), which is left alone rather than rewritten.
+ * `isBoardItself` names a file that already is this board (a board kept in a
+ * project folder, exported into its own folder), which is left alone rather than rewritten.
  */
 export async function writeCanvasExport(
   fs: CanvasFs,

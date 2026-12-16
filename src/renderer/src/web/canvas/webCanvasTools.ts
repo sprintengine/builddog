@@ -94,7 +94,6 @@ export function createWebCanvasTools(
       return [...stores].map(([store, { workspaceId, project }]) => ({
         store,
         directory: files.resolveBoardStore(workspaceId),
-        projectFolder: files.resolveWorkspaceRoot(workspaceId),
         project,
         workspaceId,
       }))

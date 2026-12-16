@@ -645,15 +645,6 @@ export function windowsDocker(exe: DockerExe): DockerDriver {
       // Never offered on Windows: a PC with no Docker is linked to Docker's installer.
       return { ok: false, timedOut: false, said: '' }
     },
-
-    async carryExtensions() {
-      // not-copy: a line for the log only. A Windows place has no container whose server predates `extension-upload`.
-      return { dir: null, said: 'Docker on Windows does not carry extensions through Docker.' }
-    },
-
-    async removeCarriedExtensions() {
-      return false
-    },
   }
 }
 

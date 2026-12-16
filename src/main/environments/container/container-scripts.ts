@@ -404,8 +404,8 @@ export function checkAgentsVolume(volume: string | undefined): string {
  * Ready the host's logins volume in a container once it is made, as the
  * agent's user: every CLI's folder there (`LOGINS_ENV`), the files it starts
  * with where none is yet (`LOGINS_SEEDS`), and each CLI's login folder in the
- * home linked into it (`LOGINS_HOME_LINKS`; a folder already there, a login
- * made before it was linked, is moved in first). Nothing is overwritten.
+ * home linked into it (`LOGINS_HOME_LINKS`; a folder already there is moved
+ * in first). Nothing is overwritten.
  */
 export function prepareLoginsScript(name: string, context: string | null = null): string {
   const checked = checkName(name)
@@ -453,38 +453,6 @@ export function execSessionScript(name: string, options: { context?: string | nu
     `echo ${EXEC_READY_MARKER}`,
     `exec ${docker} exec -i -u ${CONTAINER_USER} -w ${CONTAINER_HOME} -e HOME=${CONTAINER_HOME} ${checked} sh -s`,
   ].join('\n')
-}
-
-/** The line that the carry's script prints once it has read all of itself, before the archive is sent. */
-export const CARRY_READY_MARKER = '@@CARRY_READY'
-
-/**
- * Unpack the desktop's extensions, sent on stdin as a tar, into a new folder
- * in the container, as the image's user, for its server to install them
- * from. Prints `@@carried <folder>`. Only a container whose server predates
- * `extension-upload` needs this, and with `removeCarriedExtensionsScript` it
- * is kept for that alone: any other is sent its extensions over the desktop's
- * own connection to its server (container-extensions.ts). Both go once no
- * image from before it is left.
- */
-export function carriedExtensionsScript(name: string, context: string | null = null): string {
-  const checked = checkName(name)
-  const inside = [
-    'dir="$(mktemp -d /tmp/builddog-extensions.XXXXXX)" || exit 3',
-    'tar -x -C "$dir" || { rm -rf "$dir"; exit 4; }',
-    'echo "@@carried $dir"',
-  ].join('\n')
-  return [
-    `echo ${CARRY_READY_MARKER}`,
-    `exec ${dockerCommand(context)} exec -i -u ${CONTAINER_USER} -e HOME=${CONTAINER_HOME} ${checked} sh -c ${shellQuote(inside)}`,
-  ].join('\n')
-}
-
-/** Remove the folder that `carriedExtensionsScript` unpacked into, once the server has installed from it. */
-export function removeCarriedExtensionsScript(name: string, dir: string, context: string | null = null): string {
-  // not-copy: The folder is one that the carry's own script printed, so only a programming mistake reaches this.
-  if (!/^\/tmp\/builddog-extensions\.[A-Za-z0-9]+$/u.test(dir)) throw new Error(`Not a carried folder: ${dir}`)
-  return `${dockerCommand(context)} exec -u ${CONTAINER_USER} ${checkName(name)} rm -rf -- ${shellQuote(dir)}`
 }
 
 /**
@@ -637,7 +605,7 @@ export function cloneLines(path: string): string {
     `mkdir -p ${CONTAINER_WORK}`,
     `if [ -e ${path} ]; then echo "@@clone exists ${path}"; exit 3; fi`,
     'if [ -n "$2" ]; then',
-    // The copy holds the cache's lock shared, so Clear waits for it (a cache made before the lock has none).
+    // The copy holds the cache's lock shared, so Clear waits for it.
     `  if [ -r ${REPOS_LOCK} ]; then exec 8<${REPOS_LOCK}; flock -s -w 600 8; fi`,
     `  if out="$(git clone -q --no-hardlinks -- "$2" ${path} 2>&1)" && git -C ${path} remote set-url origin "$1"; then`,
     '    echo "@@cache used"',
@@ -796,26 +764,18 @@ export function installAgentLines(agent: AgentRecipe): string {
     `entry="${AGENTS_ROOT}/$key"`,
     `store="${AGENTS_STORE}/$key"`,
     `mkdir -p ${AGENTS_STORE} || exit 3`,
-    // The key that this image's command links to. An image from an older build links to that build's key, which
-    // this build's install would never make, so the install is also given that name and the container finds it.
-    `want="$(readlink /usr/local/bin/${agent.binary} 2>/dev/null)"; want="\${want#${AGENTS_ROOT}/}"; want="\${want%%/*}"`,
-    'case "$want" in ""|.*|*[!A-Za-z0-9._-]*) want="$key";; esac',
-    `wanted="${AGENTS_ROOT}/$want"`,
     // Said before the lock, so that one installed already is not an install step, and a wait on another's is.
-    `if [ -x "$wanted/${command}" ]; then echo "@@agent present"; exit 0; fi`,
+    `if [ -x "$entry/${command}" ]; then echo "@@agent present"; exit 0; fi`,
     'echo "@@agent installing"',
     `exec 9>"${AGENTS_ROOT}/.$key.lock" && flock -w ${AGENT_INSTALL_WAIT_S} 9 || { echo "another install of it did not finish" >&2; exit 3; }`,
-    `if [ -x "$wanted/${command}" ]; then echo "@@agent present"; exit 0; fi`,
+    `if [ -x "$entry/${command}" ]; then echo "@@agent present"; exit 0; fi`,
     'fail() { rm -rf "$store"; exit 3; }',
-    `if [ ! -x "$entry/${command}" ]; then`,
     `rm -rf "$store" "${AGENTS_ROOT}/.$key.ready"`,
     'mkdir -p "$store" || exit 3',
     install,
     `[ -x "$store/${command}" ] || { echo "its install left no ${agent.binary} command" >&2; fail; }`,
     // The rename is what makes it an install that containers use.
     `ln -s ".store/$key" "${AGENTS_ROOT}/.$key.ready" && mv -T "${AGENTS_ROOT}/.$key.ready" "$entry" || fail`,
-    'fi',
-    `if [ "$want" != "$key" ]; then ln -s ".store/$key" "${AGENTS_ROOT}/.$want.ready" && mv -T "${AGENTS_ROOT}/.$want.ready" "$wanted" || exit 3; fi`,
     'echo "@@agent installed"',
   ].join('\n')
 }

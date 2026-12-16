@@ -15,13 +15,10 @@
 // starts empty; and an entry that no longer validates is held back, written
 // back as it was, rather than dropped by the next change.
 //
-// Pausing added two fields and no version: an entry's `pausedAt`, and the
+// Pausing adds two fields and no version: an entry's `pausedAt`, and the
 // file's `pausedAll` (every schedule paused, since and until when). A file
-// without them is every schedule running, as it always was. The version stays
-// at 1 because a build that reads a higher one keeps the whole file aside as
-// not its own, and an older app would lose every schedule over two fields it
-// can do without; reading this file, it drops them and runs its schedules,
-// which is what it did before there was a pause.
+// without them is every schedule running. The version stays at 1 because a
+// build that reads a higher one keeps the whole file aside as not its own.
 //
 // Runs on their way added the file's `runs` the same way: each run is written
 // down before it makes anything, keyed by the command id its first message

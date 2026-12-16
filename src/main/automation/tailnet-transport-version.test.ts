@@ -3,19 +3,14 @@ import { createServer, type Server } from 'node:http'
 import { once } from 'node:events'
 
 import { readRemoteIdentity } from './tailnet/tailnet-remote-client'
-import {
-  checkTailnetTransportVersion,
-  TAILNET_MIN_SUPPORTED_TRANSPORT_VERSION,
-  TAILNET_TRANSPORT_VERSION,
-} from './tailnet/tailnet-routes'
+import { checkTailnetTransportVersion, TAILNET_TRANSPORT_VERSION } from './tailnet/tailnet-routes'
 import { test } from 'vitest'
 
 test('tailnet-transport-version', async () => {
-  // The tailnet transport's version window, and the handshake that applies it.
+  // The tailnet transport's version, and the handshake that checks it.
   //
-  // Both ends of a tailnet are separate installs that update on their own
-  // schedule, so the wire carries a version and the handshake has to compare it.
-  // Until it did, a peer on a wire this build could not read was accepted and
+  // The wire carries a version so that a peer on a different build is refused at
+  // the handshake. Without that, a peer on a wire this build could not read was accepted and
   // then failed somewhere downstream on a payload shape — far from its cause, and
   // reading as a bug in whatever tool happened to be called.
   //
@@ -42,24 +37,16 @@ test('tailnet-transport-version', async () => {
   }
 
   /** The versions this build speaks, as its refusals say them. */
-  const SPOKEN =
-    TAILNET_MIN_SUPPORTED_TRANSPORT_VERSION === TAILNET_TRANSPORT_VERSION
-      ? `${TAILNET_TRANSPORT_VERSION}`
-      : `${TAILNET_MIN_SUPPORTED_TRANSPORT_VERSION}–${TAILNET_TRANSPORT_VERSION}`
+  const SPOKEN = `${TAILNET_TRANSPORT_VERSION}`
 
   // ── The window itself ────────────────────────────────────────────────────────
 
-  check('the window is a window, and it ends at the version this build speaks', () => {
-    // A window that ended anywhere else would mean this build advertises a
-    // version it would refuse coming back the other way.
-    assert.equal(TAILNET_MIN_SUPPORTED_TRANSPORT_VERSION <= TAILNET_TRANSPORT_VERSION, true)
-    for (let version = TAILNET_MIN_SUPPORTED_TRANSPORT_VERSION; version <= TAILNET_TRANSPORT_VERSION; version++) {
-      assert.equal(checkTailnetTransportVersion(version), null, `version ${version} is inside the window`)
-    }
+  check('only the version this build speaks is accepted', () => {
+    assert.equal(checkTailnetTransportVersion(TAILNET_TRANSPORT_VERSION), null)
   })
 
-  check('a version outside the window is refused, in both directions', () => {
-    const tooOld = checkTailnetTransportVersion(TAILNET_MIN_SUPPORTED_TRANSPORT_VERSION - 1)
+  check('any other version is refused, in both directions', () => {
+    const tooOld = checkTailnetTransportVersion(TAILNET_TRANSPORT_VERSION - 1)
     const tooNew = checkTailnetTransportVersion(TAILNET_TRANSPORT_VERSION + 1)
     assert.equal(tooOld?.code, 'unsupported_transport_version')
     assert.equal(tooNew?.code, 'unsupported_transport_version')
@@ -74,14 +61,6 @@ test('tailnet-transport-version', async () => {
     // wrong without saying which install to update.
     assert.match(refusal?.message ?? '', /\b99\b/u)
     assert.match(refusal?.message ?? '', new RegExp(`this build speaks ${SPOKEN}\\.`, 'u'))
-  })
-
-  check('a desktop from before the lane went is refused, and told which install to update', () => {
-    // Transport 3 took away every route a build on 2 drove its chats with.
-    assert.equal(TAILNET_MIN_SUPPORTED_TRANSPORT_VERSION, 3)
-    const refusal = checkTailnetTransportVersion(2)
-    assert.equal(refusal?.code, 'unsupported_transport_version')
-    assert.match(refusal?.message ?? '', /speaks transport version 2; this build speaks 3\. Update whichever/u)
   })
 
   check('a peer that says nothing readable is refused rather than read as a version', () => {
@@ -131,11 +110,11 @@ test('tailnet-transport-version', async () => {
   }
 
   check('a peer inside the window completes the handshake', async () => {
-    await withIdentity(identityBody({ transportVersion: TAILNET_MIN_SUPPORTED_TRANSPORT_VERSION }), async (port) => {
+    await withIdentity(identityBody({ transportVersion: TAILNET_TRANSPORT_VERSION }), async (port) => {
       const identity = await readRemoteIdentity({ endpoint: { host: '127.0.0.1', port }, token: 'tok' })
       assert.equal(identity.ok, true)
       assert.equal(identity.ok && identity.value.deviceName, 'mac-mini')
-      assert.equal(identity.ok && identity.value.transportVersion, TAILNET_MIN_SUPPORTED_TRANSPORT_VERSION)
+      assert.equal(identity.ok && identity.value.transportVersion, TAILNET_TRANSPORT_VERSION)
     })
   })
 

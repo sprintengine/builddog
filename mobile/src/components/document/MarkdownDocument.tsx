@@ -4,7 +4,7 @@ import * as markdownLibrary from "react-native-markdown-display";
 import Markdown, { AstRenderer, MarkdownIt, renderRules, type ASTNode, type RenderRules } from "react-native-markdown-display";
 
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
-import { locateQuote } from "../../shared/quotes/chat-quotes";
+import { locateQuote } from "../../../../src/shared/chat-quotes";
 import { monoFontFamily } from "../../theme/fonts";
 import { radius, space, type Theme, fontWeight } from "../../theme/tokens";
 import { linkOnlyWholeAddresses, markdownRuns, MARKDOWN_OPTIONS, type LinkFindingParser } from "./markdownRuns";

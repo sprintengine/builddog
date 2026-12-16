@@ -1,9 +1,9 @@
 // What New chat's schedule holds and what it reads as: the desktop picker's
 // model (`schedule/SchedulePicker.tsx`), ported so the tag, the readout and
 // the run times under it say what the desktop's say. The cron is read by the
-// desktop's own `cron.ts`, mirrored into `src/shared/cron`.
+// desktop's own `src/shared/cron.ts`.
 
-import { describeCronSchedule, nextCronRuns, parseCronSchedule } from "../../shared/cron/cron";
+import { describeCronSchedule, nextCronRuns, parseCronSchedule } from "../../../../src/shared/cron";
 import { formatRunTimes, type ScheduleTime } from "./scheduleEditor";
 import { sendTimeWords } from "./sendTime";
 import { copy } from "../../../../src/shared/copy";

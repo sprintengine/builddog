@@ -42,8 +42,8 @@ export type AgentExecution = {
 // Standard workspace agents run through one of two runtimes. `terminal` is the
 // default CLI/PTY path.
 // `conversation` is the plugin-driven conversation runtime backed by a
-// provider/model selection. Older persisted agents have no `runtimeKind` and
-// must be treated as `terminal`.
+// provider/model selection. An agent with no `runtimeKind` is a `terminal`
+// one.
 export type AgentRuntimeKind = 'terminal' | 'conversation'
 
 // Conversation runtime selection for a standard workspace agent. `providerId`
@@ -75,8 +75,9 @@ export type AgentState = {
   execution: AgentExecution
   messages: AgentMessage[]
   streamBuffer: string
-  // Runtime routing. Undefined is treated as `terminal` for back-compat; the
-  // conversation runtime additionally requires a valid `conversation` pair.
+  // Runtime routing. Undefined is a `terminal` agent; the conversation
+  // runtime additionally requires a valid `conversation` pair. A chat view's
+  // binding (`ChatAgentFields`) carries only the `conversation` half.
   runtimeKind?: AgentRuntimeKind
   conversation?: AgentConversationRuntime
   // The session a person ran in the CLI's own terminal that this chat was

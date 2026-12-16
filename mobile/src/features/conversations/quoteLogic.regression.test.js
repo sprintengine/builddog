@@ -1,7 +1,4 @@
-/* global __dirname */
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
 const { test } = require("node:test");
 const {
   joinQuoteDraft,
@@ -13,18 +10,9 @@ const {
   quoteSource,
   splitQuoteDraft,
 } = require("../../../.mobile-test-build/mobile/src/features/conversations/quoteLogic.js");
-const quotes = require("../../../.mobile-test-build/mobile/src/shared/quotes/chat-quotes.js");
+const quotes = require("../../../.mobile-test-build/src/shared/chat-quotes.js");
 const { messageCopyText } = require("../../../.mobile-test-build/mobile/src/features/conversations/copyText.js");
 
-const repoRoot = path.resolve(__dirname, "../../../..");
-
-test("the quote token module is the desktop's, byte for byte", () => {
-  assert.equal(
-    fs.readFileSync(path.join(repoRoot, "mobile/src/shared/quotes/chat-quotes.ts"), "utf8"),
-    fs.readFileSync(path.join(repoRoot, "src/shared/chat-quotes.ts"), "utf8"),
-    "copy src/shared/chat-quotes.ts over mobile/src/shared/quotes/chat-quotes.ts, then re-run",
-  );
-});
 
 const reply = "First, **the cache** is cold.\n\n- Then the `loader` runs twice.\n- Then the cache is warm.";
 

@@ -3425,9 +3425,6 @@ export default function WorkspaceManager() {
   // is mounted — until then `openChat` answers `unavailable`, and
   // `supports('chat.open')` says so. Everything is read at call time, so the
   // opener is made once.
-  // What an earlier build filed by window record (drafts, pending sends, view
-  // memory) moves to each chat's address once, as the records and the
-  // environments' ids are read.
   // A view waiting on a machine that had not said its id is placed at its
   // address once the environment list names it (`chatViewPlacement.ts`).
   useEffect(() => followChatViewPlacement(), [])

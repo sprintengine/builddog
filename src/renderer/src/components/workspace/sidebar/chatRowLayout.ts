@@ -99,32 +99,6 @@ export function normalizeChatRowLayout(value: unknown): ChatRowLayout | null {
   return { lines }
 }
 
-/**
- * The layout the two old settings described, so a stored row style keeps the
- * row it drew. Null when neither was stored, which leaves the default.
- *
- * - `full` was the two-line row, whatever the second setting said.
- * - `line` was the title alone, with the project (its icon and name), the
- *   machine, or both before it.
- *
- * Both had the status at the end of the first line.
- */
-export function chatRowLayoutFromLegacy(rowStyle: unknown, lineDetail: unknown): ChatRowLayout | null {
-  if (rowStyle !== 'full' && rowStyle !== 'line') return null
-  if (rowStyle === 'full') return CHAT_ROW_PRESETS.twoLines
-  switch (lineDetail) {
-    case 'title':
-      return { lines: [['title', 'status']] }
-    case 'connection':
-      return { lines: [['machine', 'title', 'status']] }
-    case 'both':
-      return { lines: [['machine', 'icon', 'project', 'title', 'status']] }
-    default:
-      // 'project' was the default, so a value this build does not know reads as it.
-      return { lines: [['icon', 'project', 'title', 'status']] }
-  }
-}
-
 export function chatRowLayoutsEqual(left: ChatRowLayout, right: ChatRowLayout): boolean {
   return (
     left.lines.length === right.lines.length &&

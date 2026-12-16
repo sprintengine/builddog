@@ -95,12 +95,8 @@ if (!existsSync(packagePath)) {
 
 // ── Where Studio looks ───────────────────────────────────────────────────────
 
-// BuildDog's folder in the home is `~/.builddog`. A BuildDog from before the
-// rename kept it at `~/.sprintengine`, and a newer one moves it on its first start.
-const studioHome =
-  !existsSync(join(homedir(), '.builddog')) && existsSync(join(homedir(), '.sprintengine'))
-    ? join(homedir(), '.sprintengine')
-    : join(homedir(), '.builddog')
+// BuildDog's folder in the home is `~/.builddog`.
+const studioHome = join(homedir(), '.builddog')
 
 const extensionsRoot = process.env.SPRINTENGINE_USER_EXTENSION_ROOT || join(studioHome, 'extensions')
 if (existsSync(extensionsRoot)) ok(`BuildDog's extensions folder: ${extensionsRoot}`)

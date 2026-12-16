@@ -6,27 +6,23 @@
 // fixture would keep passing while it did.
 
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 
 import { SKILL_HARNESS_DIR } from '../../shared/skill-harnesses'
 import { deriveStudioPluginRow, studioPluginRowMatches } from '../../shared/studio-plugin'
 import { isLauncherMcpServer } from '../integrations/launcher'
-import { readSkillProvenance, SKILL_PROVENANCE_FILE } from './install'
 import {
   CLAUDE_LOCAL_SETTINGS_RELATIVE_PATH,
   CLAUDE_SETTINGS_RELATIVE_PATH,
   hasUnsubstitutedTokens,
   installStudioPlugin,
   parsePluginHookRegistration,
-  pruneStudioPluginSkillCopies,
   readStudioPluginTemplate,
   STUDIO_PLUGIN_ID,
   STUDIO_PLUGIN_NATIVE_CLAUDE_ENABLEMENT,
-  STUDIO_PLUGIN_SOURCE_ID,
   STUDIO_PLUGIN_WORKSPACE_DIR,
   stripTemplateComments,
   studioClaudePluginKey,
@@ -433,143 +429,6 @@ test('studio-plugin', async () => {
     assert.equal(blank.ok, false)
   }
 
-  async function everySkillCopyThePluginWroteIsPruned(): Promise<void> {
-    // Earlier versions shipped `studio-sprints` and then the eight area skills,
-    // `studio-ship` on by default. The plugin ships none now, so the prune must
-    // take every copy it wrote out, from every harness directory, while leaving
-    // alone a person's own skill and a copy another source installed, even under
-    // a name the plugin once used.
-    const { workspace } = await workspaceAndReporter()
-
-    const plant = async (harnessDir: string, name: string, marker: object | null): Promise<string> => {
-      const dir = join(workspace, harnessDir, 'skills', name)
-      await mkdir(dir, { recursive: true })
-      await writeFile(join(dir, 'SKILL.md'), `---\nname: ${name}\n---\nplanted\n`, 'utf8')
-      if (marker) await writeFile(join(dir, SKILL_PROVENANCE_FILE), JSON.stringify(marker), 'utf8')
-      return dir
-    }
-    const ours = (skillId: string) => ({ sourceId: STUDIO_PLUGIN_SOURCE_ID, skillId, commitSha: '1.0.0' })
-    const stale = [
-      await plant(SKILL_HARNESS_DIR.agents, 'studio-sprints', ours('studio-sprints')),
-      await plant(SKILL_HARNESS_DIR.agents, 'studio-ship', ours('studio-ship')),
-      await plant(SKILL_HARNESS_DIR.claude, 'studio-design-system', ours('studio-design-system')),
-      await plant(SKILL_HARNESS_DIR.codex, 'studio-extensions', ours('studio-extensions')),
-      // Every harness directory is swept.
-      await plant(SKILL_HARNESS_DIR.opencode, 'studio-ship', ours('studio-ship')),
-      // The earliest markers named no skill.
-      await plant(SKILL_HARNESS_DIR.grok, 'studio-canvas', { sourceId: STUDIO_PLUGIN_SOURCE_ID, commitSha: '' }),
-    ]
-    const usersOwn = await plant(SKILL_HARNESS_DIR.agents, 'studio-backlog', null)
-    const otherSource = await plant(SKILL_HARNESS_DIR.agents, 'studio-roles', {
-      sourceId: 'someone-elses-repo',
-      skillId: 'studio-roles',
-      commitSha: 'abc',
-    })
-    // A copy of ours the person renamed into a skill of their own.
-    const renamed = await plant(SKILL_HARNESS_DIR.agents, 'my-ship', ours('studio-ship'))
-    // One the repository committed is the project's now: removing it would
-    // leave the checkout modified.
-    const git = (...args: string[]) => execFileSync('git', args, { cwd: workspace, stdio: 'ignore' })
-    git('init', '-q')
-    git('config', 'user.email', 'dev@example.com')
-    git('config', 'user.name', 'dev')
-    const committed = await plant(SKILL_HARNESS_DIR.agents, 'studio-workspaces', ours('studio-workspaces'))
-    git('add', '--', join(SKILL_HARNESS_DIR.agents, 'skills', 'studio-workspaces'))
-    git('commit', '-q', '-m', 'commit one BuildDog skill')
-
-    const pruned = await pruneStudioPluginSkillCopies(workspace)
-    assert.deepEqual(pruned.warnings, [])
-    assert.deepEqual([...pruned.removed].sort(), [...stale].sort())
-    for (const dir of stale) assert.equal(existsSync(dir), false, `${dir} is removed`)
-    assert.equal(existsSync(join(usersOwn, 'SKILL.md')), true, "a skill with no marker is the person's and stays")
-    assert.equal(existsSync(join(otherSource, 'SKILL.md')), true, 'a copy another source installed stays')
-    assert.equal(existsSync(join(renamed, 'SKILL.md')), true, 'a marker naming another skill is not this folder')
-    assert.equal((await readSkillProvenance(committed))?.sourceId, STUDIO_PLUGIN_SOURCE_ID, 'a committed copy stays')
-    assert.deepEqual(
-      await pruneStudioPluginSkillCopies(workspace),
-      { removed: [], warnings: [], excludeFile: null },
-      'a second pass',
-    )
-    await rm(workspace, { recursive: true, force: true })
-  }
-
-  async function theAreaSkillsExcludeLinesLeaveBuildDogsBlock(): Promise<void> {
-    // The workspace pass kept each area skill it copied in out of git, with a
-    // line in BuildDog's marked block of the shared exclude file. The prune
-    // takes those lines out, keeps the block's other lines, and leaves the
-    // person's own lines alone, even one that names the same folder.
-    const { workspace } = await workspaceAndReporter()
-    execFileSync('git', ['init', '-q'], { cwd: workspace, stdio: 'ignore' })
-    const exclude = join(workspace, '.git', 'info', 'exclude')
-    await mkdir(dirname(exclude), { recursive: true })
-    const before = [
-      '# their own',
-      '/.agents/skills/studio-ship/',
-      '*.log',
-      '# >>> sprintengine worktree excludes',
-      '.mcp.json',
-      '/.agents/skills/studio-ship/',
-      '/.claude/skills/studio-canvas/',
-      '/.opencode/skills/studio-backlog/',
-      '/.agents/skills/their-skill/',
-      '# <<< sprintengine worktree excludes',
-      '',
-    ].join('\n')
-    await writeFile(exclude, before, 'utf8')
-
-    const pruned = await pruneStudioPluginSkillCopies(workspace)
-    assert.equal(pruned.excludeFile, await realpath(exclude))
-    assert.equal(
-      await readFile(exclude, 'utf8'),
-      [
-        '# their own',
-        '/.agents/skills/studio-ship/',
-        '*.log',
-        '# >>> sprintengine worktree excludes',
-        '.mcp.json',
-        '/.agents/skills/their-skill/',
-        '# <<< sprintengine worktree excludes',
-        '',
-      ].join('\n'),
-    )
-    assert.equal((await pruneStudioPluginSkillCopies(workspace)).excludeFile, null, 'a second pass changes nothing')
-    await rm(workspace, { recursive: true, force: true })
-  }
-
-  async function aSkillsFolderReachedThroughALinkIsNotPruned(): Promise<void> {
-    // A workspace whose `.claude` is a link to the person's dotfiles, and one
-    // whose `.agents/skills` is itself a link. The marked copies they lead to
-    // live outside the workspace, so the prune must not follow either link.
-    const { workspace } = await workspaceAndReporter()
-    const outside = await mkdtemp(join(tmpdir(), 'sprintengine-studio-plugin-outside-'))
-    const plant = async (dir: string): Promise<string> => {
-      await mkdir(dir, { recursive: true })
-      await writeFile(join(dir, 'SKILL.md'), '# studio-ship\n', 'utf8')
-      await writeFile(
-        join(dir, SKILL_PROVENANCE_FILE),
-        JSON.stringify({ sourceId: STUDIO_PLUGIN_SOURCE_ID, skillId: 'studio-ship', commitSha: '1.6.0' }),
-        'utf8',
-      )
-      return dir
-    }
-    const dotfiles = await plant(join(outside, 'dotfiles', 'skills', 'studio-ship'))
-    await symlink(join(outside, 'dotfiles'), join(workspace, SKILL_HARNESS_DIR.claude))
-    const shared = await plant(join(outside, 'shared-skills', 'studio-ship'))
-    await mkdir(join(workspace, SKILL_HARNESS_DIR.agents), { recursive: true })
-    await symlink(join(outside, 'shared-skills'), join(workspace, SKILL_HARNESS_DIR.agents, 'skills'))
-
-    assert.deepEqual(await pruneStudioPluginSkillCopies(workspace), { removed: [], warnings: [], excludeFile: null })
-    assert.equal(existsSync(join(dotfiles, 'SKILL.md')), true, 'a linked .claude is not followed')
-    assert.equal(existsSync(join(shared, 'SKILL.md')), true, 'a linked skills folder is not followed')
-    await rm(workspace, { recursive: true, force: true })
-    await rm(outside, { recursive: true, force: true })
-  }
-
-  // Once the launch hands Claude Code the plugin directories itself, this
-  // workspace must come out of the install with none of this app's Claude wiring
-  // in it: no hook in the person's settings, no `enabledPlugins` entry in the
-  // file their colleagues commit, no absolute machine path anywhere, and no
-  // skill for any harness.
   async function aLaunchInjectedWorkspaceKeepsItsClaudeFilesClean(): Promise<void> {
     const { workspace, reporter } = await workspaceAndReporter()
     const result = await installStudioPlugin({
@@ -792,9 +651,6 @@ test('studio-plugin', async () => {
     await unreadableSettingsAreLeftAloneNotOverwritten()
     await aMissingReporterStopsTheInstallBeforeItRegistersAnything()
     await aWorkspaceThatVanishedIsRefusedByName()
-    await everySkillCopyThePluginWroteIsPruned()
-    await aSkillsFolderReachedThroughALinkIsNotPruned()
-    await theAreaSkillsExcludeLinesLeaveBuildDogsBlock()
     await aLaunchInjectedWorkspaceKeepsItsClaudeFilesClean()
     await nativeEnablementIsOffAndSaysSo()
     await proseThatNamesATokenSurvivesVerbatim()

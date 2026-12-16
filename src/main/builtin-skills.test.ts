@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -9,13 +8,10 @@ import type { LoadedPlugin } from '../shared/plugin-manifest'
 import {
   BUILTIN_SKILLS,
   BUILTIN_SKILLS_RESOURCE_DIR,
-  pruneRetiredBuiltinSkillCopies,
-  RETIRED_BUILTIN_SKILL_IDS,
   createBuiltinSkillManager,
   ensureSkillInstalled,
   resolveSkillById,
   setDefaultSkillManager,
-  writeManagedSkillManifest,
 } from './builtin-skills'
 import { onTestFinished, test } from 'vitest'
 import { FIXTURE_SKILL_ID, shipFixtureSkill } from '../../tests/fixture-skill'
@@ -305,48 +301,4 @@ test('builtin-skills', async () => {
   })
 
   await suiteRun
-})
-
-test('the retired skills are taken out of a workspace, but only the untouched, uncommitted copies this app wrote', async () => {
-  onTestFinished(shipFixtureSkill())
-  const workspace = await mkdtemp(join(tmpdir(), 'sprintengine-retired-skills-'))
-  const git = (...args: string[]) => execFileSync('git', args, { cwd: workspace, stdio: 'ignore' })
-  git('init', '-q')
-  git('config', 'user.email', 'test@example.com')
-  git('config', 'user.name', 'Test')
-  // A copy exactly as the installer leaves one: the bytes, then the marker.
-  const managedCopy = async (harnessDir: string, skillId: string): Promise<string> => {
-    const dir = join(workspace, harnessDir, 'skills', skillId)
-    await mkdir(dir, { recursive: true })
-    await writeFile(join(dir, 'SKILL.md'), `# ${skillId}\n`, 'utf-8')
-    await writeManagedSkillManifest({ destinationDir: dir, skill: { id: skillId, version: '1.0.0' }, sourceHash: 'x' })
-    return dir
-  }
-  assert.ok(RETIRED_BUILTIN_SKILL_IDS.includes('frontend-design'))
-  const untouched = await managedCopy('.claude', 'frontend-design')
-  const inAgents = await managedCopy('.agents', 'workspace-knowledge')
-  // Debug Mode's skill, which every Debug Mode launch copied in.
-  assert.ok(RETIRED_BUILTIN_SKILL_IDS.includes('debug'))
-  const debugCopy = await managedCopy('.codex', 'debug')
-  const edited = await managedCopy('.agents', 'prototype')
-  await writeFile(join(edited, 'SKILL.md'), '# my own notes\n', 'utf-8')
-  const committed = await managedCopy('.agents', 'handoff')
-  git('add', '--', join('.agents', 'skills', 'handoff'))
-  git('commit', '-q', '-m', 'commit a copy')
-  // Installed from a catalogue, not by this app: another marker entirely.
-  const chosen = join(workspace, '.agents', 'skills', 'knowledge-grill')
-  await mkdir(chosen, { recursive: true })
-  await writeFile(join(chosen, 'SKILL.md'), '# chosen\n', 'utf-8')
-  // The backlog's skill retired with the backlog, 2026-12-11.
-  assert.ok(RETIRED_BUILTIN_SKILL_IDS.includes('backlog'))
-  const backlogCopy = await managedCopy('.claude', 'backlog')
-  // A skill that still ships is never this function's business.
-  const live = await managedCopy('.agents', FIXTURE_SKILL_ID)
-
-  const removed = await pruneRetiredBuiltinSkillCopies(workspace)
-  assert.deepEqual(removed.sort(), [backlogCopy, debugCopy, inAgents, untouched].sort())
-  for (const kept of [edited, committed, chosen, live]) {
-    assert.equal(existsSync(join(kept, 'SKILL.md')), true, `${kept} stays`)
-  }
-  assert.deepEqual(await pruneRetiredBuiltinSkillCopies(workspace), [], 'and a second pass finds nothing to do')
 })

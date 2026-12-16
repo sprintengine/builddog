@@ -190,7 +190,7 @@ test("a CLI's rows: its own default first under its name, then one per family, a
 });
 
 test("New's rail: the conversational CLIs with the catalog, each with its provider line and its levels", () => {
-  const providers = newChatProviders(catalogRuntimes, { catalog: true, effort: true });
+  const providers = newChatProviders(catalogRuntimes);
   // Aider cannot run as a chat; Kimi has no models of its own but is still a
   // CLI to start a chat on, at its own default.
   assert.deepEqual(providers.map((provider) => provider.cli), ["claude-code", "kimi-claude", "codex"]);
@@ -207,22 +207,10 @@ test("New's rail: the conversational CLIs with the catalog, each with its provid
   );
   assert.deepEqual(providers[2].levels.map((level) => level.id), ["low", "medium", "xhigh"]);
   assert.equal(providers[2].defaultLevel, "medium");
-
-  // A desktop that does not take an effort offers no levels: none could be sent.
-  assert.deepEqual(newChatProviders(catalogRuntimes, { catalog: true, effort: false })[2].levels, []);
-  assert.equal(newChatProviders(catalogRuntimes, { catalog: true, effort: false })[2].defaultLevel, null);
-});
-
-test("an older desktop's rail is what New offered before: the CLIs that list models, from that list", () => {
-  const providers = newChatProviders(catalogRuntimes, { catalog: false, effort: false });
-  // No catalog read: Kimi lists no models, and Aider is offered as it was.
-  assert.deepEqual(providers.map((provider) => provider.cli), ["claude-code", "codex", "aider"]);
-  assert.deepEqual(providers[0].rows.map((row) => row.model), [null, "claude-opus-5"]);
-  assert.equal(providers[0].providerLabel, "Claude Code");
 });
 
 test("a query searches every provider at once; without one the list is the rail's provider", () => {
-  const providers = newChatProviders(catalogRuntimes, { catalog: true, effort: true });
+  const providers = newChatProviders(catalogRuntimes);
   const railed = visiblePickerRows(providers, { filter: "codex", query: "" });
   assert.equal(railed.searching, false);
   assert.deepEqual(railed.rows.map((row) => row.name), ["Codex", "GPT-5.5"]);
@@ -244,7 +232,7 @@ test("a query searches every provider at once; without one the list is the rail'
 });
 
 test("a family row is picked whichever window is; picking it again keeps the window", () => {
-  const [, opus] = newChatProviders(catalogRuntimes, { catalog: true, effort: true })[0].rows;
+  const [, opus] = newChatProviders(catalogRuntimes)[0].rows;
   const onWide = { cli: "claude-code", model: "claude-opus-5[1m]" };
   assert.equal(pickerRowSelected(opus, onWide), true);
   assert.equal(pickerRowSelected(opus, { cli: "codex", model: "claude-opus-5[1m]" }), false);
@@ -255,7 +243,7 @@ test("a family row is picked whichever window is; picking it again keeps the win
     ["claude-opus-5[1m]", "1M", false],
   ]);
 
-  const cliDefault = newChatProviders(catalogRuntimes, { catalog: true, effort: true })[0].rows[0];
+  const cliDefault = newChatProviders(catalogRuntimes)[0].rows[0];
   assert.equal(pickerRowSelected(cliDefault, { cli: "claude-code", model: null }), true);
   assert.equal(pickerRowSelected(cliDefault, { cli: null, model: null }), false, "Desktop default is not the CLI's default");
   assert.deepEqual(choosePickerRow(cliDefault, onWide), { cli: "claude-code", model: null });
@@ -263,7 +251,7 @@ test("a family row is picked whichever window is; picking it again keeps the win
 });
 
 test("the trigger names the model, the CLI for its own default, and Desktop default for nothing picked", () => {
-  const providers = newChatProviders(catalogRuntimes, { catalog: true, effort: true });
+  const providers = newChatProviders(catalogRuntimes);
   assert.equal(pickerLabel(providers, { cli: null, model: null }, DESKTOP_DEFAULT_LABEL), "Desktop default");
   assert.equal(pickerLabel(providers, { cli: "codex", model: null }, DESKTOP_DEFAULT_LABEL), "Codex");
   assert.equal(pickerLabel(providers, { cli: "claude-code", model: "claude-opus-5[1m]" }, DESKTOP_DEFAULT_LABEL), "Opus 5");
@@ -333,7 +321,7 @@ test("a chat the desktop lists no models for shows its model alone, and nothing 
   assert.equal(pickerRowSelected(provider.rows[0], { cli: "codex", model: null }), true);
   assert.equal(pickerSearchOffered([provider], true), false);
   assert.equal(pickerSearchOffered([provider], false), false, "one row is no choice to search");
-  const providers = newChatProviders(catalogRuntimes, { catalog: true, effort: true });
+  const providers = newChatProviders(catalogRuntimes);
   assert.equal(pickerSearchOffered(providers, false), true);
   assert.equal(pickerSearchOffered(providers, true), false, "a list that cannot be picked from is not searched");
 });
@@ -348,7 +336,7 @@ test("a row's second line qualifies its name and never restates it, as the deskt
   // A vendor namespace the name leaves out is kept, as the desktop keeps it.
   assert.equal(meaningfulModelId("claude-opus-5-5", "Opus 5.5"), "claude-opus-5-5");
 
-  const providers = newChatProviders(catalogRuntimes, { catalog: true, effort: true });
+  const providers = newChatProviders(catalogRuntimes);
   const codex = providers.find((provider) => provider.cli === "codex");
   const [codexDefault, gpt] = codex.rows;
   // Under the rail: the CLI's own row and a model its name spells have none.

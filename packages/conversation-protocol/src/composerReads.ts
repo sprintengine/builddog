@@ -43,7 +43,7 @@ export type ConversationWireSlashCommand = {
    * For a skill that ships inside a plugin, that plugin's glyph or https
    * picture, which the skill wears in every list. Absent for any other
    * command, and for a skill whose plugin publishes neither: it wears the
-   * glyph its name picks. A reader built before it ignores the member.
+   * glyph its name picks.
    */
   pluginArtwork?: ConversationSkillArtwork
 }

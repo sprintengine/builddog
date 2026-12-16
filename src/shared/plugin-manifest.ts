@@ -523,9 +523,6 @@ export type ManifestAuth = {
   env?: string
 }
 
-// Back-compat alias: conversation provider manifests referenced this name.
-type ConversationProviderAuth = ManifestAuth
-
 type ConversationProviderAdapterSpec =
   { kind: 'declarative' } | { kind: 'trusted-executable'; entry: string; sha256: string }
 
@@ -537,7 +534,7 @@ export type ConversationProviderManifest = {
   version: number
   providerType: StudioProviderType
   models: StudioProviderModel[]
-  auth?: ConversationProviderAuth
+  auth?: ManifestAuth
   adapter?: ConversationProviderAdapterSpec
   signature?: ModuleSignature
 }

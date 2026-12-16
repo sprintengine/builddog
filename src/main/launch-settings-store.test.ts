@@ -183,11 +183,8 @@ test('update writes only the fields its patch names', async () => {
     result = store.update({ lastSelectedCli: 'codex', lastAgentSpawnPermissionPreset: 'none' }, 'ui')
     assert.equal(result.record.settings.lastSelectedCli, 'codex')
     assert.equal(result.record.settings.lastAgentSpawnPermissionPreset, 'none')
-    // A window built before the preset rename still sends `default`; it is
-    // read as `manual`, what its label promised, rather than dropped.
     result = store.update({ lastAgentSpawnPermissionPreset: 'bypass' }, 'ui')
-    result = store.update({ lastAgentSpawnPermissionPreset: 'default' as never }, 'ui')
-    assert.equal(result.record.settings.lastAgentSpawnPermissionPreset, 'manual')
+    assert.equal(result.record.settings.lastAgentSpawnPermissionPreset, 'bypass')
     result = store.update({ lastAgentSpawnPermissionPreset: null }, 'ui')
     assert.equal(result.record.settings.lastAgentSpawnPermissionPreset, null)
     assert.equal(result.record.settings.lastSelectedCli, 'codex')

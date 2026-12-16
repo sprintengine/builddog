@@ -8,7 +8,6 @@ import {
   DEFAULT_CANVAS_BOARD_PATH,
   canvasBoardIsInStore,
   canvasBoardName,
-  canvasLegacyPathFor,
   normalizeCanvasPath,
   parseCanvasBoardId,
 } from '../../shared/canvas/paths'
@@ -458,22 +457,14 @@ export function createCanvasTools(deps: CanvasToolsDeps): McpToolRegistration[] 
       const normalized = normalizeCanvasPath(named)
       if (!normalized.ok) return canvasFailure(normalized.error)
       const ref = { workspaceId, path: normalized.value }
-      // A bare name lands in the app's store, unless the store has no board of
-      // that name and the project's legacy folder does: an agent asked about
-      // "architecture" means the board the person already has, not a fresh
-      // empty one beside it.
-      const legacy = canvasLegacyPathFor(named)
-      if (legacy) {
+      // A bare name lands in the app's store. A call that creates one is
+      // stopped when the name is a board that another project holds.
+      if (options.creates && canvasBoardIsInStore(ref.path)) {
         const inStore = await service.boardExists(ref)
         if (!inStore.ok) return canvasFailure(inStore.error)
         if (!inStore.value) {
-          const legacyRef = { workspaceId, path: legacy }
-          const inProject = await service.boardExists(legacyRef)
-          if (inProject.ok && inProject.value) return { workspaceId, ref: legacyRef }
-          if (options.creates) {
-            const refusal = await refusedForeignName(workspaceId, ref.path)
-            if (refusal) return refusal
-          }
+          const refusal = await refusedForeignName(workspaceId, ref.path)
+          if (refusal) return refusal
         }
       }
       return { workspaceId, ref }

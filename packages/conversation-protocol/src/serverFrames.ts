@@ -115,8 +115,7 @@ export type ConversationThread = Omit<ConversationWireThread, 'capabilities'> & 
     contextBreakdown?: boolean
     /**
      * The chat's agent runs the commands it advertises as prompt text, its
-     * own `/model` among them (an ACP agent). Absent means it does not, or
-     * a desktop built before it.
+     * own `/model` among them (an ACP agent). Absent means it does not.
      */
     agentCommands?: boolean
     /**
@@ -136,74 +135,69 @@ export type ConversationThread = Omit<ConversationWireThread, 'capabilities'> & 
   /**
    * The reasoning effort the chat runs at, one of its provider's
    * `capabilities.reasoningEfforts`, from a desktop that advertises
-   * `conversation-reasoning-effort`. Absent for the provider's own default,
-   * and from a desktop built before it was listed.
+   * `conversation-reasoning-effort`. Absent for the provider's own default.
    */
   reasoningEffort?: string
   /**
-   * The machine the chat runs on. Absent from a desktop built before it was
-   * listed, and for a chat whose machine the desktop cannot name yet.
+   * The machine the chat runs on. Absent for a chat whose machine the
+   * desktop cannot name yet.
    */
   host?: ConversationWireHost
   /**
-   * The pull requests the chat opened, as the desktop last recorded
-   * them, newest first. Absent from a desktop built before it was listed;
-   * empty when the chat has none.
+   * The pull requests the chat opened, as the desktop last recorded them,
+   * newest first; empty when the chat has none.
    */
   pullRequests?: ConversationWirePullRequest[]
   /**
-   * The local servers the chat's agents linked there (a dev server, a
-   * preview: anything an agent named with `local_server.link`), newest first,
-   * each as the desktop last checked it. Its address is as the agent gave it,
-   * so one on `localhost` is that desktop's own and opens only there. Read
-   * from the desktop's record, so listing starts no process. Absent for a
-   * chat with none, and from a desktop built before it was listed.
+   * The local servers the chat's agents linked there (a dev server, a preview:
+   * anything an agent named with `local_server.link`), newest first, each as
+   * the desktop last checked it. Its address is as the agent gave it, so one
+   * on `localhost` is that desktop's own and opens only there. Read from the
+   * desktop's record, so listing starts no process. Absent for a chat with
+   * none.
    */
   localServers?: ConversationWireLocalServer[]
   /**
    * The chat's title as the desktop's own sidebar shows it: the name of the
    * desktop's chat it belongs to, which a rename there changes. `title` is
-   * what a client that reads only that lists the agent by. Absent from a desktop
-   * built before it was listed, and when the chat has no name there.
+   * what a client that reads only that lists the agent by. Absent when the chat has no name
+   * there.
    */
   chatTitle?: string
   /**
    * What this agent is listed by (`chatAgentTitle`): the chat's title for its
-   * first agent, and its own first message for a later one, so two of a
-   * chat's rows never say the same. Absent from a desktop built before it.
+   * first agent, and its own first message for a later one, so two of a chat's
+   * rows never say the same.
    */
   agentTitle?: string
   /**
    * When a person last sent the chat a message, from any device: the key
    * the desktop's sidebar orders its chats by, most recent first, and the
-   * order the list arrives in. Absent from a desktop built before it was
-   * listed, and for a chat nobody has written to since the desktop kept it;
+   * order the list arrives in. Absent for a chat nobody has written to
+   * since the desktop kept it;
    * a client orders such a row by `updatedAt`.
    */
   lastUserMessageAt?: number
   /**
-   * The moment the desktop's own sidebar orders the chat by: `lastUserMessageAt`
-   * when a person has written to it, else when the chat was made there or
-   * last typed into in a terminal. A client that interleaves the list with
-   * rows of its own orders it by this, so the chat sits where it sits on the
-   * desktop it runs on; opening or settling nothing moves it. Absent from a
-   * desktop built before it was listed, where a client falls back to
-   * `lastUserMessageAt`, then `updatedAt`.
+   * The moment the desktop's own sidebar orders the chat by:
+   * `lastUserMessageAt` when a person has written to it, else when the chat
+   * was made there or last typed into in a terminal. A client that interleaves
+   * the list with rows of its own orders it by this, so the chat sits where it
+   * sits on the desktop it runs on; opening or settling nothing moves it.
    */
   recencyAt?: number
   /**
    * When anything last happened in the chat on the desktop's record: made,
-   * written to, a turn finished, its terminal typed into. A client's Settle
-   * or Snooze from the row sends it back with the row's `snoozedUntil` as
-   * `seen` (Studio capability `chat-rest-seen`), and is refused when the chat
-   * has moved on since. Absent from a desktop built before it was listed.
+   * written to, a turn finished, its terminal typed into. A client's Settle or
+   * Snooze from the row sends it back with the row's `snoozedUntil` as `seen`
+   * (Studio capability `chat-rest-seen`), and is refused when the chat has
+   * moved on since.
    */
   activityAt?: number
   /**
    * When the turn the chat is running now began, for a "working for" count
    * that does not restart when an approval resolves or the model changes, as
-   * `updatedAt` does. Absent while no turn runs, and from a desktop built
-   * before it was listed.
+   * `updatedAt` does. Absent while no turn runs.
    */
   turnStartedAt?: number
   /**
@@ -213,24 +207,22 @@ export type ConversationThread = Omit<ConversationWireThread, 'capabilities'> & 
    * `turnStartedAt` restarts with each. The desktop's own sidebar counts
    * "working for" from it. Present whenever the desktop counts the chat as
    * working: `phase` running or starting, or `backgroundWork` beside a phase
-   * that says the turn is over. Absent otherwise, and from a desktop built
-   * before it was listed, where a client counts from `turnStartedAt`.
+   * that says the turn is over. Absent otherwise.
    */
   workingSince?: number
   /**
    * When the chat's agent last finished a turn, or failed one: read from the
    * chat's transcript, so it does not move on a rename, a model switch or a
-   * session starting. Absent from a desktop built before it was listed, and
-   * for a chat whose agent has not finished one.
+   * session starting. Absent for a chat whose agent has not
+   * finished one.
    */
   lastTurnEndedAt?: number
   /**
    * When a person last had the chat on screen, on any device: the desktop
    * itself, a phone, another desktop (each device says so with
    * `conversation.visit`). A chat whose `lastTurnEndedAt` is later has a
-   * finish nobody has seen yet. Absent from a desktop built before it was
-   * listed, and for a chat no visit has been recorded for since; nothing
-   * recorded visits before this, so a client reads that absence as seen.
+   * finish nobody has seen yet. Absent for a chat no visit has been recorded for, which a client
+   * reads as seen.
    */
   lastVisitedAt?: number
   /**
@@ -239,84 +231,76 @@ export type ConversationThread = Omit<ConversationWireThread, 'capabilities'> & 
    * that keeps visit readings of its own takes the listed `lastVisitedAt`
    * over a later one of them when this is newer than its reading, which is
    * how a chat marked unread while the client was closed reads as unread
-   * there. Absent from a desktop built before it was listed, and for a chat
-   * never marked unread.
+   * there. Absent for a chat never marked unread.
    */
   visitRewoundAt?: number
   /**
    * The schedule whose run started the chat, by the desktop's own id for it:
    * the desktop marks such a chat with the schedule's clock. Absent for a chat
-   * a person or an agent started, and from a desktop built before it was
-   * listed.
+   * a person or an agent started.
    */
   scheduledAgentId?: string
   /**
    * When a chat the person snoozed on the desktop wakes. The desktop draws a
    * sleeping chat in its folder's Snoozed shelf and never marks it "finished,
    * unseen"; a client that reads this does the same until the time passes.
-   * Absent for a chat that is awake, and from a desktop built before it was
-   * listed.
+   * Absent for a chat that is awake.
    */
   snoozedUntil?: number
   /**
    * The mark a person put on the chat from its row menu, on any device: a
    * star, and a highlight colour, one of `CONVERSATION_HIGHLIGHT_COLORS`. The
    * desktop draws a starred chat in its Starred section and tints a coloured
-   * one's row. Absent for a chat with neither, and from a desktop built before
-   * it was listed.
+   * one's row. Absent for a chat with neither.
    */
   highlight?: ConversationWireHighlight
   /**
    * The person switched Auto-settle on for the chat: the desktop settles it by
    * itself after three quiet days, or when its pull requests land. Absent when
-   * it is off, which is the default, and from a desktop built before it was
-   * listed.
+   * it is off, which is the default.
    */
   autoSettle?: true
   /**
    * The opening of the agent's last reply, as the desktop's own sidebar
    * previews it under the chat's title: the reply's first characters as
-   * written, markdown and all, at most `CONVERSATION_MAX_REPLY_PREVIEW`. Absent
-   * from a desktop built before it was listed, and for a chat whose agent has
-   * not replied since the person last wrote.
+   * written, markdown and all, at most `CONVERSATION_MAX_REPLY_PREVIEW`. Absent for a chat
+   * whose agent has not replied since the person last wrote.
    */
   lastAssistantText?: string
   /**
    * The branch the chat's folder is checked out on there, as its HEAD names
-   * it: what the desktop's own sidebar shows on the chat's line. Absent from a
-   * desktop built before it was listed, for a folder that is not a
-   * repository, and on a detached HEAD.
+   * it: what the desktop's own sidebar shows on the chat's line. Absent for a folder that is
+   * not a repository, and on a detached HEAD.
    */
   branch?: string
   /**
    * What the chat still has working outside a turn: the agents it launched in
-   * the background that are still running (`agents`), and the background
-   * tasks that will wake its agent when they report (`monitors`: a monitor
-   * with a deadline, or a task the agent is told about when it ends). The
-   * desktop's own sidebar counts a chat that has either as working while its
-   * `phase` says the turn is over. `phase` is left as the turn's, so a client
-   * that holds sends while a turn runs does not hold them for these. Absent
-   * when nothing works in the background, and from a desktop built before it
-   * was listed.
+   * the background that are still running (`agents`), and the background tasks
+   * that will wake its agent when they report (`monitors`: a monitor with a
+   * deadline, or a task the agent is told about when it ends). The desktop's
+   * own sidebar counts a chat that has either as working while its `phase`
+   * says the turn is over. `phase` is left as the turn's, so a client that
+   * holds sends while a turn runs does not hold them for these. Absent when
+   * nothing works in the background.
    */
   backgroundWork?: ConversationBackgroundWork
   /**
    * What the chat's checkout carries, in files, as the desktop's own sidebar
-   * line and composer strip count it: the files its branch added, updated
-   * and removed against the default branch, uncommitted work included, and,
-   * in `uncommitted`, those changes alone (what a line shows once the branch
-   * has landed by squash). Listed only for a chat with a live session, as
-   * the desktop draws a line only for one: a parked chat's numbers would be
-   * the checkout's, not the chat's. Read from the desktop's shared reading,
-   * held for a few seconds, so a list asked for again runs no git. Absent for
-   * a chat at rest, a folder that is not a repository or could not be read,
-   * and from a desktop built before it was listed; never a confident zero.
+   * line and composer strip count it: the files its branch added, updated and
+   * removed against the default branch, uncommitted work included, and, in
+   * `uncommitted`, those changes alone (what a line shows once the branch has
+   * landed by squash). Listed only for a chat with a live session, as the
+   * desktop draws a line only for one: a parked chat's numbers would be the
+   * checkout's, not the chat's. Read from the desktop's shared reading, held
+   * for a few seconds, so a list asked for again runs no git. Absent for a
+   * chat at rest, a folder that is not a repository or could not be read;
+   * never a confident zero.
    */
   changes?: ConversationWireChanges
   /**
    * The chat works in a git worktree of its project rather than the project's
-   * own checkout: the desktop marks its branch with the worktree glyph.
-   * Absent when it does not, and from a desktop built before it was listed.
+   * own checkout: the desktop marks its branch with the worktree glyph. Absent
+   * when it does not.
    */
   worktree?: boolean
   // ── A paired desktop's chat management ──
@@ -324,8 +308,7 @@ export type ConversationThread = Omit<ConversationWireThread, 'capabilities'> & 
    * Whether the desktop compacts the chat by itself while it sits idle, just
    * before its prompt cache expires: the chat's own Auto compact switch, or
    * the desktop's default where the chat left it unset. Only a Claude chat
-   * compacts by itself yet, so a client reads it beside `providerId`. Absent
-   * from a desktop built before it was listed.
+   * compacts by itself yet, so a client reads it beside `providerId`.
    */
   autoCompact?: boolean
 }
@@ -397,8 +380,7 @@ export type ConversationWirePullRequest = {
   /**
    * Present while the chat's agent has the desktop watching the pull request
    * (it reads it every couple of minutes and wakes the chat when it needs a
-   * look): what it waits on, as the desktop's last read left it. Absent from
-   * a desktop built before it was listed.
+   * look): what it waits on, as the desktop's last read left it.
    */
   watch?: ConversationWirePullRequestWatch
 }
@@ -565,8 +547,7 @@ export type ConversationParsedServerFrame =
 /**
  * A command's result under the full contract: a command that answers more
  * than yes or no carries what it says in `data`, as its own doc says (a
- * `revert`'s `ConversationRevertAnswer`), accepted or refused. A client
- * built before it drops the member and reads the result as it always has.
+ * `revert`'s `ConversationRevertAnswer`), accepted or refused.
  */
 export type ConversationCommandResultFrame = Extract<ConversationServerFrame, { type: 'commandResult' }> & {
   data?: Record<string, unknown>
@@ -810,7 +791,7 @@ export type ConversationSubagent = ConversationWireKey &
     /**
      * Which task its parent has it on, from the second: each `subagent.resume`
      * gives it another in the same session, one row still. Absent for one on
-     * its first, and from a desktop that predates resuming.
+     * its first.
      */
     round?: number
     /** When the round named by `round` was sent; the status and `endedAt` are that round's. */
@@ -819,8 +800,7 @@ export type ConversationSubagent = ConversationWireKey &
     error?: string
     /**
      * When the desktop resumes it, for one that a usage limit stopped and
-     * whose resume is scheduled. Absent when none is, and from a desktop that
-     * predates resuming sub-agents after a limit.
+     * whose resume is scheduled. Absent when none is.
      */
     resumeAt?: number
   }

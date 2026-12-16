@@ -17,7 +17,7 @@ import { copy } from "../../../../src/shared/copy";
  * A chat link opened on the phone (`sprintengine://chat/<environmentId>/<id>`,
  * which "Copy link to chat" writes on a desktop). The phone reads every paired
  * desktop's chats afresh and looks for it on the desktop that is that
- * environment (`resolveChatLink`); an old link names no environment, and is
+ * environment (`resolveChatLink`); a link that names no environment is
  * looked for on every desktop. On one desktop it opens at once, in place of
  * this screen; on several the person picks; on none it says so. Like the
  * desktop, it only ever navigates.

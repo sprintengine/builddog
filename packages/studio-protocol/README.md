@@ -53,7 +53,7 @@ cause, for someone looking into it to quote.
 `hello` is the first frame, within `STUDIO_HELLO_TIMEOUT_MS`. It is answered by
 `welcome`, or by `bye` and a close: `unauthorized` for a credential BuildDog does
 not hold, `unsupported_protocol_version` with both numbers named, in the
-client's words (`studioIncompatibility`), and BuildDog's own window
+client's words (`studioIncompatibility`), and BuildDog's own version
 (`protocolVersion`, `minProtocolVersion`), from which the client judges which
 side is behind (`studioCompatibility`) rather than reading the words. Validate what a BuildDog sends with
 `parseStudioServerFrame`; a BuildDog validates what a client sends with

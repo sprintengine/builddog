@@ -82,7 +82,7 @@ function containerEntryOf(chat: StudioContainerChat, via: EnvironmentChatsSnapsh
       unreachableReason: null,
       unauthorized: false,
       scopes: tailnetScopesOfGrant(grantScopes),
-      workspaces: chat.workspace ? meshWorkspaceOf(chat.workspace, true) : [],
+      workspaces: chat.workspace ? meshWorkspaceOf(chat.workspace) : [],
       gaps: [],
     },
     loading: false,

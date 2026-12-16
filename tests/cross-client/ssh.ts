@@ -152,7 +152,7 @@ export async function runSshLeg(input: {
     const out = sshd.exec(
       `echo ${encoded(script)} | base64 -d > /tmp/gate-agent-call.cjs && ` +
         `"$(readlink /proc/${serverPid()}/exe)" /tmp/gate-agent-call.cjs ` +
-        `/home/dev/.local/share/sprintengine-studio/data/sprintengine-studio-mcp-info.json ` +
+        `/home/dev/.local/share/sprintengine-studio/data/builddog-mcp-info.json ` +
         encoded(JSON.stringify({ name, arguments: args })),
       'dev',
     )

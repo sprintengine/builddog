@@ -364,21 +364,6 @@ test('renderer-host', async () => {
 
   console.log('renderer host settings section tests passed')
 
-  // --- Sidebar nav entries (retired) ---------------------------------------------
-
-  // Nothing draws a module's own nav row any more, so the call does nothing.
-  // It must not throw either: a published module that still makes it, even
-  // twice or with a blank id, keeps loading.
-  const navHost = createRendererHost()
-  const navComponent = () => {
-    throw new Error('nav entry component should never be evaluated')
-  }
-  navHost.hostFor('roadmap').registerSidebarNavEntry({ id: 'roadmap', order: 40, Component: navComponent })
-  navHost.hostFor('impostor').registerSidebarNavEntry({ id: 'roadmap', order: 1, Component: navComponent })
-  navHost.hostFor('roadmap').registerSidebarNavEntry({ id: '  ', order: 1, Component: navComponent })
-
-  console.log('renderer host sidebar nav entry tests passed')
-
   // --- Door / nav-entry badge contributions --------------------------
 
   const doorBadgeHost = createRendererHost()

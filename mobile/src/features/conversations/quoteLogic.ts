@@ -1,6 +1,6 @@
 // Quoting an agent's reply on the phone: the passage picked from the reply,
-// carried in the draft as the desktop's own token (`shared/quotes`, a byte
-// mirror of the desktop's `src/shared/chat-quotes.ts`), drawn as chips, and
+// carried in the draft as the desktop's own token (imported from the
+// desktop's `src/shared/chat-quotes.ts`), drawn as chips, and
 // turned into words for a desktop that does not take tokens. No react-native
 // import, so `node --test` can pin it.
 //
@@ -20,7 +20,7 @@ import {
   quotesToReadableMarkdown,
   type ChatQuote,
   type ChatQuoteToken,
-} from "../../shared/quotes/chat-quotes";
+} from "../../../../src/shared/chat-quotes";
 import { copy } from "../../../../src/shared/copy";
 
 const fold = (text: string) => text.replace(/\s+/gu, " ").trim();

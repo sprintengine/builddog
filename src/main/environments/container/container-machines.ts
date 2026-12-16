@@ -621,11 +621,9 @@ export class ContainerMachines {
         ...(docker.dockerOnWindows ? { dockerOnWindows: true } : {}),
         image: image.tag,
         agents: [],
-        agentCache: true,
         createdAt: this.deps.now?.() ?? Date.now(),
         provisioning: true,
         ...(image.server ? { serverInImage: true } : {}),
-        repoCache: true,
         ...(request.forChat ? { chat: { workspaceId: null } } : {}),
       }
       this.deps.machines.addContainer({
@@ -772,11 +770,6 @@ export class ContainerMachines {
     const needed = this.agentFor(cli)
     if (!needed.ok) return needed
     if (!needed.agent) return { ok: true }
-    if (!container.agentCache)
-      return {
-        ok: false,
-        message: copy.main.environments.container.containerAgents.isNotInThisContainersImage(needed.agent.name),
-      }
     const failed = await this.installAgentAt(
       container.host,
       needed.agent,
@@ -796,9 +789,9 @@ export class ContainerMachines {
 
   /**
    * Clone a repository into a container, with the container's own
-   * credentials: through the host's repository cache when the container has
-   * it mounted, directly when it does not or when the cache did not work,
-   * which the log says.
+   * credentials: through the host's repository cache, directly when the
+   * address carries a credential or when the cache did not work, which the
+   * log says.
    */
   async clone(id: string, typed: string): Promise<{ ok: true; folder: string } | { ok: false; message: string }> {
     const container = this.deps.machines.get(id)?.container
@@ -812,7 +805,7 @@ export class ContainerMachines {
       }
     const folder = cloneFolderName(address)
     // A credential in the address would reach the helper and a mirror every container there reads: cloned directly.
-    const useCache = container.repoCache === true && !carriesCredential(address)
+    const useCache = !carriesCredential(address)
     const docker = await this.docker(container.host, { engine: container })
     const result = await docker.clone(
       {
@@ -836,8 +829,6 @@ export class ContainerMachines {
       this.log(
         `The repository cache on ${where} did not work for a clone into ${container.name}, so it was cloned directly: ${result.cacheFailed || 'it said nothing'}`,
       )
-    else if (!container.repoCache)
-      this.log(`${container.name} was made before the repository cache, so the clone into it was made directly.`)
     if (result.path) return { ok: true, folder: result.path }
     if (result.exists)
       return {

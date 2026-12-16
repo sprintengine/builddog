@@ -128,14 +128,7 @@ test("the desktop's refusals become plain sentences a person can act on", async 
   closeDesktopStudios();
 });
 
-test("an older desktop, an unpaired phone, and a desktop that does not answer", async () => {
-  const older = fakeDesktopStudio({ answer: () => ({}), outdated: true });
-  assert.deepEqual(await createConversation(target(), { workspaceId: "w" }, { fetchImpl: older.fetchImpl, WebSocket: older.WebSocket }), {
-    ok: false,
-    failure: "unsupported",
-    title: "mac-mini cannot start chat agents yet.",
-    message: "Update BuildDog there first.",
-  });
+test("an unpaired phone, and a desktop that does not answer", async () => {
   const unpaired = fakeDesktopStudio({ answer: () => ({}), ticketStatus: () => 401 });
   assert.equal(
     (await createConversation(target(), { workspaceId: "w" }, { fetchImpl: unpaired.fetchImpl, WebSocket: unpaired.WebSocket })).failure,

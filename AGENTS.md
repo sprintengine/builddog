@@ -46,9 +46,9 @@ built on.
   because only that desktop reaches those containers. It is kept by the
   desktop's server, never by a window, and goes with its container.
 - When a feature needs something the wire does not carry, carry it. Add it
-  behind a capability (`docs/compatibility.md`). The fallback for an older peer
-  is for that peer only, and it says so in words or stays as good as it was.
-  Reading only local records, as a list of sub-agents did, is the same mistake
+  behind a capability (`docs/compatibility.md`) only when machines of the same
+  build differ in whether they can do it. Every peer is the same build, so there
+  is no fallback for an older one. Reading only local records, as a list of sub-agents did, is the same mistake
   without a branch to find.
 - The phone counts. Build it there too, unless a phone cannot do it, and then
   say so in the pull request.
@@ -120,6 +120,7 @@ the file is rewritten.
 No notice strip runs across the workspace or over where people work with
 their agents: no banner pushing a pane's content up, no bar at the foot of the
 workspace card (owner ruling 2026-12-03).
+
 - A warning or error a person needs is a toast (`showToast`,
   `store/toastStore.ts`), kept for important things.
 - A condition about one chat may show in that chat's own warning area above
@@ -136,6 +137,7 @@ notices, toasts, errors a window or the phone shows, and refusals the server
 sends to a window. Code reads them from `copy`; it does not write them inline.
 `npm run lint` runs `scripts/report-copy.mjs --check`, which holds each file to
 its count in `scripts/report-copy-baseline.json`, exactly:
+
 - more inline words than the count fails, and so does a new file with any;
 - fewer fails too, until you run `npm run report:copy -- --write-baseline`, so
   every move shows in review;

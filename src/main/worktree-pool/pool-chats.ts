@@ -28,7 +28,7 @@ type ChatRecord = Pick<
  *
  * Null for a registry with no chats at all: as likely one that could not be
  * read as a machine with none, and read as "no chat uses these" it would let
- * every slot go (`chatIdsOnRecord` reasons the same way).
+ * every slot go.
  */
 export function poolChatsOf(
   state: { workspaces: readonly ChatRecord[] } & Pick<

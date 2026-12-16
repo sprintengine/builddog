@@ -5,7 +5,7 @@ import { basename, dirname, join, resolve, sep } from 'path'
 import type { AgentPhase, AgentStateSource, SessionActivity } from '../shared/electron-api'
 import type { PluginAgentStateSpec } from '../shared/plugin-manifest'
 import { isAbsoluteObservedPath, MAX_OBSERVED_CWD_LENGTH } from '../shared/observed-checkout'
-import { STUDIO_HOME_DIR_PATTERN } from '../shared/data-folder-names'
+import { HOOK_SCRIPT_DIR_PATTERN } from '../shared/data-folder-names'
 import { isRecord } from '../shared/records'
 import { copy } from '../shared/copy'
 import { parsePromptCacheReading, type PromptCacheReading } from '../shared/prompt-cache'
@@ -1141,10 +1141,10 @@ async function readJsonIfExists<T>(path: string): Promise<T | null> {
 // same way: the launcher's path and the target are fixed, and nothing else
 // writes that pair.
 //
-// The app's own folder is matched under either of its names (`.builddog`, and
-// `.sprintengine` from before it moved).
+// The script's folder is the home's `.builddog/hooks`, or a checkout's
+// `.sprintengine/hooks` where the reporter was copied there.
 const AGENT_STATE_COMMAND_SIGNATURE = new RegExp(
-  `\\/(?:${STUDIO_HOME_DIR_PATTERN})\\/hooks\\/agent-state\\.mjs(["']) --socket \\1`,
+  `\\/${HOOK_SCRIPT_DIR_PATTERN}\\/hooks\\/agent-state\\.mjs(["']) --socket \\1`,
   'u',
 )
 const AGENT_STATE_LAUNCHER_SIGNATURE = launcherCommandPattern('agent-state')
@@ -1259,7 +1259,7 @@ export const STATUS_LINE_HOOK_SCRIPT_REL = join('.sprintengine', 'hooks', 'statu
 // that dangles the moment the workspace moves). So ours is claimed by the
 // command's shape too, exactly as buildStatusLineForwarderCommand emits it.
 const STATUS_LINE_COMMAND_SIGNATURE = new RegExp(
-  `\\/(?:${STUDIO_HOME_DIR_PATTERN})\\/hooks\\/status-line\\.mjs(["']) --socket \\1`,
+  `\\/${HOOK_SCRIPT_DIR_PATTERN}\\/hooks\\/status-line\\.mjs(["']) --socket \\1`,
   'u',
 )
 const STATUS_LINE_LAUNCHER_SIGNATURE = launcherCommandPattern('status-line')

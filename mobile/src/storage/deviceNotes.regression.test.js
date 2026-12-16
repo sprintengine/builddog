@@ -103,20 +103,6 @@ test("read notices round-trip, and degrade to none", async () => {
   assert.deepEqual(await reopened.getReadNoticeIds(), ["a", "b"]);
 });
 
-test("the retired push switch's stored value is deleted, and only it", async () => {
-  const adapter = memoryAdapter({
-    "multicode.mobile.needsMePush.v1": "true",
-    "multicode.mobile.noticesRead.v1": JSON.stringify(["a"]),
-  });
-  const store = createDeviceNotesStore(adapter);
-  await store.forgetRetiredNotes();
-  assert.equal("multicode.mobile.needsMePush.v1" in adapter.values, false);
-  assert.deepEqual(await store.getReadNoticeIds(), ["a"]);
-  // Again, with nothing left to delete, and with no storage at all: neither throws.
-  await store.forgetRetiredNotes();
-  await createDeviceNotesStore(UNAVAILABLE).forgetRetiredNotes();
-});
-
 test("chats list newest first until a grouping is chosen, and the choice survives a relaunch", async () => {
   const adapter = memoryAdapter();
   const store = createDeviceNotesStore(adapter);
@@ -133,32 +119,9 @@ test("chats list newest first until a grouping is chosen, and the choice survive
   assert.equal(await createDeviceNotesStore(adapter).getChatGrouping(), "recent");
 });
 
-test("the old Group chats by project switch, left on, still reads as grouping by project", async () => {
-  const on = memoryAdapter({ "multicode.mobile.groupChatsByProject.v1": "true" });
-  assert.equal(await createDeviceNotesStore(on).getChatGrouping(), "project");
-  const off = memoryAdapter({ "multicode.mobile.groupChatsByProject.v1": "false" });
-  assert.equal(await createDeviceNotesStore(off).getChatGrouping(), "recent");
-
-  // A choice made since wins over the old switch, and saving one retires it.
-  const store = createDeviceNotesStore(on);
-  await store.saveChatGrouping("date");
-  assert.equal("multicode.mobile.groupChatsByProject.v1" in on.values, false);
-  assert.equal(await createDeviceNotesStore(on).getChatGrouping(), "date");
-  const both = memoryAdapter({
-    "multicode.mobile.groupChatsByProject.v1": "true",
-    "multicode.mobile.chatGrouping.v1": "recent",
-  });
-  assert.equal(await createDeviceNotesStore(both).getChatGrouping(), "recent");
-});
-
-test("an unreadable grouping reads as the old switch said, and no storage keeps the choice for the run", async () => {
+test("an unreadable grouping reads as Recent, and no storage keeps the choice for the run", async () => {
   const garbled = memoryAdapter({ "multicode.mobile.chatGrouping.v1": "by-colour" });
   assert.equal(await createDeviceNotesStore(garbled).getChatGrouping(), "recent");
-  const garbledOn = memoryAdapter({
-    "multicode.mobile.chatGrouping.v1": "",
-    "multicode.mobile.groupChatsByProject.v1": "true",
-  });
-  assert.equal(await createDeviceNotesStore(garbledOn).getChatGrouping(), "project");
 
   const store = createDeviceNotesStore(UNAVAILABLE);
   assert.equal(await store.getChatGrouping(), "recent");

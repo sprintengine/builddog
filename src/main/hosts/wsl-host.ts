@@ -64,7 +64,6 @@ import { wslSessionPidKey, type WslDistro } from './wsl-distro'
 import { WslSetupError } from './wsl-setup-error'
 import { WSL_DATA_REL } from './wsl-install'
 import { buildLauncherMcpServer, ensureStudioLauncher, launcherRefForHome } from '../integrations/launcher'
-import { noteDistributionHomeDirName, studioHomeDirName } from '../studio-home'
 import { recordIntegrationWrite } from '../integrations/ledger'
 import { copy } from '../../shared/copy'
 
@@ -304,8 +303,6 @@ export function createWslHost(distro: string, deps: WslHostDeps): ExecutionHost 
     }
     // The first ask may start (or install) the distribution's server.
     const answer = await deps.machine.home(distro)
-    // The app's folder in that home, as its server named it: no look across the share.
-    noteDistributionHomeDirName(distro, answer.studioHomeDir)
     const env: Record<string, string> = {}
     for (const [name, value] of Object.entries(answer.env)) {
       if (typeof value === 'string' && value.startsWith('/')) env[name] = toNativePath(value)
@@ -417,9 +414,7 @@ export function createWslHost(distro: string, deps: WslHostDeps): ExecutionHost 
     // this machine name it, never the pinned Node or this version's payload
     // folder, which the next update prunes (see `integrations/launcher.ts`).
     // Only once it is on disk; until then, the older form that names them.
-    const launcher = prepared.launcherReady
-      ? launcherRefForHome(prepared.home.host, 'posix', studioHomeDirName(prepared.home.native))
-      : null
+    const launcher = prepared.launcherReady ? launcherRefForHome(prepared.home.host, 'posix') : null
     const server = prepared.server
     return {
       agentStateSocketPath: server.agentStateSocket,

@@ -20,13 +20,12 @@ function setup(item: string, checksum: string): DesktopAgentSetup {
   }
 }
 
-function harness(options: { serves?: boolean; running?: string[] } = {}) {
+function harness(options: { running?: string[] } = {}) {
   let desktop: DesktopAgentSetup[] = [setup('setup:claude-code', 'a'), setup('setup:codex', 'b')]
   const received = new Map<string, string[][]>()
   const bytes = new Map<string, Buffer>()
   const client = (id: string): StudioClient =>
     ({
-      supports: (capability: string) => capability === 'container-agent-setups' && options.serves !== false,
       request: async (method: string, params: Record<string, unknown>) => {
         if (method === 'uploads.begin') return { uploadId: `u-${id}`, chunkBytes: 1 << 20 }
         if (method === 'uploads.append') {
@@ -78,12 +77,8 @@ test('a container that connects is sent every setup, and afterwards only the one
   ])
 })
 
-test('a change is sent into every running chat’s container, and a container from before it is sent nothing', async () => {
+test('a change is sent into every running chat’s container', async () => {
   const running = harness({ running: ['one', 'two'] })
   await running.setups.carryChanged()
   assert.deepEqual([...running.received.keys()].sort(), ['one', 'two'])
-
-  const old = harness({ serves: false })
-  await old.setups.carry('one')
-  assert.equal(old.received.size, 0)
 })

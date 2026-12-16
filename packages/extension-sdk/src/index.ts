@@ -1249,7 +1249,6 @@ export type {
   ExtensionMount,
   ExtensionMountCleanup,
   ExtensionMountContext,
-  ExtensionMountStudio,
   ExtensionPanelOpened,
   ExtensionSurface,
   ExtensionUiEntry,
@@ -1290,21 +1289,8 @@ export type ExtensionWorkerEntry = { activate: ExtensionActivate } | { default: 
 // compatible ones — against a drift-guarded contract instead of an internal
 // MIME string. Self-contained mirror of the app's terminalDrop contract.
 
-/**
- * The drag type that a file-drop payload is written under. It keeps the value
- * from before BuildDog, because older apps read only that one.
- */
-export const FILE_DROP_MIME = 'application/x-sprintengine-file-drop'
-
-/**
- * The drag types that a file-drop payload is read from: the one written
- * today, and the BuildDog name, which a later version will write once the
- * apps that read only the old one are gone.
- */
-export const FILE_DROP_MIME_TYPES: readonly string[] = [FILE_DROP_MIME, 'application/x-builddog-file-drop']
-
-/** @deprecated Use `FILE_DROP_MIME`. The old name is kept until the SDK's next major version. */
-export const SPRINTENGINE_FILE_DROP_MIME = FILE_DROP_MIME
+/** The drag type that a file-drop payload is written and read under. */
+export const FILE_DROP_MIME = 'application/x-builddog-file-drop'
 
 export type FileDropPayload = {
   version: 1
@@ -1315,15 +1301,6 @@ export type FileDropPayload = {
     name: string
     isDir?: boolean
   }>
-}
-
-/** The payload's text under the first accepted drag type that carries one, or '' when none does. */
-function fileDropText(dataTransfer: DataTransfer): string {
-  for (const type of FILE_DROP_MIME_TYPES) {
-    const raw = dataTransfer.getData(type)
-    if (raw) return raw
-  }
-  return ''
 }
 
 /** Put a file-drop payload on a drag the app's drop targets (terminals) accept. */
@@ -1341,7 +1318,7 @@ export function setFileDropData(dataTransfer: DataTransfer, payload: FileDropPay
  */
 export function hasFileDropData(dataTransfer: DataTransfer): boolean {
   const types = Array.from(dataTransfer.types)
-  return types.some((type) => FILE_DROP_MIME_TYPES.includes(type)) || types.includes('Files')
+  return types.includes(FILE_DROP_MIME) || types.includes('Files')
 }
 
 /**
@@ -1351,7 +1328,7 @@ export function hasFileDropData(dataTransfer: DataTransfer): boolean {
  * the shape is invalid.
  */
 export function readFileDropPayload(dataTransfer: DataTransfer): FileDropPayload | null {
-  const raw = fileDropText(dataTransfer)
+  const raw = dataTransfer.getData(FILE_DROP_MIME)
   if (!raw) return null
 
   try {
@@ -1592,13 +1569,11 @@ export {
   EXTENSION_TIERS,
   LOCAL_EXTENSION_PUBLISHER,
   BUILDDOG_EXTENSION_VERSION,
-  STUDIO_EXTENSION_VERSION,
   EXTENSION_SETTING_TYPES,
   SKILL_FILE_MAX_BYTES,
   AGENT_CONTEXT_FILE_MAX_BYTES,
   SKILL_FOLDER_MAX_FILES,
   compareBuildDogVersions,
-  compareStudioVersions,
   extensionInstallKey,
   extensionSettingDefaults,
   extensionSettingValues,

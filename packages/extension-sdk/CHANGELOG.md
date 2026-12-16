@@ -109,26 +109,20 @@
   dependency in `package.json` and every import. The notes below this section
   were written before the rename, and every `@sprintengine/extension-sdk` in
   them is now `@builddog/extension-sdk`.
-- BuildDog keeps loading an extension that imports the old name. A worker
-  whose extension does not carry the SDK gets the app's copy under both names,
-  with their subpaths. `test` and `check` resolve `/surfaces` and
-  `/testing` to the SDK's own files under both names. In `check`, and in
-  `test` when it runs without the project's own Vitest, code that imports a
-  name that its project does not have installed gets the CLI's own copy of
-  the SDK, under either name, as a worker in BuildDog does. The `/source`
-  subpath is the exception, as it is in BuildDog. Under the project's own
-  Vitest, only `/surfaces` and `/testing` are mapped under both names, so
-  any other import of the SDK resolves from the project's node_modules.
-- The CLI is `builddog-extension`. The package also installs
-  `sprintengine-extension`, the same file, which is deprecated and will be
-  removed in the next major version. A project that was made before this
-  release keeps its older SDK, which has only `sprintengine-extension`: run
-  that there, or move the project to the new package. New projects' npm
-  scripts call `builddog-extension`, and a scaffolded project vendors
-  `builddog-extension-sdk-<version>.tgz`.
-- The exports that carried the old product name have new names. Each old
-  name is kept as a deprecated alias until the next major version, so an
-  extension that uses it still compiles:
+- The old name is gone, not kept. BuildDog's worker lends the app's copy of
+  the SDK to an extension that imports `@builddog/extension-sdk`, and to no
+  other name. `test` and `check` resolve `/surfaces` and `/testing` to the
+  SDK's own files under that name only. In `check`, and in `test` when it runs
+  without the project's own Vitest, code that imports the SDK without having
+  it installed gets the CLI's own copy, as a worker in BuildDog does. The
+  `/source` subpath is the exception, as it is in BuildDog. Under the
+  project's own Vitest, only `/surfaces` and `/testing` are mapped, so any
+  other import of the SDK resolves from the project's node_modules.
+- The CLI is `builddog-extension`. The `sprintengine-extension` command is
+  gone. New projects' npm scripts call `builddog-extension`, and a scaffolded
+  project vendors `builddog-extension-sdk-<version>.tgz`.
+- The exports that carried the old product name have new names, and the old
+  names are removed. An extension that still uses one no longer compiles:
 
   | Old name | New name |
   | --- | --- |
@@ -141,18 +135,12 @@
   | `SPRINTENGINE_FILE_DROP_MIME` | `FILE_DROP_MIME` |
 
   The CLI's own `connectStudio`, `StudioTools` and `devStudioEvent` are now
-  `connectBuildDog`, `BuildDogTools` and `devBuildDogEvent`. No export path of
-  the package reaches them, so they have no alias.
-- `FILE_DROP_MIME` keeps the value `application/x-sprintengine-file-drop`,
-  because older apps read only that drag type, and `setFileDropData` writes
-  it. `hasFileDropData` and `readFileDropPayload` also accept
-  `application/x-builddog-file-drop` (both are in `FILE_DROP_MIME_TYPES`), so
-  that a later version can write the new type.
+  `connectBuildDog`, `BuildDogTools` and `devBuildDogEvent`.
+- `FILE_DROP_MIME` is `application/x-builddog-file-drop`, the one drag type
+  that `setFileDropData`, `hasFileDropData` and `readFileDropPayload` write
+  and read. The `FILE_DROP_MIME_TYPES` list is gone.
 - The commands that reach a running BuildDog read its discovery from
-  `builddog-mcp-info.json`, `sprintengine-studio-mcp-info.json` or
-  `automation-server-info.json`, whichever is newest, and from the BuildDog
-  name on a tie. BuildDog keeps writing the older names for older copies of
-  the SDK, and an older app writes only those.
+  `builddog-mcp-info.json` only. BuildDog writes no other discovery file.
 - Unchanged for now: `engines.studio` in extension.json and `minimumStudio`
   in a catalogue keep their names until 5.0. So do the frame object's
   methods (`studio.on`, `studio.runCommand`), the fake frame host's `studio()`
@@ -161,25 +149,22 @@
 
 ### BuildDog's folder is `~/.builddog`
 
-- BuildDog keeps its folder in the home at `~/.builddog`, and its data folder
-  under the platform's application data as `BuildDog` (`builddog` on Linux).
-  A newer BuildDog moves the old `~/.sprintengine` and `sprintengine-studio`
-  folders there on its first start and leaves a link at each old path, so a
-  key or a path written down before still works.
-- The CLI's commands that reach a running BuildDog look in the new data folder
-  first, then the old one. A new project's `keygen` script writes the key to
-  `~/.builddog/keys/`, and its `check-toolchain` script looks for the
-  extensions and keys folders there.
-- `keygen --out` and `sign --key` take a path in `~/.builddog` to
-  `~/.sprintengine` while only that folder exists, on a BuildDog that has not
-  moved it yet. A key made before BuildDog's first newer start no longer makes
-  a new `~/.builddog` of its own.
+- BuildDog's folder in the home is `~/.builddog`, and its data folder under
+  the platform's application data is `BuildDog` (`builddog` on Linux). The old
+  `~/.sprintengine` and `sprintengine-studio` folders are not read.
+- The CLI's commands that reach a running BuildDog look in the data folder
+  only. A new project's `keygen` script writes the key to `~/.builddog/keys/`,
+  and its `check-toolchain` script looks for the extensions and keys folders
+  there.
+- `keygen --out` and `sign --key` take the path as given. They no longer send
+  a path in `~/.builddog` to `~/.sprintengine`.
 
 ### The Extensions drawer is gone
 
 - Extensions is one page, which draws every door's row itself.
-  `registerSidebarNavEntry` is kept so that a module that calls it keeps
-  loading, but it does nothing.
+  `registerSidebarNavEntry` is removed, along with its types
+  `SidebarNavEntryRenderProps`, `SidebarNavEntryComponent` and
+  `SidebarNavEntryDefinition`.
 
 ### Notifications go to the log
 

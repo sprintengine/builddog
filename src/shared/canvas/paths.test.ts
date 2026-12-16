@@ -1,13 +1,11 @@
 import assert from 'node:assert/strict'
 
 import {
-  CANVAS_LEGACY_FOLDER,
   DEFAULT_CANVAS_BOARD_PATH,
   canvasBoardId,
   canvasBoardIsInStore,
   canvasBoardKeyPath,
   canvasBoardName,
-  canvasLegacyPathFor,
   canvasPathIsCaseInsensitive,
   isCanvasStoreKey,
   normalizeCanvasPath,
@@ -134,21 +132,6 @@ test('paths', async () => {
     assert.equal(canvasBoardIsInStore('diagrams/arch.excalidraw'), false)
     assert.equal(canvasBoardIsInStore('.sprintengine/canvas/arch.excalidraw'), false, 'no project folder is the store')
     assert.equal(canvasBoardIsInStore('docs\\arch.excalidraw'), false)
-  })
-
-  run('a board in the legacy folder is still an ordinary project path', () => {
-    // Boards made before the move are the person's files and keep their path.
-    assert.equal(accepted(`${CANVAS_LEGACY_FOLDER}/arch.excalidraw`), 'diagrams/arch.excalidraw')
-  })
-
-  run('only a bare name has a legacy spelling', () => {
-    assert.equal(canvasLegacyPathFor('arch'), 'diagrams/arch.excalidraw')
-    assert.equal(canvasLegacyPathFor('Arch.excalidraw'), 'diagrams/Arch.excalidraw')
-    assert.equal(canvasLegacyPathFor('  ./arch  '), 'diagrams/arch.excalidraw')
-    assert.equal(canvasLegacyPathFor('docs/arch'), null, 'a named folder means that folder')
-    assert.equal(canvasLegacyPathFor('diagrams/arch'), null)
-    assert.equal(canvasLegacyPathFor('arch.md'), null, 'not a board at all')
-    assert.equal(canvasLegacyPathFor(''), null)
   })
 
   console.log('canvas paths tests passed')

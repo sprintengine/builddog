@@ -542,11 +542,10 @@ export function newChatProjectOptionsOf(
  * project label that reads `pool-01`. Worktrees are how a chat is isolated,
  * not a place the person chose, so New chat goes back to the project the
  * worktree was cut from; its own Worktree switch decides whether it gets one.
- * A draft parked before this rule held a worktree path too, and maps the same
- * way. A chat started without a project hands on "No project", never its own
- * folder. Dog's chat hands on nothing: his working directory is not a project,
- * and a draft that an earlier build parked on it opens on no project. A
- * folder handed in on purpose is kept as given.
+ * A parked draft that holds a worktree path maps the same way. A chat started
+ * without a project hands on "No project", never its own folder. Dog's chat
+ * hands on nothing: his working directory is not a project. A folder handed in
+ * on purpose is kept as given.
  */
 export function newChatInheritedScope(
   explicit: string | null | undefined,

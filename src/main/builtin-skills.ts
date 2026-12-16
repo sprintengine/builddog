@@ -16,8 +16,6 @@ import type { EnsureSkillInstalledResult, ModuleSkillStatusResult } from '../sha
 import type { HostAgentIntegration } from './hosts/execution-host'
 import { copyConfinedDirectory, realFolderPath, writeConfinedFile } from './confined-file'
 import { isPathInsideOrEqual } from './path-containment'
-import { integrationLedger } from './integrations/ledger'
-import { gitTracksPath } from './skills/studio-plugin'
 import { studioPlatform } from '../server/platform/platform'
 import { copy } from '../shared/copy'
 
@@ -49,27 +47,8 @@ export type ManagedSkillManifest = {
  * The skills the app ships, none at present. A module-registered skill
  * resolves beside them, and the launch path takes skill ids rather than
  * knowing any skill by name, so the list stays in place for the next one.
- *
- * Everything that shipped here is retired (`RETIRED_BUILTIN_SKILL_IDS`):
- * an agent follows a skill it can see, and those were instructions nobody had
- * asked for, or backed a feature agents do for themselves (Debug Mode).
  */
 export const BUILTIN_SKILLS: BuiltinSkill[] = []
-
-/** Skills earlier builds shipped and wrote into workspaces; see `pruneRetiredBuiltinSkillCopies`. */
-export const RETIRED_BUILTIN_SKILL_IDS: readonly string[] = [
-  'frontend-design',
-  'prototype',
-  'handoff',
-  'architecture-deepening',
-  'behavior-first-testing',
-  'workspace-knowledge',
-  'knowledge-grill',
-  // With Debug Mode, 2026-09-28: the feature that invoked it is gone too.
-  'debug',
-  // With the backlog, 2026-12-11: tasks are tracked outside the app now.
-  'backlog',
-]
 
 type BuiltinSkillManagerOptions = {
   sourceRoot?: string
@@ -617,48 +596,6 @@ export function bundledSkillDeliveredAtLaunch(
   launch: SkillLaunchHost = {},
 ): boolean {
   return findBuiltinSkill(skillId) !== null && launchDeliversBundledSkillTo(cli ?? '', skillId, launch)
-}
-
-/**
- * Take out the copies earlier builds wrote of the skills that no longer ship
- * (`RETIRED_BUILTIN_SKILL_IDS`), from every harness's skill directory.
- *
- * Only a copy this installer wrote and nobody has touched since: its managed
- * marker names the skill and `sprintengine-builtin`, and its content still
- * hashes to what was installed. A copy someone edited is theirs now; a copy the
- * repository committed is the project's (removing it would leave the checkout
- * modified), the rule the quit removal follows. A skill installed from a
- * catalogue carries a different marker and is the person's own choice, so it
- * stays too. Never throws; returns the directories removed, for the diagnostic.
- */
-export async function pruneRetiredBuiltinSkillCopies(workspaceRoot: string): Promise<string[]> {
-  const root = workspaceRoot.trim()
-  if (root === '') return []
-  const removed: string[] = []
-  for (const harnessDir of new Set(Object.values(SKILL_HARNESS_DIR))) {
-    const skillsRoot = join(root, harnessDir, 'skills')
-    for (const skillId of RETIRED_BUILTIN_SKILL_IDS) {
-      const directory = join(skillsRoot, skillId)
-      try {
-        const manifest = await readJson<ManagedSkillManifest>(join(directory, MANAGED_SKILL_MANIFEST_FILE))
-        if (manifest?.source !== 'sprintengine-builtin' || manifest.id !== skillId) continue
-        const hash = await hashSkillDirectory(directory, new Set([MANAGED_SKILL_MANIFEST_FILE]))
-        if (hash !== manifest.installedSkillHash) continue
-        if (await gitTracksPath(skillsRoot, skillId)) continue
-        await rm(directory, { recursive: true, force: true })
-        removed.push(directory)
-      } catch {
-        // Leaving it costs a stale copy, never a broken workspace.
-      }
-    }
-  }
-  if (removed.length > 0) {
-    const gone = new Set(removed)
-    void integrationLedger()
-      ?.forgetWhere((entry) => entry.kind === 'skill-copy' && gone.has(entry.path))
-      .catch(() => undefined)
-  }
-  return removed
 }
 
 /**

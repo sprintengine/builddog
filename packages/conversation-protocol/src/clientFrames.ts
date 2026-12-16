@@ -297,7 +297,6 @@ export function parseConversationClientMessage(value: unknown): ConversationClie
     }
     // A held message may carry the pictures and files a send stages: the
     // desktop keeps them for the turn it waits on (`conversation-queued-attachments`).
-    // One from before that desktop never sends them beside `queue`.
     if (command.kind === 'send' && command.queue !== undefined) {
       if (command.queue !== true) return null
       const frame = parseConversationClientFrame(value)

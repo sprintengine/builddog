@@ -23,7 +23,6 @@ export function createStudioWorktrees(worktrees: StudioWorktreePool): StudioWork
   const inventory = createWorktreeInventory({
     pool,
     livePaths: worktrees.liveWorkPaths,
-    knownWorkspaceIds: worktrees.knownWorkspaceIds,
     removeWorktree: removeGitWorktree,
   })
   // Built on first use, one per actor: the record of a delete says whose it was.
@@ -96,11 +95,7 @@ export function createStudioWorktrees(worktrees: StudioWorktreePool): StudioWork
       // terminals' and chats' folders are added here, and the pool takes back
       // its own slots.
       'worktrees.cleanupAgents': ({ input }) =>
-        cleanupAgentWorktreesOnce(input, {
-          livePaths: worktrees.liveWorkPaths,
-          pool,
-          knownWorkspaceIds: worktrees.knownWorkspaceIds,
-        }),
+        cleanupAgentWorktreesOnce(input, { livePaths: worktrees.liveWorkPaths, pool }),
       'settledChats.planDelete': async ({ workspaceIds }, asker) => ({
         plans: await deletion(asker.owner).plan(workspaceIds),
       }),

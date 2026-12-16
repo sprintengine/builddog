@@ -5,7 +5,6 @@ import {
   CONTAINER_AGENT_SETUPS_MEDIA_TYPE,
   type ContainerAgentSetups as ContainerAgentSetupsUpload,
 } from '../../../../packages/studio-protocol/src/agent-sync'
-import { STUDIO_CONTAINER_AGENT_SETUPS_CAPABILITY } from '../../../../packages/studio-protocol/src/handshake'
 import {
   readDesktopAgentSetups,
   wireAgentSetup,
@@ -113,8 +112,6 @@ export class ContainerAgentSetups {
       this.log(`The agents' setups were not sent into ${container.name}: ${owner.message}`)
       return
     }
-    // A container from before this keeps the setup that its volume holds.
-    if (!owner.client.supports(STUDIO_CONTAINER_AGENT_SETUPS_CAPABILITY)) return
     const upload: ContainerAgentSetupsUpload = {
       home: read.home,
       // Put in base64 only now, once the checksums said which changed.

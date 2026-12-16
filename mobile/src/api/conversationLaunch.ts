@@ -101,9 +101,8 @@ export interface LaunchedConversation {
 }
 
 /**
- * `unsupported` means the desktop is on a build from before the Studio protocol: nothing
- * the phone can send will start a chat there, and updating Studio is the one
- * way on.
+ * `unsupported` means the desktop's Studio does not serve chat creation, so
+ * nothing the phone can send will start a chat there.
  */
 export type ConversationLaunchFailure = "unsupported" | "refused" | "unavailable" | "unpaired";
 
@@ -164,7 +163,6 @@ export function readConversationCreateFailure(error: unknown, machineName: strin
       return { ok: false, failure: "unpaired", title: copy.phone.api.conversationLaunch.thisPhoneIsNoLonger(machine), message: copy.phone.api.conversationLaunch.pairAgainFromSettings };
     case "peer_mismatch":
       return { ok: false, failure: "unpaired", title: detail };
-    case "outdated":
     case "unknown_method":
       return chatLaunchUnsupported(machine);
     case "unavailable":
@@ -177,7 +175,7 @@ export function readConversationCreateFailure(error: unknown, machineName: strin
   }
 }
 
-/** What a desktop from before the Studio protocol earns. */
+/** What a desktop earns whose Studio does not serve chat creation. */
 export function chatLaunchUnsupported(machine: string): CreateConversationResult {
   return {
     ok: false,

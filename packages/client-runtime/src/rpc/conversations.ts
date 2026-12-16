@@ -89,10 +89,10 @@ export type ConversationService = {
     input: { message: string } & CommandOptions,
   ): Promise<ConversationResult<{ notice?: string }>>
   interrupt(ref: ConversationRef, options?: CommandOptions): Promise<ConversationResult>
-  /** Answer a tool request with `decision`, or the older `approved` (true is `once`, false is `deny`). */
+  /** Answer a tool request with `decision`. */
   respondToApproval(
     ref: ConversationRef,
-    input: { requestId: string; decision?: ConversationRequestDecision; approved?: boolean } & CommandOptions,
+    input: { requestId: string; decision: ConversationRequestDecision } & CommandOptions,
   ): Promise<ConversationResult>
   answerQuestion(
     ref: ConversationRef,

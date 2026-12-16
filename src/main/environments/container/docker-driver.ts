@@ -6,8 +6,6 @@ import {
   BUILD_READY_MARKER,
   buildImageFromContextScript,
   buildImageScript,
-  CARRY_READY_MARKER,
-  carriedExtensionsScript,
   clearRepoCacheScript,
   cloneScript,
   dockerArchScript,
@@ -22,7 +20,6 @@ import {
   parseUnpushed,
   prepareLoginsScript,
   pullImageScript,
-  removeCarriedExtensionsScript,
   removeContainerScript,
   repoCacheScript,
   runContainerScript,
@@ -86,9 +83,6 @@ export type ClearEnd = { cleared: string | null; said: string }
 
 /** What a look for unpushed work found, or null when it did not finish. */
 export type UnpushedEnd = { work: Omit<ContainerWork, 'chats'> | null; said: string }
-
-/** The extensions' folder that a carry unpacked into, or null when it did not. */
-export type CarryEnd = { dir: string | null; said: string }
 
 /** A container to start, with its volumes. */
 export type RunContainerInput = {
@@ -173,16 +167,6 @@ export type DockerDriver = {
   startDocker(options: StepOptions): Promise<StepEnd>
   /** Install Docker where nothing is installed (Colima with Homebrew on a Mac). */
   installDocker(options: StepOptions): Promise<StepEnd>
-  /** Unpack the desktop's extensions, a tar, into a new folder in a container whose server predates `extension-upload`. */
-  carryExtensions(
-    input: { name: string; archive: Buffer; context: string | null },
-    options: StepOptions,
-  ): Promise<CarryEnd>
-  /** Remove the folder that `carryExtensions` unpacked into; true when it is gone. */
-  removeCarriedExtensions(
-    input: { name: string; dir: string; context: string | null },
-    options: StepOptions,
-  ): Promise<boolean>
 }
 
 /** Docker's status, and the last line that the check printed on stderr, for the log. */
@@ -331,19 +315,6 @@ export function shellDocker(run: HostRunner, options: { interactive?: boolean } 
     },
     async installDocker(step) {
       return stepEnd(await on(installColimaScript(), step))
-    },
-    async carryExtensions(input, step) {
-      const result = await on(carriedExtensionsScript(input.name, input.context), {
-        ...step,
-        input: input.archive,
-        holdUntil: CARRY_READY_MARKER,
-      })
-      const dir = /^@@carried (\S+)$/mu.exec(result.stdout)?.[1] ?? null
-      return { dir: result.code === 0 ? dir : null, said: lastLine(result) }
-    },
-    async removeCarriedExtensions(input, step) {
-      const result = await on(removeCarriedExtensionsScript(input.name, input.dir, input.context), step)
-      return result.code === 0
     },
   }
 }

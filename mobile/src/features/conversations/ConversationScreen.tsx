@@ -163,7 +163,7 @@ import {
   withQuoteComment,
   withoutQuote,
   type ChatQuoteToken,
-} from "../../shared/quotes/chat-quotes";
+} from "../../../../src/shared/chat-quotes";
 import {
   backgroundWorkLabel,
   formatElapsed,
@@ -1182,8 +1182,8 @@ export function ConversationScreen({
   // the phone's own and those on their way to the desktop.
   const queuedIds = new Set([...chat.queued, ...chat.handing].map((item) => item.commandId));
   const hasText = !!dictatedDraft(text, dictation.interim).trim() || uploads.length > 0;
-  // A desktop that stops keeping scheduled messages (an older build after a
-  // redial) takes Schedule with it: the next Send goes as usual.
+  // A desktop that stops keeping scheduled messages after a redial takes
+  // Schedule with it: the next Send goes as usual.
   useEffect(() => {
     if (!chat.holdsScheduled && sendAt !== null) setSendAt(null);
   }, [chat.holdsScheduled, sendAt]);
@@ -3012,8 +3012,8 @@ function PendingCard({
   };
   const resolve = (decision: ConversationRequestDecision) =>
     command({ kind: "resolveApproval", requestId: pending.id, decision });
-  // A plan's own answer where the desktop takes one; an older desktop reads a
-  // plan answered as an approval the same way (`once` carries it out).
+  // A plan's own answer where the desktop takes one; otherwise a plan is
+  // answered as an approval (`once` carries it out).
   const answerPlan = (approve: boolean) =>
     plans
       ? command({ kind: "resolvePlan", requestId: pending.id, decision: approve ? "approve" : "reject" })
@@ -3184,8 +3184,7 @@ function PendingCard({
           {/* Not offered when the desktop says the request cannot be
               remembered: a compound shell command cannot be, and the button
               only ever came back with "This request can only be allowed
-              once." A desktop from before the field says nothing either
-              way, and keeps the old rule. */}
+              once." A request that says nothing is offered the button. */}
           {p.rememberable !== false && p.suppressAlwaysAllowRule !== true && p.defaultToNo !== true ? (
             <PrimaryButton
               label={stringValue(p.rememberLabel) || appCopy.phone.conversations.conversationScreen.allowForThisConversation}

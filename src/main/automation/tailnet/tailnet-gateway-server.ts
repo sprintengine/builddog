@@ -28,8 +28,6 @@ import {
   TAILNET_PAIR_PATH,
   TAILNET_PAIR_COLLECT_PATH,
   TAILNET_PAIR_REQUEST_PATH,
-  TAILNET_CLIENT_UPDATE_MESSAGE,
-  TAILNET_RETIRED_PATHS,
   TAILNET_STREAM_PATH,
   TAILNET_STUDIO_PATH,
   tailnetCarriedEnvironmentOf,
@@ -594,13 +592,6 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
     const path = pathOf(request.url)
     const method = request.method ?? 'GET'
     const peerAddress = peerAddressOf(request, via)
-
-    // A route transport 3 took away is asked for only by a build from before
-    // it: it is told to update, whoever it is, before any credential is read.
-    if (TAILNET_RETIRED_PATHS.has(path)) {
-      writeJson(response, 426, { error: { code: 'client_update_required', message: TAILNET_CLIENT_UPDATE_MESSAGE } })
-      return
-    }
 
     if (method === 'GET' && path === TAILNET_HEALTH_PATH) {
       // Unauthenticated on purpose: peer discovery probes it to learn
@@ -1267,10 +1258,6 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
       return rejectUpgrade(socket, 403, 'origin_not_allowed')
     // No stream opens behind Serve: see the loopback listener's rule above.
     if (via === 'serve') return rejectUpgrade(socket, 404, 'not_served_over_https')
-    // A socket transport 3 took away (a chat's lane, the change feed, a
-    // board's lane): the build asking is told to update, as on HTTP.
-    if (TAILNET_RETIRED_PATHS.has(path))
-      return rejectUpgrade(socket, 426, 'client_update_required', TAILNET_CLIENT_UPDATE_MESSAGE)
     if (!route) return rejectUpgrade(socket, 404, 'not_found')
     if ((headerOf(request, 'upgrade') ?? '').toLowerCase() !== 'websocket')
       return rejectUpgrade(socket, 400, 'not_a_websocket_upgrade')

@@ -19,11 +19,10 @@
 // the next instance that looks. Each profile holding the launcher keeps a
 // `held-<profile>` file until a quit of its own leaves nothing that runs it.
 
-import { readdirSync, statSync } from 'node:fs'
 import { mkdir, readdir, rm, rmdir, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { removeDanglingLegacyHomeLink, studioHomeDir } from '../studio-home'
+import { studioHomeDir } from '../studio-home'
 
 const INSTANCES_DIR = 'instances'
 const HELD_PREFIX = 'held-'
@@ -96,36 +95,6 @@ export async function otherInstanceRunning(
 }
 
 /**
- * Whether a Studio process other than `pid` has a live entry under the app's
- * folder `studioDir`, read without changing anything. Synchronous, for the move
- * of that folder at start, which runs before the app does anything else.
- */
-export function liveInstanceInFolderSync(
-  studioDir: string,
-  pid: number = process.pid,
-  { alive = isAlive, now = Date.now() }: LiveInstanceCheck = {},
-): boolean {
-  const dir = join(studioDir, INSTANCES_DIR)
-  let names: string[]
-  try {
-    names = readdirSync(dir)
-  } catch {
-    return false
-  }
-  for (const name of names) {
-    if (name.startsWith(HELD_PREFIX)) continue
-    const other = Number(name)
-    if (!Number.isInteger(other) || other <= 0 || other === pid || !alive(other)) continue
-    try {
-      if (now - statSync(join(dir, name)).mtimeMs < STALE_MS) return true
-    } catch {
-      // Gone while it was read: that process has left.
-    }
-  }
-  return false
-}
-
-/**
  * Take this process off the list, and say whether another Studio process is
  * still running. The folder goes when this leaves it empty, so the launcher's
  * removal can take `~/.builddog` with it.
@@ -154,10 +123,8 @@ export async function releaseLauncher(home: string, profile: string): Promise<vo
   await rm(join(dir, `${HELD_PREFIX}${profile}`), { force: true })
   await rmdir(dir).catch(() => undefined)
   // The launcher's removal leaves `~/.builddog` while this folder is in it;
-  // it goes now if that was all, and stays if it holds anything else. The
-  // link a move left at `~/.sprintengine` goes with it, once it leads nowhere.
+  // it goes now if that was all, and stays if it holds anything else.
   await rmdir(studioHomeDir(home)).catch(() => undefined)
-  removeDanglingLegacyHomeLink(home)
 }
 
 /** Whether a profile other than `profile` holds the launcher. */

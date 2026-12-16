@@ -911,7 +911,7 @@ the desktop's own sidebar — agrees with it. A desktop that advertises
   device sends moves the desktop's own clock, so the sidebar and every list
   agree.
 - **Five optional members on each row**, beside the agent's name in `title`,
-  which older clients keep reading:
+  which clients read as the agent's address:
 
   ```ts
   chatTitle?: string          // the chat's title as the desktop's sidebar shows it

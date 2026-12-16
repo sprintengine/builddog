@@ -3,21 +3,17 @@
 // host, and each surface mounted with the fake frame studio.
 
 import {
-  compareStudioVersions,
   getModuleStorage,
   validateExtensionManifest,
   type ExtensionManifest,
-  type ExtensionMountStudio,
   type ExtensionSurface,
   type ExtensionUiEntry,
   type ExtensionWorkerEntry,
 } from '@builddog/extension-sdk'
 import {
   createFakeFrameHost,
-  createFakeFrameStudio,
   createFakeMainHost,
   type FakeFrameHost,
-  type FakeFrameStudio,
   type FakeMainHost,
 } from '@builddog/extension-sdk/testing'
 
@@ -62,12 +58,3 @@ export async function exerciseExtension(root: HTMLElement): Promise<string> {
     String(main.undeclared.length + frame.undeclared.length),
   ].join(' ')
 }
-
-// A project written before the SDK took the BuildDog name still compiles: the
-// exports that carried the old name are kept as deprecated aliases.
-export const legacyNames: [typeof createFakeFrameStudio, FakeFrameStudio | null, ExtensionMountStudio | null, number] = [
-  createFakeFrameStudio,
-  null,
-  null,
-  compareStudioVersions('1.0.0', '1.0.0'),
-]

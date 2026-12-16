@@ -331,9 +331,6 @@ export type ExtensionMountContext = {
 }
 
 /** What `mount` may hand back: a function Studio calls when the surface closes. */
-/** @deprecated Use `ExtensionMountContext`. The old name is kept until the SDK's next major version. */
-export type ExtensionMountStudio = ExtensionMountContext
-
 export type ExtensionMountCleanup = () => void
 
 /**

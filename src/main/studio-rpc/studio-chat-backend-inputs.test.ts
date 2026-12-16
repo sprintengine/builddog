@@ -197,13 +197,12 @@ test('the chat backend’s session calls', async () => {
     for (const [sent, preset] of [
       ['manual', 'manual'],
       ['auto', 'auto'],
-      ['default', 'manual'],
     ] as const)
       assert.deepEqual(await setPermission?.(null, { sessionId: 'conv_1', permissionPreset: sent }), {
         ok: true,
         session: { ...SENT_SESSION, permissionPreset: preset },
       })
-    assert.deepEqual(captured, ['bypass', 'manual', 'auto', 'manual'])
+    assert.deepEqual(captured, ['bypass', 'manual', 'auto'])
 
     const presetError = { ok: false, message: 'permissionPreset must be none or manual or auto or bypass.' }
     assert.deepEqual(await setPermission?.(null, { sessionId: 'conv_1', permissionPreset: 'yolo' }), presetError)
@@ -212,7 +211,7 @@ test('the chat backend’s session calls', async () => {
       ok: false,
       message: 'sessionId is required.',
     })
-    assert.equal(captured.length, 4, 'no invalid preset reached the runtime')
+    assert.equal(captured.length, 3, 'no invalid preset reached the runtime')
   }
 
   // The send-turn boundary guards image attachments: valid images pass through

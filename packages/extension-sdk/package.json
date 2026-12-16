@@ -68,8 +68,7 @@
     "./components.catalog.json": "./components.catalog.json"
   },
   "bin": {
-    "builddog-extension": "./dist/cli.js",
-    "sprintengine-extension": "./dist/cli.js"
+    "builddog-extension": "./dist/cli.js"
   },
   "files": [
     "dist",

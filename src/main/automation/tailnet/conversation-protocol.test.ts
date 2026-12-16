@@ -60,8 +60,7 @@ test('conversation protocol accepts bounded frames and refuses a permanent rule'
       command: { kind: 'setPermissionPreset', preset: read },
     })
   assert.equal(CONVERSATION_PERMISSION_MODES_CAPABILITY, 'conversation-permission-modes')
-  for (const preset of ['bypass_all', 'yolo', 7, undefined])
-    assert.equal(parseConversationClientFrame(presetFrame(preset)), null)
+  for (const preset of ['yolo', 7, undefined]) assert.equal(parseConversationClientFrame(presetFrame(preset)), null)
   assert.equal(parseConversationClientFrame({ type: 'command', command: { kind: 'send', message: 'hello' } }), null)
 })
 

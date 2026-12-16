@@ -313,7 +313,7 @@ export function parsePoolRecord(text: string): PoolRecord | null {
     releasedPaths: Array.isArray(value.releasedPaths)
       ? value.releasedPaths.filter((path): path is string => typeof path === 'string')
       : [],
-    // Absent in a record an older build wrote, which reserved nothing.
+    // Absent when nothing is reserved.
     reservedPaths: Array.isArray(value.reservedPaths)
       ? value.reservedPaths
           .map(parseReservedPath)

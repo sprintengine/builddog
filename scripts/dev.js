@@ -44,10 +44,7 @@ async function findAvailablePort(start) {
   return null
 }
 
-// `builddog-dev-<port>`, the prefix in src/shared/data-folder-names.ts. A
-// profile an earlier checkout made under the old prefix, `sprintengine-dev-`,
-// is moved to this name by the app itself on its first start there
-// (src/main/data-folders/data-folders-at-start.ts).
+// `builddog-dev-<port>`, the prefix in src/shared/data-folder-names.ts.
 function devProfileDir(port) {
   if (process.platform === 'darwin') {
     return path.join(os.homedir(), 'Library', 'Application Support', `builddog-dev-${port}`)

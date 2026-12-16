@@ -12,10 +12,10 @@ import { validateCliPluginManifest } from './cli-plugin-manifest'
 import { conversationPermissionModes } from './conversation-harness'
 import { bundledPermissionModes } from '../../tests/permission-modes'
 
-test('a mode id is a runtime’s own name, never a preset or a retired spelling of one', () => {
+test('a mode id is a runtime’s own name, never a preset', () => {
   assert.equal(parseCliPermissionModeId('acceptEdits'), 'acceptEdits')
   assert.equal(parseCliPermissionModeId('workspace'), 'workspace')
-  for (const generic of ['none', 'manual', 'auto', 'bypass', 'default', 'auto_workspace', 'bypass_all'])
+  for (const generic of ['none', 'manual', 'auto', 'bypass'])
     assert.equal(parseCliPermissionModeId(generic), null, generic)
   for (const junk of ['', '../x', '-flag', 'a b', 'x'.repeat(41), 42, null, undefined])
     assert.equal(parseCliPermissionModeId(junk), null, String(junk))

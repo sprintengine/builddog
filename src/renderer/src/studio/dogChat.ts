@@ -1,7 +1,3 @@
-import {
-  STUDIO_DOG_CAPABILITY,
-  STUDIO_ENVIRONMENT_READINESS_CAPABILITY,
-} from '../../../../packages/studio-protocol/src/public'
 import { useWorkspaceStore } from '../store/workspaceStore'
 import { getCurrentWorkspaceWindowIdForSlice } from '../store/slices/workspacesSlice'
 import { agentSettingsApi } from './agentSettings'
@@ -18,23 +14,24 @@ function commandId(): string {
   return crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
 }
 
-/** Whether the window's own BuildDog serves Dog. One from before him does not, and shows no button. */
+/** Whether the window's own BuildDog answers, and so serves Dog; it shows no button when it does not. */
 export async function windowServesDog(): Promise<boolean> {
   try {
-    return (await windowStudioClient()).supports(STUDIO_DOG_CAPABILITY)
+    await windowStudioClient()
+    return true
   } catch {
     return false
   }
 }
 
 /**
- * Whether this window may open Dog's chat: its BuildDog serves him, and the
+ * Whether this window may open Dog's chat: its BuildDog answers, and the
  * window's grant there is the owner's, since `dog.chat` is refused to any other.
  */
 export async function windowOpensDog(): Promise<boolean> {
   try {
     const client = await windowStudioClient()
-    return client.supports(STUDIO_DOG_CAPABILITY) && client.grant.owner !== false
+    return client.grant.owner !== false
   } catch {
     return false
   }
@@ -42,8 +39,7 @@ export async function windowOpensDog(): Promise<boolean> {
 
 /**
  * Tell the window's own BuildDog whether Dog is turned on (`DogSettings.enabled`).
- * A BuildDog from before the setting drops it, and a window that may not
- * write settings is refused; neither is worth a notice.
+ * A window that may not write settings is refused, which is not worth a notice.
  */
 export function tellStudioDogIs(on: boolean): void {
   agentSettingsApi.launchSettingsUpdate({ dog: { enabled: on } }).catch(() => undefined)
@@ -71,12 +67,11 @@ export async function openDogChat(): Promise<string | null> {
 /**
  * The agent CLIs installed on the window's own BuildDog, by id, which it picks
  * Dog's model from when nobody chose one (`dogDefaultModel`). A CLI that it
- * has not checked is absent, and so is every CLI of a BuildDog that cannot say.
+ * has not checked is absent.
  */
 export async function windowInstalledClis(): Promise<Record<string, boolean>> {
   try {
     const client = await windowStudioClient()
-    if (!client.supports(STUDIO_ENVIRONMENT_READINESS_CAPABILITY)) return {}
     const readiness = await client.request('environment.readiness', {})
     return Object.fromEntries(
       readiness.clis.flatMap((cli) => (cli.installed === null ? [] : [[cli.id, cli.installed] as const])),

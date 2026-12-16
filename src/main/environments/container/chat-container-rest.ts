@@ -128,12 +128,11 @@ export function startChatContainerRest(deps: ChatContainerRestDeps): { check(): 
     const connection = deps.connection(saved.id)
     if (!connection) return
     if (!upSince.has(saved.id)) upSince.set(saved.id, now())
-    // Both lists must be read for an answer: a request that fails throws, and nothing changes.
+    // All three must be read for an answer: a request that fails throws, and nothing changes.
     const [workspaces, conversations, work] = await Promise.all([
       connection.owner.request('workspaces.list', {}),
       connection.owner.request('conversation.list', {}),
-      // A server too old to say what it holds is taken to hold nothing more.
-      connection.owner.request('environment.work', {}).catch(() => ({ messages: 0, resumes: 0 })),
+      connection.owner.request('environment.work', {}),
     ])
     const listed = restingChatOf(workspaceId, {
       workspaces: workspaces.workspaces,
@@ -147,7 +146,7 @@ export function startChatContainerRest(deps: ChatContainerRestDeps): { check(): 
       // Only the server that the chat was started on can say that it is gone.
       // Another one answering in the container (a data folder named for
       // another release of the app) has never held the chat.
-      // A record from before the id was kept cannot tell the two apart, so its
+      // A record that kept no id cannot tell the two apart, so its
       // container is left as it is.
       const startedOn = saved.container?.chat?.environmentId
       if (!startedOn || connection.environmentId !== startedOn) return

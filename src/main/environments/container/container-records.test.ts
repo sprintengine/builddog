@@ -471,7 +471,7 @@ test("a container whose image carries the server is connected from the image's f
   machines.shutdown()
 })
 
-test('a container made now records that its image carries the server and that it has the repository cache', async () => {
+test('a container made now records that its image carries the server', async () => {
   const { machines } = setup(loggingDocker({ image: 'exit 0', build: 'exit 0', exec: 'exit 0' }))
   const containers = new ContainerMachines({
     machines,
@@ -488,10 +488,10 @@ test('a container made now records that its image carries the server and that it
   await containers.create({ host: { kind: 'local' }, label: 'sandbox', clone: null })
   assert.deepEqual(
     added.map((each) => {
-      const { serverInImage, repoCache } = each as { serverInImage?: boolean; repoCache?: boolean }
-      return { serverInImage, repoCache }
+      const { serverInImage } = each as { serverInImage?: boolean }
+      return { serverInImage }
     }),
-    [{ serverInImage: true, repoCache: true }],
+    [{ serverInImage: true }],
   )
   machines.shutdown()
 }, 60_000)
@@ -503,7 +503,6 @@ test('an address that carries a credential is cloned directly, never through the
       name: 'sprintengine-0123456789abcdef',
       image: 'sprintengine-studio-agent:0123456789ab',
       createdAt: 0,
-      repoCache: true,
     }),
   ])
   const containers = new ContainerMachines({ machines, image: async () => STAND_IN_IMAGE, hostLabel: () => 'this Mac' })

@@ -1,20 +1,35 @@
 import assert from 'node:assert/strict'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
 import { test } from 'vitest'
 
-import { chatIdsOnRecord } from './agent-worktree-keep-checks'
+import { ignoredPathsAtRisk } from './agent-worktree-keep-checks'
+import { runGitCommand } from './git-run'
 
-test('a settled chat is not on record: its history keeps no worktree', () => {
-  assert.deepEqual(
-    chatIdsOnRecord([
-      { id: 'open', settledAt: null },
-      { id: 'settled', settledAt: 1_790_000_000_000 },
-      { id: 'never-settled' },
-    ]),
-    ['open', 'never-settled'],
-  )
-})
+async function repo(): Promise<string> {
+  const root = await mkdtemp(join(tmpdir(), 'keep-checks-'))
+  await runGitCommand(root, ['init', '-q'])
+  await writeFile(join(root, '.gitignore'), 'notes/\n')
+  return root
+}
 
-test('every chat settled is an empty list; an empty registry is unknown', () => {
-  assert.deepEqual(chatIdsOnRecord([{ id: 'settled', settledAt: 1 }]), [])
-  assert.equal(chatIdsOnRecord([]), null, 'a registry with nothing in it may be one that could not be read')
+test("the folder that the app writes into a checkout never keeps a worktree, and a person's ignored files do", async () => {
+  const root = await repo()
+  try {
+    const hooks = join(root, '.sprintengine', 'hooks')
+    await mkdir(hooks, { recursive: true })
+    await writeFile(join(hooks, '.gitignore'), '*\n')
+    await writeFile(join(hooks, 'agent-state.mjs'), '// reporter\n')
+    const clean = await ignoredPathsAtRisk(root, root, runGitCommand)
+    assert.deepEqual(clean, { ok: true, paths: [] })
+
+    await mkdir(join(root, 'notes'))
+    await writeFile(join(root, 'notes', 'todo.md'), 'mine\n')
+    const kept = await ignoredPathsAtRisk(root, root, runGitCommand)
+    assert.deepEqual(kept, { ok: true, paths: ['notes/'] })
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })

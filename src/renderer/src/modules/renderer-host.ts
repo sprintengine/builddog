@@ -1,5 +1,4 @@
 import type { ComponentType, LazyExoticComponent } from 'react'
-import type { Tone } from '../components/ui/tokens'
 
 import type { ModuleEventEnvelope } from '../../../shared/modules/events'
 import type {
@@ -380,52 +379,6 @@ export type RegisteredSettingsSection = SettingsSectionDefinition & {
 // shared/modules/workspace-view so the renderer and main surfaces can't drift.
 export type { ModuleWorkspaceView } from '../../../shared/modules/workspace-view'
 
-// A module's own row component for its door, from `registerSidebarNavEntry`.
-// Retired: these were drawn first in the sidebar's nav cluster and then in the
-// Extensions drawer, and both are gone. Extensions is one page that draws
-// every door's row itself. The types stay so that a published module that
-// still registers one keeps compiling, and the call does nothing.
-export type SidebarNavEntryRenderProps = {
-  /** The sidebar is collapsed to the icon rail; render icon-only with a tooltip. */
-  collapsed: boolean
-  /**
-   * The unread count the host has derived for this row (`useExtensionsBadges`),
-   * or null for none. The host counts because the count spans things the
-   * module cannot see — log rows, the rail's sum — and a row that drew its
-   * own would disagree with the square above it. The row wears it in place
-   * of any status dot it would draw.
-   */
-  badge?: RowBadge | null
-}
-
-/** A row's unread count. Null or a zero draws nothing — a badge never says 0. */
-export type RowBadge = {
-  count: number
-  tone: Tone
-  /** The count's full accessible name ("Plugins: 1 new") — what the app rail's square says. */
-  label: string
-  /**
-   * The same without the place ("1 new"). A row already names its place in
-   * its own label, so this is what its badge announces; the full form after
-   * the row's name read "Plugins Plugins: 1 new" (review, 2026-09-09).
-   */
-  detail?: string
-}
-
-export type SidebarNavEntryComponent =
-  ComponentType<SidebarNavEntryRenderProps> | LazyExoticComponent<ComponentType<SidebarNavEntryRenderProps>>
-
-export type SidebarNavEntryDefinition = {
-  /** The id of the global surface this row is the door of (`registerGlobalSurface`). */
-  id: string
-  /**
-   * Sort key among nav entries. Unused, since nothing draws these entries.
-   */
-  order: number
-  /** The row. Rendered as its own element so it may use hooks and own its behavior. */
-  Component: SidebarNavEntryComponent
-}
-
 /**
  * A waiting-count a module contributes for one of its doors' rows.
  * The shell's badge hook reads this instead of importing a module's run index;
@@ -799,13 +752,6 @@ export type RendererHost = {
   registerNotificationActionProvider(provider: NotificationActionProvider): void
   registerCommand(definition: ModuleCommandDefinition): void
   registerSettingsSection(definition: SettingsSectionDefinition): void
-  /**
-   * Retired, and kept as a call that does nothing. It contributed a module's
-   * own row for one of its doors in the Extensions drawer. The drawer is gone:
-   * Extensions is one page, which draws every door's row itself. A published
-   * module that still makes the call keeps loading, and nothing is drawn.
-   */
-  registerSidebarNavEntry(definition: SidebarNavEntryDefinition): void
   /**
    * Contribute the waiting-count a door's row wears on the Extensions page:
    * `rowId` is the id of one of this module's global surfaces (or a fixed row
@@ -1536,8 +1482,6 @@ export function createRendererHost(): RendererKernel {
           }
           settingsSections.set(definition.id, { ...definition, moduleId })
         },
-        // Retired: nothing draws these any more (see the interface).
-        registerSidebarNavEntry() {},
         registerDoorBadge(contribution) {
           const rowId = contribution.rowId.trim()
           if (rowId.length === 0) {

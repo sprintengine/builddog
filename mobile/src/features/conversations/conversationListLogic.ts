@@ -71,10 +71,10 @@ export interface ChatListRow {
  * What a row is called: the title that the desktop lists this agent by
  * (`agentTitle`), which is the chat's title for a chat's first agent and the
  * agent's own first message for a later one, so two rows never say the same.
- * An older desktop sends none, and the row goes by the chat's title
- * (`chatTitle`), else the workspace's name. An agent is never named (owner
- * ruling 2026-12-09): an older desktop's `title` is the agent's name, which is
- * an address, so it answers only when nothing else does.
+ * When it sends none, the row goes by the chat's title (`chatTitle`), else the
+ * workspace's name. An agent is never named (owner ruling 2026-12-09): the
+ * thread's `title` is the agent's name, which is an address, so it answers
+ * only when nothing else does.
  */
 export function chatRowTitle(row: ChatListRow): { title: string } {
   const summary = row.thread.agentTitle?.trim() || row.thread.chatTitle?.trim() || row.workspaceTitle?.trim();
@@ -87,8 +87,8 @@ export function chatRowTitle(row: ChatListRow): { title: string } {
  * desktop lists them (`backgroundWork`). The desktop's sidebar counts such a
  * chat as working, and so does the list here; it is never a turn, so nothing
  * that holds a send while a turn runs reads it. A chat waiting on the person,
- * or one that failed, says that first. An older desktop lists none, and the
- * chat reads as at rest, as it always did.
+ * or one that failed, says that first. A chat with none listed reads as at
+ * rest.
  */
 export function chatWorksInBackground(thread: Pick<ConversationThread, "phase" | "backgroundWork">): boolean {
   return (thread.phase === "completed" || thread.phase === "idle") && !!thread.backgroundWork;
@@ -232,8 +232,8 @@ export function chatRecencyAt(row: Pick<ChatListRow, "thread">): number {
 
 /**
  * When the chat last came to rest, for the bare time on a resting row: when
- * its last turn ended, from a desktop that lists it. An older desktop lists no
- * turn clock, and there it is `updatedAt` as before.
+ * its last turn ended. A chat that has not finished a turn has no turn clock,
+ * and there it is `updatedAt`.
  */
 export function chatRestingAt(thread: Pick<ConversationThread, "lastTurnEndedAt" | "updatedAt">): number {
   return thread.lastTurnEndedAt ?? thread.updatedAt;
@@ -749,7 +749,7 @@ export function matchesChatSearch(row: ChatListRow, query: string): boolean {
  * paired desktop. A link names the environment that holds its chat, so only
  * that desktop's chat is a candidate; while no paired desktop has said that it
  * is that environment, any desktop that has not said which it is may be it. A
- * link from before links named one is looked for on every desktop. One
+ * link that names no environment is looked for on every desktop. One
  * candidate is opened, several are offered, none is said. A desktop reached by
  * two pairings is one environment and one candidate. On a desktop, the link's
  * agent's chat where the workspace has it, else the workspace's chat last
@@ -931,7 +931,7 @@ export const CHAT_LIST_CHANGE_SETTLE_MS = 1_000;
 /**
  * The list's reads while it is in front: one read for each burst of changes
  * that the desktops say (`changed`), and a safety-net read once `safetyMs()`
- * passes with no read at all, for a desktop that never says, or a change that
+ * passes with no read at all, for a desktop that does not say, or a change that
  * this phone did not hear.
  *
  * Changes that come close together are one read, after `settleMs`. A read is

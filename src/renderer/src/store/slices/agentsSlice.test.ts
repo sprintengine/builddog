@@ -113,12 +113,6 @@ test('agentsSlice', async () => {
     'a value that is not a mode id is dropped, and the preset’s own mode runs',
   )
   assert.equal(
-    normalizeAgentState({ ...defaultAgent('agent-normalize-legacy'), cliPermissionPreset: 'default' as never })
-      .cliPermissionPreset,
-    'manual',
-    'an agent record saved on a pre-rename preset keeps what its label promised, never bypass',
-  )
-  assert.equal(
     normalizeAgentState(
       {
         ...defaultAgent('agent-normalize-fallback'),

@@ -160,7 +160,7 @@ test('remoteProjects', async () => {
 
   check('the chats started without a project are not a project', () => {
     const projects = remoteProjectsOf([
-      chat('w1', 'loose', '/Users/dev/.sprintengine/chats/2026-10-10-hello-ab12cd34'),
+      chat('w1', 'loose', '/Users/dev/.builddog/chats/2026-10-10-hello-ab12cd34'),
       chat('w2', 'plain', '/Users/dev/app'),
     ])
     assert.deepEqual(

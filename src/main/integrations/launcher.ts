@@ -32,11 +32,6 @@
 //
 // The launcher is invoked through `/bin/sh` on POSIX rather than executed, so a
 // file written into a distribution over `\\wsl.localhost` needs no execute bit.
-//
-// An entry an earlier build wrote names `~/.sprintengine/bin/studio-run`. The
-// app's folder moved to `~/.builddog` and left a link at the old path, so that
-// entry still runs; every entry is recognised in either spelling, and the
-// app's own writers put the new one in when they next write it.
 
 import { existsSync } from 'node:fs'
 import { chmod, mkdir, readFile } from 'node:fs/promises'
@@ -44,7 +39,7 @@ import { join, posix, win32 } from 'node:path'
 
 import { STUDIO_HOME_DIR, STUDIO_HOME_DIR_PATTERN } from '../../shared/data-folder-names'
 import { writeFileAtomically } from '../config-file-write'
-import { studioHomeDir, studioHomeDirName } from '../studio-home'
+import { studioHomeDir } from '../studio-home'
 import { copy } from '../../shared/copy'
 export const POSIX_LAUNCHER_NAME = 'studio-run'
 export const WINDOWS_LAUNCHER_NAME = 'studio-run.cmd'
@@ -74,25 +69,17 @@ export type StudioLauncherRef = {
   shell: LauncherShell
 }
 
-/**
- * The launcher under `home`, for a machine whose shell is `shell`. `home` is a
- * path on that machine, and `folder` is the name of the app's folder in it
- * (`studio-home.ts`), which the caller reads where it can reach that home.
- */
-export function launcherRefForHome(
-  home: string,
-  shell: LauncherShell,
-  folder: string = STUDIO_HOME_DIR,
-): StudioLauncherRef {
+/** The launcher under `home`, for a machine whose shell is `shell`. `home` is a path on that machine. */
+export function launcherRefForHome(home: string, shell: LauncherShell): StudioLauncherRef {
   if (shell === 'windows') {
-    return { path: win32.join(home, folder, 'bin', WINDOWS_LAUNCHER_NAME).split('\\').join('/'), shell }
+    return { path: win32.join(home, STUDIO_HOME_DIR, 'bin', WINDOWS_LAUNCHER_NAME).split('\\').join('/'), shell }
   }
-  return { path: posix.join(home, folder, 'bin', POSIX_LAUNCHER_NAME), shell }
+  return { path: posix.join(home, STUDIO_HOME_DIR, 'bin', POSIX_LAUNCHER_NAME), shell }
 }
 
 /** The launcher for this machine's own home. */
 export function localLauncherRef(home: string, platform: NodeJS.Platform = process.platform): StudioLauncherRef {
-  return launcherRefForHome(home, platform === 'win32' ? 'windows' : 'posix', studioHomeDirName(home))
+  return launcherRefForHome(home, platform === 'win32' ? 'windows' : 'posix')
 }
 
 // Whether this machine's launcher could be written this run. A command naming a
@@ -167,7 +154,7 @@ export function buildLauncherMcpServer(launcher: StudioLauncherRef): { command: 
 
 const LAUNCHER_PATH_SUFFIX = new RegExp(`[\\\\/]${STUDIO_HOME_DIR_PATTERN}[\\\\/]bin[\\\\/]studio-run(?:\\.cmd)?$`, 'u')
 
-/** Whether a path names a Studio launcher (either spelling, any home). */
+/** Whether a path names a Studio launcher, in any home. */
 export function isLauncherPath(value: unknown): boolean {
   return typeof value === 'string' && LAUNCHER_PATH_SUFFIX.test(value.trim().replace(/^["']|["']$/gu, ''))
 }

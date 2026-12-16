@@ -35,6 +35,7 @@ test('tailnetPanelModel', async () => {
       devices: [],
       pairing: null,
       pairRequests: [],
+      mcp: { url: null, httpUrl: null, https: { enabled: false, state: 'off', origin: null, message: null } },
       ...overrides,
     }
   }
@@ -130,6 +131,7 @@ test('tailnetPanelModel', async () => {
       peerAddress: '100.64.0.9',
       createdAt: '2026-09-02T21:00:00.000Z',
       expiresAt: '2026-09-02T21:05:00.000Z',
+      requestedScopes: ['workspace:read' as const, 'workspace:operate' as const],
     }
     const before = Date.parse('2026-09-02T21:04:59.000Z')
     const after = Date.parse('2026-09-02T21:05:01.000Z')

@@ -3,13 +3,12 @@ import { homedir } from 'node:os'
 import { posix, win32 } from 'node:path'
 
 import { LOGINS_ENV } from '../../main/environments/container/container-logins'
-import { studioHomeDirName } from '../../main/studio-home'
 import {
   AGENT_CONFIG_RUNTIMES,
   agentConfigRuntimeOfCli,
   type AgentConfigRuntime,
 } from '../../shared/agent-config-runtimes'
-import { LEGACY_STUDIO_HOME_DIR, STUDIO_HOME_DIR } from '../../shared/data-folder-names'
+import { STUDIO_HOME_DIR } from '../../shared/data-folder-names'
 import type { AgentSetupMode } from '../../../packages/studio-protocol/src/agent-sync'
 import { machineAgentSetup } from './agent-setup-mode'
 
@@ -167,7 +166,7 @@ export function globalAgentConfigDir(runtime: AgentConfigRuntime, context: Agent
 
 /** The runtime's folder in BuildDog's own setup: `~/.builddog/agents/<runtime>`. */
 export function builddogAgentConfigDir(runtime: AgentConfigRuntime, context: AgentConfigContext): string {
-  return pathsFor(context.platform).join(context.home, studioHomeDirName(context.home), 'agents', runtime)
+  return pathsFor(context.platform).join(context.home, STUDIO_HOME_DIR, 'agents', runtime)
 }
 
 /**
@@ -250,9 +249,7 @@ export function prepareAgentConfigLaunchEnv(
  * The same variables as POSIX shell lines, for a launch whose home is on the
  * far side, such as a WSL distribution's. Each folder is written from `$HOME`,
  * so the far side's own home is the one used, and is made there before the
- * CLI starts. The app folder there is found by the rule that `studioHomeDir`
- * follows: `.builddog` when it exists, else `.sprintengine` when that exists,
- * else `.builddog`. None in global mode (`setup`, this machine's unless a
+ * CLI starts. None in global mode (`setup`, this machine's unless a
  * chat's own is given).
  */
 export function agentConfigShellLines(cli: string, setup: AgentSetupMode = machineAgentSetup()): string[] {
@@ -260,11 +257,7 @@ export function agentConfigShellLines(cli: string, setup: AgentSetupMode = machi
   const variable = runtime ? FOLDERS[runtime].variable : null
   if (setup === 'global' || !runtime || !variable) return []
   const folder = `"$HOME/${STUDIO_HOME_DIR}"`
-  const legacy = `"$HOME/${LEGACY_STUDIO_HOME_DIR}"`
-  return [
-    `if [ ! -d ${folder} ] && [ -d ${legacy} ]; then export ${variable}=${legacy}/agents/${runtime}; else export ${variable}=${folder}/agents/${runtime}; fi`,
-    `mkdir -p "$${variable}"`,
-  ]
+  return [`export ${variable}=${folder}/agents/${runtime}`, `mkdir -p "$${variable}"`]
 }
 
 /**

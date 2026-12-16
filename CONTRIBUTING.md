@@ -173,12 +173,12 @@ again. The gate prints the same steps.
 CI (`.github/workflows/ci.yml`) runs on every pull request. These checks are
 required to merge, as `.github/main-ruleset.json` lists them:
 
-| Check | What it runs |
-|---|---|
-| Conventional PR title | The title, as the merge commit's subject |
-| Build (ubuntu-latest), Build (windows-latest), Build (macos-latest) | Typecheck and build on each OS; the whole suite on macOS |
-| JS tests (ubuntu-latest) | `npm run verify:app` and the marketplace signatures |
-| Cross-client gate | `npm run test:cross-client -- --require-ssh` against the built server, the WSL-shaped and SSH machines included |
+| Check                                                               | What it runs                                                                                                    |
+| ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Conventional PR title                                               | The title, as the merge commit's subject                                                                        |
+| Build (ubuntu-latest), Build (windows-latest), Build (macos-latest) | Typecheck and build on each OS; the whole suite on macOS                                                        |
+| JS tests (ubuntu-latest)                                            | `npm run verify:app` and the marketplace signatures                                                             |
+| Cross-client gate                                                   | `npm run test:cross-client -- --require-ssh` against the built server, the WSL-shaped and SSH machines included |
 
 The web client smoke, the phone app, the Android APK and the SSH machine
 suites run beside them and are expected green too.
@@ -230,11 +230,12 @@ by their build scripts rather than edited by hand.
 
 ## Changing a wire format
 
-Two of the app's protocols are spoken to software the desktop app does not ship
-with: another BuildDog on a tailnet, and the phone app under `mobile/`. Both ends
-update separately, so a change to either wire is a compatibility decision, not
-a local edit — which version integer moves, whether a capability flag would do
-instead, and which of the enforcement sites have to agree.
+Two of the app's protocols are spoken between BuildDogs: another BuildDog on a
+tailnet, and the phone app under `mobile/`. Every end is the same build and is
+updated together, so a change to either wire bumps its version and changes both
+ends in one pull request. There is no fallback for an older peer: a version
+mismatch is refused, in words that name both versions. Check which of the
+enforcement sites have to agree.
 
 [`docs/compatibility.md`](docs/compatibility.md) is the policy, and it is short.
 Read it before you change anything that crosses either wire.
@@ -284,13 +285,13 @@ data (a fixture's `MC-240`, an example of the id format) is fine.
 **No real identities in fixtures.** A test fixture needs a plausible value, not
 a true one, and the tree already has the placeholders:
 
-| Instead of | Use |
-|---|---|
-| A real home directory | `/Users/dev/…`, `/Users/me/…` |
-| A real tailnet id | `tail1234.ts.net`, `example.ts.net` |
-| A real machine name | `mac-mini`, `dev-macbook-air`, `android-phone`, `build-box` |
-| A real email or account handle | `dev@example.com`, `acme` |
-| A real repository or private package | `github.com/acme/app` |
+| Instead of                           | Use                                                         |
+| ------------------------------------ | ----------------------------------------------------------- |
+| A real home directory                | `/Users/dev/…`, `/Users/me/…`                               |
+| A real tailnet id                    | `tail1234.ts.net`, `example.ts.net`                         |
+| A real machine name                  | `mac-mini`, `dev-macbook-air`, `android-phone`, `build-box` |
+| A real email or account handle       | `dev@example.com`, `acme`                                   |
+| A real repository or private package | `github.com/acme/app`                                       |
 
 The same goes for absolute paths in doc comments that use a machine as a worked
 example: the example is the point, the machine is not.
@@ -324,11 +325,11 @@ every six hours at most and only when main has moved, and a stable release is a
 maintainer promoting the commit the latest nightly shipped. The commit type
 still decides the version, and the next nightly carries it at once:
 
-| Commit | Version bump |
-|---|---|
+| Commit                                                       | Version bump                                   |
+| ------------------------------------------------------------ | ---------------------------------------------- |
 | Any type with `!` or a `BREAKING CHANGE: description` footer | Major from 1.x; minor while the version is 0.x |
-| `feat` without a breaking change | Minor |
-| Every other accepted type | Patch |
+| `feat` without a breaking change                             | Minor                                          |
+| Every other accepted type                                    | Patch                                          |
 
 While the app is at 0.x nothing is promised, so no commit can derive 1.0.0:
 that version is published only when a maintainer types it into the stable

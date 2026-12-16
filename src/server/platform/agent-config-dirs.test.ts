@@ -134,7 +134,6 @@ test('in a container that BuildDog made, the runtimes keep the folders in its vo
 test('a launch on the far side works out the folder from its own home', () => {
   const lines = agentConfigShellLines('codex').join('\n')
   assert.match(lines, /export CODEX_HOME="\$HOME\/\.builddog"\/agents\/codex/)
-  assert.match(lines, /export CODEX_HOME="\$HOME\/\.sprintengine"\/agents\/codex/)
   assert.match(lines, /mkdir -p "\$CODEX_HOME"/)
   assert.deepEqual(agentConfigShellLines('antigravity'), [])
   assert.deepEqual(agentConfigShellLines('generic-shell'), [])

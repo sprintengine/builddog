@@ -6,8 +6,7 @@
 // (tailnet-routes.ts, TAILNET_TRANSPORT_VERSION). This phone shows it on the
 // desktop's detail screen and judges nothing by it: what a desktop serves,
 // and whether the two are in step, come from its Studio protocol's welcome
-// (`desktopStudio.ts`, `chatOffers.ts`). A desktop from before transport 3
-// serves no Studio protocol, which the phone's connection says in words.
+// (`desktopStudio.ts`, `chatOffers.ts`).
 
 import { copy } from "../../../src/shared/copy";
 

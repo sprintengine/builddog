@@ -49,7 +49,6 @@ import {
   ensureSkillInstalled,
   setDefaultSkillManager,
   setLaunchDeliversBundledSkillResolver,
-  pruneRetiredBuiltinSkillCopies,
   BUILTIN_SKILLS_RESOURCE_DIR,
   findBuiltinSkill,
   resolveSkillById,
@@ -560,7 +559,6 @@ export function createAppServices(
     // keeps agent state working rather than losing it.
     resolveLaunchPluginsActive: () => appLaunchPluginsActive(agentIntegrationPluginDirs),
     whenLaunchPluginsSettled: () => agentIntegrationReady,
-    pruneRetiredSkillCopies: pruneRetiredBuiltinSkillCopies,
     listAgentStateSpecs,
     logDiagnostic: (diagnostic) => {
       void writeDiagnosticLog({ ...diagnostic, source: 'workspace' })

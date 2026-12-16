@@ -21,6 +21,7 @@ test('tailnet-notifications', async () => {
     devices: [],
     pairing: null,
     pairRequests: [],
+    mcp: { url: null, httpUrl: null, https: { enabled: false, state: 'off', origin: null, message: null } },
   }
   const request: MeshPairRequestView = {
     requestId: 'tpr_1',
@@ -209,6 +210,7 @@ test('an MCP client signing in is announced as one, never with its code', () => 
       devices: [],
       pairing: null,
       pairRequests: [],
+      mcp: { url: null, httpUrl: null, https: { enabled: false, state: 'off', origin: null, message: null } },
     },
     live: { revision: 1, devices: [] },
   })
@@ -241,6 +243,7 @@ test('a retried sign-in raises no second notification', () => {
       devices: [],
       pairing: null,
       pairRequests: [],
+      mcp: { url: null, httpUrl: null, https: { enabled: false, state: 'off', origin: null, message: null } },
     },
     live: { revision: 2, devices: [] },
   })

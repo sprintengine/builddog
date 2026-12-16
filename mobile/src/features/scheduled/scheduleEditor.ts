@@ -4,7 +4,7 @@
 // can say opens on its tab, with its days and times in the controls; anything
 // else opens on Cron, as written.
 
-import { parseCronSchedule, type CronLine } from '../../shared/cron/cron'
+import { parseCronSchedule, type CronLine } from '../../../../src/shared/cron'
 import { copy } from '../../../../src/shared/copy'
 
 export type ScheduleTab = 'daily' | 'weekly' | 'monthly' | 'cron'

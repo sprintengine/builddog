@@ -467,14 +467,12 @@ grants on every frame.
 }
 ```
 
-- `STUDIO_PROTOCOL_VERSION` is an integer with a window of versions a BuildDog
-  still serves (`STUDIO_PROTOCOL_MIN_SUPPORTED`; both are 1 today, so the
-  window is that one version), a peer outside it refused at the handshake by
-  an error that names both numbers — the policy in `docs/compatibility.md`,
+- `STUDIO_PROTOCOL_VERSION` is an integer that a BuildDog accepts only as its own
+  (`STUDIO_PROTOCOL_MIN_SUPPORTED` equals it; both are 1 today), a peer on any
+  other version refused at the handshake by an error that names both numbers — the policy in `docs/compatibility.md`,
   which gains a row for this wire. The conversation protocol's own version and
   capability list nest inside, unchanged, in `welcome.conversation`.
-- Features are asked about by capability, never by version. A purely additive
-  namespace or method ships as a capability with no bump.
+- What a machine serves is asked about by capability, never by version.
 - `environment.id` is a stable random id minted when a data directory is
   created (`src/server/environment/environment-id.ts`: created whole or not at
   all, never written over when it cannot be read). A client keys its caches
@@ -549,11 +547,11 @@ by browser fallbacks, is the web client's `window.api` (section 11).
 
 ### 5.6 How the IPC channels migrate
 
-| Bucket                                                 | Members (approx.) | Fate                                                                                                                                                                                                                                                                                                                    |
-| ------------------------------------------------------ | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **v1 server** — what the chat view and its panels call | ~75               | conversation (38), the command catalog, providers/models/secrets, `cliModelsDiscover`, launch settings, workspace sync, `searchFiles`/`cancelFileSearch`, `statPath`, `readImageDataUrl`, `getGitRepoRoot`, skills list/scan, `generateChatTitle`, `compactAgentSession`, `readConversationPeek`, `hostsList`           |
-| **Shell, stays in the preload**                        | ~120              | window (19), browser pane (25), app menu, update, clipboard, dialogs, appearance, splash/startup/build-stamp, `openExternal`, `showItemInFolder`, `openFolderInTarget`, `getPathForFile` (terminals moved to `terminal.*`)                                                                                              |
-| **Later server domains**                               | ~250              | git panel (62), file explorer/editor (most of filesystem's 40), skills management, marketplace, modules, mesh (folded into environments), automation/tailnet admin, canvas (a client module; boards via `files` from phase 5), tours, memory graph, design system, scheduled agents, pull requests, voice               |
+| Bucket                                                 | Members (approx.) | Fate                                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------------------ | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **v1 server** — what the chat view and its panels call | ~75               | conversation (38), the command catalog, providers/models/secrets, `cliModelsDiscover`, launch settings, workspace sync, `searchFiles`/`cancelFileSearch`, `statPath`, `readImageDataUrl`, `getGitRepoRoot`, skills list/scan, `generateChatTitle`, `compactAgentSession`, `readConversationPeek`, `hostsList` |
+| **Shell, stays in the preload**                        | ~120              | window (19), browser pane (25), app menu, update, clipboard, dialogs, appearance, splash/startup/build-stamp, `openExternal`, `showItemInFolder`, `openFolderInTarget`, `getPathForFile` (terminals moved to `terminal.*`)                                                                                    |
+| **Later server domains**                               | ~250              | git panel (62), file explorer/editor (most of filesystem's 40), skills management, marketplace, modules, mesh (folded into environments), automation/tailnet admin, canvas (a client module; boards via `files` from phase 5), tours, memory graph, design system, scheduled agents, pull requests, voice     |
 
 The rule for each domain that moves: extract a handler object with no IPC in it
 (if it is not one already), register it on the RPC router, register the same
@@ -1114,8 +1112,7 @@ sources:
   hashes, scopes read live, `whois` binding, single-use tickets, revocation
   closing every stream with 4401, audit. The scope list grows by the new
   families (`files:read`, `settings:read|operate`, `secrets:write`, and
-  `previews:open` from phase 9), each with a `TAILNET_LEGACY_REQUEST_SCOPES`-style
-  rule so an old pairing never gains a family added later. `tools:offer` and
+  `previews:open` from phase 9), each of which a pairing gets only when it asks for it. `tools:offer` and
   `files:write` are never granted to a tailnet pairing in v1.
 - **A browser on another tailnet device** pairs by approval like the phone does;
   the device token becomes its session cookie. Serving the page over HTTPS via

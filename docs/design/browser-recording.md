@@ -157,7 +157,7 @@ hop at a time, so each server only ever writes its own disk:
    (`uploads.begin { purpose: 'artifact' }`, the chunked upload that exists
    for pictures and board files) and names them in its reply.
 2. The server that routed the call writes them into the calling conversation's
-   workspace sidecar. It resolves the folder from the conversation's own live
+   workspace's store. It resolves the folder from the conversation's own live
    root, not its workspace registry (an SSH machine's is empty), and rewrites
    the reply's reference into a workspace path before the agent sees it.
 3. A relayed call (the desktop's local server forwarding to an SSH machine's

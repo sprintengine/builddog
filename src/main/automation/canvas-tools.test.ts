@@ -467,33 +467,6 @@ for (const through of ['direct', 'the shell'] as const)
         assert.equal(errorOf(refused).code, 'invalid_path')
       })
 
-      await run('a bare name finds a board already in the legacy folder when the store has none', async () => {
-        const legacy = 'diagrams/architecture.excalidraw'
-        const stored = 'architecture.excalidraw'
-
-        const h = harness([[legacy, boardState(legacy)]])
-        await h.tools.get('canvas.describe')!.handler({ board: 'architecture' }, bound)
-        assert.ok(h.calls.includes(`readBoard:${legacy}:read`), h.calls.join(' '))
-
-        // The store wins when it has the name: that is where the board lives now.
-        const both = harness([
-          [legacy, boardState(legacy)],
-          [stored, boardState(stored)],
-        ])
-        await both.tools.get('canvas.describe')!.handler({ board: 'architecture' }, bound)
-        assert.ok(both.calls.includes(`readBoard:${stored}:read`), both.calls.join(' '))
-        assert.equal(both.calls.includes(`boardExists:${legacy}`), false, 'the legacy folder is not asked about')
-
-        // A named folder means that folder, and is never re-pointed.
-        const named = harness([[legacy, boardState(legacy)]])
-        await named.tools.get('canvas.open')!.handler({ board: 'docs/architecture' }, bound)
-        assert.ok(named.calls.includes('readBoard:docs/architecture.excalidraw:create'), named.calls.join(' '))
-        assert.equal(
-          named.calls.some((call) => call.startsWith('boardExists')),
-          false,
-        )
-      })
-
       await run('with the module disabled every tool answers the gateway’s words and touches nothing', async () => {
         const h = harness()
         h.enabled = false

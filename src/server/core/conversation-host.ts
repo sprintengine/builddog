@@ -1643,8 +1643,7 @@ export function createConversationGatewayHost(
     })
   }
   // The record a chat belongs to, once per workspace per list. A failed read
-  // lists the chat as a desktop from before the record was read would: no
-  // lifecycle members, and nothing left out.
+  // lists the chat with no lifecycle members, and nothing left out.
   const recordsFor = () => {
     const records = new Map<string, ConversationListWorkspace | null>()
     return (workspaceId: string): ConversationListWorkspace | null => {
@@ -1771,8 +1770,7 @@ export function createConversationGatewayHost(
         .map(wholeNumbers)
       // A chat's first agent is listed by the chat's title, and each later
       // one by its own thread's title (its first message), so that no two of
-      // a chat's rows say the same thing (`chatAgentTitle`). A client from
-      // before `agentTitle` reads `chatTitle` and `title` as it always did.
+      // a chat's rows say the same thing (`chatAgentTitle`).
       const rows = listed
         .map((thread) => {
           const chat = listed.filter((other) => other.workspaceId === thread.workspaceId)
@@ -1828,7 +1826,6 @@ export function createConversationGatewayHost(
         if (tool?.status && tool.status !== 'ok') return { ok: false, code: 'unknown_image' }
         // Nor one not yet ended: a read still waiting on its approval may be
         // declined, and the chat's device draws a picture only once it is done.
-        // (A backend from before `ended` says nothing, and is read as before.)
         if (tool?.ended === false) return { ok: false, code: 'unknown_image' }
         settled = tool?.status === 'ok' || tool?.ended === true
         const recorded = tool ? conversationImagePathOf(tool) : null
@@ -2456,7 +2453,7 @@ export function createConversationGatewayHost(
             })
           case 'setPermissionPreset': {
             // A mode that is no mode id of a CLI's own is dropped, and the
-            // preset's own mode runs, as a client from before modes gets.
+            // preset's own mode runs.
             const permissionMode = parseCliPermissionModeId(command.permissionMode)
             const applied = await api.setPermissionPreset({
               sessionId: session.sessionId,

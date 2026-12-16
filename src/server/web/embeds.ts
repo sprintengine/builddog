@@ -82,8 +82,7 @@ function readEmbeds(entries: readonly unknown[]): StoredEmbed[] {
       typeof value.conversation?.workspaceId === 'string' &&
       typeof value.conversation.agentId === 'string' &&
       Array.isArray(value.origins) &&
-      // An origin a policy could not carry as written is not served, from
-      // a record an older build wrote included.
+      // An origin a policy could not carry as written is not served.
       value.origins.every((origin) => typeof origin === 'string' && normalizeOrigin(origin) === origin)
     )
   })

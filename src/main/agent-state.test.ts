@@ -1171,12 +1171,6 @@ test('agent-state', async () => {
                     type: 'command',
                     command: 'node "/old/root/.sprintengine/hooks/agent-state.mjs" --socket "/old/agent.sock"',
                   },
-                  // An entry written before the app's folder in the home took
-                  // BuildDog's name: it names the launcher under the old name.
-                  {
-                    type: 'command',
-                    command: "/bin/sh '/Users/dev/.sprintengine/bin/studio-run' agent-state --socket '/old/agent.sock'",
-                  },
                 ],
               },
             ],
@@ -1229,10 +1223,6 @@ test('agent-state', async () => {
     // dead absolute path must not survive install (nor duplicate our '*' entry).
     const postToolCommands = (settings.hooks?.PostToolUse ?? []).flatMap((b) => (b.hooks ?? []).map((h) => h.command))
     assert.ok(!postToolCommands.some((c) => c.includes('/old/root/')), 'untagged stale reporter survived install')
-    assert.ok(
-      !postToolCommands.some((c) => c.includes('/.sprintengine/bin/')),
-      'the entry naming the old folder is written with the new one',
-    )
     const starBlock = settings.hooks?.PostToolUse?.find((b) => b.matcher === '*')
     assert.equal(starBlock?.hooks?.length, 1, 'expected exactly one reporter entry in the * block')
 
@@ -2270,7 +2260,7 @@ test('a forwarded tool call is bounded, and a bad one drops the field, never the
   }
 })
 
-test("a reporter or status-line command from before the launcher is ours under either name of the app's folder", () => {
+test("a reporter or status-line command from before the launcher is ours in the home's folder or a checkout's", () => {
   for (const folder of ['.builddog', '.sprintengine']) {
     assert.equal(
       isAgentStateReporterCommand(`node "/Users/dev/${folder}/hooks/agent-state.mjs" --socket "/s"`),

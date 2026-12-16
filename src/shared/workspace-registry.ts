@@ -273,8 +273,8 @@ export type WorkspaceRegistryParseResult = {
  * Parse a persisted registry file. Returns null when the payload is not a
  * well-formed current-schema record — an unknown `schemaVersion` included, so a
  * file written by a newer build is never half-read as if it were this one. A
- * null result means "no authoritative record yet"; the caller falls through the
- * recovery order (backup → frozen legacy key → loud empty).
+ * null result means "no authoritative record yet"; the caller falls back to
+ * the backup, and then to an empty registry that it says so about.
  *
  * Individual malformed records are dropped rather than failing the whole file:
  * losing one bad row is recoverable, losing every workspace is not.
@@ -462,57 +462,6 @@ export function pruneWorkspaceRegistryTombstones(
 
 export function isWorkspaceTombstoned(tombstones: WorkspaceRegistryTombstone[], id: WorkspaceId): boolean {
   return tombstones.some((entry) => entry.id === id)
-}
-
-// ---------------------------------------------------------------------------
-// Hydration classification (ported from the renderer's persistence slice)
-// ---------------------------------------------------------------------------
-
-export type PersistedStateClassification =
-  'present' | 'dangerous_empty_missing_storage' | 'dangerous_empty_unreadable' | 'dangerous_empty_no_workspaces'
-
-export type PersistedStateClassificationInput = {
-  rawLocalStorage: string | null
-  parseError?: unknown
-}
-
-/**
- * Shape-only classifier for a renderer localStorage payload. It cannot prove
- * intent — the previous "valid_empty" inference (workspaces=[] + companion
- * appSettings) was unreliable because every startup write also carries those
- * fields. Intent lives in the explicit `workspaceRegistryEmptyState` record
- * instead.
- *
- * Moved here from `persistenceSlice.ts` so main's hydrate and the renderer's
- * wipe guard share one implementation rather than two that can drift; the slice
- * re-exports it.
- */
-export function classifyPersistedWorkspaceState(
-  input: PersistedStateClassificationInput,
-): PersistedStateClassification {
-  if (input.rawLocalStorage === null) return 'dangerous_empty_missing_storage'
-  if (input.parseError) return 'dangerous_empty_unreadable'
-
-  let parsed: { state?: { workspaces?: unknown } } | null = null
-  try {
-    parsed = JSON.parse(input.rawLocalStorage) as { state?: { workspaces?: unknown } }
-  } catch {
-    return 'dangerous_empty_unreadable'
-  }
-
-  const state = parsed?.state
-  if (!state || typeof state !== 'object') return 'dangerous_empty_unreadable'
-
-  if (Array.isArray(state.workspaces) && state.workspaces.length > 0) return 'present'
-
-  // workspaces missing or empty — defense-in-depth treats both as dangerous.
-  // Whether to seed empty is governed by the explicit intent record, never by
-  // guessing intent from shape.
-  return 'dangerous_empty_no_workspaces'
-}
-
-export function isDangerousEmptyClassification(classification: PersistedStateClassification): boolean {
-  return classification !== 'present'
 }
 
 // ---------------------------------------------------------------------------

@@ -64,11 +64,7 @@ import {
   type SettingsOverlayState,
 } from './slices/settingsSlice'
 import { clampSidebarWidth } from '../components/workspace/sidebarWidth'
-import {
-  chatRowLayoutFromLegacy,
-  normalizeChatRowLayout,
-  type ChatRowLayout,
-} from '../components/workspace/sidebar/chatRowLayout'
+import { normalizeChatRowLayout, type ChatRowLayout } from '../components/workspace/sidebar/chatRowLayout'
 import { clampWorkspaceAsideWidth } from '../components/workspace/workspaceAsideWidth'
 import { createWorkspacePaneSlice, type WorkspacePaneSliceActions } from './slices/workspacePaneSlice'
 import { createFocusedAgentSlice, type FocusedAgentSlice } from './slices/focusedAgentSlice'
@@ -79,7 +75,7 @@ import {
   type WorkspacesSlice,
   type WorkspacesSliceDependencies,
 } from './slices/workspacesSlice'
-import { createLayoutSlice, healRetiredLayout, stripRetiredModuleTabsFromLayout } from './slices/layoutSlice'
+import { createLayoutSlice } from './slices/layoutSlice'
 import {
   createAgentsSlice,
   defaultAgent,
@@ -125,9 +121,6 @@ import {
   WORKSPACE_STORE_VERSION,
   type HydrationDiagnostic,
   type HydrationStorageSource,
-  type PersistedStateClassification,
-  classifyPersistedWorkspaceState,
-  isDangerousEmptyClassification,
 } from './slices/persistenceSlice'
 import { launchSettingsApiFromWindow, launchSettingsClient } from './launchSettingsClient'
 import { showToast } from './toastStore'
@@ -471,27 +464,12 @@ const workspacesSliceDeps: WorkspacesSliceDependencies = {
 // are observable instead of silent.
 type HydrationContext = {
   storageSource: HydrationStorageSource
-  classification: PersistedStateClassification
-  persistedWorkspaceCount: number
   parseError?: string
   recoveryError?: string
 }
 
 const hydrationContext: HydrationContext = {
   storageSource: 'fresh',
-  classification: 'dangerous_empty_missing_storage',
-  persistedWorkspaceCount: 0,
-}
-
-function getPersistedWorkspaceCount(raw: string | null): number {
-  if (!raw) return 0
-  try {
-    const envelope = JSON.parse(raw) as { state?: { workspaces?: unknown } }
-    const workspaces = envelope?.state?.workspaces
-    return Array.isArray(workspaces) ? workspaces.length : 0
-  } catch {
-    return 0
-  }
 }
 
 // The data folder's backup of this window's settings
@@ -547,23 +525,13 @@ function scheduleBackupWrite(): void {
   }, BACKUP_WRITE_DEBOUNCE_MS)
 }
 
-// Two-key split persistence (T23). The custom storage adapter is the only
-// place workspace-registry and app-settings keys are read or written:
-//   sprintengine-workspaces   → read at hydration only. Main owns the
-//                               registry, and the key is frozen.
-//   sprintengine-app-settings → written when a settings field changes, and
-//                               then only on a coalesced timer (see setItem).
+// The custom storage adapter is the only place the app-settings key is read or
+// written. `sprintengine-app-settings` is written when a settings field
+// changes, and then only on a coalesced timer (see setItem). Main owns the
+// workspace registry, so this window never reads or writes it here.
 // Partialize hands setItem the settings fields by reference, so a store write
 // that leaves them alone (a tab click, a terminal clock, a focus change) costs
 // a handful of reference comparisons and serializes nothing.
-
-type RegistryEnvelopeState = {
-  workspaces: unknown
-  activeWorkspaceId: unknown
-  workspaceWindows: unknown
-  primaryWorkspaceWindowId: unknown
-  workspaceRegistryEmptyState: unknown
-}
 
 type SettingsEnvelopeState = {
   appSettings: unknown
@@ -684,8 +652,8 @@ function extractSettingsFields(state: Record<string, unknown>): SettingsEnvelope
  *
  * Nothing here is copied or normalized. The write path decides from reference
  * equality whether anything it owns changed, and only then pays for
- * serialization. The registry is not in it: main persists the registry, and
- * the legacy key is frozen. `workspaces` rides along so a change to the list
+ * serialization. The registry is not in it: main persists the registry.
+ * `workspaces` rides along so a change to the list
  * can ask main to refresh the userData backup; it is never written from here.
  */
 type PersistedWorkspaceSlice = SettingsEnvelopeState & { workspaces: WorkspaceStore['workspaces'] }
@@ -728,28 +696,6 @@ export function __workspaceStorePartializeForTests(
   return partializeWorkspaceStoreState(s)
 }
 
-function readWorkspaceRegistryKey(): {
-  raw: string | null
-  envelope: { state: RegistryEnvelopeState; version: number } | null
-} {
-  if (typeof window === 'undefined') return { raw: null, envelope: null }
-  let raw: string | null = null
-  try {
-    raw = window.localStorage.getItem(WORKSPACE_STORAGE_KEY)
-  } catch (error) {
-    hydrationContext.parseError = error instanceof Error ? error.message : 'localStorage_read_failed'
-    return { raw: null, envelope: null }
-  }
-  if (!raw) return { raw, envelope: null }
-  try {
-    const parsed = JSON.parse(raw) as { state?: RegistryEnvelopeState; version?: number }
-    if (!parsed?.state) return { raw, envelope: null }
-    return { raw, envelope: { state: parsed.state, version: parsed.version ?? 0 } }
-  } catch {
-    return { raw, envelope: null }
-  }
-}
-
 function readSettingsKey(): { raw: string | null; envelope: { state: SettingsEnvelopeState; version: number } | null } {
   if (typeof window === 'undefined') return { raw: null, envelope: null }
   let raw: string | null = null
@@ -770,8 +716,7 @@ function readSettingsKey(): { raw: string | null; envelope: { state: SettingsEnv
 
 /**
  * The settings envelope a backup carries: `{ settings }` as a window writes
- * it, or the settings half of the `{ registry, settings }` pair older builds
- * wrote. Null when it carries none.
+ * it. Null when it carries none.
  */
 function backupSettingsOf(data: unknown): string | null {
   if (!data || typeof data !== 'object' || !('settings' in data)) return null
@@ -856,26 +801,7 @@ const workspaceStateStorage: PersistStorage<PersistedWorkspaceSlice> = {
   getItem: (_name: string): StorageValue<PersistedWorkspaceSlice> | null => {
     if (typeof window === 'undefined') {
       hydrationContext.storageSource = 'fresh'
-      hydrationContext.classification = 'dangerous_empty_missing_storage'
-      hydrationContext.persistedWorkspaceCount = 0
       return null
-    }
-
-    // The registry is main's: the window's old registry key is never read
-    // into the store, only counted for the hydration diagnostic.
-    const registry = readWorkspaceRegistryKey()
-
-    const classification = classifyPersistedWorkspaceState({ rawLocalStorage: registry.raw })
-    hydrationContext.classification = classification
-    hydrationContext.persistedWorkspaceCount = getPersistedWorkspaceCount(registry.raw)
-
-    if (classification === 'present') {
-      hydrationContext.storageSource = 'localStorage'
-    } else {
-      // Dangerous empty hydrations leave storageSource as 'fresh' here; the
-      // post-hydrate recovery kickoff may upgrade it to 'backup' before the
-      // canonical diagnostic emits.
-      hydrationContext.storageSource = 'fresh'
     }
 
     const settings = readSettingsKey()
@@ -883,13 +809,17 @@ const workspaceStateStorage: PersistStorage<PersistedWorkspaceSlice> = {
     const mergedState: Record<string, unknown> = { ...settingsState }
     // If it is absent we treat this as a true cold-start. Zustand will create
     // the store from defaults; partialize will not write until a real
-    // mutation happens.
-    if (!settingsState) return null
+    // mutation happens. A later recovery may upgrade 'fresh' to 'backup'
+    // before the canonical diagnostic emits.
+    if (!settingsState) {
+      hydrationContext.storageSource = 'fresh'
+      return null
+    }
+    hydrationContext.storageSource = 'localStorage'
 
     const version = settings.envelope?.version ?? 0
     // Seed the settings dedup baseline so the first post-hydrate setItem can
-    // decide whether to re-serialize that key. The registry key has no baseline
-    // any more: it is frozen and never written again.
+    // decide whether to re-serialize that key.
     lastWrittenSettingsSerialized = JSON.stringify(extractSettingsFields(mergedState))
     // Handed to the middleware as an object: both halves were just parsed, so
     // a stringify-and-parse round trip here would only copy them. A key whose
@@ -907,14 +837,7 @@ const workspaceStateStorage: PersistStorage<PersistedWorkspaceSlice> = {
   // write that does change a setting is coalesced onto a short timer, flushed
   // early when the window goes away (`flushWorkspaceSettingsWrite`).
   //
-  // The registry key is FROZEN, not deleted. Main owns the workspace registry,
-  // so the renderer does not write this key and leaves the last written value
-  // in place as the rollback artifact; a later release deletes it, in its own
-  // commit. The stated trade: a user who downgrades loses workspace changes
-  // made since. Dual-writing the key instead would be exactly the dual
-  // authority the move to main exists to end, and a stale dual-write is worse
-  // than a clean frozen snapshot, because it would silently lose the NEWER
-  // state on the way back up.
+  // Main owns the workspace registry, so this window writes only settings.
   setItem: (_name: string, value: StorageValue<PersistedWorkspaceSlice>): void => {
     if (typeof window === 'undefined') return
     if (PERSISTS_NOTHING) return
@@ -966,19 +889,11 @@ async function attemptBackupRecovery(): Promise<void> {
     return
   }
 
-  // Re-read and re-classify from the current localStorage. The recovery
-  // function is module-load-once in production, but tests rebind the storage
-  // mock between cases and call it again; trusting the previous hydration
-  // context would carry stale values into the new scenario.
-  let raw: string | null = null
-  try {
-    raw = window.localStorage.getItem(WORKSPACE_STORAGE_KEY)
-  } catch (error) {
-    hydrationContext.parseError = error instanceof Error ? error.message : 'localStorage_read_failed'
-  }
-  hydrationContext.classification = classifyPersistedWorkspaceState({ rawLocalStorage: raw })
-  hydrationContext.persistedWorkspaceCount = getPersistedWorkspaceCount(raw)
-  hydrationContext.storageSource = hydrationContext.classification === 'present' ? 'localStorage' : 'fresh'
+  // Re-read from the current localStorage. The recovery function is
+  // module-load-once in production, but tests rebind the storage mock between
+  // cases and call it again; trusting the previous hydration context would
+  // carry stale values into the new scenario.
+  hydrationContext.storageSource = readSettingsKey().envelope ? 'localStorage' : 'fresh'
   hydrationContext.recoveryError = undefined
 
   if (readSettingsKey().envelope || !workspaceSyncReachable('workspaceBackupRead')) {
@@ -1035,11 +950,9 @@ function emitHydrationDiagnostic(): void {
   const hydratedWorkspaceCount = useWorkspaceStore.getState().workspaces.length
   const activeWorkspaceId = selectActiveWorkspaceId(useWorkspaceStore.getState())
   const diagnostic: HydrationDiagnostic = {
-    persistedWorkspaceCount: hydrationContext.persistedWorkspaceCount,
     hydratedWorkspaceCount,
     activeWorkspaceId,
     storageSource: hydrationContext.storageSource,
-    classification: hydrationContext.classification,
     ...(hydrationContext.parseError ? { parseError: hydrationContext.parseError } : {}),
     ...(hydrationContext.recoveryError ? { recoveryError: hydrationContext.recoveryError } : {}),
   }
@@ -1074,10 +987,10 @@ export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
       // The middleware's option type is widened to `unknown` by the explicit
       // hook type above; partialize and this storage agree on the slice.
       storage: workspaceStateStorage as PersistStorage<unknown>,
-      // Nothing converts settings that an older build wrote: they are read as
-      // they are, through the normalizers that every hydration runs. The
-      // middleware still needs a migrate function, because without one it
-      // drops a stored state whose version is not the current one.
+      // Nothing converts stored settings: they are read as they are, through
+      // the normalizers that every hydration runs. The middleware still needs
+      // a migrate function, because without one it drops a stored state whose
+      // version is not the current one.
       migrate: (persisted) => persisted,
       merge: (persisted, current) => {
         const state = persisted as
@@ -1092,10 +1005,6 @@ export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
               sidebarCollapsed?: boolean
               chatListView?: string
               chatRowLayout?: unknown
-              // The two settings the row layout replaced, read once to
-              // carry a person's rows over and never written again.
-              chatListRowStyle?: unknown
-              chatLineDetail?: unknown
               sidebarWidth?: number
               workspacePaneWidth?: number
             }>
@@ -1107,8 +1016,6 @@ export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
           workspaceWindows: _windows,
           primaryWorkspaceWindowId: _primary,
           workspaceRegistryEmptyState: _empty,
-          chatListRowStyle: _rowStyle,
-          chatLineDetail: _lineDetail,
           ...persistedRest
         } = state ?? {}
         const workspaces = current.workspaces
@@ -1122,13 +1029,8 @@ export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
           // in a shape nothing renders.
           chatListView: isChatListView(state?.chatListView) ? state.chatListView : current.chatListView,
           // A stored layout is repaired rather than dropped, so one piece a
-          // later build added does not cost the person the rest of their
-          // rows. Without one, the row style an older build stored says
-          // which layout draws the same row.
-          chatRowLayout:
-            normalizeChatRowLayout(state?.chatRowLayout) ??
-            chatRowLayoutFromLegacy(state?.chatListRowStyle, state?.chatLineDetail) ??
-            current.chatRowLayout,
+          // later build added does not cost the person the rest of their rows.
+          chatRowLayout: normalizeChatRowLayout(state?.chatRowLayout) ?? current.chatRowLayout,
           sidebarWidth:
             typeof state?.sidebarWidth === 'number' ? clampSidebarWidth(state.sidebarWidth) : current.sidebarWidth,
           workspacePaneWidth:
@@ -1239,10 +1141,6 @@ function adoptRegistrySnapshot(snapshot: import('../../../shared/workspace-sync'
     resolveWorkspaceRegistryReady()
     return
   }
-  // Layouts main still holds in their rail form (Files/Git docked): healed on
-  // the way in, and written back once so the heal converges instead of
-  // re-running on every snapshot.
-  const healedLayouts: { chat: ChatViewKey; layoutModel: IJsonModel }[] = []
   useWorkspaceStore.setState((current) => {
     const currentById = new Map(current.workspaces.map((workspace) => [workspace.id, workspace] as const))
     const workspaces = snapshot.state.workspaces.map((incoming) => {
@@ -1255,13 +1153,7 @@ function adoptRegistrySnapshot(snapshot: import('../../../shared/workspace-sync'
       })
     })
     const currentViews = new Map(current.chatViews.map((view) => [view.key, view] as const))
-    const chatViews = snapshot.state.chatViews.map((raw) => {
-      // Main's copy of a layout can still hold a retired module's tab until a
-      // window's next layout write; heal it here as merge() does.
-      const incoming = healRetiredLayout(raw)
-      if (incoming.layoutModel !== raw.layoutModel) {
-        healedLayouts.push({ chat: incoming.key, layoutModel: incoming.layoutModel })
-      }
+    const chatViews = snapshot.state.chatViews.map((incoming) => {
       const existing = currentViews.get(incoming.key)
       if (!existing) return windowChatView(incoming)
       return windowChatView(
@@ -1296,17 +1188,6 @@ function adoptRegistrySnapshot(snapshot: import('../../../shared/workspace-sync'
       workspaceRegistryEmptyState: workspaces.length === 0 ? current.workspaceRegistryEmptyState : null,
     }
   })
-  // Only this window's own views are written back: another window heals and
-  // writes its own, and the registry refuses a layout from a window that does
-  // not hold the view (a refusal reads the registry again, which would heal
-  // and write again).
-  const ownChats = new Set(
-    snapshot.state.workspaceWindows.find((windowState) => windowState.id === getCurrentWorkspaceWindowIdForSlice())
-      ?.chats ?? [],
-  )
-  for (const healed of healedLayouts) {
-    if (ownChats.has(healed.chat)) void workspaceSyncClient.dispatchUpdateChatLayout(healed.chat, healed.layoutModel)
-  }
   // A window may still remember a name that main lost. Persist that recovery
   // before consulting terminal metadata, which may carry an older launch name.
   const adopted = useWorkspaceStore.getState().workspaces
@@ -1415,9 +1296,7 @@ function initWorkspaceSyncClient(): void {
             view.key === apply.chat
               ? {
                   ...view,
-                  // A layout can still hold a retired module's tab; this window
-                  // never renders one.
-                  layoutModel: stripRetiredModuleTabsFromLayout(apply.layoutModel) as IJsonModel,
+                  layoutModel: apply.layoutModel,
                   layoutEditedAt: apply.editedAt,
                 }
               : view,
@@ -1579,13 +1458,8 @@ initLaunchSettingsClient()
 export const launchSettingsReady: Promise<void> = launchSettingsClient.ready
 
 // Re-export so consumers (tests, devtools) can use a single import surface.
-export {
-  WORKSPACE_STORAGE_KEY,
-  WORKSPACE_STORE_VERSION,
-  classifyPersistedWorkspaceState,
-  isDangerousEmptyClassification,
-}
-export type { HydrationDiagnostic, PersistedStateClassification }
+export { WORKSPACE_STORAGE_KEY, WORKSPACE_STORE_VERSION }
+export type { HydrationDiagnostic }
 
 export const __workspaceStoreBackupRecoveryPromise: Promise<void> = attemptBackupRecovery()
 export const __workspaceStoreRunBackupRecoveryForTests = attemptBackupRecovery

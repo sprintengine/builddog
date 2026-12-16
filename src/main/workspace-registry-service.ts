@@ -50,7 +50,6 @@ import {
 } from '../shared/chat-views'
 import { resolveHeadlessLayoutTemplate } from '../shared/layouts/templates'
 import { isDefaultWorkspaceName } from '../shared/workspace-title'
-import { isRetiredWorkspaceMode } from '../shared/workspace-mode'
 import {
   applyWorkspaceSyncEvent,
   type WorkspaceSyncCommand,
@@ -331,12 +330,8 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
    *   dropped; the caller learns the rejection and reverts its optimistic apply
    *   to main's value, and the current value is still on the bus for every
    *   other window.
-   *
-   * A third, for creation: a record whose mode is retired is refused, so a
-   * window still holding a row main dropped on load cannot propose it back.
    */
   function precheckCommand(command: WorkspaceSyncCommand): WorkspaceRegistryPrecheck {
-    if (command.type === 'workspace.created') return precheckWorkspaceMode(command.payload.workspace.mode)
     // A place or a forget that would change nothing is not an event: every
     // window would apply it and the sequence would move for no change.
     if (command.type === 'chat_view.place') {
@@ -422,16 +417,6 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
   // -------------------------------------------------------------------------
   // Creation
   // -------------------------------------------------------------------------
-
-  /** Refuse a mode no build can render any more (`RETIRED_WORKSPACE_MODES`). */
-  function precheckWorkspaceMode(mode: unknown): WorkspaceRegistryPrecheck {
-    if (!isRetiredWorkspaceMode(mode)) return { ok: true }
-    return {
-      ok: false,
-      reason: 'retired_workspace_mode',
-      message: copy.main.workspaceRegistryService.workspaceModeWasRetiredThe(String(mode)),
-    }
-  }
 
   /**
    * Mint the record a `workspace.created` event will carry.
@@ -544,7 +529,6 @@ export function createWorkspaceRegistryService(options: WorkspaceRegistryService
     getRemovedEnvironments,
     applyEvent,
     precheckCommand,
-    precheckWorkspaceMode,
     prepareCreate,
     adoptRecord,
     knowsEveryRecord,

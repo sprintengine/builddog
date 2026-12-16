@@ -9,10 +9,9 @@ import { afterAll, beforeAll, test } from 'vitest'
 
 import { EXTENSION_MANIFEST_SINCE } from '../src/extension-manifest.js'
 
-// `check` and `test` run an extension's code with this SDK lent to it under
-// both of its names, as BuildDog's worker is: a worker that imports
-// `@sprintengine/extension-sdk` or `@builddog/extension-sdk`, and has neither
-// installed, still loads. The CLI is built into the layout the package ships
+// `check` and `test` run an extension's code with this SDK lent to it, as
+// BuildDog's worker is: a worker that imports `@builddog/extension-sdk` and
+// does not have it installed still loads. The CLI is built into the layout the package ships
 // in, its package.json above dist/, because the lent copy is that folder.
 
 const SOURCE = join(process.cwd(), 'packages/extension-sdk')
@@ -82,25 +81,20 @@ function run(args: string[]): { status: number | null; stdout: string; stderr: s
   })
 }
 
-test('check and test load a worker that imports the SDK under either name and has neither installed', () => {
-  for (const [name, id] of [
-    ['@builddog/extension-sdk', 'imports-new-name'],
-    ['@sprintengine/extension-sdk', 'imports-old-name'],
-  ] as const) {
-    const dir = extensionImporting(name, id)
-    const checked = run(['check', dir])
-    assert.equal(checked.status, 0, `${name}: ${checked.stdout}${checked.stderr}`)
-    const tested = run(['test', dir])
-    assert.equal(tested.status, 0, `${name}: ${tested.stdout}${tested.stderr}`)
-  }
+test('check and test load a worker that imports the SDK and does not have it installed', () => {
+  const dir = extensionImporting('@builddog/extension-sdk', 'imports-sdk')
+  const checked = run(['check', dir])
+  assert.equal(checked.status, 0, `${checked.stdout}${checked.stderr}`)
+  const tested = run(['test', dir])
+  assert.equal(tested.status, 0, `${tested.stdout}${tested.stderr}`)
 }, 60_000)
 
 test('a lent copy does not serve the /source subpath, and the refusal says what to do', () => {
-  const dir = extensionImporting('@sprintengine/extension-sdk/source', 'imports-source')
+  const dir = extensionImporting('@builddog/extension-sdk/source', 'imports-source')
   const checked = run(['check', dir])
   assert.notEqual(checked.status, 0)
   assert.match(
     checked.stdout,
-    /@sprintengine\/extension-sdk\/source is not served from a lent copy of the SDK, because it needs the SDK's own dependencies\. Add @sprintengine\/extension-sdk to the extension's dependencies/u,
+    /@builddog\/extension-sdk\/source is not served from a lent copy of the SDK, because it needs the SDK's own dependencies\. Add @builddog\/extension-sdk to the extension's dependencies/u,
   )
 }, 60_000)

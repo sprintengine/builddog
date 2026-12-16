@@ -108,7 +108,6 @@ import { powerActivity } from '../../main/power-activity'
 import { getSharedCredentialStore } from '../../main/secret-store'
 import { createWorkspaceRegistryService } from '../../main/workspace-registry-service'
 import { createWorkspaceRegistryStore } from '../../main/workspace-registry-store'
-import { startRetiredSkillSweep } from '../workspaces/retired-skill-sweep'
 import { readRepositoryIdentity } from '../../main/repository-identity'
 import { createStudioWorkspaceList } from '../workspaces/studio-workspace-list'
 import { createStudioWorkspaceReads } from '../workspaces/studio-workspace-reads'
@@ -161,8 +160,8 @@ import { beginChatMoveStatements, endChatMove, settleInterruptedChatMoves, undoC
 import { createSnapshotStorage } from '../db/snapshot-storage'
 import { conversationStorageSegment } from '../../main/conversation-index'
 import { studioStoreHome, workspaceStorePath } from '../../main/workspace-store'
-import { studioHomeDirName } from '../../main/studio-home'
 import { dogFolderIn, effectiveDogSettings, isDogFolder } from '../../shared/dog'
+import { STUDIO_HOME_DIR } from '../../shared/data-folder-names'
 import { createStudioDog } from './studio-dog'
 import { keepExtensionApprovalsIn } from '../../main/modules/extension-approvals'
 import { createStudioUsageLimitResumes, studioConversationUsageLimits } from './studio-usage-limit-resumes'
@@ -614,7 +613,7 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     },
     folder: () => {
       const home = studioStoreHome()
-      return dogFolderIn(home, studioHomeDirName(home))
+      return dogFolderIn(home, STUDIO_HOME_DIR)
     },
   })
   // When the owner picks another model for Dog, his chat takes it from its
@@ -1545,20 +1544,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   function stopSettlementSweep(): void {
     settlement.dispose()
   }
-  // The built-in plugin's retired skill copies in this server's own
-  // workspaces. On the desktop, the shell's workspace pass removes them from
-  // the same registry, so only a server elsewhere (a WSL distribution, an SSH
-  // machine) runs this.
-  const retiredSkillSweep =
-    options.role === 'server'
-      ? startRetiredSkillSweep({
-          roots: () => workspaceRegistry.getRecords().map((record) => record.folderPath),
-          subscribe: (listener) => workspaceRegistry.subscribe(() => listener()),
-          log: (diagnostic) => {
-            void writeDiagnosticLog({ ...diagnostic, source: 'workspace' })
-          },
-        })
-      : null
   // The composer's `/` lists, one set for the process, made on first ask: a
   // window's `conversation-commands:list` (server-chat.ts) and a paired
   // desktop's read of a chat here (`conversation-commands`) share its probes,
@@ -2145,7 +2130,6 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       () => localServers.flush(),
       () => conversationRuntime.flushTranscripts(),
       stopSettlementSweep,
-      () => retiredSkillSweep?.stop(),
       stopUsageLimitResumes,
       stopScheduledMessages,
       () => scheduledAgents.stop(),

@@ -47,8 +47,8 @@ export interface MachineMarkView {
 /**
  * The mark a chat's machine wears, or null for none.
  *
- * None when the desktop did not say where the chat runs (an older Studio): the
- * row then reads as it always has, and no colour is guessed. None for `local`
+ * None when the desktop did not say where the chat runs (a Studio that
+ * sends no environment): the row then draws no mark, and no colour is guessed. None for `local`
  * either, the desktop itself, which is the unmarked default on both apps: only
  * a chat that runs somewhere else (a WSL distribution, an SSH machine, another
  * paired machine) is marked.

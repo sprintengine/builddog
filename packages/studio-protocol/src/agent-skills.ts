@@ -378,8 +378,7 @@ export type InstalledPluginRecord = {
   skillDirNames: string[]
   /**
    * The plugin's own directory under `claude-plugins` in the workspace's store, when its MCP
-   * server runs out of one. Absent on a receipt from before plugin directories
-   * existed, and on every plugin that needs none.
+   * server runs out of one. Absent on every plugin that needs none.
    */
   pluginDirName?: string
   mcpServerIds: string[]
@@ -844,8 +843,8 @@ export type AgentMcpServer = {
   error?: string
   /**
    * The tools it brought, as the running CLI last listed them: absent where
-   * the CLI lists none (an ACP agent) or the answering BuildDog predates the
-   * list, which a reader tells apart from an empty list. Names and
+   * the CLI lists none (an ACP agent), which a reader tells apart from an empty
+   * list. Names and
    * descriptions are the server's own words, already cut to one line.
    */
   tools?: AgentMcpTool[]

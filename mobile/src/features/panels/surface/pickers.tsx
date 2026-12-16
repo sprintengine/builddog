@@ -70,7 +70,7 @@ export function AgentPickerView({ node }: Props) {
     send: (id, value, edit) => view.send(id, [decodeAgentChoice(value)], edit),
   });
   const [open, setOpen] = useState(false);
-  const providers = useMemo(() => newChatProviders(chatRuntimes(view.runtimes), { catalog: true, effort: true }), [view.runtimes]);
+  const providers = useMemo(() => newChatProviders(chatRuntimes(view.runtimes)), [view.runtimes]);
   const label = String(node.props.label ?? "");
   // With no choice of the panel's yet, the trigger stands on the first runtime
   // offered, and nothing is sent until the person picks.

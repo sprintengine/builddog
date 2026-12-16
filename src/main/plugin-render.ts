@@ -214,8 +214,7 @@ export function declaredPermissionModes(manifest: PluginManifest): CliPermission
     }
     const preset = parseCliPermissionPreset(key)
     if (preset) {
-      // The entry a launch renders for the preset, so a manifest keying both a
-      // preset and its retired spelling lists the one it runs.
+      // The entry a launch renders for the preset.
       const effective = resolvePermissionPreset(manifest, preset)
       if (effective && !modes.some((mode) => mode.id === preset))
         modes.push({ id: preset, label: effective.label, level: preset, ...describe(effective) })

@@ -9,9 +9,8 @@
 // message, filled where the code is known, and the message stays the raw
 // detail.
 //
-// The list is closed and only grows: a reader that meets a kind it does not
-// know reads it as `unknown`, and an event from before this existed has none,
-// which a reader falls back from by reading the message as it always did.
+// A kind that this build does not name reads as `unknown`, and an event whose
+// failure has no kind carries the message alone.
 
 export const AGENT_FAILURE_KINDS = [
   /** The CLI's sign-in failed or expired. */

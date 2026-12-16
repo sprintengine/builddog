@@ -221,8 +221,6 @@ export type CliSkillInvocation = {
    * type-ahead rather than borrowing another CLI's trigger.
    */
   mentionPrefix?: string
-  /** What a picked skill inserts; defaults to `{{mentionPrefix}}{{skillId}}`. */
-  mentionTemplate?: string
 }
 
 export type CliSkillIntegration = {
@@ -331,8 +329,7 @@ export type CliPluginManifest = {
   variables?: Record<string, CliVariableDecl>
   /**
    * The CLI's permission modes, keyed by id. `manual`, `auto` and `bypass` key
-   * the mode that stands for that preset (the retired keys `default`,
-   * `auto_workspace` and `bypass_all` are still read for them); any other key
+   * the mode that stands for that preset; any other key
    * is a mode of the CLI's own when it names the preset it sits at in
    * `level`, and is ignored when it does not. `none` passes no permission
    * flag: it may be keyed for its label alone (bundled manifests give it no
@@ -1298,28 +1295,6 @@ function validateSkillInvocation(value: unknown, issues: CliManifestIssue[]): vo
         path: 'skillIntegration.invocation.mentionPrefix',
         message: copy.shared.cliPluginManifest.mentionPrefixMustBeASingle,
       })
-    }
-  }
-  if ('mentionTemplate' in value) {
-    const template = value.mentionTemplate
-    if (typeof template !== 'string' || template.length === 0) {
-      issues.push({
-        path: 'skillIntegration.invocation.mentionTemplate',
-        message: copy.shared.cliPluginManifest.mentionTemplateMustBeANon,
-      })
-    } else {
-      validateTemplateVariables(
-        template,
-        'skillIntegration.invocation.mentionTemplate',
-        ['skillId', 'skillName', 'mentionPrefix'],
-        issues,
-      )
-      if (!('mentionPrefix' in value)) {
-        issues.push({
-          path: 'skillIntegration.invocation.mentionTemplate',
-          message: copy.shared.cliPluginManifest.mentionTemplateNeedsAMentionPrefix,
-        })
-      }
     }
   }
 }

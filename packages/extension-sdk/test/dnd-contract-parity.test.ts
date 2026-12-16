@@ -9,7 +9,6 @@ import {
 } from '../../../src/renderer/src/utils/terminalDrop'
 import {
   FILE_DROP_MIME as SDK_MIME,
-  SPRINTENGINE_FILE_DROP_MIME as SDK_LEGACY_MIME,
   hasFileDropData as sdkHas,
   readFileDropPayload as sdkRead,
   setFileDropData as sdkSet,
@@ -48,8 +47,6 @@ test('dnd-contract-parity', async () => {
     files: [{ path: '/projects/demo/notes/item.md', name: 'item.md' }],
   }
 
-  const BUILDDOG_MIME = 'application/x-builddog-file-drop'
-
   function payloadCases(): Array<[string, Record<string, string>]> {
     return [
       ['valid payload', { [APP_MIME]: JSON.stringify(VALID) }],
@@ -73,23 +70,12 @@ test('dnd-contract-parity', async () => {
         },
       ],
       ['non-string rootPath', { [APP_MIME]: JSON.stringify({ ...VALID, rootPath: 7 }) }],
-      ['under the BuildDog drag type', { [BUILDDOG_MIME]: JSON.stringify(VALID) }],
     ]
   }
 
   function main(): void {
     assert.equal(SDK_MIME, APP_MIME, 'the MIME constant is one contract')
-    assert.equal(
-      SDK_MIME,
-      'application/x-sprintengine-file-drop',
-      'older apps read only this type, so it is the one written',
-    )
-    assert.equal(SDK_LEGACY_MIME, SDK_MIME, 'the deprecated name is the same value')
-
-    // Both apps and the SDK read a payload under the BuildDog type, so that a later version can write it.
-    for (const read of [appRead, sdkRead])
-      assert.deepEqual(read(fakeDataTransfer({ [BUILDDOG_MIME]: JSON.stringify(VALID) })), VALID)
-    for (const has of [appHas, sdkHas]) assert.equal(has(fakeDataTransfer({ [BUILDDOG_MIME]: '{}' })), true)
+    assert.equal(SDK_MIME, 'application/x-builddog-file-drop')
 
     for (const [label, entries] of payloadCases()) {
       const fromApp = appRead(fakeDataTransfer(entries))

@@ -8,7 +8,7 @@ import type { SurfacePanelSession } from '../../../extensions/surfaces/surfacePa
 // link context).
 
 /** What the card draws beside the session's tree. */
-export type AgentSurfaceExtra = { surface: StudioAgentSurfaceState | null; canPress: boolean; stopped: string | null }
+export type AgentSurfaceExtra = { surface: StudioAgentSurfaceState | null; canPress: boolean }
 
 export type AgentSurfaceHeld = {
   session: SurfacePanelSession
@@ -26,7 +26,7 @@ export function holdAgentSurface(
 ): AgentSurfaceHeld {
   const known = held.get(`${viewKey}\n${key}`)
   if (known) return known.value
-  let extra: AgentSurfaceExtra = { surface: null, canPress: false, stopped: null }
+  let extra: AgentSurfaceExtra = { surface: null, canPress: false }
   const listeners = new Set<() => void>()
   const set = (next: Partial<AgentSurfaceExtra>) => {
     extra = { ...extra, ...next }

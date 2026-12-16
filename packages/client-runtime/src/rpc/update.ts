@@ -66,8 +66,8 @@ const DEFAULT_REQUEST_TIMEOUT_MS = 60_000
 /**
  * Open a connection for the update methods alone. Rejects with a `StudioError`
  * when Studio closes it: `unauthorized` for a credential it refuses, and
- * `unsupported_protocol_version` from a Studio built before it kept such
- * connections, whose words say which end to update.
+ * `unsupported_protocol_version` from a Studio whose protocol window does not
+ * meet this client's, whose words say which end to update.
  */
 export async function openStudioUpdateSession(options: StudioUpdateSessionOptions): Promise<StudioUpdateSession> {
   const transport = await options.transport()

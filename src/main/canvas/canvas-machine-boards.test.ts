@@ -151,29 +151,6 @@ test('two stores with one board name are two rows with two ids', async () => {
   assert.equal(fromBeacon.value.elements.length, 2)
 })
 
-test('a known project lists its diagrams folder, once, from its worktrees too; deeper folders are not walked', async () => {
-  const atlas = project('atlas')
-  const worktree = project('atlas-wt/one')
-  mkdirSync(join(atlas, 'diagrams'))
-  mkdirSync(join(atlas, 'docs/deep'), { recursive: true })
-  const scene = serializeSceneFile({ ...emptyScene(), elements: [rectangle('a')] })
-  writeFileSync(join(atlas, 'diagrams', 'legacy.excalidraw'), scene)
-  writeFileSync(join(atlas, 'docs/deep', 'unscanned.excalidraw'), scene)
-
-  const { service } = harness([{ id: 'wt-chat', folderPath: worktree, worktree: { repoRoot: atlas } }])
-  const listed = await service.listAllBoards()
-  assert.ok(listed.ok)
-  assert.deepEqual(
-    listed.value.boards.map((board) => [board.path, board.project]),
-    [['diagrams/legacy.excalidraw', 'atlas']],
-  )
-  const row = listed.value.boards[0]
-  assert.equal(row.id, canvasBoardId(deriveWorkspaceId(atlas), 'diagrams/legacy.excalidraw'))
-
-  const opened = await service.readBoard({ workspaceId: 'wt-chat', path: row.path, store: row.store })
-  assert.ok(opened.ok, 'a project file opens by its id as a store board does')
-})
-
 test('a foreign ref is never created, whoever asks and however', async () => {
   const atlas = project('atlas')
   const beacon = project('beacon')

@@ -149,7 +149,7 @@ function host(answer: (script: string) => string) {
 
 function setup(
   inContainer: (installed: string) => ThirdPartyModuleView,
-  options: { upload?: boolean; there?: ThirdPartyModuleView[]; carriedBefore?: string[] } = {},
+  options: { there?: ThirdPartyModuleView[]; carriedBefore?: string[] } = {},
 ) {
   const root = mkdtempSync(join(tmpdir(), 'carry-'))
   mkdirSync(join(root, 'local.tasks', 'dist'), { recursive: true })
@@ -158,17 +158,13 @@ function setup(
   const calls: Array<[string, Record<string, unknown>]> = []
   const logged: string[] = []
   const remembered: string[][] = []
-  const { runner, runs } = host((script) =>
-    script.includes('mktemp') ? '@@CARRY_READY\n@@carried /tmp/builddog-extensions.Ab12Cd\n' : '',
-  )
+  const { runner, runs } = host(() => '')
   const desktop = {
     request: async (method: string) =>
       method === 'extension.installed' ? { machine: 'mac-mini', modules: [view('local.tasks')] } : { modules: [] },
   }
   const appended: Buffer[] = []
   const container = {
-    // A server since `extension-upload` takes the files over this connection; an older one does not.
-    supports: (capability: string) => capability === 'extension-upload' && options.upload !== false,
     request: async (method: string, params: Record<string, unknown>) => {
       calls.push([method, params])
       if (method === 'extension.installed')
@@ -231,27 +227,6 @@ test("the desktop's files go to the container's server over its own connection, 
   assert.equal(unpacked.ok, true, JSON.stringify(unpacked))
   assert.equal(readFileSync(join(into, 'extension.json'), 'utf8'), '{}')
   assert.equal(readFileSync(join(into, 'dist', 'main.cjs'), 'utf8'), 'exports.activate = () => {}\n')
-})
-
-test('a container whose server predates sending over the connection is given the files through docker exec, for that server only', async () => {
-  const { extensions, calls, runs } = setup(
-    () => view('local.tasks', { approval: { state: 'pending', fingerprint: 'sha256-tasks' } }),
-    { upload: false },
-  )
-  await extensions.carry('0123456789abcdef')
-  const methods = calls.map(([method, params]) => [method, params.moduleId ?? params.path ?? null])
-  assert.deepEqual(methods, [
-    ['extension.installed', null],
-    ['extension.list', null],
-    ['extension.uninstall', 'local.old'],
-    ['extension.install', '/tmp/builddog-extensions.Ab12Cd/local.tasks'],
-    ['extension.approve', 'local.tasks'],
-  ])
-  // Its files went in as a tar under its key, and the folder they were unpacked into was removed after.
-  const tar = runs[0]!.input.toString('latin1')
-  assert.match(tar, /local\.tasks\/extension\.json/u)
-  assert.match(tar, /local\.tasks\/dist\/main\.cjs/u)
-  assert.match(runs[1]!.script, /rm -rf -- '\/tmp\/builddog-extensions\.Ab12Cd'/u)
 })
 
 test('a container that already holds what the desktop carries, as a start after a rest finds it, is sent nothing', async () => {

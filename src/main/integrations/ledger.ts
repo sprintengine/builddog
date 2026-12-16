@@ -10,8 +10,7 @@
 // our block out) costs a no-op, never someone's content.
 //
 // Entries for a WSL distribution are mirrored into that distribution, under
-// its own app folder (`~/.sprintengine`, or `~/.builddog` in one set up
-// since the rename), so what was written there is listed there too.
+// its own app folder (`~/.builddog`), so what was written there is listed there too.
 
 import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -30,7 +29,7 @@ export type IntegrationKind =
   | 'agent-state-hooks'
   /** Our `statusLine` in a Claude settings file (wrapping the person's own). */
   | 'status-line'
-  /** A reporter script copied under `.sprintengine/hooks` by an older build. */
+  /** A reporter script copied under `.sprintengine/hooks`, where a launch cannot carry the app's plugin. */
   | 'hook-script'
   /** The app's MCP gateway entry in a CLI's MCP config. */
   | 'mcp-gateway'

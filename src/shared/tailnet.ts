@@ -36,9 +36,6 @@ export type {
   TailnetPushPayload,
 } from '../../packages/studio-protocol/src/tailnet-types'
 
-/** Missing scope lists in older pairing requests must not grant features added later. */
-export const TAILNET_LEGACY_REQUEST_SCOPES: readonly TailnetScope[] = ['workspace:read', 'workspace:operate']
-
 export function isTailnetScope(value: unknown): value is TailnetScope {
   return typeof value === 'string' && (TAILNET_SCOPES as readonly string[]).includes(value)
 }

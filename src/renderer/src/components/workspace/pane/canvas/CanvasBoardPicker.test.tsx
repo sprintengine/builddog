@@ -310,7 +310,7 @@ test('CanvasBoardPicker', async () => {
     // --- Making one -----------------------------------------------------------
 
     {
-      const one = [board('diagrams/canvas.excalidraw', 'canvas')]
+      const one = [board('canvas.excalidraw', 'canvas')]
       listBoards = async () => ({ ok: true, value: one })
       const picked: string[] = []
       const view = await mount({ onPick: (path) => picked.push(path) })
@@ -362,7 +362,7 @@ test('CanvasBoardPicker', async () => {
         assert.deepEqual(picked, [])
         assert.match(
           view.container.querySelector('[role="alert"]')!.textContent ?? '',
-          /already has a board at diagrams\/canvas\.excalidraw/,
+          /already has a board at canvas\.excalidraw/,
         )
       })
 

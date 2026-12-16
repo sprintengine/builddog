@@ -253,9 +253,8 @@ export function createWebSessionStore(options: {
     void table.save(sessions.map((session) => ({ id: session.id, body: JSON.stringify(session) })))
   }
 
-  // The saved list is kept for an older build that reads it; this one reads
-  // an owner's scopes from the constant, so a session paired before a scope
-  // existed holds it all the same.
+  // An owner's scopes are read from the constant, not from the saved list, so
+  // a session paired before a scope existed holds it all the same.
   const scopesOf = (session: Pick<StoredSession, 'owner' | 'route' | 'scopes'>): StudioScope[] => {
     const held = browserScopes(session.route)
     return session.owner ? held : session.scopes.filter((scope) => held.includes(scope))

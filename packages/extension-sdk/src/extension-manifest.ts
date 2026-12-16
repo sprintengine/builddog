@@ -64,9 +64,6 @@ export const EXTENSION_MANIFEST_SINCE = '0.13.0'
  */
 export const BUILDDOG_EXTENSION_VERSION = EXTENSION_MANIFEST_SINCE
 
-/** @deprecated Use `BUILDDOG_EXTENSION_VERSION`. The old name is kept until the SDK's next major version. */
-export const STUDIO_EXTENSION_VERSION = BUILDDOG_EXTENSION_VERSION
-
 const V1 = EXTENSION_MANIFEST_SINCE
 
 // ── Vocabularies ────────────────────────────────────────────────────────────
@@ -1618,9 +1615,6 @@ export function compareBuildDogVersions(a: string, b: string): number {
   }
   return 0
 }
-
-/** @deprecated Use `compareBuildDogVersions`. The old name is kept until the SDK's next major version. */
-export const compareStudioVersions: typeof compareBuildDogVersions = compareBuildDogVersions
 
 /**
  * Permissions only a worker can use: no surface's frame has a way to a

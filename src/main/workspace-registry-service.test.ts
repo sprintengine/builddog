@@ -218,42 +218,6 @@ test('a failed write warns and leaves in-memory state usable', async () => {
   await removeTestFolder(dir)
 })
 
-test('a retired mode cannot be proposed, adopted or minted', async () => {
-  const h = harness()
-  try {
-    const existing = create(h, { name: 'Old sprint', folderPath: '/repo' })
-    const sync = createWorkspaceSyncService({ registry: h.registry })
-    // An older client asks for a row in a mode nothing renders any more.
-    const proposed = sync.dispatch({
-      sourceWindowId: 'primary',
-      command: {
-        type: 'workspace.created',
-        payload: {
-          workspace: { ...existing.workspace, id: 'ws-retired', mode: 'sprintengine' },
-          windowId: 'primary',
-          insert: { kind: 'folder_head', folderPath: '/repo' },
-        },
-      },
-    })
-    assert.equal(proposed.ok ? '' : proposed.reason, 'retired_workspace_mode')
-    const adopted = sync.adoptWorkspace(
-      { ...existing.workspace, id: 'ws-retired', mode: 'sprintengine' },
-      'primary',
-      '/repo',
-      'module',
-    )
-    assert.equal(adopted.ok ? '' : adopted.reason, 'retired_workspace_mode')
-    const minted = sync.createWorkspace({ folderPath: '/repo', mode: 'sprintengine' }, 'gateway')
-    assert.equal(minted.ok ? '' : minted.reason, 'retired_workspace_mode')
-    assert.deepEqual(
-      h.registry.getRecords().map((record) => record.id),
-      [existing.workspace.id],
-    )
-  } finally {
-    await h.cleanup()
-  }
-})
-
 test('an imported chat is dated by the session it came from, and stays in the list', async () => {
   const h = harness()
   try {

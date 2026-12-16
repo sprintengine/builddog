@@ -64,7 +64,7 @@ installer already rewrites its own absolute script path.
 **We rewrite at install.** Three reasons:
 
 1. **The bridge must belong to the running build.** It speaks that build's
-   discovery file (`sprintengine-studio-mcp-info.json`), its connect frame, and
+   discovery file (`builddog-mcp-info.json`), its connect frame, and
    its tailnet protocol constants, which the file itself says are kept in step
    with `src/main/automation/tailnet/tailnet-gateway-server.ts`. A copy inside
    the plugin would be a second 725-line file to keep in step with the first,

@@ -10,8 +10,6 @@ import {
   type StoredSessionList,
 } from "./sessionStore";
 
-import { sweepRelayRecords } from "./relayCleanup";
-
 import type { MobileSession } from "../api/types";
 import type { ThemePreferenceStore } from "../theme/ThemeProvider";
 
@@ -36,10 +34,7 @@ const secureStorageAdapter: SessionStorageAdapter = rememberAvailability({
   deleteItem: SecureStore.deleteItemAsync,
 });
 
-// The relay sweep runs before the list is first read, so a phone updating from a
-// relay-era build opens on its tailnet pairings already moved into the v3 list.
-export const createSecureSessionListStore = (): SecureSessionListStore =>
-  createSessionListStore(secureStorageAdapter, { prepare: () => sweepRelayRecords(secureStorageAdapter) });
+export const createSecureSessionListStore = (): SecureSessionListStore => createSessionListStore(secureStorageAdapter);
 
 export const createSecureThemePreferenceStore = (): ThemePreferenceStore =>
   createThemePreferenceStore(secureStorageAdapter);

@@ -25,15 +25,10 @@ export const CHAT_GROUPING_LABEL: Record<ChatGrouping, string> = {
   connection: copy.phone.conversations.chatGrouping.connection,
 };
 
-/**
- * The stored choice. Before there were three, the choice was a switch,
- * "Group chats by project", stored on a key of its own: a phone that never
- * stored the new value but had that switch on still reads as Project, and
- * anything else unreadable reads as Recent, the list the phone always had.
- */
-export function readChatGrouping(stored: string | null | undefined, legacyByProject: string | null | undefined): ChatGrouping {
+/** The stored choice; anything unreadable reads as Recent, the list the phone always had. */
+export function readChatGrouping(stored: string | null | undefined): ChatGrouping {
   if (stored === "recent" || stored === "project" || stored === "date" || stored === "connection") return stored;
-  return legacyByProject === "true" ? "project" : "recent";
+  return "recent";
 }
 
 /** How a row is drawn: the two lines that the list has always had, or one. */

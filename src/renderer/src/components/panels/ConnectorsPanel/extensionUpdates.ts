@@ -46,7 +46,7 @@ export function deriveManageUpdateBanner(
   result: MarketplaceUpdateStatesResult | null,
   excludedIds: ReadonlySet<string>,
 ): ManageUpdateBanner {
-  // Not read yet (or the running build predates the API): no claim either way.
+  // Not read yet: no claim either way.
   if (!result) return { kind: 'none' }
   if (!result.ok) return { kind: 'couldnt-check' }
   if (!result.checked) {

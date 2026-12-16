@@ -8,7 +8,7 @@
 // primitives — MCP servers, skills and capability modules; agent CLIs live in
 // Settings ▸ Agents instead (owner ruling 2026-09-25) (per the approved TD1 design notes). It reads real installed state
 // from the existing list APIs and never fabricates entries. A source that is
-// missing (older build), unavailable (no workspace), or failing is surfaced as
+// missing (no connection), unavailable (no workspace), or failing is surfaced as
 // an explicit notice — a failed dependency must never read as an empty list.
 
 import type {

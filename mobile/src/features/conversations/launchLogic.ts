@@ -31,10 +31,8 @@ export interface CliRuntime {
   /** The level the CLI runs at when none is passed, where it names one. */
   defaultReasoningLevel?: string;
   /**
-   * The desktop model picker's own rows for this CLI, from a desktop that
-   * advertises `cli-runtime-catalog`. Absent from any other, and dropped when
-   * it arrives in a shape this build does not know: the picker then reads
-   * `models` as it did before the catalog.
+   * The desktop model picker's own rows for this CLI. Dropped when it arrives
+   * in a shape this build does not know: the picker then reads `models`.
    */
   catalog?: CliRuntimeCatalog;
 }
@@ -194,8 +192,8 @@ export function newChatWorktreeOffered(input: {
 /**
  * Where New's Worktree switch opens once the desktop has said where the
  * project's New chat last left it (owner ruling 2026-12-03): off only where
- * it says off. A desktop that cannot say (one from before the memory, or one
- * not answering) leaves it on, as every new chat opened before.
+ * it says off. A desktop that cannot say (one that does not keep the memory,
+ * or one not answering) leaves it on.
  */
 export function rememberedWorktreeOn(answer: { ok: boolean; data?: { worktree?: unknown } } | null): boolean {
   return !(answer?.ok && answer.data?.worktree === false);

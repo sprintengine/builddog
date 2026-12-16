@@ -21,10 +21,7 @@
 // (`~/.builddog/workspaces/<slug>-<hash>/`, `workspace-store.ts`): per
 // workspace because installs are, writable because `bun install` writes
 // `node_modules` into it, and outside the repository, which keeps nothing of
-// the app's that a person would have to ignore (owner ruling 2026-10-16). It
-// used to be `<workspace>/.sprintengine/claude-plugins/<plugin id>`; a plugin
-// installed there stays there, because the MCP settings name its folder
-// (`sourceRef.pluginRoot`), and is still found by the uninstall.
+// the app's that a person would have to ignore (owner ruling 2026-10-16).
 //
 // **What happens when the runtime is missing.** Nothing here: the copy is the
 // same either way. `installPlugin` probes the command and says so on the row,

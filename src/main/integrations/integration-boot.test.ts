@@ -19,7 +19,6 @@ import {
 import { scanForIntegrations } from './integration-scan'
 import { launcherRefForHome } from './launcher'
 import { createIntegrationLedger } from './ledger'
-import { studioHomeDirName } from '../studio-home'
 
 const APP_EXE = '/Applications/SprintEngine Studio.app/Contents/MacOS/SprintEngine Studio'
 const BRIDGE = '/Applications/SprintEngine Studio.app/Contents/Resources/automation/mcp-stdio-bridge.mjs'
@@ -156,9 +155,8 @@ async function legacyWorld() {
 test('a start writes the launcher and records it, and lists nothing else', async () => {
   const { root, home } = await legacyWorld()
   const ledger = createIntegrationLedger({ path: join(root, 'userData', 'integration-ledger.json') })
-  // An earlier build's home, whose folder has not moved: the launcher goes where its files are.
-  const launcher = launcherRefForHome(home, 'posix', studioHomeDirName(home)).path
-  assert.equal(launcher, join(home, '.sprintengine', 'bin', 'studio-run'))
+  const launcher = launcherRefForHome(home, 'posix').path
+  assert.equal(launcher, join(home, '.builddog', 'bin', 'studio-run'))
   await prepareStudioIntegrations({
     ledger,
     home,
@@ -188,7 +186,7 @@ test('the scan reaches the worktrees of a repository it was pointed at', async (
 
 test('a start takes out what earlier launches wrote into a repository, and leaves what the project committed', async () => {
   const { root, repo } = await legacyWorld()
-  const launcher = "/bin/sh '/Users/dev/.sprintengine/bin/studio-run' agent-state --socket '/tmp/s.sock'"
+  const launcher = "/bin/sh '/Users/dev/.builddog/bin/studio-run' agent-state --socket '/tmp/s.sock'"
   // An earlier build's per-CLI registrations, none of them in the ledger.
   await write(join(repo, '.cursor', 'hooks.json'), { version: 1, hooks: { stop: [{ command: launcher }] } })
   await write(join(repo, '.grok', 'hooks', 'sprintengine-agent-state.json'), {
@@ -203,7 +201,7 @@ test('a start takes out what earlier launches wrote into a repository, and leave
   // A committed `.mcp.json` whose gateway the project chose to keep.
   const committedGateway = {
     mcpServers: {
-      'sprintengine-studio': { command: '/bin/sh', args: ['/Users/dev/.sprintengine/bin/studio-run', 'mcp'] },
+      'sprintengine-studio': { command: '/bin/sh', args: ['/Users/dev/.builddog/bin/studio-run', 'mcp'] },
     },
   }
   await write(join(repo, '.mcp.json'), committedGateway)

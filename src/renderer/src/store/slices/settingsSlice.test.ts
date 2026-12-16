@@ -153,19 +153,13 @@ test('settingsSlice', async () => {
     'standalone keybinding normalization rejects duplicates and invalid chords',
   )
 
-  // The migration table. Each of the four presets reads as itself, and each
-  // pre-rename spelling as the preset its label promised; none of them that
-  // asked is ever widened into bypass. Only the pre-rename spelling of bypass
-  // itself, an absent value, or one no version ever wrote reads as `bypass`,
-  // the default.
+  // Each of the four presets reads as itself. An absent value, or one that is
+  // not a preset, reads as the default.
   const migration: Array<[unknown, 'none' | 'manual' | 'auto' | 'bypass']> = [
     ['none', 'none'],
     ['bypass', 'bypass'],
     ['manual', 'manual'],
     ['auto', 'auto'],
-    ['default', 'manual'],
-    ['auto_workspace', 'auto'],
-    ['bypass_all', 'bypass'],
     [undefined, 'auto'],
     [null, 'auto'],
     ['nonsense', 'auto'],
@@ -518,30 +512,18 @@ test('settingsSlice', async () => {
   slice.setWorkspacePaneWidth(Number.NaN)
   assert.equal(carrier.workspacePaneWidth, 420, 'a non-finite width falls back to the default')
 
-  // T3: the MCPs / Skill packs / Extensions settings tabs folded into the
-  // connectors surface, which is the catalogue page now (a modal from
-  // 2026-11-03 to 2026-12-03, a door before that). A
-  // deep-link that once opened one of those tabs (by tab id, or the legacy
-  // Extensions browse deep-link) must open the surface, not a settings overlay on
-  // a tab that no longer exists.
-  for (const foldedTab of ['mcps', 'skill-packs', 'extensions', EXTENSIONS_BROWSE_DEEPLINK]) {
+  // The Extensions browse deep-link opens the catalogue page, not a settings
+  // overlay.
+  {
     carrier.activeModalSurface = null
     carrier.activeGlobalSurface = null
     carrier.settingsOverlay = { initialTab: null, checkForUpdatesRequestId: null }
     consumePendingExtensionsSurfaceTarget()
-    slice.openSettingsOverlay({ initialTab: foldedTab })
-    assert.equal(carrier.activeGlobalSurface, 'extensions', `${foldedTab} routes to the catalogue page`)
-    assert.equal(carrier.activeModalSurface, null, `${foldedTab} opens no pop-up`)
-    assert.equal(carrier.settingsOverlay.initialTab, null, `${foldedTab} names no settings section`)
-    // Skill packs are gone, so the tab that named them lands on Skills —
-    // the surface's other deep-links land on the Plugins catalogue, which is
-    // what `browse` used to mean before the views were named for themselves
-    // (source-tabs ruling, 2026-09-05).
-    assert.deepEqual(
-      consumePendingExtensionsSurfaceTarget(),
-      { view: foldedTab === 'skill-packs' ? 'skills' : 'plugins' },
-      `${foldedTab} lands on the view it was asking for`,
-    )
+    slice.openSettingsOverlay({ initialTab: EXTENSIONS_BROWSE_DEEPLINK })
+    assert.equal(carrier.activeGlobalSurface, 'extensions', 'the deep-link routes to the catalogue page')
+    assert.equal(carrier.activeModalSurface, null, 'and opens no pop-up')
+    assert.equal(carrier.settingsOverlay.initialTab, null, 'and names no settings section')
+    assert.deepEqual(consumePendingExtensionsSurfaceTarget(), { view: 'plugins' }, 'on the Plugins view')
   }
 
   // The app-wide agent-spawn permission preset is an explicit user pick, so it is
@@ -553,12 +535,6 @@ test('settingsSlice', async () => {
   assert.equal(carrier.appSettings.lastAgentSpawnPermissionPreset, 'none')
   slice.setLastAgentSpawnPermissionPreset('manual')
   assert.equal(carrier.appSettings.lastAgentSpawnPermissionPreset, 'manual')
-  slice.setLastAgentSpawnPermissionPreset('auto_workspace' as never)
-  assert.equal(
-    carrier.appSettings.lastAgentSpawnPermissionPreset,
-    'auto',
-    'a pre-rename pick from an older window keeps what its label promised',
-  )
 
   const store = useWorkspaceStore.getState()
   store.setLastSelectedCli('codex')
@@ -821,12 +797,7 @@ test('settingsSlice', async () => {
     (normalizeAppearanceSettings({ projectIconColors: false } as never) as unknown as Record<string, unknown>)
       .projectIconColors,
     undefined,
-    'the old switch, written false into every profile, is dropped',
-  )
-  assert.equal(
-    normalizeAppearanceSettings({ projectIconColors: false } as never).quietProjectIcons,
-    false,
-    'so a profile that has it wears the project colour at rest',
+    'a key this build does not know is dropped',
   )
   assert.deepEqual(normalizeAppearanceSettings({ theme: 'sage', windowMaterial: 'glass' }), {
     theme: 'sage',
@@ -834,7 +805,7 @@ test('settingsSlice', async () => {
     systemDarkTheme: 'dark',
     windowMaterial: 'glass',
     chatContrast: 100,
-    chatWidth: 'full',
+    chatWidth: 'comfortable',
     clockFormat: 'system',
     replyStreaming: 'live',
     agentCharacters: true,
@@ -854,7 +825,7 @@ test('settingsSlice', async () => {
       systemDarkTheme: 'dark',
       windowMaterial: 'tinted',
       chatContrast: 100,
-      chatWidth: 'full',
+      chatWidth: 'comfortable',
       clockFormat: 'system',
       replyStreaming: 'live',
       agentCharacters: true,
@@ -876,7 +847,7 @@ test('settingsSlice', async () => {
       systemDarkTheme: 'dark',
       windowMaterial: 'glass',
       chatContrast: 100,
-      chatWidth: 'full',
+      chatWidth: 'comfortable',
       clockFormat: 'system',
       replyStreaming: 'live',
       agentCharacters: true,
@@ -920,17 +891,15 @@ test('settingsSlice', async () => {
   assert.equal(
     normalizeAppearanceSettings({ theme: 'sage' }).usageLimits,
     true,
-    'a stored appearance from before the setting shows them',
+    'a stored appearance without the setting shows them',
   )
   assert.deepEqual(
     normalizeAppearanceSettings({ theme: 'nope', windowMaterial: 'frosted' }),
-    // A stored appearance with no width predates the setting: it reads as the
-    // full width it had, not the new install's default.
-    { ...defaultAppearanceSettings(), chatWidth: 'full' },
+    defaultAppearanceSettings(),
     'unknown theme and material values both fall back to defaults',
   )
 
-  // --- The first-run card is offered only to a profile that has not been used ---
+  // --- The first-run card is offered until it is dismissed ---
   {
     const someWorkspace = [{ id: 'w1' } as unknown as Workspace]
 
@@ -938,16 +907,6 @@ test('settingsSlice', async () => {
       normalizeAppSettings(undefined, []).firstRunCliCardDismissed,
       false,
       'a genuinely fresh profile has not dismissed anything',
-    )
-    assert.equal(
-      normalizeAppSettings({}, someWorkspace).firstRunCliCardDismissed,
-      true,
-      'a profile with workspaces was already in use — never ask it',
-    )
-    assert.equal(
-      normalizeAppSettings({ modulesChosen: true }, []).firstRunCliCardDismissed,
-      true,
-      'the legacy modulesChosen signal marks a returning profile',
     )
     // An explicit persisted value always wins, in both directions.
     assert.equal(normalizeAppSettings({ firstRunCliCardDismissed: true }, []).firstRunCliCardDismissed, true)
@@ -957,15 +916,9 @@ test('settingsSlice', async () => {
       'a user who has not dismissed the card keeps not having dismissed it',
     )
 
-    // Adoption is offered once. An existing install already had its chance through
-    // the wizard's card, so it is never re-run against their project.
+    // Adoption is offered once, and a saved answer is kept.
     assert.equal(normalizeAppSettings(undefined, []).hasAdoptedAgentConfig, false)
-    assert.equal(normalizeAppSettings({}, someWorkspace).hasAdoptedAgentConfig, true)
-    assert.equal(
-      normalizeAppSettings({ hasAdoptedAgentConfig: false }, someWorkspace).hasAdoptedAgentConfig,
-      false,
-      'an explicit persisted value wins over the returning-profile default',
-    )
+    assert.equal(normalizeAppSettings({ hasAdoptedAgentConfig: true }, someWorkspace).hasAdoptedAgentConfig, true)
   }
 
   // normalizeSelectedCli: hooks-only selectability at READ time — a persisted
@@ -1330,14 +1283,14 @@ test('a remembered model survives a refresh that stops listing it', () => {
   store.setCliModelCatalog('codex', null)
 })
 
-test('a stored appearance from before the chat settings hydrates to the chat as it was', () => {
+test('a stored appearance without the chat settings hydrates to their defaults', () => {
   assert.deepEqual(normalizeAppearanceSettings({ theme: 'light', windowMaterial: 'solid' }), {
     theme: 'light',
     systemLightTheme: 'light',
     systemDarkTheme: 'dark',
     windowMaterial: 'solid',
     chatContrast: 100,
-    chatWidth: 'full',
+    chatWidth: 'comfortable',
     clockFormat: 'system',
     replyStreaming: 'live',
     agentCharacters: true,
@@ -1361,9 +1314,9 @@ test('chat contrast is clamped to its ramp and snapped to a step', () => {
   assert.equal(contrast('140'), 100)
 })
 
-test('an unknown chat width falls back to full', () => {
+test('an unknown chat width falls back to comfortable', () => {
   assert.equal(normalizeAppearanceSettings({ chatWidth: 'wide' }).chatWidth, 'wide')
-  assert.equal(normalizeAppearanceSettings({ chatWidth: 'narrow' }).chatWidth, 'full')
+  assert.equal(normalizeAppearanceSettings({ chatWidth: 'narrow' }).chatWidth, 'comfortable')
 })
 
 test('a new install opens on the comfortable chat column, and a stored width is kept', () => {

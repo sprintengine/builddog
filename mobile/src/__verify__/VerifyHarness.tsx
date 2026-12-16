@@ -331,9 +331,8 @@ const verifyNotesStore: DeviceNotesStore = {
   },
   getReadNoticeIds: async () => [],
   saveReadNoticeIds: asyncNoop,
-  forgetRetiredNotes: asyncNoop,
   // EXPO_PUBLIC_VERIFY_CHAT_GROUPING=date (or project) photographs Home grouped that way.
-  getChatGrouping: async () => readChatGrouping(process.env.EXPO_PUBLIC_VERIFY_CHAT_GROUPING, null),
+  getChatGrouping: async () => readChatGrouping(process.env.EXPO_PUBLIC_VERIFY_CHAT_GROUPING),
   saveChatGrouping: asyncNoop,
   getChatRowStyle: async () => readChatRowStyle(process.env.EXPO_PUBLIC_VERIFY_CHAT_ROW_STYLE),
   saveChatRowStyle: asyncNoop,

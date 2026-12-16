@@ -160,12 +160,6 @@ export type AgentWorktreeCleanupDeps = {
   } | null
   now?: () => number
   log?: (line: string) => void
-  /**
-   * The ids of every chat on record that is not settled, or null when
-   * unknown: a worktree holding one's history is kept (agent-worktree-keep-checks.ts).
-   * A settled chat counts as deleted, and its history keeps nothing.
-   */
-  knownWorkspaceIds?: () => Iterable<string> | null
   /** The record of the branches Studio made; the profile's own (`worktree-branch-ledger.ts`) unless given. */
   ledger?: Pick<WorktreeBranchLedger, 'branches' | 'forget'>
   /**
@@ -486,9 +480,7 @@ export async function cleanupAgentWorktrees(
       record({ ...base, verdict: 'hidden-edits', changedPaths: hidden.paths.length, detail: listed(hidden.paths) })
       continue
     }
-    const ignored = await ignoredPathsAtRisk(root, worktree.path, runGit, {
-      knownWorkspaceIds: deps.knownWorkspaceIds ?? null,
-    })
+    const ignored = await ignoredPathsAtRisk(root, worktree.path, runGit)
     if (!ignored.ok) {
       record({ ...base, verdict: 'error', detail: ignored.message })
       continue
@@ -532,9 +524,7 @@ export async function cleanupAgentWorktrees(
       // refuses, is forced only once its submodules hold nothing to lose and
       // its status reads clean again (worktree-submodule-removal.ts).
       const removal = await withWorktreeRegistryLock(root, async () => {
-        const outcome = await removeWorktreeKeepingSubmoduleWork(root, worktree.path, runGit, {
-          knownWorkspaceIds: deps.knownWorkspaceIds ?? null,
-        })
+        const outcome = await removeWorktreeKeepingSubmoduleWork(root, worktree.path, runGit)
         // Git for Windows reports success with junctions still in place.
         if (outcome.outcome === 'removed' && !(await removeWorktreeLeftovers(worktree.path))) {
           log(`left files written after git removed it in ${worktree.path}`)

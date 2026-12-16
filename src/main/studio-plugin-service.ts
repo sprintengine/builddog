@@ -36,7 +36,6 @@ import type { SkillHarness } from '../shared/skills'
 import { AGENT_STATE_HOOK_SCRIPT_REL } from './agent-state'
 import {
   installStudioPlugin,
-  pruneStudioPluginSkillCopies,
   readStudioPluginTemplate,
   removeStudioPluginClaudeRegistration,
   STUDIO_PLUGIN_ID,
@@ -81,12 +80,6 @@ export type StudioPluginServiceOptions = {
   whenLaunchPluginsSettled?: () => Promise<unknown>
   /** Every loaded CLI's agent-state spec, so the tidy keeps a reporter another CLI still runs. */
   listAgentStateSpecs?: () => readonly PluginAgentStateSpec[]
-  /**
-   * Take out the copies of skills the app no longer ships
-   * (`pruneRetiredBuiltinSkillCopies`), as part of the same pass. Returns what
-   * it removed. Absent ⇒ nothing is pruned.
-   */
-  pruneRetiredSkillCopies?: (workspaceRoot: string) => Promise<string[]>
   logDiagnostic?: (input: { level: 'warning' | 'info'; title: string; message: string; details?: string }) => void
 }
 
@@ -251,34 +244,6 @@ export function createStudioPluginService(options: StudioPluginServiceOptions): 
           details: removed.join(', '),
         })
       }
-    }
-
-    // Skills the app no longer ships, which an earlier build copied in: the
-    // built-in plugin's own (every one of them, since it ships none) and the
-    // retired bundled ones. Also before the early returns: a copy is a
-    // standing instruction to every agent that reads it, whether or not this
-    // build can install anything.
-    const plugin = await pruneStudioPluginSkillCopies(workspaceRoot).catch(() => ({
-      removed: [] as string[],
-      warnings: [] as string[],
-      excludeFile: null,
-    }))
-    // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
-    for (const warning of plugin.warnings) warn('BuildDog skill copy not removed', warning)
-    const retired = [
-      ...plugin.removed,
-      ...((await options.pruneRetiredSkillCopies?.(workspaceRoot).catch(() => [])) ?? []),
-      // The exclude file, when the area skills' lines came out of it.
-      ...(plugin.excludeFile ? [plugin.excludeFile] : []),
-    ]
-    if (retired.length > 0) {
-      // not-copy: This entry goes only to the diagnostics log on disk, which no window shows.
-      options.logDiagnostic?.({
-        level: 'info',
-        title: 'Workspace tidied',
-        message: 'Skills BuildDog no longer ships, and their git exclude lines, were removed from this workspace.',
-        details: retired.join(', '),
-      })
     }
 
     const templateRoot = options.resolveTemplateRoot()

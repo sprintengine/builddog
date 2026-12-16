@@ -280,7 +280,7 @@ export const CONVERSATION_QUOTE_TOKENS_CAPABILITY = 'conversation-quote-tokens' 
  * it, and sets the page out for its agent beside the passage. A client writes
  * a page quote as a token only where this and `conversation-quote-tokens` are
  * both listed; elsewhere it writes the quote as words, page and all. The
- * token keeps a `turn`, so a reader from before it still reads the passage.
+ * token keeps a `turn`.
  */
 export const CONVERSATION_BROWSER_QUOTES_CAPABILITY = 'conversation-browser-quotes' as const
 

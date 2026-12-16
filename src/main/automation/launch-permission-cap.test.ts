@@ -228,13 +228,6 @@ for (const { tool, args } of LAUNCHING_TOOLS) {
     assert.deepEqual(forwarded(h), [], 'nothing was launched')
   })
 
-  test(`${tool}: an agent on none cannot launch on bypass by its retired spelling either`, async () => {
-    const h = harness('none')
-    const result = await h.call(tool, { ...args, permissionPreset: 'bypass_all' }, AGENT_CALLER)
-    assert.equal(errorCode(result), 'permission_escalation')
-    assert.deepEqual(forwarded(h), [])
-  })
-
   test(`${tool}: an agent on none that names no preset launches on none`, async () => {
     const h = harness('none')
     const result = await h.call(tool, args, AGENT_CALLER)

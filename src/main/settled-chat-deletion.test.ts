@@ -110,7 +110,6 @@ function realWorktrees(): SettledChatWorktreeOps {
     inventory: createWorktreeInventory({
       pool: null,
       livePaths: () => [],
-      knownWorkspaceIds: () => ['still-here'],
       removeWorktree: removeGitWorktree,
     }),
   })

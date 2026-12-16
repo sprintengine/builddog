@@ -1,4 +1,5 @@
 import { watch as fsWatch, type FSWatcher, type WatchListener } from 'fs'
+import { CHECKOUT_APP_DIR } from '../shared/data-folder-names'
 import type { FileWatchEvent } from '../shared/ipc/filesystem'
 import { runGitCommand } from './git-run'
 
@@ -14,9 +15,8 @@ import { runGitCommand } from './git-run'
  * Two things happen before anything leaves main:
  *
  * 1. **Churn nobody renders is dropped.** `.git/` (the gitdir watcher in
- *    git-repo-watch.ts reads that, precisely), `node_modules/`, the
- *    `.sprintengine/` sidecar an older build wrote, and build output. An install or a build inside a
- *    watched checkout is thousands of events that would otherwise each wake the
+ *    git-repo-watch.ts reads that, precisely), `node_modules/`, the folder that
+ *    the app writes into a checkout (`CHECKOUT_APP_DIR`), and build output. An install or a build inside a watched checkout is thousands of events that would otherwise each wake the
  *    file tree and the git status reader.
  * 2. **A burst becomes a SET of paths, not `path: null`.** The previous
  *    coalescing collapsed any two events inside the window to "something
@@ -32,7 +32,7 @@ import { runGitCommand } from './git-run'
  */
 
 /** Anywhere in the path: nothing under these is ever rendered from a watch. */
-const IGNORED_SEGMENTS = new Set(['.git', 'node_modules', '.sprintengine', '__pycache__', '.vite', '.next', '.turbo'])
+const IGNORED_SEGMENTS = new Set(['.git', 'node_modules', CHECKOUT_APP_DIR, '__pycache__', '.vite', '.next', '.turbo'])
 /**
  * Only at the root of the watch: the conventional build output directories. A
  * `build/` deep in a source tree is as likely to be source as output, so it is

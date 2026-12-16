@@ -12,12 +12,7 @@
 // of them needs a renderer to be proved right.
 
 import type { CanvasBoardSummary } from '../../../../../../shared/canvas/types'
-import {
-  CANVAS_LEGACY_FOLDER,
-  canvasBoardIsInStore,
-  canvasBoardKeyPath,
-  canvasBoardName,
-} from '../../../../../../shared/canvas/paths'
+import { canvasBoardIsInStore, canvasBoardKeyPath, canvasBoardName } from '../../../../../../shared/canvas/paths'
 import { copy } from '../../../../../../shared/copy'
 
 /**
@@ -175,26 +170,15 @@ export function uniqueCanvasBoardName(base: string, taken: readonly string[]): s
   return `${base}-${Date.now()}`
 }
 
-/**
- * The board a new name would collide with, or null.
- *
- * The path itself, and — for a board headed for the store — the same name in
- * the legacy folder too: a bare name finds the legacy board when the store has
- * none (that is what the canvas tools do with it), so a second board of that
- * name in the store would quietly take the name away from the one the person
- * already has.
- */
+/** The board a new name would collide with, or null. */
 export function collidingCanvasBoardPath(
   candidatePath: string,
   taken: readonly string[],
   caseInsensitive: boolean,
 ): string | null {
   const fold = (path: string): string => (caseInsensitive ? path.toLowerCase() : path)
-  const candidates = [fold(candidatePath)]
-  if (canvasBoardIsInStore(candidatePath)) {
-    candidates.push(fold(`${CANVAS_LEGACY_FOLDER}/${candidatePath.slice(candidatePath.lastIndexOf('/') + 1)}`))
-  }
-  return taken.find((path) => candidates.includes(fold(path))) ?? null
+  const candidate = fold(candidatePath)
+  return taken.find((path) => fold(path) === candidate) ?? null
 }
 
 const MINUTE = 60_000

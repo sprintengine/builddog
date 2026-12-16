@@ -39,14 +39,12 @@ test('a chosen value is shown and launched as chosen', () => {
 })
 
 test('a stored preset that asks never escalates to the default', () => {
-  // Manual and Auto read as themselves, and each pre-rename spelling as the
-  // preset its label promised, instead of reading as "never chosen" and so as
-  // the bypass default. Only an absent value, or one no version wrote, takes it.
+  // Manual and Auto read as themselves, instead of reading as "never chosen"
+  // and so as the default. Only an absent value, or one that is not a preset,
+  // takes it.
   for (const [stored, preset] of [
     ['manual', 'manual'],
     ['auto', 'auto'],
-    ['default', 'manual'],
-    ['auto_workspace', 'auto'],
   ] as const) {
     const legacy = normalizeAgentLaunchSettings({ lastAgentSpawnPermissionPreset: stored })
     assert.equal(effectiveAgentLaunchSettings(legacy).lastAgentSpawnPermissionPreset, preset, stored)

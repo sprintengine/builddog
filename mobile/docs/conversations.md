@@ -12,8 +12,8 @@ starting the chat (`conversation.create`) go over the desktop's Studio
 protocol: one socket per desktop at `/tailnet/v1/studio`, through the shared
 client runtime (`src/api/desktopStudio.ts`), opened with a ticket the device
 token buys and saying no `Origin`. What the phone may ask is its pairing's
-grant, read by the desktop at every request. A desktop whose Studio predates
-the endpoint is told to update. Following and driving a chat go over the same
+grant, read by the desktop at every request. A desktop whose Studio does not
+serve the endpoint is told to update. Following and driving a chat go over the same
 socket (`src/api/desktopConversations.ts`): the chat is the topic
 `conversation.session`, resumed by its cursor after a dropped connection with
 nothing missed and nothing twice; its held, scheduled and sub-agent lists are
@@ -52,8 +52,8 @@ that work ends. The desktop lists it as `backgroundWork` (2026-10-17) beside a
 a message sent then goes straight to the desktop, never held behind a turn
 (`chatWorksInBackground`). In the chat, the working line says "Working in
 background", or how many agents are, and the desktop's list is read again
-when an agent ends, so the line goes when the last of it does. A desktop from
-before the member lists none, and such a chat reads as finished, as before. A
+when an agent ends, so the line goes when the last of it does. A chat with
+no background work listed reads as finished. A
 waiting or failed chat says that first.
 
 A desktop that advertises `conversation-lifecycle` lists, for each chat, its
@@ -64,9 +64,8 @@ order), when its last turn ended (`lastTurnEndedAt`, what makes it news) and
 when a person last had it on screen anywhere (`lastVisitedAt`). Its list
 leaves settled chats out; the phone also drops any chat whose workspace the
 workspace list marks `settledAt`, so none reaches the list or a project group.
-A field in the wrong shape is dropped and that chat reads as an older
-desktop's would. An older desktop lists none of them: there the order and the
-green read `updatedAt`, which also moves on a rename, a session starting or
+A field in the wrong shape is dropped. A chat with none of them has the order
+and the green read from `updatedAt`, which also moves on a rename, a session starting or
 stopping and a usage report, and the phone cannot settle or stamp visits.
 
 While a chat is open, the phone tells its desktop so with
@@ -163,10 +162,11 @@ a scheduled agent rather than a chat. The schedule is a tag beside the "+"
 schedule's clock. The picker is the desktop's: Once, Daily, Weekly, Monthly
 and Cron, with the days, typed times ("+ Time"), a readout of the next runs,
 and Once's quick times with a day stepper and a time. Its cron reader
-(`src/shared/cron/cron.ts`) and its tab model (`scheduleEditor.ts`) are the
-desktop's own files, mirrored and held to them by the regression suite. Once
+(`src/shared/cron.ts`) is the desktop's own file, imported by the phone, and its
+tab model (`scheduleEditor.ts`) is the desktop's, mirrored and held to it by the
+regression suite. Once
 is `schedules.create`'s `once`, on the desktop's Studio protocol; a desktop
-from before it is told to update. Sending makes
+that does not serve it is told to update. Sending makes
 the schedule with New's own choices: the machine and project, the agent and
 model, the access and the Worktree switch; a schedule's runs start from words
 alone, so nothing can be attached while it is on. New then leaves and the
@@ -194,9 +194,8 @@ for a folder on an SSH machine (`ssh://…`), nor one the desktop's checkout
 read says is not a git repository. A folder whose checkout has not been read
 is offered; if the desktop then cannot make the worktree
 (`worktree_unavailable`) nothing is started, its reason is shown, and "Start
-without a worktree" starts the same chat in the folder. An older desktop
-skips an argument it does not know, so `worktree` is never sent to one that
-did not advertise it, and New there shows no Worktree.
+without a worktree" starts the same chat in the folder. `worktree` is never sent to a desktop that did not advertise it, and New
+there shows no Worktree.
 
 The model picker is the desktop's (`ModelPickerSheet`,
 `modelPickerLogic.ts`), on New and in a chat alike. The desktop's provider
@@ -216,11 +215,10 @@ Access row. New keeps one choice the desktop's picker has no row for:
 Desktop default, which sends no CLI and leaves it to the desktop's last-used
 one.
 
-A desktop that advertises `cli-runtime-catalog` answers `cliRuntimes.list`
+A desktop answers `cliRuntimes.list`
 with its picker's own rows for each CLI (`catalog`): New offers every CLI it
-says can run as a chat, and hides the ones it says cannot. An older desktop's
-CLIs are offered as before, those that list models, grouped into families by
-the desktop's own rule (a bracketed suffix, `[1m]`, names the window). An
+says can run as a chat, and hides the ones it says cannot. A CLI with no catalog is offered when it lists models, grouped into
+families by the desktop's own rule (a bracketed suffix, `[1m]`, names the window). An
 effort is offered and sent only where the desktop advertises
 `new-chat-effort` and the CLI declares levels; a level is the CLI's, so
 switching CLI drops it. A level the desktop refuses (`unsupported_effort`)
@@ -481,8 +479,8 @@ desktop's chat does: a chart, a table or an annotated drawing written as HTML
 with inline SVG and CSS, and sometimes a `<script>` of its own (a table that
 sorts, a toggle between two views). `html` and `svg` fences stay code, since
 they are as often markup being shown. The rules are the desktop's, from its
-own builders, mirrored into `src/shared/visual/` and held byte for byte to
-`src/shared/` by `visualFrame.regression.test.js`:
+own builders, imported from `src/shared/` and checked by
+`visualFrame.regression.test.js`:
 
 - While a reply streams, a visual is its source until its fence is complete,
   as a diagram is. A source over 256 KB, or one with nothing to draw, stays
@@ -669,8 +667,8 @@ nothing is listed, a preset the CLI's chat cannot run is left out: Manual for
 Cursor, which edits without asking. One that
 does not runs only Bypass and No flag and reads Manual or Auto as No flag, so
 only those two are offered there. A desktop that advertises
-`conversation-plans` takes a plan's answer as `resolvePlan`; an older one takes
-it as an approval, as before.
+`conversation-plans` takes a plan's answer as `resolvePlan`; one that does not takes
+it as an approval.
 
 A desktop that advertises `conversation-images` serves a chat's pictures
 (`conversation.picture`, by the step): each is read once into a file in the
@@ -797,8 +795,8 @@ Not every message goes to the desktop (`queuedSends.ts`):
 - With no turn running a message goes straight into the chat, as before.
 - A message with pictures or files goes to the desktop only where it holds
   those too (`conversation-queued-attachments`), which copies them the moment
-  it holds the message. An older desktop refuses `queue` beside `uploadIds`,
-  so there it waits on the phone, as before.
+  it holds the message. A desktop that does not hold them refuses `queue` beside
+  `uploadIds`, so there it waits on the phone.
 - A message queued while the phone already holds one waits on the phone too:
   the desktop sends what it holds the instant the turn ends, before the phone
   hears of it, and would overtake the phone's earlier message.
@@ -869,7 +867,7 @@ with `confirmedStale`; Discard removes it. The courier keeps the same rule: it
 marks such a message in the cache and does not offer it. A desktop that reads
 `composedAt` also refuses an unconfirmed one written more than thirty minutes
 ago as `stale`, recording nothing, and the phone draws that refusal the same
-way; an older desktop ignores both members.
+way.
 
 Conversation links use
 `sprintengine://conversation/<deviceId>/<workspaceId>/<agentId>`, with each
@@ -973,8 +971,7 @@ where the desktop holds messages, and otherwise waits on the phone for it. Where
 approval is pending, or the turn ended on the way) the desktop holds it as a
 queued send, answers with a notice saying so, and its `queued` frame draws it
 in the bubble; with no turn left it is an ordinary send. A steer is never lost.
-An older desktop does not advertise the capability, and the phone sends it
-nothing new.
+A desktop that does not advertise the capability is sent nothing new.
 
 ### Stopping one agent
 
@@ -993,8 +990,8 @@ chats, a chat whose listed `capabilities.stopSubagent` is `true` (absent is
 unknown, and offers nothing), and an agent still running. While the link is
 down it is shown but waits for the link. The rows on the Agents list carry no
 Stop of their own: a row opens its agent, and a second target on it would
-take taps meant for the row. An older desktop does not advertise the
-capability, and its turn Stop still ends the agents with the turn.
+take taps meant for the row. A desktop that does not advertise the
+capability keeps its turn Stop, which still ends the agents with the turn.
 
 An agent's screen ends in a box where a message reaches it, sent as
 `messageSubagent` from a desktop that advertises `conversation-agent-message`, a
@@ -1044,9 +1041,8 @@ words, as they read (its Markdown taken off), in a box that selects and does
 not edit: no keyboard comes up, and the system's selection handles pick the
 passage. Quote selection (or Quote the whole reply, with nothing selected)
 puts the quote in the draft and opens its sheet to add a comment. The quote
-is the desktop's own token (`src/shared/quotes/chat-quotes.ts`, a byte
-mirror of the desktop's `src/shared/chat-quotes.ts`, held to it by
-`quoteLogic.regression.test.js`), numbered past every quote the chat holds in
+is the desktop's own token (`src/shared/chat-quotes.ts`, which the phone
+imports), numbered past every quote the chat holds in
 sight, so its number, its passage and its comment are the desktop's.
 
 A phone's text box cannot hold a chip among the words, so the draft keeps its
@@ -1065,7 +1061,7 @@ A quote crosses as its token only where the desktop advertises
 `conversation-quote-tokens`, and the desktop then sends the chat back as it
 is kept, tokens included. Anywhere else the phone
 sends the passage as a blockquote with the comment under it, the words an
-older desktop's agent reads, and reads quotes as words as it always did. A
+agent reads, and reads quotes as words. A
 held or scheduled message reads its quotes as words in its bubble and row,
 and Copy message copies the passage and comment, never the address.
 

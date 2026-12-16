@@ -152,14 +152,6 @@ test("a container that is gone stops the chat with the desktop's words", async (
   closeDesktopStudios();
 });
 
-test("a desktop that answers a container's ticket with its own path is said to need an update", async () => {
-  const f = fixture({ container: undefined });
-  const release = holdContainerStudio(f.target);
-  await assert.rejects(desktopStudio(f.target, f.studio), (error) => error.code === "outdated");
-  release();
-  closeDesktopStudios();
-});
-
 test("the desktop's container chats are read from its list, and not asked of a desktop that does not list them", async () => {
   const f = fixture();
   const own = createDesktopConversationsApi(f.base, f.studio);

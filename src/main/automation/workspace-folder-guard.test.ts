@@ -38,7 +38,7 @@ test('the home folder, a root, a system folder and Studio’s own data are refus
   for (const folder of [
     '/Users/dev/code/app',
     '/Users/dev/Documents/site',
-    '/Users/dev/.sprintengine/chats/chat-1',
+    '/Users/dev/.builddog/chats/chat-1',
     '/tmp/scratch-app',
     '/usr/local/src/tool',
     '/Volumes/work/app',

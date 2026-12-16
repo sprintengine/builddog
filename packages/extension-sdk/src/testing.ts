@@ -1458,11 +1458,6 @@ function filePathParts(path: unknown): string[] | null {
   return parts.some((part) => !part || part === '.' || part === '..') ? null : parts
 }
 
-/** @deprecated Use `FakeFrameHostOptions`. The old name is kept until the SDK's next major version. */
-export type FakeFrameStudioOptions = FakeFrameHostOptions
-/** @deprecated Use `FakeFrameHost`. The old name is kept until the SDK's next major version. */
-export type FakeFrameStudio = FakeFrameHost
-
 /**
  * The `studio` a surface's `mount` is handed in its frame, with a fake Studio
  * behind `host.call`: every call is checked as Studio checks it, against the
@@ -1862,6 +1857,3 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
   })
   return fake
 }
-
-/** @deprecated Use `createFakeFrameHost`. The old name is kept until the SDK's next major version. */
-export const createFakeFrameStudio: typeof createFakeFrameHost = createFakeFrameHost

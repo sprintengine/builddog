@@ -1,4 +1,3 @@
-import { chatIdsOnRecord } from './agent-worktree-keep-checks'
 import { removeConversationStorage } from './conversation-persistence'
 import { writeDiagnosticLog } from './diagnostics-service'
 import { removeGitWorktree } from './git'
@@ -28,7 +27,6 @@ type Services = {
 
 /** The deletion, its record removed as `actor`: the window's person, or a paired device. */
 export function createAppSettledChatDeletion(services: Services, actor: 'ui' | 'mobile' = 'ui'): SettledChatDeletion {
-  const knownWorkspaceIds = () => chatIdsOnRecord(services.workspaceSyncService.getSnapshot().state.workspaces)
   return createSettledChatDeletion({
     listChats: () => services.workspaceSyncService.getSnapshot().state.workspaces,
     removeChat: (workspaceId) => services.workspaceSyncService.removeWorkspace(workspaceId, actor),
@@ -39,7 +37,6 @@ export function createAppSettledChatDeletion(services: Services, actor: 'ui' | '
       inventory: createWorktreeInventory({
         pool: services.worktreePool,
         livePaths: services.liveWorkPaths,
-        knownWorkspaceIds,
         removeWorktree: removeGitWorktree,
       }),
     }),

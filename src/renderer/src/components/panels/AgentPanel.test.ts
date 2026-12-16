@@ -122,7 +122,7 @@ test('AgentPanel', async () => {
   assert.equal(
     resolveAgentRuntimeKind({} as Pick<AgentState, 'runtimeKind' | 'conversation'>),
     'terminal',
-    'an agent with no runtimeKind (legacy persisted) is terminal',
+    'an agent with no runtimeKind is terminal',
   )
 
   assert.equal(

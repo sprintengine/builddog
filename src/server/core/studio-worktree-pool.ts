@@ -1,6 +1,5 @@
 import type { ConversationRuntimeOptions } from '../../main/conversation-runtime'
 import { abandonAgentWorktreeCleanup, cleanupAgentWorktreesOnce } from '../../main/agent-worktree-cleanup'
-import { chatIdsOnRecord } from '../../main/agent-worktree-keep-checks'
 import { createAgentWorktreeSweeps } from '../../main/agent-worktree-sweeps'
 import { setAgentWorktreeLockProfile } from '../../main/agent-worktree-lock'
 import { diagnosticLogger } from '../../main/diagnostics-service'
@@ -135,9 +134,6 @@ export function createStudioWorktreePool(deps: StudioWorktreePoolDeps) {
       return () => listeners.delete(listener)
     }
 
-  // Settled chats included: a slot holding a chat's history is never removed.
-  const knownWorkspaceIds = () => chatIdsOnRecord(workspaceSyncService.getSnapshot().state.workspaces)
-
   // The pool of reusable agent worktrees (main/worktree-pool/). Every agent
   // worktree made with `fromPool` (git.ts) is leased from it, and the agent
   // worktree cleanup hands back the slots nothing uses.
@@ -150,7 +146,6 @@ export function createStudioWorktreePool(deps: StudioWorktreePoolDeps) {
     log: diagnosticLogger('worktree-pool'),
     onChange: (snapshot) => tell(poolListeners, snapshot),
     seedIncludedFiles: seedWorktreeIncludedFiles,
-    knownWorkspaceIds,
     // What a slot given back while its chat lives is weighed against
     // (worktree-pool/pool-idle.ts): which chats work in it, whether one is on
     // screen, and when each was last active.
@@ -177,7 +172,7 @@ export function createStudioWorktreePool(deps: StudioWorktreePoolDeps) {
   // "Clean up" asks for the same sweep through `worktrees.cleanupAgents`.
   const sweeps = createAgentWorktreeSweeps({
     records: () => workspaceSyncService.getSnapshot().state,
-    cleanup: (input) => cleanupAgentWorktreesOnce(input, { livePaths: liveWorkPaths, pool, knownWorkspaceIds }),
+    cleanup: (input) => cleanupAgentWorktreesOnce(input, { livePaths: liveWorkPaths, pool }),
     abandon: abandonAgentWorktreeCleanup,
     markReclaimed: (workspaceIds, at) => {
       for (const workspace of workspaceSyncService.getSnapshot().state.workspaces) {
@@ -253,7 +248,6 @@ export function createStudioWorktreePool(deps: StudioWorktreePoolDeps) {
     tools,
     prepareChatFolder,
     liveWorkPaths,
-    knownWorkspaceIds,
     /** Hear every pool's snapshot as it moves. */
     onPoolChanged: follow(poolListeners),
     /** Hear every dependency install as it starts, runs and ends. */

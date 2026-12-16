@@ -17,7 +17,6 @@ import {
   CONVERSATION_SIDE_QUESTIONS_CAPABILITY,
   CONVERSATION_STOP_SUBAGENT_CAPABILITY,
   STUDIO_CONVERSATIONS_CAPABILITY,
-  STUDIO_WORKSPACES_CAPABILITY,
   type StudioLocalServer,
   type StudioWelcomeFrame,
 } from '../../../../../../packages/studio-protocol/src/public'
@@ -113,10 +112,9 @@ function remoteConversationReadiness(
   // A chat's own container that rests is stopped, not away: a message sent
   // starts it, and goes once it answers (`chatContainers.ts`).
   if (link !== 'live' && resting && access === 'operate') return { kind: 'ready' }
-  // A machine whose Studio is from before the protocol (it speaks only the
-  // older paired lane) cannot be followed from here until it is updated, nor
-  // one this app is too old for, nor by a pairing it no longer admits: said in
-  // their words, not as a connection that never comes.
+  // A machine whose protocol version this app does not serve cannot be
+  // followed from here, nor one this app is too old for, nor by a pairing it
+  // no longer admits: said in their words, not as a connection that never comes.
   if (
     link !== 'live' &&
     refusal &&
@@ -149,7 +147,7 @@ function chatFolderOf(snapshot: EnvironmentChatsSnapshot, chatId: string): strin
   return snapshot.rows.browse?.workspaces.find((workspace) => workspace.id === chatId)?.folderPath ?? null
 }
 
-/** Whether its environment's list says the chat is Dog's own, by his mark or, from a Studio before the mark, by his folder. */
+/** Whether its environment's list says the chat is Dog's own, by his mark. */
 function chatIsDogOf(snapshot: EnvironmentChatsSnapshot, chatId: string): boolean {
   return snapshot.rows.browse?.workspaces.find((workspace) => workspace.id === chatId)?.dog !== undefined
 }
@@ -224,9 +222,7 @@ function remoteSessionFeatures(welcome: StudioWelcomeFrame | null): Omit<RemoteS
     messageSubagents: has(CONVERSATION_AGENT_MESSAGE_CAPABILITY),
     handoff: has(CONVERSATION_HANDOFF_CAPABILITY),
     // Its skills are listed by its workspaces' extensions, and a send carries them.
-    sendSkills:
-      has(CONVERSATION_SEND_SKILLS_CAPABILITY) &&
-      (welcome?.capabilities.includes(STUDIO_WORKSPACES_CAPABILITY) ?? false),
+    sendSkills: has(CONVERSATION_SEND_SKILLS_CAPABILITY),
     rewind: has(CONVERSATION_REWIND_CAPABILITY),
     agentReads: {
       fork: has(CONVERSATION_FORK_CAPABILITY),
@@ -579,7 +575,7 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
     }
   }, [facts, folder])
   // An agent goes by the title that its machine lists it by (`chatAgentTitle`),
-  // else its chat's title; an older machine lists its agent's name as `title`.
+  // else its chat's title, else the title that the machine lists.
   // A sub-agent goes by the title its parent gave it.
   const displayTitle =
     (subagent ? null : thread?.agentTitle?.trim() || thread?.chatTitle?.trim()) ||

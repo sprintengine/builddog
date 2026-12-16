@@ -7,7 +7,6 @@ import {
   agentCliLaunchFailureResult,
   clearCliAvailabilityCache,
   detectAgentCliAvailability,
-  invalidateCliAvailability,
   invalidateCliAvailabilityOnHost,
   knownCliAvailability,
   preflightAgentCliLaunch,
@@ -339,25 +338,6 @@ test('probes run a bounded number at a time and every CLI still gets an answer',
   clearCliAvailabilityCache()
   assert.equal(peak, 2)
   assert.deepEqual(Object.keys(result).sort(), [...clis].sort())
-})
-
-test('invalidateCliAvailability forces a re-probe for one CLI only', async () => {
-  clearCliAvailabilityCache()
-  const probes: Record<string, number> = { codex: 0, 'claude-code': 0 }
-  const deps = {
-    listEntries: () => [entry('codex'), entry('claude-code')],
-    detect: async (cli: AgentCli) => {
-      probes[cli] += 1
-      return detected(cli, true)
-    },
-    now: () => 5000,
-    ttlMs: 60_000,
-  }
-  await detectAgentCliAvailability(undefined, deps)
-  invalidateCliAvailability('claude-code')
-  await detectAgentCliAvailability(undefined, deps)
-  assert.equal(probes.codex, 1) // still cached
-  assert.equal(probes['claude-code'], 2) // invalidated -> re-probed
 })
 
 test('keys the cache by command/WSL override so a changed override re-probes', async () => {

@@ -84,7 +84,7 @@ test('conversation.create forwards the launch and answers with the ids a pane fo
       sessionId: 'conv_1',
     }
   }).handler
-  const result = await handler({ workspaceId: ' ws-1 ', cli: 'codex', prompt: 'hi', permissionPreset: 'bypass_all' })
+  const result = await handler({ workspaceId: ' ws-1 ', cli: 'codex', prompt: 'hi', permissionPreset: 'bypass' })
   assert.deepEqual(withoutStarter(requests), [
     { workspaceId: 'ws-1', cli: 'codex', prompt: 'hi', permissionPreset: 'bypass' },
   ])
@@ -165,12 +165,12 @@ test('conversation.create under no project starts in a folder of its own, made f
     'bypass',
     async (prompt) => {
       folders.push(prompt)
-      return '/Users/dev/.sprintengine/chats/hello'
+      return '/Users/dev/.builddog/chats/hello'
     },
   ).handler
   await handler({ noProject: true, prompt: 'Say hello' })
   assert.deepEqual(folders, ['Say hello'])
-  assert.deepEqual(requests[0]?.newChatIn, { folderPath: '/Users/dev/.sprintengine/chats/hello' })
+  assert.deepEqual(requests[0]?.newChatIn, { folderPath: '/Users/dev/.builddog/chats/hello' })
   assert.equal(requests[0]?.workspaceId, undefined)
   assert.equal(requests[0]?.newChat, undefined)
 })
@@ -182,7 +182,7 @@ test('conversation.create refuses no project beside a workspace or a worktree, l
     'bypass',
     async () => {
       made += 1
-      return '/Users/dev/.sprintengine/chats/x'
+      return '/Users/dev/.builddog/chats/x'
     },
   ).handler
   for (const args of [

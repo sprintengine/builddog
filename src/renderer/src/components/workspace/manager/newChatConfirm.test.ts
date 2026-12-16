@@ -9,7 +9,7 @@ import type { NewChatWorktreeResult } from '../../../utils/newChatWorktree'
 import { confirmNewChatWith, type NewChatConfirmHost } from './newChatConfirm'
 
 const PROJECT = '/Users/dev/app'
-const NO_PROJECT = '/Users/dev/.sprintengine/chats'
+const NO_PROJECT = '/Users/dev/.builddog/chats'
 const CHAT_FOLDER = `${NO_PROJECT}/2026-10-10-hello-ab12cd34`
 const WORKTREE = '/Users/dev/.sprintengine-worktrees/app/chat-ab12'
 

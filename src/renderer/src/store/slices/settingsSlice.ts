@@ -28,7 +28,7 @@ import { launchSettingsClient } from '../launchSettingsClient'
 import { isProjectColorSetting, type ProjectColorSetting } from '../../utils/projectColor'
 import { isProjectIconSetting, normalizeProjectIcons, type ProjectIconSetting } from '../../../../shared/project-icon'
 import { normalizeFolderKey } from '../../../../shared/project-hue'
-import { isConnectorsFoldedSettingsTab, SKILLS_SETTINGS_TAB } from '../../components/settings/extensionsRoute'
+import { isConnectorsFoldedSettingsTab } from '../../components/settings/extensionsRoute'
 import {
   dispatchExtensionsSurfaceTarget,
   CATALOGUE_VIEWS,
@@ -74,7 +74,6 @@ import {
   isReplyStreaming,
   DEFAULT_REPLY_STREAMING,
   DEFAULT_CLOCK_FORMAT,
-  LEGACY_CHAT_WIDTH,
   isWindowMaterial,
   normalizeChatContrast,
   type AppearanceSettings,
@@ -170,16 +169,11 @@ export function normalizeAppearanceSettings(value: unknown): AppearanceSettings 
   const candidate = value as Partial<AppearanceSettings>
   return {
     theme: isAppTheme(candidate.theme) ? candidate.theme : defaults.theme,
-    // Absent before the pair existed: `system` resolved to Light and Dark.
     systemLightTheme: normalizeSystemTheme(candidate.systemLightTheme, 'light'),
     systemDarkTheme: normalizeSystemTheme(candidate.systemDarkTheme, 'dark'),
     windowMaterial: isWindowMaterial(candidate.windowMaterial) ? candidate.windowMaterial : defaults.windowMaterial,
-    // Both chat fields arrived after the envelope's other appearance fields, so
-    // a stored appearance without them is an older profile, not a corrupt one:
-    // it reads as the chat looked before — the default contrast, and the full
-    // width, which is not the default a new install opens on.
     chatContrast: normalizeChatContrast(candidate.chatContrast),
-    chatWidth: isChatWidth(candidate.chatWidth) ? candidate.chatWidth : LEGACY_CHAT_WIDTH,
+    chatWidth: isChatWidth(candidate.chatWidth) ? candidate.chatWidth : defaults.chatWidth,
     clockFormat: isClockFormat(candidate.clockFormat) ? candidate.clockFormat : defaults.clockFormat,
     replyStreaming: isReplyStreaming(candidate.replyStreaming) ? candidate.replyStreaming : defaults.replyStreaming,
     agentCharacters:
@@ -195,7 +189,6 @@ export function normalizeAppearanceSettings(value: unknown): AppearanceSettings 
     // was written false into every profile, which would have kept the rows gray.
     quietProjectIcons:
       typeof candidate.quietProjectIcons === 'boolean' ? candidate.quietProjectIcons : defaults.quietProjectIcons,
-    // Absent before the font settings existed, which reads as the bundled faces.
     interfaceFont: normalizeFontFamilyPreference(candidate.interfaceFont),
     codeFont: normalizeFontFamilyPreference(candidate.codeFont),
   }
@@ -355,8 +348,7 @@ export function normalizeRecentWorkspaceFolders(folders: unknown, additionalFold
   candidates.forEach((folder) => {
     if (typeof folder !== 'string') return
     const value = folder.trim()
-    // Dog's working directory is not a project: it is never remembered, and
-    // one that an earlier build remembered is dropped when the list is read.
+    // Dog's working directory is not a project: it is never remembered.
     if (!value || isDogFolder(value)) return
 
     const key = value.replace(/\\/g, '/').replace(/\/+$/u, '').toLowerCase() || value
@@ -370,15 +362,11 @@ export function normalizeRecentWorkspaceFolders(folders: unknown, additionalFold
 
 /**
  * One colour per project (utils/projectColor): the overrides a person chose.
- * Persisted state is other people's data by the time it is read back — an
- * older build's spelling, a hand-edited settings file — so a key that is not a
- * non-empty string, and a value that is not a whole-degree hue or `'none'`, is
- * dropped rather than carried into the map the glyph reads.
- *
- * That includes the hue NAMES the 2026-09-09 build stored (`'blue'` …). Those
- * were first-come picks, indistinguishable from a person's choice, and keeping
- * them would pin every existing project to a colour no other machine shares;
- * dropped, each project returns to its hashed hue (owner, 2026-09-11).
+ * Persisted state is other people's data by the time it is read back — a
+ * hand-edited settings file, say — so a key that is not a non-empty string,
+ * and a value that is not a whole-degree hue or `'none'`, is dropped rather
+ * than carried into the map the glyph reads. A hue name such as `'blue'` is
+ * dropped too, and its project returns to its hashed hue.
  */
 export function normalizeProjectColors(value: unknown): Record<string, ProjectColorSetting> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
@@ -574,7 +562,7 @@ const FIRST_RUN_NEW_CHAT_AGENT: NewChatAgentChoice = { kind: 'conversation' }
 export const AFTER_SETUP_NEW_CHAT_AGENT: NewChatAgentChoice = FIRST_RUN_NEW_CHAT_AGENT
 
 // Persisted "New chat in project" agent choice. Anything that is not one of the
-// three spawn kinds — a malformed blob, a shape from an older build — falls
+// three spawn kinds — a malformed blob — falls
 // back to the first-run choice. A remembered explicit choice still wins.
 export function normalizeNewChatAgentChoice(input: unknown): NewChatAgentChoice {
   if (!input || typeof input !== 'object') return { ...FIRST_RUN_NEW_CHAT_AGENT }
@@ -724,8 +712,7 @@ export function normalizeAppSettings(settings: Partial<AppSettings> | undefined,
     autoCompactChats: settings?.autoCompactChats === true,
     projectNewChatWorktree: normalizeProjectNewChatWorktree(settings?.projectNewChatWorktree),
     // Every field here is built explicitly and `settings` is never spread, so a
-    // key an older build persisted drops on every hydration — the same
-    // merge-not-only-migrate enforcement as the opt-in reset below.
+    // key this build does not know drops on every hydration.
     lastSelectedAgentModel: normalizeCliModelSelection(settings?.lastSelectedAgentModel),
     projectKnowledgeRoots: normalizeProjectKnowledgeRoots(settings?.projectKnowledgeRoots),
     // Not pruned against the open workspaces: a project's colour has to
@@ -741,28 +728,11 @@ export function normalizeAppSettings(settings: Partial<AppSettings> | undefined,
     appearance: normalizeAppearanceSettings(settings?.appearance),
     modules: normalizeModuleOverrides(settings?.modules),
     moduleSettings: normalizeModuleSettings(settings?.moduleSettings),
-    // Existing installs (already have workspaces) are treated as chosen so the
-    // first-run chooser only appears for a genuinely fresh install.
-    modulesChosen: settings?.modulesChosen ?? workspaces.length > 0,
-    // An existing install, or one that already chose its modules, has no use for the first-run card.
-    firstRunCliCardDismissed:
-      settings?.firstRunCliCardDismissed ?? (workspaces.length > 0 || settings?.modulesChosen === true),
-    // An existing install already had its chance to adopt through the wizard's
-    // card, so it is not re-offered; a fresh profile adopts on its first
-    // workspace creation.
-    hasAdoptedAgentConfig: settings?.hasAdoptedAgentConfig ?? workspaces.length > 0,
-    // The card is a first-run offer; a profile with chats already imports
-    // from Settings instead.
-    conversationImportOffered:
-      typeof settings?.conversationImportOffered === 'boolean'
-        ? settings.conversationImportOffered
-        : workspaces.length > 0,
-    // Any settings saved before setup existed belong to a profile that was
-    // already in use, so only a profile with no saved settings at all starts
-    // out not done. The registry arrives from main after this runs, so the
-    // workspace count alone could not tell an upgrade from a fresh profile.
-    firstRunSetupDone:
-      typeof settings?.firstRunSetupDone === 'boolean' ? settings.firstRunSetupDone : settings !== undefined,
+    modulesChosen: settings?.modulesChosen === true,
+    firstRunCliCardDismissed: settings?.firstRunCliCardDismissed === true,
+    hasAdoptedAgentConfig: settings?.hasAdoptedAgentConfig === true,
+    conversationImportOffered: settings?.conversationImportOffered === true,
+    firstRunSetupDone: settings?.firstRunSetupDone === true,
     terminalIdleSuspendMinutes: normalizeTerminalIdleSuspendMinutes(settings?.terminalIdleSuspendMinutes),
     terminalKeepRecentAlive: normalizeTerminalKeepRecentAlive(settings?.terminalKeepRecentAlive),
     // Settings ▸ Settled chats, read the way main's copy of them is read
@@ -1252,17 +1222,12 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
       }),
 
     openSettingsOverlay: (opts) => {
-      // The MCPs / Skill packs / Extensions settings tabs folded into the
-      // connectors surface, which is the Extensions door now.
-      // Deep-links that once opened one of those tabs land on the door, so no
-      // caller has to know either move happened; the old skill-packs tab lands
-      // on Skills, which is what it was asking for. The latch
-      // dispatch stays outside the producer — its listeners run synchronously
-      // and must never observe a mid-update store.
+      // The Extensions browse deep-link lands on the Extensions catalogue
+      // page, not on a settings section. The latch dispatch stays outside the
+      // producer — its listeners run synchronously and must never observe a
+      // mid-update store.
       if (isConnectorsFoldedSettingsTab(opts?.initialTab)) {
-        dispatchExtensionsSurfaceTarget({
-          view: opts?.initialTab === SKILLS_SETTINGS_TAB ? CATALOGUE_VIEWS.skills : CATALOGUE_VIEWS.plugins,
-        })
+        dispatchExtensionsSurfaceTarget({ view: CATALOGUE_VIEWS.plugins })
         // Through the one opener, not a second copy of it.
         openGlobalSurface(EXTENSIONS_CATALOGUE_SURFACE_ID)
         return

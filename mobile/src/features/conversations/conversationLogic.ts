@@ -74,8 +74,7 @@ export function parseConversationLink(value: string): ConversationLink | null {
  * A Studio chat link, `sprintengine://chat/<environmentId>/<chatId>[?agent=<agentId>]`,
  * which a desktop's "Copy link to chat" writes: the grammar is the protocol
  * package's (`chat-link.ts`), read here exactly as the desktop reads it. A
- * link from before links named an environment has none, and the phone looks
- * for its chat on every paired desktop.
+ * link that names no environment is looked for on every paired desktop.
  */
 export type { ChatLink };
 
@@ -588,8 +587,7 @@ export function streamingTurn(replies: readonly ReplyClock[]): string | null {
 
 /**
  * Whether a reply row may still change: a message of the streaming turn, or
- * one with no turn while a turn is busy (an older desktop's deltas name
- * none), and thinking while it is still arriving. Its diagrams and formulas draw
+ * one with no turn while a turn is busy (a delta that names none), and thinking while it is still arriving. Its diagrams and formulas draw
  * only once their blocks are complete while it is (`replyBlockReady`).
  */
 export function rowStreaming(row: ConversationRow, turn: string | null, turnBusy: boolean): boolean {

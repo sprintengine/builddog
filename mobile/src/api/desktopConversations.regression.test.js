@@ -573,8 +573,8 @@ test("back from a dropped connection, the phone is told to read its chats again"
   closeDesktopStudios();
 });
 
-test("a pairing that may not read chats, or a desktop that does not serve them, is not subscribed", async () => {
-  for (const input of [{ scopes: ["workspaces:read"] }, { withoutCapabilities: ["conversations"] }]) {
+test("a pairing that may not read chats is not subscribed", async () => {
+  for (const input of [{ scopes: ["workspaces:read"] }]) {
     const { desktop, stop } = listWatch(input);
     await until(() => desktop.socketUrls.length > 0, "the connection");
     await sleep(30);

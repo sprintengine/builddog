@@ -15,7 +15,7 @@ let knowledge: KnowledgeBaseSetting | null = { kind: "folder", path: "/Users/dev
 // they would against a real desktop. Never bundled into the app (see index.js
 // / App.tsx).
 //
-// The CLIs are what a desktop that advertises `cli-runtime-catalog` answers,
+// The CLIs are what a desktop answers with its model catalog,
 // read through the app's own parse: Claude Code with a model at two context
 // windows (Opus 5.5 and its 1M) and one marked New (Fable 5), Codex with
 // effort levels, a runtime hosted on Claude Code, and one that cannot run as

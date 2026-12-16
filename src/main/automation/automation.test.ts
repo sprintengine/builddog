@@ -7,13 +7,7 @@ import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 
 import { readAutomationSettings, writeAutomationSettings } from './automation-settings'
-import {
-  AUTOMATION_SERVER_INFO_FILENAME,
-  BUILDDOG_MCP_SERVER_INFO_FILENAME,
-  createAutomationService,
-  resolveSocketPath,
-  STUDIO_MCP_SERVER_INFO_FILENAME,
-} from './automation-service'
+import { BUILDDOG_MCP_SERVER_INFO_FILENAME, createAutomationService, resolveSocketPath } from './automation-service'
 import { projectHue } from '../../shared/project-hue'
 import { createMcpSocketServer, type McpConnectionContext, type McpToolRegistration } from './mcp-socket-server'
 import { createWorkspaceRegistryService } from '../workspace-registry-service'
@@ -300,21 +294,12 @@ test('automation', async () => {
       assert.equal(started.enabled, true)
       assert.equal(started.running, true)
       assert.equal(existsSync(join(dir, BUILDDOG_MCP_SERVER_INFO_FILENAME)), true)
-      assert.equal(existsSync(join(dir, STUDIO_MCP_SERVER_INFO_FILENAME)), true)
-      assert.equal(existsSync(join(dir, AUTOMATION_SERVER_INFO_FILENAME)), true)
-      assert.equal(
-        readFileSync(join(dir, BUILDDOG_MCP_SERVER_INFO_FILENAME), 'utf8'),
-        readFileSync(join(dir, STUDIO_MCP_SERVER_INFO_FILENAME), 'utf8'),
-        'both names carry the same discovery',
-      )
 
       const compatibilityDisable = await service.setEnabled(false)
       assert.equal(compatibilityDisable.enabled, true)
       assert.equal(compatibilityDisable.running, true, 'legacy toggle cannot disable the agent MCP contract')
       await service.shutdown()
       assert.equal(existsSync(join(dir, BUILDDOG_MCP_SERVER_INFO_FILENAME)), false)
-      assert.equal(existsSync(join(dir, STUDIO_MCP_SERVER_INFO_FILENAME)), false)
-      assert.equal(existsSync(join(dir, AUTOMATION_SERVER_INFO_FILENAME)), false)
     } finally {
       await removeTestFolder(dir)
     }
@@ -914,9 +899,8 @@ test('automation', async () => {
   }
 
   async function testAgentLaunchWidensConfigAndIsolation(): Promise<void> {
-    // bypass is a preset like any other here (owner ruling 2026-09-27), and its
-    // pre-rename spelling means the same thing.
-    for (const spelling of ['bypass', 'bypass_all']) {
+    // bypass is a preset like any other here (owner ruling 2026-09-27).
+    for (const spelling of ['bypass']) {
       const bypass = launchHarness()
       const accepted = await tool(bypass.tools, 'agent.launch').handler({
         workspaceId: 'ws-1',
@@ -949,13 +933,10 @@ test('automation', async () => {
     assert.equal(req.cliModel, 'opus')
     assert.equal(req.permissionPreset, 'none')
 
-    // Manual and Auto launch as themselves, and a caller written before the
-    // preset rename still gets what its spelling meant.
+    // Manual and Auto launch as themselves.
     for (const [spelled, preset] of [
       ['manual', 'manual'],
       ['auto', 'auto'],
-      ['default', 'manual'],
-      ['auto_workspace', 'auto'],
     ] as const) {
       const older = launchHarness()
       const answered = await tool(older.tools, 'agent.launch').handler({
@@ -1367,8 +1348,8 @@ test('automation', async () => {
     assert.equal(overridden.requests[0].permissionPreset, 'none')
     assert.equal((named.structuredContent as { permissionPreset: string }).permissionPreset, 'none')
 
-    // Asked for by either spelling: bypass is forwarded and reported.
-    for (const spelling of ['bypass', 'bypass_all']) {
+    // Bypass is forwarded and reported.
+    for (const spelling of ['bypass']) {
       const asked = launchHarness()
       const accepted = await tool(asked.tools, 'terminal.create').handler({
         workspaceId: 'ws-1',
@@ -1814,7 +1795,7 @@ test('automation', async () => {
   async function testBridgePipesStdioToSocketAndOutlivesServerStop(): Promise<void> {
     const dir = mkdtempSync(join(tmpdir(), 'se-automation-bridge-'))
     const socketPath = join(dir, 'automation.sock')
-    const infoPath = join(dir, 'automation-server-info.json')
+    const infoPath = join(dir, BUILDDOG_MCP_SERVER_INFO_FILENAME)
     const server = createMcpSocketServer({
       socketPath,
       serverName: 'sprintengine-automation',
@@ -1864,7 +1845,7 @@ test('automation', async () => {
   async function testConcurrentBridgesKeepResponsesAndAttributionIsolated(): Promise<void> {
     const dir = mkdtempSync(join(tmpdir(), 'se-studio-mcp-concurrency-'))
     const socketPath = join(dir, 'automation.sock')
-    const infoPath = join(dir, STUDIO_MCP_SERVER_INFO_FILENAME)
+    const infoPath = join(dir, BUILDDOG_MCP_SERVER_INFO_FILENAME)
     const server = createMcpSocketServer({
       socketPath,
       serverName: 'sprintengine-studio',
@@ -1922,7 +1903,7 @@ test('automation', async () => {
 
   async function testBridgeFailsClearlyWithoutDiscoveryFile(): Promise<void> {
     const dir = mkdtempSync(join(tmpdir(), 'se-automation-bridge-off-'))
-    const bridge = spawnBridge(join(dir, 'automation-server-info.json'))
+    const bridge = spawnBridge(join(dir, BUILDDOG_MCP_SERVER_INFO_FILENAME))
     const exit = await bridge.exited
     assert.equal(exit.code, 1, 'missing discovery file is a hard failure')
     assert.match(exit.stderr, /not running|disabled/i)
@@ -1935,10 +1916,10 @@ test('automation', async () => {
     const dead = spawn(process.execPath, ['-e', ''])
     await new Promise<void>((resolve) => dead.once('exit', () => resolve()))
     writeFileSync(
-      join(dir, 'automation-server-info.json'),
+      join(dir, BUILDDOG_MCP_SERVER_INFO_FILENAME),
       JSON.stringify({ socketPath: join(dir, 'gone.sock'), pid: dead.pid }),
     )
-    const bridge = spawnBridge(join(dir, 'automation-server-info.json'))
+    const bridge = spawnBridge(join(dir, BUILDDOG_MCP_SERVER_INFO_FILENAME))
     const exit = await bridge.exited
     assert.equal(exit.code, 1)
     assert.match(exit.stderr, /stale/i)
@@ -2206,9 +2187,9 @@ test('automation', async () => {
       )
     }
 
-    // Every preset, and every retired spelling of one, is stored as the preset
-    // it means; a schedule that names none follows the choice at run time.
-    const spellings = ['bypass', 'bypass_all', 'none', 'manual', 'default', 'auto', 'auto_workspace']
+    // Every preset is stored as itself; a schedule that names none follows the
+    // choice at run time.
+    const spellings = ['bypass', 'none', 'manual', 'auto']
     for (const preset of spellings) {
       const answer = await tool(tools, 'schedule.create').handler({
         workspaceId: 'ws-1',
@@ -2226,8 +2207,8 @@ test('automation', async () => {
     assert.equal(omitted.isError, undefined, 'a scheduled agent that names no preset is created')
     assert.deepEqual(
       calls.created.map((input) => (input as { permissionPreset: string | null }).permissionPreset),
-      ['bypass', 'bypass', 'none', 'manual', 'manual', 'auto', 'auto', null],
-      'each preset is stored as the preset it means',
+      ['bypass', 'none', 'manual', 'auto', null],
+      'each preset is stored as itself',
     )
     const unreadable = await tool(tools, 'schedule.create').handler({
       workspaceId: 'ws-1',

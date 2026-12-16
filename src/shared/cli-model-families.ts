@@ -120,8 +120,7 @@ export type CliPickerModel = {
   isNew?: true
   /**
    * Where the id came from: what the CLI reported, or the person's own list. A
-   * manifest row reads as the CLI's, which is what a phone built before the
-   * manifest knows how to draw.
+   * manifest row reads as the CLI's.
    */
   origin: Exclude<MergedCliModelOption['origin'], 'manifest'>
 }
