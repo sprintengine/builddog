@@ -28,7 +28,9 @@ function serving(body: unknown, status = 200) {
 const scratch = () => join(mkdtempSync(join(tmpdir(), 'manifest-')), 'cli-model-manifest.json')
 
 test('the shipped manifest parses and names the current Claude Code and Codex models', () => {
-  const claude = BUNDLED_CLI_MODEL_MANIFEST.clis['claude-code']?.models.map((model) => model.id)
+  const claude = BUNDLED_CLI_MODEL_MANIFEST.clis['claude-code']?.models
+    .filter((model) => model.status === 'current')
+    .map((model) => model.id)
   assert.deepEqual(claude, ['claude-fable-5-2', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'])
   assert.ok(BUNDLED_CLI_MODEL_MANIFEST.clis.codex?.models.some((model) => model.id === 'gpt-6.1-sol'))
   assert.match(CLI_MODEL_MANIFEST_URL, /^https:\/\/raw\.githubusercontent\.com\/sprintengine\/builddog\/main\//)

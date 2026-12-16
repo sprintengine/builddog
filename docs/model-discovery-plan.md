@@ -57,11 +57,18 @@ What each CLI offers, verified on 2026-09-22:
 3. **A failed or skipped probe changes nothing.** The last good catalog stays;
    Settings says the probe failed or was skipped, and points at typing a model
    in, which works whether or not discovery ever answers.
-4. **"New" is per machine.** A row carries `firstSeenAt`, the time a probe on
-   this machine first listed its id, carried forward across refreshes. The chip
-   shows for `NEW_FOR_DAYS` (30) after that. Rows from the first-ever probe for
-   a CLI carry no `firstSeenAt`, so a fresh install does not light up every
-   model. The Design door keeps the same constant.
+4. **The manifest decides "New" for a model that it knows.** A model it marks
+   legacy is never new, and one with a `releasedAt` is new for a week after
+   that date. The manifest lists each CLI's back catalogue as legacy, so a CLI
+   that starts listing its older models does not light them up. A dated id
+   (`claude-haiku-4-5-20251001`) or a window id (`opus[1m]`) is matched to its
+   entry for this. For any other model "New" is per machine. A row carries
+   `firstSeenAt`, the time a probe on this machine first listed its id, carried
+   forward across refreshes, and the chip shows for `NEW_FOR_DAYS` (7) after
+   that. Rows from the first-ever probe for a CLI carry no `firstSeenAt`, so a
+   fresh install does not light up every model. Neither do rows that a single
+   probe adds more than three of at once (`MOST_MODELS_DATED_IN_ONE_READ`),
+   since that is a CLI changing how it lists its models, not a release.
 5. **Hidden rows are hidden.** Codex `visibility: "hide"` rows are not shown.
 6. **A persisted choice survives.** A model the person already picked keeps
    launching even when the CLI no longer lists it; the never-remove rule in
