@@ -15,6 +15,15 @@ export const STUDIO_HOME_DIR_PATTERN = '\\.builddog'
 export const HOOK_SCRIPT_DIR_PATTERN = '\\.(?:builddog|sprintengine)'
 
 /**
+ * The folder in a checkout that the app writes into when a launch cannot carry
+ * its plugin: the agent-state reporter's scripts (`hooks/`) and the
+ * materialised plugin (`studio-plugin/`). Everything in it is the app's, so the
+ * worktree cleanup, the pull request's change count and the file watcher leave
+ * it out.
+ */
+export const CHECKOUT_APP_DIR = '.sprintengine'
+
+/**
  * Electron's `userData` folder, inside the platform's application data folder.
  * macOS and Windows name an application's folder after the product, as the app
  * shows it. Linux keeps lower-case names under `~/.config`.

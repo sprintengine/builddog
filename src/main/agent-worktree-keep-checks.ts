@@ -1,6 +1,7 @@
 import { lstat, open, readFile, readdir, readlink, realpath, stat } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join } from 'node:path'
 
+import { CHECKOUT_APP_DIR } from '../shared/data-folder-names'
 import { comparablePath } from '../shared/host-paths'
 import { SKILL_HARNESS_DIR } from '../shared/skill-harnesses'
 import type { GitCommandResult } from './git'
@@ -252,6 +253,8 @@ const MAX_WALKED_ENTRIES = 5_000
  * Whether an ignored path is only what the app itself, or an agent CLI it
  * launched, wrote into the worktree:
  *
+ * - the folder that the app writes into a checkout when a launch cannot carry
+ *   its plugin (`CHECKOUT_APP_DIR`): the reporter's scripts and the plugin copy.
  * - the per-agent files every launch writes (`.mcp.json`, the CLIs' local
  *   approvals), which the pool deletes on every return anyway.
  * - the skills the app installs into each CLI's folder (`.claude/skills/<id>`
@@ -265,6 +268,7 @@ async function isAppWritten(worktreeRoot: string, path: string): Promise<boolean
   const segments = path.split('/').filter(Boolean)
   const [top] = segments
   if (!top) return false
+  if (top === CHECKOUT_APP_DIR) return true
   const bare = segments.join('/')
   if ((PER_AGENT_IGNORED_FILES as readonly string[]).includes(bare)) return true
   if (!HARNESS_DIRS.has(top)) return false

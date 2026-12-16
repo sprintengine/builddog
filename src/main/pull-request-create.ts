@@ -17,6 +17,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 
+import { CHECKOUT_APP_DIR } from '../shared/data-folder-names'
 import { classifyPullRequestUrl } from '../shared/git/pr-url'
 import {
   createPullRequestReadiness,
@@ -165,7 +166,16 @@ export function createPullRequestCreator(deps: PullRequestCreateDeps = {}) {
       out(gitRoot, [...HEAD_BRANCH_REF_ARGS]).then(branchNameFromHeadRef),
       out(gitRoot, ['rev-parse', '--verify', '--quiet', 'HEAD']),
       out(gitRoot, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']),
-      git(gitRoot, ['status', '--porcelain=v1', '--untracked-files=normal']),
+      // What the app writes into a checkout is not the person's work, so it is
+      // never counted among the changes that the confirm step says stay behind.
+      git(gitRoot, [
+        'status',
+        '--porcelain=v1',
+        '--untracked-files=normal',
+        '--',
+        '.',
+        `:(top,exclude)${CHECKOUT_APP_DIR}`,
+      ]),
       out(gitRoot, ['remote', 'get-url', 'origin']),
     ])
     const defaultBranch = await originDefaultBranch(out, gitRoot, originHead)

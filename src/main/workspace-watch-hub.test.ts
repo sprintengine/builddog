@@ -119,6 +119,7 @@ test('an event with no filename, or too many, is delivered as "re-read" rather t
 
 test('the ignore rules', () => {
   assert.equal(isIgnoredWatchPath('node_modules/a/b.js'), true)
+  assert.equal(isIgnoredWatchPath('.sprintengine/hooks/agent-state.mjs'), true)
   assert.equal(isIgnoredWatchPath('packages/web/node_modules/a.js'), true)
   assert.equal(isIgnoredWatchPath('.git/refs/heads/main'), true)
   assert.equal(isIgnoredWatchPath('dist/index.js'), true)
