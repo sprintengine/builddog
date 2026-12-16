@@ -10,7 +10,7 @@ import { useReducedMotion } from "../../components/motion";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { fontWeight, iconSize, radius, space, touchSlop, typography, type Theme } from "../../theme/tokens";
-import { quoteLabel, type ChatQuote, type ChatQuoteToken } from "../../shared/quotes/chat-quotes";
+import { quoteLabel, type ChatQuote, type ChatQuoteToken } from "../../../../src/shared/chat-quotes";
 import { messageParts } from "./quoteLogic";
 import { copy } from "../../../../src/shared/copy";
 

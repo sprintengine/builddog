@@ -4,8 +4,8 @@
 // desktop draws them in its chat (`src/renderer/.../conversationVisual.tsx`);
 // this is the same block drawn in a WebView in the reply (`VisualBlock.tsx`).
 //
-// What the visual is built from is the desktop's own, mirrored byte for byte
-// into `src/shared/visual/` and held to it by `visualFrame.regression.test.js`:
+// What the visual is built from is the desktop's own, imported from
+// `src/shared/` and checked by `visualFrame.regression.test.js`:
 // the size cap, the variables a visual colours with and the stylesheet it opens
 // with (`visual-document.ts`), and the sealed document a scripted visual runs
 // in, with its policy and the small reporter that sends its height and takes
@@ -49,8 +49,8 @@
 // Kept free of React Native imports so it can be pinned under `node --test`.
 
 import { createSandboxNavigationGate, type SandboxNavigationGate } from "../htmlSandbox";
-import { assembleScriptedVisualDocument, hasVisualScript, SEALED_VISUAL_POLICY } from "../../../shared/visual/sealed-visual-document";
-import { SEALED_VISUAL_CHANNEL } from "../../../shared/visual/sealed-visual";
+import { assembleScriptedVisualDocument, hasVisualScript, SEALED_VISUAL_POLICY } from "../../../../../src/shared/sealed-visual-document";
+import { SEALED_VISUAL_CHANNEL } from "../../../../../src/shared/sealed-visual";
 import {
   MAX_VISUAL_SOURCE,
   VISUAL_EMPTY,
@@ -58,7 +58,7 @@ import {
   VISUAL_TOO_LARGE,
   VISUAL_VARIABLES,
   type VisualTheme,
-} from "../../../shared/visual/visual-document";
+} from "../../../../../src/shared/visual-document";
 import { typography, type Theme, type ThemeColors } from "../../../theme/tokens";
 import { copy } from "../../../../../src/shared/copy";
 

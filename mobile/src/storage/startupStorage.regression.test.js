@@ -8,7 +8,6 @@ const path = require("node:path");
 const { test } = require("node:test");
 const buildRoot = path.resolve(__dirname, "../../.mobile-test-build/mobile");
 const sessionStore = require(path.join(buildRoot, "src/storage/sessionStore.js"));
-const { sweepRelayRecords, relayCleanupMarkerKey } = require(path.join(buildRoot, "src/storage/relayCleanup.js"));
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 // Each keychain call answers ten turns later, so the turns a value takes,
@@ -28,7 +27,6 @@ const pairing = {
 
 function keychain() {
   const items = new Map([
-    [relayCleanupMarkerKey, "done"],
     [sessionStore.sessionListKey, JSON.stringify({ schemaVersion: 3, sessions: [pairing], activeDeviceId: "d1" })],
   ]);
   const calls = { isAvailable: 0, getItem: 0 };
@@ -60,7 +58,7 @@ function keychain() {
 /** Every read a cold start makes, in the order the app makes them; resolves with the turns the pairing list took. */
 async function coldStart(adapter) {
   const theme = sessionStore.createThemePreferenceStore(adapter);
-  const sessions = sessionStore.createSessionListStore(adapter, { prepare: () => sweepRelayRecords(adapter) });
+  const sessions = sessionStore.createSessionListStore(adapter);
   const notes = sessionStore.createDeviceNotesStore(adapter);
   let turns = 0;
   let pairingsAt = null;
@@ -93,37 +91,8 @@ test("a cold start asks whether the keychain is there once, not once per read", 
   if (process.env.MEASURE_STARTUP) console.log("cold start keychain", JSON.stringify({ ...calls, callsBeforePairings }));
   assert.deepEqual(list.sessions.map((session) => session.deviceId), ["d1"]);
   assert.equal(calls.isAvailable, 1);
-  assert.equal(calls.getItem, 6);
-  assert.equal(callsBeforePairings, 2, "availability, then the sweep's marker and the list side by side");
-});
-
-test("on the launch that sweeps, the list is read again after the sweep wrote it", async () => {
-  const { adapter } = keychain();
-  const relayEra = {
-    ...adapter,
-    getItem: async (key) => {
-      if (key === relayCleanupMarkerKey) return null;
-      if (key === "multicode.mobile.sessions.v2")
-        return JSON.stringify({
-          schemaVersion: 2,
-          sessions: [
-            {
-              deviceId: "tnd_moved",
-              desktopName: "Desktop on 100.64.0.9",
-              relayUrl: "http://100.64.0.9:8471",
-              transport: "tailnet",
-              pairedAt: "2026-09-02T00:00:00.000Z",
-              credentials: { relayToken: "moved-token", scopes: [] },
-              tailnetScopes: ["workspace:read"],
-            },
-          ],
-          activeDeviceId: null,
-        });
-      return adapter.getItem(key);
-    },
-  };
-  const { list } = await coldStart(sessionStore.rememberAvailability(relayEra));
-  assert.deepEqual(list.sessions.map((session) => session.deviceId).sort(), ["d1", "tnd_moved"]);
+  assert.equal(calls.getItem, 5);
+  assert.equal(callsBeforePairings, 2, "availability, then the list");
 });
 
 test("an unavailable answer is asked again, so storage that comes back is used", async () => {

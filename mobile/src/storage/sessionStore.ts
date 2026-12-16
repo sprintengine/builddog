@@ -19,26 +19,11 @@ export interface SessionStorageAdapter {
   deleteItem(key: string): Promise<void>;
 }
 
-// The `multicode.mobile.*` prefix SURVIVES the SprintEngine rename, and
-// deliberately:
-//
-// - It is invisible. Nothing renders a storage key, so it is not the product
-//   naming itself at anyone — the rule the rename exists to satisfy.
-// - Renaming it buys nothing. A bundle-identifier change already makes the
-//   renamed build a DIFFERENT app to the OS, with its own empty keychain and its
-//   own storage; there is no value under an old key for a new key to inherit.
-//   Migrating would be code that can only ever run zero times.
-// - Renaming it costs something. Every key here is load-bearing for a session, a
-//   pairing, or a star, and a migration is a place to lose one.
-//
-// So this is a historical reference that is explained where it sits, which is
-// what the identity epic's cross-cutting acceptance asks for.
-// v3: the list holds tailnet pairings only, in their
-// own shape. The v1 single-session key and the v2 list — which also held relay
-// pairings — are read once by `sweepRelayRecords` (relayCleanup.ts), which moves
-// the tailnet pairings here and deletes the rest.
-export const legacySessionKey = "multicode.mobile.session.v1";
-export const legacySessionListKey = "multicode.mobile.sessions.v2";
+// The `multicode.mobile.*` prefix of the storage keys is invisible: nothing
+// renders a storage key, so it is not the product naming itself at anyone.
+// Renaming it would cost a key that every session, pairing and star depends on,
+// and buy nothing.
+// v3: the list holds tailnet pairings only.
 export const sessionListKey = "multicode.mobile.sessions.v3";
 const themePreferenceKey = "multicode.mobile.theme.v1";
 // Settings → Appearance → Agent characters, beside the theme it sits under.
@@ -49,23 +34,13 @@ const agentCharactersKey = "multicode.mobile.agentCharacters.v1";
 // read. Everything else on those screens is derived from state the phone
 // already holds.
 //
-// The opened-at key keeps its `threadsOpened` name from when the list held
-// terminal threads (removed 2026-09-29). It already holds the chats' own
-// entries (`chat:<device>:<agent>`, see `chatOpenedKey`), so renaming it would
-// be a migration whose only possible effect is losing some; the terminal
-// session ids still in it are never looked up again and fall off under the
-// 200-entry cap as chats are opened.
+// The opened-at key keeps its `threadsOpened` name. It holds the chats' own
+// entries (`chat:<device>:<agent>`, see `chatOpenedKey`), and the 200-entry cap
+// drops the oldest as chats are opened.
 const chatsOpenedKey = "multicode.mobile.threadsOpened.v1";
 const noticesReadKey = "multicode.mobile.noticesRead.v1";
-// Held the "Tell me when an agent needs me" switch, which nothing ever acted
-// on once push registration left with the relay. Only ever deleted now
-// (`forgetRetiredNotes`).
-const retiredNeedsMePushKey = "multicode.mobile.needsMePush.v1";
-// How Home groups its chats: "recent", "project", "date" or "connection". It replaced the
-// "Group chats by project" switch's key, which is still read where this one
-// was never written (a stored `true` is Project) and deleted once it is.
+// How Home groups its chats: "recent", "project", "date" or "connection".
 const chatGroupingKey = "multicode.mobile.chatGrouping.v1";
-const legacyGroupChatsByProjectKey = "multicode.mobile.groupChatsByProject.v1";
 const followUpBehaviorKey = "multicode.mobile.followUpBehavior.v1";
 // How each chat on Home is drawn: "full" (two lines) or "line" (one), and
 // what a one-line row shows before its title.
@@ -184,9 +159,7 @@ export interface DeviceNotesStore {
   rewindChatOpened(key: string, at: number): Promise<Record<string, number>>;
   getReadNoticeIds(): Promise<string[]>;
   saveReadNoticeIds(ids: string[]): Promise<void>;
-  /** Deletes notes no build reads any more. Idempotent, and a failure leaves only an unread value behind. */
-  forgetRetiredNotes(): Promise<void>;
-  /** How Home groups its chats; never chosen reads as Recent, and the old by-project switch on as Project. */
+  /** How Home groups its chats; never chosen reads as Recent. */
   getChatGrouping(): Promise<ChatGrouping>;
   saveChatGrouping(grouping: ChatGrouping): Promise<void>;
   /** Whether each chat on Home takes two lines or one; never chosen reads as two. */
@@ -301,17 +274,10 @@ export const createDeviceNotesStore = (adapter: SessionStorageAdapter | null): D
       const activeAdapter = await getAvailableAdapter(adapter);
       if (activeAdapter) await activeAdapter.setItem(noticesReadKey, JSON.stringify(cachedReadIds));
     },
-    async forgetRetiredNotes() {
-      const activeAdapter = await getAvailableAdapter(adapter);
-      if (activeAdapter) await activeAdapter.deleteItem(retiredNeedsMePushKey);
-    },
     async getChatGrouping() {
       const activeAdapter = await getAvailableAdapter(adapter);
       if (!activeAdapter) return cachedGrouping;
-      cachedGrouping = readChatGrouping(
-        await activeAdapter.getItem(chatGroupingKey),
-        await activeAdapter.getItem(legacyGroupChatsByProjectKey),
-      );
+      cachedGrouping = readChatGrouping(await activeAdapter.getItem(chatGroupingKey));
       return cachedGrouping;
     },
     async saveChatGrouping(grouping) {
@@ -319,14 +285,6 @@ export const createDeviceNotesStore = (adapter: SessionStorageAdapter | null): D
       const activeAdapter = await getAvailableAdapter(adapter);
       if (!activeAdapter) return;
       await activeAdapter.setItem(chatGroupingKey, grouping);
-      // After the write, so a failed one leaves the old switch to read. A
-      // failed delete leaves a value nothing reads once the new key is set,
-      // so it does not fail the save.
-      try {
-        await activeAdapter.deleteItem(legacyGroupChatsByProjectKey);
-      } catch {
-        // Left behind, and never read again.
-      }
     },
     async getChatRowStyle() {
       const activeAdapter = await getAvailableAdapter(adapter);
@@ -393,22 +351,9 @@ export function pruneChatsOpened(entries: Record<string, number>): Record<string
   return Object.fromEntries(ordered.slice(0, CHATS_OPENED_LIMIT));
 }
 
-/**
- * The paired desktops (schema v3). `prepare` runs once, before the first read,
- * and is where the secure store sweeps the relay-era records into this list
- * (`sweepRelayRecords`) — injected rather than imported so the sweep, which
- * reads this module's legacy keys, does not make the two modules a cycle.
- *
- * The first read of the list goes out alongside `prepare` rather than after
- * it, and is used when `prepare` resolves `false` (it touched nothing, which
- * is every launch after the first); otherwise the list is read again.
- */
-export const createSessionListStore = (
-  adapter: SessionStorageAdapter | null,
-  options: { prepare?: () => Promise<boolean | void> } = {},
-) => {
+/** The paired desktops (schema v3). */
+export const createSessionListStore = (adapter: SessionStorageAdapter | null) => {
   let cachedList: StoredSessionList = emptySessionList;
-  let prepared: Promise<boolean | void> | null = null;
 
   const persist = async (next: StoredSessionList) => {
     const list = withRemovedPlaceIds(next.sessions, next.activeDeviceId, next.removedPlaceIds ?? []);
@@ -421,25 +366,12 @@ export const createSessionListStore = (
   };
 
   const load = async (): Promise<StoredSessionList> => {
-    let alongside: Promise<string | null> | null = null;
-    if (options.prepare) {
-      if (!prepared) {
-        // A failed sweep must not wedge the list: the pairings already in v3
-        // still load, and the sweep is tried again on the next launch.
-        prepared = options.prepare().catch(() => undefined);
-        alongside = getAvailableAdapter(adapter).then((active) => active?.getItem(sessionListKey) ?? null);
-        // Unused when the sweep wrote the list, and never left unhandled.
-        alongside.catch(() => undefined);
-      }
-      const touched = await prepared;
-      if (touched !== false) alongside = null;
-    }
     const activeAdapter = await getAvailableAdapter(adapter);
     if (!activeAdapter) {
       return cachedList;
     }
 
-    const serializedList = alongside ? await alongside : await activeAdapter.getItem(sessionListKey);
+    const serializedList = await activeAdapter.getItem(sessionListKey);
     cachedList = serializedList ? readStoredSessionList(serializedList) : emptySessionList;
     return cachedList;
   };

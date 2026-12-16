@@ -8,7 +8,7 @@ import { useNow } from "../../components/useNow";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
 import { fontWeight, hitTargetMin, radius, space, touchSlop, typography, type Theme } from "../../theme/tokens";
-import { CRON_FIELD_NAMES, parseCronSchedule } from "../../shared/cron/cron";
+import { CRON_FIELD_NAMES, parseCronSchedule } from "../../../../src/shared/cron";
 import {
   cronFromEditorState,
   editorStateFromCron,

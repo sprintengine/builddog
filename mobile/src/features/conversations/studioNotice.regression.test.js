@@ -37,16 +37,7 @@ test("the row leaves out the name Studio's words open with, and nothing else", (
   // Only at the start: the name quoted later stays, and so does text without it.
   assert.equal(withoutStudioNoticePrefix(`It said ${STUDIO_NOTICE_PREFIX} first.`), `It said ${STUDIO_NOTICE_PREFIX} first.`);
   assert.equal(withoutStudioNoticePrefix("[SprintEngine] hello"), "[SprintEngine] hello");
-});
-
-test("a notice sent under an earlier name loses that name too", () => {
   assert.equal(STUDIO_NOTICE_PREFIX, "[BuildDog]");
-  assert.equal(
-    withoutStudioNoticePrefix("[SprintEngine Studio] Continue where you left off — your usage limit has reset."),
-    "Continue where you left off — your usage limit has reset.",
-  );
-  assert.equal(withoutStudioNoticePrefix("[Code Dog] Continue where you left off."), "Continue where you left off.");
-  assert.equal(withoutStudioNoticePrefix("[Build Dog] Continue where you left off."), "Continue where you left off.");
 });
 
 test("Studio's message is its own row, never the person's bubble", () => {

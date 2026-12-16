@@ -163,7 +163,7 @@ import {
   withQuoteComment,
   withoutQuote,
   type ChatQuoteToken,
-} from "../../shared/quotes/chat-quotes";
+} from "../../../../src/shared/chat-quotes";
 import {
   backgroundWorkLabel,
   formatElapsed,

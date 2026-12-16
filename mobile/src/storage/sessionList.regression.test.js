@@ -12,12 +12,6 @@ const {
   readThemePreference,
   upsertSessionIntoList,
 } = require(path.join(buildRoot, "src/storage/sessionStore.js"));
-const {
-  mergeLegacyTailnetSessions,
-  relayCleanupMarkerKey,
-  sessionFromLegacyRecord,
-  sweepRelayRecords,
-} = require(path.join(buildRoot, "src/storage/relayCleanup.js"));
 const { desktopStatus, orderSessionsForFleet } = require(path.join(buildRoot, "src/features/fleet/fleetLogic.js"));
 
 function makeSession(overrides = {}) {
@@ -28,49 +22,6 @@ function makeSession(overrides = {}) {
     deviceToken: "mctn_token",
     pairedAt: "2026-06-11T00:00:00.000Z",
     tailnetScopes: ["workspace:read"],
-    ...overrides,
-  };
-}
-
-// The shapes a relay-era build stored under the v2 list key: a tailnet pairing
-// in relay-named fields, and a relay pairing.
-function legacyTailnetRecord(overrides = {}) {
-  return {
-    deviceId: "tnd_phone1",
-    desktopName: "Desktop on 100.64.0.9",
-    relayUrl: "http://100.64.0.9:8471",
-    pairedAt: "2026-09-02T00:00:00.000Z",
-    status: "online",
-    transport: "tailnet",
-    tailnetScopes: ["workspace:read", "workspace:operate", "conversation:operate"],
-    tailnetTransportVersion: 2,
-    tailnetCapabilities: ["conversations"],
-    credentials: {
-      pairedDeviceId: "tnd_phone1",
-      desktopRelaySessionId: "tailnet:100.64.0.9:8471",
-      relayToken: "mctn_secret",
-      relayTokenExpiresAt: "2126-01-01T00:00:00.000Z",
-      scopes: ["relay:snapshot:read", "relay:backlog:update"],
-      devicePublicKey: "",
-    },
-    ...overrides,
-  };
-}
-
-function legacyRelayRecord(overrides = {}) {
-  return {
-    deviceId: "pdv_relay",
-    desktopName: "Dev workstation",
-    relayUrl: "https://relay.example.com",
-    pairedAt: "2026-06-11T00:00:00.000Z",
-    credentials: {
-      pairedDeviceId: "pdv_relay",
-      desktopRelaySessionId: "drs_1",
-      relayToken: "relay-token",
-      relayTokenExpiresAt: "2099-01-01T00:00:00.000Z",
-      scopes: ["relay:snapshot:read"],
-      devicePublicKey: "mdev_abc",
-    },
     ...overrides,
   };
 }
@@ -112,113 +63,6 @@ test("a pairing survives a relaunch, and a malformed record is dropped rather th
     filtered.sessions.map((session) => session.deviceId),
     ["device_1"],
   );
-});
-
-test("the relay sweep moves tailnet pairings into v3, drops relay pairings, and clears the relay-era keys", async () => {
-  const adapter = makeAdapter({
-    "multicode.mobile.sessions.v2": JSON.stringify({
-      schemaVersion: 2,
-      sessions: [legacyRelayRecord(), legacyTailnetRecord()],
-      activeDeviceId: "pdv_relay",
-    }),
-    "multicode.mobile.session.v1": JSON.stringify(legacyRelayRecord({ deviceId: "pdv_old" })),
-    "multicode.mobile.auth.tokens.v1": JSON.stringify({ accessToken: "a", refreshToken: "r" }),
-    "multicode.mobile.auth.pending.v1": JSON.stringify({ state: "s" }),
-    // What the sweep must never touch.
-    "multicode.mobile.workspace.v2": "pk_1",
-    "multicode.mobile.starred.v2": JSON.stringify(["pk_1"]),
-    "multicode.mobile.threadsOpened.v1": JSON.stringify({ t1: 1 }),
-  });
-
-  await sweepRelayRecords(adapter);
-
-  const list = await createSessionListStore(adapter).getSessionList();
-  assert.deepEqual(list.sessions, [
-    {
-      deviceId: "tnd_phone1",
-      desktopName: "Desktop on 100.64.0.9",
-      baseUrl: "http://100.64.0.9:8471",
-      deviceToken: "mctn_secret",
-      pairedAt: "2026-09-02T00:00:00.000Z",
-      tailnetScopes: ["workspace:read", "workspace:operate", "conversation:operate"],
-      tailnetTransportVersion: 2,
-      status: "online",
-    },
-  ]);
-  // The relay pairing that was active is gone, so the surviving pairing leads.
-  assert.equal(list.activeDeviceId, "tnd_phone1");
-  for (const key of [
-    "multicode.mobile.sessions.v2",
-    "multicode.mobile.session.v1",
-    "multicode.mobile.auth.tokens.v1",
-    "multicode.mobile.auth.pending.v1",
-  ]) {
-    assert.equal(adapter.items.has(key), false, `${key} is swept`);
-  }
-  assert.equal(adapter.items.get("multicode.mobile.workspace.v2"), "pk_1");
-  assert.equal(adapter.items.get("multicode.mobile.starred.v2"), JSON.stringify(["pk_1"]));
-  assert.equal(adapter.items.get("multicode.mobile.threadsOpened.v1"), JSON.stringify({ t1: 1 }));
-  assert.equal(adapter.items.get(relayCleanupMarkerKey), "done");
-});
-
-test("the relay sweep runs once, and the secure list store runs it before its first read", async () => {
-  const adapter = makeAdapter({
-    "multicode.mobile.sessions.v2": JSON.stringify({ schemaVersion: 2, sessions: [legacyTailnetRecord()], activeDeviceId: null }),
-  });
-  let sweeps = 0;
-  const store = createSessionListStore(adapter, {
-    prepare: async () => {
-      sweeps += 1;
-      await sweepRelayRecords(adapter);
-    },
-  });
-  // Two reads racing at launch still share one sweep, and both see its result.
-  const [first, second] = await Promise.all([store.getSessionList(), store.getSessionList()]);
-  assert.equal(sweeps, 1);
-  assert.deepEqual(first.sessions.map((session) => session.deviceId), ["tnd_phone1"]);
-  assert.deepEqual(second.sessions.map((session) => session.deviceId), ["tnd_phone1"]);
-
-  // Once marked done, a relay-era key that reappears is not reread.
-  adapter.items.set(
-    "multicode.mobile.sessions.v2",
-    JSON.stringify({ schemaVersion: 2, sessions: [legacyTailnetRecord({ deviceId: "tnd_other", relayUrl: "http://100.64.0.10:8471" })] }),
-  );
-  await sweepRelayRecords(adapter);
-  assert.ok(adapter.items.has("multicode.mobile.sessions.v2"));
-  assert.deepEqual(
-    (await createSessionListStore(adapter).getSessionList()).sessions.map((session) => session.deviceId),
-    ["tnd_phone1"],
-  );
-});
-
-test("a sweep interrupted after writing v3 never lets a legacy copy replace a newer pairing", () => {
-  const current = { schemaVersion: 3, sessions: [makeSession({ deviceId: "tnd_phone1", baseUrl: "http://100.64.0.9:8471", desktopName: "Renamed" })], activeDeviceId: "tnd_phone1" };
-  const legacy = [sessionFromLegacyRecord(legacyTailnetRecord())];
-  assert.equal(mergeLegacyTailnetSessions(current, legacy, "tnd_phone1"), current);
-
-  const added = mergeLegacyTailnetSessions(
-    { schemaVersion: 3, sessions: [], activeDeviceId: null },
-    legacy,
-    "tnd_phone1",
-  );
-  assert.deepEqual(added.sessions.map((session) => session.deviceId), ["tnd_phone1"]);
-  assert.equal(added.activeDeviceId, "tnd_phone1");
-});
-
-test("a relay-era tailnet record without its own grant keeps what its mapped scopes allowed", () => {
-  const withoutGrant = legacyTailnetRecord({ tailnetScopes: undefined });
-  assert.deepEqual(sessionFromLegacyRecord(withoutGrant).tailnetScopes, ["workspace:operate"]);
-  const readOnly = legacyTailnetRecord({
-    tailnetScopes: undefined,
-    credentials: { ...legacyTailnetRecord().credentials, scopes: ["relay:snapshot:read"] },
-  });
-  assert.deepEqual(sessionFromLegacyRecord(readOnly).tailnetScopes, ["workspace:read"]);
-
-  // A relay pairing, or anything that is not a well-formed tailnet record, is not carried over.
-  assert.equal(sessionFromLegacyRecord(legacyRelayRecord()), null);
-  assert.equal(sessionFromLegacyRecord(legacyTailnetRecord({ transport: "relay" })), null);
-  assert.equal(sessionFromLegacyRecord(legacyTailnetRecord({ credentials: {} })), null);
-  assert.equal(sessionFromLegacyRecord(null), null);
 });
 
 test("pairing additional desktops is additive and selecting/removing keeps others intact", async () => {

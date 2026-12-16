@@ -7,7 +7,7 @@ import {
   type ConversationListedThread as ConversationThread,
   type ConversationUsageLimitSnapshot,
 } from "../../../packages/conversation-protocol/src/public";
-import { quoteToken } from "../shared/quotes/chat-quotes";
+import { quoteToken } from "../../../src/shared/chat-quotes";
 import { chatOpenedKey } from "../features/conversations/conversationListLogic";
 
 // The conversation the screenshot harness opens. EXPO_PUBLIC_VERIFY_CONVERSATION

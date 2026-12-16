@@ -38,8 +38,6 @@ export function NoticesProvider({ store, children }: { store: DeviceNotesStore |
     void store.getReadNoticeIds().then((ids) => {
       if (live) setReadIds(ids);
     });
-    // What the push switch stored is cleared; nothing reads it.
-    void store.forgetRetiredNotes().catch(() => undefined);
     return () => {
       live = false;
     };

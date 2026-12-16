@@ -6,20 +6,21 @@ const path = require("node:path");
 const test = require("node:test");
 
 // A reply's ```visual block (`visualFrame.ts`, `VisualBlock.tsx`). The visual
-// is built from the desktop's own builders, mirrored into src/shared/visual;
-// these tests hold the mirrors to their sources, and pin what the phone adds
+// is built from the desktop's own builders, imported from src/shared;
+// these tests pin what the phone adds
 // around them: the host page, the frame's policy, the navigation gate, and how
 // every message from the page is read.
 
 const buildRoot = path.resolve(__dirname, "../../../../.mobile-test-build/mobile");
+const repoBuildRoot = path.resolve(buildRoot, "..");
 const repoRoot = path.resolve(__dirname, "../../../../..");
 const visual = require(path.join(buildRoot, "src/components/document/rich/visualFrame.js"));
 const { themes } = require(path.join(buildRoot, "src/theme/tokens.js"));
 const { SEALED_VISUAL_POLICY, visualPartsScript } = require(
-  path.join(buildRoot, "src/shared/visual/sealed-visual-document.js"),
+  path.join(repoBuildRoot, "src/shared/sealed-visual-document.js"),
 );
-const { SEALED_VISUAL_CHANNEL } = require(path.join(buildRoot, "src/shared/visual/sealed-visual.js"));
-const { VISUAL_VARIABLES } = require(path.join(buildRoot, "src/shared/visual/visual-document.js"));
+const { SEALED_VISUAL_CHANNEL } = require(path.join(repoBuildRoot, "src/shared/sealed-visual.js"));
+const { VISUAL_VARIABLES } = require(path.join(repoBuildRoot, "src/shared/visual-document.js"));
 
 const read = (relative) => fs.readFileSync(path.join(repoRoot, relative), "utf8");
 const dark = visual.visualThemeFor(themes.dark);
@@ -32,16 +33,6 @@ function hostData(html) {
   assert.ok(match, "the host script carries its data");
   return JSON.parse(match[1]);
 }
-
-test("the visual builders are the desktop's, byte for byte", () => {
-  for (const file of ["visual-document.ts", "sealed-visual.ts", "sealed-visual-document.ts"]) {
-    assert.equal(
-      read(`mobile/src/shared/visual/${file}`),
-      read(`src/shared/${file}`),
-      `copy src/shared/${file} over mobile/src/shared/visual/${file}, then re-run: a changed reporter moves VISUAL_REPORTER_HASH`,
-    );
-  }
-});
 
 test("the host page drops the elements the desktop drops before a visual is built", () => {
   const removed = /\)\(""\s*,\s*("[^"]*")\)$/.exec(visualPartsScript(""));

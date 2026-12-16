@@ -5,7 +5,7 @@ const {
   skillsPillCount,
 } = require("../../../.mobile-test-build/mobile/src/features/conversations/chatSkillsLogic.js");
 const { chatSkillsCard } = require("../../../.mobile-test-build/packages/conversation-timeline/src/chatSkills.js");
-const quotes = require("../../../.mobile-test-build/mobile/src/shared/quotes/chat-quotes.js");
+const quotes = require("../../../.mobile-test-build/src/shared/chat-quotes.js");
 
 const token = (n) => quotes.quoteToken({ turnId: "t", n, quote: `passage ${n}`, exact: `passage ${n}`, prefix: "", suffix: "", comment: "" });
 
