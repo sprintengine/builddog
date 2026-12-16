@@ -28,7 +28,7 @@ import { launchSettingsClient } from '../launchSettingsClient'
 import { isProjectColorSetting, type ProjectColorSetting } from '../../utils/projectColor'
 import { isProjectIconSetting, normalizeProjectIcons, type ProjectIconSetting } from '../../../../shared/project-icon'
 import { normalizeFolderKey } from '../../../../shared/project-hue'
-import { isConnectorsFoldedSettingsTab, SKILLS_SETTINGS_TAB } from '../../components/settings/extensionsRoute'
+import { isConnectorsFoldedSettingsTab } from '../../components/settings/extensionsRoute'
 import {
   dispatchExtensionsSurfaceTarget,
   CATALOGUE_VIEWS,
@@ -1239,17 +1239,12 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
       }),
 
     openSettingsOverlay: (opts) => {
-      // The MCPs / Skill packs / Extensions settings tabs folded into the
-      // connectors surface, which is the Extensions door now.
-      // Deep-links that once opened one of those tabs land on the door, so no
-      // caller has to know either move happened; the old skill-packs tab lands
-      // on Skills, which is what it was asking for. The latch
-      // dispatch stays outside the producer — its listeners run synchronously
-      // and must never observe a mid-update store.
+      // The Extensions browse deep-link lands on the Extensions catalogue
+      // page, not on a settings section. The latch dispatch stays outside the
+      // producer — its listeners run synchronously and must never observe a
+      // mid-update store.
       if (isConnectorsFoldedSettingsTab(opts?.initialTab)) {
-        dispatchExtensionsSurfaceTarget({
-          view: opts?.initialTab === SKILLS_SETTINGS_TAB ? CATALOGUE_VIEWS.skills : CATALOGUE_VIEWS.plugins,
-        })
+        dispatchExtensionsSurfaceTarget({ view: CATALOGUE_VIEWS.plugins })
         // Through the one opener, not a second copy of it.
         openGlobalSurface(EXTENSIONS_CATALOGUE_SURFACE_ID)
         return

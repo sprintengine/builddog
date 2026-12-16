@@ -6,12 +6,8 @@ import { writeFileAtomicSync } from '../platform/atomic-file'
 
 // What sync keeps on this machine, in BuildDog's data folder: whether it is
 // on, the version of each item this machine last knew, and the items whose
-// last take stopped part way. Nothing else: no
-// older contents, and nothing about other machines, which are asked again
-// each time they are reached. A record written by an earlier build may also
-// hold whether updates were taken without asking and a file for each runtime;
-// both are dropped when it is read, since updates are always taken now and
-// sync writes only BuildDog's own folders.
+// last take stopped part way. Nothing else: no older contents, and nothing
+// about other machines, which are asked again each time they are reached.
 
 /** The file in the data folder. */
 export const AGENT_SYNC_STATE_FILE = 'agent-sync.json'

@@ -404,7 +404,6 @@ test('skillSourcesSeam', async () => {
 
     await testScanBrowseReadInstallSync(workspaceRoot, homeDir)
     await testCrossSourceCollisionKeepsItsOwnBytes(homeDir)
-    await testRetiredSkillPacksDeepLinkStillOpensSkills()
 
     // Everything this suite did, across every source, stayed inside the two hosts
     // the source policy allows. Checked once at the end so a section added later
@@ -1071,54 +1070,6 @@ test('skillSourcesSeam', async () => {
       .replace(/<[^>]+>/g, ' ')
       .replace(/\s+/g, ' ')
       .slice(0, 600)
-  }
-
-  // --- 1936: the retired skill-packs deep link still opens Skills --------------
-
-  async function testRetiredSkillPacksDeepLinkStillOpensSkills(): Promise<void> {
-    const { createSettingsSlice, defaultAppSettings } = await import('../renderer/src/store/slices/settingsSlice')
-    const { EXTENSIONS_BROWSE_DEEPLINK } = await import('../renderer/src/components/settings/extensionsRoute')
-    const { consumePendingExtensionsSurfaceTarget } =
-      await import('../renderer/src/components/workspace/globalSurface/extensions/extensionsSurfaceTarget')
-
-    const carrier = {
-      workspaces: [],
-      appSettings: defaultAppSettings(),
-      settingsOverlay: { open: false, initialTab: null as string | null, checkForUpdatesRequestId: null },
-      activeGlobalSurface: null as string | null,
-      activeModalSurface: null as string | null,
-    }
-    const slice = createSettingsSlice(((mutator: (state: unknown) => void) => mutator(carrier)) as never)
-
-    // Skill packs are gone (T7 swept them, and this suite's `window.api` carries
-    // no `skillPack*` member at all), but the deep links that named them are on
-    // disk in older installs. Each must still land somewhere real.
-    // The target names one of the door's three VIEWS since the source-tabs
-    // ruling (2026-09-05); `browse` named a half of a surface that no longer
-    // exists, and the catalogue it meant is Plugins.
-    for (const [tab, expected] of [
-      ['skill-packs', 'skills'],
-      [EXTENSIONS_BROWSE_DEEPLINK, 'plugins'],
-    ] as const) {
-      carrier.activeModalSurface = null
-      carrier.activeGlobalSurface = null
-      carrier.settingsOverlay = { open: false, initialTab: null, checkForUpdatesRequestId: null }
-      consumePendingExtensionsSurfaceTarget()
-
-      slice.openSettingsOverlay({ initialTab: tab })
-
-      assert.equal(carrier.activeGlobalSurface, 'extensions', `${tab} opens the catalogue page`)
-      assert.equal(carrier.activeModalSurface, null, `${tab} opens no pop-up`)
-      assert.equal(carrier.settingsOverlay.open, false, `${tab} does not open a settings tab that no longer exists`)
-      assert.deepEqual(
-        consumePendingExtensionsSurfaceTarget(),
-        { view: expected },
-        `${tab} lands on the view it was asking for`,
-      )
-    }
-
-    const api = domWindow.api as Record<string, unknown>
-    assert.equal('skillPackList' in api, false, 'the retired skill-pack preload surface is gone')
   }
 
   const suiteRun = main()

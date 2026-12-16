@@ -48,7 +48,7 @@ type CliModelListProps = {
   /** This CLI's entry in the model manifest. */
   manifest: CliModelManifestCli | undefined
   userModels: string[] | undefined
-  /** The ids hidden from the picker (stored under their old name). */
+  /** The ids hidden from the picker. */
   removedModels: string[] | undefined
   refreshing: boolean
   /** What the last Refresh found, when it found a problem. */

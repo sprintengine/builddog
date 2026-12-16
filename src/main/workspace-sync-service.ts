@@ -175,8 +175,6 @@ export function createWorkspaceSyncService(options: WorkspaceSyncServiceOptions)
     input: WorkspaceCreateRequest,
     actor: WorkspaceMutationActor,
   ): { ok: true; result: WorkspaceCreateResult } | { ok: false; reason: string; message: string } {
-    const modeCheck = registry.precheckWorkspaceMode(input.mode)
-    if (!modeCheck.ok) return modeCheck
     const prepared = registry.prepareCreate(input)
     const payload = {
       workspace: prepared.workspace,
@@ -215,8 +213,6 @@ export function createWorkspaceSyncService(options: WorkspaceSyncServiceOptions)
     /** `held: false`: kept as a record only, in no window (a copy nobody here asked for). */
     options: { activate?: false; held?: false } = {},
   ): WorkspaceSyncCommandResult {
-    const modeCheck = registry.precheckWorkspaceMode(workspace.mode)
-    if (!modeCheck.ok) return failure(modeCheck.reason, modeCheck.message)
     const payload = {
       workspace,
       windowId,

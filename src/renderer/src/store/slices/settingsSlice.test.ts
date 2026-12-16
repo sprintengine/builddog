@@ -512,30 +512,18 @@ test('settingsSlice', async () => {
   slice.setWorkspacePaneWidth(Number.NaN)
   assert.equal(carrier.workspacePaneWidth, 420, 'a non-finite width falls back to the default')
 
-  // T3: the MCPs / Skill packs / Extensions settings tabs folded into the
-  // connectors surface, which is the catalogue page now (a modal from
-  // 2026-11-03 to 2026-12-03, a door before that). A
-  // deep-link that once opened one of those tabs (by tab id, or the legacy
-  // Extensions browse deep-link) must open the surface, not a settings overlay on
-  // a tab that no longer exists.
-  for (const foldedTab of ['mcps', 'skill-packs', 'extensions', EXTENSIONS_BROWSE_DEEPLINK]) {
+  // The Extensions browse deep-link opens the catalogue page, not a settings
+  // overlay.
+  {
     carrier.activeModalSurface = null
     carrier.activeGlobalSurface = null
     carrier.settingsOverlay = { initialTab: null, checkForUpdatesRequestId: null }
     consumePendingExtensionsSurfaceTarget()
-    slice.openSettingsOverlay({ initialTab: foldedTab })
-    assert.equal(carrier.activeGlobalSurface, 'extensions', `${foldedTab} routes to the catalogue page`)
-    assert.equal(carrier.activeModalSurface, null, `${foldedTab} opens no pop-up`)
-    assert.equal(carrier.settingsOverlay.initialTab, null, `${foldedTab} names no settings section`)
-    // Skill packs are gone, so the tab that named them lands on Skills —
-    // the surface's other deep-links land on the Plugins catalogue, which is
-    // what `browse` used to mean before the views were named for themselves
-    // (source-tabs ruling, 2026-09-05).
-    assert.deepEqual(
-      consumePendingExtensionsSurfaceTarget(),
-      { view: foldedTab === 'skill-packs' ? 'skills' : 'plugins' },
-      `${foldedTab} lands on the view it was asking for`,
-    )
+    slice.openSettingsOverlay({ initialTab: EXTENSIONS_BROWSE_DEEPLINK })
+    assert.equal(carrier.activeGlobalSurface, 'extensions', 'the deep-link routes to the catalogue page')
+    assert.equal(carrier.activeModalSurface, null, 'and opens no pop-up')
+    assert.equal(carrier.settingsOverlay.initialTab, null, 'and names no settings section')
+    assert.deepEqual(consumePendingExtensionsSurfaceTarget(), { view: 'plugins' }, 'on the Plugins view')
   }
 
   // The app-wide agent-spawn permission preset is an explicit user pick, so it is

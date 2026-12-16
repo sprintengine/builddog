@@ -148,18 +148,11 @@ function metersOneModel(id: string): boolean {
   return /^[^:]+:(?:primary|secondary)$/u.test(id) && !id.startsWith('codex:')
 }
 
-// The model family a cached window meters. A cache from before `model` was
-// kept beside the label holds the model-included weekly's family only in the
-// English label that the older build wrote ("Weekly · Fable"), so that label
-// is read once here.
+// The model family a cached window meters: the one it was saved with, else the
+// one its id names.
 function modelOfCached(raw: Record<string, unknown>): { model?: string } {
   if (typeof raw.model === 'string' && /^[a-z]{3,20}$/u.test(raw.model)) return { model: raw.model }
-  const id = String(raw.id)
-  const older =
-    id === 'seven_day_overage_included' && typeof raw.label === 'string'
-      ? /^Weekly · ([A-Z][a-z]{2,19})$/u.exec(raw.label)?.[1]
-      : undefined
-  const family = claudeUsageWindowModel(id) ?? (older && older !== 'Model' ? older.toLowerCase() : undefined)
+  const family = claudeUsageWindowModel(String(raw.id))
   return family ? { model: family } : {}
 }
 

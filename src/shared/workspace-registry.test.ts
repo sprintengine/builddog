@@ -21,7 +21,6 @@ import {
 import type { Workspace } from './workspace'
 import type { ChatView } from './chat-views'
 import { ownChatKey as k, TEST_OWN_ENVIRONMENT_ID } from './chat-views.test-helper'
-import { isRetiredWorkspaceMode, RETIRED_WORKSPACE_MODES } from './workspace-mode'
 
 function workspace(overrides: Partial<Workspace> = {}): Workspace {
   return {
@@ -67,13 +66,6 @@ test('a registry file round-trips through serialize and parse', () => {
   assert.deepEqual(parsed.file.chatViews, [view('ws-1')])
   assert.deepEqual(parsed.file.workspaceWindows[0]?.chats, [k('ws-1')])
   assert.deepEqual(parsed.droppedRecords, [])
-})
-
-test('the retired modes are named, and a live or module mode is not one', () => {
-  assert.ok(RETIRED_WORKSPACE_MODES.includes('sprintengine'))
-  assert.ok(RETIRED_WORKSPACE_MODES.includes('automations-host'))
-  assert.equal(isRetiredWorkspaceMode('standard'), false)
-  assert.equal(isRetiredWorkspaceMode('weather-deck'), false, 'a module-registered mode is not retired')
 })
 
 test('an unknown schemaVersion parses to null rather than being half-read', () => {
