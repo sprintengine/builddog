@@ -8,9 +8,8 @@
 //                               project, and never inside the project's
 //                               working tree. Main resolves it; nothing else
 //                               ever sees where that is.
-//   `diagrams/arch.excalidraw`  a folder: that file in the project. Boards made
-//                               before the store existed live here, and a
-//                               person may name any project folder.
+//   `diagrams/arch.excalidraw`  a folder: that file in the project, for any
+//                               project folder a person names.
 //
 // Everything downstream — the board registry, the fs watcher, the tab's "one
 // tab per path" rule — keys off the normalized string, so normalization has to
@@ -21,14 +20,6 @@
 import type { CanvasResult } from './types'
 import { canvasFail, canvasOk } from './types'
 import { copy } from '../copy'
-
-/**
- * Where a bare name used to land, before boards moved into the app's store.
- * Boards already there are the person's files: they keep opening, listing and
- * saving in place, and a bare name still finds one when the store has no board
- * of that name. Nothing is moved out of it.
- */
-export const CANVAS_LEGACY_FOLDER = 'diagrams'
 
 export const CANVAS_FILE_EXTENSION = '.excalidraw'
 
@@ -204,24 +195,6 @@ export function normalizeCanvasPath(input: string): CanvasResult<string> {
  */
 export function canvasBoardIsInStore(path: string): boolean {
   return !String(path).replace(/\\/g, '/').includes('/')
-}
-
-/**
- * The legacy spelling of a bare board name, or null when the caller named a
- * folder. `arch` is `diagrams/arch.excalidraw` here; `docs/arch` has none,
- * because a caller who named a folder meant that folder.
- */
-export function canvasLegacyPathFor(input: string): string | null {
-  if (typeof input !== 'string') return null
-  const segments = input
-    .trim()
-    .replace(/\\/g, '/')
-    .split('/')
-    .filter((segment) => segment !== '' && segment !== '.')
-  if (segments.length !== 1) return null
-  const normalized = normalizeCanvasPath(segments[0])
-  if (!normalized.ok) return null
-  return `${CANVAS_LEGACY_FOLDER}/${normalized.value.slice(normalized.value.lastIndexOf('/') + 1)}`
 }
 
 /** The board's display name: its basename without the extension. */

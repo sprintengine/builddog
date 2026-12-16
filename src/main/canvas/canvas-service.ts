@@ -38,7 +38,6 @@ import type {
 import { canvasFail, canvasOk } from '../../shared/canvas/types'
 import { isMachinePath } from '../../shared/machine-paths'
 import {
-  CANVAS_LEGACY_FOLDER,
   CANVAS_LIST_MAX_BOARDS,
   canvasBoardId,
   canvasBoardIsInStore,
@@ -178,10 +177,8 @@ export type CanvasSetTimer = (fn: () => void, ms: number) => CanvasTimerHandle
 export type CanvasStoreRecord = {
   /** Its key, `ws_<24 hex>`. */
   store: string
-  /** Where its boards are; null for a project with boards in `diagrams/` and no store. */
-  directory: string | null
-  /** The project folder whose `diagrams/` is scanned; null when there is none to scan. */
-  projectFolder: string | null
+  /** Where its boards are. */
+  directory: string
   /** What a row calls the project; null when nothing remembers it. */
   project: string | null
   /** A workspace in that folder, or null when none is left. */
@@ -1336,10 +1333,10 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
   }
 
   /**
-   * Every board this machine holds, newest first: each store in full, and each
-   * known project's `diagrams/`. No walk of a project's tree, because hundreds
-   * of chat folders is what a walk cannot afford; a chat's own `listBoards` is
-   * still the full walk of its own project.
+   * Every board this machine holds, newest first: each store in full. No walk
+   * of a project's tree, because hundreds of chat folders is what a walk
+   * cannot afford; a chat's own `listBoards` is still the full walk of its own
+   * project.
    *
    * Only the rows a tool would show have their elements counted. The picker
    * pages through all of them and draws no count, and parsing two thousand
@@ -1355,10 +1352,7 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
     const records = await catalogue.list()
     for (const record of records) {
       const before: FoundBoard[] = []
-      if (record.directory) await listStore(record.directory, before)
-      if (record.projectFolder) {
-        await listStore(paths.join(record.projectFolder, CANVAS_LEGACY_FOLDER), before, `${CANVAS_LEGACY_FOLDER}/`)
-      }
+      await listStore(record.directory, before)
       for (const board of before) if (found.length < LIST_MAX_SCANNED) found.push({ ...board, record })
     }
     found.sort((a, b) => b.modifiedAt - a.modifiedAt || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
@@ -1385,7 +1379,7 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
   /** A candidate from the walk: everything but the element count, which costs a parse. */
   type FoundBoard = { path: string; absolutePath: string; modifiedAt: number; size: number }
 
-  async function listStore(store: string, found: FoundBoard[], prefix = ''): Promise<void> {
+  async function listStore(store: string, found: FoundBoard[]): Promise<void> {
     let entries: CanvasDirEntry[]
     try {
       entries = await deps.fs.readdir(store)
@@ -1400,7 +1394,7 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
       try {
         const stat = await deps.fs.stat(absolute)
         found.push({
-          path: `${prefix}${entry.name}`,
+          path: entry.name,
           absolutePath: absolute,
           modifiedAt: stat.mtimeMs,
           size: stat.size,
@@ -1970,7 +1964,7 @@ export function createCanvasService(deps: CanvasServiceDeps): CanvasServiceInter
         name,
         text,
         images,
-        // A legacy board exported into its own folder: the file already is
+        // A board in a project folder, exported into its own folder: the file already is
         // this board, and rewriting it would only wake the watcher.
         isBoardItself: (file) =>
           canvasBoardKeyPath(nodePath.resolve(file), platform) === canvasBoardKeyPath(entry.absolutePath, platform),

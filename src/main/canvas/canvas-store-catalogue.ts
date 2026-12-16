@@ -22,7 +22,6 @@ import { mkdir, readdir, rename, unlink, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 
 import { isCanvasStoreKey } from '../../shared/canvas/paths'
-import { isMachinePath } from '../../shared/machine-paths'
 import { PROJECTLESS_CHATS_LABEL, projectlessChatsRootOf } from '../../shared/projectless-chats'
 import { isRecord } from '../../shared/records'
 import { workspaceProjectRootOf } from '../../shared/worktree-paths'
@@ -55,8 +54,6 @@ type KnownFolder = {
   project: string
   /** A workspace in this folder, or null for a project root only its worktrees name. */
   workspaceId: string | null
-  /** The folder is a project's own, and not a worktree or a chat's folder under one. */
-  isProjectRoot: boolean
 }
 
 function lastSegment(path: string): string {
@@ -111,18 +108,16 @@ export function createCanvasStoreCatalogue(deps: CanvasStoreCatalogueDeps): Canv
       const held = known.get(key)
       if (!held) known.set(key, { folder, ...entry })
       else if (!held.workspaceId) held.workspaceId = entry.workspaceId
-      if (held && entry.isProjectRoot) held.isProjectRoot = true
     }
     for (const record of deps.listWorkspaces()) {
       const folder = record.folderPath?.trim()
       if (!folder) continue
       const project = projectNameOf(record)
       const projectRoot = workspaceProjectRootOf(record)
-      add(folder, { project, workspaceId: record.id, isProjectRoot: projectRoot === folder })
-      // A worktree's own project: its `diagrams/` is scanned once, here, and
-      // not again in every checkout that happens to carry a copy.
+      add(folder, { project, workspaceId: record.id })
+      // A worktree's own project, so its store is named for the project.
       if (projectRoot && projectRoot !== folder && !isProjectlessRoot(record)) {
-        add(projectRoot, { project, workspaceId: null, isProjectRoot: true })
+        add(projectRoot, { project, workspaceId: null })
       }
     }
     return known
@@ -204,28 +199,9 @@ export function createCanvasStoreCatalogue(deps: CanvasStoreCatalogueDeps): Canv
         records.push({
           store,
           directory: join(root, store),
-          // Only a project's own folder: a worktree's `diagrams/` is its project's.
-          projectFolder: null,
           project: folder?.project ?? manifest?.project ?? null,
           workspaceId: folder?.workspaceId ?? null,
         })
-      }
-      // A project with no store still has the boards it made before stores:
-      // `diagrams/` and nowhere else, because walking hundreds of chat folders
-      // is the one thing this listing cannot afford (a chat's own list walks
-      // its own project in full).
-      for (const [store, folder] of known) {
-        if (!folder.isProjectRoot || isMachinePath(folder.folder)) continue
-        const record = records.find((candidate) => candidate.store === store)
-        if (record) record.projectFolder = folder.folder
-        else
-          records.push({
-            store,
-            directory: null,
-            projectFolder: folder.folder,
-            project: folder.project,
-            workspaceId: folder.workspaceId,
-          })
       }
       return records
     },
