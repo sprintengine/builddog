@@ -6,8 +6,7 @@
 // release workflow publishes the same image to the GitHub container registry,
 // so that a place pulls it instead of building it. This script is how the
 // workflow builds it: the app's own recipe and its own build context, made by
-// the app's own code (bundled here with esbuild, as check-card-feed-seed.mjs
-// bundles the code that it checks), so there is one recipe and not a second
+// the app's own code (bundled here with esbuild), so there is one recipe and not a second
 // Dockerfile that could drift from it.
 //
 // The image's tag is the one that the app works out for itself: a digest of

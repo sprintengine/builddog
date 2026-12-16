@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useRef } from 'react'
 
 import type { BrowserTabState } from '../../../../../../shared/browser'
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
@@ -21,16 +21,6 @@ const liveListeners = new Set<() => void>()
 function publishLiveState(state: BrowserTabState): void {
   liveStates.set(state.tabId, state)
   for (const listener of liveListeners) listener()
-}
-
-function subscribeLive(listener: () => void): () => void {
-  liveListeners.add(listener)
-  return () => liveListeners.delete(listener)
-}
-
-/** Main's latest view of a tab, or null before it has reported one. */
-export function useBrowserLiveState(tabId: string): BrowserTabState | null {
-  return useSyncExternalStore(subscribeLive, () => liveStates.get(tabId) ?? null)
 }
 
 /** Float `tabId` for its agent, when the rules and the person's setting allow it. */

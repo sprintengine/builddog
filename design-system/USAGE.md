@@ -151,8 +151,7 @@ done.
 Ruled 2026-08-05. The consuming app exports a handful of primitives
 from its kit that have **no entry here, on purpose**:
 
-`ReasoningSelector`, `CliProviderStateLine`, `InlineSkillPicker`,
-`SkillPickerPopover`, `HtmlPreviewCard`.
+`ReasoningSelector`, `CliProviderStateLine`, `InlineSkillPicker`.
 
 *(`CliModelPickerButton` and `CliModelPopoverSurface` left the list on
 2026-12-07, after the owner ruled on 2026-12-06 that an extension which asks a
@@ -165,11 +164,6 @@ still the product's, read from its runtime catalogue; the entry specifies the
 surface that shows them. `ReasoningSelector`, the effort and context-window
 control on the picker's foot, stays here: the entry names where it sits, and
 its levels are the catalogue's.)*
-
-*(`SkillPickerPopover` joined the list on 2026-09-08. It is the popover-hosted
-twin of `InlineSkillPicker` — same inventory, same install-on-pick behaviour,
-same domain — and the ruling above always covered it; the list simply named
-one of the module's two exports.)*
 
 Each encodes a **product** decision rather than a reusable pattern — which
 agent CLIs exist and how their models are grouped, what a reasoning axis means,

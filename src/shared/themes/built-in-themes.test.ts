@@ -7,7 +7,7 @@ import { test } from 'vitest'
 import { parseThemeFile } from '../../../packages/extension-sdk/src/content-themes'
 // @ts-expect-error A build script, not part of the typed program.
 import { rootVariables } from '../../../scripts/theme-root-variables.mjs'
-import { BASE_THEMES, BUILT_IN_THEME_FILES, themeVariables } from './built-in-themes'
+import { BUILT_IN_THEME_FILES, themeVariables } from './built-in-themes'
 import { completeTheme } from './complete-theme'
 
 // The fixture holds every custom property on <html> for each built-in theme,
@@ -23,6 +23,7 @@ const stylesheets = [
   readFileSync(join(root, 'src', 'renderer', 'src', 'assets', 'index.css'), 'utf8'),
 ]
 
+const BASE_THEMES = { dark: { scheme: 'dark', colors: {} }, light: { scheme: 'light', colors: {} } } as const
 const themes = { ...BASE_THEMES, ...BUILT_IN_THEME_FILES }
 
 function painted(id: keyof typeof themes): Record<string, string> {

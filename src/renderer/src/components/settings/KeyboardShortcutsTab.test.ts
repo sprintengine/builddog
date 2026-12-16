@@ -9,8 +9,6 @@ import {
   conflictTone,
   eventToChordString,
   groupRows,
-  RETIRED_COMMAND_IDS,
-  retiredKeybindingIds,
   rowMatchesQuery,
   type RecorderKeyEvent,
 } from './KeyboardShortcutsTab'
@@ -242,84 +240,23 @@ test('KeyboardShortcutsTab', async () => {
     'the built-in row names the module command as the conflicting side',
   )
 
-  // --- Retired commands -------------------------------------------
-  // A profile that saved a binding for a command the shell has since retired must
-  // not grow a dangling row, must not fire the old key, and must lose the stored
-  // delta — the tab prunes what it lists as retired.
+  // --- A stored binding for a command that is not registered ---------------
+  // A profile that saved a binding for a command that no longer exists must
+  // not grow a dangling row, and must not fire the old key.
   const RETIRED_ID = 'panel.sprint-engines.toggle'
-  assert.ok(RETIRED_COMMAND_IDS.includes(RETIRED_ID), 'the removed Sprint Engines toggle is listed as retired')
-  // The sprint-engine module's commands, in their module spelling and the
-  // `sprintengine.*` spelling stored before they moved to the module, plus New sprint.
-  for (const id of [
-    'sprint-engine.verify.progress',
-    'sprintengine.verify.progress',
-    'sprint-engine.add.role',
-    'sprintengine.add.role',
-    'sprint-engine.read.plan',
-    'sprintengine.read.plan',
-    'sprint-engine.focus.agent',
-    'sprintengine.focus.agent',
-    'sprint-engine.refresh.board',
-    'sprintengine.refresh.board',
-    'sprint-engine.goto.inbox',
-    'sprintengine.goto.inbox',
-    'sprint-engine.goto.roster',
-    'sprintengine.goto.roster',
-    'sprint-engine.goto.tasks',
-    'sprintengine.goto.tasks',
-    'sprint-engine.goto.graph',
-    'sprintengine.goto.graph',
-    'sprint-engine.goto.kanban',
-    'sprintengine.goto.kanban',
-    'sprint-engine.open.settings',
-    'sprintengine.open.settings',
-    'sprint-engine.new',
-    // Voice dictation's toggle, in its module spelling and the shell id its
-    // stored bindings were keyed by before it moved onto the module.
-    'voice-dictation.toggle',
-    'voice.toggle',
-  ]) {
-    assert.ok(RETIRED_COMMAND_IDS.includes(id), `${id} is listed as retired`)
-  }
-  assert.deepEqual(
-    retiredKeybindingIds({
-      overrides: { 'sprint-engine.goto.kanban': ['g k'] },
-      disabled: { 'sprintengine.open.settings': true },
-    }),
-    ['sprint-engine.goto.kanban', 'sprintengine.open.settings'],
-    'a stored sprint-engine override or disable flag is pruneable in either spelling',
-  )
-  for (const id of RETIRED_COMMAND_IDS) {
-    assert.equal(
-      COMMAND_REGISTRY.some((command) => command.id === id),
-      false,
-      `retired id ${id} must not still be a live command`,
-    )
-  }
-
   const withRetiredOverride: KeybindingSettings = { overrides: { [RETIRED_ID]: ['primary+9'] }, disabled: {} }
+  assert.equal(
+    COMMAND_REGISTRY.some((command) => command.id === RETIRED_ID),
+    false,
+    'the id is not a live command',
+  )
   assert.equal(
     buildShortcutRows(COMMAND_REGISTRY, withRetiredOverride).some((row) => row.id === RETIRED_ID),
     false,
-    'a retired command contributes no shortcut row',
-  )
-  assert.deepEqual(retiredKeybindingIds(withRetiredOverride), [RETIRED_ID], 'a stored override is pruneable')
-  assert.deepEqual(
-    retiredKeybindingIds({ overrides: {}, disabled: { [RETIRED_ID]: true } }),
-    [RETIRED_ID],
-    'a stored disable flag is pruneable on its own',
-  )
-  assert.deepEqual(retiredKeybindingIds(EMPTY), [], 'a profile with no retired deltas prunes nothing')
-  // Not-currently-registered is not the same as retired: a disabled module's
-  // customization must survive, so only the named ids are pruned.
-  assert.deepEqual(
-    retiredKeybindingIds({ overrides: { 'demo-module.hello': ['primary+alt+j'] }, disabled: {} }),
-    [],
-    'an unregistered module binding is left alone',
+    'an unregistered command contributes no shortcut row',
   )
 
-  // The dispatcher matches the live registry, so the orphaned key is already inert
-  // — pruning removes dead settings, it does not fix a ghost shortcut.
+  // The dispatcher matches the live registry, so the orphaned key is inert.
   const retiredDispatch = new RendererCommandDispatcher().resolve(
     { key: '9', code: 'Digit9', metaKey: true },
     { activeScopes: ['global'], keybindingOverrides: { [RETIRED_ID]: ['primary+9'] }, platform: 'darwin' },

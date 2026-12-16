@@ -282,8 +282,6 @@ export type NewAgentProjectOption = {
 
 export type NewAgentPanelProps = {
   workspaceId: string
-  /** Development gate for the chat agent runtime. */
-  conversationModeEnabled?: boolean
   /** False where the workspace cannot host a chat agent (a module's workspace type). */
   conversationWorkspaceSupported?: boolean
   forceSelection?: AgentComposerSelection | null
@@ -557,7 +555,6 @@ const SCHEDULE_COMMAND = /(?:^|\s)\/schedule(?:[ \t]+([^\n]*))?$/u
  */
 export default function NewAgentPanel({
   workspaceId,
-  conversationModeEnabled = true,
   conversationWorkspaceSupported = true,
   forceSelection,
   folderPath,
@@ -755,7 +752,7 @@ export default function NewAgentPanel({
     modelScope,
     ...(hostAvailability ? { availability: { map: hostAvailability.map, status: hostAvailability.status } } : {}),
     showTerminal: true,
-    conversationAvailable: conversationModeEnabled,
+    conversationAvailable: true,
     // A scheduled agent's runs are chats: a terminal needs someone at it. An
     // extension is built in a chat too.
     initialSelection:

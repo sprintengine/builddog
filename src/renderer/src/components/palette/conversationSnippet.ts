@@ -42,12 +42,6 @@ export function shapeSnippet(raw: string, query: string): string | null {
   return `${start > 0 || cutBefore ? '…' : ''}${text.slice(start)}${cutAfter ? '…' : ''}`
 }
 
-/** True when a snippet still contains the query: a row kept from an earlier keystroke is still a true answer. */
-export function snippetContains(snippet: string, query: string): boolean {
-  const needle = query.trim().toLowerCase()
-  return needle.length > 0 && snippet.toLowerCase().includes(needle)
-}
-
 export type MatchSegment = { text: string; match: boolean }
 
 /**

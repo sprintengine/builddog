@@ -1,7 +1,6 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react'
 import {
   getLiveTerminalSessionsSnapshot,
-  getTerminalSessionsSignature,
   getTerminalSessionsSnapshot,
   getWorkspaceTerminalSessionsSnapshot,
   reconcileTerminalSessions,
@@ -16,7 +15,6 @@ export type { TerminalSessionsChange } from './terminalSessionsStore'
 
 export {
   getLiveTerminalSessionsSnapshot,
-  getTerminalSessionsSignature,
   reconcileTerminalSessions,
   refreshTerminalSessions,
   subscribeLiveTerminalSessionSnapshots,
@@ -77,13 +75,6 @@ function findSession(
   predicate: (session: TerminalSessionSnapshot) => boolean,
 ): TerminalSessionSnapshot | null {
   return sessions.find(predicate) ?? null
-}
-
-export function findLiveSession(
-  sessions: TerminalSessionSnapshot[],
-  predicate: (session: TerminalSessionSnapshot) => boolean,
-): TerminalSessionSnapshot | null {
-  return sessions.find((session) => session.processAlive && predicate(session)) ?? null
 }
 
 export function useSession(predicate: (session: TerminalSessionSnapshot) => boolean): TerminalSessionSnapshot | null {

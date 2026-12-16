@@ -8,7 +8,6 @@
 // react-native import, so `node --test` can pin it.
 
 import {
-  CHAT_ACTIONS,
   CHAT_MENU_ACTIONS,
   chatActionMatches,
   chatActionMessages,
@@ -20,7 +19,7 @@ import {
   type TranscriptEntry,
 } from "../../../../packages/conversation-timeline/src/public";
 
-export { CHAT_ACTIONS, CHAT_MENU_ACTIONS, type ChatActionId, type ChatActionMessage, type ChatCommand };
+export { CHAT_MENU_ACTIONS, type ChatActionId, type ChatActionMessage, type ChatCommand };
 
 /** What the desktop serves for a chat's actions, from its welcome and this pairing's grant (`chatOffers.ts`). */
 export type PhoneChatActionOffers = {

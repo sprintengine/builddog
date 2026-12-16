@@ -229,9 +229,7 @@ async function updateLists(
 //
 // Each names its list by the owner's (workspace, agent) pair, never the agent
 // alone: `agent-1` is the first agent of nearly every chat, and two chats in
-// one checkout must not share a list. A store an older build wrote still holds
-// `agent:<agentId>` lists; the model retires those on read
-// (`retireForeignOwner`) instead of guessing whose they are.
+// one checkout must not share a list.
 
 /**
  * The agent's own list, made if it is not there. `activate` is the launch's to

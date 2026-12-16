@@ -34,10 +34,8 @@ export type {
   MarketplaceIndex,
   MarketplaceManifestIssue,
   MarketplacePluginEntry,
-  MarketplacePluginSkill,
   MarketplacePluginSkillFile,
   MarketplaceProvidesKind,
-  MarketplacePublisher,
 } from '../../../packages/studio-protocol/src/public'
 
 // Machine tag the generated catalogue stamps on Claude Code plugin entries

@@ -73,13 +73,6 @@ test('a scan never demotes what a write recorded, and forgetting takes out exact
   assert.deepEqual(await ledger.list(), [])
 })
 
-test('the first-run scan is remembered', async () => {
-  const { ledger } = await ledgerAt('scanned')
-  assert.equal(await ledger.scannedAt(), null)
-  await ledger.markScanned()
-  assert.equal(await ledger.scannedAt(), '2026-09-25T12:00:00.000Z')
-})
-
 test("a distribution's entries are mirrored into it, and only its own", async () => {
   const mirrorDir = await mkdtemp(join(tmpdir(), 'sprintengine-ledger-mirror-'))
   const mirror = join(mirrorDir, '.sprintengine', 'integration-ledger.json')

@@ -10,7 +10,7 @@ export type {
   BuiltinSkillTargetState,
 } from '../../../packages/studio-protocol/src/public'
 
-export type { PluginRegistryListResult, StudioPluginStatus } from '../../../packages/studio-protocol/src/public'
+export type { StudioPluginStatus } from '../../../packages/studio-protocol/src/public'
 
 export type BuiltinSkillInstallResult =
   | {

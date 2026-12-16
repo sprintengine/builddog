@@ -181,9 +181,3 @@ export function predictedSummary(
   const included = summary.included + (override.checked ? 1 : -1)
   return { total: summary.total, included: Math.max(0, Math.min(included, summary.total)) }
 }
-
-/** What a click on a box does — the direction is the box's current state, and
- *  there is no third case: a hunk is in the index or it is not. */
-export function hunkAction(box: Pick<HunkBox, 'checked'>): 'stage' | 'unstage' {
-  return box.checked ? 'unstage' : 'stage'
-}

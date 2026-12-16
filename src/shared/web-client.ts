@@ -6,12 +6,9 @@
 export type {
   FolderBrowserEntry,
   FolderBrowserListing,
-  PreviewOpenAnswer,
   PreviewPort,
   PreviewSummary,
-  WebDevice,
   WebDevicesStatus,
-  WebPairRequest,
 } from '../../packages/studio-protocol/src/public'
 
 // Which web bundle a page is (phase 9 spec, 3.5 and 14.11). The web build

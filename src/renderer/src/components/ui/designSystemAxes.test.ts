@@ -177,10 +177,8 @@ test('designSystemAxes', async () => {
       // with the retired New workspace hub (8535af0c9). Nothing was swept for
       // this axis; these are three deletions the ratchet is now banking, because
       // headroom left unspent is where the next regression hides.
-      // 37 → 29, 2026-09-08: the Design Wizard was deleted. Eight of those are
-      // the HTML artifact frame's, which survived it and moved to
-      // `components/htmlArtifact` below — the same off-ramps at a new address,
-      // not a win — and the wizard's own panes took the rest with them.
+      // 37 → 29, 2026-09-08: the Design Wizard was deleted, and the HTML
+      // artifact frame that had survived it was deleted later.
       // workspace 10 → 8, 2026-09-16: the unmounted AgentComposer panel was deleted.
       // 8 → 7: shared attachment chips now use the documented radius ramp.
       // 7 → 6, 2026-10-01: the worktree switch took the raised chip's shell,
@@ -213,9 +211,6 @@ test('designSystemAxes', async () => {
       // 2 → 1, 2026-09-10: the palette's hand-rolled `rounded` shortcut chip
       // became the kit's `KbdChord` — the drift its own spec had recorded.
       'components/ui': 1,
-      // New directory, 2026-09-08: a MOVE out of `components/workspace` when the
-      // HTML artifact frame left the deleted Design Wizard's folder.
-      'components/htmlArtifact': 8,
     },
     // `utils/highlight.ts` is 14 of the 17: per-language terminal highlight rings,
     // each a tuned inset glow in the language's own hue. They are content colour
@@ -289,11 +284,8 @@ test('designSystemAxes', async () => {
       // (the sidebar rows and the Home glyph already carry "who is waiting"), and
       // `AttentionQueuePopover`'s hand-spelled tray glyph went with it. Banked
       // here rather than left as headroom for the next off-ramp.
-      // workspace 20 → 12, 2026-09-08: the Design Wizard was deleted. Six of the
-      // eight are the HTML artifact frame's, which survived the wizard and moved
-      // to `components/htmlArtifact` (see its entry below) — the same off-ramps
-      // at a new address, not a win. The other two went with the wizard's own
-      // panes. Banked either way, so the next regression shows up as one.
+      // workspace 20 → 12, 2026-09-08: the Design Wizard was deleted. Banked,
+      // so the next regression shows up as one.
       // workspace 12 → 11, 2026-09-08: `agentComposer/SpawnPicker.tsx` left the
       // tree in the orphan sweep — the picker-as-spawner that nothing has
       // mounted since NewAgentPanel became the live surface, so its one
@@ -302,7 +294,7 @@ test('designSystemAxes', async () => {
       // InlineNotice rather than a hand-spelled icon box. Banked, not left as
       // headroom for the next off-ramp.
       // workspace 9 → 7, 2026-09-16: the unmounted AgentComposer panel was deleted.
-      'components/workspace': 6, // 2026-12-04: the bell's glyph left with the bell
+      'components/workspace': 5, // 2026-12-04: the bell's glyph left with the bell
       // 4 → 3, 2026-12-11: the Backlog panel was deleted.
       'components/panels': 3,
       // ui 14 → 13, 2026-09-09: the "Project colour" swatch row landed beside the
@@ -313,11 +305,6 @@ test('designSystemAxes', async () => {
       // owed; it is owed in one place instead of four. Banked, not left as
       // headroom for the next off-ramp.
       'components/ui': 8, // 2026-09-16: the in-tree Sprint Engine surfaces left the tree with their off-ramps
-      // New directory, 2026-09-08 — a MOVE, not a regression. The Design Wizard
-      // was deleted; the generated-HTML artifact frame survived it and moved out of the wizard's
-      // folder to `components/htmlArtifact`. Its off-ramps changed address out of
-      // `components/workspace`, which drops by the same amount below.
-      'components/htmlArtifact': 3, // 2026-09-08: the second swap
       'components/settings': 1,
     },
     // Measured 2026-11-10, after the shared primitives stopped drawing them:
@@ -332,7 +319,6 @@ test('designSystemAxes', async () => {
       // 2026-11-28: the diff window laid out as the editor window, its file
       // row folded into the one band and its title strip gone.
       'components/diagnostics': 8,
-      'components/htmlArtifact': 2,
       // 16 → 15, 2026-11-21: the knowledge graph panel was removed.
       // 15 → 14, 2026-12-03: the composer tray's hairline between rows moved
       // to `.composer-tray` in index.css, so the minimised tray can fold its
@@ -340,14 +326,14 @@ test('designSystemAxes', async () => {
       // 14 → 13, 2026-12-11: the Backlog panel was deleted.
       'components/panels': 13,
       'components/settings': 3,
-      'components/ui': 9,
+      'components/ui': 8,
       'components/usage': 2,
       // 14 → 13, 2026-12-04: the Extensions drawer left the sidebar, and its
       // rule under the add-extension row went with it.
       // 13 → 12, 2026-12-04: the hosted cards left the catalogue's foot.
       // 12 → 11, 2026-12-06: the skill offer's rule left with the area skills.
       // 11 → 10, 2026-12-11: the built-in Design door left for its extension.
-      'components/workspace': 9,
+      'components/workspace': 8,
       'components/worktree': 1,
       utils: 5,
     },
@@ -510,14 +496,14 @@ test('designSystemAxes', async () => {
         `${file} takes its elevation from the popover token, which is defined per theme`,
       )
     }
-    // The skill picker used to be on that list: its type-ahead mode drew its own
-    // `absolute` shell. Since 2026-09-08 both of its modes ride `Popover`, so the
-    // elevation reaches it through the shell and spelling the token here again
-    // would be the drift the shell exists to end.
+    // The skill picker used to be on that list: its type-ahead drew its own
+    // `absolute` shell. Since 2026-09-08 it rides `Popover`, so the elevation
+    // reaches it through the shell and spelling the token here again would be
+    // the drift the shell exists to end.
     assert.doesNotMatch(
       code(join(KIT, 'SkillPickerPopover.tsx')),
       /shadow-\[/,
-      'SkillPickerPopover draws no shell of its own — both modes ride Popover',
+      'SkillPickerPopover draws no shell of its own — it rides Popover',
     )
   })
 

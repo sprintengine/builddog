@@ -67,24 +67,3 @@ export function resolveSkillMentionPrefix(
   const trimmed = prefix.trim()
   return trimmed.length > 0 ? trimmed : undefined
 }
-
-/**
- * What picking a skill from the type-ahead inserts at the caret: the CLI's own
- * mention form (`/design-review`, `$design-review`). Undefined when the CLI
- * declares no prefix, which is the same signal `resolveSkillMentionPrefix`
- * gives — a CLI with no mention form has nothing to insert.
- *
- * Deliberately NOT `explicitTemplate`: that is the standalone form ("Use
- * $design-review.") used to seed a whole prompt, and inserting a full sentence
- * into the middle of one the user is writing would write their sentence for them.
- */
-export function renderSkillMention(
-  integration: { support: PluginSkillSupport; invocation?: PluginSkillInvocation } | undefined,
-  skillId: string,
-): string | undefined {
-  const prefix = resolveSkillMentionPrefix(integration)
-  if (prefix === undefined) return undefined
-  const template = integration?.invocation?.mentionTemplate
-  if (!template) return `${prefix}${skillId}`
-  return template.replace(/\{\{\s*mentionPrefix\s*\}\}/g, prefix).replace(/\{\{\s*skillId\s*\}\}/g, skillId)
-}

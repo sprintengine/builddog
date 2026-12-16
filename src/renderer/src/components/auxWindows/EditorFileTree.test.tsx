@@ -58,7 +58,8 @@ function stubApi(): void {
 }
 
 stubApi()
-const { EditorFileTree, EDITOR_TREE_FOLLOW_DELAY_MS } = await import('./EditorFileTree')
+const { EditorFileTree } = await import('./EditorFileTree')
+const { FILE_TREE_FOLLOW_DELAY_MS } = await import('../panels/FileExplorer')
 const { ConfirmDialogProvider } = await import('../ui/ConfirmDialog')
 const { useWorkspaceStore } = await import('../../store/workspaceStore')
 const { APP_SETTINGS_STORAGE_KEY } = await import('../../store/slices/persistenceSlice')
@@ -83,7 +84,7 @@ function Tree({ activePath }: { activePath: string | null }): React.JSX.Element 
   )
 }
 
-async function settle(ms = EDITOR_TREE_FOLLOW_DELAY_MS + 20): Promise<void> {
+async function settle(ms = FILE_TREE_FOLLOW_DELAY_MS + 20): Promise<void> {
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, ms))
   })

@@ -23,7 +23,6 @@ test('agentsSlice', async () => {
     id: 'agents-slice-standard',
     name: 'Standard',
     description: 'Standard workspace test template',
-    previewSlots: [],
     layout: {
       global: { tabSetEnableDrop: true, tabEnableClose: false },
       borders: [],

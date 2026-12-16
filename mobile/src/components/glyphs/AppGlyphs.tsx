@@ -8,10 +8,10 @@ import { REMOTE_MACHINE_DRAWING } from "./machineMarks";
 
 // The studio's own marks, ported to the phone: words give way to glyphs.
 //
-// The first three are copied coordinate-for-coordinate from the desktop
-// renderer's AppIcons.tsx — `FolderGlyphIcon`, `RemoteMachineGlyph` (the
-// Beam) and `GitBranchGlyph` — because a project, a machine and a branch have to wear the
-// SAME mark on both surfaces or the chip stops being recognisable. They draw on
+// The folder and the remote machine are copied coordinate-for-coordinate from
+// the desktop renderer's AppIcons.tsx — `FolderGlyphIcon` and
+// `RemoteMachineGlyph` (the Beam) — because a project and a machine have to
+// wear the SAME mark on both surfaces or the chip stops being recognisable. They draw on
 // the 16 grid the desktop draws them on, so nothing is rescaled by hand.
 //
 // The rest are drawn fresh at this file's one house stroke, the same way
@@ -87,23 +87,6 @@ export function RemoteMachineGlyph({ tone, size = iconSize.xs, label }: AppGlyph
   );
 }
 
-/** Three nodes and a merge — the branch chip's mark. Desktop `GitBranchGlyph`. */
-export function GitBranchGlyph({ tone, size = iconSize.xs, label }: AppGlyphProps) {
-  return (
-    <GlyphFrame viewBox="0 0 16 16" color={useInk(tone)} size={size} label={label}>
-      <Circle cx="4.5" cy="4" r="1.7" stroke="currentColor" strokeWidth={STROKE} />
-      <Circle cx="4.5" cy="12" r="1.7" stroke="currentColor" strokeWidth={STROKE} />
-      <Circle cx="11.5" cy="5.5" r="1.7" stroke="currentColor" strokeWidth={STROKE} />
-      <Path
-        d="M4.5 5.7v4.6M11.5 7.2c0 2.4-3.2 2.3-7 2.9"
-        stroke="currentColor"
-        strokeWidth={STROKE}
-        strokeLinecap="round"
-      />
-    </GlyphFrame>
-  );
-}
-
 // ── Chrome the phone needs ────────────────────────────────────────────────
 
 /** A bell — the notices button. */
@@ -142,16 +125,6 @@ export function MoreIcon({ tone, size = iconSize.md, label }: AppGlyphProps) {
       <Circle cx="3.5" cy="8" r="1.2" fill="currentColor" />
       <Circle cx="8" cy="8" r="1.2" fill="currentColor" />
       <Circle cx="12.5" cy="8" r="1.2" fill="currentColor" />
-    </GlyphFrame>
-  );
-}
-
-/** A page with a folded corner — changed files. */
-export function FilesIcon({ tone, size = iconSize.md, label }: AppGlyphProps) {
-  return (
-    <GlyphFrame viewBox="0 0 16 16" color={useInk(tone)} size={size} label={label}>
-      <Path d="M4 2.5h5l3 3v8H4z" stroke="currentColor" strokeWidth={STROKE} strokeLinejoin="round" />
-      <Path d="M9 2.5v3h3" stroke="currentColor" strokeWidth={STROKE} strokeLinejoin="round" />
     </GlyphFrame>
   );
 }
@@ -211,21 +184,6 @@ export function QuoteIcon({ tone, size = iconSize.sm, label, ink }: AppGlyphProp
   );
 }
 
-/** An arc and an arrow — refresh the git sheet. */
-export function RefreshIcon({ tone, size = iconSize.md, label }: AppGlyphProps) {
-  return (
-    <GlyphFrame viewBox="0 0 16 16" color={useInk(tone)} size={size} label={label}>
-      <Path
-        d="M13 8a5 5 0 11-1.5-3.6M13 3v2.5h-2.5"
-        stroke="currentColor"
-        strokeWidth={STROKE}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </GlyphFrame>
-  );
-}
-
 /**
  * An arrow into a tray — an update waiting to be downloaded. The desktop rail's
  * update glyph (lucide "download"), scaled onto the 16 grid at the house stroke.
@@ -263,16 +221,6 @@ export function InstallUpdateIcon({ tone, size = iconSize.md, label }: AppGlyphP
   );
 }
 
-/** An arrow leaving a box — push. */
-export function PushIcon({ tone, size = iconSize.md, label }: AppGlyphProps) {
-  return (
-    <GlyphFrame viewBox="0 0 16 16" color={useInk(tone)} size={size} label={label}>
-      <Path d="M8 12.5V3.5M4.8 6.7 8 3.5l3.2 3.2" stroke="currentColor" strokeWidth={STROKE} strokeLinecap="round" strokeLinejoin="round" />
-      <Path d="M3 13.2h10" stroke="currentColor" strokeWidth={STROKE} strokeLinecap="round" />
-    </GlyphFrame>
-  );
-}
-
 /**
  * A folder holding a commit node: a checkout in its own directory. Desktop
  * `glyphs/worktree.svg`; New's context strip names a worktree with it.
@@ -292,54 +240,12 @@ export function WorktreeGlyph({ tone, size = iconSize.xs, label }: AppGlyphProps
   );
 }
 
-/** A branch feeding an arrow — open a pull request. */
-export function PullRequestIcon({ tone, size = iconSize.md, label }: AppGlyphProps) {
-  return (
-    <GlyphFrame viewBox="0 0 16 16" color={useInk(tone)} size={size} label={label}>
-      <Circle cx="4.3" cy="4" r="1.6" stroke="currentColor" strokeWidth={STROKE} />
-      <Circle cx="4.3" cy="12" r="1.6" stroke="currentColor" strokeWidth={STROKE} />
-      <Circle cx="11.7" cy="12" r="1.6" stroke="currentColor" strokeWidth={STROKE} />
-      <Path d="M4.3 5.6v4.8M11.7 10.4V6.6a2 2 0 0 0-2-2H7.4" stroke="currentColor" strokeWidth={STROKE} strokeLinecap="round" />
-      <Path d="M8.9 3.1 7.3 4.6l1.6 1.5" stroke="currentColor" strokeWidth={STROKE} strokeLinecap="round" strokeLinejoin="round" />
-    </GlyphFrame>
-  );
-}
-
-/** Stacked rules — review the changed files. */
-export function DiffIcon({ tone, size = iconSize.md, label }: AppGlyphProps) {
-  return (
-    <GlyphFrame viewBox="0 0 16 16" color={useInk(tone)} size={size} label={label}>
-      <Path d="M2.6 4h10.8M2.6 8h10.8M2.6 12h6.8" stroke="currentColor" strokeWidth={STROKE} strokeLinecap="round" />
-    </GlyphFrame>
-  );
-}
-
-/** A head and shoulders — the account row. */
-export function PersonIcon({ tone, size = iconSize.md, label }: AppGlyphProps) {
-  return (
-    <GlyphFrame viewBox="0 0 16 16" color={useInk(tone)} size={size} label={label}>
-      <Circle cx="8" cy="5.6" r="2.5" stroke="currentColor" strokeWidth={STROKE} />
-      <Path d="M3 13.2a5 5 0 0 1 10 0" stroke="currentColor" strokeWidth={STROKE} strokeLinecap="round" />
-    </GlyphFrame>
-  );
-}
-
 /** A half-filled disc — the appearance row. */
 export function AppearanceIcon({ tone, size = iconSize.md, label }: AppGlyphProps) {
   return (
     <GlyphFrame viewBox="0 0 16 16" color={useInk(tone)} size={size} label={label}>
       <Circle cx="8" cy="8" r="5.2" stroke="currentColor" strokeWidth={STROKE} />
       <Path d="M8 2.8a5.2 5.2 0 0 1 0 10.4z" fill="currentColor" />
-    </GlyphFrame>
-  );
-}
-
-/** An arrow out of a door — sign out, and forget a desktop. */
-export function SignOutIcon({ tone, size = iconSize.md, label }: AppGlyphProps) {
-  return (
-    <GlyphFrame viewBox="0 0 16 16" color={useInk(tone)} size={size} label={label}>
-      <Path d="M9.5 3H4a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h5.5" stroke="currentColor" strokeWidth={STROKE} strokeLinecap="round" />
-      <Path d="M7.5 8h6M11.3 5.6 13.7 8l-2.4 2.4" stroke="currentColor" strokeWidth={STROKE} strokeLinecap="round" strokeLinejoin="round" />
     </GlyphFrame>
   );
 }

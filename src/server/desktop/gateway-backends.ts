@@ -28,10 +28,7 @@ export type GatewayBackendDeps = Pick<
   | 'machineSchedules'
   | 'defaultChatCli'
   | 'readMarketplaceRegistry'
-> & {
-  /** Where an agent-at-launch worktree is cut; this process's own pool when left out. */
-  createAgentWorktree?: AutomationBackends['createAgentWorktree']
-}
+>
 
 /**
  * An agent-at-launch worktree (agent.launch isolation + every connector
@@ -91,13 +88,11 @@ export function launchSettingsGatewayDeps(settings: {
 }
 
 export function createServerGatewayBackends(deps: GatewayBackendDeps): AutomationBackends {
-  const { createAgentWorktree, ...backends } = deps
   return {
-    ...backends,
+    ...deps,
     // Agent-at-launch worktrees (agent.launch isolation + every connector
-    // launch), cut where the worktree pool is: here, unless the caller is the
-    // shell out of process, which asks the server (agent-worktree-rpc.ts).
-    createAgentWorktree: createAgentWorktree ?? createAgentWorktreeHere,
+    // launch), cut where the worktree pool is: here.
+    createAgentWorktree: createAgentWorktreeHere,
     readRepositoryIdentity: (folderPath) => readRepositoryIdentity(folderPath),
     // agent.launch reads a CLI's own permission modes from the loaded plugin
     // manifests.

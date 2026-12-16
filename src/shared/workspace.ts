@@ -13,7 +13,7 @@ import type { ContainerHost } from './containers'
 // documentation — live in `src/shared/agent-state.ts`; the imports pull in the
 // names this module still references and the re-export block below keeps every
 // existing renderer import site working unchanged.
-import type { AgentCli, AgentId, AgentConversationRuntime, AgentState, McpSettings } from './agent-state'
+import type { AgentCli, AgentId, AgentState, McpSettings } from './agent-state'
 
 export type {
   AgentCli,
@@ -69,20 +69,10 @@ export type ProjectColor = number
  */
 export type ProjectColorSetting = ProjectColor | 'none'
 
-export type PreviewSlot = {
-  x: number
-  y: number
-  w: number
-  h: number
-  type: 'agent' | 'editor' | 'explorer'
-  label: string
-}
-
 export type LayoutTemplate = {
   id: string
   name: string
   description: string
-  previewSlots: PreviewSlot[]
   layout: IJsonModel
 }
 
@@ -244,13 +234,6 @@ export type AppSettings = {
    * runtime of its own, and settable directly in Settings.
    */
   lastSelectedCli: AgentCli
-  /**
-   * Last provider/model pair spawned as a conversation agent, so a new
-   * Conversation agent reopens with it. `null` until the user spawns one; a
-   * remembered pair that is no longer installed falls back to the first
-   * available option at spawn time.
-   */
-  lastSelectedConversationModel: AgentConversationRuntime | null
   /**
    * Whether, and on which of the person's own agent CLIs, small pieces of
    * text are written by a model instead of a heuristic — today the chat
@@ -820,9 +803,7 @@ export type Workspace = {
   // on input again, or by hand. Settling kills the chat's terminals (owner
   // ruling 2026-09-07) — the agent record, its CLI session id and the run
   // state are untouched, so opening the chat resumes it. See
-  // `utils/workspaceSettle.ts`. The
-  // retired `archivedAt` (the startup archive sweep, gone 2026-09-07) heals
-  // into this on registry read.
+  // `utils/workspaceSettle.ts`.
   settledAt?: number | null
   // A hand decision about rest that outranks the sweep. `'settled'` is a
   // manual Settle; `'active'` is a manual Un-settle, which holds the row in

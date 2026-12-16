@@ -14,7 +14,7 @@ import {
   type UsageLimitsState,
 } from '../../../../../shared/usage-limits'
 import { useRelativeNow, useRelativeNowFor } from '../../../hooks/useRelativeNow'
-import { retainUsageLimits, selectUsageLimitSnapshot, useUsageLimitsStore } from '../../../store/usageLimitsStore'
+import { retainUsageLimits, useUsageLimitsStore } from '../../../store/usageLimitsStore'
 import { GhostButton, Popover, Tooltip } from '../../ui'
 import { Meter } from '../../ui/Meter'
 import { Modal, ModalBody, ModalHeader } from '../../ui/Modal'
@@ -194,15 +194,6 @@ export function UsageLimitsPanel({
 export function useUsageLimitsState(): UsageLimitsState | null {
   useEffect(() => retainUsageLimits(), [])
   return useUsageLimitsStore((store) => store.state)
-}
-
-/**
- * One provider's reading, held while the caller is mounted with a provider.
- * Null for none: nothing is subscribed, and nothing re-renders the caller.
- */
-export function useUsageLimitSnapshot(provider: UsageLimitProvider | null): UsageLimitSnapshot | null {
-  useEffect(() => (provider ? retainUsageLimits() : undefined), [provider])
-  return useUsageLimitsStore((store) => selectUsageLimitSnapshot(store.state, provider))
 }
 
 /**

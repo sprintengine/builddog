@@ -268,18 +268,6 @@ import { schedulesApi } from '../../studio/schedules'
 import { workspaceSyncApi, workspaceSyncReachable } from '../../studio/workspaceSync'
 import { copy as appCopy } from '../../../../shared/copy'
 
-export { TerminalLineView } from './sidebar/TerminalLineView'
-
-export { AttentionPulse, WorkingSeatMark } from './sidebar/rowParts'
-export type { FlatProjectLine } from './sidebar/rowParts'
-
-export { rowHasOpenTerminals, rowOpenTerminals } from './sidebar/rowTerminals'
-
-export { rowAccent } from './sidebar/rowStyle'
-
-export { meshPanesOf, groupKeyOf } from './sidebar/folderGroups'
-export type { LocalGroupHeader } from './sidebar/folderGroups'
-
 const NO_MESH_PANES: readonly MeshPane[] = []
 
 type TerminalRecency = {
@@ -2712,7 +2700,6 @@ function WorkspaceSidebar({
         id: `extracted-tab-${Date.now()}`,
         name: payload.name || appCopy.workspace.workspaceSidebar.workspace,
         description: '',
-        previewSlots: [],
         layout: buildSingleTabLayoutModel(spec),
       }
 
@@ -4191,7 +4178,7 @@ function WorkspaceSidebar({
               placement="right"
               wrapperClassName="flex min-w-0 flex-1"
             >
-              {/* The same nav row `SidebarNavButton` draws, and `selected` is the
+              {/* The sidebar's nav row, and `selected` is the
                 drop highlight — a transient target, so `aria-current` is
                 explicitly withheld: this row is not somewhere you are. */}
               <RowButton

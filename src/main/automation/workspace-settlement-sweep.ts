@@ -148,8 +148,6 @@ export type WorkspaceSettlementSweepDeps = {
   log?: (message: string) => void
 }
 
-export type WorkspaceSettlementSweep = ReturnType<typeof createWorkspaceSettlementSweep>
-
 export function createWorkspaceSettlementSweep(deps: WorkspaceSettlementSweepDeps) {
   const schedule =
     deps.schedule ??

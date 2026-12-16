@@ -25,10 +25,6 @@ export function conversationPhaseOf(signals: ConversationPhaseSignals): Conversa
   return 'idle'
 }
 
-export function conversationPhaseNeedsAttention(phase: ConversationPhase): boolean {
-  return phase === 'waiting_for_approval' || phase === 'waiting_for_input' || phase === 'failed'
-}
-
 /**
  * A turn's phase, counting what the chat still has working once the turn is
  * over. Background agents keep working after the turn that launched them

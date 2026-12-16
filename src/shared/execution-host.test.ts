@@ -5,13 +5,11 @@ import {
   chatCliRuntimes,
   distroOfHostId,
   executionHostLabel,
-  hostCliCommand,
   hostIdForFolder,
   isWslHostId,
   LOCAL_HOST_ID,
   normalizeExecutionHostId,
   normalizeExecutionHostSettings,
-  pathStyleOfHost,
   gitHostIdForPath,
   hostIdToRecord,
   resolveLaunchHostId,
@@ -112,10 +110,7 @@ test('resolveLaunchHostId: bound, then requested, then the folder, then this mac
   for (const [input, expected, why] of cases) assert.equal(resolveLaunchHostId(input), expected, why)
 })
 
-test('path style and label follow the host and the platform', () => {
-  assert.equal(pathStyleOfHost('local', 'darwin'), 'posix')
-  assert.equal(pathStyleOfHost('local', 'win32'), 'windows')
-  assert.equal(pathStyleOfHost('wsl:Ubuntu', 'win32'), 'wsl')
+test('the label follows the host and the platform', () => {
   assert.equal(executionHostLabel('local', 'darwin'), 'This Mac')
   assert.equal(executionHostLabel('local', 'win32'), 'This PC (Windows)')
   assert.equal(executionHostLabel('local', 'linux'), 'This computer')
@@ -142,27 +137,10 @@ test('host settings normalize fail-soft', () => {
   assert.equal('serverTransport' in unknown, false, 'an unknown value is the default')
 })
 
-test("a CLI's command on a machine: this one keeps the runtime's, a WSL one its own", () => {
-  const wsl = { enabled: true, cliCommands: { codex: ' /home/dev/bin/codex ' }, env: {} }
-  assert.equal(hostCliCommand(wsl, 'codex', 'C:\\tools\\codex.cmd', 'local'), 'C:\\tools\\codex.cmd')
-  assert.equal(hostCliCommand(wsl, 'codex', 'C:\\tools\\codex.cmd', 'wsl:Ubuntu'), '/home/dev/bin/codex')
-  assert.equal(hostCliCommand(wsl, 'claude-code', 'claude', 'wsl:Ubuntu'), '', 'blank runs the manifest binary')
-})
-
-test('a version-1 launch settings record is read, without the retired WSL switch', () => {
-  const record = parseAgentLaunchSettingsRecord({
-    schemaVersion: 1,
-    revision: 4,
-    settings: { cliRuntimes: { codex: { command: '/Users/dev/bin/codex', useWsl: true } } },
-    changedAt: 1,
-    lastWrite: { actor: 'ui', at: '' },
-  })
-  assert.ok(record)
-  assert.equal(record.schemaVersion, 2)
-  assert.equal(record.revision, 4, 'the revision survives, so no window re-offers a migration')
-  assert.deepEqual(record.settings.cliRuntimes, { codex: { command: '/Users/dev/bin/codex' } })
-  assert.deepEqual(record.settings.hosts, {})
-  assert.equal(parseAgentLaunchSettingsRecord({ schemaVersion: 3, revision: 1, settings: {} }), null)
+test('a launch settings record of another version is refused', () => {
+  for (const schemaVersion of [1, 3]) {
+    assert.equal(parseAgentLaunchSettingsRecord({ schemaVersion, revision: 1, settings: {} }), null)
+  }
 })
 
 test('off Windows a WSL host id names nothing: no distribution, this machine, and no runtime host', () => {

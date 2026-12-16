@@ -2387,7 +2387,7 @@ function promptOwnerFor(
  * Bring an agent session's prompt list and its agent's stored list into line,
  * once per session: what the store kept from earlier runs comes back onto the
  * session, and anything the session holds that the store lacks (a prompt that
- * arrived before this ran, or a list an older build kept only in the sidecar)
+ * arrived before this ran, or a list that only the sidecar kept)
  * goes into it. Later prompts append to both as they arrive.
  */
 function reinflateSessionPrompts(session: TerminalSession): Promise<void> {
@@ -2427,7 +2427,7 @@ async function readConversationPeekSessionState(sessionId: string): Promise<Conv
   }
   // No live session. A chat parked across an app restart may still have a
   // snapshot sidecar naming its agent and CLI; its prompts come from the
-  // agent's store first and from what an older build wrote into the sidecar
+  // agent's store first and from what the sidecar kept
   // otherwise.
   const sidecar = await snapshotSidecars?.read(sessionId)
   if (sidecar && sidecar.kind === 'agent') {

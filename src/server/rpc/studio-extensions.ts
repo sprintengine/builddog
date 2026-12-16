@@ -10,7 +10,7 @@ import type { StudioPathPurpose, StudioRequestContext } from './studio-rpc-types
 import { copy } from '../../shared/copy'
 
 // The router's answers to the extensions family (`marketplace.*`,
-// `cliPlugins.*`, `studioPlugin.status`, `extensionScaffold.*`, `cardFeed.get`,
+// `cliPlugins.*`, `studioPlugin.status`, `extensionScaffold.*`,
 // `sourcesFeed.get`): each method's domain call, once the router has held the
 // grant to the method's scope and an owner's methods to an owner. What is left
 // here is the family's own rules: an install, an update, an uninstall and a
@@ -127,7 +127,6 @@ export function createStudioExtensionsHandlers(options: StudioExtensionsHandlerO
         ? ok({ ok: false, code: 'no_parent', message: ON_ANOTHER_MACHINE })
         : command('extensionScaffold.create', commandId, asking, (domain) => domain.scaffold.create(input)),
 
-    'cardFeed.get': async () => (extensions ? ok(await extensions.cardFeed()) : unserved('cardFeed.get')),
     'sourcesFeed.get': async () => (extensions ? ok(await extensions.sourcesFeed()) : unserved('sourcesFeed.get')),
   }
 }

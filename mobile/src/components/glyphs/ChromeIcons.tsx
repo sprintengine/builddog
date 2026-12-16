@@ -25,47 +25,6 @@ function useChromeInk(tone: keyof ThemeColors = "textMuted"): string {
   return colors[tone];
 }
 
-// ── Tab bar ───────────────────────────────────────────────────────────────
-// One glyph per destination, each a distinct silhouette at 22 pt under a thumb.
-
-/** A house — the landing surface. Roof line, walls, and a door. */
-export function HomeIcon({ tone, size = iconSize.lg, label }: ChromeIconProps) {
-  const ink = useChromeInk(tone);
-
-  return (
-    <GlyphFrame viewBox="0 0 16 16" color={ink} size={size} label={label}>
-      <Path
-        d="M2.6 7.5 8 3l5.4 4.5"
-        stroke="currentColor"
-        strokeWidth={STROKE}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <Path
-        d="M4 8.7v4a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-4"
-        stroke="currentColor"
-        strokeWidth={STROKE}
-        strokeLinecap="round"
-      />
-      <Path d="M6.7 13.7v-3h2.6v3" stroke="currentColor" strokeWidth={STROKE} strokeLinejoin="round" />
-    </GlyphFrame>
-  );
-}
-
-/** Two sliders — the desktop's own Settings mark, not a gear. */
-export function SettingsIcon({ tone, size = iconSize.lg, label }: ChromeIconProps) {
-  const ink = useChromeInk(tone);
-
-  return (
-    <GlyphFrame viewBox="0 0 16 16" color={ink} size={size} label={label}>
-      <Path d="M2.7 5.3h2.2M7.7 5.3h5.6" stroke="currentColor" strokeWidth={STROKE} strokeLinecap="round" />
-      <Circle cx="6.3" cy="5.3" r="1.4" stroke="currentColor" strokeWidth={STROKE} />
-      <Path d="M2.7 10.7h6.2M11.7 10.7h1.6" stroke="currentColor" strokeWidth={STROKE} strokeLinecap="round" />
-      <Circle cx="10.3" cy="10.7" r="1.4" stroke="currentColor" strokeWidth={STROKE} />
-    </GlyphFrame>
-  );
-}
-
 /** A bolt — the access a new chat's agent runs with (New chat's access chip). */
 export function BoltIcon({ tone, size = iconSize.sm, label }: ChromeIconProps) {
   const ink = useChromeInk(tone);
@@ -78,36 +37,6 @@ export function BoltIcon({ tone, size = iconSize.sm, label }: ChromeIconProps) {
         strokeWidth={STROKE}
         strokeLinejoin="round"
       />
-    </GlyphFrame>
-  );
-}
-
-/**
- * Anthropic's starburst, for the model chip.
- *
- * The one mark in this file that does not take a tone. It is a logo, not chrome:
- * it identifies whose model is about to run, and a logo rendered in our own ink
- * stops identifying anything. The colour is Anthropic's, fixed in both themes,
- * and it is the only place the app carries a second brand — which is why it is
- * confined to the model chip and never used as decoration.
- */
-// design-tokens-allow: Anthropic's brand colour, and a logo may not be recoloured.
-const CLAUDE_ORANGE = "#d77757";
-
-/** Eight-armed starburst, filled — the Anthropic mark. */
-export function ClaudeMark({ size = iconSize.sm, label }: GlyphProps) {
-  return (
-    <GlyphFrame viewBox="0 0 16 16" color={CLAUDE_ORANGE} size={size} label={label}>
-      <G fill="currentColor">
-        <Path d="M8 1.4 9.05 6.2 8 8 6.95 6.2z" />
-        <Path d="M8 14.6 6.95 9.8 8 8l1.05 1.8z" />
-        <Path d="M1.4 8 6.2 6.95 8 8 6.2 9.05z" />
-        <Path d="M14.6 8 9.8 9.05 8 8l1.8-1.05z" />
-        <Path d="M3.34 3.34 7.3 6.06 8 8 6.06 7.3z" />
-        <Path d="M12.66 12.66 8.7 9.94 8 8l1.94.7z" />
-        <Path d="M12.66 3.34 9.94 7.3 8 8l.7-1.94z" />
-        <Path d="M3.34 12.66 6.06 8.7 8 8l-.7 1.94z" />
-      </G>
     </GlyphFrame>
   );
 }
@@ -165,17 +94,6 @@ export function ChevronIcon({
   );
 }
 
-/** Narrowing rules — the desktop FilterMenu mark, already on the 16 grid. */
-export function FilterIcon({ tone, size = iconSize.sm, label }: ChromeIconProps) {
-  const ink = useChromeInk(tone);
-
-  return (
-    <GlyphFrame viewBox="0 0 16 16" color={ink} size={size} label={label}>
-      <Path d="M2.5 4.5h11M4.5 8h7M6.5 11.5h3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-    </GlyphFrame>
-  );
-}
-
 export function CloseIcon({ tone, size = iconSize.sm, label }: ChromeIconProps) {
   const ink = useChromeInk(tone);
 
@@ -227,45 +145,6 @@ export function SearchIcon({ tone, size = iconSize.sm, label }: ChromeIconProps)
     <GlyphFrame viewBox="0 0 16 16" color={ink} size={size} label={label}>
       <Circle cx="7" cy="7" r="3.6" stroke="currentColor" strokeWidth={STROKE} />
       <Path d="M9.7 9.7 13.2 13.2" stroke="currentColor" strokeWidth={STROKE} strokeLinecap="round" />
-    </GlyphFrame>
-  );
-}
-
-/**
- * Three rules — the affordance for "this opens the project panel".
- *
- * It is not a navigation hamburger: the drawer stays retired (the tab bar is the
- * navigation model, per the completed 2026-07-07 app-shell decision). This mark
- * only ever opens the context switcher, which is why it sits *inside* the project
- * chip rather than alone in the header where a drawer trigger would live.
- */
-export function MenuIcon({ tone, size = iconSize.sm, label }: ChromeIconProps) {
-  const ink = useChromeInk(tone);
-
-  return (
-    <GlyphFrame viewBox="0 0 16 16" color={ink} size={size} label={label}>
-      <Path d="M2.8 4.4h10.4M2.8 8h10.4M2.8 11.6h10.4" stroke="currentColor" strokeWidth={STROKE} strokeLinecap="round" />
-    </GlyphFrame>
-  );
-}
-
-/**
- * The favourite mark, in both states. Filled is starred, outline is not — the
- * state reads by fill, never by colour alone, so it survives the Herbarium
- * parchment and a colour-blind read the same way the lifecycle glyphs do.
- */
-export function StarIcon({ filled = false, tone, size = iconSize.sm, label }: ChromeIconProps & { filled?: boolean }) {
-  const ink = useChromeInk(tone);
-
-  return (
-    <GlyphFrame viewBox="0 0 16 16" color={ink} size={size} label={label}>
-      <Path
-        d="M8 2.2 9.85 5.95l4.15.6-3 2.93.71 4.12L8 11.65l-3.71 1.95.71-4.12-3-2.93 4.15-.6z"
-        stroke="currentColor"
-        strokeWidth={STROKE}
-        strokeLinejoin="round"
-        fill={filled ? "currentColor" : "none"}
-      />
     </GlyphFrame>
   );
 }

@@ -8,16 +8,12 @@
 // needs it. The words say what it waits on, most pressing first, and never
 // with a dot: "Checks failed", "Behind main", "Waiting for review".
 
-import type {
-  StudioPullRequestWatch,
-  StudioPullRequestWatchWaitingOn,
-} from '../../../packages/studio-protocol/src/public'
+import type { StudioPullRequestWatch } from '../../../packages/studio-protocol/src/public'
 import { copy } from '../copy'
 
 const words = copy.shared.git.pullRequestWatch
 
 export type PullRequestWatchView = StudioPullRequestWatch
-export type PullRequestWatchWaitingOn = StudioPullRequestWatchWaitingOn
 
 /** Whether the words are about something going wrong, which a surface may ink in the danger tone. */
 export function pullRequestWatchIsTrouble(view: PullRequestWatchView): boolean {

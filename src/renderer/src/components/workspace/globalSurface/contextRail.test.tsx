@@ -425,26 +425,7 @@ test('contextRail', async () => {
         !/overflow-y-auto/.test(railSource),
         'and the column is not the scrollport — the rail owns that, so its head can sit outside it',
       )
-
-      const substrateSource = readFileSync(
-        join(process.cwd(), 'src/renderer/src/components/workspace/globalSurface/surfaceSubstrate.tsx'),
-        'utf8',
-      )
-      // The head element's own class list — read from the `className` attribute
-      // rather than the surrounding source, so the comment explaining why the head
-      // is no longer sticky does not satisfy (or fail) its own assertion.
-      const head = substrateSource.slice(substrateSource.indexOf('export function SurfaceRailHeader'))
-      const headClasses = head.slice(0, head.indexOf('<button')).match(/className="([^"]*)"/)?.[1]
-      assert.ok(headClasses, 'the rail head renders an element with a class list')
-      assert.ok(
-        !/\bsticky\b/.test(headClasses ?? ''),
-        'the head is not sticky: nothing scrolls under it, so nothing has to be occluded',
-      )
-      assert.ok(
-        !/\bbg-\[/.test(headClasses ?? ''),
-        'and it paints no background of its own — it is the colour of the column it sits in',
-      )
-      console.log('ok - the rail head paints no ground and sits outside the scrollport')
+      console.log('ok - the rail column paints no ground and is not the scrollport')
     }
 
     console.log('context rail: all checks passed')

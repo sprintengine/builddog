@@ -1193,14 +1193,12 @@ test('designSystemConformance', async () => {
       // The list GROWS as surfaces converge, and that is the point: a directory
       // scope plus an unscoped acceptance claim ("the sweep is complete") is how
       // four bands survived three sweeps — each was outside the four directories
-      // below and so read as done without being done. The four added
-      // here are that item's: the kit's own `FilePreviewPane` and the
-      // `WorkspacePanel` shell, a since-removed graph panel's drawer, and the HTML
-      // artifact frame's bands, which drew their rule in a SURFACE token.
+      // below and so read as done without being done. The ones added
+      // here are that item's: the kit's own `FilePreviewPane`, the
+      // `WorkspacePanel` shell, and a since-removed graph panel's drawer.
       const SWEPT = [
         'components/panels',
         'components/ui',
-        'components/htmlArtifact',
         'components/workspace/agentComposer',
         'components/workspace/topbar',
       ]

@@ -357,25 +357,6 @@ export function boundConversationPage(
 }
 
 /**
- * A conversation frame as it crosses a wire whole (the window's IPC, a live
- * frame on a socket, a paired machine's frame relayed to a window): an
- * event projected, a snapshot bounded. Any other frame is sent as it is.
- */
-export function conversationWireFrame<F extends { type: string }>(frame: F): F {
-  if (frame.type === 'event') {
-    const event = (frame as unknown as { event: ConversationEvent }).event
-    const projected = projectConversationEvent(event)
-    return projected === event ? frame : { ...frame, event: projected }
-  }
-  if (frame.type === 'snapshot') {
-    const page = (frame as unknown as { page: ConversationPage }).page
-    const bounded = boundConversationPage(page).page
-    return bounded === page ? frame : { ...frame, page: bounded }
-  }
-  return frame
-}
-
-/**
  * A snapshot as the frames that carry it: its page bounded
  * (`boundConversationPage`) and split into parts that each fit one frame. A
  * snapshot that fits one frame is sent whole, without `part`.

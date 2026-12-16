@@ -35,10 +35,8 @@ import { clearPaneAttachedHidden, notePaneAttachedHidden } from '../../utils/ter
 import {
   hasCommitDropData,
   hasFileDropData,
-  hasSkillDropData,
   pasteDroppedCommitIntoTerminal,
   pasteDroppedFilesIntoTerminal,
-  pasteDroppedSkillIntoTerminal,
 } from '../../utils/terminalDrop'
 import { resolveProjectKnowledgeConfig } from '../../utils/projectKnowledge'
 import { workspaceProjectRootOf } from '../../../../shared/worktree-paths'
@@ -1552,13 +1550,7 @@ function TerminalViewOnThisComputer({
 
   const folderBlocked = Boolean(savedFolderPath && !folderReadyPath)
   const handleDragOver = (event: React.DragEvent<HTMLDivElement>) => {
-    if (
-      !hasFileDropData(event.dataTransfer) &&
-      !hasCommitDropData(event.dataTransfer) &&
-      !hasSkillDropData(event.dataTransfer)
-    ) {
-      return
-    }
+    if (!hasFileDropData(event.dataTransfer) && !hasCommitDropData(event.dataTransfer)) return
     event.preventDefault()
     event.dataTransfer.dropEffect = 'copy'
     setIsFileDragOver(true)
@@ -1572,8 +1564,7 @@ function TerminalViewOnThisComputer({
 
   const handleDrop = async (event: React.DragEvent<HTMLDivElement>) => {
     const isCommitDrop = hasCommitDropData(event.dataTransfer)
-    const isSkillDrop = hasSkillDropData(event.dataTransfer)
-    if (!hasFileDropData(event.dataTransfer) && !isCommitDrop && !isSkillDrop) return
+    if (!hasFileDropData(event.dataTransfer) && !isCommitDrop) return
     event.preventDefault()
     setIsFileDragOver(false)
     focusTerminalRef.current()
@@ -1586,31 +1577,8 @@ function TerminalViewOnThisComputer({
       showDropError(
         isCommitDrop
           ? appCopy.panels.terminalView.startThisAgentTerminalBefore
-          : isSkillDrop
-            ? appCopy.panels.terminalView.startThisAgentTerminalBefore2
-            : appCopy.panels.terminalView.startThisAgentTerminalBefore3,
+          : appCopy.panels.terminalView.startThisAgentTerminalBefore3,
       )
-      return
-    }
-
-    if (isSkillDrop) {
-      // The workspace's own folder, never a root carried in the payload: the
-      // invocation is decided by what THIS agent's harness directory holds.
-      const workspaceRoot = folderReadyPath ?? savedFolderPath
-      if (!workspaceRoot) {
-        showDropError(appCopy.panels.terminalView.openThisWorkspacesProjectFolder)
-        return
-      }
-      const skillResult = await pasteDroppedSkillIntoTerminal({
-        dataTransfer: event.dataTransfer,
-        sessionId,
-        workspaceId,
-        workspaceRoot,
-      }).catch((error): { ok: false; message: string } => ({
-        ok: false,
-        message: error instanceof Error ? error.message : appCopy.panels.terminalView.couldNotDropTheSkill,
-      }))
-      if (!skillResult.ok) showDropError(skillResult.message)
       return
     }
 

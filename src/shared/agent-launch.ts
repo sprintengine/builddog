@@ -153,8 +153,8 @@ export type AgentDisposeResult =
  * command line (`{{prompt}}` in its plugin manifest). The shell
  * is safe, since every value is quoted, but the CLI's own option parser is not:
  * a message that begins with `-` is parsed as a flag. Every launch door refuses
- * one, the same line the card executor draws (`run-card.ts`), and the render
- * refuses one that would land on a command line with no `--` before it.
+ * one, and the render refuses one that would land on a command line with no
+ * `--` before it.
  */
 export function launchPromptReadsAsOption(prompt: string | null | undefined): boolean {
   return typeof prompt === 'string' && prompt.trim().startsWith('-')

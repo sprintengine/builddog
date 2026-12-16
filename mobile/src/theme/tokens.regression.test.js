@@ -13,9 +13,6 @@ const {
   touchSlop,
   focusRing,
   fontWeight,
-  lineHeightRatio,
-  tracking,
-  zIndex,
   typography,
   themes,
 } = require(path.join(buildRoot, "src/theme/tokens.js"));
@@ -72,16 +69,8 @@ test("the compact type ramp is the five system steps, and body clears the 13px f
   assert.equal(typography.heading.fontSize, typography.body.fontSize, "heading collapses onto body; weight separates them");
 });
 
-test("the ceilings the system sets are expressible: 3 weights, 3 line heights, 3 tracking steps", () => {
+test("the font weights stay within the system's three", () => {
   assert.equal(Object.keys(fontWeight).length, 3);
-  assert.equal(Object.keys(lineHeightRatio).length, 3);
-  assert.equal(Object.keys(tracking).length, 3);
-  assert.equal(tracking.normal, 0);
-});
-
-test("the z scale is ordered, so a surface cannot sit between two layers by accident", () => {
-  const values = Object.values(zIndex);
-  assert.deepEqual([...values].sort((a, b) => a - b), values);
 });
 
 test("both themes define every colour token, including the design-system ones", () => {

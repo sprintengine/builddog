@@ -43,16 +43,6 @@ export function resolveFolderOpenPrimary(
   return available[0] ?? null
 }
 
-/**
- * Whether the control has a genuine choice to offer, i.e. whether it renders as
- * a split button at all. With only the file manager resolving there is nothing
- * to choose between, and a chevron whose menu holds one row — already the
- * primary — is a control that opens to say nothing.
- */
-export function offersFolderOpenMenu(available: readonly FolderOpenTargetId[]): boolean {
-  return available.length > 1
-}
-
 // not-copy-block: a table of editor product names, which stay as each product spells them.
 const EDITOR_LABELS: Record<Exclude<FolderOpenTargetId, 'finder'>, string> = {
   vscode: 'VS Code',

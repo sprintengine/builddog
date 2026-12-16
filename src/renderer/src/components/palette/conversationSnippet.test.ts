@@ -3,7 +3,6 @@ import {
   bestConversationHit,
   matchSegments,
   shapeSnippet,
-  snippetContains,
   snippetSpeaker,
   SNIPPET_LEAD_CHARS,
 } from './conversationSnippet'
@@ -33,12 +32,6 @@ test('every occurrence of the query is marked, whatever its case', () => {
   ])
   expect(matchSegments('no match here', 'wave')).toEqual([{ text: 'no match here', match: false }])
   expect(matchSegments('text', '')).toEqual([{ text: 'text', match: false }])
-})
-
-test('a kept row is still an answer only while its snippet holds the query', () => {
-  expect(snippetContains('the wave model', 'wav')).toBe(true)
-  expect(snippetContains('the wave model', 'waves')).toBe(false)
-  expect(snippetContains('work', 'w')).toBe(true)
 })
 
 test('the message a chat shows is the person’s own, then the newest', () => {

@@ -130,30 +130,6 @@ export function normalizeProjectUsageMap(value: unknown): ProjectUsageMap {
 }
 
 /**
- * `items` in project-use order: used projects by score at `now`, then by the
- * latest use; never-used ones after them, in the order given. A new array;
- * `items` is not reordered.
- */
-export function sortByProjectUse<T>(
-  items: readonly T[],
-  folderOf: (item: T) => string | null | undefined,
-  usage: ProjectUsageMap | null | undefined,
-  now: number,
-): T[] {
-  const ranked = items.map((item, index) => {
-    const key = projectUsageKey(folderOf(item))
-    const entry = key ? usage?.[key] : undefined
-    return { item, index, score: projectFrecency(entry, now), lastUsedAt: entry?.lastUsedAt ?? 0 }
-  })
-  ranked.sort((left, right) => {
-    if (left.score !== right.score) return right.score - left.score
-    if (left.lastUsedAt !== right.lastUsedAt) return right.lastUsedAt - left.lastUsedAt
-    return left.index - right.index
-  })
-  return ranked.map((entry) => entry.item)
-}
-
-/**
  * `items` with the one used last first: by the later of its recorded use
  * (`usage`) and `lastUsedOf` (a host's own clock, such as when a chat in it was
  * last written to); never-used ones after them, in the order given. A new

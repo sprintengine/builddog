@@ -11,7 +11,6 @@ test('renderer-host', async () => {
     id: 'workspace-type-test',
     name: 'Workspace Type Test',
     description: 'Test template',
-    previewSlots: [],
     layout: {
       global: { tabSetEnableDrop: true, tabEnableClose: false },
       borders: [],

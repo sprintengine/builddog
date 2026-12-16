@@ -4,12 +4,19 @@ import {
   codexChatTitleInvocation,
   codexMcpListInvocation,
   codexTextInvocation,
-  readClaudeChatTitleStdout,
+  readClaudeStructuredStdout,
   readClaudeErrorResult,
-  readCodexChatTitleOutput,
   readCodexEnabledMcpServers,
 } from './backends'
+import { readChatTitleOutput } from '../../shared/text-generation/chat-title'
 import { test } from 'vitest'
+
+// The title in `claude -p --output-format json` stdout, whether the envelope is
+// one object or, in verbose mode, an array of messages with the result last.
+function readClaudeChatTitleStdout(stdout: string): string | null {
+  const answer = readClaudeStructuredStdout(stdout)
+  return answer === null ? null : readChatTitleOutput(answer)
+}
 
 test('backends', async () => {
   const tests: Array<{ name: string; body: () => void }> = []
@@ -105,9 +112,9 @@ test('backends', async () => {
   })
 
   run('reads the codex last-message file in any of its shapes', () => {
-    assert.equal(readCodexChatTitleOutput('{"title":"Fix Mobile Sidebar Flicker"}\n'), 'Fix Mobile Sidebar Flicker')
-    assert.equal(readCodexChatTitleOutput('Bare answer'), 'Bare answer')
-    assert.equal(readCodexChatTitleOutput(''), null)
+    assert.equal(readChatTitleOutput('{"title":"Fix Mobile Sidebar Flicker"}\n'), 'Fix Mobile Sidebar Flicker')
+    assert.equal(readChatTitleOutput('Bare answer'), 'Bare answer')
+    assert.equal(readChatTitleOutput(''), null)
   })
 
   let failed = 0

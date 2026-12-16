@@ -11,7 +11,7 @@ vi.mock('../../../preload/ipc-router', () => ({ ipc: webShellIpc }))
 
 const { createWebApi } = await import('./createWebApi')
 const { apiModules } = await import('../../../preload/api-surface')
-const { isUnsupportedOnThisClient, refusedChannels } = await import('./unsupported')
+const { UNSUPPORTED_ON_THIS_CLIENT, refusedChannels } = await import('./unsupported')
 const { currentEnvironments, resetEnvironmentsForTests, useEnvironments } = await import('../hooks/useEnvironments')
 
 beforeEach(() => {
@@ -40,7 +40,7 @@ test('a member a browser cannot do is a rejected promise, never a throw or undef
   } catch (error) {
     thrown = error
   }
-  expect(isUnsupportedOnThisClient(thrown)).toBe(true)
+  expect(thrown).toMatchObject({ name: UNSUPPORTED_ON_THIS_CLIENT })
   expect(refusedChannels()).toContain('pane-popout:open')
 })
 
@@ -52,7 +52,7 @@ test('the list of machines is the desktop’s: a tab is refused it, and draws no
   const api = createWebApi()
   let refusal: unknown = null
   await api.environmentsList().catch((error: unknown) => (refusal = error))
-  expect(isUnsupportedOnThisClient(refusal)).toBe(true)
+  expect(refusal).toMatchObject({ name: UNSUPPORTED_ON_THIS_CLIENT })
 
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   const previous = (window as { api?: unknown }).api

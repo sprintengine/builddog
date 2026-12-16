@@ -4,7 +4,7 @@ import { comparablePath, wslToWindowsPath } from '../shared/host-paths'
 
 // The runner lives in its own module (deadlines, lock policy, environment);
 // every caller that already imports it from here keeps doing so.
-export { runGit, runGitCommand, gitEnv } from './git-run'
+export { runGit, runGitCommand } from './git-run'
 
 export function toPosixPath(pathValue: string): string {
   return pathValue.replace(/\\/g, '/')

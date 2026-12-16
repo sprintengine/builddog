@@ -7,8 +7,6 @@ import {
   deriveWorkspaceLastInputAt,
   deriveWorkspaceTerminalActivity,
   deriveWorkspaceWorkingSince,
-  findLiveSession,
-  getTerminalSessionsSignature,
   isLiveTerminal,
   isSessionWorking,
   pickAgentTabRecency,
@@ -16,7 +14,11 @@ import {
   tabRecencyLabel,
   workspaceTerminalAwaitingInput,
 } from './useTerminalSessions'
-import { createTerminalSessionsStore, type TerminalSessionsChange } from './terminalSessionsStore'
+import {
+  createTerminalSessionsStore,
+  getTerminalSessionsSignature,
+  type TerminalSessionsChange,
+} from './terminalSessionsStore'
 import { test } from 'vitest'
 
 test('useTerminalSessions', async () => {
@@ -473,7 +475,6 @@ test('useTerminalSessions', async () => {
 
     assert.equal(isLiveTerminal(exitedWorking), false)
     assert.equal(isLiveTerminal(liveIdle), true)
-    assert.equal(findLiveSession([exitedWorking, liveIdle], () => true)?.sessionId, 'session_live_idle')
   }
 
   function assertWorkspaceDisplayActivityPriority(): void {

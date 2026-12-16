@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'vitest'
 
-import { parseCliPluginManifest, validateCliPluginManifest, type CliPluginManifest } from './cli-plugin-manifest'
+import { validateCliPluginManifest, type CliPluginManifest } from './cli-plugin-manifest'
 
 // A minimal-but-complete valid CLI plugin manifest.
 const VALID: CliPluginManifest = {
@@ -111,13 +111,6 @@ test('rejects a readiness it cannot act on, and a file overflow for send-after-r
   }
 })
 
-test('parseCliPluginManifest surfaces JSON errors', () => {
-  const result = parseCliPluginManifest('{ not json')
-  assert.equal(result.ok, false)
-  if (result.ok) return
-  assert.match(result.issues[0].message, /Invalid JSON/)
-})
-
 test('accepts themeSelection with a light/dark schemes map', () => {
   const result = validateCliPluginManifest({
     ...VALID,
@@ -142,7 +135,7 @@ test('rejects a themeSelection schemes map missing a scheme', () => {
 test('accepts the bundled codex plugin.json', () => {
   // The validator must accept manifests the running app ships and loads.
   const source = readFileSync(join(process.cwd(), 'resources', 'plugins', 'codex', 'plugin.json'), 'utf8')
-  const result = parseCliPluginManifest(source)
+  const result = validateCliPluginManifest(JSON.parse(source))
   assert.equal(result.ok, true, result.ok ? '' : JSON.stringify(result.issues))
 })
 
@@ -234,7 +227,7 @@ test('requires a template for plugin-file registrations and events to be non-emp
 test('accepts the bundled claude-code and opencode plugin.json agentStateSpecs', () => {
   for (const id of ['claude-code', 'opencode', 'grok', 'zai', 'kimi-claude', 'cursor', 'codex', 'kimi-code']) {
     const source = readFileSync(join(process.cwd(), 'resources', 'plugins', id, 'plugin.json'), 'utf8')
-    const result = parseCliPluginManifest(source)
+    const result = validateCliPluginManifest(JSON.parse(source))
     assert.equal(result.ok, true, result.ok ? id : `${id}: ${JSON.stringify(result.issues)}`)
   }
 })
@@ -331,7 +324,7 @@ test('the bundled Grok and OpenCode manifests name their own updaters for a scri
     ['opencode', ['upgrade']],
   ] as const) {
     const source = readFileSync(join(process.cwd(), 'resources/plugins', id, 'plugin.json'), 'utf8')
-    const result = parseCliPluginManifest(source)
+    const result = validateCliPluginManifest(JSON.parse(source))
     assert.equal(result.ok, true, result.ok ? '' : JSON.stringify(result.issues))
     assert.deepEqual((JSON.parse(source) as { selfUpdate?: { args: string[] } }).selfUpdate?.args, args)
   }

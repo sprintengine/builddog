@@ -13,17 +13,7 @@
 // board. The board is a stop on the window's history: Back, Esc and the link
 // above its title all return to the chat.
 
-import React, {
-  createContext,
-  useContext,
-  useDeferredValue,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type JSX,
-} from 'react'
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore, type JSX } from 'react'
 
 import {
   childAgentLanes,
@@ -82,10 +72,6 @@ export type ChatWorkflows = {
   open: (workflow: ConversationWorkflow) => void
 }
 
-const ChatWorkflowsContext = createContext<ChatWorkflows | null>(null)
-/** For a view that holds the chat's workflows itself (a test); the chat view publishes them by its key. */
-export const ChatWorkflowsProvider = ChatWorkflowsContext.Provider
-
 // Each chat view's workflows, by its view key (`ConversationLinkProvider`'s
 // `viewKey`), which its rows read without a provider around the transcript.
 const publishedWorkflows = new Map<string, ChatWorkflows>()
@@ -111,11 +97,10 @@ export function usePublishChatWorkflows(viewKey: string, value: ChatWorkflows | 
 }
 
 function useChatWorkflows(): ChatWorkflows | null {
-  const provided = useContext(ChatWorkflowsContext)
   const viewKey = useConversationLinkContext()?.viewKey ?? ''
   const read = () => publishedWorkflows.get(viewKey) ?? null
   const published = useSyncExternalStore(subscribeWorkflows, read, read)
-  return provided ?? published
+  return published
 }
 
 /**

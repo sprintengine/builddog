@@ -491,8 +491,6 @@ const NOT_FOR_DEVICES: Readonly<Record<string, string>> = Object.fromEntries(
           'cliPlugins.availability',
           'cliPlugins.launchPreview',
           'studioPlugin.status',
-          'cardFeed.get',
-          'cardFeed.changed',
           'sourcesFeed.get',
         ],
       ],
@@ -740,7 +738,6 @@ const NOT_FOR_DEVICES: Readonly<Record<string, string>> = Object.fromEntries(
           'installedSkills.remove',
           'agentCapabilities.resolve',
           'agentSkills.attach',
-          'cards.run',
         ],
       ],
     ] as const

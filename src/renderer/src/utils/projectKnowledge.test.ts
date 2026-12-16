@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { listOpenProjectKnowledge, relativePathBetween, resolveProjectKnowledgeConfig } from './projectKnowledge'
+import { relativePathBetween } from '../../../shared/knowledge-base'
+import { listOpenProjectKnowledge, resolveProjectKnowledgeConfig } from './projectKnowledge'
 import { test } from 'vitest'
 
 test('projectKnowledge', async () => {

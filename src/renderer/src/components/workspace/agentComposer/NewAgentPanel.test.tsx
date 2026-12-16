@@ -1073,14 +1073,12 @@ test('NewAgentPanel', async () => {
       view.unmount()
     })
 
-    await check('the feature flag and a workspace that cannot host a chat both drop Conversation', async () => {
-      for (const props of [{ conversationModeEnabled: false }, { conversationWorkspaceSupported: false }]) {
-        seedStore()
-        const view = await render(props)
-        const menu = await openOptions(view)
-        assert.equal(menu?.querySelector('[data-start-as="conversation"]') ?? null, null, JSON.stringify(props))
-        view.unmount()
-      }
+    await check('a workspace that cannot host a chat drops Conversation', async () => {
+      seedStore()
+      const view = await render({ conversationWorkspaceSupported: false })
+      const menu = await openOptions(view)
+      assert.equal(menu?.querySelector('[data-start-as="conversation"]') ?? null, null)
+      view.unmount()
     })
 
     // 2c. There is always a way out. The tab host has its tab's ×; the door host

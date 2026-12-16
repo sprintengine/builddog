@@ -21,24 +21,6 @@ import { copy } from '../../../../../shared/copy'
 export const ATTACHABLE_IMAGE_TYPES: readonly string[] = SHARED_ATTACHABLE_IMAGE_TYPES
 export const MAX_ATTACHMENT_BYTES = SHARED_MAX_ATTACHMENT_BYTES
 export const MAX_ATTACHMENTS_PER_TURN = SHARED_MAX_ATTACHMENTS_PER_TURN
-// The resampling policy is shared with main, which shrinks a paired device's
-// uploads by the same rules (src/shared/conversation-attachments.ts).
-export {
-  ATTACHMENT_JPEG_QUALITY,
-  MAX_ATTACHMENT_EDGE,
-  scaledImageDimensions,
-} from '../../../../../shared/conversation-attachments'
-
-// Providers whose adapter actually composes image content blocks from a turn's
-// `attachments` — the claude-agent harness today (T2/D3). Every other provider
-// ignores the field, so the attach affordances stay hidden rather than offering
-// a control whose payload goes nowhere. Widening this set is a deliberate pair
-// with the matching provider change.
-export const IMAGE_CAPABLE_PROVIDER_IDS = new Set(['claude-agent'])
-
-export function providerAcceptsImages(providerId: string | undefined | null): boolean {
-  return providerId !== undefined && providerId !== null && IMAGE_CAPABLE_PROVIDER_IDS.has(providerId)
-}
 
 export function isAttachableImageType(mediaType: string): boolean {
   return ATTACHABLE_IMAGE_TYPES.includes(mediaType)

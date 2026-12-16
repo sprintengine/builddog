@@ -49,4 +49,3 @@ export function createCacheSaveHealth(limits: CacheSaveHealthLimits = CACHE_SAVE
   };
 }
 
-export type CacheSaveHealth = ReturnType<typeof createCacheSaveHealth>;

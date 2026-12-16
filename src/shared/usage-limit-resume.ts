@@ -5,7 +5,6 @@
 
 export type {
   UsageLimitKind,
-  UsageLimitResumeAction,
   UsageLimitResumeChat,
   UsageLimitResumeNotice,
   UsageLimitResumeState,

@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 
 import {
   hasHunkGutter,
-  hunkAction,
   hunkBoxes,
   hunkFileKey,
   OVERRIDE_PENDING_WRITE,
@@ -141,7 +140,6 @@ test('hunkGutterModel', async () => {
       boxes.map((box) => box.widgetId),
       ['unstaged.0', 'staged.0'],
     )
-    assert.equal(hunkAction(boxes[1]), 'unstage')
   })
 
   run('a staged hunk is drawn included, and its box says how to take it out', () => {
@@ -153,8 +151,6 @@ test('hunkGutterModel', async () => {
     })
     assert.equal(box.checked, true)
     assert.equal(box.label, 'Exclude the change at line 7 of src/a.ts')
-    assert.equal(hunkAction(box), 'unstage')
-    assert.equal(hunkAction({ checked: false }), 'stage')
   })
 
   /* ── The optimistic value ─────────────────────────────────────────────────── */

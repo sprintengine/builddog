@@ -201,15 +201,6 @@ export function getWorkspaceActivity(
   return deriveWorkspaceDisplayActivity(workspace.id, terminalSessions)
 }
 
-export function uniqueAgentName(baseName: string, agents: Workspace['agents']): string {
-  const existingNames = new Set(Object.values(agents).map((agent) => agent.name))
-  if (!existingNames.has(baseName)) return baseName
-
-  let suffix = 2
-  while (existingNames.has(`${baseName} ${suffix}`)) suffix += 1
-  return `${baseName} ${suffix}`
-}
-
 function terminalSessionLabel(terminalId: string): string {
   if (terminalId.startsWith('git-')) return copy.workspace.workspaceManagerHelpers.gitTerminal
   if (terminalId.startsWith('worktree-')) return copy.workspace.workspaceManagerHelpers.worktreeTerminal
@@ -471,9 +462,6 @@ export function buildSidebarWorkspaceOrder(workspaces: Workspace[]): Map<string,
   }
   return order
 }
-
-// getTerminalSessionsSignature moved to ../../hooks/useTerminalSessions to avoid
-// an import cycle (the hook now uses it internally to dedupe no-op broadcasts).
 
 // How a chat's layer is offered to the keyboard and to screen readers. A layer
 // that is not in front is hidden. The layer in front is hidden and inert while

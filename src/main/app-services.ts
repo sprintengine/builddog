@@ -427,8 +427,7 @@ export function createAppServices(
     await workspaceSyncGate
     // The Studio launcher every hook and gateway entry runs, pointed at this
     // build — before any launch, because a launch writes commands that name
-    // it. Then, in the background, the one-time list of what earlier builds
-    // wrote and every listed entry moved onto the launcher.
+    // it.
     let launcherReady: () => void = () => undefined
     const launcherWritten = new Promise<void>((resolve) => {
       launcherReady = resolve
@@ -453,21 +452,6 @@ export function createAppServices(
           : dirname(getBundledResourceDir('hooks') ?? join(app.getAppPath(), 'resources', 'hooks')),
         packaged: app.isPackaged,
       },
-      // This machine's checkouts only: reading a `\\wsl.localhost` folder
-      // would boot a stopped distribution just to look.
-      listRoots: () =>
-        workspaceRegistry
-          .getState()
-          .workspaces.flatMap((workspace) =>
-            workspace.folderPath &&
-            !isMachinePath(workspace.folderPath) &&
-            hostIdForPath(workspace.folderPath) === 'local'
-              ? [{ path: workspace.folderPath, hostId: 'local' }]
-              : [],
-          ),
-      log: (message) => {
-        void writeDiagnosticLog({ level: 'info', title: 'Integrations', message, source: 'workspace' })
-      },
     })
       .finally(() => integrationsPrepared())
       .catch((error: unknown) => {
@@ -475,7 +459,7 @@ export function createAppServices(
           level: 'warning',
           title: 'BuildDog integrations not prepared',
           message:
-            'The launcher, or the pass over what earlier builds wrote, failed. A hook naming a missing launcher fails until it is written; the pass is tried again next start.',
+            'The launcher could not be written. A hook naming a missing launcher fails until it is written; the pass is tried again next start.',
           details: error instanceof Error ? error.message : String(error),
           source: 'workspace',
         })

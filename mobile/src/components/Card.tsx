@@ -148,19 +148,6 @@ export function CardRow({
   );
 }
 
-/** A muted section label with an optional right-aligned count, set over a card. */
-export function SectionLabel({ children, count }: { children: string; count?: number | string }) {
-  const styles = useThemedStyles(createStyles);
-  return (
-    <View style={styles.sectionLabel}>
-      <Text accessibilityRole="header" style={styles.sectionLabelText}>
-        {children}
-      </Text>
-      {count !== undefined ? <Text style={styles.sectionLabelCount}>{count}</Text> : null}
-    </View>
-  );
-}
-
 /**
  * A row's status, as a shape: a check disc for good, a ring with ! for warn, a
  * ring with × for danger, a ring with a bar for neutral, and the working mark
@@ -272,23 +259,6 @@ const createStyles = (theme: Theme) => {
     },
     trailingSlot: {
       alignItems: "flex-end",
-    },
-    sectionLabel: {
-      flexDirection: "row",
-      alignItems: "baseline",
-      justifyContent: "space-between",
-      paddingHorizontal: space["2xs"],
-      paddingTop: space.sm,
-    },
-    sectionLabelText: {
-      ...typography.meta,
-      fontWeight: fontWeight.medium,
-      color: colors.textMuted,
-    },
-    sectionLabelCount: {
-      ...typography.meta,
-      color: colors.textSubtle,
-      fontVariant: ["tabular-nums"],
     },
     // Every tone in the same box, so a row does not shift when its state does.
     status: {

@@ -143,18 +143,11 @@ function contextEnvSpec(manifest: PluginManifest, context: PluginRenderContext):
 
 // `none` passes no permission flag and lets the CLI's own configuration
 // decide, which every CLI can express, so a manifest keys it, if at all, only
-// for its label. Every other preset is what the manifest names for it, under
-// its own key or the one it had before the rename (`default`,
-// `auto_workspace`, `bypass_all`). One the manifest does not name renders no
-// flag: passing a flag the CLI does not know is fatal to it, and inventing one
-// is worse. The launcher offers a terminal agent only the presets its manifest
-// names (`declaredPermissionPresets`).
-const LEGACY_PRESET_KEYS: Record<Exclude<CliPermissionPreset, 'none'>, string> = {
-  manual: 'default',
-  auto: 'auto_workspace',
-  bypass: 'bypass_all',
-}
-
+// for its label. Every other preset is what the manifest names for it. One the
+// manifest does not name renders no flag: passing a flag the CLI does not know
+// is fatal to it, and inventing one is worse. The launcher offers a terminal
+// agent only the presets its manifest names (`declaredPermissionPresets`).
+//
 // What a launch renders for `requested`, which is a preset or one of the CLI's
 // own mode ids (`permissionRenderKey`). A mode the manifest does not hold, or
 // holds without a level, falls back to nothing rather than to a guess: the
@@ -171,7 +164,7 @@ function resolvePermissionPreset(
   }
   const preset = parseCliPermissionPreset(requested)
   if (!preset || preset === 'none') return undefined
-  return manifest.permissionPresets[preset] ?? manifest.permissionPresets[LEGACY_PRESET_KEYS[preset]]
+  return manifest.permissionPresets[preset]
 }
 
 function ownModeLevel(entry: PluginPermissionPreset): CliPermissionPreset | null {

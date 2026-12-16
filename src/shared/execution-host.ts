@@ -16,7 +16,6 @@
 // =============================================================================
 
 import { comparablePath, distroOfUncPath } from './host-paths'
-import type { TerminalPathStyle } from './ipc/terminal'
 
 export const LOCAL_HOST_ID = 'local'
 
@@ -214,12 +213,6 @@ export function resolveLaunchHostId(input: {
   )
 }
 
-/** The path style a host's shell speaks. */
-export function pathStyleOfHost(id: ExecutionHostId, platform: string): TerminalPathStyle {
-  if (isWslHostId(id)) return 'wsl'
-  return platform === 'win32' ? 'windows' : 'posix'
-}
-
 /** How a host is named to a person. */
 export function executionHostLabel(id: ExecutionHostId, platform: string): string {
   const distro = distroOfHostId(id)
@@ -266,15 +259,4 @@ export function normalizeExecutionHostSettings(value: unknown): ExecutionHostSet
       ? { serverTransport: value.serverTransport }
       : {}),
   }
-}
-
-/** A CLI's command on a host, or '' for "the CLI's own binary name". */
-export function hostCliCommand(
-  settings: ExecutionHostSettings | undefined,
-  cli: string,
-  localCommand: string | undefined,
-  id: ExecutionHostId,
-): string {
-  if (id === LOCAL_HOST_ID) return (localCommand ?? '').trim()
-  return (settings?.cliCommands[cli] ?? '').trim()
 }

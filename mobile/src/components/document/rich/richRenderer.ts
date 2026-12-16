@@ -173,7 +173,6 @@ export function createRichRenderer({ timers = realTimers, timeoutMs = RENDER_TIM
   };
 }
 
-export type RichRenderer = ReturnType<typeof createRichRenderer>;
 
 /** The app's one renderer. */
 export const richRenderer = createRichRenderer();

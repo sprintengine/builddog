@@ -13,20 +13,15 @@
 // the host API version is (host-api.ts).
 
 export {
-  MODULE_METHOD_MAX_CHARS,
   isModuleMethodName,
   type ModuleCallAnswer,
-  type ModuleCallRefusalCode,
   type ModuleMethodAccess,
   type ModuleMethodAnswer,
   type ModuleMethodContext,
   type ModuleMethodContract,
   type ModuleMethodContracts,
-  type ModuleMethodErrorCode,
   type ModuleMethodParsed,
   type ModuleMethodRegistration,
   type ModuleMethodRegistrations,
   type ModuleMethodsClient,
-  type ModuleOperateMethod,
-  type ModuleReadMethod,
 } from '../../../packages/extension-sdk/src/methods'

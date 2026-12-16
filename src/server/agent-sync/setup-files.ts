@@ -13,12 +13,11 @@ import {
 import {
   AGENT_STATE_TOML_END,
   AGENT_STATE_TOML_START,
-  LEGACY_AGENT_STATE_TOML_MARKERS,
   keepAgentStateRegistration,
   withoutAgentStateRegistration,
 } from '../../main/agent-state'
 import { MANAGED_SKILL_MANIFEST_FILE } from '../../main/builtin-skills'
-import { LEGACY_MANAGED_MARKERS, MANAGED_END, MANAGED_START } from '../../main/mcp-config-service'
+import { MANAGED_END, MANAGED_START } from '../../main/mcp-config-service'
 import {
   STUDIO_PLUGIN_MARKETPLACE_NAME,
   STUDIO_PLUGIN_SOURCE_ID,
@@ -171,12 +170,10 @@ export function setupChecksum(files: readonly SetupFile[], home: string): string
 // ── Shapes ───────────────────────────────────────────────────────────────────
 
 // BuildDog's own blocks in a TOML config: its MCP server, and the hooks that
-// report an agent's state, each under its current markers and its former ones.
+// report an agent's state.
 const OWN_BLOCKS = [
   { start: MANAGED_START, end: MANAGED_END },
-  ...LEGACY_MANAGED_MARKERS,
   { start: AGENT_STATE_TOML_START, end: AGENT_STATE_TOML_END },
-  ...LEGACY_AGENT_STATE_TOML_MARKERS,
 ]
 
 /** The blocks that BuildDog manages in a TOML file, found by their markers. */

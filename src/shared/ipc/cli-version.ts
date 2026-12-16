@@ -2,7 +2,6 @@
 // (`agent-settings.ts`). ../electron-api.ts re-exports everything here.
 
 export type {
-  CliVersionAdvisoryStatus,
   CliUpdateCommand,
   CliVersionAdvisory,
   CliVersionAdvisoryMap,

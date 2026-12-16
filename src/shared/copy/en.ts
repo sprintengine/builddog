@@ -138,7 +138,6 @@ export const en = {
       openInEditor: 'Open in editor',
       ctrlCtrl: 'Ctrl+↑ / Ctrl+↓',
       changedFilesInThisDiff: 'Changed files in this diff',
-      showUnchangedRegions: 'Show unchanged regions',
       collapseUnchangedRegions: 'Collapse unchanged regions',
       diffView: 'Diff view',
       sideBySide: 'Side by side',
@@ -941,31 +940,15 @@ export const en = {
       fit: 'Fit',
       preview: 'Preview',
       source: 'Source',
-      viewMode: 'View mode',
       viewportWidth: 'Viewport width',
       zoomPercent: (round: unknown) => `Zoom ${round} percent`,
       reload: 'Reload',
-      reloadPreview: 'Reload preview',
       copied: 'Copied',
       copyPath: 'Copy path',
-      scriptsOn: 'Scripts on',
-      allowInteractiveDemo: 'Allow interactive demo',
       preview2: (pageTitle: unknown) => `Preview · ${pageTitle}`,
-      buildingThisPage: 'Building this page…',
-      thisFileIsnTOn: 'This file isn’t on disk',
-      itMayHaveBeenRemoved: 'It may have been removed or not written yet. Pick another file, or reload.',
-      thisFileCanTBe: 'This file can’t be previewed',
-      loadingPreview: 'Loading preview…',
       couldNotRead: (relativePath: unknown, message: unknown) => `Could not read ${relativePath}: ${message}`,
       opening: 'Opening…',
       openInBrowser: 'Open in browser',
-      couldNotReadFile: (relativePath: unknown) => `Could not read ${relativePath}.`,
-      couldNotOpenInYourBrowserDetail: (relativePath: string, detail: string) =>
-        `Could not open ${relativePath} in your browser: ${detail}`,
-      isMissingOnDiskReload: (relativePath: unknown) =>
-        `${relativePath} is missing on disk. Reload the preview or regenerate the mockup before opening it.`,
-      couldNotOpenInYour: (relativePath: unknown) =>
-        `Could not open ${relativePath} in your browser. Check your default browser and try again.`,
     },
   },
   highlight: {
@@ -1256,7 +1239,6 @@ export const en = {
         thisBuildDogDoesNotProvide: 'This BuildDog does not provide that to extensions.',
         workspaceIdIsAWorkspacesId: '"workspaceId" is a workspace’s id.',
         thatWorkspaceIsNotOpen: 'That workspace is not open here, or has no folder.',
-        thisBuildDogKeepsNoData: 'This BuildDog keeps no data folder for extensions.',
         thisBuildDogKeepsNoSettings: 'This BuildDog keeps no Settings values for extensions.',
         aSettingsValueIsAt: 'A Settings value is at most 64 KiB.',
         theEvent: (event: unknown) => `the event ${event}`,
@@ -1559,18 +1541,6 @@ export const en = {
         runsOnAndAsksBefore: (label: unknown, ceiling: unknown) =>
           `${label} runs on ${ceiling}, and asks before it runs a command`,
         someoneBuildDogNoLongerKnows: 'someone BuildDog no longer knows',
-      },
-      // src/main/module-host/extension-panel-atoms.ts
-      extensionPanelAtoms: {
-        workspaceIdIsTheWorkspaceThe: '"workspaceId" is the workspace the panel was opened in.',
-        entriesLists1AtomsThat: (limit: unknown) => `"entries" lists 1-${limit} atoms that changed.`,
-        anAtomsScopeIsPlugin: 'An atom’s scope is plugin or workspace.',
-        aWorkspaceAtomIsStored: 'A workspace atom is stored for the workspace its panel was opened in.',
-        anAtomKeyIs1: 'An atom key is 1-128 letters, digits or . _ : -',
-        anAtomsVersionIsA: 'An atom’s version is a whole number from 1.',
-        anAtomCarriesItsValue: 'An atom carries its value.',
-        aPanelKeepsAtMost: (limit: unknown) => `A panel keeps at most ${limit} persisted atoms in a scope.`,
-        aPanelsPersistedAtomsAre: (kib: unknown) => `A panel’s persisted atoms are at most ${kib} KiB in a scope.`,
       },
       // src/main/module-host/module-activity.ts
       moduleActivity: {
@@ -3180,8 +3150,6 @@ export const en = {
     extensionFrames: {
       // src/main/extension-frames/components-shot-exchange.ts
       componentsShotExchange: {
-        buildDogDidNotDrawThe: (error: unknown) => `BuildDog did not draw the scenario’s view: ${error}`,
-        buildDogDidNotDrawThe2: (error: unknown) => `BuildDog did not draw the panel’s view: ${error}`,
         warning: (warning: unknown) => `Warning: ${warning}`,
       },
       // src/main/extension-frames/extension-shot.ts
@@ -3191,11 +3159,6 @@ export const en = {
           `${moduleId} is not a development folder's extension here. Shots are taken of development folders only; installed extensions are refused.`,
         theSurfacesDocumentIsToo: 'The surface’s document is too large to picture here (over 1.5 MiB).',
         theSurfaceDrewNothingTo: 'The surface drew nothing to capture.',
-        hasNoComponentsPanelA: (moduleId: unknown, id: unknown) =>
-          `${moduleId} has no components panel ${id}: a scenario is drawn for one only.`,
-        theScenarioDrewNothingTo: 'The scenario drew nothing to capture.',
-        theComponentsViewDidNot: 'The components view did not finish drawing.',
-        theComponentsViewDidNotStart: 'The components view did not start.',
       },
     },
     // src/main/extension-scaffold.ts
@@ -4423,9 +4386,6 @@ export const en = {
       // src/main/hosted-feed/card-feed-client.ts
       cardFeedClient: {
         gitHubAnswered304NotModified: 'GitHub answered 304 Not Modified, but there is no cached copy.',
-        noCardFeedIsAvailable: 'No card feed is available.',
-        theCardFeedURLMust: 'The card feed URL must use HTTPS.',
-        theCardFeedURLIs: 'The card feed URL is invalid.',
         waitingBeforeTryingGitHubAgain: 'Waiting before trying GitHub again.',
         couldntReachGitHub: (detail: string) => `Couldn't reach GitHub. ${detail}`,
         gitHubAnsweredHTTP: (status: number) => `GitHub answered HTTP ${status}.`,
@@ -13513,43 +13473,7 @@ export const en = {
     },
     // src/shared/hosted-card-feed.ts
     hostedCardFeed: {
-      duplicateSlug: (index: number, slug: string) => `cards[${index}]: duplicate slug "${slug}".`,
-      mayOnlyCloneWhatWePublish: (repo: string, owners: readonly string[]) =>
-        `clone.repo may only clone a repository we publish, and "${repo}" is not under ${owners.map((owner) => `${owner}/`).join(' or ')}.`,
-      cardFeedIsNotValid: (error: unknown) => `Card feed is not valid JSON. ${error}`,
-      cardFeedMustBeA: 'Card feed must be a JSON object.',
-      cardFeedSchemaVersionIsNot: (schemaVersion: unknown, supported: unknown) =>
-        `Card feed schemaVersion ${schemaVersion} is not one this build reads (${supported}).`,
-      cardFeedUpdatedAtMustBe: 'Card feed updatedAt must be an ISO date-time.',
-      cardFeedCardsMustBe: 'Card feed cards must be an array.',
-      rowMustBeAnObject: 'row must be an object.',
-      slugMustBeANon: 'slug must be a non-empty string.',
-      hasKindWhichIsNot: (slug: unknown, kind: unknown) =>
-        `"${slug}" has kind ${kind}, which is not one this build knows.`,
-      hasNoTitle: (slug: unknown) => `"${slug}" has no title.`,
-      hasNoDek: (slug: unknown) => `"${slug}" has no dek.`,
-      mustNameArtworkThisBuild: (slug: unknown) => `"${slug}" must name artwork this build ships, not a URL.`,
-      hasNoPublishedAtDate: (slug: unknown) => `"${slug}" has no publishedAt date.`,
-      hasNoGoList: (slug: unknown) => `"${slug}" has no go list.`,
       go: (slug: unknown, index: unknown, message: unknown) => `"${slug}" go[${index}]: ${message}`,
-      wasDropped: (slug: unknown, refusal: unknown) => `"${slug}" was dropped: ${refusal}`,
-      actionMustBeAnObject: 'action must be an object.',
-      requireCliNeedsACli: 'require.cli needs a cli id.',
-      installMcpNeedsAServer: 'install.mcp needs a server id.',
-      needsASourceAndAn: (verb: unknown) => `${verb} needs a source and an id.`,
-      openChatNeedsAPrompt: 'open.chat needs a prompt.',
-      openChatPromptMustNot:
-        'open.chat prompt must not begin with "-" — a leading dash is an option to a CLI, not a sentence.',
-      openChatNeedsSendTrue: 'open.chat needs send: true or false.',
-      openSurfaceViewIsNot: (view: unknown) => `open.surface view ${view} is not one this build knows.`,
-      cloneRepoNeedsARepo: 'clone.repo needs a repo as owner/name.',
-      cloneRepoFolderNameMustBe: 'clone.repo folderName must be a single folder name.',
-      isNotAVerbThis: (verb: unknown) => `${verb} is not a verb this build implements.`,
-      thisCardOpensMoreThan: 'This card opens more than one chat, so it was not run.',
-      thisCardOpensItsChat: 'This card opens its chat before it has finished setting up, so it was not run.',
-      thisCardClonesAProject: 'This card clones a project after it has already installed something, so it was not run.',
-      thisCardOpensAChat: (missing: unknown) =>
-        `This card opens a chat with ${missing}, which it never installs, so it was not run.`,
     },
     marketplace: {
       // src/shared/marketplace/manifest.ts
@@ -16502,11 +16426,6 @@ export const en = {
       remaining: (count: number) => `${count} remaining`,
       nothing: 'Nothing yet',
     },
-    // src/renderer/src/components/ui/CardScroller.tsx
-    cardScroller: {
-      scrollBack: 'Scroll back',
-      scrollOn: 'Scroll on',
-    },
     // src/renderer/src/components/ui/CliModelPicker.tsx
     cliModelPicker: {
       starred: 'Starred',
@@ -16663,9 +16582,7 @@ export const en = {
     },
     // src/renderer/src/components/ui/HtmlPreviewCard.tsx
     htmlPreviewCard: {
-      canTRenderOpenThe: (title: unknown) => `${title} — can’t render; open the file`,
       loading: 'Loading…',
-      demoWonTRenderOpen: 'Demo won’t render — open to see the file',
     },
     // src/renderer/src/components/ui/InlineDiff.tsx
     inlineDiff: {
@@ -16721,7 +16638,6 @@ export const en = {
       skills: 'Skills',
       searchSkills: 'Search skills…',
       searchSkills2: 'Search skills',
-      manageSkills: 'Manage skills →',
       thisAgentDoesNotRead: 'This agent does not read workspace skills.',
       couldNotRead: (path: unknown, message: unknown) => `Could not read ${path} — ${message}`,
       unableToListWorkspaceSkills: 'Unable to list workspace skills.',

@@ -10,7 +10,6 @@ import type { InstalledExtension } from '../../../../settings/extensionsInstalle
 import {
   APP_CATALOGUE_LABEL,
   catalogueHoldingsLine,
-  catalogueStateLine,
   catalogueTabLabel,
   deriveCatalogueTabs,
   INSTALLED_TAB_ID,
@@ -178,7 +177,6 @@ test('catalogueTabs', async () => {
     })
     assert.equal(tabs.length, 3, 'hiding a source is how a person loses it')
     assert.equal(tabs[2].count, 0)
-    assert.equal(catalogueStateLine({ status: 'ready', count: 0 }, 'plugin'), 'No plugins here')
   })
 
   run('a loading or unreadable scan carries no count at all, never a zero', () => {
@@ -194,12 +192,6 @@ test('catalogueTabs', async () => {
     assert.equal(tabs[0].count, null, 'an installed read still in flight says nothing')
     assert.equal(tabs[1].count, null)
     assert.equal(tabs[2].count, null)
-    assert.equal(catalogueStateLine(tabs[1].state, 'skill'), 'Loading…')
-    assert.equal(
-      catalogueStateLine(tabs[2].state, 'skill'),
-      'GitHub rate-limited this request.',
-      'the head line carries the real reason, not a generic failure',
-    )
   })
 
   run('a source the update check has seen move on is marked', () => {

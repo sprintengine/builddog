@@ -11,11 +11,9 @@ import {
   parseWorkspaceRegistryFile,
   parseWorkspaceRegistryRecord,
   pruneWorkspaceRegistryTombstones,
-  serializeWorkspaceRegistryFile,
+  serializeWorkspaceRegistryContent,
   shouldApplyFieldEdit,
   toWorkspaceRegistryRecord,
-  workspaceRegistryContentEqual,
-  workspaceRegistryFolderKey,
   WORKSPACE_REGISTRY_SCHEMA_VERSION,
   WORKSPACE_REGISTRY_TOMBSTONE_LIMIT,
   WORKSPACE_REGISTRY_TOMBSTONE_TTL_MS,
@@ -62,7 +60,7 @@ test('a registry file round-trips through serialize and parse', () => {
   }
   file.workspaceWindows[0]!.chats = [k('ws-1')]
   file.workspaceWindows[0]!.activeChat = k('ws-1')
-  const parsed = parseWorkspaceRegistryFile(JSON.parse(serializeWorkspaceRegistryFile(file)))
+  const parsed = parseWorkspaceRegistryFile(JSON.parse(JSON.stringify(file)))
   assert.ok(parsed, 'a well-formed current-schema file parses')
   assert.equal(parsed.file.revision, 7)
   assert.equal(parsed.file.workspaces.length, 1)
@@ -78,30 +76,6 @@ test('the retired modes are named, and a live or module mode is not one', () => 
   assert.ok(RETIRED_WORKSPACE_MODES.includes('automations-host'))
   assert.equal(isRetiredWorkspaceMode('standard'), false)
   assert.equal(isRetiredWorkspaceMode('weather-deck'), false, 'a module-registered mode is not retired')
-})
-
-test('a default-named record locked at birth is healed on read', () => {
-  // Between 2026-07-29 and 2026-09-01 every New chat was persisted as
-  // "Chat N" + titleLocked, so the first prompt could never name it.
-  const file: WorkspaceRegistryFile = {
-    ...emptyWorkspaceRegistryFile(5_000),
-    revision: 3,
-    workspaces: [
-      toWorkspaceRegistryRecord(workspace({ id: 'ws-chat', name: 'Chat 63', titleLocked: true }), 3),
-      toWorkspaceRegistryRecord(workspace({ id: 'ws-named', name: 'Release prep', titleLocked: true }), 3),
-      toWorkspaceRegistryRecord(workspace({ id: 'ws-renamed', name: 'jean', titleLocked: true }), 3),
-    ],
-  }
-  const parsed = parseWorkspaceRegistryFile(JSON.parse(serializeWorkspaceRegistryFile(file)))
-  assert.ok(parsed)
-  const byId = new Map(parsed.file.workspaces.map((record) => [record.id, record]))
-  assert.equal(
-    byId.get('ws-chat')?.titleLocked,
-    undefined,
-    'a "Chat N" lock is dropped so the first prompt can name it',
-  )
-  assert.equal(byId.get('ws-named')?.titleLocked, true, 'a chosen name keeps its lock')
-  assert.equal(byId.get('ws-renamed')?.titleLocked, true, 'a hand rename keeps its lock')
 })
 
 test('an unknown schemaVersion parses to null rather than being half-read', () => {
@@ -169,13 +143,17 @@ test('content equality ignores the revision so an unchanged write is a no-op', (
     lastWrite: { actor: 'gateway', at: 'later' },
     workspaces: [toWorkspaceRegistryRecord(workspace(), 4)],
   }
-  assert.equal(workspaceRegistryContentEqual(base, bumped), true, 'same content, newer revision, no write')
+  assert.equal(
+    serializeWorkspaceRegistryContent(base) === serializeWorkspaceRegistryContent(bumped),
+    true,
+    'same content, newer revision, no write',
+  )
 
   const changed: WorkspaceRegistryFile = {
     ...base,
     workspaces: [toWorkspaceRegistryRecord(workspace({ name: 'Renamed' }), 3)],
   }
-  assert.equal(workspaceRegistryContentEqual(base, changed), false)
+  assert.equal(serializeWorkspaceRegistryContent(base) === serializeWorkspaceRegistryContent(changed), false)
 })
 
 test('durability normalization strips the arrangement a window keeps, and live agent noise', () => {
@@ -222,24 +200,6 @@ test('per-field last-write-wins accepts equal and newer stamps, drops older ones
   assert.equal(shouldApplyFieldEdit(100, Number.NaN), false)
 })
 
-test('a record still carrying the retired archive stamp reads as settled', () => {
-  const raw = {
-    ...toWorkspaceRegistryRecord(workspace(), 1),
-    archivedAt: 5_000,
-    fieldEditedAt: { name: 1, archivedAt: 9_000 },
-  }
-  const parsed = parseWorkspaceRegistryRecord(raw)
-  assert.ok('record' in parsed)
-  assert.equal(parsed.record.settledAt, 5_000, 'the archive stamp heals into the settle stamp')
-  assert.equal('archivedAt' in parsed.record, false, 'and the retired field is gone from the record')
-  assert.equal(parsed.record.fieldEditedAt.settledAt, 9_000, 'its last-write-wins stamp carries across')
-  assert.equal(parsed.record.fieldEditedAt.name, 1, 'other stamps are untouched')
-
-  const already = parseWorkspaceRegistryRecord({ ...raw, settledAt: 7_000 })
-  assert.ok('record' in already)
-  assert.equal(already.record.settledAt, 7_000, 'a settle stamp already present is the newer fact and wins')
-})
-
 test('a fresh record carries zeroed stamps unless seeded', () => {
   assert.deepEqual(emptyWorkspaceRegistryFieldStamps(), {
     name: 0,
@@ -282,13 +242,6 @@ test('tombstones reject a command against a removed id and prune at both bounds'
   const pruned = pruneWorkspaceRegistryTombstones(many, now)
   assert.equal(pruned.length, WORKSPACE_REGISTRY_TOMBSTONE_LIMIT)
   assert.equal(pruned.at(-1)?.id, `ws-${WORKSPACE_REGISTRY_TOMBSTONE_LIMIT + 9}`, 'the newest survive the cap')
-})
-
-test('folder keys are case- and separator-insensitive with no trailing slash', () => {
-  assert.equal(workspaceRegistryFolderKey('/Repo/App/'), '/repo/app')
-  assert.equal(workspaceRegistryFolderKey('C:\\Repo\\App'), 'c:/repo/app')
-  assert.equal(workspaceRegistryFolderKey('  '), null)
-  assert.equal(workspaceRegistryFolderKey(null), null)
 })
 
 test('classification: every hydration row of the migration table', () => {

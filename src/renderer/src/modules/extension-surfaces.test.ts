@@ -3,7 +3,6 @@ import { test } from 'vitest'
 
 import {
   getExtensionSurface,
-  readExtensionReadiness,
   recordReadiness,
   registerExtensionSurface,
   retireExtensionSurfaces,
@@ -26,15 +25,12 @@ test('a surface is registered under its extension’s key and leaves with it', (
   assert.equal(getExtensionSurface('acme.held', 'doors', 'board'), undefined)
 })
 
-test('readiness is kept per opening, with the frame’s first paint when it came first', () => {
-  const mine = () => readExtensionReadiness().filter((entry) => entry.key === 'acme.ready')
+test('readiness is marked on the performance timeline, once per opening', () => {
   recordReadiness({ key: 'acme.ready', point: 'panels', id: 'notes', ms: 42, paintMs: 30 })
   recordReadiness({ key: 'acme.ready', point: 'panels', id: 'notes', ms: 12 })
+  const marks = performance.getEntriesByName('extension-ready acme.ready panels/notes')
   assert.deepEqual(
-    mine().map((entry) => [entry.ms, entry.paintMs]),
-    [
-      [42, 30],
-      [12, undefined],
-    ],
+    marks.map((entry) => Math.round(entry.duration)),
+    [42, 12],
   )
 })

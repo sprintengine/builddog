@@ -54,7 +54,6 @@ import { publishDiagnosticSync } from '../../utils/diagnostics'
 import { ensureChatWorktree } from '../../utils/chatWorktreeRestore'
 import {
   dataTransferHasDroppableFiles,
-  dataTransferHasFiles,
   filesFromDataTransfer,
   pastedImagePaths,
   pathsForPathlessFiles,
@@ -66,12 +65,7 @@ import {
   type DroppedFiles,
 } from '../../utils/imageFileTransfer'
 import { attachedFileName, attachedFilesOf, chatRunsHere } from '../../utils/attachedFiles'
-import {
-  attachmentCountLabel,
-  attachmentPreviewUrl,
-  ComposerAttachmentStrip,
-  openAttachmentImage,
-} from './ComposerAttachmentStrip'
+import { ComposerAttachmentStrip } from './ComposerAttachmentStrip'
 import {
   COMPOSER_SURFACE_CLASS,
   SendGlyph,
@@ -353,54 +347,7 @@ import { PendingFirstMessage } from './agentChat/pendingFirstMessage'
 import { withRequestedTurn, type RequestedTurnRowCache } from './agentChat/requestedTurnRow'
 import { useEnvironmentAway } from '../../hooks/useEnvironmentReach'
 import { ComposerActionButton, ComposerContextMenu, type ComposerMenuState } from './agentChat/composerControls'
-export { ComposerContextMenu, editingShortcut } from './agentChat/composerControls'
-export type { ComposerMenuState } from './agentChat/composerControls'
 
-export { readinessLabel } from './agentChat/chatStates'
-export type { ChatReadiness } from './agentChat/chatStates'
-
-export { ResolvedDecisions, UserTimelineRow, WorkTimeline, isAuthShapedFailure } from './agentChat/timelineRows'
-export { formatStepDuration } from './agentChat/stepDuration'
-
-export { parseOptionLabel } from './agentChat/pendingDock'
-
-export {
-  ATTACHABLE_IMAGE_TYPES,
-  MAX_ATTACHMENTS_PER_TURN,
-  MAX_ATTACHMENT_BYTES,
-  MAX_ATTACHMENT_EDGE,
-  attachmentRejection,
-  base64ByteLength,
-  formatAttachmentBytes,
-  isAttachableImageType,
-  providerAcceptsImages,
-  scaledImageDimensions,
-  splitImageDataUrl,
-} from './agentChat/imageAttachments'
-
-export {
-  activeConversationStage,
-  deriveConversationTimelineRows,
-  flattenToolEntries,
-  groupResolvedDecisions,
-  resolvedDecisionGroupLabel,
-  subagentLaneLabel,
-  toolObject,
-  toolVerb,
-} from './agentChat/conversationTimeline'
-export type {
-  ConversationApprovalEntry,
-  ConversationDecisionRow,
-  ConversationTimelineRow,
-} from './agentChat/conversationTimeline'
-
-export { projectConversation } from './agentChat/conversationProjection'
-export type {
-  ConversationProjection,
-  TranscriptEntry,
-  TranscriptToolEntry,
-  UserTurn,
-} from './agentChat/conversationProjection'
 import { clientSupports, hostPlatform } from '../../clientCapabilities'
 import { MACOS_FILES_AND_FOLDERS_SETTINGS_URL } from '../../../../shared/conversation/macosPrivacyFolders'
 import { useFileDropTarget } from '../../hooks/useFileDropTarget'
@@ -419,23 +366,7 @@ import {
   type PendingAction,
   type QueuedTurn,
 } from './agentChat/composerQueue'
-export {
-  composerSendAction,
-  draftAfterRetried,
-  isConversationBusy,
-  mergeQueuedTurn,
-  queueComposerDraft,
-  queuedTurnLabel,
-  restoreRefusedText,
-  stopDisabledForPending,
-} from './agentChat/composerQueue'
 import {
-  chatPermissionRefusals,
-  isConversationModelLocked,
-  resolvePermissionMode,
-  resolvePermissionPreset,
-} from './agentChat/chatPermissions'
-export {
   chatPermissionRefusals,
   isConversationModelLocked,
   resolvePermissionMode,
@@ -449,27 +380,10 @@ import {
 } from './agentChat/mountedChatViews'
 import { useChatFind } from './agentChat/useChatFind'
 import { FindBar } from '../find/FindBar'
-export {
-  MODEL_PICKER_TOGGLE_COMMAND,
-  registerMountedChatView,
-  respondToModelPickerToggle,
-} from './agentChat/mountedChatViews'
-export type { MountedChatView } from './agentChat/mountedChatViews'
 import { ContextWindowNotice } from './agentChat/ContextWindowNotice'
 import { buildModelGroups } from './agentChat/modelGroups'
 import { agentDisplayTitle } from '../../../../shared/agent-state'
 import { copy as appCopy } from '../../../../shared/copy'
-export { buildModelGroups } from './agentChat/modelGroups'
-export type { ModelGroup } from './agentChat/modelGroups'
-
-// The DataTransfer plumbing lives in utils/imageFileTransfer (shared with the
-// new-chat launch surface); re-exported here because this module declared it
-// first and the tests and seam read it from here.
-export { dataTransferHasFiles }
-// The staged-image strip and its helpers live in ComposerAttachmentStrip
-// (shared with the new-chat launch surface, which must not import this panel);
-// re-exported for the same reason.
-export { attachmentCountLabel, attachmentPreviewUrl, ComposerAttachmentStrip, openAttachmentImage }
 
 // Said on the composer when a settled chat's worktree could not be checked out
 // again; the toast that came with it says why (chatWorktreeRestore.ts).
@@ -3807,7 +3721,6 @@ function ConversationChatBodyAt({
     // The agent keeps its name: it is named from the pool, not after its model.
     const record = () => {
       updateBinding({ conversation: { providerId, modelId }, conversationMode: 'default' })
-      binding.rememberModel?.({ providerId, modelId })
     }
     // No live session: the record is what the next session starts on.
     if (!sessionId || !transport.setModel) {

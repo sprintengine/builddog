@@ -26,7 +26,8 @@ import {
 } from '../../../../../../packages/extension-sdk/src/surfaces/index'
 import type { StudioSurfacePush } from '../../../../../../packages/studio-protocol/src/public'
 import { click } from '../components/componentsTestKit'
-import { createSurfacePanelSession, type SurfacePanelClient } from './surfacePanelSession'
+import { createSurfacePanelSession } from './surfacePanelSession'
+import type { SurfacePanelClient } from '../../../../../../packages/surface-reader/src/session'
 import { SurfacePanelView } from './SurfacePanelView'
 
 let cleanup: (() => void) | null = null

@@ -10,7 +10,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import {
-  LEGACY_COMMAND_ID_ALIASES,
   collapseDuplicateKeybindings,
   findKeybindingConflicts,
   keyFromEvent,
@@ -73,14 +72,10 @@ export function buildShortcutRows(
 ): ShortcutRow[] {
   return commands.map((def) => {
     const defaults = collapseDuplicateKeybindings(defaultKeybindingsHere(def.defaultKeybindings ?? []))
-    // A migrated command's persisted override/disable may still live under
-    // its legacy id — read both so this tab shows what dispatch actually does.
-    const legacyId = LEGACY_COMMAND_ID_ALIASES[def.id]
-    const rawOverride = keybindings.overrides[def.id] ?? (legacyId ? keybindings.overrides[legacyId] : undefined)
+    const rawOverride = keybindings.overrides[def.id]
     const collapsedOverride = Array.isArray(rawOverride) ? collapseDuplicateKeybindings(rawOverride) : []
     const overrides = collapsedOverride.length > 0 ? collapsedOverride : null
-    const disabled =
-      keybindings.disabled[def.id] === true || (legacyId ? keybindings.disabled[legacyId] === true : false)
+    const disabled = keybindings.disabled[def.id] === true
     const effective = disabled ? [] : (overrides ?? defaults)
     return {
       id: def.id,
@@ -94,53 +89,6 @@ export function buildShortcutRows(
       customized: Boolean(overrides) || disabled,
     }
   })
-}
-
-// Command ids the shell has retired for good. The keybindings normalizer keeps
-// ids it does not recognize on purpose — a disabled module's customizations have
-// to survive re-enable — so nothing downstream can tell "gone for now" from
-// "gone for good". A retired id therefore gets no row here and no dispatch
-// (the dispatcher matches the live registry), leaving the user holding a stored
-// binding they can neither see nor clear. This tab drops it on open. Every
-// entry added here is a user-visible retirement and belongs in the release notes
-// (`docs/release-checklist.md`).
-export const RETIRED_COMMAND_IDS: readonly string[] = [
-  // The Sprint Engines panel went with the in-tree sprint engine (2026-09-16).
-  'panel.sprint-engines.toggle',
-  // The sprint-engine module's board and New sprint commands (
-  // registered them as `sprint-engine.<id>`), and the shell-registry
-  // `sprintengine.*` spellings their stored bindings were keyed by before that
-  // move.
-  ...[
-    'verify.progress',
-    'add.role',
-    'read.plan',
-    'focus.agent',
-    'refresh.board',
-    'goto.inbox',
-    'goto.roster',
-    'goto.tasks',
-    'goto.graph',
-    'goto.kanban',
-    'open.settings',
-  ].flatMap((id) => [`sprint-engine.${id}`, `sprintengine.${id}`]),
-  'sprint-engine.new',
-  // The title-bar Attention Queue was removed: the sidebar rows and the Home
-  // glyph's notifications already carry "which agents are waiting on you", so
-  // the popover and its toggle command went with it.
-  'panel.attention-queue.toggle',
-  // Voice dictation was removed (2026-10-09): its module command, and the
-  // shell-registry id its stored bindings were keyed by before it moved there.
-  'voice-dictation.toggle',
-  'voice.toggle',
-]
-
-/** Retired ids that still carry a persisted override or disable flag. */
-export function retiredKeybindingIds(
-  keybindings: KeybindingSettings,
-  retired: readonly string[] = RETIRED_COMMAND_IDS,
-): string[] {
-  return retired.filter((id) => Boolean(keybindings.overrides[id]) || keybindings.disabled[id] === true)
 }
 
 function toCandidate(row: ShortcutRow): KeybindingConflictCandidate {
@@ -282,13 +230,6 @@ export function KeyboardShortcutsTab() {
     [moduleEnablement, moduleRegistryGeneration],
   )
   const rows = useMemo(() => buildShortcutRows(commands, keybindings), [commands, keybindings])
-  // Retired commands never come back, so their stored deltas are dead weight no
-  // row can reach. Clearing them here is the honest end of the retirement: the
-  // reset is per id and idempotent, so the second pass finds nothing.
-  const retiredIds = useMemo(() => retiredKeybindingIds(keybindings), [keybindings])
-  useEffect(() => {
-    for (const commandId of retiredIds) resetCommandKeybindings(commandId)
-  }, [retiredIds, resetCommandKeybindings])
   const conflicts = useMemo(() => computeConflicts(rows), [rows])
   const visibleRows = useMemo(
     () => rows.filter((row) => rowMatchesQuery(row, query, platform)),

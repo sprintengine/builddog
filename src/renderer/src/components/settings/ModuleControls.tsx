@@ -1,6 +1,5 @@
 import type { CapabilityCategory, CapabilityManifest } from '../../../../shared/modules/manifest'
 import { ACTIVE_RENDERER_MODULE_MANIFESTS, COMING_SOON_MODULE_MANIFESTS } from '../../modules'
-import { copy } from '../../../../shared/copy'
 
 // Capability-module controls: the category grouping/labels shared by the
 // Settings → Extensions manager and the first-run chooser, plus the chooser's
@@ -15,14 +14,6 @@ const CATEGORY_ORDER: CapabilityCategory[] = ['core', 'dev-tools', 'vcs', 'orche
 // first-run chooser (kept here so the two surfaces stay identical). Prefer
 // everyday wording over internal category ids — e.g. "Planning & automation" rather
 // than the raw "orchestration".
-const CATEGORY_LABEL: Record<string, string> = {
-  core: copy.settings.moduleControls.core,
-  'dev-tools': copy.settings.moduleControls.devTools,
-  vcs: copy.settings.moduleControls.versionControl,
-  orchestration: copy.settings.moduleControls.planningAutomation,
-  insight: copy.settings.moduleControls.insights,
-  connectivity: copy.settings.moduleControls.connections,
-}
 
 function categoryRank(category: CapabilityCategory | undefined): number {
   const index = CATEGORY_ORDER.indexOf(category ?? 'orchestration')
@@ -32,12 +23,6 @@ function categoryRank(category: CapabilityCategory | undefined): number {
 // Human-readable section header for a category. Known categories use the curated
 // labels above; an unmapped one (e.g. a third-party module's own category) is
 // title-cased rather than shown as a raw id like "my-tools".
-export function categoryLabel(category: CapabilityCategory): string {
-  const mapped = CATEGORY_LABEL[category]
-  if (mapped) return mapped
-  const words = category.replace(/[-_]+/g, ' ').trim()
-  return words ? words.charAt(0).toUpperCase() + words.slice(1) : copy.settings.moduleControls.other
-}
 
 // Ids of the feature-flagged modules surfaced as read-only "Coming soon" rows.
 export const COMING_SOON_IDS: ReadonlySet<string> = new Set(COMING_SOON_MODULE_MANIFESTS.map((m) => m.id))

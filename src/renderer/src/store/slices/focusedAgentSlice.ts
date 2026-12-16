@@ -13,7 +13,6 @@ import type { AgentId, WorkspaceId } from '../../../../shared/workspace'
 export type FocusedAgentSlice = {
   focusedAgentByWorkspaceId: Record<WorkspaceId, AgentId>
   setFocusedAgent: (workspaceId: WorkspaceId, agentId: AgentId) => void
-  forgetFocusedAgent: (workspaceId: WorkspaceId, agentId: AgentId) => void
 }
 
 type FocusedAgentCarrier = { focusedAgentByWorkspaceId: Record<WorkspaceId, AgentId> }
@@ -28,14 +27,6 @@ export function createFocusedAgentSlice(set: FocusedAgentSliceSet): FocusedAgent
         // tab that is already focused must not re-render every chip and row.
         if (state.focusedAgentByWorkspaceId[workspaceId] === agentId) return
         state.focusedAgentByWorkspaceId[workspaceId] = agentId
-      })
-    },
-    // For an agent that is GONE (removed from the workspace), not one whose
-    // tab merely closed: a closed tab's agent is still the last one focused.
-    forgetFocusedAgent: (workspaceId, agentId) => {
-      set((state) => {
-        if (state.focusedAgentByWorkspaceId[workspaceId] !== agentId) return
-        delete state.focusedAgentByWorkspaceId[workspaceId]
       })
     },
   }

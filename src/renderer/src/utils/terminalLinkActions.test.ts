@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { isHtmlPath, projectRelativePath, terminalLinkActions, type TerminalLinkActionId } from './terminalLinkActions'
+import { isHtmlPath, terminalLinkActions, type TerminalLinkActionId } from './terminalLinkActions'
 import { test } from 'vitest'
 
 test('terminalLinkActions', async () => {
@@ -13,28 +13,6 @@ test('terminalLinkActions', async () => {
       workspaceRoot: ROOT,
     }).map((action) => action.id)
   }
-
-  // ---------- projectRelativePath ----------
-
-  assert.equal(projectRelativePath(`${ROOT}/src/App.tsx`, ROOT), 'src/App.tsx')
-  assert.equal(projectRelativePath(`${ROOT}/`, ROOT), null, 'the root itself is not relative to itself')
-  assert.equal(projectRelativePath('/elsewhere/src/App.tsx', ROOT), null, 'outside the root')
-  assert.equal(projectRelativePath(`${ROOT}/src/App.tsx`, null), null, 'no root')
-  assert.equal(
-    projectRelativePath(`${ROOT}-two/src/App.tsx`, ROOT),
-    null,
-    'a sibling root sharing a prefix is not inside',
-  )
-  assert.equal(
-    projectRelativePath(`${ROOT}/src/App.tsx`, `${ROOT}/`),
-    'src/App.tsx',
-    'a trailing separator on the root is tolerated',
-  )
-  assert.equal(
-    projectRelativePath('C:\\repo\\src\\App.tsx', 'C:\\repo'),
-    'src/App.tsx',
-    'windows separators normalize to /',
-  )
 
   // ---------- isHtmlPath ----------
 

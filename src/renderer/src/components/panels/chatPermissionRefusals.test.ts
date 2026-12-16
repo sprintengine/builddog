@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
-import { chatPermissionRefusals } from './AgentChatView'
+import { chatPermissionRefusals } from './agentChat/chatPermissions'
 
 test('a chat offers every preset its CLI and machine can run', () => {
   assert.equal(chatPermissionRefusals({ cli: 'claude-code', allowed: undefined, permissionModes: true }), undefined)

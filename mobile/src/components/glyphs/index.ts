@@ -10,66 +10,39 @@
 // stands alone; omit it when adjacent text already names the thing, and it hides
 // from the screen reader instead of announcing twice.
 
-export { iconSize, type GlyphProps, type GlyphSizeName } from "./Glyph";
+export { iconSize } from './Glyph'
 
-export { LifecycleGlyph } from "./LifecycleGlyph";
+export { LifecycleGlyph } from './LifecycleGlyph'
 
-export { StatusShape, type StatusShapeTone } from "./StatusShape";
+export { StatusShape, type StatusShapeTone } from './StatusShape'
 
 // Agents a conversation sends off, drawn as characters from the season's pool.
 // The pick is the desktop's, so an agent wears the same face on both screens.
-export { AgentGlyph, type AgentGlyphState } from "./AgentGlyph";
-export { AGENT_CHARACTERS, type AgentCharacter, type AgentCharacterId } from "./agentGlyph/characters";
-export { stablePick } from "./agentGlyph/pick";
-export { AGENT_SEASON_POOLS, pickAgentCharacter, seasonFor, type AgentSeason } from "./agentGlyph/seasons";
-
-export {
-  glyphSurfaces,
-  lifecycleStates,
-  LIFECYCLE_LABEL,
-  LIFECYCLE_TONE,
-  nonTextContrastFloor,
-  type LifecycleState,
-} from "./lifecycleTone";
+export { AgentGlyph } from './AgentGlyph'
 
 // Coding CLI logos, the desktop's own artwork, so a runtime is recognisable at a glance.
-export { CliLogo, resolveCliLogoKind, type CliLogoKind } from "./CliLogo";
+export { CliLogo } from './CliLogo'
 
 // A machine's kind in its colour, and a pull request's state: the desktop's
 // marks, read from what the desktop sends and never decided here.
-export { MachineGlyph, PullRequestStateGlyph } from "./MachineGlyph";
-export {
-  MACHINE_COLOURS,
-  MACHINE_KINDS,
-  MACHINE_KIND_LABELS,
-  type MachineColour,
-  type MachineKind,
-} from "./machineMarks";
+export { MachineGlyph, PullRequestStateGlyph } from './MachineGlyph'
 
 // A file attached to a message, by kind: the desktop's office-kind marks.
-export { FileTypeGlyph } from "./FileTypeGlyph";
+export { FileTypeGlyph } from './FileTypeGlyph'
 
 export {
   AppearanceIcon,
   BellIcon,
   CheckIcon,
   CopyIcon,
-  DiffIcon,
-  FilesIcon,
   FolderGlyph,
   KnowledgeGlyph,
   WorkflowGlyph,
   NoProjectGlyph,
-  GitBranchGlyph,
   MoreIcon,
-  PersonIcon,
   PlusIcon,
-  PullRequestIcon,
-  PushIcon,
-  RefreshIcon,
   RemoteMachineGlyph,
   ScheduleIcon,
-  SignOutIcon,
   WorktreeGlyph,
   DiffGlyph,
   BrowserGlyph,
@@ -79,26 +52,10 @@ export {
   DownloadIcon,
   InstallUpdateIcon,
   QuoteIcon,
-} from "./AppGlyphs";
+} from './AppGlyphs'
 
-export {
-  BoltIcon,
-  ClaudeMark,
-  ChevronIcon,
-  CloseIcon,
-  CollapseIcon,
-  ExpandIcon,
-  FilterIcon,
-  GearIcon,
-  HomeIcon,
-  MenuIcon,
-  SearchIcon,
-  SettingsIcon,
-  StarIcon,
-  type ChevronDirection,
-} from "./ChromeIcons";
+export { BoltIcon, ChevronIcon, CloseIcon, CollapseIcon, ExpandIcon, GearIcon, SearchIcon } from './ChromeIcons'
 
 // A skill's mark: the glyph its name picks, on the Skills pink, by the
 // desktop's own code, so a skill looks the same on both screens.
-export { SkillMark } from "./SkillMark";
-export { skillMarkPaint, type SkillMarkPaint } from "./skillMarkLogic";
+export { SkillMark } from './SkillMark'

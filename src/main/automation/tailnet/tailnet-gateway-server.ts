@@ -134,17 +134,7 @@ import { copy as appCopy } from '../../../shared/copy'
 // node by the token). Device tokens, pairing and streams are refused there,
 // and Host is checked on every request.
 
-export {
-  TAILNET_HEALTH_PATH,
-  TAILNET_PAIR_PATH,
-  TAILNET_IDENTITY_PATH,
-  TAILNET_MCP_PATH,
-  TAILNET_WS_TICKET_PATH,
-  TAILNET_STREAM_PATH,
-  // The wire's own version lives beside the paths; re-exported here so a
-  // caller that already imports the server keeps one import.
-  TAILNET_TRANSPORT_VERSION,
-} from './tailnet-routes'
+export { TAILNET_HEALTH_PATH } from './tailnet-routes'
 
 /** The advisory connection-metadata declaration; only the stateful WebSocket can hold it. */
 const CONNECT_METHOD = 'sprintengine.studio/connect'

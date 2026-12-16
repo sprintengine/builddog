@@ -332,8 +332,6 @@ export function createForgePullRequests(deps: ForgePullRequestDeps = {}) {
   return { listBranch, create }
 }
 
-export type ForgePullRequests = ReturnType<typeof createForgePullRequests>
-
 export function isDriven(forge: string): forge is DrivenForge {
   return forge === 'gitlab' || forge === 'gitea'
 }

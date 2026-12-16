@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 
 import type { Workspace } from '../../../../shared/workspace'
-import { rowAccent } from './WorkspaceSidebar'
+import { rowAccent } from './sidebar/rowStyle'
 import { test } from 'vitest'
 
 test('WorkspaceSidebar.rowAccent', async () => {

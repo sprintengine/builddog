@@ -3,7 +3,6 @@ import { describe, expect, test } from 'vitest'
 import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import {
   explainCodexConfigFailure,
-  explainCodexConfigLoadFailure,
   isCodexConfigLoadFailure,
   parseCodexConfigError,
   type CodexConfigProbe,
@@ -62,6 +61,10 @@ describe('parseCodexConfigError', () => {
     expect(parseCodexConfigError('Not logged in')).toBeNull()
   })
 })
+
+async function explainCodexConfigLoadFailure(input: Parameters<typeof explainCodexConfigFailure>[0]): Promise<string> {
+  return (await explainCodexConfigFailure(input)).message
+}
 
 describe('explainCodexConfigLoadFailure', () => {
   test('adds the cause the probe found to the failure', async () => {

@@ -1,13 +1,7 @@
 import { expect, test } from 'vitest'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import {
-  subagentEffort,
-  subagentModel,
-  subagentOutcomeWord,
-  subagentResultPreview,
-  subagentRunsOn,
-} from './subagentResult'
+import { subagentEffort, subagentModel, subagentResultPreview, subagentRunsOn } from './subagentResult'
 import { AgentCardContent } from './subagentStatus'
 import { SubagentLane } from './timelineRows'
 import { setConversationDisclosures } from './conversationViewState'
@@ -39,11 +33,7 @@ test('the preview is the report’s first line of prose', () => {
   expect(subagentResultPreview(undefined)).toBe('')
 })
 
-test('only an unplain ending gets a word, and only a named model is shown', () => {
-  expect(subagentOutcomeWord(lane())).toBeUndefined()
-  expect(subagentOutcomeWord(lane({ outputStatus: 'error' }))).toBe('failed')
-  expect(subagentOutcomeWord(lane({ outputStatus: 'stopped' }))).toBe('stopped')
-  expect(subagentOutcomeWord(lane({ status: 'running', outputStatus: 'error' }))).toBeUndefined()
+test('only a named model is shown', () => {
   expect(subagentModel(lane())).toBeUndefined()
   expect(subagentModel(lane({ input: { description: 'x', model: 'haiku' } }))).toBe('haiku')
 })

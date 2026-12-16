@@ -61,11 +61,6 @@ const aliases: Record<string, string> = {
   docker: 'dockerfile',
   make: 'makefile',
 }
-/** Whether a fence name (or alias) is one of Studio's own languages. */
-export function isBundledCodeLanguage(language = ''): boolean {
-  const name = language.toLowerCase().trim()
-  return Object.hasOwn(languages, aliases[name] ?? name)
-}
 
 /**
  * The language a fence names: one of Studio's, else a language an extension

@@ -46,7 +46,6 @@ import type {
   McpServerConfig,
   McpSettings,
   NewChatAgentChoice,
-  AgentConversationRuntime,
   CliPermissionPreset,
   FollowUpBehavior,
   Workspace,
@@ -88,7 +87,7 @@ import {
 } from '../../../../shared/app-theme'
 import { normalizeModuleOverrides } from '../../../../shared/modules/manifest'
 import { normalizeFontFamilyPreference } from '../../utils/fontFamilyPreference'
-import { LEGACY_COMMAND_ID_ALIASES, collapseDuplicateKeybindings } from '../../commands/keybindings'
+import { collapseDuplicateKeybindings } from '../../commands/keybindings'
 
 export const MAX_RECENT_WORKSPACE_FOLDERS = 50
 
@@ -464,10 +463,6 @@ function normalizeCliRuntimes(
     const models = normalizeUserModelList(runtime.models)
     const removedModels = normalizeUserModelList(runtime.removedModels)
     const { models: _dropped, removedModels: _droppedRemoved, ...rest } = runtime
-    // The per-CLI "run through WSL" switch is gone (a WSL distribution is a
-    // machine of its own now); a copy persisted before that must not ride
-    // back to main on the next write.
-    delete (rest as Record<string, unknown>).useWsl
     result[id] = { ...rest, ...(models ? { models } : {}), ...(removedModels ? { removedModels } : {}) }
   }
   return result
@@ -563,19 +558,6 @@ export function normalizeCliModelCatalogs(
   return Object.keys(result).length > 0 ? result : undefined
 }
 
-// Persisted last-used conversation provider/model. Keeps only a well-formed
-// non-empty pair; anything else (legacy absence, partial blob) resets to null so
-// spawn falls back to the first available option.
-export function normalizeConversationModel(
-  input: AgentConversationRuntime | null | undefined,
-): AgentConversationRuntime | null {
-  if (!input || typeof input !== 'object') return null
-  const providerId = typeof input.providerId === 'string' ? input.providerId.trim() : ''
-  const modelId = typeof input.modelId === 'string' ? input.modelId.trim() : ''
-  if (!providerId || !modelId) return null
-  return { providerId, modelId }
-}
-
 // What "New chat in project" opens on before the person has ever picked:
 // Conversation, the chat agent (owner ruling 2026-12-10). It replaces two
 // earlier rulings: a plain Terminal on a fresh profile (2026-09-26), and
@@ -622,37 +604,6 @@ export function normalizeModuleSettings(value: unknown): Record<string, Record<s
     result[key] = { ...(entry as Record<string, unknown>) }
   }
   return result
-}
-
-// Settings keys that were core's before their owning module had a place to keep
-// them, mapped to where they live now. These are core's OWN persisted
-// rows, and only core can read them once the field is gone from `AppSettings`.
-// Values pass through untouched — the owning module normalizes what it reads,
-// so core keeps no knowledge of their shape.
-//
-// Each entry dies when a profile that predates the move can no longer exist.
-// Empty today: the review rows retired with the review surfaces themselves. The
-// mechanism stays because the next key that moves out of core needs it.
-const RETIRED_MODULE_SETTINGS: ReadonlyArray<{ from: string; moduleId: string; key: string }> = []
-
-// Lift any retired key still on a persisted settings blob into its module's
-// namespace, without overwriting a value the module has already written there.
-function liftRetiredModuleSettings(
-  moduleSettings: Record<string, Record<string, unknown>>,
-  settings: Partial<AppSettings> | undefined,
-): Record<string, Record<string, unknown>> {
-  if (!settings) return moduleSettings
-  const source = settings as Record<string, unknown>
-  let lifted = moduleSettings
-  for (const { from, moduleId, key } of RETIRED_MODULE_SETTINGS) {
-    const value = source[from]
-    if (value === undefined || value === null) continue
-    const namespace = moduleSettingsNamespace(moduleId)
-    const entry = lifted[namespace] ?? {}
-    if (key in entry) continue
-    lifted = { ...lifted, [namespace]: { ...entry, [key]: value } }
-  }
-  return lifted
 }
 
 // Idle-terminal pause threshold, in minutes. Default 15. Bounds mirror the main
@@ -703,7 +654,6 @@ export const defaultAppSettings = (): AppSettings => ({
   keybindings: defaultKeybindingSettings(),
   mcp: defaultMcpSettings(),
   lastSelectedCli: DEFAULT_AGENT_LAUNCH_CLI,
-  lastSelectedConversationModel: null,
   textGeneration: { enabled: true, engine: null, writingStyle: { ...DEFAULT_WRITING_STYLE } },
   lastNewChatAgent: { ...FIRST_RUN_NEW_CHAT_AGENT },
   // No default editor: the control resolves the first target the machine
@@ -752,19 +702,6 @@ export const defaultAppSettings = (): AppSettings => ({
   keepRunningInBackground: false,
 })
 
-// `onboardingStep` is a RETIRED key: the wizard wrote it, nothing writes it now,
-// and it is no longer part of AppSettings. It is still read once at hydration —
-// through this widened view rather than by re-adding the field — because it is
-// the strongest signal that a profile was already in use before the wizard was
-// deleted. 'welcome' does not count: that profile installed the app, saw the
-// first screen and quit, which makes it a fresh user, not a returning one.
-type LegacyOnboardingSettings = { onboardingStep?: unknown }
-
-function isPostWelcomeLegacyOnboarding(settings: Partial<AppSettings> | undefined): boolean {
-  const step = (settings as LegacyOnboardingSettings | undefined)?.onboardingStep
-  return typeof step === 'string' && step !== 'welcome'
-}
-
 export function normalizeAppSettings(settings: Partial<AppSettings> | undefined, workspaces: Workspace[]): AppSettings {
   const defaults = defaultAppSettings()
   return {
@@ -776,7 +713,6 @@ export function normalizeAppSettings(settings: Partial<AppSettings> | undefined,
     keybindings: normalizeKeybindingSettings(settings?.keybindings),
     mcp: normalizeMcpSettings(settings?.mcp),
     lastSelectedCli: normalizeSelectedCli(settings?.lastSelectedCli, defaults.lastSelectedCli),
-    lastSelectedConversationModel: normalizeConversationModel(settings?.lastSelectedConversationModel),
     textGeneration: normalizeTextGenerationSettings(settings?.textGeneration),
     lastNewChatAgent: normalizeNewChatAgentChoice(settings?.lastNewChatAgent),
     lastFolderOpenTarget: isFolderOpenTargetId(settings?.lastFolderOpenTarget) ? settings.lastFolderOpenTarget : null,
@@ -804,22 +740,13 @@ export function normalizeAppSettings(settings: Partial<AppSettings> | undefined,
     ),
     appearance: normalizeAppearanceSettings(settings?.appearance),
     modules: normalizeModuleOverrides(settings?.modules),
-    moduleSettings: liftRetiredModuleSettings(normalizeModuleSettings(settings?.moduleSettings), settings),
+    moduleSettings: normalizeModuleSettings(settings?.moduleSettings),
     // Existing installs (already have workspaces) are treated as chosen so the
     // first-run chooser only appears for a genuinely fresh install.
     modulesChosen: settings?.modulesChosen ?? workspaces.length > 0,
-    // MIGRATION off the retired onboarding wizard. `modulesChosen` and
-    // `onboardingStep` are the two signals that used to keep an existing install
-    // out of onboarding; both stay READABLE here (and are never written again) so
-    // an upgrade is recognised and converted, once, into this boolean.
-    //
-    // A profile parked at 'welcome' with no workspaces is deliberately NOT
-    // treated as dismissed: it installed, saw the welcome step, quit, and
-    // upgraded — which makes it exactly the fresh user this card is for. Anything
-    // past 'welcome' is someone who was already using the app.
+    // An existing install, or one that already chose its modules, has no use for the first-run card.
     firstRunCliCardDismissed:
-      settings?.firstRunCliCardDismissed ??
-      (workspaces.length > 0 || settings?.modulesChosen === true || isPostWelcomeLegacyOnboarding(settings)),
+      settings?.firstRunCliCardDismissed ?? (workspaces.length > 0 || settings?.modulesChosen === true),
     // An existing install already had its chance to adopt through the wizard's
     // card, so it is not re-offered; a fresh profile adopts on its first
     // workspace creation.
@@ -1082,7 +1009,6 @@ export interface SettingsSliceActions {
    * nothing is applied here first, because no picker is open while it lands.
    */
   recordProjectUse: (folderPath: string) => void
-  setLastSelectedConversationModel: (selection: AgentConversationRuntime | null) => void
   /** Turn model-written chat titles on or off. The engine choice survives an off. */
   setTextGenerationEnabled: (enabled: boolean) => void
   /**
@@ -1611,11 +1537,6 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
       launchSettingsClient.update({ projectUse: { folderPath, at: Date.now() } })
     },
 
-    setLastSelectedConversationModel: (selection) =>
-      set((state) => {
-        state.appSettings.lastSelectedConversationModel = normalizeConversationModel(selection)
-      }),
-
     setTextGenerationEnabled: (enabled) =>
       set((state) => {
         state.appSettings.textGeneration = {
@@ -1787,17 +1708,10 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
         if (!commandId.trim()) return
         const current = normalizeKeybindingSettings(state.appSettings.keybindings)
         const normalized = normalizeCommandKeybindings(keybindings)
-        const legacyId = LEGACY_COMMAND_ID_ALIASES[commandId]
         if (normalized.length === 0) {
           delete current.overrides[commandId]
-          // Clearing must also drop a persisted legacy-id override, or the
-          // read paths would resurrect the stale binding.
-          if (legacyId) delete current.overrides[legacyId]
         } else {
           current.overrides[commandId] = normalized
-          // The new-id override now owns the binding; the legacy entry would
-          // only shadow future clears.
-          if (legacyId) delete current.overrides[legacyId]
         }
         state.appSettings.keybindings = current
       }),
@@ -1806,15 +1720,10 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
       set((state) => {
         if (!commandId.trim()) return
         const current = normalizeKeybindingSettings(state.appSettings.keybindings)
-        // A migrated command's persisted state may live under its legacy id
-        // (LEGACY_COMMAND_ID_ALIASES) — writes must clear it, or re-enabling
-        // could never stick (the read paths honor the legacy key).
-        const legacyId = LEGACY_COMMAND_ID_ALIASES[commandId]
         if (disabled) {
           current.disabled[commandId] = true
         } else {
           delete current.disabled[commandId]
-          if (legacyId) delete current.disabled[legacyId]
         }
         state.appSettings.keybindings = current
       }),
@@ -1823,13 +1732,8 @@ export function createSettingsSlice(set: SettingsSliceSet): SettingsSlice {
       set((state) => {
         if (!commandId.trim()) return
         const current = normalizeKeybindingSettings(state.appSettings.keybindings)
-        const legacyId = LEGACY_COMMAND_ID_ALIASES[commandId]
         delete current.overrides[commandId]
         delete current.disabled[commandId]
-        if (legacyId) {
-          delete current.overrides[legacyId]
-          delete current.disabled[legacyId]
-        }
         state.appSettings.keybindings = current
       }),
 

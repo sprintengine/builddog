@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   plainSkillInvocation,
-  renderSkillMention,
   renderSkillInvocationTemplate,
   resolveSkillInvocation,
   resolveSkillMentionPrefix,
@@ -43,34 +42,7 @@ test('skill-invocation', async () => {
     )
   }
 
-  // 2. The mention is the prefix form, not the standalone sentence. Inserting
-  //    `explicitTemplate` mid-prompt would write the user's sentence for them.
-  {
-    assert.equal(
-      renderSkillMention(integration({ mentionPrefix: '/', explicitTemplate: '/{{skillId}}' }), 'design-review'),
-      '/design-review',
-    )
-    assert.equal(
-      renderSkillMention(integration({ mentionPrefix: '$', explicitTemplate: 'Use ${{skillId}}.' }), 'design-review'),
-      '$design-review',
-      'codex inserts the mention, not "Use $design-review."',
-    )
-    assert.equal(
-      renderSkillMention(integration({ explicitTemplate: 'Use the {{skillId}} skill.' }), 'design-review'),
-      undefined,
-      'no prefix, nothing to insert — the caller keeps a picker',
-    )
-    assert.equal(
-      renderSkillMention(
-        integration({ mentionPrefix: '#', mentionTemplate: '{{mentionPrefix}}{{skillId}}!' }),
-        'audit',
-      ),
-      '#audit!',
-      'an explicit mentionTemplate wins over the default',
-    )
-  }
-
-  // 3. The standalone form is untouched by any of this — it has other callers
+  // 2. The standalone form is untouched by any of this — it has other callers
   //    (debug launch, connector chat).
   {
     assert.equal(resolveSkillInvocation(integration({ explicitTemplate: 'Use ${{skillId}}.' }), 'debug'), 'Use $debug.')
@@ -81,7 +53,7 @@ test('skill-invocation', async () => {
     assert.equal(plainSkillInvocation('debug'), 'Use the debug skill.')
   }
 
-  // 4. The shipped manifests: every CLI whose skills are real slash commands
+  // 3. The shipped manifests: every CLI whose skills are real slash commands
   //    declares `/`, codex declares `$`, and opencode deliberately declares none.
   {
     const read = (id: string) =>

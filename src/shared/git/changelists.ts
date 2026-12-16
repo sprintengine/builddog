@@ -95,8 +95,7 @@ export function isDefaultChangelist(list: Pick<Changelist, 'id'>): boolean {
  * one list shared by every chat working in the same checkout — one chat's files
  * showed in the other's changelist, and either exiting marked it exited. The
  * workspace part is URI-encoded so a `/` inside it cannot make two pairs spell
- * one id; an owner without a workspace keeps an empty one, which still never
- * spells the bare `agent:<agentId>` of a list an older build wrote.
+ * one id; an owner without a workspace keeps an empty one.
  */
 export function changelistOwnerId(owner: { workspaceId?: string | null; agentId: string }): string {
   return `agent:${encodeURIComponent(owner.workspaceId?.trim() ?? '')}/${owner.agentId.trim()}`
@@ -135,30 +134,6 @@ function normalizeOwner(value: unknown): ChangelistOwner | undefined {
     ...(workspaceId ? { workspaceId } : {}),
     ...(entry.exited === true ? { exited: true as const } : {}),
   }
-}
-
-/**
- * An owned list whose id is not the one its owner would be given now is an
- * older build's `agent:<agentId>` list, and it is RETIRED rather than migrated:
- * flagged exited, so it lives exactly as long as it holds work.
- *
- * Not migrated, because the owner it carries is only the LAST chat to write
- * into it. Two chats on one checkout whose agents were both `agent-1` wrote
- * into the same list, so its files may be either chat's, and moving it under
- * the recorded workspace would hand one chat the other's work. Kept, because
- * those entries are a person's division of their working tree. Exited, because
- * no session will ever write to or exit it again — the feed only speaks the new
- * id — so without the flag a list emptied by a commit would sit there forever.
- *
- * And no longer active, at the moment it is retired (see `normalizeChangelists`):
- * an active list adopts every change no list claims, so a retired one left
- * active would take in the person's own edits for good and never empty. The
- * flag passes to the default, as it does when an active list is deleted. Only
- * at that moment: a person who makes the retired list active afterwards meant to.
- */
-function retireForeignOwner(id: string, owner: ChangelistOwner | undefined): ChangelistOwner | undefined {
-  if (!owner || owner.exited || id === changelistOwnerId(owner)) return owner
-  return { ...owner, exited: true }
 }
 
 // --- Spans: the arithmetic ---------------------------------------------------
@@ -328,8 +303,8 @@ function attachSpans(
 
 /**
  * Take whatever was on disk (or came off the wire) and return a set of lists
- * that obeys every rule above. REPAIR, not validation: a store file written by
- * an older build, or half-written by a crash, must still open the panel.
+ * that obeys every rule above. REPAIR, not validation: a store file
+ * half-written by a crash must still open the panel.
  *
  * The order of business matters. The default is forced to exist FIRST so it can
  * receive the paths that a duplicate id or a missing list would otherwise
@@ -362,9 +337,7 @@ export function normalizeChangelists(value: unknown): Changelist[] {
     paths.sort()
     const spans = readSpanRecord(entry.spans)
     if (Object.keys(spans).length > 0) rawSpans.set(id, spans)
-    const storedOwner = normalizeOwner(entry.owner)
-    const owner = retireForeignOwner(id, storedOwner)
-    const retiredNow = owner !== storedOwner
+    const owner = normalizeOwner(entry.owner)
     out.push({
       id,
       name: normalizeName(
@@ -373,7 +346,7 @@ export function normalizeChangelists(value: unknown): Changelist[] {
       ),
       ...(normalizeComment(entry.comment) ? { comment: normalizeComment(entry.comment) as string } : {}),
       paths,
-      active: entry.active === true && !retiredNow,
+      active: entry.active === true,
       ...(owner ? { owner } : {}),
     })
   }
@@ -741,11 +714,6 @@ export function isPartialInList(list: Changelist, path: string): boolean {
 
 export function activeChangelist(lists: Changelist[]): Changelist | null {
   return lists.find((list) => list.active) ?? lists.find(isDefaultChangelist) ?? lists[0] ?? null
-}
-
-export function changelistIdForPath(lists: Changelist[], path: string): string {
-  const normalized = normalizeChangelistPath(path)
-  return lists.find((list) => list.paths.includes(normalized))?.id ?? DEFAULT_CHANGELIST_ID
 }
 
 /**

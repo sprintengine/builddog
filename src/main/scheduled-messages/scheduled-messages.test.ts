@@ -9,7 +9,8 @@ import { afterAll, test } from 'vitest'
 import { savedStoreRecord, snapshotStorageAt } from '../../../tests/studio-database'
 
 import type { ConversationEvent, ConversationSessionSummary } from '../../shared/conversation-runtime'
-import { limitResetSendAt, parseScheduledMessageUpdate } from '../../shared/scheduled-messages'
+import { parseScheduledMessageUpdate } from '../../../packages/studio-protocol/src/public'
+import { limitResetSendAt } from '../../shared/scheduled-messages'
 import {
   createScheduledMessages,
   type ScheduledMessageCarried,

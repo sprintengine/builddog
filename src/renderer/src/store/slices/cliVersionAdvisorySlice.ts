@@ -8,8 +8,6 @@ import { agentSettingsApi, windowHasStudio, type AgentSettingsApi } from '../../
 // answer changes.
 export interface CliVersionAdvisorySliceState {
   cliVersionAdvisories: CliVersionHostAdvisories
-  cliVersionAdvisoriesCheckedAt: string | null
-  cliVersionAdvisoriesError: string | null
 }
 
 interface CliVersionAdvisorySliceActions {
@@ -42,20 +40,14 @@ export function createCliVersionAdvisorySlice(
     set((state) => {
       if (result.ok) {
         state.cliVersionAdvisories = result.advisories
-        state.cliVersionAdvisoriesCheckedAt = result.checkedAt
-        state.cliVersionAdvisoriesError = null
-      } else {
-        // Keep the last advisories: a registry hiccup is not "everything is
-        // current", and it is not "nothing is known" either.
-        state.cliVersionAdvisoriesError = result.message
       }
+      // A failed check keeps the last advisories: a registry hiccup is not
+      // "everything is current", and it is not "nothing is known" either.
     })
   }
 
   return {
     cliVersionAdvisories: {},
-    cliVersionAdvisoriesCheckedAt: null,
-    cliVersionAdvisoriesError: null,
     applyCliVersionAdvisories: apply,
     refreshCliVersionAdvisories: async (options = {}) => {
       const api = getApi()

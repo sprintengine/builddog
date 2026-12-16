@@ -103,8 +103,6 @@ function call<M extends StudioMethod>(
 
 const mention = STUDIO_FILES_CAPABILITY
 
-export { windowHasStudio } from './windowStudioClient'
-
 export const filesApi: FilesApi = {
   readdir: async (path) => (await call('files.listDirectory', { path })).entries,
   searchFiles: (rootPath, query, options = {}) =>

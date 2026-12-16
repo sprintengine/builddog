@@ -1,7 +1,6 @@
 import type { LiveTour, LiveTourStep } from '../../../../../shared/tours/tour-types'
 import { joinFilePath } from '../../../utils/paths'
 import type { BranchDiffItem } from '../branchSteps'
-import { copy } from '../../../../../shared/copy'
 
 // Diff tours, as the viewer plays them — everything that can be decided
 // without Monaco or React. `useDiffTour` does the drawing; this file decides
@@ -171,12 +170,6 @@ export function visit(state: TourPlayState, steps: readonly Pick<LiveTourStep, '
   const clamped = Math.min(Math.max(index, 0), steps.length - 1)
   const id = steps[clamped].id
   return { index: clamped, visited: state.visited.includes(id) ? state.visited : [...state.visited, id] }
-}
-
-/** The pager's sentence, which is also its live-region text. */
-export function stepPositionLabel(index: number | null, count: number): string {
-  if (index === null || count === 0) return `${count} ${count === 1 ? 'step' : 'steps'}`
-  return copy.auxWindows.tours.tourModel.stepOf(index + 1, count)
 }
 
 /**

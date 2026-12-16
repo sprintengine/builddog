@@ -1,12 +1,11 @@
 import type { AgentCli, CliPermissionPreset, CliRuntimeSettings } from './agents.js'
 import type { SkillHarness } from './agent-setup.js'
-import type { CardAction } from './agent-skills.js'
 import type { StudioModuleTrustStatus } from './providers.js'
 
 // The shapes the extensions family (`extensions.ts`) and the module family's
 // listing (`modules.ts`) carry: an installed extension as its Studio holds it,
 // the marketplace's registry and what installing from it did, the hosted
-// feeds, the agent CLIs' plugin catalogue and the extension scaffold.
+// sources feed, the agent CLIs' plugin catalogue and the extension scaffold.
 // `src/shared` re-exports each under the name the app has always used.
 
 // ── Modules ─────────────────────────────────────────────────────────────────
@@ -829,53 +828,6 @@ export type HostedSourcesFeedReadResult =
       notModified?: boolean
       changed: boolean
       feed: HostedSourcesFeed
-      message?: string
-    }
-  | {
-      ok: false
-      state: 'offline' | 'fetch-error' | 'invalid-schema'
-      feedUrl: string
-      statusCode?: number
-      message: string
-    }
-
-export type HostedCardKind = 'mcp' | 'skill' | 'plugin' | 'showcase'
-
-export type HostedCard = {
-  slug: string
-  kind: HostedCardKind
-  title: string
-  dek: string
-  credit?: string
-  /** The name of an artwork the app ships, never a URL. */
-  art: string
-  publishedAt: string
-  hero?: boolean
-  /** What Go does, in order. */
-  go: CardAction[]
-}
-
-export type HostedCardFeed = {
-  schemaVersion: 1
-  updatedAt: string
-  cards: HostedCard[]
-}
-
-export type HostedCardFeedReadResult =
-  | {
-      ok: true
-      state: 'ok' | 'degraded'
-      feedUrl: string
-      source: 'network' | 'cache' | 'seed'
-      fetchedAt: string
-      etag?: string
-      notModified?: boolean
-      /** This read wrote a different copy to the disk cache. */
-      changed: boolean
-      feed: HostedCardFeed
-      /** Rows the schema gate refused inside an otherwise good body, and why. */
-      dropped?: number
-      dropReasons?: string[]
       message?: string
     }
   | {

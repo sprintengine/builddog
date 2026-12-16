@@ -153,12 +153,6 @@ const SHAPE: Record<ChipVariant, string> = {
   pill: 'rounded-full h-control-sm px-3 gap-1.5 text-meta whitespace-nowrap',
 }
 
-/** The toolbar chip's box, for a composite that has to wear it (see `SHAPE`).
- *  Since the toolbar chip went ghost (owner ruling 2026-10-04) the box is all
- *  there is: no edge and no ground, so the composite sits on the row exactly
- *  as the chips beside it do. Ink and states stay the composite's own. */
-export const RAISED_CHIP_SHELL = 'inline-flex min-w-0 items-center rounded-sm h-control-xs bg-transparent text-meta'
-
 // The thrown fill, held under the pointer. Neutral for the two neutral tones,
 // because selection is neutral; the tone tints keep their own hue, because a
 // thrown "DEBUG" that went grey would stop saying what it says.

@@ -9,7 +9,6 @@ const {
   stepsBackTo,
   subagentCounts,
   subagentEntries,
-  subagentEntryWords,
   subagentStartFacts,
   subagentThread,
   subagentsFooter,
@@ -71,8 +70,6 @@ test("the list puts what works first, oldest first, and what finished newest fir
   });
   assert.deepEqual(working.map((entry) => entry.key), ["lane:l1", "chat:child"]);
   assert.deepEqual(finished.map((entry) => entry.key), ["chat:old", "lane:l2"]);
-  assert.equal(subagentEntryWords(working[1], 6_000).text, "Working · 2s");
-  assert.equal(subagentEntryWords(working[0], 6_000).name, "Find the call sites");
   assert.equal(subagentsFooter(2, 0), "2 working");
   assert.equal(subagentsFooter(1, 3), "1 working · 3 finished");
 });

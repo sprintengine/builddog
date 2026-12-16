@@ -85,8 +85,8 @@ test('CliModelPicker', async () => {
     const { createRoot } = await import('react-dom/client')
     const { CliModelPopoverSurface, CliModelPickerButton, buildModelRows } = await import('./CliModelPicker')
     const { ReasoningSelector, reasoningTriggerLabel, hasReasoningAxes } = await import('./ReasoningSelector')
-    const { buildModelFamilies, familyForModel, meaningfulModelId, parseModelWindow } =
-      await import('./cliRuntimeCatalog')
+    const { buildModelFamilies, familyForModel, meaningfulModelId } = await import('./cliRuntimeCatalog')
+    const { parseModelWindow } = await import('../../../../shared/cli-model-families')
     const { __resetModelFavouritesForTest, modelFavouriteKey } = await import('./modelFavourites')
 
     type SurfaceProps = Parameters<typeof CliModelPopoverSurface>[0]
@@ -546,25 +546,6 @@ test('CliModelPicker', async () => {
       )
       second.unmount()
       dom.window.localStorage.clear()
-    })
-
-    // ── Legacy stars ────────────────────────────────────────────────────────
-
-    await run('a model+role star saved by an older build is never shown', async () => {
-      dom.window.localStorage.setItem(
-        'sprintengine.model-favourites',
-        JSON.stringify([`${modelFavouriteKey('claude-code', 'claude-fable-5')}:role:architect`]),
-      )
-      __resetModelFavouritesForTest()
-      const view = mountSurface({})
-      assert.deepEqual(
-        view.tabs().map((tab) => tab.getAttribute('aria-label')),
-        ['Claude Code', 'Codex'],
-        'the legacy composition does not surface a ★ entry',
-      )
-      view.unmount()
-      dom.window.localStorage.clear()
-      __resetModelFavouritesForTest()
     })
 
     await run('unstarring the last favourite from the ★ filter does not strand the list', async () => {

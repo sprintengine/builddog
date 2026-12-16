@@ -223,35 +223,6 @@ export function diffScopeCopy(line: Pick<TerminalLine, 'diffScope' | 'branch' | 
   return said(copy.workspace.terminalLines.uncommittedInThisFolderThis, true)
 }
 
-/**
- * The workspace header's branch chip, in the same words as the line beneath it
- * (owner decision 2026-09-09, decision 2). It names the branch, the agent whose
- * OWN worktree the chip is describing — the caller passes an agent only then,
- * because on a shared checkout there is no agent to credit — and the same file
- * breakdown the sidebar's line spells. Nothing here instructs the person: the
- * chip's job is to say what you are looking at, and "select another tab to
- * follow it" was a manual note taped to a fact.
- *
- * `spoken` is the clause the control's accessible name takes, comma-led so it
- * appends to whatever the control already calls itself.
- */
-export function branchChipCopy(input: {
-  branch: string | null
-  agent: { name: string; runtime: string | null } | null
-  files: ChangedFileCounts | null
-}): { tooltip: string; spoken: string } {
-  const branch = input.branch ?? copy.workspace.terminalLines.detachedHEAD
-  const worktreeOf = input.agent
-    ? copy.workspace.terminalLines.agentsWorktree(input.agent.name, input.agent.runtime)
-    : null
-  // No breakdown, or a clean checkout: the chip says the branch and stops.
-  const phrase = input.files && changedFilesTotal(input.files) > 0 ? changedFilesPhrase(input.files) : null
-  return {
-    tooltip: [worktreeOf ? `${branch} · ${worktreeOf}` : branch, phrase].filter(Boolean).join(' — '),
-    spoken: `${worktreeOf ? `, ${worktreeOf}` : ''}${phrase ? `, ${phrase}` : ''}`,
-  }
-}
-
 export type TerminalLine = {
   key: string
   kind: 'agent' | 'shell' | 'remote'

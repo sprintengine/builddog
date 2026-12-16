@@ -1,31 +1,19 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-import type {
-  CardRunInput,
-  CardRunResult,
-  McpServerConfig,
-  SkillSourceUpdateCheck,
-} from '../../../packages/studio-protocol/src/public'
+import type { SkillSourceUpdateCheck } from '../../../packages/studio-protocol/src/public'
 import { createAgentSkillInstaller, type AgentSkillInstaller } from '../../main/agent-skill-installer'
 import { createCapabilityWatcher } from '../../main/capability-watcher'
-import { runCard, type CardRunDeps } from '../../main/cards/run-card'
-import { detectCli } from '../../main/cli-runtime-install'
-import { cloneRepository } from '../../main/git-clone'
-import { githubRepoFromRemote } from '../../main/git-github'
 import { createGitTransportProbe } from '../../main/git-transport-probe'
-import { runGit } from '../../main/git-utils'
 import { sharedGhRunner } from '../../main/github/gh'
 import { createGhHostTokenResolver } from '../../main/github/host-token'
 import { GitHubTokenStore } from '../../main/github-token-store'
 import { createInstalledSkillsService } from '../../main/installed-skills-service'
 import { createMcpServerResolver } from '../../main/mcp-config-readers/resolve-servers'
-import type { McpConfigService } from '../../main/mcp-config-service'
 import { getPluginManifest, listPluginRegistryEntries } from '../../main/plugin-registry-instance'
 import { createSkillsService, type SkillsService } from '../../main/skills'
 import { sweepGitRepoCache } from '../../main/skills/git-repo-reader'
 import { STUDIO_MARKETPLACE_RESOURCE_DIR } from '../../main/skills/studio-plugin'
-import { installedSkillCopies } from '../../main/skills/sync'
 import { ensureDefaultUserSkillsDir } from '../../main/skills/user-skills-dir'
 import { probeWslHome } from '../../main/wsl-home'
 import {
@@ -35,14 +23,11 @@ import {
   type AgentCapabilityService,
   type WorkspaceSkillsService,
 } from '../../main/workspace-skills-service'
-import { parseCliPermissionPreset } from '../../shared/cli-permission-preset'
-import { parseCardAction, type CardAction } from '../../shared/hosted-card-feed'
-import { normalizeMcpServerConfig } from '../../shared/mcp/normalize-server'
 import type { StudioPlatform } from '../platform/platform'
 import { createStudioSkillArtwork, type StudioSkillArtwork } from './studio-skill-artwork'
 import { copy } from '../../shared/copy'
 
-// The skills and cards a Studio's agents are given
+// The skills a Studio's agents are given
 // (`agent-skills`), composed in the core so every server serves them about
 // its own machine: the desktop in process or in a process of its own, and a
 // server on a WSL or SSH machine.
@@ -55,7 +40,6 @@ import { copy } from '../../shared/copy'
 const SKILL_REPO_CACHE_IDLE_MS = 60 * 24 * 60 * 60 * 1000
 
 export type StudioAgentSkillsDeps = {
-  mcpConfig: McpConfigService
   /** The GitHub token a source on github.com reads with; the core's own store when not given. */
   resolveGitHubToken?: () => Promise<string>
   /** When the git probe may first run (the desktop waits for its window); at once when not given. */
@@ -77,7 +61,6 @@ export type StudioAgentSkills = {
   agentCapabilities: AgentCapabilityService
   agentSkillInstaller: AgentSkillInstaller
   installedSkills: ReturnType<typeof createInstalledSkillsService>
-  runCard(input: CardRunInput): Promise<CardRunResult>
 }
 
 export function createStudioAgentSkills(platform: StudioPlatform, deps: StudioAgentSkillsDeps): StudioAgentSkills {
@@ -153,36 +136,6 @@ export function createStudioAgentSkills(platform: StudioPlatform, deps: StudioAg
     listInstalled: (folder) => workspaceSkills.listWorkspaceSkills({ workspaceRoot: folder, includeGlobal: true }),
   })
 
-  const cardDeps: CardRunDeps = {
-    syncMcp: (input) => deps.mcpConfig.sync(input),
-    getSkillScan: (input) => skills.getScan(input),
-    installSkill: (input) => skills.install(input),
-    installPlugin: (input) => skills.installPlugin(input),
-    listInstalledPlugins: (input) => skills.listInstalledPlugins(input),
-    installedSkillCopies: (workspaceRoot) => installedSkillCopies(workspaceRoot),
-    // Only the agent CLIs this build registers: a `require.cli` naming
-    // anything else never reaches a probe.
-    listAgentCliIds: () => listPluginRegistryEntries().map((entry) => entry.id),
-    detectCli: async (cli) => {
-      const detected = await detectCli(cli)
-      // A probe that errored decided nothing, and that is not "installed".
-      return { installed: detected.error === null && detected.installed }
-    },
-    cloneRepo: async (input) => cloneRepository(input, { token: await resolveToken() }),
-    pathExists: (path) => existsSync(path),
-    // Strictly `origin`, and strictly GitHub: a fork whose `upstream` is the
-    // card's repository is not the card's clone.
-    repoOriginName: async (dir) => {
-      try {
-        const ref = githubRepoFromRemote(await runGit(dir, ['remote', 'get-url', 'origin']))
-        return ref ? `${ref.owner}/${ref.repo}` : null
-      } catch {
-        return null
-      }
-    },
-    joinPath: (...segments) => join(...segments),
-  }
-
   return {
     skills,
     onSourcesUpdated(listener) {
@@ -195,68 +148,7 @@ export function createStudioAgentSkills(platform: StudioPlatform, deps: StudioAg
     agentCapabilities,
     agentSkillInstaller,
     installedSkills,
-    runCard: async (input) => {
-      const request = reparseCard(input)
-      if (!request.ok) return refusedCard(null, request.message)
-      try {
-        return await runCard(request.input, cardDeps)
-      } catch (error) {
-        return refusedCard(request.input.workspaceRoot, error instanceof Error ? error.message : String(error))
-      }
-    },
   }
-}
-
-function refusedCard(workspaceRoot: string | null, message: string): CardRunResult {
-  return { ok: false, outcomes: [], workspaceRoot, mcpServers: [], chat: null, surface: null, message }
-}
-
-/**
- * A card's actions, read again by the Studio's own parser. They were read once
- * when the feed was, but have been to a client and back since, so one that
- * does not read refuses the whole card: half of Go is worse than none of it.
- * The MCP servers go through the settings store's normalizer (a row that does
- * not normalize is left out of the sync, as the store would), the two folders
- * are dropped when not absolute, and the picker row's axes keep their shape.
- */
-function reparseCard(input: CardRunInput): { ok: true; input: CardRunInput } | { ok: false; message: string } {
-  const actions: CardAction[] = []
-  for (const entry of input.actions as unknown[]) {
-    const parsed = parseCardAction(entry)
-    if (!parsed.ok)
-      return { ok: false, message: copy.server.core.studioAgentSkills.thatCardAsksForSomething(parsed.message) }
-    actions.push(parsed.action)
-  }
-  const mcpServers: McpServerConfig[] = []
-  for (const entry of input.mcpServers as unknown[]) {
-    const normalized = normalizeMcpServerConfig(entry)
-    if (normalized) mcpServers.push(normalized)
-  }
-  const permissionPreset = parseCliPermissionPreset(input.permissionPreset)
-  return {
-    ok: true,
-    input: {
-      slug: input.slug.trim(),
-      actions,
-      workspaceRoot: absoluteOrNull(input.workspaceRoot),
-      cloneParentDir: absoluteOrNull(input.cloneParentDir),
-      mcpServers,
-      mcpSyncEnabled: input.mcpSyncEnabled === true,
-      model: textOrNull(input.model),
-      reasoning: textOrNull(input.reasoning),
-      ...(permissionPreset ? { permissionPreset } : {}),
-    },
-  }
-}
-
-function textOrNull(value: unknown): string | null {
-  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null
-}
-
-function absoluteOrNull(value: unknown): string | null {
-  if (typeof value !== 'string') return null
-  const path = value.trim()
-  return path.startsWith('/') || /^[A-Za-z]:[\\/]/.test(path) ? path : null
 }
 
 /** `resources/studio-plugin` in this build: beside the other resources when packaged, in the checkout otherwise. */

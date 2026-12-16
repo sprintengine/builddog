@@ -7,7 +7,6 @@ import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { detectComposerTrigger } from '../../../../shared/conversation/composerTrigger'
 import { bundledPermissionModes } from '../../../../../tests/permission-modes'
-import { queuedBusyRetryDelay } from './agentChat/composerQueue'
 
 import type {
   ConversationEvent,
@@ -16,66 +15,67 @@ import type {
 } from '../../../../shared/conversation-runtime'
 import type { ConversationProviderListEntry } from '../../../../shared/plugin-manifest'
 import {
+  MAX_ATTACHMENT_EDGE,
+  scaledImageDimensions,
   ATTACHABLE_IMAGE_TYPES as SHARED_ATTACHABLE_IMAGE_TYPES,
   MAX_ATTACHMENTS_PER_TURN as SHARED_MAX_ATTACHMENTS_PER_TURN,
   MAX_ATTACHMENT_BYTES as SHARED_MAX_ATTACHMENT_BYTES,
 } from '../../../../shared/conversation-attachments'
+import { waitsForItsList } from './AgentChatView'
 import {
   activeConversationStage,
-  ATTACHABLE_IMAGE_TYPES,
-  attachmentCountLabel,
-  attachmentPreviewUrl,
-  attachmentRejection,
-  base64ByteLength,
-  buildModelGroups,
-  ComposerAttachmentStrip,
-  ComposerContextMenu,
-  composerSendAction,
-  editingShortcut,
-  dataTransferHasFiles,
   deriveConversationTimelineRows,
   flattenToolEntries,
-  formatAttachmentBytes,
-  formatStepDuration,
   groupResolvedDecisions,
-  isAttachableImageType,
-  isAuthShapedFailure,
-  isConversationBusy,
-  isConversationModelLocked,
-  MAX_ATTACHMENT_BYTES,
-  MAX_ATTACHMENT_EDGE,
-  MAX_ATTACHMENTS_PER_TURN,
-  mergeQueuedTurn,
-  parseOptionLabel,
-  queueComposerDraft,
-  projectConversation,
-  providerAcceptsImages,
-  queuedTurnLabel,
-  readinessLabel,
-  ResolvedDecisions,
   resolvedDecisionGroupLabel,
-  resolvePermissionPreset,
-  restoreRefusedText,
-  draftAfterRetried,
-  scaledImageDimensions,
-  splitImageDataUrl,
-  stopDisabledForPending,
   subagentLaneLabel,
   toolObject,
   toolVerb,
-  UserTimelineRow,
-  WorkTimeline,
   type ConversationApprovalEntry,
   type ConversationTimelineRow,
-  type TranscriptEntry,
-  type TranscriptToolEntry,
-  MODEL_PICKER_TOGGLE_COMMAND,
+} from './agentChat/conversationTimeline'
+import {
+  ATTACHABLE_IMAGE_TYPES,
+  attachmentRejection,
+  base64ByteLength,
+  formatAttachmentBytes,
+  isAttachableImageType,
+  MAX_ATTACHMENT_BYTES,
+  MAX_ATTACHMENTS_PER_TURN,
+  splitImageDataUrl,
+} from './agentChat/imageAttachments'
+import {
+  attachmentCountLabel,
+  attachmentPreviewUrl,
+  ComposerAttachmentStrip,
   openAttachmentImage,
+} from './ComposerAttachmentStrip'
+import { buildModelGroups } from './agentChat/modelGroups'
+import { ComposerContextMenu, editingShortcut } from './agentChat/composerControls'
+import {
+  composerSendAction,
+  isConversationBusy,
+  mergeQueuedTurn,
+  queueComposerDraft,
+  queuedBusyRetryDelay,
+  restoreRefusedText,
+  draftAfterRetried,
+  stopDisabledForPending,
+} from './agentChat/composerQueue'
+import { dataTransferHasFiles } from '../../utils/imageFileTransfer'
+import { formatStepDuration } from './agentChat/stepDuration'
+import { isAuthShapedFailure } from '../../../../../packages/conversation-timeline/src/agentFailure'
+import { ResolvedDecisions, UserTimelineRow, WorkTimeline } from './agentChat/timelineRows'
+import { isConversationModelLocked, resolvePermissionPreset } from './agentChat/chatPermissions'
+import { parseOptionLabel } from './agentChat/pendingDock'
+import { projectConversation, type TranscriptEntry, type TranscriptToolEntry } from './agentChat/conversationProjection'
+import { readinessLabel } from './agentChat/chatStates'
+import {
+  MODEL_PICKER_TOGGLE_COMMAND,
   registerMountedChatView,
   respondToModelPickerToggle,
   type MountedChatView,
-  waitsForItsList,
-} from './AgentChatView'
+} from './agentChat/mountedChatViews'
 import { dispatchPanelCommandEvent } from '../../utils/panelCommands'
 import { useToastStore } from '../../store/toastStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
@@ -1266,13 +1266,6 @@ test('AgentChatView', async () => {
   // The affordance is offered only where a provider actually reads the turn's
   // attachments. Any other provider ignores the field, so staging an image there
   // would be a control whose payload goes nowhere.
-  assert.equal(providerAcceptsImages('claude-agent'), true, 'the agent harness composes image blocks')
-  assert.equal(
-    providerAcceptsImages('some-other-provider'),
-    false,
-    'a provider that is not an agent runtime is not assumed to read attachments',
-  )
-  assert.equal(providerAcceptsImages(undefined), false, 'an unknown provider is never assumed vision-capable')
 
   // The three boundary limits are the shared declaration, not a second copy that
   // can drift from the one the IPC boundary enforces (1810). Identity, not
@@ -1369,9 +1362,6 @@ test('AgentChatView', async () => {
 
   // A queued image-only turn has no text to show, so the count is the label —
   // never a blank row that reads as nothing queued.
-  assert.equal(queuedTurnLabel('look at this', 0), 'look at this')
-  assert.equal(queuedTurnLabel('look at this', 2), 'look at this · 2 images')
-  assert.equal(queuedTurnLabel('', 1), '1 image')
   assert.equal(attachmentCountLabel(1), '1 image', 'the count never reads "1 images"')
 
   // A second commit while the turn is locked folds into the waiting queued turn.

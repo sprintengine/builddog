@@ -1,6 +1,6 @@
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
-import { applyPromptCacheEvent, parsePromptCacheReading, terminalCompactBlocker } from '../src/promptCache.js'
+import { applyPromptCacheEvent, parsePromptCacheReading } from '../src/promptCache.js'
 
 const NOW = 1_800_000_000_000
 
@@ -75,37 +75,6 @@ test('a chat folds its provider’s per-request reports into when the cache goes
     { ttl: '1h', expiresAt: null, recacheTokens: null },
   )
   assert.equal(applyPromptCacheEvent(warm, { type: 'content_delta', createdAt: NOW }), warm)
-})
-
-test('a terminal agent is compacted only at Claude Code’s own prompt, waiting and empty', () => {
-  const idle = {
-    cli: 'claude-code',
-    processAlive: true,
-    suspended: false,
-    agentState: { phase: 'idle' },
-    lastInputAt: 100,
-    lastTurnEndedAt: 200,
-  }
-  assert.equal(terminalCompactBlocker(idle), null)
-  assert.match(terminalCompactBlocker({ ...idle, cli: 'codex' }) ?? '', /Claude Code/)
-  assert.match(terminalCompactBlocker({ ...idle, suspended: true }) ?? '', /not running/)
-  assert.match(terminalCompactBlocker({ ...idle, processAlive: false }) ?? '', /not running/)
-  assert.match(terminalCompactBlocker({ ...idle, agentState: { phase: 'thinking' } }) ?? '', /busy/)
-  assert.match(terminalCompactBlocker({ ...idle, lastTurnEndedAt: null }) ?? '', /busy/)
-  // Keystrokes since the turn ended: a draft may be sitting at the prompt, and
-  // `/compact` would be sent on the end of it.
-  assert.match(terminalCompactBlocker({ ...idle, lastInputAt: 300 }) ?? '', /typed/)
-  assert.equal(terminalCompactBlocker({ ...idle, lastInputAt: null }), null)
-  // Switching windows is not typing: focus reports move `lastInputAt` but not
-  // `lastKeyInputAt`, which is what counts when main reports it.
-  assert.equal(terminalCompactBlocker({ ...idle, lastInputAt: 300, lastKeyInputAt: 90 }), null)
-  // A draft typed while the turn was still running is after the prompt it
-  // followed, even though it is before the turn ended.
-  assert.match(
-    terminalCompactBlocker({ ...idle, lastPrompt: { at: 50 }, lastKeyInputAt: 150, lastTurnEndedAt: 200 }) ?? '',
-    /typed/,
-  )
-  assert.equal(terminalCompactBlocker({ ...idle, lastPrompt: { at: 50 }, lastKeyInputAt: 40 }), null)
 })
 
 test('a /compact turned down for having nothing to compact stops offering Compact', () => {

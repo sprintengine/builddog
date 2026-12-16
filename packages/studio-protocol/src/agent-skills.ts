@@ -7,12 +7,12 @@ import {
   type StudioParsed,
   type StudioTopicTable,
 } from './contract.js'
-import type { CliPermissionPreset, ExecutionHostId, McpServerConfig } from './agents.js'
+import type { ExecutionHostId, McpServerConfig } from './agents.js'
 import type { SkillHarness } from './agent-setup.js'
 import type { ConversationSkillArtwork } from './conversation.js'
 import { STUDIO_AGENT_SKILLS_CAPABILITY } from './handshake.js'
 
-// The skills and cards a Studio's agents are given, offered as `agent-skills`
+// The skills a Studio's agents are given, offered as `agent-skills`
 // by every Studio, about its own machine:
 //
 // - Skill sources and what they hold (`skillSources.*`, `skills.*`,
@@ -20,14 +20,12 @@ import { STUDIO_AGENT_SKILLS_CAPABILITY } from './handshake.js'
 //   skill installed into a workspace or the home folder, a source's plugins.
 // - What each workspace's agents have (`workspaceSkills.list`,
 //   `installedSkills.*`, `agentCapabilities.resolve`, `agentSkills.attach`).
-// - A card's Go on the Extensions home (`cards.run`).
 //
 // Grants. Reading what can be installed, and what a workspace's agents have,
 // is `providers:read`. Changing the list of sources is `settings:write`;
 // installing or removing a skill is `environment:maintain`, as installing a
 // CLI is. Owner-only, each with its reason in the table: a plugin's install
-// and uninstall (it writes the hooks and MCP servers the CLIs run) and a
-// card's Go (it installs plugins and MCP servers in one press).
+// and uninstall (it writes the hooks and MCP servers the CLIs run).
 //
 // Folders. A client that is not an owner names folders only inside the ones
 // the Studio knows, checked on the path each one resolves to. A folder on an
@@ -923,242 +921,6 @@ export type AgentCapabilitiesResult =
     }
   | { ok: false; message: string }
 
-// ── From shared/ipc/cards.ts ──
-// Running a card's actions — `cards:run`, the one press the Extensions home
-// offers. The
-// executor is `src/main/cards/run-card.ts`; these are the envelopes.
-//
-// Nothing in the request comes from the feed except `actions` and `slug`. The
-// workspace, the place clones go and the MCP servers this machine has
-// configured are all the app's own facts, sent in because a card carries no
-// workspace by design and because MCP settings live in the renderer's store
-// rather than on disk in main.
-export type CardRunInput = {
-  /** The card's slug, for the messages. Never used as a path or an id. */
-  slug: string
-  actions: CardAction[]
-  /** The workspace the person is in; null when none is open. */
-  workspaceRoot: string | null
-  /** Where this app puts projects — `clone.repo`'s parent directory. */
-  cloneParentDir: string | null
-  mcpServers: McpServerConfig[]
-  /**
-   * The app's MCP sync switch as it currently stands. Carried rather than
-   * assumed: the executor used to sync with `syncEnabled: true` hardcoded,
-   * which turned a setting back on for somebody who had turned it off. It flips
-   * to true only when a card ADDS a server, because that is what the settings
-   * store does with that same server (`upsertMcpServer`).
-   */
-  mcpSyncEnabled: boolean
-  /**
-   * The model row the person chose in the picker `Go` opens.
-   * Choosing a row is what starts the run, so the row's
-   * own axes travel with it: the model id (null is the runtime's own default
-   * model), the reasoning effort where the CLI declares one, and the permission
-   * preset stored against that row (`modelFavouriteKey`, falling back to
-   * `appSettings.lastAgentSpawnPermissionPreset`).
-   *
-   * They are carried here rather than kept in a renderer closure so that ONE
-   * object describes the launch on the way back: `CardChatHandoff` already
-   * carries the cli a `require.cli` verified, and a launch whose runtime came
-   * from the hand-off while its model came from a variable captured minutes
-   * earlier is a pair that drifts. Main does not interpret any of the three; it
-   * checks their shape and hands them back on the chat.
-   *
-   * All three are optional because a caller that has not opened a picker (a
-   * test, a future headless run) is a caller with no row to describe, and an
-   * absent field must mean "the app's own default" rather than "no model".
-   */
-  model?: string | null
-  reasoning?: string | null
-  permissionPreset?: CliPermissionPreset
-}
-
-/** `already` is a no-op that succeeded; `skipped` is an action a failure before it stopped. */
-export type CardActionStatus = 'done' | 'already' | 'failed' | 'skipped'
-
-export type CardActionOutcome = {
-  index: number
-  verb: CardActionVerb
-  status: CardActionStatus
-  /** One sentence, in the words a toast can show. */
-  message: string
-}
-
-/**
- * What the renderer must do once every install before it has succeeded. Main
- * can neither open a chat nor move a door, so both verbs are validated in the
- * executor's switch and performed on the other side of the wire.
- */
-export type CardChatHandoff = {
-  prompt: string
-  send: boolean
-  /** Installed skill directory names. */
-  skills: string[]
-  /**
-   * The agent CLI a `require.cli` in the same card verified, or null when it
-   * required none. The chat launches on this one so the harness the card's
-   * skills were installed into is the harness the chat runs in.
-   *
-   * There is no `mcpServers` here. The first cut carried one and neither
-   * renderer path read it: for a server the card installed it worked by
-   * accident, because the CLI reads the `.mcp.json` the install just wrote, and
-   * for one the card only named it silently attached nothing. The invariant is
-   * now real instead — `refuseCardActions` refuses a card whose chat names a
-   * server no earlier action installs — so the field had nothing left to say.
-   */
-  cli: string | null
-  /**
-   * The rest of the row the person chose in the picker, echoed back
-   * beside the cli so the hand-off describes the WHOLE launch rather than half
-   * of it. `model` is null for the runtime's own default model, `reasoning` is
-   * null where the CLI declares no effort axis, and `permissionPreset` is null
-   * when the request carried none — the spawn then resolves the row's preset
-   * itself, exactly as every other spawn in the app does.
-   */
-  model: string | null
-  reasoning: string | null
-  permissionPreset: CliPermissionPreset | null
-}
-
-export type CardSurfaceHandoff = { view: CardSurfaceView; installed: boolean }
-
-export type CardRunResult = {
-  ok: boolean
-  /** One entry per action, in the card's own order. */
-  outcomes: CardActionOutcome[]
-  /** The workspace the run ended in — `clone.repo` moves it. */
-  workspaceRoot: string | null
-  /**
-   * The servers this run ADDED, for the surface to write back — not the merged
-   * list. `upsertMcpServer` turns MCP sync on for every server it is handed,
-   * and handing it servers the person already had would flip that switch on
-   * their behalf for a server they did not just install.
-   */
-  mcpServers: McpServerConfig[]
-  chat: CardChatHandoff | null
-  surface: CardSurfaceHandoff | null
-  /** The sentence a failure toast leads with; absent on success. */
-  message?: string
-}
-
-// ── From shared/hosted-card-feed.ts ──
-// The doors a card may open. `plugins` and `skills` are VIEWS OF THE EXTENSIONS
-// DOOR — exactly `CATALOGUE_VIEWS` in the renderer's
-// extensionsSurfaceTarget.ts — and `home` is the card feed's own page beside
-// them. The renderer latches the view and then opens the door.
-//
-// `agent-clis` named a third view until the owner moved agent CLIs to Settings ▸
-// Agents (2026-09-25). It stays in the union because the union is a permanent
-// contract and published cards still name it: the renderer now opens Settings ▸
-// Agents on this machine for it, which is where that view's list went.
-//
-// The rule is the wide one: **every door the app has, whether or not it lives
-// under Extensions**, may be named here. Adding one is additive and safe,
-// because a build that does not know a view drops the card and counts it rather
-// than opening nothing.
-//
-// Restated here rather than imported because src/shared may not reach into the
-// renderer. Added to, never renamed: this union is a permanent contract.
-export type CardSurfaceView = 'home' | 'plugins' | 'skills' | 'agent-clis'
-
-// The closed verb set, and it is closed against the call sites rather than
-// against an imagination of them. The first cut of this union carried thirteen
-// verbs, nine of which no installer in this repository could execute:
-// `add.source`, `seed.backlog`, `create.workflow`,
-// `create.automation` and `design.import` named nothing, and the four that
-// remained were shaped wrong — `install.mcp` carried a source the catalogue does
-// not have, `clone.repo` a `ref` git-clone does not take, `open.chat` one
-// attachment list where the composer keeps two, and `open.surface` a
-// surface/tab pair the door stopped speaking in September. A schema is a
-// permanent forward-compatible contract, so shipping a fictional vocabulary is
-// worse than shipping a small true one: adding a verb later is cheap and
-// additive, while un-shipping one is a breaking change to every build in the
-// field. Each verb below is a call this repository already makes.
-//
-// **No action carries a workspace, deliberately.** A card runs in the workspace
-// the person is already in, and the executor supplies it — a card that could
-// name a workspace could reach into a project the person was not looking at.
-// `clone.repo` is the one verb that makes a new one, and everything after it in
-// the same card runs in that.
-export type CardAction =
-  // Make sure an agent CLI is there — and say which one is missing rather than
-  // installing it. Installing a CLI runs a shell command on the person's
-  // machine, and `CliInstallMethodInfo` exists so that command is shown before
-  // anybody consents to it; a card may not answer that disclosure on somebody's
-  // behalf, so the executor refuses and points at Settings → Agents — the app's
-  // one install route (and see `openChat`'s neighbour in
-  // src/main/cards/run-card.ts for why a card's refusal names it rather than the
-  // Agent CLIs view the card is standing in). This comment said "and install it
-  // if not" until 2026-09-06, which described behaviour the executor
-  // deliberately does not have. `cli` is a plugin id under `resources/plugins/`
-  // (`claude-code`, `codex`), never a vendor name or a binary path.
-  | { verb: 'require.cli'; cli: string }
-  // An MCP server by its id. The bundled catalogue this used to resolve against
-  // was retired with the third-party ruling (2026-09-08) — sixteen
-  // servers nobody here wrote — and no bundled list replaced it: an MCP server
-  // arrives inside a plugin now, which `install.plugin` installs. The verb stays
-  // in the schema because it is a published contract every build in the field
-  // parses, but the executor can only honour an id the workspace already holds
-  // in its MCP settings; any other id is refused by name
-  // (`src/main/cards/run-card.ts`).
-  | { verb: 'install.mcp'; id: string }
-  // A skill and a plugin each name a source the app already holds and an id
-  // within it. `source` is a source id as src/shared/skills.ts mints them:
-  // `github:owner/name` or `local:<absolute path>` — `builtin` is gone. For a
-  // skill, `id` is a `ScannedSkill.id`, which is the skill directory's path
-  // relative to its source (`skills/engineering/prototype`).
-  | { verb: 'install.skill'; source: string; id: string }
-  // For a plugin, `id` is the plugin's name in its source's marketplace
-  // manifest. The card carries nothing else: `installPlugin` also wants
-  // `marketplaceName`, `marketplaceRepo` and `commitSha`, and the executor
-  // resolves all three from that source's scan at run time. A card that carried
-  // them would be carrying facts that go stale the moment the marketplace is
-  // republished, and a stale commitSha installs the wrong bytes.
-  | { verb: 'install.plugin'; source: string; id: string }
-  // Open a chat with the named tools attached and the prompt sent. Two lists and
-  // not one because the composer draft keeps them apart (newChatDraft.ts:
-  // `skills: WorkspaceSkill[]` beside `mcpServers: AgentComposerConnector[]`),
-  // and a flat list could not say which an entry was. `skills` names installed
-  // skills by directory name — a `WorkspaceSkill.id`; `mcpServers` names
-  // MCP server ids. `send` is required rather than optional: R4 is "Go goes", and
-  // an unstated `send` leaves the reader guessing whether the card meant to park
-  // its prompt in the composer for somebody to approve.
-  //
-  // **`mcpServers` is an assertion, not an attachment** — read this before you
-  // write one (2026-09-06). Listing a server here
-  // does not put it on the chat: the executor's `openChat`
-  // (src/main/cards/run-card.ts) deliberately carries nothing across, because
-  // the card's servers reach the chat by already being in the workspace's
-  // `.mcp.json`, which the `install.mcp` earlier in the same card wrote on the
-  // way past. What the field does is bound what the card may CLAIM —
-  // `refuseCardActions` below refuses a card whose chat names a server the card
-  // does not install itself — so it is the place a card states its own
-  // dependency and is held to it, not a way to reach a server it never
-  // installed. `skills` is the opposite shape and that asymmetry is real: the
-  // renderer attaches skills by name because a chip in the composer is the only
-  // way a skill shows up, while an MCP server is already there in the file.
-  //
-  // Kept rather than deleted for the reason at the head of this file: the schema
-  // is a permanent contract, and a field years-old builds parse cannot be
-  // withdrawn just because the executor stopped forwarding it.
-  | { verb: 'open.chat'; prompt: string; skills?: string[]; mcpServers?: string[]; send: boolean }
-  // A door, on one of the Extensions views. Mirrors `ExtensionsSurfaceTarget`
-  // exactly: a view, and optionally its Installed tab. The pair it replaces
-  // (`surface` + `tab`) was the vocabulary of a surface that no longer exists.
-  | { verb: 'open.surface'; view: CardSurfaceView; installed?: boolean }
-  // Clone a public GitHub repository and open it. `repo` is `owner/name`: a card
-  // names a repository, never a URL, so no card can point git at a host of its
-  // choosing, and the owner must be one of `CARD_CLONE_OWNERS` below.
-  // `folderName` is the single directory name to clone into, and the executor
-  // supplies `parentDir` — where this app keeps projects is the app's business,
-  // not a card's. There is no `ref`: the clone takes a branch now, but a
-  // schema field is a permanent contract, and no card has needed anything but
-  // the default branch — it is added when one does, not before.
-  | { verb: 'clone.repo'; repo: string; folderName?: string }
-
-export type CardActionVerb = CardAction['verb']
-
 // ── From shared/installed-skills.ts ──
 /** A physical installation, never deduplicated by its display name. */
 export type InstalledSkill = {
@@ -1290,8 +1052,6 @@ export type StudioAgentSkillsMethodMap = {
     result: AgentSkillWriteResult
     errors: 'not_found'
   }
-  /** Go on a card: its actions, re-read by the Studio's own parser, run in order. */
-  'cards.run': { params: Commanded<CardRunInput>; result: CardRunResult; errors: 'not_found' }
 }
 
 export type StudioAgentSkillsMethod = keyof StudioAgentSkillsMethodMap
@@ -1306,7 +1066,6 @@ export type StudioAgentSkillsTopicMap = {
 type Refusal = StudioParamsRefusal
 const refuse = (message: string): Refusal => studioParamsRefused(message)
 const COMMAND_ID = '"commandId" names this command: a string of 1 to 200 characters.'
-const PRESETS: readonly CliPermissionPreset[] = ['none', 'manual', 'auto', 'bypass']
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -1392,41 +1151,10 @@ function pluginTarget(
   return at.ok ? studioParams({ ...from.params, pluginId: value.pluginId, ...at.params }) : at
 }
 
-function cardRun(value: Record<string, unknown>): StudioParsed<CardRunInput> {
-  if (!id(value.slug)) return refuse('"slug" names the card.')
-  // Each action is read again by the Studio's own card parser, which refuses
-  // the whole card for one it cannot read; here, only that they are records.
-  if (!Array.isArray(value.actions) || value.actions.length > 100 || !value.actions.every(record))
-    return refuse('"actions" is the card\'s list of actions.')
-  for (const key of ['workspaceRoot', 'cloneParentDir'] as const)
-    if (value[key] !== null && !folder(value[key])) return refuse(`"${key}" is a folder, or null.`)
-  if (!mcpServers(value.mcpServers)) return refuse('"mcpServers" is the list of MCP servers this BuildDog has.')
-  if (typeof value.mcpSyncEnabled !== 'boolean') return refuse('"mcpSyncEnabled" is true or false.')
-  for (const key of ['model', 'reasoning'] as const)
-    if (value[key] !== undefined && value[key] !== null && !text(value[key], 200))
-      return refuse(`"${key}" is a string, or null.`)
-  if (value.permissionPreset !== undefined && !(PRESETS as readonly unknown[]).includes(value.permissionPreset))
-    return refuse('"permissionPreset" is one of none, manual, auto and bypass.')
-  return studioParams({
-    slug: value.slug,
-    actions: value.actions as CardRunInput['actions'],
-    workspaceRoot: value.workspaceRoot as string | null,
-    cloneParentDir: value.cloneParentDir as string | null,
-    mcpServers: value.mcpServers,
-    mcpSyncEnabled: value.mcpSyncEnabled,
-    ...(value.model === undefined ? {} : { model: value.model as string | null }),
-    ...(value.reasoning === undefined ? {} : { reasoning: value.reasoning as string | null }),
-    ...(value.permissionPreset === undefined
-      ? {}
-      : { permissionPreset: value.permissionPreset as CliPermissionPreset }),
-  })
-}
-
 // ── The table ───────────────────────────────────────────────────────────────
 
 const WRITES_PLUGIN =
   'It writes a plugin into the agent CLIs on this machine: hooks and MCP servers they run on their own.'
-const RUNS_A_CARD = 'It installs plugins, skills and MCP servers on this machine and clones repositories, in one press.'
 
 type Scope = 'providers:read' | 'files:read' | 'files:write' | 'settings:write' | 'environment:maintain'
 const held = (scope: Scope, mutation = false) =>
@@ -1611,7 +1339,6 @@ export const STUDIO_AGENT_SKILLS_METHODS: StudioMethodTable<StudioAgentSkillsMet
         : refuse('"skillId" names a built-in skill.')
     }),
   },
-  'cards.run': { ...owners('environment:maintain', RUNS_A_CARD), params: commanded(cardRun) },
 }
 
 export const STUDIO_AGENT_SKILLS_TOPICS: StudioTopicTable<StudioAgentSkillsTopicMap> = {

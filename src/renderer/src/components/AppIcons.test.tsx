@@ -30,7 +30,6 @@ test('AppIcons', async () => {
         id: PROBE_MODE,
         name: 'Tide tables',
         description: 'Test-only workspace type.',
-        previewSlots: [],
         layout: { global: {}, borders: [], layout: { type: 'row', children: [] } },
       }),
     } as never)

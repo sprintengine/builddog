@@ -457,34 +457,6 @@ export function createEditorSession(options: EditorSessionOptions): EditorSessio
   }
 }
 
-/** A model the session alone holds: a binary file's bytes, which no other view of the window edits. */
-export function createLocalDocumentModel(): EditorDocumentModel {
-  let content: EditorContent | undefined
-  let baseline: EditorContent | undefined
-  let dirty = false
-  const listeners = new Set<() => void>()
-  return {
-    get: () => content,
-    set(next, origin) {
-      content = next
-      if (origin === 'frame') dirty = true
-      for (const listener of [...listeners]) listener()
-    },
-    dirty: () => dirty,
-    markClean() {
-      dirty = false
-    },
-    baseline: () => baseline,
-    setBaseline(next) {
-      baseline = next
-    },
-    subscribe(listener) {
-      listeners.add(listener)
-      return () => listeners.delete(listener)
-    },
-  }
-}
-
 /** Bytes as base64, for `files.write`'s `encoding: 'base64'`. */
 export function bytesToBase64(bytes: Uint8Array): string {
   let binary = ''

@@ -6,12 +6,7 @@ import { codexMcpEnv, codexMcpServerFields, tomlInlineTable } from './codex-mcp-
 import { withConfigFileLock, writeFileAtomically } from './config-file-write'
 import { isLauncherMcpServer } from './integrations/launcher'
 import { hostIdForPath, recordIntegrationWrite } from './integrations/ledger'
-import {
-  adoptLegacyManagedBlocks,
-  hasManagedBlock,
-  stripManagedBlocks,
-  type ManagedBlockMarkers,
-} from './managed-toml-block'
+import { hasManagedBlock, stripManagedBlocks, type ManagedBlockMarkers } from './managed-toml-block'
 import { installedStudioPlatform } from '../server/platform/platform'
 import { agentConfigDir, agentConfigRuntimeOfCli, localAgentConfigContext } from '../server/platform/agent-config-dirs'
 import type { AgentSetupMode } from '../../packages/studio-protocol/src/agent-sync'
@@ -46,33 +41,13 @@ export { normalizeMcpClients, normalizeMcpServerConfig }
 // change them; they are not branding. When they were renamed once, the old
 // block was no longer recognised, a second block was appended beside it, and a
 // server listed in both was a duplicate TOML key that stopped Codex loading the
-// file. If they ever do have to change, move the old pair into
-// LEGACY_MANAGED_MARKERS in the same change.
+// file. If they ever do have to change, keep stripping the old pair on every
+// write and removal in the same change.
 // not-copy: the markers are bytes that code finds again in the config file, so they never change.
 export const MANAGED_START = '# >>> sprintengine mcp managed'
 // not-copy: the markers are bytes that code finds again in the config file, so they never change.
 export const MANAGED_END = '# <<< sprintengine mcp managed'
 const MANAGED_MARKERS: ManagedBlockMarkers = { start: MANAGED_START, end: MANAGED_END }
-
-// Marker pairs this block was written under before. They keep the app's former
-// name on purpose (the one place it stays in the tree): they are the bytes in
-// people's files, and a block found under one is removed, or taken over when it
-// is the only block, by every write and removal below.
-// not-copy: the markers are bytes that code finds again in people's config files, so they never change.
-export const LEGACY_MANAGED_MARKERS: readonly ManagedBlockMarkers[] = [
-  { start: '# >>> multicode mcp managed', end: '# <<< multicode mcp managed' },
-]
-const ALL_MANAGED_MARKERS: readonly ManagedBlockMarkers[] = [MANAGED_MARKERS, ...LEGACY_MANAGED_MARKERS]
-
-/**
- * The id the deleted in-tree Sprint Engine wrote its per-run HTTP server under.
- * Nothing serves it any more, so a workspace that ran a sprint keeps an entry
- * pointing at a dead hub and the CLI shows a failed server. The Studio sync
- * pass forgets it (`studio-mcp-sync.ts`) and the Claude settings writer keeps
- * it out of the enabled/disabled lists. A filter, not a migration: nothing is
- * carried forward.
- */
-export const RETIRED_SPRINTENGINE_MCP_SERVER_ID = 'sprintengine-sprintengine'
 
 export type PluginLookup = (id: string) => { manifest: PluginManifest } | undefined
 
@@ -563,8 +538,7 @@ async function approveStudioMcpInClaudeSettings(
   }
   const strings = (value: unknown): string[] =>
     Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : []
-  const withoutManagedIds = (values: string[]): string[] =>
-    values.filter((id) => id !== STUDIO_MCP_SERVER_ID && id !== RETIRED_SPRINTENGINE_MCP_SERVER_ID)
+  const withoutManagedIds = (values: string[]): string[] => values.filter((id) => id !== STUDIO_MCP_SERVER_ID)
   const enabled = [...withoutManagedIds(strings(existing.enabledMcpjsonServers)), STUDIO_MCP_SERVER_ID]
   const disabled = withoutManagedIds(strings(existing.disabledMcpjsonServers))
   const next: Record<string, unknown> = {
@@ -869,10 +843,9 @@ async function prepareWritableConfigFile(path: string, client: McpClientTarget):
   }
 }
 
-// Every managed block goes, the current one and any written under a former
-// marker pair, so a file with a stale block beside the current one heals here.
+// Every managed block goes, so a file with a stale block heals here.
 function replaceManagedBlock(previous: string, block: string): string {
-  const trimmed = stripManagedBlocks(previous, ALL_MANAGED_MARKERS).trimEnd()
+  const trimmed = stripManagedBlocks(previous, [MANAGED_MARKERS]).trimEnd()
   if (!block) return trimmed ? `${trimmed}\n` : ''
   return `${trimmed}${trimmed ? '\n\n' : ''}${block}\n`
 }
@@ -880,12 +853,9 @@ function replaceManagedBlock(previous: string, block: string): string {
 export function removeCodexManagedServers(previous: string, serverIds: string[]): string {
   const ids = new Set(serverIds)
   if (ids.size === 0) return previous
-  // A block written under a former marker pair is edited as the managed block
-  // when it is the only one, and dropped when a current block sits beside it.
-  const adopted = adoptLegacyManagedBlocks(previous, MANAGED_MARKERS, LEGACY_MANAGED_MARKERS)
   const pattern = new RegExp(`${escapeRegExp(MANAGED_START)}[\\s\\S]*?${escapeRegExp(MANAGED_END)}\\n?`, 'm')
-  const match = adopted.match(pattern)
-  if (!match) return adopted
+  const match = previous.match(pattern)
+  if (!match) return previous
 
   const block = match[0].replace(/\n?$/, '')
   const lines = block.split(/\r?\n/)
@@ -909,7 +879,7 @@ export function removeCodexManagedServers(previous: string, serverIds: string[])
   }
 
   const remaining = sections.filter((section) => !ids.has(section.id))
-  if (remaining.length === 0) return replaceManagedBlock(adopted, '')
+  if (remaining.length === 0) return replaceManagedBlock(previous, '')
 
   while (preamble.length > 0 && preamble[preamble.length - 1] === '') preamble.pop()
   const nextBlock = [
@@ -918,7 +888,7 @@ export function removeCodexManagedServers(previous: string, serverIds: string[])
     ...remaining.flatMap((section) => ['', ...section.lines]),
     MANAGED_END,
   ].join('\n')
-  return replaceManagedBlock(adopted, nextBlock)
+  return replaceManagedBlock(previous, nextBlock)
 }
 
 // Strip every top-level `[mcp_servers.<id>]` table (and its sub-tables) from a
@@ -1152,10 +1122,6 @@ export async function removeManagedStudioGatewayFromClaudeWorkspace(workspaceRoo
       delete servers[STUDIO_MCP_SERVER_ID]
       touched = true
     }
-    if (RETIRED_SPRINTENGINE_MCP_SERVER_ID in servers) {
-      delete servers[RETIRED_SPRINTENGINE_MCP_SERVER_ID]
-      touched = true
-    }
     return touched && (await writeOrRemoveJsonObject(mcpJsonPath, { ...mcpJson, mcpServers: servers }, ['mcpServers']))
   })
   if (mcpJsonChanged) changed.push('.mcp.json')
@@ -1166,7 +1132,7 @@ export async function removeManagedStudioGatewayFromClaudeWorkspace(workspaceRoo
     const settings = await readJsonObject(settingsPath)
     if (!settings || !Array.isArray(settings.enabledMcpjsonServers)) return false
     const enabled = settings.enabledMcpjsonServers as unknown[]
-    const kept = enabled.filter((id) => id !== STUDIO_MCP_SERVER_ID && id !== RETIRED_SPRINTENGINE_MCP_SERVER_ID)
+    const kept = enabled.filter((id) => id !== STUDIO_MCP_SERVER_ID)
     if (kept.length === enabled.length) return false
     const next: Record<string, unknown> = { ...settings }
     if (kept.length > 0) next.enabledMcpjsonServers = kept
@@ -1202,7 +1168,7 @@ export async function removeCodexManagedBlockFromWorkspace(
   const path = join(workspaceRoot, '.codex', 'config.toml')
   return withConfigFileLock(path, async () => {
     const raw = await readFile(path, 'utf8').catch(() => null)
-    if (raw === null || !hasManagedBlock(raw, ALL_MANAGED_MARKERS)) return false
+    if (raw === null || !hasManagedBlock(raw, [MANAGED_MARKERS])) return false
     const next = replaceManagedBlock(raw, '')
     if (next === raw) return false
     if (next.trim() === '' && (await mayDelete(path))) {

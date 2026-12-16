@@ -46,7 +46,6 @@ export const COMPONENT_CATALOG_VERSION = 8
 
 /** The one colour vocabulary. */
 export const COMPONENT_TONES = ['neutral', 'accent', 'success', 'warning', 'danger'] as const
-export type ComponentTone = (typeof COMPONENT_TONES)[number]
 
 /**
  * Icon names a component may take. A name outside the list draws a neutral
@@ -113,7 +112,6 @@ export const COMPONENT_EDIT_PROP = '$edit'
 
 /** What a callback prop looks like on the wire. */
 export const COMPONENT_CALLBACK_ID = /^[A-Za-z0-9_.:-]+$/u
-export type ComponentCallback = { $callback: string }
 
 // ── Props, checked without a schema library ─────────────────────────────────
 
@@ -435,7 +433,6 @@ const entry = (
 
 /** How a Chart draws its series. `stacked` piles an area's or a bar's series on each other. */
 export const CHART_KINDS = ['line', 'area', 'bar'] as const
-export type ChartKind = (typeof CHART_KINDS)[number]
 /**
  * The most series in one Chart: the design system's eight chart colours,
  * which are never cycled. A ninth series is folded into another or drawn in a
@@ -444,7 +441,6 @@ export type ChartKind = (typeof CHART_KINDS)[number]
 export const CHART_MAX_SERIES = 8
 /** The states of a step in Steps. */
 export const STEP_STATES = ['pending', 'current', 'done', 'failed', 'blocked', 'skipped'] as const
-export type StepState = (typeof STEP_STATES)[number]
 const MAX_STEPS = 100
 
 /** A field of a chart's record: a short name, as a Table's column key is. */
@@ -1125,9 +1121,6 @@ export const COMPONENT_SLOT_PARENT = {
   MenuItem: 'Menu',
 } as const satisfies Partial<Record<ComponentName, ComponentName>>
 
-/** What a Board's `onMove` is handed: a card moved by a drag or by the keyboard. */
-export type ComponentBoardMove = { cardId: string; fromLaneId: string; toLaneId: string; index: number }
-
 /**
  * Controls whose value Studio owns while the person edits: the prop holding
  * the value and the callback reporting each edit. The surface reader tags
@@ -1172,23 +1165,8 @@ export function componentEditCallback(type: string): string | null {
   return componentValueControl(type)?.change ?? null
 }
 
-/** Controls whose press may grant one gesture-gated call (the stationary rule). */
-export const COMPONENT_GESTURE_CONTROLS: ReadonlySet<string> = new Set<ComponentName>([
-  'Button',
-  'IconButton',
-  'ListItem',
-  'Link',
-])
-
 /** What is wrong with a component's props as a whole, or null: see `ComponentCheck`. */
 export function componentProblem(type: ComponentName, props: Readonly<Record<string, unknown>>): string | null {
   const entry: Entry = COMPONENT_CATALOG[type]
   return entry.check ? entry.check(props) : null
-}
-
-/** Parse one prop by its component's spec, or a common prop's; `required` is the spec's own word. */
-export function componentPropSpec(type: ComponentName, prop: string): PropSpec | undefined {
-  const props: Record<string, PropSpec> = COMPONENT_CATALOG[type].props
-  if (Object.hasOwn(props, prop)) return props[prop]
-  return Object.hasOwn(COMPONENT_COMMON_PROPS, prop) ? COMPONENT_COMMON_PROPS[prop] : undefined
 }

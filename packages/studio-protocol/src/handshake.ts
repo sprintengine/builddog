@@ -324,9 +324,9 @@ export const STUDIO_PULL_REQUEST_READS_CAPABILITY = 'pull-request-reads' as cons
 export const STUDIO_PULL_REQUEST_CREATE_CAPABILITY = 'pull-request-create' as const
 
 /**
- * The skills and cards a Studio's agents are given: `skillSources.*`,
+ * The skills a Studio's agents are given: `skillSources.*`,
  * `skills.*`, `skillPlugins.*`, `workspaceSkills.list`, `installedSkills.*`,
- * `agentCapabilities.resolve`, `agentSkills.attach` and `cards.run`, with
+ * `agentCapabilities.resolve`, and `agentSkills.attach`, with
  * `skillSources.updated`.
  */
 export const STUDIO_AGENT_SKILLS_CAPABILITY = 'agent-skills' as const
@@ -395,8 +395,8 @@ export const STUDIO_CHAT_LIFECYCLE_CAPABILITY = 'chat-lifecycle' as const
  * marketplace and installing from it or from GitHub (`marketplace.*`), the
  * agent CLIs' plugin catalogue (`cliPlugins.*`), Studio's own plugin in a
  * workspace (`studioPlugin.status`), building an extension
- * (`extensionScaffold.*`), and the hosted feeds (`cardFeed.*`,
- * `sourcesFeed.get`). Offered where the Studio holds them.
+ * (`extensionScaffold.*`), and the hosted sources feed
+ * (`sourcesFeed.get`). Offered where the Studio holds them.
  */
 export const STUDIO_EXTENSIONS_CAPABILITY = 'extensions' as const
 

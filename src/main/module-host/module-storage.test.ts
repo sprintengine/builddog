@@ -111,19 +111,6 @@ test('module-storage', async () => {
       assert.deepEqual(await storage.delete('calendar', { key: 'prefs' }), { ok: true, deleted: false })
       assert.deepEqual(await storage.get('calendar', { key: 'prefs' }), { ok: true, value: undefined, found: false })
 
-      // What an older build kept in the project's `.sprintengine/modules/`, and
-      // the move left there (a file git tracks), is not read: the store is.
-      const planted = join(workspaceRoot, '.sprintengine', 'modules', 'calendar')
-      await mkdir(planted, { recursive: true })
-      await writeFile(join(planted, 'notes.json'), '"committed"')
-      assert.deepEqual(await storage.get('calendar', { key: 'notes', workspaceRoot }), {
-        ok: true,
-        value: undefined,
-        found: false,
-      })
-      assert.deepEqual(await storage.set('calendar', { key: 'notes', value: 'mine', workspaceRoot }), { ok: true })
-      assert.equal(await readFile(join(planted, 'notes.json'), 'utf8'), '"committed"')
-
       // Concurrent sets serialize — last write wins, file stays valid JSON.
       await Promise.all(Array.from({ length: 8 }, (_, index) => storage.set('calendar', { key: 'race', value: index })))
       const settled = await storage.get('calendar', { key: 'race' })

@@ -8,12 +8,7 @@ import { CollapseAllGlyph, FilterMenu, IconButton, OverflowMenu, Spinner, Toolti
 import { ContextMenu, MenuItem } from '../ui/ContextMenu'
 import { revealLabel } from '../../utils/revealLabel'
 import { hostPlatform } from '../../clientCapabilities'
-import {
-  FILE_TREE_FOLLOW_DELAY_MS,
-  FileExplorerTree,
-  type FileExplorerTreeHandle,
-  type FileExplorerTreeSource,
-} from '../panels/FileExplorer'
+import { FileExplorerTree, type FileExplorerTreeHandle, type FileExplorerTreeSource } from '../panels/FileExplorer'
 import { copy as appCopy } from '../../../../shared/copy'
 
 // The editor window's file tree: where the open file lives, shown beside it.
@@ -32,9 +27,6 @@ import { copy as appCopy } from '../../../../shared/copy'
 // the workspace — marking a folder, carrying the workspace's tabs through a
 // rename — are the workspace window's alone (`workspaceWindow={false}`). A
 // rename still carries THIS window's tabs along (`onPathMoved`).
-
-/** How long a tab switch settles before the tree follows it. */
-export const EDITOR_TREE_FOLLOW_DELAY_MS = FILE_TREE_FOLLOW_DELAY_MS
 
 export type EditorTreeFilter = 'all' | 'changed'
 

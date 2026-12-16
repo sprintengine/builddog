@@ -307,7 +307,7 @@ import { WorkspaceTypeSupervisorHost } from '../../modules/WorkspaceTypeSupervis
 import { RendererCommandDispatcher } from '../../commands/commandDispatcher'
 import { getCommandDefinition } from '../../commands/commandRegistry'
 import { getElectronAccelerator } from '../../commands/effectiveKeybindings'
-import { LEGACY_COMMAND_ID_ALIASES, type KeybindingPlatform } from '../../commands/keybindings'
+import { type KeybindingPlatform } from '../../commands/keybindings'
 import type { CommandAvailabilityContext } from '../../commands/availability'
 import type { CommandScope, ModuleCommandContext } from '../../commands/types'
 import { dispatchPanelCommandEvent } from '../../utils/panelCommands'
@@ -939,17 +939,11 @@ export default function WorkspaceManager() {
   const activeChatId = useWorkspaceStore((s) => chatViewOfWorkspace(s, windowActiveWorkspaceId)?.chatId ?? null)
   const commandDispatcherRef = useRef(new RendererCommandDispatcher())
   const disabledCommandIds = useMemo(() => {
-    const disabled = new Set(
+    return new Set(
       Object.entries(keybindingSettings?.disabled ?? {})
         .filter(([, isDisabled]) => isDisabled === true)
         .map(([commandId]) => commandId),
     )
-    // Persisted disables keyed by a command's legacy id keep suppressing its
-    // migrated id (see LEGACY_COMMAND_ID_ALIASES).
-    for (const [currentId, legacyId] of Object.entries(LEGACY_COMMAND_ID_ALIASES)) {
-      if (disabled.has(legacyId)) disabled.add(currentId)
-    }
-    return disabled
   }, [keybindingSettings?.disabled])
   // Third-party renderer modules normally finish loading before the React
   // root renders, but the boot has a timeout race — when a slow load lands

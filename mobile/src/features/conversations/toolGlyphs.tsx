@@ -111,14 +111,6 @@ export function StopGlyph({ color, size = iconSize.xs, label }: MarkProps) {
     </GlyphFrame>
   );
 }
-/** Bypass: the chat acts without asking. */
-export function BypassGlyph(props: MarkProps) {
-  return <Stroke d="M9 1.8 3.8 9h4l-1 5.2L12.2 7h-4z" {...props} />;
-}
-/** The CLI's own permission rules. */
-export function ShieldGlyph(props: MarkProps) {
-  return <Stroke d="M8 2 3 4v4c0 3 2.2 5.2 5 6 2.8-.8 5-3 5-6V4z" {...props} />;
-}
 /** A disclosure chevron, pointing right when closed and down when open. */
 export function DisclosureGlyph({ open, ...props }: MarkProps & { open: boolean }) {
   return <Stroke d={open ? "M4 6l4 4 4-4" : "M6 4l4 4-4 4"} {...props} />;

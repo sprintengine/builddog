@@ -525,23 +525,14 @@ export function meshConversationPresence(
 export const MESH_CONVERSATION_COMPONENT = 'mesh-conversation'
 
 /**
- * Whether a layout tab's component is a remote conversation pane. Layouts are
- * saved with their tabs, and ones saved before the client side was called the
- * mesh name this pane `fleet-conversation`; it reads as the same pane, so an
- * update reopens every remote chat a person had.
+ * Whether a layout tab's component is a remote conversation pane.
  *
- * A remote terminal pane (`mesh-terminal`, or `fleet-terminal` before that) is
- * not one. Terminals stopped crossing the tailnet on 2026-09-29, and such a tab
- * saved by an earlier build falls through to the layout's unavailable surface,
- * like any other stale tab.
+ * A remote terminal pane (`mesh-terminal`) is not one. Terminals stopped
+ * crossing the tailnet on 2026-09-29, and such a tab falls through to the
+ * layout's unavailable surface, like any other stale tab.
  */
 export function isMeshConversationPane(component: unknown): boolean {
-  return component === MESH_CONVERSATION_COMPONENT || component === 'fleet-conversation'
-}
-
-/** A layout tab's component with a pre-rename remote pane read as its current name; any other unchanged. */
-export function canonicalMeshPaneComponent<T>(component: T): T | typeof MESH_CONVERSATION_COMPONENT {
-  return isMeshConversationPane(component) ? MESH_CONVERSATION_COMPONENT : component
+  return component === MESH_CONVERSATION_COMPONENT
 }
 
 /**

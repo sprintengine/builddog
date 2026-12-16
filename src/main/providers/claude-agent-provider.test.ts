@@ -15,10 +15,10 @@ import {
   resultContextWindow,
   stripAnthropicAuthEnv,
   STRIPPED_ANTHROPIC_AUTH_ENV_KEYS,
-  summarizeToolInput,
   sweepStaleSkillPlugins,
   type ClaudeAgentProviderAdapter,
 } from './claude-agent-provider'
+import { summarizeToolInput } from '../../shared/conversation/approvalSummary'
 import type { MockAdapterTurnInput } from './mock-conversation-provider'
 import { ConversationRuntime } from '../conversation-runtime'
 import { stagedPluginsDirectory } from '../claude-project-commands'

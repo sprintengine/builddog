@@ -1,14 +1,6 @@
 import assert from 'node:assert/strict'
 
-import {
-  WORKSPACE_STORAGE_KEY,
-  WORKSPACE_STORE_VERSION,
-  classifyPersistedWorkspaceState,
-  isDangerousEmptyClassification,
-  migrateWindowSettings,
-  nonEmptyPersistedWorkspaceState,
-  readPersistedWorkspaceState,
-} from './persistenceSlice'
+import { classifyPersistedWorkspaceState, isDangerousEmptyClassification } from './persistenceSlice'
 import { test } from 'vitest'
 
 test('persistenceSlice', async () => {
@@ -64,53 +56,6 @@ test('persistenceSlice', async () => {
   // workspaceRegistryEmptyState field on WorkspacesSliceState. The T22 helpers
   // (markValidEmptyWorkspaceIntent etc.) were removed in T23 when intent moved
   // onto the persisted state shape itself.
-
-  // readPersistedWorkspaceState + nonEmptyPersistedWorkspaceState ---------------
-
-  const stored: Record<string, string> = {}
-  const fakeLocalStorage = {
-    getItem: (key: string) => stored[key] ?? null,
-    setItem: (key: string, value: string) => {
-      stored[key] = value
-    },
-    removeItem: (key: string) => {
-      delete stored[key]
-    },
-  }
-  Object.defineProperty(globalThis, 'window', {
-    value: { localStorage: fakeLocalStorage },
-    configurable: true,
-  })
-
-  assert.equal(readPersistedWorkspaceState(), null)
-  assert.equal(nonEmptyPersistedWorkspaceState(), null)
-
-  stored[WORKSPACE_STORAGE_KEY] = JSON.stringify({
-    state: { workspaces: [{ id: 'ws-1' }], activeWorkspaceId: 'ws-1' },
-    version: WORKSPACE_STORE_VERSION,
-  })
-  const persisted = readPersistedWorkspaceState()
-  assert.ok(persisted)
-  assert.equal(persisted?.workspaces?.length, 1)
-  assert.equal((nonEmptyPersistedWorkspaceState()?.workspaces ?? []).length, 1)
-
-  stored[WORKSPACE_STORAGE_KEY] = JSON.stringify({ state: { workspaces: [] } })
-  assert.equal(nonEmptyPersistedWorkspaceState(), null)
-
-  // migrateWindowSettings ------------------------------------------------------
-  // Before version 77 nobody chose where files open: an older profile opens them in the editor window.
-  assert.deepEqual(migrateWindowSettings({ openFilesInExternalWindow: false, sidebarCollapsed: true }, 76), {
-    openFilesInExternalWindow: true,
-    sidebarCollapsed: true,
-  })
-  // A choice made since is the person's, and a newer build's settings are read as they are.
-  assert.deepEqual(migrateWindowSettings({ openFilesInExternalWindow: false }, 77), {
-    openFilesInExternalWindow: false,
-  })
-  assert.deepEqual(migrateWindowSettings({ openFilesInExternalWindow: false }, WORKSPACE_STORE_VERSION + 1), {
-    openFilesInExternalWindow: false,
-  })
-  assert.equal(migrateWindowSettings(null, 3), null)
 
   console.log('persistenceSlice.test.ts: ok')
 })

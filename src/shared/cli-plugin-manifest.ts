@@ -470,20 +470,6 @@ export function validateCliPluginManifest(value: unknown): CliManifestResult {
   return { ok: true, manifest: value as unknown as CliPluginManifest }
 }
 
-/** Parse and validate plugin.json source text. */
-export function parseCliPluginManifest(source: string): CliManifestResult {
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(source)
-  } catch (error) {
-    return {
-      ok: false,
-      issues: [{ path: '', message: copy.shared.cliPluginManifest.invalidJson(error) }],
-    }
-  }
-  return validateCliPluginManifest(parsed)
-}
-
 function validatePermissionPresets(value: unknown, issues: CliManifestIssue[]): void {
   if (!isRecord(value)) {
     issues.push({ path: 'permissionPresets', message: copy.shared.cliPluginManifest.permissionPresetsMustBeAnObject })

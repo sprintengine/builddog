@@ -186,28 +186,3 @@ export function resolveVersionControlRow(
   // for it, which is the same non-answer a failed probe is.
   return { kind: 'probe-failed', tone: 'error', version: null }
 }
-
-/**
- * The state line in words, with no markup. The row renders the identifiers mono
- * (see `VersionControlStateLine`), so this exists for tests and for anywhere the
- * line has to be a plain string — and it is what keeps the state readable when
- * the dot's colour is unavailable.
- */
-export function versionControlStateWords(view: VersionControlRowView): string {
-  switch (view.kind) {
-    case 'checking':
-      return copy.settings.versionControlProviders.checking
-    case 'available':
-      return copy.settings.versionControlProviders.available
-    case 'authenticated':
-      return copy.settings.versionControlProviders.authenticatedAs(view.login)
-    case 'unauthenticated':
-      return copy.settings.versionControlProviders.notAuthenticated(view.command)
-    case 'not-installed':
-      return view.command
-        ? copy.settings.versionControlProviders.notInstalledRun(view.command, Boolean(view.thenAuthenticate))
-        : copy.settings.versionControlProviders.notInstalledNoOnPATH(view.binary)
-    case 'probe-failed':
-      return copy.settings.versionControlProviders.availabilityUnknownTheCheckDid
-  }
-}

@@ -119,11 +119,11 @@ The `welcome`'s `grant` is what the connection may do:
   a chat's title or a commit message (`textGeneration.chatTitle`,
   `commitMessage.draft` and `.cancel`) is an owner's: it runs a CLI on the
   BuildDog's machine outside any chat.
-- The skills and cards a BuildDog's agents are given are under
+- The skills a BuildDog's agents are given are under
   `agent-skills`: what can be installed and what a workspace's agents have is
   `providers:read`, the skill sources `settings:write`, and installing or
   removing a skill `environment:maintain`. A plugin's install and uninstall
-  and a card's Go (`cards.run`) are an owner's.
+  are an owner's.
 - `extensions:read` — hear what this BuildDog's modules say: the `extension.events`
   and `extension.notifications` streams, and call the methods they declare
   `read` (`extension.read`), under the `extension-host` capability. Under
@@ -164,7 +164,7 @@ The `welcome`'s `grant` is what the connection may do:
   `STUDIO_MARKETPLACE_OWNER`) and a new
   extension project (`extensionScaffold.*`, `STUDIO_SCAFFOLD_OWNER`) are an
   owner's. What could be installed and what can run (`marketplace.read`,
-  `.updateStates`, `cliPlugins.*`, `cardFeed.get`, `sourcesFeed.get`) is
+  `.updateStates`, `cliPlugins.*`, `sourcesFeed.get`) is
   `providers:read`; BuildDog's plugin in a workspace (`studioPlugin.status`),
   `files:read`.
 - `workspaces:operate` — change this BuildDog's scheduled agents: make,

@@ -6,14 +6,6 @@ import type { AppNotification, DiagnosticLevel, DiagnosticLogEntry } from '../..
 const NOTIFICATION_STORAGE_KEY = 'sprintengine-notifications'
 const MAX_NOTIFICATIONS = 120
 
-// Sources that no longer exist. A notification persisted before its source was
-// removed has nothing left to open and no rail section to be read from, so it is
-// dropped when the store loads rather than sitting in the log forever. The
-// in-tree Sprint Engine published as `sprintengine` until it was removed
-// (2026-09-16), and Automations as `automations` until scheduled agents
-// replaced it (2026-09-30).
-const RETIRED_NOTIFICATION_SOURCES: ReadonlySet<string> = new Set(['sprintengine', 'automations'])
-
 // This window's log: what Settings ▸ Log lists, and what a failure toast is
 // told from (components/workspace/useFailureToasts.ts). It was the bell's list
 // until the bell was removed (owner, 2026-11-30); the store, its storage key and
@@ -45,20 +37,7 @@ const MAX_FILED_MODULE_NOTIFICATION_IDS = 100
 // still outstanding; the oldest fall off rather than growing for ever.
 const MAX_DISMISSED_UPDATES = 50
 
-export function dropRetiredNotifications(notifications: unknown): AppNotification[] {
-  if (!Array.isArray(notifications)) return []
-  return notifications.filter(
-    (notification): notification is AppNotification =>
-      Boolean(notification) &&
-      typeof notification === 'object' &&
-      !RETIRED_NOTIFICATION_SOURCES.has(String((notification as { source?: unknown }).source)) &&
-      reachesLog((notification as { level?: unknown }).level as DiagnosticLevel),
-  )
-}
-
-// The persist `merge`: the stored state over the initial one, less any
-// notification from a retired source and any routine row saved before the log
-// narrowed to errors and warnings, so an upgrade does not leave them behind.
+// The persist `merge`: the stored state over the initial one.
 export function mergePersistedNotificationState<T extends PersistedNotificationState>(
   persisted: unknown,
   current: T,
@@ -72,7 +51,7 @@ export function mergePersistedNotificationState<T extends PersistedNotificationS
   return {
     ...current,
     ...stored,
-    notifications: dropRetiredNotifications(stored.notifications ?? current.notifications),
+    notifications: Array.isArray(stored.notifications) ? stored.notifications : current.notifications,
     dismissedUpdates: Array.isArray(stored.dismissedUpdates)
       ? stored.dismissedUpdates.filter((key): key is string => typeof key === 'string')
       : current.dismissedUpdates,

@@ -6,13 +6,8 @@ import { JSDOM } from 'jsdom'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 
-import {
-  RemotePopover,
-  deviceLivenessText,
-  remoteGlyphState,
-  remoteGlyphToneClass,
-  remoteGlyphTooltip,
-} from './RemotePopover'
+import { RemotePopover, deviceLivenessText } from './RemotePopover'
+import { remoteGlyphState, remoteGlyphToneClass, remoteGlyphTooltip } from './remoteGlyph'
 import { shortMachineName } from '../../remote/machineRowModel'
 import type { TailnetPresence } from './useTailnetPresence'
 import { useToastStore } from '../../../store/toastStore'

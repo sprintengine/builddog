@@ -336,13 +336,3 @@ export function keybindingToKbdKeys(
   if (!chord.ok) return []
   return chord.chord.strokes.map((stroke) => renderStrokeKeys(stroke, platform))
 }
-
-// Persisted keybinding overrides / disabled flags are keyed by command id.
-// When a command's id migrates (e.g. a shell command moving onto its own
-// module), the user's persisted settings keep working through this map. Keys
-// are the CURRENT ids, values the legacy ids they replaced; every read of
-// persisted keybinding state consults it. Aliases for commands that no longer
-// exist are dropped: an override keyed by a retired id is simply ignored, and
-// the Keyboard Shortcuts tab prunes it (RETIRED_COMMAND_IDS). Empty today: the
-// last alias went with voice dictation (2026-10-09).
-export const LEGACY_COMMAND_ID_ALIASES: Record<string, string> = {}

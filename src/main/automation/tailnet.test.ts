@@ -14,19 +14,21 @@ import { hashSecret } from './tailnet/secret-hash'
 import {
   createTailnetGatewayServer,
   TAILNET_HEALTH_PATH,
+  type TailnetGatewayServer,
+} from './tailnet/tailnet-gateway-server'
+import {
   TAILNET_IDENTITY_PATH,
   TAILNET_MCP_PATH,
   TAILNET_PAIR_PATH,
   TAILNET_STREAM_PATH,
   TAILNET_TRANSPORT_VERSION,
   TAILNET_WS_TICKET_PATH,
-  type TailnetGatewayServer,
-} from './tailnet/tailnet-gateway-server'
+} from './tailnet/tailnet-routes'
 import { isAllowedTailnetBindAddress, isTailnetAddress, resolveTailnetInterface } from './tailnet/tailnet-interface'
 import {
   createTailnetPeerResolver,
   normalizeAddress,
-  peerNameFromWhois,
+  peerIdentityFromWhois,
   type TailnetPeerIdentity,
 } from './tailnet/tailnet-peer-identity'
 import { localOnlyGatewayToolReason, requiredScopeForTool } from './tailnet/tailnet-scopes'
@@ -1262,10 +1264,16 @@ test('tailnet', async () => {
   }
 
   async function testPeerIdentityIsNullRatherThanInventedWhenWhoisIsUnavailable(): Promise<void> {
-    assert.equal(peerNameFromWhois('{"Node":{"Name":"mac-mini.tail1234.ts.net."}}'), 'mac-mini.tail1234.ts.net')
-    assert.equal(peerNameFromWhois('{"UserProfile":{"LoginName":"someone@example.com"}}'), 'someone@example.com')
-    assert.equal(peerNameFromWhois('not json'), null)
-    assert.equal(peerNameFromWhois('{}'), null)
+    assert.equal(
+      peerIdentityFromWhois('{"Node":{"Name":"mac-mini.tail1234.ts.net."}}')?.name,
+      'mac-mini.tail1234.ts.net',
+    )
+    assert.equal(
+      peerIdentityFromWhois('{"UserProfile":{"LoginName":"someone@example.com"}}')?.name,
+      'someone@example.com',
+    )
+    assert.equal(peerIdentityFromWhois('not json'), null)
+    assert.equal(peerIdentityFromWhois('{}'), null)
     assert.equal(normalizeAddress('::ffff:100.101.102.103'), '100.101.102.103')
     assert.equal(normalizeAddress('fd7a:115c:a1e0::1%utun4'), 'fd7a:115c:a1e0::1')
 

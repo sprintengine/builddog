@@ -5,7 +5,18 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import type { ConversationWorkflow } from '../../../../../shared/conversation-runtime'
 import type { TranscriptEntry } from './conversationProjection'
-import { ChatWorkflowsProvider, WorkflowBoardContent, WorkflowRow } from './workflowBoard'
+import { ConversationLinkProvider } from './conversationLinks'
+import { usePublishChatWorkflows, WorkflowBoardContent, WorkflowRow, type ChatWorkflows } from './workflowBoard'
+
+// The chat view publishes its workflows by its view key; this stands in for it.
+function ChatWorkflowsProvider({ value, children }: { value: ChatWorkflows; children: React.ReactNode }) {
+  usePublishChatWorkflows('view-1', value)
+  return (
+    <ConversationLinkProvider workspaceId="ws-1" cwd="/repo" workspaceRoot="/repo" viewKey="view-1">
+      {children}
+    </ConversationLinkProvider>
+  )
+}
 
 let root: Root
 let host: HTMLDivElement

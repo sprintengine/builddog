@@ -1,16 +1,8 @@
 import type { AgentSkillTarget, BuiltinSkillTargetState, WorkspaceSkill } from '../../../shared/electron-api'
 import type { PluginSkillInvocation, PluginSkillSupport } from '../../../shared/plugin-manifest'
-import {
-  plainSkillInvocation,
-  renderSkillInvocationTemplate,
-  resolveSkillInvocation,
-} from '../../../shared/skill-invocation'
+import { plainSkillInvocation, resolveSkillInvocation } from '../../../shared/skill-invocation'
 import { agentSkillsApi } from '../studio/agentSkills'
 import { copy as appCopy } from '../../../shared/copy'
-
-// Re-exported from the node-free shared module; existing renderer callers keep
-// importing it from here.
-export { renderSkillInvocationTemplate }
 
 // The `{ support, harnessId, invocation }` shape common to PluginSkillCatalog
 // (renderer plugin list) and PluginSkillIntegration (main manifest).
@@ -43,10 +35,6 @@ export function renderSkillInvocation(input: {
 // Conversation-agent draft prefill (approved mockup copy): a plain sentence
 // opener that leaves the caret ready for arguments. Conversation transports
 // have no CLI slash contract, so the sentence form is the invocation there.
-export function renderChatSkillPrefill(skill: Pick<WorkspaceSkill, 'id'>): string {
-  // not-copy: this opens a prompt that the person finishes and sends to an agent as its input.
-  return `Use the ${skill.id} skill to `
-}
 
 // What the chat composer's `$` type-ahead inserts mid-prompt.
 // A noun phrase, not the prefill sentence:

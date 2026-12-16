@@ -12,7 +12,7 @@ import {
 } from '../windowChatViews'
 import { ownChatKey, ownChatView } from '../../../../shared/chat-views.test-helper'
 import { isSnoozedWorkspace } from '../../utils/workspaceSnooze'
-import { applySoloChatSeed, normalizeWorkspaceMode, workspaceFolderKey } from './workspacesSlice'
+import { applySoloChatSeed, workspaceFolderKey } from './workspacesSlice'
 import { test } from 'vitest'
 
 /** Every agent id a layout's tabs name, in layout order. */
@@ -41,7 +41,6 @@ test('workspacesSlice', async () => {
     id: 'standard-test',
     name: 'Standard',
     description: 'Standard workspace test template',
-    previewSlots: [],
     layout: {
       global: { tabSetEnableDrop: true, tabEnableClose: false },
       borders: [],
@@ -79,18 +78,6 @@ test('workspacesSlice', async () => {
   }
 
   assert.equal(workspaceFolderKey(' /Users/example/project/ '), '/users/example/project')
-  const legacyPersistedWorkspace = {
-    id: 'workspace-with-plugin-mode',
-    mode: 'future-plugin-mode',
-  }
-  assert.equal(normalizeWorkspaceMode(legacyPersistedWorkspace.mode), 'future-plugin-mode')
-  assert.equal(normalizeWorkspaceMode('  future-plugin-mode  '), '  future-plugin-mode  ')
-  assert.equal(normalizeWorkspaceMode('weather-deck'), 'weather-deck')
-  assert.equal(normalizeWorkspaceMode(''), 'standard')
-  assert.equal(normalizeWorkspaceMode('   '), 'standard')
-  assert.equal(normalizeWorkspaceMode(null), 'standard')
-  assert.equal(normalizeWorkspaceMode(undefined), 'standard')
-
   const store = useWorkspaceStore.getState()
   const firstId = store.addWorkspace(standardTemplate, {
     name: ' First Workspace ',

@@ -60,7 +60,6 @@ import type { ClientToolConnection, ClientToolRegistry } from '../tools/client-t
 import type { StudioFiles } from './studio-files'
 import type { StudioPullRequests } from '../pull-requests/pull-request-domain'
 import type { StudioLocalServers } from '../local-servers/local-server-domain'
-import type { StudioExtensions } from '../extensions/extensions-domain'
 import type { StudioWebDevicesDomain } from './studio-web-devices'
 import type { StudioWebTabDomain } from './studio-web-tab'
 import type { StudioModules } from './studio-modules'
@@ -209,8 +208,6 @@ export type StudioRpcConnectionOptions = {
   extensionEvents?: ExtensionEvents
   /** The terminals on this machine: the `terminal.*` streams. */
   terminals?: StudioTerminals
-  /** The marketplace and the feeds: the `cardFeed.changed` stream. */
-  extensions?: StudioExtensions
   /** Who may reach the agents from this machine: the `localApps.changed` stream. */
   access?: StudioAccessDomain
   /** The web listener's paired browsers: the `webDevices.changed` stream. */
@@ -1753,8 +1750,6 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
       subscribeFeed(id, 'extension.commandRuns', (deliver) =>
         extensionCommandRuns.listen(options.connectionId, deliver),
       ),
-    'cardFeed.changed': (id) =>
-      subscribeFeed(id, 'cardFeed.changed', options.extensions?.feeds.onCardFeedChanged ?? null),
     // The paired apps whole, then again on every change: a window that
     // reconnects is shown them as they stand.
     'localApps.changed': (id) => {

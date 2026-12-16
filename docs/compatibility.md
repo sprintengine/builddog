@@ -1538,23 +1538,19 @@ desktop of any build draws it with nothing new to read.
 `mcp.sync` and `agentConfig.adopt` are an owner's: they write what the agent
 CLIs run. Every BuildDog advertises
 `agent-setup` too, about its own machine; the first builds with it did so only
-in process. `agent-skills` (2026-11-12) adds the skills and cards a
+in process. `agent-skills` (2026-11-12) adds the skills a
 BuildDog's agents are given: `skillSources.*` with `skillSources.updated`,
 `skills.*`, `skillPlugins.*`, `workspaceSkills.list`, `installedSkills.*`,
-`agentCapabilities.resolve`, `agentSkills.attach` and `cards.run`. It carried
+`agentCapabilities.resolve`, and `agentSkills.attach`. It carried
 the design system methods too until the built-in Design became an extension
 (2026-12-11), and a BuildDog from then on answers them `unknown_method`. Every folder a client that is not an owner names, by its
-path or by an id that stands for it (a workspace, a local source, a card's
-workspace), is held to the folders the BuildDog knows, on the path it resolves
+path or by an id that stands for it (a workspace, a local source), is held to the folders the BuildDog knows, on the path it resolves
 to (where a skill or plugin is written, to the ones such a client may change:
 never the BuildDog's own stores), and the source list and an update check,
 asked or pushed, show such a client only those. A plugin's install and
-uninstall and a
-card's Go are an owner's. A BuildDog without the desktop's shell beside it (on a
+uninstall are an owner's. A BuildDog without the desktop's shell beside it (on a
 WSL or SSH machine) answers an installed skill's removal to the Trash in
-words. The `install.module` card verb is gone with extension.json:
-extensions install from a folder, so a card naming it is refused as a verb
-this build does not implement. A window that meets a BuildDog without
+words. A window that meets a BuildDog without
 `agent-skills` says the BuildDog is older. The desktop's own windows reach all
 of them only this way: their window IPC is gone.
 `environment-readiness` (2026-11-12) adds `environment.readiness`, under
@@ -1920,8 +1916,8 @@ names each change used at the time.
 `extensions` (2026-11-13) is what a desktop's BuildDog is extended with beyond
 its modules: the marketplace's registry and each installed entry against it
 (`marketplace.read`, `.updateStates`), the agent CLIs' plugin catalogue
-(`cliPlugins.list`, `.availability`, `.launchPreview`) and the hosted feeds
-(`cardFeed.get` with the `cardFeed.changed` stream, `sourcesFeed.get`), all
+(`cliPlugins.list`, `.availability`, `.launchPreview`) and the hosted
+sources feed (`sourcesFeed.get`), all
 under `providers:read`; BuildDog's own plugin in a workspace
 (`studioPlugin.status`) under `files:read`, in a folder the BuildDog knows for a
 client that is not an owner. Reviewing an entry, installing, updating and

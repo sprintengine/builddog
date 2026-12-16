@@ -36,11 +36,7 @@ import type { GitCommandResult } from '../git'
 import { runGitCommand } from '../git-utils'
 import { runGitWorktreeListPorcelain } from '../git-worktree-list'
 import { removeDanglingLegacyHomeLink } from '../studio-home'
-import {
-  isManagedStudioGatewayEntry,
-  removeCodexManagedServers,
-  RETIRED_SPRINTENGINE_MCP_SERVER_ID,
-} from '../mcp-config-service'
+import { isManagedStudioGatewayEntry, removeCodexManagedServers } from '../mcp-config-service'
 import { isOwnUrlHandlerEntry } from '../linux-url-handler'
 import { hashSkillDirectory, MANAGED_SKILL_MANIFEST_FILE, readManagedSkillManifest } from '../builtin-skills'
 import { readSkillProvenance } from '../skills/install'
@@ -49,12 +45,7 @@ import { scanForIntegrations, type ScanHome, type ScanRoot } from './integration
 import { LAUNCHER_POINTER_NAME, POSIX_LAUNCHER_NAME, WINDOWS_EMPTY_MCP_NAME, WINDOWS_LAUNCHER_NAME } from './launcher'
 import { LAUNCH_SKILL_COPY_MARKER } from './launch-integration'
 import { ledgerKey, type IntegrationLedger, type IntegrationLedgerEntry } from './ledger'
-import {
-  removeLegacySharedExcludeLines,
-  removeMarkedBlock,
-  WORKTREE_EXCLUDE_FILE,
-  WORKTREE_EXCLUDE_START,
-} from './worktree-exclude'
+import { removeMarkedBlock, WORKTREE_EXCLUDE_FILE, WORKTREE_EXCLUDE_START } from './worktree-exclude'
 import { copy } from '../../shared/copy'
 
 type RunGit = (cwd: string, args: string[]) => Promise<GitCommandResult>
@@ -279,7 +270,7 @@ const COMMITTED = copy.main.integrations.removeIntegrations.repositoryHasThisEnt
 const COMMITTED_TEXT: Partial<Record<LedgerKind, readonly string[]>> = {
   'agent-state-hooks': ['studio-run', 'sprintengine-agent-state'],
   'status-line': ['studio-run', 'sprintengine-status-line'],
-  'mcp-gateway': [STUDIO_MCP_SERVER_ID, RETIRED_SPRINTENGINE_MCP_SERVER_ID],
+  'mcp-gateway': [STUDIO_MCP_SERVER_ID],
   'mcp-approval': [STUDIO_MCP_SERVER_ID],
 }
 
@@ -464,9 +455,6 @@ async function removeOwnedLauncherDir(dir: string): Promise<Result> {
 }
 
 async function removeGitExclude(entry: IntegrationLedgerEntry, runGit: RunGit): Promise<Result> {
-  if (entry.marker === 'legacy-shared-pair') {
-    return (await removeLegacySharedExcludeLines(entry.path)) ? removed : skip(ALREADY_GONE)
-  }
   if (entry.marker === WORKTREE_EXCLUDE_START) {
     return editText(
       entry.path,
@@ -653,11 +641,7 @@ async function removeEntry(
       }
       return editJson(
         entry.path,
-        (value) => {
-          const gateway = dropKey(value, 'mcpServers', STUDIO_MCP_SERVER_ID, isManagedStudioGatewayEntry)
-          const retired = dropKey(value, 'mcpServers', RETIRED_SPRINTENGINE_MCP_SERVER_ID, () => true)
-          return gateway || retired
-        },
+        (value) => dropKey(value, 'mcpServers', STUDIO_MCP_SERVER_ID, isManagedStudioGatewayEntry),
         deleteIfEmpty,
       )
     }

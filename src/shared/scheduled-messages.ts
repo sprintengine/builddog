@@ -12,13 +12,8 @@
 // with it, which this computer keeps until the message goes (`carries`).
 
 import { isProviderWideUsageWindow, type UsageLimitSnapshot } from './usage-limits'
-import type {
-  ScheduledMessage,
-  ScheduledMessageChat,
-  ScheduledMessagesState,
-} from '../../packages/studio-protocol/src/public'
 
-export { MAX_SCHEDULED_MESSAGE_LENGTH, parseScheduledMessageUpdate } from '../../packages/studio-protocol/src/public'
+export { MAX_SCHEDULED_MESSAGE_LENGTH } from '../../packages/studio-protocol/src/public'
 export type {
   ScheduledMessage,
   ScheduledMessageCarries,
@@ -49,16 +44,6 @@ export function limitResetSendAt(snapshot: UsageLimitSnapshot | null, now: numbe
   if (!resets.length) return null
   const reset = limited.length ? Math.max(...resets) : Math.min(...resets)
   return reset + LIMIT_RESET_SEND_BUFFER_MS
-}
-
-/** The chat's scheduled messages, soonest first. */
-export function selectChatScheduledMessages(
-  state: ScheduledMessagesState | null,
-  chat: ScheduledMessageChat,
-): ScheduledMessage[] {
-  return (state?.messages ?? [])
-    .filter((message) => message.workspaceId === chat.workspaceId && message.agentId === chat.agentId)
-    .sort((a, b) => a.sendAt - b.sendAt)
 }
 
 /** Ids are minted by the app and short; this only keeps a strange one out. */

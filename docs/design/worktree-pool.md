@@ -287,7 +287,7 @@ were settled:
 
 ## 6. Settings ▸ Worktrees (2026-10-05)
 
-The pool made visible (mockup: `docs/design/mockups/worktree-pool-settings.html`).
+The pool made visible.
 One page lists every worktree of every local project the window knows, plus
 every pool on record: the pool's slots with who holds each (the chat, matched
 by path, or the agent that called `worktree.lease`), and the worktrees the pool

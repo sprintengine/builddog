@@ -1,14 +1,10 @@
 import assert from 'node:assert/strict'
 
 import type { MarketplacePluginEntry } from '../../../../../shared/marketplace/manifest'
-import type { McpServerConfig } from '../../../../../shared/electron-api'
 import {
   buildConnectorEntries,
-  connectorCanLaunch,
   connectorEntryAsComposerConnector,
   connectorFacet,
-  installedServerAsListing,
-  launchableConnectors,
   registryEntriesForKinds,
   searchConnectors,
   sectionConnectors,
@@ -17,30 +13,13 @@ import { test } from 'vitest'
 
 test('connectorsFacets', async () => {
   // The Connectors surface must turn the registry's mcp/skills plugins into one
-  // faceted grid, list exactly the installed+enabled MCP servers as launchable,
-  // and never collapse a failed read into a silent empty grid: a failure is an
+  // faceted grid, and never collapse a failed read into a silent empty grid: a failure is an
   // explicit error, and "empty" means the registry truly lists nothing (distinct
   // from a search that matched nothing).
   //
   // It merged a second source until the third-party retirement
   // (2026-09-08) — the bundled MCP catalogue, whose rows browsed here and could
   // launch before install when they carried a driving skill. Both are gone.
-
-  function config(overrides: Partial<McpServerConfig> = {}): McpServerConfig {
-    return {
-      id: 'my-custom',
-      name: 'My custom MCP',
-      description: 'A hand-added server',
-      category: 'Deployments',
-      transport: 'http',
-      enabled: true,
-      clients: [],
-      scope: 'workspace',
-      source: 'custom',
-      riskLevel: 'network',
-      ...overrides,
-    } as McpServerConfig
-  }
 
   function plugin(overrides: Partial<MarketplacePluginEntry> = {}): MarketplacePluginEntry {
     return {
@@ -104,44 +83,6 @@ test('connectorsFacets', async () => {
       entries.map((entry) => entry.id),
       ['review-skills'],
     )
-  }
-
-  // --- installed settings servers present as listings for the launch rail -----
-
-  {
-    const entry = installedServerAsListing(config({ transport: 'stdio', command: 'custom-mcp' }))
-    assert.equal(entry.id, 'my-custom')
-    assert.equal(entry.name, 'My custom MCP')
-    assert.equal(entry.transport, 'stdio')
-    // Settings-owned fields are dropped from the listing shape.
-    assert.ok(!('enabled' in entry))
-    assert.ok(!('scope' in entry))
-    assert.ok(!('source' in entry))
-  }
-
-  // --- the one launchable rule + the launch population ------------------------
-
-  assert.equal(connectorCanLaunch(true), true)
-  assert.equal(connectorCanLaunch(false), false)
-
-  {
-    const installed: Record<string, McpServerConfig> = {
-      github: config({ id: 'github', name: 'GitHub', category: 'Code Hosting' }),
-      linear: config({ id: 'linear', name: 'Linear', enabled: false }),
-      'my-custom': config(),
-    }
-    const ready = launchableConnectors(installed)
-    // Every installed, enabled server — and a disabled one never surfaces.
-    assert.deepEqual(
-      ready.map((entry) => entry.id),
-      ['github', 'my-custom'],
-    )
-    assert.equal(ready.find((entry) => entry.id === 'github')!.category, 'Code Hosting')
-    assert.equal(ready.find((entry) => entry.id === 'my-custom')!.name, 'My custom MCP')
-    // Nothing installed → nothing to launch. There is no catalogue template left
-    // to launch a server the person never installed.
-    assert.deepEqual(launchableConnectors(undefined), [])
-    assert.deepEqual(launchableConnectors({}), [])
   }
 
   // --- search ----------------------------------------------------------------

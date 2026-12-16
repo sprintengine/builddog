@@ -14,11 +14,11 @@ import {
   bytesToBase64,
   createEditorSession,
   editorContentTooLarge,
-  createLocalDocumentModel,
   type EditorContent,
   type EditorFrameDocument,
   type EditorSessionOptions,
 } from './extension-editor-session'
+import { createLocalDocumentModel } from './extension-editor-session.test-helper'
 
 // The window's side of a custom editor: versions, saving through the Studio,
 // the file changing on disk, and two views of one file in a window.

@@ -4,8 +4,8 @@ The column that shares the page. A side pane sits in the document flow beside
 a board or list, separated by one hairline — no portal, no scrim, no shadow,
 no layer. It is where a detail, a runner list, or an active review lives when
 the person needs it *and* the content it describes at the same time.
-Extracted from the shipped `SidePane` primitive
-(`src/renderer/src/components/ui/SidePane.tsx`). Its header, in the app, is the
+The app draws it as the workspace's aside column
+(`src/renderer/src/components/workspace/workspaceAsideColumn.tsx`). Its header, in the app, is the
 [panel header](../panel-header/component.md): the separate closable-aside
 header it once had was retired on 2026-11-10 with no caller left.
 

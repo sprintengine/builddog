@@ -296,20 +296,8 @@ test('studio-plugin', async () => {
 
   async function installIsIdempotentAndPreservesWhatItFinds(): Promise<void> {
     const { workspace, reporter } = await workspaceAndReporter()
-    // Someone's own settings in both files, and their own hook.
+    // Someone's own settings, and their own hook.
     await mkdir(join(workspace, '.claude'), { recursive: true })
-    await writeFile(
-      resolve(workspace, CLAUDE_SETTINGS_RELATIVE_PATH),
-      // Ours too, where an earlier build put it: the install moves it out.
-      JSON.stringify(
-        {
-          permissions: { allow: ['Bash(ls:*)'] },
-          enabledPlugins: { 'theirs@theirs': true, [studioClaudePluginKey()]: true },
-        },
-        null,
-        2,
-      ),
-    )
     await writeFile(
       resolve(workspace, CLAUDE_LOCAL_SETTINGS_RELATIVE_PATH),
       JSON.stringify(
@@ -341,18 +329,6 @@ test('studio-plugin', async () => {
       registerWithClaude: true,
     })
     assert.ok(second.ok, second.ok ? '' : second.message)
-
-    const project = JSON.parse(await readFile(resolve(workspace, CLAUDE_SETTINGS_RELATIVE_PATH), 'utf8')) as {
-      permissions: { allow: string[] }
-      enabledPlugins: Record<string, boolean>
-    }
-    assert.deepEqual(project.permissions.allow, ['Bash(ls:*)'], 'someone else\u2019s settings survive')
-    assert.equal(project.enabledPlugins['theirs@theirs'], true, 'someone else\u2019s plugin survives')
-    assert.equal(
-      studioClaudePluginKey() in project.enabledPlugins,
-      false,
-      'the key an earlier build wrote into the committed file is taken back out',
-    )
 
     const local = JSON.parse(await readFile(resolve(workspace, CLAUDE_LOCAL_SETTINGS_RELATIVE_PATH), 'utf8')) as {
       env: Record<string, string>

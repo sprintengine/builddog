@@ -1,12 +1,7 @@
 import assert from 'node:assert/strict'
 import type { Workspace } from '../../../shared/workspace'
-import {
-  keepLaterWorkspaceClocks,
-  sortWorkspacesByUserMessage,
-  workspaceLastActiveAt,
-  workspaceLastUserMessageAt,
-  workspaceLastWorkedAt,
-} from './workspaceRecency'
+import { keepLaterWorkspaceClocks, sortWorkspacesByUserMessage, workspaceLastUserMessageAt } from './workspaceRecency'
+import { workspaceLastActiveAt, workspaceLastWorkedAt } from '../../../shared/workspace-lifecycle'
 import { test } from 'vitest'
 import { applyWorkspaceFieldsPatch, type WorkspaceFieldsPatch } from '../../../shared/workspace-sync'
 

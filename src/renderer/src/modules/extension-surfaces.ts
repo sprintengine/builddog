@@ -126,24 +126,14 @@ export type ExtensionReadiness = {
   paintMs?: number
 }
 
-const READINESS_KEPT = 50
-const readiness: ExtensionReadiness[] = []
-
-/** The latest readiness measurements, newest last. */
-export function readExtensionReadiness(): readonly ExtensionReadiness[] {
-  return readiness
-}
-
-/** Record one surface's readiness, and mark it for the window's performance timeline. */
+/** Mark one surface's readiness on the window's performance timeline. */
 export function recordReadiness(entry: ExtensionReadiness): void {
-  readiness.push(entry)
-  if (readiness.length > READINESS_KEPT) readiness.shift()
   try {
     performance.measure(`extension-ready ${entry.key} ${entry.point}/${entry.id}`, {
       start: performance.now() - entry.ms,
       duration: entry.ms,
     })
   } catch {
-    // A runtime without User Timing keeps the in-memory record alone.
+    // A runtime without User Timing has nowhere to mark it.
   }
 }

@@ -36,7 +36,7 @@ import { copy } from '../../../shared/copy'
  * 4. **The path is normalised before it leaves.** The URL parser collapses bare
  *    `.`/`..` segments but not percent-encoded ones, so `%2e%2e%2f` survives
  *    parsing and `decodeURIComponent` puts the traversal back. That is not
- *    cosmetic: `projectRelativePath` is a PREFIX comparison, so an
+ *    cosmetic: a path is judged against the workspace by its PREFIX, so an
  *    un-normalised `<workspaceRoot>/../../etc/passwd` reports as inside the
  *    workspace and the menu shows the traversal as the file's name. Normalised
  *    with `terminalFileLinks`' own `normalizePath`, so the OSC 8 route and the

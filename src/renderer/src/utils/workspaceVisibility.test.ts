@@ -49,7 +49,6 @@ test('workspaceVisibility', async () => {
         id: HIDDEN_TYPE_ID,
         name: 'Rail-hidden probe',
         description: 'Test-only workspace type.',
-        previewSlots: [],
         layout: { global: {}, borders: [], layout: { type: 'row', children: [] } },
       }),
     } as never)

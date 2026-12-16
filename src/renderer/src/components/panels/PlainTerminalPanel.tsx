@@ -29,7 +29,6 @@ import { onTerminalFocusRequest } from '../../utils/terminalFocusRequest'
 import {
   hasCommitDropData,
   hasFileDropData,
-  hasSkillDropData,
   pasteDroppedCommitIntoTerminal,
   pasteDroppedFilesIntoTerminal,
 } from '../../utils/terminalDrop'
@@ -618,15 +617,6 @@ function PlainTerminalPanelOnThisComputer({
 
   const folderBlocked = Boolean(!cwdOverride && savedFolderPath && !folderReadyPath)
   const handleDragOver = (event: React.DragEvent<HTMLDivElement>) => {
-    // A skill dragged here is caught and refused rather than ignored: this is a
-    // shell, and an ignored drop would let the raw id land in it as plain text.
-    // `none` refuses it for the whole hover, which says so earlier than a
-    // message after the release, and no drop-target highlight is drawn.
-    if (hasSkillDropData(event.dataTransfer)) {
-      event.preventDefault()
-      event.dataTransfer.dropEffect = 'none'
-      return
-    }
     if (!hasFileDropData(event.dataTransfer) && !hasCommitDropData(event.dataTransfer)) return
     event.preventDefault()
     event.dataTransfer.dropEffect = 'copy'
@@ -641,21 +631,12 @@ function PlainTerminalPanelOnThisComputer({
 
   const handleDrop = async (event: React.DragEvent<HTMLDivElement>) => {
     const isCommitDrop = hasCommitDropData(event.dataTransfer)
-    const isSkillDrop = hasSkillDropData(event.dataTransfer)
-    if (!hasFileDropData(event.dataTransfer) && !isCommitDrop && !isSkillDrop) return
+    if (!hasFileDropData(event.dataTransfer) && !isCommitDrop) return
     event.preventDefault()
     setIsFileDragOver(false)
 
     const dropAnchor = { x: event.clientX, y: event.clientY }
     const showDropError = (message: string) => setCursorError({ message, x: dropAnchor.x, y: dropAnchor.y })
-
-    // Normally unreachable — the refusal above ends the drag — but it is what
-    // stops a skill that did reach here falling through to the file path and
-    // reporting "no file was dropped", which explains nothing.
-    if (isSkillDrop) {
-      showDropError(appCopy.panels.plainTerminalPanel.thisIsAPlainTerminal)
-      return
-    }
 
     if (isCommitDrop) {
       const commitResult = await pasteDroppedCommitIntoTerminal({

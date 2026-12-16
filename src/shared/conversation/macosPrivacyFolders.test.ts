@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 import {
-  hasMacosPrivacyFolderHint,
   isMacosPrivacyFolder,
   looksLikeOperationNotPermitted,
   MACOS_PRIVACY_FOLDER_HINT,
@@ -41,7 +40,6 @@ test('the hint follows the failure on macOS, in a private folder, refused with E
     evidence: 'Error: EPERM: operation not permitted, uv_cwd',
   })
   assert.equal(said, `Codex process exited (1). ${MACOS_PRIVACY_FOLDER_HINT}`)
-  assert.equal(hasMacosPrivacyFolderHint(said), true)
 })
 
 test('the hint is said once, and only when every condition holds', () => {

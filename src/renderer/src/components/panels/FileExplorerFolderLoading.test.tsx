@@ -56,7 +56,6 @@ const template: LayoutTemplate = {
   id: 'files-loading-test',
   name: 'Files',
   description: 'Files folder loading test template',
-  previewSlots: [],
   layout: {
     global: {},
     borders: [],

@@ -39,9 +39,8 @@ call to action as the quietest thing on it.
 
 Two conditions, and both are load-bearing: the actions must be **the same action
 repeated** (a row of unlike accented controls is a category code, which the rule
-above forbids), and the surrounding chrome must stay neutral — the Extensions
-home accents its cards' buttons and deliberately leaves its tile glyphs in
-neutral ink for exactly this reason.
+above forbids), and the surrounding chrome must stay neutral — a
+storefront keeps its tile glyphs in neutral ink for exactly this reason.
 
 **Identity colour** (ruled 2026-09-06, revising the 2026-09-02 monochrome
 ruling for two families; a third added 2026-10-04). Three kinds of glyph carry
@@ -668,7 +667,7 @@ walks. Its anatomy:
 4. **Extensions opens its home, and the sidebar becomes the drawer.** The
    drawer starts with three product rows in a fixed order — Design, Plugins,
    Skills — and installed module doors follow in stable registry order, all
-   with the same `SidebarNavButton` chrome. (Agent CLIs was a fourth until
+   with the same nav-row chrome. (Agent CLIs was a fourth until
    2026-09-25: the owner moved agent CLIs to Settings ▸ Agents, which already
    listed every CLI per machine.) Registry `order` never moves the product rows; an installed door contributes its
    name, glyph and behaviour, then takes the next available place. The drawer
@@ -733,8 +732,7 @@ walks. Its anatomy:
    unread activity count. Home counts chats wanting you (blocked on a prompt, crashed, or
    finished while you were away) other than the one on screen; Automations
    counts scheduled runs that ended while its door was closed; Extensions
-   counts unread news from anything under it, cards published since its home
-   was last open, and an installed door's items waiting on an answer. The tone
+   counts unread news from anything under it, such as an installed door's items waiting on an answer. The tone
    is the loudest thing counted — danger, then warn, then good or the accent. A
    thing still waiting on the person stays counted. Never a toast: a glass card for every
    chat that finished would be over the top, and the count is what says "come
@@ -753,12 +751,7 @@ walks. Its anatomy:
    would otherwise wear (one status idiom per surface), with the row's name in
    its accessible name. Opening a ROW reads its news; opening the section reads
    nothing, and the square keeps counting while the drawer is on screen, the
-   way a workspace icon does above its unread channels. The one thing the
-   square counts that no row wears is the hosted cards: the square's own
-   click opens the home that shows them, so the square is their row. The home
-   reads its own cards as it mounts, and marks the ones that were new with
-   the New mark, so what the count pointed at is still on screen when the
-   person arrives.
+   way a workspace icon does above its unread channels.
 11. **The Settings gear counts the updates waiting inside Settings** (owner
    ruling 2026-09-25): an agent CLI behind its release, and a newer
    BuildDog. The same corner counter, and the same count follows the

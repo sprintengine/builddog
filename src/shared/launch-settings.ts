@@ -11,7 +11,7 @@
  * a window shows. docs/launch-settings-ownership.md has the whole picture.
  *
  * Persistence is a versioned record with a monotonic revision and write
- * provenance: a reader can tell a migrated record from a user write, and a
+ * provenance: a reader can tell a system write from a user write, and a
  * subscriber can order writes. Pure data logic only — all fs/clock access
  * lives in `src/main/launch-settings-store.ts`.
  */
@@ -51,7 +51,6 @@ import {
 // protocol carries them (`launchSettings.*`). What each member means is said
 // there, once.
 export type {
-  AgentLaunchCliRuntimeSettings,
   AgentLaunchSettings,
   AgentLaunchSettingsActor,
   AgentLaunchSettingsPatch,
@@ -59,13 +58,6 @@ export type {
   AgentLaunchSettingsSnapshot,
   AgentLaunchSettingsWriteAck,
 } from '../../packages/studio-protocol/src/public'
-
-// 2: the per-CLI "run through WSL" switch left the CLI runtime, and each
-// machine this computer offers (a WSL distribution) got settings of its own in
-// `hosts`. There are no released installs, so a version-1 record is read
-// through the same normalizer rather than migrated: its runtimes keep their
-// commands and models, and the switch is dropped.
-const READABLE_SCHEMA_VERSIONS: readonly number[] = [1, AGENT_LAUNCH_SETTINGS_SCHEMA_VERSION]
 
 /**
  * The CLI a launch runs on when the person never picked one. The window's
@@ -217,7 +209,7 @@ function normalizeWorktreeBranchPrefix(value: unknown): string | null {
 }
 
 /**
- * The per-CLI presets from a stored record or a migration offer. An entry is a
+ * The per-CLI presets from a stored record. An entry is a
  * choice somebody made, so a retired spelling keeps the nearest meaning it
  * still has (`parseCliPermissionPreset`); an entry no version ever wrote is
  * dropped and the CLI reads as never set. Stored records, patches and the
@@ -234,7 +226,7 @@ export function normalizeCliPermissionPresets(value: unknown): Record<string, Cl
   return presets
 }
 
-/** The per-CLI modes from a stored record or a migration offer; an id that is not one is dropped. */
+/** The per-CLI modes from a stored record; an id that is not one is dropped. */
 export function normalizeCliPermissionModes(value: unknown): Record<string, string> {
   const modes: Record<string, string> = {}
   if (!isPlainObject(value)) return modes
@@ -246,8 +238,7 @@ export function normalizeCliPermissionModes(value: unknown): Record<string, stri
 }
 
 /**
- * Fail-soft parse of a settings payload (a migration offer or a legacy on-disk
- * file). Unknown fields are dropped; missing fields default to empty. Never
+ * Fail-soft parse of a settings payload. Unknown fields are dropped; missing fields default to empty. Never
  * throws.
  */
 export function normalizeAgentLaunchSettings(raw: unknown): AgentLaunchSettings {
@@ -494,14 +485,13 @@ export function applyAgentLaunchSettingsPatch(
 
 /**
  * Parse a persisted store file. Returns null when the payload is not a
- * well-formed current-schema record — including the original, unrevisioned
- * file, which held bare settings with no revision. A null result means "no
- * authoritative record yet": a window's one-time migration offer is accepted,
- * so a legacy or corrupt file costs one migration rather than a crash.
+ * well-formed current-schema record. A null result means "no authoritative
+ * record yet", so a file of any other shape costs a fresh record rather than a
+ * crash.
  */
 export function parseAgentLaunchSettingsRecord(raw: unknown): AgentLaunchSettingsRecord | null {
   if (!isPlainObject(raw)) return null
-  if (typeof raw.schemaVersion !== 'number' || !READABLE_SCHEMA_VERSIONS.includes(raw.schemaVersion)) return null
+  if (typeof raw.schemaVersion !== 'number' || raw.schemaVersion !== AGENT_LAUNCH_SETTINGS_SCHEMA_VERSION) return null
   const revision = raw.revision
   if (typeof revision !== 'number' || !Number.isInteger(revision) || revision < 1) return null
   const rawWrite = isPlainObject(raw.lastWrite) ? raw.lastWrite : null

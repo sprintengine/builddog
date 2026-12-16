@@ -12,12 +12,7 @@ import type { AgentCli } from '../../../../shared/workspace'
 import type { PluginModelCatalog, PluginReasoningCatalog } from '../../../../shared/plugin-manifest'
 import type { ModuleChatRuntimeOption } from '../../../../shared/modules/conversation-service'
 
-export {
-  buildModelFamilies,
-  familyForModel,
-  parseModelWindow,
-  type CliModelFamily,
-} from '../../../../shared/cli-model-families'
+export { buildModelFamilies, familyForModel, type CliModelFamily } from '../../../../shared/cli-model-families'
 
 // Structurally compatible with AgentCliCatalogOption from
 // newWorkspace/cliRuntimeOptions; declared here so the ui primitive does not

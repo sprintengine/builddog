@@ -20,7 +20,7 @@ import type {
 } from '../../shared/canvas/types'
 
 /** The closed set of failures a canvas call answers with, wherever it was raised. */
-export type { CanvasErrorCode, CanvasError, CanvasResult } from '../../shared/canvas/types'
+export type { CanvasResult } from '../../shared/canvas/types'
 
 /**
  * Who asked. An agent's identity comes from the gateway connection, so the

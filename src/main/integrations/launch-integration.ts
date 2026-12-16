@@ -73,9 +73,6 @@ import {
 import { recordIntegrationWrite } from './ledger'
 import { copy } from '../../shared/copy'
 
-/** Which per-launch channels a CLI's manifest says it takes (`launchIntegration.route`). */
-export type LaunchIntegrationRoute = PluginLaunchIntegrationSpec['route']
-
 /** Under userData: the files a launch's flags and environment name. */
 export const LAUNCH_FILES_DIR = join('agent-integration', 'launch')
 

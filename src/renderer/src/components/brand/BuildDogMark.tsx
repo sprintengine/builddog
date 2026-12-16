@@ -25,7 +25,7 @@ type BuildDogMarkProps = {
   channel?: 'stable' | 'nightly'
 }
 
-export function BuildDogMark({ className = '', channel = 'stable' }: BuildDogMarkProps) {
+function BuildDogMark({ className = '', channel = 'stable' }: BuildDogMarkProps) {
   const image = (src: string, look = '') => (
     <img
       src={src}

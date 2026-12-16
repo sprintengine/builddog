@@ -1,4 +1,4 @@
-import type { LayoutTemplate, PreviewSlot } from '../workspace'
+import type { LayoutTemplate } from '../workspace'
 import { copy } from '../copy'
 
 // Layout templates live in `shared` because main mints workspaces
@@ -8,25 +8,6 @@ import { copy } from '../copy'
 // data with a single type-only import, so this is a relocation, not a rewrite.
 // `src/renderer/src/layouts/templates.ts` re-exports them so existing renderer
 // import sites are unchanged.
-
-// Helpers to keep preview slot definitions readable.
-// Previews are rendered in a 300×110 viewBox.
-const agent = (label: string, x: number, y: number, w: number, h: number): PreviewSlot => ({
-  x,
-  y,
-  w,
-  h,
-  type: 'agent',
-  label,
-})
-const editor = (label: string, x: number, y: number, w: number, h: number): PreviewSlot => ({
-  x,
-  y,
-  w,
-  h,
-  type: 'editor',
-  label,
-})
 
 // flexlayout shortcuts
 const agentTab = (id: string, name = id) => ({
@@ -49,7 +30,6 @@ export const EMPTY_CHAT_TEMPLATE: LayoutTemplate = {
   id: 'empty-chat',
   name: copy.shared.layouts.templates.newChat,
   description: copy.shared.layouts.templates.startOnTheNewChat,
-  previewSlots: [],
   layout: {
     global: { tabSetEnableDrop: true, tabEnableClose: true },
     borders: [],
@@ -74,7 +54,6 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
     id: SOLO_CHAT_TEMPLATE_ID,
     name: copy.shared.layouts.templates.solo,
     description: copy.shared.layouts.templates.singleAITerminalForFocused,
-    previewSlots: [agent(copy.shared.layouts.templates.agent, 4, 4, 292, 102)],
     layout: {
       global: { tabSetEnableDrop: true, tabEnableClose: true },
       borders: [],
@@ -94,10 +73,6 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
     id: 'duo',
     name: copy.shared.layouts.templates.duo,
     description: copy.shared.layouts.templates.twoAITerminalsSideBy,
-    previewSlots: [
-      agent(copy.shared.layouts.templates.agent1, 4, 4, 144, 102),
-      agent(copy.shared.layouts.templates.agent2, 152, 4, 144, 102),
-    ],
     layout: {
       global: { tabSetEnableDrop: true, tabEnableClose: true },
       borders: [],
@@ -114,10 +89,6 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
     id: 'solo-dev',
     name: copy.shared.layouts.templates.soloDev,
     description: copy.shared.layouts.templates.editorAndOneAITerminal,
-    previewSlots: [
-      editor(copy.shared.layouts.templates.editor, 4, 4, 196, 102),
-      agent(copy.shared.layouts.templates.agent, 204, 4, 92, 102),
-    ],
     layout: {
       global: { tabSetEnableDrop: true, tabEnableClose: true },
       borders: [],
@@ -134,11 +105,6 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
     id: 'duo-dev',
     name: copy.shared.layouts.templates.duoDev,
     description: copy.shared.layouts.templates.editorFlowWithTwoStacked,
-    previewSlots: [
-      editor(copy.shared.layouts.templates.editor, 4, 4, 196, 102),
-      agent(copy.shared.layouts.templates.agent1, 204, 4, 92, 49),
-      agent(copy.shared.layouts.templates.agent2, 204, 57, 92, 49),
-    ],
     layout: {
       global: { tabSetEnableDrop: true, tabEnableClose: true },
       borders: [],
@@ -162,13 +128,6 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
     id: 'quad-dev',
     name: copy.shared.layouts.templates.quadDev,
     description: copy.shared.layouts.templates.editorPlusFourVisibleAI,
-    previewSlots: [
-      editor(copy.shared.layouts.templates.editor, 4, 4, 146, 102),
-      agent('A1', 154, 4, 69, 49),
-      agent('A3', 154, 57, 69, 49),
-      agent('A2', 227, 4, 69, 49),
-      agent('A4', 227, 57, 69, 49),
-    ],
     layout: {
       global: { tabSetEnableDrop: true, tabEnableClose: true },
       borders: [],
@@ -206,17 +165,6 @@ export const LAYOUT_TEMPLATES: LayoutTemplate[] = [
     id: 'command-center',
     name: copy.shared.layouts.templates.commandCenter,
     description: copy.shared.layouts.templates.nineTiledAITerminalsIn,
-    previewSlots: [
-      agent('A1', 4, 4, 94, 32),
-      agent('A2', 104, 4, 94, 32),
-      agent('A3', 204, 4, 92, 32),
-      agent('A4', 4, 40, 94, 32),
-      agent('A5', 104, 40, 94, 32),
-      agent('A6', 204, 40, 92, 32),
-      agent('A7', 4, 76, 94, 30),
-      agent('A8', 104, 76, 94, 30),
-      agent('A9', 204, 76, 92, 30),
-    ],
     layout: {
       global: { tabSetEnableDrop: true, tabEnableClose: true },
       borders: [],

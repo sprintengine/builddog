@@ -37,7 +37,7 @@ import { cliSpawnTarget } from '../../main/providers/cli-child-process'
 // here: the client tells the person the command to run once over SSH.
 
 /** GitHub's sign-in, for git and pull requests on a machine: not a chat's CLI, so named on its own. */
-export const GITHUB_SIGN_IN = 'github'
+const GITHUB_SIGN_IN = 'github'
 
 export type SignInFlow = {
   /** What is signed in to, in words. */
@@ -52,7 +52,7 @@ export type SignInFlow = {
 }
 
 /** GitLab's sign-in, for first-run setup's clone step. */
-export const GITLAB_SIGN_IN = 'gitlab'
+const GITLAB_SIGN_IN = 'gitlab'
 /** Gitea's, Forgejo's and Codeberg's, through `tea`; `gitea:<host>` signs in to a server of the person's own. */
 export const GITEA_SIGN_IN = 'gitea'
 const GITEA_DEFAULT_HOST = 'codeberg.org'

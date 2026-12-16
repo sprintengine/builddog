@@ -8,9 +8,9 @@
  */
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import {
   changelistOwnerId,
   DEFAULT_CHANGELIST_ID,
@@ -173,7 +173,6 @@ test('git-changelists', async () => {
       await assertPatches(repo)
       await assertAgentChangelists(userData, root)
       await assertChatsKeepTheirOwnLists(userData, root)
-      await assertLegacyStoreIsRetired(userData, root)
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
@@ -333,72 +332,6 @@ test('git-changelists', async () => {
       afterCommit.some((list) => list.id === idB),
       'a live agent keeps its emptied list, whatever another chat did',
     )
-  }
-
-  /**
-   * A store an older build wrote, where the list was `agent:<agentId>`. It is
-   * read back with every entry it held, flagged exited, and a new launch of the
-   * agent its owner names gets a list of its own instead of inheriting it — the
-   * old list may hold another chat's files, and no chat is handed them.
-   */
-  async function assertLegacyStoreIsRetired(userData: string, root: string): Promise<void> {
-    const repo = join(root, 'repo-legacy')
-    git(root, ['init', '--initial-branch=main', repo])
-    configureRepo(repo)
-    writeFileSync(join(repo, 'a.ts'), 'base\n')
-    writeFileSync(join(repo, 'b.ts'), 'base\n')
-    git(repo, ['add', '.'])
-    git(repo, ['commit', '-m', 'base'])
-    writeFileSync(join(repo, 'a.ts'), 'from before the upgrade\n')
-
-    const storePath = changelistsStorePath(userData, repo)
-    mkdirSync(dirname(storePath), { recursive: true })
-    const legacyOwner: ChangelistOwner = { kind: 'agent', agentId: 'agent-1', name: 'Nadia', workspaceId: 'ws-a' }
-    writeFileSync(
-      storePath,
-      JSON.stringify({
-        version: 1,
-        repoRoot: repo,
-        lists: [
-          { id: DEFAULT_CHANGELIST_ID, name: 'Changes', paths: [], active: false },
-          { id: 'agent:agent-1', name: 'Nadia', paths: ['a.ts'], active: true, owner: legacyOwner },
-        ],
-      }),
-    )
-
-    const read = await getGitChangelists(userData, repo)
-    const legacy = read.find((list) => list.id === 'agent:agent-1')
-    assert.deepEqual(legacy?.paths, ['a.ts'], 'the legacy list keeps every entry it held')
-    assert.equal(legacy?.owner?.exited, true, 'and is retired: no running agent will write to it again')
-    assert.equal(legacy?.owner?.workspaceId, 'ws-a', 'its recorded owner is kept as it was')
-    const onDisk = JSON.parse(readFileSync(storePath, 'utf8')) as { lists: Changelist[] }
-    assert.deepEqual(
-      onDisk.lists.find((list) => list.id === 'agent:agent-1')?.paths,
-      ['a.ts'],
-      'and the rewrite on disk still holds them',
-    )
-
-    // The same agent of the same chat its owner record names, relaunched.
-    const owner = legacyOwner
-    const fresh = changelistOwnerId(owner)
-    writeFileSync(join(repo, 'b.ts'), 'after the upgrade\n')
-    await ensureOwnedChangelist(userData, repo, owner, { activate: true })
-    const after = await recordAgentEdits(userData, repo, owner, [{ path: 'b.ts' }])
-    assert.deepEqual(pathsOf(after, fresh), ['b.ts'], 'the relaunched agent writes into a list of its own')
-    assert.deepEqual(pathsOf(after, 'agent:agent-1'), ['a.ts'], 'and the legacy list is not merged into it')
-
-    // Exiting the new list's agent leaves the legacy list untouched, and the
-    // legacy list goes the moment the person commits what it held.
-    await markOwnerExited(userData, repo, owner)
-    git(repo, ['add', 'a.ts'])
-    git(repo, ['commit', '-m', 'old work'])
-    const committed = await getGitChangelists(userData, repo)
-    assert.equal(
-      committed.some((list) => list.id === 'agent:agent-1'),
-      false,
-      'an emptied legacy list is deleted like any exited one',
-    )
-    assert.deepEqual(pathsOf(committed, fresh), ['b.ts'])
   }
 
   async function assertPatches(repo: string): Promise<void> {

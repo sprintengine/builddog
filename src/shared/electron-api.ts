@@ -29,16 +29,9 @@ import type {
   TourSummary,
 } from './tours/tour-types'
 
-export type { ConversationPeek, ConversationPeekMessage, ConversationPeekSource } from './conversation-peek'
-export type { HostedSource, HostedSourceKind, HostedSourcesFeed } from './hosted-sources-feed'
-export type {
-  CardAction,
-  CardActionVerb,
-  CardSurfaceView,
-  HostedCard,
-  HostedCardFeed,
-  HostedCardKind,
-} from './hosted-card-feed'
+export type { ConversationPeek } from './conversation-peek'
+export type { HostedSource } from './hosted-sources-feed'
+
 // The build-identity shape a window reports; re-exported because it is part of
 // this IPC contract like the rest of the surface below.
 import type { BuildStamp } from './build-stamp'
@@ -77,38 +70,21 @@ import type { CanvasWorkerReport, CanvasWorkerRequest, CanvasWorkerResponse } fr
 import type { FolderOpenRequest, FolderOpenResult, FolderOpenTargetAvailability } from './folder-open-targets'
 // Re-exported because these shapes are the open-in-editor IPC contract itself:
 // the renderer reads them off this module like the rest of the API surface.
-export type {
-  FolderOpenFailureReason,
-  FolderOpenRequest,
-  FolderOpenResult,
-  FolderOpenTargetAvailability,
-  FolderOpenTargetId,
-} from './folder-open-targets'
+export type { FolderOpenRequest, FolderOpenResult, FolderOpenTargetAvailability } from './folder-open-targets'
 // Re-exported because the harness identity is part of this IPC contract: it
 // rides BuiltinSkill, WorkspaceSkill and every install/uninstall result.
 export type { SkillHarness } from './skills'
 // Which transport the skills service reads repositories over. It rides
 // `SkillSourcesResult` because every surface that says why a cadence or a
 // shortfall applies has to know (git-transport ruling, owner 2026-09-08).
-export type { SkillRepoTransport } from './skills'
+
 // The capability query's shapes live with the other skill shapes; these are its
 // IPC envelopes, same split as the skill-source calls below.
-export type {
-  AgentCapabilitiesInput,
-  AgentCapabilitiesResult,
-  AgentMcpServer,
-  AgentSkill,
-  AgentSkillSource,
-  CapabilityDiagnostic,
-} from './skills'
+export type { AgentCapabilitiesResult } from './skills'
 import type { StudioWindowTicket } from './studio-connection'
 // Re-exported because the probe shape is part of this IPC contract: the
 // version-control settings sections read it straight off the api surface.
-export type {
-  VersionControlProbeFailure,
-  VersionControlProviderId,
-  VersionControlProviderProbe,
-} from './version-control'
+
 import type { ThirdPartyModuleRevealResult } from './modules/manifest'
 import type { AppMenuAcceleratorUpdate, AppMenuAcceleratorUpdateResult, ColorScheme, WindowMaterial } from './ipc/app'
 import type { DiagnosticLogEntry, DiagnosticLogInput } from './ipc/diagnostics'
@@ -155,7 +131,6 @@ export type * from './ipc/agent-cli'
 export type * from './ipc/marketplace'
 export type * from './ipc/cli-version'
 export type * from './ipc/hosted-feeds'
-export type * from './ipc/cards'
 export type * from './ipc/marketplace-registry'
 export type * from './ipc/conversations'
 export type * from './ipc/agent-runtime'

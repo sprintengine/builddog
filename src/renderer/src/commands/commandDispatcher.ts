@@ -1,12 +1,6 @@
 import { isCommandAvailable, type CommandAvailabilityContext } from './availability'
 import { COMMAND_REGISTRY } from './commandRegistry'
-import {
-  isModifierKeyToken,
-  LEGACY_COMMAND_ID_ALIASES,
-  parseKeybinding,
-  type KeybindingPlatform,
-  type KeybindingStroke,
-} from './keybindings'
+import { isModifierKeyToken, parseKeybinding, type KeybindingPlatform, type KeybindingStroke } from './keybindings'
 import type { CommandContribution, CommandScope, ModuleCommandContext } from './types'
 import { defaultKeybindingsHere } from './browserKeymap'
 import { clientSupports } from '../clientCapabilities'
@@ -237,8 +231,7 @@ function effectiveKeybindings(
   overrides: Readonly<Record<string, readonly string[]>> | undefined,
   browserTab: boolean,
 ): readonly string[] {
-  const legacyId = LEGACY_COMMAND_ID_ALIASES[command.id]
-  const override = overrides?.[command.id] ?? (legacyId ? overrides?.[legacyId] : undefined)
+  const override = overrides?.[command.id]
   return override && override.length > 0
     ? override
     : defaultKeybindingsHere(command.defaultKeybindings ?? [], browserTab)

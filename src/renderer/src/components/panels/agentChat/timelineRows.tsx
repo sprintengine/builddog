@@ -75,9 +75,6 @@ import {
 import { StopGlyph } from './stopGlyph'
 import { ChatSignIn, type ChatSignInFlow } from './ChatSignIn'
 import {
-  isAuthShapedFailure,
-  isUpdateShapedFailure,
-  permissionDeniedReason,
   presentAgentFailure,
   type AgentFailureAction,
 } from '../../../../../../packages/conversation-timeline/src/agentFailure'
@@ -89,10 +86,7 @@ import { quotesToReadableMarkdown } from '../../../../../shared/chat-quotes'
 import { copy as appCopy } from '../../../../../shared/copy'
 
 // What a failure means — its title, the sentence of what to do and the
-// actions that help — is read once for every client (presentAgentFailure). The
-// patterns it falls back on for an event with no kind are exported from here
-// as they always were.
-export { isAuthShapedFailure, isUpdateShapedFailure, permissionDeniedReason }
+// actions that help — is read once for every client (presentAgentFailure).
 
 export type TimelineChrome = {
   checkpointsEnabled?: boolean
@@ -669,7 +663,6 @@ function replyHtml(entry: Extract<TranscriptEntry, { kind: 'assistant' }>): stri
 // Settled steps share a summary disclosure; live work stays outside it.
 // Retained as a compatibility export for consumers measuring old transcript
 // fixtures. The viewport now windows rows instead of hiding earlier work.
-export const MAX_VISIBLE_WORK_STEPS = 12
 
 // Split a turn's steps where the model paused to think or to write: each part
 // opens with the reasoning and prose that came before its first step. A part

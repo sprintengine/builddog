@@ -1,10 +1,6 @@
 import type { Workspace } from '../../../shared/workspace'
 import { MONOTONIC_WORKSPACE_CLOCKS, visitRewindApplies, workspaceFieldMayApply } from '../../../shared/workspace-sync'
-import {
-  workspaceLastActiveAt,
-  workspaceLastUserMessageAt,
-  workspaceLastWorkedAt,
-} from '../../../shared/workspace-lifecycle'
+import { workspaceLastUserMessageAt } from '../../../shared/workspace-lifecycle'
 
 // "Last worked on" is the most recent of when the workspace was created and when
 // the user last typed into one of its terminals (lastTerminalActivityAt, fed from
@@ -17,9 +13,8 @@ import {
 // moved rows under the cursor of someone who had not said anything.
 //
 // Both keys live in `shared/workspace-lifecycle.ts`, so main lists a paired
-// phone's chats in exactly the order this sidebar draws them. So does the rest
-// rule's clock, `workspaceLastActiveAt`, which main's rest sweep reads.
-export { workspaceLastActiveAt, workspaceLastUserMessageAt, workspaceLastWorkedAt }
+// phone's chats in exactly the order this sidebar draws them.
+export { workspaceLastUserMessageAt }
 
 /*
  * THE ordering key for every list of chats (`workspaceLastUserMessageAt`):

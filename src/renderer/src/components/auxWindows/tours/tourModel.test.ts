@@ -12,7 +12,6 @@ import {
   readingTimeMs,
   stepEditorSide,
   stepFileIndexes,
-  stepPositionLabel,
   tourItems,
   tourKeyAction,
   visit,
@@ -102,8 +101,6 @@ test('visiting a step remembers it once, and clamps to the tour', () => {
   state = visit(state, TOUR.steps, 1)
   state = visit(state, TOUR.steps, 99)
   assert.deepEqual(state, { index: 5, visited: ['b', 'f'] })
-  assert.equal(stepPositionLabel(2, 7), 'Step 3 of 7')
-  assert.equal(stepPositionLabel(null, 1), '1 step')
 })
 
 test('Play dwells long enough to read a step, and never a blink or a stall', () => {

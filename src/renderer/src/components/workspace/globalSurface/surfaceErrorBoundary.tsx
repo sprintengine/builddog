@@ -7,8 +7,7 @@
 //
 // It lives beside `surfaceSubstrate.tsx` rather than inside it because
 // `WorkspaceManager` wraps every door in this boundary at first paint, and the
-// substrate is a door's own furniture — the rail, its search input, its filter
-// menu — which no boot render touches. The error card it draws is the
+// substrate is a door's own furniture, which no boot render touches. The error card it draws is the
 // substrate's `SurfaceCanvasState`, fetched only if a door actually crashes.
 
 import React from 'react'

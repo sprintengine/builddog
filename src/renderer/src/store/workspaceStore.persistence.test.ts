@@ -10,7 +10,7 @@ import type { IJsonModel } from 'flexlayout-react'
 import { applyWorkspaceSyncEvent } from '../../../shared/workspace-sync'
 import { ownChatKey, ownChatView } from '../../../shared/chat-views.test-helper'
 import { splitRecordArrangement } from '../../../shared/chat-views'
-import { WORKSPACE_STORE_VERSION as CURRENT_STORE_VERSION, type LegacyWorkspace } from './slices/persistenceSlice'
+import { WORKSPACE_STORE_VERSION as CURRENT_STORE_VERSION } from './slices/persistenceSlice'
 import { chatViewOfWorkspace, windowChatView } from './windowChatViews'
 
 test('workspaceStore.persistence', async () => {
@@ -608,7 +608,6 @@ test('workspaceStore.persistence', async () => {
     id: 'race-template',
     name: 'Race',
     description: 'Race test template',
-    previewSlots: [],
     layout: { global: {}, borders: [], layout: { type: 'row', children: [] } },
   }
 
@@ -619,8 +618,11 @@ test('workspaceStore.persistence', async () => {
   const runtimeBaseWorkspace = useWorkspaceStore.getState().workspaces[0]
   assert.ok(runtimeBaseWorkspace, 'hydrated store exposes a workspace to seed the runtime round-trip')
 
-  // A legacy-key record carries its arrangement (`LegacyWorkspace`): what the
-  // one-time hydration offer hands main.
+  // A record that carries its arrangement, as the registry normalizer takes it.
+  type LegacyWorkspace = Workspace & {
+    layoutModel: IJsonModel
+    moduleState?: Record<string, unknown>
+  }
   const legacyBase: LegacyWorkspace = {
     ...runtimeBaseWorkspace,
     layoutModel: { global: {}, borders: [], layout: { type: 'row', children: [] } } as IJsonModel,

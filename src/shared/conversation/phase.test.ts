@@ -2,7 +2,6 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import type { ConversationSessionSummary } from '../conversation-runtime'
 import {
-  conversationPhaseNeedsAttention,
   conversationPhaseOf,
   conversationSummaryPhase,
   conversationTurnInProgress,
@@ -17,10 +16,6 @@ test('conversation phase follows action priority', () => {
   assert.equal(conversationPhaseOf({ failed: true, running: true }), 'failed')
   assert.equal(conversationPhaseOf({ inputPending: true, failed: true }), 'waiting_for_input')
   assert.equal(conversationPhaseOf({ approvalPending: true, inputPending: true }), 'waiting_for_approval')
-  assert.equal(conversationPhaseNeedsAttention('running'), false)
-  assert.equal(conversationPhaseNeedsAttention('waiting_for_approval'), true)
-  assert.equal(conversationPhaseNeedsAttention('waiting_for_input'), true)
-  assert.equal(conversationPhaseNeedsAttention('failed'), true)
   assert.equal(
     conversationSummaryPhase({
       sessionId: 'conversation-1',

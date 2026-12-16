@@ -1,5 +1,8 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
+  // An export that its own file uses is not dead, only wider than it needs to
+  // be. The check is for code that nothing uses at all.
+  "ignoreExportsUsedInFile": true,
   // The main and preload entries come from electron.vite.config.ts; these are
   // the rest: the three renderer documents and the scripts the package.json
   // scripts and workflows run by path.
@@ -24,6 +27,24 @@
     "resources/marketplace/*.ts",
     "resources/hooks/*.mjs",
     "packages/extension-sdk/src/cli.ts",
+    // The SDK's published entries (its package.json "exports"): an author's
+    // extension imports them, so nothing in this repository has to.
+    "packages/extension-sdk/src/index.ts",
+    "packages/extension-sdk/src/signing.ts",
+    "packages/extension-sdk/src/source-modules.ts",
+    "packages/extension-sdk/src/scaffold.ts",
+    "packages/extension-sdk/src/guide.ts",
+    "packages/extension-sdk/src/testing.ts",
+    "packages/extension-sdk/src/surfaces/index.ts",
+    "packages/extension-sdk/src/catalogue.ts",
+    "packages/extension-sdk/src/release-entry.ts",
+    // The declaration files put shared types in the global scope, and knip
+    // does not count a use from there.
+    "src/main/chat-export/design-tokens-css.d.ts",
+    "src/preload/index.d.ts",
+    "src/renderer/src/env.d.ts",
+    "src/renderer/src/types/webview.d.ts",
+    "src/shared/build-stamp-module.d.ts",
     // The CLI's helpers, run by path beside it: check's worker and panel children, and test's preload.
     "packages/extension-sdk/src/check-worker.ts",
     "packages/extension-sdk/src/test-register.ts",
@@ -65,6 +86,8 @@
     "tests/**/*.ts",
   ],
   "ignore": [
+    // Generated from the Codex app server's schema by scripts/generate-codex-protocol.mjs.
+    "src/main/providers/codex-protocol/**",
     // Scaffold sources: copied into an author's own project, whose package.json
     // depends on @builddog/extension-sdk. They are not part of this one.
     "packages/extension-sdk/templates/**",

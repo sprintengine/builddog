@@ -175,7 +175,7 @@ export type TerminalSession = {
   contextUsage?: SessionContextUsage
   // When something was last TYPED or pasted into this session — `lastInputAt`
   // without the focus reports and query answers the terminal sends on its own.
-  // What says a draft may be sitting at the prompt (terminalCompactBlocker):
+  // What says a draft may be sitting at the prompt (the agent control plane reads it):
   // switching windows is not typing.
   lastKeyInputAt?: number
   // The main conversation's prompt cache, from the same status line: its
@@ -443,22 +443,6 @@ export function isTerminalSessionStale(
   // while its pane is still there.
   if (session.visible && !session.viewer.isGone()) return false
   return now - getTerminalUnseenSince(session) > maxUnseenMs
-}
-
-export function markTerminalExited(session: TerminalSession, exitCode: number, at = Date.now()): void {
-  transitionTerminalActivity(session, { kind: 'exited', at, exitCode })
-}
-
-export function markTerminalFailed(
-  session: TerminalSession,
-  exitCode: number,
-  message: string | undefined,
-  at = Date.now(),
-): void {
-  transitionTerminalActivity(
-    session,
-    message ? { kind: 'failed', at, exitCode, message } : { kind: 'failed', at, exitCode },
-  )
 }
 
 export function createFailedTerminalSession(input: FailedTerminalSessionInput): TerminalSession {

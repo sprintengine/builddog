@@ -41,8 +41,6 @@ test('cliVersionAdvisorySlice', async () => {
   async function main(): Promise<void> {
     const carrier: CliVersionAdvisorySliceState = {
       cliVersionAdvisories: {},
-      cliVersionAdvisoriesCheckedAt: null,
-      cliVersionAdvisoriesError: null,
     }
     const inputs: unknown[] = []
     const slice = createCliVersionAdvisorySlice((mutator) => mutator(carrier), {
@@ -60,17 +58,14 @@ test('cliVersionAdvisorySlice', async () => {
     assert.deepEqual(inputs[1], {}, 'a plain read asks for no detection')
     assert.equal(carrier.cliVersionAdvisories.local?.codex?.status, 'behind_latest')
     assert.equal(carrier.cliVersionAdvisories['wsl:Ubuntu']?.codex?.status, 'current', 'each machine keeps its own')
-    assert.equal(carrier.cliVersionAdvisoriesCheckedAt, '2026-09-04T12:00:00Z')
 
-    // A failure keeps the last advisories and records the message.
+    // A failure keeps the last advisories.
     slice.applyCliVersionAdvisories({ ok: false, message: 'npm did not answer' })
     assert.equal(carrier.cliVersionAdvisories.local?.codex?.status, 'behind_latest')
-    assert.equal(carrier.cliVersionAdvisoriesError, 'npm did not answer')
 
-    // A later good answer clears the error.
+    // A later good answer replaces them.
     slice.applyCliVersionAdvisories({ ok: true, checkedAt: '2026-09-04T13:00:00Z', advisories: {} })
     assert.deepEqual(carrier.cliVersionAdvisories, {})
-    assert.equal(carrier.cliVersionAdvisoriesError, null)
 
     // Push subscription.
     let pushed: ((result: CliVersionAdvisoriesResult) => void) | null = null

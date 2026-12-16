@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import { RendererCommandDispatcher, type CommandDispatcherKeyEvent } from './commandDispatcher'
 import { COMMAND_REGISTRY } from './commandRegistry'
-import { LEGACY_COMMAND_ID_ALIASES } from './keybindings'
 import type { KeybindingSettings } from '../../../shared/workspace'
 import type { CommandContribution } from './types'
 import { test } from 'vitest'
@@ -489,30 +488,6 @@ test('commandDispatcher', async () => {
     now: 6200,
   })
   assert.equal(result.kind, 'unmatched', 'no module context wired fails closed')
-
-  // Persisted overrides keyed by a migrated command's LEGACY id keep firing the
-  // re-namespaced id (the module-path migration). No command is migrating
-  // today, so a fixture alias stands in for one.
-  const migratedCommand: CommandContribution = {
-    id: 'fixture-module.toggle',
-    title: 'Toggle Fixture',
-    category: 'Fixture',
-    scopes: ['global'],
-  }
-  LEGACY_COMMAND_ID_ALIASES['fixture-module.toggle'] = 'fixture.toggle'
-  try {
-    result = predicateDispatcher.resolve(key({ key: 'r', code: 'KeyR', ctrlKey: true, shiftKey: true }), {
-      activeScopes: ['global', 'workspace'],
-      platform: 'linux',
-      commands: [migratedCommand],
-      keybindingOverrides: { 'fixture.toggle': ['Primary+Shift+R'] },
-      now: 6300,
-    })
-  } finally {
-    delete LEGACY_COMMAND_ID_ALIASES['fixture-module.toggle']
-  }
-  assert.equal(result.kind, 'matched', 'legacy-id override still binds')
-  assert.equal(result.kind === 'matched' ? result.commandId : null, 'fixture-module.toggle')
 
   // --- Double Shift: the Search Everywhere gesture ----------------------------
   // A lone Shift TAP is press-then-release with nothing in between, so the

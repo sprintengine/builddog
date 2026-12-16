@@ -1,7 +1,6 @@
 import React from 'react'
 import { createPortal } from 'react-dom'
 import { SettingRow, Switch } from '../ui'
-import { copy } from '../../../../shared/copy'
 
 export { SettingCard } from '../ui'
 
@@ -172,14 +171,4 @@ export function SettingToggle({
       />
     </SettingRow>
   )
-}
-
-export function formatNullableDate(value: string | null | undefined): string {
-  return value ? formatDate(value) : copy.settings.settingsAtoms.none
-}
-
-export function formatDate(value: string): string {
-  const time = Date.parse(value)
-  if (Number.isNaN(time)) return value
-  return new Date(time).toLocaleString()
 }

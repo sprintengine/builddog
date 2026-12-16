@@ -4,7 +4,6 @@ import { test } from 'vitest'
 import {
   addTypedModel,
   removeCustomModel,
-  removeListedModel,
   renameCustomModel,
   restoreListedModel,
   setModelHidden,
@@ -48,22 +47,6 @@ test('a duplicate is refused and names the list it is already on', () => {
 test('typing a removed id puts the CLI’s own row back rather than storing a copy', () => {
   const result = addTypedModel('sonnet', { models: [], removedModels: ['sonnet'] }, listed, 'Claude Code')
   assert.deepEqual(result, { ok: true, id: 'sonnet', restored: true, edit: { models: [], removedModels: [] } })
-})
-
-test('removing an id only the person typed forgets it', () => {
-  const next = removeListedModel({ models: ['mine'], removedModels: [] }, 'mine', new Set(['opus']))
-  assert.deepEqual(next, { models: [], removedModels: [] })
-})
-
-test('removing a reported id remembers it, so a refresh cannot bring it back', () => {
-  const next = removeListedModel(EMPTY, 'opus', new Set(['opus']))
-  assert.deepEqual(next, { models: [], removedModels: ['opus'] })
-  assert.deepEqual(removeListedModel(next, 'opus', new Set(['opus'])), next, 'removing twice stores it once')
-})
-
-test('removing an id both typed and reported drops the copy and remembers the removal', () => {
-  const next = removeListedModel({ models: ['opus'], removedModels: [] }, 'opus', new Set(['opus']))
-  assert.deepEqual(next, { models: [], removedModels: ['opus'] })
 })
 
 test('restore takes an id off the removed list and touches nothing else', () => {

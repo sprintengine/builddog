@@ -5,40 +5,6 @@ import { finishedUnseen } from '../../../../../shared/workspace-lifecycle'
 import { type Workspace, type WorkspaceId } from '../../../../../shared/workspace'
 import { type MeshPane } from './folderGroups'
 
-/**
- * The panes this workspace's chat's view mounts FROM other machines: one entry per
- * remote conversation tab, with the machine it names and the CLI mark if the
- * tab carries one. The layout JSON is the one durable record of a remote
- * pane, so a walk of it — not a live socket — is what says a workspace
- * is remote-flavoured even while the peer sleeps. Each pane is an open
- * terminal for the row's head stack, exactly as a local live session is.
- */
-/**
- * The open terminals a row shows as heads, and the one liveness test the row
- * has (the-diff-an-agent-made, decision 9): the local sessions whose process is
- * alive, plus the mesh panes the layout mounts from other machines. A
- * suspended or exited local session is not open — `isLiveTerminal` is the
- * filter the caller applies before building the map — so a chat whose agent
- * has been parked has no heads, no line 2, and no git facts.
- */
-export function rowOpenTerminals(
-  workspace: Workspace,
-  liveSessionsByWorkspaceId: ReadonlyMap<string, ReadonlyArray<{ sessionId: string; cli?: string }>>,
-  meshPanesByWorkspaceId: ReadonlyMap<WorkspaceId, readonly MeshPane[]>,
-): Array<{ sessionId: string; cli?: string; remote?: boolean }> {
-  return [
-    ...(liveSessionsByWorkspaceId.get(workspace.id) ?? []).map((session) => ({
-      sessionId: session.sessionId,
-      ...(session.cli ? { cli: session.cli } : {}),
-    })),
-    ...(meshPanesByWorkspaceId.get(workspace.id) ?? []).map((pane) => ({
-      sessionId: pane.tabId,
-      ...(pane.cli ? { cli: pane.cli } : {}),
-      remote: true,
-    })),
-  ]
-}
-
 /** Whether a row has any open terminal at all — the gate on its second line and its git poll. */
 export function rowHasOpenTerminals(
   workspace: Workspace,

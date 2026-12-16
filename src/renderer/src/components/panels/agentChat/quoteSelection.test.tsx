@@ -320,7 +320,7 @@ test('the quote shortcut reaches the chat view whose transcript holds the select
   const previous = { window: globals.window, CustomEvent: globals.CustomEvent }
   Object.assign(globals, { window: dom.window, CustomEvent: dom.window.CustomEvent })
   try {
-    const { registerMountedChatView } = await import('../AgentChatView')
+    const { registerMountedChatView } = await import('./mountedChatViews')
     const { dispatchPanelCommandEvent } = await import('../../../utils/panelCommands')
     const asked: string[] = []
     const view = (name: string, holdsSelection: boolean) =>

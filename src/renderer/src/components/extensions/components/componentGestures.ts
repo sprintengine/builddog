@@ -20,9 +20,7 @@ import {
 
 export {
   COMPONENT_SETTLE_MS,
-  COMPONENT_SIGNATURE_MAX_LENGTH,
   componentGestureId,
-  componentGestureIdOf,
   createComponentGestureStability,
   type ComponentGestureStability,
 } from '../../../../../../packages/surface-reader/src/stationary'

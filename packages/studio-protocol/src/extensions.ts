@@ -4,7 +4,6 @@ import {
   studioParamsRefused as refuse,
   type StudioMethodTable,
   type StudioParsed,
-  type StudioTopicTable,
 } from './contract.js'
 import type { SkillHarness } from './agent-setup.js'
 import { STUDIO_EXTENSIONS_CAPABILITY } from './handshake.js'
@@ -15,7 +14,6 @@ import type {
   ExtensionScaffoldCreateResult,
   ExtensionScaffoldTarget,
   ExtensionScaffoldTargetInput,
-  HostedCardFeedReadResult,
   HostedSourcesFeedReadResult,
   MarketplaceInstallEnvelope,
   MarketplacePluginRegistryInstallInput,
@@ -36,8 +34,8 @@ import type {
 // (`marketplace.*`), the agent CLIs' plugin
 // catalogue (`cliPlugins.*`), Studio's own plugin in a workspace
 // (`studioPlugin.status`), building a new extension (`extensionScaffold.*`),
-// and the hosted feeds the Extensions door draws (`cardFeed.*`,
-// `sourcesFeed.get`). Offered as `extensions` where the Studio holds them.
+// and the hosted feed the Extensions door draws
+// (`sourcesFeed.get`). Offered as `extensions` where the Studio holds them.
 //
 // Grants.
 // - Reading what could be installed and what can run (the registry, its update
@@ -110,15 +108,8 @@ export type StudioExtensionsMethodMap = {
     params: Commanded<ExtensionScaffoldCreateInput>
     result: ExtensionScaffoldCreateResult
   }
-  /** The Extensions home's cards, as this machine holds them (cache, else seed); never waits on the network. */
-  'cardFeed.get': { params: Record<string, never>; result: HostedCardFeedReadResult }
   /** The recommended skill sources, as this machine holds them; never waits on the network. */
   'sourcesFeed.get': { params: Record<string, never>; result: HostedSourcesFeedReadResult }
-}
-
-export type StudioExtensionsTopicMap = {
-  /** A read of the card feed that changed what this machine holds: the new feed. */
-  'cardFeed.changed': { params: Record<string, never>; payload: HostedCardFeedReadResult; stream: 'push' }
 }
 
 // ── Validation ──────────────────────────────────────────────────────────────
@@ -292,15 +283,5 @@ export const STUDIO_EXTENSIONS_METHODS: StudioMethodTable<StudioExtensionsMethod
   'extensionScaffold.home': { ...scaffoldOwner(false), params: studioNoParams },
   'extensionScaffold.target': { ...scaffoldOwner(false), params: scaffoldTarget },
   'extensionScaffold.create': { ...scaffoldOwner(true), params: commanded(scaffoldCreate) },
-  'cardFeed.get': { ...reads('providers:read'), params: studioNoParams },
   'sourcesFeed.get': { ...reads('providers:read'), params: studioNoParams },
-}
-
-export const STUDIO_EXTENSIONS_TOPICS: StudioTopicTable<StudioExtensionsTopicMap> = {
-  'cardFeed.changed': {
-    scope: 'providers:read',
-    capability: STUDIO_EXTENSIONS_CAPABILITY,
-    push: true,
-    params: studioNoParams,
-  },
 }

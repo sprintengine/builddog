@@ -129,8 +129,8 @@ test('terminalOscLinks', async () => {
   //
   // The URL parser collapses BARE dot segments only, so `%2e%2e%2f` survives the
   // parse and `decodeURIComponent` puts the traversal straight back. That matters
-  // because `projectRelativePath` (terminalLinkActions.ts) is a PREFIX
-  // comparison: un-normalised, `file:///w/../../etc/passwd` reports as inside the
+  // because a path is judged against the workspace by its PREFIX:
+  // un-normalised, `file:///w/../../etc/passwd` reports as inside the
   // workspace `/w` with the relative path `../../etc/passwd`, and that string is
   // what the link menu shows the user.
   assert.deepEqual(

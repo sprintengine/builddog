@@ -1,6 +1,6 @@
 import { getCommandDefinition } from './commandRegistry'
 import { getRendererHost } from '../modules'
-import { LEGACY_COMMAND_ID_ALIASES, parseKeybinding, renderKeybinding, type KeybindingPlatform } from './keybindings'
+import { parseKeybinding, renderKeybinding, type KeybindingPlatform } from './keybindings'
 import type { CommandContribution } from './types'
 import { defaultKeybindingsHere } from './browserKeymap'
 
@@ -23,10 +23,8 @@ export function getEffectiveKeybindings(
   settings?: KeybindingSettingsLike | null,
   command?: Pick<CommandContribution, 'defaultKeybindings'> | null,
 ): readonly string[] {
-  const legacyId = LEGACY_COMMAND_ID_ALIASES[commandId]
   if (settings?.disabled?.[commandId] === true) return []
-  if (legacyId && settings?.disabled?.[legacyId] === true) return []
-  const override = settings?.overrides?.[commandId] ?? (legacyId ? settings?.overrides?.[legacyId] : undefined)
+  const override = settings?.overrides?.[commandId]
   if (override && override.length > 0) return override
   // Module contributions live outside the static registry: resolve their
   // defaults through the kernel so shortcut labels don't silently vanish for

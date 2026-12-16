@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 
 import type { CanvasElement } from '../../../shared/canvas/types'
-import { CANVAS_ARROW_GAP, absolutePoints, arrowGeometry, boxOf, centreOf, edgePoint, relativePoints } from './geometry'
+import { CANVAS_ARROW_GAP, absolutePoints, arrowGeometry, boxOf, centreOf, edgePoint } from './geometry'
 import type { Box } from './geometry'
 import { test } from 'vitest'
 
@@ -108,7 +108,7 @@ test('geometry', async () => {
     assert.equal(arrowGeometry({ box }, { box: rect(0, 0, 100, 100) }), null)
   })
 
-  run('points round-trip between absolute and relative', () => {
+  run('points are read as absolute positions', () => {
     const element: CanvasElement = {
       id: 'a',
       type: 'arrow',
@@ -125,14 +125,6 @@ test('geometry', async () => {
       [50, 60],
       [60, 80],
     ])
-    assert.deepEqual(relativePoints(absolutePoints(element)), {
-      x: 50,
-      y: 60,
-      points: [
-        [0, 0],
-        [10, 20],
-      ],
-    })
   })
 
   run('a box with no geometry reads as zero rather than NaN', () => {

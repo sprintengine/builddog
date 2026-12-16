@@ -15,7 +15,6 @@ import {
   projectUsageKey,
   recordProjectUse,
   sortByLastUse,
-  sortByProjectUse,
   withProjectUse,
   type ProjectUsageMap,
 } from './project-frecency'
@@ -55,68 +54,6 @@ test('a use stamped before the stored score adds its own decayed weight, in eith
   close(projectFrecency(inOrder, T0 - DAY), projectFrecency(inOrder, T0 + DAY), 'a clock behind reads no higher')
 })
 
-test('a project used often a week ago stays above one used once today, until that one is used again', () => {
-  let often: ReturnType<typeof recordProjectUse> | null = null
-  for (let i = 0; i < 5; i += 1) often = recordProjectUse(often, T0 + i * 60_000)
-  const usage: ProjectUsageMap = { '/w/often': often!, '/w/today': recordProjectUse(null, T0 + 7 * DAY) }
-  const items = ['/w/today', '/w/often']
-  // About 2.5 against 1.
-  assert.deepEqual(
-    sortByProjectUse(items, (p) => p, usage, T0 + 7 * DAY),
-    ['/w/often', '/w/today'],
-  )
-  // Decay alone never swaps two projects (both halve alike); new uses do.
-  assert.deepEqual(
-    sortByProjectUse(items, (p) => p, usage, T0 + 70 * DAY),
-    ['/w/often', '/w/today'],
-  )
-  usage['/w/today'] = recordProjectUse(recordProjectUse(usage['/w/today'], T0 + 8 * DAY), T0 + 9 * DAY)
-  // About 2.05 against 2.73.
-  assert.deepEqual(
-    sortByProjectUse(items, (p) => p, usage, T0 + 9 * DAY),
-    ['/w/today', '/w/often'],
-  )
-})
-
-test('never-used projects keep their order, below every used one', () => {
-  const usage: ProjectUsageMap = { '/w/c': recordProjectUse(null, T0) }
-  const items = ['/w/a', '/w/b', '/w/c', '/w/d']
-  assert.deepEqual(
-    sortByProjectUse(items, (p) => p, usage, T0 + 400 * DAY),
-    ['/w/c', '/w/a', '/w/b', '/w/d'],
-  )
-  assert.deepEqual(
-    sortByProjectUse(items, (p) => p, {}, T0),
-    items,
-    'nothing used: the order given',
-  )
-  assert.deepEqual(
-    sortByProjectUse(items, (p) => p, undefined, T0),
-    items,
-    'no usage at all: the order given',
-  )
-  assert.deepEqual(items, ['/w/a', '/w/b', '/w/c', '/w/d'], 'and the input is not reordered')
-})
-
-test('a tie on the score goes to the later use, then to the order given', () => {
-  const at = T0 + DAY
-  // Equal scores by construction: one use each, at the same moment.
-  const same: ProjectUsageMap = { '/w/a': recordProjectUse(null, at), '/w/b': recordProjectUse(null, at) }
-  assert.deepEqual(
-    sortByProjectUse(['/w/b', '/w/a'], (p) => p, same, at),
-    ['/w/b', '/w/a'],
-    'a full tie keeps the order given',
-  )
-  const laterUse: ProjectUsageMap = {
-    '/w/a': { score: 1, scoredAt: at, lastUsedAt: at - DAY, useCount: 2 },
-    '/w/b': { score: 1, scoredAt: at, lastUsedAt: at, useCount: 1 },
-  }
-  assert.deepEqual(
-    sortByProjectUse(['/w/a', '/w/b'], (p) => p, laterUse, at),
-    ['/w/b', '/w/a'],
-  )
-})
-
 test('a project is its folder, however the folder is spelled', () => {
   assert.equal(projectUsageKey('/Users/dev/App/'), '/users/dev/app')
   assert.equal(projectUsageKey('C:\\Users\\dev\\app'), 'c:/users/dev/app')
@@ -127,10 +64,7 @@ test('a project is its folder, however the folder is spelled', () => {
   assert.equal(projectUsageKey('/Users/dev/.sprintengine/dog/'), null)
   assert.equal(projectUsageKey('/Users/dev/projects/dog'), '/users/dev/projects/dog')
   const usage = withProjectUse({}, '/Users/dev/App/', T0)
-  assert.deepEqual(
-    sortByProjectUse(['/users/dev/other', '/Users/dev/App'], (p) => p, usage, T0),
-    ['/Users/dev/App', '/users/dev/other'],
-  )
+  assert.deepEqual(Object.keys(usage), ['/users/dev/app'])
   assert.equal(withProjectUse(usage, '', T0), usage, 'no folder records nothing')
 })
 

@@ -51,8 +51,6 @@ export const EDITOR_OPEN_MAX_FILES = 8
  */
 export type EditorRevealShown = 'foreground' | 'background' | 'not_visible'
 
-export type EditorRevealFileStatus = 'opened' | 'refused'
-
 export type EditorRevealReason = 'outside_workspace' | 'sensitive_path' | 'not_found' | 'binary' | 'too_large'
 
 export type EditorDiffChanges = 'uncommitted' | 'branch' | 'staged' | 'unstaged' | 'commit'

@@ -30,17 +30,15 @@
 //     Studio launcher's (`integrations/launcher.ts`), as is the gateway in the
 //     copy's `.mcp.json`, so neither fails once the app has moved or gone.
 //   - `enabledPlugins` and `extraKnownMarketplaces`, both into
-//     `.claude/settings.local.json` (gitignored). `enabledPlugins` used to go
-//     into the tracked `.claude/settings.json`; see
-//     `enableStudioPluginInClaudeSettings` for why it moved. This module still
-//     does not call `enableClaudePlugin`, which writes the tracked file.
+//     `.claude/settings.local.json` (gitignored). The tracked
+//     `.claude/settings.json` is never written: this module does not call
+//     `enableClaudePlugin`, which writes it.
 //
 // All of that describes a workspace whose Claude sessions still read the plugin
 // from the workspace. Where the launch hands Claude Code the app-owned copy
 // itself (`registerWithClaude: false`, see agent-integration-home.ts), the
-// materialised copy, the hook merge and both settings keys are skipped and an
-// earlier build's are removed, so nothing of the plugin is written to the
-// workspace. docs/agent-launch-isolation.md has the inventory.
+// materialised copy, the hook merge and both settings keys are skipped, so
+// nothing of the plugin is written to the workspace. docs/agent-launch-isolation.md has the inventory.
 //
 // There is no uninstall of THIS plugin. It is built in: the catalogue offers
 // no Remove for it, and a workspace that has had its bridge or hook deleted by
@@ -633,8 +631,7 @@ export async function installStudioPlugin(options: StudioPluginInstallOptions): 
   // The materialised copy under `.sprintengine/studio-plugin` exists for one
   // reader: Claude Code, pointed at it by the two settings keys below. Once the
   // launch carries the app's own copy instead, nothing reads this one, so it
-  // is not written, and a copy an earlier build left behind (absolute machine
-  // paths and all) is removed.
+  // is not written.
   let materialisedRoot = ''
   if (options.registerWithClaude) {
     const materialised = await materialiseStudioPlugin({
@@ -657,6 +654,8 @@ export async function installStudioPlugin(options: StudioPluginInstallOptions): 
       ...ledgerBase,
     })
   } else {
+    // A copy written while this workspace was still read from here, before the
+    // launch carried the plugin: nothing reads it now.
     await rm(resolve(workspaceRoot, STUDIO_PLUGIN_WORKSPACE_DIR), { recursive: true, force: true }).catch(
       () => undefined,
     )
@@ -945,13 +944,12 @@ export async function removeSettingsKey(path: string, record: string, key: strin
  * Name the plugin in the workspace's Claude settings.
  *
  * Both keys go in `.claude/settings.local.json`, the gitignored half, which
- * Claude Code merges over `.claude/settings.json` key by key. An earlier build
- * put `enabledPlugins` in `.claude/settings.json` because the key names a
- * plugin rather than a path — but that file is committed, so every colleague
- * who pulled it was asked to enable a plugin their machine does not have, and
- * the entry outlived the app on every clone. The local file is where anything
- * this machine's app decides belongs; the earlier key is taken back out of the
- * tracked file here, as the migration.
+ * Claude Code merges over `.claude/settings.json` key by key. The tracked
+ * `.claude/settings.json` is the wrong place for `enabledPlugins`: it is
+ * committed, so every colleague who pulled it would be asked to enable a plugin
+ * their machine does not have, and the entry would outlive the app on every
+ * clone. The local file is where anything
+ * this machine's app decides belongs.
  *
  * `extraKnownMarketplaces` was always local: a directory marketplace's source
  * is this machine's absolute path. Only these keys are touched, and the files
@@ -1006,20 +1004,7 @@ async function enableStudioPluginInClaudeSettings(input: {
     },
   )
 
-  // The key an earlier build wrote into the tracked file — unless the project
-  // committed it, when taking it out would leave a local change in every
-  // checkout. Best-effort: a file that cannot be read keeps it, and the local
-  // key says the same thing anyway.
-  if (!(await committedFileMentions(input.workspaceRoot, CLAUDE_SETTINGS_RELATIVE_PATH, pluginKey))) {
-    await removeSettingsKey(resolve(input.workspaceRoot, CLAUDE_SETTINGS_RELATIVE_PATH), 'enabledPlugins', pluginKey)
-  }
   return { ok: true, pluginKey }
-}
-
-/** Whether the committed version (`HEAD`) of a file in a checkout contains `text`. False outside git. */
-async function committedFileMentions(workspaceRoot: string, relativePath: string, text: string): Promise<boolean> {
-  const committed = await runGitCommand(workspaceRoot, ['show', `HEAD:./${relativePath}`]).catch(() => null)
-  return committed?.ok === true && committed.stdout.includes(text)
 }
 
 /**

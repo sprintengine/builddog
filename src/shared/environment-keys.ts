@@ -17,7 +17,6 @@ import {
 import { environmentOfRoute, type EnvironmentEntry } from './environments'
 import { distroOfHostId, executionHostLabel, LOCAL_HOST_ID, wslHostId } from './execution-host'
 import type { ExecutionHostId, ExecutionHostSettings } from './execution-host'
-import { isMachinePath, machinePath, parseMachinePath } from './machine-paths'
 import type { MachineRef } from './machine-identity'
 import type { SavedSshEnvironment } from './ssh-environments'
 import type { MeshConnection } from './tailnet-mesh'
@@ -36,18 +35,6 @@ export function hostIdOfEnvironmentRoute(route: EnvironmentRoute): ExecutionHost
   if (route.kind === 'local') return LOCAL_HOST_ID
   if (route.kind === 'wsl') return wslHostId(route.distro)
   return null
-}
-
-/** The SSH machine a folder spelled `ssh://<saved id>/…` is on; null for a path on this computer. */
-export function environmentRouteOfMachinePath(path: string | null | undefined): EnvironmentRoute | null {
-  if (!path || !isMachinePath(path)) return null
-  const parsed = parseMachinePath(path)
-  return parsed ? { kind: 'ssh', machine: parsed.id } : null
-}
-
-/** A plain path on an SSH machine, spelled as this computer spells it (`machinePath`). */
-export function machinePathOnEnvironmentRoute(route: Extract<EnvironmentRoute, { kind: 'ssh' }>, path: string): string {
-  return machinePath(route.machine, path)
 }
 
 /** The route a pairing with another desktop is (`MeshConnection.id`). */

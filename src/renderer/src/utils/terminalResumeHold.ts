@@ -259,5 +259,3 @@ export function createResumeHold({
     },
   }
 }
-
-export type ResumeHold = ReturnType<typeof createResumeHold>

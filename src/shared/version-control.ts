@@ -1,9 +1,4 @@
-export type {
-  VersionControlProviderId,
-  VersionControlProbeFailure,
-  VersionControlProbeMachine,
-  VersionControlProviderProbe,
-} from '../../packages/studio-protocol/src/public'
+export type { VersionControlProviderId, VersionControlProviderProbe } from '../../packages/studio-protocol/src/public'
 // Read-only version-control provider facts. The version-control
 // settings sections render what the local machine actually has: the probed
 // `git`, `gh`, `glab` and `tea` binaries and, for each forge CLI, the login

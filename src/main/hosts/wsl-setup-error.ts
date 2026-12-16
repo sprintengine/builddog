@@ -38,7 +38,3 @@ export class WslSetupError extends Error {
     this.code = options.code
   }
 }
-
-export function isWslSetupError(error: unknown): error is WslSetupError {
-  return error instanceof WslSetupError
-}

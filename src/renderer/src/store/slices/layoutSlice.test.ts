@@ -1,18 +1,17 @@
 import assert from 'node:assert/strict'
 
 import type { IJsonModel } from 'flexlayout-react'
-import type { LayoutTemplate, Workspace, WorkspacePaneState, WorkspaceWindowState } from '../../../../shared/workspace'
+import type { LayoutTemplate, Workspace, WorkspaceWindowState } from '../../../../shared/workspace'
 import type { ChatView } from '../../../../shared/chat-views'
 import { ownChatView } from '../../../../shared/chat-views.test-helper'
 import { useWorkspaceStore } from '../workspaceStore'
 import { chatViewOfWorkspace, windowChatView } from '../windowChatViews'
 import {
   createLayoutSlice,
-  healRetiredRailLayout,
+  healRetiredLayout,
   RETIRED_MODULE_TAB_COMPONENTS,
   stripRetiredModuleTabsFromLayout,
   modelContainsComponent,
-  stripRetiredRailTabsFromLayout,
   stripSettingsTabsFromLayout,
 } from './layoutSlice'
 import { test } from 'vitest'
@@ -22,7 +21,6 @@ test('layoutSlice', async () => {
     id: 'layout-test',
     name: 'Layout Test',
     description: 'Layout test template',
-    previewSlots: [],
     layout: {
       global: { tabSetEnableDrop: true, tabEnableClose: false },
       borders: [],
@@ -51,8 +49,7 @@ test('layoutSlice', async () => {
         {
           type: 'tabset',
           children: [
-            { type: 'tab', name: 'Board', component: 'switchboard-workspace' },
-            { type: 'tab', name: 'Design Wizard', component: 'guided-brief' },
+            { type: 'tab', name: 'Memory graph', component: 'memory-graph' },
             { type: 'tab', name: 'Notes', component: 'editor' },
           ],
         },
@@ -74,28 +71,11 @@ test('layoutSlice', async () => {
     return found
   }
   const strippedRetired = stripRetiredModuleTabsFromLayout(retiredModuleLayout) as IJsonModel
-  assert.equal(modelContainsComponent(strippedRetired, 'switchboard-workspace'), false)
-  // The Design Wizard was deleted 2026-09-08; a profile that dragged its tab into
-  // another workspace's layout would otherwise render an unresolvable surface.
-  assert.equal(modelContainsComponent(strippedRetired, 'guided-brief'), false)
+  assert.equal(modelContainsComponent(strippedRetired, 'memory-graph'), false)
   assert.ok(findTab(strippedRetired, 'editor'), 'the rest of the layout survives the strip')
   // Nothing to strip is a no-op by reference, so it is safe on every hydration.
   assert.equal(stripRetiredModuleTabsFromLayout(standardTemplate.layout), standardTemplate.layout)
 
-  // The in-tree sprint engine's surfaces (deleted 2026-09-16): its board, the
-  // pre-v48 segment tabs, the nav-rail survey and the Architect Plan reader.
-  // Each one, dragged into an ordinary workspace, is stripped; every retired
-  // component the list names is exercised, so a new entry is covered by name.
-  for (const component of [
-    'sprintengine',
-    'sprintengine-inbox',
-    'sprintengine-roster',
-    'sprintengine-tasks',
-    'sprint-engines',
-    'sprintengine-plan-reader',
-  ]) {
-    assert.ok(RETIRED_MODULE_TAB_COMPONENTS.includes(component), `${component} is a retired tab component`)
-  }
   const everyRetiredLayout = {
     global: {},
     borders: [],
@@ -170,11 +150,10 @@ test('layoutSlice', async () => {
   useWorkspaceStore.getState().updateLayout(workspaceId, draggedLayout)
   assert.deepEqual(chatViewOfWorkspace(useWorkspaceStore.getState(), workspaceId)?.layoutModel, draggedLayout)
 
-  // The rail-to-pane heal (store v73 Files/Git): a persisted layout that still
-  // docks a retired rail tab loses it, and a record with no pane yet gets the
-  // surface back as a pane tab.
+  // The heal strips a retired module's tab from a persisted layout, and hands
+  // the same record back when there is nothing to strip.
   {
-    const railLayout: IJsonModel = {
+    const retiredLayout: IJsonModel = {
       global: {},
       borders: [],
       layout: {
@@ -183,8 +162,7 @@ test('layoutSlice', async () => {
           {
             type: 'tabset',
             weight: 18,
-            enableTabStrip: false,
-            children: [{ type: 'tab', name: 'Git', component: 'git' }],
+            children: [{ type: 'tab', name: 'Memory graph', component: 'memory-graph' }],
           },
           {
             type: 'tabset',
@@ -194,27 +172,12 @@ test('layoutSlice', async () => {
         ],
       },
     }
-    const withPane: ChatView = {
-      ...ownChatView('heal-ws', railLayout),
-      paneState: { open: false, activeTabId: 'f', tabs: [{ id: 'f', kind: 'files' }] } as unknown as WorkspacePaneState,
-    }
-    const healed = healRetiredRailLayout(withPane)
-    assert.notEqual(healed, withPane)
-    assert.equal(modelContainsComponent(healed.layoutModel, 'git'), false, 'the rail tab is stripped')
+    const withRetired: ChatView = ownChatView('heal-ws', retiredLayout)
+    const healed = healRetiredLayout(withRetired)
+    assert.notEqual(healed, withRetired)
+    assert.equal(modelContainsComponent(healed.layoutModel, 'memory-graph'), false, 'the retired tab is stripped')
     assert.equal(modelContainsComponent(healed.layoutModel, 'agent'), true, 'the rest of the layout survives')
-    assert.equal(healed.paneState, withPane.paneState, 'a record that has a pane keeps it as it was')
-    assert.equal(healRetiredRailLayout(healed), healed, 'idempotent and reference-preserving once healed')
-
-    const paneless = ownChatView('heal-ws-2', railLayout)
-    const seeded = healRetiredRailLayout(paneless)
-    assert.deepEqual(
-      seeded.paneState?.tabs.map((tab) => tab.kind),
-      ['git'],
-    )
-    assert.equal(modelContainsComponent(seeded.layoutModel, 'git'), false)
-
-    const stripped = stripRetiredRailTabsFromLayout(railLayout) as IJsonModel
-    assert.equal(modelContainsComponent(stripped, 'git'), false)
+    assert.equal(healRetiredLayout(healed), healed, 'idempotent and reference-preserving once healed')
 
     // An empty root tabset — what FlexLayout persists after the last tab closes —
     // was never stripped, so the heal hands the same record back; otherwise every
@@ -224,8 +187,7 @@ test('layoutSlice', async () => {
       borders: [],
       layout: { type: 'tabset', children: [] },
     } as IJsonModel)
-    assert.equal(healRetiredRailLayout(emptyTabset), emptyTabset)
-    assert.equal(stripRetiredRailTabsFromLayout(emptyTabset.layoutModel), emptyTabset.layoutModel)
+    assert.equal(healRetiredLayout(emptyTabset), emptyTabset)
   }
 
   console.log('layoutSlice.test.ts: ok')

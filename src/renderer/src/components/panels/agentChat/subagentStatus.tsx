@@ -181,8 +181,6 @@ export function AgentCardContent({ tool, running }: { tool: TranscriptToolEntry;
 // than the name running out of the row or a badge shrinking under its text.
 export const AGENT_LINE_CLASS = 'flex min-w-0 items-center gap-2 @max-[320px]:flex-wrap @max-[320px]:gap-y-0.5'
 export const AGENT_NAME_CLASS = 'min-w-0 truncate @max-[320px]:flex-1'
-export const AGENT_STATUS_CLASS =
-  'ml-auto shrink-0 pl-2 tabular-nums @max-[320px]:ml-0 @max-[320px]:basis-full @max-[320px]:pl-6'
 
 /** How an agent is doing: working and for how long, or how it ended. */
 export function LaneStatus({ lane }: { lane: TranscriptToolEntry }): JSX.Element {

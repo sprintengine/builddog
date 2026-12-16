@@ -74,13 +74,6 @@ export function isConfinedFileTooLarge(error: unknown): boolean {
   return error instanceof ConfinedFileTooLarge
 }
 
-/** Whether `error` is a confined read or write refused for what is at the path (a link, a second name, its size): its message says which. */
-export function isConfinedFileRefusal(error: unknown): error is Error {
-  return (
-    error instanceof ConfinedFileChanged || error instanceof ConfinedFileLinked || error instanceof ConfinedFileTooLarge
-  )
-}
-
 function describeBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} bytes`
   if (bytes < 1024 * 1024) return `${Math.ceil(bytes / 1024)} KB`

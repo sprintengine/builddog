@@ -53,31 +53,14 @@ test('an installed copy names its CLI and machine', () => {
   )
 })
 
-test("a card's actions are read again by the Studio; here, only their shape", () => {
-  const card = {
-    commandId: 'c',
-    slug: 'card',
-    actions: [{ verb: 'install.skill' }],
-    workspaceRoot: '/Users/dev/app',
-    cloneParentDir: null,
-    mcpServers: [],
-    mcpSyncEnabled: true,
-    permissionPreset: 'auto',
-  }
-  assert.ok(ok(parseStudioMethodParams('cards.run', card)))
-  assert.ok(refused(parseStudioMethodParams('cards.run', { ...card, actions: 'all' })))
-  assert.ok(refused(parseStudioMethodParams('cards.run', { ...card, permissionPreset: 'root' })))
-  assert.ok(refused(parseStudioMethodParams('cards.run', { ...card, mcpSyncEnabled: 'yes' })))
-})
-
-test('a plugin and a card are an owner’s, each with its reason; the rest go by scope', () => {
+test('a plugin is an owner’s, with its reason; the rest go by scope', () => {
   const owners = Object.keys(STUDIO_AGENT_SKILLS_METHODS)
     .filter((method) => {
       const access = STUDIO_METHOD_ACCESS[method as keyof typeof STUDIO_AGENT_SKILLS_METHODS]
       return 'permissions' in access && access.owner !== undefined
     })
     .sort()
-  assert.deepEqual(owners, ['cards.run', 'skillPlugins.install', 'skillPlugins.uninstall'])
+  assert.deepEqual(owners, ['skillPlugins.install', 'skillPlugins.uninstall'])
   for (const method of owners) {
     const access = STUDIO_METHOD_ACCESS[method as keyof typeof STUDIO_AGENT_SKILLS_METHODS]
     assert.ok('owner' in access && typeof access.owner === 'string' && access.owner.length > 20, method)

@@ -532,11 +532,6 @@ function commandScope(command: string, root?: string): Scope | null {
   return { program, subcommand }
 }
 
-/** Unknown shell structure fails closed. A remembered command is never a shell grant. */
-export function isNeverAutoApprovableCommand(command: string, workspaceRoot?: string): boolean {
-  return commandScope(command, workspaceRoot) === null
-}
-
 function commandText(matcher: ApprovalCommandMatcher): string {
   if (matcher.subcommand === undefined) return `"${matcher.program} …"`
   if (!matcher.subcommand) return copy.shared.conversation.approvalRules.withNoArguments(matcher.program)

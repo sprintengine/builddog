@@ -21,8 +21,6 @@ export type SurfaceDynamic<T> = T | SurfaceDataBinding | SurfaceFunctionCall
  * when the array is reordered or an item is inserted before it.
  */
 export type SurfaceTemplate = { componentId: string; path: string; key: string }
-/** A component's children: the ids of other components, or one template. */
-export type SurfaceChildList = readonly string[] | SurfaceTemplate
 /**
  * What a press does: send an event to the extension's worker, with its
  * context resolved against the data model, or run a function on the client.
@@ -46,13 +44,3 @@ export type SurfaceComponent = {
   '@checks'?: readonly SurfaceCheck[]
   [prop: string]: unknown
 }
-/**
- * The functions that change the viewer's own copy of the data model at once
- * and send nothing: `set` writes a value, `toggle` flips a boolean, and
- * `clear` removes the value. A path is relative to a template's item, as a
- * binding's is.
- */
-export type SurfaceClientCall =
-  | { '@call': 'set'; args: { path: string; value: SurfaceDynamic<unknown> } }
-  | { '@call': 'toggle'; args: { path: string } }
-  | { '@call': 'clear'; args: { path: string } }

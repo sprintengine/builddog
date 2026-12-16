@@ -31,14 +31,7 @@ type AgentStatus = 'idle' | 'running' | 'streaming' | 'error' | 'complete'
 
 // The MCP shapes are the Studio protocol's, as everywhere in the app.
 import type { McpSettings } from '../../packages/studio-protocol/src/public'
-export type {
-  McpClientTarget,
-  McpScope,
-  McpServerConfig,
-  McpServerSource,
-  McpServerSourceRef,
-  McpSettings,
-} from '../../packages/studio-protocol/src/public'
+export type { McpServerConfig, McpSettings } from '../../packages/studio-protocol/src/public'
 
 export type AgentExecution = {
   mode: AgentExecutionMode

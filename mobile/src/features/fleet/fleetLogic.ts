@@ -69,11 +69,6 @@ export function desktopStatus(
   );
 }
 
-/** The phone's pill tone for a machine's status tone. */
-export function desktopStatusPillTone(status: EnvironmentStatus): "neutral" | "success" | "danger" {
-  return status.tone === "good" ? "success" : status.tone === "danger" ? "danger" : "neutral";
-}
-
 /** The phone's dot tone for a machine's status tone (a shape, never a bare disc). */
 export function desktopStatusDotTone(status: EnvironmentStatus): "good" | "danger" | "neutral" {
   return status.tone === "good" ? "good" : status.tone === "danger" ? "danger" : "neutral";

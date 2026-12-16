@@ -23,7 +23,6 @@ import type { MachineRef } from './machine-identity'
 export type {
   EnvironmentCompatibility,
   EnvironmentConnection,
-  EnvironmentConnectionState,
 } from '../../packages/client-runtime/src/environments/environmentStatus'
 
 /** One environment as this desktop knows it. */

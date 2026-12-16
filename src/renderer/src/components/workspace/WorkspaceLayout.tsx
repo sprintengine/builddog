@@ -104,7 +104,6 @@ import {
   WorkingMark,
 } from '../ui'
 import {
-  canonicalMeshPaneComponent,
   isMeshConversationPane,
   meshConversationPresence,
   meshConversationSessionId,
@@ -225,10 +224,9 @@ const AgentPanel = agentPanelChunk.Component
 const EditorPanel = React.lazy(() => import('../panels/EditorPanel'))
 const GitConflictResolverPanel = React.lazy(() => import('../panels/GitConflictResolverPanel'))
 const PlainTerminalPanel = React.lazy(() => import('../panels/PlainTerminalPanel'))
-// Files, Git and the Skills aside are no longer FlexLayout components: Files
-// and Git are workspace-pane tabs (pane/WorkspacePaneBody.tsx) and the Skills
-// aside was retired (browser-pane epic). Store v73 strips their tabs from
-// persisted layouts; a stray one falls through to the unavailable surface.
+// Files and Git are no longer FlexLayout components: they are workspace-pane
+// tabs (pane/WorkspacePaneBody.tsx), and a stray layout tab for one falls
+// through to the unavailable surface.
 // Shown when a host panel can't render because its owning module is disabled or
 // the layout tab is stale/unknown. An explicit, labeled unavailable state —
 // never a silently blank surface — applied to every gated/stale arm below.
@@ -860,8 +858,7 @@ function WorkspaceLayoutBody({
 
   const renderTabBody = useCallback(
     (node: TabNode) => {
-      // A remote pane saved under its pre-rename name renders as the same pane.
-      const component = canonicalMeshPaneComponent(node.getComponent())
+      const component = node.getComponent()
       const devToolsEnabled = selectModuleEnabled(moduleOverrides, 'dev-tools')
       const gitEnabled = selectModuleEnabled(moduleOverrides, 'git')
       const config = node.getConfig() as

@@ -241,11 +241,6 @@ function resolveStore(root: string): Resolved {
   return answer
 }
 
-/** The project a workspace or worktree root keeps its store for: its main checkout, canonical. */
-export function workspaceStoreProject(root: string): string {
-  return resolveStore(root).project
-}
-
 /** `~/.builddog/workspaces/<slug>-<hash16>` for a project folder or any worktree of it. Pure: nothing is made. */
 export function workspaceStoreRoot(root: string): string {
   return resolveStore(root).store

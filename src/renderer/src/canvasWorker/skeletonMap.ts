@@ -9,13 +9,7 @@
 // wants it under a `label` key. And a skeleton names the shapes an arrow joins,
 // which is handled a layer up — here we only carry the resolved ids through.
 
-import type {
-  CanvasBoundElementRef,
-  CanvasElement,
-  CanvasPoint,
-  CanvasSkeleton,
-  CanvasSkeletonType,
-} from '../../../shared/canvas/types'
+import type { CanvasBoundElementRef, CanvasElement, CanvasPoint, CanvasSkeleton } from '../../../shared/canvas/types'
 
 /** What the converter takes: a loose record, so this file needs no editor types. */
 export type LibrarySkeleton = Record<string, unknown>
@@ -379,6 +373,3 @@ export function carryFrom(element: CanvasElement): SkeletonCarry {
     boundElements: Array.isArray(element.boundElements) ? element.boundElements : null,
   }
 }
-
-/** The skeleton types the agent format and the converter both understand. */
-export const CANVAS_CONTAINER_TYPES: ReadonlySet<CanvasSkeletonType> = new Set(['rectangle', 'ellipse', 'diamond'])

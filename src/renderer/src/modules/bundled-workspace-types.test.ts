@@ -55,7 +55,6 @@ test('bundled-workspace-types', async () => {
         id: 'tide-tables',
         name: 'Tide tables',
         description: 'A workspace type registered for this check alone.',
-        previewSlots: [],
         layout: { global: {}, borders: [], layout: { type: 'row', children: [] } },
       }),
       supervisors: [

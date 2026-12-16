@@ -131,7 +131,6 @@ test('an agent dragged out into a new chat is in that chat’s create, so main n
     id: 'extracted-tab-test',
     name: 'Scout',
     description: '',
-    previewSlots: [],
     layout: {
       global: {},
       borders: [],
