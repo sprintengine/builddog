@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join, relative, sep } from 'node:path'
 
-import { legacyUploadOwnerDir, safeUploadName, uploadOwnerDir } from '../../../server/web/web-uploads'
+import { safeUploadName, uploadOwnerDir } from '../../../server/web/web-uploads'
 import { uploadStillSent } from '../../upload-references'
 
 // Files a paired device sends with a chat's message (`upload?kind=file`,
@@ -100,7 +100,6 @@ export function createTailnetFileUploads(options: { root: string; now?: () => nu
     },
     forgetDevice(deviceId) {
       rmSync(join(options.root, uploadOwnerDir(deviceId)), { recursive: true, force: true })
-      rmSync(join(options.root, legacyUploadOwnerDir(deviceId, 'device')), { recursive: true, force: true })
     },
   }
 }

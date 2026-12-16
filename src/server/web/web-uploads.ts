@@ -92,11 +92,6 @@ export function uploadOwnerDir(id: string): string {
   return createHash('sha256').update(id).digest('hex').slice(0, 32)
 }
 
-/** The folder an earlier build named for an id, still removed with the id's uploads. */
-export function legacyUploadOwnerDir(id: string, fallback: string): string {
-  return id.replace(/[^A-Za-z0-9_-]/gu, '').slice(0, 64) || fallback
-}
-
 export function createWebUploads(options: { dataDir: string; now?: () => number }): WebUploads {
   const root = join(options.dataDir, UPLOADS_DIRNAME)
   const now = options.now ?? Date.now
@@ -191,7 +186,6 @@ export function createWebUploads(options: { dataDir: string; now?: () => number 
     },
     forgetSession(sessionId) {
       rmSync(join(root, uploadOwnerDir(sessionId)), { recursive: true, force: true })
-      rmSync(join(root, legacyUploadOwnerDir(sessionId, 'session')), { recursive: true, force: true })
     },
   }
 }
