@@ -11143,6 +11143,11 @@ export const en = {
       development: 'Development',
       unknown: 'Unknown',
     },
+    // src/renderer/src/components/settings/OpenSourceLicences.tsx
+    openSourceLicences: {
+      openSourceLicences: 'Open-source licences',
+      couldNotLoad: 'The licences could not be loaded here. They also ship with the app, in third-party-notices.txt.',
+    },
     // src/renderer/src/components/settings/AutomationServerSettings.tsx
     automationServerSettings: {
       automation: 'Automation',

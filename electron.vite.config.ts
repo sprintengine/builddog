@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'path'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
-import { buildStampPlugin, rendererViteConfig } from './renderer.vite.config'
+import { buildStampPlugin, bundledPackagesPlugin, rendererViteConfig } from './renderer.vite.config'
 
 // electron-vite sets this before it loads this config: `development` for
 // `electron-vite dev`, `production` for `electron-vite build`.
@@ -50,6 +50,8 @@ export default defineConfig({
       // window draws (an Input with checks).
       externalizeDepsPlugin({ exclude: ['remark-gfm', 'remark-math', 'katex', 'zod'] }),
       buildStampPlugin(isDevBuild),
+      // Which packages the bundle carries, for the open-source notices.
+      ...(isDevBuild ? [] : [bundledPackagesPlugin('main')]),
     ],
     build: {
       // Minified, because V8 keeps the source text of every module that it
@@ -99,7 +101,7 @@ export default defineConfig({
     },
   },
   preload: {
-    plugins: [externalizeDepsPlugin()],
+    plugins: [externalizeDepsPlugin(), ...(isDevBuild ? [] : [bundledPackagesPlugin('preload')])],
     build: {
       // Each preload is one standalone file. The guest's and the launch
       // plate's run sandboxed, where `require` reaches `electron` and nothing
