@@ -68,17 +68,13 @@ test("a refusal comes back in the desktop's words, never a throw", async () => {
   closeDesktopStudios();
 });
 
-test("a read-only pairing is told it may not, and a desktop from before the protocol to update", async () => {
+test("a read-only pairing is told it may not", async () => {
   const reader = fakeDesktopStudio({
     scopes: ["conversation:read"],
     answer: () => ({ error: { code: "scope_required", message: "This pairing may not do that." } }),
   });
   const refused = await createChatLifecycleApi(target(), { fetchImpl: reader.fetchImpl, WebSocket: reader.WebSocket }).settle("w1");
   assert.equal(!refused.ok && refused.errorCode, "unauthorized");
-
-  const older = fakeDesktopStudio({ answer: () => ({}), outdated: true });
-  const old = await createChatLifecycleApi(target(), { fetchImpl: older.fetchImpl, WebSocket: older.WebSocket }).visit("w1");
-  assert.equal(!old.ok && old.errorCode, "command_not_supported");
   closeDesktopStudios();
 });
 

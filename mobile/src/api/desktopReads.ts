@@ -130,8 +130,8 @@ export function closeDesktopBrowserTab(
 
 /**
  * Which setup the desktop's agents read, and whether this pairing may choose
- * it there. A desktop from before the choice is answered as using BuildDog's
- * own setup, which is all that it can use, with nothing to choose. Null where
+ * it there. A desktop that does not serve the choice is answered as using
+ * BuildDog's own setup, which is all that it can use, with nothing to choose. Null where
  * this pairing may not read the desktop, so the phone draws nothing.
  */
 export function readDesktopAgentSetup(

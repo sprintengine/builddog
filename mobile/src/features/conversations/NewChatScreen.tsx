@@ -174,8 +174,8 @@ export function NewChatScreen({
   const offers = useChatOffers(session);
   const availability = chatLaunchAvailability(offers, { machineName: target.desktopName });
   const scheduleOffered = !!onScheduled && !!session && canOperateSchedules(session);
-  // A one-time run is `schedule.create`'s `once`, which an older desktop refuses.
-  // Every desktop that takes a schedule from the phone takes a one-time one.
+  // A one-time run is `schedule.create`'s `once`: every desktop that takes a
+  // schedule from the phone takes a one-time one.
   const onceOffered = scheduleOffered;
 
   const [prompt, setPrompt] = useState("");
@@ -336,14 +336,8 @@ export function NewChatScreen({
     };
   }, [api, target.workspaceId, placeKey]);
 
-  // The picker's rail, as the desktop's own: its catalog and the CLI's effort
-  // levels, which every Studio that starts chats from here lists and takes.
-  const catalogListed = !!session;
-  const effortTaken = !!session;
-  const providers = useMemo(
-    () => newChatProviders(runtimes, { catalog: catalogListed, effort: effortTaken }),
-    [runtimes, catalogListed, effortTaken],
-  );
+  // The picker's rail, as the desktop's own: its catalog and the CLI's effort levels.
+  const providers = useMemo(() => newChatProviders(runtimes), [runtimes]);
   const provider = providers.find((entry) => entry.cli === selection.cli) ?? null;
   // A level is the CLI's: one picked on another CLI is not sent.
   const pickedEffort = keptEffort(provider?.levels ?? [], effort);

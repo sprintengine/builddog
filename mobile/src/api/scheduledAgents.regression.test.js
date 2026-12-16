@@ -120,10 +120,6 @@ test("a read-only pairing is told it may not, and a desktop from before the prot
   assert.ok((await api.list()).ok);
   const refused = await api.act("sa-1", "pause");
   assert.equal(!refused.ok && refused.errorCode, "unauthorized");
-
-  const older = fakeDesktopStudio({ answer: () => ({}), outdated: true });
-  const old = await createScheduledAgentsApi(target(), { fetchImpl: older.fetchImpl, WebSocket: older.WebSocket }).list();
-  assert.equal(!old.ok && old.errorCode, "command_not_supported");
   closeDesktopStudios();
 });
 

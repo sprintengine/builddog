@@ -62,7 +62,7 @@ export function heldSendLanded(
  * `unavailable` carrying the runtime's own sentence, which says this and
  * nothing else; the desktop's chat view reads it the same way.
  */
-// An older desktop sends only the runtime's words, so the code is checked first and the words after.
+// The code may not be passed on, so it is checked first and the runtime's words after.
 const LOST_SESSION_WORDS = copy.main.conversationRuntime.conversationSessionIsInvalid;
 export function conversationSessionWasLost(result: { ok: boolean; code?: string; message?: string }): boolean {
   if (result.ok) return false;

@@ -10,12 +10,10 @@
 // the window is a second choice on that row. A CLI's own default model leads
 // its rows under the CLI's name, and selecting it sends no model at all.
 //
-// A desktop that advertises `cli-runtime-catalog` says how its picker groups
-// each CLI's models (`catalog.models`, each with its `family`). One that does
-// not lists bare ids, and they are grouped here by the same rule the desktop's
-// grouping uses (`cli-model-families.ts` there): a bracketed suffix names the
-// window. So an older desktop's picker reads the same; it only lacks the New
-// marks and the provider lines.
+// The desktop says how its picker groups each CLI's models (`catalog.models`,
+// each with its `family`). A CLI that lists bare ids has them grouped here by
+// the same rule the desktop's grouping uses (`cli-model-families.ts` there): a
+// bracketed suffix names the window.
 
 import {
   type ConversationListedThread as ConversationThread,
@@ -240,26 +238,20 @@ function catalogModels(models: readonly CliCatalogModel[]): PickerModel[] {
 
 /**
  * New's rail: every CLI the desktop can start a chat on, in the order it
- * lists them. With the catalog that is each CLI it says is conversational,
+ * lists them. That is each CLI whose catalog says it is conversational,
  * whether or not it has models to choose (its own default is still a choice),
- * read from the picker's own rows. Without the catalog it is what New offered
- * before: the CLIs that list models, read from that list.
- *
- * `effort` is whether the desktop takes an effort on `conversation.create`;
- * without it no CLI offers levels, since none could be sent.
+ * read from the picker's own rows. A CLI with no catalog is offered when it
+ * lists models, read from that list.
  */
-export function newChatProviders(
-  runtimes: readonly CliRuntime[],
-  options: { catalog: boolean; effort: boolean },
-): PickerProvider[] {
+export function newChatProviders(runtimes: readonly CliRuntime[]): PickerProvider[] {
   const providers: PickerProvider[] = [];
   for (const runtime of runtimes) {
-    const catalog = options.catalog ? runtime.catalog : undefined;
+    const catalog = runtime.catalog;
     if (catalog && !catalog.conversational) continue;
     if (!catalog && (!runtime.supportsModelSelection || runtime.models.length === 0)) continue;
     const providerLabel = catalog?.providerLabel || runtime.displayName;
     const models: PickerModel[] = catalog ? catalogModels(catalog.models) : runtime.models;
-    const levels = options.effort ? (runtime.reasoningLevels ?? []) : [];
+    const levels = runtime.reasoningLevels ?? [];
     providers.push({
       cli: runtime.id,
       label: runtime.displayName,

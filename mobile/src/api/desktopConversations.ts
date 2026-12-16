@@ -26,7 +26,6 @@ import type {
 } from "../../../packages/conversation-protocol/src/public";
 import {
   STUDIO_COMMAND_METHODS,
-  STUDIO_CONVERSATIONS_CAPABILITY,
   STUDIO_EDITOR_STATE_CAPABILITY,
   containerChatsOf,
   studioGrantAllowsTopic,
@@ -350,7 +349,7 @@ const unanswered = (code: string | undefined) => code === "closed" || code === "
  * about the workspace list alone is not passed on. The subscription comes
  * back with the connection by itself, and nothing said while the socket was
  * down is replayed, so a connection that is back after a drop is heard as a
- * change too. A desktop from before the push refuses the topic, and a pairing
+ * change too. A desktop that does not serve the push refuses the topic, and a pairing
  * that may not read chats is not subscribed: both are heard only through the
  * list's own slow re-read.
  *
@@ -374,7 +373,7 @@ export function watchDesktopChatList(target: DesktopTarget, onChanged: () => voi
           if (attached === client) attached = null;
         };
         client.closed.then(forget, forget);
-        if (!client.supports(STUDIO_CONVERSATIONS_CAPABILITY) || !studioGrantAllowsTopic(client.welcome.grant, "conversations.changed")) return;
+        if (!studioGrantAllowsTopic(client.welcome.grant, "conversations.changed")) return;
         unsubscribe = client.subscribe(
           "conversations.changed",
           {},

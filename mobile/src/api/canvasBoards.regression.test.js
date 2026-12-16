@@ -132,9 +132,5 @@ test("a refusal, a pairing that may not look, an older desktop and an answer wit
   assert.deepEqual([scoped.ok, scoped.errorCode], [false, "unauthorized"]);
   const blank = await api.picture({ board: "arch", workspaceId: "ws-1", dark: false });
   assert.deepEqual([blank.ok, blank.code], [false, "no_picture"]);
-
-  const older = fakeDesktopStudio({ answer: () => ({}), outdated: true });
-  const old = await createCanvasBoardsApi(target(), { fetchImpl: older.fetchImpl, WebSocket: older.WebSocket }).list(null);
-  assert.equal(!old.ok && old.errorCode, "command_not_supported");
   closeDesktopStudios();
 });

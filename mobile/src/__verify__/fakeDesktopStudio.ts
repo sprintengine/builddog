@@ -55,12 +55,9 @@ export function fakeDesktopStudio(input: {
   environmentId?: string;
   /** The status the ticket route answers with; 200 unless given. */
   ticketStatus?: () => number;
-  /** A desktop from before the Studio protocol: its tickets name no Studio path. */
-  outdated?: boolean;
   /**
    * A ticket that names a chat container (`environmentId`): what the desktop
-   * answers. Absent, it answers as for its own Studio, as a desktop from
-   * before carried sockets does.
+   * answers. Absent, it answers as for its own Studio.
    */
   container?: (environmentId: string) => { status: number; message?: string };
   /**
@@ -71,7 +68,7 @@ export function fakeDesktopStudio(input: {
   window?: StudioProtocolWindow;
   /** What its chats serve (`conversation.capabilities` in its welcome). */
   conversationCapabilities?: string[];
-  /** Studio capabilities it leaves out of its welcome, as a desktop from before them does. */
+  /** Studio capabilities it leaves out of its welcome, as a host that does not serve them does. */
   withoutCapabilities?: string[];
   /** A chat followed: the frames it answers with at once (a snapshot or the missed events, then a fence). */
   follow?: (
@@ -114,7 +111,7 @@ export function fakeDesktopStudio(input: {
     const status = input.ticketStatus?.() ?? 200;
     const body =
       status === 200
-        ? { ticket: `mctk_${++minted}`, path: "/tailnet/v1/stream", ...(input.outdated ? {} : { studioPath: "/tailnet/v1/studio" }) }
+        ? { ticket: `mctk_${++minted}`, path: "/tailnet/v1/stream", studioPath: "/tailnet/v1/studio" }
         : { error: { code: "unauthorized", message: "No." } };
     return { ok: status === 200, status, json: async () => body };
   }) as unknown as typeof fetch;

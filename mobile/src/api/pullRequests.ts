@@ -61,8 +61,8 @@ export function createPullRequestApi(target: DesktopTarget, options: DesktopStud
 }
 
 /**
- * Whether a refusal says the desktop does not serve the reads at all: one
- * from before them, which answers the method as unknown.
+ * Whether a refusal says the desktop does not serve the reads at all: it
+ * answers the method as unknown.
  */
 export function pullRequestReadsUnsupported(result: Pick<ApiResult<unknown>, "ok" | "errorCode" | "message">): boolean {
   return !result.ok && result.errorCode === "command_not_supported";

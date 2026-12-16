@@ -63,13 +63,13 @@ export interface DesktopWorkspace {
   /**
    * How much the desktop has used this folder's project for new chats, its
    * own and this phone's (`projectFrecency` on the list): New lists the
-   * projects by it. Absent from a desktop that does not send it.
+   * projects by it. Absent for a folder with no project.
    */
   projectFrecency?: number;
-  /** The desktop's latest new chat in the folder, epoch ms; null for never. Absent when not sent. */
+  /** The desktop's latest new chat in the folder, epoch ms; null for never. */
   projectLastUsedAt?: number | null;
   /**
-   * When the chat was settled on the desktop, from a desktop that advertises
+   * When the chat was settled on the desktop, where the desktop advertises
    * `conversation-lifecycle`; null or absent when it is not. Such a desktop
    * leaves settled chats off its chat list already; the phone drops them as
    * well, so a list read a moment apart from this one cannot bring one back.
@@ -78,8 +78,7 @@ export interface DesktopWorkspace {
   /**
    * The chat is Dog's own, as the desktop marks it (`dog-mark`). He is not one
    * of the conversations and has no project, so the chat list and New's
-   * projects both leave the row out. Absent from a desktop that does not mark
-   * him, which lists his chat as any other.
+   * projects both leave the row out. Absent from every other chat.
    */
   dog?: true;
 }
@@ -116,7 +115,7 @@ export interface WorkspacesApi {
   /**
    * The knowledge base of the project a folder belongs to, on the desktop, with
    * what it may be set to (`knowledgeBase.get`, `workspaces:read`). Refused in
-   * words by a desktop from before knowledge bases.
+   * words by a desktop that does not keep knowledge bases.
    */
   readKnowledgeBase(folder: string): Promise<ApiResult<KnowledgeBaseView & { choices: KnowledgeBaseChoices }>>;
   /** Set it, or remove it with null (`knowledgeBase.set`, `workspaces:operate`). */
@@ -126,7 +125,7 @@ export interface WorkspacesApi {
   /**
    * Where the New chat of the project a folder belongs to last left its
    * Worktree switch, on the desktop (`newChatMemory.get`, `workspaces:read`).
-   * Refused by a desktop from before the memory, which New reads as on.
+   * Refused by a desktop that does not keep the memory, which New reads as on.
    */
   readNewChatMemory(folder: string): Promise<ApiResult<NewChatMemory>>;
   /** Remember where that project's New chat leaves the switch (`newChatMemory.set`, `workspaces:operate`). */
@@ -135,8 +134,7 @@ export interface WorkspacesApi {
    * The MCP servers a chat's CLI has in one of the desktop's projects, with
    * how each last connected and its tools, for the MCP pill
    * (`workspaces.extensions`, `workspaces:read`). The chat's id has the
-   * desktop read them where that chat runs, its worktree when it has one; a
-   * desktop from before that reads the project's folder.
+   * desktop read them where that chat runs, its worktree when it has one.
    */
   readMcpServers(workspaceId: string, cli: string, agentId: string): Promise<ApiResult<ChatMcpServer[]>>;
 }
@@ -299,15 +297,15 @@ export function createTailnetWorkspacesApi(
 }
 
 /**
- * The client, where its desktop keeps New chat memory. A desktop from before
- * it is refused with no words: nothing is shown, and New opens the switch on.
+ * The client, where its desktop keeps New chat memory. A desktop that does not
+ * keep it is refused with no words: nothing is shown, and New opens the switch on.
  */
 function newChatMemoryClient(client: StudioClient): StudioClient {
   if (!client.supports(STUDIO_NEW_CHAT_MEMORY_CAPABILITY)) throw new Error("new_chat_memory_unsupported");
   return client;
 }
 
-/** The client, where its desktop keeps knowledge bases; refused in words where it predates them. */
+/** The client, where its desktop keeps knowledge bases; refused in words where it does not keep them. */
 function knowledgeBaseClient(client: StudioClient): StudioClient {
   if (!client.supports(STUDIO_KNOWLEDGE_BASE_CAPABILITY)) throw new Error(copy.phone.knowledgeBase.desktopNeedsUpdate);
   return client;

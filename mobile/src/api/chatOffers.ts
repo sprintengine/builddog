@@ -16,7 +16,6 @@ import {
 } from "../../../packages/conversation-protocol/src/public";
 import {
   STUDIO_CHAT_CONTAINERS_CAPABILITY,
-  STUDIO_CONVERSATIONS_CAPABILITY,
   studioGrantAllowsTopic,
   type StudioWelcomeFrame,
 } from "../../../packages/studio-protocol/src/public";
@@ -69,10 +68,7 @@ export type PhoneChatOffers = ChatCapabilities & {
 export function phoneChatOffers(welcome: Pick<StudioWelcomeFrame, "capabilities" | "conversation" | "grant"> | null): PhoneChatOffers {
   const chat = negotiateChatCapabilities(welcome ? { via: "studio", welcome } : null);
   const serves = (name: string) => welcome?.conversation.capabilities.includes(name) === true;
-  const follow =
-    !!welcome &&
-    welcome.capabilities.includes(STUDIO_CONVERSATIONS_CAPABILITY) &&
-    studioGrantAllowsTopic(welcome.grant, "conversation.session");
+  const follow = !!welcome && studioGrantAllowsTopic(welcome.grant, "conversation.session");
   return {
     ...chat,
     said: !!welcome,

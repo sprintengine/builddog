@@ -82,7 +82,7 @@ export interface ChatLifecycleApi {
   /**
    * Move the chat to `folder`, a folder of one of the desktop's projects.
    * Refused while an agent in it works and for a chat in a worktree, in the
-   * desktop's words; a desktop from before the move says it cannot.
+   * desktop's words; a desktop that does not serve the move says it cannot.
    */
   move(workspaceId: string, folder: string): Promise<ApiResult<MovedConversation>>;
   /**

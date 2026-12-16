@@ -60,8 +60,7 @@ test("a read-only pairing follows and reads, and is offered nothing that drives 
   for (const name of ["operate", "modelSwitch", "hostQueue", "stopAgents", "manage", "attachFiles"]) assert.equal(offers[name], false, name);
 });
 
-test("a Studio without chats, or a grant without them, is not followed", () => {
-  assert.equal(phoneChatOffers(welcome({ studio: [] })).follow, false);
+test("a grant without chats is not followed", () => {
   assert.equal(phoneChatOffers(welcome({ scopes: ["workspaces:read"] })).follow, false);
   // A Studio that keeps no rest offers no Settle, Mark unread or Snooze.
   assert.equal(phoneChatOffers(welcome({ studio: ["conversations", "conversation-sessions"] })).manage, false);
