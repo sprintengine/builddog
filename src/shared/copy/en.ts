@@ -9551,7 +9551,7 @@ export const en = {
         serviceOverloaded: 'Service overloaded',
         serverError: 'Server error',
         billingProblem: 'Billing problem',
-        couldntConnect: 'Couldn’t connect',
+        noResponse: 'No response',
         requestFailed: (status: unknown) => `Request failed (${status})`,
         failed: 'Failed',
         declined: 'Declined',

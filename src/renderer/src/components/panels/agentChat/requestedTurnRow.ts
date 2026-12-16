@@ -13,7 +13,17 @@ import { copy } from '../../../../../shared/copy'
 type WorkingRow = Extract<ConversationTimelineRow, { kind: 'working' }>
 
 /** The last row this made, with what it was made from, so a re-derive with nothing new keeps its identity. */
-export type RequestedTurnRowCache = { from: ConversationTimelineRow | null; at: number; row: WorkingRow } | null
+export type RequestedTurnRowCache = {
+  from: ConversationTimelineRow | null
+  at: number
+  row: WorkingRow
+  /**
+   * The turn whose line was counted on from `at`: the one that the request
+   * started. A later turn in the same run (a message steered in while it
+   * worked) keeps its own clock.
+   */
+  turnId?: string
+} | null
 
 /**
  * `rows` with the turn asked for at `requestedAt` drawn as working: under the
@@ -63,9 +73,17 @@ export function withRequestedTurn(
     return [...rows, row]
   }
   if (last.kind === 'working' && last.startedAt !== undefined && last.startedAt > requestedAt) {
+    // Only the turn that this request started counts on from it. The request
+    // stays standing while a steered message keeps the run going, and the turn
+    // that message starts was timed from the first message of the run.
+    const adopted = cached?.at === requestedAt ? cached.turnId : undefined
+    if (adopted !== undefined && last.turnId !== undefined && last.turnId !== adopted) {
+      return rows as ConversationTimelineRow[]
+    }
     const row =
       cached && cached.from === last && cached.at === requestedAt ? cached.row : { ...last, startedAt: requestedAt }
-    cache.current = { from: last, at: requestedAt, row }
+    const turnId = last.turnId ?? adopted
+    cache.current = { from: last, at: requestedAt, row, ...(turnId !== undefined ? { turnId } : {}) }
     return [...rows.slice(0, -1), row]
   }
   return rows as ConversationTimelineRow[]

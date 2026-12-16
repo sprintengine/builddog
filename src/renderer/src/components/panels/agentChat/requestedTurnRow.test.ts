@@ -52,3 +52,15 @@ test('a message waiting for its machine to come back says so, with no time count
   // Back, the line thinks again.
   expect(withRequestedTurn([user], 900, true, cache).at(-1)).toMatchObject({ label: 'Thinking…', startedAt: 900 })
 })
+
+test('a turn that a steered message starts keeps its own clock', () => {
+  const cache = { current: null as RequestedTurnRowCache }
+  const first = { ...working(4_000), turnId: 'turn-a' } as ConversationTimelineRow
+  expect(withRequestedTurn([user, first], 900, false, cache).at(-1)).toMatchObject({ startedAt: 900 })
+  // The first turn's line, redrawn at its next step, still counts from the request.
+  const firstLater = { ...working(4_000), label: 'Reading…', turnId: 'turn-a' } as ConversationTimelineRow
+  expect(withRequestedTurn([user, firstLater], 900, false, cache).at(-1)).toMatchObject({ startedAt: 900 })
+  // A message steered in started turn B at 9 000; its line counts from then.
+  const steered = { ...working(9_000), turnId: 'turn-b' } as ConversationTimelineRow
+  expect(withRequestedTurn([user, steered], 900, false, cache).at(-1)).toMatchObject({ startedAt: 9_000 })
+})
