@@ -37,11 +37,6 @@ test('only a profile with no saved settings starts out not done', () => {
   assert.equal(normalizeAppSettings(undefined, []).firstRunSetupDone, false)
 })
 
-test('settings saved before setup existed mark it done, so an upgrade never sees it', () => {
-  assert.equal(normalizeAppSettings({}, []).firstRunSetupDone, true)
-  assert.equal(normalizeAppSettings({ conversationImportOffered: false }, []).firstRunSetupDone, true)
-})
-
 test('a saved answer is kept as it was saved', () => {
   assert.equal(normalizeAppSettings({ firstRunSetupDone: false }, []).firstRunSetupDone, false)
   assert.equal(normalizeAppSettings({ firstRunSetupDone: true }, []).firstRunSetupDone, true)

@@ -728,28 +728,11 @@ export function normalizeAppSettings(settings: Partial<AppSettings> | undefined,
     appearance: normalizeAppearanceSettings(settings?.appearance),
     modules: normalizeModuleOverrides(settings?.modules),
     moduleSettings: normalizeModuleSettings(settings?.moduleSettings),
-    // Existing installs (already have workspaces) are treated as chosen so the
-    // first-run chooser only appears for a genuinely fresh install.
-    modulesChosen: settings?.modulesChosen ?? workspaces.length > 0,
-    // An existing install, or one that already chose its modules, has no use for the first-run card.
-    firstRunCliCardDismissed:
-      settings?.firstRunCliCardDismissed ?? (workspaces.length > 0 || settings?.modulesChosen === true),
-    // An existing install already had its chance to adopt through the wizard's
-    // card, so it is not re-offered; a fresh profile adopts on its first
-    // workspace creation.
-    hasAdoptedAgentConfig: settings?.hasAdoptedAgentConfig ?? workspaces.length > 0,
-    // The card is a first-run offer; a profile with chats already imports
-    // from Settings instead.
-    conversationImportOffered:
-      typeof settings?.conversationImportOffered === 'boolean'
-        ? settings.conversationImportOffered
-        : workspaces.length > 0,
-    // Any settings saved before setup existed belong to a profile that was
-    // already in use, so only a profile with no saved settings at all starts
-    // out not done. The registry arrives from main after this runs, so the
-    // workspace count alone could not tell an upgrade from a fresh profile.
-    firstRunSetupDone:
-      typeof settings?.firstRunSetupDone === 'boolean' ? settings.firstRunSetupDone : settings !== undefined,
+    modulesChosen: settings?.modulesChosen === true,
+    firstRunCliCardDismissed: settings?.firstRunCliCardDismissed === true,
+    hasAdoptedAgentConfig: settings?.hasAdoptedAgentConfig === true,
+    conversationImportOffered: settings?.conversationImportOffered === true,
+    firstRunSetupDone: settings?.firstRunSetupDone === true,
     terminalIdleSuspendMinutes: normalizeTerminalIdleSuspendMinutes(settings?.terminalIdleSuspendMinutes),
     terminalKeepRecentAlive: normalizeTerminalKeepRecentAlive(settings?.terminalKeepRecentAlive),
     // Settings ▸ Settled chats, read the way main's copy of them is read

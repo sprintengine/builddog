@@ -899,7 +899,7 @@ test('settingsSlice', async () => {
     'unknown theme and material values both fall back to defaults',
   )
 
-  // --- The first-run card is offered only to a profile that has not been used ---
+  // --- The first-run card is offered until it is dismissed ---
   {
     const someWorkspace = [{ id: 'w1' } as unknown as Workspace]
 
@@ -907,16 +907,6 @@ test('settingsSlice', async () => {
       normalizeAppSettings(undefined, []).firstRunCliCardDismissed,
       false,
       'a genuinely fresh profile has not dismissed anything',
-    )
-    assert.equal(
-      normalizeAppSettings({}, someWorkspace).firstRunCliCardDismissed,
-      true,
-      'a profile with workspaces was already in use — never ask it',
-    )
-    assert.equal(
-      normalizeAppSettings({ modulesChosen: true }, []).firstRunCliCardDismissed,
-      true,
-      'the legacy modulesChosen signal marks a returning profile',
     )
     // An explicit persisted value always wins, in both directions.
     assert.equal(normalizeAppSettings({ firstRunCliCardDismissed: true }, []).firstRunCliCardDismissed, true)
@@ -926,15 +916,9 @@ test('settingsSlice', async () => {
       'a user who has not dismissed the card keeps not having dismissed it',
     )
 
-    // Adoption is offered once. An existing install already had its chance through
-    // the wizard's card, so it is never re-run against their project.
+    // Adoption is offered once, and a saved answer is kept.
     assert.equal(normalizeAppSettings(undefined, []).hasAdoptedAgentConfig, false)
-    assert.equal(normalizeAppSettings({}, someWorkspace).hasAdoptedAgentConfig, true)
-    assert.equal(
-      normalizeAppSettings({ hasAdoptedAgentConfig: false }, someWorkspace).hasAdoptedAgentConfig,
-      false,
-      'an explicit persisted value wins over the returning-profile default',
-    )
+    assert.equal(normalizeAppSettings({ hasAdoptedAgentConfig: true }, someWorkspace).hasAdoptedAgentConfig, true)
   }
 
   // normalizeSelectedCli: hooks-only selectability at READ time — a persisted
