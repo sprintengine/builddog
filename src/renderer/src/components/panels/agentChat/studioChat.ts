@@ -9,9 +9,6 @@ import {
 import { CONVERSATION_FORK_CAPABILITY } from '../../../../../../packages/conversation-protocol/src/public'
 import {
   isChatAddress,
-  STUDIO_FILE_VIEWS_CAPABILITY,
-  STUDIO_EDITOR_STATE_CAPABILITY,
-  STUDIO_AGENT_SURFACES_CAPABILITY,
   studioGrantAllows,
   STUDIO_SESSION_FILES_CAPABILITY,
   STUDIO_SESSION_FILE_UPLOADS_CAPABILITY,
@@ -59,7 +56,6 @@ export type ClientSource = () => Promise<StudioClient>
 const lostConnection = (error: unknown): boolean =>
   error instanceof StudioError && (error.code === 'unauthorized' || presentStudioFailure(error).kind === 'connection')
 const FORK_NEEDS_NEWER_STUDIO = copy.panels.agentChat.studioChat.thisCopyOfBuildDogIs
-const FILE_VIEWS_NEED_NEWER_STUDIO = copy.panels.agentChat.studioChat.theCopyOfBuildDogThis
 const CONNECTION_LOST = copy.panels.agentChat.studioChat.thisWindowLostItsConnection
 
 // Anything else in the words the runtime gives it: a version refusal names
@@ -810,9 +806,7 @@ export function createStudioConversationParts(
       ),
     handoff: (input) =>
       outcome(() => ask(client, 'conversation.handoff', { key: refOf(input.key), commandId: commandId() })),
-    // A Studio from before the fork joined the chat's records (and said
-    // where it is) withholds `conversation-fork`: asking it would leave a
-    // transcript no window lists, so it is not asked.
+    // A Studio that cannot fork the chat withholds `conversation-fork`, so it is not asked.
     fork: (input) =>
       outcome(async () => {
         if (!(await client()).welcome.conversation.capabilities.includes(CONVERSATION_FORK_CAPABILITY))
@@ -895,28 +889,20 @@ export function createStudioConversationParts(
         return { ok: false, reason: 'failed', message: messageOf(error) }
       }
     },
-    // A Studio from before file views answers that it cannot, in words; one
-    // that does not know the chat's file is `not_found`, said as it said it.
+    // A Studio that does not know the chat's file says `not_found`, as it said it.
     readFileView: (input) =>
       outcome(async () => {
-        if (!(await client()).supports(STUDIO_FILE_VIEWS_CAPABILITY))
-          return { ok: false as const, message: FILE_VIEWS_NEED_NEWER_STUDIO }
         const read = await ask(client, 'fileViews.read', { key: refOf(input.key), path: input.path })
         return { ok: true as const, text: read.text, hash: read.hash, mtimeMs: read.mtimeMs }
       }),
-    // What the chat's editor shows. A Studio from before it opened the files
-    // on its own desktop's windows, and says here that it cannot.
+    // What the chat's editor shows, on the windows of the desktop that holds the chat.
     readEditorState: (input) =>
       outcome(async () => {
-        if (!(await client()).supports(STUDIO_EDITOR_STATE_CAPABILITY))
-          return { ok: false as const, message: FILE_VIEWS_NEED_NEWER_STUDIO }
         const read = await ask(client, 'editorState.read', { key: refOf(input.key) })
         return { ok: true as const, shown: read.shown }
       }),
     writeFileView: (input) =>
       outcome(async () => {
-        if (!(await client()).supports(STUDIO_FILE_VIEWS_CAPABILITY))
-          return { ok: false as const, message: FILE_VIEWS_NEED_NEWER_STUDIO }
         const written = await ask(client, 'fileViews.write', {
           key: refOf(input.key),
           path: input.path,
@@ -928,18 +914,13 @@ export function createStudioConversationParts(
           ? { ok: true as const, hash: written.hash, mtimeMs: written.mtimeMs }
           : { ok: false as const, conflict: true as const, currentHash: written.currentHash }
       }),
-    // A surface that the chat's agent drew, followed and pressed where the chat lives (`agentSurfaces.*`). A
-    // Studio from before them says so in words, and the call stays its tool row.
+    // A surface that the chat's agent drew, followed and pressed where the chat lives (`agentSurfaces.*`).
     followAgentSurface: (input, follower) => {
       let stopped = false
       let stop: (() => void) | null = null
       void client().then(
         (studio) => {
           if (stopped) return
-          if (!studio.supports(STUDIO_AGENT_SURFACES_CAPABILITY)) {
-            follower.onEnd(copy.panels.agentChat.agentSurface.needsNewerStudio)
-            return
-          }
           follower.onAccess(studioGrantAllows(studio.grant, 'agentSurfaces.act'))
           stop = studio.subscribe(
             'agentSurfaces.surface',

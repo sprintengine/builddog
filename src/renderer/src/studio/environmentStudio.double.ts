@@ -320,3 +320,23 @@ export function fakePairedStudios(
   installed = { api, double }
   return double
 }
+
+/** The facts a machine's workspace list gives each chat's row, as it takes them from the chat's listed record. */
+export function workspaceRowFactsOf(listed: Record<string, unknown> | undefined): Record<string, unknown> {
+  if (!listed) return {}
+  const facts: Record<string, unknown> = {}
+  for (const name of [
+    'createdAt',
+    'recencyAt',
+    'lastUserMessageAt',
+    'activityAt',
+    'lastTurnEndedAt',
+    'lastVisitedAt',
+    'snoozedUntil',
+    'scheduledAgentId',
+    'highlight',
+    'autoSettle',
+  ])
+    if (listed[name] !== undefined) facts[name] = listed[name]
+  return facts
+}

@@ -113,7 +113,7 @@ test('WorkspaceSidebar.remoteMenu', async () => {
     meshGetLiveState: async () => ({ revision: 1, requests: [], reachability: [] }),
   }
   // That machine's Studio, as this window's own client of it reaches it.
-  const { fakePairedStudios } = await import('../../studio/environmentStudio.double')
+  const { fakePairedStudios, workspaceRowFactsOf } = await import('../../studio/environmentStudio.double')
   const studio = fakePairedStudios(domWindow.api as object, {
     'conversation.list': () => ({ conversations: listed }),
     'workspaces.list': () => ({
@@ -123,6 +123,7 @@ test('WorkspaceSidebar.remoteMenu', async () => {
         mode: 'standard',
         folderPath: '/Users/dev/parser',
         repository: null,
+        ...workspaceRowFactsOf(listed.find((entry) => entry.workspaceId === id)),
       })),
     }),
     'conversation.settle': () => ({ settledAt: 1 }),

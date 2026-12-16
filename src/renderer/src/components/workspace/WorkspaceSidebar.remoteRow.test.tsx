@@ -125,7 +125,7 @@ test('WorkspaceSidebar.remoteRow', async () => {
     meshGetLiveState: async () => ({ revision: 1, requests: [], reachability: [] }),
   }
   // That machine's Studio, as this window's own client of it reaches it.
-  const { fakePairedStudios } = await import('../../studio/environmentStudio.double')
+  const { fakePairedStudios, workspaceRowFactsOf } = await import('../../studio/environmentStudio.double')
   fakePairedStudios(domWindow.api as object, {
     'conversation.list': () => ({ conversations: listed }),
     'workspaces.list': () => ({
@@ -136,10 +136,18 @@ test('WorkspaceSidebar.remoteRow', async () => {
           mode: 'standard',
           folderPath: '/Users/dev/home-compute',
           repository: null,
+          ...workspaceRowFactsOf(listed.find((entry) => entry.workspaceId === 'rw1')),
           // Once settled there, its list says so, and the row stays gone.
           settledAt: settles.length > 0 ? 1 : null,
         },
-        { id: 'rw2', name: 'multicode', mode: 'standard', folderPath: '/Users/dev/multicode', repository: null },
+        {
+          id: 'rw2',
+          name: 'multicode',
+          mode: 'standard',
+          folderPath: '/Users/dev/multicode',
+          repository: null,
+          ...workspaceRowFactsOf(listed.find((entry) => entry.workspaceId === 'rw2')),
+        },
       ],
     }),
     'conversation.settle': (params) => {

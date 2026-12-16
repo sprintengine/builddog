@@ -69,8 +69,8 @@ const MAX_EXPORT_PAGES = 10_000
 
 /**
  * A chat's whole export, read from its Studio page by page under one export
- * id. A Studio from before exports were read over the protocol does not
- * serve `conversation-export`, and is not asked.
+ * id. A Studio that has no reader for exports does not advertise
+ * `conversation-export`, and is not asked.
  */
 export async function readStudioChatExport(
   client: Pick<StudioClient, 'request' | 'supports'>,

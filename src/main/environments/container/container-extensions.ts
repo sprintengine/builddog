@@ -8,10 +8,7 @@ import {
   LOCAL_EXTENSION_PUBLISHER,
 } from '../../../../packages/extension-sdk/src/extension-manifest'
 import { STUDIO_UPLOAD_CHUNK_BYTES } from '../../../../packages/studio-protocol/src/chat'
-import {
-  STUDIO_EXTENSION_HOST_CAPABILITY,
-  STUDIO_EXTENSION_UPLOAD_CAPABILITY,
-} from '../../../../packages/studio-protocol/src/handshake'
+import { STUDIO_EXTENSION_HOST_CAPABILITY } from '../../../../packages/studio-protocol/src/handshake'
 import {
   STUDIO_EXTENSION_ARCHIVE_LIMITS,
   STUDIO_EXTENSION_ARCHIVE_MEDIA_TYPE,
@@ -20,8 +17,7 @@ import {
 } from '../../../../packages/studio-protocol/src/modules'
 import type { ThirdPartyModuleView } from '../../../../packages/studio-protocol/src/extensions-types'
 import type { ContainerHost } from '../../../shared/containers'
-import { buildTar } from '../../hosts/wsl-install'
-import { extensionFolderFiles, packExtensionFolder } from '../../modules/extension-archive'
+import { packExtensionFolder } from '../../modules/extension-archive'
 import type { DockerDriver, DockerEngine } from './docker-driver'
 
 // A chat's own container has the extensions of the desktop that made it
@@ -37,10 +33,8 @@ import type { DockerDriver, DockerEngine } from './docker-driver'
 // archive (`uploads.begin` with `purpose: 'extension'`), and that server
 // installs it through its owner's `extension.install`, so that it digests the
 // files itself. Nothing of this needs Docker's channel, so it works the same
-// for any place that a container runs. A server from before `extension-upload`
-// is the one exception: its files are still copied in through `docker exec`
-// and installed from that folder (`stageThroughDocker`), for that server only. The desktop then approves each one there only when the
-// fingerprint that the container's server worked out is the one that the
+// for any place that a container runs. The desktop then approves each one
+// there only when the fingerprint that the container's server worked out is the one that the
 // person approved here, so the approval stays bound to those files: a file
 // changed inside the container makes it wait there, as it would here. An
 // extension that the desktop switched off, or that waits there for an
@@ -315,14 +309,6 @@ export class ContainerExtensions {
           `${extension.key} waits for approval in ${container.name}: its files there are not those approved here.`,
         )
     }
-    if (!client.supports(STUDIO_EXTENSION_UPLOAD_CAPABILITY)) {
-      try {
-        await this.stageThroughDocker(container, plan.copy, client, settle)
-      } finally {
-        remember()
-      }
-      return
-    }
     try {
       for (const extension of plan.copy) {
         try {
@@ -344,77 +330,5 @@ export class ContainerExtensions {
     } finally {
       remember()
     }
-  }
-
-  /**
-   * For a container whose server predates `extension-upload` alone: copy the
-   * extensions' files into a folder of their own in the container through
-   * `docker exec`, install each from there, and remove the folder. It needs
-   * Docker's channel, which a newer server never does.
-   */
-  private async stageThroughDocker(
-    container: { host: ContainerHost; name: string; context?: string | null; wslDistro?: string | null },
-    extensions: readonly CarriedExtension[],
-    client: StudioClient,
-    settle: (extension: CarriedExtension, answer: InstallAnswer) => Promise<void>,
-  ): Promise<void> {
-    const staged = await this.stage(container, extensions)
-    if (!staged) return
-    try {
-      for (const extension of staged.extensions)
-        await settle(
-          extension,
-          await client.request('extension.install', {
-            path: `${staged.dir}/${extension.key}`,
-            commandId: randomUUID(),
-          }),
-        )
-    } finally {
-      const removed = await this.deps.machines
-        .docker(container.host, container)
-        .removeCarriedExtensions(
-          { name: container.name, dir: staged.dir, context: container.context ?? null },
-          { timeoutMs: 60_000 },
-        )
-        .catch(() => false)
-      if (!removed) this.log(`The copies carried into ${container.name} were left in ${staged.dir}.`)
-    }
-  }
-
-  /** Copy the extensions' files into a folder of their own in the container; the folder, with those copied. */
-  private async stage(
-    container: { host: ContainerHost; name: string; context?: string | null; wslDistro?: string | null },
-    extensions: readonly CarriedExtension[],
-  ): Promise<{ dir: string; extensions: CarriedExtension[] } | null> {
-    const files: Array<{ path: string; data: Buffer; mode: number }> = []
-    const copied: CarriedExtension[] = []
-    for (const extension of extensions) {
-      try {
-        const own = (await extensionFolderFiles(join(this.deps.moduleRoot(), extension.desktopKey))).map((file) => ({
-          ...file,
-          path: `${extension.key}/${file.path}`,
-        }))
-        // A path the archive cannot hold leaves this one out, not the others.
-        buildTar(own)
-        files.push(...own)
-        copied.push(extension)
-      } catch (error) {
-        this.log(
-          `${extension.desktopKey} was not carried into ${container.name}: ${error instanceof Error ? error.message : String(error)}`,
-        )
-      }
-    }
-    if (copied.length === 0) return null
-    const result = await this.deps.machines
-      .docker(container.host, container)
-      .carryExtensions(
-        { name: container.name, archive: buildTar(files), context: container.context ?? null },
-        { timeoutMs: 120_000 },
-      )
-    if (!result.dir) {
-      this.log(`The extensions were not copied into ${container.name}: ${result.said || 'it said nothing'}`)
-      return null
-    }
-    return { dir: result.dir, extensions: copied }
   }
 }

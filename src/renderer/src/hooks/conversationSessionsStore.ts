@@ -36,8 +36,7 @@ import { WINDOW_STUDIO_ROUTE } from '../studio/environmentStudio'
 /**
  * A summary as the renderer holds it: main's fields, plus when the work now
  * running started, which the sidebar's "working for" counter counts from:
- * main's `workingSince` where it says, else this window's own reading of the
- * turns. `updatedAt` is not that: the runtime also moves it when an approval
+ * main's `workingSince`. `updatedAt` is not that: the runtime also moves it when an approval
  * resolves or the model or permission preset changes, and the counter
  * restarted on each one.
  */
@@ -205,11 +204,6 @@ export function createConversationSessionsStore({
   // Each session's last published entry and the signature it was published
   // under, so an unchanged session keeps its object across refetches.
   let entries = new Map<string, { signature: string; entry: ConversationSessionEntry }>()
-  // When each session's latest turn started, from its `turn_started` event.
-  const turnStartedEvents = new Map<string, number>()
-  // The start held for a session while it keeps working, so a refetch
-  // mid-turn cannot move it.
-  const workingSince = new Map<string, number>()
 
   let connected = false
   let unsubscribeEvents: (() => void) | null = null
@@ -233,39 +227,12 @@ export function createConversationSessionsStore({
     }
   }
 
-  const resolveTurnStart = (summary: ConversationSessionSummary): number | undefined => {
-    if (!isWorking(summary)) {
-      workingSince.delete(summary.sessionId)
-      return undefined
-    }
-    // Main keeps the stretch of work itself (`workingSince`, conversation/
-    // workingStretch.ts), seeing every turn open and every event land, and
-    // lists the same number to every paired machine: read it, so this row and
-    // theirs count alike. The reading below is for a server built before it.
-    if (typeof summary.workingSince === 'number') {
-      workingSince.set(summary.sessionId, summary.workingSince)
-      return summary.workingSince
-    }
-    const fromEvent = turnStartedEvents.get(summary.sessionId)
-    const held = workingSince.get(summary.sessionId)
-    let start: number
-    if (held !== undefined) {
-      // Still working: hold the start, unless the person sent a message that
-      // began a newer turn since. A turn the runtime opens by itself, when a
-      // background agent finishes and wakes the chat, is the same stretch of
-      // work, so it does not restart the count.
-      const sentSince = (summary.lastUserMessageAt ?? 0) > held
-      start = fromEvent !== undefined && fromEvent > held && sentSince ? fromEvent : held
-    } else if (fromEvent !== undefined && fromEvent >= (summary.lastTurnEndedAt ?? 0)) {
-      start = fromEvent
-    } else {
-      // Working since before this window listened (it opened mid-turn). The
-      // best reading there is, held from here so later bumps cannot move it.
-      start = summary.updatedAt
-    }
-    workingSince.set(summary.sessionId, start)
-    return start
-  }
+  // Main keeps the stretch of work itself (`workingSince`, conversation/
+  // workingStretch.ts), seeing every turn open and every event land, and
+  // lists the same number to every paired machine: read it, so this row and
+  // theirs count alike.
+  const resolveTurnStart = (summary: ConversationSessionSummary): number | undefined =>
+    isWorking(summary) ? summary.workingSince : undefined
 
   const apply = (list: readonly ConversationSessionSummary[]): void => {
     const nextEntries = new Map<string, { signature: string; entry: ConversationSessionEntry }>()
@@ -285,8 +252,6 @@ export function createConversationSessionsStore({
       return entry
     })
     entries = nextEntries
-    for (const id of [...turnStartedEvents.keys()]) if (!nextEntries.has(id)) turnStartedEvents.delete(id)
-    for (const id of [...workingSince.keys()]) if (!nextEntries.has(id)) workingSince.delete(id)
     loaded = true
     if (!changed) return
     sessions = next
@@ -337,9 +302,6 @@ export function createConversationSessionsStore({
 
   const onEvent = (event: ConversationEvent): void => {
     if (!isConversationStatusEvent(event)) return
-    if (event.type === 'turn_started' && typeof event.createdAt === 'number') {
-      turnStartedEvents.set(event.sessionId, event.createdAt)
-    }
     schedule()
   }
 

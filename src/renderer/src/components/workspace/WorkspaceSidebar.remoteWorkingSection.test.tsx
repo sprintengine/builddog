@@ -113,17 +113,20 @@ async function createHarness() {
     meshGetLiveState: async () => ({ revision: 1, requests: [], reachability: [] }),
   }
   // That machine's Studio, as this window's own client of it reaches it.
-  const { fakePairedStudios } = await import('../../studio/environmentStudio.double')
+  const { fakePairedStudios, workspaceRowFactsOf } = await import('../../studio/environmentStudio.double')
   const studio = fakePairedStudios(domWindow.api as object, {
     'conversation.list': () => ({ conversations: conversations }),
     'workspaces.list': () => ({
-      workspaces: ['rw1', 'rw2', 'rw3', 'rw4'].map((id) => ({
-        id,
-        name: id,
-        mode: 'standard',
-        folderPath: id === 'rw4' ? '/Users/dev/quiet-project' : '/Users/dev/demo-app',
-        repository: null,
-      })),
+      workspaces: ['rw1', 'rw2', 'rw3', 'rw4']
+        .filter((id) => conversations.some((entry) => entry.workspaceId === id))
+        .map((id) => ({
+          id,
+          name: id,
+          mode: 'standard',
+          folderPath: id === 'rw4' ? '/Users/dev/quiet-project' : '/Users/dev/demo-app',
+          repository: null,
+          ...workspaceRowFactsOf(conversations.find((entry) => entry.workspaceId === id)),
+        })),
     }),
     'conversation.visit': () => ({ lastVisitedAt: Date.now() }),
   })
@@ -226,6 +229,7 @@ async function createHarness() {
     if (next) conversations = next
     await act(async () => {
       studio.push('conversations.changed', { what: 'conversations' })
+      studio.push('conversations.changed', { what: 'workspaces' })
     })
     await settle(300)
   }

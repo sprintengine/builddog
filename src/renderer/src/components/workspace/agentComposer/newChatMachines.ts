@@ -166,8 +166,8 @@ export function remoteListingOf(browse: EnvironmentBrowse, machineName: string):
 /**
  * How New chat walks a machine's folders from its folder field, out of its
  * browse: null for a machine that takes no typed folder or lists none (a
- * Studio from before `new-chat-folder-browse`), where the field takes a typed
- * path and lists nothing. The walk starts at the home folder only where this
+ * grant that starts no chat), where the field takes a typed path and lists
+ * nothing. The walk starts at the home folder only where this
  * desktop names any folder there.
  */
 export function machineFolderBrowseOf(

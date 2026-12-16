@@ -58,7 +58,6 @@ export const AgentSurfaceCard = memo(function AgentSurfaceCard({
       running={tool.status !== 'done'}
       cwd={link.cwd}
       viewKey={link.viewKey}
-      fallback={fallback}
     />
   )
 })
@@ -70,7 +69,6 @@ function AgentSurfaceFrame({
   running,
   cwd,
   viewKey,
-  fallback,
 }: {
   chatKey: ConversationKey
   surfaceId: string
@@ -80,7 +78,6 @@ function AgentSurfaceFrame({
   cwd: string | undefined
   /** The chat view that the session lasts as long as (agentSurfaceSessions.ts). */
   viewKey: string
-  fallback: React.ReactNode
 }): React.ReactNode {
   const reach = useShellReach()
   const route = transport.environment.route
@@ -103,7 +100,6 @@ function AgentSurfaceFrame({
                 } else on.onPayload(payload)
               },
               onEnd: (message) => {
-                if (message === t.needsNewerStudio) set({ stopped: message })
                 on.onEnd(message)
               },
             },
@@ -133,8 +129,6 @@ function AgentSurfaceFrame({
   )
   const extra = useSyncExternalStore(held.subscribe, held.read, held.read)
 
-  // A Studio from before surfaces in a chat: the call stays its tool row.
-  if (extra.stopped) return fallback
   return (
     <AgentSurfaceBody
       session={held.session}

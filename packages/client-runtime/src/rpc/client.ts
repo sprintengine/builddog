@@ -11,15 +11,12 @@ import {
 } from './conversations.js'
 import { StudioError, byeError, isTerminalStudioCode } from './errors.js'
 import {
-  STUDIO_CALLER_LIMIT_CAPABILITY,
   STUDIO_METHODS,
-  STUDIO_NEW_CHAT_MODE_CAPABILITY,
   STUDIO_PROTOCOL_MIN_SUPPORTED,
   STUDIO_PROTOCOL_VERSION,
   checkStudioProtocolVersion,
   createStudioRpcClient,
   studioResendableAfterRestart,
-  studioTakesCallerLimit,
   createStudioChunkAssembler,
   isKnownStudioServerFrameType,
   parseStudioServerFrame,
@@ -543,46 +540,8 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
     })
   }
 
-  /**
-   * Why this Studio must not be sent a request, read off its members: a create
-   * in a mode to a Studio before `new-chat-mode`, which would drop the mode and
-   * start the chat writable; a call held to a caller's `limit` to a Studio
-   * before `caller-limit`, which would drop the limit and carry it out under
-   * the connection's ceiling alone. Asked of the Studio each time the request
-   * goes out, so one reached again after an update or a downgrade is judged
-   * anew.
-   */
-  function refusedByWelcome(pending: Pending): StudioError | null {
-    if (
-      studioTakesCallerLimit(pending.method) &&
-      (pending.params as { limit?: unknown } | null)?.limit !== undefined &&
-      !studioPeerSupports(welcome?.capabilities, STUDIO_CALLER_LIMIT_CAPABILITY)
-    )
-      return new StudioError(
-        'ceiling_exceeded',
-        "This copy of BuildDog is older than this app and cannot hold a call to its caller's permission limit, so nothing was sent. Update it.",
-      )
-    if (
-      pending.method === 'conversation.create' &&
-      // `default` is the same as naming none, to a Studio of any age.
-      ['plan', 'ask'].includes((pending.params as { mode?: unknown }).mode as string) &&
-      !studioPeerSupports(welcome?.capabilities, STUDIO_NEW_CHAT_MODE_CAPABILITY)
-    )
-      return new StudioError(
-        'unsupported_mode',
-        'This copy of BuildDog is older than this app and cannot start a chat in a mode, so nothing was started. Update it.',
-      )
-    return null
-  }
-
   /** A request onto the open connection, noting which run of the server it went to. */
   function sendRequest(pending: Pending): void {
-    const refused = refusedByWelcome(pending)
-    if (refused) {
-      settle(pending)
-      pending.reject(refused)
-      return
-    }
     pending.sentTo = { bootId: welcome?.bootId ?? null }
     send({ t: 'req', id: pending.id, method: pending.method, params: pending.params })
   }
@@ -652,7 +611,7 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
         return
       }
       const asked = Date.now()
-      // Any frame is an answer: an older Studio refusing the method proves the line too.
+      // Any frame is an answer, a refusal of the method included.
       send({ t: 'req', id: `ping${++sequence}`, method: 'server.ping', params: {} })
       heartbeatTimer = quietly(
         setTimeout(() => {
@@ -1140,8 +1099,7 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
         key: key(ref),
         commandId: commandId(input),
         requestId: input.requestId,
-        // The older boolean reads as the narrowest answer it can mean.
-        decision: input.decision ?? (input.approved ? 'once' : 'deny'),
+        decision: input.decision,
       }),
     answerQuestion: (ref, input) =>
       result('conversation.answerQuestion', {

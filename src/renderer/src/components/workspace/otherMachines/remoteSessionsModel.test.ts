@@ -333,16 +333,6 @@ test('Dog’s own chat is never a row, at work or settled, and the chats beside 
       `${route}: nor among the settled chats`,
     )
   }
-  // A Studio from before his mark cannot say which chat is his: its chat in his folder stays listed.
-  const older = rows([
-    source('tailnet:c1', 'mac-mini', {
-      browse: browse([held('dog-1', 'Dog', { folderPath: '/Users/dev/.builddog/dog', dog: 'by-folder', row: {} })]),
-    }),
-  ])
-  assert.deepEqual(
-    older.map((row) => row.workspaceId),
-    ['dog-1'],
-  )
 })
 
 test('a pairing that may only follow a machine’s chats offers no Settle and no marks', () => {

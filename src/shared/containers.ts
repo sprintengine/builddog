@@ -189,26 +189,17 @@ export type SavedContainer = {
   /** The image it was started from. */
   image: string
   /**
-   * The agents that it has, by CLI id: those in its image for a container made
-   * before the agent cache, and those installed in the cache for it since.
-   * None recorded for a container made before images listed them.
+   * The agents that it has, by CLI id: those its image links to the agent
+   * cache and those installed in the cache for it since.
    */
   agents?: string[]
   /**
-   * It has the host's agent cache mounted read-only, and its image links each
-   * agent's command into it, so an agent that it lacks is installed there
-   * (container-agents.ts). Unset for a container whose image holds its agents.
-   */
-  agentCache?: boolean
-  /**
    * Its image carries BuildDog's server, so its connect uses the image's
    * install directory and installs nothing while the versions match. Unset
-   * for a container made before images carried it: its server is installed
-   * in its home, as before.
+   * for a container whose image has no server: its server is installed in
+   * its home.
    */
   serverInImage?: boolean
-  /** It has the host's repository cache mounted read-only, so a clone into it goes through the cache. */
-  repoCache?: boolean
   createdAt: number
   /**
    * The extensions that the desktop put in it, by their keys there

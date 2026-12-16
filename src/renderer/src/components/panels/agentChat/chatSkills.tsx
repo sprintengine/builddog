@@ -111,9 +111,8 @@ export function chatSkillEntries(
     listed.add(key)
     const known = byName.get(key)
     const from = known ? skillSourceName(known) : undefined
-    // The machine the chat runs on puts the artwork on the command; a list
-    // from a machine built before that has none, and the inventory's copy
-    // of the same skill still knows it.
+    // The machine the chat runs on puts the artwork on the command; a
+    // command without it takes the inventory's copy of the same skill.
     const pluginArtwork = command.pluginArtwork ?? known?.pluginArtwork
     entries.push({
       key: `cli:${command.name}`,

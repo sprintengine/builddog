@@ -5,12 +5,8 @@ import {
   STUDIO_CHAT_CONTAINER_SETUP_CAPABILITY,
   STUDIO_CHAT_LIFECYCLE_CAPABILITY,
   STUDIO_CHAT_MOVE_CAPABILITY,
-  STUDIO_CHAT_ROWS_CAPABILITY,
-  STUDIO_DOG_CAPABILITY,
-  STUDIO_DOG_MARK_CAPABILITY,
   STUDIO_FILES_CAPABILITY,
   STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY,
-  STUDIO_NEW_CHAT_FOLDER_CAPABILITY,
   STUDIO_PULL_REQUEST_WATCH_CAPABILITY,
   STUDIO_WORKSPACES_CAPABILITY,
   type StudioContainerPlace,
@@ -20,7 +16,6 @@ import type { AgentCliAvailabilityMap } from '../../../shared/workspace'
 import type { ConversationImageAttachment } from '../../../shared/conversation-runtime'
 import type { WorkspaceSkill } from '../../../shared/ipc/skills'
 import { asRecord } from '../../../shared/records'
-import { isDogFolder } from '../../../shared/dog'
 import {
   parseConversationWireHighlight,
   readConversationSkillArtwork,
@@ -111,17 +106,12 @@ export function meshWorkspaceRowOf(record: Record<string, unknown>): MeshWorkspa
   return row
 }
 
-/**
- * A listed workspace, as a browse holds it; none for an entry that is not one.
- * `dogByFolder` is for a Studio that has Dog and does not mark his chat (one
- * from before `dog-mark`): the chat in his folder there is read as his.
- */
-export function meshWorkspaceOf(entry: unknown, rows: boolean, dogByFolder = false): MeshWorkspace[] {
+/** A listed workspace, as a browse holds it; none for an entry that is not one. */
+export function meshWorkspaceOf(entry: unknown): MeshWorkspace[] {
   const record = asRecord(entry)
   if (!record || typeof record.id !== 'string') return []
   const repository = asRecord(record.repository)
   const folderPath = typeof record.folderPath === 'string' ? record.folderPath : null
-  const dog = record.dog === true ? 'marked' : dogByFolder && isDogFolder(folderPath) ? 'by-folder' : null
   return [
     {
       id: record.id,
@@ -137,8 +127,8 @@ export function meshWorkspaceOf(entry: unknown, rows: boolean, dogByFolder = fal
             }
           : null,
       settledAt: typeof record.settledAt === 'number' && Number.isFinite(record.settledAt) ? record.settledAt : null,
-      ...(rows ? { row: meshWorkspaceRowOf(record) } : {}),
-      ...(dog ? { dog } : {}),
+      row: meshWorkspaceRowOf(record),
+      ...(record.dog === true ? { dog: 'marked' as const } : {}),
     },
   ]
 }
@@ -197,9 +187,7 @@ export async function browseEnvironmentThrough(
       let workspaces: MeshWorkspace[] = []
       // Asked for only when the grant allows it. A refusal is a real answer and is
       // reported as one: an empty list would say "that machine has no workspaces".
-      if (!client.supports(STUDIO_WORKSPACES_CAPABILITY))
-        gaps.push({ part: 'workspaces', code: 'outdated', message: environmentStudioOutdated(target.name) })
-      else if (!client.grant.scopes.includes('workspaces:read'))
+      if (!client.grant.scopes.includes('workspaces:read'))
         gaps.push({
           part: 'workspaces',
           code: 'scope_required',
@@ -208,13 +196,7 @@ export async function browseEnvironmentThrough(
       else
         try {
           const listed = await client.rpc['workspaces.list']({})
-          // A Studio that serves the rows' facts gives every row its own, empty or not.
-          const rows = client.supports(STUDIO_CHAT_ROWS_CAPABILITY)
-          // A Studio that has Dog and is from before his mark: his chat is known by its folder there.
-          const dogByFolder = client.supports(STUDIO_DOG_CAPABILITY) && !client.supports(STUDIO_DOG_MARK_CAPABILITY)
-          workspaces = (Array.isArray(listed.workspaces) ? listed.workspaces : []).flatMap((entry) =>
-            meshWorkspaceOf(entry, rows, dogByFolder),
-          )
+          workspaces = (Array.isArray(listed.workspaces) ? listed.workspaces : []).flatMap(meshWorkspaceOf)
         } catch (error) {
           const refused = environmentRefusal(target, error)
           gaps.push({ part: 'workspaces', code: refused.code, message: refused.message })
@@ -227,7 +209,7 @@ export async function browseEnvironmentThrough(
         workspaces,
         gaps,
         chatRecord: chatRecordOf(client),
-        takesFolder: client.supports(STUDIO_NEW_CHAT_FOLDER_CAPABILITY),
+        takesFolder: true,
         ...(client.supports(STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY) &&
         client.grant.scopes.includes('conversation:create')
           ? { folderBrowse: client.grant.owner ? ('anywhere' as const) : ('known-folders' as const) }
@@ -469,9 +451,6 @@ export async function createEnvironmentChat(
     ...(launch.container ? { container: launch.container } : {}),
   }
   const start = async (client: StudioClient) => {
-    // A Studio from before a folder could be named: said in words, never a chat somewhere else.
-    if (folder && !client.supports(STUDIO_NEW_CHAT_FOLDER_CAPABILITY))
-      throw new Error(copy.studio.environmentDiscovery.updateToStartInAFolder(target.name))
     // A server that does not make chats' containers would start the chat where it is.
     if (launch.container && !client.supports(STUDIO_CHAT_CONTAINERS_CAPABILITY))
       throw new Error(copy.studio.environmentDiscovery.makesNoChatContainers(target.name))
@@ -561,7 +540,7 @@ export async function createEnvironmentChat(
 /**
  * Whether a folder on another environment, as that machine spells it, is in a
  * git repository there: New chat offers Worktree only inside one. False for
- * one it cannot read, or a Studio that does not say.
+ * one it cannot read.
  */
 export async function environmentFolderIsRepository(target: EnvironmentTarget, folder: string): Promise<boolean> {
   const answer = await askEnvironment(target, STUDIO_FILES_CAPABILITY, discoveryUnsupported, (client) =>
@@ -582,8 +561,8 @@ export type EnvironmentFolders = {
 /**
  * The folders inside `path` on another environment (`files.listFolders`), with
  * `~` read as its home folder. Null for a folder that is not there or cannot
- * be read, for a machine that does not answer, and for a Studio that does not
- * list folders: the field then lists nothing and still takes a typed path.
+ * be read, and for a machine that does not answer: the field then lists
+ * nothing and still takes a typed path.
  */
 export async function listEnvironmentFolders(
   target: EnvironmentTarget,
@@ -611,7 +590,7 @@ export async function listEnvironmentFolders(
  * Which of these agent CLIs another environment has installed, asked of that
  * machine's own Studio (`cliRuntimes.detect`, one probe per CLI there): the
  * agent picker for a chat there lists that machine's CLIs, not this
- * computer's. Null when it cannot say (not reached, too old, not allowed).
+ * computer's. Null when it cannot say (not reached, not allowed).
  */
 export async function environmentAgentAvailability(
   target: EnvironmentTarget,
@@ -626,8 +605,8 @@ export async function environmentAgentAvailability(
     ),
   )
   if (!answer.ok) return null
-  // A CLI it would not probe (not allowed, not served) is left out, which
-  // lists it as before; a machine that probed none says nothing.
+  // A CLI it would not probe (not allowed, not served) is left out; a
+  // machine that probed none says nothing.
   const map: AgentCliAvailabilityMap = {}
   for (const [cli, found] of answer.value)
     if (found)

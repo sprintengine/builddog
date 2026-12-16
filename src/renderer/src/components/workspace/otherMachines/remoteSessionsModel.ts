@@ -87,7 +87,7 @@ export type RemoteBrowseEntry = {
   listFailure?: EnvironmentListFailure | null
 }
 
-/** No chat management from here: a machine before it, or a pairing that may only follow. */
+/** No chat management from here: a pairing that may only follow. */
 export const NO_CHAT_MANAGE: MeshConversationManage = {
   rename: false,
   autoCompact: false,
@@ -193,7 +193,7 @@ export type RemoteSessionRow = {
   /**
    * Where the row sits: where its machine's own sidebar sits it
    * (`recencyAt`), which is when the person last wrote to the chat, else when
-   * it was made or typed into there. A machine from before it said so gives
+   * it was made or typed into there. Where its machine names none it is
    * `lastUserMessageAt ?? updatedAt`. The same rule as a local row's, so a
    * remote row stays put until someone speaks.
    */
@@ -400,8 +400,8 @@ function remoteChatRowOf(
   const presence = lastKnown ? 'idle' : meshConversationPresence(conversation.phase, conversation.backgroundWork)
   const title = conversation.title || appCopy.workspace.otherMachines.remoteSessionsModel.conversation
   // The chat's own title over there is its workspace's name there; the list
-  // says it fresher than the browse does, and a machine from before the list
-  // carried it leaves the browse's.
+  // says it fresher than the browse does, and a list that carries none leaves
+  // the browse's.
   const workspaceName = conversation.chatTitle?.trim() || remoteWorkspace?.name || null
   return {
     key: `${source.route}:${sessionId}`,
@@ -443,9 +443,8 @@ function remoteChatRowOf(
     worktree: conversation.worktree === true,
     // A working chat counts from when its stretch of work began, the number
     // its machine's own sidebar counts from: a turn the chat opened by itself
-    // does not restart it. A machine from before it said so gives the turn's
-    // start; `updatedAt` also moves when an approval resolves or the model
-    // changes.
+    // does not restart it. Without it the turn's start stands in for it;
+    // `updatedAt` also moves when an approval resolves or the model changes.
     since:
       presence === 'running'
         ? (conversation.workingSince ?? conversation.turnStartedAt ?? conversation.updatedAt)
@@ -570,8 +569,8 @@ const latestOf = (values: Array<number | null | undefined>): number | null => {
 
 /**
  * One chat's row: its workspace's facts (`chat-rows`, what its machine's own
- * row draws), and the agents its environment lists in it. From a Studio
- * before `chat-rows`, the agents carry those facts, as paired rows did.
+ * row draws), and the agents its environment lists in it. A chat that its
+ * browse does not list takes those facts from its agents.
  */
 function chatOf(
   source: EnvironmentChatSourceView,

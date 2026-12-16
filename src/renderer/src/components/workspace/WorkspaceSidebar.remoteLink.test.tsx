@@ -110,12 +110,19 @@ test('WorkspaceSidebar.remoteLink', async () => {
     meshGetLiveState: async () => ({ revision: 1, requests: [], reachability: [] }),
   }
   // That machine's Studio, as this window's own client of it reaches it.
-  const { fakePairedStudios } = await import('../../studio/environmentStudio.double')
+  const { fakePairedStudios, workspaceRowFactsOf } = await import('../../studio/environmentStudio.double')
   fakePairedStudios(domWindow.api as object, {
     'conversation.list': () => ({ conversations: [remoteChat] }),
     'workspaces.list': () => ({
       workspaces: [
-        { id: 'rw1', name: 'sprintengine', mode: 'standard', folderPath: '/Users/mini/sprintengine', repository: null },
+        {
+          id: 'rw1',
+          name: 'sprintengine',
+          mode: 'standard',
+          folderPath: '/Users/mini/sprintengine',
+          repository: null,
+          ...workspaceRowFactsOf(remoteChat),
+        },
       ],
     }),
   })

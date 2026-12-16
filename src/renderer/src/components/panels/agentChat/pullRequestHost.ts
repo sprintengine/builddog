@@ -5,7 +5,6 @@ import type {
   PushForPullRequestOutcome,
 } from '../../../../../shared/git/pull-request-create'
 import type { StudioClient } from '../../../../../../packages/client-runtime/src/public'
-import { STUDIO_PULL_REQUEST_CREATE_CAPABILITY } from '../../../../../../packages/studio-protocol/src/public'
 import { randomId } from '../../../../../shared/random-id'
 import { windowStudioClient } from '../../../studio/windowStudioClient'
 import { copy } from '../../../../../shared/copy'
@@ -40,8 +39,8 @@ export type PullRequestHost = {
 
 const draftFailed = (message: string) => copy.panels.agentChat.pullRequestHost.theDraftCouldNotBe(message)
 
-/** What a host asks of a Studio: its calls, and whether it serves one. */
-type PullRequestStudio = Pick<StudioClient, 'request' | 'supports'>
+/** What a host asks of a Studio: its calls. */
+type PullRequestStudio = Pick<StudioClient, 'request'>
 
 /**
  * A chat on this window's Studio, every step asked of that Studio
@@ -54,24 +53,16 @@ export function studioPullRequestHost(
   client: () => Promise<PullRequestStudio> = windowStudioClient,
 ): PullRequestHost {
   const recorded = new Map<string, { ok: true } | { ok: false; message: string }>()
-  // A Studio from before Create PR was a protocol method does not serve it,
-  // and is not asked: the button stays hidden.
-  const studio = async () => {
-    const connected = await client()
-    if (!connected.supports(STUDIO_PULL_REQUEST_CREATE_CAPABILITY))
-      throw new Error(copy.panels.agentChat.pullRequestHost.thisCopyOfBuildDogIs)
-    return connected
-  }
   const failed = (error: unknown) => (error instanceof Error ? error.message : String(error))
   return {
     state: async () => {
       const connected = await client().catch(() => null)
-      if (!connected?.supports(STUDIO_PULL_REQUEST_CREATE_CAPABILITY)) return null
+      if (!connected) return null
       const read = await connected.request('pullRequests.createState', { conversation }).catch(() => null)
       return read?.state ?? null
     },
     draft: (draftId) => ({
-      written: studio()
+      written: client()
         .then((connected) => connected.request('pullRequests.draft', { conversation, draftId }))
         .then((result) =>
           result.ok
@@ -85,18 +76,18 @@ export function studioPullRequestHost(
         .catch((error: unknown) => ({ ok: false as const, message: draftFailed(failed(error)) })),
     }),
     cancelDraft: async (draftId) => {
-      await studio()
+      await client()
         .then((connected) => connected.request('pullRequests.draftCancel', { conversation, draftId }))
         .catch(() => undefined)
     },
     push: (pin) =>
-      studio()
+      client()
         .then((connected) =>
           connected.request('pullRequests.push', { conversation, commandId: randomId(), ...(pin ? { pin } : {}) }),
         )
         .catch((error: unknown) => ({ ok: false as const, message: failed(error) })),
     create: async (text, pin) => {
-      const created = await studio()
+      const created = await client()
         .then((connected) =>
           connected.request('pullRequests.create', {
             conversation,

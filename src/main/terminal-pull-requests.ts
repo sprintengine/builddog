@@ -1,9 +1,5 @@
 import { connect, type StudioClient, type StudioTransportFactory } from '../../packages/client-runtime/src/public'
 import type { StudioPullRequest, StudioPullRequestOwner } from '../../packages/studio-protocol/src/public'
-import {
-  STUDIO_PULL_REQUEST_TOOL_CALLS_CAPABILITY,
-  STUDIO_PULL_REQUESTS_CAPABILITY,
-} from '../../packages/studio-protocol/src/public'
 import type { BranchPullRequest } from '../shared/git/pull-request'
 import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
 
@@ -90,8 +86,7 @@ export function createTerminalPullRequests(options: {
     return { workspaceId: session.workspaceId, agentId: session.agentId }
   }
   const idOf = (key: StudioPullRequestOwner) => `${key.workspaceId}\0${key.agentId}`
-  const usable = () =>
-    client && client.state === 'open' && client.supports(STUDIO_PULL_REQUESTS_CAPABILITY) ? client : null
+  const usable = () => (client && client.state === 'open' ? client : null)
 
   function want(ids: Iterable<string>): void {
     for (const id of ids) wanted.add(id)
@@ -167,8 +162,6 @@ export function createTerminalPullRequests(options: {
       hold()
       return
     }
-    // A Studio from before tool calls were forwarded cannot read one.
-    if (!connected.supports(STUDIO_PULL_REQUEST_TOOL_CALLS_CAPABILITY)) return
     void connected.request('pullRequests.noteToolCall', { conversation, toolCall }).then(() => {
       // The answer arrives as `pullRequests.changed`; a list this window has
       // not asked for yet is asked for now.
@@ -195,7 +188,6 @@ export function createTerminalPullRequests(options: {
       return
     }
     client = connected
-    if (!connected.supports(STUDIO_PULL_REQUESTS_CAPABILITY)) return
     stopPush = connected.subscribe(
       'pullRequests.changed',
       {},

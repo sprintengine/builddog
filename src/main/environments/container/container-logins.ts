@@ -49,8 +49,7 @@ export const LOGINS_HOME_LINKS: Readonly<Record<string, string>> = {
 
 /**
  * Files the volume starts with, written only where none is there yet, once a
- * container is made or made again (a volume made by an older image has none
- * of a newer one's):
+ * container is made or made again:
  * Claude Code's first-run answers, and git's use of the GitHub CLI for GitHub.
  * Neither holds a credential.
  */
