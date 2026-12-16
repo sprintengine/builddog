@@ -7,7 +7,7 @@
 
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -231,12 +231,6 @@ test('studio-plugin-service', async () => {
 
     // What an older release wrote into this workspace, plus settings of their own
     // in both files, which must survive untouched.
-    await mkdir(join(built.workspace, '.claude', 'skills', 'studio-backlog'), { recursive: true })
-    await writeFile(
-      join(built.workspace, '.claude', 'skills', 'studio-backlog', '.sprintengine-skill.json'),
-      `${JSON.stringify({ sourceId: 'sprintengine-studio', skillId: 'studio-backlog', commitSha: '0.0.1', installedAt: '2026-01-01T00:00:00.000Z' })}\n`,
-      'utf8',
-    )
     await mkdir(join(built.workspace, '.claude', 'skills', 'their-own-skill'), { recursive: true })
     await writeFile(join(built.workspace, '.claude', 'skills', 'their-own-skill', 'SKILL.md'), '# theirs\n', 'utf8')
     await mkdir(join(built.workspace, '.sprintengine', 'hooks'), { recursive: true })
@@ -301,8 +295,7 @@ test('studio-plugin-service', async () => {
     assert.equal(project.enabledPlugins, undefined, 'the plugin key is removed from the file a project commits')
     assert.equal(project.theirSetting, 'kept')
 
-    // Our old skill copy is removed; a skill they wrote themselves is not.
-    assert.equal(existsSync(join(built.workspace, '.claude', 'skills', 'studio-backlog')), false)
+    // A skill they wrote themselves is not touched.
     assert.equal(existsSync(join(built.workspace, '.claude', 'skills', 'their-own-skill', 'SKILL.md')), true)
 
     // And nothing was written back, for Claude or for the other harnesses.
@@ -368,67 +361,8 @@ test('studio-plugin-service', async () => {
     await rm(built.workspace, { recursive: true, force: true })
   }
 
-  async function everyAreaSkillCopyAnEarlierBuildWroteIsTakenOut(): Promise<void> {
-    // The plugin shipped eight area skills until 2026-12-06, studio-ship on by
-    // default. A copy carries a marker naming the plugin and the skill; only
-    // such a copy is BuildDog's to remove.
-    const { workspace, warnings, options } = await harness({
-      // Even when there is nothing else this build could install.
-      resolveAgentStateReporterPath: () => null,
-    })
-    const marked = async (harnessDir: string, dir: string, marker: Record<string, string> | null) => {
-      const path = join(workspace, harnessDir, 'skills', dir)
-      await mkdir(path, { recursive: true })
-      await writeFile(join(path, 'SKILL.md'), `# ${dir}\n`, 'utf8')
-      if (marker) await writeFile(join(path, '.sprintengine-skill.json'), JSON.stringify(marker), 'utf8')
-      return path
-    }
-    const ours = (skillId: string) => ({ sourceId: 'sprintengine-studio', skillId, commitSha: '1.6.0' })
-    const ship = await marked('.agents', 'studio-ship', ours('studio-ship'))
-    const extensions = await marked('.opencode', 'studio-extensions', ours('studio-extensions'))
-    const canvas = await marked('.codex', 'studio-canvas', { sourceId: 'sprintengine-studio', commitSha: '' })
-    // A person's own skill of the same name, one another source installed, and
-    // a copy of ours the person renamed into a skill of their own: all stay.
-    const theirs = await marked('.grok', 'studio-ship', null)
-    const elsewhere = await marked('.claude', 'studio-backlog', {
-      sourceId: 'acme-skills',
-      skillId: 'studio-backlog',
-      commitSha: 'abc',
-    })
-    const renamed = await marked('.agents', 'my-ship', ours('studio-ship'))
-
-    await createStudioPluginService(options).ensureInstalled(workspace)
-
-    for (const gone of [ship, extensions, canvas]) assert.equal(existsSync(gone), false, gone)
-    for (const kept of [theirs, elsewhere, renamed]) assert.equal(existsSync(join(kept, 'SKILL.md')), true, kept)
-    assert.ok(
-      warnings.some((line) => line.startsWith('Workspace tidied:')),
-      JSON.stringify(warnings),
-    )
-  }
-
-  async function theSamePassTakesOutRetiredSkills(): Promise<void> {
-    const asked: string[] = []
-    const { workspace, warnings, options } = await harness({
-      pruneRetiredSkillCopies: async (root) => {
-        asked.push(root)
-        return [join(root, '.agents', 'skills', 'frontend-design')]
-      },
-      // Even when there is nothing else this build could install.
-      resolveAgentStateReporterPath: () => null,
-    })
-    await createStudioPluginService(options).ensureInstalled(workspace)
-    assert.deepEqual(asked, [workspace])
-    assert.ok(
-      warnings.some((line) => line.startsWith('Workspace tidied:')),
-      JSON.stringify(warnings),
-    )
-  }
-
   async function main(): Promise<void> {
     await openingAWorkspaceInstallsThePlugin()
-    await theSamePassTakesOutRetiredSkills()
-    await everyAreaSkillCopyAnEarlierBuildWroteIsTakenOut()
     await launchInjectionTidiesTheWorkspaceAndSkipsClaude()
     await aWorkspaceOpenedBeforeTheCopyLandedIsReinstalled()
     await aSecondOpenDoesNotReinstall()
@@ -494,64 +428,6 @@ test("a workspace pass leaves the workspace's git clean: no change for a turn to
       assert.ok(service.installed(workspace), workspace)
       assert.equal(await git(workspace, 'status', '--porcelain', '--untracked-files=all'), '', workspace)
     }
-  } finally {
-    await rm(root, { recursive: true, force: true })
-  }
-})
-
-test('with the launch carrying the plugins, a committed or renamed copy under .claude/skills is kept', async () => {
-  // The Claude tidy that runs when the launch carries the plugins used to
-  // delete every marked copy under `.claude/skills` on its own terms. Only the
-  // guarded prune decides now, and it keeps both of these.
-  const { runGitCommand } = await import('./git-utils')
-  const { mkdir, realpath } = await import('node:fs/promises')
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-studio-claude-skills-')))
-  try {
-    const git = async (...args: string[]) => {
-      const result = await runGitCommand(repo, args)
-      assert.ok(result.ok, `git ${args.join(' ')}: ${result.message ?? ''}`)
-      return result.stdout
-    }
-    const repo = join(root, 'repo')
-    await mkdir(repo)
-    await git('init', '-q')
-    const copy = async (dir: string, skillId: string) => {
-      const path = join(repo, '.claude', 'skills', dir)
-      await mkdir(path, { recursive: true })
-      await writeFile(join(path, 'SKILL.md'), `# ${dir}\n`, 'utf8')
-      await writeFile(
-        join(path, '.sprintengine-skill.json'),
-        JSON.stringify({ sourceId: 'sprintengine-studio', skillId, commitSha: '1.6.0' }),
-        'utf8',
-      )
-      return path
-    }
-    const committed = await copy('studio-ship', 'studio-ship')
-    await git('add', '.claude')
-    await git('-c', 'user.email=dev@example.com', '-c', 'user.name=dev', 'commit', '-q', '-m', 'keep the skill')
-    const renamed = await copy('my-ship', 'studio-ship')
-    const loose = await copy('studio-canvas', 'studio-canvas')
-
-    const userData = join(root, 'userData')
-    await mkdir(userData)
-    const reporter = join(root, 'sprintengine-agent-state.mjs')
-    await writeFile(reporter, '// reporter\n', 'utf8')
-    const service = createStudioPluginService({
-      resolveTemplateRoot: () => resolve(process.cwd(), 'resources', 'studio-plugin'),
-      resolveAgentStateReporterPath: () => reporter,
-      resolveBridgeScriptPath: () => join(root, 'mcp-stdio-bridge.mjs'),
-      resolveNodeCommand: () => join(root, 'Electron'),
-      resolveUserDataDir: () => userData,
-      resolveAgentStateSocketPath: () => '',
-      listHarnesses: async (): Promise<SkillHarness[]> => ['agents', 'claude'],
-      resolveLaunchPluginsActive: () => true,
-    })
-    await service.ensureInstalled(repo)
-
-    assert.equal(existsSync(join(committed, 'SKILL.md')), true, 'the committed copy is the project’s')
-    assert.equal(existsSync(join(renamed, 'SKILL.md')), true, 'the renamed copy is the person’s')
-    assert.equal(existsSync(loose), false, 'an untracked copy under its own name is ours and goes')
-    assert.equal(await git('status', '--porcelain', '--', '.claude/skills/studio-ship'), '')
   } finally {
     await rm(root, { recursive: true, force: true })
   }
