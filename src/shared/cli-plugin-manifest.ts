@@ -221,8 +221,6 @@ export type CliSkillInvocation = {
    * type-ahead rather than borrowing another CLI's trigger.
    */
   mentionPrefix?: string
-  /** What a picked skill inserts; defaults to `{{mentionPrefix}}{{skillId}}`. */
-  mentionTemplate?: string
 }
 
 export type CliSkillIntegration = {
@@ -1298,28 +1296,6 @@ function validateSkillInvocation(value: unknown, issues: CliManifestIssue[]): vo
         path: 'skillIntegration.invocation.mentionPrefix',
         message: copy.shared.cliPluginManifest.mentionPrefixMustBeASingle,
       })
-    }
-  }
-  if ('mentionTemplate' in value) {
-    const template = value.mentionTemplate
-    if (typeof template !== 'string' || template.length === 0) {
-      issues.push({
-        path: 'skillIntegration.invocation.mentionTemplate',
-        message: copy.shared.cliPluginManifest.mentionTemplateMustBeANon,
-      })
-    } else {
-      validateTemplateVariables(
-        template,
-        'skillIntegration.invocation.mentionTemplate',
-        ['skillId', 'skillName', 'mentionPrefix'],
-        issues,
-      )
-      if (!('mentionPrefix' in value)) {
-        issues.push({
-          path: 'skillIntegration.invocation.mentionTemplate',
-          message: copy.shared.cliPluginManifest.mentionTemplateNeedsAMentionPrefix,
-        })
-      }
     }
   }
 }

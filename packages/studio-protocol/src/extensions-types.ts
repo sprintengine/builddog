@@ -854,8 +854,6 @@ export type PluginSkillInvocation = {
   implicitInvocation?: boolean
   /** The character a person types to name a skill mid-prompt; absent for a CLI with no in-prompt form. */
   mentionPrefix?: string
-  /** What a picked skill inserts at the caret; defaults to `{{mentionPrefix}}{{skillId}}`. */
-  mentionTemplate?: string
 }
 
 export type PluginModelOption = { id: string; label?: string }
