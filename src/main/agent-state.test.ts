@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdtemp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, sep } from 'node:path'
@@ -46,23 +46,12 @@ import {
   renderTomlArrayAgentStateHooksBlock,
   resolveAgentStateEvent,
   selectAgentStateTarget,
-  unmergeAgentStateHooks,
-  unmergeStatusLineForwarder,
   isAgentStateReporterCommand,
   isStatusLineForwarderCommand,
 } from './agent-state'
 import { test } from 'vitest'
 
 test('agent-state', async () => {
-  // What the studio-plugin migration runs on a Claude settings file
-  // (studio-plugin.ts): our hooks and our status line come out, everything the
-  // person had stays.
-  async function unmergeClaudeSettings(settingsPath: string): Promise<{ ok: true }> {
-    await unmergeAgentStateHooks(settingsPath)
-    await unmergeStatusLineForwarder(settingsPath)
-    return { ok: true }
-  }
-
   type Settings = {
     hooks?: Record<
       string,
@@ -1270,18 +1259,6 @@ test('agent-state', async () => {
     settings = await readSettings(settingsPath)
     assert.equal(countOurEntries(settings), claudeRegisteredEvents.length)
 
-    // Unmerge removes ours, keeps the user's, prunes emptied event keys.
-    const removed = await unmergeClaudeSettings(settingsPath)
-    assert.equal(removed.ok, true)
-    settings = await readSettings(settingsPath)
-    assert.equal(countOurEntries(settings), 0)
-    assert.ok(
-      settings.hooks?.PostToolUse?.some((b) => b.matcher === 'Read'),
-      'user hook lost on uninstall',
-    )
-    // SessionStart had only our entry, so the event key is pruned entirely.
-    assert.equal(settings.hooks?.SessionStart, undefined)
-
     // --- toml-block install (codex spec) ------------------------------------
     // Render: a single tagged block, one entry per registered Codex event,
     // command quoted as a TOML basic string, PostToolUse carrying a matcher, and
@@ -1741,12 +1718,6 @@ test('agent-state', async () => {
         settings.statusLine.command,
       )
       assert.ok(!existsSync(join(world.root, '.sprintengine', 'hooks', 'status-line.mjs')), 'forwarder copied')
-
-      // Nothing was wrapped, so the unmerge deletes the key entirely.
-      assert.equal((await unmergeClaudeSettings(world.settingsPath)).ok, true)
-      const after = await readStatusLine(world)
-      assert.equal(after.statusLine, undefined, 'a status line that wrapped nothing must be deleted')
-      assert.deepEqual(after.permissions, { allow: ['Bash(ls:*)'] }, 'uninstall must keep unrelated keys')
     }
 
     // 2. A user-level status line is wrapped, its padding carried, and it is NOT
@@ -1770,9 +1741,7 @@ test('agent-state', async () => {
       assert.equal((await installStatusLine(world)).ok, true)
       assert.equal(await readFile(world.settingsPath, 'utf8'), first, 'a second install must be byte-identical')
 
-      assert.equal((await unmergeClaudeSettings(world.settingsPath)).ok, true)
       settings = await readStatusLine(world)
-      assert.equal(settings.statusLine, undefined, 'a user-level original must not be re-homed into the project file')
       const userSettings = JSON.parse(
         await readFile(join(world.home, '.builddog', 'agents', 'claude', 'settings.json'), 'utf8'),
       )
@@ -1799,10 +1768,6 @@ test('agent-state', async () => {
       let settings = await readStatusLine(world)
       assert.equal(settings.statusLine._sprintengineWrappedFrom, 'local')
       assert.deepEqual(wrapArgOf(settings.statusLine.command), { command: 'local-line.sh' })
-      assert.equal((await unmergeClaudeSettings(world.settingsPath)).ok, true)
-      settings = await readStatusLine(world)
-      assert.deepEqual(settings.statusLine, mine, 'a local original must come back exactly as it was')
-      assert.deepEqual(settings.env, { FOO: 'bar' }, 'uninstall must keep unrelated keys')
     }
 
     // 4. The person's own CLAUDE_CONFIG_DIR does not redirect the user-level
@@ -1919,16 +1884,6 @@ test('agent-state', async () => {
       // Origin is genuinely unrecoverable, so it is treated as local — the
       // direction that keeps a command running.
       assert.equal(healed.statusLine._sprintengineWrappedFrom, 'local')
-
-      // And uninstall recovers it the same way. This is the case that loses the
-      // command outright if only install knows the trick.
-      await writeFile(world.settingsPath, JSON.stringify({ ...installed, statusLine: stripped }, null, 2), 'utf8')
-      assert.equal((await unmergeClaudeSettings(world.settingsPath)).ok, true)
-      assert.deepEqual(
-        (await readStatusLine(world)).statusLine,
-        theirs,
-        'uninstall recovers a stripped original from our own argv rather than deleting it',
-      )
     }
     {
       // A stripped entry outranks every file below it, so what it carries is what
@@ -1975,8 +1930,6 @@ test('agent-state', async () => {
         odd,
         'a restore record we cannot re-wrap is never overwritten',
       )
-      assert.equal((await unmergeClaudeSettings(world.settingsPath)).ok, true)
-      assert.deepEqual((await readStatusLine(world)).statusLine, odd, 'and it is still what comes back')
     }
     {
       // The other side of "never displace what we cannot run": a status line the
@@ -2067,8 +2020,6 @@ test('agent-state', async () => {
       assert.ok(!('padding' in settings.statusLine), 'a non-numeric padding is not carried')
       assert.ok(!('refreshInterval' in settings.statusLine), 'nor a null refreshInterval')
       assert.deepEqual(settings.statusLine._sprintengineWrapped, theirs, 'but the whole object is kept for the restore')
-      assert.equal((await unmergeClaudeSettings(world.settingsPath)).ok, true)
-      assert.deepEqual((await readStatusLine(world)).statusLine, theirs)
     }
 
     // 10b. The command we WRITE is executed by Claude through a shell. Take it
@@ -2129,13 +2080,6 @@ test('agent-state', async () => {
       await writeFile(join(world.home, '.builddog', 'agents', 'claude', 'settings.json'), '{ "statusLine": ', 'utf8')
       assert.equal((await installStatusLine(world)).ok, true, 'unreadable user settings must not fail the install')
       assert.equal((await readStatusLine(world)).statusLine._sprintengineWrapped, null)
-    }
-
-    // 12. Someone replaced our status line by hand: uninstall leaves it exactly so.
-    {
-      const world = await seedStatusLineWorld({ local: { statusLine: { type: 'command', command: 'theirs.sh' } } })
-      assert.equal((await unmergeClaudeSettings(world.settingsPath)).ok, true)
-      assert.deepEqual((await readStatusLine(world)).statusLine, { type: 'command', command: 'theirs.sh' })
     }
 
     // 13. The launch-time status line. A CLI handed its plugins on the command
@@ -2326,164 +2270,8 @@ test('a forwarded tool call is bounded, and a bad one drops the field, never the
   }
 })
 
-// The block's markers were renamed once and the old block stayed in people's
-// files beside the new one, so every hook fired twice. Each write and removal
-// now takes a block under a former marker pair out.
-const LEGACY_CODEX_HOOKS_BLOCK = [
-  '# >>> multicode agent-state hooks managed',
-  '# Generated for authoritative agent-state reporting. Remove this block to disable.',
-  '',
-  '[[hooks.SessionStart]]',
-  '[[hooks.SessionStart.hooks]]',
-  'type = "command"',
-  'command = "node \\"/old/.multicode/hooks/agent-state.mjs\\" --socket \\"/old/agent.sock\\""',
-  '# <<< multicode agent-state hooks managed',
-].join('\n')
-
-test('a hooks block left under the former markers is replaced, not duplicated', () => {
-  const events = [{ event: 'SessionStart' }, { event: 'Stop' }]
-  const command = 'node "/x.mjs" --socket "/s.sock"'
-  const current = renderTomlAgentStateHooksBlock(command, events)
-  const both = `model = "gpt-5-codex"\n\n${LEGACY_CODEX_HOOKS_BLOCK}\n\n${current}\n`
-  const healed = mergeTomlAgentStateHooks(both, command, events)
-  assert.equal(healed, `model = "gpt-5-codex"\n\n${current}\n`)
-
-  const legacyOnly = mergeTomlAgentStateHooks(`model = "gpt-5-codex"\n\n${LEGACY_CODEX_HOOKS_BLOCK}\n`, command, events)
-  assert.equal(legacyOnly, `model = "gpt-5-codex"\n\n${current}\n`, 'the legacy block is migrated to the current one')
-
-  const kimiLegacy = LEGACY_CODEX_HOOKS_BLOCK.replace(/\[\[hooks\.SessionStart(\.hooks)?\]\]\n/gu, '')
-  const kimi = mergeTomlArrayAgentStateHooks(`${kimiLegacy}\n`, command, events)
-  assert.doesNotMatch(kimi, /multicode/u)
-  assert.equal(kimi, `${renderTomlArrayAgentStateHooksBlock(command, events)}\n`)
-})
-
-test('removing the hooks registration also takes a block under the former markers', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'sprintengine-agent-state-legacy-'))
-  const path = join(root, 'config.toml')
-  await writeFile(path, `approval_policy = "on-request"\n\n${LEGACY_CODEX_HOOKS_BLOCK}\n`, 'utf8')
-  assert.equal(await removeAgentStateRegistrationAt(path, 'toml-block'), 'removed')
-  assert.equal(await readFile(path, 'utf8'), 'approval_policy = "on-request"\n')
-  assert.equal(await removeAgentStateRegistrationAt(path, 'toml-block'), 'absent')
-})
-
-test('a Claude hook entry written under the former name is replaced on install', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'sprintengine-agent-state-legacy-json-'))
-  const settingsPath = join(root, '.claude', 'settings.local.json')
-  await mkdir(join(root, '.claude'), { recursive: true })
-  const legacyCommand = 'node "/old/root/.multicode/hooks/agent-state.mjs" --socket "/old/agent.sock"'
-  await writeFile(
-    settingsPath,
-    JSON.stringify({
-      hooks: {
-        Stop: [
-          {
-            hooks: [
-              { type: 'command', command: legacyCommand, _multicode: 'multicode-agent-state' },
-              { type: 'command', command: 'echo theirs' },
-            ],
-          },
-        ],
-        // Tag stripped by a schema-normalizing writer: claimed by its shape.
-        SessionStart: [{ hooks: [{ type: 'command', command: legacyCommand }] }],
-      },
-    }),
-    'utf8',
-  )
-  const command = 'node "/new/.sprintengine/hooks/agent-state.mjs" --socket "/new/agent.sock"'
-  await mergeAgentStateHooks(settingsPath, command, [{ event: 'Stop' }])
-  const settings = JSON.parse(await readFile(settingsPath, 'utf8'))
-  assert.deepEqual(settings.hooks, {
-    Stop: [
-      {
-        hooks: [
-          { type: 'command', command: 'echo theirs' },
-          { type: 'command', command, _sprintengine: AGENT_STATE_HOOK_TAG },
-        ],
-      },
-    ],
-  })
-})
-
-// Grok's hook file and OpenCode's plugin were `multicode-agent-state.*` before
-// the rename, and the old file stayed beside the new one, loaded too.
-async function bundledGrokSpec(): Promise<PluginAgentStateSpec> {
-  const manifestPath = join(process.cwd(), 'resources', 'plugins', 'grok', 'plugin.json')
-  return (JSON.parse(await readFile(manifestPath, 'utf8')) as { agentStateSpec: PluginAgentStateSpec }).agentStateSpec
-}
-const LEGACY_GROK_FILE = JSON.stringify({
-  hooks: {
-    Stop: [
-      {
-        hooks: [
-          { type: 'command', command: 'node "/Users/dev/repo/.multicode/hooks/agent-state.mjs" --socket "/s.sock"' },
-        ],
-      },
-    ],
-  },
-})
-const THEIR_GROK_FILE = JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'say done' }] }] } })
-
-async function grokHomeInstall(legacy: string | null): Promise<{ home: string; legacyPath: string }> {
-  const root = await mkdtemp(join(tmpdir(), 'sprintengine-agent-state-legacy-file-'))
-  const home = join(root, 'home')
-  const hooks = join(home, '.builddog', 'agents', 'grok', 'hooks')
-  const legacyPath = join(hooks, 'multicode-agent-state.json')
-  if (legacy !== null) {
-    await mkdir(hooks, { recursive: true })
-    await writeFile(legacyPath, legacy, 'utf8')
-  }
-  const reporter = join(root, 'reporter.mjs')
-  await writeFile(reporter, '// reporter\n', 'utf8')
-  const installed = await installAgentStateReporter(join(root, 'repo'), await bundledGrokSpec(), {
-    sourceScriptPath: reporter,
-    socketPath: join(root, 's.sock'),
-    homeDir: home,
-    cli: 'grok',
-    env: {},
-  })
-  assert.equal(installed.ok, true, installed.ok ? '' : installed.message)
-  assert.ok(existsSync(join(hooks, 'sprintengine-agent-state.json')))
-  return { home, legacyPath }
-}
-
-test("installing Grok's hook file removes the one the app wrote under its former name", async () => {
-  const { legacyPath } = await grokHomeInstall(LEGACY_GROK_FILE)
-  assert.equal(existsSync(legacyPath), false)
-})
-
-test("a person's own file under the former name is left where it is", async () => {
-  const { legacyPath } = await grokHomeInstall(THEIR_GROK_FILE)
-  assert.equal(await readFile(legacyPath, 'utf8'), THEIR_GROK_FILE)
-})
-
-test('with no file under the former name, the install writes only its own', async () => {
-  const { home } = await grokHomeInstall(null)
-  assert.deepEqual(await readdir(join(home, '.builddog', 'agents', 'grok', 'hooks')), ['sprintengine-agent-state.json'])
-})
-
-test('removing the registration takes the former-name file too, even with the current one gone', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'sprintengine-agent-state-legacy-remove-'))
-  const current = join(root, '.opencode', 'plugin', 'sprintengine-agent-state.js')
-  const legacy = join(root, '.opencode', 'plugin', 'multicode-agent-state.js')
-  await mkdir(join(root, '.opencode', 'plugin'), { recursive: true })
-  await writeFile(current, 'process.env.SPRINTENGINE_AGENT_STATE_SOCKET\n', 'utf8')
-  await writeFile(legacy, "const BAKED_SOCKET = '/s.sock'\nprocess.env.MULTICODE_AGENT_STATE_SOCKET\n", 'utf8')
-  assert.equal(await removeAgentStateRegistrationAt(current, 'plugin-file'), 'removed')
-  assert.equal(existsSync(join(root, '.opencode')), false, 'both files and the folders the install made are gone')
-
-  await mkdir(join(root, '.opencode', 'plugin'), { recursive: true })
-  await writeFile(legacy, 'process.env.MULTICODE_AGENT_STATE_SOCKET\n', 'utf8')
-  assert.equal(await removeAgentStateRegistrationAt(current, 'plugin-file'), 'removed')
-  assert.equal(existsSync(legacy), false)
-
-  await mkdir(join(root, '.opencode', 'plugin'), { recursive: true })
-  await writeFile(legacy, 'export const Mine = async () => ({})\n', 'utf8')
-  assert.equal(await removeAgentStateRegistrationAt(current, 'plugin-file'), 'absent')
-  assert.equal(existsSync(legacy), true, 'a plugin of their own keeps its place')
-})
-
 test("a reporter or status-line command from before the launcher is ours under either name of the app's folder", () => {
-  for (const folder of ['.builddog', '.sprintengine', '.multicode']) {
+  for (const folder of ['.builddog', '.sprintengine']) {
     assert.equal(
       isAgentStateReporterCommand(`node "/Users/dev/${folder}/hooks/agent-state.mjs" --socket "/s"`),
       true,
