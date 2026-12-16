@@ -64,20 +64,10 @@ export function bundledNpmCliPath(env: RuntimeEnv): string | null {
 
 /**
  * The Node binary to use for our own JS tooling and npm installs. Electron's
- * own executable runs as Node when ELECTRON_RUN_AS_NODE=1 is set (see
- * `managedNodeEnv`), so we never bundle a second Node.
+ * own executable runs as Node when ELECTRON_RUN_AS_NODE=1 is set, so we never bundle a second Node.
  */
 export function managedNodeBinary(env: RuntimeEnv): string {
   return env.execPath
-}
-
-/**
- * Environment that turns the Electron binary into a plain Node interpreter.
- * Always returns a fresh object so callers can spread it without mutating the
- * source env.
- */
-export function managedNodeEnv(base: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
-  return { ...base, ELECTRON_RUN_AS_NODE: '1' }
 }
 
 const PATH_DELIMITER = delimiter

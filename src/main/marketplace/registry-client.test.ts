@@ -32,7 +32,6 @@ test('registry-client', async () => {
     await testHttp404WithoutCacheFallsBackToPackagedSeed()
     await testBundledDefaultServesPackagedSeedWithoutFetching()
     await testBundledDefaultFallsThroughWhenSeedUnreadable()
-    await testBundledDefaultTracksEnvOverrideDetection()
     await testEnvOverrideConfiguresRegistryUrl()
     await testConfiguredUrlOverrideReadsIndexWithEtagRoundTrip()
     await testCatalogueAndGithubRawYieldEquivalentEntries()
@@ -447,18 +446,6 @@ test('registry-client', async () => {
       assert.equal(result.source, 'network')
       assert.equal(result.state, 'ok')
     })
-  }
-
-  async function testBundledDefaultTracksEnvOverrideDetection(): Promise<void> {
-    const { isMarketplaceRegistryOverrideConfigured } = await import('./registry-client')
-    assert.equal(isMarketplaceRegistryOverrideConfigured({}), false)
-    assert.equal(isMarketplaceRegistryOverrideConfigured({ SPRINTENGINE_MARKETPLACE_REGISTRY_URL: '  ' }), false)
-    assert.equal(
-      isMarketplaceRegistryOverrideConfigured({
-        SPRINTENGINE_MARKETPLACE_REGISTRY_URL: 'https://catalogue.example.com/v1/registry',
-      }),
-      true,
-    )
   }
 
   async function testEnvOverrideConfiguresRegistryUrl(): Promise<void> {

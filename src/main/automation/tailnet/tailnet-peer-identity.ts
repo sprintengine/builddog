@@ -137,11 +137,6 @@ export function peerIdentityFromWhois(raw: string): TailnetPeerIdentity | null {
   }
 }
 
-/** The node name out of a whois payload — the display half of `peerIdentityFromWhois`. */
-export function peerNameFromWhois(raw: string): string | null {
-  return peerIdentityFromWhois(raw)?.name ?? null
-}
-
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }

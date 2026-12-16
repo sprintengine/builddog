@@ -79,7 +79,6 @@ import {
 } from './server-methods'
 import { createServerModules } from '../extensions/server-modules'
 import { defaultUserModuleRoot } from '../../main/modules/user-module-registry'
-import { serveAgentWorktrees } from './agent-worktree-rpc'
 import { createDesktopWslServers } from '../wsl/desktop-wsl-servers'
 import { relayShellToolsets, sshRelayTarget } from '../wsl/wsl-tool-relay'
 import { createWslMachineAccess } from '../wsl/wsl-machine-client'
@@ -1048,8 +1047,6 @@ function serveShellRequests(deps: {
       ),
     ]
   })
-  // The shell's `agent.launch` cuts its worktree here, from this process's pool.
-  serveAgentWorktrees(rpc, core.worktrees.installer)
   // The hourly refresh of the hosted feeds, which the shell times.
   rpc.handle(SERVER_METHODS.hostedFeedsRefresh, () => core.extensions?.feeds.refresh())
   rpc.handle(SERVER_METHODS.recordStoppedWork, () => core.usageLimitResumes.recordRestart())

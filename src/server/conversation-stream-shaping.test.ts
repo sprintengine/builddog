@@ -13,7 +13,6 @@ import {
   boundConversationPage,
   conversationDeltaKey,
   conversationSnapshotParts,
-  conversationWireFrame,
   projectConversationEvent,
   type ConversationSnapshotFrame,
 } from './conversation-stream-shaping'
@@ -98,10 +97,7 @@ test('a tool result crosses once, as its preview, and draws the same', () => {
   assert.equal(shown[3], events[3])
   assert.equal(events[2].payload?.output, text, 'the stored event is left as it was')
   assert.deepEqual(projectConversation(shown), projectConversation(events))
-  const frame = conversationWireFrame({ type: 'snapshot', page: { events, hasMore: false, beforeCursor: null } })
-  assert.deepEqual(frame.page.events, shown)
-  const live = conversationWireFrame({ type: 'event', event: events[2] })
-  assert.equal(live.event, shown[2])
+  assert.deepEqual(boundConversationPage({ events, hasMore: false, beforeCursor: null }).page.events, shown)
 })
 
 test('a large tool output crosses as its preview, cut from its end while it streams', () => {
@@ -203,7 +199,6 @@ test('a checkpoint crosses as its summary, which is all an event carries of it',
     checkpointSummary: { files: 3, addedLines: 40, removedLines: 2 },
   })
   assert.equal(projectConversationEvent(completed), completed)
-  assert.equal(conversationWireFrame({ type: 'event', event: completed }).event, completed)
 })
 
 test('a projection projects to itself, so a relayed frame costs nothing the second time', () => {

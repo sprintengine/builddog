@@ -188,8 +188,3 @@ export async function explainCodexConfigFailure(
   const lead = input.message.trim().replace(/[.:]?$/u, '.')
   return { message: `${lead} ${explained}`, configLoad: true, path }
 }
-
-/** The failure's words with the cause in them; see explainCodexConfigFailure. */
-export async function explainCodexConfigLoadFailure(input: CodexConfigFailureInput): Promise<string> {
-  return (await explainCodexConfigFailure(input)).message
-}

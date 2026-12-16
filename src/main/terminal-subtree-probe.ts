@@ -170,17 +170,6 @@ export async function probeSubtreesForLiveWork(
   return result
 }
 
-// Boolean projection kept for callers that only need live/not-live.
-export async function probeSubtreesForLiveProcesses(
-  rootPids: readonly number[],
-  deps: SubtreeProbeDeps = {},
-): Promise<Map<number, boolean>> {
-  const reasons = await probeSubtreesForLiveWork(rootPids, deps)
-  const result = new Map<number, boolean>()
-  for (const [pid, reason] of reasons) result.set(pid, reason !== null)
-  return result
-}
-
 // A CLI process that outlives its terminal teardown. The pty kill reaches the
 // shell, but a CLI child that survives the resulting SIGHUP reparents to
 // launchd and nothing tracks it afterwards — the 2026-07-26 incident leaked 15

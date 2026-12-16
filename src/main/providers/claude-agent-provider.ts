@@ -97,7 +97,6 @@ import {
 } from '../conversation-commands/claude'
 import { isBackgroundLaunchAck, isSubagentStep } from '../../shared/conversation/subagents'
 
-export { summarizeToolInput } from '../../shared/conversation/approvalSummary'
 import { cliStderrSummary, LOOKUP_TOOL_KINDS } from '../../shared/conversation/permissionModes'
 import { withMacosPrivacyFolderHint } from '../../shared/conversation/macosPrivacyFolders'
 import { wslShareSafeDirectoryEnv } from '../git-run'

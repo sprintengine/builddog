@@ -9,7 +9,6 @@ import {
   checkoutGitCommitAsBranch,
   cherryPickGitCommit,
   continueGitOperation,
-  createGitBranchFromCommit,
   createGitTagFromCommit,
   deleteGitBranch,
   mergeGitRef,
@@ -448,15 +447,6 @@ test('git-branch-actions', async () => {
       const invalid = await checkoutGitCommit(repo, 'not-a-hash')
       assert.equal(invalid.ok, false)
       assert.equal(invalid.message, 'Invalid commit hash.')
-
-      // Empty branch name is rejected.
-      const emptyName = await createGitBranchFromCommit(repo, '   ', firstCommit)
-      assert.equal(emptyName.ok, false)
-
-      // Branch from a commit creates the ref without moving HEAD.
-      const branched = await createGitBranchFromCommit(repo, 'feature', firstCommit)
-      assert.equal(branched.ok, true, branched.message ?? branched.stderr)
-      assert.equal(git(repo, ['rev-parse', 'feature']).trim(), firstCommit)
 
       // Checkout on a clean tree detaches HEAD at the requested commit.
       const checkedOut = await checkoutGitCommit(repo, firstCommit)

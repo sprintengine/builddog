@@ -6,8 +6,6 @@
 // Pure: argv in, argv out; parsing takes strings. Spawning and temp files
 // belong to the service, which is why the Codex recipe takes file paths.
 
-import { readChatTitleOutput } from '../../shared/text-generation/chat-title'
-
 export type ChatTitleInvocation = {
   file: string
   args: string[]
@@ -53,16 +51,6 @@ export function claudeChatTitleInvocation(input: ClaudeInvocationInput): ChatTit
       ...(input.managedMcpConfig ? [] : ['--strict-mcp-config']),
     ],
   }
-}
-
-// Reads the title out of `claude -p --output-format json` stdout. The envelope
-// is one object today; verbose mode wraps it in an array of messages with the
-// result last, and both shapes are accepted so a CLI flag drift does not read
-// as a failure. Null when nothing there is a title — including stdout that is
-// not JSON at all, which in json mode is a banner or an error, never an answer.
-export function readClaudeChatTitleStdout(stdout: string): string | null {
-  const answer = readClaudeStructuredStdout(stdout)
-  return answer === null ? null : readChatTitleOutput(answer)
 }
 
 /**
@@ -315,12 +303,6 @@ export function codexChatTitleInvocation(input: CodexInvocationInput): ChatTitle
       '-',
     ],
   }
-}
-
-// The last-message file holds the JSON object Codex was asked for, or, when
-// the schema was not honoured, whatever it said last.
-export function readCodexChatTitleOutput(lastMessage: string): string | null {
-  return readChatTitleOutput(lastMessage)
 }
 
 // Plugins and apps bring MCP servers of their own, so both features are

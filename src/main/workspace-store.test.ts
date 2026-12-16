@@ -9,7 +9,6 @@ import {
   ensureWorkspaceStore,
   projectRootOf,
   storeRootContaining,
-  workspaceStoreProject,
   workspaceStoreRoot,
   workspaceStoresRoot,
 } from './workspace-store'
@@ -67,7 +66,6 @@ test('a project keeps its store in the home folder, named for it and keyed by it
 test('a worktree keeps its store with the checkout it was cut from', () => {
   const { main, worktree } = repoWithWorktree()
   assert.equal(projectRootOf(worktree), main)
-  assert.equal(workspaceStoreProject(worktree), main)
   assert.equal(workspaceStoreRoot(worktree), workspaceStoreRoot(main))
 })
 

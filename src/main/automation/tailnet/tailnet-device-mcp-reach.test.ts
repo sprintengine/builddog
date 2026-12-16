@@ -37,13 +37,8 @@ import { createSubagentTools } from '../subagent-tools'
 import { createTourTools } from '../tour-tools'
 import { createVisualTools } from '../visual-tools'
 import { createTailnetDeviceStore } from './tailnet-devices'
-import {
-  createTailnetGatewayServer,
-  TAILNET_MCP_PATH,
-  TAILNET_PAIR_PATH,
-  TAILNET_STREAM_PATH,
-  TAILNET_WS_TICKET_PATH,
-} from './tailnet-gateway-server'
+import { createTailnetGatewayServer } from './tailnet-gateway-server'
+import { TAILNET_MCP_PATH, TAILNET_PAIR_PATH, TAILNET_STREAM_PATH, TAILNET_WS_TICKET_PATH } from './tailnet-routes'
 import { createTailnetPeerResolver } from './tailnet-peer-identity'
 import { tailnetToolAccess } from './tailnet-scopes'
 import { createTailnetTools } from './tailnet-tools'

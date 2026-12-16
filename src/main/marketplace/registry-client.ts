@@ -30,16 +30,6 @@ export function configuredMarketplaceRegistryUrl(env: NodeJS.ProcessEnv = proces
   return DEFAULT_MARKETPLACE_REGISTRY_URL
 }
 
-/**
- * With no override configured the registry is served bundled-first: the
- * packaged marketplace.json is generated from the catalogue snapshot
- * (scripts/generate-connector-catalogue.mjs) and committed, so the normal
- * case needs no network and must not render as a degraded/offline notice.
- */
-export function isMarketplaceRegistryOverrideConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
-  return Boolean(readStudioEnv('SPRINTENGINE_MARKETPLACE_REGISTRY_URL', env)?.trim())
-}
-
 export type MarketplaceRegistryFetch = (url: string, init: RequestInit) => Promise<Response>
 
 export type MarketplaceRegistryClientOptions = {

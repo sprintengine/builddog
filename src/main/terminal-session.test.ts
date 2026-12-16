@@ -8,8 +8,6 @@ import {
   getTerminalSnapshot,
   isTerminalProcessAlive,
   isTerminalSessionStale,
-  markTerminalExited,
-  markTerminalFailed,
   listSessionFileChanges,
   materializeTerminalReplay,
   readTerminalOutputSince,
@@ -491,7 +489,7 @@ test('terminal-session', async () => {
 
   function assertExitAndFailureClassificationClearTimers(): void {
     const exited = createSession({ startedAt: 100, idleTimer: setTimeout(() => {}, 10_000) })
-    markTerminalExited(exited, 0, 500)
+    transitionTerminalActivity(exited, { kind: 'exited', at: 500, exitCode: 0 })
 
     assert.equal(exited.hasExited, true)
     assert.equal(exited.idleTimer, undefined)
@@ -499,7 +497,7 @@ test('terminal-session', async () => {
     assert.deepEqual(exited.activity, { kind: 'exited', at: 500, exitCode: 0 })
 
     const failed = createSession({ startedAt: 100, idleTimer: setTimeout(() => {}, 10_000) })
-    markTerminalFailed(failed, 1, 'write failed', 600)
+    transitionTerminalActivity(failed, { kind: 'failed', at: 600, exitCode: 1, message: 'write failed' })
 
     assert.equal(failed.hasExited, true)
     assert.equal(failed.idleTimer, undefined)

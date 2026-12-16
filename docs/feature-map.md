@@ -321,12 +321,11 @@ the knowledge glyph and a search is its question and sources, cut from the turn'
 
 **BuildDog's MCP server**: dispatch in `src/main/automation/mcp-dispatch.ts`, the socket in
 `src/main/automation/mcp-socket-server.ts`, the core's tools composed in `src/server/core/studio-gateway.ts`,
-the desktop's in `src/main/automation/desktop-gateway-tools.ts`; mutation classes in
+mutation classes in
 `src/main/automation/studio-gateway-tools.ts`, what a paired device may call in
 `src/main/automation/tailnet/tailnet-scopes.ts`. The listed tools are recorded in
-`src/main/automation/__fixtures__/gateway-tools-list.json` (`UPDATE_GATEWAY_TOOLS_FIXTURE=1`). Doc:
-`docs/connecting-an-mcp-client.md`. Tests: `src/main/automation/gateway-tools-parity.test.ts`,
-`src/main/automation/tailnet/tailnet-device-mcp-reach.test.ts`.
+`src/main/automation/__fixtures__/gateway-tools-list.json`. Doc:
+`docs/connecting-an-mcp-client.md`. Tests: `src/main/automation/tailnet/tailnet-device-mcp-reach.test.ts`.
 
 **Agent-to-chat tools** (`conversation.send`, `.read`, `.wait`, `.interrupt`): `src/main/automation/conversation-chat-tools.ts`;
 `conversation.create`, `.settle` and the rest in `src/main/automation/conversation-tools.ts`.

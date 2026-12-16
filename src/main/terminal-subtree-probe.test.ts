@@ -3,7 +3,6 @@ import {
   CLAUDE_TOOL_SHELL_SIGNATURE,
   parseListeningPids,
   parsePsTree,
-  probeSubtreesForLiveProcesses,
   probeSubtreesForLiveWork,
   subtreeHasLiveProcess,
   subtreeLiveReason,
@@ -110,16 +109,6 @@ test('terminal-subtree-probe', async () => {
       assert.equal(map.get(200), null) // idle mcp only → probed clean
       assert.equal(map.get(300), 'busy_cpu') // busy build
       assert.equal(map.get(400), 'tool_shell') // backgrounded tool shell
-    })
-
-    await run('probeSubtreesForLiveProcesses keeps the boolean projection', async () => {
-      const map = await probeSubtreesForLiveProcesses([100, 200], {
-        platform: 'darwin',
-        runPs: async () => psText,
-        runLsofListening: async () => '103\n',
-      })
-      assert.equal(map.get(100), true)
-      assert.equal(map.get(200), false)
     })
 
     await run('probe returns empty (undetermined → keep-alive) when ps yields nothing', async () => {

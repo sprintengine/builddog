@@ -189,17 +189,9 @@ test('the desktop server composes, serves a window over its listener and the she
   const versions = await shellRpc.call<{ ok: boolean; advisories?: unknown }>(SERVER_METHODS.cliVersionsRefresh)
   assert.deepEqual([versions.ok, versions.advisories], [true, {}])
 
-  // The worktree pool is this server's: the shell's `agent.launch` has its
-  // worktree cut here, from the pool, and listed among its leases. A window
-  // reaches the pool over the Studio protocol (`worktrees.*`).
+  // The worktree pool is this server's: a window reaches it over the Studio
+  // protocol (`worktrees.*`), and an agent over the gateway.
   const repo = await gitProject(join(scratch, 'repos'))
-  const cut = await shellRpc.call<{ worktreePath?: string; branch?: string; error?: string }>(
-    SERVER_METHODS.createAgentWorktree,
-    { workspaceRoot: repo, name: 'launched' },
-  )
-  assert.equal(cut.error, undefined, cut.error ?? '')
-  assert.equal(cut.branch, 'agent/launched')
-  assert.ok(cut.worktreePath && worktreesOf(repo).includes(realpathSync(cut.worktreePath)), 'cut from the pool')
 
   // An agent this server's shell launched calls `worktree.lease` and
   // `worktree.release` over the gateway socket, as this very orchestration's

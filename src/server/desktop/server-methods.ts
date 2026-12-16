@@ -32,14 +32,6 @@ export const SERVER_METHODS = {
   /** → the workspace ids whose chats have a turn running now: what keeps their browser tabs open. */
   conversationsWorking: 'conversations.working',
   /**
-   * `{ workspaceRoot, name, baseRef? }` → `{ worktreePath, branch, dependencyInstall? }` or
-   * `{ error }`: an agent-at-launch worktree for the shell's `agent.launch`, cut
-   * from the server's pool, with its install's view as it started.
-   */
-  createAgentWorktree: 'worktree-pool.create-agent-worktree',
-  /** `{ id }` → the install's view once it ended, or null when quitting: answered when it ends. */
-  dependencyInstallSettled: 'worktree-install.settled',
-  /**
    * → `QuitStopping` without the shell's terminals: how many chats have a
    * turn in progress, and by name the schedules and pull request watches this
    * server and its WSL servers run, all of which a quit would stop.

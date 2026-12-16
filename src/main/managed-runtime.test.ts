@@ -1,13 +1,7 @@
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 
-import {
-  bundledNpmCliPath,
-  managedNodeBinary,
-  managedNodeEnv,
-  withManagedRuntimePath,
-  type RuntimeEnv,
-} from './managed-runtime'
+import { bundledNpmCliPath, managedNodeBinary, withManagedRuntimePath, type RuntimeEnv } from './managed-runtime'
 import { test } from 'vitest'
 
 test('managed-runtime', async () => {
@@ -28,12 +22,6 @@ test('managed-runtime', async () => {
   {
     const env = makeEnv({ execPath: '/app/SprintEngine' })
     assert.equal(managedNodeBinary(env), '/app/SprintEngine', 'managed node is the electron binary')
-  }
-
-  {
-    const result = managedNodeEnv({ FOO: 'bar' })
-    assert.equal(result.ELECTRON_RUN_AS_NODE, '1', 'sets ELECTRON_RUN_AS_NODE')
-    assert.equal(result.FOO, 'bar', 'preserves existing env')
   }
 
   {

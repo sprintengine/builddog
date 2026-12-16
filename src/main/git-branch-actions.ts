@@ -430,18 +430,6 @@ export async function checkoutGitCommit(repoRoot: string, commitHash: string): P
   return runGitCommand(repoRoot, ['checkout', hash])
 }
 
-export async function createGitBranchFromCommit(
-  repoRoot: string,
-  branchName: string,
-  commitHash: string,
-): Promise<GitCommandResult> {
-  const hash = commitHash.trim()
-  if (!COMMIT_HASH_PATTERN.test(hash)) return invalidCommit()
-  const invalid = validateRefName(branchName, 'branch')
-  if (invalid) return invalid
-  return runGitCommand(repoRoot, ['branch', branchName.trim(), hash])
-}
-
 export async function checkoutGitCommitAsBranch(
   repoRoot: string,
   branchName: string,
