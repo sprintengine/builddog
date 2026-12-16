@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import type { AppNotification } from '../../../shared/workspace'
 import {
   CORE_NOTIFICATION_SOURCE_ROWS,
-  EXTENSIONS_NOTIFICATION_SOURCES,
   extensionsRailBadge,
   extensionsRowBadge,
   extensionsRowOfNotification,
@@ -50,11 +49,6 @@ test('railBadges', async () => {
     note({ id: 'e', source: 'terminal', level: 'error' }),
     note({ id: 'f', source: 'cli' }),
   ]
-  assert.deepEqual([...EXTENSIONS_NOTIFICATION_SOURCES], ['marketplace'])
-  assert.ok(
-    !EXTENSIONS_NOTIFICATION_SOURCES.has('terminal') && !EXTENSIONS_NOTIFICATION_SOURCES.has('cli'),
-    'a terminal crash badges no section, and a CLI update is Settings ▸ Agents news now',
-  )
 
   // ── News → parts ────────────────────────────────────────────────────────
   // Owner, 2026-09-08: the notification goes on the row it came from. A source

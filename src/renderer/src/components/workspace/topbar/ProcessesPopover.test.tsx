@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, expect, test } from 'vitest'
 
 import type { StudioAgentProcess, StudioBrowserTab } from '../../../../../../packages/studio-protocol/src/public'
-import { OverlaySurfaceContext } from '../../ui'
+import { OverlaySurfaceContext } from '../../ui/overlaySurface'
 import { ProcessesPopover } from './ProcessesPopover'
 import { chatLabel, durationWords, groupProcesses, portsWords, type KnownChat } from './processesModel'
 import { processesRowCounts, type ProcessesView } from './useProcesses'

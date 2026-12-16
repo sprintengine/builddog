@@ -463,9 +463,6 @@ export function buildSidebarWorkspaceOrder(workspaces: Workspace[]): Map<string,
   return order
 }
 
-// getTerminalSessionsSignature moved to ../../hooks/useTerminalSessions to avoid
-// an import cycle (the hook now uses it internally to dedupe no-op broadcasts).
-
 // How a chat's layer is offered to the keyboard and to screen readers. A layer
 // that is not in front is hidden. The layer in front is hidden and inert while
 // New chat covers it: the covered chat stays mounted and drawn underneath, and

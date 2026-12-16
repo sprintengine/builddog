@@ -6,9 +6,8 @@ import {
   isAuthShapedFailure,
   isUpdateShapedFailure,
   permissionDeniedReason,
-  TurnErrorBlock,
-  type TimelineChrome,
-} from './timelineRows'
+} from '../../../../../../packages/conversation-timeline/src/agentFailure'
+import { TurnErrorBlock, type TimelineChrome } from './timelineRows'
 import { ConversationLinkProvider } from './conversationLinks'
 
 // Whether the window's own Studio is the chat's, so a path in it is this window's to open.

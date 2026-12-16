@@ -85,8 +85,8 @@ test('CliModelPicker', async () => {
     const { createRoot } = await import('react-dom/client')
     const { CliModelPopoverSurface, CliModelPickerButton, buildModelRows } = await import('./CliModelPicker')
     const { ReasoningSelector, reasoningTriggerLabel, hasReasoningAxes } = await import('./ReasoningSelector')
-    const { buildModelFamilies, familyForModel, meaningfulModelId, parseModelWindow } =
-      await import('./cliRuntimeCatalog')
+    const { buildModelFamilies, familyForModel, meaningfulModelId } = await import('./cliRuntimeCatalog')
+    const { parseModelWindow } = await import('../../../../shared/cli-model-families')
     const { __resetModelFavouritesForTest, modelFavouriteKey } = await import('./modelFavourites')
 
     type SurfaceProps = Parameters<typeof CliModelPopoverSurface>[0]

@@ -1,12 +1,7 @@
 import assert from 'node:assert/strict'
 
 import { VERSION_CONTROL_PROVIDER_IDS } from '../../../../shared/version-control'
-import {
-  resolveVersionControlRow,
-  versionControlProviderSpec,
-  versionControlSections,
-  versionControlStateWords,
-} from './versionControlProviders'
+import { resolveVersionControlRow, versionControlProviderSpec, versionControlSections } from './versionControlProviders'
 import { test } from 'vitest'
 
 test('versionControlProviders', async () => {
@@ -48,7 +43,6 @@ test('versionControlProviders', async () => {
     assert.equal(view.tone, 'good')
     // The binary's own output, verbatim — never re-formatted into a bare semver.
     assert.equal(view.version, 'git version 2.50.1 (Apple Git-155)')
-    assert.equal(versionControlStateWords(view), 'Available')
   }
 
   {
@@ -60,7 +54,6 @@ test('versionControlProviders', async () => {
     )
     assert.equal(view.kind, 'authenticated')
     assert.equal(view.tone, 'good')
-    assert.equal(versionControlStateWords(view), 'Authenticated as octocat')
   }
 
   {
@@ -75,7 +68,6 @@ test('versionControlProviders', async () => {
     assert.equal(view.kind, 'unauthenticated')
     assert.equal(view.tone, 'warn')
     assert.equal(view.version, 'gh version 2.95.0')
-    assert.equal(versionControlStateWords(view), 'Not authenticated — gh auth login')
   }
 
   // --- Not installed: the one-command fix path -------------------------------
@@ -85,7 +77,6 @@ test('versionControlProviders', async () => {
     assert.equal(view.kind, 'not-installed')
     assert.equal(view.tone, 'warn')
     assert.equal(view.version, null)
-    assert.equal(versionControlStateWords(view), 'Not installed — brew install gh, then authenticate')
   }
 
   {
@@ -96,7 +87,7 @@ test('versionControlProviders', async () => {
       'win32',
     )
     // git carries no auth of its own, so the line ends at the install command.
-    assert.equal(versionControlStateWords(view), 'Not installed — winget install Git.Git')
+    assert.equal(view.kind === 'not-installed' && view.command, 'winget install Git.Git')
   }
 
   {
@@ -104,7 +95,6 @@ test('versionControlProviders', async () => {
     // command; the line names the missing binary instead.
     const view = resolveVersionControlRow(gh, { id: 'gh', resolved: false, reason: 'not_installed' }, 'ready', 'linux')
     assert.equal(view.kind === 'not-installed' && view.command, null)
-    assert.equal(versionControlStateWords(view), 'Not installed — no gh on PATH')
   }
 
   // --- Non-answers are never rendered as absent ------------------------------
@@ -114,7 +104,6 @@ test('versionControlProviders', async () => {
     assert.equal(view.kind, 'probe-failed')
     assert.equal(view.tone, 'error')
     assert.equal(view.version, null)
-    assert.equal(versionControlStateWords(view), 'Availability unknown — the check did not complete')
   }
 
   {
@@ -122,7 +111,6 @@ test('versionControlProviders', async () => {
     const view = resolveVersionControlRow(git, undefined, 'loading', 'darwin')
     assert.equal(view.kind, 'checking')
     assert.equal(view.tone, 'neutral')
-    assert.equal(versionControlStateWords(view), 'Checking…')
   }
 
   {

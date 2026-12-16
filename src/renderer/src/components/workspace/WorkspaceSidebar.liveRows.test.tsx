@@ -94,7 +94,8 @@ test('WorkspaceSidebar.liveRows', async () => {
     const React = await import('react')
     const { act } = React
     const { createRoot } = await import('react-dom/client')
-    const { default: WorkspaceSidebar, rowHasOpenTerminals, rowOpenTerminals } = await import('./WorkspaceSidebar')
+    const { default: WorkspaceSidebar } = await import('./WorkspaceSidebar')
+    const { rowHasOpenTerminals } = await import('./sidebar/rowTerminals')
     // This computer's chats are the rows its own Studio lists.
     const { serveWindowChats } = await import('../../studio/windowStudioChats.double')
     const { meshPanesOf } = await import('./sidebar/folderGroups')
@@ -155,15 +156,11 @@ test('WorkspaceSidebar.liveRows', async () => {
       true,
       'a mounted mesh pane is an open terminal',
     )
-    assert.deepEqual(rowOpenTerminals(workspace('w3', 'c', '/p'), live, meshOf('w3', meshLayout)), [
-      { sessionId: 'mesh-conversation:c1:rw9:agent-9', remote: true },
-    ])
     assert.equal(
       rowHasOpenTerminals(workspace('w4', 'd', '/p'), live, meshOf('w4', staleLayout)),
       false,
       'a stale mesh-terminal tab is not an open terminal',
     )
-    assert.deepEqual(rowOpenTerminals(workspace('w4', 'd', '/p'), live, meshOf('w4', staleLayout)), [])
 
     const workspaces = [
       workspace('w1', 'Alpha', '/projA'),

@@ -75,9 +75,6 @@ import {
 import { StopGlyph } from './stopGlyph'
 import { ChatSignIn, type ChatSignInFlow } from './ChatSignIn'
 import {
-  isAuthShapedFailure,
-  isUpdateShapedFailure,
-  permissionDeniedReason,
   presentAgentFailure,
   type AgentFailureAction,
 } from '../../../../../../packages/conversation-timeline/src/agentFailure'
@@ -89,10 +86,7 @@ import { quotesToReadableMarkdown } from '../../../../../shared/chat-quotes'
 import { copy as appCopy } from '../../../../../shared/copy'
 
 // What a failure means — its title, the sentence of what to do and the
-// actions that help — is read once for every client (presentAgentFailure). The
-// patterns it falls back on for an event with no kind are exported from here
-// as they always were.
-export { isAuthShapedFailure, isUpdateShapedFailure, permissionDeniedReason }
+// actions that help — is read once for every client (presentAgentFailure).
 
 export type TimelineChrome = {
   checkpointsEnabled?: boolean

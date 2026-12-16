@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import {
   collapseSelectionTo,
-  effectiveSelection,
   extendSelectionTo,
   isMultiSelectionActive,
   pruneSelection,
@@ -27,7 +26,6 @@ test('multiSelection', async () => {
     const state = collapseSelectionTo('a2')
     assert.equal(state.keys, null, 'plain click leaves multi mode')
     assert.equal(state.anchorKey, 'a2', 'plain click anchors the clicked row')
-    assert.deepEqual([...effectiveSelection(state, 'a2')], ['a2'], 'single mode selects the cursor row alone')
     assert.equal(isMultiSelectionActive(state), false)
   }
 
@@ -46,7 +44,6 @@ test('multiSelection', async () => {
 
     state = toggleSelection(state, 'a1', 'a3')
     assert.deepEqual(keys(state), [], 'the set may empty without leaving multi mode')
-    assert.deepEqual([...effectiveSelection(state, 'a3')], [], 'an emptied set selects nothing')
   }
 
   // ── shift-click ranges from the anchor over list order ──────────────────────

@@ -88,29 +88,6 @@ export async function installSkillRow(input: SkillRowInput): Promise<ResolvedSki
   return resolveWorkspaceSkill({ workspaceRoot, skillId: dirName })
 }
 
-/**
- * Install if needed, then run the shared round trip: write the skill where
- * that CLI reads skills, render the CLI's own invocation, park it at the
- * prompt unsubmitted. Nothing is ever submitted on the person's behalf.
- */
-export async function useSkillRowInAgent(
-  input: SkillRowInput & {
-    /** The agent this lands in — resolved by the caller, never guessed here. */
-    session: Pick<LiveAgentSession, 'sessionId' | 'cli'>
-    /** The CLI plugin entries whose `skillIntegration` renders the invocation. */
-    clis?: readonly SkillCliEntry[]
-  },
-): Promise<ExtensionActionOutcome> {
-  const prepared = await installSkillRow(input)
-  if (!prepared.ok) return prepared
-  return handSkillToAgent({
-    workspaceRoot: input.workspaceRoot as string,
-    skill: prepared.skill,
-    session: input.session,
-    clis: input.clis,
-  })
-}
-
 /** The tail every "use it now" path shares. */
 export async function handSkillToAgent(input: {
   workspaceRoot: string

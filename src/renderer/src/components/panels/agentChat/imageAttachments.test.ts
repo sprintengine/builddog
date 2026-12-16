@@ -1,11 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 
-import {
-  formatAttachmentBytes,
-  MAX_ATTACHMENT_BYTES,
-  MAX_ATTACHMENT_EDGE,
-  readImageAttachment,
-} from './imageAttachments'
+import { formatAttachmentBytes, MAX_ATTACHMENT_BYTES, readImageAttachment } from './imageAttachments'
+import { MAX_ATTACHMENT_EDGE } from '../../../../../shared/conversation-attachments'
 
 // The renderer's image pipeline, with the browser parts stood in: an image that
 // decodes at a given size, a canvas whose encoder returns blobs of given sizes,

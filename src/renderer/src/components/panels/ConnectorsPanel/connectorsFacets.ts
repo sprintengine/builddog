@@ -11,13 +11,11 @@
 // wrote, whose rows browsed beside the plugins and could launch before install
 // when the row paired a driving skill. It is gone, and with it the whole
 // `'catalog'` entry source; launching now requires a server the person
-// installed, which is what `launchableConnectors` below lists.
+// installed.
 
-import type { McpServerConfig, McpServerListing } from '../../../../../shared/electron-api'
 import type { AgentComposerConnector } from '../../workspace/agentComposer/useAgentComposer'
 import type { MarketplacePluginEntry, MarketplaceProvidesKind } from '../../../../../shared/marketplace/manifest'
 import { componentKindLabels } from '../../settings/storefrontView'
-import { connectorCanLaunch } from '../../../../../shared/connector-launch'
 import { copy } from '../../../../../shared/copy'
 
 type ConnectorSource = 'registry'
@@ -82,37 +80,6 @@ const FACET_RULES: ReadonlyArray<{ facet: NamedFacet; test: RegExp }> = [
     test: /plan|project|issue|task|ticket|knowledge|doc|design|calendar|email|chat|note|productiv|crm|communicat|market/i,
   },
 ]
-
-// THE launchable-connector rule, in one place: a connector launches when the
-// user has it installed and enabled in MCP settings (a plain connector chat:
-// isolated MCP, no seeded skill). Every surface that offers or performs a
-// launch — canLaunch below, the Ready-to-launch rail, the automation connector
-// picker, and resolveConnectorLaunch — expresses it through this predicate so
-// they cannot drift. It lives in `src/shared/connector-launch.ts` since agent launch moved to main,
-// because main resolves connectors for headless launches through the same rule.
-export { connectorCanLaunch }
-
-// Present an installed (settings) MCP server as a display listing, so a surface
-// draws one shape whether the row came from settings or from anywhere else. The
-// settings config is a superset of the listing shape; only its settings-owned
-// fields (enabled/scope/source) are dropped.
-export function installedServerAsListing(server: McpServerConfig): McpServerListing {
-  const { enabled: _enabled, scope: _scope, source: _source, ...listing } = server
-  return listing
-}
-
-// The launchable population behind the Ready-to-launch rail and the automation
-// connector picker: every installed, enabled MCP server, presented as a
-// listing. Until the third-party retirement (2026-09-08) the bundled
-// catalogue's skill-paired rows came first and could launch before install;
-// there is no such row any more, so this is exactly what the person installed.
-export function launchableConnectors(
-  installedServers: Record<string, McpServerConfig> | undefined,
-): McpServerListing[] {
-  return Object.values(installedServers ?? {})
-    .filter((config) => config.enabled)
-    .map(installedServerAsListing)
-}
 
 // The connector "New chat" payload. Identity plus the display bits the
 // composer's attachment chip shows — the spawn still resolves the server itself

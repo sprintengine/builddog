@@ -4,7 +4,10 @@ import { createRoot } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, test, vi } from 'vitest'
 import { TimelineMinimap } from './TimelineMinimap'
-import { fixedTurnPosition, type TurnMark, type TurnNavigation } from './turnNavigation'
+import type { TurnMark, TurnNavigation, TurnPosition } from './turnNavigation'
+
+// A position that never moves, for a navigation drawn once.
+const fixedTurnPosition = (position: TurnPosition) => ({ get: () => position, subscribe: () => () => undefined })
 
 // A side question the chat kept has a notch of its own in the rail, in the
 // warn tone at rest and under the pointer, and its preview says what it is.

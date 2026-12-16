@@ -189,11 +189,6 @@ function createPositionStore(): PositionStore {
   return store
 }
 
-/** A position that never moves, for a navigation drawn once (a test, a preview). */
-export function fixedTurnPosition(position: TurnPosition): TurnPositionSource {
-  return { get: () => position, subscribe: () => () => undefined }
-}
-
 /** The reader's position, for the component that draws it. */
 export function useTurnPosition(navigation: Pick<TurnNavigation, 'position'>): TurnPosition {
   return useSyncExternalStore(navigation.position.subscribe, navigation.position.get, navigation.position.get)

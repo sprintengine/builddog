@@ -139,19 +139,6 @@ export function outstandingPairingNote(pairing: { scopes: string[]; expiresAt: s
 // paired devices, mesh connections and scanned peers are folded together.
 
 /**
- * A waiting request's secondary line: who is asking, and from where.
- *
- * An unresolvable peer is stated as unverified rather than dropped or dressed
- * up — `whois` is unavailable on any machine without the Tailscale CLI, and a
- * request shown with an invented name would be worse than one shown with an
- * address and a caveat.
- */
-export function pairRequestSummary(request: TailnetPairRequest): string {
-  const from = request.peerNode ?? copy.settings.tailnetPanelModel.unverifiedPeer(request.peerAddress)
-  return copy.settings.tailnetPanelModel.askingFrom(from)
-}
-
-/**
  * Whether a waiting request can still be answered, and what to say when it
  * cannot. A lapsed request stays on screen until the next read rather than
  * vanishing under the cursor, so the button explains itself instead of failing.

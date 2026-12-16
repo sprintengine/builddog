@@ -139,13 +139,6 @@ export function absolutePoints(element: CanvasElement): CanvasPoint[] {
   return points.map((point) => [x + num(point?.[0]), y + num(point?.[1])] as CanvasPoint)
 }
 
-/** An origin and relative points, from absolute ones. */
-export function relativePoints(points: CanvasPoint[]): ArrowGeometry | null {
-  if (points.length < 2) return null
-  const [ox, oy] = points[0]
-  return { x: ox, y: oy, points: points.map((point) => [point[0] - ox, point[1] - oy] as CanvasPoint) }
-}
-
 function num(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0
 }

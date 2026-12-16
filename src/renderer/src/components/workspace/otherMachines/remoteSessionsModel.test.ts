@@ -17,7 +17,6 @@ import {
   remotePaneTabLabel,
   remoteRowActivity,
   remoteRowFinishUnseen,
-  remoteWorkspaceName,
   type EnvironmentChatSourceView,
   type RemoteBrowseEntry,
 } from './remoteSessionsModel'
@@ -479,16 +478,6 @@ test('the helpers a record of another environment’s chat still reads', () => {
   )
   assert.equal(remotePaneTabLabel(' · mac-mini', 'mac-mini'), ' · mac-mini', 'never down to nothing')
   assert.equal(remotePaneTabLabel('Aidan Darcy · mac-mini', undefined), 'Aidan Darcy · mac-mini')
-
-  // ── remoteWorkspaceName ──────────────────────────────────────────────────
-  // The CHAT's name, never the agent's (owner, 2026-09-13).
-  assert.equal(remoteWorkspaceName('Tara Boyle', 'sprintengine'), 'sprintengine')
-  assert.equal(
-    remoteWorkspaceName('Tara Boyle', '  '),
-    'Tara Boyle',
-    'a remote with no name to give falls back to the agent',
-  )
-  assert.equal(remoteWorkspaceName('Tara Boyle', null), 'Tara Boyle')
 
   console.log('remote sessions model tests passed')
 })

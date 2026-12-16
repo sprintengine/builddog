@@ -2,12 +2,7 @@ import { create } from 'zustand'
 
 import { windowChatStores, type ChatStoresApi } from '../studio/chatStores'
 
-import type {
-  UsageLimitResumeChat,
-  UsageLimitResumeNotice,
-  UsageLimitResumeState,
-  UsageLimitResumeUpdate,
-} from '../../../shared/usage-limit-resume'
+import type { UsageLimitResumeState, UsageLimitResumeUpdate } from '../../../shared/usage-limit-resume'
 
 // The chats a usage limit stopped and the resume each has, as the window's
 // Studio last told them (`usageLimitResumes.*`), with the setting that
@@ -90,14 +85,4 @@ export async function updateUsageLimitResume(
   } catch {
     // Main did not answer: the push that follows a change it made says so.
   }
-}
-
-/** The chat's notice, or null when a usage limit has not stopped it. */
-export function selectUsageLimitResumeNotice(
-  state: UsageLimitResumeState | null,
-  chat: UsageLimitResumeChat,
-): UsageLimitResumeNotice | null {
-  return (
-    state?.notices.find((notice) => notice.workspaceId === chat.workspaceId && notice.agentId === chat.agentId) ?? null
-  )
 }

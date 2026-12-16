@@ -10,14 +10,8 @@ import assert from 'node:assert/strict'
 // first-party registry entry — must come back as a deep link, never an install.
 
 import type { AgentSkillTarget, TerminalSessionSnapshot, WorkspaceSkill } from '../../../../shared/electron-api'
-import {
-  decidePaletteTarget,
-  installPluginRow,
-  planPluginRow,
-  useSkillRowInAgent,
-  type ExtensionsActionApi,
-} from './extensionsActions'
-import type { ExtensionPluginRow, ExtensionSkillRow } from './extensionsProvider'
+import { decidePaletteTarget, installPluginRow, planPluginRow, type ExtensionsActionApi } from './extensionsActions'
+import type { ExtensionPluginRow } from './extensionsProvider'
 import { AGENT_NO_LONGER_RUNNING_MESSAGE, type LiveAgentSession } from '../../utils/useSkillInAgent'
 import { test, vi } from 'vitest'
 import { terminalsDouble } from '../../studio/terminals.double'
@@ -111,21 +105,6 @@ test('extensionsActions', async () => {
     return { api: api as unknown as ExtensionsActionApi, calls }
   }
 
-  const skillRow = (overrides: Partial<ExtensionSkillRow> = {}): ExtensionSkillRow => ({
-    kind: 'skill',
-    id: 'ext-skill-acme-skills/review',
-    sourceId: 'acme',
-    sourceName: 'Acme',
-    skillId: 'skills/review',
-    dirName: 'review',
-    name: 'review',
-    description: '',
-    keywords: '',
-    icon: {},
-    installed: false,
-    ...overrides,
-  })
-
   const pluginRow = (overrides: Partial<ExtensionPluginRow> = {}): ExtensionPluginRow => ({
     kind: 'plugin',
     id: 'ext-plugin-acme-telegram',
@@ -142,95 +121,6 @@ test('extensionsActions', async () => {
     componentsKnown: true,
     skillDirNames: ['send'],
     ...overrides,
-  })
-
-  // ── Skills ───────────────────────────────────────────────────────────────────
-
-  run('an uninstalled skill is installed from its source, then pasted at the chosen agent', async () => {
-    const { api, calls } = fakeBridge()
-    const used = await useSkillRowInAgent({
-      row: skillRow(),
-      workspaceRoot: '/repo',
-      session: { sessionId: 'session-1', cli: 'claude-code' },
-      api,
-    })
-    assert.equal(used.ok, true, used.ok ? '' : used.message)
-    const names = calls.map((call) => call.name)
-    assert.deepEqual(
-      names.filter((name) => name === 'skillsInstall' || name === 'agentSkillAttach' || name === 'writeTerminal'),
-      ['skillsInstall', 'agentSkillAttach', 'writeTerminal'],
-      'install, then attach where the CLI reads skills, then paste — in that order',
-    )
-    assert.deepEqual(calls[0].input, { sourceId: 'acme', skillId: 'skills/review', workspaceRoot: '/repo' })
-    const write = calls.find((call) => call.name === 'writeTerminal')
-    assert.equal(write?.input, 'session-1', 'the paste goes to the session the caller named, with no menu')
-  })
-
-  run('a skill the workspace already has is not installed again', async () => {
-    const { api, calls } = fakeBridge()
-    const used = await useSkillRowInAgent({
-      row: skillRow({ installed: true }),
-      workspaceRoot: '/repo',
-      session: { sessionId: 'session-1', cli: 'claude-code' },
-      api,
-    })
-    assert.equal(used.ok, true)
-    assert.equal(
-      calls.some((call) => call.name === 'skillsInstall'),
-      false,
-    )
-    assert.equal(
-      calls.some((call) => call.name === 'writeTerminal'),
-      true,
-    )
-  })
-
-  run('the inventory is resolved by the DIRECTORY the install reported, not the source path', async () => {
-    // A source-relative id carries the whole `plugins/x/skills/y` path; the
-    // workspace files the skill under the last segment alone. Resolving by the
-    // wrong one is a skill that installs and then cannot be found.
-    const { api, calls } = fakeBridge({
-      skillsInstall: async () => ({ ok: true, dirName: 'review', harnesses: ['claude'], paths: [], fileCount: 1 }),
-    })
-    await useSkillRowInAgent({
-      row: skillRow({ skillId: 'plugins/acme/skills/review' }),
-      workspaceRoot: '/repo',
-      session: { sessionId: 'session-1' },
-      api,
-    })
-    const attach = calls.find((call) => call.name === 'agentSkillAttach')
-    assert.deepEqual(attach?.input, { workspaceRoot: '/repo', skillId: 'review' })
-  })
-
-  run('a failed install stops before anything is pasted, and says why', async () => {
-    const { api, calls } = fakeBridge({
-      skillsInstall: async () => ({ ok: false, message: 'That repository could not be read.' }),
-    })
-    const used = await useSkillRowInAgent({
-      row: skillRow(),
-      workspaceRoot: '/repo',
-      session: { sessionId: 'session-1' },
-      api,
-    })
-    assert.equal(used.ok, false)
-    assert.equal(used.ok === false ? used.message : '', 'That repository could not be read.')
-    assert.equal(
-      calls.some((call) => call.name === 'writeTerminal'),
-      false,
-    )
-  })
-
-  run('with no folder open there is nowhere to install to, and it says so', async () => {
-    const { api, calls } = fakeBridge()
-    const used = await useSkillRowInAgent({
-      row: skillRow(),
-      workspaceRoot: null,
-      session: { sessionId: 'session-1' },
-      api,
-    })
-    assert.equal(used.ok, false)
-    assert.match(used.ok === false ? used.message : '', /Open a folder/)
-    assert.deepEqual(calls, [], 'nothing is attempted')
   })
 
   // ── Plugins ──────────────────────────────────────────────────────────────────

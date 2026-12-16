@@ -76,7 +76,6 @@ import type {
   WorkspaceId,
   WorkspaceWindowId,
   WorkspaceWindowState,
-  WorkspaceMode,
   WorkspaceWorktreeState,
 } from '../../../../shared/workspace'
 import { deriveWorkspaceTitle, isDefaultWorkspaceName } from '../../../../shared/workspace-title'
@@ -122,14 +121,6 @@ function sameField(held: unknown, asked: unknown): boolean {
 export function workspaceFolderKey(value: string | null | undefined): string | null {
   const normalized = normalizeProjectRootKey(value)
   return normalized ? normalized.toLowerCase() : null
-}
-
-// A workspace's mode is an open string: `'standard'`, a bundled rail-hidden
-// mode, or the id of a module-registered workspace type. Core never mints a
-// module's literal itself, so anything non-empty passes through.
-export function normalizeWorkspaceMode(input: unknown): WorkspaceMode {
-  if (typeof input === 'string' && input.trim().length > 0) return input
-  return 'standard'
 }
 
 function defaultWorkspaceFileExplorerState(): WorkspaceFileExplorerState {

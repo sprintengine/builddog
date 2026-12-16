@@ -35,7 +35,3 @@ export function refuse(channel: string): UnsupportedOnThisClient {
 export function refusedChannels(): string[] {
   return [...refused]
 }
-
-export function isUnsupportedOnThisClient(error: unknown): error is UnsupportedOnThisClient {
-  return error instanceof Error && error.name === UNSUPPORTED_ON_THIS_CLIENT
-}

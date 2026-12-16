@@ -230,7 +230,6 @@ export { EmptyState } from './EmptyState'
 
 export { ScrollArea } from './ScrollArea'
 
-export { OverlaySurfaceContext } from './overlaySurface'
 export { BoardLane } from './BoardLane'
 export { StackedProgress } from './StackedProgress'
 export { ActionResultMessage, InlineNotice } from './InlineNotice'

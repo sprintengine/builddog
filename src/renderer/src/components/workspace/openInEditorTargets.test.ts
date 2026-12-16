@@ -1,10 +1,5 @@
 import assert from 'node:assert/strict'
-import {
-  availableFolderOpenTargets,
-  folderOpenTargetLabel,
-  offersFolderOpenMenu,
-  resolveFolderOpenPrimary,
-} from './openInEditorTargets'
+import { availableFolderOpenTargets, folderOpenTargetLabel, resolveFolderOpenPrimary } from './openInEditorTargets'
 import { FOLDER_OPEN_TARGET_IDS, type FolderOpenTargetAvailability } from '../../../../shared/folder-open-targets'
 import { test } from 'vitest'
 
@@ -72,15 +67,9 @@ test('openInEditorTargets', async () => {
     assert.equal(resolveFolderOpenPrimary(available, 'intellij'), 'vscode')
   })
 
-  run('with only the file manager resolving there is no menu to offer', () => {
+  run('with only the file manager resolving, only the file manager is available', () => {
     const available = availableFolderOpenTargets(probe({ vscode: false, intellij: false, finder: true }))
     assert.deepEqual(available, ['finder'])
-    assert.equal(offersFolderOpenMenu(available), false)
-  })
-
-  run('a second target is what earns the menu', () => {
-    assert.equal(offersFolderOpenMenu(availableFolderOpenTargets(probe({ vscode: true, finder: true }))), true)
-    assert.equal(offersFolderOpenMenu([]), false)
   })
 
   run('the file manager is named by the OS, not by us', () => {

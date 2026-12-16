@@ -25,15 +25,6 @@ export function subagentResultPreview(output: string | undefined): string {
     .trim()
 }
 
-// How the lane ended when it did not simply finish, as the header words it.
-export function subagentOutcomeWord(tool: TranscriptToolEntry): string | undefined {
-  if (tool.status === 'running') return undefined
-  if (tool.outputStatus === 'error') return 'failed'
-  if (tool.outputStatus === 'stopped') return 'stopped'
-  if (tool.outputStatus === 'declined') return 'declined'
-  return undefined
-}
-
 // The model the call asked the agent to run on, when it named one; otherwise
 // the agent ran on the conversation's own and there is nothing to add.
 export function subagentModel(tool: TranscriptToolEntry): string | undefined {

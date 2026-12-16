@@ -17,14 +17,11 @@ import type {
 import { builtinInstallsIntoHarness, skillDirName } from '../../../../shared/skills'
 import { ensureSkillForAgent } from '../../utils/skillInvocation'
 import { Badge } from './Badge'
-import { Popover, type PopoverPlacement, type PopoverProps } from './Popover'
+import { Popover } from './Popover'
 import { MENU_GROUP_LABEL_CLASS, MENU_ITEM_CLASS } from './menuClasses'
-import { FOCUS_RING_CLASS } from './tokens'
 import { Spinner } from './Spinner'
 import { SkillMark } from './SkillMark'
-import { StarGlyph } from './StarGlyph'
 import { TruncatedText } from './TruncatedText'
-import { isImeKey } from '../../utils/imeKey'
 import { ScrollArea } from './ScrollArea'
 import { agentSetupApi } from '../../studio/agentSetup'
 import { agentSkillsApi } from '../../studio/agentSkills'
@@ -460,161 +457,6 @@ async function installFromSource(from: {
       message: error instanceof Error ? error.message : copy.ui.skillPickerPopover.unableToInstallTheSkill,
     }
   }
-}
-
-export type SkillPickerPopoverProps = {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  workspaceRoot: string | null
-  // The CLI plugin the picked skill is for. Set it wherever one agent's CLI is
-  // known, and the list becomes what that agent can actually reach instead of
-  // everything in the workspace. Omit it where no single CLI applies.
-  pluginId?: string | null
-  onPick: (skill: WorkspaceSkill) => void
-  // "Manage skills →" footer; omit to hide (e.g. surfaces with no route to
-  // Connectors → Installed).
-  onManageSkills?: () => void
-  placement?: PopoverPlacement
-  // Custom trigger (e.g. a panel-header icon button). Defaults to the quiet
-  // composer "Skills" chip.
-  renderTrigger?: PopoverProps['renderTrigger']
-  // Opt-in inventory filter (default: show every skill). A surface that can only
-  // honor a subset — e.g. a scheduled automation, which installs into a per-run
-  // worktree and so only supports built-in skills — narrows the list here rather
-  // than offering skills it cannot attach.
-  filterSkill?: (skill: WorkspaceSkill) => boolean
-}
-
-// Chip-anchored mode: a trigger opens the popover with its own search input;
-// search, arrows and Enter all work from the input (keyboard-only operable).
-export function SkillPickerPopover({
-  open,
-  onOpenChange,
-  workspaceRoot,
-  pluginId = null,
-  onPick,
-  onManageSkills,
-  placement = 'top-start',
-  renderTrigger,
-  filterSkill,
-}: SkillPickerPopoverProps) {
-  const [query, setQuery] = useState('')
-  const [activeIndex, setActiveIndex] = useState(0)
-  const [actionError, setActionError] = useState<string | null>(null)
-  const inventory = usePickerSkills(workspaceRoot, pluginId, open)
-  const visibleSkills = useMemo(
-    () => (filterSkill ? inventory.skills.filter(filterSkill) : inventory.skills),
-    [inventory.skills, filterSkill],
-  )
-  const groups = useMemo(() => groupSkills(visibleSkills, query), [visibleSkills, query])
-
-  const { installingId, pick } = usePickWithInstall((skill) => {
-    onOpenChange(false)
-    onPick(skill)
-  }, setActionError)
-
-  const clampedActive = Math.min(activeIndex, Math.max(0, groups.flat.length - 1))
-
-  const onSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (isImeKey(event)) return
-    if (event.key === 'ArrowDown') {
-      event.preventDefault()
-      // Nothing to move to while the skills are still loading. Stepping anyway
-      // stored -1, which no clamp lifts, so the list arrived with nothing
-      // highlighted and Enter did nothing.
-      if (groups.flat.length === 0) return
-      setActiveIndex(Math.min(clampedActive + 1, groups.flat.length - 1))
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault()
-      setActiveIndex(Math.max(clampedActive - 1, 0))
-    } else if (event.key === 'Enter') {
-      event.preventDefault()
-      const skill = groups.flat[clampedActive]
-      if (skill) void pick(skill)
-    }
-  }
-
-  return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        if (next) {
-          setQuery('')
-          setActiveIndex(0)
-          setActionError(null)
-        }
-        onOpenChange(next)
-      }}
-      ariaLabel={copy.ui.skillPickerPopover.useASkill}
-      popupRole="menu"
-      placement={placement}
-      renderTrigger={
-        renderTrigger ??
-        (({ ref, triggerProps, togglePopover }) => (
-          <button
-            ref={ref}
-            type="button"
-            onClick={togglePopover}
-            className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-meta font-medium text-[color:var(--text-muted)] transition-colors hover:bg-[color:var(--bg-hover)] hover:text-[color:var(--text-default)]"
-            {...triggerProps}
-          >
-            <StarGlyph filled={false} stroked className="icon-sm" />
-            {copy.ui.skillPickerPopover.skills}
-          </button>
-        ))
-      }
-    >
-      <div className="flex max-h-[400px] w-[340px] flex-col overflow-hidden">
-        <div className="flex items-center gap-1 p-1 pl-2.5">
-          <svg
-            className="icon-xs shrink-0 text-[color:var(--text-disabled)]"
-            viewBox="0 0 16 16"
-            fill="none"
-            aria-hidden="true"
-          >
-            <circle cx="7" cy="7" r="4.5" stroke="currentColor" strokeWidth="1.4" />
-            <path d="M10.5 10.5L14 14" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-          </svg>
-          <input
-            autoFocus
-            value={query}
-            onChange={(event) => {
-              setQuery(event.currentTarget.value)
-              setActiveIndex(0)
-            }}
-            onKeyDown={onSearchKeyDown}
-            placeholder={copy.ui.skillPickerPopover.searchSkills}
-            aria-label={copy.ui.skillPickerPopover.searchSkills2}
-            className={`min-w-0 flex-1 bg-transparent px-1 py-1 text-body text-[color:var(--text-strong)] placeholder:text-[color:var(--text-disabled)] ${FOCUS_RING_CLASS}`}
-          />
-        </div>
-        <SkillList
-          groups={groups}
-          loading={inventory.loading}
-          error={actionError ?? inventory.error}
-          query={query}
-          activeIndex={clampedActive}
-          installingId={installingId}
-          onPick={(skill) => void pick(skill)}
-          onActiveIndexChange={setActiveIndex}
-        />
-        {onManageSkills ? (
-          <div className="flex items-center justify-end px-2.5 py-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                onOpenChange(false)
-                onManageSkills()
-              }}
-              className={`text-micro font-medium text-[color:var(--text-muted)] transition-colors hover:text-[color:var(--text-default)] ${FOCUS_RING_CLASS}`}
-            >
-              {copy.ui.skillPickerPopover.manageSkills}
-            </button>
-          </div>
-        ) : null}
-      </div>
-    </Popover>
-  )
 }
 
 export type InlineSkillPickerHandle = {

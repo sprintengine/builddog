@@ -268,16 +268,6 @@ import { schedulesApi } from '../../studio/schedules'
 import { workspaceSyncApi, workspaceSyncReachable } from '../../studio/workspaceSync'
 import { copy as appCopy } from '../../../../shared/copy'
 
-export { TerminalLineView } from './sidebar/TerminalLineView'
-
-export { AttentionPulse, WorkingSeatMark } from './sidebar/rowParts'
-
-export { rowHasOpenTerminals, rowOpenTerminals } from './sidebar/rowTerminals'
-
-export { rowAccent } from './sidebar/rowStyle'
-
-export { meshPanesOf, groupKeyOf } from './sidebar/folderGroups'
-
 const NO_MESH_PANES: readonly MeshPane[] = []
 
 type TerminalRecency = {

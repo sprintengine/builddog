@@ -4,7 +4,10 @@ import { createRoot, type Root } from 'react-dom/client'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, test, vi } from 'vitest'
 import { MINIMAP_COLLAPSE_DELAY_MS, TimelineMinimap, minimapIndexAtPointer, minimapTickTop } from './TimelineMinimap'
-import { fixedTurnPosition, type TurnMark, type TurnNavigation } from './turnNavigation'
+import type { TurnMark, TurnNavigation, TurnPosition } from './turnNavigation'
+
+// A position that never moves, for a navigation drawn once.
+const fixedTurnPosition = (position: TurnPosition) => ({ get: () => position, subscribe: () => () => undefined })
 
 const marks = (count: number): TurnMark[] =>
   Array.from({ length: count }, (_, index) => ({

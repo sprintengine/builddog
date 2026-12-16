@@ -939,21 +939,6 @@ export function openSpecOfConversation(
 }
 
 /**
- * What a chat opened from — or started on — a paired machine is CALLED here.
- *
- * The remote chat's own name, and the lone agent's only when the remote had no
- * name to give (owner, 2026-09-13: "we shouldn't show 'Tara Boyle · xxx' — the
- * agent name shouldn't be there, it is not relevant"). It used to be
- * `${agentName} · ${chatName}`, which put a stranger's name in front of every
- * remote row and made a list of chats read as a list of people — the same
- * mistake the band's own rows made until `conversationsOf` stopped titling a
- * conversation with its loudest agent. One rule, both paths.
- */
-export function remoteWorkspaceName(agentTitle: string, remoteChatName: string | null | undefined): string {
-  return remoteChatName?.trim() || agentTitle
-}
-
-/**
  * The name a remote pane's tab shows: its agent's, and nothing else (owner,
  * 2026-10-08, REVERSING the machine-in-the-name rule: "all we need to show here
  * is in the tab the name of the agent, and then the computer icon to show that

@@ -22,9 +22,9 @@ import {
 import type { AppNotification, DiagnosticSource } from '../../../shared/workspace'
 import { copy } from '../../../shared/copy'
 
-// Which log entries belong under which part. A source that is
-// not in the set (a git failure, a terminal crash, an auth problem) is a
-// workspace-level or window-level fact and badges no section.
+// Which log entries belong under which part. A source that is not listed here
+// (a git failure, a terminal crash, an auth problem) is a workspace-level or
+// window-level fact and badges no section.
 //
 // Plugins and skills (marketplace). A module's own source→row mapping is a
 // door-badge contribution (`notificationSource`), not an import from here.
@@ -33,8 +33,6 @@ import { copy } from '../../../shared/copy'
 // row left the Extensions drawer (owner ruling 2026-09-25). Both are about Settings ▸
 // Agents now: a CLI update wears the Settings badges while it is outstanding
 // (settingsUpdateBadges.ts), and model news is a toast and the picker's own mark.
-export const EXTENSIONS_NOTIFICATION_SOURCES: ReadonlySet<DiagnosticSource> = new Set<DiagnosticSource>(['marketplace'])
-
 /** Core source → part, with no module knowledge of run doors. */
 export const CORE_NOTIFICATION_SOURCE_ROWS: Readonly<Partial<Record<DiagnosticSource, ExtensionsRowId>>> = {
   marketplace: 'plugins',

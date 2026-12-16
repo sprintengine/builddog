@@ -1,13 +1,7 @@
 import assert from 'node:assert/strict'
 
 import type { TailnetRemoteStatus } from '../../../../shared/tailnet'
-import {
-  outstandingPairingNote,
-  pairingExpiry,
-  pairRequestAnswerable,
-  pairRequestSummary,
-  tailnetReadiness,
-} from './tailnetPanelModel'
+import { outstandingPairingNote, pairingExpiry, pairRequestAnswerable, tailnetReadiness } from './tailnetPanelModel'
 import { test } from 'vitest'
 
 test('tailnetPanelModel', async () => {
@@ -126,23 +120,6 @@ test('tailnetPanelModel', async () => {
     assert.match(note, /already active/u)
     assert.match(note, /expires in 7 min/u)
     assert.ok(!/scopes/u.test(note), 'the pills carry the scopes; the note does not repeat them')
-  })
-
-  check('a waiting request names who is asking, and says when it cannot vouch for the name', () => {
-    const request = {
-      id: 'tpr_1',
-      deviceName: 'Sam’s MacBook Air',
-      peerNode: 'macbook.example.ts.net',
-      peerAddress: '100.64.0.9',
-      createdAt: '2026-09-02T21:00:00.000Z',
-      expiresAt: '2026-09-02T21:05:00.000Z',
-    }
-    assert.equal(pairRequestSummary(request), 'Asking from macbook.example.ts.net')
-    // No whois means the address and a stated caveat — never an invented name,
-    // and never dropping the request, which would make the feature dead on any
-    // machine without the Tailscale CLI.
-    assert.equal(pairRequestSummary({ ...request, peerNode: null }), 'Asking from 100.64.0.9 · name unverified')
-    assert.match(pairRequestSummary({ ...request, peerNode: null, peerAddress: '' }), /unknown address/u)
   })
 
   check('a lapsed request explains itself rather than failing when pressed', () => {

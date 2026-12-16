@@ -11,7 +11,8 @@ import {
   type ExtensionEditorPort,
   type UnsavedChoice,
 } from './extension-editor-controller'
-import { bytesToBase64, createLocalDocumentModel, type EditorDocumentModel } from './extension-editor-session'
+import { bytesToBase64, type EditorDocumentModel } from './extension-editor-session'
+import { createLocalDocumentModel } from './extension-editor-session.test-helper'
 import {
   deleteEditorBuffer,
   getEditorBytes,

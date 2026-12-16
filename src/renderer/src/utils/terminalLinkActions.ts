@@ -1,4 +1,4 @@
-import { basename, trimPath } from './paths'
+import { basename } from './paths'
 import { copy as appCopy } from '../../../shared/copy'
 
 // What a clicked terminal link offers, as pure data.
@@ -39,31 +39,6 @@ export type TerminalLinkAction = {
   label: string
   /** Renders a MenuDivider above this item — one rule between "open" and "locate". */
   startsGroup?: boolean
-}
-
-function normalizeSeparators(pathValue: string): string {
-  return pathValue.replace(/\\/gu, '/')
-}
-
-/**
- * The project-relative path of a file inside `root`, with `/` separators and no
- * leading slash. Null when the file is outside the root (or there is no root).
- * Case-insensitive on the root to match `samePath`, which the rest of the app
- * uses for workspace-folder comparisons.
- */
-export function projectRelativePath(resolvedPath: string, root: string | null): string | null {
-  if (!root) return null
-  const normalizedRoot = trimPath(normalizeSeparators(root))
-  const normalizedPath = normalizeSeparators(resolvedPath)
-  if (!normalizedRoot) return null
-  if (normalizedPath.length <= normalizedRoot.length) return null
-  if (normalizedPath.slice(0, normalizedRoot.length).toLowerCase() !== normalizedRoot.toLowerCase()) {
-    return null
-  }
-  // Guard the boundary so `/repo-two/x` never reads as relative to `/repo`.
-  if (normalizedPath[normalizedRoot.length] !== '/') return null
-  // A bare trailing separator leaves nothing behind — the root is not inside itself.
-  return normalizedPath.slice(normalizedRoot.length + 1) || null
 }
 
 export function isHtmlPath(resolvedPath: string): boolean {

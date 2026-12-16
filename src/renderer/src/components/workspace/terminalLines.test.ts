@@ -9,7 +9,6 @@ import type { RemoteSessionRow } from './otherMachines/remoteSessionsModel'
 import type { BranchPullRequest } from '../../../../shared/git/pull-request'
 import {
   MAX_TERMINAL_LINES,
-  branchChipCopy,
   changedFileMarks,
   changedFilesPhrase,
   checkoutPathsOf,
@@ -566,41 +565,6 @@ test('terminalLines', async () => {
     // rather than claiming a number it does not have.
     const anonymous = diffScopeCopy({ diffScope: 'landed', branch: 'feat/y', files, pullRequests: [] })
     assert.match(anonymous.tooltip, /uncommitted here since its pull request was merged$/)
-  }
-
-  // The workspace header's branch chip says the same thing in the same words —
-  // the branch, the agent whose OWN worktree it is, the breakdown — and nothing
-  // that instructs the person ("select another tab to follow it" is gone).
-  {
-    const own = branchChipCopy({ branch: 'main', agent: null, files: { added: 1, updated: 1, removed: 1 } })
-    assert.equal(own.tooltip, 'main \u2014 1 file added, 1 updated, 1 removed')
-    assert.equal(own.spoken, ', 1 file added, 1 updated, 1 removed')
-    assert.doesNotMatch(own.tooltip, /following|select another tab/)
-
-    const worktree = branchChipCopy({
-      branch: 'agent/rail',
-      agent: { name: '\u00c1ine Carey', runtime: 'Claude Code' },
-      files: { added: 0, updated: 2, removed: 1 },
-    })
-    assert.equal(
-      worktree.tooltip,
-      'agent/rail \u00b7 \u00c1ine Carey\u2019s worktree (Claude Code) \u2014 2 files updated, 1 removed',
-    )
-    assert.equal(worktree.spoken, ', \u00c1ine Carey\u2019s worktree (Claude Code), 2 files updated, 1 removed')
-    assert.equal(
-      branchChipCopy({ branch: 'agent/rail', agent: { name: '\u00c1ine Carey', runtime: null }, files: null }).tooltip,
-      'agent/rail \u00b7 \u00c1ine Carey\u2019s worktree',
-      'no breakdown, no numbers \u2014 and no invented ones',
-    )
-
-    // A clean checkout, and a checkout whose summary carries no breakdown, both
-    // say the branch and stop.
-    assert.equal(
-      branchChipCopy({ branch: 'main', agent: null, files: { added: 0, updated: 0, removed: 0 } }).tooltip,
-      'main',
-    )
-    assert.equal(branchChipCopy({ branch: 'main', agent: null, files: null }).spoken, '')
-    assert.equal(branchChipCopy({ branch: null, agent: null, files: null }).tooltip, 'Detached HEAD')
   }
 
   // The whole of decision 2, stated on the pure function: a merged PRIMARY pull

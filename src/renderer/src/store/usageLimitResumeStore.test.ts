@@ -1,12 +1,7 @@
 import { afterEach, expect, test } from 'vitest'
 
 import type { UsageLimitResumeState, UsageLimitResumeUpdate } from '../../../shared/usage-limit-resume'
-import {
-  retainUsageLimitResumes,
-  selectUsageLimitResumeNotice,
-  updateUsageLimitResume,
-  useUsageLimitResumeStore,
-} from './usageLimitResumeStore'
+import { retainUsageLimitResumes, updateUsageLimitResume, useUsageLimitResumeStore } from './usageLimitResumeStore'
 
 const stopped = (agentId: string): UsageLimitResumeState => ({
   autoResume: false,
@@ -62,13 +57,9 @@ test('the store follows main while held, a push beats a slower first read, and t
   expect(fake.listeners.size).toBe(0)
 })
 
-test("an update takes main's answer, and a chat's notice is found by its identity", async () => {
+test("an update takes main's answer", async () => {
   const fake = fakeApi(Promise.resolve(stopped('a')))
   await updateUsageLimitResume({ kind: 'auto', enabled: true }, fake.api)
   expect(fake.updates).toEqual([{ kind: 'auto', enabled: true }])
   expect(useUsageLimitResumeStore.getState().state).toEqual({ autoResume: true, notices: [] })
-  const state = stopped('agent-1')
-  expect(selectUsageLimitResumeNotice(state, { workspaceId: 'ws-1', agentId: 'agent-1' })?.agentId).toBe('agent-1')
-  expect(selectUsageLimitResumeNotice(state, { workspaceId: 'ws-2', agentId: 'agent-1' })).toBe(null)
-  expect(selectUsageLimitResumeNotice(null, { workspaceId: 'ws-1', agentId: 'agent-1' })).toBe(null)
 })

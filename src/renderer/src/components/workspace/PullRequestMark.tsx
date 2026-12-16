@@ -2,9 +2,7 @@ import React, { type JSX } from 'react'
 
 import { PullRequestGlyph, SplitButton, Tooltip, type SplitButtonItem } from '../ui'
 import { formatRelativeMs, relativeFromNow } from '../../utils/relativeTime'
-import { openUrlInPane } from './pane/browser/openInPane'
 import {
-  earlierPullRequests,
   groupPullRequests,
   primaryPullRequest,
   pullRequestOpenLabel,
@@ -94,56 +92,6 @@ export { watchedPullRequest }
 function watchLines(pr: BranchPullRequest): string[] {
   if (!pr.watch || pr.state !== 'open') return []
   return [`${pullRequestWatchWords(pr.watch)}. ${pullRequestWatchSentence(pr.watch)}`]
-}
-
-/**
- * The state as the line's short tooltip says it: "draft" where the spoken and
- * the card's words say "open, a draft", because the tooltip is one line and
- * every word in it is read at a glance.
- */
-function briefStateLabel(pr: BranchPullRequest): string {
-  return pr.state === 'open' && pr.isDraft && !pr.forge ? 'draft' : pullRequestStateLabel(pr)
-}
-
-/**
- * The sidebar line's mark: ONE line naming the pull request the glyph draws,
- * its state, and how many came before it ("Pull request #472 · draft · +69
- * earlier"), then what a click does.
- *
- * The earlier ones are counted, never listed. A line per earlier pull request
- * was a tooltip seventy lines tall for an agent that had opened seventy, run
- * off the bottom of the screen with nothing in it pressable. The whole record
- * is on the chat's card now, which opens from the same row: a short list,
- * open ones first, each row a link (`ConversationPeekCard`).
- *
- * Null when there is no pull request, which is the caller's signal to draw
- * nothing at all.
- */
-export function sidebarMarkCopy(list: readonly BranchPullRequest[]): PullRequestCopy | null {
-  const primary = primaryPullRequest(list)
-  if (!primary) return null
-  const spans = pullRequestsSpanRepositories(list)
-  const earlier = earlierPullRequests(list).length
-  const identity = spans
-    ? writtenNumber(primary, spans)
-    : appCopy.workspace.pullRequestMark.pullRequestNumber(writtenNumber(primary, spans))
-  return {
-    title: [
-      identity,
-      briefStateLabel(primary),
-      ...(earlier > 0 ? [appCopy.workspace.pullRequestMark.earlierCount(earlier)] : []),
-    ].join(' · '),
-    lines: [...watchLines(primary), pullRequestOpenLabel(primary)],
-    // The spoken name says the count too: the tooltip is portalled on hover
-    // and a person who cannot summon it must lose nothing
-    // (design-system/components/tooltip → Accessibility).
-    ariaLabel: [
-      `${spokenNumber(primary, spans)}, ${pullRequestStateLabel(primary)}.`,
-      ...watchLines(primary),
-      ...(earlier > 0 ? [appCopy.workspace.pullRequestMark.earlierPullRequests(earlier)] : []),
-      pullRequestOpenLabel(primary),
-    ].join(' '),
-  }
 }
 
 /**
@@ -357,25 +305,6 @@ export function openPullRequestExternally(url: string): void {
 }
 
 /**
- * A click on a row's mark: the pull request in the chat's own browser pane,
- * beside the conversation that opened it, or with Cmd (Ctrl elsewhere) held
- * in the system browser, as a link's modified click opens outside. A pane
- * that cannot take it (the tab cap) hands it to the system browser too. True
- * when it went to the pane.
- */
-export function openPullRequestFromMark(
-  url: string,
-  workspaceId: string | undefined,
-  modifiers: { metaKey: boolean; ctrlKey: boolean },
-  openInPane: (workspaceId: string, url: string) => boolean = openUrlInPane,
-): boolean {
-  const outside = modifiers.metaKey || modifiers.ctrlKey
-  if (!outside && workspaceId && openInPane(workspaceId, url)) return true
-  openPullRequest(url)
-  return false
-}
-
-/**
  * The tooltip body: the identifier in the title's weight, then the description
  * (design-system/components/tooltip → Anatomy). Block spans rather than a
  * newline-joined string, so the first line can carry the title treatment.
@@ -493,94 +422,6 @@ export function openPullRequestCount(...lists: ReadonlyArray<readonly BranchPull
   const open = new Set<string>()
   for (const list of lists) for (const pr of list) if (pr.state === 'open') open.add(pr.url)
   return open.size
-}
-
-/** The mark's own drawing on the peek: the glyph and the number, in the tone. */
-function PeekMarkFace({ pr }: { pr: BranchPullRequest }) {
-  return (
-    <span
-      className="inline-flex items-center gap-1 font-mono text-micro tabular-nums"
-      style={{ color: PULL_REQUEST_TONE_VAR[pullRequestTone(pr.state)] }}
-    >
-      <PullRequestGlyph state={pr.state} className="icon-xs" />#{pr.number}
-    </span>
-  )
-}
-
-/**
- * The CONVERSATION PEEK's mark — on the card's head line, right of the context
- * ring and left of the live corner (mockup frame 3).
- *
- * One pull request is a link: the glyph, the number, and a tooltip carrying the
- * pull request's title. Two or more grow the split control — the same mark on
- * the primary half, and a chevron opening the whole record, grouped by state.
- * Choosing a row opens it and does NOT re-point the primary, which is the one
- * place this deliberately departs from the split button's own usage note: the
- * primary here is a RULE (the most recent open one, decision 5), not a memory
- * of what you last picked, so it moves when GitHub moves and never because of a
- * click.
- *
- * Clicks are already sealed by the card's shell (`PointerPopover` stops click,
- * mousedown and keydown at its surface, because a portal is still a React child
- * of its opener), and the link stops its own as well so the mark is correct
- * wherever the card is hosted.
- */
-export function PullRequestPeekMark({
-  pullRequests,
-  now,
-}: {
-  pullRequests: readonly BranchPullRequest[]
-  now: number
-}): JSX.Element | null {
-  const primary = primaryPullRequest(pullRequests)
-  const copy = peekMarkCopy(pullRequests, now)
-  if (!primary || !copy) return null
-  const items = pullRequestMenuItems(pullRequests, now)
-  return (
-    <Tooltip
-      content={<MarkTooltip copy={copy} />}
-      multiline
-      // The card is a menu-tier surface, so a tooltip opened from inside it at
-      // the default tier paints UNDER the card the moment the card is near a
-      // viewport edge and the tooltip flips back onto it.
-      layer="menu"
-      wrapperClassName="flex shrink-0 items-center"
-    >
-      {/* A plain wrapper, because `Tooltip` wires its handlers onto the element
-          it is given and `SplitButton` takes a closed set of props: handed them
-          directly they would be dropped and the tooltip would never open. The
-          hover and the focus both still reach this span — focus events bubble.
-
-          `Tooltip` also clones its child with `aria-describedby`, which lands on
-          THIS span and is therefore never announced. That is deliberate and
-          costs nothing: `primaryAriaLabel` below is the whole of what the
-          tooltip says (`copy.ariaLabel` — the same number, the same state word,
-          the same title, the same "Open it on GitHub"), so a description
-          pointing at those words as well would only make a screen reader say
-          them twice. The tooltip is the POINTER's copy of a label the control
-          already carries. */}
-      <span className="flex items-center">
-        <SplitButton
-          quiet
-          layer="menu"
-          label={<PeekMarkFace pr={primary} />}
-          primaryAriaLabel={copy.ariaLabel}
-          // On the primary half, which is the control, exactly as the sidebar
-          // mark's marker is on its button. One pull request or several, the
-          // mark is found the same way and pressed in the same place.
-          primaryData={{ name: 'data-pull-request-mark', value: primary.url }}
-          menuAriaLabel={appCopy.workspace.pullRequestMark.allPullRequestsInThis(pullRequests.length)}
-          // One target draws the primary half alone — the group's own chrome,
-          // the 24px hit floor, the hover fill, and no chevron over a menu with
-          // one row in it (`SplitButton`'s own rule). The solo arm used to be a
-          // text link here, which made the same mark a ~15px target with one
-          // pull request and a 24px one with two.
-          items={items}
-          onPrimary={() => openPullRequest(primary.url)}
-        />
-      </span>
-    </Tooltip>
-  )
 }
 
 /** The record behind a split control's chevron, grouped Open / Merged / Closed; choosing a row opens it. */

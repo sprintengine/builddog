@@ -49,20 +49,6 @@ export function addTypedModel(
   return { ok: true, id, restored: false, edit: { ...edit, models: [...edit.models, id] } }
 }
 
-/**
- * Take `id` off the list. An id the CLI reports is remembered as
- * removed, or the next refresh would bring it straight back; one only the
- * person typed just goes.
- */
-export function removeListedModel(edit: CliModelEdit, id: string, reportedIds: ReadonlySet<string>): CliModelEdit {
-  return {
-    ...edit,
-    models: edit.models.filter((model) => model !== id),
-    removedModels:
-      reportedIds.has(id) && !edit.removedModels.includes(id) ? [...edit.removedModels, id] : edit.removedModels,
-  }
-}
-
 /** Put a removed id back on the list. */
 export function restoreListedModel(edit: CliModelEdit, id: string): CliModelEdit {
   return { ...edit, removedModels: edit.removedModels.filter((model) => model !== id) }

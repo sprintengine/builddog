@@ -145,8 +145,8 @@ test('conversationSeam', async () => {
     await withWorkspaceRoot('sprintengine-seam-conversation-busy-', async (workspaceRoot) => {
       const { ConversationRuntime } = await import('../main/conversation-runtime')
       const { connectChatOverStudio } = await import('../../tests/studio-chat-wire')
-      const { projectConversation, isConversationBusy } =
-        await import('../renderer/src/components/panels/AgentChatView')
+      const { projectConversation } = await import('../renderer/src/components/panels/agentChat/conversationProjection')
+      const { isConversationBusy } = await import('../renderer/src/components/panels/agentChat/composerQueue')
 
       const capture: {
         base: MockAdapterSessionInput | null
@@ -277,7 +277,7 @@ test('conversationSeam', async () => {
   async function testPermissionPillReportsTheLiveSession(): Promise<void> {
     await withWorkspaceRoot('sprintengine-seam-conversation-permission-', async (workspaceRoot) => {
       const { ConversationRuntime } = await import('../main/conversation-runtime')
-      const { resolvePermissionPreset } = await import('../renderer/src/components/panels/AgentChatView')
+      const { resolvePermissionPreset } = await import('../renderer/src/components/panels/agentChat/chatPermissions')
 
       const capture: {
         base: MockAdapterSessionInput | null
@@ -350,7 +350,7 @@ test('conversationSeam', async () => {
       MAX_ATTACHMENT_BYTES,
       isAttachableImageType,
       attachmentRejection,
-    } = await import('../renderer/src/components/panels/AgentChatView')
+    } = await import('../renderer/src/components/panels/agentChat/imageAttachments')
 
     const sent: ConversationSendTurnInput[] = []
     const accepted: ConversationSessionActionResult = {

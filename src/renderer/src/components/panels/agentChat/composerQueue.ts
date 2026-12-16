@@ -42,14 +42,6 @@ export function draftAfterRetried(current: string, text: string): string | null 
   return text && current.startsWith(`${text}\n`) ? current.slice(text.length + 1) : null
 }
 
-// What the queued-turn row reads as. An image-only queued turn has no text to
-// show, so the count is the label rather than an empty row.
-export function queuedTurnLabel(text: string, attachmentCount: number): string {
-  if (attachmentCount === 0) return text
-  const images = attachmentCountLabel(attachmentCount)
-  return text ? `${text} · ${images}` : images
-}
-
 export type PendingAction = 'starting' | 'sending' | 'stopping' | null
 
 // A message committed while the session was busy, waiting for the turn to

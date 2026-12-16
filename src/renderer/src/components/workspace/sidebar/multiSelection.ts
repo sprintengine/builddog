@@ -35,12 +35,6 @@ export function collapseSelectionTo(key: string | null): MultiSelection {
   return { anchorKey: key, keys: null }
 }
 
-/** The rows a mutation or context action targets: the multi set, else the cursor. */
-export function effectiveSelection(state: MultiSelection, cursorKey: string | null): ReadonlySet<string> {
-  if (state.keys) return state.keys
-  return cursorKey ? new Set([cursorKey]) : new Set()
-}
-
 export function isMultiSelectionActive(state: MultiSelection): boolean {
   return state.keys !== null && state.keys.size > 1
 }
