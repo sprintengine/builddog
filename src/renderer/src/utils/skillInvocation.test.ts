@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import {
   ensureSkillForAgent,
   renderSkillInvocation,
-  renderSkillInvocationTemplate,
   skillInstalledForHarness,
   skillsSpawnAgentPatch,
   type SkillIntegrationLike,
@@ -39,23 +38,6 @@ test('skillInvocation', async () => {
   }
 
   function main(): void {
-    // Template rendering (shared with the file-drop path).
-    assert.equal(
-      renderSkillInvocationTemplate('/{{skillId}} {{path}}', {
-        skillId: 'changelog',
-        skillName: 'Changelog',
-        path: 'changelog/item.md',
-      }),
-      '/changelog changelog/item.md',
-    )
-    assert.equal(
-      renderSkillInvocationTemplate('Use {{skillName}} ({{skillId}}).', {
-        skillId: 'debug',
-        skillName: 'Debug',
-      }),
-      'Use Debug (debug).',
-    )
-
     const skill = { id: 'changelog', name: 'Changelog' }
 
     // Native slash for claude, explicit mention for codex.

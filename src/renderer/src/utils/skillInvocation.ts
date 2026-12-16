@@ -1,16 +1,8 @@
 import type { AgentSkillTarget, BuiltinSkillTargetState, WorkspaceSkill } from '../../../shared/electron-api'
 import type { PluginSkillInvocation, PluginSkillSupport } from '../../../shared/plugin-manifest'
-import {
-  plainSkillInvocation,
-  renderSkillInvocationTemplate,
-  resolveSkillInvocation,
-} from '../../../shared/skill-invocation'
+import { plainSkillInvocation, resolveSkillInvocation } from '../../../shared/skill-invocation'
 import { agentSkillsApi } from '../studio/agentSkills'
 import { copy as appCopy } from '../../../shared/copy'
-
-// Re-exported from the node-free shared module; existing renderer callers keep
-// importing it from here.
-export { renderSkillInvocationTemplate }
 
 // The `{ support, harnessId, invocation }` shape common to PluginSkillCatalog
 // (renderer plugin list) and PluginSkillIntegration (main manifest).
