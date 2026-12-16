@@ -273,8 +273,8 @@ export type WorkspaceRegistryParseResult = {
  * Parse a persisted registry file. Returns null when the payload is not a
  * well-formed current-schema record — an unknown `schemaVersion` included, so a
  * file written by a newer build is never half-read as if it were this one. A
- * null result means "no authoritative record yet"; the caller falls through the
- * recovery order (backup → frozen legacy key → loud empty).
+ * null result means "no authoritative record yet"; the caller falls back to
+ * the backup, and then to an empty registry that it says so about.
  *
  * Individual malformed records are dropped rather than failing the whole file:
  * losing one bad row is recoverable, losing every workspace is not.

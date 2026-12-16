@@ -75,7 +75,7 @@ import {
   type WorkspacesSlice,
   type WorkspacesSliceDependencies,
 } from './slices/workspacesSlice'
-import { createLayoutSlice, healRetiredLayout, stripRetiredModuleTabsFromLayout } from './slices/layoutSlice'
+import { createLayoutSlice } from './slices/layoutSlice'
 import {
   createAgentsSlice,
   defaultAgent,
@@ -716,8 +716,7 @@ function readSettingsKey(): { raw: string | null; envelope: { state: SettingsEnv
 
 /**
  * The settings envelope a backup carries: `{ settings }` as a window writes
- * it, or the settings half of the `{ registry, settings }` pair older builds
- * wrote. Null when it carries none.
+ * it. Null when it carries none.
  */
 function backupSettingsOf(data: unknown): string | null {
   if (!data || typeof data !== 'object' || !('settings' in data)) return null
@@ -988,10 +987,10 @@ export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
       // The middleware's option type is widened to `unknown` by the explicit
       // hook type above; partialize and this storage agree on the slice.
       storage: workspaceStateStorage as PersistStorage<unknown>,
-      // Nothing converts settings that an older build wrote: they are read as
-      // they are, through the normalizers that every hydration runs. The
-      // middleware still needs a migrate function, because without one it
-      // drops a stored state whose version is not the current one.
+      // Nothing converts stored settings: they are read as they are, through
+      // the normalizers that every hydration runs. The middleware still needs
+      // a migrate function, because without one it drops a stored state whose
+      // version is not the current one.
       migrate: (persisted) => persisted,
       merge: (persisted, current) => {
         const state = persisted as
@@ -1142,10 +1141,6 @@ function adoptRegistrySnapshot(snapshot: import('../../../shared/workspace-sync'
     resolveWorkspaceRegistryReady()
     return
   }
-  // Layouts main still holds in their rail form (Files/Git docked): healed on
-  // the way in, and written back once so the heal converges instead of
-  // re-running on every snapshot.
-  const healedLayouts: { chat: ChatViewKey; layoutModel: IJsonModel }[] = []
   useWorkspaceStore.setState((current) => {
     const currentById = new Map(current.workspaces.map((workspace) => [workspace.id, workspace] as const))
     const workspaces = snapshot.state.workspaces.map((incoming) => {
@@ -1158,13 +1153,7 @@ function adoptRegistrySnapshot(snapshot: import('../../../shared/workspace-sync'
       })
     })
     const currentViews = new Map(current.chatViews.map((view) => [view.key, view] as const))
-    const chatViews = snapshot.state.chatViews.map((raw) => {
-      // Main's copy of a layout can still hold a retired module's tab until a
-      // window's next layout write; heal it here as merge() does.
-      const incoming = healRetiredLayout(raw)
-      if (incoming.layoutModel !== raw.layoutModel) {
-        healedLayouts.push({ chat: incoming.key, layoutModel: incoming.layoutModel })
-      }
+    const chatViews = snapshot.state.chatViews.map((incoming) => {
       const existing = currentViews.get(incoming.key)
       if (!existing) return windowChatView(incoming)
       return windowChatView(
@@ -1199,17 +1188,6 @@ function adoptRegistrySnapshot(snapshot: import('../../../shared/workspace-sync'
       workspaceRegistryEmptyState: workspaces.length === 0 ? current.workspaceRegistryEmptyState : null,
     }
   })
-  // Only this window's own views are written back: another window heals and
-  // writes its own, and the registry refuses a layout from a window that does
-  // not hold the view (a refusal reads the registry again, which would heal
-  // and write again).
-  const ownChats = new Set(
-    snapshot.state.workspaceWindows.find((windowState) => windowState.id === getCurrentWorkspaceWindowIdForSlice())
-      ?.chats ?? [],
-  )
-  for (const healed of healedLayouts) {
-    if (ownChats.has(healed.chat)) void workspaceSyncClient.dispatchUpdateChatLayout(healed.chat, healed.layoutModel)
-  }
   // A window may still remember a name that main lost. Persist that recovery
   // before consulting terminal metadata, which may carry an older launch name.
   const adopted = useWorkspaceStore.getState().workspaces
@@ -1318,9 +1296,7 @@ function initWorkspaceSyncClient(): void {
             view.key === apply.chat
               ? {
                   ...view,
-                  // A layout can still hold a retired module's tab; this window
-                  // never renders one.
-                  layoutModel: stripRetiredModuleTabsFromLayout(apply.layoutModel) as IJsonModel,
+                  layoutModel: apply.layoutModel,
                   layoutEditedAt: apply.editedAt,
                 }
               : view,

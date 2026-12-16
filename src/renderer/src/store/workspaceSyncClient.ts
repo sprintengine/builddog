@@ -773,10 +773,7 @@ export function createWorkspaceSyncClient(deps: WorkspaceSyncClientDependencies)
     }
 
     // Seed the mirror from main's registry and take its sequence as the
-    // baseline, so events at or below it are treated as already applied. The
-    // store's own hydration handshake decides whether this window still has a
-    // legacy registry to OFFER main first; by the time this resolves, main's
-    // answer is authoritative either way.
+    // baseline, so events at or below it are treated as already applied.
     void api
       .workspaceSyncGetSnapshot()
       .then((snapshot) => {

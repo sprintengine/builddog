@@ -210,13 +210,12 @@
     // shared/app-theme.ts (85–200 in steps of 5, 100 is the default).
     var appearance =
       persisted && persisted.state && persisted.state.appSettings && persisted.state.appSettings.appearance
-    // No stored appearance at all is a new install, which opens on
-    // Comfortable; a stored one without a width predates the setting and
-    // keeps Full (DEFAULT_CHAT_WIDTH and LEGACY_CHAT_WIDTH in shared/app-theme.ts).
-    var chatWidth = appearance ? appearance.chatWidth : 'comfortable'
+    // A width that is not stored, or not one of the three, is Comfortable
+    // (DEFAULT_CHAT_WIDTH in shared/app-theme.ts).
+    var chatWidth = appearance && appearance.chatWidth
     document.documentElement.setAttribute(
       'data-chat-width',
-      chatWidth === 'comfortable' || chatWidth === 'wide' ? chatWidth : 'full',
+      chatWidth === 'wide' || chatWidth === 'full' ? chatWidth : 'comfortable',
     )
     var chatContrast = appearance && appearance.chatContrast
     if (typeof chatContrast === 'number' && isFinite(chatContrast)) {

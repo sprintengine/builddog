@@ -809,12 +809,7 @@ test('settingsSlice', async () => {
     (normalizeAppearanceSettings({ projectIconColors: false } as never) as unknown as Record<string, unknown>)
       .projectIconColors,
     undefined,
-    'the old switch, written false into every profile, is dropped',
-  )
-  assert.equal(
-    normalizeAppearanceSettings({ projectIconColors: false } as never).quietProjectIcons,
-    false,
-    'so a profile that has it wears the project colour at rest',
+    'a key this build does not know is dropped',
   )
   assert.deepEqual(normalizeAppearanceSettings({ theme: 'sage', windowMaterial: 'glass' }), {
     theme: 'sage',
@@ -822,7 +817,7 @@ test('settingsSlice', async () => {
     systemDarkTheme: 'dark',
     windowMaterial: 'glass',
     chatContrast: 100,
-    chatWidth: 'full',
+    chatWidth: 'comfortable',
     clockFormat: 'system',
     replyStreaming: 'live',
     agentCharacters: true,
@@ -842,7 +837,7 @@ test('settingsSlice', async () => {
       systemDarkTheme: 'dark',
       windowMaterial: 'tinted',
       chatContrast: 100,
-      chatWidth: 'full',
+      chatWidth: 'comfortable',
       clockFormat: 'system',
       replyStreaming: 'live',
       agentCharacters: true,
@@ -864,7 +859,7 @@ test('settingsSlice', async () => {
       systemDarkTheme: 'dark',
       windowMaterial: 'glass',
       chatContrast: 100,
-      chatWidth: 'full',
+      chatWidth: 'comfortable',
       clockFormat: 'system',
       replyStreaming: 'live',
       agentCharacters: true,
@@ -908,13 +903,11 @@ test('settingsSlice', async () => {
   assert.equal(
     normalizeAppearanceSettings({ theme: 'sage' }).usageLimits,
     true,
-    'a stored appearance from before the setting shows them',
+    'a stored appearance without the setting shows them',
   )
   assert.deepEqual(
     normalizeAppearanceSettings({ theme: 'nope', windowMaterial: 'frosted' }),
-    // A stored appearance with no width predates the setting: it reads as the
-    // full width it had, not the new install's default.
-    { ...defaultAppearanceSettings(), chatWidth: 'full' },
+    defaultAppearanceSettings(),
     'unknown theme and material values both fall back to defaults',
   )
 
@@ -1318,14 +1311,14 @@ test('a remembered model survives a refresh that stops listing it', () => {
   store.setCliModelCatalog('codex', null)
 })
 
-test('a stored appearance from before the chat settings hydrates to the chat as it was', () => {
+test('a stored appearance without the chat settings hydrates to their defaults', () => {
   assert.deepEqual(normalizeAppearanceSettings({ theme: 'light', windowMaterial: 'solid' }), {
     theme: 'light',
     systemLightTheme: 'light',
     systemDarkTheme: 'dark',
     windowMaterial: 'solid',
     chatContrast: 100,
-    chatWidth: 'full',
+    chatWidth: 'comfortable',
     clockFormat: 'system',
     replyStreaming: 'live',
     agentCharacters: true,
@@ -1349,9 +1342,9 @@ test('chat contrast is clamped to its ramp and snapped to a step', () => {
   assert.equal(contrast('140'), 100)
 })
 
-test('an unknown chat width falls back to full', () => {
+test('an unknown chat width falls back to comfortable', () => {
   assert.equal(normalizeAppearanceSettings({ chatWidth: 'wide' }).chatWidth, 'wide')
-  assert.equal(normalizeAppearanceSettings({ chatWidth: 'narrow' }).chatWidth, 'full')
+  assert.equal(normalizeAppearanceSettings({ chatWidth: 'narrow' }).chatWidth, 'comfortable')
 })
 
 test('a new install opens on the comfortable chat column, and a stored width is kept', () => {

@@ -237,14 +237,10 @@ export function effectiveWindowMaterial(material: WindowMaterial, platform: stri
 //
 // A new install opens on Comfortable (owner ruling 2026-10-04: the composer and
 // the transcript read best at `size.chat-column.comfortable`). A profile that
-// already holds a width keeps it, and one stored before the setting existed
-// keeps `full`, the chat's shape back then: a default that re-lays an existing
-// transcript is a change nobody asked for.
+// already holds a width keeps it.
 const CHAT_WIDTHS = ['comfortable', 'wide', 'full'] as const
 export type ChatWidth = (typeof CHAT_WIDTHS)[number]
 export const DEFAULT_CHAT_WIDTH: ChatWidth = 'comfortable'
-/** The width a stored appearance from before the setting reads as. */
-export const LEGACY_CHAT_WIDTH: ChatWidth = 'full'
 
 export function isChatWidth(value: unknown): value is ChatWidth {
   return typeof value === 'string' && (CHAT_WIDTHS as readonly string[]).includes(value)
