@@ -127,8 +127,8 @@ test("with no checkout listed, the first worktree's colour holds for the project
 
 test("a chat started without a project is No project, in no colour, and New does not offer its folder", async () => {
   const workspaces = await listed([
-    { id: "ws-a", name: "Hello", folderPath: "/Users/dev/.sprintengine/chats/2026-10-10-hello-ab12cd34", projectHue: 77 },
-    { id: "ws-b", name: "Icons", folderPath: "/Users/dev/.sprintengine/chats/2026-10-11-icons-9f8e7d6c", projectHue: 123 },
+    { id: "ws-a", name: "Hello", folderPath: "/Users/dev/.builddog/chats/2026-10-10-hello-ab12cd34", projectHue: 77 },
+    { id: "ws-b", name: "Icons", folderPath: "/Users/dev/.builddog/chats/2026-10-11-icons-9f8e7d6c", projectHue: 123 },
     { id: "ws-c", name: "App", folderPath: "/Users/dev/demo-app", projectHue: 310 },
   ]);
   assert.deepEqual(
