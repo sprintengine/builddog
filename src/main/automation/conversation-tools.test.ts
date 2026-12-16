@@ -165,12 +165,12 @@ test('conversation.create under no project starts in a folder of its own, made f
     'bypass',
     async (prompt) => {
       folders.push(prompt)
-      return '/Users/dev/.sprintengine/chats/hello'
+      return '/Users/dev/.builddog/chats/hello'
     },
   ).handler
   await handler({ noProject: true, prompt: 'Say hello' })
   assert.deepEqual(folders, ['Say hello'])
-  assert.deepEqual(requests[0]?.newChatIn, { folderPath: '/Users/dev/.sprintengine/chats/hello' })
+  assert.deepEqual(requests[0]?.newChatIn, { folderPath: '/Users/dev/.builddog/chats/hello' })
   assert.equal(requests[0]?.workspaceId, undefined)
   assert.equal(requests[0]?.newChat, undefined)
 })
@@ -182,7 +182,7 @@ test('conversation.create refuses no project beside a workspace or a worktree, l
     'bypass',
     async () => {
       made += 1
-      return '/Users/dev/.sprintengine/chats/x'
+      return '/Users/dev/.builddog/chats/x'
     },
   ).handler
   for (const args of [

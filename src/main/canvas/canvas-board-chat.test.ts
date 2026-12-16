@@ -25,7 +25,7 @@ function harness(folders: Record<string, string>, onDisk: string[]) {
         sessionId: 'session',
       }
     },
-    newProjectlessFolder: async () => '/Users/dev/.sprintengine/chats/board',
+    newProjectlessFolder: async () => '/Users/dev/.builddog/chats/board',
   }
   return { deps, launched }
 }
@@ -54,7 +54,7 @@ test('with no folder left at all the chat starts under no project, and the board
   const { deps, launched } = harness({}, [])
   const started = await continueCanvasBoardInNewChat(deps, { workspaceId: 'asker', id: ID, name: 'arch' })
   assert.equal(started.ok, true)
-  assert.equal(launched[0].newChatIn?.folderPath, '/Users/dev/.sprintengine/chats/board')
+  assert.equal(launched[0].newChatIn?.folderPath, '/Users/dev/.builddog/chats/board')
 })
 
 test('a refused launch is said in its own words', async () => {

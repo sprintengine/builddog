@@ -213,31 +213,11 @@ BuildDog's folders carry its name:
 | The folder in the home: the launcher, extensions, keys, chats without a project, the workspace stores, the managed Node | `~/.builddog` | `%USERPROFILE%\.builddog` | `~/.builddog` |
 | The managed Node and its shims | in `~/.builddog` | `%LOCALAPPDATA%\BuildDog` | in `~/.builddog` |
 
-Builds from before the rename used `sprintengine-studio`, `sprintengine-dev-<port>`
-and `%LOCALAPPDATA%\SprintEngine`. The names are in
-`src/shared/data-folder-names.ts`. The folder in the home is only ever
-`~/.builddog`: nothing moves, reads or recognises `~/.sprintengine`.
-
-The desktop's entry moves each of the other old folders to its new name once,
-before anything opens a file in it: before `userData` is read, before the
-single-instance lock (which Electron keys on `userData`), and before any
-service starts (`src/main/data-folders/data-folders-at-start.ts`).
-
-- **Only the old folder:** it is renamed, which is atomic on one volume, and a
-  link to the new folder is left at the old path: a symbolic link on macOS and
-  Linux, a directory junction on Windows. A path written down earlier, in
-  BuildDog's records or in another tool's config, still leads to the same
-  files. An old folder that is a link elsewhere is moved as a link.
-- **Only the new folder, or neither:** nothing moves.
-- **Both:** the new one is used, and the diagnostics log says so. Nothing is
-  merged or deleted.
-- **A running BuildDog has the old folder open** (its run lock or Electron's
-  profile lock in `userData`), or the rename fails: this run uses the old
-  folder, the log says why, and the next start tries again. The app always
-  starts.
-
-Two processes starting at once cannot both move a folder: only one rename
-succeeds, and the other finds the folder already moved.
+The names are in `src/shared/data-folder-names.ts`. The entry points `userData`
+at its folder before anything opens a file there: before `userData` is read,
+before the single-instance lock (which Electron keys on `userData`), and before
+any service starts (`src/main/user-data-at-start.ts`). Nothing moves, reads or
+recognises a folder that an older build named differently.
 
 The folder in a home is `<home>/.builddog` for every process, on this machine,
 on a WSL distribution and on an SSH machine (`src/main/studio-home.ts`). A

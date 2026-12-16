@@ -2,10 +2,7 @@
  * Chats started without a project. Each still runs somewhere real — an agent
  * CLI needs a working directory, and a chat with none either refused to start
  * or fell back to the app's own — so each gets a folder of its own under one
- * root in the person's home: `~/.builddog/chats/<date>-<words>-<id>`. A chat
- * started before the app's folder took that name keeps the path it was given,
- * `~/.sprintengine/chats/…`, which the move left a link at; both spellings
- * are the same root.
+ * root in the person's home: `~/.builddog/chats/<date>-<words>-<id>`.
  *
  * The root plays the project: the sidebar files every such chat under it as
  * "No project", New chat scoped to it means "start without a project", and the

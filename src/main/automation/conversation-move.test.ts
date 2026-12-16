@@ -17,7 +17,7 @@ import { createConversationTools } from './conversation-tools'
 // A chat moved to another folder, and so to that folder's project: at once for
 // a chat at rest, once the turn ends for an agent moving its own chat.
 
-const CHAT_FOLDER = '/Users/dev/.sprintengine/chats/2026-11-08-make-a-todo-app-ab12cd34'
+const CHAT_FOLDER = '/Users/dev/.builddog/chats/2026-11-08-make-a-todo-app-ab12cd34'
 const PROJECT = '/Users/dev/code/todo-app'
 
 function fixture(options: { record?: Partial<WorkspaceRegistryRecord>; working?: boolean } = {}) {

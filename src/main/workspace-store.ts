@@ -146,14 +146,18 @@ export function storeKey(canonicalProject: string): string {
 }
 
 /**
- * The key of the store that the chats without a project share: that of the
- * real path of `<home>/.builddog/chats`. The database names each chat's
- * history by its store's key (`chatKey` in chat-logs.ts), so the key must stay
- * the same for as long as the folder is where it is.
+ * The text that the store of the chats without a project is named from, under
+ * the real path of the home folder. The database names each chat's history by
+ * its store's key (`chatKey` in chat-logs.ts), so this name was fixed when the
+ * first chat without a project was stored and must not change. Nothing reads
+ * or writes a folder by that name.
  */
+const PROJECTLESS_STORE_NAME = '.sprintengine'
+
+/** The key of the store that the chats without a project share. */
 function projectlessStoreKey(root: string): string {
   const home = dirname(dirname(resolve(root)))
-  return storeKey(join(canonical(home), STUDIO_HOME_DIR, PROJECTLESS_CHATS_DIR))
+  return storeKey(join(canonical(home), PROJECTLESS_STORE_NAME, PROJECTLESS_CHATS_DIR))
 }
 
 const resolved = new Map<string, Resolved>()

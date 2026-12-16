@@ -102,9 +102,6 @@
   "src/main/conversation-runtime.ts": {
     "setInterval": 1
   },
-  "src/main/data-folders/move-data-folder.ts": {
-    "fs": 14
-  },
   "src/main/environments/container/chat-container-rest.ts": {
     "setInterval": 1
   },
@@ -271,9 +268,6 @@
   },
   "src/main/skills/user-skills-dir.ts": {
     "fs": 1
-  },
-  "src/main/studio-home.ts": {
-    "fs": 6
   },
   "src/main/studio-plugin-service.ts": {
     "fs": 1

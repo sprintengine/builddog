@@ -51,7 +51,7 @@ export function isDogFolder(path: string | null | undefined): boolean {
     .filter(Boolean)
   if (segments.length < 3) return false
   const [home, dog] = segments.slice(-2)
-  return dog === DOG_FOLDER && (home === STUDIO_HOME_DIR || home === '.sprintengine')
+  return dog === DOG_FOLDER && home === STUDIO_HOME_DIR
 }
 
 /**

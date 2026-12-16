@@ -49,10 +49,8 @@ async function findTranscript(configDir: string, cwd: string, sessionId: string)
   if (await isFile(inResolved)) return inResolved
   // A session kept under the cwd as given, when that differs from how the
   // system resolves it now: the cwd passed through a folder that has since
-  // become a link, as the app's home folder did when it moved to its new name
-  // (the CLI resolved `~/.sprintengine/chats/<chat>` as itself before the move,
-  // and resolves it as `~/.builddog/chats/<chat>` after). The CLI looks only
-  // in the resolved spelling's folder, so the session is copied there.
+  // become a link. The CLI looks only in the resolved spelling's folder, so
+  // the session is copied there.
   if (asGiven !== resolved) {
     const inGiven = join(projects, asGiven, `${sessionId}.jsonl`)
     if (await isFile(inGiven)) return (await bringAlong(projects, asGiven, resolved, sessionId)) ?? inGiven

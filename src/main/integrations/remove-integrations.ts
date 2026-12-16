@@ -18,7 +18,7 @@ import { existsSync } from 'node:fs'
 import { readdir, readFile, rm, rmdir } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join } from 'node:path'
 
-import { STUDIO_HOME_DIR_PATTERN } from '../../shared/data-folder-names'
+import { HOOK_SCRIPT_DIR_PATTERN, STUDIO_HOME_DIR_PATTERN } from '../../shared/data-folder-names'
 import { STUDIO_MCP_SERVER_ID } from '../../shared/product-identity'
 import { isRecord } from '../../shared/records'
 import {
@@ -403,7 +403,7 @@ function slashes(path: string): string {
 }
 
 const LAUNCHER_DIR_TAIL = new RegExp(`/${STUDIO_HOME_DIR_PATTERN}/bin$`, 'u')
-const HOOK_SCRIPT_TAIL = new RegExp(`/${STUDIO_HOME_DIR_PATTERN}/hooks/[^/]+$`, 'u')
+const HOOK_SCRIPT_TAIL = new RegExp(`/${HOOK_SCRIPT_DIR_PATTERN}/hooks/[^/]+$`, 'u')
 
 export function isLauncherDirPath(path: string): boolean {
   return LAUNCHER_DIR_TAIL.test(slashes(path))
