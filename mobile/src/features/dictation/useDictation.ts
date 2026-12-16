@@ -21,7 +21,11 @@ import {
   type DictationTail,
 } from "./dictationLogic";
 
-export type DictationState = "idle" | "starting" | "listening";
+/**
+ * `transcribing` is dictation through a paired desktop alone: the recording is
+ * on its way to the desktop, and the text has not come back yet.
+ */
+export type DictationState = "idle" | "starting" | "listening" | "transcribing";
 
 // The recogniser is one per phone and its events reach every listener, so the
 // composer that started it owns it until it ends; any other mounted composer
@@ -29,6 +33,26 @@ export type DictationState = "idle" | "starting" | "listening";
 // tells the last owner, which keeps what it heard and goes back to rest.
 type Owner = { yield: () => void };
 let owner: Owner | null = null;
+
+/**
+ * Dictation through a paired desktop (`useMachineDictation.ts`) takes the
+ * phone's one microphone as a composer does: whoever held it yields, keeping
+ * what it heard, and the recogniser is stopped.
+ */
+export function claimDictationMicrophone(claimant: Owner): void {
+  if (owner && owner !== claimant) {
+    const previous = owner;
+    owner = null;
+    previous.yield();
+    ExpoSpeechRecognitionModule.abort();
+  }
+  owner = claimant;
+}
+
+/** The desktop's recording is over: the microphone is nobody's until the next tap. */
+export function releaseDictationMicrophone(claimant: Owner): void {
+  if (owner === claimant) owner = null;
+}
 
 // A run that ends sooner than this with nothing heard is the recogniser
 // refusing to listen, not a pause; a few in a row end the dictation.

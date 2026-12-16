@@ -10175,6 +10175,10 @@ export const en = {
         dictateInsteadOfTyping: 'Dictate instead of typing.',
         stopDictating: 'Stop dictating',
         dictate: 'Dictate',
+        tryAgain: 'Try the recording again',
+        sendsTheRecordingAgain: 'Sends the recording that was not written out to the desktop again.',
+        writingOut: 'Writing out what you said',
+        recordingFor: (clock: string) => `Recording, ${clock}. Tap to stop and write it out.`,
       },
       // mobile/src/features/dictation/dictationLogic.ts
       dictationLogic: {
@@ -10192,6 +10196,35 @@ export const en = {
         dictationStoppedTryAgain: 'Dictation stopped. Try again.',
         allowTheMicrophoneAndSpeech: 'Allow the microphone and speech recognition for BuildDog in Settings to dictate.',
         allowTheMicrophone: 'Allow the microphone for BuildDog in Settings to dictate.',
+        writingOut: (name: string) => `${name} is writing out what you said…`,
+      },
+      // mobile/src/features/dictation/machineDictation.ts, useMachineDictation.ts and mobile/src/api/desktopSpeech.ts
+      machineDictation: {
+        onDesktop: (name: string) => `on ${name}`,
+        didNotAnswer: (name: string) => `${name} did not answer`,
+        nothingWasRecorded: (name: string) =>
+          `Dictation goes through ${name}, so nothing was recorded. To dictate on this phone instead, choose it in Settings.`,
+        noProvider: (name: string) => `${name} has no speech provider`,
+        noProviderChosen: (name: string) => `${name} has no speech provider chosen`,
+        installAProvider: (name: string) =>
+          `Install a speech provider from Extensions on ${name}, or choose to dictate on this phone in Settings.`,
+        chooseAProvider: (name: string) =>
+          `Choose which speech provider to use in BuildDog's settings on ${name}, or choose to dictate on this phone in Settings.`,
+        notServed: (name: string) =>
+          `This phone cannot dictate through ${name}: it may not drive chats there, or BuildDog there runs no extensions. Choose to dictate on this phone in Settings.`,
+        notWrittenOut: (name: string) => `${name} did not write out what you said`,
+        tapToTryAgain: (reason: string) => `${reason} Tap the microphone to try again.`,
+        notSent: 'Your message was not sent',
+        notWrittenOutThenSend: (name: string, reason: string) =>
+          `${name} did not write out what you said. ${reason} Tap the microphone to try again, then send.`,
+        theDesktopDidNotAnswer: 'The desktop did not answer.',
+        cannotRecord: 'This build of BuildDog cannot record for a desktop',
+        updateTheApp: 'Update the app to dictate through a desktop, or choose to dictate on this phone in Settings.',
+      },
+      // mobile/src/features/dictation/DictationChoice.tsx
+      dictationChoice: {
+        onThisPhone: 'Dictate on this phone',
+        onTheChatsDesktop: "Dictate on the chat's desktop",
       },
     },
     diff: {

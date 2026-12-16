@@ -73,8 +73,8 @@ import {
   pickerLabel,
   type PickerSelection,
 } from "./modelPickerLogic";
-import { dictatedDraft, dictationPlaceholder, joinDictation, messageWithDictation } from "../dictation/dictationLogic";
-import { useDictation } from "../dictation/useDictation";
+import { dictatedDraft, joinDictation, messageWithDictation } from "../dictation/dictationLogic";
+import { useComposerDictation } from "../dictation/useComposerDictation";
 import { studioTargetOf } from "../../api/desktopStudio";
 import { desktopStatus } from "../fleet/fleetLogic";
 import { copy as appCopy } from "../../../../src/shared/copy";
@@ -180,8 +180,13 @@ export function NewChatScreen({
 
   const [prompt, setPrompt] = useState("");
   // The prompt is a draft until Start, so dictation can fill it; the words are
-  // read and fixed before anything runs.
-  const dictation = useDictation((spoken) => setPrompt((draft) => joinDictation(draft, spoken)));
+  // read and fixed before anything runs. It is turned into text on this phone
+  // or on the desktop that the chat will run on, as Settings says.
+  const dictation = useComposerDictation(
+    session,
+    (spoken) => setPrompt((draft) => joinDictation(draft, spoken)),
+    () => promptNow.current,
+  );
   // The prompt as it is now, for a start that waited on the microphone.
   const promptNow = useRef(prompt);
   promptNow.current = prompt;
@@ -360,7 +365,7 @@ export function NewChatScreen({
   useEffect(() => {
     if (preset && !presetMeta) setPreset(null);
   }, [preset, presetMeta]);
-  const hasWords = dictatedDraft(prompt, dictation.interim).trim().length > 0;
+  const hasWords = dictatedDraft(prompt, dictation.interim).trim().length > 0 || dictation.wordsComing;
   const hasContent = hasWords || images.length > 0;
   // A schedule's runs start from its words alone, at a time still to come.
   const scheduleReads = scheduled ? readPickedSchedule(scheduled, timezone, Date.now()).ok : true;
@@ -592,8 +597,13 @@ export function NewChatScreen({
         setFinishingDictation(true);
         const spoken = await dictation.finishForSend();
         setFinishingDictation(false);
-        // Left while it waited: nothing starts.
-        if (spoken === null) return;
+        // Left while it waited, or the desktop did not write the recording
+        // out (a toast says so, and the microphone tries it again): nothing
+        // starts, and the prompt stays to be started again.
+        if (spoken === null) {
+          setState({ status: "editing" });
+          return;
+        }
         draft = messageWithDictation(promptNow.current, spoken);
         setPrompt(draft);
         if (!draft.trim() && !images.length) {
@@ -921,20 +931,27 @@ export function NewChatScreen({
               onRemove: () => setImages((current) => current.filter((_, at) => at !== index)),
             }))}
             attachmentsLocked={state.status === "pending"}
-            dictation={{ state: dictation.state, onToggle: dictation.toggle, disabled: state.status === "pending" }}
+            dictation={{
+              state: dictation.state,
+              onToggle: dictation.toggle,
+              disabled: state.status === "pending",
+              meter: dictation.meter,
+              retry: dictation.retry,
+            }}
             fill
             input={{
-              // Dictation types into the box as it hears, so there is no
-              // second copy of the words above it; the box holds still while
-              // the microphone does the typing.
+              // The phone's recogniser types into the box as it hears, so
+              // there is no second copy of the words above it; the box holds
+              // still while it does. Recording for a desktop types nothing
+              // until the text comes back, so the box stays the person's.
               accessibilityLabel: appCopy.phone.conversations.newChatScreen.describeATaskIn(target.projectName),
               autoFocus: true,
-              editable: state.status !== "pending" && dictation.state === "idle",
+              editable: state.status !== "pending" && dictation.typing,
               onChangeText: (value) => {
                 setPrompt(value);
                 if (state.status === "error") setState({ status: "editing" });
               },
-              placeholder: dictationPlaceholder(dictation.state, dictation.source) ?? appCopy.phone.conversations.newChatScreen.describeATaskIn(target.projectName),
+              placeholder: dictation.placeholder ?? appCopy.phone.conversations.newChatScreen.describeATaskIn(target.projectName),
               value: dictatedDraft(prompt, dictation.interim),
             }}
             options={{

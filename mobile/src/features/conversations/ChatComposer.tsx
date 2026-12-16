@@ -28,6 +28,7 @@ import type { PhoneScheduleMenu } from "../scheduled/schedulePage";
 import { QueueGlyph, SendGlyph, SteerGlyph, StopGlyph } from "./toolGlyphs";
 import { DictationButton } from "../dictation/DictationButton";
 import type { DictationState } from "../dictation/useDictation";
+import type { DictationMeter } from "../dictation/useMachineDictation";
 import { copy } from "../../../../src/shared/copy";
 
 // The composer's small controls, drawn under the touch floor and padded out
@@ -146,7 +147,18 @@ export function ChatComposer({
      */
     compact?: boolean;
   } | null;
-  dictation: { state: DictationState; onToggle: () => void; disabled: boolean };
+  /**
+   * The microphone. Recording for a desktop, `meter` is the voice's level and
+   * clock; `retry` says a recording that the desktop did not write out waits
+   * for the next tap.
+   */
+  dictation: {
+    state: DictationState;
+    onToggle: () => void;
+    disabled: boolean;
+    meter?: DictationMeter | null;
+    retry?: boolean;
+  };
   /** `followUp`: what a send mid-turn does, drawn on the send; a long press does the other. */
   action: ComposerAction;
   strip?: ReactNode;
@@ -284,7 +296,13 @@ export function ChatComposer({
               {picker.onPress ? <ChevronIcon direction="down" size={iconSize.xs - 2} tone="textSubtle" /> : null}
             </Pressable>
           ) : null}
-          <DictationButton disabled={dictation.disabled} onPress={dictation.onToggle} state={dictation.state} />
+          <DictationButton
+            disabled={dictation.disabled}
+            meter={dictation.meter}
+            onPress={dictation.onToggle}
+            retry={dictation.retry}
+            state={dictation.state}
+          />
           {stop ? (
             <Pressable
               accessibilityLabel={stop.label}

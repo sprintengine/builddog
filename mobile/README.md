@@ -232,6 +232,13 @@ under `/tailnet/v1/`:
   (`shares.list`), the pull request viewer (`src/api/desktopStudio.ts`,
   `src/api/desktopReads.ts`, `src/api/tailnetWorkspaces.ts`,
   `src/api/conversationLaunch.ts`).
+- **Dictation through a desktop:** on the same socket, the phone stages a
+  recording as an upload (`purpose: 'audio'`) and the desktop turns it into
+  text with a speech provider from one of its extensions (`speech.status`,
+  `speech.transcribe`; `src/api/desktopSpeech.ts`). Settings chooses whether
+  the microphone uses the phone's own recogniser or the chat's desktop. The
+  recording is made by the app's own native module, `modules/voice-recorder`,
+  which writes a WAV file of 16 kHz, mono, 16-bit PCM on both platforms.
 - **Tools:** `mcp` takes the JSON-RPC tool calls the phone has not yet moved
   onto the protocol.
 - **Live chats:** on the same BuildDog socket, each open chat followed as
