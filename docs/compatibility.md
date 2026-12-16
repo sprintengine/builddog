@@ -116,13 +116,10 @@ capabilities `@builddog/conversation-protocol` names. A client asks the welcome
 (`client.supports`), never the version. A capability a BuildDog does not list is
 one it does not serve, and a client offers nothing that needs it.
 
-The tailnet transport's own list (`TAILNET_CAPABILITIES`, on `health`, the
-pairing answer and `identity`) went with transport 3 (2026-11-14), and so did
-the names it carried for New chat on another machine (`new-chat-worktree`,
-`new-chat-effort`, `cli-runtime-catalog`, `new-chat-worktree-name`,
-`new-chat-in-worktree`, `new-chat-no-project`, `workspace-extensions`,
-`new-chat-skills`, `chat-create-pull-request`): a BuildDog that serves
-`conversation-create` takes `worktree`, `worktreeName`, `inWorktree`, `effort`,
+The tailnet transport carries no capability list. What a paired device may do
+on a machine is the BuildDog protocol's welcome to say.
+
+New chat on another machine: a BuildDog that serves `conversation-create` takes `worktree`, `worktreeName`, `inWorktree`, `effort`,
 `skills` and `noProject` on `conversation.create`, and `cliRuntimes.list`
 answers each CLI's catalog. A BuildDog that also serves `new-chat-folder`
 (2026-11-25) takes `folder` in place of `workspaceId`: New chat's folder on
@@ -154,11 +151,12 @@ the container's machine and the environment id of its server. A create with
 `@builddog/conversation-protocol` names, since its welcome lists them from the
 package (`studioRpcConversationCapabilities`).
 
-A window too large for one answer ends on an hour and names `nextFrom`, where
-the next call starts. A machine whose BuildDog does not serve it is one to
-update; one that sends an answer of another `version` counts nothing from it and
-says the same. The desktop asking prices the rows itself, so two machines on
-different price lists still agree.
+A paired machine's usage, for a desktop's Usage dashboard, is that machine's
+`usage.rows` (`chat-stores`, `workspaces:read`) on its `/tailnet/v1/studio`. A
+window too large for one answer ends on an hour and names `nextFrom`, where the
+next call starts. An answer of another `version` is counted for nothing, and the
+desktop says to update that machine. The desktop asking prices the rows itself,
+so two machines on different price lists still agree.
 
 A window's own `usage.report` (2026-12-09) may ask with `quick`, which answers
 at once from the last read of the logs and says `scanning` when a read is
@@ -166,7 +164,8 @@ running behind the answer, and then with `wait`, which answers after that read.
 The report's `costByKind` and `costBySpeed` are optional, and a window shows
 nothing for a BuildDog that sends neither.
 
-`canvas.list` answers every board on the machine with its project, `here`,
+A machine's Canvas boards reach another device on the BuildDog protocol
+(`canvas.*`, capability `canvas-boards`). `canvas.list` answers every board on the machine with its project, `here`,
 `workspaceId` and `id`; `canvas.picture` draws one by its id or path. A board is
 opened by following `canvas.board`, which opens it as a subscriber of the
 machine's one canvas service and pushes only notices (opened, a revision, who
@@ -179,7 +178,7 @@ workspaces it follows. Looking needs `workspaces:read` (a device's
 `workspaces:operate` (`workspace:operate`). Only a BuildDog given the machine's
 canvas service advertises `canvas-boards` (a desktop: its server reaches the
 shell's canvas service over their control channel); a client of one that does
-not says to update or open BuildDog there.
+not says to open BuildDog there.
 
 The files a chat's agent showed in the chat (`file.view`) are read and saved on
 the chat's BuildDog with `fileViews.read` and `fileViews.write` (capability
@@ -262,11 +261,8 @@ of MCP servers and hooks that run commands. Matching checksums write nothing.
 `agentSync.state` and its push `agentSync.changed`, and
 `agentSync.setSettings`, are an owner's too, and a paired desktop or phone
 reads and changes a machine's sync with them. `agentSync.setSettings` takes
-`enabled` only. `agentSync.compare` and `agentSync.apply` are gone, along
-with the choice to apply updates by hand. A remote machine never writes a
-file. The machine that has the setup reads the other's and writes its own.
-
-It is additive.
+`enabled` only. A remote machine never writes a file. The machine that has the
+setup reads the other's and writes its own.
 
 A machine says which files sync took from a paired machine and wrote there
 (capability `agent-sync-taken`, 2026-12-14). Its push `agentSync.taken` carries
@@ -299,7 +295,7 @@ and resume (capability `conversation-import-every-agent`, 2026-12-14).
 `conversationImport.scan` lists OpenCode's and Grok's sessions beside Claude
 Code's and Codex's, so `source` may also be `opencode` or `grok`, and each
 session carries `size`, the bytes that a copy of it into BuildDog's folder
-takes. It is additive and needs no bump.
+takes.
 
 A chat's container takes the agents' setups of the desktop that made it
 (capability `container-agent-setups`, 2026-12-14). Only a server in a container
@@ -414,10 +410,9 @@ container, cloning the project and starting the chat. The desktop's shell tells
 its server each step over the server's event `chat-containers.setup`, and the
 server keeps them only while the create is under way.
 
-Bump the version instead when the change is not additive: a field that changes
-meaning or type, a field that is removed, a response whose shape a peer is
-already parsing. Nothing a capability flag can describe should bump the version,
-and nothing a capability flag cannot describe should ship without one.
+A change to what a machine serves is a capability. A change to a field's
+meaning or type, to whether a field may be absent, or to the shape of a response
+bumps the version, and every end changes with it.
 
 ## The extension host API
 
@@ -478,12 +473,11 @@ on to the BuildDog as `extension.call`.
   row's requirement is a change to what an approved extension may do, and is
   said here.
 
-### Extension surfaces run in frames (no compatibility)
+### Extension surfaces run in frames
 
 A panel, door or settings section runs in a sandboxed frame of its own on every
-client that draws extensions (owner ruling: there are no users yet, so nothing
-keeps the in-window mount). The frame's document is built by the BuildDog
-(`extension.frame`, under the new capability `extension-frames`): its policy (no
+client that draws extensions . The frame's document is built by the BuildDog
+(`extension.frame`, under the capability `extension-frames`): its policy (no
 network, `sandbox allow-scripts`), the theme's tokens and BuildDog's kit, a
 bootstrap that builds `studio`, and the extension's verified entry with the
 modules it imports, transpiled as written. A browser loads it from the
@@ -498,13 +492,7 @@ call to the BuildDog as `extension.call`, checked there as the extension and as
 that window's connection. The frame posts `leaving` on `pagehide`, and the
 window drops its bridge.
 
-Gone at once, with nothing bridging them: the SDK's `RendererHost` and the
-in-window mount, `extension.rendererEntries` (now `extension.contributions`,
-which carries no code), `extension.setAppState` (an extension's Settings values
-are kept by its BuildDog and written from its frame with `settings.set`), the
-host service `extensionUsage.query` (a frame's `usage.query`), `getAssetUrl` and
-the `studio-module://` asset scheme, and the web listener's switch for extension
-scripts in a browser tab. New permissions `workspace-files:read` and
+Extension settings values are kept by the extension's BuildDog and written from its frame with `settings.set`. The frame's `usage.query` reads usage. The permissions `workspace-files:read` and
 `workspace-files:write` give a frame the files of a workspace's folder
 (`files.*`), and need `filesystem:read` / `filesystem:write` of whoever opened
 the surface.
@@ -515,12 +503,12 @@ An extension's `customEditors` open the person's files of a type in a frame like
 any other surface (`extension.frame` with `point: 'customEditors'`). Those two
 methods carry bytes in base64 and the file's sha256, and a write may be
 conditional on it. A client opens files in custom editors only where its
-BuildDog offers the new capability `extension-editors`; elsewhere the file opens
+BuildDog offers the capability `extension-editors`; elsewhere the file opens
 in the text editor. An approval grows when an update adds an editor, gives one
 more files to open, or has one open its files by default where it was only
 offered.
 
-### Development folders and the extension dev loop (no compatibility)
+### Development folders and the extension dev loop
 
 An extension loads without a build step: a surface's entry and the files it
 imports, and a worker's `main`, are read as written, TypeScript and JSX
@@ -542,7 +530,7 @@ installed extension with the same key, nor the other way round. An installed
 extension's approval still binds its files' content. An approval from one of
 BuildDog's own agents (proven by its launch token) is refused.
 
-### The extension catalogue (no compatibility)
+### The extension catalogue
 
 BuildDog browses, installs and updates extensions from catalogues: the official
 and community ones, read over HTTPS from BuildDog's catalogue repository, and
@@ -560,8 +548,7 @@ gains `origin` (the trust label from where it came from), `killed` and `update`,
 and its launch status `killed`.
 
 A release of the official catalogue installs without asking for approval,
-and so does an official update that asks for more (owner ruling: content and
-official extensions install without a prompt); the update's notice says what
+and so does an official update that asks for more ; the update's notice says what
 it now has. BuildDog approves it only after every check an install makes (the
 release, its content hash, its owner and the kill list), for exactly the
 fingerprint it installed, so other bytes under its key ask as ever. Community
@@ -580,7 +567,7 @@ GitHub login could not also be, so the mark is reserved: a GitHub owner whose
 name begins `from-` makes no publisher, and cannot install or be listed under
 another host's.
 
-### Agent hooks (no compatibility)
+### Agent hooks
 
 A worker extension's `contributes.hooks` lets it check, change or refuse what
 the BuildDog's agents and the BuildDog itself are about to do, and hear what they
@@ -598,7 +585,7 @@ refusal of any other hooked action (a launch, a workspace, a prompt) comes back
 in the refusal that action already had, its words naming the extension. An
 approval grows when an update hooks a point the approved version did not.
 
-### BuildDog's events and the person's terminals (no compatibility)
+### BuildDog's events and the person's terminals
 
 A worker extension's `contributes.events` (at most five) lists the BuildDog
 events its worker hears with `studio.events.on`: `workspace.created`,
@@ -615,7 +602,7 @@ paired desktop window hears what its grant reaches; the phone draws no
 extension surfaces. `editor.typography.changed` is each window's own and
 never crosses the wire.
 
-The new permissions `terminals:send` and `terminals:read` (worker tier only)
+The permissions `terminals:send` and `terminals:read` (worker tier only)
 give a worker `getTerminalService`: send text to a terminal, open a shell in a
 workspace in the background, read a terminal's newest output, and close a
 terminal it opened. Every call needs the person at this machine as its
@@ -624,9 +611,9 @@ own `terminal.*` methods are owner-only), so nothing about it crosses the
 wire either. There is no capability for any of it: a window and its BuildDog
 are one build.
 
-### Pull requests, usage limits and opening a chat (no compatibility)
+### Pull requests, usage limits and opening a chat
 
-The new permission `pull-requests:read` gives a worker
+The permission `pull-requests:read` gives a worker
 `getPullRequestService`, which reads the server's own pull request record.
 The record reads GitHub by a pull request's URL with that machine's `gh`, so
 the answer is the same whichever machine opened the pull request, and nothing
@@ -637,7 +624,7 @@ that the windows read. The pull requests that chats own are unchanged.
 `getUsageLimitsService` reads the usage-limit store of the BuildDog that runs
 the extension, which holds the limits of that machine's own CLI sign-ins.
 Those are the plans that the extension's own chats spend, because an
-extension creates chats only on its own BuildDog. It needs the new
+extension creates chats only on its own BuildDog. It needs the
 permission `limits:read`, and so does the `usageLimit` that a chat's summary
 carries. Whoever set the call off needs `providers:read`, as BuildDog's own
 `usageLimits.get` does.
@@ -655,11 +642,9 @@ link is. None of this has a wire capability: a window and its
 BuildDog are one build. The host capabilities `pull-requests`,
 `usage-limits` and `shape-tokens` answer `studio.supports`.
 
-### Skills and MCP servers from extensions (no compatibility)
+### Skills and MCP servers from extensions
 
-An extension's `contributes.skills` and `.mcpServers` replace the plugin bundle
-and the provider folder (`~/.builddog/plugins`), which are gone with nothing
-reading what they left (owner ruling: there are no users yet). What they hand
+An extension's `contributes.skills` and `.mcpServers` are how an extension hands skills and MCP servers to agents. What they hand
 agents is projected on the BuildDog the extension is installed on and reaches
 the agents and chats that BuildDog runs, so a client never runs another
 machine's servers. What crosses the wire is small: the
@@ -669,27 +654,7 @@ capability for it: a window and its BuildDog are one build. An approval grows
 when an update adds a local MCP server or changes its command, arguments,
 environment or the files it runs.
 
-Removed (2026-12-08): model providers that BuildDog called itself with an API
-key. That is the two built-in ones, an extension's `contributes.providers`, and
-the Settings page where their keys were entered. Chats run on agent runtimes
-only. What this means for a peer:
-
-- The field is checked for its shape and then ignored, so nothing is projected
-  and no approval is asked for it. A fingerprint keeps an empty `providers:`
-  line, so an approval given before still matches for an extension that declared
-  none.
-- `ExtensionContributionsView` no longer carries `providers`. A reader that
-  expects the list treats a missing one as empty, as the install review always
-  did.
-- No method left. The types keep their members (`StudioProviderType` still names
-  `model-provider`, `credentialSource` still names `api-key`), so nothing a peer
-  parses changed and no version moved. A BuildDog from now on lists no provider
-  of that kind.
-- A newer window shows it with the models it was listed with and offers no place
-  to enter its key; the key is entered on that machine.
-- A chat that was saved with one of the removed providers opens to the state a
-  chat has when its provider is not installed, and offers another model.
-  `providers.models` for it answers `ok: false` in words.
+Chats run on agent runtimes only: BuildDog calls no model provider with an API key. An extension's `contributes.providers` is checked for its shape and then ignored, so nothing is projected and no approval is asked for it. `ExtensionContributionsView` carries no `providers`.
 
 No MCP value an extension supplies (command, arguments, environment values,
 URL) may name a variable or a file of the person's machine (`${NAME}`,
@@ -786,77 +751,47 @@ Not built in this platform, and not offered by the SDK:
   and release lock are trusted as read over HTTPS from the catalogue
   repository (see the catalogue above).
 
-### Permissions checked at the host; approvals replace trust (no compatibility)
+### Permissions checked at the host; approvals
 
-The permission vocabulary changed at once (owner ruling: there are no users
-yet), and nothing maps the old names: `filesystem:*`, `process:spawn`,
-`network`, `ipc:*`, `module:bridge`, `scheduled-agents.manage`,
-`storage`, `secrets`, `github`, `mcp:tools` and `conversation:operate` /
-`conversation:read-all` are refused by the validator. Their places are taken
-by `workspace:read`, `workspace:operate`, `schedules:own`, `storage:own`, `settings:own`, `secrets:own`,
-`notifications:show`, `github:api`, `tools:contribute`, `conversation:own`
-and `conversation:read` (every chat, read only). An extension's own methods
-need no permission. The services' refusal code `permission_missing` is gone;
-a refused call answers `not_permitted` or `approval_required`.
+An extension's permissions are `workspace:read`, `workspace:operate`,
+`schedules:own`, `storage:own`, `settings:own`, `secrets:own`,
+`notifications:show`, `github:api`, `tools:contribute`, `conversation:own` and
+`conversation:read` (every chat, read only), with the others in
+`EXTENSION_PERMISSIONS`; the validator refuses a name outside that vocabulary.
+An extension's own methods need no permission. A refused call answers
+`not_permitted` or `approval_required`.
 
-The trust store (`trusted-modules.json`) is gone, and nothing reads it:
-earlier grants approve nothing, and every extension above `content` waits for
-the person's approval once. Approvals live in the data folder's database
-(`extension_approvals`). A bundle's or a provider's signed manifest is trusted only by
-a trusted publisher key; the person's grant of a manifest is gone with the
-store.
+Every extension above the `content` tier waits for the person's approval once.
+Approvals live in the data folder's database (`extension_approvals`). A signed
+manifest is trusted only by a trusted publisher key.
 
-On the BuildDog protocol: `extension.setTrust` is gone, and
-`extension.approve {moduleId, fingerprint, commandId}` (an owner's) takes its
-place; it is refused when the extension changed since the fingerprint was
-shown. `extension.install` answers `approval` (`not-needed`, `pending` with
-the `fingerprint` to approve, or `approved` when an update kept it) instead of
-`trust`. `extension.installed` answers each extension's `approval` and
-`signature` (`verified`, `signed`, `unsigned` or `invalid`) and `signer`
-instead of `trust`, `fingerprint` and `trustedVia`; its launch statuses are
-`runs_worker`, `runs_without_worker`, `awaiting_approval`, `blocked_invalid`
-and `launch_error`, and the resolver's `untrusted` is `unapproved`. A client
-and a BuildDog on either side of the change see each other's extensions as
-broken or waiting, and nothing says more than that.
+On the BuildDog protocol, `extension.approve {moduleId, fingerprint, commandId}`
+(an owner's) approves an extension, and is refused when the extension changed
+since the fingerprint was shown. `extension.install` answers `approval`
+(`not-needed`, `pending` with the `fingerprint` to approve, or `approved` when
+an update kept it). `extension.installed` answers each extension's `approval`
+and `signature` (`verified`, `signed`, `unsigned` or `invalid`) and `signer`;
+its launch statuses are `runs_worker`, `runs_without_worker`,
+`awaiting_approval`, `blocked_invalid` and `launch_error`.
 
-### extension.json replaces manifest.json (no compatibility)
+### The extension format
 
-The extension format changed at once, with nothing bridging the two (owner
-ruling: there are no users yet). A folder with a `manifest.json` is not an
-extension: BuildDog does not read it, installs nothing from it and says only
-that `extension.json` is missing. Gone with it: `engines.hostApi`,
-`HOST_API_VERSION` and its gate (`incompatible_host_api`, `blocked_host_api`),
-`requires.hostCapabilities`, `entry.main` / `entry.renderer` / `entry.preload`,
-`files` and `signature` inside the manifest, `publisher`, `displayName`,
-`defaultEnabled`, `dependsOn`, `conflictsWith`, `category`; the window's
-`registerRenderer` and every UI `register*` call (panels, workspace types,
-file actions, link providers, notification actions, commands,
-Settings sections, nav entries, door badges, top bar items, global and modal
-surfaces), `openWorkspace`, `openModalSurface`, `setSurfaceView`; the worker's
-`registerMain` and `registerSkills`; and the window-shared React, UI kit and
-door shell (`@builddog/extension-sdk/ui` and `/surface`). A worker keeps
-`registerMethods` and `registerMcpTools`; the tools it registers must be
-declared in `contributes.mcpTools`. (A plugin bundle stopped carrying an
-extension here; the bundle itself has since gone, its MCP servers and skills
-now an extension's own contributions.)
+A folder is an extension when it has an `extension.json`. A folder with only a
+`manifest.json` is not one: BuildDog installs nothing from it and says that
+`extension.json` is missing. A worker registers `registerMethods` and
+`registerMcpTools`, and the tools it registers must be declared in
+`contributes.mcpTools`. The manifest declares no host API version; it declares
+`engines.studio`.
 
-The BuildDog protocol changed with it, in place: `extension.rendererEntries`
-answers each extension's `extension` (its manifest) and `entries` (the source
-of each surface's bundle, by path) instead of one `code` bundle and a
-`firstPartySigned` stamp; `extension.installed` answers each extension's
-`extension` and drops `origin`; `extension.install` answers `strippedLinks`,
-the symbolic links left out of the copy; `extension.uninstall` no longer names
-a plugin that owns the extension; a module's `version` is an integer for the
-app's own modules and a semver string for an extension. With the bundle's
-`module` component go the marketplace's module-only fields: a review's
-`codeBearing`, a GitHub install's `trustCode`, an installed component's
-`trustStatus` and `manifestFp`, and an install's `restartRequired`. A GitHub
-repository holding an extension.json is refused with a sentence saying to
-install its folder. A provider in the user's provider folder may no longer
-name `auth.env`: its key is entered in Settings, and an environment variable
-is read only for the providers that ship with BuildDog. A client and a BuildDog
-on either side of the change see each other's extensions as broken or absent,
-and nothing says more than that.
+On the BuildDog protocol, `extension.rendererEntries` answers each extension's
+`extension` (its manifest) and `entries` (the source of each surface's bundle,
+by path). `extension.installed` answers each extension's `extension`.
+`extension.install` answers `strippedLinks`, the symbolic links left out of the
+copy. A module's `version` is an integer for the app's own modules and a semver
+string for an extension. A GitHub repository holding an extension.json is
+refused with a sentence saying to install its folder. A provider's `auth.env`
+is not accepted: an environment variable is read only for the providers that
+ship with BuildDog.
 
 ## The phone's reads are BuildDog protocol methods
 
@@ -897,25 +832,21 @@ gives, which a paired desktop and the phone keep on the pairing; a value that
 cannot be an id (`isEnvironmentId`) is read as none.
 
 Chat links are data that outlives a build: they sit in transcripts, notes and
-clipboards. Since 2026-11-12 a client writes
+clipboards. A client writes
 `sprintengine://chat/<environmentId>/<chatId>[?agent=<agentId>]`, one grammar in
 `packages/studio-protocol/src/chat-link.ts` that the desktop and the phone both
 read, with ids of `[A-Za-z0-9_-]{1,128}`, the environment id and chat address
-alphabet (the package's test pins the two together). Nothing writes that form
-any more.
+alphabet (the package's test pins the two together).
 
-Breaking frame changes require a new negotiated capability or a BuildDog
-protocol version, not merely a package version change. Presentation-only fixes
+A change to a frame's meaning or shape bumps the BuildDog protocol version, not
+merely a package version. Presentation-only fixes
 use a package patch. Both ESM and CommonJS tarball consumers and Node16
 declarations are checked by `npm run test:conversation-protocol:pack` as part
 of `verify:app`.
 
 The phone app imports this package from the repository's source, as the desktop
 does, so the two build against the same files and nothing is copied or pinned.
-What stays is the version skew between a phone and a desktop that update
-separately: a wire change still follows the capability rules above, since an
-installed phone keeps the contract it was built with. Publishing is a separate
-release step.
+Publishing is a separate release step.
 
 ### The BuildDog protocol
 
@@ -942,45 +873,40 @@ refused. A device with a shell is trusted as the owner. The pairing controls
 (`access:manage`) are simply not offered to it, and the methods marked `window`
 or `shell` stay with the desktop itself; neither is a boundary against a device
 that can already run commands on the machine. A pairing that gains or loses it
-is sent `bye resync_required` and reconnects as what it now is. Without it a
-device's grant is never an owner's. No default grants it: an approval or an
-offer that names no scopes, the one-click Grant in Settings and an OAuth sign-in
-that asks for none each grant every family but this one. It is given at a
-Standard pairing or by picking it by name, and a machine that is already paired
-is given it, or has it taken back, on its own line in the scopes that Settings
-shows for the machine. The one-click Grant keeps it on a machine that holds it.
-One device may hold at most 32 sockets at once, these and its tool streams at
-`/tailnet/v1/stream` counted together (`MAX_SOCKETS_PER_DEVICE` in
-`tailnet-gateway-server.ts`): a paired desktop holds one per window that reads
-this machine and its server one more, and a window lets its socket go after five
-idle minutes. A 33rd socket of either kind closes the device's oldest, which
-covers a client that leaks them or a phone's half-open socket. A device holds at
-most 32 unspent tickets, and a tool stream closes when 64 of its requests are
-waiting for an answer or 8 MiB of answers wait for a client that is not reading.
-A device's requests share one budget of 128 waiting or running, over its
-BuildDog sockets, tool streams and MCP endpoint POSTs together
-(`MAX_DEVICE_OUTSTANDING_REQUESTS`); past it a request is answered busy (`busy`
-on the BuildDog protocol, JSON-RPC error `-32000` on a tool stream, the same
-with HTTP 429 on the MCP endpoint) and not run. A tool's answer over 8 MiB
-(`MAX_DEVICE_ANSWER_BYTES`) is replaced by a JSON-RPC error under its id. A tool
-stream that closes drops what it had waiting and cancels the tool call it was
-running; that call, like a BuildDog request still running when its socket
-closes, counts against the budget until it has stopped. The socket carries no
-`Origin`, except a desktop window's, which names its origin when it asks for the
-ticket and carries exactly that one. A paired device reaches only that desktop's
-own BuildDog: an SSH machine or a WSL distribution the desktop holds is reached
-from that desktop alone. The path that carried a device's socket on to such a
-machine (`/tailnet/v1/environments/<environmentId>/studio`, 2026-11-13) was
-removed on 2026-11-14: it is not found, and `ws-ticket` ignores an
-`environmentId` and answers a ticket for this desktop's own path. It is a
-connection envelope — `hello` / `welcome`, requests answered by id,
-subscriptions keyed by id — around the conversation contract, which it depends
-on and re-exports rather than copies: a stream's frames are the conversation
-lane's own server frames, and a command's params are read by the lane's own
-validator. The phone's pinned files are not touched by it.
+is sent `bye resync_required` and reconnects as what it now is. No default
+grants it: an approval or an offer that names no scopes, the one-click Grant in
+Settings and an OAuth sign-in that asks for none each grant every family but
+this one. It is given at a Standard pairing or by picking it by name, and a
+machine that is already paired is given it, or has it taken back, on its own
+line in the scopes that Settings shows for the machine. The one-click Grant
+keeps it on a machine that holds it. One device may hold at most 32 sockets at
+once, these and its tool streams at `/tailnet/v1/stream` counted together
+(`MAX_SOCKETS_PER_DEVICE` in `tailnet-gateway-server.ts`): a paired desktop
+holds one per window that reads this machine and its server one more, and a
+window lets its socket go after five idle minutes. A 33rd socket of either kind
+closes the device's oldest, which covers a client that leaks them or a phone's
+half-open socket. A device holds at most 32 unspent tickets, and a tool stream
+closes when 64 of its requests are waiting for an answer or 8 MiB of answers
+wait for a client that is not reading. A device's requests share one budget of
+128 waiting or running, over its BuildDog sockets, tool streams and MCP endpoint
+POSTs together (`MAX_DEVICE_OUTSTANDING_REQUESTS`); past it a request is
+answered busy (`busy` on the BuildDog protocol, JSON-RPC error `-32000` on a
+tool stream, the same with HTTP 429 on the MCP endpoint) and not run. A tool's
+answer over 8 MiB (`MAX_DEVICE_ANSWER_BYTES`) is replaced by a JSON-RPC error
+under its id. A tool stream that closes drops what it had waiting and cancels
+the tool call it was running; that call, like a BuildDog request still running
+when its socket closes, counts against the budget until it has stopped. The
+socket carries no `Origin`, except a desktop window's, which names its origin
+when it asks for the ticket and carries exactly that one. A paired device
+reaches only that desktop's own BuildDog: an SSH machine or a WSL distribution
+the desktop holds is reached from that desktop alone. It is a connection
+envelope — `hello` / `welcome`, requests answered by id, subscriptions keyed by
+id — around the conversation contract, which it depends on and re-exports rather
+than copies: a stream's frames are the conversation lane's own server frames,
+and a command's params are read by the lane's own validator.
 
-`STUDIO_PROTOCOL_VERSION` is 1, with the same one-version window as the integer
-wires above; `checkStudioProtocolVersion` refuses a peer outside it at the
+`STUDIO_PROTOCOL_VERSION` is 1, and a peer on any other version is refused;
+`checkStudioProtocolVersion` refuses it at the
 handshake, naming both numbers, and the server answers that refusal as `bye {
 code: 'unsupported_protocol_version' }`, or, to a client that asked to be kept,
 with an `incompatible` frame and the update methods (below). Features are
@@ -992,9 +918,8 @@ unchanged. A client reads what a chat may offer off the welcome alone
 (`negotiateChatCapabilities` in `@builddog/client-runtime`): a control is
 offered where the BuildDog serves the method behind it and the grant reaches
 that method, never by `grant.owner`, and a chat on the client's own machine is
-read the same way as any other. A new method or topic is a capability, not a
-bump; so is a new server frame type (`push` was one), since a client skips a
-frame type it does not know. Client tools are one such capability within version
+read the same way as any other. A method or topic that machines may differ in
+serving is a capability. Client tools are one such capability within version
 1: `client-tools` adds the `tools.*` methods and stream, the server frames
 `call` and `cancel`, and the client frames `reply` and `progress`. A BuildDog
 sends `call` only to a connection that offered a toolset, and the SDK sends
@@ -1059,32 +984,23 @@ chat linked, and that listens on that machine's loopback only, on the tailnet
 through Tailscale Serve, and answers its https link (a port already shared
 answers its link and is not shared again). It names the server by its chat and
 id, never by a port, and `tailnet.share` stays with BuildDog's own desktop
-windows. A window viewing a chat on a machine without it says, in the menu, that
-the server opens only there until that machine's BuildDog is updated.
-`session-files` adds `files` to `session.send`, a message's files attached by
-path: a BuildDog without it reads `session.send` with a validator that keeps
-only the members it knows, so it would drop the files without a word and send
-the words as if nothing were attached — which is why a client sends `files` only
-to a BuildDog that advertises it, and the desktop's own window refuses such a
-send in words otherwise. `session-file-uploads` adds `fileUploadIds` to
-`session.send`: files sent up from the client's disk first (`uploads.*`,
-`purpose: 'attachment'`), kept by BuildDog and attached by their path there. A
-client whose files are not on that BuildDog's disk (the desktop driving an SSH
-machine's chat) sends files only this way, and refuses the send in words to a
-BuildDog without it. `session-controls`, `session-terminal-handoff`,
-`conversation-history`, `approval-rules` and `provider-settings` (2026-11-12)
-add, owners only for now, the rest of what the window's conversation IPC did
-(that IPC is gone; the window reaches its chats only this way): `session.list`,
+windows. `session-file-uploads` adds `fileUploadIds` to `session.send`: files
+sent up from the client's disk first (`uploads.*`, `purpose: 'attachment'`),
+kept by BuildDog and attached by their path there. `session-files` adds `files`
+to `session.send`, a message's files attached by path. `session-controls`,
+`session-terminal-handoff`, `conversation-history`, `approval-rules` and
+`provider-settings` (2026-11-12) add, owners only for now: `session.list`,
 `session.stop`, `session.suspend`, `session.mcpServerAction`,
 `session.stopSubagent`, `session.messageSubagent`, `session.askSideQuestion`,
 `session.cancelSideQuestion`, `session.contextBreakdown` and the
 `conversation.events` stream (every chat's lifecycle, each event without its
-payload); `session.terminalHandoff`, advertised only by a BuildDog that opens
-terminals; `conversation.threads`, `conversation.search` (every hit at once, no
-partial batches) and `conversation.cancelSearch`; `conversation.approvalRules`
-and `conversation.revokeApprovalRule`; and `providers.signIn`,
-`providers.setSecret` and `providers.clearSecret`. A client calls each only on a
-BuildDog that advertises its capability. `conversation-export` (2026-11-13) adds
+payload); `session.terminalHandoff`,
+advertised only by a BuildDog that opens terminals; `conversation.threads`,
+`conversation.search` (every hit at once, no partial batches) and
+`conversation.cancelSearch`; `conversation.approvalRules` and
+`conversation.revokeApprovalRule`; and `providers.signIn`, `providers.setSecret`
+and `providers.clearSecret`. A client calls each only on a BuildDog that
+advertises its capability. `conversation-export` (2026-11-13) adds
 `conversation.exportPage` (`key`, `exportId`, `offset`; `conversation:read`): a
 chat's whole export, read where the chat is kept (what its record says of it,
 its transcript and the pictures its messages attached) and answered in pages of
@@ -1099,12 +1015,7 @@ topics `conversation.queued`, `.scheduled`, `.usageLimits`, `.subagents` and
 `.searchFiles`, `.listCommands`, `.settle`, `.visit`, `.changesDiff` and
 `.changedFile`, each under the `conversations` capability and offered by the
 conversation capability the lane names it by, which the welcome's
-`conversation.capabilities` lists. It also adds `module.read` and
-`module.operate`, a module's declared methods (host API 2), under `modules:read`
-and the new `modules:operate` (which carries it); an operate is a mutation with
-a `commandId`, and a module's answer, its own refusals included, is the result.
-A BuildDog without a module kernel leaves the capability out, and a client
-subscribes only where it is advertised. Explicit grants (2026-11-12) replace
+`conversation.capabilities` lists. Explicit grants (2026-11-12) replace
 "owners only" on everything above and on the chat surface, the conversation
 commands, `files.*` by root, `tools.grant*` and
 `pullRequests.list/refresh/unwatch`: each reaches a client by its scope.
@@ -1118,17 +1029,14 @@ and `tools.grants` need `tools:offer`, and `tools.grant` also `settings:write`,
 none of which a device holds. A client asks `studioGrantAllows`, never
 `grant.owner`. `access:manage` (2026-12-08) is the scope of everything that
 decides who else reaches a BuildDog: `tailnet.*`, `mesh.*`, `webDevices.*`,
-`mcpHttp.*`, `localApps.*` and `gateway.status`, with their streams, which
-needed `settings:write` before. Each is still an owner's, and the ones that let
+`mcpHttp.*`, `localApps.*` and `gateway.status`, with their streams. Each is still an owner's, and the ones that let
 someone in are still the desktop's own windows' (`window`). An owner's
 credential on the machine holds it, and so does an owner's browser that paired
 on the machine's loopback, which is the owner sitting at the machine: a server
 with no desktop window still manages its browsers and devices from a local tab.
 An owner's browser that paired over the tailnet does not hold it, and neither
 does an owner's paired device: the pairing controls are simply not offered to
-them. Which of the two a browser is comes from how its session paired (`route`,
-recorded since the listener first shipped); a stored session that does not
-record it is read as paired over the tailnet. A pairing is on loopback only when
+them. Which of the two a browser is comes from how its session paired (`route`). A pairing is on loopback only when
 its request names a loopback address and carries none of the headers that
 Tailscale Serve sets on what it forwards (`X-Forwarded-For`, `X-Forwarded-Host`,
 `X-Forwarded-Proto`, `Forwarded` and its `Tailscale-*` identity headers). Serve
@@ -1146,100 +1054,82 @@ for the pane that opened or showed it), `terminal.sessions` (deltas; ask
 `terminal.list` after subscribing) and the owner-only
 `terminal.promptUndelivered`. Every one is an owner's: the app's own windows, an
 owner's browser tab and the owner's credential reach them, and no paired device
-or local app does. The scopes `terminal:read` and `terminal:operate` that first
-held them are gone; a stored grant that names them has the names dropped as
-unknown. `terminal.open`, `terminal.resume` and `terminal.close` are commands
-(`commandId`, no read timeout); a `terminal.write` carries its pane's `writer`
-and a `seq`, so one sent again after a reconnect is dropped, and at most
-`STUDIO_TERMINAL_MAX_WRITE_UNITS` units, a longer paste going in numbered
+or local app does. `terminal.open`, `terminal.resume` and `terminal.close` are
+commands (`commandId`, no read timeout); a `terminal.write` carries its pane's
+`writer` and a `seq`, so one sent again after a reconnect is dropped, and at
+most `STUDIO_TERMINAL_MAX_WRITE_UNITS` units, a longer paste going in numbered
 pieces. An owner's connection other than the app's own window is never sent a
-session's `lastPrompt` or its launch record's MCP settings. The desktop's own
-window reaches its terminals only this way: the window IPC for them is gone.
-`agent-runtimes` and `agent-settings` (2026-11-12) add the agent CLIs and the
-launch settings. `agent-runtimes` is `cliRuntimes.detect`, `.installMethods`,
-`.install`, `.update` and `.updateAll` with the streams `cliRuntimes.output`
-(one CLI on one machine) and `cliRuntimes.updateAllProgress`, and
-`cliVersions.advisories` and `.setEnabled` with `cliVersions.changed`. Every
-BuildDog advertises it: the desktop in process or in a process of its own, and a
-server on a WSL or SSH machine, about the CLIs on that machine. The first builds
-with it advertised it only in process, and a window that meets one says the
-BuildDog is older. `agent-settings` is `cliModels.discover` with
-`cliModels.changed`, `launchSettings.get`, `.update` and `.migrate` with
-`launchSettings.changed`, which are an owner's, `textGeneration.setSettings` and
-`.chatTitle`, and `commitMessage.draft` and `.cancel`. Installing or updating a
-CLI is `environment:maintain`; reading what can run is `providers:read`; a title
-or a commit message is `conversation:operate`. A client that is not an owner
-never names a CLI's `command` (in `cliRuntimes` or `runtime`), and names a
-commit message's checkout only inside the folders the BuildDog knows. The
-desktop's own windows, Settings included, reach all of them only this way: their
-window IPC is gone. Dog's settings (`AgentLaunchSettings.dog`) lost the member
-`mergePullRequests` on 2026-12-11, since Dog has no merge switch. Dog's own chat
-is marked in `workspaces.list` (`StudioWorkspace.dog`, capability `dog-mark`,
-2026-12-11). He is not one of the conversations and has no project, so a client
-leaves a marked chat out of every list of chats and projects that a person sees,
-opens it with `dog.chat`, and draws it as his thread. The mark is additive. That
-is the only use of the folder to recognise him. Whatever the peer, no client
-offers his working directory as a project, and a BuildDog that serves `dog-mark`
-refuses a new chat in it (`invalid_arguments`) and a chat moved to it. The phone
-opens Dog with the same `dog.chat` and reads whether he is on with
-`launchSettings.get`, both an owner's, so it needs nothing new on the wire. With
-a BuildDog that serves `dog` and not `dog-mark`, the phone lists his chat as an
-ordinary chat as well, and the button opens the same chat. An update's answer
-(`cliRuntimes.update`) carries optional members since 2026-11-29: `outcome`
-(`updated`, `up_to_date`, `unchanged`, `manual`, `failed`), the `command` that
-ran, the `manualCommand` to run by hand, and `previousVersion` and
-`latestVersion`. An advisory's `updateCommand` may say `manual: true`, and its
-`kind` may name `pnpm`, `bun`, `yarn`, `volta`, `mise` or `manual`. A discovery
-answer (`cliModels.discover`, `cliModels.changed`) carries an optional
-`manifest` since 2026-11-29: the BuildDog's model manifest, the newest copy it
-holds, by `updatedAt`. A push may carry it with no entries, when a newer copy
-arrived between passes. A failure carries an optional `failure` since
-2026-11-29: `turn_failed`'s payload, and an install's or update's answer
-(`cliRuntimes.install`, `.update`). It is `{ kind, retryable, resetAt?, path?,
-cli? }`, the kind from a closed list that only grows (`AGENT_FAILURE_KINDS` in
-`@builddog/conversation-protocol`); a reader reads a kind it does not know as
-`unknown`. `message` (and an answer's `error`) stays the raw words. The phone's
-failed-turn row carries the presented `failure` beside its text. `agent-setup`
-(2026-11-12) adds what a BuildDog's agents are set up with beyond their CLIs:
-`knowledge.resolveRoot` (where a project's knowledge folder is, the one a launch
-points its agent at), `mcp.sync`, `agentConfig.detect` and `.adopt`, and
-`builtinSkills.list` and `.status`. A workspace is named by its folder
-(`workspaceFolder`), held to the folders the BuildDog knows for any client that
-is not an owner (one it writes into to the folders such a client may change,
-never the BuildDog's own stores), and one on an SSH machine is refused in words
-for now. Removed (2026-12-06): `areaSkills.get`, `areaSkills.setEnabled`,
-`areaSkills.dismiss` and the `areaSkills.changed` stream, with the area skills
-they switched. The capability stays, because `agent-setup` still carries the
-other methods. A BuildDog from now on answers the methods `unknown_method` and a
-subscription to the stream `unknown_topic`, and the connection carries on.
-`knowledge-base` (2026-12-03) adds `knowledgeBase.get`, `.set` and
-`.repositories`: a project's knowledge base on that BuildDog's machine, read on
-`workspaces:read` and set on `workspaces:operate`, a folder picked held to the
-folders the BuildDog knows for a client that is not an owner. A step's
-`tool_started` may carry `knowledge` (2026-12-04): the machine that runs the
-chat marks a read inside its knowledge folder, or a call to its knowledge MCP
-server, so every view draws it as the knowledge base's. It needs no capability.
-`new-chat-memory` (2026-12-04) adds `newChatMemory.get` and `.set`: where a
-project's New chat last left its Worktree switch on that BuildDog's machine,
-read on `workspaces:read` and set on `workspaces:operate`, the folder held to
-the ones the BuildDog knows for a client that is not an owner. It is kept in the
-launch settings as `projectNewChatWorktree`. A machine's mark in the launch
-settings (`machineMarks`) carries an optional `name` (2026-12-08): what the
-owner calls the machine in place of its host name. Since 2026-12-14 the owner's
-desktops keep their marks the same (`machine-marks-sync`, below), and a desktop
-tells a paired phone its own name in its identity's `machine` (`{ kind, color,
-name? }`). A phone that has no `name` keeps the name that it gave the desktop
-itself, and a desktop that sends none leaves it so. The label that a listed
-chat's `host` carries is the chosen name where there is one, so a phone or a
-paired desktop of any build draws it with nothing new to read. `mcp.sync` and
+session's `lastPrompt` or its launch record's MCP settings. `agent-runtimes` and
+`agent-settings` (2026-11-12) add the agent CLIs and the launch settings.
+`agent-runtimes` is `cliRuntimes.detect`, `.installMethods`, `.install`,
+`.update` and `.updateAll` with the streams `cliRuntimes.output` (one CLI on one
+machine) and `cliRuntimes.updateAllProgress`, and `cliVersions.advisories` and
+`.setEnabled` with `cliVersions.changed`. Every BuildDog advertises it: the
+desktop in process or in a process of its own, and a server on a WSL or SSH
+machine, about the CLIs on that machine. `agent-settings` is
+`cliModels.discover` with `cliModels.changed`, `launchSettings.get`, `.update`
+and `.migrate` with `launchSettings.changed`, which are an owner's,
+`textGeneration.setSettings` and `.chatTitle`, and `commitMessage.draft` and
+`.cancel`. Installing or updating a CLI is `environment:maintain`; reading what
+can run is `providers:read`; a title or a commit message is
+`conversation:operate`. A client that is not an owner never names a CLI's
+`command` (in `cliRuntimes` or `runtime`), and names a commit message's checkout
+only inside the folders the BuildDog knows. Dog's own chat is marked in `workspaces.list`
+(`StudioWorkspace.dog`, capability `dog-mark`, 2026-12-11). He is not one of the
+conversations and has no project, so a client leaves a marked chat out of every
+list of chats and projects that a person sees, opens it with `dog.chat`, and
+draws it as his thread. No client offers his working directory as a
+project, and a BuildDog that serves `dog-mark` refuses a new chat in it
+(`invalid_arguments`) and a chat moved to it. The phone opens Dog with the same
+`dog.chat` and reads whether he is on with `launchSettings.get`, both an
+owner's. An update's answer (`cliRuntimes.update`)
+carries optional members since 2026-11-29: `outcome` (`updated`, `up_to_date`,
+`unchanged`, `manual`, `failed`), the `command` that ran, the `manualCommand` to
+run by hand, and `previousVersion` and `latestVersion`. An advisory's
+`updateCommand` may say `manual: true`, and its `kind` may name `pnpm`, `bun`,
+`yarn`, `volta`, `mise` or `manual`. A discovery answer (`cliModels.discover`,
+`cliModels.changed`) carries an optional `manifest` since 2026-11-29: the
+BuildDog's model manifest, the newest copy it holds, by `updatedAt`. A push may
+carry it with no entries, when a newer copy arrived between passes. A failure
+carries an optional `failure` since 2026-11-29: `turn_failed`'s payload, and an
+install's or update's answer (`cliRuntimes.install`, `.update`). It is `{ kind,
+retryable, resetAt?, path?, cli? }`, the kind from a closed list that only grows
+(`AGENT_FAILURE_KINDS` in `@builddog/conversation-protocol`); a reader reads a
+kind it does not know as `unknown`. `message` (and an answer's `error`) stays
+the raw words. The phone's failed-turn row carries the presented `failure`
+beside its text. `agent-setup` (2026-11-12) adds what a BuildDog's agents are
+set up with beyond their CLIs: `knowledge.resolveRoot` (where a project's
+knowledge folder is, the one a launch points its agent at), `mcp.sync`,
+`agentConfig.detect` and `.adopt`, and `builtinSkills.list` and `.status`. A
+workspace is named by its folder (`workspaceFolder`), held to the folders the
+BuildDog knows for any client that is not an owner (one it writes into to the
+folders such a client may change, never the BuildDog's own stores), and one on
+an SSH machine is refused in words for now. The capability stays, because
+`agent-setup` still carries the other methods. `knowledge-base` (2026-12-03)
+adds `knowledgeBase.get`, `.set` and `.repositories`: a project's knowledge base
+on that BuildDog's machine, read on `workspaces:read` and set on
+`workspaces:operate`, a folder picked held to the folders the BuildDog knows for
+a client that is not an owner. A step's `tool_started` may carry `knowledge`
+(2026-12-04): the machine that runs the chat marks a read inside its knowledge
+folder, or a call to its knowledge MCP server, so every view draws it as the
+knowledge base's. It needs no capability. `new-chat-memory` (2026-12-04) adds
+`newChatMemory.get` and `.set`: where a project's New chat last left its
+Worktree switch on that BuildDog's machine, read on `workspaces:read` and set on
+`workspaces:operate`, the folder held to the ones the BuildDog knows for a
+client that is not an owner. It is kept in the launch settings as
+`projectNewChatWorktree`. A machine's mark in the launch settings
+(`machineMarks`) carries an optional `name` (2026-12-08): what the owner calls
+the machine in place of its host name. Since 2026-12-14 the owner's desktops
+keep their marks the same (`machine-marks-sync`, below), and a desktop tells a
+paired phone its own name in its identity's `machine` (`{ kind, color, name?
+}`). A phone that has no `name` keeps the name that it gave the desktop itself,
+and a desktop that sends none leaves it so. The label that a listed chat's
+`host` carries is the chosen name where there is one, so a phone or a paired desktop draws it. `mcp.sync` and
 `agentConfig.adopt` are an owner's: they write what the agent CLIs run. Every
-BuildDog advertises `agent-setup` too, about its own machine; the first builds
-with it did so only in process. `agent-skills` (2026-11-12) adds the skills a
+BuildDog advertises `agent-setup` too, about its own machine. `agent-skills` (2026-11-12) adds the skills a
 BuildDog's agents are given: `skillSources.*` with `skillSources.updated`,
 `skills.*`, `skillPlugins.*`, `workspaceSkills.list`, `installedSkills.*`,
-`agentCapabilities.resolve`, and `agentSkills.attach`. It carried the design
-system methods too until the built-in Design became an extension (2026-12-11),
-and a BuildDog from then on answers them `unknown_method`. Every folder a client
+`agentCapabilities.resolve`, and `agentSkills.attach`. Every folder a client
 that is not an owner names, by its path or by an id that stands for it (a
 workspace, a local source), is held to the folders the BuildDog knows, on the
 path it resolves to (where a skill or plugin is written, to the ones such a
@@ -1247,49 +1137,44 @@ client may change: never the BuildDog's own stores), and the source list and an
 update check, asked or pushed, show such a client only those. A plugin's install
 and uninstall are an owner's. A BuildDog without the desktop's shell beside it
 (on a WSL or SSH machine) answers an installed skill's removal to the Trash in
-words. A window that meets a BuildDog without `agent-skills` says the BuildDog
-is older. The desktop's own windows reach all of them only this way: their
-window IPC is gone. `environment-readiness` (2026-11-12) adds
-`environment.readiness`, under `providers:read`: what the BuildDog's machine has
-and lacks for the work it runs on its own (its CLIs, installed and signed in
-where it can tell, `gh`, MCP servers, extensions) and each schedule or pull
-request watch waiting on something it lacks, with the reason in words. A fact
-the machine cannot tell is `null`, and nothing waits on one. `window-tickets`
-(2026-11-13) adds `environment.windowTicket` (`{ windowKey, origin }` → `{
-token, path }`): a ticket for one connection of a window of the desktop that
-holds this BuildDog, minted by its window listener (good once, for thirty
-seconds, from that origin, to `Host: 127.0.0.1`). It is the first method held to
-the desktop's own shell connection (`shell` in the table, beside `owner`): an
-owner's web tab and a paired app are refused `owner_required`, and no device
-reaches it. Served by a WSL distribution's or an SSH machine's BuildDog, which a
-desktop reaches over its front door. `environment.revokeWindow` (`{ windowKey
-}`, also the shell's) ends a window document's connections there and voids its
-unspent tickets when the document goes; the desktop names each document afresh.
-`parseEnvironmentRoute` reads a `relay:` string as no route.
-`container-chat-list` and `device-tickets` (2026-12-10) bring back the two for a
-chat's own container alone. `containerChats.list` (`{}` → `{ chats }`,
-`conversation:read`) lists the chat containers that the desktop made and their
-chats. `environment.deviceTicket` (`{ deviceId, name, scopes, owner?,
-environmentId }` → `{ token, path }`, the shell's) is served by the server in
-such a container. A device asks `ws-ticket` with `environmentId` and opens
-`/tailnet/v1/environments/<id>/studio`, and the desktop carries the socket to
-that server, which admits it as `carried:<deviceId>` with the grant that the
-device holds on that desktop: its scopes, held to `STUDIO_CARRIED_DEVICE_SCOPES`
-(every scope but `access:manage`), and an owner's only with `owner: true`, which
-the desktop sends for a device that is the owner's own there. An id that is not
-one of that desktop's chat containers is refused `404`. Since 2026-12-13 a
-container made by hand on that desktop is carried too, for the owner's own
-device alone (`owner: true`), and a device learns its id from the shared list of
-places rather than from `containerChats.list`, which still lists chat containers
-only. A stopped one made by hand is refused `503` and not started; any other
-device is refused `404` for it. One that ignores `environmentId` answers with
-its own `studioPath`, which a client refuses as outdated.
-`parseEnvironmentRoute` reads `relay:` routes again. `environment-work`
-(2026-11-13) adds `environment.work` (`{}` → `{ working, schedules, watches,
-messages, resumes }`, the shell's): whether a chat works on this BuildDog and
-what it does on its own, which a desktop asks over its owner connection to a WSL
-distribution's server before stopping it for being idle and for its quit
-question. A server without it is read as having nothing to say. Served by a WSL
+words. `environment-readiness` (2026-11-12) adds `environment.readiness`, under
+`providers:read`: what the BuildDog's machine has and lacks for the work it runs
+on its own (its CLIs, installed and signed in where it can tell, `gh`, MCP
+servers, extensions) and each schedule or pull request watch waiting on
+something it lacks, with the reason in words. A fact the machine cannot tell is
+`null`, and nothing waits on one. `window-tickets` (2026-11-13) adds
+`environment.windowTicket` (`{ windowKey, origin }` → `{ token, path }`): a
+ticket for one connection of a window of the desktop that holds this BuildDog,
+minted by its window listener (good once, for thirty seconds, from that origin,
+to `Host: 127.0.0.1`). It is the first method held to the desktop's own shell
+connection (`shell` in the table, beside `owner`): an owner's web tab and a
+paired app are refused `owner_required`, and no device reaches it. Served by a
+WSL distribution's or an SSH machine's BuildDog, which a desktop reaches over
+its front door. `environment.revokeWindow` (`{ windowKey }`, also the shell's)
+ends a window document's connections there and voids its unspent tickets when
+the document goes; the desktop names each document afresh.
+
+`containerChats.list` (`{}` → `{ chats }`, `conversation:read`) lists the chat
+containers that the desktop made and their chats. `environment.deviceTicket` (`{
+deviceId, name, scopes, owner?, environmentId }` → `{ token, path }`, the
+shell's) is served by the server in such a container. A device asks `ws-ticket`
+with `environmentId` and opens `/tailnet/v1/environments/<id>/studio`, and the
+desktop carries the socket to that server, which admits it as
+`carried:<deviceId>` with the grant that the device holds on that desktop: its
+scopes, held to `STUDIO_CARRIED_DEVICE_SCOPES` (every scope but
+`access:manage`), and an owner's only with `owner: true`, which the desktop
+sends for a device that is the owner's own there. An id that is not one of that
+desktop's chat containers is refused `404`. Since 2026-12-13 a container made by
+hand on that desktop is carried too, for the owner's own device alone (`owner:
+true`), and a device learns its id from the shared list of places rather than
+from `containerChats.list`, which still lists chat containers only. A stopped
+one made by hand is refused `503` and not started; any other device is refused
+`404` for it. One that ignores `environmentId` answers with its own
+`studioPath`, which a client refuses as outdated. `environment-work` (2026-11-13) adds `environment.work`
+(`{}` → `{ working, schedules, watches, messages, resumes }`, the shell's):
+whether a chat works on this BuildDog and what it does on its own, which a
+desktop asks over its owner connection to a WSL distribution's server before
+stopping it for being idle and for its quit question. Served by a WSL
 distribution's or an SSH machine's BuildDog. `environment-launch-tokens`
 (2026-11-14) adds `environment.launchTokens` (`{ tokens: [{ digest, identity |
 null }], replace? }` → `{ held }`, the shell's): the SHA-256 of each launch
@@ -1311,11 +1196,7 @@ read and ended there. `environment.pluginCopy` (`{ enabledSkills: [id] }` → `{
 pluginDirs, skillPluginDirs, statusLineScriptPath }`, the shell's) builds the
 app's Claude plugin copy a WSL terminal's agent loads from that BuildDog's own
 resources, under its data directory, and says where it is (all empty when its
-build shipped no plugin). Served by a WSL distribution's BuildDog only. Since
-2026-12-06 the copy carries no skills and a BuildDog reads nothing from
-`enabledSkills`, which is optional. The envelope's `wsl` gained `profile`, and
-the `ready` frame's `frontDoor` gained `sessionDir` and `pidDir` (private to the
-desktop and the server it starts, one build). `environment-machine` (2026-11-14)
+build shipped no plugin). Served by a WSL distribution's BuildDog only. `environment-machine` (2026-11-14)
 adds `environment.git` (`{ cwd, args, timeoutMs, env?, stdinB64? }` → `{ code,
 stdout, stderr, timedOut, spawnFailed?, truncated? }`) and `environment.home`
 (`{}` → `{ home, env }`), both the shell's: git in a folder of a WSL
@@ -1328,101 +1209,54 @@ what its version printed, not found, or an error) and `environment.run` (`{
 argv, cwd?, timeoutMs, env? }` → the run's outcome), both the shell's, and the
 owner topic `environment.cliPathsChanged` (payload `{}`: a CLI may have come or
 gone on the distribution's PATH), which the desktop follows on its owner
-connection (2026-11-14). The welcome's `environment` gained an optional
-`driveMountRoot` (2026-11-13): a WSL distribution's BuildDog says where it
+connection (2026-11-14). The welcome's `environment` carries an optional `driveMountRoot`: a WSL distribution's BuildDog says where it
 mounts the Windows drives (`/mnt/` unless its wsl.conf says otherwise, null when
 it mounts none), so a client on Windows spells a drive path for it (`C:\code` is
-`/mnt/c/code` there). `environment-adopt` (2026-11-13) adds `environment.adopt`
-(`{ commandId, migrationId, records: [{ kind, id, digest, body }] }` → `{ held,
-conflicts }`, the shell's): the records a desktop kept for a machine's chats,
-kept by that machine's BuildDog from then on. The kinds are `workspace`,
-`schedule`, `scheduled-message`, `usage-limit-resume` and `pull-request`, each
-going into its own store through that store's own way in. `digest` is the
-sha-256 of the body as canonical JSON (keys sorted, no spaces). It is safe to
-repeat: a ledger in the machine's database (`adoptions`, a row per record) says
-what was kept under which digest. A record kept under the same digest is held
-again and nothing is written; one already here under another, or by another way
-in, is left as it is and reported in `conflicts`. The answer comes once the
-stores and the ledger are written. What a hand-over is about to keep goes in the
-ledger first, as pending, so one repeated after a crash between a store's write
-and the ledger's is held, not reported as already here. A held message that
-carries pictures or files is reported, not kept: those are not handed over yet.
-Served by a WSL distribution's or an SSH machine's BuildDog, which a desktop
-reaches over its front door. On 2026-11-13 the same capability gained two kinds,
-after `workspace`: `chat` (a chat the desktop ran itself in that machine's
-folders, a WSL distribution's through `wsl.exe`: `{ workspaceId, agentId,
-workspaceRoot, files }`, each file `{ place, path, sha256, bytes, parts }`,
-written where that BuildDog's runtime reads it, a file already there with other
-bytes kept as it is and reported) and `approval-rule` (a saved approval, kept as
-given). A chat's files go in parts of at most 4 MB (`MAX_ADOPTED_PART_BYTES`): a
-call may name no records when it stages parts, which are kept under
-`environment-adoptions/parts/<migrationId>/` for the records that follow. No
-capability was added: only a WSL distribution is handed chats, and its BuildDog
-is always the desktop's own build. On 2026-11-14 the answer gained an optional
-`refused` (`[{ kind, id, reason }]`): records the machine did not take (a
-picture that did not arrive whole, a workspace not there yet, a digest that does
-not match), apart from `conflicts`, which now holds only what the machine keeps
-its own copy of (already there by its id, a chat's file with other bytes, a pull
-request another chat opened). The desktop keeps a refused record planned and
-sends it again on the next connect, and tells the person; a conflict is done
-with. A carried picture or file larger than one upload goes ahead in parts, as a
-chat's do, and its entry names them (`parts`, in order); a call stages at most
-`MAX_ADOPTED_FILES` files, and a hand-over carrying more goes in more calls. No
-capability was added. Removed (2026-12-02): `environment-adopt` and
-`environment.adopt`. No desktop hands its records to a machine any more, so no
-BuildDog takes them. A BuildDog from now on leaves the capability out of its
-welcome and answers the method `unknown_method` (no such method). Nothing is
-lost on the machine: it never had them. `provider-sign-in-flow` (2026-11-13)
-adds `providers.signInStart`, `.signInPaste`, `.signInWait` and `.signInCancel`,
-each under a `commandId`: a CLI's own login on that machine with no terminal
-(decision R34), named by provider, never by a command line. They are an owner's
-(`settings:write`), and no device reaches them. Served where the desktop holds
-the machine's BuildDog over its front door. They replace the backend wire's
-`backend.sign-in`. Since 2026-11-15 `providerId` may also name a CLI by its own
-id (`grok`, `muse`, …) or `github` (the GitHub CLI's login, for a container's
-git and pull requests); no capability marks it. Since 2026-12-14 a chat whose
-agent is not signed in asks the server that runs it for the agent's sign-in
-through these methods, from a desktop window, a paired desktop's window or the
-phone. The owner's own paired devices reach them, as they reach every owner's
-method. `providers.signInStart` may name the chat (`workspaceId` and `agentId`),
-and the server then signs in to the config folder of the setup that the chat
-started in. No capability marks the two names. A client offers the sign-in only
-where `provider-sign-in-flow` is served and the chat's CLI has a sign-in with no
-terminal. A failed `session.start` may carry `failure` beside its message, as a
-failed turn does, so that a chat whose agent is not signed in offers its sign-in
-before its first turn. `chat-stores` (2026-11-12) is what a BuildDog keeps
-beside its chats, for every chat at once: `usageLimits.get` with
-`usageLimits.changed`, `usageLimitResumes.get`, `.update` (one chat's notice)
-and `.setAuto` (the setting) with `usageLimitResumes.changed`, `usage.report`,
-`usage.rows` (a machine's own rows for a paired desktop's dashboard,
-`workspaces:read`), and `conversationImport.scan` and `.import`. Each stream
-pushes its store whole and replays nothing: a client reads the state when it
-subscribes and again when its connection returns. The limits are
-`providers:read`; reading the resumes is `conversation:read`, changing them
-`conversation:operate`, and the resume setting `settings:write`. The usage
-report and the import are an owner's (they read the agents' own logs and session
-files on the machine). `schedules` (2026-11-12) is a BuildDog's scheduled
-agents, which every server runs in its own store: `schedules.list` and the
-`schedules.changed` stream (the list whole, nothing replayed) on
-`workspaces:read`, and `schedules.create`, `.update`, `.pause`, `.resume`,
-`.runNow` and `.delete` on `workspaces:operate`, a new scope that carries
-`workspaces:read` and that a paired device holds with its `workspace:operate`
-pairing. Each change carries a `commandId` and is answered from its receipt on a
-retry. A row is the schedule's record with `nextRunAt`, `waiting` (why the
-machine cannot run it now, in words) and `scheduleWords`; a create takes `once`
-as epoch ms. The phone and a paired desktop reach a machine's schedules only
-this way: the `scheduled-agents` and `scheduled-agents-edit` tailnet
-capabilities, and the devices' use of the `schedule.*` gateway tools, are gone
-(agents keep the tools, which follow the same rules). `schedules.markSeen`,
-`.pauseAll` (`until`, or null for until resumed) and `.resumeAll` (2026-11-13)
-join them on `workspaces:operate`: a failed run looked at, and every schedule
-paused or resumed at once. A draft may name, in place of `workspaceId`, a folder
+`/mnt/c/code` there). `provider-sign-in-flow` (2026-11-13) adds `providers.signInStart`,
+`.signInPaste`, `.signInWait` and `.signInCancel`, each under a `commandId`: a
+CLI's own login on that machine with no terminal (decision R34), named by
+provider, never by a command line. They are an owner's (`settings:write`), and
+no device reaches them. Served where the desktop holds the machine's BuildDog
+over its front door. Since
+2026-11-15 `providerId` may also name a CLI by its own id (`grok`, `muse`, …) or
+`github` (the GitHub CLI's login, for a container's git and pull requests); no
+capability marks it. Since 2026-12-14 a chat whose agent is not signed in asks
+the server that runs it for the agent's sign-in through these methods, from a
+desktop window, a paired desktop's window or the phone. The owner's own paired
+devices reach them, as they reach every owner's method. `providers.signInStart`
+may name the chat (`workspaceId` and `agentId`), and the server then signs in to
+the config folder of the setup that the chat started in. No capability marks the
+two names. A client offers the sign-in only where `provider-sign-in-flow` is
+served and the chat's CLI has a sign-in with no terminal. A failed
+`session.start` may carry `failure` beside its message, as a failed turn does,
+so that a chat whose agent is not signed in offers its sign-in before its first
+turn. `chat-stores` (2026-11-12) is what a BuildDog keeps beside its chats, for
+every chat at once: `usageLimits.get` with `usageLimits.changed`,
+`usageLimitResumes.get`, `.update` (one chat's notice) and `.setAuto` (the
+setting) with `usageLimitResumes.changed`, `usage.report`, `usage.rows` (a
+machine's own rows for a paired desktop's dashboard, `workspaces:read`), and
+`conversationImport.scan` and `.import`. Each stream pushes its store whole and
+replays nothing: a client reads the state when it subscribes and again when its
+connection returns. The limits are `providers:read`; reading the resumes is
+`conversation:read`, changing them `conversation:operate`, and the resume
+setting `settings:write`. The usage report and the import are an owner's (they
+read the agents' own logs and session files on the machine). `schedules`
+(2026-11-12) is a BuildDog's scheduled agents, which every server runs in its
+own store: `schedules.list` and the `schedules.changed` stream (the list whole,
+nothing replayed) on `workspaces:read`, and `schedules.create`, `.update`,
+`.pause`, `.resume`, `.runNow` and `.delete` on `workspaces:operate`, a new
+scope that carries `workspaces:read` and that a paired device holds with its
+`workspace:operate` pairing. Each change carries a `commandId` and is answered
+from its receipt on a retry. A row is the schedule's record with `nextRunAt`,
+`waiting` (why the machine cannot run it now, in words) and `scheduleWords`; a
+create takes `once` as epoch ms. `schedules.markSeen`, `.pauseAll` (`until`, or
+null for until resumed) and `.resumeAll` (2026-11-13) join them on
+`workspaces:operate`: a failed run looked at, and every schedule paused or
+resumed at once. A draft may name, in place of `workspaceId`, a folder
 (`workspaceRoot`) and its machine on that computer (`hostId`, `local` or
 `wsl:<distro>`), which only an owner may; and its `skills` and `mcpServers` may
-carry `{ id, name }`, the name kept for the editor's chips. The desktop's own
-windows reach their machine's schedules only this way: the 13
-`scheduled-agents:*` IPC channels are gone. `chat-lifecycle` (2026-11-13) is a
-chat's record beyond its rest, by the chat's `workspaceId`:
+carry `{ id, name }`, the name kept for the editor's chips. `chat-lifecycle`
+(2026-11-13) is a chat's record beyond its rest, by the chat's `workspaceId`:
 `conversation.markUnread`, `.snooze` (`until`, or null to wake), `.highlight`
 (`starred`, `color`), `.setAutoSettle`, `.setAutoCompact`, `.rename` and
 `.delete` on `conversation:operate`, each with a `commandId` and answered once
@@ -1430,14 +1264,12 @@ per id; `conversation.deletePlan` and `conversation.searchChats` (`{ query }`, 2
 to 200 characters, the machine's palette search) on `conversation:read`. A chat
 at work, a settled chat snoozed, a chat with nothing finished marked unread and
 a delete the plan refuses are `conflict`; a chat the BuildDog has no record of
-is `not_found`. `conversation.revokeApprovalRule` moved from `settings:write` to
-`conversation:operate` the same day: revoking only makes the chats ask again.
+is `not_found`.
 The phone and a paired desktop reach these only this way; a device token is
 refused the agents' `conversation.settle`, `.visit`, `.mark_unread`, `.snooze`,
 `.highlight` and `.auto_settle` gateway tools. A CLI's API key is a provider's
 key under the CLI's manifest id, read and set with `providers.secretStatus`,
-`.setSecret` and `.clearSecret`. The desktop's windows reach all of these only
-this way: their window IPC is gone. `file-system` (2026-11-12) is the files on a
+`.setSecret` and `.clearSecret`. `file-system` (2026-11-12) is the files on a
 BuildDog's machine by path: `files.listDirectory`, `.readText`, `.exists`,
 `.checkWorkspaceFolder`, `.projectLogo`, `.projectIcon`, `.searchContent`,
 `.cancelContentSearch` and `.defaultWorkspaceParent` under `files:read`, the
@@ -1447,8 +1279,7 @@ and the `files.watchPath` stream. A client that is not an owner names a path
 only where it really is inside the folders the BuildDog knows, and writes only
 inside its workspaces' folders and the projects they file under (a worktree
 chat's project). A BuildDog with no Trash on its machine refuses `files.trash`
-in words. The desktop's windows reach the files only this way: their window IPC
-is gone. `git` (2026-11-13) is git on a BuildDog's machine, by the repository's
+in words. `git` (2026-11-13) is git on a BuildDog's machine, by the repository's
 folder: the reads under `files:read` with the `git.checkoutChanged` and
 `git.changelistsChanged` streams; staging, commits, resolved conflicts, stashing
 and changelists under `files:write`. What moves a branch, rewrites history or
@@ -1467,124 +1298,73 @@ with the `worktrees.poolChanged` and `worktrees.installChanged` streams. All of
 them are an owner's, with the reason in the table. Deleting settled chats
 (`settledChats.planDelete` under `conversation:read`, `settledChats.delete`
 under `conversation:operate`) reaches what a paired device's Delete on a chat
-reaches. A folder on an SSH machine is refused in words. The desktop's windows
-reach the pool and settled-chat deletion only this way: their window IPC is
-gone. `workspace-sync-views` (2026-11-30; The registry's records cross as the
-desktop defines them (`src/shared/workspace-sync.ts`), checked by main's
-registry. Mark unread from a window is the chat's `conversation.markUnread`. The
-window's 14 `workspace-sync:*`, `workspace-registry:*`, `workspace-backup:*` and
-`chats:projectless-*` IPC channels are gone; a desktop's window and its own
-BuildDog are one build. Since 2026-11-30 a window holds chats by view: how it
-arranges a chat (its layout, pane tabs, module state) is kept at the chat's
-address in `chatViews`, a window lists `chats` and its `activeChat`, records
-carry no arrangement, and `chat_view.place` and `chat_view.forget` give a
-waiting view its address and take a forgotten machine's views out. Since
-2026-12-03 the desktop records `chat_view.forget` once a machine's route is
-removed, whoever asked for it, naming the Studios whose last route it was
-(`environmentIds`), decided against every route it knows; every window lets go
-of what it keeps of their chats, and the snapshot keeps each removal for 30 days
-(`removedEnvironments`) for a window that was not open to hear it. It is the one
-way any machine's chat opens in a window: another machine's chat opens at its
-address, with no record here, and this Studio's own chat opens only while its
-record is here (`no_chat_record` otherwise). It refuses an open into a window it
-does not know (`unknown_window`), unless the open says it makes that window
-(`newWindow`, Move to New Window). `chat_view.close {chat}` takes a view out of
-its window and the registry (`chat_view.closed`); a window does it when it has
-deleted another machine's chat there (or that machine said it was gone already).
-No signal tells a desktop that another client deleted a chat:
-`conversations.changed` only says to read a list again, and a list without a
-chat cannot tell a deleted chat from a hidden or unreadable one. So a view of a
-paired desktop's chat that was deleted there stays until it is closed here, and
-so does a view of an SSH machine's or a WSL distribution's chat: since data
-format 10 a desktop keeps no copy of another machine's chat, so no removal here
-names it. One whose record still names the SSH machine or WSL distribution its
-chat was a copy of (`environment`) is accepted without that field: it is this
-computer's chat, with its `hostId` (where its terminals run) kept. A command
-naming a view by a key the registry has since changed (a waiting key it placed
-or merged, or an address a window guessed while the view still waits) reaches
-that view only when exactly one view the key could mean is held by the command's
-window; otherwise it is refused (`unknown_chat_view`, `ambiguous_chat_view`),
-and its event carries the registry's key. `chat_view.open` may carry
-`revealAgent {agentId, name}`, which its `chat_view.opened` event repeats, so
-the window the chat opens in brings that agent forward. `chat_view.placed`
-carries the registry's outcome (`becomes`, `views`), which every window applies
-without ranking two views of one address itself. It is a command inside
-`workspace-sync-views`, which a BuildDog without it has never advertised, so it
-needs no capability or protocol change of its own; a `workspace.removed` event
-names the views that went with the record (`droppedChats`). A desktop handing a
-workspace record over to a machine without `workspace-sync-views` adds the empty
-layout that machine's records require. `workspaceSync.snapshot`'s answer carried
-`convertedChats`, where each record data format 10 let go of stood for, until
-2026-12-02; a window reads it as absent. `extension-editors` (2026-11-22) says
-the BuildDog opens files in its extensions' custom editors: `extension.frame`
-takes `point: 'customEditors'`, and a frame's `files.read` and `files.write`
-carry bytes (`encoding: 'base64'`), the file's `sha256` and a write conditional
-on it (`expectedSha256`, refused `conflict`). Offered with `extension-host`. A
-client opens a file in an extension's editor only where it is offered, and in
-its text editor elsewhere. `extension-frames` (2026-11-21) says the BuildDog
-draws its extensions' surfaces in frames: `extension.frame` (the document one
-surface is drawn from) and `extension.call` (a frame's host call, once per
-command id, naming the frame document it came from as `frame`), under
-`extensions:read`, each call held to the extension's approval, the approval its
-document was built under (`frame_outdated` when that is less), and the
-connection's own grant. A browser draws the frame inside
-`/ext-frame-host/<hash>`. Offered with `extension-host`. A client draws no
-extension surface without it. `extension-host` (2026-11-18) is the `modules`
-capability renamed, with everything it offered: modules are called extensions
-everywhere a person or a client reads it. No `module.*` method or tool,
-`modules` capability or `modules:*` scope is served or read any more. There were
-no users yet (owner ruling 2026-11-19), so nothing bridges the two names: a
-grant holding a `modules:*` scope reaches no extension until it is given
-`extensions:*`, and a client and a BuildDog on either side of the rename see
-each other's extensions as absent. The paragraphs above and below keep the names
-each change used at the time. `extensions` (2026-11-13) is what a desktop's
-BuildDog is extended with beyond its modules: the marketplace's registry and
-each installed entry against it (`marketplace.read`, `.updateStates`), the agent
-CLIs' plugin catalogue (`cliPlugins.list`, `.availability`, `.launchPreview`)
-and the hosted sources feed (`sourcesFeed.get`), all under `providers:read`;
-BuildDog's own plugin in a workspace (`studioPlugin.status`) under `files:read`,
-in a folder the BuildDog knows for a client that is not an owner. Reviewing an
-entry, installing, updating and removing it (`marketplace.verify`, `.install`,
-`.update`, `.uninstall`) and making an extension project (`extensionScaffold.*`)
-are an owner's, with the reason in the table: they fetch code to run on the
-machine, approve it, or write outside the folders the BuildDog knows. The
-`modules` capability gains `module.installed` and `module.rendererEntries`
+reaches. A folder on an SSH machine is refused in words. `workspace-sync-views`
+(2026-11-30; The registry's records cross as the desktop defines them
+(`src/shared/workspace-sync.ts`), checked by main's registry. Mark unread from a
+window is the chat's `conversation.markUnread`. Since 2026-11-30 a window holds
+chats by view: how it arranges a chat (its layout, pane tabs, module state) is
+kept at the chat's address in `chatViews`, a window lists `chats` and its
+`activeChat`, records carry no arrangement, and `chat_view.place` and
+`chat_view.forget` give a waiting view its address and take a forgotten
+machine's views out. Since 2026-12-03 the desktop records `chat_view.forget`
+once a machine's route is removed, whoever asked for it, naming the Studios
+whose last route it was (`environmentIds`), decided against every route it
+knows; every window lets go of what it keeps of their chats, and the snapshot
+keeps each removal for 30 days (`removedEnvironments`) for a window that was not
+open to hear it. It is the one way any machine's chat opens in a window: another
+machine's chat opens at its address, with no record here, and this Studio's own
+chat opens only while its record is here (`no_chat_record` otherwise). It
+refuses an open into a window it does not know (`unknown_window`), unless the
+open says it makes that window (`newWindow`, Move to New Window).
+`chat_view.close {chat}` takes a view out of its window and the registry
+(`chat_view.closed`); a window does it when it has deleted another machine's
+chat there (or that machine said it was gone already). No signal tells a desktop
+that another client deleted a chat: `conversations.changed` only says to read a
+list again, and a list without a chat cannot tell a deleted chat from a hidden
+or unreadable one. So a view of a paired desktop's chat that was deleted there
+stays until it is closed here, and so does a view of an SSH machine's or a WSL
+distribution's chat: since data format 10 a desktop keeps no copy of another
+machine's chat, so no removal here names it. One whose record still names the
+SSH machine or WSL distribution its chat was a copy of (`environment`) is
+accepted without that field: it is this computer's chat, with its `hostId`
+(where its terminals run) kept. A command naming a view by a key the registry
+has since changed (a waiting key it placed or merged, or an address a window
+guessed while the view still waits) reaches that view only when exactly one view
+the key could mean is held by the command's window; otherwise it is refused
+(`unknown_chat_view`, `ambiguous_chat_view`), and its event carries the
+registry's key. `chat_view.open` may carry `revealAgent {agentId, name}`, which
+its `chat_view.opened` event repeats, so the window the chat opens in brings
+that agent forward. `chat_view.placed` carries the registry's outcome
+(`becomes`, `views`), which every window applies without ranking two views of
+one address itself. `extension-editors` (2026-11-22) says the BuildDog opens files in its
+extensions' custom editors: `extension.frame` takes `point: 'customEditors'`,
+and a frame's `files.read` and `files.write` carry bytes (`encoding: 'base64'`),
+the file's `sha256` and a write conditional on it (`expectedSha256`, refused
+`conflict`). Offered with `extension-host`. A client opens a file in an
+extension's editor only where it is offered, and in its text editor elsewhere.
+`extension-frames` (2026-11-21) says the BuildDog draws its extensions' surfaces
+in frames: `extension.frame` (the document one surface is drawn from) and
+`extension.call` (a frame's host call, once per command id, naming the frame
+document it came from as `frame`), under `extensions:read`, each call held to
+the extension's approval, the approval its document was built under
+(`frame_outdated` when that is less), and the connection's own grant. A browser
+draws the frame inside `/ext-frame-host/<hash>`. Offered with `extension-host`.
+A client draws no extension surface without it. `extension-host` (2026-11-18) is the capability under which a BuildDog serves its extensions, with everything that they need. `extensions` (2026-11-13) is what a desktop's BuildDog is extended with
+beyond its modules: the marketplace's registry and each installed entry against
+it (`marketplace.read`, `.updateStates`), the agent CLIs' plugin catalogue
+(`cliPlugins.list`, `.availability`, `.launchPreview`) and the hosted sources
+feed (`sourcesFeed.get`), all under `providers:read`; BuildDog's own plugin in a
+workspace (`studioPlugin.status`) under `files:read`, in a folder the BuildDog
+knows for a client that is not an owner. Reviewing an entry, installing,
+updating and removing it (`marketplace.verify`, `.install`, `.update`,
+`.uninstall`) and making an extension project (`extensionScaffold.*`) are an
+owner's, with the reason in the table: they fetch code to run on the machine,
+approve it, or write outside the folders the BuildDog knows. The `modules`
+capability gains `module.installed` and `module.rendererEntries`
 (`modules:read`), `module.setAppState` (`settings:write`),
 `module.reportRegistry` (an owner's: the BuildDog's own window reports it) and
 the `module.changed` stream. Additive: a BuildDog without a desktop around it (a
-WSL or SSH server) leaves `extensions` out. The desktop's windows reach all of
-these only this way: their window IPC is gone, but for showing an extension's
-folder in the file manager, which stays the shell's. `marketplace.resolveGithub`
-and `marketplace.installGithub` (2026-11-13), the review and install of a plugin
-bundle from a GitHub repository, were removed on 2026-11-22 with the plugin
-bundle and the inline MCP registry entry: skills, MCP servers and model
-providers arrive as contributions in an extension's extension.json. Installing
-an extension from a repository returns with the catalogue. `artifacts`
-(2026-11-13) is where a desktop's BuildDog publishes its agents' pages: Settings
-▸ Artifacts (`artifacts.settings`), setting the host up (`artifacts.setUp`, a
-mutation under its `commandId`), and the question an agent's `artifacts.setup`
-tool puts to the person (the `artifacts.setupQuestions` stream, every open
-question whole at subscribing and on each change, answered with
-`artifacts.answerSetupQuestion`). Every one is an owner's, with its reason in
-the table: the setting names the host and account and whether a token is held, a
-set-up signs in with this machine's credentials and seals the token it is given
-with the BuildDog's own cipher, and a yes is the person's at this machine. The
-token is never in an answer. Additive: a WSL or SSH server leaves `artifacts`
-out. The desktop's windows reach these only this way: their window IPC is gone.
-Removed (2026-12-08): the `artifacts` capability, `artifacts.settings`,
-`artifacts.setUp`, `artifacts.answerSetupQuestion` and the
-`artifacts.setupQuestions` stream, with the agents' `artifacts.*` tools and the
-publishing behind them. A BuildDog from now on leaves the capability out of its
-welcome, answers the methods `unknown_method` and a subscription to the stream
-`unknown_topic`, and the connection carries on. Only a desktop's own window ever
-called them, and a window and its BuildDog are one build, so no paired desktop
-or phone asked. An agent that calls one of the tools is answered as for any tool
-the gateway does not have, and a chat that holds such calls still opens: they
-are drawn as any tool call is. The toolset name `artifacts` stays reserved, so
-no app's tool takes it. Pages that were published stay where they are, and so do
-the files the feature kept in the data folder (`artifacts/`, `artifacts.json`,
-`artifacts-settings.json`, `artifacts-cloudflare-token.bin`): nothing reads
-them, and they remain among the entries a data folder is known by.
+WSL or SSH server) leaves `extensions` out.
 
 `access` (2026-11-13) is who may reach a BuildDog's agents from its machine: the
 gateway's status (`gateway.status`), the tokens its loopback HTTP endpoint
@@ -1592,87 +1372,64 @@ admits (`mcpHttp.status`, `.create`, `.revoke`), and the apps paired with its
 owner socket (`localApps.status`, `.offer`, `.cancelOffer`, `.revoke`,
 `.setReach`, and the `localApps.changed` stream, whole at subscribing and on
 each change). Every one is an owner's. A method or stream may now say `window`
-(its reason, always with `owner`): the server serves it only to a connection
-the window listener admitted with a ticket main minted for one of its windows,
-and refuses it `owner_required` to every other, an owner's web tab, a script
-holding the owner's credential and the shell included. Minting an HTTP token
-and all of local app pairing say it, so a stolen browser session or a paired
-app cannot mint the next way in. A web tab still lists and revokes the HTTP
-clients; before, its tunnel could also mint a token, and now Settings there
-says a new one is made in the desktop app, or on the server's machine with
-`studio-server mcp-token --name <client>` (which posts the run file's key to
-the web listener's `/mcp-http/mint`, as `studio-server pair` does to
-`/pair/mint`; same build on both ends). Same build on both ends: the
-window's 4 `automation:*` and 6 `studio-local-apps:*` IPC channels are gone.
+(its reason, always with `owner`): the server serves it only to a connection the
+window listener admitted with a ticket main minted for one of its windows, and
+refuses it `owner_required` to every other, an owner's web tab, a script holding
+the owner's credential and the shell included. Minting an HTTP token and all of
+local app pairing say it, so a stolen browser session or a paired app cannot
+mint the next way in. A web tab lists and revokes the HTTP clients; Settings there says a new one is made in the desktop app, or on the server's machine with `studio-server mcp-token --name <client>` (which posts the run file's key to the web listener's `/mcp-http/mint`, as `studio-server pair` does to `/pair/mint`).
 
 `web-devices` (2026-11-13) is the browsers paired with a BuildDog's web
 listener, offered only by a BuildDog that runs one, once its front door has
 started: `webDevices.status`, `.revoke`, `.approve` (with the six digits the
 asking browser shows), `.decline`, and the `webDevices.changed` stream, whole at
 subscribing and on each change, the asking browser's own row marked `current`.
-Each is an owner's, an owner's web tab included. Same build on both ends: a web
-tab's 7 `web:devices:*` tunnel channels are gone, and so are its 3
-`web:embeds:*` channels, which nothing called (embeds are made with
-`studio-server embed`).
+Each is an owner's, an owner's web tab included.
 
 `web-tab` (2026-11-26) is what a web tab asks of the BuildDog that served it,
 offered only by a BuildDog that runs the web listener, once its front door has
 started: `webFolders.browse` (the folder browser that stands in for the native
 folder picker), `webPreviews.list`, `.open` (under a command id, naming the
 loopback `host` the tab was opened on) and `.close`, and the
-`webPreviews.changed` stream (this browser's open previews, whole at
-subscribing and on each change). Each is an owner's, an owner's web tab
-included. A browser paired over the tailnet is shown no port, because a
-preview opens on the loopback of the BuildDog's machine; since 2026-12-07 it is
-shown folders as one on that machine is. Same build on both ends: a web tab's `web:browse-folders` and 4
-`web:previews:*` tunnel channels are gone, and with them `/ws/ipc`: a tab
-reaches its BuildDog on `/ws` alone. `terminal.peek` and
-`terminal.refreshPullRequests` (owner-only, as every `terminal.*` method)
-replace a window's `conversation-peek:read` and `pullRequest:refreshForSession`
-IPC; its `agent:compact` channel had no caller and has no method. IPC between
-a window and the desktop app's main process now carries the shell's own
-channels only (`src/shared/ipc-inventory.ts`), and the permission
-`preview:operate`, which no method needs, is gone.
+`webPreviews.changed` stream (this browser's open previews, whole at subscribing
+and on each change). Each is an owner's, an owner's web tab included. A browser
+paired over the tailnet is shown no port, because a preview opens on the
+loopback of the BuildDog's machine; since 2026-12-07 it is shown folders as one
+on that machine is. `terminal.peek` and `terminal.refreshPullRequests` are owner-only, as every
+`terminal.*` method is.
 
 `tailnet` (2026-11-13) is who reaches a BuildDog over the tailnet, and the
-machines it drives: its listener (`tailnet.status`, `.liveState`,
-`.setEnabled`, `.setHttps`, `.offerPairing`, `.cancelPairing`,
-`.approvePairRequest`, `.denyPairRequest`, `.revokeDevice`,
-`.updateDeviceScopes`, `.forgetMachine`, `.resetMcpRegistrations`, `.peers`,
-`.shares`, `.share`, `.unshare`, and the `tailnet.changed` stream) and
-pairing with another machine (`mesh.connections`, `.liveState`, `.pair`,
-`.requestPairing`, `.cancelPairing`, `.forget`, and the `mesh.changed`
-stream). Every one is an owner's; the mutations carry a `commandId`. What
-lets someone in or answers a code says `window`: turning the listener or
-HTTPS on, offering or approving a pairing, widening a device, sharing a dev
-server, the peer sweep, and pairing with another machine, its live state and
-its stream (which carry the code read out to the person there). The rest, a
-web tab included, read or narrow: status, live connections and their stream,
-withdrawing an offer, declining, revoking, forgetting, MCP registrations, the
-shares and unsharing, the machines this one drives. Both streams deliver the
-state as it stands on subscribing (an event of kind `current`) and then each
-change, so a client that reconnects is current again. An approval from a
-window is the only one that may let an MCP client's OAuth sign-in in, as the
-IPC-only approval was. The agents' local-socket `tailnet.*` tools are
-unchanged. Same build on both ends: the window's 17 `tailnet:*` IPC channels,
-the 6 `mesh:*` pairing channels and the `mesh:event` push are gone;
-`remote:open-requested` stays, the shell's push that opens the Remote
-popover.
+machines it drives: its listener (`tailnet.status`, `.liveState`, `.setEnabled`,
+`.setHttps`, `.offerPairing`, `.cancelPairing`, `.approvePairRequest`,
+`.denyPairRequest`, `.revokeDevice`, `.updateDeviceScopes`, `.forgetMachine`,
+`.resetMcpRegistrations`, `.peers`, `.shares`, `.share`, `.unshare`, and the
+`tailnet.changed` stream) and pairing with another machine (`mesh.connections`,
+`.liveState`, `.pair`, `.requestPairing`, `.cancelPairing`, `.forget`, and the
+`mesh.changed` stream). Every one is an owner's; the mutations carry a
+`commandId`. What lets someone in or answers a code says `window`: turning the
+listener or HTTPS on, offering or approving a pairing, widening a device,
+sharing a dev server, the peer sweep, and pairing with another machine, its live
+state and its stream (which carry the code read out to the person there). The
+rest, a web tab included, read or narrow: status, live connections and their
+stream, withdrawing an offer, declining, revoking, forgetting, MCP
+registrations, the shares and unsharing, the machines this one drives. Both
+streams deliver the state as it stands on subscribing (an event of kind
+`current`) and then each change, so a client that reconnects is current again.
+An approval from a window is the only one that may let an MCP client's OAuth
+sign-in in. `remote:open-requested` stays, the shell's push that opens
+the Remote popover.
 
 `execution-hosts` (2026-11-14) is the machines a desktop's computer offers:
-itself and, on Windows, its WSL distributions, each with how its BuildDog
-server stands (`hosts.list`, with `refresh` and `all`, and the
-`hosts.changed` stream, which carries nothing: the client lists again).
-Offered by a desktop's BuildDog only; a WSL distribution's or an SSH machine's
-BuildDog is one of those machines and offers none. Both are an owner's, and no
-paired device reaches them, nor a distribution's chats, which are reached
-from the desktop alone. New chat's folder picker asks a
-distribution's own BuildDog where it keeps projects
-(`files.defaultWorkspaceParent`) instead. Same build on both ends: the
-window's `hosts:list`, `hosts:home` and `hosts:changed` channels are gone,
-and with them the last channel the window routed to its server.
-Every method names its scope in `STUDIO_METHODS`,
-typed over the method map so a method without one does not compile.
+itself and, on Windows, its WSL distributions, each with how its BuildDog server
+stands (`hosts.list`, with `refresh` and `all`, and the `hosts.changed` stream,
+which carries nothing: the client lists again). Offered by a desktop's BuildDog
+only; a WSL distribution's or an SSH machine's BuildDog is one of those machines
+and offers none. Both are an owner's, and no paired device reaches them, nor a
+distribution's chats, which are reached from the desktop alone. New chat's
+folder picker asks a distribution's own BuildDog where it keeps projects
+(`files.defaultWorkspaceParent`) instead. Every method names its scope in
+`STUDIO_METHODS`, typed over the method map so a method without one does not
+compile.
 
 #### Reaching a BuildDog outside the window
 
@@ -1703,8 +1460,7 @@ PC.
 
 A server's data directory says the format its files are in
 (`<data>/format.json`, `{ format, writtenBy }`; `src/server/environment/
-data-format.ts`). `docs/data-folder.md` says what moves, what stays, and how to
-go back.
+data-format.ts`).
 
 **The `incompatible` frame, `update.status`, `update.start`, their params,
 results and codes never change shape**, since they are what two ends that
