@@ -208,8 +208,11 @@ is gone) and `speech_failed` (the provider failed or answered something that
 is not text). A paired phone that holds `conversation:operate` may dictate;
 one that only reads may not. A BuildDog lists the capability only where it
 both serves chats and hosts extensions. A server that shares the desktop's
-data directory hosts none, so it does not list it, and a client shows no
-microphone for a chat there.
+data directory hosts none, so it does not list it. A client shows no
+microphone for a chat there, except a desktop window, which dictates through
+its own BuildDog on the same computer when the chat's BuildDog has no
+provider. A browser tab never sends a recording anywhere but to the chat's
+own BuildDog.
 
 The surfaces that a chat's agent draws in its chat (`surface.show` and
 `surface.ask`) are records of the chat on its BuildDog, followed with

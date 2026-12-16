@@ -28,11 +28,14 @@ import { STUDIO_SPEECH_CAPABILITY } from './handshake.js'
 // extension installed, switched on or off, or the person's choice changed),
 // so that a client shows its microphone only while there is a provider.
 //
-// A client asks the BuildDog that it is connected to. The text comes back to
-// the client, so the BuildDog that transcribes need not be the one that runs
-// the chat: a desktop window dictates through its own BuildDog into a chat on
-// any machine, and the phone dictates through the machine that it is paired
-// with.
+// A client asks the BuildDog that holds the chat, so that the chat's
+// providers, dictionary and polish are the same from every client. The text
+// comes back to the client, so the BuildDog that transcribes need not be the
+// one that runs the chat: where the chat's BuildDog has no provider, a desktop
+// window dictates through its own BuildDog, which runs on the same computer as
+// the window. A browser tab never does that, because the BuildDog that serves
+// it may be a third machine, and the person would not know that it heard
+// them. The phone dictates through the machine that it is paired with.
 //
 // Behind the `speech` capability. Reading the status needs
 // `conversation:read`; transcribing needs `conversation:operate`, as sending a
