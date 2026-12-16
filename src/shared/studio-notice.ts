@@ -13,14 +13,8 @@ import { STUDIO_PRODUCT_NAME } from './product-identity'
 // Studio's row under Studio's name, so the row leaves the prefix out.
 export const STUDIO_NOTICE_PREFIX = `[${STUDIO_PRODUCT_NAME}]`
 
-// The prefix notices carried under the product's earlier names. A chat's record
-// keeps the words it was sent, so a notice from then still opens with it.
-// not-copy: these are the product's earlier names, matched against the start of a stored notice
-const LEGACY_STUDIO_NOTICE_PREFIXES = ['[Build Dog]', '[Code Dog]', '[SprintEngine Studio]']
-
 /** The notice's words without the name it opens with, for a row that already says it is Studio's. */
 export function withoutStudioNoticePrefix(text: string): string {
   const trimmed = text.trimStart()
-  const prefix = [STUDIO_NOTICE_PREFIX, ...LEGACY_STUDIO_NOTICE_PREFIXES].find((each) => trimmed.startsWith(each))
-  return prefix ? trimmed.slice(prefix.length).trimStart() : text
+  return trimmed.startsWith(STUDIO_NOTICE_PREFIX) ? trimmed.slice(STUDIO_NOTICE_PREFIX.length).trimStart() : text
 }

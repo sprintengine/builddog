@@ -2,10 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 import {
   addWorkspaceRegistryTombstone,
-  classifyPersistedWorkspaceState,
   emptyWorkspaceRegistryFieldStamps,
   emptyWorkspaceRegistryFile,
-  isDangerousEmptyClassification,
   isWorkspaceTombstoned,
   normalizeWorkspaceForRegistry,
   parseWorkspaceRegistryFile,
@@ -242,35 +240,4 @@ test('tombstones reject a command against a removed id and prune at both bounds'
   const pruned = pruneWorkspaceRegistryTombstones(many, now)
   assert.equal(pruned.length, WORKSPACE_REGISTRY_TOMBSTONE_LIMIT)
   assert.equal(pruned.at(-1)?.id, `ws-${WORKSPACE_REGISTRY_TOMBSTONE_LIMIT + 9}`, 'the newest survive the cap')
-})
-
-test('classification: every hydration row of the migration table', () => {
-  const present = JSON.stringify({ state: { workspaces: [{ id: 'ws-1' }] } })
-  assert.equal(classifyPersistedWorkspaceState({ rawLocalStorage: present }), 'present')
-  assert.equal(isDangerousEmptyClassification('present'), false)
-
-  assert.equal(classifyPersistedWorkspaceState({ rawLocalStorage: null }), 'dangerous_empty_missing_storage')
-  assert.equal(
-    classifyPersistedWorkspaceState({ rawLocalStorage: '{not json', parseError: undefined }),
-    'dangerous_empty_unreadable',
-  )
-  assert.equal(
-    classifyPersistedWorkspaceState({ rawLocalStorage: present, parseError: new Error('read failed') }),
-    'dangerous_empty_unreadable',
-  )
-  assert.equal(
-    classifyPersistedWorkspaceState({ rawLocalStorage: JSON.stringify({ state: { workspaces: [] } }) }),
-    'dangerous_empty_no_workspaces',
-  )
-  assert.equal(
-    classifyPersistedWorkspaceState({ rawLocalStorage: JSON.stringify({ nostate: true }) }),
-    'dangerous_empty_unreadable',
-  )
-  for (const classification of [
-    'dangerous_empty_missing_storage',
-    'dangerous_empty_unreadable',
-    'dangerous_empty_no_workspaces',
-  ] as const) {
-    assert.equal(isDangerousEmptyClassification(classification), true)
-  }
 })

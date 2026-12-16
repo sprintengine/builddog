@@ -40,7 +40,6 @@ test('notificationStore', async () => {
       version: 1,
       state: {
         notifications: [notification('keep-terminal', 'terminal'), notification('keep-marketplace', 'marketplace')],
-        sectionSeenAt: { extensions: '2026-09-02T00:00:00.000Z' },
         dismissedUpdates: ['app@0.7.0'],
       },
     }),
@@ -59,7 +58,6 @@ test('notificationStore', async () => {
       'persisted notifications come back as they were stored',
     )
     assert.deepEqual(state.dismissedUpdates, ['app@0.7.0'], 'other persisted state survives')
-    assert.equal('sectionSeenAt' in state, false, 'the retired seen stamp for the hosted cards is dropped')
     assert.equal(typeof state.addNotification, 'function', 'actions survive the merge')
 
     // --- the pure helpers ---

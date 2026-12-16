@@ -431,8 +431,8 @@ test('workspaceStore.persistence', async () => {
 
   // ── CASE 5 ──────────────────────────────────────────────────────────────────
   // Intentional-empty registry survives a simulated reload. The recovery
-  // function sees workspaces=[] AND a non-null emptyState record; per the AC,
-  // recovery is gated on dangerous classifications only, so it stays a no-op.
+  // function sees workspaces=[] AND a non-null emptyState record, and the
+  // backup never supplies the workspace list, so it stays a no-op.
   diagnosticLog.length = 0
   backupReadResponse = {
     ok: true,
@@ -459,11 +459,7 @@ test('workspaceStore.persistence', async () => {
   assert.equal(useWorkspaceStore.getState().workspaces.length, 0, 'intentional empty is not resurrected from backup')
   assert.ok(useWorkspaceStore.getState().workspaceRegistryEmptyState, 'intent record retained')
   assert.equal(diagnosticLog.length, 1, 'exactly one diagnostic on the simulated reload')
-  const intentDiag = diagnosticLog[0].payload as { storageSource: string; classification: string }
-  // The persistenceSlice classifier still considers workspaces=[] dangerous;
-  // the intent record lives in the store state, not the localStorage shape.
-  // What matters for the AC is that recovery did not overwrite the intent
-  // state — verified above.
+  const intentDiag = diagnosticLog[0].payload as { storageSource: string }
   assert.ok(intentDiag.storageSource === 'fresh' || intentDiag.storageSource === 'localStorage')
 
   // ── CASE 6 ──────────────────────────────────────────────────────────────────
@@ -755,10 +751,7 @@ test('workspaceStore.persistence', async () => {
     assert.equal(settings.lastSelectedCli, cliBefore, 'no other setting changes as a side effect')
   }
 
-  // ── The row style an older build stored ─────────────────────────────────────
-  // The chat row layout replaced a row style and a one-line detail. A profile
-  // that stored those keeps the row it drew, and the two old keys do not ride
-  // into the store, where the next save would carry them on.
+  // ── A stored row layout ─────────────────────────────────────────────────────
   {
     const { WORKSPACE_STORE_VERSION } = await import('./slices/persistenceSlice')
     const settingsEnvelope = JSON.parse(stored['sprintengine-app-settings']) as {
@@ -769,17 +762,6 @@ test('workspaceStore.persistence', async () => {
     const seed = (state: Record<string, unknown>): void => {
       stored['sprintengine-app-settings'] = JSON.stringify({ state, version: WORKSPACE_STORE_VERSION })
     }
-    seed({ ...withoutLayout, chatListRowStyle: 'line', chatLineDetail: 'both' })
-    await useWorkspaceStore.persist.rehydrate()
-    const state = useWorkspaceStore.getState() as unknown as Record<string, unknown>
-    assert.deepEqual(
-      state.chatRowLayout,
-      { lines: [['machine', 'icon', 'project', 'title', 'status']] },
-      'a one-line row with both details becomes the same row as a layout',
-    )
-    assert.equal('chatListRowStyle' in state, false, 'the old row style is not kept in the store')
-    assert.equal('chatLineDetail' in state, false, 'nor the old one-line detail')
-
     seed({ ...withoutLayout, chatRowLayout: { lines: [['project', 'agents', 'nonsense']] } })
     await useWorkspaceStore.persist.rehydrate()
     assert.deepEqual(

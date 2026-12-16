@@ -465,57 +465,6 @@ export function isWorkspaceTombstoned(tombstones: WorkspaceRegistryTombstone[], 
 }
 
 // ---------------------------------------------------------------------------
-// Hydration classification (ported from the renderer's persistence slice)
-// ---------------------------------------------------------------------------
-
-export type PersistedStateClassification =
-  'present' | 'dangerous_empty_missing_storage' | 'dangerous_empty_unreadable' | 'dangerous_empty_no_workspaces'
-
-export type PersistedStateClassificationInput = {
-  rawLocalStorage: string | null
-  parseError?: unknown
-}
-
-/**
- * Shape-only classifier for a renderer localStorage payload. It cannot prove
- * intent — the previous "valid_empty" inference (workspaces=[] + companion
- * appSettings) was unreliable because every startup write also carries those
- * fields. Intent lives in the explicit `workspaceRegistryEmptyState` record
- * instead.
- *
- * Moved here from `persistenceSlice.ts` so main's hydrate and the renderer's
- * wipe guard share one implementation rather than two that can drift; the slice
- * re-exports it.
- */
-export function classifyPersistedWorkspaceState(
-  input: PersistedStateClassificationInput,
-): PersistedStateClassification {
-  if (input.rawLocalStorage === null) return 'dangerous_empty_missing_storage'
-  if (input.parseError) return 'dangerous_empty_unreadable'
-
-  let parsed: { state?: { workspaces?: unknown } } | null = null
-  try {
-    parsed = JSON.parse(input.rawLocalStorage) as { state?: { workspaces?: unknown } }
-  } catch {
-    return 'dangerous_empty_unreadable'
-  }
-
-  const state = parsed?.state
-  if (!state || typeof state !== 'object') return 'dangerous_empty_unreadable'
-
-  if (Array.isArray(state.workspaces) && state.workspaces.length > 0) return 'present'
-
-  // workspaces missing or empty — defense-in-depth treats both as dangerous.
-  // Whether to seed empty is governed by the explicit intent record, never by
-  // guessing intent from shape.
-  return 'dangerous_empty_no_workspaces'
-}
-
-export function isDangerousEmptyClassification(classification: PersistedStateClassification): boolean {
-  return classification !== 'present'
-}
-
-// ---------------------------------------------------------------------------
 // Local helpers
 // ---------------------------------------------------------------------------
 

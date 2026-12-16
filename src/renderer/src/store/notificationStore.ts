@@ -43,11 +43,7 @@ export function mergePersistedNotificationState<T extends PersistedNotificationS
   current: T,
 ): T {
   if (!persisted || typeof persisted !== 'object') return current
-  // `sectionSeenAt` held when the catalogue's hosted cards were last seen. The
-  // cards left the catalogue (owner, 2026-12-04), so a saved stamp is dropped.
-  const { sectionSeenAt: _retired, ...stored } = persisted as Partial<PersistedNotificationState> & {
-    sectionSeenAt?: unknown
-  }
+  const stored = persisted as Partial<PersistedNotificationState>
   return {
     ...current,
     ...stored,

@@ -16,15 +16,6 @@ test('a notice loses the name it opens with', () => {
   assert.equal(withoutStudioNoticePrefix(`  ${STUDIO_NOTICE_PREFIX}\nAgent audit finished.`), 'Agent audit finished.')
 })
 
-test('a notice recorded under an earlier name loses that name too', () => {
-  assert.equal(
-    withoutStudioNoticePrefix('[SprintEngine Studio] Continue where you left off.'),
-    'Continue where you left off.',
-  )
-  assert.equal(withoutStudioNoticePrefix('[Code Dog] Continue where you left off.'), 'Continue where you left off.')
-  assert.equal(withoutStudioNoticePrefix('[Build Dog] Continue where you left off.'), 'Continue where you left off.')
-})
-
 test('the name anywhere but the start, or another bracket, stays', () => {
   assert.equal(
     withoutStudioNoticePrefix(`It said ${STUDIO_NOTICE_PREFIX} first.`),

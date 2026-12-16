@@ -2,7 +2,6 @@ import { expect, test } from 'vitest'
 
 import {
   CHAT_ROW_PRESETS,
-  chatRowLayoutFromLegacy,
   chatRowPresetOf,
   chatRowSpares,
   normalizeChatRowLayout,
@@ -10,27 +9,6 @@ import {
   resolveChatRowLayout,
   rowLinesFor,
 } from './chatRowLayout'
-
-// The old two-line row and each old one-line row become a layout that draws
-// the same row, so nobody's list changes when the setting is replaced.
-test('each old row style becomes the layout that draws the same row', () => {
-  expect(chatRowLayoutFromLegacy('full', 'project')).toEqual(CHAT_ROW_PRESETS.twoLines)
-  expect(chatRowLayoutFromLegacy('full', 'both')).toEqual(CHAT_ROW_PRESETS.twoLines)
-  expect(chatRowLayoutFromLegacy('line', 'title')).toEqual({ lines: [['title', 'status']] })
-  expect(chatRowLayoutFromLegacy('line', 'project')).toEqual({ lines: [['icon', 'project', 'title', 'status']] })
-  expect(chatRowLayoutFromLegacy('line', 'connection')).toEqual({ lines: [['machine', 'title', 'status']] })
-  expect(chatRowLayoutFromLegacy('line', 'both')).toEqual({
-    lines: [['machine', 'icon', 'project', 'title', 'status']],
-  })
-  expect(chatRowLayoutFromLegacy('line', 'something newer')).toEqual({
-    lines: [['icon', 'project', 'title', 'status']],
-  })
-})
-
-test('nothing stored leaves the default, and an unknown row style is ignored', () => {
-  expect(chatRowLayoutFromLegacy(undefined, undefined)).toBeNull()
-  expect(chatRowLayoutFromLegacy('tall', 'project')).toBeNull()
-})
 
 test('every preset ends its first line with the status, and passes the validator unchanged', () => {
   for (const layout of Object.values(CHAT_ROW_PRESETS)) {
