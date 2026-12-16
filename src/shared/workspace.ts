@@ -803,9 +803,7 @@ export type Workspace = {
   // on input again, or by hand. Settling kills the chat's terminals (owner
   // ruling 2026-09-07) — the agent record, its CLI session id and the run
   // state are untouched, so opening the chat resumes it. See
-  // `utils/workspaceSettle.ts`. The
-  // retired `archivedAt` (the startup archive sweep, gone 2026-09-07) heals
-  // into this on registry read.
+  // `utils/workspaceSettle.ts`.
   settledAt?: number | null
   // A hand decision about rest that outranks the sweep. `'settled'` is a
   // manual Settle; `'active'` is a manual Un-settle, which holds the row in
