@@ -121,7 +121,7 @@ test('the bundle carries nothing of Electron and serves the gateway under plain 
   assert.equal(JSON.parse(readFileSync(join(dataDir, 'studio-data-dir.json'), 'utf8')).secrets, 'server-key')
   // Discovery for agents the server starts, and for the MCP bridge.
   assert.equal(
-    JSON.parse(readFileSync(join(dataDir, 'sprintengine-studio-mcp-info.json'), 'utf8')).socketPath,
+    JSON.parse(readFileSync(join(dataDir, 'builddog-mcp-info.json'), 'utf8')).socketPath,
     ready.gatewaySocket,
   )
 
@@ -174,7 +174,7 @@ test('the bundle carries nothing of Electron and serves the gateway under plain 
   served.child.stdin.write('{"t":"shutdown"}\n')
   assert.equal(await served.exited, 0, served.stderr())
   assert.equal(existsSync(join(dataDir, 'run', 'studio.lock')), false, 'the run lock is let go')
-  assert.equal(existsSync(join(dataDir, 'sprintengine-studio-mcp-info.json')), false, 'discovery is taken down')
+  assert.equal(existsSync(join(dataDir, 'builddog-mcp-info.json')), false, 'discovery is taken down')
 })
 
 test('a bundle copied away from its node_modules says so at start, not at the first chat', async () => {
@@ -238,7 +238,7 @@ test('a server stops when the desktop app takes its data directory, and leaves t
   assert.equal(await served.exited, 66, served.stderr())
   assert.match(served.stderr(), /BuildDog opened this data directory/)
   assert.equal(desktop.lock.isHeld(), true, "the server's stop leaves the desktop's lock alone")
-  assert.equal(existsSync(join(dataDir, 'sprintengine-studio-mcp-info.json')), false)
+  assert.equal(existsSync(join(dataDir, 'builddog-mcp-info.json')), false)
   desktop.lock.release()
 })
 

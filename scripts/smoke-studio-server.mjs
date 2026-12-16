@@ -119,7 +119,7 @@ const SHELL_TOOLS = ['browser.open', 'canvas.list', 'editor.open', 'tour.status'
  * it lists, and the answer to `call` when one is given.
  */
 function gatewaySession(profileDir, call = null) {
-  const { socketPath } = JSON.parse(readFileSync(join(profileDir, 'sprintengine-studio-mcp-info.json'), 'utf8'))
+  const { socketPath } = JSON.parse(readFileSync(join(profileDir, 'builddog-mcp-info.json'), 'utf8'))
   return new Promise((resolve, reject) => {
     const socket = createConnection(socketPath)
     const timer = setTimeout(() => {
@@ -231,7 +231,7 @@ try {
   await waitUntil(() => {
     try {
       return serverPids(again.child.pid).includes(
-        JSON.parse(readFileSync(join(profile, 'sprintengine-studio-mcp-info.json'), 'utf8')).pid,
+        JSON.parse(readFileSync(join(profile, 'builddog-mcp-info.json'), 'utf8')).pid,
       )
     } catch {
       return false

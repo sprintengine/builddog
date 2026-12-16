@@ -246,10 +246,10 @@ test('a file from the system is attached by path, an image attaches as an image 
       files: [{ path: '/Users/dev/project/src/app.ts', name: 'app.ts' }],
     })
     const studioDrag = {
-      types: ['application/x-sprintengine-file-drop'],
+      types: ['application/x-builddog-file-drop'],
       items: [],
       files: [],
-      getData: (type: string) => (type === 'application/x-sprintengine-file-drop' ? payload : ''),
+      getData: (type: string) => (type === 'application/x-builddog-file-drop' ? payload : ''),
     } as unknown as DataTransfer
     assert.deepEqual(sortDroppedFiles(studioDrag, { attachImages: true, attachByPath: true }), {
       paths: ['/Users/dev/project/src/app.ts'],

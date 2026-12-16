@@ -41,12 +41,7 @@ In a project, run the CLI as `npx --no-install builddog-extension …`. With
 `--no-install`, npx runs only the project's own copy, and a missing one fails
 instead of being fetched from the registry. `init` runs before there is a
 project, so it names the package to fetch instead:
-`npx -p @builddog/extension-sdk builddog-extension init …`. A project made before the SDK took the
-BuildDog name depends on `@sprintengine/extension-sdk`, and its CLI is
-`sprintengine-extension`: run `npx --no-install sprintengine-extension …`
-there, or move the project to `@builddog/extension-sdk` by changing the
-dependency and its imports and running `npm install`. BuildDog loads an
-extension that imports either name.
+`npx -p @builddog/extension-sdk builddog-extension init …`.
 
 ## The project
 

@@ -88,7 +88,7 @@ kept of them.
 | `check`: a frame "must export mount" | Export `mount(root, studio)` from the entry, by that name |
 | `check`: the worker did not activate | The error is at its file and line; `activate` must finish within the check's 15 seconds |
 | `check`: a method, tool or hook is missing from what the worker registered | Register a command's method with `registerMethods` (access `operate`, the command's id), a declared tool with `registerMcpTools`, a hook with `registerHooks` |
-| `npx --no-install builddog-extension` stops with "npx canceled due to missing packages" | The project's SDK is older than the BuildDog name and has only the old command: run `npx --no-install sprintengine-extension`, or move the project to `@builddog/extension-sdk` (the `start` topic). Keep `--no-install`: without it, npx fetches a package of that name from the registry and runs it |
+| `npx --no-install builddog-extension` stops with "npx canceled due to missing packages" | The project does not have `@builddog/extension-sdk` installed: run `npm install` in the project. Keep `--no-install`: without it, npx fetches a package of that name from the registry and runs it |
 | `test`: `not_found` | No `*.test.ts` (or `.mts`, `.js`, `.mjs`) outside `node_modules`, `dist` and dotted folders |
 | `shot`: `shot_failed` | It needs the desktop app running, and a frame to picture: a surface panel has none. A frame that never calls `ready()` is pictured after eight seconds with `settled: false` |
 

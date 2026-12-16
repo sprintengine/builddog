@@ -331,9 +331,9 @@ test("a WSL terminal agent reaches the distribution's own gateway, proven by the
 
   // What the token proves: a connection it identified belongs to that agent,
   // and cannot take a second launch's token.
-  const { socketPath } = JSON.parse(
-    readFileSync(join(connection.dataDir, 'sprintengine-studio-mcp-info.json'), 'utf8'),
-  ) as { socketPath: string }
+  const { socketPath } = JSON.parse(readFileSync(join(connection.dataDir, 'builddog-mcp-info.json'), 'utf8')) as {
+    socketPath: string
+  }
   const other = tokens.issue('Ubuntu', { workspaceId: 'ws-2', agentId: 'agent-2' })
   await other.sent
   const proven = await agentSession(socketPath)
@@ -364,9 +364,9 @@ test("a WSL terminal agent reaches the distribution's own gateway, proven by the
   await new Promise((resolve) => setTimeout(resolve, 2_100))
   const again = await wsl.connect('Ubuntu')
   await waitFor(() => false, 300).catch(() => undefined)
-  const { socketPath: next } = JSON.parse(
-    readFileSync(join(again.dataDir, 'sprintengine-studio-mcp-info.json'), 'utf8'),
-  ) as { socketPath: string }
+  const { socketPath: next } = JSON.parse(readFileSync(join(again.dataDir, 'builddog-mcp-info.json'), 'utf8')) as {
+    socketPath: string
+  }
   const after = await agentSession(next)
   const agent2 = { workspaceId: 'ws-2', agentId: 'agent-2' }
   void after.call('sprintengine.studio/connect', { ...agent2, launchToken: other.token })
@@ -451,7 +451,7 @@ test("a WSL agent lists the editor, tours, terminals and agent launches, which i
   })
   await wsl.connect('Ubuntu')
   const { socketPath } = JSON.parse(
-    readFileSync(join(home, WSL_DATA_REL, 'data-0123456789ab', 'sprintengine-studio-mcp-info.json'), 'utf8'),
+    readFileSync(join(home, WSL_DATA_REL, 'data-0123456789ab', 'builddog-mcp-info.json'), 'utf8'),
   ) as { socketPath: string }
 
   // The offers land one toolset after another; a new connection lists what is offered by then.

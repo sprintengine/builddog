@@ -121,17 +121,17 @@ const GOOD = {
     "import { greet } from './greet'\nexport function mount(root: HTMLElement): void {\n  root.textContent = greet('panel')\n}\n",
 }
 
-test('the CLI is builddog-extension, and sprintengine-extension is the same file, deprecated in its help', () => {
+test('the CLI is builddog-extension, and it is the only command', () => {
   const pkg = JSON.parse(readFileSync(join(process.cwd(), 'packages/extension-sdk/package.json'), 'utf8')) as {
     name: string
     bin: Record<string, string>
   }
   assert.equal(pkg.name, '@builddog/extension-sdk')
-  assert.deepEqual(pkg.bin, { 'builddog-extension': './dist/cli.js', 'sprintengine-extension': './dist/cli.js' })
+  assert.deepEqual(pkg.bin, { 'builddog-extension': './dist/cli.js' })
   const help = spawnSync(process.execPath, [cli, '--help'], { encoding: 'utf8' })
   assert.equal(help.status, 0, help.stderr)
   assert.match(help.stdout, /^builddog-extension /u)
-  assert.match(help.stdout, /sprintengine-extension is the same command[^.]*\. It is deprecated/u)
+  assert.doesNotMatch(help.stdout, /sprintengine-extension/u)
 })
 
 test('every code is one of the kept codes, and each has its exit code', () => {

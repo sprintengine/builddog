@@ -16,51 +16,31 @@ import { join } from 'node:path'
 
 import { CliError } from './cli-output.js'
 
-// BuildDog's name first, then the names that an app older than it writes.
-const INFO_FILENAMES = ['builddog-mcp-info.json', 'sprintengine-studio-mcp-info.json', 'automation-server-info.json']
+const INFO_FILENAME = 'builddog-mcp-info.json'
 const PROTOCOL_VERSION = '2025-06-18'
 const CALL_TIMEOUT_MS = 60_000
 
-// BuildDog's data folder, then the name it had before the rename
-// (`sprintengine-studio`), which a newer build leaves a link at when it moves it.
-function defaultDataDirs(): string[] {
-  if (process.platform === 'darwin') {
-    const base = join(homedir(), 'Library', 'Application Support')
-    return [join(base, 'BuildDog'), join(base, 'sprintengine-studio')]
-  }
+// BuildDog's data folder: `BuildDog` on macOS and Windows, `builddog` on Linux.
+function defaultDataDir(): string | null {
+  if (process.platform === 'darwin') return join(homedir(), 'Library', 'Application Support', 'BuildDog')
   if (process.platform === 'win32') {
     const appData = process.env.APPDATA
-    return appData ? [join(appData, 'BuildDog'), join(appData, 'sprintengine-studio')] : []
+    return appData ? join(appData, 'BuildDog') : null
   }
-  const config = process.env.XDG_CONFIG_HOME || join(homedir(), '.config')
-  return [join(config, 'builddog'), join(config, 'sprintengine-studio')]
+  return join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'builddog')
 }
 
-/**
- * The discovery file to read in the first data folder that has one. When it
- * has more than one, the newest wins: an older app that starts after a newer
- * one stopped without cleaning up rewrites only the older names, and the
- * newer name would then name a process that is gone. A tie keeps the order of
- * INFO_FILENAMES, BuildDog's name first.
- */
+/** The discovery file in the data folder, or null when the folder has none. */
 export function infoPath(dataDir?: string): string | null {
-  const dirs = dataDir
-    ? [dataDir]
-    : process.env.SPRINTENGINE_USER_DATA_DIR?.trim()
-      ? [process.env.SPRINTENGINE_USER_DATA_DIR.trim()]
-      : defaultDataDirs()
-  for (const dir of dirs) {
-    const found = INFO_FILENAMES.flatMap((name) => {
-      const path = join(dir, name)
-      try {
-        return [{ path, at: statSync(path).mtimeMs }]
-      } catch {
-        return []
-      }
-    })
-    if (found.length > 0) return found.reduce((newest, each) => (each.at > newest.at ? each : newest)).path
+  const dir = dataDir ?? (process.env.SPRINTENGINE_USER_DATA_DIR?.trim() || defaultDataDir())
+  if (!dir) return null
+  const path = join(dir, INFO_FILENAME)
+  try {
+    statSync(path)
+    return path
+  } catch {
+    return null
   }
-  return null
 }
 
 const notRunning = (detail: string) =>

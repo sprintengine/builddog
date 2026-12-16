@@ -17,22 +17,19 @@ import * as nodeModule from 'node:module'
 import { dirname, extname, isAbsolute, join, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-import { EXTENSION_SDK_PACKAGES, IMPORTS_SURFACES_PATTERN } from './sdk-package.js'
+import { EXTENSION_SDK_PACKAGE, IMPORTS_SURFACES_PATTERN } from './sdk-package.js'
 import { formatSourceProblem, transpileExtensionSource, type SourceProblem } from './source-modules.js'
 
 const JSX_EXTENSIONS = new Set(['.tsx', '.jsx'])
 const JSX_FOR_OUTPUT: Record<string, string[]> = { '.js': ['.tsx', '.jsx'] }
 // This SDK's own copies, beside this file in dist/.
 const HERE = dirname(fileURLToPath(import.meta.url))
-// Under each name the SDK is imported by (sdk-package.ts).
-const OWN: Record<string, string> = Object.fromEntries(
-  EXTENSION_SDK_PACKAGES.flatMap((name) => [
-    [`${name}/surfaces`, join(HERE, 'surfaces', 'index.js')],
-    [`${name}/surfaces/jsx-runtime`, join(HERE, 'surfaces', 'jsx-runtime.js')],
-    [`${name}/surfaces/jsx-dev-runtime`, join(HERE, 'surfaces', 'jsx-dev-runtime.js')],
-    [`${name}/testing`, join(HERE, 'testing.js')],
-  ]),
-)
+const OWN: Record<string, string> = {
+  [`${EXTENSION_SDK_PACKAGE}/surfaces`]: join(HERE, 'surfaces', 'index.js'),
+  [`${EXTENSION_SDK_PACKAGE}/surfaces/jsx-runtime`]: join(HERE, 'surfaces', 'jsx-runtime.js'),
+  [`${EXTENSION_SDK_PACKAGE}/surfaces/jsx-dev-runtime`]: join(HERE, 'surfaces', 'jsx-dev-runtime.js'),
+  [`${EXTENSION_SDK_PACKAGE}/testing`]: join(HERE, 'testing.js'),
+}
 // A static import of the surfaces module, its JSX runtime included.
 const IMPORTS_SURFACES = new RegExp(IMPORTS_SURFACES_PATTERN, 'u')
 

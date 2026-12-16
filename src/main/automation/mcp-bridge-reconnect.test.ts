@@ -67,7 +67,7 @@ test.skipIf(process.platform === 'win32')(
   'a bridge reconnects to a restarted gateway and the client keeps one session',
   async () => {
     const socketPath = join(scratch, 'automation.sock')
-    const infoPath = join(scratch, 'sprintengine-studio-mcp-info.json')
+    const infoPath = join(scratch, 'builddog-mcp-info.json')
     const writeInfo = (pid: number) => writeFileSync(infoPath, JSON.stringify({ socketPath, pid }))
     writeInfo(1001)
     const first = await startGateway(socketPath)

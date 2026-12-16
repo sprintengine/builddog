@@ -9,9 +9,7 @@ import { ownerInvoker } from '../../../main/module-host/extension-invocation'
 import { startWorkerHarness, type WorkerHarness } from '../../../../tests/extension-workers'
 
 // A worker whose extension does not carry the SDK loads the copy the app lends
-// it, under the SDK's name (@builddog/extension-sdk) and under the name it had
-// before BuildDog (@sprintengine/extension-sdk), which installed extensions
-// still import. A stand-in package takes the SDK's place, so the test reads
+// it, under the SDK's name (@builddog/extension-sdk). A stand-in package takes the SDK's place, so the test reads
 // which copy answered without building the SDK.
 
 let harness: WorkerHarness | null = null
@@ -55,14 +53,7 @@ async function which(id: string): Promise<unknown> {
   return answer.answer.result
 }
 
-test('a worker loads the lent SDK under its BuildDog name and under its old name', async () => {
-  harness = startWorkerHarness(
-    [
-      { id: 'new-name', main: importing('@builddog/extension-sdk') },
-      { id: 'old-name', main: importing('@sprintengine/extension-sdk') },
-    ],
-    { sdkRoot: lentSdk() },
-  )
-  assert.deepEqual(await which('new-name'), ['lent', 'lent testing'])
-  assert.deepEqual(await which('old-name'), ['lent', 'lent testing'])
+test('a worker loads the lent SDK', async () => {
+  harness = startWorkerHarness([{ id: 'lent', main: importing('@builddog/extension-sdk') }], { sdkRoot: lentSdk() })
+  assert.deepEqual(await which('lent'), ['lent', 'lent testing'])
 })

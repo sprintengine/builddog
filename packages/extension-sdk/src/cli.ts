@@ -78,10 +78,6 @@ Usage:
   builddog-extension sign <extension-dir> --key <private-key.pem>
   builddog-extension verify <extension-dir>
 
-sprintengine-extension is the same command under the name it had before
-BuildDog. It is deprecated, and it will be removed in the SDK's next major
-version: use builddog-extension.
-
 init creates an extension project in <dir> from a template: the extension, its
 build and dev-loop scripts, and the agent instructions that send whichever agent
 works on it to the extension guide. --id defaults to the folder name, --name to the id title-cased;
@@ -241,26 +237,10 @@ function isInsideOrEqual(parent: string, candidate: string): boolean {
 // A leading `~` is the home folder. The templates' `keygen` script quotes it,
 // so no shell expands it: npm runs scripts in cmd.exe on Windows, which
 // expands neither `~` nor `$HOME`.
-//
-// A path in `~/.builddog` goes to `~/.sprintengine` instead when only that
-// folder exists: it is the same folder, on a BuildDog that has not yet moved it
-// to its new name. A key made into a new `~/.builddog` of its own would
-// otherwise be the first thing in it, before BuildDog moves its folder there.
 function expandHome(path: string): string {
   const expanded =
     path === '~' || path.startsWith('~/') || path.startsWith('~\\') ? join(homedir(), path.slice(1)) : path
-  return inStudioHomeAsItIs(resolve(expanded))
-}
-
-// The MCP stdio bridge has a copy of this rule
-// (`resources/automation/mcp-stdio-bridge.mjs`, `inStudioHomeAsItIs`), which
-// runs on its own and cannot import this. A change to one belongs in both.
-function inStudioHomeAsItIs(path: string): string {
-  const named = join(homedir(), '.builddog')
-  const rel = relative(named, path)
-  if (rel.startsWith('..') || isAbsolute(rel) || existsSync(named)) return path
-  const legacy = join(homedir(), '.sprintengine')
-  return existsSync(legacy) ? join(legacy, rel) : path
+  return resolve(expanded)
 }
 
 function keygen(args: string[]): void {

@@ -1971,10 +1971,10 @@ function dropTransfer(
       files: source.studioPaths.map((path) => ({ path, name: path.split('/').at(-1) })),
     })
     return {
-      types: ['application/x-sprintengine-file-drop', 'text/plain'],
+      types: ['application/x-builddog-file-drop', 'text/plain'],
       items: [],
       files: [],
-      getData: (type: string) => (type === 'application/x-sprintengine-file-drop' ? payload : ''),
+      getData: (type: string) => (type === 'application/x-builddog-file-drop' ? payload : ''),
     }
   }
   const files = source.files.map((file) => new File(['x'], file.name, { type: file.type }))

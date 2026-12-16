@@ -223,7 +223,7 @@ test.skipIf(!DOCKER_TESTS)(
       })
       const answer = JSON.parse(
         fixture.exec(
-          `${node} /home/dev/agent.cjs ${DATA}/sprintengine-studio-mcp-info.json ${NOTE_TOOL.name} 'kept on build-box'`,
+          `${node} /home/dev/agent.cjs ${DATA}/builddog-mcp-info.json ${NOTE_TOOL.name} 'kept on build-box'`,
           'dev',
         ),
       ) as { result?: { isError?: boolean; content: Array<{ text: string }> } }

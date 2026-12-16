@@ -908,7 +908,7 @@ run is still working is skipped, not queued. Check
 ## Accepting drags from the Files panel
 
 `readFileDropPayload(dataTransfer)` reads the published payload under
-`SPRINTENGINE_FILE_DROP_MIME` and returns `null` — never throws — for anything
+`FILE_DROP_MIME` (`application/x-builddog-file-drop`) and returns `null` — never throws — for anything
 it does not recognise. `hasFileDropData` is the `dragover`-safe presence check;
 `setFileDropData` originates a drag the app's own drop targets accept.
 
@@ -934,10 +934,6 @@ npx --no-install builddog-extension sign extension --key ~/.builddog/keys/my-ext
 npx --no-install builddog-extension verify extension
 npx --no-install builddog-extension pack extension --out packed/my-extension
 ```
-
-A path in `~/.builddog` goes to `~/.sprintengine` while only that folder
-exists. That is BuildDog's folder in the home on a build that has not yet
-moved it to its new name.
 
 `sign` validates extension.json, records the sha256 of every file the
 extension ships (everything `pack` copies, extension.json included) in
