@@ -18,7 +18,7 @@
     "fs": 1
   },
   "src/main/agent-state.ts": {
-    "fs": 9
+    "fs": 7
   },
   "src/main/agent-worktree-sweeps.ts": {
     "setInterval": 1
@@ -42,7 +42,7 @@
     "fs": 5
   },
   "src/main/automation/tailnet/tailnet-file-uploads.ts": {
-    "fs": 14
+    "fs": 13
   },
   "src/main/automation/tailnet/tailnet-gateway-https.ts": {
     "fs": 3
@@ -178,7 +178,7 @@
     "fs": 12
   },
   "src/main/integrations/worktree-exclude.ts": {
-    "fs": 2
+    "fs": 1
   },
   "src/main/launch-settings-store.ts": {
     "fs": 1
@@ -353,7 +353,7 @@
     "fs": 1
   },
   "src/server/core/studio-agent-skills.ts": {
-    "fs": 2
+    "fs": 1
   },
   "src/server/core/studio-core.ts": {
     "fs": 1
@@ -474,7 +474,7 @@
     "fs": 2
   },
   "src/server/web/web-uploads.ts": {
-    "fs": 7
+    "fs": 6
   },
   "src/server/wsl/desktop-wsl-servers.ts": {
     "fs": 2
