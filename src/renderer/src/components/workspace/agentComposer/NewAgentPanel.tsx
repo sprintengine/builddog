@@ -199,6 +199,12 @@ import { clientSupports } from '../../../clientCapabilities'
 import { keydownMatchesKeybindings } from '../../../commands/commandDispatcher'
 import { getEffectiveKeybindings, platformKeybindingsFromApiPlatform } from '../../../commands/effectiveKeybindings'
 import { renderKeybinding } from '../../../commands/keybindings'
+import { DictationButton } from '../../panels/agentChat/dictation/DictationButton'
+import { dictationUnsupportedReason, newChatDictationTarget } from '../../panels/agentChat/dictation/dictationReach'
+import { useDictation, type DictationBinding, type DictationHome } from '../../panels/agentChat/dictation/useDictation'
+import { useEnvironmentConversationTransport } from '../../panels/agentChat/environmentChat'
+import { localConversationTransport } from '../../panels/agentChat/conversationTransport'
+import { DICTATE_COMMAND, registerNewChatComposer } from '../../panels/agentChat/mountedChatViews'
 import { isImeKey } from '../../../utils/imeKey'
 import { preloadAgentPanelChunks } from '../../panels/agentPanelChunks'
 import { filesApi } from '../../../studio/files'
@@ -1299,6 +1305,11 @@ export default function NewAgentPanel({
   const [promptCaretAt, setPromptCaretAt] = React.useState<{ value: string; caret: number } | null>(null)
   const promptCaret = promptCaretAt?.value === prompt ? promptCaretAt.caret : prompt.length
   const pendingCaretRef = React.useRef<number | null>(null)
+  // Dictation into the message box is set further down, once the machine is
+  // known. Enter, the send and Esc reach it first, and the typed suggestions
+  // rest while it records or while its text is on the way.
+  const dictationRef = React.useRef<DictationBinding | null>(null)
+  const [dictationBusy, setDictationBusy] = React.useState(false)
   const [enginePopoverOpen, setEnginePopoverOpen] = React.useState(false)
   // The hidden file input the "+" menu's Attach files row clicks. The menu
   // and the skills picker it opens over the same "+" are `ComposerPlusMenu`.
@@ -2544,6 +2555,10 @@ export default function NewAgentPanel({
           (target === null || target === document.body || target === document.documentElement || target === document))
       if (!onSurface) return
       event.preventDefault()
+      // Esc throws a recording away before it closes New chat. A held Esc
+      // closes nothing: its first press already did what it does, and the
+      // repeats after a recording was thrown away are not a second press.
+      if (event.repeat || dictationRef.current?.discard()) return
       onClose()
     }
     window.addEventListener('keydown', onKey)
@@ -2556,6 +2571,7 @@ export default function NewAgentPanel({
   const keyPlatform = platformKeybindingsFromApiPlatform(window.api.platform)
   const launchInBackgroundKeys = getEffectiveKeybindings(LAUNCH_IN_BACKGROUND_COMMAND, keybindingSettings)
   const withoutProjectKeys = getEffectiveKeybindings('chat.newWithoutProject', keybindingSettings)
+  const dictateKeys = getEffectiveKeybindings(DICTATE_COMMAND, keybindingSettings)
   // ⌘S sets the prompt aside, or on an empty box lists what was set aside —
   // the same stash the chat composer keeps (agentChat/promptStashPicker.tsx).
   // A picture comes back as a file of its own, saved again: the copy the
@@ -2665,12 +2681,20 @@ export default function NewAgentPanel({
     // Disabled, it falls through to ⏎, which is what it did before.
     if (launchesInBackground && keydownMatchesKeybindings(event, launchInBackgroundKeys, keyPlatform)) {
       event.preventDefault()
-      launch(prompt, { stay: true })
+      launchFromComposer('sendAndNew')
+      return
+    }
+    // The window's dispatcher takes the dictation shortcut before the field
+    // hears it wherever a workspace is open. With none open yet it does not,
+    // and the field takes it here.
+    if (dictationRef.current && keydownMatchesKeybindings(event, dictateKeys, keyPlatform)) {
+      event.preventDefault()
+      dictationRef.current.pressFromShortcut()
       return
     }
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault()
-      launch(prompt)
+      launchFromComposer('send')
     }
     // Escape is not handled here: the window listener above owns cancel, so it
     // works from every control on the surface rather than only this field.
@@ -2722,6 +2746,7 @@ export default function NewAgentPanel({
     suggestionsOffered &&
       prompt === '' &&
       !boxHasContent &&
+      !dictationBusy &&
       slashQuery === null &&
       mentionQuery === null &&
       !stashPicker.picker,
@@ -2894,6 +2919,85 @@ export default function NewAgentPanel({
     freshPicked.current = true
     setFreshPlace(freshDefault.place)
   }, [freshDefault, remoteTarget])
+
+  // Dictation into the message box, as in a chat's composer
+  // (panels/agentChat/dictation/). There is no chat yet, so the BuildDog that
+  // is asked first is the one where the chat will be created, as it is picked
+  // now (`newChatDictationTarget`), with the same fallback as a chat's
+  // (`dictationReach.ts`). Its text goes into the window's New chat draft,
+  // which keeps it should the door close while the recording is still being
+  // turned into text.
+  const distributionName =
+    hereEnvironments.find((entry) => environmentRouteOf(entry) === hostId)?.displayName ??
+    executionHostLabel(hostId, 'win32')
+  const dictationTarget = newChatDictationTarget({
+    freshContainer: Boolean(containerMenu?.fresh.selected),
+    machine: remoteTarget?.target ?? null,
+    distribution: startsInDistribution ? { route: hostId, name: distributionName } : null,
+  })
+  const dictationRoute = dictationTarget?.route ?? null
+  const dictationMachineName = dictationTarget?.name ?? ''
+  const dictationTransport =
+    useEnvironmentConversationTransport(
+      React.useMemo(
+        () => (dictationRoute ? { route: dictationRoute, name: dictationMachineName } : null),
+        [dictationRoute, dictationMachineName],
+      ),
+    ) ?? localConversationTransport
+  const dictationHome = React.useMemo(
+    (): DictationHome | null =>
+      draftKey
+        ? {
+            key: `new-chat\u0000${draftKey}`,
+            read: () => readNewChatDraft(draftKey)?.prompt ?? '',
+            write: (text) => void writeNewChatDraft(draftKey, { prompt: text }),
+          }
+        : null,
+    [draftKey],
+  )
+  const [dictationUnsupported] = React.useState(() => dictationUnsupportedReason())
+  const dictation = useDictation({
+    home: dictationHome,
+    transport: dictationTransport,
+    unsupported: dictationUnsupported,
+    draft: prompt,
+    setDraft: setPrompt,
+    caret: () => promptCaret,
+    composerFocused: () => {
+      const active = document.activeElement
+      return Boolean(active && rootRef.current?.contains(active) && active.closest('[data-composer-field]'))
+    },
+    placeCaret: (caret) => {
+      pendingCaretRef.current = caret
+    },
+    // Read on the render that put the text in, so the prompt is the one with it.
+    send: (action) => launch(prompt, action === 'sendAndNew' ? { stay: true } : {}),
+  })
+  // A plain shell has no prompt to dictate into.
+  dictationRef.current = dictation.reach && !isTerminalLaunch ? dictation : null
+  const dictationPhase = dictation.snapshot.phase
+  React.useEffect(() => setDictationBusy(dictationPhase !== 'idle'), [dictationPhase])
+  // The dictation shortcut, from the window's dispatcher or the palette.
+  React.useEffect(
+    () =>
+      registerNewChatComposer({
+        isFocused: () => Boolean(rootRef.current?.contains(document.activeElement)),
+        isShown: () => {
+          const root = rootRef.current
+          if (!root || root.closest('[inert], [aria-hidden="true"]')) return false
+          return root.checkVisibility?.({ visibilityProperty: true }) !== false
+        },
+        toggleDictation: () => dictationRef.current?.pressFromShortcut(),
+      }),
+    [],
+  )
+  const dictateShortcutLabel = dictateKeys[0] ? renderKeybinding(dictateKeys[0], keyPlatform) : null
+  // Enter, ⌘⏎ and the send: a press while dictation records, or while its
+  // text is on the way, waits for the text and then starts the chat.
+  const launchFromComposer = (action: 'send' | 'sendAndNew') => {
+    if (dictationRef.current && !dictationRef.current.requestSend(action)) return
+    launch(prompt, action === 'sendAndNew' ? { stay: true } : {})
+  }
   const plusSkills = React.useMemo(
     () =>
       skillsOffered
@@ -3497,6 +3601,12 @@ export default function NewAgentPanel({
               </>
             ) : null}
 
+            {/* The microphone, where the BuildDog that the chat will be made
+                on, or this window's own, turns speech into text. */}
+            {dictationRef.current ? (
+              <DictationButton dictation={dictationRef.current} shortcut={dictateShortcutLabel} />
+            ) : null}
+
             {/* The send: a small round accent button with an up arrow (owner
                 ruling 2026-10-04). A scheduled agent is made, not started, so
                 its send says so in a word. The invocation rides the tooltip:
@@ -3529,7 +3639,7 @@ export default function NewAgentPanel({
               {scheduled ? (
                 <SendButton
                   size="sm"
-                  onClick={() => launch(prompt)}
+                  onClick={() => launchFromComposer('send')}
                   disabled={!canLaunch}
                   busy={scheduleBusy}
                   // not-copy: a key name that assistive tech reads as a shortcut, not a word that is shown.
@@ -3560,7 +3670,7 @@ export default function NewAgentPanel({
               ) : (
                 <SendButton
                   size="sm"
-                  onClick={() => launch(prompt)}
+                  onClick={() => launchFromComposer('send')}
                   disabled={!canLaunch || !extensionReady || !chatHasMessage(prompt) || remoteLaunching}
                   // A chat being started on another machine, or in its container, is under way.
                   busy={remoteLaunching}

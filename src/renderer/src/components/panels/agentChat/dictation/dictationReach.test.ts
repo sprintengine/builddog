@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import type { StudioSpeechStatus } from '../../../../../../../packages/studio-protocol/src/speech'
-import { dictationServer, dictationUnsupportedReason } from './dictationReach'
+import { dictationServer, dictationUnsupportedReason, newChatDictationTarget } from './dictationReach'
 
 const provider = {
   key: 'local.speech/fake',
@@ -86,5 +86,26 @@ describe('whether a page can record', () => {
   test('a page without getUserMedia or an audio worklet cannot', () => {
     expect(dictationUnsupportedReason(scope({ navigator: {} }))).toMatch(/getUserMedia/u)
     expect(dictationUnsupportedReason(scope({ AudioWorkletNode: undefined }))).toMatch(/AudioWorklet/u)
+  })
+})
+
+describe('which BuildDog New chat asks first, before there is a chat', () => {
+  const paired = { route: 'tailnet:pairing-1', name: 'mac-mini' }
+  const distribution = { route: 'wsl:Ubuntu', name: 'Ubuntu' }
+
+  test('the machine picked, where the chat will be created', () => {
+    expect(newChatDictationTarget({ freshContainer: false, machine: paired, distribution: null })).toBe(paired)
+  })
+
+  test('the WSL distribution that a chat agent starts in', () => {
+    expect(newChatDictationTarget({ freshContainer: false, machine: null, distribution })).toBe(distribution)
+  })
+
+  test('the window’s own for a fresh container, which the window’s own BuildDog makes', () => {
+    expect(newChatDictationTarget({ freshContainer: true, machine: null, distribution })).toBeNull()
+  })
+
+  test('the window’s own when nothing else is picked', () => {
+    expect(newChatDictationTarget({ freshContainer: false, machine: null, distribution: null })).toBeNull()
   })
 })

@@ -29,6 +29,13 @@ import { localConversationTransport, type ConversationTransport } from '../conve
 // The microphone shows only while one of the two lists at least one provider,
 // and comes and goes as providers are installed, switched on or off, or
 // chosen (`speech.changed`), without a reload.
+//
+// New chat has no chat yet. Its BuildDog is the one where the chat will be
+// created, as New chat has it picked at the moment (`newChatDictationTarget`),
+// and the rule above holds as it is: that BuildDog first, then a desktop
+// window's own, and never a browser tab's own in place of another machine's.
+// The pick is followed as it changes, so a recording made with one machine
+// picked is turned into text on the one picked when it stops.
 
 /** Why a recording cannot be made in this page, or null when it can. */
 export function dictationUnsupportedReason(scope: typeof globalThis = globalThis): string | null {
@@ -39,6 +46,29 @@ export function dictationUnsupportedReason(scope: typeof globalThis = globalThis
   // not-copy: a reason written to the diagnostics log for developers.
   if (typeof scope.AudioWorkletNode !== 'function') return 'the page has no AudioWorklet'
   return null
+}
+
+/**
+ * The BuildDog where a chat started from New chat will be created, which is
+ * the one that its dictation asks first; null for the window's own. It is
+ * where New chat starts the chat:
+ * - a fresh container is made by the window's own BuildDog, which the request
+ *   to start the chat goes to, since the container is not there yet;
+ * - another machine picked (a paired desktop, an SSH machine, a container that
+ *   is running) is that machine's;
+ * - a chat agent in a WSL distribution on this computer is the distribution's;
+ * - anything else is the window's own, which a terminal agent's record is
+ *   kept by, wherever its terminal runs.
+ */
+export function newChatDictationTarget<T>(input: {
+  freshContainer: boolean
+  /** Another machine picked, or null. */
+  machine: T | null
+  /** The WSL distribution that a chat agent starts in, or null. */
+  distribution: T | null
+}): T | null {
+  if (input.freshContainer) return null
+  return input.machine ?? input.distribution
 }
 
 /** Which BuildDog transcribes, or null where none can (and no microphone shows). */

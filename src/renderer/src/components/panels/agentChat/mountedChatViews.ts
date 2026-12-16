@@ -158,9 +158,14 @@ function onModelPickerPanelCommand(event: Event): void {
         .find((view) => view.workspaceId === selectActiveWorkspaceId(useWorkspaceStore.getState()))
     responder?.openSideQuestion?.()
   }
+  // Dictation goes to the composer that the keyboard is in, a chat's or New
+  // chat's. Failing that, a New chat that is in front takes it, since it
+  // covers the chat behind it; and failing that, the active workspace's chat.
   if (detail?.id === DICTATE_COMMAND) {
     const responder =
       mountedChatViews.find((view) => view.isFocused()) ??
+      newChatComposers.find((composer) => composer.isFocused()) ??
+      [...newChatComposers].reverse().find((composer) => composer.isShown()) ??
       [...mountedChatViews]
         .reverse()
         .find((view) => view.workspaceId === selectActiveWorkspaceId(useWorkspaceStore.getState()))
@@ -181,17 +186,51 @@ function onModelPickerPanelCommand(event: Event): void {
   if (detail?.id === QUOTE_SELECTION_COMMAND) mountedChatViews.some((view) => view.quoteSelection?.() === true)
 }
 
+/** The panel commands are listened for while a chat view or a New chat composer is mounted. */
+function listenWhileMounted(change: () => void): void {
+  const before = mountedChatViews.length + newChatComposers.length > 0
+  change()
+  const after = mountedChatViews.length + newChatComposers.length > 0
+  if (!before && after) window.addEventListener(PANEL_COMMAND_EVENT, onModelPickerPanelCommand)
+  if (before && !after) window.removeEventListener(PANEL_COMMAND_EVENT, onModelPickerPanelCommand)
+}
+
 /** Register a mounted chat view as a possible responder; returns the unregister. */
 export function registerMountedChatView(entry: MountedChatView): () => void {
-  if (mountedChatViews.length === 0) window.addEventListener(PANEL_COMMAND_EVENT, onModelPickerPanelCommand)
-  mountedChatViews.push(entry)
+  listenWhileMounted(() => mountedChatViews.push(entry))
   return () => {
     if (entry.agentId && entry.quoteMemory)
       quoteMemories.set(chatKey(entry.workspaceId, entry.agentId), entry.quoteMemory())
-    const index = mountedChatViews.indexOf(entry)
-    if (index >= 0) mountedChatViews.splice(index, 1)
-    if (mountedChatViews.length === 0) window.removeEventListener(PANEL_COMMAND_EVENT, onModelPickerPanelCommand)
+    listenWhileMounted(() => {
+      const index = mountedChatViews.indexOf(entry)
+      if (index >= 0) mountedChatViews.splice(index, 1)
+    })
   }
+}
+
+/**
+ * A New chat composer (`agentComposer/NewAgentPanel.tsx`), which answers
+ * `chat.dictate` as a chat's view does: there is no chat yet, but there is a
+ * message box to dictate into.
+ */
+export type MountedNewChatComposer = {
+  /** The keyboard is in it. */
+  isFocused: () => boolean
+  /** It is drawn in front: not under a door, nor in a workspace that is not shown. */
+  isShown: () => boolean
+  toggleDictation: () => void
+}
+
+const newChatComposers: MountedNewChatComposer[] = []
+
+/** Register a mounted New chat composer as a possible responder to `chat.dictate`; returns the unregister. */
+export function registerNewChatComposer(entry: MountedNewChatComposer): () => void {
+  listenWhileMounted(() => newChatComposers.push(entry))
+  return () =>
+    listenWhileMounted(() => {
+      const index = newChatComposers.indexOf(entry)
+      if (index >= 0) newChatComposers.splice(index, 1)
+    })
 }
 
 /** The mounted view of one chat, if this window draws it. */

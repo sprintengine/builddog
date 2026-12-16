@@ -212,7 +212,9 @@ data directory hosts none, so it does not list it. A client shows no
 microphone for a chat there, except a desktop window, which dictates through
 its own BuildDog on the same computer when the chat's BuildDog has no
 provider. A browser tab never sends a recording anywhere but to the chat's
-own BuildDog.
+own BuildDog. Before the first message there is no chat yet, so New chat
+treats the BuildDog where the chat will be created as the chat's: the machine
+that it has picked, and the same rule holds from there.
 
 The surfaces that a chat's agent draws in its chat (`surface.show` and
 `surface.ask`) are records of the chat on its BuildDog, followed with

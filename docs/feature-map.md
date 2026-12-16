@@ -729,12 +729,15 @@ settings stored in the launch settings (`speech`). Wire: `speech.status`, `speec
 `src/server/speech/speech-service.test.ts`, `src/server/speech/extension-speech-source.test.ts` (a real worker, with
 the provider in `tests/speech-provider.ts`), `src/server/rpc/studio-speech.test.ts`,
 `src/shared/speech/cleanup.test.ts`, `packages/extension-sdk/test/speech.test.ts`. The desktop and web client: the
-microphone in a chat's composer, `src/renderer/src/components/panels/agentChat/dictation/` (`DictationButton.tsx`
+microphone in a chat's composer and in New chat's
+(`src/renderer/src/components/workspace/agentComposer/NewAgentPanel.tsx`), from
+`src/renderer/src/components/panels/agentChat/dictation/` (`DictationButton.tsx`
 draws it, `useDictation.ts` ties a session to the composer, `dictationSession.ts` is the state machine of recording,
 transcribing, retrying and sending while recording, `dictationText.ts` puts the text at the cursor, `dictationAudio.ts`
 and `dictationWorklet.ts` turn the microphone into a 16 kHz WAV, `dictationRecorder.ts` opens the microphone,
 `dictationPress.ts` tells a press of the shortcut from a hold, and `dictationReach.ts` decides which BuildDog
-transcribes); the speech calls on a chat's services in `src/renderer/src/components/panels/agentChat/studioChat.ts`
+transcribes, for New chat the one where the chat will be created); the shortcut reaches the composer that
+`src/renderer/src/components/panels/agentChat/mountedChatViews.ts` picks; the speech calls on a chat's services in `src/renderer/src/components/panels/agentChat/studioChat.ts`
 (`ChatServices.speech`); the flag `ChatCapabilities.dictation` in
 `packages/client-runtime/src/capabilities/chatCapabilities.ts`; the command `chat.dictate` (default ⌘⇧D, Ctrl+Shift+D
 elsewhere); Settings › Dictation in `src/renderer/src/components/settings/DictationSettingsTab.tsx`. The app's page
