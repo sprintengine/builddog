@@ -1076,26 +1076,24 @@ export const useWorkspaceStore: WorkspaceStoreHook = create<WorkspaceStore>()(
       storage: workspaceStateStorage as PersistStorage<unknown>,
       merge: (persisted, current) => {
         const state = persisted as
-          | Partial<
-              {
-                // The registry fields are main's; they are read here only to be left out.
-                workspaces?: unknown
-                activeWorkspaceId?: unknown
-                workspaceWindows?: unknown
-                primaryWorkspaceWindowId?: unknown
-                workspaceRegistryEmptyState?: unknown
-                appSettings?: Partial<AppSettings>
-                sidebarCollapsed?: boolean
-                chatListView?: string
-                chatRowLayout?: unknown
-                // The two settings the row layout replaced, read once to
-                // carry a person's rows over and never written again.
-                chatListRowStyle?: unknown
-                chatLineDetail?: unknown
-                sidebarWidth?: number
-                workspacePaneWidth?: number
-              }
-            >
+          | Partial<{
+              // The registry fields are main's; they are read here only to be left out.
+              workspaces?: unknown
+              activeWorkspaceId?: unknown
+              workspaceWindows?: unknown
+              primaryWorkspaceWindowId?: unknown
+              workspaceRegistryEmptyState?: unknown
+              appSettings?: Partial<AppSettings>
+              sidebarCollapsed?: boolean
+              chatListView?: string
+              chatRowLayout?: unknown
+              // The two settings the row layout replaced, read once to
+              // carry a person's rows over and never written again.
+              chatListRowStyle?: unknown
+              chatLineDetail?: unknown
+              sidebarWidth?: number
+              workspacePaneWidth?: number
+            }>
           | undefined
         // Only the settings are this window's: the registry comes from main.
         const {

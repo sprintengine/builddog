@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict'
 
-import {
-  classifyPersistedWorkspaceState,
-  isDangerousEmptyClassification,
-} from './persistenceSlice'
+import { classifyPersistedWorkspaceState, isDangerousEmptyClassification } from './persistenceSlice'
 import { test } from 'vitest'
 
 test('persistenceSlice', async () => {
