@@ -77,4 +77,5 @@ export function relative(from: string, to: string): string {
 const pathApi = { sep, delimiter, normalize, isAbsolute, join, resolve, dirname, basename, extname, relative }
 
 export const posix = pathApi
+/** @public The default import that `import path from 'node:path'` resolves to in the web build. */
 export default pathApi
