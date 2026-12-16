@@ -304,7 +304,7 @@ export function GlobalSurfaceShell({
             // retired the second, unrelated `w-[224px]` that made a door two
             // rails wide. It scrolls and insets nothing: the rail owns both, so
             // its create/search head can sit outside the scrollport and paint no
-            // ground of its own (see `SurfaceRailHeader`).
+            // ground of its own.
             // In a modal the rail yields before the canvas does: the shell is
             // capped at 95vw, so on a narrow window a fixed rail would eat the
             // canvas — 30vw keeps the sidebar-width rail on a full-size window

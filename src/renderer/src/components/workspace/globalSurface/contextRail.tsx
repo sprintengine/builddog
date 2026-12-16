@@ -155,9 +155,8 @@ export function ContextRailColumn({
       data-context-rail-active={active ? 'true' : 'false'}
       tabIndex={-1}
       // This column paints NO ground of its own, and neither does the rail's
-      // create/search head inside it — the head is a sibling of the scrollport
-      // now (see `SurfaceRailHeader`), so no row can pass beneath it and it has
-      // nothing to occlude. That is what lets a rail replacing the sidebar read
+      // create/search head inside it — the head is a sibling of the scrollport,
+      // so no row can pass beneath it and it has nothing to occlude. That is what lets a rail replacing the sidebar read
       // as the chrome itself rather than as a panel dropped into it, and it is
       // what makes the glass window material work here: the column inherits the
       // sidebar's transparent canvas and the OS frost carries straight through.
