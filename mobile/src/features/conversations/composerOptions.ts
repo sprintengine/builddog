@@ -82,14 +82,16 @@ export function chatAttach(
  *
  * `schedule` adds the Schedule row last, where New may schedule on the
  * desktop or a chat's desktop keeps scheduled messages; null or absent leaves
- * it off (a read-only pairing). A schedule's runs start from its prompt alone:
- * while anything is attached the row cannot be opened, and while one is set
- * nothing can be attached.
+ * it off (a read-only pairing). With `keepsAttachments` (New, on a desktop
+ * that keeps a schedule's pictures and files), a schedule takes attachments as
+ * a chat does. Otherwise it starts from its prompt alone: while anything is
+ * attached the row cannot be opened, and while one is set nothing can be
+ * attached.
  */
 export function composerOptions(input: {
   startAs: { offered: readonly StartAs[]; selected: StartAs };
   attach: { held: number; max: number; busy: boolean; pictures?: boolean; files?: boolean } | null;
-  schedule?: { on: boolean; busy: boolean } | null;
+  schedule?: { on: boolean; busy: boolean; keepsAttachments?: boolean } | null;
   /** New's fresh container on the desktop: its row's words, and whether it is picked. */
   container?: { on: boolean; label: string } | null;
 }): ComposerOption[] {
@@ -102,7 +104,7 @@ export function composerOptions(input: {
     const { held, max, busy, pictures = true, files = false } = input.attach;
     const disabledReason = input.container?.on
       ? copy.phone.conversations.composerOptions.aFreshContainerHasOnly
-      : input.schedule?.on
+      : input.schedule?.on && !input.schedule.keepsAttachments
       ? copy.phone.conversations.composerOptions.aScheduledRunStartsFrom
       : busy
       ? files
@@ -117,8 +119,8 @@ export function composerOptions(input: {
     }
   }
   if (input.schedule) {
-    const { on, busy } = input.schedule;
-    const held = input.attach?.held ?? 0;
+    const { on, busy, keepsAttachments = false } = input.schedule;
+    const held = keepsAttachments ? 0 : (input.attach?.held ?? 0);
     const disabledReason = on
       ? null
       : input.container?.on

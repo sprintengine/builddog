@@ -207,6 +207,21 @@ test("New's + ends with the Schedule switch, which takes words alone", () => {
   );
 });
 
+test("on a desktop that keeps a schedule's pictures and files, New schedules them as it starts a chat with them", () => {
+  const holding = composerOptions({
+    startAs: phone,
+    attach: { held: 2, max: 4, busy: false, files: true },
+    schedule: { on: false, busy: false, keepsAttachments: true },
+  });
+  assert.equal(holding.at(-1).disabledReason, null, "Schedule opens with pictures and files attached");
+  const on = composerOptions({
+    startAs: phone,
+    attach: { held: 1, max: 4, busy: false, files: true },
+    schedule: { on: true, busy: false, keepsAttachments: true },
+  });
+  for (const row of on.filter((entry) => entry.kind === "attach")) assert.equal(row.disabledReason, null, row.source);
+});
+
 test("a chat at rest, with no live session, still offers pictures and files on its +", () => {
   // The desktop lists a chat whose agent is not running with no session id.
   // Its send resumes it, so what the person attaches goes with that send.

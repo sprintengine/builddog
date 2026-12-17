@@ -16,6 +16,7 @@ import {
 } from "../../../packages/conversation-protocol/src/public";
 import {
   STUDIO_CHAT_CONTAINERS_CAPABILITY,
+  STUDIO_SCHEDULE_ATTACHMENTS_CAPABILITY,
   studioGrantAllowsTopic,
   type StudioWelcomeFrame,
 } from "../../../packages/studio-protocol/src/public";
@@ -62,6 +63,12 @@ export type PhoneChatOffers = ChatCapabilities & {
    * the desktop offers it only while its containers are on, and the grant may start chats.
    */
   chatContainers: boolean;
+  /**
+   * A schedule made here keeps the pictures and files attached to it
+   * (`schedule-attachments`): they are sent up first, and the desktop keeps
+   * them with the schedule and sends them with each run.
+   */
+  scheduleAttachments: boolean;
 };
 
 /** The phone's chat flags from a desktop's welcome; everything off before there is one. */
@@ -89,6 +96,11 @@ export function phoneChatOffers(welcome: Pick<StudioWelcomeFrame, "capabilities"
       !!welcome &&
       welcome.capabilities.includes(STUDIO_CHAT_CONTAINERS_CAPABILITY) &&
       studioOffers(welcome, "conversation.create"),
+    scheduleAttachments:
+      !!welcome &&
+      welcome.capabilities.includes(STUDIO_SCHEDULE_ATTACHMENTS_CAPABILITY) &&
+      studioOffers(welcome, "schedules.create") &&
+      studioOffers(welcome, "uploads.begin"),
   };
 }
 

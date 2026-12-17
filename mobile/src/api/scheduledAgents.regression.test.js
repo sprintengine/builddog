@@ -167,3 +167,12 @@ test("New chat's CLI, model, worktree and access go with a schedule only where t
   assert.equal(picked.worktree, true);
   assert.equal(picked.permissionPreset, "auto");
 });
+
+test("a schedule's pictures and files go by the uploads that sent them to the desktop", () => {
+  const base = { workspaceId: "ws-1", prompt: "Compare the page with the spec", cron: "0 9 * * *", timezone: "UTC", cli: "codex" };
+  assert.deepEqual(buildScheduleDraft({ ...base, uploadIds: ["up-1", "up-2"] }).attachments, [
+    { uploadId: "up-1" },
+    { uploadId: "up-2" },
+  ]);
+  assert.equal("attachments" in buildScheduleDraft({ ...base, uploadIds: [] }), false);
+});

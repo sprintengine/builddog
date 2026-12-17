@@ -65,3 +65,16 @@ test("a grant without chats is not followed", () => {
   // A Studio that keeps no rest offers no Settle, Mark unread or Snooze.
   assert.equal(phoneChatOffers(welcome({ studio: ["conversations", "conversation-sessions"] })).manage, false);
 });
+
+test("a schedule keeps its pictures and files only where the desktop says it keeps them", () => {
+  const scopes = ["conversation:read", "conversation:operate", "workspaces:read", "workspaces:operate"];
+  const studio = ["conversations", "conversation-sessions", "schedules"];
+  assert.equal(phoneChatOffers(welcome({ studio: [...studio, "schedule-attachments"], scopes })).scheduleAttachments, true);
+  // An older desktop would keep the schedule and drop what was attached to it.
+  assert.equal(phoneChatOffers(welcome({ studio, scopes })).scheduleAttachments, false);
+  // A pairing that may not make schedules there is offered none to attach to.
+  assert.equal(
+    phoneChatOffers(welcome({ studio: [...studio, "schedule-attachments"], scopes: ["conversation:read"] })).scheduleAttachments,
+    false,
+  );
+});

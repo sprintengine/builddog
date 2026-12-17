@@ -72,6 +72,12 @@ export interface ScheduleDraft {
   worktree?: boolean;
   /** The access New chat picked; absent, each run takes its CLI's at run time. */
   permissionPreset?: StudioScheduleDraft["permissionPreset"] | null;
+  /**
+   * The pictures and files it keeps, by the uploads that sent them up to the
+   * desktop first. The desktop keeps them with the schedule and sends them
+   * with each run.
+   */
+  uploadIds?: readonly string[];
 }
 
 /** Whether this phone's grant may run, pause, resume, close or make them there. */
@@ -110,6 +116,7 @@ export function buildScheduleDraft(draft: ScheduleDraft): StudioScheduleDraft {
     ...(draft.once != null ? { once: draft.once } : {}),
     ...(draft.worktree ? { worktree: true } : {}),
     ...(draft.permissionPreset ? { permissionPreset: draft.permissionPreset } : {}),
+    ...(draft.uploadIds?.length ? { attachments: draft.uploadIds.map((uploadId) => ({ uploadId })) } : {}),
   };
 }
 
