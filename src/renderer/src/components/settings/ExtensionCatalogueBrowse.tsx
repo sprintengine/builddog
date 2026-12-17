@@ -21,12 +21,12 @@ import {
   LinkButton,
   OutlineButton,
   PrimaryButton,
-  RowButton,
   SegmentedControl,
   SettingCard,
   Spinner,
 } from '../ui'
 import { ExtensionIcon } from '../ui/ExtensionIcon'
+import { ConnectorRow } from '../panels/ConnectorsPanel/ConnectorRow'
 import { accessItems } from './extensionsModel'
 import {
   categoryWords,
@@ -42,8 +42,14 @@ import {
 // search and the catalogue's categories; and one extension's page, with its
 // cover, screenshots, description, what it asks for, what it adds and where
 // its source is. The label beside each name comes from the catalogue's
-// address, never from the extension's own words. Installing is a button on
-// the page; nothing here installs on its own.
+// address, never from the extension's own words.
+//
+// A listing is the row that the Extensions page draws for an extension, a
+// plugin and a skill (`ConnectorRow` in the list card), so the catalogue reads
+// as the same product. Its Install button installs from the list, and
+// pressing the rest of the row opens the extension's page. Either way the
+// install is pinned to the release that the catalogue shows, and one that
+// asks for access opens its review before it runs. Nothing installs unasked.
 
 /** Whose catalogues Browse reads: the window's own Studio's, or the machine's that the page shows. */
 export const ExtensionCatalogueApiContext = createContext<ExtensionCatalogueApi>(extensionCatalogueApi)
@@ -93,45 +99,79 @@ function ListingMark({
   )
 }
 
+/** The marks' size in a row: the Extensions page's. */
+const ROW_ICON_SIZE = 30
+
+/** An install from a catalogue: the release that it lists now, all of it, so a catalogue that lists anything else is refused. */
+export type CatalogueInstallSource = Extract<StudioExtensionInstallSource, { catalogue: string }>
+
+function installSourceOf(catalogue: string, entry: StudioCatalogueEntryView): CatalogueInstallSource {
+  return {
+    catalogue,
+    id: entry.id,
+    version: entry.version,
+    commit: entry.commit,
+    contentHash: entry.contentHash,
+    source: entry.source,
+    ownerId: entry.ownerId ?? null,
+  }
+}
+
 function ListingRow({
   catalogue,
   listing,
+  busy,
   onOpen,
+  onInstall,
+  onUpdate,
 }: {
   catalogue: string
   listing: StudioCatalogueListing
+  busy: boolean
   onOpen: () => void
+  onInstall: (() => void) | null
+  onUpdate: (() => void) | null
 }): JSX.Element {
   const state = installState(listing)
+  const words =
+    state.kind === 'installed'
+      ? copy.settings.extensionCatalogueBrowse.installed
+      : state.kind === 'elsewhere'
+        ? copy.settings.extensionCatalogueBrowse.installedFromElsewhere
+        : state.kind === 'blocked'
+          ? state.words
+          : null
+  const action =
+    state.kind === 'install' && onInstall ? (
+      <OutlineButton
+        busy={busy}
+        onClick={onInstall}
+        aria-label={copy.settings.extensionCatalogueBrowse.installNamed(listing.name)}
+      >
+        {copy.settings.extensionCatalogueBrowse.install}
+      </OutlineButton>
+    ) : state.kind === 'update' && onUpdate ? (
+      <OutlineButton busy={busy} onClick={onUpdate}>
+        {copy.settings.extensionCatalogueBrowse.updateTo(state.version)}
+      </OutlineButton>
+    ) : words ? (
+      <span className="text-meta text-[color:var(--text-subtle)]">{words}</span>
+    ) : null
   return (
-    <li>
-      <RowButton onClick={onOpen} className="gap-3 px-4 py-2.5">
-        <span className="size-7 overflow-hidden">
-          <ListingMark catalogue={catalogue} listing={listing} size={28} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-body font-medium text-[color:var(--text-strong)]">{listing.name}</span>
-          <span className="block text-meta leading-4 text-[color:var(--text-muted)]">
-            {listing.label} · v{listing.version}
+    <li className="min-w-0">
+      <ConnectorRow
+        surface="card"
+        icon={
+          <span className="block overflow-hidden" style={{ width: ROW_ICON_SIZE, height: ROW_ICON_SIZE }}>
+            <ListingMark catalogue={catalogue} listing={listing} size={ROW_ICON_SIZE} />
           </span>
-          {listing.description ? (
-            <span className="block truncate text-meta leading-4 text-[color:var(--text-subtle)]">
-              {listing.description}
-            </span>
-          ) : null}
-        </span>
-        <span className="text-meta text-[color:var(--text-subtle)]">
-          {state.kind === 'installed'
-            ? copy.settings.extensionCatalogueBrowse.installed
-            : state.kind === 'update'
-              ? copy.settings.extensionCatalogueBrowse.updateTo(state.version)
-              : state.kind === 'elsewhere'
-                ? copy.settings.extensionCatalogueBrowse.installedFromElsewhere
-                : state.kind === 'blocked'
-                  ? state.words
-                  : null}
-        </span>
-      </RowButton>
+        }
+        name={listing.name}
+        meta={`${listing.label} · v${listing.version}`}
+        summary={listing.description}
+        onOpen={onOpen}
+        actions={action}
+      />
     </li>
   )
 }
@@ -143,6 +183,9 @@ export function ExtensionCatalogueBrowse({
   selected,
   onSelect,
   onOpen,
+  busyId,
+  onInstall,
+  onUpdate,
   onRefresh,
   onAddCatalogue,
   onRemoveCatalogue,
@@ -153,6 +196,10 @@ export function ExtensionCatalogueBrowse({
   selected: string
   onSelect: (id: string) => void
   onOpen: (catalogue: string, id: string) => void
+  /** The extension whose install or update is under way, whose row shows it. */
+  busyId: string | null
+  onInstall: ((from: CatalogueInstallSource) => void) | null
+  onUpdate: ((id: string, version: string) => void) | null
   onRefresh: () => void
   onAddCatalogue: (() => void) | null
   onRemoveCatalogue: ((url: string) => void) | null
@@ -164,6 +211,33 @@ export function ExtensionCatalogueBrowse({
   const categories = useMemo(() => listingCategories(entries), [entries])
   const visible = entries.filter((listing) => listingMatches(listing, query, category))
   useEffect(() => setCategory(null), [selected])
+  const api = useContext(ExtensionCatalogueApiContext)
+  // The row pressed, while its release is read and installed.
+  const [pressed, setPressed] = useState<string | null>(null)
+  const [failure, setFailure] = useState<string | null>(null)
+  useEffect(() => {
+    if (pressed !== null && busyId === null) setPressed(null)
+  }, [busyId, pressed])
+  // The row shows a release; the install is pinned to the release that the
+  // catalogue lists when Install is pressed. Should those differ, the
+  // extension's page opens instead, so the person sees what is offered now.
+  const install = async (catalogue: string, listing: StudioCatalogueListing) => {
+    if (!onInstall) return
+    setPressed(listing.id)
+    setFailure(null)
+    const answer = await api.entry(catalogue, listing.id)
+    if (!answer.ok) {
+      setPressed(null)
+      setFailure(answer.message)
+      return
+    }
+    if (answer.entry.version !== listing.version) {
+      setPressed(null)
+      onOpen(catalogue, listing.id)
+      return
+    }
+    onInstall(installSourceOf(catalogue, answer.entry))
+  }
 
   return (
     <div className="space-y-4">
@@ -218,6 +292,7 @@ export function ExtensionCatalogueBrowse({
       </div>
 
       {error ? <InlineNotice tone="error">{error}</InlineNotice> : null}
+      {failure ? <InlineNotice tone="error">{failure}</InlineNotice> : null}
       {current?.error && !current.unread ? (
         <InlineNotice tone="warn">
           {current.entries.length > 0
@@ -257,7 +332,10 @@ export function ExtensionCatalogueBrowse({
               key={listing.id}
               catalogue={current!.id}
               listing={listing}
+              busy={pressed === listing.id || busyId === listing.id}
               onOpen={() => onOpen(current!.id, listing.id)}
+              onInstall={onInstall ? () => void install(current!.id, listing) : null}
+              onUpdate={onUpdate ? () => onUpdate(listing.id, listing.version) : null}
             />
           ))}
         </SettingCard>
@@ -280,7 +358,7 @@ export function ExtensionCataloguePage({
   busy: boolean
   onBack: () => void
   /** Install the release this page shows: all of it, so a catalogue that lists anything else now is refused. */
-  onInstall: ((from: Extract<StudioExtensionInstallSource, { catalogue: string }>) => void) | null
+  onInstall: ((from: CatalogueInstallSource) => void) | null
   onUpdate: ((id: string, version: string) => void) | null
 }): JSX.Element {
   const [entry, setEntry] = useState<StudioCatalogueEntryView | null>(null)
@@ -350,20 +428,7 @@ export function ExtensionCataloguePage({
         </div>
         <div>
           {state.kind === 'install' && onInstall ? (
-            <PrimaryButton
-              busy={busy}
-              onClick={() =>
-                onInstall({
-                  catalogue,
-                  id: entry.id,
-                  version: entry.version,
-                  commit: entry.commit,
-                  contentHash: entry.contentHash,
-                  source: entry.source,
-                  ownerId: entry.ownerId ?? null,
-                })
-              }
-            >
+            <PrimaryButton busy={busy} onClick={() => onInstall(installSourceOf(catalogue, entry))}>
               {copy.settings.extensionCatalogueBrowse.install}
             </PrimaryButton>
           ) : state.kind === 'update' && onUpdate ? (

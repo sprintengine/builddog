@@ -11583,6 +11583,7 @@ export const en = {
       backToAllExtensions: 'Back to all extensions',
       readingItsPage: 'Reading its page…',
       install: 'Install',
+      installNamed: (name: unknown) => `Install ${name}`,
       updateTo: (version: unknown) => `Update to ${version}`,
       installed: 'Installed',
       blockedVersion: 'BuildDog blocked this version.',
