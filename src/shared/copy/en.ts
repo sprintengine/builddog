@@ -836,6 +836,10 @@ export const en = {
       resetToDefaultLabel: 'Reset to default',
     },
     // src/renderer/src/components/extensions/ExtensionSurfaceMount.tsx
+    extensionDoorPage: {
+      /** The row at the head of a door's list in the sidebar, which goes back to the chats. */
+      chats: 'Chats',
+    },
     extensionSurfaceMount: {
       notAvailableHere: 'This extension is not available here',
       unavailableBody:
@@ -6238,6 +6242,8 @@ export const en = {
       eventsSubscribeTakesAnEvent: '"events.subscribe" takes an event.',
       tabsFocusTakesAWorkspaceId: '"tabs.focus" takes a workspaceId, a kind (chat or file) and an id.',
       isNotCarriedOutIn: (method: unknown) => `"${method}" is not carried out in a window.`,
+      navIsForASidebarDoor: (method: string) => `"${method}" is for a door whose extension.json says "sidebar": true.`,
+      navListTooLarge: 'A door’s list in the sidebar is at most 256 KiB.',
       theExtensionCouldNotDraw: 'The extension could not draw this.',
     },
     // src/renderer/src/modules/extension-editor-session.ts

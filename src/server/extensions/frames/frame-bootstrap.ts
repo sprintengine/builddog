@@ -13,6 +13,7 @@
 import { EDITOR_DOCUMENT_SCRIPT } from '../../../../packages/extension-sdk/src/editor-document-script'
 import { EXTENSION_FRAME_METHODS } from '../../../../packages/extension-sdk/src/services'
 import { EXTENSION_FRAME_EVENTS as STUDIO_FRAME_EVENTS } from '../../../../packages/extension-sdk/src/events'
+import { EXTENSION_DOOR_NAV_EVENTS } from '../../../../packages/extension-sdk/src/door-nav'
 import {
   EXTENSION_FRAME_CALL_DEADLINE_MS,
   EXTENSION_FRAME_EVENTS,
@@ -41,6 +42,12 @@ export const FRAME_ROOT_ID = 'se-root'
 export const FRAME_LOG_LIMIT = 20
 export const FRAME_LOG_WINDOW_MS = 10_000
 export const FRAME_TOKENS_ID = 'se-tokens'
+/**
+ * The most uses of a door's list (`nav.select`, `nav.create`, `nav.menu`) that
+ * a frame keeps while nothing listens for them yet: a row pressed while the
+ * door was still loading is heard by its first listener.
+ */
+export const FRAME_NAV_PENDING_MAX = 16
 
 export type FrameBootstrapInput = {
   /** The entry's path in extension.json, for the words of a failure. */
@@ -56,6 +63,8 @@ export type FrameBootstrapInput = {
   problem?: string
   /** The surface, before the host says which workspace it was opened in. */
   surface: { point: string; id: string }
+  /** A door that lists its navigation in the sidebar: `studio.nav` is offered, and its events are heard. */
+  nav?: boolean
   colorScheme: 'light' | 'dark'
 }
 
@@ -105,6 +114,9 @@ export function frameBootstrapScript(input: FrameBootstrapInput): string {
     codes: FRAME_ERROR_CODES,
     methods: Object.keys(EXTENSION_FRAME_METHODS),
     studioEvents: STUDIO_FRAME_EVENTS,
+    navEvents: EXTENSION_DOOR_NAV_EVENTS,
+    nav: input.nav === true,
+    navPendingMax: FRAME_NAV_PENDING_MAX,
     maxPending: EXTENSION_FRAME_MAX_PENDING,
     deadlineMs: EXTENSION_FRAME_CALL_DEADLINE_MS,
     rootId: FRAME_ROOT_ID,
@@ -128,6 +140,10 @@ export function frameBootstrapScript(input: FrameBootstrapInput): string {
   var listeners = { theme: new Set(), push: new Set(), open: new Set() }
   // The Studio events: the first listener for one subscribes, through the host gate.
   C.studioEvents.forEach(function (name) { listeners[name] = new Set() })
+  // A door's list in the sidebar: what the person did with it before the
+  // door listened is kept, a few at most, for its first listener.
+  var navPending = []
+  if (C.nav) C.navEvents.forEach(function (name) { listeners[name] = new Set() })
   var theme = { colorScheme: C.colorScheme }
   var surface = Object.freeze(C.surface)
   var started = false
@@ -304,10 +320,20 @@ export function frameBootstrapScript(input: FrameBootstrapInput): string {
       }
     }, true)
   }
+  var nav = C.nav ? Object.freeze({
+    set: function (next) { return call('nav.set', next).then(function () {}) },
+    select: function (id) { return call('nav.select', { id: id === undefined ? null : id }).then(function () {}) }
+  }) : undefined
+  function hearNav(name, payload) {
+    if (listeners[name].size > 0) return emit(name, payload)
+    if (navPending.length >= C.navPendingMax) navPending.shift()
+    navPending.push({ name: name, payload: payload })
+  }
   var studio = Object.freeze({
     api: Object.freeze({ version: 1 }),
     get surface() { return surface },
     get document() { return document_ },
+    get nav() { return nav },
     host: Object.freeze({
       call: call,
       has: function (method) { return C.methods.indexOf(String(method)) >= 0 }
@@ -316,12 +342,18 @@ export function frameBootstrapScript(input: FrameBootstrapInput): string {
     get theme() { return { colorScheme: theme.colorScheme } },
     on: function (name, listener) {
       if (!Object.prototype.hasOwnProperty.call(listeners, name) || typeof listener !== 'function')
-        throw new TypeError('studio.on takes "theme", "push", "open" or one of the BuildDog events (' + C.studioEvents.join(', ') + '), and a function.')
+        throw new TypeError('studio.on takes "theme", "push", "open"' + (C.nav ? ', ' + C.navEvents.map(function (each) { return '"' + each + '"' }).join(', ') : '') + ' or one of the BuildDog events (' + C.studioEvents.join(', ') + '), and a function.')
       var entry = function (payload) { listener(payload) }
       if (C.studioEvents.indexOf(name) >= 0 && listeners[name].size === 0) {
         call('events.subscribe', { event: name }).catch(function (error) { console.error(error) })
       }
       listeners[name].add(entry)
+      if (C.navEvents.indexOf(name) >= 0 && navPending.some(function (held) { return held.name === name })) {
+        // Heard after the call that added the listener returns, in the order that they happened.
+        var held = navPending.filter(function (each) { return each.name === name })
+        navPending = navPending.filter(function (each) { return each.name !== name })
+        setTimeout(function () { held.forEach(function (each) { emit(name, each.payload) }) }, 0)
+      }
       return Object.freeze({ dispose: function () { listeners[name].delete(entry) } })
     },
     ready: function () {
@@ -394,6 +426,8 @@ export function frameBootstrapScript(input: FrameBootstrapInput): string {
       if (!opened || !('args' in opened) || opened.args === undefined) return
       surface = panelSurface(surface.workspaceId, opened.args)
       emit('open', { args: surface.args })
+    } else if (message.kind === 'evt' && C.nav && C.navEvents.indexOf(message.event) >= 0) {
+      hearNav(message.event, message.payload || {})
     } else if (message.kind === 'evt' && message.event === E.push) {
       var push = message.payload
       if (push && typeof push.topic === 'string') emit('push', push.payload === undefined ? { topic: push.topic } : { topic: push.topic, payload: push.payload })

@@ -15,6 +15,7 @@ import { normalizeKeybinding } from '../commands/keybindings'
 import { keybindingProblem } from '../../../../packages/extension-sdk/src/extension-manifest'
 import { ExtensionSettingsForm } from '../components/extensions/ExtensionSettingsForm'
 import { ExtensionSurfaceMount } from '../components/extensions/ExtensionSurfaceMount'
+import { ExtensionDoorPage } from '../components/extensions/ExtensionDoorPage'
 import { GhostButton, IconButton, Tooltip } from '../components/ui'
 import { extensionGlyph } from './extension-glyphs'
 import { extensionRailIcon } from './extension-rail-icons'
@@ -309,9 +310,15 @@ function registerContributions(
             },
           }
         : {}),
-      Component: function ExtensionDoor() {
-        return <ExtensionSurfaceMount extensionKey={key} point="doors" id={door.id} />
-      },
+      // A door that lists its navigation in the sidebar takes the sidebar's
+      // column for its list, as Settings does (ExtensionDoorPage).
+      Component: door.sidebar
+        ? function ExtensionSidebarDoor() {
+            return <ExtensionDoorPage extensionKey={key} doorId={door.id} title={door.title} />
+          }
+        : function ExtensionDoor() {
+            return <ExtensionSurfaceMount extensionKey={key} point="doors" id={door.id} />
+          },
     })
   })
   surfaces.settingsSections.forEach((section, index) => {

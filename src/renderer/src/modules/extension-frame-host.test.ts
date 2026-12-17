@@ -458,3 +458,97 @@ test('tabs.focus needs the person’s own activation on the frame, once within t
   await unknown.settle()
   assert.deepEqual(unknown.focusedTabs, [])
 })
+
+test('a door with a sidebar sets its list and selects a row in the window, checked first', async () => {
+  const lists: unknown[] = []
+  const selected: unknown[] = []
+  const { posted, send, settle } = harness({}, undefined, {
+    client: {
+      toast: () => undefined,
+      chatDraft: async () => ({ ok: true }),
+      openDoor: () => false,
+      focusTab: () => false,
+      followStudioEvent: () => () => undefined,
+      nav: { set: (nav) => lists.push(nav), select: (id) => selected.push(id) },
+    },
+  })
+  const list = {
+    items: [{ id: 'b1', label: 'Roadmap', section: 'Boards', menu: [{ id: 'delete', label: 'Delete', danger: true }] }],
+    create: { label: 'New board' },
+    extra: 'dropped',
+  }
+  send({ se: 1, kind: 'req', id: 1, method: 'nav.set', params: list })
+  send({ se: 1, kind: 'req', id: 2, method: 'nav.select', params: { id: 'b1' } })
+  send({ se: 1, kind: 'req', id: 3, method: 'nav.set', params: { items: [{ id: 'x' }] } })
+  send({ se: 1, kind: 'req', id: 4, method: 'nav.select', params: { id: null } })
+  await settle()
+  // Only what the contract names is kept.
+  assert.deepEqual(lists, [
+    {
+      items: [
+        { id: 'b1', label: 'Roadmap', section: 'Boards', menu: [{ id: 'delete', label: 'Delete', danger: true }] },
+      ],
+      selected: null,
+      create: { label: 'New board' },
+    },
+  ])
+  assert.deepEqual(selected, ['b1', null])
+  const byId = (id: number) => posted.find((message) => message.id === id)
+  assert.deepEqual(byId(1)?.result, { ok: true })
+  assert.equal((byId(3)?.error as { code: string }).code, 'invalid_params')
+  assert.match((byId(3)?.error as { message: string }).message, /items\[0\]\.label/)
+})
+
+test('a surface that is not a sidebar door is refused nav.set', async () => {
+  const { posted, send, settle } = harness()
+  send({ se: 1, kind: 'req', id: 1, method: 'nav.set', params: { items: [] } })
+  await settle()
+  const error = posted[0]?.error as { code: string; message: string }
+  assert.equal(error.code, 'invalid_params')
+  assert.match(error.message, /"sidebar": true/)
+})
+
+test('a door hears its list used after hello, and what came before hello is held for it', () => {
+  const { host, posted, send } = harness()
+  host.nav('nav.select', { id: 'b1' })
+  host.nav('nav.menu', { id: 'b1', action: 'delete' })
+  assert.equal(posted.length, 0)
+  send({ se: 1, kind: 'evt', event: 'ready' })
+  assert.deepEqual(
+    posted.map((message) => [message.event, message.payload]),
+    [
+      ['hello', posted[0]?.payload],
+      ['nav.select', { id: 'b1' }],
+      ['nav.menu', { id: 'b1', action: 'delete' }],
+    ],
+  )
+  host.nav('nav.create', {})
+  assert.deepEqual(posted.at(-1), { se: 1, kind: 'evt', event: 'nav.create', payload: {} })
+})
+
+test('a door’s whole list may be larger than any other frame message', async () => {
+  const lists: unknown[] = []
+  const { posted, send, settle } = harness({}, undefined, {
+    client: {
+      toast: () => undefined,
+      chatDraft: async () => ({ ok: true }),
+      openDoor: () => false,
+      focusTab: () => false,
+      followStudioEvent: () => () => undefined,
+      nav: { set: (nav) => lists.push(nav), select: () => undefined },
+    },
+  })
+  const items = Array.from({ length: 900 }, (_, index) => ({
+    id: `board-${index}`,
+    label: `A board with a long enough name, number ${index}`,
+    menu: [
+      { id: 'rename', label: 'Rename' },
+      { id: 'delete', label: 'Delete', danger: true },
+    ],
+  }))
+  send({ se: 1, kind: 'req', id: 1, method: 'nav.set', params: { items } })
+  send({ se: 1, kind: 'req', id: 2, method: 'toast', params: { tone: 'good', message: 'x'.repeat(70 * 1024) } })
+  await settle()
+  assert.equal(lists.length, 1)
+  assert.equal((posted.find((message) => message.id === 2)?.error as { code: string }).code, 'too_large')
+})

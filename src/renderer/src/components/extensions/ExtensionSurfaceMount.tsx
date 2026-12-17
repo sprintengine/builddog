@@ -35,6 +35,7 @@ import { usePaneChat } from '../panels/agentChat/paneChat'
 import { onPanelOpenArgs, takePanelOpenArgs } from '../../modules/extension-panel-args'
 import { followEditorTypography } from '../../modules/extension-editor-typography'
 import { holdExtensionFrameFocusGuard } from '../../modules/extension-frame-focus'
+import { attachDoorNavFrame, selectDoorNavRow, setDoorNav } from '../../modules/door-nav'
 import { EmptyState } from '../ui/EmptyState'
 import { SurfacePanelPane } from './surfaces/SurfacePanelPane'
 
@@ -280,6 +281,12 @@ function FrameSurfaceMount({
       return { ok: false, code: 'unavailable', message: answer.message }
     }
     const link = editorRef.current
+    // A door that lists its navigation in the sidebar keeps its list in the
+    // window (door-nav.ts), by its surface id, and hears it used.
+    const navDoor =
+      point === 'doors' && (loaded?.contribution as { sidebar?: boolean } | undefined)?.sidebar === true
+        ? extensionSurfaceId(extensionKey, id)
+        : null
     const bridge = createExtensionFrameHost({
       source: surfaceWindow,
       post: (message) => surfaceWindow()?.postMessage(message, '*'),
@@ -321,6 +328,14 @@ function FrameSurfaceMount({
             : notForAnotherMachine(),
         // Doors are the window's own: another machine's extension has none here.
         openDoor: (door) => (host ? host.openGlobalSurface(extensionSurfaceId(extensionKey, door)) : false),
+        ...(navDoor
+          ? {
+              nav: {
+                set: (nav) => setDoorNav(navDoor, nav),
+                select: (row) => selectDoorNavRow(navDoor, row),
+              },
+            }
+          : {}),
         // Another machine's frame knows its chat by that machine's id; the tab is this window's.
         focusTab: (input) =>
           host ? host.focusTab(input) : workspaceId ? focusWindowTab({ ...input, workspaceId }) : false,
@@ -363,6 +378,7 @@ function FrameSurfaceMount({
       attributeFilter: ['data-theme', 'data-mode', 'class'],
     })
     const stopEvents = studio.onEvents(extensionKey, (event) => bridge.push(event.topic, event.payload))
+    const detachNav = navDoor ? attachDoorNavFrame(navDoor, (event, payload) => bridge.nav(event, payload)) : null
     // Opened again while it runs, by the worker or an agent: the panel hears what with.
     const stopOpens = point === 'panels' && paneTabId ? onPanelOpenArgs(paneTabId, (args) => bridge.open(args)) : null
     // The frame's first paint uses the built-in theme that the server knows by
@@ -406,6 +422,7 @@ function FrameSurfaceMount({
       bridge.dispose()
       window.removeEventListener('message', receive)
       stopEvents()
+      detachNav?.()
       stopOpens?.()
     }
   }, [loaded, machine, studio, frameWorkspaceId, extensionKey, point, id, workspaceId, paneTabId, generation])
