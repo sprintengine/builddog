@@ -2,6 +2,7 @@ import { isWindowsPath, isWslDriveMountPath, toWslPath, wslToWindowsPath } from 
 import { powerShellSingleQuoted } from '../../../shared/powershell-quote'
 import { listTerminals, writeTerminal } from '../studio/terminals'
 import { copy as appCopy } from '../../../shared/copy'
+import { outgoingFileDragPayload } from './outgoingFileDrag'
 
 /** The drag type that a file-drop payload is written and read under. */
 export const FILE_DROP_MIME = 'application/x-builddog-file-drop'
@@ -101,8 +102,9 @@ export async function sendFileDropToTerminal(input: {
 function parseFileDropPayload(dataTransfer: DataTransfer): FileDropPayload | null {
   const raw = dataTransfer.getData(FILE_DROP_MIME)
   // Only fall back to native Files when the studio's MIME entry is entirely
-  // absent — a present-but-malformed entry stays a rejection.
-  if (!raw) return parseNativeFileDropPayload(dataTransfer)
+  // absent — a present-but-malformed entry stays a rejection. Files this
+  // window is dragging out through the system are the rows they were.
+  if (!raw) return outgoingFileDragPayload(dataTransfer) ?? parseNativeFileDropPayload(dataTransfer)
   return parseFileDropJson(raw)
 }
 

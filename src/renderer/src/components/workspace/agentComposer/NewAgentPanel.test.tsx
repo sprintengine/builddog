@@ -2314,17 +2314,21 @@ test('NewAgentPanel', async () => {
           assert.equal(debian?.disabled, true, 'another distribution cannot take a folder inside this one')
           assert.match(debian?.textContent ?? '', /cannot open a folder inside Ubuntu/u)
           // This PC can take it (owner ruling 2026-10-03): the pick wins over
-          // the folder, rides the launch, and the line under the scope says
-          // what it costs.
+          // the folder and rides the launch, and the tray above the box warns
+          // what it costs and offers the machine that is fast.
           const thisPc = [...distroMenu.querySelectorAll<HTMLButtonElement>('[data-machine-option="true"]')][0]
           assert.equal(thisPc?.textContent?.trim(), 'This PC (Windows)')
           assert.equal(thisPc?.disabled, false, 'This PC is never refused a folder inside a distribution')
           await click(thisPc!)
           await settle()
           assert.equal(machineTrigger(inDistro)?.textContent?.trim(), 'This PC (Windows)', 'the pick wins')
-          assert.match(
-            inDistro.container.textContent ?? '',
-            /In Ubuntu — slow from Windows\. Run on WSL: Ubuntu for full speed\./u,
+          const warning = inDistro.container.querySelector('[data-tray-tone="warn"]')
+          assert.equal(
+            warning?.textContent?.includes(
+              'This project is on the WSL file system. Run it in WSL for faster file operations.',
+            ),
+            true,
+            'the warning sits in the tray, not on a line under the box',
           )
           const startHere = [...inDistro.container.querySelectorAll('button')].find(
             (button) => button.getAttribute('aria-label') === 'Start agent',
@@ -2333,6 +2337,13 @@ test('NewAgentPanel', async () => {
             startHere!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
           })
           assert.equal(inDistro.launches.at(-1)?.hostId, 'local', 'This PC rides the launch') // chat-locality-allow: the launch's machine
+          const runInWsl = [...inDistro.container.querySelectorAll('button')].find(
+            (button) => button.textContent?.trim() === 'Run in WSL: Ubuntu',
+          )
+          await click(runInWsl!)
+          await settle()
+          assert.equal(machineTrigger(inDistro)?.textContent?.trim(), 'WSL: Ubuntu', 'the warning switches machine')
+          assert.equal(inDistro.container.querySelector('[data-tray-tone="warn"]'), null, 'and then has nothing to say')
           inDistro.unmount()
         } finally {
           hostsAnswer = { hosts: [], wsl: null }
@@ -4327,7 +4338,7 @@ test('NewAgentPanel', async () => {
       [...view.container.querySelectorAll<HTMLElement>('[data-new-chat-composer] button')].pop()
 
     await check(
-      'a chat agent in a WSL distribution is not scheduled here, where every run would be refused',
+      'a chat agent in a WSL distribution is scheduled on that distribution, by its folder, and run by its scheduler',
       async () => {
         seedStore()
         resetRememberedMachineForTests()
@@ -4339,16 +4350,39 @@ test('NewAgentPanel', async () => {
           ],
           wsl: { available: true },
         }
+        const made: Array<{ connectionId: string; params: Record<string, unknown> }> = []
+        pairedStudio.answers['schedules.create'] = (params, connectionId) => {
+          made.push({ connectionId, params })
+          return {
+            schedule: {
+              id: 'sa-ubuntu',
+              prompt: params.prompt,
+              schedule: { cron: params.cron, timezone: params.timezone, once: params.once },
+              folderPath: '/home/dev/repo',
+              cli: params.cli,
+            },
+          }
+        }
         try {
           const door = await scheduleDoor({ folderPath: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo' })
           await settle()
+          assert.equal(machineTrigger(door.view)?.textContent?.trim(), 'WSL: Ubuntu', 'the folder names its machine')
           await scheduleOnce(door.view)
           const field = await door.type('Triage the new issues.')
           await door.enter(field)
-          assert.equal(door.drafts.length, 0, 'no scheduled agent is made')
-          assert.equal(door.view.launches.length, 0, 'and nothing is started')
+          await settle()
+          assert.equal(door.drafts.length, 0, 'not saved in this desktop’s store, whose runtime would refuse it')
+          assert.equal(door.view.launches.length, 0, 'and nothing is started now')
+          assert.equal(made.length, 1, 'made on the distribution')
+          assert.equal(made[0]!.connectionId, 'wsl:Ubuntu', 'addressed to its BuildDog server, by its route')
+          assert.equal(made[0]!.params.workspaceRoot, '/home/dev/repo', 'in its folder, as the distribution spells it')
+          assert.equal(made[0]!.params.prompt, 'Triage the new issues.')
+          assert.equal(made[0]!.params.cli, 'claude-code')
+          assert.equal(typeof made[0]!.params.once, 'number', 'once, at the time picked')
+          assert.equal(door.scheduled.length, 1, 'and the host hears of it')
           door.view.unmount()
         } finally {
+          delete pairedStudio.answers['schedules.create']
           hostsAnswer = { hosts: [], wsl: null }
           resetRememberedMachineForTests()
         }
@@ -4807,7 +4841,8 @@ test('NewAgentPanel', async () => {
       const options = Array.from(container.querySelectorAll('[data-tray-warning-option]'))
       assert.deepEqual(
         options.map((option) => option.getAttribute('data-tray-warning-option')),
-        ['error', 'warn'],
+        ['warn'],
+        'the list holds the other warning, not the error already shown above it',
       )
       door.view.unmount()
     })

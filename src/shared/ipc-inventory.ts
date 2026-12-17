@@ -129,6 +129,7 @@ export const IPC_INVENTORY: Readonly<Record<string, IpcInventoryRow>> = {
   'fs:open-html-file-in-browser': DESKTOP('invoke'),
   'fs:open-image-attachment': DESKTOP('invoke'),
   'fs:show-item-in-folder': DESKTOP('invoke'),
+  'fs:start-drag': DESKTOP('invoke'),
   'modules:third-party:reveal': DESKTOP('invoke'),
   'extension-frames:stage': WINDOW('invoke'),
   'app:restart': UPDATE('invoke'),

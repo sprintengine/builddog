@@ -6757,6 +6757,7 @@ export const en = {
         cut: 'Cut',
         copy: 'Copy',
         paste: 'Paste',
+        selectAll: 'Select all',
         enter: 'Enter',
       },
       // src/renderer/src/components/panels/agentChat/ComposerDropOverlay.tsx
@@ -6780,6 +6781,10 @@ export const en = {
         sendMessage: 'Send message',
         onlyImagesFitInOne: (limit: number, dropped: string) =>
           `Only ${limit} images fit in one message — ${dropped} were not queued.`,
+      },
+      // src/renderer/src/components/panels/agentChat/apiBillingNotice.tsx
+      apiBillingNotice: {
+        dontShowAgain: "Don't show again",
       },
       // src/renderer/src/components/panels/agentChat/composerTray.tsx
       composerTray: {
@@ -7002,6 +7007,9 @@ export const en = {
       messageCopyMenu: {
         copySelection: 'Copy',
         copyAsMarkdown: 'Copy as Markdown',
+        openLink: 'Open link',
+        copyLink: 'Copy link',
+        copyEmailAddress: 'Copy email address',
       },
       // src/renderer/src/components/panels/agentChat/pairedChat.ts
       pairedChat: {
@@ -8045,6 +8053,8 @@ export const en = {
       paste: 'Paste',
       selectAll: 'Select all',
       closeOtherEditorTabs: 'Close other editor tabs',
+      copyPath: 'Copy path',
+      copyRelativePath: 'Copy relative path',
       deletedLines: (count: number | undefined) => `${count ?? 1} deleted line${count === 1 ? '' : 's'}`,
       ctrl: 'Ctrl+',
       addedLines: 'Added lines',
@@ -8080,6 +8090,8 @@ export const en = {
       unmark: 'Unmark',
       copy: 'Copy',
       paste: 'Paste',
+      copyPath: 'Copy path',
+      copyRelativePath: 'Copy relative path',
       rename: 'Rename',
       refresh: 'Refresh',
       loadingFiles: 'Loading files…',
@@ -17313,6 +17325,8 @@ export const en = {
         notScheduled: 'Not scheduled',
         schedulesOnCanTTake: (machineName: unknown) =>
           `Schedules on ${machineName} can’t take attachments. Remove them.`,
+        schedulesOnCanTTakeSkills: (machineName: unknown) =>
+          `Schedules on ${machineName} can’t take this computer’s skills. Remove them.`,
         sayWhatItShouldDo: 'Say what it should do',
         eachRunStartsFromThis: 'Each run starts from this prompt.',
         pickATimeAhead: 'Pick a time ahead',
@@ -17333,8 +17347,6 @@ export const en = {
         aChatThereStartsOnItsServer:
           "Can't reach that distribution's BuildDog server from this window. Start it from the main window, or pick a terminal agent.",
         removeTheAttachedSkillsOr: 'Remove the attached skills, or start it on This PC.',
-        aScheduleInWslRunsThere: (machineName: unknown) =>
-          `Scheduled chats aren't supported in ${machineName} yet. Schedule on This PC, or start it now.`,
         runsInAFolderOf: (renderKeybinding: unknown) => `Runs in a folder of its own · ${renderKeybinding}`,
         runsInAFolderOf2: 'Runs in a folder of its own',
         orStartWithoutAProject: 'or start without a project',
@@ -17372,10 +17384,11 @@ export const en = {
         schedule: 'Schedule',
         showFewer: 'Show fewer',
         showAll: (count: unknown) => `Show all ${count}`,
-        onSlowFromRunOn: (drive: string, distro: string) =>
-          `On ${drive}: — slow from ${distro}. Run on This PC for full speed.`,
-        inSlowFromWindowsRun: (folderDistro: unknown) =>
-          `In ${folderDistro} — slow from Windows. Run on WSL: ${folderDistro} for full speed.`,
+        onTheWindowsFileSystem:
+          'This project is on the Windows file system. Open projects on the WSL file system for faster file operations.',
+        onTheWslFileSystem: 'This project is on the WSL file system. Run it in WSL for faster file operations.',
+        runOnThisPc: 'Run on This PC',
+        runInWsl: (distro: string) => `Run in WSL: ${distro}`,
         couldNotAttachThatImage: 'Could not attach that image.',
         nameTheFolderWithLetters: 'Name the folder with letters or digits: the extension takes its name from it.',
         alreadyHasFilesInIt: (folderName: unknown) =>

@@ -10,6 +10,7 @@ import { allowAppWindowPermissionCheck, allowAppWindowPermissionRequest } from '
 import { DEFAULT_WINDOW_ZOOM_FACTOR, zoomWithWheel } from './app-menu'
 import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
 import { copy } from '../shared/copy'
+import { installAppWindowContextMenu } from './app-window-context-menu'
 
 /** The one document every window made here may show; see privileged-window-navigation.ts. */
 function appDocument(): URL {
@@ -248,6 +249,7 @@ export function createMainWindow({
   })
 
   keepOffPeerNetworks(win)
+  installAppWindowContextMenu(win)
   workspaceWindows.add(win)
   workspaceWindowIds.set(win, windowId)
   win.on('closed', () => {
@@ -386,6 +388,7 @@ export function createDiagnosticsWindow(): BrowserWindow {
   })
   diagnosticsWindow = win
   keepOffPeerNetworks(win)
+  installAppWindowContextMenu(win)
 
   win.on('ready-to-show', () => {
     win.show()
@@ -518,6 +521,7 @@ export function openAuxWindow({ kind, singletonKey, params, bounds = null, focus
   })
   auxWindows.set(registryKey, win)
   keepOffPeerNetworks(win)
+  installAppWindowContextMenu(win)
   if (hostsPane) {
     panePopOutWindows.add(win)
     win.on('closed', () => panePopOutWindows.delete(win))

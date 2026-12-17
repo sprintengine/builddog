@@ -22,6 +22,7 @@ const DISK: Record<string, { name: string; isDir: boolean }[]> = {
 }
 
 let sessions: unknown[] = []
+const clipboardWrites: string[] = []
 
 ;(window as unknown as { api: unknown }).api = new Proxy(
   {
@@ -38,6 +39,9 @@ let sessions: unknown[] = []
     deletePath: async () => {},
     workspaceSyncDispatch: async () => ({ ok: true }),
     conversationSessionsList: async () => ({ ok: true, sessions }),
+    clipboardWriteText: async (text: string) => {
+      clipboardWrites.push(text)
+    },
   } as Record<string, unknown>,
   {
     get(target, key) {
@@ -180,4 +184,34 @@ test("an agent at work marks the file's row in the editor window's tree", async 
   assert.equal(marked?.getAttribute('data-agent-trail'), 'editing', 'the file being edited says so')
   assert.ok(row('index.ts')?.textContent?.includes('an agent is editing this'), 'in words, too')
   assert.equal(row('README.md')?.querySelector('[data-agent-trail]'), null, 'and a file nobody touches does not')
+})
+
+test('a row copies its path and its path from the root, and a folder can be revealed too', async () => {
+  const workspaceId = newWorkspace()
+  await act(async () =>
+    root.render(
+      <ConfirmDialogProvider>
+        <FileExplorer workspaceId={workspaceId} />
+      </ConfirmDialogProvider>,
+    ),
+  )
+  await settle()
+  const folderMenu = await menuFor('src')
+  assert.ok(folderMenu.includes('Reveal in file manager'), 'a folder can be shown in the file manager')
+
+  async function pick(name: string, item: string): Promise<void> {
+    await act(async () => {
+      row(name)?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 10, clientY: 10 }))
+    })
+    const target = Array.from(document.querySelectorAll<HTMLElement>('[role="menuitem"]')).find(
+      (candidate) => candidate.textContent?.trim() === item,
+    )
+    assert.ok(target, `${item} is offered`)
+    await act(async () => target?.click())
+    await settle(20)
+  }
+  clipboardWrites.length = 0
+  await pick('README.md', 'Copy path')
+  await pick('README.md', 'Copy relative path')
+  assert.deepEqual(clipboardWrites, [`${ROOT}/README.md`, 'README.md'])
 })

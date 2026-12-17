@@ -78,6 +78,13 @@ messages, one card each; the tray's minimise): `src/renderer/src/components/pane
 `src/renderer/src/components/panels/agentChat/chatPills.test.tsx`, `composerTray.test.tsx`,
 `packages/conversation-timeline/test/chatPills.test.ts`, `mobile/src/features/conversations/chatPills.regression.test.js`.
 
+**The warning that a chat bills API usage** (shown when Claude Code reports that a session's key comes from an
+API key rather than the subscription; its close button hides it for that chat, and "Don't show again" hides it on
+this computer for that key source only, so a key that turns up from somewhere else still warns):
+`src/renderer/src/components/panels/agentChat/apiBillingNotice.tsx`, its wording in
+`packages/conversation-timeline/src/apiKeySource.ts`. Tests:
+`src/renderer/src/components/panels/agentChat/apiBillingNotice.test.tsx`.
+
 **The Skills button** (beside the composer's "+"; every skill a chat can use, used lately first, then grouped by
 where each comes from, searchable; a click puts it in the box; the "+" menu's "Skills, plugins & MCPs" row opens the
 same card in an open chat): `src/renderer/src/components/panels/agentChat/chatSkills.tsx` on the pills' card and
@@ -708,8 +715,11 @@ Built-in browser tabs in the same list (`browserTabs.*`): listed and closed by `
 by `src/main/browser/browser-tab-auto-close.ts`. Tests: `src/main/browser/browser-tab-auto-close.test.ts`,
 `src/main/browser/browser-manager-tab-list.test.ts`.
 
-**Scheduled agents**: `src/main/scheduled-agents/` (`scheduler.ts`, `service.ts`), `src/server/schedules/schedules-domain.ts`.
-Wire: `schedules.*`. Tests: `src/main/scheduled-agents/scheduled-agents.test.ts`.
+**Scheduled agents**: `src/main/scheduled-agents/` (`scheduler.ts`, `service.ts`), `src/server/schedules/schedules-domain.ts`,
+run by every server (`src/server/core/studio-scheduled-agents.ts`). One for another machine, a WSL distribution on this
+computer included, is made on that machine's server from New chat (`src/renderer/src/studio/pairedSchedules.ts`).
+Wire: `schedules.*`. Tests: `src/main/scheduled-agents/scheduled-agents.test.ts`,
+`src/server/core/studio-scheduled-agents.test.ts`.
 
 ## Extending BuildDog
 
@@ -1159,6 +1169,24 @@ Spec: `design-system/components/skill-mark/component.md`, assets `design-system/
 `src/server/core/studio-skill-artwork.test.ts`, `packages/conversation-protocol/test/skill-artwork.test.ts`.
 
 ## The app around it
+
+**Right-click and dragging files out** (what a right-click offers where nothing in the page draws its own menu, and
+the Files tree's rows dragged out to Finder or a web page): the app windows' fallback menu (Copy, Copy Link, Copy Image,
+the edit commands in a field, and spelling suggestions, shown only where one of them applies) is
+`src/main/app-window-context-menu.ts`, sharing its sections with the browser pane's
+`src/main/browser/guest-context-menu.ts`, and is put on each window by `src/main/window-factory.ts`. A message's own menu
+leads with Open link and Copy link over a link (`src/renderer/src/components/panels/agentChat/messageCopyMenu.tsx`).
+The Files tree's menu copies a row's path and its path from the root, and reveals a folder as well as a file
+(`src/renderer/src/components/panels/FileExplorer.tsx`); the editor's menu copies the open file's path
+(`src/renderer/src/components/panels/EditorPanel.tsx`); the composer's offers Select all
+(`src/renderer/src/components/panels/agentChat/composerControls.tsx`). A row dragged from the tree goes out through the
+system's own drag, which carries the files themselves (`src/main/file-drag.ts`, `fs:start-drag` in
+`src/main/ipc/filesystem-shell-ipc.ts`), and a drop back in the window still reads as the tree's rows
+(`src/renderer/src/utils/outgoingFileDrag.ts`). A browser tab keeps the page's own drag, and a phone has no files to drag
+out. Tests: `src/main/app-window-context-menu.test.ts`, `src/main/browser/guest-context-menu.test.ts`,
+`src/main/file-drag.test.ts`, `src/renderer/src/utils/outgoingFileDrag.test.ts`,
+`src/renderer/src/components/panels/agentChat/timelineRows.test.tsx`,
+`src/renderer/src/components/panels/FileExplorerSharedTree.test.tsx`.
 
 **Dog, the app's pet** (Settings ▸ Dog, off until turned on; the setting is `appearance.dog`, kept with the
 window's other appearance settings): he waits on New chat in the hound's place

@@ -110,7 +110,8 @@ test('multiple warnings unify into one warning area with a dropdown switcher ins
   )
   expect(host.textContent).not.toContain("mac-mini isn't responding. Showing the last synced messages.")
 
-  // The switcher indicates 1/2 and opens the dropdown listing both active warnings.
+  // The switcher indicates 1/2 and opens a list of the other warning. The one
+  // already shown above the list is not listed a second time.
   const toggle = switcher()!
   expect(toggle).not.toBeNull()
   expect(toggle.textContent).toContain('1/2')
@@ -119,14 +120,12 @@ test('multiple warnings unify into one warning area with a dropdown switcher ins
   act(() => toggle.click())
   expect(toggle.getAttribute('aria-expanded')).toBe('true')
   const items = options()
-  expect(items).toHaveLength(2)
-  expect(items[0].getAttribute('aria-selected')).toBe('true')
-  expect(items[0].textContent).toContain("mac-mini can't be reached.")
-  expect(items[1].getAttribute('aria-selected')).toBe('false')
-  expect(items[1].textContent).toContain("mac-mini isn't responding. Showing the last synced messages.")
+  expect(items).toHaveLength(1)
+  expect(items[0].textContent).toContain("mac-mini isn't responding. Showing the last synced messages.")
+  expect(warningArea()!.textContent!.split("mac-mini can't be reached.")).toHaveLength(2)
 
   // Selecting the second warning switches the single area to it and exposes its action.
-  act(() => items[1].click())
+  act(() => items[0].click())
   expect(toggle.getAttribute('aria-expanded')).toBe('false')
   expect(switcher()?.textContent).toContain('2/2')
   expect(host.querySelectorAll('[data-tray-tone]')).toHaveLength(1)
@@ -143,7 +142,7 @@ test('multiple warnings unify into one warning area with a dropdown switcher ins
   expect(dismissFirst).not.toHaveBeenCalled()
 })
 
-test('three warnings and an error show as one row, the error, with all four in the switcher', () => {
+test('three warnings and an error show as one row, the error, with the other three in the switcher', () => {
   act(() =>
     root.render(
       <ComposerTray>
@@ -161,12 +160,7 @@ test('three warnings and an error show as one row, the error, with all four in t
   const toggle = switcher()!
   expect(toggle.textContent).toContain('1/4')
   act(() => toggle.click())
-  expect(options().map((option) => option.getAttribute('data-tray-warning-option'))).toEqual([
-    'error',
-    'warn',
-    'warn',
-    'warn',
-  ])
+  expect(options().map((option) => option.getAttribute('data-tray-warning-option'))).toEqual(['warn', 'warn', 'warn'])
 })
 
 test('an error surfaces ahead of a warning and newly arriving errors take focus until switched', () => {
@@ -195,7 +189,7 @@ test('an error surfaces ahead of a warning and newly arriving errors take focus 
 
   // Switching to the warning keeps it active until dismissed or resolved.
   act(() => switcher()!.click())
-  act(() => options()[1].click())
+  act(() => options()[0].click())
   expect(host.querySelector('[role="status"]')?.textContent).toContain('Context 92% full')
   expect(switcher()?.textContent).toContain('2/2')
 })
@@ -238,6 +232,7 @@ test('keyboard navigation opens, moves through options, and Escape closes the dr
         <ComposerTrayRow tone="warn">Warning A</ComposerTrayRow>
         <ComposerTrayRow tone="warn">Warning B</ComposerTrayRow>
         <ComposerTrayRow tone="warn">Warning C</ComposerTrayRow>
+        <ComposerTrayRow tone="warn">Warning D</ComposerTrayRow>
       </ComposerTray>,
     ),
   )
@@ -249,6 +244,7 @@ test('keyboard navigation opens, moves through options, and Escape closes the dr
   })
   expect(toggle.getAttribute('aria-expanded')).toBe('true')
   const list = host.querySelector<HTMLElement>('[role="listbox"]')!
+  expect(options().map((option) => option.textContent)).toEqual(['Warning B', 'Warning C', 'Warning D'])
   expect(document.activeElement).toBe(options()[0])
 
   act(() => {

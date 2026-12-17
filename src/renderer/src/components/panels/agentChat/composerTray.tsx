@@ -32,7 +32,7 @@ import React, {
   useState,
   useSyncExternalStore,
 } from 'react'
-import { CheckIcon, ChevronDownIcon } from '../../AppIcons'
+import { ChevronDownIcon } from '../../AppIcons'
 import { CloseIconButton, GhostButton, LifecycleGlyph, MinimiseButton, RowButton } from '../../ui'
 import { MarkdownAlertGlyph } from '../../ui/MarkdownAlertGlyph'
 import { copy } from '../../../../../shared/copy'
@@ -369,7 +369,7 @@ const ComposerTrayNoticeSlot = React.memo(function ComposerTrayNoticeSlot({ stor
     seenIds: ReadonlySet<string>
   }>(() => ({ selectedId: null, seenIds: new Set() }))
   const [open, setOpen] = useState(false)
-  const [focusOnOpen, setFocusOnOpen] = useState<'active' | 'first' | 'last' | null>(null)
+  const [focusOnOpen, setFocusOnOpen] = useState<'first' | 'last' | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const toggleRef = useRef<HTMLButtonElement>(null)
   const optionRefs = useRef<Map<string, HTMLButtonElement>>(new Map())
@@ -378,6 +378,9 @@ const ComposerTrayNoticeSlot = React.memo(function ComposerTrayNoticeSlot({ stor
   const activeId = resolveActiveTrayNoticeId(ordered, selection.selectedId, selection.seenIds)
   const activeIndex = activeId ? ordered.findIndex((entry) => entry.id === activeId) : -1
   const active = activeIndex >= 0 ? ordered[activeIndex] : null
+  // The open list holds the other notices: the one shown is already in the row
+  // above it, and listing it again read as the same warning twice.
+  const others = useMemo(() => ordered.filter((entry) => entry.id !== activeId), [ordered, activeId])
   const hasMultiple = ordered.length > 1
   const dropdownOpen = open && hasMultiple
 
@@ -406,11 +409,10 @@ const ComposerTrayNoticeSlot = React.memo(function ComposerTrayNoticeSlot({ stor
 
   useEffect(() => {
     if (!dropdownOpen || !focusOnOpen) return
-    const targetEntry =
-      focusOnOpen === 'first' ? ordered[0] : focusOnOpen === 'last' ? ordered[ordered.length - 1] : active
+    const targetEntry = focusOnOpen === 'first' ? others[0] : others[others.length - 1]
     if (targetEntry) optionRefs.current.get(targetEntry.id)?.focus()
     setFocusOnOpen(null)
-  }, [dropdownOpen, focusOnOpen, ordered, active])
+  }, [dropdownOpen, focusOnOpen, others])
 
   const selectNotice = useCallback((id: string) => {
     setSelection((current) => ({ ...current, selectedId: id }))
@@ -422,7 +424,7 @@ const ComposerTrayNoticeSlot = React.memo(function ComposerTrayNoticeSlot({ stor
     (event: React.KeyboardEvent<HTMLButtonElement>) => {
       if (event.key === 'ArrowDown') {
         event.preventDefault()
-        setFocusOnOpen('active')
+        setFocusOnOpen('first')
         setOpen(true)
       } else if (event.key === 'ArrowUp') {
         event.preventDefault()
@@ -445,18 +447,18 @@ const ComposerTrayNoticeSlot = React.memo(function ComposerTrayNoticeSlot({ stor
         return
       }
       // not-copy: KeyboardEvent key values that code compares, which no person reads.
-      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key) || ordered.length === 0) return
+      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key) || others.length === 0) return
       event.preventDefault()
-      const focusedIndex = ordered.findIndex((entry) => optionRefs.current.get(entry.id) === document.activeElement)
-      const base = focusedIndex >= 0 ? focusedIndex : Math.max(0, activeIndex)
+      const focusedIndex = others.findIndex((entry) => optionRefs.current.get(entry.id) === document.activeElement)
+      const base = Math.max(0, focusedIndex)
       let nextIndex = base
-      if (event.key === 'ArrowDown') nextIndex = (base + 1) % ordered.length
-      else if (event.key === 'ArrowUp') nextIndex = (base - 1 + ordered.length) % ordered.length
+      if (event.key === 'ArrowDown') nextIndex = (base + 1) % others.length
+      else if (event.key === 'ArrowUp') nextIndex = (base - 1 + others.length) % others.length
       else if (event.key === 'Home') nextIndex = 0
-      else if (event.key === 'End') nextIndex = ordered.length - 1
-      optionRefs.current.get(ordered[nextIndex].id)?.focus()
+      else if (event.key === 'End') nextIndex = others.length - 1
+      optionRefs.current.get(others[nextIndex].id)?.focus()
     },
-    [ordered, activeIndex],
+    [others],
   )
 
   if (!active) return null
@@ -502,35 +504,28 @@ const ComposerTrayNoticeSlot = React.memo(function ComposerTrayNoticeSlot({ stor
           className="max-h-48 overflow-y-auto bg-[color:var(--bg-surface)] py-1"
           onKeyDown={onListKeyDown}
         >
-          {ordered.map((entry) => {
-            const selected = entry.id === active.id
-            return (
-              <RowButton
-                key={entry.id}
-                ref={(node) => {
-                  if (node) optionRefs.current.set(entry.id, node)
-                  else optionRefs.current.delete(entry.id)
-                }}
-                density="bleed"
-                role="option"
-                aria-selected={selected}
-                selected={selected}
-                tabIndex={selected ? 0 : -1}
-                data-tray-warning-option={entry.tone}
-                onClick={() => selectNotice(entry.id)}
-              >
-                <span aria-hidden="true" className="flex h-5 shrink-0 items-center">
-                  {entry.glyph ?? toneGlyph(entry.tone)}
-                </span>
-                <span className="min-w-0 flex-1 text-meta leading-5">
-                  {entry.summary ?? extractPlainText(entry.children)}
-                </span>
-                <CheckIcon
-                  className={`icon-xs shrink-0 text-[color:var(--text-subtle)] ${selected ? '' : 'invisible'}`}
-                />
-              </RowButton>
-            )
-          })}
+          {others.map((entry, index) => (
+            <RowButton
+              key={entry.id}
+              ref={(node) => {
+                if (node) optionRefs.current.set(entry.id, node)
+                else optionRefs.current.delete(entry.id)
+              }}
+              density="bleed"
+              role="option"
+              aria-selected={false}
+              tabIndex={index === 0 ? 0 : -1}
+              data-tray-warning-option={entry.tone}
+              onClick={() => selectNotice(entry.id)}
+            >
+              <span aria-hidden="true" className="flex h-5 shrink-0 items-center">
+                {entry.glyph ?? toneGlyph(entry.tone)}
+              </span>
+              <span className="min-w-0 flex-1 text-meta leading-5">
+                {entry.summary ?? extractPlainText(entry.children)}
+              </span>
+            </RowButton>
+          ))}
         </div>
       ) : null}
     </div>

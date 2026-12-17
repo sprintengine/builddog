@@ -36,6 +36,7 @@ import type {
 } from '../../../../shared/conversation-runtime'
 import type { MeshQueuedMessage } from '../../../../shared/tailnet-mesh'
 import { apiKeyBillingNotice } from '../../../../shared/conversation/apiKeySource'
+import { ApiBillingTrayRow } from './agentChat/apiBillingNotice'
 import { PromptCacheComposerNotice } from './agentChat/promptCacheNotice'
 import { lendChatMcpReach } from './agentChat/chatMcpReach'
 import { useChatCompactsByItself } from '../workspace/chatAutoCompact'
@@ -5793,9 +5794,7 @@ function ConversationChatBodyAt({
                 via session_started). Only a source that bills API usage warns:
                 a subscription login reports `none`. */}
                 {sessionId !== null && billingNotice !== null && !dismissedNotices.has(billingNotice) ? (
-                  <ComposerTrayRow tone="warn" onDismiss={() => dismissNotice(billingNotice)}>
-                    {billingNotice}
-                  </ComposerTrayRow>
+                  <ApiBillingTrayRow source={projection.apiKeySource} onDismiss={() => dismissNotice(billingNotice)} />
                 ) : null}
                 {sessionId !== null &&
                 projection.sessionNotice !== null &&
@@ -6405,6 +6404,12 @@ function ConversationChatBodyAt({
                       })
                     }}
                     onPaste={() => replaceComposerSelection(composerMenu, composerMenu.clipboardText)}
+                    onSelectAll={() => {
+                      const field = composerRef.current
+                      if (!field) return
+                      field.focus()
+                      field.setSelectionRange(0, field.value.length)
+                    }}
                     onClose={() => setComposerMenu(null)}
                   />
                 ) : null}

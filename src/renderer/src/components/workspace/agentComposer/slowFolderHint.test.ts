@@ -5,29 +5,34 @@ import { defaultNewChatHostId, hostRefusesFolder, slowFolderHint } from './NewAg
 
 const UNC = '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo'
 
-test('a WSL chat on a Windows drive is told, in one short line, which machine is fast', () => {
-  assert.equal(
-    slowFolderHint('wsl:Ubuntu', 'C:\\Users\\dev\\repo'),
-    'On C: — slow from Ubuntu. Run on This PC for full speed.',
-  )
-  assert.equal(
-    slowFolderHint('wsl:Debian', 'd:/work/repo'),
-    'On D: — slow from Debian. Run on This PC for full speed.',
-    'the drive and the distribution are the real ones',
-  )
+const ON_WINDOWS = {
+  message:
+    'This project is on the Windows file system. Open projects on the WSL file system for faster file operations.',
+  fasterHost: 'local',
+  fasterLabel: 'Run on This PC',
+}
+
+test('a WSL chat on a Windows drive is warned, and offered This PC', () => {
+  assert.deepEqual(slowFolderHint('wsl:Ubuntu', 'C:\\Users\\dev\\repo'), ON_WINDOWS)
+  assert.deepEqual(slowFolderHint('wsl:Debian', 'd:/work/repo'), ON_WINDOWS, 'any drive, any distribution')
   assert.equal(slowFolderHint('wsl:Ubuntu', UNC), null, 'its own disk is the fast one')
   assert.equal(slowFolderHint('local', 'C:\\Users\\dev\\repo'), null)
   assert.equal(slowFolderHint('wsl:Ubuntu', null), null)
 })
 
-test('This PC in a folder inside a distribution gets the mirror line', () => {
-  const line = 'In Ubuntu — slow from Windows. Run on WSL: Ubuntu for full speed.'
-  assert.equal(slowFolderHint('local', UNC), line)
-  assert.equal(slowFolderHint('local', '\\\\wsl$\\Ubuntu\\home\\dev\\repo'), line, 'either share spelling')
-  assert.equal(
-    slowFolderHint('local', '//wsl.localhost/Ubuntu-24.04/home/dev/repo'),
-    'In Ubuntu-24.04 — slow from Windows. Run on WSL: Ubuntu-24.04 for full speed.',
-  )
+test('This PC in a folder inside a distribution is warned, and offered that distribution', () => {
+  const inUbuntu = {
+    message: 'This project is on the WSL file system. Run it in WSL for faster file operations.',
+    fasterHost: 'wsl:Ubuntu',
+    fasterLabel: 'Run in WSL: Ubuntu',
+  }
+  assert.deepEqual(slowFolderHint('local', UNC), inUbuntu)
+  assert.deepEqual(slowFolderHint('local', '\\\\wsl$\\Ubuntu\\home\\dev\\repo'), inUbuntu, 'either share spelling')
+  assert.deepEqual(slowFolderHint('local', '//wsl.localhost/Ubuntu-24.04/home/dev/repo'), {
+    ...inUbuntu,
+    fasterHost: 'wsl:Ubuntu-24.04',
+    fasterLabel: 'Run in WSL: Ubuntu-24.04',
+  })
 })
 
 test('the machine chosen in the door wins over the folder, on either side (owner ruling 2026-10-03)', () => {
