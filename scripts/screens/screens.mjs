@@ -91,6 +91,7 @@ export const SCREENS = [
   // Chats with the stand-in agent.
   { name: 'chat-reply', group: 'Chat', run: (ui) => ui.openChat('reply') },
   { name: 'chat-tool-call', group: 'Chat', run: (ui) => ui.openChat('tool') },
+  { name: 'chat-edit-group', group: 'Chat', run: (ui) => ui.openChat('edit') },
   { name: 'chat-failed-turn', group: 'Chat', run: (ui) => ui.openChat('fail') },
   { name: 'chat-permission-denied', group: 'Chat', run: (ui) => ui.openChat('permission') },
   {

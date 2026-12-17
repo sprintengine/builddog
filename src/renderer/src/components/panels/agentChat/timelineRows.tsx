@@ -20,6 +20,7 @@ import {
   Badge,
   CardButton,
   CopyGlyphButton,
+  DiffStatPill,
   TruncatedText,
   GhostButton,
   IconButton,
@@ -39,6 +40,7 @@ import { UserMessageFold } from './userMessageFold'
 import { AgentNoticeRows } from './agentNoticeRow'
 import { CHAT_FIND_SEGMENT_ATTRIBUTE, chatFindSegmentKey } from './chatFindSegment'
 import { presentToolItem, summarizeToolGroup } from '../../../../../shared/conversation/presentation'
+import { lineCountedStep, stepsLineCounts } from '../../../../../../packages/conversation-timeline/src/editLineCounts'
 import type { ConversationToolKind } from '../../../../../shared/conversation-runtime'
 import { stepShownToUser, turnAgentLanes, turnFoldedSteps, turnFoldFailures } from './turnFolds'
 import { formatStepDuration } from './stepDuration'
@@ -859,15 +861,22 @@ function sameSteps(previous: { tools: TranscriptToolEntry[] }, next: { tools: Tr
 
 const WorkTimelineGroup = memo(function WorkTimelineGroup({ tools }: { tools: TranscriptToolEntry[] }) {
   const context = useConversationLinkContext()
-  const { settled, running, kind, failed, summary } = useMemo(() => {
+  const { settled, running, kind, failed, summary, lines } = useMemo(() => {
     const settled = tools.filter((tool) => tool.status !== 'running')
     return {
       settled,
       running: tools.filter((tool) => tool.status === 'running'),
       ...describeToolGroup(settled),
       summary: summarizeToolGroup(settled.map(toolPresentationInput)),
+      // The lines that the run's file edits added and removed, as the pill
+      // after its words shows them; absent when none of its steps edited one.
+      lines: stepsLineCounts(settled.map(lineCountedStep)),
     }
   }, [tools])
+  const linesWords = lines
+    ? appCopy.panels.agentChat.timelineRows.linesAddedRemoved(lines.added, lines.removed)
+    : undefined
+  const named = linesWords ? appCopy.panels.agentChat.timelineRows.summaryWithLines(summary, linesWords) : summary
   const key = context?.viewKey ?? ''
   const [open, setOpen] = useConversationDisclosure(key, `group:${tools[0]?.id ?? ''}`, false)
   const step = (tool: TranscriptToolEntry) => <WorkTimelineStep key={tool.id} tool={tool} />
@@ -883,7 +892,7 @@ const WorkTimelineGroup = memo(function WorkTimelineGroup({ tools }: { tools: Tr
             aria-expanded={open}
             // Named only while the rail is drawn: a closed group renders none.
             aria-controls={open ? railId : undefined}
-            aria-label={failed ? appCopy.panels.agentChat.timelineRows.failed2(summary, failed) : undefined}
+            aria-label={failed ? appCopy.panels.agentChat.timelineRows.failed2(named, failed) : undefined}
             onClick={() => setOpen(!open)}
           >
             <span className={`flex shrink-0 ${toolGlyphInk(failed ? 'error' : 'neutral')}`}>
@@ -896,6 +905,9 @@ const WorkTimelineGroup = memo(function WorkTimelineGroup({ tools }: { tools: Tr
               <span className="shrink-0 text-[color:var(--tone-error)]">
                 · {appCopy.panels.agentChat.timelineRows.failedCount(failed)}
               </span>
+            ) : null}
+            {lines && linesWords ? (
+              <DiffStatPill added={lines.added} removed={lines.removed} ariaLabel={linesWords} bothHalves />
             ) : null}
             <ChevronRightGlyph
               className={`icon-xs ml-auto shrink-0 text-[color:var(--text-disabled)] transition-transform group-hover/tool-row:text-[color:var(--text-subtle)] ${open ? 'rotate-90' : ''}`}

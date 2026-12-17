@@ -40,6 +40,9 @@ export type RowTool = PresentableTool & {
   output?: string
   /** The input came without its file-change bodies; the detail has them. */
   inputTruncated?: boolean
+  /** The lines that the step's file change added and removed, as its event carried them. */
+  addedLines?: number
+  removedLines?: number
   /** When the call started, by the desktop's clock: it places an agent's words between its steps. */
   startedAt?: number
   /** The agent lane this call ran inside, when an agent made it. */
@@ -300,6 +303,8 @@ function buildRowTool(tool: TranscriptToolEntry): RowTool {
     ...(tool.output !== undefined ? { output: tool.output } : {}),
     ...(tool.exitCode !== undefined ? { exitCode: tool.exitCode } : {}),
     ...(tool.inputTruncated ? { inputTruncated: true } : {}),
+    ...(tool.addedLines !== undefined ? { addedLines: tool.addedLines } : {}),
+    ...(tool.removedLines !== undefined ? { removedLines: tool.removedLines } : {}),
     ...(tool.parentToolUseId && tool.parentToolUseId !== tool.id ? { parentToolUseId: tool.parentToolUseId } : {}),
     ...(tool.subagentType ? { subagentType: tool.subagentType } : {}),
     ...(tool.displayTitle ? { displayTitle: tool.displayTitle } : {}),

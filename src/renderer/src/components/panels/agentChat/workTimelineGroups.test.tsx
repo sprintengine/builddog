@@ -52,6 +52,35 @@ test('a settled group rests folded, names its failures, and does not count flat 
   expect(html).not.toContain(' steps')
 })
 
+test('a group that edited files wears the lines it added and removed after its words', () => {
+  const edit: TranscriptToolEntry = {
+    ...tool('e', 'Edit'),
+    toolKind: 'file_edit',
+    input: { file_path: 'src/lexer.ts', old_string: 'a\nb', new_string: 'a\nB\nc' },
+  }
+  const write: TranscriptToolEntry = {
+    ...tool('w', 'Write'),
+    toolKind: 'file_write',
+    input: { file_path: 'src/span.ts', content: 'one\ntwo\nthree\nfour\nfive\n' },
+  }
+  const run: TranscriptToolEntry = { ...tool('r', 'Bash'), toolKind: 'command', input: { command: 'npm test' } }
+  const html = renderToStaticMarkup(<WorkTimeline tools={[edit, write, run]} live={false} />)
+  // Both halves are drawn, the removed one with the real minus sign, and the
+  // pill sits after the words and before the chevron.
+  expect(html).toContain('role="img" aria-label="7 lines added, 1 removed"')
+  expect(html).toContain('>+7<')
+  expect(html).toContain('>\u22121<')
+  expect(html.indexOf('data-diff-stat-pill')).toBeGreaterThan(html.indexOf('ran 1 command'))
+  // A pure write still says "−0", and a failure keeps the counts in the row's name.
+  const failed: TranscriptToolEntry = { ...run, outputStatus: 'error' }
+  const written = renderToStaticMarkup(<WorkTimeline tools={[write, failed]} live={false} />)
+  expect(written).toContain('>\u22120<')
+  expect(written).toMatch(/aria-label="[^"]+, 5 lines added, 0 removed, 1 failed"/)
+  // A group with no edits shows no pill.
+  const reads = renderToStaticMarkup(<WorkTimeline tools={[tool('a'), tool('b'), run]} live={false} />)
+  expect(reads).not.toContain('data-diff-stat-pill')
+})
+
 test('the step running now stays outside the fold', () => {
   const live: TranscriptToolEntry = { ...tool('c', 'Bash'), status: 'running', input: { command: 'npm test' } }
   const html = renderToStaticMarkup(<WorkTimeline tools={[tool('a'), tool('b'), live]} live />)

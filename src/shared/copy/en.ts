@@ -7592,6 +7592,9 @@ export const en = {
         copyReply: 'Copy reply',
         interrupted: 'Interrupted',
         failed2: (summary: unknown, failed: unknown) => `${summary}, ${failed} failed`,
+        linesAddedRemoved: (added: number, removed: number) =>
+          `${added} ${added === 1 ? 'line' : 'lines'} added, ${removed} removed`,
+        summaryWithLines: (summary: string, lines: string) => `${summary}, ${lines}`,
         agents: 'Agents',
         openIt: (laneLabel: unknown, task: string) => `${laneLabel}: ${task || 'agent'}. Open it`,
         working: 'Working',
@@ -9575,6 +9578,9 @@ export const en = {
         reasoning: 'Reasoning',
         linkCannotBeOpened: 'This link cannot be opened from a conversation.',
         failed: (summary: unknown, failed: unknown) => `${summary}, ${failed} failed`,
+        linesAddedRemoved: (added: number, removed: number) =>
+          `${added} ${added === 1 ? 'line' : 'lines'} added, ${removed} removed`,
+        summaryWithLines: (summary: string, lines: string) => `${summary}, ${lines}`,
         sideQuestion: (question: unknown) => `Side question: ${question}`,
         sideQuestion2: 'Side question',
         answerTooLongToKeep: 'Response truncated; showing the beginning.',

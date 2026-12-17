@@ -169,6 +169,10 @@ test('a file change crosses without its bodies, and what the transcript draws cl
   assert.equal(edits[0].new_string.length, CONVERSATION_WIRE_INPUT_FIELD_CHARS)
   assert.deepEqual(edits[1], { old_string: 'b', new_string: 'c' })
   assert.equal(multi.payload?.inputTruncated, true)
+  // The lines are counted from the whole input, before its bodies are cut:
+  // the first edit swaps one line for 6,000, the second one line for another.
+  assert.equal(multi.payload?.addedLines, 6001)
+  assert.equal(multi.payload?.removedLines, 2)
 
   const patch = projectConversationEvent(
     event(3, 'tool_started', { toolUseId: 'p', name: 'apply_patch', input: { input: `*** Begin Patch\n${body}` } }),

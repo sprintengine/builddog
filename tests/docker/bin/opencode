@@ -9,6 +9,7 @@
 //   anything          a short reply that quotes the message, streamed in pieces
 //   !slow             a reply streamed over about 20 s (to try Stop)
 //   !tool             a tool call that reads README.md, then a reply
+//   !edit             an edit to src/lexer.ts and a command, then a reply
 //   !permission       asks for permission first, then says what was chosen
 //   !fail             the turn fails with an error
 'use strict'
@@ -81,6 +82,50 @@ async function prompt({ sessionId, prompt: blocks }) {
       content: [{ type: 'content', content: { type: 'text', text: '(the stand-in read nothing)' } }],
     })
     await say(sessionId, 'I pretended to read README.md.', 40)
+  } else if (command === '!edit') {
+    // Two steps that the chat folds into one summary row: an edit, which is
+    // the screens' demo project's own change to its lexer, and a command.
+    // Neither touches the disk.
+    const steps = [
+      {
+        title: 'Edit src/lexer.ts',
+        kind: 'edit',
+        rawInput: { path: 'src/lexer.ts' },
+        content: [
+          {
+            type: 'diff',
+            path: 'src/lexer.ts',
+            oldText:
+              "export type Token = { kind: string; text: string }\n\nexport function lex(source: string): Token[] {\n  return source.split(/\\s+/).filter(Boolean).map((text) => ({ kind: 'word', text }))\n}\n",
+            newText:
+              "export type Token = { kind: string; text: string; start: number }\n\nexport function lex(source: string): Token[] {\n  const tokens: Token[] = []\n  let start = 0\n  for (const text of source.split(/\\s+/)) {\n    if (text) tokens.push({ kind: 'word', text, start })\n    start += text.length + 1\n  }\n  return tokens\n}\n",
+          },
+        ],
+        output: [],
+      },
+      {
+        title: 'npm test',
+        kind: 'execute',
+        rawInput: { command: 'npm test' },
+        content: [],
+        output: [{ type: 'content', content: { type: 'text', text: '(the stand-in ran nothing)' } }],
+      },
+    ]
+    for (const [index, step] of steps.entries()) {
+      const toolCallId = `tool-${Date.now()}-${index}`
+      update(sessionId, {
+        sessionUpdate: 'tool_call',
+        toolCallId,
+        title: step.title,
+        kind: step.kind,
+        status: 'in_progress',
+        rawInput: step.rawInput,
+        content: step.content,
+      })
+      await sleep(300)
+      update(sessionId, { sessionUpdate: 'tool_call_update', toolCallId, status: 'completed', content: step.output })
+    }
+    await say(sessionId, 'I pretended to keep each token’s start offset and ran the tests.', 40)
   } else if (command === '!permission') {
     const toolCallId = `tool-${Date.now()}`
     const answer = await ask('session/request_permission', {

@@ -2,6 +2,7 @@ import {
   CONVERSATION_MAX_FRAME_BYTES,
   type ConversationServerFrame,
 } from '../../packages/conversation-protocol/src/public'
+import { stepLineCounts, type LineCountedStep } from '../../packages/conversation-timeline/src/editLineCounts'
 import type { ConversationEvent, ConversationPage } from '../shared/conversation-runtime'
 
 // What a conversation sends over a wire, shared by every transport that
@@ -150,7 +151,25 @@ function toolStartedForWire(payload: Payload): Payload {
   const input = payload.input
   if (!input || typeof input !== 'object' || Array.isArray(input)) return payload
   const clipped = clipInputBodies(input as Payload)
-  return clipped ? { ...payload, input: clipped, inputTruncated: true } : payload
+  if (!clipped) return payload
+  // A reader cannot count the lines of a change from text cut to its head, so
+  // the lines that the change adds and removes are counted here, from the
+  // whole input, and cross beside it. An input that was already cut short
+  // when it was stored keeps the counts that its adapter made.
+  const counts =
+    payload.inputTruncated === true
+      ? undefined
+      : stepLineCounts({
+          name: typeof payload.name === 'string' ? payload.name : typeof payload.tool === 'string' ? payload.tool : '',
+          kind: payload.kind as LineCountedStep['kind'],
+          input: input as LineCountedStep['input'],
+        })
+  return {
+    ...payload,
+    input: clipped,
+    inputTruncated: true,
+    ...(counts ? { addedLines: counts.added, removedLines: counts.removed } : {}),
+  }
 }
 
 /** `value` with every string longer than `chars` cut to its head. */

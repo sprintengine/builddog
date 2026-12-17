@@ -11,6 +11,7 @@ import { monoFontFamily } from "../../theme/fonts";
 import { fontWeight, iconSize, radius, space, typography, type Theme } from "../../theme/tokens";
 import type {
   AgentLane,
+  LineCounts,
   RowTool,
 } from "../../../../packages/conversation-timeline/src/public";
 import {
@@ -235,7 +236,11 @@ function StepFold({ tools, source }: { tools: RowTool[]; source: StepDetailSourc
   const settled = steps.filter((tool) => tool.status !== "running");
   const running = steps.filter((tool) => tool.status === "running");
   const group = describeToolGroup(settled);
-  const summary = [group.head, ...group.rest].join(" · ");
+  const clauses = [group.head, ...group.rest].join(" · ");
+  const lines = group.lines
+    ? copy.phone.conversations.conversationParts.linesAddedRemoved(group.lines.added, group.lines.removed)
+    : "";
+  const summary = lines ? copy.phone.conversations.conversationParts.summaryWithLines(clauses, lines) : clauses;
   return (
     <View style={styles.steps}>
       {settled.length > 1 ? (
@@ -256,6 +261,7 @@ function StepFold({ tools, source }: { tools: RowTool[]; source: StepDetailSourc
                 <Text style={styles.errorInk}> · {copy.phone.conversations.conversationParts.failedCount(group.failed)}</Text>
               ) : null}
             </Text>
+            {group.lines ? <LineCountPill counts={group.lines} label={lines} /> : null}
             <View style={styles.end}>
               <DisclosureGlyph open={open} color={colors.textDisabled} />
             </View>
@@ -284,6 +290,22 @@ function StepFold({ tools, source }: { tools: RowTool[]; source: StepDetailSourc
       {cards.map((tool) => (
         <ShownStepCard key={tool.id} tool={tool} source={source} />
       ))}
+    </View>
+  );
+}
+
+/**
+ * The lines that a run's file edits added and removed, after its words: one
+ * chip whose added half is green on a green wash and whose removed half is red
+ * on a red wash, "−0" included, so the chips down a chat keep one shape. The
+ * row's own name says the counts in words.
+ */
+function LineCountPill({ counts, label }: { counts: LineCounts; label: string }) {
+  const styles = useThemedStyles(createStyles);
+  return (
+    <View accessibilityLabel={label} style={styles.linePill}>
+      <Text style={[styles.lineHalf, styles.lineAdded]}>+{counts.added}</Text>
+      <Text style={[styles.lineHalf, styles.lineRemoved]}>−{counts.removed}</Text>
     </View>
   );
 }
@@ -844,6 +866,16 @@ const createStyles = ({ colors }: Theme) =>
     sideQuestionLabel: { color: colors.textDefault, fontWeight: fontWeight.medium },
     sideQuestion: { ...typography.body, fontSize: 14, color: colors.textPrimary, paddingTop: space.xs },
     end: { marginLeft: "auto", paddingLeft: space.sm },
+    linePill: { flexDirection: "row", flexShrink: 0, marginLeft: space.sm, borderRadius: radius.chip, overflow: "hidden" },
+    lineHalf: {
+      ...typography.micro,
+      fontFamily: monoFontFamily,
+      fontVariant: ["tabular-nums"],
+      paddingHorizontal: space.xs,
+      paddingVertical: space["3xs"],
+    },
+    lineAdded: { color: colors.toneGood, backgroundColor: colors.toneGoodSoft },
+    lineRemoved: { color: colors.toneError, backgroundColor: colors.toneErrorSoft },
     rail: {
       marginLeft: space.xs,
       paddingLeft: space.md,

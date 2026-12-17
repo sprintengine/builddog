@@ -14,6 +14,7 @@ export const SEED_CHATS = [
     messages: ['Walk me through how the lexer splits a line into tokens', 'Now keep each token’s start offset'],
   },
   { key: 'tool', messages: ['!tool'] },
+  { key: 'edit', messages: ['!edit'] },
   { key: 'fail', messages: ['!fail'] },
   { key: 'permission', messages: ['!permission'], noWait: true },
 ]

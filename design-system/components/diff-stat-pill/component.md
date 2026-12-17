@@ -7,8 +7,9 @@ under one pill corner. Extracted from the shipped `DiffStatPill` primitive
 
 The caller decides the unit. The conversation strip counts **files** — "+3 −2"
 is three files added or updated and two removed — because that is what a
-checkout's summary answers; a surface showing one file's change would count
-lines. The pill does not say which; the words in its name do.
+checkout's summary answers. A chat's run of folded steps counts **lines**: the
+lines that its file edits added and removed, after the run's words. The pill
+does not say which; the words in its name do.
 
 ## Anatomy
 
@@ -27,6 +28,11 @@ The halves touch: no gap, no divider. The two washes meeting is the seam.
   from the conversation strip). The pill is the button's whole surface, so it
   takes no ground of its own; hover draws a `border.strong` hairline on the
   pill's edge.
+- **Both halves** (`bothHalves`) — both halves are always drawn, a zero
+  included, as in a chat's runs of steps. A chat shows many of these pills one
+  under another, so each keeps the same shape, and "+32 −0" says plainly that
+  nothing was removed. The caller draws it only when there is a change to
+  count.
 
 ## States
 
