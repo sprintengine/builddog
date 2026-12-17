@@ -8,6 +8,7 @@ import {
   type DockDiffRequest,
 } from './dock-diff'
 import { isCanvasWorkerWindow } from '../canvas/canvas-worker-window'
+import { isHiddenPageWindow } from '../hidden-pages/hidden-page-window'
 import { safeWindowExternalUrl } from './external-url'
 import { powerActivity } from '../power-activity'
 import { fitWindowToFirstRunSetup } from '../first-run-setup-window'
@@ -389,7 +390,12 @@ export function registerWindowIpc(ipcMain: IpcMain, options: RegisterWindowIpcOp
  */
 function dockDiffCandidates(sender: BrowserWindow, isAuxWindow: (win: BrowserWindow) => boolean): BrowserWindow[] {
   const candidates = BrowserWindow.getAllWindows().filter(
-    (win) => win !== sender && !win.isDestroyed() && !isAuxWindow(win) && !isCanvasWorkerWindow(win),
+    (win) =>
+      win !== sender &&
+      !win.isDestroyed() &&
+      !isAuxWindow(win) &&
+      !isCanvasWorkerWindow(win) &&
+      !isHiddenPageWindow(win),
   )
   const focused = BrowserWindow.getFocusedWindow()
   const rest = candidates.filter((win) => win !== focused).reverse()

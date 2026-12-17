@@ -413,6 +413,38 @@ test('a door’s rail glyph must be an SVG image in the folder, of at most 32 Ki
   assert.equal(run(['validate', dir]).status, 0)
 })
 
+test('a hidden page’s entry must be in the folder and export mount, as a frame’s must', () => {
+  const over = {
+    contributes: {
+      panels: [{ id: 'p', title: 'P', entry: 'src/panel.ts' }],
+      hiddenPages: [{ id: 'measure', entry: 'src/measure.ts' }],
+    },
+  }
+  const dir = extension('cli-hidden-page', GOOD, over)
+  const issues = () => {
+    const answer = run(['validate', dir])
+    assert.equal(answer.status, 2)
+    return answer.answer.error?.data?.issues as Array<{ path: string; message: string }>
+  }
+  assert.ok(
+    issues().some(
+      (issue) => issue.path === 'contributes.hiddenPages[0].entry' && /not in the folder/u.test(issue.message),
+    ),
+  )
+  writeFileSync(join(dir, 'src', 'measure.ts'), 'export function measure(): number {\n  return 1\n}\n')
+  assert.ok(
+    issues().some(
+      (issue) => issue.path === 'contributes.hiddenPages' && /must export mount\(root, studio\)/u.test(issue.message),
+    ),
+    JSON.stringify(issues()),
+  )
+  writeFileSync(
+    join(dir, 'src', 'measure.ts'),
+    'export function mount(_root: unknown, studio: any): void {\n  studio.serve({ measure: async () => 1 })\n}\n',
+  )
+  assert.equal(run(['validate', dir]).status, 0)
+})
+
 test('validate checks the host calls written out, at their file and line', () => {
   const dir = extension('cli-host-calls', {
     ...GOOD,

@@ -14,6 +14,7 @@ import { createConversationPeekService } from '../../main/conversation-peek/serv
 import { announceChangelistsChanged } from '../git/changelist-events'
 import { getGitRepoWatch } from '../git/checkout-watch'
 import { shellExtensionOpenOverControl } from '../extensions/extension-open-bridge'
+import { shellHiddenPagesOverControl } from '../extensions/hidden-pages/hidden-page-bridge'
 import type { AgentLaunchRequest, AgentLaunchResult } from '../../shared/agent-launch'
 import { isRecord } from '../../shared/records'
 import { applyGatewayLaunchTokenChanges, type LaunchTokenChange } from '../core/gateway-launch-tokens'
@@ -434,6 +435,8 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     windows: { registryReported: (snapshot) => rpc.emit(SERVER_EVENTS.mirrorModuleRegistry, snapshot) },
     extensionOpener,
     panelOpenBudgets,
+    // The extensions' hidden pages run in the shell, in windows that nobody sees (hidden-page-bridge.ts).
+    hiddenPageShell: shellHiddenPagesOverControl(rpc),
   })
   gateway = createStudioGateway(core, {
     chatContainers: {

@@ -358,6 +358,14 @@ export function createWorkerSession(deps: WorkerSessionDeps): WorkerSession {
           else deps.registerHooks(args[0])
           return undefined
         }
+        case 'hiddenPage': {
+          // One call to one of its pages: the handle is the worker's own, so only the call crosses.
+          const [id, name, params, options] = args
+          const timeoutMs = (options as { timeoutMs?: unknown } | null)?.timeoutMs
+          return await host
+            .hiddenPage(String(id))
+            .call(String(name), params, timeoutMs === undefined ? {} : { timeoutMs: timeoutMs as number })
+        }
         case 'watchModuleAppState': {
           const stop = host.watchModuleAppState(args[0] as (values: Readonly<Record<string, unknown>>) => void)
           subscribed(stop)

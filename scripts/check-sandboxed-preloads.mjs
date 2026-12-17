@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-const SANDBOXED = ['browser-guest.js', 'splash.js']
+const SANDBOXED = ['browser-guest.js', 'splash.js', 'hidden-page.js']
 const ALLOWED = new Set(['electron'])
 
 const problems = []

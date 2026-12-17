@@ -102,4 +102,8 @@ export type HostCapability =
   // `studio.registerPanels([...])`: panels that the worker owns as A2UI
   // surfaces (`@builddog/extension-sdk/surfaces`).
   | 'surface-panels'
+  // `studio.hiddenPage(id).call(...)`: the pages that `contributes.hiddenPages`
+  // lists, with a browser's DOM and no window. False where BuildDog cannot run
+  // one, such as a server with no desktop app beside it.
+  | 'hiddenPages'
   | (string & {})

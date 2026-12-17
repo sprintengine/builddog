@@ -38,6 +38,7 @@ import {
 } from './hooks.js'
 import { EXTENSION_EVENTS, EXTENSION_EVENTS_MAX, EXTENSION_EVENT_SPECS, type ExtensionEventName } from './events.js'
 import { MODULE_METHOD_MAX_CHARS } from './methods.js'
+import { HIDDEN_PAGE_MAX_BYTES } from './hidden-pages.js'
 import {
   SPEECH_CONTEXT_MAX_CHARS,
   SPEECH_LANGUAGE_RE,
@@ -1065,6 +1066,36 @@ const CONTRIBUTES: ObjectNode = {
       since: V1,
       tier: 'worker',
     },
+    hiddenPages: {
+      node: {
+        kind: 'array',
+        max: 4,
+        unique: byId,
+        items: {
+          kind: 'object',
+          title: 'HiddenPageContribution',
+          fields: {
+            id: {
+              node: idNode(),
+              required: true,
+              doc: 'Id, unique among this extension’s hidden pages. The worker calls the page with `studio.hiddenPage(id).call(method, params)`.',
+              since: V1,
+              example: 'renderer',
+            },
+            entry: {
+              node: pathNode(UI_ENTRY_EXTENSIONS),
+              required: true,
+              doc: 'The page’s module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written), loaded as a frame’s entry is: it imports only its own files, by relative paths, and reaches no network. Its `mount(root, studio)` registers what the worker may call with `studio.serve({ [method]: async (params) => result })`.',
+              since: V1,
+              example: 'dist/renderer.js',
+            },
+          },
+        },
+      },
+      doc: `Pages with a browser’s DOM and no window, which only the worker calls: for code that needs a canvas, text measurement or layout, such as rendering a picture. BuildDog starts a page on the worker’s first call, keeps it while the worker runs, starts it again after a crash, and stops it when the extension is switched off. A call and its answer may each carry ${HIDDEN_PAGE_MAX_BYTES / (1024 * 1024)} MiB. A page runs where the worker can reach the desktop app; elsewhere \`studio.supports('hiddenPages')\` is false.`,
+      since: V1,
+      tier: 'worker',
+    },
     hooks: {
       node: {
         kind: 'array',
@@ -1583,6 +1614,8 @@ export type ExtensionPanelContribution =
 export type ExtensionEventContribution = { on: ExtensionEventName }
 /** A point the worker hooks, and what its failure does. */
 export type ExtensionHookContribution = { point: ExtensionHookPoint; onError?: ExtensionHookOnError }
+/** A page with a browser's DOM and no window, which the worker calls (hidden-pages.ts). */
+export type ExtensionHiddenPageContribution = { id: string; entry: string }
 export type ExtensionMcpToolContribution = {
   name: string
   description: string
@@ -1675,6 +1708,7 @@ export type ExtensionContributions = {
   doors: ExtensionDoorContribution[]
   settingsSections: ExtensionSurfaceContribution[]
   mcpTools: ExtensionMcpToolContribution[]
+  hiddenPages: ExtensionHiddenPageContribution[]
   hooks: ExtensionHookContribution[]
   events: ExtensionEventContribution[]
   syntaxes: ExtensionSyntaxContribution[]
@@ -1732,6 +1766,7 @@ const EMPTY_CONTRIBUTIONS = (): ExtensionContributions => ({
   doors: [],
   settingsSections: [],
   mcpTools: [],
+  hiddenPages: [],
   hooks: [],
   events: [],
   syntaxes: [],

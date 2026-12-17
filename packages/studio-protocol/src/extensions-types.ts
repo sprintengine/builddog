@@ -159,6 +159,8 @@ export type ExtensionMcpServerContributionView = {
   env?: Array<{ name: string; value: string }>
   url?: string
 }
+/** A page with a browser's DOM and no window, which only the extension's worker calls. */
+export type ExtensionHiddenPageContributionView = { id: string; entry: string }
 /** A speech engine for BuildDog's dictation: the worker methods that transcribe and, optionally, polish. */
 export type ExtensionSpeechProviderContributionView = {
   id: string
@@ -175,6 +177,8 @@ export type ExtensionContributionsView = {
   doors: ExtensionDoorContributionView[]
   settingsSections: ExtensionSurfaceContributionView[]
   mcpTools: ExtensionMcpToolContributionView[]
+  /** Absent from a server older than the point. */
+  hiddenPages?: ExtensionHiddenPageContributionView[]
   hooks: ExtensionHookContributionView[]
   events: ExtensionEventContributionView[]
   syntaxes: ExtensionSyntaxContributionView[]

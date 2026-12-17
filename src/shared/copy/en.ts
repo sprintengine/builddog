@@ -5719,6 +5719,23 @@ export const en = {
     capabilityWatcher: {
       changesHereArePickedUp: (error: unknown) => `${error} Changes here are picked up when the window regains focus.`,
     },
+    // src/main/hidden-pages/: why a call to an extension's hidden page failed in the
+    // desktop app, which an agent reads when the call was for its tool.
+    hiddenPages: {
+      didNotStart: (pageId: string, why: string) => `The hidden page "${pageId}" did not start: ${why}`,
+      didNotSayReady: (seconds: number) => `its mount did not finish within ${seconds} s.`,
+      closedBeforeReady: 'its window closed before its mount finished.',
+      stoppedWorking: (pageId: string) =>
+        `The hidden page "${pageId}" stopped working, and stopped again when it was started once more.`,
+      didNotAnswer: (pageId: string, method: string, seconds: number) =>
+        `The hidden page "${pageId}" did not answer "${method}" within ${seconds} s.`,
+      answerTooLarge: (method: string, megabytes: number) =>
+        `The answer to "${method}" is larger than ${megabytes} MiB, the most that a hidden page sends back at once.`,
+      answerNotCloned: (method: string, why: string) =>
+        `The answer to "${method}" cannot be sent back to the worker: ${why}`,
+      stopped: (pageId: string) => `The hidden page "${pageId}" was stopped before it answered.`,
+      documentMissing: 'The desktop app does not hold this page’s document.',
+    },
     cards: {
       // src/main/cards/run-card.ts
       runCard: {
@@ -14878,6 +14895,25 @@ export const en = {
       // src/server/extensions/extension-open-bridge.ts
       extensionOpenBridge: {
         noWindowIsOpen: 'No BuildDog window is open on this machine: open BuildDog and try again.',
+      },
+      // src/server/extensions/hidden-pages/: why a worker's call to one of its hidden
+      // pages failed, which an agent reads when the call was for its tool.
+      hiddenPages: {
+        notHere:
+          'This BuildDog cannot run a hidden page: hidden pages run only on a computer where the BuildDog desktop app runs.',
+        notDeclared: (extensionId: string, pageId: string) =>
+          `Extension "${extensionId}" lists no hidden page "${pageId}" in its extension.json.`,
+        notAvailable: (extensionId: string, why: string) =>
+          `The hidden page of extension "${extensionId}" cannot be loaded: ${why}`,
+        switchedOff: (extensionId: string) => `Extension "${extensionId}" is switched off on this BuildDog.`,
+        notInstalled: (extensionId: string) => `Extension "${extensionId}" is not installed on this BuildDog.`,
+        paramsNotCloned: (method: string, why: string) =>
+          `The params of "${method}" cannot be sent to a hidden page: ${why}`,
+        paramsTooLarge: (method: string, megabytes: number) =>
+          `The params of "${method}" are larger than ${megabytes} MiB, the most that a hidden page takes in one call.`,
+        shellUnreachable: (why: string) => `The BuildDog desktop app did not answer for the hidden page: ${why}`,
+        shellAnsweredBadly:
+          'The BuildDog desktop app answered the hidden page’s call with something that it cannot read.',
       },
       // src/server/extensions/extension-reload.ts
       extensionReload: {

@@ -20,6 +20,7 @@ Pick the smallest surface and the lowest tier that do the job.
 | Options in Settings beyond what declared `settings` draw, in a desktop window or a browser tab | `settingsSections[]` with an `entry` | `ui` | settings-section |
 | An editor for files of a type (a form, a diagram, a binary format), in a desktop window or a browser tab | `customEditors[]` with an `entry` and its `extensions` or `filenames`; `workspace-files:read`, and `workspace-files:write` to save | `ui` | editor |
 | Tools agents call | `mcpTools[]`, served by the worker; `tools:contribute` | `worker` | mcp-tools |
+| Work that needs a browser and no window (text measurement, layout, drawing a picture), called by the worker | `hiddenPages[]` with an `entry`; the worker calls `studio.hiddenPage(id).call` (the `api-main` topic) | `worker` | — |
 | Checks on what agents and BuildDog do (tool calls, prompts, launches, saves) | `hooks[]`, served by the worker (`registerHooks`) | `worker` | hook-guard |
 | Turning dictation into text with a speech server or model | `speechProviders[]`, served by the worker (`registerMethods`) | `worker` | speech-provider |
 | A skill every agent on the machine can use | `skills[]`, a folder holding a `SKILL.md` | `declarative` | agent-kit |
@@ -67,6 +68,7 @@ its worker, in an action's handler. A frame of the frame kind asks with
 | Saving data | worker: `getModuleStorage(studio)` (`list({ prefix })`, `getMany`, `watch`), `studio.getModuleDataDir()` past 1 MB | `storage:own` |
 | Settings values | worker: `getModuleAppState`, `watchModuleAppState` | `settings:own` |
 | Files inside the extension (WASM, data) | worker: `studio.getAssetPath('src/data.json')` | — |
+| A DOM for the worker: a canvas, text measurement, a picture for an agent | worker: `studio.hiddenPage(id).call(method, params)`, served by the page's `studio.serve` | — |
 | A frame asking the worker | worker `studio.registerMethods<Contract>({ … })`, frame `studio.methods<Contract>().read` and `.operate`; the worker pushes with `studio.emit`, and the frame hears it with `studio.on('push', …)` | — |
 | What a frame asks BuildDog for itself (files, a drafted chat, a toast) | frame: the host methods of the `api-renderer` topic | as that topic's table says |
 

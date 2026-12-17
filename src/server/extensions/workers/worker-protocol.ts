@@ -210,5 +210,7 @@ export const WORKER_HOST_METHODS = [
   'emit',
   'runCommand',
   'openPanel',
+  // `studio.hiddenPage(id).call(method, params, options)`, sent as one call: `[id, method, params, options]`.
+  'hiddenPage',
 ] as const
 export type WorkerHostMethod = (typeof WORKER_HOST_METHODS)[number]

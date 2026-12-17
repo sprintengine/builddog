@@ -78,7 +78,11 @@ export function inlineJson(value: unknown): string {
     .replaceAll(' ', '\\u2029')
 }
 
-const PRELUDE = `'use strict'
+/**
+ * What runs before anything else in a frame, and in a hidden page: it keeps
+ * links, forms, popups and peer connections from leaving the document.
+ */
+export const FRAME_PRELUDE = `'use strict'
 // Leaving the document is stopped outside it, where a frame cannot undo it:
 // the desktop shell refuses the navigation, and the window closes a surface
 // whose frame loads a second document. Links and forms here are only kept
@@ -130,7 +134,7 @@ export function frameBootstrapScript(input: FrameBootstrapInput): string {
     logLimit: FRAME_LOG_LIMIT,
     logWindowMs: FRAME_LOG_WINDOW_MS,
   })
-  return `${PRELUDE};(function (C) {
+  return `${FRAME_PRELUDE};(function (C) {
   var E = C.events
   // The window that drew the frame: its parent on desktop; in a browser tab
   // the frame sits in Studio's wrapper document, so the window is the top.

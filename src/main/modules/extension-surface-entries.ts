@@ -41,7 +41,7 @@ type EntryResolution = { path: string; absolute: string; expectedSha256: string 
 type RendererEntriesResolution =
   { servable: true; entries: EntryResolution[] } | { servable: false; view: ThirdPartyRendererEntryView }
 
-/** Every distinct `entry` its panels, doors and settings sections name. */
+/** Every distinct `entry` its panels, doors, settings sections, custom editors and hidden pages name. */
 function declaredEntries(installed: InstalledModule): string[] {
   const entries = new Set<string>()
   for (const point of EXTENSION_SURFACE_POINTS) {
@@ -49,6 +49,8 @@ function declaredEntries(installed: InstalledModule): string[] {
       // A surface panel has no entry: its worker draws it.
       if (surface.entry !== undefined) entries.add(surface.entry)
   }
+  // A hidden page's entry is read the same way, for its worker (server/extensions/hidden-pages/).
+  for (const page of installed.extension.contributes.hiddenPages) entries.add(page.entry)
   return [...entries].sort()
 }
 
@@ -191,7 +193,7 @@ function throughLink(root: string, path: string): boolean {
 
 export async function readSurfaceModules(
   installed: InstalledModule,
-  point: StudioExtensionSurfacePoint,
+  point: StudioExtensionSurfacePoint | 'hiddenPages',
   id: string,
 ): Promise<SurfaceModulesAnswer> {
   const contribution = installed.extension.contributes[point].find((surface) => surface.id === id)

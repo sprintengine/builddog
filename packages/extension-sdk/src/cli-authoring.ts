@@ -64,6 +64,9 @@ export function declaredExtensionFiles(manifest: ExtensionManifest): Array<{ pat
       // A surface panel has no entry: its worker draws it.
       if (surface.entry !== undefined) files.push({ path: `contributes.${point}[${index}].entry`, file: surface.entry })
     })
+  manifest.contributes.hiddenPages.forEach((page, index) =>
+    files.push({ path: `contributes.hiddenPages[${index}].entry`, file: page.entry }),
+  )
   manifest.contributes.syntaxes.forEach((syntax, index) => {
     files.push({ path: `contributes.syntaxes[${index}].path`, file: syntax.path })
     if (syntax.configuration)
@@ -145,6 +148,28 @@ export function checkSurfaces(root: string, manifest: ExtensionManifest): Surfac
           : { ...base, ok: false, ...counted, problem: problems.join('; ') },
       )
     }
+  }
+  // A hidden page's entry is built as a frame's is, and needs `mount` too;
+  // its `studio` only serves, so it has no host calls to check.
+  for (const page of manifest.contributes.hiddenPages) {
+    const graph = buildSurfaceModules(page.entry, read)
+    const base = { point: 'hiddenPages', id: page.id, entry: page.entry }
+    if (!graph.ok) {
+      checks.push({ ...base, ok: false, problem: formatSourceProblem(graph.problem) })
+      continue
+    }
+    let exported: string[] = []
+    try {
+      exported = parse(graph.modules.at(-1)!.code)[1].map((each) => (each as { name?: string }).name ?? '')
+    } catch {
+      exported = []
+    }
+    const counted = { modules: graph.modules.length }
+    checks.push(
+      exported.includes('mount')
+        ? { ...base, ok: true, ...counted }
+        : { ...base, ok: false, ...counted, problem: `${page.entry} must export mount(root, studio).` },
+    )
   }
   return checks
 }

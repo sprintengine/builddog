@@ -12,6 +12,7 @@ import { BrowserWindow, dialog, type MessageBoxOptions } from 'electron'
 
 import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
 import { isCanvasWorkerWindow } from './canvas/canvas-worker-window'
+import { isHiddenPageWindow } from './hidden-pages/hidden-page-window'
 import { quitConfirmationDetail, type QuitConfirmationAnswer, type QuitStopping } from './quit-confirmation'
 import { copy } from '../shared/copy'
 
@@ -37,7 +38,8 @@ export async function askToQuitWhileWorking(input: {
     signal: input.signal,
   }
   const focused = BrowserWindow.getFocusedWindow()
-  const parent = focused && !focused.isDestroyed() && !isCanvasWorkerWindow(focused) ? focused : null
+  const parent =
+    focused && !focused.isDestroyed() && !isCanvasWorkerWindow(focused) && !isHiddenPageWindow(focused) ? focused : null
   const result = parent ? await dialog.showMessageBox(parent, options) : await dialog.showMessageBox(options)
   return { quit: result.response === QUIT_BUTTON, dontAskAgain: result.checkboxChecked }
 }

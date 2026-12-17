@@ -35,6 +35,7 @@ import { createAgentAttention, isScriptSecondLaunch } from './agent-attention'
 import type { AgentKeepAwake } from './agent-keep-awake'
 import { createHostedFeedPoller, type HostedFeedPoller } from './hosted-feed/poller'
 import { isCanvasWorkerWindow } from './canvas/canvas-worker-window'
+import { isHiddenPageWindow } from './hidden-pages/hidden-page-window'
 import { hostRegistry } from './hosts/host-registry'
 import { recordIntegrationWrite } from './integrations/ledger'
 import { anyWindowFocused } from './window-broadcast'
@@ -189,8 +190,9 @@ export function registerAppLifecycle({
   function openWindowFromBackground(): void {
     // The hidden canvas worker is not a way back into the app: with the pane
     // closed and an agent drawing, it can be the only window there is, and
-    // focusing it would drop the tray and leave nothing on screen.
-    const existing = BrowserWindow.getAllWindows().find((win) => !isCanvasWorkerWindow(win))
+    // focusing it would drop the tray and leave nothing on screen. An
+    // extension's hidden page is not one either, for the same reason.
+    const existing = BrowserWindow.getAllWindows().find((win) => !isCanvasWorkerWindow(win) && !isHiddenPageWindow(win))
     if (existing) {
       if (existing.isMinimized()) existing.restore()
       existing.focus()
@@ -507,7 +509,8 @@ export function registerAppLifecycle({
     // bounces the dock; the window itself stays where the person left it.
     const agentAttention = createAgentAttention({
       platform: process.platform,
-      listWindows: () => BrowserWindow.getAllWindows().filter((win) => !isCanvasWorkerWindow(win)),
+      listWindows: () =>
+        BrowserWindow.getAllWindows().filter((win) => !isCanvasWorkerWindow(win) && !isHiddenPageWindow(win)),
       bounceDock: () => app.dock?.bounce('informational'),
       setBadgeCount: (count) => app.setBadgeCount(count),
     })
@@ -523,7 +526,7 @@ export function registerAppLifecycle({
     server.onAttentionPhase(onAgentPhase)
     onAgentAttentionReady?.(agentAttention)
     app.on('browser-window-focus', (_event, win) => {
-      if (!isCanvasWorkerWindow(win)) agentAttention.onWindowFocused()
+      if (!isCanvasWorkerWindow(win) && !isHiddenPageWindow(win)) agentAttention.onWindowFocused()
     })
 
     // A link that launched the app on Windows or Linux is one of its arguments.
@@ -534,7 +537,7 @@ export function registerAppLifecycle({
       // A Dock click while the quit's shutdown runs opens nothing, as for the
       // tray above.
       if (shutdownRun) return
-      if (BrowserWindow.getAllWindows().every((win) => isCanvasWorkerWindow(win))) {
+      if (BrowserWindow.getAllWindows().every((win) => isCanvasWorkerWindow(win) || isHiddenPageWindow(win))) {
         createMainWindow({ diagnosticsEnabled })
       }
       // The tray stands in for a window; with one on screen it goes away, so a
