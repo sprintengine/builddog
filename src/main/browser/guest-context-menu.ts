@@ -15,7 +15,7 @@ export type GuestMenuTarget = {
   copyImageAt(x: number, y: number): void
 }
 
-type GuestMenuParams = Pick<
+export type GuestMenuParams = Pick<
   ContextMenuParams,
   'x' | 'y' | 'misspelledWord' | 'dictionarySuggestions' | 'linkURL' | 'mediaType' | 'editFlags'
 >
@@ -28,6 +28,28 @@ export function guestContextMenuTemplate(
   target: GuestMenuTarget,
   copyText: (text: string) => void,
 ): MenuItemConstructorOptions[] {
+  const flags = params.editFlags
+  return joinSections([
+    ...spellingAndLinkSections(params, target, copyText),
+    [
+      { role: 'cut', enabled: flags.canCut },
+      { role: 'copy', enabled: flags.canCopy },
+      { role: 'paste', enabled: flags.canPaste },
+      { role: 'selectAll', enabled: flags.canSelectAll },
+    ],
+  ])
+}
+
+/**
+ * The spelling suggestions for a misspelled word under the pointer, then what
+ * can be copied of the link or the picture under it. The app's own windows
+ * share these with a web page in the browser pane (`app-window-context-menu.ts`).
+ */
+export function spellingAndLinkSections(
+  params: GuestMenuParams,
+  target: GuestMenuTarget,
+  copyText: (text: string) => void,
+): MenuItemConstructorOptions[][] {
   const sections: MenuItemConstructorOptions[][] = []
 
   if (params.misspelledWord) {
@@ -56,16 +78,14 @@ export function guestContextMenuTemplate(
   if (address)
     linkSection.push({ label: copy.main.browser.guestContextMenu.copyEmailAddress, click: () => copyText(address) })
   if (linkSection.length > 0) sections.push(linkSection)
+  return sections
+}
 
-  const flags = params.editFlags
-  sections.push([
-    { role: 'cut', enabled: flags.canCut },
-    { role: 'copy', enabled: flags.canCopy },
-    { role: 'paste', enabled: flags.canPaste },
-    { role: 'selectAll', enabled: flags.canSelectAll },
-  ])
-
-  return sections.flatMap((section, index) => (index === 0 ? section : [{ type: 'separator' as const }, ...section]))
+/** The sections in order, with a separator between each two. */
+export function joinSections(sections: MenuItemConstructorOptions[][]): MenuItemConstructorOptions[] {
+  return sections
+    .filter((section) => section.length > 0)
+    .flatMap((section, index) => (index === 0 ? section : [{ type: 'separator' as const }, ...section]))
 }
 
 function mailtoAddress(rawUrl: string): string | null {
