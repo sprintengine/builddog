@@ -2095,6 +2095,11 @@ test('NewAgentPanel', async () => {
           permissionPreset: null,
           skills: [],
           mcpServers: [],
+          // What it keeps there: chips that can be taken off, sent back by id.
+          attachments: [
+            { id: 'f-shot', name: 'shot.png', kind: 'picture' as const, mediaType: 'image/png', byteLength: 3 },
+            { id: 'f-spec', name: 'spec.md', kind: 'file' as const, mediaType: 'text/markdown', byteLength: 6 },
+          ],
           worktree: null,
           ownerModuleId: null,
           createdAt: 0,
@@ -2123,6 +2128,10 @@ test('NewAgentPanel', async () => {
         const field = composerField(view.container)
         assert.equal(composerText(field), 'Look over the open pull requests.', 'and on its prompt')
 
+        const removeSpec = view.find((el) => el.getAttribute('aria-label') === 'Remove spec.md')
+        assert.ok(removeSpec, 'what it keeps shows as chips')
+        assert.ok(view.find((el) => el.getAttribute('aria-label') === 'Remove shot.png'))
+        await click(removeSpec)
         await act(async () => {
           typeIntoComposer(field, 'Look over the open pull requests, and label them.')
         })
@@ -2146,10 +2155,11 @@ test('NewAgentPanel', async () => {
             worktree: false,
             skills: [],
             mcpServers: [],
+            attachments: [{ id: 'f-shot' }],
             commandId: undefined,
             permissionPreset: undefined,
           },
-          'saved there, whole, in the project it runs in',
+          'saved there, whole, in the project it runs in, keeping the picture and not the file taken off',
         )
         assert.equal(pairedStudio.calls.find((call) => call.method === 'schedules.update')?.connectionId, 'm2')
         assert.equal(saved.length, 1, 'the host is told it saved')
@@ -4388,6 +4398,51 @@ test('NewAgentPanel', async () => {
         }
       },
     )
+
+    // A schedule keeps its pictures and files: they go with it as
+    // attachments, sent up to the machine that keeps it, never typed into
+    // its words as paths on this computer.
+    await check('a schedule here sends its picture and file with it, and types no path into its words', async () => {
+      seedStore()
+      const { writeNewChatDraft, resetNewChatDraftsForTests } = await import('./newChatDraft')
+      resetNewChatDraftsForTests()
+      writeNewChatDraft('sched-files', {
+        prompt: '',
+        files: ['/Users/dev/spec.md'],
+        images: [
+          {
+            id: 'i',
+            mediaType: 'image/png',
+            dataBase64: 'AAAA',
+            byteLength: 3,
+            path: '/tmp/image-Ab12Cd/shot.png',
+            name: 'shot.png',
+          },
+        ],
+      })
+      const door = await scheduleDoor({ draftKey: 'sched-files' })
+      const api = (dom.window as unknown as { api: Record<string, unknown> }).api
+      const sent: unknown[] = []
+      api.createScheduledAgent = async (draft: Record<string, unknown>, files: unknown) => {
+        door.drafts.push(draft)
+        sent.push(files)
+        return { ok: true, agent: { ...draft, id: 'sa-1', nextRunAt: null } }
+      }
+      try {
+        await scheduleOnce(door.view)
+        const field = await door.type('Compare the page with the spec.')
+        await door.enter(field)
+        assert.equal(door.drafts.length, 1)
+        assert.equal(door.drafts[0]!.prompt, 'Compare the page with the spec.', 'no path is typed into it')
+        assert.deepEqual(sent[0], [
+          { kind: 'picture', mediaType: 'image/png', dataBase64: 'AAAA', byteLength: 3, name: 'shot.png' },
+          { kind: 'file', path: '/Users/dev/spec.md' },
+        ])
+      } finally {
+        door.view.unmount()
+        resetNewChatDraftsForTests()
+      }
+    })
 
     await check('Schedule saves the launch on screen, to send once at the tag’s time, and starts nothing', async () => {
       seedStore()

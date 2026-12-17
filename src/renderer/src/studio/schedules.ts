@@ -12,8 +12,16 @@ import type {
   ScheduledAgentWriteResult,
   ScheduledAgentsPause,
 } from '../../../shared/scheduled-agents'
+import type { StudioClient } from '../../../../packages/client-runtime/src/public'
+import type { StudioScheduleFile } from '../../../../packages/studio-protocol/src/schedules'
 import { followWindowStudioPush, rereadOnReopen } from './windowStudioPush'
 import { windowStudioClient } from './windowStudioClient'
+import {
+  scheduleFilesEdit,
+  uploadScheduleFiles,
+  type ScheduleFileSource,
+  type ScheduleFilesEdit,
+} from './scheduleUploads'
 import { copy } from '../../../shared/copy'
 
 // The window's way to this machine's scheduled agents: the Studio protocol's
@@ -26,9 +34,20 @@ import { copy } from '../../../shared/copy'
 
 export type SchedulesApi = {
   listScheduledAgents(): Promise<ScheduledAgentView[]>
-  createScheduledAgent(draft: ScheduledAgentDraft): Promise<ScheduledAgentWriteResult>
-  /** Save an edit: what the editor shows is the whole of it. */
-  updateScheduledAgent(id: string, draft: ScheduledAgentDraft): Promise<ScheduledAgentWriteResult>
+  /** With `files`, the pictures and files it keeps, sent up with it. */
+  createScheduledAgent(
+    draft: ScheduledAgentDraft,
+    files?: readonly ScheduleFileSource[],
+  ): Promise<ScheduledAgentWriteResult>
+  /**
+   * Save an edit: what the editor shows is the whole of it. With `files`, the
+   * pictures and files it still keeps and the new ones; without, they stay.
+   */
+  updateScheduledAgent(
+    id: string,
+    draft: ScheduledAgentDraft,
+    files?: ScheduleFilesEdit,
+  ): Promise<ScheduledAgentWriteResult>
   removeScheduledAgent(id: string): Promise<{ ok: true } | { ok: false; message: string }>
   runScheduledAgentNow(id: string): Promise<{ ok: true; run: ScheduledAgentLastRun } | { ok: false; message: string }>
   markScheduledAgentFailureSeen(id: string): Promise<{ ok: true }>
@@ -52,20 +71,37 @@ function randomId(): string {
   return crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
 }
 
-async function call<M extends StudioMethod>(method: M, params: StudioMethodParams<M>): Promise<StudioMethodResult<M>> {
+async function schedulesClient(): Promise<StudioClient> {
   const client = await windowStudioClient()
   if (!client.supports(STUDIO_SCHEDULES_CAPABILITY)) throw new Error(UNSERVED)
-  return client.request(method, params)
+  return client
 }
 
-/** A write under a command id of its own, its refusal answered in words as the window's IPC answered it. */
+async function call<M extends StudioMethod>(method: M, params: StudioMethodParams<M>): Promise<StudioMethodResult<M>> {
+  return (await schedulesClient()).request(method, params)
+}
+
+/**
+ * A write under a command id of its own, its refusal answered in words as the
+ * window's IPC answered it. `attach` sends a schedule's pictures and files up
+ * first, on the same connection, and answers what the write names of them.
+ */
 async function act<M extends StudioMethod, R>(
   method: M,
   params: Omit<StudioMethodParams<M>, 'commandId'>,
   answer: (result: StudioMethodResult<M>) => R,
+  attach?: (client: StudioClient) => Promise<StudioScheduleFile[]>,
 ): Promise<R | { ok: false; message: string }> {
   try {
-    return answer(await call(method, { ...params, commandId: randomId() } as StudioMethodParams<M>))
+    const client = await schedulesClient()
+    const attachments = attach ? await attach(client) : undefined
+    return answer(
+      await client.request(method, {
+        ...params,
+        ...(attachments ? { attachments } : {}),
+        commandId: randomId(),
+      } as StudioMethodParams<M>),
+    )
   } catch (error) {
     return { ok: false, message: error instanceof Error ? error.message : String(error) }
   }
@@ -99,13 +135,19 @@ const written = (result: { schedule: ScheduledAgentView }): ScheduledAgentWriteR
 
 export const schedulesApi: SchedulesApi = {
   listScheduledAgents: async () => (await call('schedules.list', {})).schedules,
-  createScheduledAgent: (draft) =>
-    act('schedules.create', draftOf(draft) as Omit<StudioMethodParams<'schedules.create'>, 'commandId'>, written),
-  updateScheduledAgent: (id, draft) =>
+  createScheduledAgent: (draft, files) =>
+    act(
+      'schedules.create',
+      draftOf(draft) as Omit<StudioMethodParams<'schedules.create'>, 'commandId'>,
+      written,
+      files?.length ? (client) => uploadScheduleFiles(client, files) : undefined,
+    ),
+  updateScheduledAgent: (id, draft, files) =>
     act(
       'schedules.update',
       { id, ...draftOf(draft) } as Omit<StudioMethodParams<'schedules.update'>, 'commandId'>,
       written,
+      files ? (client) => scheduleFilesEdit(client, files) : undefined,
     ),
   removeScheduledAgent: (id) => act('schedules.delete', { id }, () => ({ ok: true as const })),
   // A run that did not start is refused, and said as the IPC said a refusal:

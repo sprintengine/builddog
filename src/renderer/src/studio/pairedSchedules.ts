@@ -2,7 +2,18 @@ import type { StudioClient } from '../../../../packages/client-runtime/src/publi
 import { STUDIO_SCHEDULES_CAPABILITY } from '../../../../packages/studio-protocol/src/public'
 import type { StudioScheduleDraft, StudioSchedules } from '../../../../packages/studio-protocol/src/schedules'
 import { parseCliPermissionPreset } from '../../../shared/cli-permission-preset'
-import type { ScheduledAgentLastRun, ScheduledAgentView, ScheduledAgentsPause } from '../../../shared/scheduled-agents'
+import type {
+  ScheduledAgentFile,
+  ScheduledAgentLastRun,
+  ScheduledAgentView,
+  ScheduledAgentsPause,
+} from '../../../shared/scheduled-agents'
+import {
+  scheduleFilesEdit,
+  uploadScheduleFiles,
+  type ScheduleFileSource,
+  type ScheduleFilesEdit,
+} from './scheduleUploads'
 import type {
   MeshCreateScheduledAgentInput,
   MeshCreateScheduledAgentResult,
@@ -166,6 +177,8 @@ export async function createPairedScheduledAgent(
   input: Partial<MeshCreateScheduledAgentInput> & { workspaceRoot?: string },
   /** The same for every try of one draft, so a retry after a lost answer makes it once. */
   commandId: string = environmentCommandId(),
+  /** The pictures and files it keeps, sent up to that machine on the same connection first. */
+  files: readonly ScheduleFileSource[] = [],
 ): Promise<MeshCreateScheduledAgentResult> {
   const workspaceId = text(input.workspaceId)
   const workspaceRoot = text(input.workspaceRoot)
@@ -180,9 +193,15 @@ export async function createPairedScheduledAgent(
     ...scheduleDraftOf(input, { prompt, cron, cli }),
   }
   const answer = changeRefusal(
-    await askSchedules(machine, (client) => client.rpc['schedules.create']({ ...draft, commandId }), {
-      change: true,
-    }),
+    await askSchedules(
+      machine,
+      async (client) => {
+        const attachments = files.length > 0 ? await uploadScheduleFiles(client, files) : undefined
+        return client.rpc['schedules.create']({ ...draft, ...(attachments ? { attachments } : {}), commandId })
+      },
+      // Pictures and files take longer to go than the words alone.
+      { change: true, ...(files.length > 0 ? { timeoutMs: UPLOAD_TIMEOUT_MS } : {}) },
+    ),
     nameOf(machine),
     'scheduled',
   )
@@ -203,6 +222,8 @@ export async function updatePairedScheduledAgent(
   input: Partial<MeshUpdateScheduledAgentInput>,
   /** The same for every try of one edit, so a retry after a lost answer saves it once. */
   commandId: string = environmentCommandId(),
+  /** The pictures and files it still keeps and the new ones; absent, they stay as they are. */
+  files?: ScheduleFilesEdit,
 ): Promise<MeshUpdateScheduledAgentResult> {
   const id = text(input.id)
   const prompt = text(input.prompt)
@@ -223,9 +244,14 @@ export async function updatePairedScheduledAgent(
     mcpServers: scheduleIds(input.mcpServers),
   }
   const answer = changeRefusal(
-    await askSchedules(machine, (client) => client.rpc['schedules.update']({ ...change, commandId }), {
-      change: true,
-    }),
+    await askSchedules(
+      machine,
+      async (client) => {
+        const attachments = files ? await scheduleFilesEdit(client, files) : undefined
+        return client.rpc['schedules.update']({ ...change, ...(attachments ? { attachments } : {}), commandId })
+      },
+      { change: true, ...(files?.add.length ? { timeoutMs: UPLOAD_TIMEOUT_MS } : {}) },
+    ),
     nameOf(machine),
     'saved',
   )
@@ -235,6 +261,9 @@ export async function updatePairedScheduledAgent(
     ? { ok: true, agent }
     : { ok: false, code: 'unreadable_result', message: copy.studio.pairedSchedules.thatMachineSavedItBut }
 }
+
+/** How long a write that sends pictures and files up first may take. */
+const UPLOAD_TIMEOUT_MS = 120_000
 
 const SCHEDULED_AGENT_ACTIONS: ReadonlySet<MeshScheduledAgentAction> = new Set(['run', 'pause', 'resume', 'delete'])
 
@@ -252,6 +281,25 @@ function attachmentsOf(value: unknown): Array<{ id: string; name: string }> {
     const attachment = entry as Record<string, unknown>
     if (typeof attachment.id !== 'string' || !attachment.id) return []
     return [{ id: attachment.id, name: typeof attachment.name === 'string' ? attachment.name : attachment.id }]
+  })
+}
+
+/** The pictures and files a schedule there keeps, as it lists them. */
+function keptFilesOf(value: unknown): ScheduledAgentFile[] {
+  return (Array.isArray(value) ? value : []).slice(0, 100).flatMap((entry) => {
+    if (!entry || typeof entry !== 'object') return []
+    const file = entry as Record<string, unknown>
+    if (typeof file.id !== 'string' || !file.id || typeof file.name !== 'string') return []
+    if (file.kind !== 'picture' && file.kind !== 'file') return []
+    return [
+      {
+        id: file.id,
+        name: file.name,
+        kind: file.kind,
+        mediaType: typeof file.mediaType === 'string' ? file.mediaType : 'application/octet-stream',
+        byteLength: typeof file.byteLength === 'number' ? file.byteLength : 0,
+      },
+    ]
   })
 }
 
@@ -347,6 +395,7 @@ export function scheduledAgentViewOf(value: unknown): ScheduledAgentView | null 
     permissionPreset: agent.permissionPreset ? parseCliPermissionPreset(agent.permissionPreset) : null,
     skills: attachmentsOf(agent.skills),
     mcpServers: attachmentsOf(agent.mcpServers),
+    ...(keptFilesOf(agent.attachments).length > 0 ? { attachments: keptFilesOf(agent.attachments) } : {}),
     worktree:
       agent.worktree && typeof agent.worktree === 'object'
         ? { name: text((agent.worktree as Record<string, unknown>).name) ?? '' }

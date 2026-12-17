@@ -185,6 +185,7 @@ import { selectModuleEnabled } from '../../../modules'
 import {
   DEFAULT_SCHEDULED_AGENT_CRON,
   type ScheduledAgentDraft,
+  type ScheduledAgentFile,
   type ScheduledAgentView,
   type ScheduledAgentsPause,
 } from '../../../../../shared/scheduled-agents'
@@ -212,6 +213,8 @@ import { filesApi } from '../../../studio/files'
 import { gitApi } from '../../../studio/git'
 import { extensionsApi, windowHasStudio } from '../../../studio/extensions'
 import { schedulesApi } from '../../../studio/schedules'
+import type { ScheduleFileSource, ScheduleFilesEdit } from '../../../studio/scheduleUploads'
+import { FileTypeGlyph } from '../../ui/FileTypeGlyph'
 import { copy as appCopy } from '../../../../../shared/copy'
 import { newChatWorktreeName } from '../../../../../shared/new-chat-memory'
 
@@ -1350,6 +1353,10 @@ export default function NewAgentPanel({
   // them as its first message's `files`, beside the words; anywhere else they
   // are typed after the words as their paths when it starts (`typedFiles`).
   const [files, setFiles] = React.useState<string[]>(() => draft?.files ?? [])
+  // The pictures and files a schedule being edited already keeps, on the
+  // machine that runs it: chips that can be taken off. New ones join
+  // `images` and `files`, and are sent up when the edit is saved.
+  const [keptFiles, setKeptFiles] = React.useState<ScheduledAgentFile[]>(() => editing?.attachments ?? [])
   // Where a drop makes a card at all: a chat or agent starting on this
   // computer, in a window that reads a file's path. One starting on an SSH
   // machine, a paired machine or a WSL distribution — or from the tab strip
@@ -1359,8 +1366,12 @@ export default function NewAgentPanel({
   const tabChat = usePaneChat(workspaceId)
   const tabHostId = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.hostId ?? null) // chat-locality-allow: a file dropped on a chat whose terminals run in WSL is typed as its path
   const tabWorkspaceRunsHere = chatRunsHere(tabChat.environment, tabHostId)
+  // A schedule keeps its files wherever it runs: they are sent up to the
+  // machine that keeps it, so there a file is a card too.
   const filesAsCards =
-    clientSupports('drag-paths') && !remoteTarget && hostId === LOCAL_HOST_ID && (hostChoosable || tabWorkspaceRunsHere)
+    clientSupports('drag-paths') &&
+    (hostChoosable || tabWorkspaceRunsHere) &&
+    ((!remoteTarget && hostId === LOCAL_HOST_ID) || scheduled)
   const [attachingCount, setAttachingCount] = React.useState(0)
 
   // Write-through to the parked draft: every change the person makes is safe
@@ -1908,6 +1919,25 @@ export default function NewAgentPanel({
     remoteCommandRef.current = null
   }
 
+  // The pictures and files a schedule keeps, as this composer holds them: the
+  // new ones it sends up, and (for an edit) the ones it still keeps.
+  const scheduleFileSources = (): ScheduleFileSource[] => [
+    ...images.map((image) => ({
+      kind: 'picture' as const,
+      mediaType: image.mediaType,
+      dataBase64: image.dataBase64,
+      byteLength: image.byteLength,
+      ...(image.name ? { name: image.name } : {}),
+    })),
+    ...files.map((path) => ({ kind: 'file' as const, path })),
+  ]
+  const scheduleFilesEditOf = (): ScheduleFilesEdit => ({
+    keep: keptFiles.map((file) => file.id),
+    add: scheduleFileSources(),
+  })
+  // What tells one try of a schedule's pictures and files from another, for its command id.
+  const scheduleFilesKey = () => [...images.map((image) => image.id), ...files, ...keptFiles.map((file) => file.id)]
+
   // A scheduled agent on another machine: its project there (or a folder
   // there, as that machine spells it), and its scheduler, which starts each
   // run whether or not this computer is awake. Saved there, it is that
@@ -1922,16 +1952,6 @@ export default function NewAgentPanel({
         tone: 'warn',
         title: appCopy.workspace.agentComposer.newAgentPanel.chooseAProject,
         description: folderProblem ?? appCopy.workspace.agentComposer.newAgentPanel.schedulesOnRunInA(machineName),
-      })
-      return
-    }
-    // Pictures and files staged here are files on this computer, which a run
-    // over there could not open.
-    if (images.length > 0 || files.length > 0) {
-      showToast({
-        tone: 'warn',
-        title: appCopy.workspace.agentComposer.newAgentPanel.notScheduled,
-        description: appCopy.workspace.agentComposer.newAgentPanel.schedulesOnCanTTake(machineName),
       })
       return
     }
@@ -1970,7 +1990,13 @@ export default function NewAgentPanel({
         skills: (confirm.skills ?? []).map((skill) => skill.id),
         mcpServers: composer.mcpServers.map((server) => server.id),
       }
-      const result = await createPairedScheduledAgent(on.target, draft, remoteCommandId(on.target.route, draft))
+      // Its pictures and files are sent up to that machine, which keeps them.
+      const result = await createPairedScheduledAgent(
+        on.target,
+        draft,
+        remoteCommandId(on.target.route, { ...draft, files: scheduleFilesKey() }),
+        scheduleFileSources(),
+      )
       if (!result.ok) {
         showToast({
           tone: 'error',
@@ -1998,14 +2024,6 @@ export default function NewAgentPanel({
   // the machine it runs on. Its project there stays unless another is picked.
   const saveRemoteEdit = async (text: string, agent: ScheduledAgentView, on: NonNullable<typeof editingRemote>) => {
     const machineName = on.machineName
-    if (images.length > 0 || files.length > 0) {
-      showToast({
-        tone: 'warn',
-        title: appCopy.workspace.agentComposer.newAgentPanel.notSaved,
-        description: appCopy.workspace.agentComposer.newAgentPanel.schedulesOnCanTTake(machineName),
-      })
-      return
-    }
     const body = text.trim()
     if (!body) {
       showToast({
@@ -2046,7 +2064,8 @@ export default function NewAgentPanel({
       const result = await updatePairedScheduledAgent(
         on.connectionId ? { id: on.connectionId, machineName } : { route: on.route, name: machineName },
         change,
-        remoteCommandId(on.route, change),
+        remoteCommandId(on.route, { ...change, files: scheduleFilesKey() }),
+        scheduleFilesEditOf(),
       )
       if (!result.ok) {
         showToast({
@@ -2093,18 +2112,6 @@ export default function NewAgentPanel({
       })
       return
     }
-    // Attachments are refused here, as they are for an SSH machine's
-    // schedule. A picture waits in this computer's temp folder, which is
-    // cleared long before a later run would read it, and the distribution's
-    // server keeps copies only of pictures in its own temp folder.
-    if (images.length > 0 || files.length > 0) {
-      showToast({
-        tone: 'warn',
-        title: appCopy.workspace.agentComposer.newAgentPanel.notScheduled,
-        description: appCopy.workspace.agentComposer.newAgentPanel.schedulesOnCanTTake(machineName),
-      })
-      return
-    }
     // This computer's skills are picked from this computer's list; the
     // distribution installs its own, by its own ids.
     if (confirm.skills?.length) {
@@ -2118,7 +2125,8 @@ export default function NewAgentPanel({
     setScheduleBusy(true)
     try {
       const target = { route, name: machineName }
-      // As a launch there now is: no MCP server of this computer's goes with it.
+      // As a launch there now is: no MCP server of this computer's goes with
+      // it. Its pictures and files are sent up to it, which keeps them.
       const draft = {
         workspaceRoot: folder,
         prompt: text.trim(),
@@ -2130,7 +2138,12 @@ export default function NewAgentPanel({
         permissionPreset: effectivePreset,
         worktreeName: confirm.worktree ? confirm.worktree.name : null,
       }
-      const result = await createPairedScheduledAgent(target, draft, remoteCommandId(route, draft))
+      const result = await createPairedScheduledAgent(
+        target,
+        draft,
+        remoteCommandId(route, { ...draft, files: scheduleFilesKey() }),
+        scheduleFileSources(),
+      )
       if (!result.ok) {
         showToast({
           tone: 'error',
@@ -2172,8 +2185,8 @@ export default function NewAgentPanel({
       })
       return
     }
-    // Each run starts from this text alone, so the files are typed into it.
-    const body = typedFiles([text.trim(), ...images.map((image) => quotePath(image.path))].filter(Boolean).join(' '))
+    // The pictures and files go with it as attachments, never typed into its words.
+    const body = text.trim()
     if (!body) {
       showToast({
         tone: 'warn',
@@ -2218,8 +2231,8 @@ export default function NewAgentPanel({
     setScheduleBusy(true)
     try {
       const result = editing
-        ? await schedulesApi.updateScheduledAgent(editing.id, draftRecord)
-        : await schedulesApi.createScheduledAgent(draftRecord)
+        ? await schedulesApi.updateScheduledAgent(editing.id, draftRecord, scheduleFilesEditOf())
+        : await schedulesApi.createScheduledAgent(draftRecord, scheduleFileSources())
       if (!result.ok) {
         showToast({
           tone: 'error',
@@ -3465,6 +3478,22 @@ export default function NewAgentPanel({
             onRemoveFile={removeFile}
             className="px-5 pt-4"
           />
+          {/* What a schedule being edited already keeps, on the machine that
+              runs it: named, and taken off with its cross. */}
+          {keptFiles.length > 0 ? (
+            <ul className="flex flex-wrap items-center gap-2 px-5 pt-4">
+              {keptFiles.map((file) => (
+                <li key={`kept-${file.id}`}>
+                  <AttachmentChip
+                    glyph={<FileTypeGlyph name={file.name} tone="kind" className="icon-xs shrink-0" />}
+                    label={file.name}
+                    removeLabel={appCopy.panels.agentChat.composerFileChip.remove(file.name)}
+                    onRemove={() => setKeptFiles((current) => current.filter((entry) => entry.id !== file.id))}
+                  />
+                </li>
+              ))}
+            </ul>
+          ) : null}
 
           {isTerminalLaunch ? (
             // A plain shell takes no prompt, so the box is not a text field

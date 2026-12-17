@@ -13955,6 +13955,14 @@ export const en = {
     schedules: {
       thisCopyOfBuildDogDoes: 'This copy of BuildDog does not serve its scheduled agents to this window.',
     },
+    // src/renderer/src/studio/scheduleUploads.ts
+    scheduleUploads: {
+      isTooBigToKeep: (name: string, megabytes: number) =>
+        `${name} is too big to keep with a schedule. A picture can be up to ${megabytes} MB.`,
+      isTooBigToKeepFile: (name: string, megabytes: number) =>
+        `${name} is too big to keep with a schedule. A file can be up to ${megabytes} MB.`,
+      aPicture: 'A picture',
+    },
     // src/renderer/src/studio/windowStudioClient.ts
     windowStudioClient: {
       buildDogWindow: 'BuildDog window',
@@ -17306,8 +17314,6 @@ export const en = {
         chooseAProject: 'Choose a project',
         schedulesOnRunInA: (machineName: unknown) => `Schedules on ${machineName} run in a project.`,
         notScheduled: 'Not scheduled',
-        schedulesOnCanTTake: (machineName: unknown) =>
-          `Schedules on ${machineName} can’t take attachments. Remove them.`,
         schedulesOnCanTTakeSkills: (machineName: unknown) =>
           `Schedules on ${machineName} can’t take this computer’s skills. Remove them.`,
         sayWhatItShouldDo: 'Say what it should do',
