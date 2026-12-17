@@ -51,6 +51,7 @@ export const filesystemApi = {
   openImageAttachment: (input: { mediaType: string; dataBase64: string; name?: string }): Promise<void> =>
     ipcRenderer.invoke('fs:open-image-attachment', input),
   showItemInFolder: (targetPath: string) => ipcRenderer.invoke('fs:show-item-in-folder', targetPath),
+  startFileDrag: (paths: string[]): Promise<boolean> => ipcRenderer.invoke('fs:start-drag', paths),
   openHtmlFileInBrowser: (targetPath: string) => ipcRenderer.invoke('fs:open-html-file-in-browser', targetPath),
   listFolderOpenTargets: (): Promise<FolderOpenTargetAvailability[]> => ipcRenderer.invoke('fs:folder-open-targets'),
   openFolderInTarget: (request: FolderOpenRequest): Promise<FolderOpenResult> =>
@@ -75,6 +76,7 @@ export const filesystemApi = {
   | 'diagnosticsOpenWindow'
   | 'openImageAttachment'
   | 'showItemInFolder'
+  | 'startFileDrag'
   | 'openHtmlFileInBrowser'
   | 'listFolderOpenTargets'
   | 'openFolderInTarget'

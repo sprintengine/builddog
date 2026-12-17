@@ -19,7 +19,7 @@ const TRAY_ICON_SIZE = 16
  * The app icon, from the same file electron-builder uses for the Linux icon.
  * Packaged builds get it via the `resources/icon.png` extraResources entry.
  */
-function resolveTrayIconPath(): string | null {
+export function resolveTrayIconPath(): string | null {
   if (app.isPackaged) {
     const packaged = join(process.resourcesPath, 'icon.png')
     return existsSync(packaged) ? packaged : null

@@ -41,7 +41,8 @@ import { openGitDiff } from '../../utils/openGitDiff'
 import { openDiffWindow } from '../auxWindows/openDiffWindow'
 import { announcePathRemoved, openFileSurface } from '../../utils/openFileSurface'
 import { fileExplorerSelectionFromVerticalRange, fileExplorerSelectionRange } from '../../utils/fileExplorerSelection'
-import { setFileDropData } from '../../utils/terminalDrop'
+import { setFileDropData, type FileDropPayload } from '../../utils/terminalDrop'
+import { dragFilesOutOfWindow, moveDropEffect } from '../../utils/outgoingFileDrag'
 import { consumePendingFileReveal, subscribeFileReveal } from '../../utils/fileReveal'
 import { ContextMenu, MenuDivider, MenuFlyoutItem, MenuItem } from '../ui/ContextMenu'
 import { IconButton, OutlineButton, PrimaryButton } from '../ui/Buttons'
@@ -78,6 +79,7 @@ import { AgentGlyph } from '../ui/AgentGlyph'
 import { WorkingMark } from '../ui/WorkingMark'
 import { useAgentFileTrail } from './useAgentFileTrail'
 import { showToast } from '../../store/toastStore'
+import { copyToClipboardWithToast } from '../../utils/copyToClipboardWithToast'
 import { useConfirmDialog } from '../ui/ConfirmDialog'
 import { isImeKey } from '../../utils/imeKey'
 import { filesApi } from '../../studio/files'
@@ -412,6 +414,8 @@ type ExplorerMenuState = {
   contextSelection: Entry[]
   targetDir: string
   canOpenPath: boolean
+  /** One row, file or folder, that the system's file manager can show. */
+  canReveal: boolean
   canOpenInBrowser: boolean
   canViewGitDiff: boolean
   fileActions: FileExplorerModuleActionEntry[]
@@ -424,6 +428,8 @@ type ExplorerMenuState = {
   canPaste: boolean
   canDeletePath: boolean
   deleteLabel: string
+  /** The rows under a tree that only lists another computer's files, which can be named but not acted on. */
+  namesOnly: boolean
 }
 
 export interface FileExplorerTreeProps {
@@ -1187,7 +1193,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
       selectionAnchorPathRef.current = entryKey
       setSelectedPaths(new Set([entryKey]))
     }
-    setFileDropData(event.dataTransfer, {
+    const dropPayload: FileDropPayload = {
       version: 1,
       workspaceId,
       rootPath,
@@ -1196,7 +1202,12 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
         name: selectedEntry.name,
         isDir: selectedEntry.isDir,
       })),
-    })
+    }
+    // From a window, the rows go out through the system's own drag, which
+    // carries the files themselves to Finder or a web page; a drop back in
+    // this window still moves them, or types their paths, as before.
+    if (dragFilesOutOfWindow(event, dropPayload, handleDragEnd)) return
+    setFileDropData(event.dataTransfer, dropPayload)
     event.dataTransfer.effectAllowed = 'copyMove'
     event.dataTransfer.setData(SPRINTENGINE_EXPLORER_MOVE_MIME, JSON.stringify(movePayload))
   }
@@ -1340,7 +1351,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
 
       event.preventDefault()
       event.stopPropagation()
-      event.dataTransfer.dropEffect = 'move'
+      event.dataTransfer.dropEffect = moveDropEffect(event.dataTransfer)
       setDropTargetPath(entry.path)
       return
     }
@@ -1429,13 +1440,27 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
     event.preventDefault()
     event.stopPropagation()
     focusTree()
-    if (readOnly) return
 
     const entrySelected = entry ? selectedPaths.has(rowKeyOf(entry)) : false
     const contextSelection = entry && entrySelected ? selectedEntries : entry ? [entry] : []
 
     if (entry && !entrySelected) {
       selectOnlyEntry(entry)
+    }
+
+    // Another computer's files can still be named: their paths copy, and
+    // nothing else in the menu applies to them.
+    if (readOnly) {
+      if (!contextSelection.length) return
+      setContextMenu({
+        ...NAMES_ONLY_MENU,
+        x: event.clientX,
+        y: event.clientY,
+        entry: entry ?? null,
+        contextSelection,
+        targetDir: rootPath,
+      })
+      return
     }
 
     const targetDir = entry ? (entry.isDir ? entry.path : entry.parentPath) : rootPath
@@ -1482,6 +1507,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
       contextSelection,
       targetDir,
       canOpenPath: Boolean(isSingleSelection && entry && !entry.isDir && canUsePathCommands),
+      canReveal: Boolean(isSingleSelection && entry && canUsePathCommands),
       canOpenInBrowser: Boolean(isSingleSelection && entry && isHtmlFile(entry) && canUsePathCommands),
       canViewGitDiff,
       fileActions,
@@ -1501,6 +1527,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
       canPaste: Boolean(clipboard) && !isSearching,
       canDeletePath,
       deleteLabel,
+      namesOnly: false,
     })
   }
 
@@ -1522,7 +1549,14 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
       }
       return
     }
-    if (command === 'reveal-in-file-manager' && entry && !entry.isDir) {
+    if (command === 'copy-path' || command === 'copy-relative-path') {
+      const paths = contextSelection.map((selected) =>
+        command === 'copy-path' ? selected.path : explorerRelativePath(rootPath, selected.path),
+      )
+      if (paths.length) void copyToClipboardWithToast(() => paths.join('\n'))
+      return
+    }
+    if (command === 'reveal-in-file-manager' && entry) {
       try {
         await window.api.showItemInFolder(entry.path)
       } catch (error) {
@@ -2353,7 +2387,21 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
           }}
         />
       </div>
-      {contextMenu ? (
+      {contextMenu?.namesOnly ? (
+        <ContextMenu
+          x={contextMenu.x}
+          y={contextMenu.y}
+          ariaLabel={
+            contextMenu.entry
+              ? appCopy.panels.fileExplorer.actionsFor(contextMenu.entry.name)
+              : appCopy.panels.fileExplorer.fileTreeActions
+          }
+          onClose={() => setContextMenu(null)}
+          surfaceClassName="min-w-[214px]"
+        >
+          <ExplorerCopyPathItems menu={contextMenu} run={runContextMenuCommand} />
+        </ContextMenu>
+      ) : contextMenu ? (
         <ContextMenu
           x={contextMenu.x}
           y={contextMenu.y}
@@ -2375,7 +2423,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
               {appCopy.panels.fileExplorer.openInBrowser}
             </MenuItem>
           ) : null}
-          {contextMenu.canOpenPath ? (
+          {contextMenu.canReveal ? (
             <MenuItem onClick={() => void runContextMenuCommand('reveal-in-file-manager', contextMenu)}>
               {appCopy.panels.fileExplorer.revealInFileManager}
             </MenuItem>
@@ -2474,6 +2522,9 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
               {appCopy.panels.fileExplorer.copy}
             </MenuItem>
           ) : null}
+          {contextMenu.contextSelection.length ? (
+            <ExplorerCopyPathItems menu={contextMenu} run={runContextMenuCommand} />
+          ) : null}
           <MenuItem disabled={!contextMenu.canPaste} onClick={() => void runContextMenuCommand('paste', contextMenu)}>
             {appCopy.panels.fileExplorer.paste}
           </MenuItem>
@@ -2500,6 +2551,49 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
     </>
   )
 })
+
+// What the menu of a tree that only names its files starts from: none of the
+// commands that act on a file apply.
+const NAMES_ONLY_MENU: Omit<ExplorerMenuState, 'x' | 'y' | 'entry' | 'contextSelection' | 'targetDir'> = {
+  canOpenPath: false,
+  canReveal: false,
+  canOpenInBrowser: false,
+  canViewGitDiff: false,
+  fileActions: [],
+  directoryToggle: null,
+  folderRoleTarget: null,
+  canUseSinglePathCommands: false,
+  canPaste: false,
+  canDeletePath: false,
+  deleteLabel: '',
+  namesOnly: true,
+}
+
+/** A path as the tree's root would write it, with forward slashes, or the path itself outside the root. */
+export function explorerRelativePath(rootPath: string, path: string): string {
+  const root = rootPath.replace(/[\\/]+$/u, '')
+  if (!root || !isPathOrChild(path, root) || path.length === root.length) return path
+  return path.slice(root.length + 1).replace(/\\/gu, '/')
+}
+
+// Copy path and Copy relative path, for the rows the menu was opened on: with
+// several selected, their paths go on the clipboard one to a line.
+function ExplorerCopyPathItems({
+  menu,
+  run,
+}: {
+  menu: ExplorerMenuState
+  run: (command: string, menu: ExplorerMenuState) => Promise<void>
+}) {
+  return (
+    <>
+      <MenuItem onClick={() => void run('copy-path', menu)}>{appCopy.panels.fileExplorer.copyPath}</MenuItem>
+      <MenuItem onClick={() => void run('copy-relative-path', menu)}>
+        {appCopy.panels.fileExplorer.copyRelativePath}
+      </MenuItem>
+    </>
+  )
+}
 
 // Tree-shaped placeholder shown while the saved folder is being verified on
 // disk. The staggered indents and chevron/icon/label rhythm match the resting

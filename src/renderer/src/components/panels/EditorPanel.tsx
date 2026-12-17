@@ -72,6 +72,7 @@ import { ExtensionEditorView } from '../extensions/ExtensionEditorView'
 import { EditorViewPicker } from '../extensions/EditorViewPicker'
 import { gitApi } from '../../studio/git'
 import { copy as appCopy } from '../../../../shared/copy'
+import { copyToClipboardWithToast } from '../../utils/copyToClipboardWithToast'
 import { usePaneFolder } from './agentChat/paneFolder'
 import { usePaneChat } from './agentChat/paneChat'
 import { clientSupports } from '../../clientCapabilities'
@@ -1075,6 +1076,26 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
           <MenuItem shortcut={`${editorModifier()}A`} onClick={() => runEditorAction('editor.action.selectAll')}>
             {appCopy.panels.editorPanel.selectAll}
           </MenuItem>
+          <MenuDivider />
+          {/* The file's own address, for a terminal, a commit message or another app. */}
+          <MenuItem
+            onClick={() => {
+              setEditorMenu(null)
+              void copyToClipboardWithToast(() => activeFile.path)
+            }}
+          >
+            {appCopy.panels.editorPanel.copyPath}
+          </MenuItem>
+          {activeRelativePath ? (
+            <MenuItem
+              onClick={() => {
+                setEditorMenu(null)
+                void copyToClipboardWithToast(() => activeRelativePath)
+              }}
+            >
+              {appCopy.panels.editorPanel.copyRelativePath}
+            </MenuItem>
+          ) : null}
           <MenuDivider />
           <MenuItem disabled={!editorMenu.canCloseOtherEditorTabs} onClick={closeOtherEditorTabs}>
             {appCopy.panels.editorPanel.closeOtherEditorTabs}

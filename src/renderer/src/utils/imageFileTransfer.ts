@@ -2,6 +2,7 @@ import { ATTACHABLE_IMAGE_TYPES } from '../../../shared/conversation-attachments
 import { isPathInside } from '../../../shared/host-paths'
 import { clientSupports } from '../clientCapabilities'
 import { FILE_DROP_MIME, hasFileDropData, readFileDropPayload } from './terminalDrop'
+import { outgoingFileDragPayload } from './outgoingFileDrag'
 import { filesApi } from '../studio/files'
 import { copy as appCopy } from '../../../shared/copy'
 
@@ -105,7 +106,11 @@ export type FileSorting = {
  * is: it is a reference into the project, not a file brought in from outside.
  */
 export function sortDroppedFiles(data: DataTransfer, sorting: FileSorting): DroppedFiles {
-  const studioDrop = Array.from(data.types ?? []).includes(FILE_DROP_MIME) ? readFileDropPayload(data) : null
+  // The Files pane's rows dragged out through the system arrive as files, and
+  // are still the pane's rows.
+  const studioDrop = Array.from(data.types ?? []).includes(FILE_DROP_MIME)
+    ? readFileDropPayload(data)
+    : outgoingFileDragPayload(data)
   if (studioDrop) return { paths: studioDrop.files.map((file) => file.path), files: [], images: [], pathless: [] }
   return sortFiles(filesFromDataTransfer(data), sorting)
 }
