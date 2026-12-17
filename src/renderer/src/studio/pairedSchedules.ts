@@ -155,9 +155,10 @@ const text = (value: unknown) => (typeof value === 'string' && value.trim() ? va
 
 /**
  * Schedule an agent there, in one of its projects: a paired desktop's by its
- * workspace, another environment's (an SSH machine's, which this desktop
- * reaches as its owner) by its folder as that machine spells it
- * (`workspaceRoot`). Saved there, it is that machine's from the first: it is
+ * workspace, another environment's (an SSH machine's or a WSL
+ * distribution's, which this desktop reaches as its owner) by its folder
+ * (`workspaceRoot`), which this window's client of it respells as that
+ * machine does. Saved there, it is that machine's from the first: it is
  * never in this desktop's store, nor run from it.
  */
 export async function createPairedScheduledAgent(

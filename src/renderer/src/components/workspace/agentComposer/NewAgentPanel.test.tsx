@@ -4327,7 +4327,7 @@ test('NewAgentPanel', async () => {
       [...view.container.querySelectorAll<HTMLElement>('[data-new-chat-composer] button')].pop()
 
     await check(
-      'a chat agent in a WSL distribution is not scheduled here, where every run would be refused',
+      'a chat agent in a WSL distribution is scheduled on that distribution, by its folder, and run by its scheduler',
       async () => {
         seedStore()
         resetRememberedMachineForTests()
@@ -4339,16 +4339,39 @@ test('NewAgentPanel', async () => {
           ],
           wsl: { available: true },
         }
+        const made: Array<{ connectionId: string; params: Record<string, unknown> }> = []
+        pairedStudio.answers['schedules.create'] = (params, connectionId) => {
+          made.push({ connectionId, params })
+          return {
+            schedule: {
+              id: 'sa-ubuntu',
+              prompt: params.prompt,
+              schedule: { cron: params.cron, timezone: params.timezone, once: params.once },
+              folderPath: '/home/dev/repo',
+              cli: params.cli,
+            },
+          }
+        }
         try {
           const door = await scheduleDoor({ folderPath: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo' })
           await settle()
+          assert.equal(machineTrigger(door.view)?.textContent?.trim(), 'WSL: Ubuntu', 'the folder names its machine')
           await scheduleOnce(door.view)
           const field = await door.type('Triage the new issues.')
           await door.enter(field)
-          assert.equal(door.drafts.length, 0, 'no scheduled agent is made')
-          assert.equal(door.view.launches.length, 0, 'and nothing is started')
+          await settle()
+          assert.equal(door.drafts.length, 0, 'not saved in this desktop’s store, whose runtime would refuse it')
+          assert.equal(door.view.launches.length, 0, 'and nothing is started now')
+          assert.equal(made.length, 1, 'made on the distribution')
+          assert.equal(made[0]!.connectionId, 'wsl:Ubuntu', 'addressed to its BuildDog server, by its route')
+          assert.equal(made[0]!.params.workspaceRoot, '/home/dev/repo', 'in its folder, as the distribution spells it')
+          assert.equal(made[0]!.params.prompt, 'Triage the new issues.')
+          assert.equal(made[0]!.params.cli, 'claude-code')
+          assert.equal(typeof made[0]!.params.once, 'number', 'once, at the time picked')
+          assert.equal(door.scheduled.length, 1, 'and the host hears of it')
           door.view.unmount()
         } finally {
+          delete pairedStudio.answers['schedules.create']
           hostsAnswer = { hosts: [], wsl: null }
           resetRememberedMachineForTests()
         }

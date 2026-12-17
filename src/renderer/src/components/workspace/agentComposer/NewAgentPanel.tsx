@@ -2057,6 +2057,89 @@ export default function NewAgentPanel({
     }
   }
 
+  // A scheduled chat agent in a WSL distribution on this computer: saved by
+  // the distribution's own BuildDog server, by its folder there, and run by
+  // its scheduler, as an SSH machine's is. The folder is named as this
+  // computer spells it, and this window's client of that server respells it
+  // as the distribution does. It is never in this desktop's store, whose
+  // runtime would refuse a chat agent there at every run.
+  const scheduleInDistribution = async (
+    text: string,
+    folder: string,
+    route: ExecutionHostId,
+    confirm: Extract<AgentComposerConfirm, { kind: 'conversation' }> & { cli: AgentCli },
+  ) => {
+    const machineName =
+      hereEnvironments.find((entry) => environmentRouteOf(entry) === route)?.displayName ??
+      executionHostLabel(route, 'win32')
+    if (projectless) {
+      showToast({
+        tone: 'warn',
+        title: appCopy.workspace.agentComposer.newAgentPanel.chooseAProject,
+        description: appCopy.workspace.agentComposer.newAgentPanel.schedulesOnRunInA(machineName),
+      })
+      return
+    }
+    // Attachments are refused here, as they are for an SSH machine's
+    // schedule. A picture waits in this computer's temp folder, which is
+    // cleared long before a later run would read it, and the distribution's
+    // server keeps copies only of pictures in its own temp folder.
+    if (images.length > 0 || files.length > 0) {
+      showToast({
+        tone: 'warn',
+        title: appCopy.workspace.agentComposer.newAgentPanel.notScheduled,
+        description: appCopy.workspace.agentComposer.newAgentPanel.schedulesOnCanTTake(machineName),
+      })
+      return
+    }
+    // This computer's skills are picked from this computer's list; the
+    // distribution installs its own, by its own ids.
+    if (confirm.skills?.length) {
+      showToast({
+        tone: 'warn',
+        title: appCopy.workspace.agentComposer.newAgentPanel.notScheduled,
+        description: appCopy.workspace.agentComposer.newAgentPanel.schedulesOnCanTTakeSkills(machineName),
+      })
+      return
+    }
+    setScheduleBusy(true)
+    try {
+      const target = { route, name: machineName }
+      // As a launch there now is: no MCP server of this computer's goes with it.
+      const draft = {
+        workspaceRoot: folder,
+        prompt: text.trim(),
+        cron,
+        timezone: scheduleTimezone,
+        ...(once !== null ? { once } : {}),
+        cli: confirm.cli,
+        model: confirm.model ?? null,
+        permissionPreset: effectivePreset,
+        worktreeName: confirm.worktree ? confirm.worktree.name : null,
+      }
+      const result = await createPairedScheduledAgent(target, draft, remoteCommandId(route, draft))
+      if (!result.ok) {
+        showToast({
+          tone: 'error',
+          title: appCopy.workspace.agentComposer.newAgentPanel.notScheduled,
+          description: result.message,
+        })
+        return
+      }
+      remoteCommandDone()
+      if (once === null) rememberSchedule(cron)
+      onScheduled?.(result.agent)
+    } catch (error) {
+      showToast({
+        tone: 'error',
+        title: appCopy.workspace.agentComposer.newAgentPanel.notScheduled,
+        description: error instanceof Error ? error.message : String(error),
+      })
+    } finally {
+      setScheduleBusy(false)
+    }
+  }
+
   const schedule = async (text: string) => {
     if (!canLaunch || scheduleBusy) return
     if (editing && editingRemote) {
@@ -2097,17 +2180,11 @@ export default function NewAgentPanel({
     }
     const confirm = buildLaunchConfirm(selection)
     if (confirm.kind !== 'conversation' || !confirm.cli) return
-    // A chat agent in a WSL distribution is that distribution's own chat, and
-    // a schedule saved here would be refused at every run: none is saved.
+    // A chat agent in a WSL distribution is that distribution's own chat, so
+    // its schedule is that distribution's too: saved by its BuildDog server,
+    // which runs it at its times, as a launch now is started there.
     if (!editing && isWslHostId(hostId)) {
-      showToast({
-        tone: 'warn',
-        title: appCopy.workspace.agentComposer.newAgentPanel.notScheduled,
-        description: appCopy.workspace.agentComposer.newAgentPanel.aScheduleInWslRunsThere(
-          hereEnvironments.find((entry) => environmentRouteOf(entry) === hostId)?.displayName ??
-            executionHostLabel(hostId, 'win32'),
-        ),
-      })
+      await scheduleInDistribution(text, folder, hostId, { ...confirm, cli: confirm.cli })
       return
     }
     const draftRecord: ScheduledAgentDraft = {

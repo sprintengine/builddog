@@ -701,8 +701,11 @@ Built-in browser tabs in the same list (`browserTabs.*`): listed and closed by `
 by `src/main/browser/browser-tab-auto-close.ts`. Tests: `src/main/browser/browser-tab-auto-close.test.ts`,
 `src/main/browser/browser-manager-tab-list.test.ts`.
 
-**Scheduled agents**: `src/main/scheduled-agents/` (`scheduler.ts`, `service.ts`), `src/server/schedules/schedules-domain.ts`.
-Wire: `schedules.*`. Tests: `src/main/scheduled-agents/scheduled-agents.test.ts`.
+**Scheduled agents**: `src/main/scheduled-agents/` (`scheduler.ts`, `service.ts`), `src/server/schedules/schedules-domain.ts`,
+run by every server (`src/server/core/studio-scheduled-agents.ts`). One for another machine, a WSL distribution on this
+computer included, is made on that machine's server from New chat (`src/renderer/src/studio/pairedSchedules.ts`).
+Wire: `schedules.*`. Tests: `src/main/scheduled-agents/scheduled-agents.test.ts`,
+`src/server/core/studio-scheduled-agents.test.ts`.
 
 ## Extending BuildDog
 
