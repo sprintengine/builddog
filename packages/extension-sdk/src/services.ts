@@ -316,7 +316,8 @@ export type ExtensionFrameRequirement = ExtensionHostRequirement & {
   /**
    * `server`: Studio carries it out where the extension is installed.
    * `client`: Studio admits it there, and the window that drew the frame
-   * carries it out (a toast, a drafted chat, opening a door).
+   * carries it out (a toast, a drafted chat, opening a door, a door's list in
+   * the sidebar).
    */
   readonly runs: 'server' | 'client'
 }
@@ -361,6 +362,10 @@ export const EXTENSION_FRAME_METHODS: Readonly<Record<ExtensionFrameMethod, Exte
   toast: inFrame(null, 'extension:read', 'client'),
   'chat.draft': inFrame('chat:draft', 'conversation:create', 'client'),
   'doors.open': inFrame(null, 'extension:read', 'client'),
+  // A door's list in the sidebar: drawn by the window that shows the door,
+  // for whoever may open the extension's surfaces, and nothing beyond it.
+  'nav.set': inFrame(null, 'extension:read', 'client'),
+  'nav.select': inFrame(null, 'extension:read', 'client'),
   // Bringing a chat or a file to the front moves the person, so the window
   // carries it out only after their press inside the frame while it holds the
   // keyboard.

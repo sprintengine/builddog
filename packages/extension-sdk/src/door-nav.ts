@@ -1,0 +1,178 @@
+// A door's navigation in BuildDog's sidebar. A door whose extension.json says
+// `"sidebar": true` hands its list to the window with `studio.nav.set`, and the
+// window draws it in the left sidebar, where the chats are listed, while the
+// door is open. Pressing a row, the "New …" row or an item of a row's
+// right-click menu tells the frame (`nav.select`, `nav.create`, `nav.menu`).
+//
+// Pure (no Node or DOM APIs): BuildDog's windows and the SDK's fakes check a
+// list with the same rules, so a list that the fake takes is one that BuildDog
+// takes too.
+
+/** One item of a row's right-click menu. */
+export type ExtensionDoorNavMenuItem = {
+  /** What `nav.menu` names as its `action`. */
+  id: string
+  label: string
+  /** Drawn as a destructive action, such as Delete. */
+  danger?: boolean
+}
+
+/** One row of a door's navigation. */
+export type ExtensionDoorNavItem = {
+  /** What `nav.select` and `nav.menu` name, unique in the list. */
+  id: string
+  label: string
+  /** A second, quieter line under the label. */
+  detail?: string
+  /** Rows that share a section are drawn together, under the section's name, in the order that each section first appears. */
+  section?: string
+  /** The row's right-click menu. */
+  menu?: ExtensionDoorNavMenuItem[]
+}
+
+/** What `studio.nav.set` takes: the whole list, which replaces the one before. */
+export type ExtensionDoorNav = {
+  items: ExtensionDoorNavItem[]
+  /** The row that is selected; absent or null for none. */
+  selected?: string | null
+  /** A row at the top of the list, such as "New board", that sends `nav.create`. */
+  create?: { label: string }
+}
+
+/** `studio.nav`, in a door's frame. */
+export type ExtensionDoorNavApi = {
+  /** Show this list in the sidebar. It replaces the list that the door set before. */
+  set(nav: ExtensionDoorNav): Promise<void>
+  /** Mark a row as selected, or none with null. */
+  select(id: string | null): Promise<void>
+}
+
+/** A row was pressed: it is selected now. */
+export type ExtensionDoorNavSelect = { id: string }
+/** The `create` row was pressed. */
+export type ExtensionDoorNavCreate = Record<string, never>
+/** An item of a row's right-click menu was chosen. */
+export type ExtensionDoorNavMenu = { id: string; action: string }
+
+/** The events that a door's frame hears from its navigation. */
+export type ExtensionDoorNavEvents = {
+  'nav.select': ExtensionDoorNavSelect
+  'nav.create': ExtensionDoorNavCreate
+  'nav.menu': ExtensionDoorNavMenu
+}
+
+export type ExtensionDoorNavEventName = keyof ExtensionDoorNavEvents
+
+export const EXTENSION_DOOR_NAV_EVENTS: readonly ExtensionDoorNavEventName[] = ['nav.select', 'nav.create', 'nav.menu']
+
+export function isExtensionDoorNavEventName(value: unknown): value is ExtensionDoorNavEventName {
+  return typeof value === 'string' && (EXTENSION_DOOR_NAV_EVENTS as readonly string[]).includes(value)
+}
+
+/** The most rows that a door's navigation holds. */
+export const DOOR_NAV_MAX_ITEMS = 1000
+/**
+ * The most that one `studio.nav.set` may carry, as the window measures a
+ * message: its strings' UTF-8 bytes. Other frame messages are held to 64 KiB.
+ */
+export const DOOR_NAV_MAX_BYTES = 256 * 1024
+/** The most items in one row's menu. */
+export const DOOR_NAV_MAX_MENU_ITEMS = 16
+/** The longest id, of a row or of a menu item. */
+export const DOOR_NAV_MAX_ID_CHARS = 200
+/** The longest label, detail or section name. */
+export const DOOR_NAV_MAX_TEXT_CHARS = 200
+
+function textProblem(value: unknown, where: string, max: number, optional = false): string | null {
+  if (value === undefined && optional) return null
+  if (typeof value !== 'string' || value.trim().length === 0) return `${where} is a string that is not empty.`
+  if (value.length > max) return `${where} is longer than ${max} characters.`
+  return null
+}
+
+/**
+ * Why `nav` is not a door's navigation, or null when it is. `studio.nav.set`
+ * is refused with this, as `invalid_params`.
+ */
+export function doorNavProblem(nav: unknown): string | null {
+  if (nav === null || typeof nav !== 'object' || Array.isArray(nav))
+    return '"nav.set" takes { items, selected?, create? }.'
+  const { items, selected, create } = nav as Record<string, unknown>
+  if (!Array.isArray(items)) return '"items" is an array of rows.'
+  if (items.length > DOOR_NAV_MAX_ITEMS) return `"items" holds at most ${DOOR_NAV_MAX_ITEMS} rows.`
+  const ids = new Set<string>()
+  for (const [index, item] of items.entries()) {
+    const where = `items[${index}]`
+    if (item === null || typeof item !== 'object' || Array.isArray(item))
+      return `${where} is a row: { id, label, detail?, section?, menu? }.`
+    const row = item as Record<string, unknown>
+    const problem =
+      textProblem(row.id, `${where}.id`, DOOR_NAV_MAX_ID_CHARS) ??
+      textProblem(row.label, `${where}.label`, DOOR_NAV_MAX_TEXT_CHARS) ??
+      textProblem(row.detail, `${where}.detail`, DOOR_NAV_MAX_TEXT_CHARS, true) ??
+      textProblem(row.section, `${where}.section`, DOOR_NAV_MAX_TEXT_CHARS, true)
+    if (problem) return problem
+    if (ids.has(row.id as string)) return `${where}.id "${row.id as string}" is used by another row.`
+    ids.add(row.id as string)
+    if (row.menu === undefined) continue
+    if (!Array.isArray(row.menu)) return `${where}.menu is an array of { id, label, danger? }.`
+    if (row.menu.length > DOOR_NAV_MAX_MENU_ITEMS)
+      return `${where}.menu holds at most ${DOOR_NAV_MAX_MENU_ITEMS} items.`
+    const actions = new Set<string>()
+    for (const [at, entry] of row.menu.entries()) {
+      const place = `${where}.menu[${at}]`
+      if (entry === null || typeof entry !== 'object' || Array.isArray(entry))
+        return `${place} is { id, label, danger? }.`
+      const action = entry as Record<string, unknown>
+      const wrong =
+        textProblem(action.id, `${place}.id`, DOOR_NAV_MAX_ID_CHARS) ??
+        textProblem(action.label, `${place}.label`, DOOR_NAV_MAX_TEXT_CHARS)
+      if (wrong) return wrong
+      if (action.danger !== undefined && typeof action.danger !== 'boolean') return `${place}.danger is true or false.`
+      if (actions.has(action.id as string)) return `${place}.id "${action.id as string}" is used by another item.`
+      actions.add(action.id as string)
+    }
+  }
+  if (selected !== undefined && selected !== null) {
+    const problem = textProblem(selected, '"selected"', DOOR_NAV_MAX_ID_CHARS)
+    if (problem) return problem
+  }
+  if (create !== undefined) {
+    if (create === null || typeof create !== 'object' || Array.isArray(create)) return '"create" is { label }.'
+    const problem = textProblem((create as Record<string, unknown>).label, '"create.label"', DOOR_NAV_MAX_TEXT_CHARS)
+    if (problem) return problem
+  }
+  return null
+}
+
+/** Why `params` is not what `nav.select` takes (`{ id }`, a row's id or null), or null when it is. */
+export function doorNavSelectProblem(params: unknown): string | null {
+  const id = (params as { id?: unknown } | null | undefined)?.id
+  if (id === null) return null
+  return textProblem(id, '"id"', DOOR_NAV_MAX_ID_CHARS) === null
+    ? null
+    : '"nav.select" takes { id }: a row\'s id, or null.'
+}
+
+/** A copy of a checked list that holds only what the contract names, so nothing else a frame sent is kept. */
+export function normalizeDoorNav(nav: ExtensionDoorNav): ExtensionDoorNav {
+  return {
+    items: nav.items.map((item) => ({
+      id: item.id,
+      label: item.label,
+      ...(item.detail === undefined ? {} : { detail: item.detail }),
+      ...(item.section === undefined ? {} : { section: item.section }),
+      ...(item.menu === undefined
+        ? {}
+        : {
+            menu: item.menu.map((entry) => ({
+              id: entry.id,
+              label: entry.label,
+              ...(entry.danger === true ? { danger: true } : {}),
+            })),
+          }),
+    })),
+    selected: nav.selected ?? null,
+    ...(nav.create === undefined ? {} : { create: { label: nav.create.label } }),
+  }
+}

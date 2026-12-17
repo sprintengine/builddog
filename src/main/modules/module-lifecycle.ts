@@ -586,16 +586,19 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
       if (!entry.ok && !entry.problem) return entry
       const contribution = target.extension.contributes[point].find((surface) => surface.id === id)
       const entryPath = contribution?.entry ?? ''
+      // A door that lists its navigation in the sidebar has `studio.nav`.
+      const nav = point === 'doors' && (contribution as { sidebar?: boolean } | undefined)?.sidebar === true
       const themeName = theme !== undefined && Object.hasOwn(EXTENSION_FRAME_THEMES, theme) ? theme : null
       // Everything the document is built from: the modules' content (named by
       // `contentKey`, which the files read and checked just now produced),
       // the surface, its entry and the theme. The rest of the builder's
       // input is fixed for the life of the process.
-      const documentKey = JSON.stringify([moduleId, point, id, entryPath, themeName, entry.contentKey ?? null])
+      const documentKey = JSON.stringify([moduleId, point, id, entryPath, nav, themeName, entry.contentKey ?? null])
       let built = entry.contentKey !== undefined ? frameDocuments.get(documentKey) : undefined
       if (!built) {
         const html = buildExtensionFrameDocument({
           surface: { point, id },
+          ...(nav ? { nav: true } : {}),
           entryPath,
           ...(entry.ok
             ? { modules: entry.modules, token: entry.token }

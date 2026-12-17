@@ -195,6 +195,7 @@ import { useStableCallback } from '../../hooks/useStableCallback'
 import { useNarrowViewport } from '../../hooks/useNarrowViewport'
 import { type RemoteSessionOpenSpec, type RemoteWindowPlace } from './otherMachines/remoteSessionsModel'
 import { useSurfaceView } from './surfaceView'
+import { useDoorNav } from '../../modules/door-nav'
 import type { NewAgentPanelMode, RemoteNewChatLaunch } from './agentComposer/NewAgentPanel'
 import { containerRoute } from './agentComposer/ContainerMenu'
 import { useScheduledAgents } from '../../store/scheduledAgentsStore'
@@ -855,9 +856,12 @@ export default function WorkspaceManager() {
   const [narrowSidebarShown, setNarrowSidebarShown] = useState(false)
   const narrowViewportRef = useRef(narrowViewport)
   narrowViewportRef.current = narrowViewport
+  // A row pressed in a door's list in the sidebar shows the door's page, as a
+  // section of Settings does.
+  const doorNavPresses = useDoorNav(activeGlobalSurface ?? '').presses
   useEffect(() => {
     setNarrowSidebarShown(false)
-  }, [narrowViewport, windowActiveWorkspaceId, newChatPanelOpen, activeGlobalSurface, settingsSection])
+  }, [narrowViewport, windowActiveWorkspaceId, newChatPanelOpen, activeGlobalSurface, settingsSection, doorNavPresses])
   // The collapsed sidebar shown beside the rail, called from Home or from the
   // window's left edge (Settings ▸ Appearance). It goes away on the same moves
   // that hand a phone's screen back to the content: choosing a chat, New chat,

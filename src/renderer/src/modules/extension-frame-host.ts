@@ -13,6 +13,9 @@
 //   door) is then carried out here;
 // - sends the theme again when the window's changes, and the extension's
 //   worker events as `push`;
+// - keeps a door's list in the sidebar (`nav.set`, `nav.select`), for a door
+//   that declares `"sidebar": true`, and tells the frame what the person did
+//   with it (`nav.select`, `nav.create`, `nav.menu`) once it was greeted;
 // - reports when the surface said it was ready, and its first paint;
 // - lets only a surface that the person can see, and has just pressed, move
 //   them to another chat or file (`tabs.focus`), so a panel cannot pull them
@@ -31,6 +34,15 @@ import { extensionFrameMethod } from '../../../../packages/extension-sdk/src/ser
 import type { StudioExtensionCallAnswer } from '../../../../packages/studio-protocol/src/public'
 import { EXTENSION_EDITOR_TEXT_MAX_BYTES } from '../../../../packages/extension-sdk/src/custom-editors'
 import {
+  DOOR_NAV_MAX_BYTES,
+  doorNavProblem,
+  doorNavSelectProblem,
+  normalizeDoorNav,
+  type ExtensionDoorNav,
+  type ExtensionDoorNavEventName,
+  type ExtensionDoorNavEvents,
+} from '../../../../packages/extension-sdk/src/door-nav'
+import {
   EXTENSION_EDITOR_APPLY_EDIT,
   EXTENSION_FRAME_EVENTS,
   EXTENSION_FRAME_PROTOCOL,
@@ -45,6 +57,12 @@ export type ExtensionFrameClient = {
   chatDraft(params: Record<string, unknown>): Promise<unknown>
   openDoor(id: string): boolean
   focusTab(input: ModuleFocusTabInput): boolean
+  /**
+   * The door's list in the sidebar, for a door that declares `"sidebar": true`;
+   * absent for every other surface, which is refused `nav.set` and `nav.select`.
+   * It is handed a list that was checked already.
+   */
+  nav?: { set(nav: ExtensionDoorNav): void; select(id: string | null): void }
   /**
    * Follow one of Studio's events for the frame, once the Studio admitted it:
    * its Studio's stream, held there to the extension and this window's grant,
@@ -115,6 +133,11 @@ export type ExtensionFrameHost = {
   sendTheme(): void
   push(topic: string, payload?: unknown): void
   /**
+   * Tell a door what the person did with its list in the sidebar. Before the
+   * frame was greeted it is held, and sent just after `hello`.
+   */
+  nav<E extends ExtensionDoorNavEventName>(event: E, payload: ExtensionDoorNavEvents[E]): void
+  /**
    * The panel was opened again with a new argument: told as `open` once the
    * frame was sent `hello`. Answers whether it was told; before `hello` it is
    * not, and is left for `hello`, which reads `args` when it is sent.
@@ -139,6 +162,8 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
   // A custom editor's edits are whole documents: up to the document's size,
   // on a budget of their own so typing never starves the frame's calls.
   const editBudget = createExtensionFrameBudget({ maxBytes: EXTENSION_EDITOR_TEXT_MAX_BYTES + 4096 })
+  // A door's whole list is one message, so it may be larger than the rest, on a budget of its own.
+  const navBudget = createExtensionFrameBudget({ maxBytes: DOOR_NAV_MAX_BYTES + 4096 })
   const now = options.now ?? Date.now
   // The calls waiting for the Studio, and those of them the frame gave up on:
   // a cancel counts only for a call still waiting, and both forget an id once
@@ -160,6 +185,8 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
   }
   // `hello` went out: a later argument is the frame's to hear as `open`.
   let greeted = false
+  // What the person did with a door's list before `hello` went out.
+  const heldNav: Array<{ event: ExtensionDoorNavEventName; payload: unknown }> = []
 
   const post = (message: Record<string, unknown>) => {
     if (alive) options.post({ se: EXTENSION_FRAME_PROTOCOL, ...message })
@@ -196,6 +223,15 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
     }
     if (method === 'chat.draft') return options.client.chatDraft(given)
     if (method === 'doors.open') return { opened: typeof given.id === 'string' && options.client.openDoor(given.id) }
+    if (method === 'nav.set' || method === 'nav.select') {
+      const nav = options.client.nav
+      if (!nav) throw new Error(copy.modules.extensionFrameHost.navIsForASidebarDoor(method))
+      const problem = method === 'nav.set' ? doorNavProblem(params) : doorNavSelectProblem(params)
+      if (problem) throw new Error(problem)
+      if (method === 'nav.set') nav.set(normalizeDoorNav(params as ExtensionDoorNav))
+      else nav.select(given.id as string | null)
+      return { ok: true }
+    }
     if (method === 'events.subscribe') {
       const event = given.event
       if (typeof event !== 'string') throw new Error(copy.modules.extensionFrameHost.eventsSubscribeTakesAnEvent)
@@ -272,9 +308,12 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
       if (!message || typeof message !== 'object' || message.se !== EXTENSION_FRAME_PROTOCOL) return
       const id = Number.isSafeInteger(message.id) ? (message.id as number) : null
       const edit = message.kind === 'req' && message.method === EXTENSION_EDITOR_APPLY_EDIT
+      const navList = message.kind === 'req' && message.method === 'nav.set'
       const refused = edit
         ? editBudget.admit(now(), extensionFrameMessageBytes(message, EXTENSION_EDITOR_TEXT_MAX_BYTES + 4096))
-        : budget.admit(now(), extensionFrameMessageBytes(message))
+        : navList
+          ? navBudget.admit(now(), extensionFrameMessageBytes(message, DOOR_NAV_MAX_BYTES + 4096))
+          : budget.admit(now(), extensionFrameMessageBytes(message))
       if (refused) {
         if (message.kind === 'req' && id !== null)
           answer(id, {
@@ -283,7 +322,9 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
               refused === 'too_large'
                 ? edit
                   ? copy.modules.extensionFrameHost.documentTooLarge
-                  : copy.modules.extensionFrameHost.messageTooLarge
+                  : navList
+                    ? copy.modules.extensionFrameHost.navListTooLarge
+                    : copy.modules.extensionFrameHost.messageTooLarge
                 : copy.modules.extensionFrameHost.tooManyMessages,
           })
         return
@@ -316,6 +357,7 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
             },
           })
           greeted = true
+          for (const held of heldNav.splice(0)) post({ kind: 'evt', event: held.event, payload: held.payload })
           options.onFrameReady?.()
         } else if (message.event === EXTENSION_FRAME_EVENTS.surfaceReady) {
           const at = epoch(message.payload)
@@ -347,6 +389,12 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
     },
     sendTheme() {
       post({ kind: 'evt', event: EXTENSION_FRAME_EVENTS.theme, payload: options.theme() })
+    },
+    nav(event, payload) {
+      if (!alive) return
+      if (greeted) return post({ kind: 'evt', event, payload })
+      if (heldNav.length >= 16) heldNav.shift()
+      heldNav.push({ event, payload })
     },
     open(args) {
       if (!greeted || !alive) return false

@@ -1465,6 +1465,57 @@ describe('createFakeFrameHost', () => {
     assert.equal(frame.file('ws-app', 'docs/a.md'), 'B')
   })
 
+  test('a door with a sidebar sets its list and hears it used; any other surface has no list', async () => {
+    const frame = createFakeFrameHost({
+      moduleId: 'local.canvas',
+      manifest: {
+        id: 'canvas',
+        contributes: { doors: [{ id: 'boards', sidebar: true }, { id: 'plain' }] },
+      },
+    })
+    const studio = frame.studio({ point: 'doors', id: 'boards' })
+    assert.ok(studio.nav)
+    await studio.nav.set({
+      items: [
+        { id: 'b1', label: 'Roadmap', menu: [{ id: 'delete', label: 'Delete', danger: true }] },
+        { id: 'b2', label: 'Ideas', section: 'Shared' },
+      ],
+      create: { label: 'New board' },
+    })
+    await studio.nav.select('b1')
+    assert.equal(frame.nav.boards?.selected, 'b1')
+    assert.deepEqual(
+      frame.nav.boards?.items.map((item) => item.id),
+      ['b1', 'b2'],
+    )
+    await assert.rejects(
+      studio.nav.set({
+        items: [
+          { id: 'b1', label: 'A' },
+          { id: 'b1', label: 'B' },
+        ],
+      }),
+      /used by another row/,
+    )
+    const heard: unknown[] = []
+    studio.on('nav.select', (event) => heard.push(['select', event]))
+    studio.on('nav.create', (event) => heard.push(['create', event]))
+    studio.on('nav.menu', (event) => heard.push(['menu', event]))
+    frame.selectNavRow('boards', 'b2')
+    frame.pressNavCreate('boards')
+    frame.chooseNavMenu('boards', 'b1', 'delete')
+    assert.equal(frame.nav.boards?.selected, 'b2')
+    assert.deepEqual(heard, [
+      ['select', { id: 'b2' }],
+      ['create', {}],
+      ['menu', { id: 'b1', action: 'delete' }],
+    ])
+    // A door without a sidebar has no list, and is refused one.
+    const plain = frame.studio({ point: 'doors', id: 'plain' })
+    assert.equal(plain.nav, undefined)
+    await assert.rejects(plain.host.call('nav.set', { items: [] }), /"sidebar": true/)
+  })
+
   test('the worker’s methods, its events, toasts, drafts and doors', async () => {
     const main = createFakeMainHost({ moduleId: 'local.notes', permissions: ['chat:draft'] })
     main.host.registerMethods({

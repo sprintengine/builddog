@@ -1628,6 +1628,30 @@ export {
   type ManifestIssue,
 } from './extension-manifest.js'
 
+// A door's list in the sidebar (`"sidebar": true`, `studio.nav`): its shape,
+// its limits and the check that BuildDog holds it to.
+export {
+  DOOR_NAV_MAX_BYTES,
+  DOOR_NAV_MAX_ID_CHARS,
+  DOOR_NAV_MAX_ITEMS,
+  DOOR_NAV_MAX_MENU_ITEMS,
+  DOOR_NAV_MAX_TEXT_CHARS,
+  EXTENSION_DOOR_NAV_EVENTS,
+  doorNavProblem,
+  doorNavSelectProblem,
+  isExtensionDoorNavEventName,
+  normalizeDoorNav,
+  type ExtensionDoorNav,
+  type ExtensionDoorNavApi,
+  type ExtensionDoorNavCreate,
+  type ExtensionDoorNavEventName,
+  type ExtensionDoorNavEvents,
+  type ExtensionDoorNavItem,
+  type ExtensionDoorNavMenu,
+  type ExtensionDoorNavMenuItem,
+  type ExtensionDoorNavSelect,
+} from './door-nav.js'
+
 // Which custom editor opens a file, and how large its document may be.
 export {
   EXTENSION_EDITOR_BYTES_MAX_BYTES,
