@@ -18,6 +18,7 @@ import type { ExtensionHookHandlers } from './hooks.js'
 import type { ExtensionWorkerEvents } from './events.js'
 import type { ExtensionCommandAction, ExtensionReplaceableAction } from './extension-manifest.js'
 import type { ExtensionPanelOpenRequest, ExtensionPanelOpenResult } from './panels.js'
+import type { HiddenPageHandle } from './hidden-pages.js'
 
 // ── Manifest ─────────────────────────────────────────────────────────────────
 
@@ -584,6 +585,20 @@ export type MainHost = {
    * permission. Check `host.supports('open-panel')`.
    */
   openPanel(request?: ExtensionPanelOpenRequest): Promise<ExtensionPanelOpenResult>
+  /**
+   * One of the hidden pages that your extension.json lists
+   * (`contributes.hiddenPages`): a page with a browser's DOM and no window,
+   * for work that needs a canvas, text measurement or layout. Its `call`
+   * runs a method that the page serves (`studio.serve` in the page) and
+   * resolves with its answer. BuildDog starts the page on the first call,
+   * keeps it while the worker runs, starts it again after a crash, and stops
+   * it when the extension is switched off. Params and answer may each carry
+   * `HIDDEN_PAGE_MAX_BYTES`. A call waits `HIDDEN_PAGE_CALL_TIMEOUT_MS`
+   * unless it says `timeoutMs`. Needs no permission. Check
+   * `host.supports('hiddenPages')`: where it is false, every call rejects
+   * with `unavailable`.
+   */
+  hiddenPage(id: string): HiddenPageHandle
   /**
    * Push an event to your extension's surfaces — the subscribe verb your
    * declared methods do not have. The receiving end is
@@ -1601,6 +1616,7 @@ export {
   type ExtensionDoorContribution,
   type ExtensionEditorContentKind,
   type ExtensionEditorPriority,
+  type ExtensionHiddenPageContribution,
   type ExtensionIcon,
   type ExtensionManifest,
   type ExtensionManifestResult,
@@ -1698,6 +1714,28 @@ export {
   type ExtensionPanelOpenResult,
 } from './panels.js'
 export type { JsonValue } from './json-value.js'
+
+// Pages with a browser's DOM and no window, which the worker calls
+// (`contributes.hiddenPages`, `studio.hiddenPage(id).call`).
+export {
+  HIDDEN_PAGE_CALL_TIMEOUT_MS,
+  HIDDEN_PAGE_ERROR_CODES,
+  HIDDEN_PAGE_MAX_BYTES,
+  HIDDEN_PAGE_MAX_TIMEOUT_MS,
+  HIDDEN_PAGE_METHOD_MAX_CHARS,
+  hiddenPageError,
+  hiddenPageMethodProblem,
+  hiddenPageTimeoutProblem,
+  isHiddenPageErrorCode,
+  type HiddenPageCallOptions,
+  type HiddenPageEntry,
+  type HiddenPageError,
+  type HiddenPageErrorCode,
+  type HiddenPageHandle,
+  type HiddenPageHandler,
+  type HiddenPageHandlers,
+  type HiddenPageStudio,
+} from './hidden-pages.js'
 
 export type { SurfaceInvoker, SurfacePanelServer, SurfaceViewer } from './surfaces/panel.js'
 

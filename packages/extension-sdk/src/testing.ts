@@ -34,6 +34,8 @@ import { dirname, resolve as resolvePath } from 'node:path'
 
 import { jsonValueProblem, type JsonValue } from './json-value.js'
 import { createPanelOpenBudget, panelOpenArgsProblem, readPanelOpenShape } from './panels.js'
+import { hiddenPageError, type HiddenPageCallOptions } from './hidden-pages.js'
+import type { HiddenPageUnderTest } from './testing-hidden-pages.js'
 import { isModuleMethodName, MODULE_METHOD_MAX_CHARS } from './methods.js'
 import type { HostCapability } from './host-api.js'
 import type {
@@ -144,6 +146,8 @@ export type { PanelControls, PanelElement, PanelQuery, PanelTarget, PanelTreeNod
 // A surface panel under test: a headless viewer that runs BuildDog's own surface reader.
 export { defineSurfaceCheck, openSurface } from './testing-surfaces.js'
 export { agentContextFor, type AgentContextForInput } from './testing-agent-context.js'
+// A hidden page under test: its handlers, called as the worker calls them.
+export { mountHiddenPage, type HiddenPageUnderTest, type MountHiddenPageOptions } from './testing-hidden-pages.js'
 export type {
   HeadlessSurfaceReader,
   HeadlessSurfaceReaderModule,
@@ -170,6 +174,7 @@ const KNOWN_CAPABILITIES: readonly HostCapability[] = [
   'events',
   'open-panel',
   'surface-panels',
+  'hiddenPages',
   'conversations',
   'conversation-controls',
   'conversation-streams',
@@ -220,6 +225,7 @@ export type FakeExtensionManifest = {
     doors?: ReadonlyArray<{ id: string }>
     panels?: ReadonlyArray<{ id: string; ui?: string }>
     mcpTools?: ReadonlyArray<{ name: string; description: string; access: 'read' | 'operate' }>
+    hiddenPages?: ReadonlyArray<{ id: string; entry?: string }>
     hooks?: ReadonlyArray<{ point: string; onError?: 'pass' | 'deny' }>
     events?: ReadonlyArray<{ on: string }>
   }
@@ -386,6 +392,13 @@ export type FakeMainHostOptions = FakeModuleIdentity & {
    * does; absent, any file that exists under `moduleRoot`.
    */
   verifiedFiles?: readonly string[]
+  /**
+   * The hidden pages that `studio.hiddenPage(id).call` reaches, by id, each
+   * mounted with `mountHiddenPage`. A call to a page that extension.json
+   * does not list rejects with `not_declared` (when a manifest is given), and
+   * one to a page that is not given here rejects with `unavailable`.
+   */
+  hiddenPages?: Record<string, HiddenPageUnderTest>
 }
 
 export type FakeMainHost = {
@@ -1135,6 +1148,33 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
       fake.panelOpens.push(opened)
       for (const listener of [...panelOpenListeners]) listener(structuredClone(opened))
       return { revealed: fake.revealPanels }
+    },
+    hiddenPage(id) {
+      return Object.freeze({
+        id,
+        async call<Result>(method: string, params?: unknown, callOptions?: HiddenPageCallOptions): Promise<Result> {
+          use('hiddenPage')
+          // As the host checks it: a page that extension.json lists, where BuildDog can run one.
+          const listed = options.manifest
+            ? (options.manifest.contributes?.hiddenPages ?? []).map((page) => page.id)
+            : null
+          if (listed && !listed.includes(id))
+            throw hiddenPageError(
+              'not_declared',
+              `Extension "${moduleId}" lists no hidden page "${id}" in extension.json.`,
+            )
+          if (!capabilities.has('hiddenPages'))
+            throw hiddenPageError('unavailable', 'BuildDog cannot run a hidden page here.')
+          const page =
+            options.hiddenPages && Object.hasOwn(options.hiddenPages, id) ? options.hiddenPages[id] : undefined
+          if (!page)
+            throw hiddenPageError(
+              'unavailable',
+              `No hidden page "${id}" was given to the fake host; mount one with mountHiddenPage and pass it as hiddenPages.`,
+            )
+          return page.call<Result>(method, params, callOptions)
+        },
+      })
     },
     emit(topic, payload) {
       const valid = validateTopic(moduleId, topic)

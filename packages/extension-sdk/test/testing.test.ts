@@ -28,7 +28,8 @@ import {
   type ScheduledAgentDraft,
 } from '../src/index.js'
 import { EXTENSION_HOST_SERVICES } from '../src/services.js'
-import { createFakeFrameHost, createFakeMainHost, renderToHtml } from '../src/testing.js'
+import { createFakeFrameHost, createFakeMainHost, mountHiddenPage, renderToHtml } from '../src/testing.js'
+import { HIDDEN_PAGE_MAX_BYTES, type HiddenPageStudio } from '../src/hidden-pages.js'
 import { getTerminalService } from '../src/terminals.js'
 import { SERVICE_FAKES } from '../src/testing-services.js'
 
@@ -1505,5 +1506,59 @@ describe('createFakeFrameHost', () => {
       throw new Error('broken surface')
     }
     await assert.rejects(renderToHtml(createElement(Broken)), /broken surface/)
+  })
+})
+
+describe('mountHiddenPage and a worker’s hiddenPage', () => {
+  const entry = {
+    mount(_root: unknown, studio: HiddenPageStudio) {
+      studio.serve({
+        measure: async (params) => ({ width: String((params as { text: string }).text).length * 7 }),
+        broken: () => {
+          throw new Error('no canvas here')
+        },
+        slow: () => new Promise(() => {}),
+        huge: () => new Uint8Array(HIDDEN_PAGE_MAX_BYTES + 1),
+      })
+    },
+  }
+
+  test('a mounted page serves its methods by the host’s rules', async () => {
+    const page = await mountHiddenPage(entry, { id: 'measure' })
+    assert.deepEqual(page.served().sort(), ['broken', 'huge', 'measure', 'slow'])
+    assert.deepEqual(await page.call('measure', { text: 'hello' }), { width: 35 })
+    const codeOf = async (promise: Promise<unknown>) =>
+      promise.then(
+        () => 'resolved',
+        (error: { code?: string }) => error.code,
+      )
+    assert.equal(await codeOf(page.call('paint')), 'unknown_method')
+    assert.equal(await codeOf(page.call('broken')), 'failed')
+    assert.equal(await codeOf(page.call('huge')), 'too_large')
+    assert.equal(await codeOf(page.call('measure', { run: () => 1 })), 'invalid_params')
+    assert.equal(await codeOf(page.call('measure', new Uint8Array(HIDDEN_PAGE_MAX_BYTES + 1))), 'too_large')
+    assert.equal(await codeOf(page.call('slow', {}, { timeoutMs: 20 })), 'timeout')
+    assert.equal(await codeOf(page.call('measure', {}, { timeoutMs: 0 })), 'invalid_params')
+  })
+
+  test('the fake host reaches the page, and holds the worker to what extension.json lists', async () => {
+    const page = await mountHiddenPage(entry, { id: 'measure' })
+    const fake = createFakeMainHost({
+      manifest: { id: 'sketch', permissions: [], contributes: { hiddenPages: [{ id: 'measure' }] } },
+      hiddenPages: { measure: page },
+    })
+    assert.equal(fake.host.supports('hiddenPages'), true)
+    assert.deepEqual(await fake.host.hiddenPage('measure').call('measure', { text: 'ab' }), { width: 14 })
+    await assert.rejects(fake.host.hiddenPage('export').call('png'), { code: 'not_declared' })
+
+    const elsewhere = createFakeMainHost({
+      manifest: { id: 'sketch', permissions: [], contributes: { hiddenPages: [{ id: 'measure' }] } },
+      capabilities: [],
+      hiddenPages: { measure: page },
+    })
+    assert.equal(elsewhere.host.supports('hiddenPages'), false)
+    await assert.rejects(elsewhere.host.hiddenPage('measure').call('measure', { text: 'ab' }), {
+      code: 'unavailable',
+    })
   })
 })

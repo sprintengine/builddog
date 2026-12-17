@@ -309,6 +309,10 @@ export const EXTENSION_MAIN_HOST_METHODS: Readonly<Record<string, ExtensionHostR
   // open the extension's surfaces could do, so it asks that of whoever set it
   // off, and no permission of the extension (it is rate limited instead).
   openPanel: need(null, 'extension:read', 'reject'),
+  // One of its own hidden pages, which runs only its own verified code with
+  // no network and nothing of BuildDog's: it reaches nothing that the worker
+  // could not reach itself, so it needs no permission of either side.
+  hiddenPage: need(null, null, 'reject'),
 }
 
 /** What a frame's host call needs, and where it is carried out once admitted. */

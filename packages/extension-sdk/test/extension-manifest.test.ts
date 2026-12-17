@@ -72,6 +72,7 @@ test('the smallest manifest validates, with no permissions and every point empty
     doors: [],
     settingsSections: [],
     mcpTools: [],
+    hiddenPages: [],
     hooks: [],
     events: [],
     syntaxes: [],
@@ -268,6 +269,34 @@ test('a point above the tier fails, naming the tier it needs', () => {
   )
   // A higher tier carries everything below it.
   accepted(base({ tier: 'ui', contributes: { commands: [{ id: 'open', title: 'Open', action: 'chat.new' }] } }))
+})
+
+test('a hidden page needs the worker tier, and names a unique id and an entry inside the extension', () => {
+  const worker = (hiddenPages: unknown) => base({ tier: 'worker', main: 'dist/main.cjs', contributes: { hiddenPages } })
+  const manifest = accepted(worker([{ id: 'measure', entry: 'dist/measure.js' }]))
+  assert.deepEqual(manifest.contributes.hiddenPages, [{ id: 'measure', entry: 'dist/measure.js' }])
+  assert.equal(requiredExtensionTier(manifest), 'worker')
+
+  refusedAt(
+    base({ tier: 'ui', contributes: { hiddenPages: [{ id: 'measure', entry: 'dist/measure.js' }] } }),
+    'tier',
+    /needs "worker"/,
+  )
+  refusedAt(
+    worker([
+      { id: 'measure', entry: 'dist/measure.js' },
+      { id: 'measure', entry: 'dist/other.js' },
+    ]),
+    'contributes.hiddenPages[1]',
+    /duplicate id: measure/,
+  )
+  refusedAt(worker([{ id: 'measure', entry: '../measure.js' }]), 'contributes.hiddenPages[0].entry')
+  refusedAt(worker([{ id: 'measure' }]), 'contributes.hiddenPages[0].entry', /is required/)
+  refusedAt(worker([{ id: 'measure', entry: 'dist/measure.js', show: true }]), 'contributes.hiddenPages[0].show')
+  refusedAt(
+    worker(Array.from({ length: 5 }, (_, index) => ({ id: `page-${index}`, entry: `dist/page-${index}.js` }))),
+    'contributes.hiddenPages',
+  )
 })
 
 test('permissions on a content or declarative extension fail', () => {

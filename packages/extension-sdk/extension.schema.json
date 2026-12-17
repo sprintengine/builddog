@@ -1307,6 +1307,46 @@
           "x-since": "0.13.0",
           "x-tier": "worker"
         },
+        "hiddenPages": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "title": "HiddenPageContribution",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 63,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "description": "Id, unique among this extension’s hidden pages. The worker calls the page with `studio.hiddenPage(id).call(method, params)`.",
+                "x-since": "0.13.0",
+                "examples": [
+                  "renderer"
+                ]
+              },
+              "entry": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024,
+                "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)[^\\\\:<>\"|?*\\u0000-\\u001f]+(?:\\.[Jj][Ss]|\\.[Mm][Jj][Ss]|\\.[Tt][Ss]|\\.[Mm][Tt][Ss]|\\.[Tt][Ss][Xx]|\\.[Jj][Ss][Xx])$",
+                "description": "The page’s module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written), loaded as a frame’s entry is: it imports only its own files, by relative paths, and reaches no network. Its `mount(root, studio)` registers what the worker may call with `studio.serve({ [method]: async (params) => result })`.",
+                "x-since": "0.13.0",
+                "examples": [
+                  "dist/renderer.js"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "entry"
+            ]
+          },
+          "description": "Pages with a browser’s DOM and no window, which only the worker calls: for code that needs a canvas, text measurement or layout, such as rendering a picture. BuildDog starts a page on the worker’s first call, keeps it while the worker runs, starts it again after a crash, and stops it when the extension is switched off. A call and its answer may each carry 16 MiB. A page runs where the worker can reach the desktop app; elsewhere `studio.supports('hiddenPages')` is false.",
+          "x-since": "0.13.0",
+          "x-tier": "worker"
+        },
         "hooks": {
           "type": "array",
           "maxItems": 8,
