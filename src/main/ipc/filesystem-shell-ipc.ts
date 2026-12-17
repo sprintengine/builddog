@@ -3,6 +3,7 @@ import { shell, type IpcMain } from 'electron'
 import { isMachinePath } from '../../shared/machine-paths'
 import { writeViewedImageFile, type AttachmentImageInput } from '../attachment-image-file'
 import { copy } from '../../shared/copy'
+import { startFileDrag } from '../file-drag'
 
 // What a window asks of this computer's desktop about a file: show it in the
 // system's file manager, open an HTML file in the system's browser, open a
@@ -24,6 +25,10 @@ export function registerFilesystemShellIpc(ipcMain: IpcMain, deps: FilesystemShe
     if (isMachinePath(targetPath)) throw new Error(NOT_ON_THIS_COMPUTER)
     await deps.showItemInFolder(targetPath)
   })
+
+  // The system's drag runs until the drop, and only then does this answer:
+  // the window holds what it is dragging until it is told the drag is over.
+  ipcMain.handle('fs:start-drag', (event, paths: unknown): boolean => startFileDrag(event.sender, paths))
 
   ipcMain.handle('fs:open-html-file-in-browser', async (_, targetPath: string): Promise<void> => {
     if (isMachinePath(targetPath)) throw new Error(NOT_ON_THIS_COMPUTER)

@@ -41,7 +41,8 @@ import { openGitDiff } from '../../utils/openGitDiff'
 import { openDiffWindow } from '../auxWindows/openDiffWindow'
 import { announcePathRemoved, openFileSurface } from '../../utils/openFileSurface'
 import { fileExplorerSelectionFromVerticalRange, fileExplorerSelectionRange } from '../../utils/fileExplorerSelection'
-import { setFileDropData } from '../../utils/terminalDrop'
+import { setFileDropData, type FileDropPayload } from '../../utils/terminalDrop'
+import { dragFilesOutOfWindow, moveDropEffect } from '../../utils/outgoingFileDrag'
 import { consumePendingFileReveal, subscribeFileReveal } from '../../utils/fileReveal'
 import { ContextMenu, MenuDivider, MenuFlyoutItem, MenuItem } from '../ui/ContextMenu'
 import { IconButton, OutlineButton, PrimaryButton } from '../ui/Buttons'
@@ -1192,7 +1193,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
       selectionAnchorPathRef.current = entryKey
       setSelectedPaths(new Set([entryKey]))
     }
-    setFileDropData(event.dataTransfer, {
+    const dropPayload: FileDropPayload = {
       version: 1,
       workspaceId,
       rootPath,
@@ -1201,7 +1202,12 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
         name: selectedEntry.name,
         isDir: selectedEntry.isDir,
       })),
-    })
+    }
+    // From a window, the rows go out through the system's own drag, which
+    // carries the files themselves to Finder or a web page; a drop back in
+    // this window still moves them, or types their paths, as before.
+    if (dragFilesOutOfWindow(event, dropPayload, handleDragEnd)) return
+    setFileDropData(event.dataTransfer, dropPayload)
     event.dataTransfer.effectAllowed = 'copyMove'
     event.dataTransfer.setData(SPRINTENGINE_EXPLORER_MOVE_MIME, JSON.stringify(movePayload))
   }
@@ -1345,7 +1351,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
 
       event.preventDefault()
       event.stopPropagation()
-      event.dataTransfer.dropEffect = 'move'
+      event.dataTransfer.dropEffect = moveDropEffect(event.dataTransfer)
       setDropTargetPath(entry.path)
       return
     }

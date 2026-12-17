@@ -576,6 +576,14 @@ export type ElectronApi = {
    */
   openImageAttachment: (input: { mediaType: string; dataBase64: string; name?: string }) => Promise<void>
   showItemInFolder: (targetPath: string) => Promise<void>
+  /**
+   * Starts the operating system's drag of files on this computer's disk, so a
+   * drop on Finder, the desktop or a web page receives the files themselves.
+   * Call it from a `dragstart` whose page drag was cancelled. It settles once
+   * the drag is over, with whether one was started. Absent where the window is
+   * a browser tab, which has no files of this computer to hand on.
+   */
+  startFileDrag?: (paths: string[]) => Promise<boolean>
   openHtmlFileInBrowser: (targetPath: string) => Promise<void>
   listFolderOpenTargets: () => Promise<FolderOpenTargetAvailability[]>
   openFolderInTarget: (request: FolderOpenRequest) => Promise<FolderOpenResult>
