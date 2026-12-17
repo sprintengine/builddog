@@ -348,6 +348,8 @@ expectType<IsExact<AppMainHost['notify'], SdkMainHost['notify']>>()
 // restatement to what the chat runtime actually emits.
 expectType<IsExact<appHostApi.HostCapability, sdk.HostCapability>>()
 expectType<IsExact<AppMainHost['supports'], SdkMainHost['supports']>>()
+// A worker's hidden page: the same handle on both sides, so a call's options and its answer cannot drift.
+expectType<IsExact<AppMainHost['hiddenPage'], SdkMainHost['hiddenPage']>>()
 expectType<IsExact<AppMainHost['listChatRuntimes'], SdkMainHost['listChatRuntimes']>>()
 
 expectType<IsExact<appConversation.ModuleConversationEventType, sdk.ModuleConversationEventType>>()

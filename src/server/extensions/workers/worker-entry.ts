@@ -448,6 +448,13 @@ function createStudio(start: WorkerInitMessage): Record<string, unknown> {
     notify: (input: unknown) => fireAndForget('notify', [input]),
     runCommand: (action: unknown) => hostCall({ host: 'runCommand' }, [action]),
     openPanel: (request?: unknown) => hostCall({ host: 'openPanel' }, request === undefined ? [] : [request]),
+    // A handle at once; each of its calls is one host call, which the server runs on the page.
+    hiddenPage: (id: unknown) =>
+      Object.freeze({
+        id,
+        call: (method: unknown, params?: unknown, options?: unknown) =>
+          hostCall({ host: 'hiddenPage' }, [id, method, params, options ?? {}]),
+      }),
     emit: (topic: unknown, payload?: unknown) =>
       fireAndForget('emit', payload === undefined ? [topic] : [topic, payload]),
   })

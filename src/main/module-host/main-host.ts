@@ -2,6 +2,12 @@ import { createHash } from 'node:crypto'
 import type { ExtensionHookHandlers } from '../../../packages/extension-sdk/src/hooks'
 import type { ExtensionWorkerEvents } from '../../../packages/extension-sdk/src/events'
 import type { SurfacePanelServer } from '../../../packages/extension-sdk/src/surfaces/panel'
+import {
+  hiddenPageError,
+  type HiddenPageCallOptions,
+  type HiddenPageHandle,
+} from '../../../packages/extension-sdk/src/hidden-pages'
+import type { HiddenPagesPort } from '../../server/extensions/hidden-pages/hidden-pages'
 import { readFileSync, realpathSync } from 'node:fs'
 import { isAbsolute, relative } from 'node:path'
 
@@ -406,6 +412,13 @@ export type MainHost = {
    */
   openPanel(request?: ExtensionPanelOpenRequest): Promise<ExtensionPanelOpenResult>
   /**
+   * One of this module's hidden pages (`contributes.hiddenPages`), which the
+   * kernel's `hiddenPages` runs: a page with a browser's DOM and no window.
+   * The module's id is stamped here, so a module calls only its own pages.
+   * Where no pages are wired, every call rejects `unavailable`.
+   */
+  hiddenPage(id: string): HiddenPageHandle
+  /**
    * Push an event to this module's renderer half — the subscribe verb the
    * request/response bridge does not have. The source module id is stamped
    * from this host's scope, so only this module's `RendererHost.subscribe`
@@ -627,6 +640,13 @@ export type MainKernelOptions = {
    * was revealed and `supports('open-panel')` answers false.
    */
   openExtensionPanel?: (request: ExtensionPanelOpenOrder) => Promise<ExtensionPanelOpenAnswer>
+  /**
+   * The extensions' hidden pages (`MainHost.hiddenPage`), run by the desktop
+   * shell where there is one (server/extensions/hidden-pages/). Absent (a
+   * host with no shell, tests), every call is refused `unavailable` and
+   * `supports('hiddenPages')` answers false.
+   */
+  hiddenPages?: HiddenPagesPort
   /**
    * Each extension's budget for its own panel opens, when the host keeps it
    * outside the kernel, so it outlives a reload. Absent, the kernel keeps its own.
@@ -1352,6 +1372,17 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
       },
       runCommand: async (action) => (refuseRetired(), enforce('runCommand'), live.runCommand(action)),
       openPanel: async (request) => (refuseRetired(), enforce('openPanel'), live.openPanel(request)),
+      hiddenPage: (id) => {
+        const page = live.hiddenPage(id)
+        return Object.freeze({
+          id: page.id,
+          call: async <Result>(method: string, params?: unknown, callOptions?: HiddenPageCallOptions) => (
+            refuseUse(),
+            enforce('hiddenPage'),
+            page.call<Result>(method, params, callOptions)
+          ),
+        })
+      },
       emit: (topic, payload) => {
         if (retired()) return
         enforce('emit')
@@ -1369,6 +1400,8 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
         if (capability === 'notifications') return options.deliverModuleNotification !== undefined
         // A panel needs a window to open in: true only where one is wired.
         if (capability === 'open-panel') return options.openExtensionPanel !== undefined
+        // A hidden page needs the desktop shell to run in: true only where one is wired.
+        if (capability === 'hiddenPages') return options.hiddenPages?.available() ?? false
         return hostSupports(capability)
       },
       async listChatRuntimes() {
@@ -1612,6 +1645,23 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
         const answer = await options.openExtensionPanel(order)
         if (!answer.ok) throw Object.assign(new Error(answer.message), { code: answer.code })
         return { revealed: answer.revealed }
+      },
+      hiddenPage(id) {
+        // The module's own id is stamped on each call: a module reaches only its own pages.
+        const pageId = String(id)
+        return Object.freeze({
+          id: pageId,
+          async call<Result>(method: string, params?: unknown, callOptions?: HiddenPageCallOptions): Promise<Result> {
+            if (!options.hiddenPages) throw hiddenPageError('unavailable', copy.server.extensions.hiddenPages.notHere)
+            return (await options.hiddenPages.call({
+              extensionId: moduleId,
+              pageId,
+              method,
+              params,
+              ...(callOptions?.timeoutMs !== undefined ? { timeoutMs: callOptions.timeoutMs } : {}),
+            })) as Result
+          },
+        })
       },
     }
   }

@@ -183,6 +183,14 @@ export const SHELL_METHODS = {
    * windows are the shell's.
    */
   extensionOpen: 'shell.extension-open',
+  /**
+   * `HiddenPageShellCall` → `HiddenPageShellAnswer`: one call of an extension's
+   * worker to one of its hidden pages, which the shell runs in a window that
+   * nobody sees (main/hidden-pages/). Answered `document_missing` when the
+   * shell does not hold the page's document, and the server sends it again
+   * with the document.
+   */
+  hiddenPageCall: 'shell.hidden-page.call',
   /** → `StudioBrowserTab[]`: the built-in browser's tabs, which only the shell has (`browserTabs.list`). */
   browserTabsList: 'shell.browser-tabs.list',
   /** `{ tabId }` → whether it closed: a tab closed as its pane's close button does (`browserTabs.close`). */
@@ -322,6 +330,10 @@ export const SERVER_EVENTS = {
    * (`conversation.containerSetup`).
    */
   chatContainerSetup: 'chat-containers.setup',
+  /** Server → shell: `{ extensionId }`, an extension's worker stopped, and its hidden pages stop with it. */
+  hiddenPageStop: 'hidden-pages.stop',
+  /** Shell → server: a `HiddenPageLogLine`, an error or warning that a hidden page printed, for its extension's log. */
+  hiddenPageLog: 'hidden-pages.log',
   /** Shell → server: `{ subscriberId, channel, payload }`, what the canvas service pushed to one of the server's subscribers. */
   canvasPush: 'canvas.push',
   /** Shell → server: a `CanvasBoardRef`, an agent's `canvas.open`, for the clients that follow its workspace. */
