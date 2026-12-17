@@ -162,10 +162,14 @@ export function CliModelPopoverSurface({
   reasoningAriaLabel,
   groupNote,
   permissions,
+  chosen = true,
 }: {
   ariaLabel: string
   options: ReadonlyArray<CliRuntimeOption>
+  /** The runtime that the list opens on. With `chosen` false it is only where the list opens. */
   currentCli: AgentCli
+  /** False while nothing is chosen yet: no row is marked as the choice. */
+  chosen?: boolean
   effectiveModelFor: (cli: AgentCli) => string | undefined
   /** Opt-in effort support: both accessors must be set for the Reasoning group to appear. */
   effectiveReasoningFor?: (cli: AgentCli) => string | undefined
@@ -275,7 +279,7 @@ export function CliModelPopoverSurface({
 
   const effectiveModel = effectiveModelFor(currentCli)
   const isSelected = (row: ModelRow): boolean => {
-    if (row.cli !== currentCli) return false
+    if (!chosen || row.cli !== currentCli) return false
     if (row.model === null) return !effectiveModel
     if (row.family) return row.family.variants.some((variant) => variant.id === effectiveModel)
     return row.model === effectiveModel
@@ -830,6 +834,7 @@ export function CliModelPickerButton({
   maxWidthClassName = 'max-w-[220px]',
   onSelectCli,
   onSelectModel,
+  placeholder,
 }: {
   ariaLabel: string
   /**
@@ -854,6 +859,12 @@ export function CliModelPickerButton({
   maxWidthClassName?: string
   onSelectCli: (cli: AgentCli) => void
   onSelectModel: (cli: AgentCli, model: string | null) => void
+  /**
+   * The words that the trigger shows while nothing is chosen yet, such as
+   * "Choose an agent". The list then opens on `cli`, marks no row, and offers
+   * no effort until a runtime is chosen.
+   */
+  placeholder?: string
 }): JSX.Element | null {
   const [open, setOpen] = React.useState(false)
   const resolvedOptions = React.useMemo(() => {
@@ -888,7 +899,7 @@ export function CliModelPickerButton({
     : selected.hostedVia === 'claude-code'
       ? copy.ui.cliModelPicker.onClaudeCode(selected.label)
       : selected.label
-  const runtimeLabel = [runtime, axisLabel].filter(Boolean).join(' · ')
+  const runtimeLabel = placeholder ?? [runtime, axisLabel].filter(Boolean).join(' · ')
 
   return (
     <span className="inline-flex min-w-0 shrink-0 items-center gap-0.5">
@@ -916,8 +927,10 @@ export function CliModelPickerButton({
               className={maxWidthClassName}
               {...triggerProps}
             >
-              <CliIcon cli={selected.value} className="size-icon-sm shrink-0 text-[color:var(--text-muted)]" />
-              <span className="min-w-0 flex-1 truncate">{modelLabel}</span>
+              {placeholder === undefined ? (
+                <CliIcon cli={selected.value} className="size-icon-sm shrink-0 text-[color:var(--text-muted)]" />
+              ) : null}
+              <span className="min-w-0 flex-1 truncate">{placeholder ?? modelLabel}</span>
               <ChevronGlyph className="shrink-0 text-[color:var(--text-disabled)]" />
             </TriggerButton>
           </Tooltip>
@@ -927,10 +940,11 @@ export function CliModelPickerButton({
           ariaLabel={copy.ui.cliModelPicker.options(ariaLabel)}
           options={resolvedOptions}
           currentCli={cli}
+          chosen={placeholder === undefined}
           effectiveModelFor={effectiveModelFor}
           effectiveReasoningFor={effectiveReasoningFor}
           onSelectReasoning={onSelectReasoning}
-          showReasoning
+          showReasoning={placeholder === undefined}
           reasoningAriaLabel={copy.ui.cliModelPicker.reasoningFor(ariaLabel)}
           onSelectCli={(nextCli) => {
             onSelectCli(nextCli)

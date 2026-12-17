@@ -589,7 +589,9 @@ Stack({
 BuildDog lists the chat runtimes that the panel's machine can start a chat on.
 The panel never sees the list and needs no permission to show the picker: it
 hears only the choice. A choice of another runtime carries no effort from the
-old one.
+old one. While the panel gives no `cli`, the picker asks the person to choose
+an agent and chooses none for them, so the panel holds no agent until the
+person picks one.
 
 ## The catalogue's functions
 

@@ -124,6 +124,8 @@ test("an agent choice keeps its effort on another model of the same runtime, and
   const current = { cli: "claude-code", model: "opus", effort: "high" };
   assert.deepEqual(pickedAgentChoice(current, "claude-code", "sonnet"), { cli: "claude-code", model: "sonnet", effort: "high" });
   assert.deepEqual(pickedAgentChoice(current, "codex", null), { cli: "codex" });
+  // With no choice of the panel's, the first pick is the person's alone.
+  assert.deepEqual(pickedAgentChoice(null, "claude-code", "opus"), { cli: "claude-code", model: "opus" });
   assert.deepEqual(decodeAgentChoice(encodeAgentChoice(current)), current);
   assert.equal(decodeAgentChoice(""), null);
 });

@@ -84,10 +84,17 @@ test('another runtime’s choice carries no effort from the old one', async () =
   expect(drawn.sent.at(-1)?.args).toEqual([{ cli: 'codex', model: 'gpt-5.5' }])
 })
 
-test('with no choice from the panel it stands on the first runtime and sends nothing', () => {
+test('with no choice from the panel it asks for one, marks no runtime as chosen, and sends only the person’s pick', async () => {
   drawn = draw(picker(), { agentRuntimes: RUNTIMES })
-  expect(trigger().textContent).toBe('Claude Code')
+  expect(trigger().textContent).toBe('Choose an agent')
+  expect(trigger().getAttribute('aria-label')).toBe('Agent for this task: Choose an agent')
   expect(drawn.sent).toEqual([])
+  click(trigger())
+  await settle()
+  expect(document.body.querySelector('[role="option"][aria-selected="true"]')).toBeNull()
+  click(rowNamed('Opus 5.5'))
+  await settle()
+  expect(drawn.sent).toEqual([{ callback: 'pick', args: [{ cli: 'claude-code', model: 'opus' }], edit: 1 }])
 })
 
 test('with no runtime here it says so, and a value with no handler cannot be changed', () => {
@@ -102,7 +109,7 @@ test('with no runtime here it says so, and a value with no handler cannot be cha
 
 test('with no onChange it is disabled even with no choice of the panel’s, since the panel would hear nothing', () => {
   drawn = draw(n('AgentPicker', { label: 'Agent' }), { agentRuntimes: RUNTIMES })
-  expect(trigger().textContent).toBe('Claude Code')
+  expect(trigger().textContent).toBe('Choose an agent')
   expect(trigger().disabled).toBe(true)
 })
 

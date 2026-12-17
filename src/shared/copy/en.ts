@@ -755,6 +755,7 @@ export const en = {
       // src/renderer/src/components/extensions/components/componentsAgentPicker.tsx
       componentsAgentPicker: {
         noneHere: 'No agent can run here',
+        choose: 'Choose an agent',
       },
       // src/renderer/src/components/extensions/components/componentsDateTime.tsx
       componentsDateTime: {
