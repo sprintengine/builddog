@@ -1,5 +1,9 @@
-import type { StudioClient } from '../../../../packages/client-runtime/src/public'
-import { STUDIO_MAX_ATTACHMENT_BYTES, STUDIO_MAX_UPLOAD_BYTES } from '../../../../packages/studio-protocol/src/public'
+import { StudioError, type StudioClient } from '../../../../packages/client-runtime/src/public'
+import {
+  STUDIO_MAX_ATTACHMENT_BYTES,
+  STUDIO_MAX_UPLOAD_BYTES,
+  STUDIO_SCHEDULE_ATTACHMENTS_CAPABILITY,
+} from '../../../../packages/studio-protocol/src/public'
 import type { StudioScheduleFile } from '../../../../packages/studio-protocol/src/schedules'
 import type { AttachedFileBytes } from '../../../shared/attached-files'
 import { upload } from '../components/panels/agentChat/studioChat'
@@ -21,6 +25,10 @@ export type ScheduleFilesEdit = { keep: readonly string[]; add: readonly Schedul
 
 const MEGABYTE = 1024 * 1024
 
+// Thrown as a refusal, so that its words reach the person as they are. A
+// plain error would be taken for a machine that is away.
+const refuse = (message: string) => new StudioError('invalid_params', message)
+
 /** The decoded length of base64 text, without decoding it. */
 const base64Bytes = (base64: string) =>
   Math.floor((base64.length * 3) / 4) - (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0)
@@ -36,13 +44,16 @@ export async function uploadScheduleFiles(
   sources: readonly ScheduleFileSource[],
   readFile: (path: string) => Promise<AttachedFileBytes> = (path) => window.api.readAttachedFile(path),
 ): Promise<StudioScheduleFile[]> {
+  // A Studio too old to keep them would drop them and keep the schedule without them.
+  if (sources.length > 0 && !client.supports(STUDIO_SCHEDULE_ATTACHMENTS_CAPABILITY))
+    throw refuse(copy.studio.scheduleUploads.thatMachineCannotKeepThem)
   const source = () => Promise.resolve(client)
   const sent: string[] = []
   try {
     for (const entry of sources) {
       if (entry.kind === 'picture') {
         if (entry.byteLength > STUDIO_MAX_UPLOAD_BYTES)
-          throw new Error(
+          throw refuse(
             copy.studio.scheduleUploads.isTooBigToKeep(
               entry.name ?? copy.studio.scheduleUploads.aPicture,
               STUDIO_MAX_UPLOAD_BYTES / MEGABYTE,
@@ -52,11 +63,9 @@ export async function uploadScheduleFiles(
         continue
       }
       const read = await readFile(entry.path)
-      if (!read.ok) throw new Error(read.message)
+      if (!read.ok) throw refuse(read.message)
       if (base64Bytes(read.dataBase64) > STUDIO_MAX_ATTACHMENT_BYTES)
-        throw new Error(
-          copy.studio.scheduleUploads.isTooBigToKeepFile(read.name, STUDIO_MAX_ATTACHMENT_BYTES / MEGABYTE),
-        )
+        throw refuse(copy.studio.scheduleUploads.isTooBigToKeepFile(read.name, STUDIO_MAX_ATTACHMENT_BYTES / MEGABYTE))
       sent.push(
         await upload(
           source,

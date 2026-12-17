@@ -162,6 +162,10 @@ For a chat on another machine or in a WSL distribution, its skills and MCP serve
 `src/server/workspaces/studio-workspace-reads.ts`, `useRemoteExtensions` in
 `src/renderer/src/components/workspace/agentComposer/SkillsAndMcpsPicker.tsx`), and a launch or a schedule there
 sends their ids. Tests: `NewAgentPanel.test.tsx`, `src/server/core/studio-rpc-workspaces-list.test.ts`.
+Pictures and files attached to a chat on another machine or in a WSL distribution go with its first message:
+`createEnvironmentChat` starts the chat without its prompt, then sends the prompt with them under its session. The
+files are read off this computer's disk and sent up with `uploads.*` (`session-file-uploads`), and that machine keeps
+them. Tests: `src/renderer/src/studio/environmentDiscovery.test.ts`, `NewAgentPanel.test.tsx`.
 The phone's New chat picks among a desktop's projects and has no folder field, so it has no walk.
 Tests: `src/renderer/src/components/workspace/agentComposer/MachineFolders.test.tsx`,
 `src/renderer/src/components/workspace/agentComposer/machineFolderBrowse.test.ts`,
@@ -725,9 +729,13 @@ run by every server (`src/server/core/studio-scheduled-agents.ts`). One for anot
 computer included, is made on that machine's server from New chat (`src/renderer/src/studio/pairedSchedules.ts`).
 The pictures and files a schedule keeps are sent up to the server that owns it with `uploads.*` and kept in its data
 folder (`src/main/scheduled-agents/attachments.ts`); each run's first message carries them, and they go when the
-schedule is deleted. Wire: `schedules.*`, whose `attachments` name the uploads (`src/server/rpc/studio-schedules.ts`).
+schedule is deleted. Wire: `schedules.*`, whose `attachments` name the uploads (`src/server/rpc/studio-schedules.ts`),
+sent only to a server that advertises `schedule-attachments`, because an older one would drop them. The phone's New
+chat sends a schedule's pictures and files up first in the same way (`scheduleRun` in
+`mobile/src/features/conversations/NewChatScreen.tsx`).
 Tests: `src/main/scheduled-agents/scheduled-agents.test.ts`, `src/main/scheduled-agents/schedule-attachments.test.ts`,
-`src/server/core/studio-scheduled-agents.test.ts`.
+`src/server/core/studio-scheduled-agents.test.ts`, `mobile/src/api/scheduledAgents.regression.test.js`,
+`mobile/src/features/conversations/composerOptions.regression.test.js`.
 
 ## Extending BuildDog
 

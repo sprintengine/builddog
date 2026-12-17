@@ -367,11 +367,13 @@ export function NewChatScreen({
   }, [preset, presetMeta]);
   const hasWords = dictatedDraft(prompt, dictation.interim).trim().length > 0 || dictation.wordsComing;
   const hasContent = hasWords || images.length > 0;
-  // A schedule's runs start from its words alone, at a time still to come.
+  // A schedule's runs start from its words, at a time still to come, with
+  // the pictures and files that the desktop keeps for it where it can.
   const scheduleReads = scheduled ? readPickedSchedule(scheduled, timezone, Date.now()).ok : true;
+  const scheduleCarries = images.length === 0 || offers.scheduleAttachments;
   const canSend =
     availability.available &&
-    (scheduled ? hasWords && images.length === 0 && scheduleReads : hasContent) &&
+    (scheduled ? hasWords && scheduleCarries && scheduleReads : hasContent) &&
     !(inContainer && (images.length > 0 || scheduled)) &&
     state.status !== "pending" &&
     !picking;
@@ -398,7 +400,9 @@ export function NewChatScreen({
       busy: picking,
       files: offers.attachFiles,
     },
-    schedule: scheduleOffered ? { on: scheduled !== null, busy: picking } : null,
+    schedule: scheduleOffered
+      ? { on: scheduled !== null, busy: picking, keepsAttachments: offers.scheduleAttachments }
+      : null,
     container: containerOffered
       ? { on: inContainer, label: appCopy.phone.conversations.composerOptions.freshContainerOn(target.desktopName) }
       : null,
@@ -440,6 +444,15 @@ export function NewChatScreen({
       setState({ status: "error", message: appCopy.phone.conversations.newChatScreen.thatTimeHasPassedPick });
       return;
     }
+    // The pictures and files go up to the desktop first, as a chat's do, and
+    // the schedule names them by their uploads. One that fails to go leaves
+    // the words and every attachment in New, and nothing is scheduled.
+    const conversations = createDesktopConversationsApi(studioTargetOf(paired));
+    const uploadIds: string[] = [];
+    for (const image of images) {
+      const upload = { uri: image.uri, name: image.name, mediaType: image.mediaType };
+      uploadIds.push(image.file ? await conversations.uploadFile(upload) : await conversations.uploadImage(upload));
+    }
     const api = createScheduledAgentsApi(studioTargetOf(paired));
     const result = await api.create({
       workspaceId: target.workspaceId,
@@ -451,6 +464,7 @@ export function NewChatScreen({
       model: selection.cli ? selection.model : null,
       worktree: options.worktree,
       permissionPreset: preset,
+      uploadIds,
     });
     if (!result.ok) {
       // Nothing was scheduled, so the words stay where they are.

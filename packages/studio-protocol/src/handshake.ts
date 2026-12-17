@@ -330,6 +330,14 @@ export const STUDIO_AGENT_SKILLS_CAPABILITY = 'agent-skills' as const
 export const STUDIO_SCHEDULES_CAPABILITY = 'schedules' as const
 
 /**
+ * `schedules.create` and `schedules.update` take `attachments`: pictures and
+ * files sent up first (`uploads.*`), which the Studio keeps with the schedule
+ * and sends with each run. A Studio without it would drop them without a
+ * word, so a client sends them only where this is advertised.
+ */
+export const STUDIO_SCHEDULE_ATTACHMENTS_CAPABILITY = 'schedule-attachments' as const
+
+/**
  * The files on the Studio's machine by absolute path (`file-system.ts`):
  * `files.listDirectory`, `.readText`, `.writeText`, `.rename`, `.trash` and
  * the rest, with the `files.watchPath` stream. Every Studio's core serves it.
@@ -776,6 +784,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_CHAT_STORES_CAPABILITY,
   STUDIO_AGENT_SKILLS_CAPABILITY,
   STUDIO_SCHEDULES_CAPABILITY,
+  STUDIO_SCHEDULE_ATTACHMENTS_CAPABILITY,
   STUDIO_FILE_SYSTEM_CAPABILITY,
   STUDIO_SHARES_CAPABILITY,
   STUDIO_PULL_REQUEST_READS_CAPABILITY,

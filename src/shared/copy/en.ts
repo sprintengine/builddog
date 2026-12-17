@@ -13962,6 +13962,8 @@ export const en = {
       isTooBigToKeepFile: (name: string, megabytes: number) =>
         `${name} is too big to keep with a schedule. A file can be up to ${megabytes} MB.`,
       aPicture: 'A picture',
+      thatMachineCannotKeepThem:
+        "BuildDog on that machine is too old to keep a schedule's pictures and files. Update it there, or schedule without them.",
     },
     // src/renderer/src/studio/windowStudioClient.ts
     windowStudioClient: {
@@ -17329,7 +17331,6 @@ export const en = {
         notResumed: 'Not resumed',
         whichFolder: 'Which folder?',
         thatChatCannotTravelYet: "Attached files aren't supported on remote machines",
-        removeTheAttachedFilesOr: 'Remove the attached files, or start this chat on this device.',
         chatNotStartedIn: (machineName: unknown) => `No chat started in ${machineName}`,
         aChatThereStartsOnItsServer:
           "Can't reach that distribution's BuildDog server from this window. Start it from the main window, or pick a terminal agent.",
