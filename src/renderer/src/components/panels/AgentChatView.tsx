@@ -6405,6 +6405,12 @@ function ConversationChatBodyAt({
                       })
                     }}
                     onPaste={() => replaceComposerSelection(composerMenu, composerMenu.clipboardText)}
+                    onSelectAll={() => {
+                      const field = composerRef.current
+                      if (!field) return
+                      field.focus()
+                      field.setSelectionRange(0, field.value.length)
+                    }}
                     onClose={() => setComposerMenu(null)}
                   />
                 ) : null}

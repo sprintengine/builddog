@@ -75,6 +75,7 @@ export function ComposerContextMenu({
   onCut,
   onCopy,
   onPaste,
+  onSelectAll,
   onClose,
 }: {
   menu: ComposerMenuState
@@ -84,6 +85,7 @@ export function ComposerContextMenu({
   onCut: () => void
   onCopy: () => void
   onPaste: () => void
+  onSelectAll: () => void
   onClose: () => void
 }) {
   const platform = typeof window !== 'undefined' ? (window.api?.platform ?? '') : ''
@@ -116,6 +118,10 @@ export function ComposerContextMenu({
         onClick={run(onPaste)}
       >
         {copy.panels.agentChat.composerControls.paste}
+      </MenuItem>
+      <MenuDivider />
+      <MenuItem shortcut={editingShortcut(platform, 'A')} onClick={run(onSelectAll)}>
+        {copy.panels.agentChat.composerControls.selectAll}
       </MenuItem>
     </ContextMenu>
   )

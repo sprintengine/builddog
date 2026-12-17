@@ -453,12 +453,13 @@ test('AgentChatView', async () => {
       onCut: () => {},
       onCopy: () => {},
       onPaste: () => {},
+      onSelectAll: () => {},
       onClose: () => {},
     }),
   )
   assert.ok(composerMenuMarkup.includes('role="menu"'), 'the composer menu is a menu surface')
   assert.ok(composerMenuMarkup.includes('aria-label="Message actions"'), 'the menu surface is named')
-  for (const label of ['Send message', 'Cut', 'Copy', 'Paste']) {
+  for (const label of ['Send message', 'Cut', 'Copy', 'Paste', 'Select all']) {
     assert.ok(composerMenuMarkup.includes(`>${label}</span>`), `the composer menu offers ${label}`)
   }
   assert.doesNotMatch(composerMenuMarkup, /disabled=""/, 'with a selection and a full clipboard every item is live')
@@ -474,6 +475,7 @@ test('AgentChatView', async () => {
       onCut: () => {},
       onCopy: () => {},
       onPaste: () => {},
+      onSelectAll: () => {},
       onClose: () => {},
     }),
   )
@@ -494,6 +496,7 @@ test('AgentChatView', async () => {
       onCut: () => {},
       onCopy: () => {},
       onPaste: () => {},
+      onSelectAll: () => {},
       onClose: () => {},
     }),
   )

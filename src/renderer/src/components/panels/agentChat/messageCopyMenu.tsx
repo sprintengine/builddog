@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { ContextMenu, MenuItem } from '../../ui'
+import { ContextMenu, MenuItem, MenuDivider } from '../../ui'
 import { copyToClipboardWithToast } from '../../../utils/copyToClipboardWithToast'
 import { selectionClipboard, type SelectionClipboard } from '../../../utils/selectionToMarkdown'
 import type { ClipboardImage } from '../../../utils/clipboardImage'
@@ -32,6 +32,10 @@ export type MessageCopySource = {
  * were rendered from and the HTML beside it. The selection is read at the
  * right-click, so the menu opening cannot lose it.
  *
+ * A right-click on a web link in the message leads with Open link and Copy
+ * link, and one on a mail link with Copy email address, as a browser's menu
+ * does; the message's own items follow them.
+ *
  * A right-click something inside already answered (a file link's own menu) and
  * one in a field are left alone.
  */
@@ -39,7 +43,12 @@ export function useMessageCopyMenu(source: MessageCopySource | null): {
   onContextMenu: (event: React.MouseEvent) => void
   menu: React.ReactNode
 } {
-  const [point, setPoint] = useState<{ x: number; y: number; selection: SelectionClipboard | null } | null>(null)
+  const [point, setPoint] = useState<{
+    x: number
+    y: number
+    selection: SelectionClipboard | null
+    link: MessageLink | null
+  } | null>(null)
   const onContextMenu = (event: React.MouseEvent) => {
     if (!source || event.defaultPrevented) return
     const target = event.target as Element | null
@@ -49,12 +58,51 @@ export function useMessageCopyMenu(source: MessageCopySource | null): {
     // The whole transcript, so a selection that runs across messages copies whole.
     const scope = event.currentTarget.closest('[role="log"]') ?? event.currentTarget
     const selection = selectionClipboard(scope.ownerDocument.getSelection(), scope)
-    setPoint({ x: event.clientX, y: event.clientY, selection })
+    setPoint({ x: event.clientX, y: event.clientY, selection, link: messageLinkAt(target) })
   }
   const close = () => setPoint(null)
   const menu =
     point && source ? (
       <ContextMenu x={point.x} y={point.y} ariaLabel={source.name} onClose={close}>
+        {point.link?.kind === 'web' ? (
+          <>
+            <MenuItem
+              onClick={() => {
+                const anchor = point.link!.anchor
+                close()
+                // The anchor's own click, so the link opens exactly as a click
+                // on it would: in the system browser from a window, in a new
+                // tab from a browser.
+                anchor.click()
+              }}
+            >
+              {appCopy.panels.agentChat.messageCopyMenu.openLink}
+            </MenuItem>
+            <MenuItem
+              onClick={() => {
+                const href = point.link!.href
+                close()
+                void copyToClipboardWithToast(() => href)
+              }}
+            >
+              {appCopy.panels.agentChat.messageCopyMenu.copyLink}
+            </MenuItem>
+            <MenuDivider />
+          </>
+        ) : point.link?.kind === 'mail' ? (
+          <>
+            <MenuItem
+              onClick={() => {
+                const address = point.link!.href
+                close()
+                void copyToClipboardWithToast(() => address)
+              }}
+            >
+              {appCopy.panels.agentChat.messageCopyMenu.copyEmailAddress}
+            </MenuItem>
+            <MenuDivider />
+          </>
+        ) : null}
         {point.selection ? (
           <MenuItem
             onClick={() => {
@@ -88,4 +136,33 @@ export function useMessageCopyMenu(source: MessageCopySource | null): {
       </ContextMenu>
     ) : null
   return { onContextMenu, menu }
+}
+
+type MessageLink = { kind: 'web' | 'mail'; href: string; anchor: HTMLAnchorElement }
+
+/**
+ * The link under a right-click in a message, if it is one worth handing on: a
+ * web address, or the address of a mail link without its `mailto:` and its
+ * query, which is what a mail field takes.
+ */
+export function messageLinkAt(target: Element | null): MessageLink | null {
+  const anchor = target?.closest?.('a[href]')
+  if (!(anchor instanceof HTMLAnchorElement)) return null
+  let url: URL
+  try {
+    url = new URL(anchor.href)
+  } catch {
+    return null
+  }
+  if (url.protocol === 'http:' || url.protocol === 'https:') return { kind: 'web', href: url.href, anchor }
+  if (url.protocol === 'mailto:' && url.pathname) {
+    let address = url.pathname
+    try {
+      address = decodeURIComponent(address)
+    } catch {
+      // A malformed escape keeps the address as it was written.
+    }
+    return { kind: 'mail', href: address, anchor }
+  }
+  return null
 }

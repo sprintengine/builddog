@@ -281,6 +281,50 @@ test('with words selected, the right-click menu leads with Copy, which copies ju
   }
 })
 
+test('a right-click on a web link in a reply leads with Open link and Copy link, which copies its address', async () => {
+  const view = await mount(
+    <AssistantTurnBlock
+      entry={assistant({ text: 'Read [the guide](https://example.org/guide) first.' })}
+      tools={[]}
+      decisions={[]}
+      chrome={chrome}
+    />,
+  )
+  const link = [...view.querySelectorAll('a')].find((node) => node.textContent === 'the guide')
+  await rightClick(link)
+  expect([...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent)).toEqual([
+    'Open link',
+    'Copy link',
+    'Copy reply',
+    'Copy as Markdown',
+  ])
+  await click(menuItem('Copy link'))
+  expect(written).toEqual(['https://example.org/guide'])
+
+  const opened: string[] = []
+  link!.addEventListener('click', (event) => {
+    event.preventDefault()
+    opened.push(link!.getAttribute('href') ?? '')
+  })
+  await rightClick(link)
+  await click(menuItem('Open link'))
+  expect(opened).toEqual(['https://example.org/guide'])
+})
+
+test('a right-click off a link offers no link items', async () => {
+  const view = await mount(
+    <AssistantTurnBlock
+      entry={assistant({ text: 'Read **the guide** at https://example.org/guide first.' })}
+      tools={[]}
+      decisions={[]}
+      chrome={chrome}
+    />,
+  )
+  await rightClick(view.querySelector('strong'))
+  expect(menuItem('Copy link')).toBeUndefined()
+  expect(menuItem('Open link')).toBeUndefined()
+})
+
 test('a message’s right-click menu copies it as Markdown, text alone', async () => {
   const view = await mount(<UserTimelineRow entry={user({ text: 'Fix **it**' })} chrome={chrome} />)
   await rightClick(view.querySelector('strong'))

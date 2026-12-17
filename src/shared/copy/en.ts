@@ -6930,6 +6930,7 @@ export const en = {
         cut: 'Cut',
         copy: 'Copy',
         paste: 'Paste',
+        selectAll: 'Select all',
         enter: 'Enter',
       },
       // src/renderer/src/components/panels/agentChat/ComposerDropOverlay.tsx
@@ -7175,6 +7176,9 @@ export const en = {
       messageCopyMenu: {
         copySelection: 'Copy',
         copyAsMarkdown: 'Copy as Markdown',
+        openLink: 'Open link',
+        copyLink: 'Copy link',
+        copyEmailAddress: 'Copy email address',
       },
       // src/renderer/src/components/panels/agentChat/pairedChat.ts
       pairedChat: {
@@ -8220,6 +8224,8 @@ export const en = {
       paste: 'Paste',
       selectAll: 'Select all',
       closeOtherEditorTabs: 'Close other editor tabs',
+      copyPath: 'Copy path',
+      copyRelativePath: 'Copy relative path',
       deletedLines: (count: number | undefined) => `${count ?? 1} deleted line${count === 1 ? '' : 's'}`,
       ctrl: 'Ctrl+',
       addedLines: 'Added lines',
@@ -8255,6 +8261,8 @@ export const en = {
       unmark: 'Unmark',
       copy: 'Copy',
       paste: 'Paste',
+      copyPath: 'Copy path',
+      copyRelativePath: 'Copy relative path',
       rename: 'Rename',
       refresh: 'Refresh',
       loadingFiles: 'Loading files…',
