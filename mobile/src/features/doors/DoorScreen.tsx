@@ -61,9 +61,11 @@ export type DoorScreenProps = {
   onBack: () => void;
   /** Another door of the same desktop, which a door's frame asked to open. */
   onOpenDoor: (door: { deviceId: string; extensionId: string; doorId: string; title: string }) => void;
+  /** A chat of the desktop, by its workspace and its agent's id, which a surface door asked to open. */
+  onOpenChat: (target: { workspaceId: string; agentId: string }) => void;
 };
 
-export function DoorScreen({ deviceId, extensionId, doorId, title, onBack, onOpenDoor }: DoorScreenProps) {
+export function DoorScreen({ deviceId, extensionId, doorId, title, onBack, onOpenDoor, onOpenChat }: DoorScreenProps) {
   const styles = useThemedStyles(createStyles);
   const theme = useTheme();
   const toast = useToast();
@@ -103,7 +105,7 @@ export function DoorScreen({ deviceId, extensionId, doorId, title, onBack, onOpe
   const surface = door?.surface ?? false;
   const [surfaceSession, setSurfaceSession] = useState<SurfacePanelSession | null>(null);
   // What the person pressed in a surface door's list before the door was drawn, sent once it is.
-  const heldPresses = useRef<Array<{ event: ExtensionDoorNavEventName; payload: unknown }>>([]);
+  const heldPresses = useRef<{ event: ExtensionDoorNavEventName; payload: unknown }[]>([]);
 
   // What the desktop's extensions offer now: whether the door is still there,
   // its title, and whether it keeps a navigation list.
@@ -287,8 +289,7 @@ export function DoorScreen({ deviceId, extensionId, doorId, title, onBack, onOpe
               deviceId={deviceId}
               extensionId={extensionId}
               extensionName={door.extensionName}
-              // A door is in no workspace, so it has no chat to bring forward.
-              onOpenChat={() => undefined}
+              onOpenChat={onOpenChat}
               onSession={setSurfaceSession}
               panelId={doorId}
               words={copy.phone.doors.surface}

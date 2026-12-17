@@ -813,6 +813,7 @@ export const en = {
       noStudio: 'This window does not reach the machine that this panel belongs to.',
       unreadable: 'The panel sent something that this window could not read.',
       chatNotHere: 'That chat is not open in this window, so it cannot be brought to the front.',
+      fileNotHere: 'That file could not be opened in this window.',
       tryAgain: 'Try again',
     },
     // src/renderer/src/components/extensions/surfaces/SurfaceDoorPane.tsx: a door that BuildDog draws from what its worker sends.
@@ -823,7 +824,8 @@ export const en = {
       loading: 'Opening the door',
       noStudio: 'This window does not reach the machine that this door belongs to.',
       unreadable: 'The door sent something that this window could not read.',
-      chatNotHere: 'A door cannot bring a chat to the front. Open the chat from the sidebar.',
+      chatNotHere: 'That chat is not on this machine, so it cannot be opened.',
+      fileNotHere: 'That file could not be opened in this window.',
     },
     // src/renderer/src/components/extensions/extensionOpener.ts: the question before a panel opens a web address.
     extensionOpener: {
@@ -10171,7 +10173,8 @@ export const en = {
         ended: 'This door is no longer served here.',
         away: 'The desktop is out of reach. The door comes back when the desktop answers again.',
         unreadable: 'The door sent something that this phone could not read.',
-        chatNotHere: 'A door cannot open a chat on this phone.',
+        chatNotHere: 'That chat could not be opened on this phone.',
+        fileNotHere: 'Files open on the desktop, not on this phone.',
         loading: 'Opening the door',
       },
     },
@@ -10183,6 +10186,7 @@ export const en = {
       away: 'The desktop is out of reach. The panel comes back when the desktop answers again.',
       unreadable: 'The panel sent something that this phone could not read.',
       chatNotHere: 'That chat could not be opened on this phone.',
+      fileNotHere: 'Files open on the desktop, not on this phone.',
       loading: 'Opening the panel',
       tryAgain: 'Try again',
       back: 'Back',

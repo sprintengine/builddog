@@ -12,7 +12,7 @@ import { devToolsRendererModule } from './dev-tools-module'
 import { gitRendererModule } from './git-module'
 import { scheduledAgentsRendererModule } from './scheduled-agents-module'
 import { createRendererHost, type RendererModule } from './renderer-host'
-import { setWindowTabFocuser } from './window-tab-focus'
+import { setWindowOpener, setWindowTabFocuser } from './window-tab-focus'
 import { filesApi } from '../studio/files'
 import { gitApi } from '../studio/git'
 import { setContributedSyntaxes } from '../lib/highlight/contributedSyntaxes'
@@ -131,6 +131,7 @@ if (typeof window !== 'undefined') {
     import('./workspace-opener'),
     import('../components/workspace/otherMachines/listedChatAgents'),
     import('../utils/agentEditorReveal'),
+    import('../utils/openFileSurface'),
   ])
     .then(
       ([
@@ -140,7 +141,7 @@ if (typeof window !== 'undefined') {
         cliRuntimeOptions,
         workspaceWorktree,
         { createWorkspaceFileWatcher },
-        { createWindowTabFocuser, toModuleChatRuntimeOptions },
+        { createWindowOpener, createWindowTabFocuser, toModuleChatRuntimeOptions },
         { buildModuleRegistrySnapshot, collectModuleSurfaces, startModuleRegistrySnapshotMirror },
         { createWorkspaceListSource },
         { createColorSchemeWatcher },
@@ -148,6 +149,7 @@ if (typeof window !== 'undefined') {
         { createWorkspaceOpener },
         { listedAgentsOfChat },
         { queueEditorLanding, SURFACE_LANDING_LIFETIME_MS },
+        { openFileSurface },
       ]) => {
         rendererHost.setModuleEnablementResolver((moduleId) =>
           selectModuleEnabled(useWorkspaceStore.getState().appSettings.modules, moduleId),
@@ -418,6 +420,21 @@ if (typeof window !== 'undefined') {
         rendererHost.setTabFocuser(windowTabFocuser)
         // A surface panel's own press reaches the window's tabs without an extension's host (window-tab-focus.ts).
         setWindowTabFocuser(windowTabFocuser)
+        // A door, which is in no workspace, names the chat or the file's workspace: the chat comes into this
+        // window first, in front of the door, as a chat opened from the sidebar does, and then its agent or file.
+        setWindowOpener(
+          createWindowOpener({
+            bringChat: (workspaceId) =>
+              useWorkspaceStore.getState().openWorkspaceInWindow(currentWindowId, workspaceId),
+            workingRoot: (workspaceId) => {
+              const record = useWorkspaceStore.getState().workspaces.find((entry) => entry.id === workspaceId)
+              return record ? workspaceWorktree.workspaceWorkingRoot(record) : null
+            },
+            focusTab: windowTabFocuser,
+            openFile: ({ line, ...file }) =>
+              openFileSurface({ ...file, ...(line === undefined ? {} : { lineNumber: line }) }),
+          }),
+        )
         // A module opens its own surfaces through the store actions its door
         // and pane row call; the kernel has already checked the id is its own.
         rendererHost.setSurfaceOpener({

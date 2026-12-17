@@ -140,14 +140,7 @@ export function SurfacePanelBody({
           words: wordsRef.current,
           commandId: () => Crypto.randomUUID(),
           openUrl,
-          // A door is in no workspace, so it has no chat to bring forward: the session says so in its words.
-          openChat: (agentId) => {
-            if (workspaceId === null) return false;
-            latestOpenChat.current({ workspaceId, agentId });
-            return true;
-          },
-          // The phone has no editor to bring a file forward in, so a panel's openFile does nothing here.
-          openFile: () => undefined,
+          openChat: (chat) => latestOpenChat.current(chat),
           locale,
         });
         setPanel(opened);

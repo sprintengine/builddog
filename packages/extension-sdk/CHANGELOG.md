@@ -25,7 +25,12 @@ The `4.0.0-beta` numbers below were the SDK's own.
   its viewer reads the list with `nav()` and acts on it with `selectNavRow`,
   `pressNavCreate` and `chooseNavMenu`. `check` and `extension.dev.panel`
   open surface doors as they open surface panels.
-
+- `openChat` and `openFile` take a `workspaceId`. A door names it, since a
+  door is in no workspace, and its press leaves the door and opens the chat or
+  the file in that workspace. A panel may leave it out for its own workspace,
+  or name another of the machine. On the phone a chat opens in the phone's own
+  chat screen, and a file does not open: the phone says that files open on the
+  desktop. The headless viewer's `openedChats` lists `{ id, workspaceId }`.
 
 ### A door's list in the sidebar
 

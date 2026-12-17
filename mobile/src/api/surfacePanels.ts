@@ -10,7 +10,6 @@ import {
   type SurfacePanelSession,
   type SurfacePanelWords,
 } from "../../../packages/surface-reader/src/session";
-import type { SurfaceFileTarget } from "../../../packages/surface-reader/src/functions";
 import { surfacePanelsOf, type PhonePanel } from "../features/panels/panelLogic";
 import { copy } from "../../../src/shared/copy";
 import { desktopStudio, studioFailure, watchDesktopStudio, type DesktopStudioOptions, type DesktopTarget } from "./desktopStudio";
@@ -90,9 +89,8 @@ export type OpenSurfacePanel = {
   commandId(): string;
   /** Called only from a press that stood still. */
   openUrl(url: string): void;
-  /** Brings a chat forward, and answers whether it could: a door has no chat to bring forward. */
-  openChat(id: string): boolean;
-  openFile(file: SurfaceFileTarget): void;
+  /** Opens a chat of this desktop in the phone's own chat screen. */
+  openChat(chat: { workspaceId: string; agentId: string }): void;
   locale?: string;
   warn?: (message: string) => void;
 };
@@ -109,12 +107,21 @@ export function openSurfacePanel(options: OpenSurfacePanel): SurfacePanelSession
       ended: words.ended,
       unreadable: words.unreadable,
       chatNotHere: words.chatNotHere,
+      fileNotHere: words.fileNotHere,
     },
     commandId: options.commandId,
     openUrl: options.openUrl,
-    // The phone opens a chat through its link screen, which says so itself when the chat cannot be found.
-    openChat: (id) => options.openChat(id),
-    openFile: options.openFile,
+    // The chat is the one in the workspace that the press named, or else in the panel's. A door is in no
+    // workspace, so a press in a door names it, and one that does not opens nothing and says so. The phone
+    // opens a chat through its link screen, which says so itself when the chat cannot be found.
+    openChat: (chat) => {
+      const workspaceId = chat.workspaceId ?? options.workspaceId;
+      if (workspaceId === null) return false;
+      options.openChat({ workspaceId, agentId: chat.id });
+      return true;
+    },
+    // The phone has no editor to bring a file forward in, so the surface says that files open on the desktop.
+    openFile: () => false,
     ...(options.locale ? { locale: options.locale } : {}),
     ...(options.warn ? { warn: options.warn } : {}),
   });

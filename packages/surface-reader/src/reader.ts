@@ -54,7 +54,13 @@ import {
 } from '../../extension-sdk/src/components/surface-catalog.js'
 import { parseComponentTree, type ComponentTreeResult } from '../../extension-sdk/src/components/tree.js'
 import type { SurfaceDown, SurfaceUp } from '../../extension-sdk/src/surfaces/envelope.js'
-import { createSurfaceFunctions, type FunctionHost, type FunctionScope, type SurfaceFileTarget } from './functions.js'
+import {
+  createSurfaceFunctions,
+  type FunctionHost,
+  type FunctionScope,
+  type SurfaceChatTarget,
+  type SurfaceFileTarget,
+} from './functions.js'
 import {
   POSITION_KEY,
   fitsSurfaceLimits,
@@ -72,8 +78,8 @@ export type SurfaceReaderOptions = {
   send(up: SurfaceUp): void
   /** Opens an https, http or mailto address, after a press (`openUrl`). */
   openUrl?(url: string): void
-  /** Brings a chat of the surface's workspace to the front, by its agent id, after a press (`openChat`). */
-  openChat?(id: string): void
+  /** Brings a chat to the front, by its agent id, in the workspace named or the surface's, after a press (`openChat`). */
+  openChat?(chat: SurfaceChatTarget): void
   /** Brings a file of the surface's workspace to the front, at a line and a column, after a press (`openFile`). */
   openFile?(file: SurfaceFileTarget): void
   /** The viewer's language, for the format functions. English by default. */
@@ -580,8 +586,8 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
     openUrl: (url) => {
       if (activated) options.openUrl?.(url)
     },
-    openChat: (id) => {
-      if (activated) options.openChat?.(id)
+    openChat: (chat) => {
+      if (activated) options.openChat?.(chat)
     },
     openFile: (file) => {
       if (activated) options.openFile?.(file)

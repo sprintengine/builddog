@@ -35,8 +35,12 @@ presets, `setPermissionPreset`, `setModel` and approval `decision`s;
 ## Opening a chat for the person
 
 A surface panel opens a chat with `call('openChat', { id })` on a press, where
-`id` is the chat's `agentId`; the chat must be one of the panel's workspace,
-and the viewer brings it to the front (the `components` topic). A frame opens
+`id` is the chat's `agentId`; the chat is one of the panel's workspace unless
+the press names another with `workspaceId`, and the viewer brings it to the
+front (the `components` topic). A surface door is in no workspace, so it names
+the chat with `call('openChat', { id, workspaceId })`, the `agentId` and the
+`workspaceId` that `create` answered, and the window leaves the door for it.
+A frame opens
 a chat that its window holds with
 `studio.host.call('tabs.focus', { workspaceId, kind: 'chat', id })`, where
 `id` is the chat's `agentId` (the one `create` answered, or one a board kept).

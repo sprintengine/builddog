@@ -398,8 +398,8 @@ export function createExtensionDevPanelTool(deps: ExtensionDevPanelToolDeps): Mc
             hub.act(connectionId, viewer, up)
           },
           openUrl: (url) => opened.push(`url ${url}`),
-          openChat: (id) => opened.push(`chat ${id}`),
-          openFile: (file) => opened.push(`file ${file.path}`),
+          openChat: (chat) => opened.push(`chat ${chat.workspaceId ? `${chat.workspaceId} ` : ''}${chat.id}`),
+          openFile: (file) => opened.push(`file ${file.workspaceId ? `${file.workspaceId} ` : ''}${file.path}`),
         })
       } catch (error) {
         return toolError('unavailable', words.readerNotLoaded(error instanceof Error ? error.message : String(error)))

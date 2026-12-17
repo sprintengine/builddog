@@ -9,7 +9,19 @@ import assert from 'node:assert/strict'
 
 import { test } from 'vitest'
 
-import { action, bind, call, definePanel, each, Link, List, ListItem, Stack, Text } from '../src/surfaces/index.js'
+import {
+  action,
+  bind,
+  Button,
+  call,
+  definePanel,
+  each,
+  Link,
+  List,
+  ListItem,
+  Stack,
+  Text,
+} from '../src/surfaces/index.js'
 import { createFakeMainHost, openSurface } from '../src/testing.js'
 
 type Task = { id: string; title: string; url: string }
@@ -181,4 +193,25 @@ test('a surface door registers only where extension.json declares it as one', ()
     manifest: { id: 'tasks', permissions: [], contributes: { doors: [{ id: 'tasks', title: 'My tasks' }] } },
   } as never)
   assert.throws(() => fake.host.registerPanels([tasksDoor().door]), /not declared in extension\.json as a surface/)
+})
+
+test('a press in a door opens a chat or a file in the workspace that it names', async () => {
+  const fake = createFakeMainHost({ manifest: MANIFEST } as never)
+  const door = definePanel({
+    id: 'tasks',
+    layout: Stack({
+      children: [
+        Button({ text: 'Chat', onPress: call('openChat', { id: 'agent-2', workspaceId: 'ws-1' }) }),
+        Button({ text: 'File', onPress: call('openFile', { path: 'src/a.ts', line: 3, workspaceId: 'ws-1' }) }),
+      ],
+    }),
+  })
+  fake.host.registerPanels([door])
+  const view = await openSurface(fake, { panelId: 'tasks' })
+  await view.press({ text: 'Chat' })
+  await view.press({ text: 'File' })
+  assert.deepEqual(view.openedChats, [{ id: 'agent-2', workspaceId: 'ws-1' }])
+  assert.deepEqual(view.openedFiles, [{ path: 'src/a.ts', line: 3, workspaceId: 'ws-1' }])
+  assert.deepEqual(view.errors, [])
+  await view.close()
 })

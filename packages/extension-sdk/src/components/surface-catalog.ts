@@ -292,17 +292,19 @@ export const SURFACE_FUNCTIONS: Readonly<Record<string, FunctionEntry>> = {
   },
   openChat: {
     description:
-      "Brings a chat of the surface's workspace to the front, by its agent id, in the viewer's window. Only a press can run it.",
-    args: { id: dynamicString },
+      "Brings a chat to the front, by its agent id, in the viewer's window: a chat of `workspaceId` when it is given, " +
+      "or else of the surface's workspace. A door is in no workspace, so a door names it. Only a press can run it.",
+    args: { id: dynamicString, workspaceId: dynamicString },
     required: ['id'],
     returnType: 'void',
     requiresUserActivation: true,
   },
   openFile: {
     description:
-      "Brings a file of the surface's workspace to the front, by its path in the workspace, in the viewer's window, " +
-      'with its editor at a line and a column (whole numbers from 1; a column only beside a line). Only a press can run it.',
-    args: { path: dynamicString, line: dynamicNumber, column: dynamicNumber },
+      "Brings a file to the front, by its path in its workspace, in the viewer's window, with its editor at a line and a " +
+      'column (whole numbers from 1; a column only beside a line): a file of `workspaceId` when it is given, or else of ' +
+      "the surface's workspace. A door is in no workspace, so a door names it. Only a press can run it.",
+    args: { path: dynamicString, line: dynamicNumber, column: dynamicNumber, workspaceId: dynamicString },
     required: ['path'],
     returnType: 'void',
     requiresUserActivation: true,

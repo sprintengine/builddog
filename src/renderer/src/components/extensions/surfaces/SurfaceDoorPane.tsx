@@ -4,6 +4,7 @@ import { STUDIO_SURFACE_PANELS_CAPABILITY } from '../../../../../../packages/stu
 import { copy } from '../../../../../shared/copy'
 import { extensionSurfaceId } from '../../../../../shared/modules/extension-ids'
 import { attachDoorNavFrame, setDoorNav } from '../../../modules/door-nav'
+import { openWindowChat, openWindowFile } from '../../../modules/window-tab-focus'
 import type { InternalRendererHost } from '../../../modules/renderer-host'
 import { windowStudioClient } from '../../../studio/windowStudioClient'
 import { useOptionalConfirmDialog } from '../../ui/ConfirmDialog'
@@ -22,7 +23,8 @@ import { SurfacePanelView } from './SurfacePanelView'
 // pane takes the frame's place there too: what the person does with the list
 // comes here, and goes to the worker as the actions `nav.select`, `nav.create`
 // and `nav.menu`. A web address that the door opens is asked of the person
-// first (extensionOpener.ts).
+// first (extensionOpener.ts). A chat or a file that the door opens names its
+// workspace: the window leaves the door and opens it there.
 
 export function SurfaceDoorPane({
   extensionKey,
@@ -60,6 +62,12 @@ export function SurfaceDoorPane({
       openMail: (url) => void window.open(url, '_blank', 'noopener,noreferrer'),
       signal: closing.signal,
     })
+    // A warning for the window's diagnostics log, for the extension's author.
+    const warnUnnamed = (call: string): void =>
+      console.warn(
+        // not-copy: Read by the extension's author in the diagnostics log, not by a person in the door.
+        `[extensions] ${extensionKey} door ${doorId}: ${call} in a door names the workspace (workspaceId).`,
+      )
     void windowStudioClient().then(
       (studio) => {
         if (ended) return
@@ -73,9 +81,26 @@ export function SurfaceDoorPane({
           panel: { extensionId: extensionKey, panelId: doorId, workspaceId: null },
           words: copy.extensions.surfaceDoor,
           openUrl: (url) => void opener.current(url),
-          // A door has no workspace whose chats or files it could bring to the front.
-          openChat: () => false,
-          openFile: () => undefined,
+          // A door is in no workspace, so its press names the chat or the file's workspace. The door is left, and
+          // the chat comes into this window as a chat opened from the sidebar does.
+          openChat: (target) => {
+            if (target.workspaceId !== undefined)
+              return openWindowChat({ workspaceId: target.workspaceId, agentId: target.id })
+            warnUnnamed('openChat')
+            return false
+          },
+          openFile: (file) => {
+            if (file.workspaceId === undefined) {
+              warnUnnamed('openFile')
+              return false
+            }
+            return openWindowFile({
+              workspaceId: file.workspaceId,
+              path: file.path,
+              ...(file.line === undefined ? {} : { line: file.line }),
+              ...(file.column === undefined ? {} : { column: file.column }),
+            })
+          },
           locale: navigator.language,
           warn: (message) => console.warn(`[extensions] ${extensionKey} door ${doorId}: ${message}`),
         })

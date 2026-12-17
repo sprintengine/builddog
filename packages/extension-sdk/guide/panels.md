@@ -405,8 +405,8 @@ in a prop that is drawn:
 | `toggle('/view/drawer')` | Flips a boolean there; a missing one becomes true |
 | `clear('/view/selected')` | Removes a value there |
 | `call('openUrl', { url })` | Opens an `https:`, `http:` or `mailto:` address in the person's browser |
-| `call('openChat', { id })` | Brings a chat of the panel's workspace to the front, by its agent id |
-| `call('openFile', { path, line, column })` | Brings a file of the panel's workspace to the front, at a line and a column |
+| `call('openChat', { id, workspaceId })` | Brings a chat to the front, by its agent id: a chat of `workspaceId`, or of the panel's workspace when it is left out |
+| `call('openFile', { path, line, column, workspaceId })` | Brings a file to the front, by its path in `workspaceId`, or in the panel's workspace when it is left out, at a line and a column |
 
 `openUrl`, `openChat` and `openFile` need the person's press on a Button, an
 IconButton, a ListItem, a Link or a MenuItem. An edit, a close, a move or a
@@ -416,6 +416,10 @@ its address when it is pressed.
 `openChat` brings the chat to the front in the window where the person
 pressed, whichever machine runs your extension. When that window does not hold
 the chat, nothing moves, and the panel says so in a sentence where it is drawn.
+A press that names another `workspaceId` of the machine opens that chat or that
+file in the window, as a door's press does. On the phone a chat opens in the
+phone's own chat screen. A file does not open there, and the phone says that
+files open on the desktop.
 
 ## Drawers, dialogs and the chosen item
 
@@ -753,10 +757,16 @@ door's does. No panel of the extension may share the door's id.
 ```
 
 A door is in no workspace. Every window and phone that opens it shares one
-model, whose `workspaceId` is `null`: `load(null)`, `panel.model(null)`. A
-press that would bring a chat or a file of a workspace to the front
-(`openChat`, `openFile`) has nothing to bring in a door. A link opens in the
-person's browser after they agree, as it does in a panel.
+model, whose `workspaceId` is `null`: `load(null)`, `panel.model(null)`. So a
+door's `openChat` and `openFile` name the workspace: the chat that
+`conversation.create` answered, for instance,
+`call('openChat', { id: bind('agentId'), workspaceId: bind('workspaceId') })`.
+A press leaves the door and opens the chat or the file in that workspace, in
+the window where the person pressed, as a chat opened from the sidebar opens.
+On the phone the chat opens in the phone's own chat screen, and a file does
+not open. A press in a door that names no workspace opens nothing, and the door
+says so. A link opens in the person's browser after they agree, as it does in
+a panel.
 
 ### Its list in the sidebar
 

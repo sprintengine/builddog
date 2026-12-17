@@ -21,8 +21,15 @@ export type FunctionScope = {
   spend(cost: number): boolean
 }
 
-/** A file to bring to the front: its path in the surface's workspace, and a line and a column from 1. */
-export type SurfaceFileTarget = { path: string; line?: number; column?: number }
+/**
+ * A file to bring to the front: its path in its workspace, and a line and a
+ * column from 1. `workspaceId` names the workspace; absent, it is the
+ * surface's. A door is in no workspace, so a door's open names it.
+ */
+export type SurfaceFileTarget = { path: string; line?: number; column?: number; workspaceId?: string }
+
+/** A chat to bring to the front: its agent's id, and the chat (`workspaceId`) that holds it; absent, the surface's. */
+export type SurfaceChatTarget = { id: string; workspaceId?: string }
 
 export type FunctionHost = {
   /** The viewer's language, for numbers, amounts, dates and plurals. */
@@ -31,9 +38,9 @@ export type FunctionHost = {
   timeZone?: string
   /** Asks the client to open an https, http or mailto address. */
   openUrl(url: string): void
-  /** Asks the client to bring a chat of the surface's workspace to the front, by its agent id. */
-  openChat(id: string): void
-  /** Asks the client to bring a file of the surface's workspace to the front. */
+  /** Asks the client to bring a chat to the front, by its agent id, in the workspace named or the surface's. */
+  openChat(chat: SurfaceChatTarget): void
+  /** Asks the client to bring a file to the front, in the workspace named or the surface's. */
   openFile(file: SurfaceFileTarget): void
 }
 
@@ -46,6 +53,9 @@ const pass = (valid: boolean) => ({ valid })
 
 /** A line or a column: a whole number from 1. */
 const isPosition = (value: unknown): boolean => typeof value === 'number' && Number.isSafeInteger(value) && value >= 1
+/** A workspace's id as an open may name it: a text of at most 200 characters. */
+const isWorkspaceId = (value: unknown): value is string =>
+  typeof value === 'string' && value.length > 0 && value.length <= 200
 
 function isPresent(value: unknown): boolean {
   if (value === undefined || value === null) return false
@@ -282,14 +292,18 @@ export function createSurfaceFunctions(host: FunctionHost): Readonly<Record<stri
       if (typeof args.url === 'string' && /^(?:https?:\/\/|mailto:)/iu.test(args.url)) host.openUrl(args.url)
     },
     openChat: (args) => {
-      if (typeof args.id === 'string' && args.id.length > 0 && args.id.length <= 128) host.openChat(args.id)
+      if (typeof args.id !== 'string' || args.id.length === 0 || args.id.length > 128) return
+      if (args.workspaceId !== undefined && !isWorkspaceId(args.workspaceId)) return
+      host.openChat({ id: args.id, ...(args.workspaceId === undefined ? {} : { workspaceId: args.workspaceId }) })
     },
     openFile: (args) => {
-      const { path, line, column } = args
+      const { path, line, column, workspaceId } = args
       if (typeof path !== 'string' || path.length === 0 || path.length > 4096) return
       if (line !== undefined && !isPosition(line)) return
       if (column !== undefined && (!isPosition(column) || line === undefined)) return
+      if (workspaceId !== undefined && !isWorkspaceId(workspaceId)) return
       host.openFile({
+        ...(workspaceId === undefined ? {} : { workspaceId }),
         path,
         ...(line === undefined ? {} : { line: line as number }),
         ...(column === undefined ? {} : { column: column as number }),

@@ -269,8 +269,8 @@ test('a chat that this window cannot show is said in a sentence where the panel 
     client: studio.client,
     panel: { extensionId: 'local.tasks', panelId: 'tasks', workspaceId: null },
     openUrl: () => undefined,
-    openChat: (id) => {
-      asked.push(id)
+    openChat: (chat) => {
+      asked.push(chat.id)
       return held
     },
     openFile: () => undefined,

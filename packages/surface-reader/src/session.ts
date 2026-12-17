@@ -14,7 +14,7 @@ import {
   type ExtensionDoorNavEventName,
   type ExtensionDoorNavEvents,
 } from '../../extension-sdk/src/door-nav.js'
-import type { SurfaceFileTarget } from './functions.js'
+import type { SurfaceChatTarget, SurfaceFileTarget } from './functions.js'
 import { createSurfaceReader, type SurfaceReader, type SurfaceView } from './reader.js'
 
 // One surface panel as a client draws it, over the Studio that runs its
@@ -94,6 +94,8 @@ export type SurfacePanelWords = {
   unreadable: string
   /** A press that should have shown a chat, which the client could not show. */
   chatNotHere: string
+  /** A press that should have shown a file, which the client could not show; nothing is said when absent. */
+  fileNotHere?: string
 }
 
 /** Where a surface's envelopes come from and where its actions go: a panel's subscription, or a chat's surface. */
@@ -122,9 +124,13 @@ export type SurfaceSessionOptions = SurfaceSessionCommon & {
 type SurfaceSessionCommon = {
   /** The client's own handlers, which the reader calls only from a granted press. */
   openUrl(url: string): void
-  /** Brings a chat to the front, and answers whether it could: when it could not, the panel says so. */
-  openChat(id: string): boolean
-  openFile(file: SurfaceFileTarget): void
+  /**
+   * Brings a chat to the front, and answers whether it could, at once or once
+   * it has tried: when it could not, the surface says so.
+   */
+  openChat(chat: SurfaceChatTarget): boolean | Promise<boolean>
+  /** Brings a file to the front. When it answers false, at once or once it has tried, the surface says so. */
+  openFile(file: SurfaceFileTarget): void | boolean | Promise<boolean>
   words: SurfacePanelWords
   /** A fresh command id for each action, which names it in the server's audit. */
   commandId(): string
@@ -194,6 +200,21 @@ export function createSurfaceSession(options: SurfaceSessionOptions): SurfacePan
     for (const listener of [...listeners]) listener()
   }
 
+  /** Opens something for a press, and says the sentence when the client answers that it could not. */
+  function tell(open: () => void | boolean | Promise<boolean>, sentence: string | undefined): void {
+    const said = (shown: void | boolean) => {
+      if (shown === false && sentence !== undefined && !closed) change({ refused: sentence })
+    }
+    let shown: void | boolean | Promise<boolean> = false
+    try {
+      shown = open()
+    } catch {
+      shown = false
+    }
+    if (shown instanceof Promise) void shown.then(said, () => said(false))
+    else said(shown)
+  }
+
   const reader: SurfaceReader = createSurfaceReader({
     send(up) {
       const to = viewer
@@ -209,17 +230,9 @@ export function createSurfaceSession(options: SurfaceSessionOptions): SurfacePan
       })
     },
     openUrl: (url) => options.openUrl(url),
-    openChat: (id) => {
-      let shown = false
-      try {
-        shown = options.openChat(id)
-      } catch {
-        shown = false
-      }
-      // A press that opens nothing would look broken, so the panel says why.
-      if (!shown && !closed) change({ refused: words.chatNotHere })
-    },
-    openFile: (file) => options.openFile(file),
+    // A press that opens nothing would look broken, so the surface says why.
+    openChat: (chat) => tell(() => options.openChat(chat), words.chatNotHere),
+    openFile: (file) => tell(() => options.openFile(file), words.fileNotHere),
     ...(options.locale ? { locale: options.locale } : {}),
     ...(options.timeZone ? { timeZone: options.timeZone } : {}),
   })

@@ -60,8 +60,8 @@ export type HeadlessSurfaceReaderModule = {
   createSurfaceReader(options: {
     send(up: SurfaceUp): void
     openUrl?(url: string): void
-    openChat?(id: string): void
-    openFile?(file: { path: string; line?: number; column?: number }): void
+    openChat?(chat: { id: string; workspaceId?: string }): void
+    openFile?(file: { path: string; line?: number; column?: number; workspaceId?: string }): void
     locale?: string
     timeZone?: string
   }): HeadlessSurfaceReader
@@ -147,10 +147,10 @@ export type OpenedSurface = PanelControls & {
   readonly warnings: readonly string[]
   /** Addresses that `openUrl` opened. */
   readonly openedUrls: readonly string[]
-  /** Chats that `openChat` brought to the front, by agent id. */
-  readonly openedChats: readonly string[]
-  /** Files that `openFile` brought to the front. */
-  readonly openedFiles: readonly { path: string; line?: number; column?: number }[]
+  /** Chats that `openChat` brought to the front: the agent's id, and the workspace when the press named one. */
+  readonly openedChats: readonly { id: string; workspaceId?: string }[]
+  /** Files that `openFile` brought to the front, with the workspace when the press named one. */
+  readonly openedFiles: readonly { path: string; line?: number; column?: number; workspaceId?: string }[]
   /** The viewer's edits that the worker has not answered yet, oldest first. */
   readonly pendingEdits: readonly number[]
   /** The value at a path of the viewer's copy of the surface's data: the shared model and its own `/view`. */
@@ -229,8 +229,8 @@ export async function openSurface(
   const errors: string[] = []
   const warnings = new Set<string>()
   const openedUrls: string[] = []
-  const openedChats: string[] = []
-  const openedFiles: { path: string; line?: number; column?: number }[] = []
+  const openedChats: { id: string; workspaceId?: string }[] = []
+  const openedFiles: { path: string; line?: number; column?: number; workspaceId?: string }[] = []
   const held: SurfaceDown[] = []
   const inFlight = new Set<Promise<unknown>>()
   let holding = false
@@ -247,7 +247,7 @@ export async function openSurface(
     locale: options.locale ?? 'en',
     ...(options.timeZone ? { timeZone: options.timeZone } : {}),
     openUrl: (url) => openedUrls.push(url),
-    openChat: (id) => openedChats.push(id),
+    openChat: (chat) => openedChats.push(structuredClone(chat)),
     openFile: (file) => openedFiles.push(structuredClone(file)),
     send(up) {
       sent.push(up)

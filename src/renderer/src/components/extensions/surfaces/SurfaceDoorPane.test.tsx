@@ -9,7 +9,8 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, expect, test, vi } from 'vitest'
 
-import { definePanel, Text, call } from '../../../../../../packages/extension-sdk/src/surfaces/index'
+import { Button, call, definePanel, Stack, Text } from '../../../../../../packages/extension-sdk/src/surfaces/index'
+import { copy } from '../../../../../shared/copy'
 import type { SurfaceDown } from '../../../../../../packages/extension-sdk/src/surfaces/envelope'
 import { getDoorNav, pressDoorNavCreate, pressDoorNavRow, resetDoorNavs } from '../../../modules/door-nav'
 import { SurfaceDoorPane } from './SurfaceDoorPane'
@@ -20,6 +21,13 @@ const world = vi.hoisted(() => ({
   door: null as null | ReturnType<
     typeof import('../../../../../../packages/extension-sdk/src/surfaces/index').definePanel
   >,
+}))
+
+const opens = vi.hoisted(() => [] as unknown[])
+vi.mock('../../../modules/window-tab-focus', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  openWindowChat: async (target: unknown) => (opens.push({ chat: target }), true),
+  openWindowFile: async (target: { path: string }) => (opens.push({ file: target }), target.path !== 'gone.ts'),
 }))
 
 vi.mock('../../../studio/windowStudioClient', async (importOriginal) => ({
@@ -51,7 +59,9 @@ afterEach(() => {
   cleanup = null
   world.subscriptions.length = 0
   world.heard.length = 0
+  opens.length = 0
   resetDoorNavs()
+  vi.restoreAllMocks()
 })
 
 const settle = () => act(async () => await new Promise((resolve) => setTimeout(resolve, 120)))
@@ -96,4 +106,48 @@ test('a surface door hands its list to the sidebar, and the list reaches the wor
   expect(world.heard.at(-1)).toEqual({ name: 'nav.create', context: {} })
   expect(getDoorNav(surfaceId).nav?.items.map((item) => item.label)).toEqual(['Today', 'Home'])
   expect(getDoorNav(surfaceId).nav?.selected).toBe('today')
+})
+
+test('a door opens a chat or a file in the workspace that its press names, and says so when it cannot', async () => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  let now = 1000
+  vi.spyOn(performance, 'now').mockImplementation(() => now)
+  world.door = definePanel({
+    id: 'tasks',
+    layout: Stack({
+      children: [
+        Button({ text: 'Chat', onPress: call('openChat', { id: 'agent-2', workspaceId: 'ws-1' }) }),
+        Button({ text: 'File', onPress: call('openFile', { path: 'src/a.ts', line: 3, workspaceId: 'ws-1' }) }),
+        Button({ text: 'Nowhere', onPress: call('openChat', { id: 'agent-2' }) }),
+        Button({ text: 'Gone', onPress: call('openFile', { path: 'gone.ts', workspaceId: 'ws-1' }) }),
+      ],
+    }),
+  }) as never
+  const element = document.createElement('div')
+  document.body.appendChild(element)
+  const root = createRoot(element)
+  cleanup = () => {
+    act(() => root.unmount())
+    element.remove()
+  }
+  act(() => root.render(<SurfaceDoorPane extensionKey="local.tasks" doorId="tasks" />))
+  await settle()
+  // A press opens something only once its control has stood still (the stationary rule).
+  now += 600
+  const press = async (text: string) => {
+    const button = [...element.querySelectorAll('button')].find((each) => each.textContent === text)!
+    act(() => button.click())
+    await settle()
+  }
+  await press('Chat')
+  await press('File')
+  expect(opens).toEqual([
+    { chat: { workspaceId: 'ws-1', agentId: 'agent-2' } },
+    { file: { workspaceId: 'ws-1', path: 'src/a.ts', line: 3 } },
+  ])
+  await press('Nowhere')
+  expect(opens).toHaveLength(2)
+  expect(element.textContent).toContain(copy.extensions.surfaceDoor.chatNotHere)
+  await press('Gone')
+  expect(element.textContent).toContain(copy.extensions.surfaceDoor.fileNotHere)
 })
