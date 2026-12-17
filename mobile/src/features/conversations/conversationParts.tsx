@@ -11,6 +11,7 @@ import { monoFontFamily } from "../../theme/fonts";
 import { fontWeight, iconSize, radius, space, typography, type Theme } from "../../theme/tokens";
 import type {
   AgentLane,
+  LineCounts,
   RowTool,
 } from "../../../../packages/conversation-timeline/src/public";
 import {
@@ -29,7 +30,7 @@ import {
   type ConversationAgentNotice,
   type ConversationSubagent,
 } from "../../../../packages/conversation-protocol/src/public";
-import { agentNoticeTitle } from "../../../../packages/conversation-timeline/src/public";
+import { agentNoticeTitle, stepsLineCounts } from "../../../../packages/conversation-timeline/src/public";
 import {
   chatSubagentName,
   chatSubagentStatus,
@@ -124,6 +125,12 @@ export const ToolStepRow = memo(function ToolStepRow({
   }, [search, detail]);
   const aside = search && sources.length ? `· ${knowledgeSourceCount(sources.length)}` : "";
   const step = search ? { ...plain, label: search.label, detail: aside } : plain;
+  // A step that edited a file wears the lines that it added and removed, as a
+  // run of steps does on its summary line, so every edit says how big it was.
+  const lineCounts = useMemo(() => (search ? undefined : stepsLineCounts([tool])), [search, tool]);
+  const linesWords = lineCounts
+    ? copy.phone.conversations.conversationParts.linesAddedRemoved(lineCounts.added, lineCounts.removed)
+    : "";
   const picture = source.images ? toolPicture(tool) : null;
   const expandsToPicture = picture?.placement === "expanded";
   const running = tool.status === "running";
@@ -162,7 +169,11 @@ export const ToolStepRow = memo(function ToolStepRow({
     <View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={[step.label, step.detail].filter(Boolean).join(" ") + (step.end ? `, ${step.end}` : "")}
+        accessibilityLabel={
+          [step.label, step.detail].filter(Boolean).join(" ") +
+          (linesWords ? `, ${linesWords}` : "") +
+          (step.end ? `, ${step.end}` : "")
+        }
         accessibilityState={{ expanded: open }}
         hitSlop={space.xs}
         onPress={() => setOpen(!open)}
@@ -179,6 +190,7 @@ export const ToolStepRow = memo(function ToolStepRow({
         <Text numberOfLines={1} style={styles.stepPath}>
           {step.detail}
         </Text>
+        {lineCounts ? <LineCountPill counts={lineCounts} label={linesWords} /> : null}
         {step.end ? (
           <Text style={[styles.stepEnd, step.failed ? styles.errorInk : null]}>{step.end}</Text>
         ) : null}
@@ -235,7 +247,11 @@ function StepFold({ tools, source }: { tools: RowTool[]; source: StepDetailSourc
   const settled = steps.filter((tool) => tool.status !== "running");
   const running = steps.filter((tool) => tool.status === "running");
   const group = describeToolGroup(settled);
-  const summary = [group.head, ...group.rest].join(" · ");
+  const clauses = [group.head, ...group.rest].join(" · ");
+  const lines = group.lines
+    ? copy.phone.conversations.conversationParts.linesAddedRemoved(group.lines.added, group.lines.removed)
+    : "";
+  const summary = lines ? copy.phone.conversations.conversationParts.summaryWithLines(clauses, lines) : clauses;
   return (
     <View style={styles.steps}>
       {settled.length > 1 ? (
@@ -256,6 +272,7 @@ function StepFold({ tools, source }: { tools: RowTool[]; source: StepDetailSourc
                 <Text style={styles.errorInk}> · {copy.phone.conversations.conversationParts.failedCount(group.failed)}</Text>
               ) : null}
             </Text>
+            {group.lines ? <LineCountPill counts={group.lines} label={lines} /> : null}
             <View style={styles.end}>
               <DisclosureGlyph open={open} color={colors.textDisabled} />
             </View>
@@ -284,6 +301,22 @@ function StepFold({ tools, source }: { tools: RowTool[]; source: StepDetailSourc
       {cards.map((tool) => (
         <ShownStepCard key={tool.id} tool={tool} source={source} />
       ))}
+    </View>
+  );
+}
+
+/**
+ * The lines that a run's file edits added and removed, after its words: one
+ * chip whose added half is green on a green wash and whose removed half is red
+ * on a red wash, "−0" included, so the chips down a chat keep one shape. The
+ * row's own name says the counts in words.
+ */
+function LineCountPill({ counts, label }: { counts: LineCounts; label: string }) {
+  const styles = useThemedStyles(createStyles);
+  return (
+    <View accessibilityLabel={label} style={styles.linePill}>
+      <Text style={[styles.lineHalf, styles.lineAdded]}>+{counts.added}</Text>
+      <Text style={[styles.lineHalf, styles.lineRemoved]}>−{counts.removed}</Text>
     </View>
   );
 }
@@ -844,6 +877,16 @@ const createStyles = ({ colors }: Theme) =>
     sideQuestionLabel: { color: colors.textDefault, fontWeight: fontWeight.medium },
     sideQuestion: { ...typography.body, fontSize: 14, color: colors.textPrimary, paddingTop: space.xs },
     end: { marginLeft: "auto", paddingLeft: space.sm },
+    linePill: { flexDirection: "row", flexShrink: 0, marginLeft: space.sm, borderRadius: radius.chip, overflow: "hidden" },
+    lineHalf: {
+      ...typography.micro,
+      fontFamily: monoFontFamily,
+      fontVariant: ["tabular-nums"],
+      paddingHorizontal: space.xs,
+      paddingVertical: space["3xs"],
+    },
+    lineAdded: { color: colors.toneGood, backgroundColor: colors.toneGoodSoft },
+    lineRemoved: { color: colors.toneError, backgroundColor: colors.toneErrorSoft },
     rail: {
       marginLeft: space.xs,
       paddingLeft: space.md,

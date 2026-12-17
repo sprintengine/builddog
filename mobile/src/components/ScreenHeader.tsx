@@ -6,7 +6,7 @@ import { useThemedStyles } from "../theme/ThemeProvider";
 import { space, typography, type Theme, fontWeight } from "../theme/tokens";
 import { ChevronIcon, iconSize } from "./glyphs";
 import { IconButton } from "./IconButton";
-import { BuildDogMark } from "./BuildDogMark";
+import { BuildDogMark, FIGURE_SIZE } from "./BuildDogMark";
 import { copy as appCopy } from "../../../src/shared/copy";
 
 interface ScreenHeaderProps {
@@ -93,7 +93,10 @@ export function ScreenHeader({
               />
             </View>
           ) : null}
-          <View style={styles.copy}>
+          {/* The column may give up its width to the trailing controls, but
+              never the mark's: with a full bar of round buttons on a narrow
+              phone it shrank to nothing and the buttons covered the mark. */}
+          <View style={[styles.copy, monogram ? { minWidth: FIGURE_SIZE } : null]}>
             {monogram ? <BuildDogMark /> : null}
             {eyebrow ? (
               <Text numberOfLines={1} style={styles.eyebrow}>

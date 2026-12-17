@@ -259,40 +259,41 @@ export function KeyboardShortcutsTab() {
 
   return (
     <div role="tabpanel" id="settings-panel-shortcuts" aria-labelledby="settings-tab-shortcuts" className="space-y-4">
-      {/* The page's chrome, on the header band: the count,
-          the search field, and the reset as a glyph that names how many it
-          would undo. */}
-      <SettingsPageHeader
-        title={copy.settings.keyboardShortcutsTab.shortcuts}
-        meta={`${rows.length} bindings`}
-        actions={
-          <>
-            <div className="flex w-52 max-w-full">
-              <InboxSearchInput
-                value={query}
-                onChange={setQuery}
-                ariaLabel={copy.settings.keyboardShortcutsTab.searchShortcutsByCommandCategory}
-                placeholder={copy.settings.keyboardShortcutsTab.search}
-              />
-            </div>
-            <Tooltip
-              content={
-                customizedCount > 0
-                  ? copy.settings.keyboardShortcutsTab.resetAllChanged(customizedCount)
-                  : copy.settings.keyboardShortcutsTab.nothingToReset
-              }
+      <SettingsPageHeader title={copy.settings.keyboardShortcutsTab.shortcuts} />
+      {/* The list's controls, over the list that they filter (owner,
+          2026-12-17: a page's controls sit in the page, not in the bar): the
+          search field, the count, and the reset as a glyph that names how many
+          it would undo. */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex w-52 max-w-full">
+          <InboxSearchInput
+            value={query}
+            onChange={setQuery}
+            ariaLabel={copy.settings.keyboardShortcutsTab.searchShortcutsByCommandCategory}
+            placeholder={copy.settings.keyboardShortcutsTab.search}
+          />
+        </div>
+        <span className="ml-1 text-meta text-[color:var(--text-subtle)]">
+          {copy.settings.keyboardShortcutsTab.bindingCount(rows.length)}
+        </span>
+        <div className="ml-auto">
+          <Tooltip
+            content={
+              customizedCount > 0
+                ? copy.settings.keyboardShortcutsTab.resetAllChanged(customizedCount)
+                : copy.settings.keyboardShortcutsTab.nothingToReset
+            }
+          >
+            <IconButton
+              onClick={handleResetAll}
+              disabled={customizedCount === 0}
+              aria-label={copy.settings.keyboardShortcutsTab.resetAllKeyboardShortcutsTo}
             >
-              <IconButton
-                onClick={handleResetAll}
-                disabled={customizedCount === 0}
-                aria-label={copy.settings.keyboardShortcutsTab.resetAllKeyboardShortcutsTo}
-              >
-                <ResetIcon className="icon-sm" />
-              </IconButton>
-            </Tooltip>
-          </>
-        }
-      />
+              <ResetIcon className="icon-sm" />
+            </IconButton>
+          </Tooltip>
+        </div>
+      </div>
 
       {groups.length === 0 ? (
         <p className="px-1 py-6 text-center text-body text-[color:var(--text-muted)]">

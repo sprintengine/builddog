@@ -578,10 +578,11 @@ test('claude-agent-provider', async () => {
         ],
       },
     })
-    assert.equal(editUse[0]?.payload?.addedLines, 3)
-    assert.equal(editUse[0]?.payload?.removedLines, 2)
+    // The edit keeps its two lines and adds one; a write's lines are all added.
+    assert.equal(editUse[0]?.payload?.addedLines, 1)
+    assert.equal(editUse[0]?.payload?.removedLines, 0)
     assert.equal(editUse[1]?.payload?.addedLines, 3)
-    assert.equal('removedLines' in (editUse[1]?.payload ?? {}), false, 'Write has no removable baseline')
+    assert.equal(editUse[1]?.payload?.removedLines, 0)
 
     const toolResult = mapSdkMessage(state, {
       type: 'user',

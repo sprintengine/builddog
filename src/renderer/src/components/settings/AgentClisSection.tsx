@@ -280,6 +280,7 @@ export function AgentClisSection({
   showMachine,
   runs,
   updateBadgeClis,
+  action,
 }: {
   machine: AgentsMachine
   /** Held by the panel, so a running Update or model refresh, and the open row, outlive a visit to another tab. */
@@ -297,6 +298,8 @@ export function AgentClisSection({
    * Update; only the badge goes.
    */
   updateBadgeClis: ReadonlySet<string>
+  /** The page's controls for the list: its freshness and the re-check, on the list's own band. */
+  action?: React.ReactNode
 }): React.JSX.Element {
   const wsl = isWslHostId(machine.id) ? machine.id : null
   const cliRuntimes = useWorkspaceStore((s) => s.appSettings.cliRuntimes)
@@ -409,7 +412,7 @@ export function AgentClisSection({
         // rows full-bleed inside it — the shape the Remote tab's machines
         // drew first.
         <section className="space-y-2">
-          <SettingsSectionTitle count={installedPluginRows.length}>
+          <SettingsSectionTitle count={installedPluginRows.length} action={action}>
             {appCopy.settings.agentClisSection.agentCLIs}
           </SettingsSectionTitle>
           <SettingCard

@@ -9,6 +9,8 @@ import {
 import {
   deriveConversationRows,
   projectConversation,
+  stepsLineCounts,
+  type LineCounts,
   type ConversationProjection,
   type ConversationProjectionOptions,
   type ConversationRow,
@@ -381,14 +383,16 @@ const CLAUSES: Record<ConversationToolKind, (count: number) => string> = {
 };
 /**
  * What a settled group says while it rests collapsed: the kind it is mostly
- * made of (its glyph), "Read 4 files" then "1 search", and how many of its
- * steps went wrong. A failure is the one thing that must not fold away.
+ * made of (its glyph), "Read 4 files" then "1 search", how many of its steps
+ * went wrong, and the lines that its file edits added and removed. A failure
+ * is the one thing that must not fold away.
  */
 export function describeToolGroup(tools: RowTool[]): {
   kind: ConversationToolKind;
   head: string;
   rest: string[];
   failed: number;
+  lines?: LineCounts;
 } {
   const counts = new Map<ConversationToolKind, number>();
   for (const tool of tools) {
@@ -397,11 +401,13 @@ export function describeToolGroup(tools: RowTool[]): {
   }
   const ranked = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 3);
   const [head = "", ...rest] = ranked.map(([kind, count]) => CLAUSES[kind](count));
+  const lines = stepsLineCounts(tools);
   return {
     kind: ranked[0]?.[0] ?? "other",
     head: head ? head[0].toUpperCase() + head.slice(1) : copy.phone.conversations.conversationLogic.noSteps,
     rest,
     failed: tools.filter((tool) => toolStep(tool).failed).length,
+    ...(lines ? { lines } : {}),
   };
 }
 

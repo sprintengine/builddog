@@ -4,6 +4,7 @@ import { presentToolItem, type ToolPresentation } from '../../../../../../shared
 import { labelCommand } from '../../../../../../shared/conversation/commandLabel'
 import { parseAnsi, type AnsiLine } from '../../../../../../shared/conversation/ansi'
 import {
+  DiffStatPill,
   Checkbox,
   CopyGlyphButton,
   GhostButton,
@@ -26,6 +27,10 @@ import { useConversationDisclosure } from '../conversationViewState'
 import type { TranscriptToolEntry } from '../conversationProjection'
 import { AnsiOutput } from '../AnsiOutput'
 import { deriveEditHunks } from '../../../../../../shared/conversation/editHunks'
+import {
+  lineCountedStep,
+  stepsLineCounts,
+} from '../../../../../../../packages/conversation-timeline/src/editLineCounts'
 import { InlineDiff } from '../../../ui/InlineDiff'
 import { openCheckpointDiffWindow } from '../../../auxWindows/openCheckpointDiffWindow'
 import { useLiveRowMotion } from '../liveVisibility'
@@ -775,6 +780,9 @@ export const ToolRow = memo(function ToolRow({
     presentation.icon === 'file_read' || presentation.icon === 'file_edit' || presentation.icon === 'file_write'
   const subjectLabel = subject ? displayToolPath(subject, context) : undefined
   const shownSubject = fileStep && subjectLabel ? subjectFolder(subjectLabel, presentation.title) : subjectLabel
+  // A step that edited a file wears the lines that it added and removed, as a
+  // run of steps does on its summary line, so every edit says how big it was.
+  const lineCounts = useMemo(() => (heading ? undefined : stepsLineCounts([lineCountedStep(tool)])), [heading, tool])
   const rowRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   useLiveRowMotion(rowRef, running)
@@ -888,6 +896,15 @@ export const ToolRow = memo(function ToolRow({
           <span className="min-w-0 shrink-[2] truncate text-meta text-[color:var(--text-disabled)] group-hover/tool-row:text-[color:var(--text-subtle)] [&>button]:max-w-full [&>button]:truncate [&>button]:align-bottom">
             <ConversationFileLink token={subject} source="inlineCode" ink="quiet" label={shownSubject} />
           </span>
+        ) : null}
+        {lineCounts ? (
+          <DiffStatPill
+            added={lineCounts.added}
+            removed={lineCounts.removed}
+            ariaLabel={appCopy.panels.agentChat.timelineRows.linesAddedRemoved(lineCounts.added, lineCounts.removed)}
+            bothHalves
+            className="ml-1"
+          />
         ) : null}
         <span className="min-w-2 flex-1" />
         {running && tool.startedAt !== undefined ? (

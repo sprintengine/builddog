@@ -2,6 +2,18 @@
 
 ## 0.1.0 (unreleased)
 
+### Added (the lines that a run of edits changed)
+
+- `countEditLines`, `countChangedLines` and `countPatchLines`: the lines that a
+  file change adds and removes, read from the input that its step was called
+  with (an edit's text before and after, several edits, a whole file's new
+  contents, a unified diff, or the Codex CLI's patch format).
+- `stepLineCounts` and `stepsLineCounts`: one step's counts and a run's sum,
+  for the steps that edited or wrote a file and did not fail. An input that was
+  cut short for the wire reads the `addedLines` and `removedLines` that its
+  event carried. `lineCountedStep` reads a transcript's step for them, and
+  `RowTool` now carries `addedLines` and `removedLines` too.
+
 ### Changed (the package's name)
 
 - The package is published as `@builddog/conversation-timeline`. Before BuildDog it was

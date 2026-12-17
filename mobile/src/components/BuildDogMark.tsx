@@ -6,7 +6,8 @@ import { copy } from "../../../src/shared/copy";
 
 // The figure's box: the bar's control height less a little air, so the dog
 // lines up with the round buttons beside it without touching the bar's edges.
-const FIGURE_SIZE = 28;
+// The bar keeps this much width for it whatever stands beside it.
+export const FIGURE_SIZE = 28;
 
 /**
  * The product mark: the hound from the application icon, cut out of its tile.

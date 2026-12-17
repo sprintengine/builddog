@@ -91,6 +91,7 @@ export const SCREENS = [
   // Chats with the stand-in agent.
   { name: 'chat-reply', group: 'Chat', run: (ui) => ui.openChat('reply') },
   { name: 'chat-tool-call', group: 'Chat', run: (ui) => ui.openChat('tool') },
+  { name: 'chat-edit-group', group: 'Chat', run: (ui) => ui.openChat('edit') },
   { name: 'chat-failed-turn', group: 'Chat', run: (ui) => ui.openChat('fail') },
   { name: 'chat-permission-denied', group: 'Chat', run: (ui) => ui.openChat('permission') },
   {
@@ -317,6 +318,21 @@ export const SCREENS = [
       await ui.settings('general')
       await ui.page.getByPlaceholder('Search').filter({ visible: true }).first().fill('theme')
       await ui.wait(600)
+    },
+  },
+  {
+    // Settings opened from a chat whose pane is open: the page takes the
+    // main area, and the chat's pane does not stand beside it.
+    name: 'settings-over-pane',
+    group: 'Settings',
+    run: async (ui) => {
+      await ui.openChat('reply')
+      await openPane(ui, 'Files')
+      await ui.settings('general')
+    },
+    after: async (ui) => {
+      await ui.openChat('reply')
+      await ui.command('pane.toggle')
     },
   },
   {

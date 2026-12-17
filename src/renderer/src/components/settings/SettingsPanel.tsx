@@ -25,7 +25,6 @@ import { ChatLayoutRows, ChatReadingRows } from './ChatAppearanceRows'
 import { FontAppearanceRows } from './FontAppearanceRows'
 import { effectiveWindowMaterial, type WindowMaterial } from '../../../../shared/app-theme'
 import { resolveProjectKnowledgeConfig } from '../../utils/projectKnowledge'
-import { basename } from '../../utils/paths'
 import { formatRelativeMsAgo } from '../../utils/relativeTime'
 import { useRelativeNowFor } from '../../hooks/useRelativeNow'
 import { ScrollArea } from '../ui/ScrollArea'
@@ -74,7 +73,7 @@ import { useExecutionHosts } from '../../hooks/useExecutionHosts'
 import { executionHostLabel, LOCAL_HOST_ID, type ExecutionHostId } from '../../../../shared/execution-host'
 import {
   SettingCard,
-  SettingsBarSlotContext,
+  SettingsBarNamesPageContext,
   SettingsPageHeader,
   SettingsRow,
   SettingsSectionTitle,
@@ -399,13 +398,11 @@ function TerminalMemoryRow({
   )
 }
 
-// The Agents page header: the name on the left, the freshness fact and the two
-// page controls on the right. The one chrome row for this page — the fact and
-// the control that refreshes it share a band rather than stacking a toolbar on
-// a status line. The count is not here: it sits on the Agent CLIs section band
-// over the list it counts, and the same number in two places is two chances to
-// disagree.
-function AgentCliBand({
+// The Agent CLIs' freshness and their re-check, on the band over the list
+// that they refresh (owner, 2026-12-17: a page's controls sit in the page, not
+// in the bar). The fact and the control that refreshes it share the band
+// rather than stacking a toolbar on a status line.
+function AgentCliRecheck({
   checkedAt,
   rechecking,
   onRecheck,
@@ -420,31 +417,29 @@ function AgentCliBand({
   // Agents tab re-rendering on every tick to draw "checked 3h ago" again.
   const now = useRelativeNowFor((at) => formatRelativeMsAgo(checkedAt, at))
   const freshness = formatRelativeMsAgo(checkedAt, now)
-  const meta = freshness ? `checked ${freshness}` : undefined
   return (
-    <SettingsPageHeader
-      title={appCopy.settings.settingsPanel.agents}
-      meta={meta}
-      actions={
-        <>
-          <Tooltip content={appCopy.settings.settingsPanel.reCheckEveryCLIAnd}>
-            <IconButton
-              aria-label={
-                rechecking
-                  ? appCopy.settings.settingsPanel.reCheckingEveryCLI
-                  : appCopy.settings.settingsPanel.reCheckEveryCLINow
-              }
-              disabled={rechecking}
-              onClick={onRecheck}
-            >
-              {/* Detection on every machine can take a few seconds, so the
-                  glyph says it is running rather than the button going quiet. */}
-              {rechecking ? <Spinner className="icon-sm" /> : <RefreshIcon />}
-            </IconButton>
-          </Tooltip>
-        </>
-      }
-    />
+    <span className="flex items-center gap-1.5">
+      {freshness ? (
+        <span className="mr-1 text-meta text-[color:var(--text-subtle)]">
+          {appCopy.settings.settingsPanel.checkedAgo(freshness)}
+        </span>
+      ) : null}
+      <Tooltip content={appCopy.settings.settingsPanel.reCheckEveryCLIAnd}>
+        <IconButton
+          aria-label={
+            rechecking
+              ? appCopy.settings.settingsPanel.reCheckingEveryCLI
+              : appCopy.settings.settingsPanel.reCheckEveryCLINow
+          }
+          disabled={rechecking}
+          onClick={onRecheck}
+        >
+          {/* Detection on every machine can take a few seconds, so the
+              glyph says it is running rather than the button going quiet. */}
+          {rechecking ? <Spinner className="icon-sm" /> : <RefreshIcon />}
+        </IconButton>
+      </Tooltip>
+    </span>
   )
 }
 
@@ -578,41 +573,36 @@ export function VersionControlSections({ githubToken }: { githubToken: React.Rea
 
   return (
     <div>
-      {/* The page header every other tab draws. The first band IS the page —
-          its title would only repeat the header — so it is labelled by the
-          header and draws no title of its own; the later bands keep theirs.
-          One chrome row for the whole page: both sections read from the same
-          round-trip, so the control that refreshes it sits in the header. */}
-      <SettingsPageHeader
-        id="version-control-page"
-        title={appCopy.settings.settingsPanel.gitAndIssues}
-        actions={
-          <Tooltip content={appCopy.settings.settingsPanel.reCheckNow}>
-            <IconButton
-              aria-label={appCopy.settings.settingsPanel.reCheckNow}
-              disabled={checking}
-              onClick={() => void runProbe()}
-            >
-              {checking ? <Spinner className="icon-sm" /> : <RefreshIcon />}
-            </IconButton>
-          </Tooltip>
-        }
-      />
+      {/* Both sections read from the same round-trip, so the control that
+          refreshes it sits on the first section's band, beside what it checks
+          (owner, 2026-12-17: a page's controls sit in the page, not in the bar). */}
+      <SettingsPageHeader title={appCopy.settings.settingsPanel.gitAndIssues} />
       <div className="space-y-6">
         {sections.map((section, index) => (
-          <section
-            key={section.id}
-            aria-labelledby={index === 0 ? 'version-control-page' : `version-control-${section.id}`}
-            className="space-y-2"
-          >
-            {index === 0 ? null : (
-              <SettingsSectionTitle id={`version-control-${section.id}`}>{section.title}</SettingsSectionTitle>
-            )}
+          <section key={section.id} aria-labelledby={`version-control-${section.id}`} className="space-y-2">
+            <SettingsSectionTitle
+              id={`version-control-${section.id}`}
+              action={
+                index === 0 ? (
+                  <Tooltip content={appCopy.settings.settingsPanel.reCheckNow}>
+                    <IconButton
+                      aria-label={appCopy.settings.settingsPanel.reCheckNow}
+                      disabled={checking}
+                      onClick={() => void runProbe()}
+                    >
+                      {checking ? <Spinner className="icon-sm" /> : <RefreshIcon />}
+                    </IconButton>
+                  </Tooltip>
+                ) : undefined
+              }
+            >
+              {section.title}
+            </SettingsSectionTitle>
 
             {/* The app's one error card, not a tone-bar: a 1px hairline, the soft
               tint, and the tone glyph, with the raw message behind "Show
               details" rather than inline. No action of its own — the re-check
-              control that would retry it sits in the page header above. */}
+              control that would retry it sits on the band above. */}
             {index === 0 && probeStatus === 'error' ? (
               <InlineNotice
                 tone="warn"
@@ -1080,12 +1070,6 @@ export default function SettingsPanel({
     : null
 
   const activeTab = visibleSettingsTabs.find((tab) => tab.id === activeSettingsTab) ?? visibleSettingsTabs[0]
-  // The bar's trailing slot, which each page's header portals its meta and
-  // actions into (see `SettingsBarSlotContext`). State, not a ref: the page
-  // header has to re-render once the slot exists to move into it.
-  const [barSlotEl, setBarSlotEl] = useState<HTMLElement | null>(null)
-  const barSlot = useMemo(() => ({ el: barSlotEl }), [barSlotEl])
-
   // Search over the settings (settingsSearch.ts), shown by contrast (owner,
   // 2026-12-09): while the field holds words, the sections that hold nothing
   // found drop back, the page moves to the section of the best match, and on
@@ -1554,11 +1538,7 @@ export default function SettingsPanel({
 
       {activeSettingsTab === 'agents' ? (
         <div role="tabpanel" id="settings-panel-agents" aria-labelledby="settings-tab-agents" className="space-y-3">
-          <AgentCliBand
-            checkedAt={agentsOnWsl ? (agentsMachineCli.availability?.checkedAt ?? null) : cliAvailabilityCheckedAt}
-            rechecking={agentsRechecking}
-            onRecheck={() => void recheckAgentClis()}
-          />
+          <SettingsPageHeader title={appCopy.settings.settingsPanel.agents} />
           <AgentsMachineSwitcher
             machines={agentsMachineOptions}
             value={agentsMachine.id}
@@ -1577,6 +1557,13 @@ export default function SettingsPanel({
             onMachineReload={agentsMachineCli.reload}
             showMachine={agentsMachineOptions.length > 1}
             updateBadgeClis={updateBadges.clis[agentsMachine.id] ?? NO_UPDATE_BADGE_CLIS}
+            action={
+              <AgentCliRecheck
+                checkedAt={agentsOnWsl ? (agentsMachineCli.availability?.checkedAt ?? null) : cliAvailabilityCheckedAt}
+                rechecking={agentsRechecking}
+                onRecheck={() => void recheckAgentClis()}
+              />
+            }
           />
           {/* A WSL machine's own `gh`, beside its agent CLIs: its chats open
               pull requests with it. This machine's is under Git and issues. */}
@@ -1631,16 +1618,9 @@ export default function SettingsPanel({
           aria-labelledby="settings-tab-knowledge"
           className="space-y-4"
         >
-          <SettingsPageHeader
-            title={appCopy.settings.settingsPanel.knowledge}
-            meta={
-              activeProjectRoot ? (
-                <span className="inline-block max-w-[260px] truncate align-bottom font-mono" title={activeProjectRoot}>
-                  {basename(activeProjectRoot)}
-                </span>
-              ) : undefined
-            }
-          />
+          {/* No project name beside the title: the list marks the current
+              project on its own row. */}
+          <SettingsPageHeader title={appCopy.settings.settingsPanel.knowledge} />
 
           <ProjectKnowledgeList activeProjectRoot={activeProjectRoot} />
         </div>
@@ -1728,12 +1708,11 @@ export default function SettingsPanel({
 
   // "Settings › <page>": the bar names the page, so the page does not open on
   // a second big title (SettingsPageHeader keeps its heading for a screen
-  // reader and moves its meta and actions into this slot). The slot is
-  // `contents`, so an empty one adds no gap beside the close.
+  // reader). The bar carries no page controls: they sit in the page, beside
+  // what they act on (owner, 2026-12-17).
   const barFor = (crumb: string) => ({
     title: appCopy.settings.settingsPanel.settings,
     crumb,
-    actions: <span ref={setBarSlotEl} className="contents" />,
   })
 
   if (chrome === 'door') {
@@ -1760,9 +1739,9 @@ export default function SettingsPanel({
         bar={barFor(activeTab.label)}
         rail={pageRail}
       >
-        <SettingsBarSlotContext.Provider value={barSlot}>
+        <SettingsBarNamesPageContext.Provider value>
           <ScrollArea className="h-full px-5 py-4 [scrollbar-gutter:stable]">{bodyContent}</ScrollArea>
-        </SettingsBarSlotContext.Provider>
+        </SettingsBarNamesPageContext.Provider>
       </GlobalSurfaceShell>
     )
   }

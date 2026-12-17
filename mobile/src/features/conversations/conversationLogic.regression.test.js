@@ -296,6 +296,26 @@ test("a settled group says what it did and how much of it went wrong", () => {
   assert.equal(toolStep({ id: "s", name: "Grep", status: "ok", input: { pattern: "conversation.create" } }).detail, "conversation.create");
 });
 
+test("a settled group that edited files carries the lines it added and removed, and one that did not carries none", () => {
+  const group = describeToolGroup([
+    { id: "e", name: "Edit", status: "ok", input: { file_path: "src/lexer.ts", old_string: "a\nb", new_string: "a\nB\nc" } },
+    { id: "w", name: "Write", status: "ok", input: { file_path: "src/span.ts", content: "one\ntwo\n" } },
+    { id: "b", name: "Bash", status: "ok", input: { command: "npm test" } },
+    // A failed edit changed nothing, so it adds nothing.
+    { id: "x", name: "Edit", status: "error", input: { file_path: "src/x.ts", old_string: "q", new_string: "r" } },
+  ]);
+  assert.deepEqual(group.lines, { added: 4, removed: 1 });
+  // An input cut short for the wire reads the counts that its event carried.
+  assert.deepEqual(
+    describeToolGroup([
+      { id: "w", name: "Write", status: "ok", input: { file_path: "a.ts", content: "head" }, inputTruncated: true, addedLines: 40, removedLines: 0 },
+      { id: "b", name: "Bash", status: "ok", input: { command: "ls" } },
+    ]).lines,
+    { added: 40, removed: 0 },
+  );
+  assert.equal("lines" in describeToolGroup([{ id: "r", name: "Read", status: "ok" }, { id: "b", name: "Bash", status: "ok" }]), false);
+});
+
 test("the header names the CLI and model, and the permission chip names the preset", () => {
   const models = { cli: "claude-code", cliLabel: "Claude Code", liveModelSwitch: true, options: [{ id: "opus", label: "Opus 5.5" }] };
   assert.equal(cliModelLabel({ modelId: "opus", models }), "Claude Code · Opus 5.5");

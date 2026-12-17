@@ -146,6 +146,7 @@ import type {
 import { CONVERSATION_SESSION_NOT_FOUND } from '../../shared/conversation-runtime'
 import { addTurnUsage, turnUsageOf } from '../../shared/conversation/turn-usage'
 import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
+import { countEditLines } from '../../../packages/conversation-timeline/src/editLineCounts'
 import { AgentFailureError, failurePayload } from './agent-failure-error'
 import type {
   ConversationProviderAdapter,
@@ -4555,36 +4556,17 @@ function turnFailure(input: MockAdapterTurnInput, reason: string, message: strin
   }
 }
 
-// Line-count deltas for edit-shaped tool calls, shipped on `tool_started` so
-// the chat's work timeline can render `+N −N` chips without re-reading files.
-// Write reports additions only (the file's previous content is not visible
-// here); unknown tools return null and ship no counts.
+// The lines that an edit-shaped tool call adds and removes, shipped on
+// `tool_started` and counted from the whole input, the way every client counts
+// it (`countEditLines`): a stored input may later be cut short, and these
+// counts stand in for it then. Other tools ship no counts.
 function computeEditDiffCounts(
   tool: string,
   input: Record<string, unknown>,
-): { addedLines: number; removedLines?: number } | null {
-  if (tool === 'Edit') {
-    return { addedLines: countLines(input.new_string), removedLines: countLines(input.old_string) }
-  }
-  if (tool === 'MultiEdit' && Array.isArray(input.edits)) {
-    let addedLines = 0
-    let removedLines = 0
-    for (const rawEdit of input.edits) {
-      const edit = asRecord(rawEdit)
-      if (!edit) continue
-      addedLines += countLines(edit.new_string)
-      removedLines += countLines(edit.old_string)
-    }
-    return { addedLines, removedLines }
-  }
-  if (tool === 'Write') {
-    return { addedLines: countLines(input.content) }
-  }
-  return null
-}
-
-function countLines(value: unknown): number {
-  return typeof value === 'string' && value.length > 0 ? value.split('\n').length : 0
+): { addedLines: number; removedLines: number } | null {
+  if (tool !== 'Edit' && tool !== 'MultiEdit' && tool !== 'Write') return null
+  const counts = countEditLines(input)
+  return counts ? { addedLines: counts.added, removedLines: counts.removed } : null
 }
 
 function extractResultText(content: unknown): string {

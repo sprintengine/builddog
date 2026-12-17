@@ -370,18 +370,7 @@ export function RemoteTailnetSettingsTab() {
 
   return (
     <div className="space-y-5">
-      {/* The listener's state is the page's only status word. No `label` on
-          the dot: it sits beside text saying the same thing, which is exactly
-          when the primitive asks to stay decorative. */}
-      <SettingsPageHeader
-        title={appCopy.settings.settingsPanel.remoteAccess}
-        meta={
-          <span className="inline-flex items-center gap-1.5">
-            <StatusDot tone={readiness.tone} />
-            {readiness.label}
-          </span>
-        }
-      />
+      <SettingsPageHeader title={appCopy.settings.settingsPanel.remoteAccess} />
 
       {action.tone === 'error' ? (
         <InlineNotice tone="error">{action.message}</InlineNotice>
@@ -396,6 +385,20 @@ export function RemoteTailnetSettingsTab() {
       <SettingCard>
         <SettingToggle
           label={appCopy.settings.remoteTailnetSettingsTab.remoteControlOverYourTailnet}
+          // The listener's state is the page's only status word, on the row
+          // that turns it on (owner, 2026-12-17: not in the bar). It is said
+          // only while the switch is on: "Off" beside an off switch says
+          // nothing, and a missing Tailscale is the row's own requirement. No
+          // `label` on the dot: it sits beside text saying the same thing,
+          // which is exactly when the primitive asks to stay decorative.
+          description={
+            readiness.state === 'listening' || readiness.state === 'not-listening' ? (
+              <span className="inline-flex items-center gap-1.5">
+                <StatusDot tone={readiness.tone} />
+                {readiness.label}
+              </span>
+            ) : undefined
+          }
           enabled={enabled}
           onChange={(next) => void toggleEnabled(next)}
           // Turning it OFF stays available whatever the state; only turning it

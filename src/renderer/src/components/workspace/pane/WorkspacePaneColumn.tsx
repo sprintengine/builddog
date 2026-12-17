@@ -33,9 +33,10 @@ type WorkspacePaneColumnProps = {
   // this window's own record is missing from the registry, when that is not
   // known.
   windowWorkspaceIds: ReadonlySet<WorkspaceId> | null
-  // The New chat door is up: it belongs to no workspace yet, so the column
-  // shows no pane and collapses as if the active one were closed. Every pane
-  // stays mounted, so closing the door shows the active one as it was.
+  // The New chat door, or a page such as Settings, is over the chats: neither
+  // shows the active chat, so the column shows no pane and collapses as if
+  // the active one were closed. Every pane stays mounted, so closing the door
+  // or the page shows the active one as it was.
   suppressed?: boolean
 }
 

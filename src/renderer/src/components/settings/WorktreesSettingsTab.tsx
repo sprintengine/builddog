@@ -599,39 +599,15 @@ export function WorktreesSettingsTab({
     }))
     .filter(({ poolRows, otherRows }) => poolRows.length + otherRows.length > 0)
   const selectedBytes = selectedRows.reduce((sum, row) => sum + (row.bytes ?? 0), 0)
+  const sizesNote = measuring
+    ? appCopy.settings.worktreesSettingsTab.measuring
+    : inventory?.measuredAt
+      ? appCopy.settings.worktreesSettingsTab.sizesMeasured(formatRelativeMsAgo(inventory.measuredAt, now))
+      : null
 
   return (
     <div role="tabpanel" id="settings-panel-worktrees" aria-labelledby="settings-tab-worktrees">
-      <SettingsPageHeader
-        title={appCopy.settings.worktreesSettingsTab.worktrees}
-        meta={
-          measuring
-            ? appCopy.settings.worktreesSettingsTab.measuring
-            : inventory?.measuredAt
-              ? appCopy.settings.worktreesSettingsTab.sizesMeasured(formatRelativeMsAgo(inventory.measuredAt, now))
-              : undefined
-        }
-        actions={
-          <>
-            <Tooltip content={appCopy.settings.worktreesSettingsTab.measureEveryWorktreeAgain}>
-              <IconButton
-                aria-label={
-                  measuring
-                    ? appCopy.settings.worktreesSettingsTab.measuringEveryWorktree
-                    : appCopy.settings.worktreesSettingsTab.measureEveryWorktreeAgain
-                }
-                disabled={measuring}
-                onClick={() => void read(true)}
-              >
-                {measuring ? <Spinner className="icon-sm" /> : <RefreshIcon />}
-              </IconButton>
-            </Tooltip>
-            <OutlineButton size="sm" disabled={!inventory} onClick={() => setFreeOpen(true)}>
-              {appCopy.settings.worktreesSettingsTab.freeUpSpace}
-            </OutlineButton>
-          </>
-        }
-      />
+      <SettingsPageHeader title={appCopy.settings.worktreesSettingsTab.worktrees} />
 
       {loadError ? (
         <InlineNotice
@@ -726,6 +702,28 @@ export function WorktreesSettingsTab({
                 : appCopy.settings.worktreesSettingsTab.underThePoolLimit(formatBytes(limitBytes - totals.bytes.pool))}
             </span>
           ) : null}
+        </div>
+        {/* The sizes' freshness, measuring them again and freeing the space,
+            on the card that shows the sizes (owner, 2026-12-17: a page's
+            controls sit in the page, not in the bar). */}
+        <div className="mt-4 flex flex-wrap items-center gap-1.5">
+          {sizesNote ? <span className="mr-1 text-meta text-[color:var(--text-subtle)]">{sizesNote}</span> : null}
+          <Tooltip content={appCopy.settings.worktreesSettingsTab.measureEveryWorktreeAgain}>
+            <IconButton
+              aria-label={
+                measuring
+                  ? appCopy.settings.worktreesSettingsTab.measuringEveryWorktree
+                  : appCopy.settings.worktreesSettingsTab.measureEveryWorktreeAgain
+              }
+              disabled={measuring}
+              onClick={() => void read(true)}
+            >
+              {measuring ? <Spinner className="icon-sm" /> : <RefreshIcon />}
+            </IconButton>
+          </Tooltip>
+          <OutlineButton size="sm" className="ml-auto" disabled={!inventory} onClick={() => setFreeOpen(true)}>
+            {appCopy.settings.worktreesSettingsTab.freeUpSpace}
+          </OutlineButton>
         </div>
       </SettingCard>
 

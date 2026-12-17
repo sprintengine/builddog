@@ -147,33 +147,37 @@ export function MachinesSettingsTab({
 
   return (
     <div className="space-y-6">
-      <SettingsPageHeader
-        title={copy.settings.machinesSettingsTab.machines}
-        actions={
-          <GhostButton
-            size="md"
-            disabled={refreshing}
-            onClick={() => {
-              setRefreshing(true)
-              // A paired desktop that has not said which Studio it is yet is checked again too.
-              const unidentified = environments.filter(
-                (entry) => entry.environmentId === null && entry.routes[0]?.kind === 'tailnet',
-              )
-              void Promise.allSettled([refresh(), ...unidentified.map(retryEnvironment)]).finally(() =>
-                setRefreshing(false),
-              )
-            }}
-          >
-            {refreshing ? copy.settings.machinesSettingsTab.refreshing : copy.settings.machinesSettingsTab.refresh}
-          </GhostButton>
-        }
-      />
+      <SettingsPageHeader title={copy.settings.machinesSettingsTab.machines} />
 
       {listing?.wsl && !listing.wsl.available ? (
         <InlineNotice tone="warn" title={copy.settings.machinesSettingsTab.wSLDidNotAnswer} hint={listing.wsl.reason} />
       ) : null}
 
       <section className="space-y-2">
+        {/* Reads the list again, on the list's own band (owner, 2026-12-17: a
+            page's controls sit in the page, not in the bar). */}
+        <SettingsSectionTitle
+          action={
+            <GhostButton
+              size="md"
+              disabled={refreshing}
+              onClick={() => {
+                setRefreshing(true)
+                // A paired desktop that has not said which Studio it is yet is checked again too.
+                const unidentified = environments.filter(
+                  (entry) => entry.environmentId === null && entry.routes[0]?.kind === 'tailnet',
+                )
+                void Promise.allSettled([refresh(), ...unidentified.map(retryEnvironment)]).finally(() =>
+                  setRefreshing(false),
+                )
+              }}
+            >
+              {refreshing ? copy.settings.machinesSettingsTab.refreshing : copy.settings.machinesSettingsTab.refresh}
+            </GhostButton>
+          }
+        >
+          {copy.settings.machinesSettingsTab.machines}
+        </SettingsSectionTitle>
         <SettingCard as="ul" ariaLabel={copy.settings.machinesSettingsTab.machines}>
           {environments.map((entry) => {
             const key = environmentKey(entry)

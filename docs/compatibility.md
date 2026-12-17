@@ -88,6 +88,12 @@ folds into the chat's workflows. Each event carries the whole workflow, so a
 client that holds only the latest page still draws it. Stop on a workflow is the
 `stopSubagent` command, naming the Workflow call.
 
+A `tool_started` event whose input crossed the wire with its file-change text
+cut short (`inputTruncated`) carries `addedLines` and `removedLines`: the lines
+that the change adds and removes, which the server counted from the whole input
+before it cut it. A client reads them in place of counting the input, which it
+does itself when the input is whole.
+
 ## How a mismatch is refused
 
 The tailnet transport and the BuildDog protocol each accept the current version
