@@ -174,6 +174,32 @@ test('an extension’s surfaces register under its install key, to be drawn in f
   assert.equal(kernel.getModuleCommand('acme.notes.notes.open')?.category, 'Ext notes')
 })
 
+test('a door that names a rail glyph stands on the app rail, in its extension’s order; one without does not', async () => {
+  const kernel = createRendererHost()
+  loadExtensionContributions(
+    kernel,
+    served([
+      {
+        key: 'acme.tides',
+        contributes: {
+          doors: [
+            { id: 'charts', title: 'Charts', entry: 'dist/door.js' },
+            { id: 'tides', title: 'Tides', entry: 'dist/door.js', railIcon: 'assets/tides.svg' },
+          ],
+        },
+        over: { tier: 'ui', name: 'Tides' },
+      },
+    ]),
+    true,
+  )
+  assert.equal(kernel.getGlobalSurface('acme.tides:charts')?.appRail, undefined)
+  const rail = kernel.getGlobalSurface('acme.tides:tides')?.appRail
+  assert.ok(rail)
+  assert.equal(rail.group, 'Tides', 'grouped by the extension’s name')
+  assert.equal(rail.position, 1, 'placed by where the door stands in its extension.json')
+  assert.equal(typeof rail.Icon, 'function')
+})
+
 test('where the Studio draws no frames, an extension adds its commands, and its own-page panels only as desktop-only', async () => {
   const kernel = createRendererHost()
   await loadThirdPartyRendererEntries(

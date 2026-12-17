@@ -527,6 +527,13 @@ export type GlobalSurfaceDefinition = {
   views?: readonly SurfaceViewDefinition[]
   /** Where the door's rail goes. Defaults to `sidebar`, which takes the sidebar column. */
   railPlacement?: SurfaceRailPlacement
+  /**
+   * A glyph on the app rail, below the app's own glyphs, that opens this
+   * surface: an extension's door that names a `railIcon`. `group` and
+   * `position` put it in rail order: by group (the extension's name), then by
+   * the module, then by position (the door's place in its extension.json).
+   */
+  appRail?: { Icon: SurfaceIconComponent; group: string; position: number }
   /** The full-page surface. Eager or React.lazy(), mirroring WorkspacePanelComponent. */
   Component: GlobalSurfaceComponent
 }

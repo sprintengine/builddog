@@ -384,6 +384,35 @@ test('a skill folder BuildDog would refuse fails validate and check, as it fails
   assert.equal(run(['validate', dir]).status, 0)
 })
 
+test('a door’s rail glyph must be an SVG image in the folder, of at most 32 KiB', () => {
+  const over = {
+    contributes: {
+      panels: [{ id: 'p', title: 'P', entry: 'src/panel.ts' }],
+      doors: [{ id: 'd', title: 'D', entry: 'src/panel.ts', railIcon: 'src/rail.svg' }],
+    },
+  }
+  const dir = extension('cli-rail-icon', GOOD, over)
+  const railIssue = () => {
+    const answer = run(['validate', dir])
+    assert.equal(answer.status, 2)
+    assert.equal(answer.answer.error?.code, 'extension_invalid')
+    const issues = answer.answer.error?.data?.issues as Array<{ path: string; message: string }>
+    const found = issues.find((issue) => issue.path === 'contributes.doors[0].railIcon')
+    assert.ok(found, JSON.stringify(issues))
+    return found.message
+  }
+  assert.match(railIssue(), /not in the folder/u, 'a missing file is named')
+  writeFileSync(join(dir, 'src', 'rail.svg'), `<svg xmlns="http://www.w3.org/2000/svg">${' '.repeat(33 * 1024)}</svg>`)
+  assert.match(railIssue(), /larger than 32 KiB/u, 'a file over the cap is refused')
+  writeFileSync(join(dir, 'src', 'rail.svg'), '<html><body>not a picture</body></html>')
+  assert.match(railIssue(), /not an SVG image/u, 'a file that is not an SVG image is refused')
+  writeFileSync(
+    join(dir, 'src', 'rail.svg'),
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="#e0532f"/></svg>',
+  )
+  assert.equal(run(['validate', dir]).status, 0)
+})
+
 test('validate checks the host calls written out, at their file and line', () => {
   const dir = extension('cli-host-calls', {
     ...GOOD,

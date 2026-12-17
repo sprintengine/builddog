@@ -3797,10 +3797,12 @@ body[data-selection-pane-focused]
   opacity: 0;
 }
 
-/* A horizontal strip that scrolls without ever drawing a scrollbar (the pane
-   tab row, the Git view strip). A 10px bar under a 36px band of chrome is a
-   second horizontal line the band did not ask for and cost the strip a third of
-   its height; the edge fade the scroller paints says "there is more" instead.
+/* A strip that scrolls without ever drawing a scrollbar (the pane tab row, the
+   Git view strip, and the extensions' doors on the app rail). A 10px bar under
+   a 36px band of chrome is a second horizontal line the band did not ask for
+   and cost the strip a third of its height; the edge fade the scroller paints
+   says "there is more" instead. In the app rail, a bar would take a sixth of a
+   56px column and push its glyphs off centre.
    Firefox/standard first, WebKit second — Electron needs the second. */
 .strip-scroll {
   scrollbar-width: none;

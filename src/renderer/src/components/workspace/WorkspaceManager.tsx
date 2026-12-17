@@ -137,7 +137,7 @@ import {
 import WorkspaceLayout from './WorkspaceLayout'
 import WorkspaceSidebar from './WorkspaceSidebar'
 import { DogSidebarButton } from '../dog/DogSidebarButton'
-import { AppRail, railSurfacesOf, type RailSection, type RailSurface } from './AppRail'
+import { AppRail, railDoorsOf, railSurfacesOf, type RailSection, type RailSurface } from './AppRail'
 import { useRailBadges } from './useRailBadges'
 import {
   EXTENSIONS_PAGE_SURFACE_ID,
@@ -1348,6 +1348,13 @@ export default function WorkspaceManager() {
   // as the Extensions drawer's rows.
   const railSurfaces = useMemo(
     () => railSurfacesOf(getRendererHost().getGlobalSurfaces((id) => selectModuleEnabled(moduleEnablement, id))),
+    [moduleEnablement, moduleRegistryGeneration],
+  )
+  // The extensions' doors that stand on the rail below Dog: every door that
+  // names a `railIcon`, from the same registry and gating, so a switched-off
+  // or removed extension takes its glyph with it.
+  const railDoors = useMemo(
+    () => railDoorsOf(getRendererHost().getGlobalSurfaces((id) => selectModuleEnabled(moduleEnablement, id))),
     [moduleEnablement, moduleRegistryGeneration],
   )
   const openRailSurface = useCallback(
@@ -4985,6 +4992,7 @@ export default function WorkspaceManager() {
             onSelectSection={selectRailSection}
             badges={railBadges}
             surfaces={railSurfaces}
+            doors={railDoors}
             activeGlobalSurface={activeGlobalSurface}
             onOpenSurface={openRailSurface}
             // Collapsed, nothing of the left side stands between the rail and

@@ -87,6 +87,22 @@ answers the least tier a manifest needs.
   draw it. A door is a full-window surface with a row on the Extensions page. A
   settings section sits in Settings; declared `settings` (below) need no
   code at all.
+- A door that names a **`railIcon`** also stands on the app rail, the column
+  of glyphs at the window's left edge, below BuildDog's own glyphs. The
+  `railIcon` is the path of an SVG image in the extension, of at most 32 KiB,
+  and BuildDog shows it in the colours that it holds. Clicking it opens the
+  door, and the door's `title` is its tooltip. The image is drawn as a
+  picture, never as part of the page, so its scripts, event handlers and
+  links do nothing. Every door that names one shows, ordered by the
+  extension's name and then by the door's place in `doors`, and the rail
+  scrolls when they do not fit. The phone has no app rail and does not draw
+  doors.
+
+  ```json
+  "doors": [
+    { "id": "tides", "title": "Tides", "entry": "dist/tides.js", "railIcon": "assets/tides.svg" }
+  ]
+  ```
 - **`customEditors`** open the person's files of a type in the extension's
   own editor, drawn in a frame in the file's tab like a panel. An editor names
   the file-name suffixes (`extensions`, with the dot) and exact file names
@@ -350,11 +366,12 @@ markers.
 | `contributes.panels[].icon` | `extension` \| `chat` \| `branch` \| `folder` \| `schedule` \| `spark` \| `lock` \| `settings` \| `check` \| `warning` \| `copy` \| `notes` |  | 0.13.0 |  | Glyph beside the title. Defaults to `extension`. |
 | `contributes.panels[].entry` | string |  | 0.13.0 |  | For a panel with `ui` `html`: what the panel draws, as a tab in a workspace’s pane of the desktop’s own window. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) that imports only its own files, by relative paths, and exports `mount(root, studio)`, which draws into `root` and may return a cleanup function. A panel with `ui` `surface` has none. |
 | `contributes.panels[].ui` | `html` \| `surface` |  | 0.13.0 |  | How the panel is drawn. `surface`: the extension’s worker (`main`) defines the panel with `definePanel` from `@builddog/extension-sdk/surfaces` and hands it to `host.registerPanels`; it sends the panel’s layout and data, and BuildDog draws them with its own controls. The desktop window, a paired window, a browser tab and the phone draw a surface panel. A surface panel has no `entry`. `html` (the default): its entry draws its own page in a sandboxed frame, which runs only in the desktop’s own window and is not shown by a browser tab, a paired window or the phone. |
-| `contributes.doors` | object[] (at most 8) |  | 0.13.0 | ui | Full-window surfaces, opened from the Extensions page. |
+| `contributes.doors` | object[] (at most 8) |  | 0.13.0 | ui | Full-window surfaces, opened from the Extensions page, and from the app rail when a door has a `railIcon`. |
 | `contributes.doors[].id` | string | yes | 0.13.0 |  | Id, unique within this point. |
 | `contributes.doors[].title` | string | yes | 0.13.0 |  | What BuildDog calls it. |
 | `contributes.doors[].icon` | `extension` \| `chat` \| `branch` \| `folder` \| `schedule` \| `spark` \| `lock` \| `settings` \| `check` \| `warning` \| `copy` \| `notes` |  | 0.13.0 |  | Glyph beside the title. Defaults to `extension`. |
 | `contributes.doors[].entry` | string | yes | 0.13.0 |  | What the door draws when it is open. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) whose `mount(root, studio)` draws into `root` and may return a cleanup function; it imports only its own files, by relative paths. It runs in a frame in a desktop window, local or paired, and in a browser tab. The phone does not show it. |
+| `contributes.doors[].railIcon` | string |  | 0.13.0 |  | An SVG image in the extension, at most 32 KiB, that stands on the app rail at the window’s left edge, below BuildDog’s own glyphs. Clicking it opens the door, and the door’s `title` is its name. BuildDog draws it with the colours that it holds, as a picture, so its scripts, event handlers and links do nothing. A door without one has no glyph on the rail. |
 | `contributes.settingsSections` | object[] (at most 4) |  | 0.13.0 | ui | Sections in Settings. |
 | `contributes.settingsSections[].id` | string | yes | 0.13.0 |  | Id, unique within this point. |
 | `contributes.settingsSections[].title` | string | yes | 0.13.0 |  | What BuildDog calls it. |

@@ -1365,9 +1365,15 @@ was last counted and asks again once the logs are read (`src/renderer/src/compon
 `src/main/usage/usage-scan.test.ts`, `src/main/usage/usage-pricing.test.ts`, `src/main/usage/usage-report.test.ts`,
 `src/main/usage/usage-service.test.ts`, `src/main/usage/usage-mesh.test.ts`.
 
-**App rail** (Home, Extensions, and at its foot the update glyph, Settings and the account):
-`src/renderer/src/components/workspace/AppRail.tsx`, mounted in `WorkspaceManager.tsx` with
-`SidebarAccountBar.tsx` at its foot. With the chat list hidden, Home brings it out beside the rail (the hover and
+**App rail** (Home, Extensions, Dog, the extensions' doors that ask for it, and at its foot the update glyph,
+Settings and the account): `src/renderer/src/components/workspace/AppRail.tsx`, mounted in `WorkspaceManager.tsx` with
+`SidebarAccountBar.tsx` at its foot. A door that names a `railIcon` in its extension.json stands below Dog, in the
+part of the rail that scrolls (`railDoorsOf`, ordered by the extension's name and then by the door's place); the
+window registers it in `src/renderer/src/modules/extension-contributions.tsx` and draws the extension's SVG image
+with an `<img>` from a data URL that the Studio serves (`src/renderer/src/modules/extension-rail-icons.tsx`,
+`extension.content` with kind `railIcon` in `src/main/modules/extension-content.ts`), so it shows in a paired window
+and a browser tab too. The manifest field and its checks are in `packages/extension-sdk/src/extension-manifest.ts`
+and `packages/extension-sdk/src/cli-authoring.ts`. With the chat list hidden, Home brings it out beside the rail (the hover and
 keyboard reveal in `src/renderer/src/components/workspace/sidebarHoverReveal.tsx`, which the window's left edge
 also calls); the update glyph in `AppUpdateRailButton.tsx` and `appUpdateRail.ts`. Restart
 to update waits for the agents that are working, ten minutes at most, and a press while it waits is Update now
@@ -1375,8 +1381,9 @@ to update waits for the agents that are working, ten minutes at most, and a pres
 account button's face (the app's logo; there is nothing to sign in to) in `src/renderer/src/components/brand/BrandMark.tsx`. The account menu is a sliding menu
 (`AccountControl` in `SidebarAccountBar.tsx`): Usage opens its page, and Remote, Sessions and Processes slide to
 their lists, built in `AccountSurfaces.tsx` from `src/renderer/src/components/workspace/topbar/RemotePopover.tsx`, `SessionsPopover.tsx` and
-`ProcessesPopover.tsx`. Tests: `AppRail.test.tsx`, `SidebarAccountBar.railFoot.test.tsx`,
-`SidebarAccountBar.accountMenu.test.tsx`, `AccountUsageRow.test.tsx`.
+`ProcessesPopover.tsx`. Tests: `AppRail.test.tsx`, `AppRail.doors.test.tsx`, `SidebarAccountBar.railFoot.test.tsx`,
+`SidebarAccountBar.accountMenu.test.tsx`, `AccountUsageRow.test.tsx`,
+`src/renderer/src/modules/extension-rail-icons.test.tsx`, `src/main/modules/extension-rail-icon.test.ts`.
 
 **Design system** (every visual change): `design-system/` (`design-system/USAGE.md`, one
 `component.md` per component), the app's tokens in `src/renderer/src/assets/index.css`, primitives in
