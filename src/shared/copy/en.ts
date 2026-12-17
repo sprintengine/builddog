@@ -17769,6 +17769,8 @@ export const en = {
         notScheduled: 'Not scheduled',
         schedulesOnCanTTake: (machineName: unknown) =>
           `Schedules on ${machineName} can’t take attachments. Remove them.`,
+        schedulesOnCanTTakeSkills: (machineName: unknown) =>
+          `Schedules on ${machineName} can’t take this computer’s skills. Remove them.`,
         sayWhatItShouldDo: 'Say what it should do',
         eachRunStartsFromThis: 'Each run starts from this prompt.',
         pickATimeAhead: 'Pick a time ahead',
@@ -17789,8 +17791,6 @@ export const en = {
         aChatThereStartsOnItsServer:
           "Can't reach that distribution's BuildDog server from this window. Start it from the main window, or pick a terminal agent.",
         removeTheAttachedSkillsOr: 'Remove the attached skills, or start it on This PC.',
-        aScheduleInWslRunsThere: (machineName: unknown) =>
-          `Scheduled chats aren't supported in ${machineName} yet. Schedule on This PC, or start it now.`,
         runsInAFolderOf: (renderKeybinding: unknown) => `Runs in a folder of its own · ${renderKeybinding}`,
         runsInAFolderOf2: 'Runs in a folder of its own',
         orStartWithoutAProject: 'or start without a project',
