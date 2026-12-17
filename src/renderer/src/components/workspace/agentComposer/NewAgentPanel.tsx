@@ -274,7 +274,11 @@ export function slowFolderHint(hostId: ExecutionHostId, folder: string | null | 
   }
   const folderDistro = hostId === LOCAL_HOST_ID ? distroOfUncPath(folder) : null
   if (folderDistro) {
-    return { message: words.onTheWslFileSystem, fasterHost: wslHostId(folderDistro), fasterLabel: words.runInWsl(folderDistro) }
+    return {
+      message: words.onTheWslFileSystem,
+      fasterHost: wslHostId(folderDistro),
+      fasterLabel: words.runInWsl(folderDistro),
+    }
   }
   return null
 }

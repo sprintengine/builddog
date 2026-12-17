@@ -5794,10 +5794,7 @@ function ConversationChatBodyAt({
                 via session_started). Only a source that bills API usage warns:
                 a subscription login reports `none`. */}
                 {sessionId !== null && billingNotice !== null && !dismissedNotices.has(billingNotice) ? (
-                  <ApiBillingTrayRow
-                    source={projection.apiKeySource}
-                    onDismiss={() => dismissNotice(billingNotice)}
-                  />
+                  <ApiBillingTrayRow source={projection.apiKeySource} onDismiss={() => dismissNotice(billingNotice)} />
                 ) : null}
                 {sessionId !== null &&
                 projection.sessionNotice !== null &&
