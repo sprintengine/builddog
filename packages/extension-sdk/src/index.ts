@@ -1633,6 +1633,7 @@ export {
   type ExtensionContributions,
   type ExtensionCustomEditorContribution,
   type ExtensionDoorContribution,
+  type ExtensionDoorFields,
   type ExtensionEditorContentKind,
   type ExtensionEditorPriority,
   type ExtensionHiddenPageContribution,

@@ -1615,7 +1615,7 @@ export type ExtensionSurfaceContribution = {
   ui?: ExtensionPanelUi
 }
 /** What every door carries, however it is drawn. */
-type ExtensionDoorFields = {
+export type ExtensionDoorFields = {
   /** An SVG image in the extension that stands on the app rail and opens the door. */
   railIcon?: string
   /** The door lists its own navigation in the window's sidebar while it is open (`studio.nav`, or a surface's `/nav`). */
