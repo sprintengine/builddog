@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import {
+  DOOR_RAIL_ICON_MAX_BYTES,
   EXTENSION_MANIFEST_SINCE,
   EXTENSION_RESERVED_POINTS,
   extensionInstallKey,
@@ -15,6 +16,7 @@ import {
   isSafeExtensionPath,
   parseExtensionInstallKey,
   parseExtensionManifest,
+  railIconProblem,
   requiredExtensionTier,
   studioReadsManifest,
   validateExtensionManifest,
@@ -489,6 +491,46 @@ test('a speech provider names its worker methods, and needs the worker tier and 
   // Ids are unique, and nothing else is accepted on a provider.
   refusedAt(worker([provider, provider]), 'contributes.speechProviders[1]', /duplicate id/)
   refusedAt(worker([{ ...provider, url: 'http://localhost:9000' }]), 'contributes.speechProviders[0].url')
+})
+
+test('a door may name an SVG image in the extension as its glyph on the app rail', () => {
+  const door = (railIcon: unknown) => panel({ railIcon })
+  const manifest = accepted(base({ tier: 'ui', contributes: { doors: [door('assets/rail.svg')] } }), {
+    authoring: true,
+  })
+  assert.equal(manifest.contributes.doors[0]?.railIcon, 'assets/rail.svg')
+  accepted(base({ tier: 'ui', contributes: { doors: [door('Rail.SVG')] } }))
+  refusedAt(
+    base({ tier: 'ui', contributes: { doors: [door('assets/rail.png')] } }),
+    'contributes.doors[0].railIcon',
+    /\.svg/,
+  )
+  refusedAt(
+    base({ tier: 'ui', contributes: { doors: [door('../rail.svg')] } }),
+    'contributes.doors[0].railIcon',
+    /inside the extension/,
+  )
+  refusedAt(base({ tier: 'ui', contributes: { doors: [door('/rail.svg')] } }), 'contributes.doors[0].railIcon')
+  refusedAt(base({ tier: 'ui', contributes: { doors: [door(7)] } }), 'contributes.doors[0].railIcon')
+  // It stands on the door, which needs the ui tier, so it does too.
+  refusedAt(base({ tier: 'declarative', contributes: { doors: [door('assets/rail.svg')] } }), 'tier', /needs "ui"/)
+  // Only a door stands on the rail.
+  refusedAt(
+    base({ tier: 'ui', contributes: { panels: [panel({ railIcon: 'assets/rail.svg' })] } }),
+    'contributes.panels[0].railIcon',
+  )
+  refusedAt(
+    base({ tier: 'ui', contributes: { settingsSections: [panel({ railIcon: 'assets/rail.svg' })] } }),
+    'contributes.settingsSections[0].railIcon',
+  )
+})
+
+test('a rail glyph is an SVG image of at most 32 KiB', () => {
+  assert.equal(DOOR_RAIL_ICON_MAX_BYTES, 32 * 1024)
+  assert.equal(railIconProblem('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"></svg>'), null)
+  assert.equal(railIconProblem('<?xml version="1.0"?>\n<SVG viewBox="0 0 1 1"/>'), null)
+  assert.match(railIconProblem('<html><body>not a picture</body></html>') ?? '', /no <svg> element/)
+  assert.match(railIconProblem('<svg>\0</svg>') ?? '', /binary/)
 })
 
 test('ids are unique within a point', () => {

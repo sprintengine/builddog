@@ -173,6 +173,18 @@ export const SKILL_FILE_MAX_BYTES = 256 * 1024
 export const SKILL_FOLDER_MAX_FILES = 256
 /** The most a contributed agent context file may hold. */
 export const AGENT_CONTEXT_FILE_MAX_BYTES = 4 * 1024
+/** The most a door's rail glyph (`railIcon`) may hold. */
+export const DOOR_RAIL_ICON_MAX_BYTES = 32 * 1024
+
+/**
+ * What is wrong with the text of a door's rail glyph, or null. It has to be
+ * an SVG image: BuildDog draws it as a picture, never as markup in the page,
+ * so this only checks that it is one.
+ */
+export function railIconProblem(text: string): string | null {
+  if (text.includes('\0')) return 'is not an SVG image: it holds binary data.'
+  return /<svg[\s>]/i.test(text) ? null : 'is not an SVG image: it holds no <svg> element.'
+}
 
 // ── Field rules ─────────────────────────────────────────────────────────────
 
@@ -321,6 +333,23 @@ const surfaceObject = (title: string, entryDoc: string): ObjectNode => ({
  */
 export const EXTENSION_PANEL_UIS = ['html', 'surface'] as const
 export type ExtensionPanelUi = (typeof EXTENSION_PANEL_UIS)[number]
+
+// A door may also ask for a glyph on the app rail, which opens it.
+const doorObject = (): ObjectNode => {
+  const surface = surfaceObject('DoorContribution', 'What the door draws when it is open.')
+  return {
+    ...surface,
+    fields: {
+      ...surface.fields,
+      railIcon: {
+        node: pathNode(['.svg']),
+        doc: `An SVG image in the extension, at most ${DOOR_RAIL_ICON_MAX_BYTES / 1024} KiB, that stands on the app rail at the window’s left edge, below BuildDog’s own glyphs. Clicking it opens the door, and the door’s \`title\` is its name. BuildDog draws it with the colours that it holds, as a picture, so its scripts, event handlers and links do nothing. A door without one has no glyph on the rail.`,
+        since: V1,
+        example: 'assets/rail.svg',
+      },
+    },
+  }
+}
 
 const panelObject = (): ObjectNode => {
   const surface = surfaceObject('PanelContribution', 'What the panel draws, as a tab in a workspace’s pane.')
@@ -625,9 +654,9 @@ const CONTRIBUTES: ObjectNode = {
         kind: 'array',
         max: 8,
         unique: byId,
-        items: surfaceObject('DoorContribution', 'What the door draws when it is open.'),
+        items: doorObject(),
       },
-      doc: 'Full-window surfaces, opened from the Extensions page.',
+      doc: 'Full-window surfaces, opened from the Extensions page, and from the app rail when a door has a `railIcon`.',
       since: V1,
       tier: 'ui',
     },
@@ -1521,6 +1550,11 @@ export type ExtensionSurfaceContribution = {
   /** A panel's way of drawing; absent is `html`. Only panels carry it. */
   ui?: ExtensionPanelUi
 }
+/** A door: a full-window surface, with a glyph on the app rail when it names a `railIcon`. */
+export type ExtensionDoorContribution = ExtensionSurfaceContribution & {
+  /** An SVG image in the extension that stands on the app rail and opens the door. */
+  railIcon?: string
+}
 /**
  * A panel: with `ui` `surface`, drawn by the layout and data that the
  * extension's worker sends, with no entry at all; with `ui` `html`, by its
@@ -1622,7 +1656,7 @@ export type ExtensionContributions = {
   menus: ExtensionMenuContribution[]
   topBarItems: ExtensionTopBarItemContribution[]
   panels: ExtensionPanelContribution[]
-  doors: ExtensionSurfaceContribution[]
+  doors: ExtensionDoorContribution[]
   settingsSections: ExtensionSurfaceContribution[]
   mcpTools: ExtensionMcpToolContribution[]
   hooks: ExtensionHookContribution[]

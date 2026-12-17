@@ -83,7 +83,8 @@ import type {
 //   settings sections), as their extension.json declares it; no code.
 //   `extension.changed`: what is installed or approved here changed, so a
 //   client lists them again. `extension.content`: one piece of what a content
-//   extension adds (a syntax's grammar), its file read here, held to the bytes
+//   extension adds (a syntax's grammar, a theme) or a door's glyph on the app
+//   rail, its file read here, held to the bytes
 //   the extension was verified with and checked, served as data and never as
 //   a path, to every client alike. `extension.settings` and
 //   `extension.setSetting`: the values of the settings an extension declares,
@@ -812,7 +813,8 @@ export const STUDIO_MODULES_METHODS: StudioMethodTable<StudioModulesMethodMap> =
     capability: STUDIO_EXTENSION_HOST_CAPABILITY,
     params: (value) => {
       if (!moduleId(value.moduleId)) return studioParamsRefused('"moduleId" is the extension\'s install key.')
-      if (value.kind !== 'syntax' && value.kind !== 'theme') return studioParamsRefused('"kind" is syntax or theme.')
+      if (value.kind !== 'syntax' && value.kind !== 'theme' && value.kind !== 'railIcon')
+        return studioParamsRefused('"kind" is syntax, theme or railIcon.')
       if (typeof value.id !== 'string' || value.id.length === 0 || value.id.length > MAX_SURFACE_ID_CHARS)
         return studioParamsRefused('"id" is the contribution\'s id in extension.json.')
       return studioParams({ moduleId: value.moduleId, kind: value.kind, id: value.id })

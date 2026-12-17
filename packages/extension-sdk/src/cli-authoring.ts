@@ -24,12 +24,14 @@ import { CliError } from './cli-output.js'
 import { parseLanguageConfiguration, parseTextMateGrammar } from './content-syntaxes.js'
 import { parseThemeFile } from './content-themes.js'
 import {
+  DOOR_RAIL_ICON_MAX_BYTES,
   EXTENSION_MANIFEST_FILENAME,
   EXTENSION_SURFACE_POINTS,
   LOCAL_EXTENSION_PUBLISHER,
   extensionInstallKey,
   isReservedExtensionId,
   parseExtensionManifest,
+  railIconProblem,
   type ExtensionManifest,
 } from './extension-manifest.js'
 import { surfaceHostCallIssues, workerHostCallIssues } from './host-calls.js'
@@ -70,6 +72,9 @@ export function declaredExtensionFiles(manifest: ExtensionManifest): Array<{ pat
   manifest.contributes.themes.forEach((theme, index) =>
     files.push({ path: `contributes.themes[${index}].path`, file: theme.path }),
   )
+  manifest.contributes.doors.forEach((door, index) => {
+    if (door.railIcon) files.push({ path: `contributes.doors[${index}].railIcon`, file: door.railIcon })
+  })
   if (manifest.icon) files.push({ path: 'icon', file: manifest.icon })
   if (manifest.cover) files.push({ path: 'cover', file: manifest.cover })
   manifest.screenshots?.forEach((file, index) => files.push({ path: `screenshots[${index}]`, file }))
@@ -228,6 +233,25 @@ export function validateExtensionFolder(dir: string): ValidatedExtension {
           path: `contributes.themes[${index}].path`,
           message: `${theme.path}${issue.path ? ` (${issue.path})` : ''}: ${issue.message}`,
         })
+  })
+  // A door's rail glyph, held to the size and kind that Studio serves.
+  manifest.contributes.doors.forEach((door, index) => {
+    if (!door.railIcon) return
+    const path = `contributes.doors[${index}].railIcon`
+    const absolute = resolve(root, door.railIcon)
+    let size: number
+    try {
+      size = statSync(absolute).size
+    } catch {
+      return
+    }
+    if (size > DOOR_RAIL_ICON_MAX_BYTES) {
+      issues.push({ path, message: `${door.railIcon} is larger than ${DOOR_RAIL_ICON_MAX_BYTES / 1024} KiB.` })
+      return
+    }
+    const text = reader(root)(door.railIcon)
+    const problem = text === null ? null : railIconProblem(text)
+    if (problem) issues.push({ path, message: `${door.railIcon} ${problem}` })
   })
   const surfaces = checkSurfaces(root, manifest)
   for (const surface of surfaces)

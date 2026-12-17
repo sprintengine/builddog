@@ -601,6 +601,17 @@
                 "examples": [
                   "dist/notes.js"
                 ]
+              },
+              "railIcon": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024,
+                "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)[^\\\\:<>\"|?*\\u0000-\\u001f]+(?:\\.[Ss][Vv][Gg])$",
+                "description": "An SVG image in the extension, at most 32 KiB, that stands on the app rail at the window’s left edge, below BuildDog’s own glyphs. Clicking it opens the door, and the door’s `title` is its name. BuildDog draws it with the colours that it holds, as a picture, so its scripts, event handlers and links do nothing. A door without one has no glyph on the rail.",
+                "x-since": "0.13.0",
+                "examples": [
+                  "assets/rail.svg"
+                ]
               }
             },
             "required": [
@@ -609,7 +620,7 @@
               "entry"
             ]
           },
-          "description": "Full-window surfaces, opened from the Extensions page.",
+          "description": "Full-window surfaces, opened from the Extensions page, and from the app rail when a door has a `railIcon`.",
           "x-since": "0.13.0",
           "x-tier": "ui"
         },

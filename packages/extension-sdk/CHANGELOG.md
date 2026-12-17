@@ -2,6 +2,23 @@
 
 ## 4.0.0-beta.1
 
+### A door's glyph on the app rail
+
+- A door may name a `railIcon`: the path of an SVG image in the extension,
+  of at most 32 KiB. BuildDog then shows that image, in the colours that it
+  holds, as a glyph on the app rail at the window's left edge, below its own
+  glyphs, and clicking it opens the door. The door's `title` is the glyph's
+  tooltip and accessible name. The image is drawn as a picture, so its
+  scripts, event handlers and links do nothing.
+- Every door that names one shows, with no setting and no limit, ordered by
+  the extension's name and then by the door's place in `doors`. The rail
+  scrolls when they do not fit. It shows in a desktop window, a paired window
+  and a browser tab. The phone has no app rail and does not draw doors.
+- `validate` and `check` refuse a `railIcon` that is missing, is larger than
+  32 KiB or is not an SVG image, and BuildDog refuses the same when it
+  installs the extension. `railIconProblem`, `DOOR_RAIL_ICON_MAX_BYTES` and
+  the `ExtensionDoorContribution` type are exported.
+
 ### Speech providers
 
 - `contributes.speechProviders` lets a worker extension turn dictation into
