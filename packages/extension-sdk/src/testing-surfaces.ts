@@ -23,6 +23,7 @@
 // refuses the move.
 
 import { SURFACE_VIEW_STATE } from './components/surface-catalog.js'
+import { readSurfaceDoorNav, SURFACE_DOOR_NAV_SELECTED_PATH, type ExtensionDoorNav } from './door-nav.js'
 import type { ComponentNode } from './components/tree.js'
 import type { JsonValue } from './json-value.js'
 import type { SurfaceDown, SurfaceUp } from './surfaces/envelope.js'
@@ -49,6 +50,7 @@ export type HeadlessSurfaceReader = {
   receive(down: SurfaceDown): { ok: true; refused?: string } | { ok: false; error: string }
   view(): { ok: true; tree: unknown; warnings: string[] } | { ok: false; error: string }
   dispatch(callback: string, args: readonly unknown[], options?: { edit?: number; gesture?: boolean }): void
+  act(name: string, context: Record<string, unknown>, write?: { path: string; value: unknown }): void
   read(path?: string): unknown
   readonly pendingEdits: readonly number[]
   dispose(): void
@@ -58,8 +60,8 @@ export type HeadlessSurfaceReaderModule = {
   createSurfaceReader(options: {
     send(up: SurfaceUp): void
     openUrl?(url: string): void
-    openChat?(id: string): void
-    openFile?(file: { path: string; line?: number; column?: number }): void
+    openChat?(chat: { id: string; workspaceId?: string }): void
+    openFile?(file: { path: string; line?: number; column?: number; workspaceId?: string }): void
     locale?: string
     timeZone?: string
   }): HeadlessSurfaceReader
@@ -145,14 +147,27 @@ export type OpenedSurface = PanelControls & {
   readonly warnings: readonly string[]
   /** Addresses that `openUrl` opened. */
   readonly openedUrls: readonly string[]
-  /** Chats that `openChat` brought to the front, by agent id. */
-  readonly openedChats: readonly string[]
-  /** Files that `openFile` brought to the front. */
-  readonly openedFiles: readonly { path: string; line?: number; column?: number }[]
+  /** Chats that `openChat` brought to the front: the agent's id, and the workspace when the press named one. */
+  readonly openedChats: readonly { id: string; workspaceId?: string }[]
+  /** Files that `openFile` brought to the front, with the workspace when the press named one. */
+  readonly openedFiles: readonly { path: string; line?: number; column?: number; workspaceId?: string }[]
   /** The viewer's edits that the worker has not answered yet, oldest first. */
   readonly pendingEdits: readonly number[]
   /** The value at a path of the viewer's copy of the surface's data: the shared model and its own `/view`. */
   read(path?: string): unknown
+  /**
+   * A surface door's list, as the window's sidebar draws it: the model's
+   * `/nav`, with the row that this viewer selected. Null while the model holds
+   * none. A list that BuildDog would not draw is null too, and its problem is
+   * in `errors`.
+   */
+  nav(): ExtensionDoorNav | null
+  /** The person pressed row `id` of the door's list: it is selected here at once, and the worker hears `nav.select`. */
+  selectNavRow(id: string): Promise<void>
+  /** The person pressed the list's `create` row: the worker hears `nav.create`. */
+  pressNavCreate(): Promise<void>
+  /** The person chose `action` in the menu of row `id`: the worker hears `nav.menu`. */
+  chooseNavMenu(id: string, action: string): Promise<void>
   /** Hold what the worker sends, as a slow connection does: the viewer draws nothing new until `release`. */
   hold(): void
   /** Deliver what was held, in order, and wait for the panel to settle. */
@@ -189,8 +204,13 @@ export async function openSurface(
     if (panelId === undefined) throw new Error('The worker registered no surface panel (host.registerPanels).')
     server = source.panels.server(panelId)
     settlePanel = () => source.panels.settled()
+    // A door is in no workspace, as BuildDog opens it.
     workspaceId =
-      options.workspaceId === undefined ? (source.services.workspaces.all()[0]?.id ?? null) : options.workspaceId
+      options.workspaceId !== undefined
+        ? options.workspaceId
+        : source.panels.door(panelId)
+          ? null
+          : (source.services.workspaces.all()[0]?.id ?? null)
   } else {
     server = source.server
     // A server that cannot say when it has sent everything is given its flush interval.
@@ -209,8 +229,8 @@ export async function openSurface(
   const errors: string[] = []
   const warnings = new Set<string>()
   const openedUrls: string[] = []
-  const openedChats: string[] = []
-  const openedFiles: { path: string; line?: number; column?: number }[] = []
+  const openedChats: { id: string; workspaceId?: string }[] = []
+  const openedFiles: { path: string; line?: number; column?: number; workspaceId?: string }[] = []
   const held: SurfaceDown[] = []
   const inFlight = new Set<Promise<unknown>>()
   let holding = false
@@ -227,7 +247,7 @@ export async function openSurface(
     locale: options.locale ?? 'en',
     ...(options.timeZone ? { timeZone: options.timeZone } : {}),
     openUrl: (url) => openedUrls.push(url),
-    openChat: (id) => openedChats.push(id),
+    openChat: (chat) => openedChats.push(structuredClone(chat)),
     openFile: (file) => openedFiles.push(structuredClone(file)),
     send(up) {
       sent.push(up)
@@ -329,6 +349,25 @@ export async function openSurface(
     await settled()
   }
 
+  // Each problem with a door's list is said once.
+  const navProblems = new Set<string>()
+  function nav(): ExtensionDoorNav | null {
+    const read = readSurfaceDoorNav((path) => reader.read(path))
+    if (read.problem !== null && !navProblems.has(read.problem)) {
+      navProblems.add(read.problem)
+      errors.push(read.problem)
+    }
+    return read.nav
+  }
+  /** The row `id` of the door's list, or a sentence that says why there is none. */
+  function navRow(id: string) {
+    const list = nav()
+    if (!list) throw new Error('The door has no list: its worker keeps one in the model at /nav.')
+    const row = list.items.find((item) => item.id === id)
+    if (!row) throw new Error(`The door's list has no row "${id}".`)
+    return row
+  }
+
   const window = createPanelWindow({
     dispatch(callback, args, edit) {
       const granted = gesture
@@ -412,6 +451,23 @@ export async function openSurface(
       return [...reader.pendingEdits]
     },
     read: (path) => structuredClone(reader.read(path)),
+    nav,
+    selectNavRow: (id) =>
+      act(() => {
+        navRow(id)
+        reader.act('nav.select', { id }, { path: SURFACE_DOOR_NAV_SELECTED_PATH, value: id })
+      }),
+    pressNavCreate: () =>
+      act(() => {
+        if (!nav()?.create) throw new Error('The door\'s list has no "create" row.')
+        reader.act('nav.create', {})
+      }),
+    chooseNavMenu: (id, action) =>
+      act(() => {
+        if (!navRow(id).menu?.some((item) => item.id === action))
+          throw new Error(`The menu of row "${id}" has no item "${action}".`)
+        reader.act('nav.menu', { id, action })
+      }),
     hold() {
       holding = true
     },
@@ -486,11 +542,16 @@ export async function runSurfaceScenario(
     ...(scenario.timeZone ? { timeZone: scenario.timeZone } : {}),
   })
   const tree = view.tree()
+  // A surface door's list is read too, so that a list that BuildDog would not draw fails the check.
+  const list = view.nav()
   const result: PanelScenarioResult = {
     errors: view.errors.map((message) => ({ message })),
     warnings: [...view.warnings],
     refusals: [],
-    summary: summarizePanel(tree),
+    summary: [
+      ...(list ? [`The sidebar lists ${list.items.map((item) => item.label).join(', ') || 'no rows'}`] : []),
+      ...summarizePanel(tree),
+    ],
     tree,
   }
   await view.close()

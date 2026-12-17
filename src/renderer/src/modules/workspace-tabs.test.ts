@@ -16,7 +16,8 @@ const listed = vi.hoisted(() => ({ environments: [] as unknown[] }))
 vi.mock('../hooks/useEnvironments', () => ({ currentEnvironments: () => listed.environments }))
 listed.environments = [{ environmentId: DESK_B, routes: [{ kind: 'tailnet', connection: 'desk-b' }] }]
 
-const { createWindowTabFocuser, heldChatOfWindow } = await import('./workspace-tabs')
+const { createWindowOpener, createWindowTabFocuser, heldChatOfWindow, workspaceFilePath } =
+  await import('./workspace-tabs')
 
 function record(id: string, agents: Record<string, Partial<Workspace['agents'][string]>> = {}): Workspace {
   return {
@@ -195,4 +196,50 @@ test('a file opened at a line lands there once its tab is selected, and a missin
     'land c-1 /repo/c-1/src/app.ts 3:-',
     'forward c-1',
   ])
+})
+
+// A door is in no workspace, so its press names the chat or the file's workspace, and the window opens it from
+// anywhere: the chat comes into this window first, in front of the door, then its agent's tab or its file.
+function opener(chats: Record<string, string | null>) {
+  const calls: unknown[] = []
+  const made = createWindowOpener({
+    bringChat: async (workspaceId) => {
+      calls.push({ bring: workspaceId })
+      return workspaceId in chats
+    },
+    workingRoot: (workspaceId) => chats[workspaceId] ?? null,
+    focusTab: (input) => (calls.push({ focus: input }), input.id !== 'gone'),
+    openFile: (file) => void calls.push({ file }),
+  })
+  return { made, calls }
+}
+
+test('a door opens a chat of this machine by its workspace and agent: the chat comes here, then its tab', async () => {
+  const { made, calls } = opener({ 'ws-1': '/repo/ws-1' })
+  assert.equal(await made.chat({ workspaceId: 'ws-1', agentId: 'agent-2' }), true)
+  assert.deepEqual(calls, [{ bring: 'ws-1' }, { focus: { workspaceId: 'ws-1', kind: 'chat', id: 'agent-2' } }])
+  // No such chat: nothing is focused.
+  calls.length = 0
+  assert.equal(await made.chat({ workspaceId: 'ws-9', agentId: 'agent-2' }), false)
+  assert.deepEqual(calls, [{ bring: 'ws-9' }])
+  assert.equal(await made.chat({ workspaceId: 'ws-1', agentId: 'gone' }), false)
+})
+
+test('a door opens a file in its workspace, at a line, and nothing outside the folder', async () => {
+  const { made, calls } = opener({ 'ws-1': '/repo/ws-1', 'no-folder': null })
+  assert.equal(await made.file({ workspaceId: 'ws-1', path: 'src/a.ts', line: 4, column: 2 }), true)
+  assert.deepEqual(calls, [
+    { bring: 'ws-1' },
+    { file: { workspaceId: 'ws-1', path: '/repo/ws-1/src/a.ts', name: 'a.ts', line: 4, column: 2 } },
+  ])
+  calls.length = 0
+  for (const target of [
+    { workspaceId: 'ws-1', path: '../secret' },
+    { workspaceId: 'ws-1', path: '/etc/hosts' },
+    { workspaceId: 'no-folder', path: 'a.ts' },
+    { workspaceId: 'ws-9', path: 'a.ts' },
+  ])
+    assert.equal(await made.file(target), false)
+  assert.deepEqual(calls, [], 'nothing moved for a file that does not open')
+  assert.equal(workspaceFilePath('C:\\repo', 'a.ts'), 'C:\\repo\\a.ts')
 })

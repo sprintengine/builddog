@@ -125,9 +125,10 @@ export function planInstalledExtensions(
             declaredTools: extension.contributes.mcpTools,
             declaredHooks: extension.contributes.hooks,
             declaredEvents: extension.contributes.events.map((subscription) => subscription.on),
-            declaredSurfacePanels: extension.contributes.panels
-              .filter((panel) => panel.ui === 'surface')
-              .map((panel) => panel.id),
+            // A surface door is served as a surface panel is, under its id.
+            declaredSurfacePanels: [...extension.contributes.panels, ...extension.contributes.doors]
+              .filter((surface) => surface.ui === 'surface')
+              .map((surface) => surface.id),
             ...(installed.development ? { development: { order: installed.development.order } } : {}),
           },
           host,

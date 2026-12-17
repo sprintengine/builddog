@@ -8,8 +8,8 @@ import {
   createSurfacePanelSession,
   type SurfacePanelClient,
   type SurfacePanelSession,
+  type SurfacePanelWords,
 } from "../../../packages/surface-reader/src/session";
-import type { SurfaceFileTarget } from "../../../packages/surface-reader/src/functions";
 import { surfacePanelsOf, type PhonePanel } from "../features/panels/panelLogic";
 import { copy } from "../../../src/shared/copy";
 import { desktopStudio, studioFailure, watchDesktopStudio, type DesktopStudioOptions, type DesktopTarget } from "./desktopStudio";
@@ -72,30 +72,37 @@ export async function listSurfacePanels(target: DesktopTarget, options: DesktopS
  * once it is back. The client resumes the panel's subscription by itself, so
  * the panel only stops taking presses in the meantime. A connection that
  * closes for good ends the subscription, and the panel says that itself.
+ * `away` is the sentence: a panel's unless a door gives its own.
  */
-export function watchPanelDesktop(target: DesktopTarget, listener: (away: string | null) => void): () => void {
-  return watchDesktopStudio(target, (state) => listener(state === "reconnecting" || state === "parked" ? copy.phone.panels.away : null));
+export function watchPanelDesktop(
+  target: DesktopTarget,
+  listener: (away: string | null) => void,
+  away: string = copy.phone.panels.away,
+): () => void {
+  return watchDesktopStudio(target, (state) => listener(state === "reconnecting" || state === "parked" ? away : null));
 }
 
 export type OpenSurfacePanel = {
   client: SurfacePanelClient;
   extensionId: string;
   panelId: string;
-  /** The chat's workspace on the desktop, which the panel keeps its data for, as a window's pane does. */
-  workspaceId: string;
+  /** The chat's workspace on the desktop, which the panel keeps its data for, as a window's pane does; null for a door. */
+  workspaceId: string | null;
+  /** The sentences that the session says itself; a panel's when absent. */
+  words?: SurfacePanelWords;
   /** A fresh id for each action, which names it in the desktop's audit. */
   commandId(): string;
   /** Called only from a press that stood still. */
   openUrl(url: string): void;
-  openChat(id: string): void;
-  openFile(file: SurfaceFileTarget): void;
+  /** Opens a chat of this desktop in the phone's own chat screen. */
+  openChat(chat: { workspaceId: string; agentId: string }): void;
   locale?: string;
   warn?: (message: string) => void;
 };
 
 /** One surface panel, held while the phone shows it. */
 export function openSurfacePanel(options: OpenSurfacePanel): SurfacePanelSession {
-  const words = copy.phone.panels;
+  const words = options.words ?? copy.phone.panels;
   return createSurfacePanelSession({
     client: options.client,
     panel: { extensionId: options.extensionId, panelId: options.panelId, workspaceId: options.workspaceId },
@@ -105,15 +112,21 @@ export function openSurfacePanel(options: OpenSurfacePanel): SurfacePanelSession
       ended: words.ended,
       unreadable: words.unreadable,
       chatNotHere: words.chatNotHere,
+      fileNotHere: words.fileNotHere,
     },
     commandId: options.commandId,
     openUrl: options.openUrl,
-    // The phone opens a chat through its link screen, which says so itself when the chat cannot be found.
-    openChat: (id) => {
-      options.openChat(id);
+    // The chat is the one in the workspace that the press named, or else in the panel's. A door is in no
+    // workspace, so a press in a door names it, and one that does not opens nothing and says so. The phone
+    // opens a chat through its link screen, which says so itself when the chat cannot be found.
+    openChat: (chat) => {
+      const workspaceId = chat.workspaceId ?? options.workspaceId;
+      if (workspaceId === null) return false;
+      options.openChat({ workspaceId, agentId: chat.id });
       return true;
     },
-    openFile: options.openFile,
+    // The phone has no editor to bring a file forward in, so the surface says that files open on the desktop.
+    openFile: () => false,
     ...(options.locale ? { locale: options.locale } : {}),
     ...(options.warn ? { warn: options.warn } : {}),
   });

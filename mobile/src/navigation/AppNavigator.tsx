@@ -473,6 +473,9 @@ export function AppNavigator() {
             onBack={() => navigation.goBack()}
             // not-copy: this is a route name that the navigator matches, and no person reads it.
             onOpenDoor={(door) => navigation.push("Door", door)}
+            onOpenChat={({ workspaceId, agentId }) =>
+              navigation.push("ConversationLink", { deviceId: route.params.deviceId, workspaceId, agentId })
+            }
           />
         )}
       </HomeStack.Screen>

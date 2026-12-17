@@ -87,13 +87,14 @@ export function AgentPickerView({ node }: Props): JSX.Element {
   })
   const label = String(node.props.label ?? '')
   const options = useMemo(() => chatRuntimeOptions(view.agentRuntimes), [view.agentRuntimes])
-  // With no choice of the panel's yet, the trigger stands on the first runtime
-  // offered, as the composer's does, and nothing is sent until the person picks.
-  const choice = decode(host.value) ?? (options[0] ? { cli: options[0].value } : null)
+  // With no choice of the panel's yet, the trigger asks for one and the list opens on the first runtime. Nothing
+  // is chosen or sent for the person: the panel would hold no agent while the screen showed one.
+  const choice = decode(host.value)
+  const opensOn = choice?.cli ?? options[0]?.value
   // With no onChange the panel takes no choice, so the person is not offered one.
   const disabled = node.props.disabled === true || view.inert || host.readOnly || !callback
 
-  if (!choice) {
+  if (opensOn === undefined) {
     return (
       <TriggerButton size="xs" disabled aria-label={`${label}: ${t.noneHere}`} className="max-w-[220px]">
         <span className="min-w-0 flex-1 truncate">{t.noneHere}</span>
@@ -105,20 +106,21 @@ export function AgentPickerView({ node }: Props): JSX.Element {
     if (view.inert) return
     host.change(encode(next))
   }
-  const onSame = (cli: string) => cli === choice.cli
+  const onSame = (cli: string) => cli === choice?.cli
   return (
     <span className="inline-flex min-w-0" data-agent-picker="">
       <CliModelPickerButton
         ariaLabel={label}
         options={options}
-        cli={choice.cli as AgentCli}
+        cli={opensOn as AgentCli}
+        {...(choice ? {} : { placeholder: t.choose })}
         disabled={disabled}
-        effectiveModelFor={(cli) => (onSame(cli) ? choice.model : undefined)}
-        effectiveReasoningFor={(cli) => (onSame(cli) ? choice.effort : undefined)}
+        effectiveModelFor={(cli) => (onSame(cli) ? choice?.model : undefined)}
+        effectiveReasoningFor={(cli) => (onSame(cli) ? choice?.effort : undefined)}
         onSelectReasoning={(cli, effort) =>
           change({
             cli,
-            ...(onSame(cli) && choice.model ? { model: choice.model } : {}),
+            ...(onSame(cli) && choice?.model ? { model: choice.model } : {}),
             ...(effort ? { effort } : {}),
           })
         }
@@ -128,7 +130,7 @@ export function AgentPickerView({ node }: Props): JSX.Element {
           change({
             cli,
             ...(model ? { model } : {}),
-            ...(onSame(cli) && choice.effort ? { effort: choice.effort } : {}),
+            ...(onSame(cli) && choice?.effort ? { effort: choice.effort } : {}),
           })
         }
       />

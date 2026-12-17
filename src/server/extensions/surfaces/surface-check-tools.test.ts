@@ -75,7 +75,9 @@ function harness(panel: SurfacePanel = notesPanel(), waits?: { firstDrawMs?: num
         {
           manifest: { id: MODULE_ID },
           approval: { state: 'approved' },
-          extension: { contributes: { panels: [{ id: 'notes', title: 'Notes', icon: 'check', ui: 'surface' }] } },
+          extension: {
+            contributes: { panels: [{ id: 'notes', title: 'Notes', icon: 'check', ui: 'surface' }], doors: [] },
+          },
         },
       ],
     }),

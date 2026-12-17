@@ -54,7 +54,13 @@ import {
 } from '../../extension-sdk/src/components/surface-catalog.js'
 import { parseComponentTree, type ComponentTreeResult } from '../../extension-sdk/src/components/tree.js'
 import type { SurfaceDown, SurfaceUp } from '../../extension-sdk/src/surfaces/envelope.js'
-import { createSurfaceFunctions, type FunctionHost, type FunctionScope, type SurfaceFileTarget } from './functions.js'
+import {
+  createSurfaceFunctions,
+  type FunctionHost,
+  type FunctionScope,
+  type SurfaceChatTarget,
+  type SurfaceFileTarget,
+} from './functions.js'
 import {
   POSITION_KEY,
   fitsSurfaceLimits,
@@ -72,8 +78,8 @@ export type SurfaceReaderOptions = {
   send(up: SurfaceUp): void
   /** Opens an https, http or mailto address, after a press (`openUrl`). */
   openUrl?(url: string): void
-  /** Brings a chat of the surface's workspace to the front, by its agent id, after a press (`openChat`). */
-  openChat?(id: string): void
+  /** Brings a chat to the front, by its agent id, in the workspace named or the surface's, after a press (`openChat`). */
+  openChat?(chat: SurfaceChatTarget): void
   /** Brings a file of the surface's workspace to the front, at a line and a column, after a press (`openFile`). */
   openFile?(file: SurfaceFileTarget): void
   /** The viewer's language, for the format functions. English by default. */
@@ -114,6 +120,13 @@ export type SurfaceReader = {
    * press; the reader never grants one itself.
    */
   dispatch(callback: string, args: readonly unknown[], options?: { edit?: number; gesture?: boolean }): void
+  /**
+   * An action that no drawn component sends: a surface door's navigation
+   * (`nav.select`, `nav.create`, `nav.menu`). It goes to the worker numbered,
+   * as a press does, from the source `nav`. `write` is written into the
+   * viewer's own data first, as a bound control writes what it edits.
+   */
+  act(name: string, context: Record<string, unknown>, write?: { path: string; value: unknown }): void
   /** The value at a path of the data as it is drawn: the worker's, with this viewer's writes and pending edits. */
   read(path?: string): unknown
   /** The surface the reader holds, if any. */
@@ -573,8 +586,8 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
     openUrl: (url) => {
       if (activated) options.openUrl?.(url)
     },
-    openChat: (id) => {
-      if (activated) options.openChat?.(id)
+    openChat: (chat) => {
+      if (activated) options.openChat?.(chat)
     },
     openFile: (file) => {
       if (activated) options.openFile?.(file)
@@ -1397,6 +1410,38 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
           note(`The action of ${handler.type} ${handler.componentId} could not be sent: ${faultText(error)}`)
           dropEdit(up.edit)
         }
+      changed()
+    },
+    act(name, context, write) {
+      if (!surface) return
+      if (write)
+        try {
+          writeLocal(write.path, write.value, null)
+        } catch (error) {
+          note(`The ${name} could not be written to ${write.path}: ${faultText(error)}`)
+        }
+      const number = lastEdit + 1
+      const up: SurfaceUp = {
+        surface: surface.id,
+        revision,
+        edit: number,
+        message: {
+          version: '1.0',
+          action: {
+            name,
+            surfaceId: surface.id,
+            sourceComponentId: 'nav',
+            timestamp: new Date((options.now ?? Date.now)()).toISOString(),
+            context,
+          },
+        },
+      }
+      lastEdit = number
+      try {
+        options.send(up)
+      } catch (error) {
+        note(`The ${name} could not be sent: ${faultText(error)}`)
+      }
       changed()
     },
     read(path = '/') {

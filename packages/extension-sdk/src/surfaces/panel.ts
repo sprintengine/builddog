@@ -845,6 +845,12 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
     }
     const name = read.name
     const handler = handlerOf(name)
+    // A surface door's row, pressed: the viewer has already written its choice at `/view/nav/selected`, which a
+    // layout may follow by itself, so a door that does not handle `nav.select` takes it as done.
+    if (!handler && name === 'nav.select') {
+      answer()
+      return
+    }
     const looking = invoker.clientId !== 'owner' && !invoker.grants.includes('extension:operate')
     if (looking && !handler?.viewOnly) {
       answer(`${invoker.deviceName ?? 'This device'} may look at this panel but not change it.`)

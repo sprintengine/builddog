@@ -23,7 +23,7 @@ function open(
   const reader = createSurfaceReader({
     send: (up) => sent.push(up),
     openUrl: (url) => opened.push({ url }),
-    openChat: (id) => opened.push({ chat: id }),
+    openChat: (chat) => opened.push({ chat }),
     openFile: (file: SurfaceFileTarget) => opened.push(file),
   })
   const created = reader.receive({
@@ -220,7 +220,7 @@ test('the inputs and pickers write the viewer’s own data at once, send nothing
 
 test('openUrl, openChat and openFile ask the client from a granted press, with what they name', () => {
   const { reader, opened, sent } = open({ chat: 'agent-7', file: 'src/index.ts' }, [
-    { id: 'root', component: 'Stack', children: ['link', 'chat', 'file', 'line', 'bad'] },
+    { id: 'root', component: 'Stack', children: ['link', 'chat', 'file', 'line', 'bad', 'named', 'namedFile'] },
     {
       id: 'link',
       component: 'Button',
@@ -251,17 +251,32 @@ test('openUrl, openChat and openFile ask the client from a granted press, with w
       text: 'A column with no line',
       onPress: { functionCall: { '@call': 'openFile', args: { path: 'README.md', column: 3 } } },
     },
+    {
+      id: 'named',
+      component: 'Button',
+      text: 'A chat of another workspace',
+      onPress: { functionCall: { '@call': 'openChat', args: { id: 'agent-2', workspaceId: 'ws-2' } } },
+    },
+    {
+      id: 'namedFile',
+      component: 'Button',
+      text: 'A file of another workspace',
+      onPress: { functionCall: { '@call': 'openFile', args: { path: 'a.ts', line: 4, workspaceId: 'ws-2' } } },
+    },
   ])
   // A press that the window did not grant opens nothing.
   for (const key of ['link', 'chat', 'file', 'line'])
     reader.dispatch(callback(find(tree(reader), 'Button', key), 'onPress'), [])
   assert.deepEqual(opened, [])
-  for (const key of ['link', 'chat', 'file', 'line', 'bad']) press(reader, 'Button', 'onPress', key)
+  for (const key of ['link', 'chat', 'file', 'line', 'bad', 'named', 'namedFile'])
+    press(reader, 'Button', 'onPress', key)
   assert.deepEqual(opened, [
     { url: 'https://example.com/docs' },
-    { chat: 'agent-7' },
+    { chat: { id: 'agent-7' } },
     { path: 'src/index.ts' },
     { path: 'README.md', line: 12, column: 3 },
+    { chat: { id: 'agent-2', workspaceId: 'ws-2' } },
+    { workspaceId: 'ws-2', path: 'a.ts', line: 4 },
   ])
   assert.deepEqual(sent, [])
 })

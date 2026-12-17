@@ -264,19 +264,20 @@ function registerContributions(
   // Surfaces only where the Studio draws them in frames, and custom editors
   // only where it also opens files in them; elsewhere a file opens in the
   // text editor.
+  // A surface panel or door is drawn from what its worker sends, never in a
+  // frame, so it is offered wherever the window is, and drawn by
+  // SurfacePanelView.
   const surfaces = drawsFrames
     ? { ...contributes, customEditors: drawsEditors ? contributes.customEditors : [] }
-    : { ...contributes, panels: [], doors: [], settingsSections: [], customEditors: [] }
+    : {
+        ...contributes,
+        panels: contributes.panels.filter((panel) => panel.ui === 'surface'),
+        doors: contributes.doors.filter((door) => door.ui === 'surface'),
+        settingsSections: [],
+        customEditors: [],
+      }
   for (const point of EXTENSION_SURFACE_POINTS) {
-    // A surface panel is drawn from what its worker sends, never in a frame,
-    // so it is offered wherever the window is, and drawn by SurfacePanelView.
-    const listed: ReadonlyArray<(typeof contributes)[typeof point][number]> =
-      point === 'panels'
-        ? [
-            ...surfaces.panels.filter((panel) => panel.ui !== 'surface'),
-            ...contributes.panels.filter((panel) => panel.ui === 'surface'),
-          ]
-        : surfaces[point]
+    const listed: ReadonlyArray<(typeof contributes)[typeof point][number]> = surfaces[point]
     for (const contribution of listed) {
       registerExtensionSurface({
         key,
@@ -489,7 +490,7 @@ function registerContributions(
     const press = () => {
       if (command) {
         void runExtensionCommand(host, live, command, { where: 'topBar', workspaceId: host.getActiveWorkspaceId() })
-      } else if (item.door && drawsFrames && live()) {
+      } else if (item.door && surfaces.doors.some((door) => door.id === item.door) && live()) {
         host.openGlobalSurface(extensionSurfaceId(key, item.door))
       }
     }

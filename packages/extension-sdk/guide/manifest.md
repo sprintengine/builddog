@@ -54,8 +54,8 @@ ones below it do; a field or a contribution above the tier fails validation.
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `content`     | Its name and images, and content BuildDog draws itself: syntaxes, themes, keybindings, status bar items and settings. Nothing that runs, so it installs without an approval prompt.   |
 | `declarative` | Commands that run BuildDog's own commands (`action`), menu items and top bar items for them, and the skills, agent context and MCP servers it hands agents and chats. No permissions. |
-| `ui`          | Frames drawn by its own code in a window (html panels, doors, settings sections, custom editors), and permissions.                                                                    |
-| `worker`      | `main`: code that runs in the background, serves surface panels, commands without an `action`, methods and MCP tools.                                                                 |
+| `ui`          | Frames drawn by its own code in a window (html panels and doors, settings sections, custom editors), and permissions.                                                                 |
+| `worker`      | `main`: code that runs in the background, serves surface panels and surface doors, commands without an `action`, methods and MCP tools.                                               |
 
 Pick the lowest tier that does the job. The install review says what the tier
 means, and a lower tier asks less of the person. `requiredExtensionTier(manifest)`
@@ -80,17 +80,26 @@ answers the least tier a manifest needs.
   BuildDog's own controls (the `panels` topic). A panel with
   `"ui": "html"`, the default for a panel that names an `entry`, draws its own
   page in a frame, which a desktop window and a browser tab show.
-- **`doors`**, **`settingsSections`** and **`customEditors`** are frames, as
-  an html panel is: each names an `entry`, a module exporting
-  `mount(root, studio)`, loaded as written with the files it imports by
-  relative paths (the `rules` topic), and a desktop window and a browser tab
-  draw it. A door is a full-window surface with a row on the Extensions page,
-  and the phone draws it too. A settings section sits in Settings; declared
-  `settings` (below) need no code at all.
+- **`doors`** are full-window pages with a row on the Extensions page. A door
+  with `"ui": "surface"` has no `entry`: the worker defines it with
+  `definePanel` and hands it to `studio.registerPanels`, as it does a surface
+  panel, and BuildDog draws it full window with its own controls, in the
+  desktop window, a paired window, a browser tab and natively on the phone
+  (the `panels` topic). No panel of the extension may share its id. A door
+  with `"ui": "html"`, the default for a door that names an `entry`, draws its
+  own page in a frame, which the phone shows in a web view.
+- **`settingsSections`** and **`customEditors`** are frames, as an html panel
+  is: each names an `entry`, a module exporting `mount(root, studio)`, loaded
+  as written with the files it imports by relative paths (the `rules` topic),
+  and a desktop window and a browser tab draw it. A settings section sits in
+  Settings; declared `settings` (below) need no code at all.
 - A door that says **`"sidebar": true`** lists its own navigation in the
   sidebar at the window's left, where the chats are listed, while it is open,
-  as Settings lists its pages there. Its frame sets the rows with
-  `studio.nav.set` and hears them pressed (the `api-renderer` topic).
+  as Settings lists its pages there. A frame door sets the rows with
+  `studio.nav.set` and hears them pressed (the `api-renderer` topic). A
+  surface door keeps the rows in its model at `/nav`, and its worker hears
+  them pressed as actions (the `panels` topic). The phone shows the list
+  first, and opens the door when a row is pressed.
 - A door that names a **`railIcon`** also stands on the app rail, the column
   of glyphs at the window's left edge, below BuildDog's own glyphs. The
   `railIcon` is the path of an SVG image in the extension, of at most 32 KiB,
@@ -104,7 +113,8 @@ answers the least tier a manifest needs.
 
   ```json
   "doors": [
-    { "id": "tides", "title": "Tides", "entry": "dist/tides.js", "railIcon": "assets/tides.svg", "sidebar": true }
+    { "id": "tides", "title": "Tides", "entry": "dist/tides.js", "railIcon": "assets/tides.svg", "sidebar": true },
+    { "id": "tasks", "title": "My tasks", "ui": "surface", "railIcon": "assets/tasks.svg", "sidebar": true }
   ]
   ```
 - **`customEditors`** open the person's files of a type in the extension's
@@ -336,7 +346,7 @@ markers.
 | `version` | string | yes | 0.13.0 |  | The extension’s version, semver. |
 | `engines` | object | yes | 0.13.0 |  | The BuildDog versions it runs on. |
 | `engines.studio` | string | yes | 0.13.0 |  | The oldest BuildDog it runs on, as `>=x.y.z`: at least the newest “since” of any field it uses. |
-| `tier` | `content` \| `declarative` \| `ui` \| `worker` | yes | 0.13.0 |  | The most authority it needs, least first: `content` (syntaxes, themes, keybindings, status bar items, settings: data BuildDog draws, no approval asked), `declarative` (commands, menus, top bar items, and the skills, MCP servers and model providers it hands agents and chats), `ui` (html panels, doors, settings sections, custom editors: frames that its own code draws), `worker` (`main`, which also serves surface panels). Each carries what the ones below it do; a contribution above it fails validation. |
+| `tier` | `content` \| `declarative` \| `ui` \| `worker` | yes | 0.13.0 |  | The most authority it needs, least first: `content` (syntaxes, themes, keybindings, status bar items, settings: data BuildDog draws, no approval asked), `declarative` (commands, menus, top bar items, and the skills, MCP servers and model providers it hands agents and chats), `ui` (html panels and doors, settings sections, custom editors: frames that its own code draws), `worker` (`main`, which also serves surface panels and surface doors). Each carries what the ones below it do; a contribution above it fails validation. |
 | `name` | string | yes | 0.13.0 |  | Display name. |
 | `description` | string |  | 0.13.0 |  | One or two sentences shown with the name. |
 | `icon` | string |  | 0.13.0 |  | A square image shown beside the name. |
@@ -374,9 +384,10 @@ markers.
 | `contributes.doors[].id` | string | yes | 0.13.0 |  | Id, unique within this point. |
 | `contributes.doors[].title` | string | yes | 0.13.0 |  | What BuildDog calls it. |
 | `contributes.doors[].icon` | `extension` \| `chat` \| `branch` \| `folder` \| `schedule` \| `spark` \| `lock` \| `settings` \| `check` \| `warning` \| `copy` \| `notes` |  | 0.13.0 |  | Glyph beside the title. Defaults to `extension`. |
-| `contributes.doors[].entry` | string | yes | 0.13.0 |  | What the door draws when it is open. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) whose `mount(root, studio)` draws into `root` and may return a cleanup function; it imports only its own files, by relative paths. It runs in a frame in a desktop window, in a browser tab and on the phone, each drawing the doors of the machine that it belongs to (the phone, those of the desktop that it is paired with). |
+| `contributes.doors[].entry` | string |  | 0.13.0 |  | For a door with `ui` `html`: what the door draws when it is open. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) that imports only its own files, by relative paths, and exports `mount(root, studio)`, which draws into `root` and may return a cleanup function. It runs in a frame in a desktop window, in a browser tab and on the phone, each drawing the doors of the machine that it belongs to (the phone, those of the desktop that it is paired with). A door with `ui` `surface` has none. |
+| `contributes.doors[].ui` | `html` \| `surface` |  | 0.13.0 |  | How the door is drawn. `surface`: the extension’s worker (`main`) defines the door with `definePanel` from `@builddog/extension-sdk/surfaces` and hands it to `host.registerPanels`, as it does a surface panel, and BuildDog draws it with its own controls, full window, in the desktop window, a paired window, a browser tab and natively on the phone. A surface door has no `entry`, and no panel of the extension has its id. `html` (the default): its entry draws its own page in a sandboxed frame. |
 | `contributes.doors[].railIcon` | string |  | 0.13.0 |  | An SVG image in the extension, at most 32 KiB, that stands on the app rail at the window’s left edge, below BuildDog’s own glyphs. Clicking it opens the door, and the door’s `title` is its name. BuildDog draws it with the colours that it holds, as a picture, so its scripts, event handlers and links do nothing. A door without one has no glyph on the rail. |
-| `contributes.doors[].sidebar` | boolean |  | 0.13.0 |  | The door lists its own navigation in the sidebar at the window’s left, where the chats are listed, while it is open, as Settings lists its pages there. BuildDog hands the sidebar to the door as soon as it opens, with the list that the door set last, and the door sets its rows with `studio.nav.set` and hears them pressed with `studio.on('nav.select')`. Without it, the sidebar keeps the chats beside the door. |
+| `contributes.doors[].sidebar` | boolean |  | 0.13.0 |  | The door lists its own navigation in the sidebar at the window’s left, where the chats are listed, while it is open, as Settings lists its pages there. BuildDog hands the sidebar to the door as soon as it opens, with the list that the door set last. A frame door sets its rows with `studio.nav.set` and hears them pressed with `studio.on('nav.select')`. A surface door keeps its rows in its shared model at `/nav`, and its worker hears them pressed as the actions `nav.select`, `nav.create` and `nav.menu`. Without it, the sidebar keeps the chats beside the door. |
 | `contributes.settingsSections` | object[] (at most 4) |  | 0.13.0 | ui | Sections in Settings. |
 | `contributes.settingsSections[].id` | string | yes | 0.13.0 |  | Id, unique within this point. |
 | `contributes.settingsSections[].title` | string | yes | 0.13.0 |  | What BuildDog calls it. |

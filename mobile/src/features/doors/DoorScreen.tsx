@@ -12,7 +12,10 @@ import { useSessionData } from "../../navigation/SessionDataProvider";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { space, typography, type Theme } from "../../theme/tokens";
 import { copy } from "../../../../src/shared/copy";
+import { doorRowToRestore, type SurfacePanelSession } from "../../../../packages/surface-reader/src/session";
+import type { ExtensionDoorNavEventName, ExtensionDoorNavEvents } from "../../../../packages/extension-sdk/src/door-nav";
 import { askToOpenLink } from "../panels/askToOpenLink";
+import { SurfacePanelBody } from "../panels/SurfacePanelScreen";
 import { createDoorHost, type DoorHost } from "./doorHost";
 import {
   DOOR_PAGE_BRIDGE,
@@ -38,6 +41,11 @@ import { useDoorSource } from "./DoorSourceContext";
 // that list, drawn by the phone. Its frame loads behind the list, so that it
 // can set the list and so that a row opens at once. A press on a row selects
 // it in the door and shows the door; Back from the door returns to the list.
+//
+// A surface door (`ui: "surface"`) has no frame and no WebView: the phone
+// draws it in its own controls, with the body that draws a surface panel, in
+// no workspace. Its list is the door's model at `/nav`, which the session
+// reads, and a press on the list goes to its worker as an action.
 
 /** The last navigation that each door set, so that the list shows at once when the door is opened again. */
 const lastNav = new Map<string, DoorNav>();
@@ -53,9 +61,11 @@ export type DoorScreenProps = {
   onBack: () => void;
   /** Another door of the same desktop, which a door's frame asked to open. */
   onOpenDoor: (door: { deviceId: string; extensionId: string; doorId: string; title: string }) => void;
+  /** A chat of the desktop, by its workspace and its agent's id, which a surface door asked to open. */
+  onOpenChat: (target: { workspaceId: string; agentId: string }) => void;
 };
 
-export function DoorScreen({ deviceId, extensionId, doorId, title, onBack, onOpenDoor }: DoorScreenProps) {
+export function DoorScreen({ deviceId, extensionId, doorId, title, onBack, onOpenDoor, onOpenChat }: DoorScreenProps) {
   const styles = useThemedStyles(createStyles);
   const theme = useTheme();
   const toast = useToast();
@@ -92,6 +102,12 @@ export function DoorScreen({ deviceId, extensionId, doorId, title, onBack, onOpe
 
   const door = doors?.find((each) => each.extensionId === extensionId && each.doorId === doorId) ?? null;
   const sidebar = door?.sidebar ?? false;
+  const surface = door?.surface ?? false;
+  const [surfaceSession, setSurfaceSession] = useState<SurfacePanelSession | null>(null);
+  // Whether a surface door cannot be drawn now: with no list to show, its sentence and its retry button show instead.
+  const [surfaceDown, setSurfaceDown] = useState(false);
+  // What the person pressed in a surface door's list before the door was drawn, sent once it is.
+  const heldPresses = useRef<{ event: ExtensionDoorNavEventName; payload: unknown }[]>([]);
 
   // What the desktop's extensions offer now: whether the door is still there,
   // its title, and whether it keeps a navigation list.
@@ -113,7 +129,52 @@ export function DoorScreen({ deviceId, extensionId, doorId, title, onBack, onOpe
     };
   }, [session, source, extensionId, doorId, attempt]);
 
-  const doorFound = door !== null;
+  // A surface door's list, from its session, and what was pressed while it loaded, to its worker.
+  useEffect(() => {
+    if (!surfaceSession) return;
+    let shown = "";
+    // The row that the person chose when the door was open before. The phone keeps the list while it runs, and
+    // the door is told the row again once it is drawn, since a viewer starts with fresh data each time.
+    let remembered = lastNav.get(navKey)?.selected ?? null;
+    const follow = () => {
+      if (surfaceSession.state().view?.ok) {
+        const restore = doorRowToRestore(surfaceSession.state().nav, remembered);
+        remembered = null;
+        if (restore !== null) surfaceSession.navigate("nav.select", { id: restore });
+        for (const held of heldPresses.current.splice(0)) surfaceSession.navigate(held.event, held.payload as never);
+      }
+      // Read after sending: what was sent has changed the list's selection.
+      const state = surfaceSession.state();
+      if (state.nav) {
+        const next: DoorNav = { ...state.nav, selected: state.nav.selected ?? null, create: state.nav.create ?? null };
+        const text = JSON.stringify(next);
+        if (text !== shown) {
+          shown = text;
+          lastNav.set(navKey, next);
+          setNav(next);
+        }
+      }
+    };
+    follow();
+    return surfaceSession.subscribe(follow);
+  }, [surfaceSession, navKey]);
+
+  /** The person used the list: a frame door's frame hears it, and a surface door's worker. */
+  function tellDoor<E extends ExtensionDoorNavEventName>(event: E, payload: ExtensionDoorNavEvents[E]): void {
+    if (!surface) {
+      if (event === "nav.select") hostRef.current?.select((payload as { id: string }).id);
+      else if (event === "nav.create") hostRef.current?.create();
+      else {
+        const { id, action } = payload as { id: string; action: string };
+        hostRef.current?.menu(id, action);
+      }
+      return;
+    }
+    if (surfaceSession?.state().view?.ok) surfaceSession.navigate(event, payload);
+    else heldPresses.current.push({ event, payload });
+  }
+
+  const doorFound = door !== null && !surface;
   useEffect(() => {
     if (!session || !doorFound) return;
     const studio = source.studio(session);
@@ -219,7 +280,7 @@ export function DoorScreen({ deviceId, extensionId, doorId, title, onBack, onOpe
   const doorTitle = door?.title ?? title ?? "";
   const selectedLabel = nav?.selected ? (nav.items.find((item) => item.id === nav.selected)?.label ?? null) : null;
   const opening = copy.phone.doors.opening(doorTitle);
-  const showList = sidebar && !inDoor && !failure;
+  const showList = sidebar && !inDoor && !failure && !(surfaceDown && !nav);
 
   return (
     <ScreenFrame
@@ -228,6 +289,25 @@ export function DoorScreen({ deviceId, extensionId, doorId, title, onBack, onOpe
       title={backToList ? (selectedLabel ?? doorTitle) : doorTitle}
     >
       <View style={styles.body}>
+        {surface && door && !failure ? (
+          <View
+            accessibilityElementsHidden={showList}
+            importantForAccessibility={showList ? "no-hide-descendants" : "auto"}
+            style={styles.fill}
+          >
+            <SurfacePanelBody
+              deviceId={deviceId}
+              extensionId={extensionId}
+              extensionName={door.extensionName}
+              onOpenChat={onOpenChat}
+              onDown={setSurfaceDown}
+              onSession={setSurfaceSession}
+              panelId={doorId}
+              words={copy.phone.doors.surface}
+              workspaceId={null}
+            />
+          </View>
+        ) : null}
         {page && !failure ? (
           <View
             accessibilityElementsHidden={showList}
@@ -279,18 +359,18 @@ export function DoorScreen({ deviceId, extensionId, doorId, title, onBack, onOpe
               loadingLabel={opening}
               nav={nav}
               onCreate={() => {
-                hostRef.current?.create();
+                tellDoor("nav.create", {});
                 setInDoor(true);
               }}
-              onMenu={(id, action) => hostRef.current?.menu(id, action)}
+              onMenu={(id, action) => tellDoor("nav.menu", { id, action })}
               onSelect={(id) => {
                 setNav((current) => (current ? { ...current, selected: id } : current));
-                hostRef.current?.select(id);
+                tellDoor("nav.select", { id });
                 setInDoor(true);
               }}
             />
           </View>
-        ) : !page ? (
+        ) : !page && !surface ? (
           <View style={styles.cover}>
             <SkeletonRows label={opening} />
           </View>

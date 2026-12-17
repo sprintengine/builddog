@@ -84,8 +84,21 @@ export type ExtensionTopBarItemContributionView = {
   door?: string
 }
 export type ExtensionSurfaceContributionView = { id: string; title: string; icon?: string; entry: string }
-/** A door: with `railIcon`, an SVG image in the extension that stands on the app rail and opens it. */
-export type ExtensionDoorContributionView = ExtensionSurfaceContributionView & { railIcon?: string }
+/**
+ * A door: with `railIcon`, an SVG image in the extension that stands on the
+ * app rail and opens it; with `sidebar`, it lists its navigation in the
+ * sidebar. Drawn by Studio from what the extension's worker sends
+ * (`surface`), which has no entry, or by its own page in a frame (`html`, the
+ * default).
+ */
+export type ExtensionDoorContributionView =
+  | (ExtensionSurfaceContributionView & { railIcon?: string; sidebar?: boolean; ui?: 'html' })
+  | (Omit<ExtensionSurfaceContributionView, 'entry'> & {
+      railIcon?: string
+      sidebar?: boolean
+      ui: 'surface'
+      entry?: undefined
+    })
 /**
  * A panel: drawn by Studio from the layout and data that the extension's
  * worker sends (`surface`), which has no entry, or by its own page in a frame

@@ -1633,6 +1633,7 @@ export {
   type ExtensionContributions,
   type ExtensionCustomEditorContribution,
   type ExtensionDoorContribution,
+  type ExtensionDoorFields,
   type ExtensionEditorContentKind,
   type ExtensionEditorPriority,
   type ExtensionHiddenPageContribution,
@@ -1663,9 +1664,11 @@ export {
   type ManifestIssue,
 } from './extension-manifest.js'
 
-// A door's list in the sidebar (`"sidebar": true`, `studio.nav`): its shape,
-// its limits and the check that BuildDog holds it to.
+// A door's list in the sidebar (`"sidebar": true`, `studio.nav`, or a surface
+// door's `/nav`): its shape, its limits and the check that BuildDog holds it to.
 export {
+  SURFACE_DOOR_NAV_PATH,
+  SURFACE_DOOR_NAV_SELECTED_PATH,
   DOOR_NAV_MAX_BYTES,
   DOOR_NAV_MAX_ID_CHARS,
   DOOR_NAV_MAX_ITEMS,

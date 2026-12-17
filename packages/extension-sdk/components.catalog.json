@@ -5856,7 +5856,7 @@
     },
     "openChat": {
       "type": "object",
-      "description": "Brings a chat of the surface's workspace to the front, by its agent id, in the viewer's window. Only a press can run it.",
+      "description": "Brings a chat to the front, by its agent id, in the viewer's window: a chat of `workspaceId` when it is given, or else of the surface's workspace. A door is in no workspace, so a door names it. Only a press can run it.",
       "returnType": "void",
       "allowedCallers": "rendererOnly",
       "requiresUserActivation": true,
@@ -5868,6 +5868,9 @@
           "type": "object",
           "properties": {
             "id": {
+              "$ref": "common_types.json#/$defs/DynamicString"
+            },
+            "workspaceId": {
               "$ref": "common_types.json#/$defs/DynamicString"
             }
           },
@@ -5885,7 +5888,7 @@
     },
     "openFile": {
       "type": "object",
-      "description": "Brings a file of the surface's workspace to the front, by its path in the workspace, in the viewer's window, with its editor at a line and a column (whole numbers from 1; a column only beside a line). Only a press can run it.",
+      "description": "Brings a file to the front, by its path in its workspace, in the viewer's window, with its editor at a line and a column (whole numbers from 1; a column only beside a line): a file of `workspaceId` when it is given, or else of the surface's workspace. A door is in no workspace, so a door names it. Only a press can run it.",
       "returnType": "void",
       "allowedCallers": "rendererOnly",
       "requiresUserActivation": true,
@@ -5904,6 +5907,9 @@
             },
             "column": {
               "$ref": "common_types.json#/$defs/DynamicNumber"
+            },
+            "workspaceId": {
+              "$ref": "common_types.json#/$defs/DynamicString"
             }
           },
           "required": [

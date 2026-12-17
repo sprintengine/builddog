@@ -313,7 +313,7 @@ function framedSurfaces(dir: string) {
   const { contributes } = manifestOf(dir)
   return {
     panels: contributes.panels.filter((panel) => panel.ui !== 'surface'),
-    doors: contributes.doors,
+    doors: contributes.doors.filter((door) => door.ui !== 'surface'),
     settingsSections: contributes.settingsSections,
   }
 }
@@ -326,6 +326,11 @@ function surfaceOf(dir: string | null, options: ShotOptions): { point: string; i
     const named = manifestOf(dir).contributes.panels.find((panel) => panel.id === options.id)
     if (named?.ui === 'surface')
       throw new CliError('invalid_argument', `Panel "${options.id}" is a surface panel. ${unframed}`)
+  }
+  if (options.point === 'doors' && options.id && dir) {
+    const named = manifestOf(dir).contributes.doors.find((door) => door.id === options.id)
+    if (named?.ui === 'surface')
+      throw new CliError('invalid_argument', `Door "${options.id}" is a surface door. ${unframed}`)
   }
   if (options.point && options.id) return { point: options.point, id: options.id }
   if (!dir) throw new CliError('invalid_argument', 'Name the surface: --panel <id>, --door <id> or --settings <id>.')

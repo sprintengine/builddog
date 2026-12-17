@@ -16,8 +16,9 @@ extension runs in any of them.
   worker, which answers it: applied, or refused with a sentence that the viewer
   shows.
 
-A panel that draws its own page in a frame (`"ui": "html"`) is the
-other kind, at the end of this topic.
+A door can be a surface too, drawn full window (a surface door, below). A
+panel that draws its own page in a frame (`"ui": "html"`) is the other kind,
+at the end of this topic.
 
 ## The manifest
 
@@ -404,8 +405,8 @@ in a prop that is drawn:
 | `toggle('/view/drawer')` | Flips a boolean there; a missing one becomes true |
 | `clear('/view/selected')` | Removes a value there |
 | `call('openUrl', { url })` | Opens an `https:`, `http:` or `mailto:` address in the person's browser |
-| `call('openChat', { id })` | Brings a chat of the panel's workspace to the front, by its agent id |
-| `call('openFile', { path, line, column })` | Brings a file of the panel's workspace to the front, at a line and a column |
+| `call('openChat', { id, workspaceId })` | Brings a chat to the front, by its agent id: a chat of `workspaceId`, or of the panel's workspace when it is left out |
+| `call('openFile', { path, line, column, workspaceId })` | Brings a file to the front, by its path in `workspaceId`, or in the panel's workspace when it is left out, at a line and a column |
 
 `openUrl`, `openChat` and `openFile` need the person's press on a Button, an
 IconButton, a ListItem, a Link or a MenuItem. An edit, a close, a move or a
@@ -415,6 +416,10 @@ its address when it is pressed.
 `openChat` brings the chat to the front in the window where the person
 pressed, whichever machine runs your extension. When that window does not hold
 the chat, nothing moves, and the panel says so in a sentence where it is drawn.
+A press that names another `workspaceId` of the machine opens that chat or that
+file in the window, as a door's press does. On the phone a chat opens in the
+phone's own chat screen. A file does not open there, and the phone says that
+files open on the desktop.
 
 ## Drawers, dialogs and the chosen item
 
@@ -737,12 +742,93 @@ what is drawn, the sentences of the actions that the panel refused, and what
 the reader warned of. A shot (`--shot`, `shot`) pictures only a frame of the
 frame kind.
 
+## A surface door
+
+A door is a page of its own that fills the window. Make it a surface too:
+give it `"ui": "surface"` and no `entry`, and define it in the worker exactly
+as a panel is defined, with `definePanel`, under the door's id. Hand it to
+`studio.registerPanels` with the panels. BuildDog draws it full window, with
+the same controls, in the desktop window, a paired window, a browser tab and
+natively on the phone, and its `railIcon` stands on the app rail as a frame
+door's does. No panel of the extension may share the door's id.
+
+```json
+"doors": [{ "id": "tasks", "title": "My tasks", "ui": "surface", "railIcon": "assets/tasks.svg", "sidebar": true }]
+```
+
+A door is in no workspace. Every window and phone that opens it shares one
+model, whose `workspaceId` is `null`: `load(null)`, `panel.model(null)`. So a
+door's `openChat` and `openFile` name the workspace: the chat that
+`conversation.create` answered, for instance,
+`call('openChat', { id: bind('agentId'), workspaceId: bind('workspaceId') })`.
+A press leaves the door and opens the chat or the file in that workspace, in
+the window where the person pressed, as a chat opened from the sidebar opens.
+On the phone the chat opens in the phone's own chat screen, and a file does
+not open. A press in a door that names no workspace opens nothing, and the door
+says so. A link opens in the person's browser after they agree, as it does in
+a panel.
+
+### Its list in the sidebar
+
+A door with `"sidebar": true` lists its navigation in the sidebar while it is
+open, where the chats are listed. A surface door keeps that list in its shared
+model at `/nav`, in the shape that a frame door hands to `studio.nav.set`:
+`{ items, create? }`, each row `{ id, label, detail?, section?, menu? }`. The
+window and the phone check it as they check a frame's list. A list that they
+refuse is not drawn, and the headless viewer reports why in `errors`.
+
+What the person does with the list reaches the worker as actions with the
+names and the payloads that a frame door hears:
+
+| The person | The action | Its context |
+| --- | --- | --- |
+| Presses a row | `nav.select` | `{ id }` |
+| Presses the `create` row | `nav.create` | `{}` |
+| Chooses an item of a row's menu | `nav.menu` | `{ id, action }` |
+
+A press on a row selects it at once in that viewer, at
+`/view/nav/selected`, before the worker hears it. So a layout bound to that
+path follows by itself, and a door that does not handle `nav.select` still
+selects the row. Until a viewer presses a row, the list's own `selected` (when
+the model gives one) is the row that it shows as selected. Put `nav.select` in
+`viewActions`, since choosing a row changes only that viewer's view, and a
+viewer that may only look can choose one too. Put `nav.create` and `nav.menu`
+in `actions`.
+
+```ts
+const tasks = definePanel<Tasks>({
+  id: 'tasks',
+  layout,
+  load: async () => ({ nav: { items: await listNames(), create: { label: 'New list' } }, lists: await readLists() }),
+  actions: {
+    'nav.create': ({ model }) => model.update((draft) => void draft.nav.items.push({ id: newId(), label: 'Untitled' })),
+    'nav.menu': ({ context, model }) => {
+      if (context.action === 'delete') model.update((draft) => void (draft.nav.items = draft.nav.items.filter((row) => row.id !== context.id)))
+    },
+  },
+  viewActions: {
+    // Each viewer shows the list that it chose.
+    'nav.select': ({ context, model, view }) => view.write('/view/tasks', model.read(`/lists/${context.id}`) ?? []),
+  },
+})
+studio.registerPanels([tasks])
+```
+
+The phone shows the list first, full screen, and opens the door when a row is
+pressed, with Back returning to the list.
+
+In a test, `openSurface(fake, { panelId: 'tasks' })` opens a door in no
+workspace. `nav()` reads the list as the sidebar draws it, and
+`selectNavRow(id)`, `pressNavCreate()` and `chooseNavMenu(id, action)` act on
+it as the person does. `npm run check` reads the list too, and fails on one
+that BuildDog would not draw.
+
 ## The frame kind: `"ui": "html"`
 
 A panel with `"ui": "html"` (the default when a panel has an `entry` and no
 `ui`) draws its own page in a sandboxed frame, with code of the extension that
-runs in the window. Doors, settings sections and custom editors are drawn the
-same way. This kind is drawn in the desktop window, in a desktop window paired
+runs in the window. Doors with an `entry`, settings sections and custom
+editors are drawn the same way. This kind is drawn in the desktop window, in a desktop window paired
 with the machine and in a browser tab. The phone does not show it.
 
 Choose it only when the panel must own its pixels:

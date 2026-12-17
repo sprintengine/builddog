@@ -72,22 +72,22 @@ export function AgentPickerView({ node }: Props) {
   const [open, setOpen] = useState(false);
   const providers = useMemo(() => newChatProviders(chatRuntimes(view.runtimes)), [view.runtimes]);
   const label = String(node.props.label ?? "");
-  // With no choice of the panel's yet, the trigger stands on the first runtime
-  // offered, and nothing is sent until the person picks.
-  const choice: AgentChoice | null = decodeAgentChoice(host.value) ?? (providers[0] ? { cli: providers[0].cli } : null);
+  // With no choice of the panel's yet, the trigger asks for one. Nothing is chosen or sent for the person: the
+  // panel would hold no agent while the screen showed one.
+  const choice: AgentChoice | null = decodeAgentChoice(host.value);
   // With no onChange the panel takes no choice, so the person is not offered one.
   const disabled = node.props.disabled === true || view.inert || host.readOnly || !callback;
   if (open && disabled) setOpen(false);
-  if (!choice) {
+  if (!choice && providers.length === 0) {
     return (
       <View accessibilityLabel={label} style={[styles.trigger, { borderColor: colors.borderDefault }, styles.off]}>
         <Text style={[typography.meta, { color: colors.textMuted }]}>{copy.extensions.components.componentsAgentPicker.noneHere}</Text>
       </View>
     );
   }
-  const provider = providers.find((entry) => entry.cli === choice.cli) ?? null;
-  const row = provider?.rows.find((entry) => entry.model === (choice.model ?? null)) ?? null;
-  const words = row?.name ?? provider?.label ?? choice.cli;
+  const provider = choice ? (providers.find((entry) => entry.cli === choice.cli) ?? null) : null;
+  const row = choice ? (provider?.rows.find((entry) => entry.model === (choice.model ?? null)) ?? null) : null;
+  const words = choice ? (row?.name ?? provider?.label ?? choice.cli) : copy.extensions.components.componentsAgentPicker.choose;
   const change = (next: AgentChoice) => {
     if (!view.inert) host.change(encodeAgentChoice(next));
   };
@@ -106,7 +106,7 @@ export function AgentPickerView({ node }: Props) {
           disabled ? styles.off : null,
         ]}
       >
-        <CliLogo cli={choice.cli} size={iconSize.sm} />
+        {choice ? <CliLogo cli={choice.cli} size={iconSize.sm} /> : null}
         <Text numberOfLines={1} style={[typography.meta, styles.shrink, { color: colors.textPrimary, fontWeight: fontWeight.medium }]}>
           {words}
         </Text>
@@ -117,13 +117,13 @@ export function AgentPickerView({ node }: Props) {
         onClose={() => setOpen(false)}
         title={label}
         providers={providers}
-        selection={{ cli: choice.cli, model: choice.model ?? null }}
+        selection={{ cli: choice?.cli ?? null, model: choice?.model ?? null }}
         onSelect={(next) => {
           if (next.cli === null) return;
           change(pickedAgentChoice(choice, next.cli, next.model));
         }}
         effort={
-          provider?.levels.length
+          choice && provider?.levels.length
             ? {
                 levels: provider.levels,
                 value: choice.effort ?? null,

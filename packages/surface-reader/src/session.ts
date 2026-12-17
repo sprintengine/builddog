@@ -7,7 +7,14 @@ import {
   type StudioSurfacePush,
   type StudioSurfaceUp,
 } from '../../studio-protocol/src/public.js'
-import type { SurfaceFileTarget } from './functions.js'
+import {
+  readSurfaceDoorNav,
+  SURFACE_DOOR_NAV_SELECTED_PATH,
+  type ExtensionDoorNav,
+  type ExtensionDoorNavEventName,
+  type ExtensionDoorNavEvents,
+} from '../../extension-sdk/src/door-nav.js'
+import type { SurfaceChatTarget, SurfaceFileTarget } from './functions.js'
 import { createSurfaceReader, type SurfaceReader, type SurfaceView } from './reader.js'
 
 // One surface panel as a client draws it, over the Studio that runs its
@@ -49,6 +56,12 @@ export type SurfacePanelState = {
   refused: string | null
   /** The edits that the tree draws ahead of the worker, by number, until it deals with them. */
   pendingEdits: readonly number[]
+  /**
+   * A surface door's navigation, which the client draws in its sidebar: the
+   * list at `/nav` with this viewer's selection. Null while there is none, and
+   * for a panel.
+   */
+  nav: ExtensionDoorNav | null
 }
 
 export type SurfacePanelSession = {
@@ -56,6 +69,12 @@ export type SurfacePanelSession = {
   subscribe(listener: () => void): () => void
   /** A press or an edit from the drawn tree, with the client's gesture grant for this press. */
   dispatch(callback: string, args: readonly unknown[], options?: { edit?: number; gesture?: boolean }): void
+  /**
+   * The person used a surface door's navigation: a row (`nav.select`, which
+   * also selects it here at once), the "New …" row or an item of a row's menu.
+   * The worker hears it as an action of the same name.
+   */
+  navigate<E extends ExtensionDoorNavEventName>(event: E, payload: ExtensionDoorNavEvents[E]): void
   /** The panel was opened again with new `args`: sent now, or once the panel can be drawn. */
   reopen(args: unknown): void
   /** Subscribe afresh, with the newest args: the person's way back to a panel that stopped. */
@@ -75,6 +94,8 @@ export type SurfacePanelWords = {
   unreadable: string
   /** A press that should have shown a chat, which the client could not show. */
   chatNotHere: string
+  /** A press that should have shown a file, which the client could not show; nothing is said when absent. */
+  fileNotHere?: string
 }
 
 /** Where a surface's envelopes come from and where its actions go: a panel's subscription, or a chat's surface. */
@@ -103,9 +124,13 @@ export type SurfaceSessionOptions = SurfaceSessionCommon & {
 type SurfaceSessionCommon = {
   /** The client's own handlers, which the reader calls only from a granted press. */
   openUrl(url: string): void
-  /** Brings a chat to the front, and answers whether it could: when it could not, the panel says so. */
-  openChat(id: string): boolean
-  openFile(file: SurfaceFileTarget): void
+  /**
+   * Brings a chat to the front, and answers whether it could, at once or once
+   * it has tried: when it could not, the surface says so.
+   */
+  openChat(chat: SurfaceChatTarget): boolean | Promise<boolean>
+  /** Brings a file to the front. When it answers false, at once or once it has tried, the surface says so. */
+  openFile(file: SurfaceFileTarget): void | boolean | Promise<boolean>
   words: SurfacePanelWords
   /** A fresh command id for each action, which names it in the server's audit. */
   commandId(): string
@@ -129,6 +154,17 @@ function panelChannel(client: SurfacePanelClient, ref: StudioSurfacePanelRef): S
   }
 }
 
+/**
+ * The row of a door's list to choose again when the door opens anew: the one
+ * that the person chose last time, while the fresh viewer has chosen none and
+ * the list still has that row. A viewer starts with fresh data each time the
+ * door opens, so the client remembers the row and the door is told again.
+ */
+export function doorRowToRestore(nav: ExtensionDoorNav | null, remembered: string | null | undefined): string | null {
+  if (!remembered || !nav || nav.selected) return null
+  return nav.items.some((item) => item.id === remembered) ? remembered : null
+}
+
 export function createSurfacePanelSession(options: SurfacePanelSessionOptions): SurfacePanelSession {
   const { client, panel, ...common } = options
   return createSurfaceSession({
@@ -148,6 +184,7 @@ export function createSurfaceSession(options: SurfaceSessionOptions): SurfacePan
     unavailable: null,
     refused: null,
     pendingEdits: [],
+    nav: null,
   }
   // The viewer whose envelopes the reader holds now; null until the first, and while the panel cannot be drawn.
   let viewer: string | null = null
@@ -158,9 +195,35 @@ export function createSurfaceSession(options: SurfaceSessionOptions): SurfacePan
   let args: { value: unknown } | null = options.args === undefined ? null : { value: options.args }
   let reopened = false
 
+  // The last problem with a door's list that was warned of, so that each is said once.
+  let navProblem: string | null = null
+
+  /** The door's list as the reader's data holds it now. */
+  function navNow(): ExtensionDoorNav | null {
+    const read = readSurfaceDoorNav((path) => reader.read(path))
+    if (read.problem !== null && read.problem !== navProblem) options.warn?.(read.problem)
+    navProblem = read.problem
+    return read.nav
+  }
+
   function change(next: Partial<SurfacePanelState>): void {
-    state = { ...state, ...next, revision: state.revision + 1 }
+    state = { ...state, ...next, ...('view' in next ? { nav: navNow() } : {}), revision: state.revision + 1 }
     for (const listener of [...listeners]) listener()
+  }
+
+  /** Opens something for a press, and says the sentence when the client answers that it could not. */
+  function tell(open: () => void | boolean | Promise<boolean>, sentence: string | undefined): void {
+    const said = (shown: void | boolean) => {
+      if (shown === false && sentence !== undefined && !closed) change({ refused: sentence })
+    }
+    let shown: void | boolean | Promise<boolean> = false
+    try {
+      shown = open()
+    } catch {
+      shown = false
+    }
+    if (shown instanceof Promise) void shown.then(said, () => said(false))
+    else said(shown)
   }
 
   const reader: SurfaceReader = createSurfaceReader({
@@ -178,17 +241,9 @@ export function createSurfaceSession(options: SurfaceSessionOptions): SurfacePan
       })
     },
     openUrl: (url) => options.openUrl(url),
-    openChat: (id) => {
-      let shown = false
-      try {
-        shown = options.openChat(id)
-      } catch {
-        shown = false
-      }
-      // A press that opens nothing would look broken, so the panel says why.
-      if (!shown && !closed) change({ refused: words.chatNotHere })
-    },
-    openFile: (file) => options.openFile(file),
+    // A press that opens nothing would look broken, so the surface says why.
+    openChat: (chat) => tell(() => options.openChat(chat), words.chatNotHere),
+    openFile: (file) => tell(() => options.openFile(file), words.fileNotHere),
     ...(options.locale ? { locale: options.locale } : {}),
     ...(options.timeZone ? { timeZone: options.timeZone } : {}),
   })
@@ -287,6 +342,14 @@ export function createSurfaceSession(options: SurfaceSessionOptions): SurfacePan
       // A new action leaves the last refusal behind.
       if (state.refused !== null) change({ refused: null })
       reader.dispatch(callback, args, extra)
+    },
+    navigate(event, payload) {
+      if (closed || viewer === null) return
+      if (state.refused !== null) change({ refused: null })
+      const context = payload as Record<string, unknown>
+      if (event === 'nav.select')
+        reader.act(event, context, { path: SURFACE_DOOR_NAV_SELECTED_PATH, value: (payload as { id: string }).id })
+      else reader.act(event, context)
     },
     reopen: sendReopen,
     retry() {

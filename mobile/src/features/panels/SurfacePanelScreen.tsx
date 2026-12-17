@@ -2,7 +2,7 @@ import * as Crypto from "expo-crypto";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
-import type { SurfacePanelSession, SurfacePanelState } from "../../../../packages/surface-reader/src/session";
+import type { SurfacePanelSession, SurfacePanelState, SurfacePanelWords } from "../../../../packages/surface-reader/src/session";
 import { desktopStudio, studioFailure, studioTargetOf } from "../../api/desktopStudio";
 import { openSurfacePanel, servesSurfacePanels, watchPanelDesktop } from "../../api/surfacePanels";
 import { PrimaryButton } from "../../components/PrimaryButton";
@@ -22,11 +22,14 @@ import { SurfaceTree } from "./surface/SurfaceView";
 // does. What the phone may do is its pairing's grant: the desktop refuses an
 // action of a pairing that may only look, and the sentence it sends shows
 // above the panel.
+//
+// A surface door is drawn by the same body (`SurfacePanelBody`) inside the
+// door's own screen, in no workspace, with the door's words.
 
 /** A panel quicker than this shows no spinner at all. */
 const LOADING_GRACE_MS = 300;
 
-const NO_STATE: SurfacePanelState = { view: null, revision: 0, run: "", unavailable: null, refused: null, pendingEdits: [] };
+const NO_STATE: SurfacePanelState = { view: null, revision: 0, run: "", unavailable: null, refused: null, pendingEdits: [], nav: null };
 const noSubscribe = () => () => undefined;
 
 function usePanelState(panel: SurfacePanelSession | null): SurfacePanelState {
@@ -46,6 +49,52 @@ export type SurfacePanelScreenProps = {
 };
 
 export function SurfacePanelScreen({ deviceId, workspaceId, extensionId, panelId, title, onBack, onOpenChat }: SurfacePanelScreenProps) {
+  return (
+    <ScreenFrame title={title} onBack={onBack} backLabel={copy.phone.panels.back}>
+      <SurfacePanelBody
+        deviceId={deviceId}
+        extensionId={extensionId}
+        extensionName={title}
+        onOpenChat={onOpenChat}
+        panelId={panelId}
+        workspaceId={workspaceId}
+      />
+    </ScreenFrame>
+  );
+}
+
+/** The sentences that a surface says itself on the phone: a panel's, or a door's. */
+export type PhoneSurfaceWords = SurfacePanelWords & { away: string; loading: string };
+
+export type SurfacePanelBodyProps = {
+  deviceId: string;
+  /** The chat's workspace on the desktop; null for a door, which is in none. */
+  workspaceId: string | null;
+  extensionId: string;
+  panelId: string;
+  /** What the question before opening a link calls the extension. */
+  extensionName: string;
+  onOpenChat: (target: { workspaceId: string; agentId: string }) => void;
+  /** A door's sentences; a panel's when absent. */
+  words?: PhoneSurfaceWords;
+  /** Hears the session each time that one is opened, and null when it goes: a door reads its list from it. */
+  onSession?: (session: SurfacePanelSession | null) => void;
+  /** Hears whether the surface cannot be drawn now, so that a door can show this sentence in place of its list. */
+  onDown?: (down: boolean) => void;
+};
+
+/** A surface drawn in the phone's own controls, with its notices and its loading state. */
+export function SurfacePanelBody({
+  deviceId,
+  workspaceId,
+  extensionId,
+  panelId,
+  extensionName,
+  onOpenChat,
+  words = copy.phone.panels,
+  onSession,
+  onDown,
+}: SurfacePanelBodyProps) {
   const styles = useThemedStyles(createStyles);
   const { sessions } = useSessionData();
   const { apiFor } = useChats();
@@ -66,9 +115,13 @@ export function SurfacePanelScreen({ deviceId, workspaceId, extensionId, panelId
 
   /** Open `url`, after asking the person when it is a web address. A mail address opens without a question. */
   const openUrl = useCallback(
-    (url: string) => void askToOpenLink({ deviceId, extensionId, extensionName: title }, url),
-    [deviceId, extensionId, title],
+    (url: string) => void askToOpenLink({ deviceId, extensionId, extensionName }, url),
+    [deviceId, extensionId, extensionName],
   );
+  const latestOnSession = useRef(onSession);
+  latestOnSession.current = onSession;
+  const wordsRef = useRef(words);
+  wordsRef.current = words;
 
   useEffect(() => {
     if (!baseUrl || !deviceToken) return;
@@ -79,7 +132,7 @@ export function SurfacePanelScreen({ deviceId, workspaceId, extensionId, panelId
       (client) => {
         if (!live) return;
         if (!servesSurfacePanels(client)) {
-          setFailure(copy.phone.panels.ended);
+          setFailure(wordsRef.current.ended);
           return;
         }
         opened = openSurfacePanel({
@@ -87,14 +140,14 @@ export function SurfacePanelScreen({ deviceId, workspaceId, extensionId, panelId
           extensionId,
           panelId,
           workspaceId,
+          words: wordsRef.current,
           commandId: () => Crypto.randomUUID(),
           openUrl,
-          openChat: (agentId) => latestOpenChat.current({ workspaceId, agentId }),
-          // The phone has no editor to bring a file forward in, so a panel's openFile does nothing here.
-          openFile: () => undefined,
+          openChat: (chat) => latestOpenChat.current(chat),
           locale,
         });
         setPanel(opened);
+        latestOnSession.current?.(opened);
       },
       (error: unknown) => {
         if (live) setFailure(studioFailure(error).message);
@@ -104,13 +157,14 @@ export function SurfacePanelScreen({ deviceId, workspaceId, extensionId, panelId
       live = false;
       opened?.close();
       setPanel(null);
+      latestOnSession.current?.(null);
     };
   }, [baseUrl, deviceToken, extensionId, panelId, workspaceId, attempt, openUrl, locale]);
 
   // While the desktop is out of reach, the panel says so and takes no presses, which would go nowhere.
   useEffect(() => {
     if (!baseUrl || !deviceToken) return;
-    const stop = watchPanelDesktop({ baseUrl, deviceToken }, setAway);
+    const stop = watchPanelDesktop({ baseUrl, deviceToken }, setAway, wordsRef.current.away);
     return () => {
       stop();
       setAway(null);
@@ -150,6 +204,10 @@ export function SurfacePanelScreen({ deviceId, workspaceId, extensionId, panelId
 
   const tree = state.view?.ok ? state.view.tree : null;
   const unavailable = failure ?? state.unavailable;
+  const down = unavailable !== null;
+  useEffect(() => {
+    onDown?.(down);
+  }, [onDown, down]);
   const retry = (
     <PrimaryButton
       label={copy.phone.panels.tryAgain}
@@ -162,7 +220,7 @@ export function SurfacePanelScreen({ deviceId, workspaceId, extensionId, panelId
   );
   const notice = unavailable ?? away ?? state.refused;
   return (
-    <ScreenFrame title={title} onBack={onBack} backLabel={copy.phone.panels.back}>
+    <>
       {tree ? (
         <SurfaceTree
           tree={tree}
@@ -193,11 +251,11 @@ export function SurfacePanelScreen({ deviceId, workspaceId, extensionId, panelId
               {retry}
             </>
           ) : waited ? (
-            <ActivityIndicator accessibilityLabel={copy.phone.panels.loading} />
+            <ActivityIndicator accessibilityLabel={words.loading} />
           ) : null}
         </View>
       )}
-    </ScreenFrame>
+    </>
   );
 }
 

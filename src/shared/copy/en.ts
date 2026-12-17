@@ -755,6 +755,7 @@ export const en = {
       // src/renderer/src/components/extensions/components/componentsAgentPicker.tsx
       componentsAgentPicker: {
         noneHere: 'No agent can run here',
+        choose: 'Choose an agent',
       },
       // src/renderer/src/components/extensions/components/componentsDateTime.tsx
       componentsDateTime: {
@@ -813,7 +814,19 @@ export const en = {
       noStudio: 'This window does not reach the machine that this panel belongs to.',
       unreadable: 'The panel sent something that this window could not read.',
       chatNotHere: 'That chat is not open in this window, so it cannot be brought to the front.',
+      fileNotHere: 'That file could not be opened in this window.',
       tryAgain: 'Try again',
+    },
+    // src/renderer/src/components/extensions/surfaces/SurfaceDoorPane.tsx: a door that BuildDog draws from what its worker sends.
+    surfaceDoor: {
+      actionTooLarge: 'That was too much to send to the door at once.',
+      tooLarge: 'The door sent more than this window draws at once.',
+      ended: 'This door is no longer served here.',
+      loading: 'Opening the door',
+      noStudio: 'This window does not reach the machine that this door belongs to.',
+      unreadable: 'The door sent something that this window could not read.',
+      chatNotHere: 'That chat is not on this machine, so it cannot be opened.',
+      fileNotHere: 'That file could not be opened in this window.',
     },
     // src/renderer/src/components/extensions/extensionOpener.ts: the question before a panel opens a web address.
     extensionOpener: {
@@ -10171,6 +10184,17 @@ export const en = {
       noChatDraft: 'A door cannot start a chat from the phone.',
       navSetTakesItems: 'nav.set takes a list of rows, each with an id and a label.',
       navSelectTakesAnId: 'nav.select takes the id of a row, or null.',
+      // mobile/src/features/doors/DoorScreen.tsx: a door that the phone draws from what its worker sends.
+      surface: {
+        actionTooLarge: 'That was too much to send to the door at once.',
+        tooLarge: 'The door sent more than this phone draws at once.',
+        ended: 'This door is no longer served here.',
+        away: 'The desktop is out of reach. The door comes back when the desktop answers again.',
+        unreadable: 'The door sent something that this phone could not read.',
+        chatNotHere: 'That chat could not be opened on this phone.',
+        fileNotHere: 'Files open on the desktop, not on this phone.',
+        loading: 'Opening the door',
+      },
     },
     // mobile/src/features/panels: an extension's surface panel, drawn on the phone from what its worker sends.
     panels: {
@@ -10180,6 +10204,7 @@ export const en = {
       away: 'The desktop is out of reach. The panel comes back when the desktop answers again.',
       unreadable: 'The panel sent something that this phone could not read.',
       chatNotHere: 'That chat could not be opened on this phone.',
+      fileNotHere: 'Files open on the desktop, not on this phone.',
       loading: 'Opening the panel',
       tryAgain: 'Try again',
       back: 'Back',

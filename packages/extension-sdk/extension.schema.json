@@ -69,7 +69,7 @@
         "ui",
         "worker"
       ],
-      "description": "The most authority it needs, least first: `content` (syntaxes, themes, keybindings, status bar items, settings: data BuildDog draws, no approval asked), `declarative` (commands, menus, top bar items, and the skills, MCP servers and model providers it hands agents and chats), `ui` (html panels, doors, settings sections, custom editors: frames that its own code draws), `worker` (`main`, which also serves surface panels). Each carries what the ones below it do; a contribution above it fails validation.",
+      "description": "The most authority it needs, least first: `content` (syntaxes, themes, keybindings, status bar items, settings: data BuildDog draws, no approval asked), `declarative` (commands, menus, top bar items, and the skills, MCP servers and model providers it hands agents and chats), `ui` (html panels and doors, settings sections, custom editors: frames that its own code draws), `worker` (`main`, which also serves surface panels and surface doors). Each carries what the ones below it do; a contribution above it fails validation.",
       "x-since": "0.13.0",
       "examples": [
         "ui"
@@ -594,10 +594,23 @@
                 "minLength": 1,
                 "maxLength": 1024,
                 "pattern": "^(?!/)(?!.*(?:^|/)\\.{1,2}(?:/|$))(?!.*//)[^\\\\:<>\"|?*\\u0000-\\u001f]+(?:\\.[Jj][Ss]|\\.[Mm][Jj][Ss]|\\.[Tt][Ss]|\\.[Mm][Tt][Ss]|\\.[Tt][Ss][Xx]|\\.[Jj][Ss][Xx])$",
-                "description": "What the door draws when it is open. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) whose `mount(root, studio)` draws into `root` and may return a cleanup function; it imports only its own files, by relative paths. It runs in a frame in a desktop window, in a browser tab and on the phone, each drawing the doors of the machine that it belongs to (the phone, those of the desktop that it is paired with).",
+                "description": "For a door with `ui` `html`: what the door draws when it is open. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) that imports only its own files, by relative paths, and exports `mount(root, studio)`, which draws into `root` and may return a cleanup function. It runs in a frame in a desktop window, in a browser tab and on the phone, each drawing the doors of the machine that it belongs to (the phone, those of the desktop that it is paired with). A door with `ui` `surface` has none.",
                 "x-since": "0.13.0",
                 "examples": [
                   "dist/notes.js"
+                ]
+              },
+              "ui": {
+                "type": "string",
+                "maxLength": 16,
+                "enum": [
+                  "html",
+                  "surface"
+                ],
+                "description": "How the door is drawn. `surface`: the extension’s worker (`main`) defines the door with `definePanel` from `@builddog/extension-sdk/surfaces` and hands it to `host.registerPanels`, as it does a surface panel, and BuildDog draws it with its own controls, full window, in the desktop window, a paired window, a browser tab and natively on the phone. A surface door has no `entry`, and no panel of the extension has its id. `html` (the default): its entry draws its own page in a sandboxed frame.",
+                "x-since": "0.13.0",
+                "examples": [
+                  "surface"
                 ]
               },
               "railIcon": {
@@ -613,7 +626,7 @@
               },
               "sidebar": {
                 "type": "boolean",
-                "description": "The door lists its own navigation in the sidebar at the window’s left, where the chats are listed, while it is open, as Settings lists its pages there. BuildDog hands the sidebar to the door as soon as it opens, with the list that the door set last, and the door sets its rows with `studio.nav.set` and hears them pressed with `studio.on('nav.select')`. Without it, the sidebar keeps the chats beside the door.",
+                "description": "The door lists its own navigation in the sidebar at the window’s left, where the chats are listed, while it is open, as Settings lists its pages there. BuildDog hands the sidebar to the door as soon as it opens, with the list that the door set last. A frame door sets its rows with `studio.nav.set` and hears them pressed with `studio.on('nav.select')`. A surface door keeps its rows in its shared model at `/nav`, and its worker hears them pressed as the actions `nav.select`, `nav.create` and `nav.menu`. Without it, the sidebar keeps the chats beside the door.",
                 "x-since": "0.13.0",
                 "examples": [
                   true
@@ -622,8 +635,33 @@
             },
             "required": [
               "id",
-              "title",
-              "entry"
+              "title"
+            ],
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "ui": {
+                      "const": "surface"
+                    }
+                  },
+                  "required": [
+                    "ui"
+                  ]
+                },
+                "then": {
+                  "not": {
+                    "required": [
+                      "entry"
+                    ]
+                  }
+                },
+                "else": {
+                  "required": [
+                    "entry"
+                  ]
+                }
+              }
             ]
           },
           "description": "Full-window surfaces, opened from the Extensions page, and from the app rail when a door has a `railIcon`.",

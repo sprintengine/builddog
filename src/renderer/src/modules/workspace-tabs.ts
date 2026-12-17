@@ -76,18 +76,74 @@ export function createModuleTabFocuser(ports: WorkspaceTabPorts): ModuleTabFocus
       if (!agent) return false
       return ports.revealAgentTab(chat, agent.id, agent.name)
     }
-    if (!chat.workingRoot) return false
-    if (input.id.startsWith('/') || /^[A-Za-z]:[\\/]/.test(input.id) || input.id.split(/[\\/]+/).includes('..')) {
-      return false
-    }
-    const root = chat.workingRoot
-    const separator = root.includes('\\') && !root.includes('/') ? '\\' : '/'
+    const absolute = chat.workingRoot ? workspaceFilePath(chat.workingRoot, input.id) : null
+    if (!absolute) return false
     const at =
       input.line === undefined
         ? undefined
         : { line: input.line, ...(input.column === undefined ? {} : { column: input.column }) }
-    return ports.focusFileTab(chat, `${root.replace(/[\\/]+$/, '')}${separator}${input.id}`, at)
+    return ports.focusFileTab(chat, absolute, at)
   }
+}
+
+/**
+ * What the window opens for a surface that names a chat or a file of any
+ * workspace on this machine, such as a door, which is in no workspace.
+ */
+export type WindowOpener = {
+  chat(target: { workspaceId: string; agentId: string }): Promise<boolean>
+  file(target: { workspaceId: string; path: string; line?: number; column?: number }): Promise<boolean>
+}
+
+export type WindowOpenerPorts = {
+  /** Brings the chat into this window and in front, past any door, as the sidebar opens one; false when there is none. */
+  bringChat: (workspaceId: string) => Promise<boolean>
+  /** The working root of a chat of this machine, or null when it has none or there is no such chat. */
+  workingRoot: (workspaceId: string) => string | null
+  /** The window's tab focuser, which selects the agent's tab once the chat is in this window. */
+  focusTab: ModuleTabFocuser
+  /** Opens a file where the window's file opens go (`openFileSurface`). */
+  openFile: (file: { workspaceId: string; path: string; name: string; line?: number; column?: number }) => void
+}
+
+/**
+ * The window's opener: the chat comes into this window first, then its
+ * agent's tab, or its file at a line. A file outside the chat's folder, or of
+ * a chat with none, opens nothing, and nothing moves.
+ */
+export function createWindowOpener(ports: WindowOpenerPorts): WindowOpener {
+  return {
+    async chat({ workspaceId, agentId }) {
+      if (!(await ports.bringChat(workspaceId))) return false
+      return ports.focusTab({ workspaceId, kind: 'chat', id: agentId })
+    },
+    async file({ workspaceId, path, line, column }) {
+      const root = ports.workingRoot(workspaceId)
+      const absolute = root ? workspaceFilePath(root, path) : null
+      if (!absolute) return false
+      if (!(await ports.bringChat(workspaceId))) return false
+      ports.openFile({
+        workspaceId,
+        path: absolute,
+        name: path.split(/[\\/]/).pop() || path,
+        ...(line === undefined ? {} : { line }),
+        ...(line === undefined || column === undefined ? {} : { column }),
+      })
+      return true
+    },
+  }
+}
+
+/**
+ * The full path of `relative` inside the working root `root`, or null for a
+ * path that is not inside it: one that starts at a root or a drive, or that
+ * climbs out with `..`.
+ */
+export function workspaceFilePath(root: string, relative: string): string | null {
+  if (relative.startsWith('/') || /^[A-Za-z]:[\\/]/.test(relative) || relative.split(/[\\/]+/).includes('..'))
+    return null
+  const separator = root.includes('\\') && !root.includes('/') ? '\\' : '/'
+  return `${root.replace(/[\\/]+$/, '')}${separator}${relative}`
 }
 
 /** The part of a window's store that `heldChatOfWindow` reads. */

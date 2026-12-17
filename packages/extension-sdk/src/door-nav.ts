@@ -176,3 +176,39 @@ export function normalizeDoorNav(nav: ExtensionDoorNav): ExtensionDoorNav {
     ...(nav.create === undefined ? {} : { create: { label: nav.create.label } }),
   }
 }
+
+// ── A surface door's navigation ─────────────────────────────────────────────
+//
+// A door with `"ui": "surface"` has no frame to call `studio.nav.set`. Its
+// worker keeps the list in the door's shared model at `/nav`, as
+// `{ items, create? }`, and each viewer's choice is its own, at
+// `/view/nav/selected`. A press on a row writes that choice in the viewer at
+// once, so a layout bound to it follows without waiting, and sends the action
+// `nav.select` with `{ id }`. The "New …" row sends `nav.create`, and an item
+// of a row's menu sends `nav.menu` with `{ id, action }`: the same names and
+// the same payloads that a frame door hears.
+
+/** Where a surface door keeps its list, in its shared model. */
+export const SURFACE_DOOR_NAV_PATH = '/nav'
+/** Where a viewer of a surface door keeps the row that it selected. */
+export const SURFACE_DOOR_NAV_SELECTED_PATH = '/view/nav/selected'
+
+/**
+ * A surface door's list as a viewer draws it, read from the viewer's data
+ * through `read`: the shared model's `/nav`, checked as `studio.nav.set`
+ * checks a frame's list, and the viewer's own selection, or else the list's
+ * `selected`. Null with no problem while the model holds no list; null with
+ * the problem when what it holds is not one.
+ */
+export function readSurfaceDoorNav(read: (path: string) => unknown): {
+  nav: ExtensionDoorNav | null
+  problem: string | null
+} {
+  const held = read(SURFACE_DOOR_NAV_PATH)
+  if (held === undefined) return { nav: null, problem: null }
+  const problem = doorNavProblem(held)
+  if (problem) return { nav: null, problem: `The door's ${SURFACE_DOOR_NAV_PATH}: ${problem}` }
+  const nav = normalizeDoorNav(held as ExtensionDoorNav)
+  const own = read(SURFACE_DOOR_NAV_SELECTED_PATH)
+  return { nav: typeof own === 'string' ? { ...nav, selected: own } : nav, problem: null }
+}

@@ -215,19 +215,48 @@ test('a ui entry is a module BuildDog loads as written: JavaScript, TypeScript o
   refusedAt(base({ icon: 'assets/icon.gif' }), 'icon', /must end in/)
 })
 
-test('a panel draws as html by default or as a surface; only a panel takes ui', () => {
+test('a panel or a door draws as html by default or as a surface; a settings section takes no ui', () => {
   const ui = (extra: Raw, tier = 'ui') => base({ tier, contributes: { panels: [panel(extra)] } })
   const plain = validateExtensionManifest(ui({}))
   assert.ok(plain.ok)
   assert.equal(plain.manifest.contributes.panels[0]!.ui, undefined)
   accepted(ui({ ui: 'html' }))
   refusedAt(ui({ ui: 'react' }), 'contributes.panels[0].ui', /html, surface|one of/)
-  // Doors and settings sections draw their own frames: they take no ui.
+  accepted(base({ tier: 'ui', contributes: { doors: [panel({ ui: 'html' })] } }))
   refusedAt(
-    base({ tier: 'ui', contributes: { doors: [panel({ ui: 'surface' })] } }),
+    base({ tier: 'ui', contributes: { doors: [panel({ ui: 'react' })] } }),
     'contributes.doors[0].ui',
+    /html, surface|one of/,
+  )
+  // A settings section draws its own frame: it takes no ui.
+  refusedAt(
+    base({ tier: 'ui', contributes: { settingsSections: [panel({ ui: 'surface' })] } }),
+    'contributes.settingsSections[0].ui',
     /unknown|not/i,
   )
+})
+
+test('a surface door is drawn by its worker: no entry, needs main, and shares no id with a panel', () => {
+  const surface = (extra: Raw = {}, panels: Raw[] = []) => {
+    const { entry: _entry, ...rest } = panel({ ui: 'surface', sidebar: true, railIcon: 'assets/rail.svg' })
+    return {
+      ...base({ tier: 'worker', contributes: { doors: [{ ...rest, ...extra }], panels } }),
+      main: 'src/main.ts',
+    }
+  }
+  const result = validateExtensionManifest(surface())
+  assert.ok(result.ok)
+  const door = result.manifest.contributes.doors[0]!
+  assert.equal(door.ui, 'surface')
+  assert.equal(door.entry, undefined)
+  assert.equal(door.sidebar, true)
+  refusedAt(surface({ entry: 'src/door.ts' }), 'contributes.doors[0].entry', /not given for a surface door/)
+  const { main: _main, ...workerless } = surface()
+  refusedAt({ ...workerless, tier: 'ui' }, 'contributes.doors[0]', /needs a worker \(main\)/)
+  refusedAt(surface({}, [panel({ id: 'notes' })]), 'contributes.doors[0].id', /a panel's id too/)
+  // A frame door still needs its entry.
+  const { entry: _gone, ...noEntry } = panel({})
+  refusedAt(base({ tier: 'ui', contributes: { doors: [noEntry] } }), 'contributes.doors[0].entry', /is required/)
 })
 
 test('a surface panel is drawn by its worker: it has no entry and needs main', () => {

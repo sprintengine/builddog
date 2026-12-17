@@ -48,6 +48,25 @@ test("the doors are listed as the desktop's rail orders them: by extension name,
   assert.equal(doors[0].revision, "r1");
 });
 
+test("a door that the desktop draws from what its worker sends is a surface door, which needs no WebView", () => {
+  const doors = doorsOf({
+    extensions: [
+      extension("local.tasks", "Tasks", [
+        { id: "tasks", title: "My tasks", ui: "surface", sidebar: true },
+        { id: "frame", title: "Frame", entry: "f.js", ui: "html" },
+      ]),
+    ],
+    failures: {},
+  });
+  assert.deepEqual(
+    doors.map((door) => [door.doorId, door.surface, door.sidebar]),
+    [
+      ["tasks", true, true],
+      ["frame", false, false],
+    ],
+  );
+});
+
 test("a door without a usable id is left out, and one without a title reads as its id", () => {
   const doors = doorsOf({ extensions: [extension("x", "X", [{ id: "" }, { id: "plain", entry: "p.js" }])], failures: {} });
   assert.deepEqual(doors.map((door) => door.title), ["plain"]);

@@ -21,6 +21,8 @@ export type PhoneDoor = {
   extensionName: string;
   /** The door draws its navigation in the sidebar (`sidebar: true`), which the phone shows as a list first. */
   sidebar: boolean;
+  /** BuildDog draws the door from what its worker sends (`ui: "surface"`), in the phone's own controls, with no WebView. */
+  surface: boolean;
   /** The door ships a glyph for the app rail (`railIcon`). */
   railIcon: boolean;
   /** Moves with every change to the extension's files, so a glyph is read again after an update. */
@@ -51,6 +53,7 @@ export function doorsOf(result: ExtensionContributionsResult): PhoneDoor[] {
           title: typeof door.title === "string" && door.title ? door.title : door.id,
           extensionName: extension.extension?.name ?? extension.id,
           sidebar,
+          surface: door.ui === "surface",
           railIcon: typeof door.railIcon === "string" && door.railIcon.length > 0,
           revision: extension.revision ?? "",
         },

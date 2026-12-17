@@ -4,7 +4,7 @@ import type { StudioClient } from '../../../../../../packages/client-runtime/src
 import { STUDIO_SURFACE_PANELS_CAPABILITY } from '../../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../../shared/copy'
 import { onPanelOpenArgs, takePanelOpenArgs } from '../../../modules/extension-panel-args'
-import { focusWindowTab } from '../../../modules/window-tab-focus'
+import { focusWindowTab, openWindowChat, openWindowFile } from '../../../modules/window-tab-focus'
 import type { InternalRendererHost } from '../../../modules/renderer-host'
 import { holdEnvironmentStudio } from '../../../studio/environmentStudio'
 import { windowStudioClient } from '../../../studio/windowStudioClient'
@@ -78,6 +78,17 @@ export function SurfacePanelPane({
       signal: closing.signal,
     })
     const openUrl = (url: string): void => void opener.current(url)
+    /**
+     * Where a press that names a workspace opens: null for the panel's own,
+     * `here` for another workspace of this machine, and `nowhere` for one of
+     * a pane whose chat is on another machine, which this window cannot open.
+     */
+    const elsewhere = (named: string | undefined): 'here' | 'nowhere' | null =>
+      named === undefined || named === (route === null ? workspaceId : chat.chatId)
+        ? null
+        : route === null
+          ? 'here'
+          : 'nowhere'
     void client.then(
       (studio) => {
         if (ended) return
@@ -98,16 +109,25 @@ export function SurfacePanelPane({
             ...(args === undefined ? {} : { args }),
           },
           openUrl,
-          // The chat comes to the front in this window, whichever machine runs the extension.
-          openChat: (id) => focusWindowTab({ workspaceId, kind: 'chat', id }),
-          openFile: (file) =>
-            void host?.focusTab({
-              workspaceId,
-              kind: 'file',
-              id: file.path,
+          // The chat comes to the front in this window, whichever machine runs the extension. A press that names
+          // another chat of this machine opens that chat here, as a door's press does.
+          openChat: (target) =>
+            elsewhere(target.workspaceId) === null
+              ? focusWindowTab({ workspaceId, kind: 'chat', id: target.id })
+              : elsewhere(target.workspaceId) === 'here'
+                ? openWindowChat({ workspaceId: target.workspaceId!, agentId: target.id })
+                : false,
+          openFile: (file) => {
+            const at = {
               ...(file.line === undefined ? {} : { line: file.line }),
               ...(file.column === undefined ? {} : { column: file.column }),
-            }),
+            }
+            const where = elsewhere(file.workspaceId)
+            if (where === 'nowhere') return false
+            if (where === 'here') return openWindowFile({ workspaceId: file.workspaceId!, path: file.path, ...at })
+            void host?.focusTab({ workspaceId, kind: 'file', id: file.path, ...at })
+            return true
+          },
           locale: navigator.language,
           warn: (message) => console.warn(`[extensions] ${extensionKey} panel ${panelId}: ${message}`),
         })

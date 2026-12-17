@@ -202,5 +202,10 @@ export function activate(studio: MainHost): void {
     },
   })
 
+  // To make the board a door, a page of its own that fills the window: in extension.json, move this entry
+  // from "panels" to "doors", keeping "ui": "surface", and give it a "railIcon" for the app rail. The worker
+  // stays as it is. A door is in no workspace, so its model is kept under `tasks.none`. With "sidebar": true,
+  // the door lists rows in the sidebar from its model's /nav, and hears a press on one as the action
+  // nav.select (the `panels` topic of the guide).
   studio.registerPanels([tasks])
 }

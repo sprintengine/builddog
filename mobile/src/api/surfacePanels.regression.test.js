@@ -13,7 +13,7 @@ const { listSurfacePanels, openSurfacePanel, watchPanelDesktop } = require(path.
 const { closeDesktopStudios, desktopStudio } = require(path.join(buildRoot, "mobile/src/api/desktopStudio.js"));
 const { copy } = require(path.join(buildRoot, "src/shared/copy/index.js"));
 const { fakeDesktopStudio } = require(path.join(buildRoot, "mobile/src/__verify__/fakeDesktopStudio.js"));
-const { Board, BoardCard, Button, Lane, Stack, action, bind, definePanel, each } = require(
+const { Board, BoardCard, Button, Lane, Stack, action, bind, call, definePanel, each } = require(
   path.join(buildRoot, "packages/extension-sdk/src/surfaces/index.js"),
 );
 
@@ -155,17 +155,16 @@ const laneCards = (tree, laneId) =>
     .children.filter((child) => child.type === "BoardCard")
     .map((card) => card.props.id);
 
-function open(studio) {
+function open(studio, { workspaceId = "ws-chat", openChat = () => undefined } = {}) {
   let commands = 0;
   return openSurfacePanel({
     client: studio.client,
     extensionId: "local.tasks",
     panelId: "tasks",
-    workspaceId: "ws-chat",
+    workspaceId,
     commandId: () => `cmd-${(commands += 1)}`,
     openUrl: () => undefined,
-    openChat: () => undefined,
-    openFile: () => undefined,
+    openChat,
     locale: "en",
   });
 }
@@ -242,5 +241,41 @@ test("an open panel hears when its desktop is out of reach, and again when the d
   } finally {
     stop();
     closeDesktopStudios();
+  }
+});
+
+test("a press opens a chat in the workspace that it names, or the panel's, and says so when it cannot open a chat or a file", async () => {
+  const panel = definePanel({
+    id: "tasks",
+    layout: Stack({
+      children: [
+        Button({ text: "Named", onPress: call("openChat", { id: "agent-2", workspaceId: "ws-other" }) }),
+        Button({ text: "Unnamed", onPress: call("openChat", { id: "agent-3" }) }),
+        Button({ text: "File", onPress: call("openFile", { path: "src/a.ts", workspaceId: "ws-other" }) }),
+      ],
+    }),
+  });
+  const press = async (session, text) => {
+    const button = session.state().view.tree.children.find((child) => child.children?.[0] === text || child.props.text === text);
+    session.dispatch(button.props.onPress.$callback, [], { gesture: true });
+    await settle(panel);
+  };
+  for (const [workspaceId, unnamed] of [
+    ["ws-chat", [{ workspaceId: "ws-chat", agentId: "agent-3" }]],
+    [null, []],
+  ]) {
+    const opened = [];
+    const session = open(studioOver(panel, ["extension:read"]), { workspaceId, openChat: (chat) => opened.push(chat) });
+    try {
+      await settle(panel);
+      await press(session, "Named");
+      await press(session, "Unnamed");
+      assert.deepEqual(opened, [{ workspaceId: "ws-other", agentId: "agent-2" }, ...unnamed]);
+      assert.equal(session.state().refused, workspaceId === null ? copy.phone.panels.chatNotHere : null);
+      await press(session, "File");
+      assert.equal(session.state().refused, copy.phone.panels.fileNotHere);
+    } finally {
+      session.close();
+    }
   }
 });

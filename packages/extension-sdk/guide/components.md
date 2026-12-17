@@ -317,7 +317,9 @@ Row({
 `openUrl`, `openChat` and `openFile` run only from the person's press on one of
 these controls. `openChat` brings a chat of the panel's workspace to the front
 by its agent id, and `openFile` a file of the workspace by its path there, at
-a line and a column counted from 1. A `Link` with an `href` and no `onPress`
+a line and a column counted from 1. A door has no workspace of its own, so in
+a door both take a `workspaceId` as well, naming the workspace that holds the
+chat or the file. A panel may leave it out. A `Link` with an `href` and no `onPress`
 opens its address. A press on a `BoardCard` opens nothing, since a press that
 ends a drag is not one.
 
@@ -589,14 +591,16 @@ Stack({
 BuildDog lists the chat runtimes that the panel's machine can start a chat on.
 The panel never sees the list and needs no permission to show the picker: it
 hears only the choice. A choice of another runtime carries no effort from the
-old one.
+old one. While the panel gives no `cli`, the picker asks the person to choose
+an agent and chooses none for them, so the panel holds no agent until the
+person picks one.
 
 ## The catalogue's functions
 
 | Function | Arguments | What it gives |
 | --- | --- | --- |
 | `set`, `toggle`, `clear` | `path`, and `value` for `set` | Writes the viewer's own data; only as a press |
-| `openUrl`, `openChat`, `openFile` | `url`; `id`; `path`, `line?`, `column?` | Opens something; only from a press |
+| `openUrl`, `openChat`, `openFile` | `url`; `id`, `workspaceId?`; `path`, `line?`, `column?`, `workspaceId?` | Opens something; only from a press |
 | `required` | `value` | A check that fails only for null, undefined, empty text and an empty list, so a text of only spaces passes: trim it in the handler |
 | `regex` | `value`, `pattern` | A check: the whole value matches |
 | `length`, `numeric` | `value`, `min?`, `max?` | A check |
