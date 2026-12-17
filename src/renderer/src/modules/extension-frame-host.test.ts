@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
-import { LINK_OPEN_COOLDOWN_MS } from '../lib/visual/sealedVisualMessages'
-
 import type { StudioExtensionCallAnswer } from '../../../../packages/studio-protocol/src/public'
-import { EXTENSION_FRAME_RATE_LIMIT } from '../../../shared/extension-frames'
+import { EXTENSION_FRAME_PRESS_COOLDOWN_MS, EXTENSION_FRAME_RATE_LIMIT } from '../../../shared/extension-frames'
 import {
   createExtensionFrameHost,
   frameShownToPerson,
@@ -24,8 +22,9 @@ function harness(
   shown?: () => boolean,
   extra: Partial<ExtensionFrameHostOptions> = {},
 ) {
-  // The tabs that the window was asked to bring forward.
+  // The tabs that the window was asked to bring forward, and the links that it was asked to open.
   const focusedTabs: unknown[] = []
+  const openedLinks: string[] = []
   const posted: Array<Record<string, unknown>> = []
   const called: string[] = []
   const toasts: unknown[] = []
@@ -49,6 +48,7 @@ function harness(
       chatDraft: async () => ({ ok: true }),
       openDoor: (id) => id === 'deck',
       focusTab: (input) => focusedTabs.push(input) > 0,
+      openLink: async (url) => openedLinks.push(url) > 0,
       followStudioEvent: (event, deliver) => {
         const entry = { event, deliver, stopped: false }
         followed.push(entry)
@@ -77,6 +77,7 @@ function harness(
     left,
     followed,
     focusedTabs,
+    openedLinks,
     send,
     settle,
     tick: (ms: number) => (clock += ms),
@@ -167,7 +168,7 @@ test('only a surface that the person can see brings a chat or a file to the fron
   // The same surface out of sight (a hidden tab, a door that closed): it
   // answers false, and the window is never asked.
   visible = false
-  seen.tick(LINK_OPEN_COOLDOWN_MS)
+  seen.tick(EXTENSION_FRAME_PRESS_COOLDOWN_MS)
   seen.send(request(2))
   await seen.settle()
   assert.equal(seen.focusedTabs.length, 1)
@@ -186,7 +187,7 @@ test('a file is brought to the front at a line and a column, which are whole num
   const seen = harness(answers, () => true, { activated: () => true })
   // Each one a second after the last, as presses a second apart would be.
   const focus = (id: number, params: Record<string, unknown>) => {
-    seen.tick(LINK_OPEN_COOLDOWN_MS)
+    seen.tick(EXTENSION_FRAME_PRESS_COOLDOWN_MS)
     seen.send({ se: 1, kind: 'req', id, method: 'tabs.focus', params: { workspaceId: 'ws-1', ...params } })
   }
 
@@ -359,6 +360,7 @@ test('a custom editor’s edits are answered by the window’s document, never s
       chatDraft: async () => ({}),
       openDoor: () => false,
       focusTab: () => false,
+      openLink: async () => false,
       followStudioEvent: () => () => undefined,
     },
     theme: () => ({ colorScheme: 'dark', tokens: {} }),
@@ -442,7 +444,7 @@ test('tabs.focus needs the person’s own activation on the frame, once within t
   // The window cannot see the press inside the frame, only the activation,
   // which lasts a few seconds. So one press is admitted once, and a timer in
   // the frame that calls again within the cooldown is refused.
-  page.tick(LINK_OPEN_COOLDOWN_MS - 1)
+  page.tick(EXTENSION_FRAME_PRESS_COOLDOWN_MS - 1)
   page.send(focus(3))
   await page.settle()
   assert.equal(page.focusedTabs.length, 1)
@@ -459,6 +461,50 @@ test('tabs.focus needs the person’s own activation on the frame, once within t
   assert.deepEqual(unknown.focusedTabs, [])
 })
 
+test('links.open opens a web address only just after a press, and refuses any other address', async () => {
+  const answers = { 'links.open': { ok: true, result: null } } satisfies Record<string, StudioExtensionCallAnswer>
+  const open = (id: number, url: unknown) => ({ se: 1, kind: 'req', id, method: 'links.open', params: { url } })
+  let activated = false
+  const page = harness(answers, () => true, { activated: () => activated })
+
+  // No press: refused before the Studio is asked, and nothing opens.
+  page.send(open(1, 'https://github.com/acme/app/pull/12'))
+  await page.settle()
+  assert.deepEqual(page.called, [])
+  assert.deepEqual(page.openedLinks, [])
+  assert.equal((page.posted.at(-1)!.error as { code: string }).code, 'not_permitted')
+
+  // Anything that is not an https or http address is refused, press or not,
+  // and does not use up the press.
+  activated = true
+  for (const [id, url] of [
+    [2, 'file:///Users/dev/notes.txt'],
+    [3, 'javascript:alert(1)'],
+    [4, 'mailto:dev@example.com'],
+    [5, 'https://'],
+    [6, 42],
+  ] as const) {
+    page.send(open(id, url))
+    await page.settle()
+    assert.equal((page.posted.at(-1)!.error as { code: string }).code, 'invalid_params', String(url))
+  }
+  assert.deepEqual(page.called, [])
+
+  // A press: the Studio admits it, and the window opens it.
+  page.send(open(7, 'https://github.com/acme/app/pull/12'))
+  await page.settle()
+  assert.deepEqual(page.called, ['links.open'])
+  assert.deepEqual(page.openedLinks, ['https://github.com/acme/app/pull/12'])
+  assert.deepEqual(page.posted.at(-1), { se: 1, kind: 'res', id: 7, result: { opened: true } })
+
+  // The same press does not open a second link.
+  page.tick(EXTENSION_FRAME_PRESS_COOLDOWN_MS - 1)
+  page.send(open(8, 'http://example.com/'))
+  await page.settle()
+  assert.equal(page.openedLinks.length, 1)
+  assert.equal((page.posted.at(-1)!.error as { code: string }).code, 'not_permitted')
+})
+
 test('a door with a sidebar sets its list and selects a row in the window, checked first', async () => {
   const lists: unknown[] = []
   const selected: unknown[] = []
@@ -468,6 +514,7 @@ test('a door with a sidebar sets its list and selects a row in the window, check
       chatDraft: async () => ({ ok: true }),
       openDoor: () => false,
       focusTab: () => false,
+      openLink: async () => false,
       followStudioEvent: () => () => undefined,
       nav: { set: (nav) => lists.push(nav), select: (id) => selected.push(id) },
     },
@@ -534,6 +581,7 @@ test('a door’s whole list may be larger than any other frame message', async (
       chatDraft: async () => ({ ok: true }),
       openDoor: () => false,
       focusTab: () => false,
+      openLink: async () => false,
       followStudioEvent: () => () => undefined,
       nav: { set: (nav) => lists.push(nav), select: () => undefined },
     },

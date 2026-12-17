@@ -203,3 +203,24 @@ export type ExtensionFrameTheme = { colorScheme: 'light' | 'dark'; tokens: Recor
 export function safeTokenValue(value: string): string {
   return value.replace(/[{}<>;]/gu, '').trim()
 }
+
+/**
+ * How long one press inside a frame stands for: a frame that was admitted to
+ * move the person (`tabs.focus`) or to open a link (`links.open`) is not
+ * admitted again within this time, so one press cannot become a run of them.
+ */
+export const EXTENSION_FRAME_PRESS_COOLDOWN_MS = 1000
+
+/** The longest web address that a frame may ask to open. */
+export const EXTENSION_FRAME_LINK_MAX_CHARS = 8192
+
+/**
+ * Whether a frame's `links.open` names a web address: `https:` or `http:`,
+ * with a host and no spaces. Anything else (`file:`, `javascript:`, an app's
+ * own scheme) is refused before the person is asked.
+ */
+export function isExtensionFrameWebLink(url: unknown): url is string {
+  return (
+    typeof url === 'string' && url.length <= EXTENSION_FRAME_LINK_MAX_CHARS && /^https?:\/\/[^/?#\s]+\S*$/iu.test(url)
+  )
+}

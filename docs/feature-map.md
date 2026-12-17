@@ -927,6 +927,15 @@ file's line and column, are checked in `src/renderer/src/modules/extension-frame
 `src/renderer/src/modules/live-runtime.test.ts`, `src/renderer/src/modules/workspace-tabs.test.ts`,
 `src/renderer/src/modules/extension-frame-host.test.ts`.
 
+**Opening a link from a frame** (the frame method `links.open`, an `https:` or `http:` address in the person's
+browser): the address and the press that it needs are checked in `src/renderer/src/modules/extension-frame-host.ts`,
+and `src/renderer/src/components/extensions/ExtensionSurfaceMount.tsx` opens it through the extension opener
+(`src/renderer/src/components/extensions/extensionOpener.ts`), which asks the person first. The phone checks the
+address in `mobile/src/features/doors/doorHost.ts` and asks the person in
+`mobile/src/features/panels/askToOpenLink.ts`. Doc: `packages/extension-sdk/guide/api-renderer.md`. Tests:
+`src/renderer/src/modules/extension-frame-host.test.ts`, `mobile/src/features/doors/doorHost.regression.test.js`,
+`packages/extension-sdk/test/testing.test.ts`.
+
 **What extensions hand agents** (an extension's skills, agent context and MCP servers, `contributes.skills`,
 `.agentContext` and `.mcpServers`; a
 manifest that still declares `contributes.providers` is accepted and the field is not read): the points and their

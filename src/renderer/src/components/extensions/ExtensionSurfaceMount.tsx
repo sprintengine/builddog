@@ -37,6 +37,8 @@ import { followEditorTypography } from '../../modules/extension-editor-typograph
 import { giveExtensionFrameFocus, holdExtensionFrameFocusGuard } from '../../modules/extension-frame-focus'
 import { attachDoorNavFrame, selectDoorNavRow, setDoorNav } from '../../modules/door-nav'
 import { EmptyState } from '../ui/EmptyState'
+import { useOptionalConfirmDialog } from '../ui/ConfirmDialog'
+import { createExtensionOpener } from './extensionOpener'
 import { SurfacePanelPane } from './surfaces/SurfacePanelPane'
 
 // One extension surface (a pane tab, a door, a settings section, a custom editor), drawn in a
@@ -215,6 +217,10 @@ function FrameSurfaceMount({
   const containerRef = useRef<HTMLDivElement | null>(null)
   // A frame takes keyboard focus only on the person's gesture toward it.
   useEffect(() => holdExtensionFrameFocusGuard(), [])
+  // Where the question before opening a link is asked: read when a link opens, not a reason to draw the frame again.
+  const dialogs = useOptionalConfirmDialog()
+  const dialogsRef = useRef(dialogs)
+  dialogsRef.current = dialogs
 
   const studio = machine?.studio ?? windowFrameStudio
   // What the frame's calls name as their workspace: the chat's own id on its machine.
@@ -238,6 +244,20 @@ function FrameSurfaceMount({
       editorRef.current?.close()
     }
     const host = loaded?.host
+    // A web address that the frame opens is asked of the person first, as a
+    // surface panel's is. Closing the surface withdraws a question still open.
+    const closing = new AbortController()
+    const openLink = createExtensionOpener({
+      extensionKey,
+      extensionName: loaded?.extension?.name ?? extensionKey,
+      dialog: () => dialogsRef.current,
+      // Another machine's frame has no host here: the window's own link path opens it.
+      openWeb: async (url) =>
+        host ? (await host.openExternal(url)).ok : ((await window.api?.openExternal?.(url))?.ok ?? false),
+      // A frame's `links.open` takes web addresses alone (extension-frame-host.ts), so no mail address reaches here.
+      openMail: () => undefined,
+      signal: closing.signal,
+    })
     // A desktop window stages the document with its shell; a browser tab,
     // whose `window.api` has the member and refuses it, loads it from its Studio.
     const stagesInShell = clientSupports('extension-frame-staging')
@@ -339,6 +359,7 @@ function FrameSurfaceMount({
         // Another machine's frame knows its chat by that machine's id; the tab is this window's.
         focusTab: (input) =>
           host ? host.focusTab(input) : workspaceId ? focusWindowTab({ ...input, workspaceId }) : false,
+        openLink,
         // The editor's typography is this window's own, and so is hearing the
         // extension's Settings values change (any writer, through its Studio);
         // the rest are its Studio's stream.
@@ -425,6 +446,7 @@ function FrameSurfaceMount({
       }, fail)
     return () => {
       closed = true
+      closing.abort()
       link?.close()
       themes.disconnect()
       bridge.dispose()

@@ -18,16 +18,18 @@
 //   with it (`nav.select`, `nav.create`, `nav.menu`) once it was greeted;
 // - reports when the surface said it was ready, and its first paint;
 // - lets only a surface that the person can see, and has just pressed, move
-//   them to another chat or file (`tabs.focus`), so a panel cannot pull them
-//   around on a timer. A frame is admitted once, and then not again for a
-//   second, as a sealed visual's link is: the window cannot see a press inside
-//   the frame, only that the person activated it a moment ago.
+//   them to another chat or file (`tabs.focus`), and lets only a surface that
+//   the person has just pressed open a web address in their browser
+//   (`links.open`), so a panel cannot pull them around on a timer. A frame is
+//   admitted once, and then not again for a second: the window cannot see a
+//   press inside the frame, only that the person activated it a moment ago.
+//   A link is opened through the extension opener, which asks the person
+//   first (extensionOpener.ts).
 //
 // The frame is told apart by its window object alone, never by anything it
 // says about itself.
 
 import { copy } from '../../../shared/copy'
-import { LINK_OPEN_COOLDOWN_MS } from '../lib/visual/sealedVisualMessages'
 import type { ModuleFocusTabInput } from './workspace-tabs'
 import type { JsonValue } from '../../../../packages/extension-sdk/src/json-value'
 import { extensionFrameMethod } from '../../../../packages/extension-sdk/src/services'
@@ -45,8 +47,10 @@ import {
 import {
   EXTENSION_EDITOR_APPLY_EDIT,
   EXTENSION_FRAME_EVENTS,
+  EXTENSION_FRAME_PRESS_COOLDOWN_MS,
   EXTENSION_FRAME_PROTOCOL,
   createExtensionFrameBudget,
+  isExtensionFrameWebLink,
   extensionFrameMessageBytes,
   type ExtensionFrameTheme,
 } from '../../../shared/extension-frames'
@@ -57,6 +61,8 @@ export type ExtensionFrameClient = {
   chatDraft(params: Record<string, unknown>): Promise<unknown>
   openDoor(id: string): boolean
   focusTab(input: ModuleFocusTabInput): boolean
+  /** Open a web address in the person's browser, once they agreed. Answers whether it opened. */
+  openLink(url: string): Promise<boolean>
   /**
    * The door's list in the sidebar, for a door that declares `"sidebar": true`;
    * absent for every other surface, which is refused `nav.set` and `nav.select`.
@@ -110,7 +116,8 @@ export type ExtensionFrameHostOptions = {
    * Whether the person's own gesture went to this frame just now: the window
    * has transient user activation, and keyboard focus is in the frame, which
    * only a gesture toward it puts there (extension-frame-focus.ts). A frame
-   * needs this for `tabs.focus`. Without it, the frame has no such gesture.
+   * needs this for `tabs.focus` and `links.open`. Without it, the frame has
+   * no such gesture.
    */
   activated?: () => boolean
   call: (method: string, params: unknown) => Promise<StudioExtensionCallAnswer>
@@ -171,16 +178,16 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
   const waiting = new Set<number>()
   const cancelled = new Set<number>()
   let alive = true
-  // When a frame that draws itself last brought a tab to the front.
-  let lastFocusedAt: number | null = null
-  // One `tabs.focus` for the person's activation: an activation while the
-  // frame has the keyboard, and not again within the cooldown, so one press
-  // cannot become a run of them.
-  const admitFocus = (): boolean => {
+  // When the frame last used a press: it brought a tab to the front or opened a link.
+  let lastPressUsedAt: number | null = null
+  // One `tabs.focus` or `links.open` for the person's activation: an
+  // activation while the frame has the keyboard, and not again within the
+  // cooldown, so one press cannot become a run of them.
+  const admitPress = (): boolean => {
     if (options.activated?.() !== true) return false
     const at = now()
-    if (lastFocusedAt !== null && at - lastFocusedAt < LINK_OPEN_COOLDOWN_MS) return false
-    lastFocusedAt = at
+    if (lastPressUsedAt !== null && at - lastPressUsedAt < EXTENSION_FRAME_PRESS_COOLDOWN_MS) return false
+    lastPressUsedAt = at
     return true
   }
   // `hello` went out: a later argument is the frame's to hear as `open`.
@@ -223,6 +230,8 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
     }
     if (method === 'chat.draft') return options.client.chatDraft(given)
     if (method === 'doors.open') return { opened: typeof given.id === 'string' && options.client.openDoor(given.id) }
+    // The address was checked, and the press admitted, before the Studio was asked (`request`).
+    if (method === 'links.open') return { opened: await options.client.openLink(given.url as string) }
     if (method === 'nav.set' || method === 'nav.select') {
       const nav = options.client.nav
       if (!nav) throw new Error(copy.modules.extensionFrameHost.navIsForASidebarDoor(method))
@@ -275,10 +284,21 @@ export function createExtensionFrameHost(options: ExtensionFrameHostOptions): Ex
   }
 
   async function request(id: number, method: string, params: unknown): Promise<void> {
-    // Moving the person to another chat or file is theirs to ask for, so it
-    // needs a press (`admitFocus`).
-    if (method === 'tabs.focus' && !admitFocus())
+    // Moving the person to another chat or file, or out to their browser, is
+    // theirs to ask for, so it needs a press (`admitPress`). An address that
+    // is not a web address is refused first, so it does not use the press.
+    if (method === 'tabs.focus' && !admitPress())
       return answer(id, { code: 'not_permitted', message: copy.modules.extensionFrameHost.focusNeedsAPress })
+    if (method === 'links.open') {
+      const url = params !== null && typeof params === 'object' ? (params as { url?: unknown }).url : undefined
+      if (!isExtensionFrameWebLink(url))
+        return answer(id, {
+          code: 'invalid_params',
+          message: copy.modules.extensionFrameHost.linksOpenTakesAWebAddress,
+        })
+      if (!admitPress())
+        return answer(id, { code: 'not_permitted', message: copy.modules.extensionFrameHost.linkNeedsAPress })
+    }
     const answered = await options.call(method, params)
     if (!answered.ok) return answer(id, { code: answered.code, message: answered.message })
     if (extensionFrameMethod(method)?.runs !== 'client') return answer(id, { result: answered.result })

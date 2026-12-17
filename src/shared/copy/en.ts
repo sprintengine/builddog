@@ -6050,6 +6050,8 @@ export const en = {
       focusPositionForChat: '"tabs.focus" takes a line and a column only for a file.',
       focusColumnWithoutLine: '"tabs.focus" takes a column only beside a line.',
       focusNeedsAPress: 'Bringing a chat or a file to the front needs a press inside the frame.',
+      linkNeedsAPress: 'Opening a link needs a press inside the frame.',
+      linksOpenTakesAWebAddress: '"links.open" takes a url that starts with https: or http:.',
       eventsSubscribeTakesAnEvent: '"events.subscribe" takes an event.',
       tabsFocusTakesAWorkspaceId: '"tabs.focus" takes a workspaceId, a kind (chat or file) and an id.',
       isNotCarriedOutIn: (method: unknown) => `"${method}" is not carried out in a window.`,
