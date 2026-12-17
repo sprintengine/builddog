@@ -102,6 +102,11 @@ export type HomeStackParamList = {
    * chat's page: its data is kept for the chat's workspace there.
    */
   SurfacePanel: { deviceId: string; workspaceId: string; extensionId: string; panelId: string; title: string };
+  /**
+   * One door of an extension on a paired desktop, full screen, opened from
+   * Settings or by another door. `title` is shown until the desktop says it.
+   */
+  Door: { deviceId: string; extensionId: string; doorId: string; title?: string };
   Appearance: undefined;
   ChatGrouping: undefined;
   Pairing: undefined;

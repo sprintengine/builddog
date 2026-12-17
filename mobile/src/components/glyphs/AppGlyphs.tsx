@@ -87,6 +87,17 @@ export function RemoteMachineGlyph({ tone, size = iconSize.xs, label }: AppGlyph
   );
 }
 
+/** An open door: an extension's door that ships no glyph of its own. */
+export function DoorGlyph({ tone, size = iconSize.xs, label }: AppGlyphProps) {
+  return (
+    <GlyphFrame viewBox="0 0 16 16" color={useInk(tone)} size={size} label={label}>
+      <Path d="M3 14V3.5A1.5 1.5 0 0 1 4.5 2h7A1.5 1.5 0 0 1 13 3.5V14" stroke="currentColor" strokeWidth={STROKE} strokeLinecap="round" />
+      <Path d="M2 14h12" stroke="currentColor" strokeWidth={STROKE} strokeLinecap="round" />
+      <Circle cx={10.25} cy={8.5} r={0.9} fill="currentColor" />
+    </GlyphFrame>
+  );
+}
+
 // ── Chrome the phone needs ────────────────────────────────────────────────
 
 /** A bell — the notices button. */

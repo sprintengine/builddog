@@ -21,6 +21,8 @@ import { NoticesProvider } from "../features/notices/NoticesContext";
 import { ThemeProvider, useTheme } from "../theme/ThemeProvider";
 import type { DeviceNotesStore } from "../storage/sessionStore";
 import { fakeWorkspacesApi } from "./fakeWorkspaces";
+import { fakeDoorSource } from "./fakeDoors";
+import { DoorSourceContext } from "../features/doors/DoorSourceContext";
 import { ConversationScreen } from "../features/conversations/ConversationScreen";
 import { ConversationAgentsScreen } from "../features/conversations/ConversationAgentsScreen";
 import { ConversationAgentScreen } from "../features/conversations/ConversationAgentScreen";
@@ -112,6 +114,10 @@ const linking: LinkingOptions<VerifyRootParamList> = {
           ChatLink: "chat/:workspaceId",
           Notices: "notices",
           SettingsHome: "settings",
+          // A door, full screen (see fakeDoors.ts); Canvas opens on its list of boards:
+          //   builddog://verify/door/dev_verify/sprintengine.canvas/boards
+          //   builddog://verify/door/dev_verify/sprintengine.notes/notes
+          Door: "door/:deviceId/:extensionId/:doorId",
           Desktop: "desktop/:deviceId",
           Appearance: "appearance",
           ChatGrouping: "grouping",
@@ -388,38 +394,40 @@ function VerifyShell() {
       <StatusBar barStyle={theme.isDark ? "light-content" : "dark-content"} />
       <ToastProvider>
         <SessionDataContext.Provider value={sessionData}>
-          <ChatsProvider
-            activeDeviceId={verifySession.deviceId}
-            conversationsApiOverride={fakeConversationsApi}
-            lifecycleApiOverride={fakeLifecycleApi}
-            offersOverride={ALL_CHAT_OFFERS}
-            notesStore={verifyNotesStore}
-            sessions={verifySessions}
-            workspacesApiOverride={fakeWorkspacesApi}
-          >
-            <NoticesProvider store={null}>
-              {process.env.EXPO_PUBLIC_VERIFY_CONVERSATION ? (
-                <NavigationContainer linking={conversationLinking} theme={navigationTheme}>
-                  <VerifyConversationStack />
-                </NavigationContainer>
-              ) : (
-                <NavigationContainer linking={linking} theme={navigationTheme}>
-                  <VerifyRoot.Navigator screenOptions={{ headerShown: false }}>
-                    <VerifyRoot.Screen component={AppNavigator} name="App" />
-                    <VerifyRoot.Screen name="ChatLinkTwins">
-                      {({ navigation, route }) => (
-                        <ChatLinkTwins
-                          agent={route.params.agent}
-                          onOpen={(target) => navigation.navigate("App", { screen: "Conversation", params: target })}
-                          workspaceId={route.params.workspaceId}
-                        />
-                      )}
-                    </VerifyRoot.Screen>
-                  </VerifyRoot.Navigator>
-                </NavigationContainer>
-              )}
-            </NoticesProvider>
-          </ChatsProvider>
+          <DoorSourceContext.Provider value={fakeDoorSource}>
+            <ChatsProvider
+              activeDeviceId={verifySession.deviceId}
+              conversationsApiOverride={fakeConversationsApi}
+              lifecycleApiOverride={fakeLifecycleApi}
+              offersOverride={ALL_CHAT_OFFERS}
+              notesStore={verifyNotesStore}
+              sessions={verifySessions}
+              workspacesApiOverride={fakeWorkspacesApi}
+            >
+              <NoticesProvider store={null}>
+                {process.env.EXPO_PUBLIC_VERIFY_CONVERSATION ? (
+                  <NavigationContainer linking={conversationLinking} theme={navigationTheme}>
+                    <VerifyConversationStack />
+                  </NavigationContainer>
+                ) : (
+                  <NavigationContainer linking={linking} theme={navigationTheme}>
+                    <VerifyRoot.Navigator screenOptions={{ headerShown: false }}>
+                      <VerifyRoot.Screen component={AppNavigator} name="App" />
+                      <VerifyRoot.Screen name="ChatLinkTwins">
+                        {({ navigation, route }) => (
+                          <ChatLinkTwins
+                            agent={route.params.agent}
+                            onOpen={(target) => navigation.navigate("App", { screen: "Conversation", params: target })}
+                            workspaceId={route.params.workspaceId}
+                          />
+                        )}
+                      </VerifyRoot.Screen>
+                    </VerifyRoot.Navigator>
+                  </NavigationContainer>
+                )}
+              </NoticesProvider>
+            </ChatsProvider>
+          </DoorSourceContext.Provider>
         </SessionDataContext.Provider>
       </ToastProvider>
     </PairingLinkProvider>

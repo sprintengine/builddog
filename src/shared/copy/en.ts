@@ -10327,6 +10327,17 @@ export const en = {
         desktopOn: (host: unknown) => `Desktop on ${host}`,
       },
     },
+    // mobile/src/features/doors: an extension's door, drawn on the phone in a WebView from the paired desktop.
+    doors: {
+      back: 'Back',
+      opening: (title: unknown) => `Opening ${title}`,
+      couldNotOpen: 'This door could not be opened',
+      tryAgain: 'Try again',
+      gone: 'This door is no longer on the desktop.',
+      noChatDraft: 'A door cannot start a chat from the phone.',
+      navSetTakesItems: 'nav.set takes a list of rows, each with an id and a label.',
+      navSelectTakesAnId: 'nav.select takes the id of a row, or null.',
+    },
     // mobile/src/features/panels: an extension's surface panel, drawn on the phone from what its worker sends.
     panels: {
       actionTooLarge: 'That was too much to send to the panel at once.',

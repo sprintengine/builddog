@@ -36,6 +36,8 @@ interface SheetOptionProps {
    * this state, and a tap anywhere on it flips the switch.
    */
   switchedOn?: boolean;
+  /** An action that destroys something, such as Delete: its label in the error tone. */
+  danger?: boolean;
 }
 
 /**
@@ -58,6 +60,7 @@ export function SheetOption({
   labelLines,
   readAs,
   switchedOn,
+  danger = false,
 }: SheetOptionProps) {
   const isSwitch = switchedOn !== undefined;
   const styles = useThemedStyles(createStyles);
@@ -80,7 +83,12 @@ export function SheetOption({
       <View style={styles.optionText}>
         <Text
           numberOfLines={labelLines}
-          style={[styles.optionLabel, selected ? styles.optionLabelOn : null, disabled ? styles.optionLabelOff : null]}
+          style={[
+            styles.optionLabel,
+            danger ? styles.optionLabelDanger : null,
+            selected ? styles.optionLabelOn : null,
+            disabled ? styles.optionLabelOff : null,
+          ]}
         >
           {label}
         </Text>
@@ -130,6 +138,9 @@ const createStyles = ({ colors }: Theme) =>
       ...typography.body,
       fontSize: 16,
       color: colors.textPrimary,
+    },
+    optionLabelDanger: {
+      color: colors.toneError,
     },
     optionLabelOn: {
       color: colors.buttonInk,

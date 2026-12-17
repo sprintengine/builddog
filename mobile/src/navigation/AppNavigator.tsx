@@ -43,6 +43,7 @@ import { routesAfterNewChat, routesAfterSchedule } from "../features/conversatio
 import { openWebTarget, WebTargetsScreen } from "../features/web/WebTargetsScreen";
 import { ScheduledAgentsScreen } from "../features/scheduled/ScheduledAgentsScreen";
 import { SurfacePanelScreen } from "../features/panels/SurfacePanelScreen";
+import { DoorScreen } from "../features/doors/DoorScreen";
 import { readWebTargets } from "../features/web/webTargetsLogic";
 import { stackScreenOptions } from "./navigationTheme";
 import { ChatGroupingRoute, PairingRoute, SettingsRoute } from "./routes";
@@ -442,6 +443,15 @@ export function AppNavigator() {
             onOpenWeb={() => navigation.navigate("Web")}
             // not-copy: this is a route name that the navigator matches, and no person reads it.
             onOpenScheduled={() => navigation.navigate("Scheduled")}
+            onOpenDoor={({ session, door }) =>
+              // not-copy: this is a route name that the navigator matches, and no person reads it.
+              navigation.navigate("Door", {
+                deviceId: session.deviceId,
+                extensionId: door.extensionId,
+                doorId: door.doorId,
+                title: door.title,
+              })
+            }
           />
         )}
       </HomeStack.Screen>
@@ -453,6 +463,16 @@ export function AppNavigator() {
             onOpenChat={({ workspaceId, agentId }) =>
               navigation.push("ConversationLink", { deviceId: route.params.deviceId, workspaceId, agentId })
             }
+          />
+        )}
+      </HomeStack.Screen>
+      <HomeStack.Screen name="Door" options={{ headerShown: false }}>
+        {({ navigation, route }) => (
+          <DoorScreen
+            {...route.params}
+            onBack={() => navigation.goBack()}
+            // not-copy: this is a route name that the navigator matches, and no person reads it.
+            onOpenDoor={(door) => navigation.push("Door", door)}
           />
         )}
       </HomeStack.Screen>

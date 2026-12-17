@@ -45,6 +45,7 @@ export {
   ScheduleIcon,
   WorktreeGlyph,
   DiffGlyph,
+  DoorGlyph,
   BrowserGlyph,
   AgentsGlyph,
   LibraryGlyph,

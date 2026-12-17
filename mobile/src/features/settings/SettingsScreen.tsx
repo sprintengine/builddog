@@ -18,6 +18,8 @@ import { Toggle } from "../../components/Toggle";
 import { themePreferenceLabel, useThemePreference, useThemedStyles } from "../../theme/ThemeProvider";
 import { space, typography, type Theme } from "../../theme/tokens";
 import { DictationChoice } from "../dictation/DictationChoice";
+import { DoorIcon } from "../doors/DoorIcon";
+import type { DesktopDoor } from "../doors/useDesktopDoors";
 import { CHAT_GROUPING_LABEL, type ChatGrouping, type ChatRowStyle } from "../conversations/chatGrouping";
 import { copy as appCopy } from "../../../../src/shared/copy";
 
@@ -35,6 +37,9 @@ interface SettingsScreenProps {
   webTargetCount?: number;
   /** The scheduled agents on the paired desktops. Absent where the stack has no screen for them. */
   onOpenScheduled?: () => void;
+  /** The doors of the paired desktops' extensions, each opening full screen. Absent where the stack has no screen for them. */
+  doors?: DesktopDoor[];
+  onOpenDoor?: (entry: DesktopDoor) => void;
   /** How Home lists its chats: newest first, under their projects, by date or by connection. */
   chatGrouping: ChatGrouping;
   /** Whether each chat on Home takes two lines or one. */
@@ -71,6 +76,8 @@ export function SettingsScreen({
   onOpenWeb,
   webTargetCount,
   onOpenScheduled,
+  doors = [],
+  onOpenDoor,
   chatGrouping,
   chatRowStyle,
   steerFollowUps,
@@ -116,6 +123,19 @@ export function SettingsScreen({
             title={appCopy.phone.settings.settingsScreen.scheduledAgents}
           />
         ) : null}
+        {onOpenDoor
+          ? doors.map((entry) => (
+              <SettingsRow
+                chevron
+                icon={<DoorIcon door={entry.door} session={entry.session} size={iconSize.md} />}
+                key={`${entry.session.deviceId}\n${entry.door.key}`}
+                onPress={() => onOpenDoor(entry)}
+                title={entry.door.title}
+                // With more than one desktop, a door says whose it is.
+                value={sessions.length > 1 ? entry.session.desktopName : undefined}
+              />
+            ))
+          : null}
 
         <SettingsGroupLabel>{appCopy.phone.settings.settingsScreen.general}</SettingsGroupLabel>
         <SettingsRow
