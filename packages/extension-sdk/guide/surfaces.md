@@ -16,7 +16,8 @@ Pick the smallest surface and the lowest tier that do the job.
 | A button in the top bar | `topBarItems[]` with a `command` or a `door` | `declarative` | top-bar-item |
 | A tab in a workspace's pane: lists, forms, tables, trees, boards, drawers and dialogs, drawn in the desktop window, a paired window, a browser tab and the phone | `panels[]` with `"ui": "surface"` and no `entry`; the worker defines it with `definePanel` and hands it to `registerPanels` (the `panels` topic) | `worker` | surface-panel |
 | A tab that draws its own page, in a desktop window or a browser tab | `panels[]` with `"ui": "html"` and an `entry` (the end of the `panels` topic) | `ui` | panel, blank |
-| A page of its own that fills the window, with a row on the Extensions page, in a desktop window, a browser tab and on the phone; with `"sidebar": true`, its own list in the sidebar | `doors[]` with an `entry` | `ui` | door |
+| A page of its own that fills the window, with a row on the Extensions page, drawn with BuildDog's own controls in the desktop window, a paired window, a browser tab and natively on the phone; with `"sidebar": true`, its own list in the sidebar | `doors[]` with `"ui": "surface"` and no `entry`; the worker defines it with `definePanel` and hands it to `registerPanels` (the `panels` topic) | `worker` | surface-panel |
+| A page of its own that fills the window and draws its own pixels, in a desktop window, a browser tab and a web view on the phone; with `"sidebar": true`, its own list in the sidebar | `doors[]` with an `entry` | `ui` | door |
 | Options in Settings beyond what declared `settings` draw, in a desktop window or a browser tab | `settingsSections[]` with an `entry` | `ui` | settings-section |
 | An editor for files of a type (a form, a diagram, a binary format), in a desktop window or a browser tab | `customEditors[]` with an `entry` and its `extensions` or `filenames`; `workspace-files:read`, and `workspace-files:write` to save | `ui` | editor |
 | Tools agents call | `mcpTools[]`, served by the worker; `tools:contribute` | `worker` | mcp-tools |
@@ -28,13 +29,14 @@ Pick the smallest surface and the lowest tier that do the job.
 | A few lines for agents that start in a project holding a given file | `agentContext[]`, a Markdown file and the path to look for | `declarative` | — |
 | Work with no window open, Node, or a service only the worker has | `main` | `worker` | chat-companion |
 
-A panel is a surface panel unless it must own its pixels. A frame (an html
-panel, a door, a settings section, a custom editor) runs the extension's code
-in a window: a desktop window and a browser tab draw it, and the phone draws
-doors and no other frame. A door that lists its own navigation says
-`"sidebar": true`, and its list stands in the sidebar where the chats are
-listed while it is open, as Settings lists its pages (`studio.nav`, the
-`api-renderer` topic).
+A panel or a door is a surface unless it must own its pixels. A frame (an
+html panel, an html door, a settings section, a custom editor) runs the
+extension's code in a window: a desktop window and a browser tab draw it, and
+the phone draws doors and no other frame. A door that lists its own
+navigation says `"sidebar": true`, and its list stands in the sidebar where
+the chats are listed while it is open, as Settings lists its pages. A frame
+door sets it with `studio.nav` (the `api-renderer` topic), and a surface door
+keeps it in its model at `/nav` (the `panels` topic).
 
 A command's context tells the worker how it ran (`where`), the workspace, and
 what the menu was opened on: `filePaths`

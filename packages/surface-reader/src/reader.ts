@@ -114,6 +114,13 @@ export type SurfaceReader = {
    * press; the reader never grants one itself.
    */
   dispatch(callback: string, args: readonly unknown[], options?: { edit?: number; gesture?: boolean }): void
+  /**
+   * An action that no drawn component sends: a surface door's navigation
+   * (`nav.select`, `nav.create`, `nav.menu`). It goes to the worker numbered,
+   * as a press does, from the source `nav`. `write` is written into the
+   * viewer's own data first, as a bound control writes what it edits.
+   */
+  act(name: string, context: Record<string, unknown>, write?: { path: string; value: unknown }): void
   /** The value at a path of the data as it is drawn: the worker's, with this viewer's writes and pending edits. */
   read(path?: string): unknown
   /** The surface the reader holds, if any. */
@@ -1397,6 +1404,38 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
           note(`The action of ${handler.type} ${handler.componentId} could not be sent: ${faultText(error)}`)
           dropEdit(up.edit)
         }
+      changed()
+    },
+    act(name, context, write) {
+      if (!surface) return
+      if (write)
+        try {
+          writeLocal(write.path, write.value, null)
+        } catch (error) {
+          note(`The ${name} could not be written to ${write.path}: ${faultText(error)}`)
+        }
+      const number = lastEdit + 1
+      const up: SurfaceUp = {
+        surface: surface.id,
+        revision,
+        edit: number,
+        message: {
+          version: '1.0',
+          action: {
+            name,
+            surfaceId: surface.id,
+            sourceComponentId: 'nav',
+            timestamp: new Date((options.now ?? Date.now)()).toISOString(),
+            context,
+          },
+        },
+      }
+      lastEdit = number
+      try {
+        options.send(up)
+      } catch (error) {
+        note(`The ${name} could not be sent: ${faultText(error)}`)
+      }
       changed()
     },
     read(path = '/') {

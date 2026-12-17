@@ -6,6 +6,26 @@ The SDK now has the version of the BuildDog that carries it, so `0.13.0` is
 the SDK in BuildDog 0.13.0, and a nightly's SDK has the nightly's version.
 The `4.0.0-beta` numbers below were the SDK's own.
 
+### A door drawn with BuildDog's own controls
+
+- A door may say `"ui": "surface"` and name no `entry`. The worker defines it
+  with `definePanel` under the door's id and hands it to
+  `studio.registerPanels`, as it does a surface panel. BuildDog draws it full
+  window with the same controls in the desktop window, a paired window, a
+  browser tab and natively on the phone, with no frame and no web view. A
+  door is in no workspace, so its model's workspace is `null`. No panel of the
+  extension may share a surface door's id.
+- A surface door with `"sidebar": true` keeps its list in its model at
+  `/nav`, in the shape that `studio.nav.set` takes. A press on a row selects
+  it at once at `/view/nav/selected` and reaches the worker as the action
+  `nav.select` with `{ id }`. The "New …" row sends `nav.create`, and a row's
+  menu sends `nav.menu` with `{ id, action }`. A door that does not handle
+  `nav.select` still selects the row.
+- The testing kit's `openSurface` opens a surface door in no workspace, and
+  its viewer reads the list with `nav()` and acts on it with `selectNavRow`,
+  `pressNavCreate` and `chooseNavMenu`. `check` and `extension.dev.panel`
+  open surface doors as they open surface panels.
+
 
 ### A door's list in the sidebar
 

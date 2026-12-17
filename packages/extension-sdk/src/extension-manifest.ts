@@ -349,6 +349,17 @@ const doorObject = (): ObjectNode => {
     ...surface,
     fields: {
       ...surface.fields,
+      entry: {
+        ...surface.fields.entry!,
+        required: false,
+        doc: 'For a door with `ui` `html`: what the door draws when it is open. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) that imports only its own files, by relative paths, and exports `mount(root, studio)`, which draws into `root` and may return a cleanup function. It runs in a frame in a desktop window, in a browser tab and on the phone, each drawing the doors of the machine that it belongs to (the phone, those of the desktop that it is paired with). A door with `ui` `surface` has none.',
+      },
+      ui: {
+        node: { kind: 'string', max: 16, enum: EXTENSION_PANEL_UIS },
+        doc: 'How the door is drawn. `surface`: the extension’s worker (`main`) defines the door with `definePanel` from `@builddog/extension-sdk/surfaces` and hands it to `host.registerPanels`, as it does a surface panel, and BuildDog draws it with its own controls, full window, in the desktop window, a paired window, a browser tab and natively on the phone. A surface door has no `entry`, and no panel of the extension has its id. `html` (the default): its entry draws its own page in a sandboxed frame.',
+        since: V1,
+        example: 'surface',
+      },
       railIcon: {
         node: pathNode(['.svg']),
         doc: `An SVG image in the extension, at most ${DOOR_RAIL_ICON_MAX_BYTES / 1024} KiB, that stands on the app rail at the window’s left edge, below BuildDog’s own glyphs. Clicking it opens the door, and the door’s \`title\` is its name. BuildDog draws it with the colours that it holds, as a picture, so its scripts, event handlers and links do nothing. A door without one has no glyph on the rail.`,
@@ -357,11 +368,20 @@ const doorObject = (): ObjectNode => {
       },
       sidebar: {
         node: { kind: 'boolean' },
-        doc: "The door lists its own navigation in the sidebar at the window’s left, where the chats are listed, while it is open, as Settings lists its pages there. BuildDog hands the sidebar to the door as soon as it opens, with the list that the door set last, and the door sets its rows with `studio.nav.set` and hears them pressed with `studio.on('nav.select')`. Without it, the sidebar keeps the chats beside the door.",
+        doc: "The door lists its own navigation in the sidebar at the window’s left, where the chats are listed, while it is open, as Settings lists its pages there. BuildDog hands the sidebar to the door as soon as it opens, with the list that the door set last. A frame door sets its rows with `studio.nav.set` and hears them pressed with `studio.on('nav.select')`. A surface door keeps its rows in its shared model at `/nav`, and its worker hears them pressed as the actions `nav.select`, `nav.create` and `nav.menu`. Without it, the sidebar keeps the chats beside the door.",
         since: V1,
         example: true,
       },
     },
+    // A surface door has no entry; every other door has one.
+    schemaAllOf: [
+      {
+        if: { properties: { ui: { const: 'surface' } }, required: ['ui'] },
+        // oxlint-disable-next-line unicorn/no-thenable -- JSON Schema's own keyword, never awaited
+        then: { not: { required: ['entry'] } },
+        else: { required: ['entry'] },
+      },
+    ],
   }
 }
 
@@ -1507,7 +1527,7 @@ export const EXTENSION_MANIFEST_FIELDS: ObjectNode = {
     tier: {
       node: { kind: 'string', max: 16, enum: EXTENSION_TIERS },
       required: true,
-      doc: 'The most authority it needs, least first: `content` (syntaxes, themes, keybindings, status bar items, settings: data BuildDog draws, no approval asked), `declarative` (commands, menus, top bar items, and the skills, MCP servers and model providers it hands agents and chats), `ui` (html panels, doors, settings sections, custom editors: frames that its own code draws), `worker` (`main`, which also serves surface panels). Each carries what the ones below it do; a contribution above it fails validation.',
+      doc: 'The most authority it needs, least first: `content` (syntaxes, themes, keybindings, status bar items, settings: data BuildDog draws, no approval asked), `declarative` (commands, menus, top bar items, and the skills, MCP servers and model providers it hands agents and chats), `ui` (html panels and doors, settings sections, custom editors: frames that its own code draws), `worker` (`main`, which also serves surface panels and surface doors). Each carries what the ones below it do; a contribution above it fails validation.',
       since: V1,
       example: 'ui',
     },
@@ -1591,16 +1611,25 @@ export type ExtensionSurfaceContribution = {
   title: string
   icon?: ExtensionIcon
   entry: string
-  /** A panel's way of drawing; absent is `html`. Only panels carry it. */
+  /** A panel's or a door's way of drawing; absent is `html`. */
   ui?: ExtensionPanelUi
 }
-/** A door: a full-window surface, with a glyph on the app rail when it names a `railIcon`. */
-export type ExtensionDoorContribution = ExtensionSurfaceContribution & {
+/** What every door carries, however it is drawn. */
+type ExtensionDoorFields = {
   /** An SVG image in the extension that stands on the app rail and opens the door. */
   railIcon?: string
-  /** The door lists its own navigation in the window's sidebar while it is open (`studio.nav`). */
+  /** The door lists its own navigation in the window's sidebar while it is open (`studio.nav`, or a surface's `/nav`). */
   sidebar?: boolean
 }
+/**
+ * A door: a full-window surface, with a glyph on the app rail when it names a
+ * `railIcon`. With `ui` `surface`, BuildDog draws it from the layout and data
+ * that the extension's worker sends, with no entry at all; with `ui` `html`,
+ * its own `entry` draws it in a frame.
+ */
+export type ExtensionDoorContribution =
+  | (ExtensionSurfaceContribution & ExtensionDoorFields & { ui?: 'html' })
+  | (Omit<ExtensionSurfaceContribution, 'entry' | 'ui'> & ExtensionDoorFields & { ui: 'surface'; entry?: undefined })
 /**
  * A panel: with `ui` `surface`, drawn by the layout and data that the
  * extension's worker sends, with no entry at all; with `ui` `html`, by its
@@ -1848,6 +1877,28 @@ function crossFieldIssues(manifest: ExtensionManifest, options: ExtensionManifes
         path: `${path}.entry`,
         message:
           'is required for a panel with "ui": "html", which draws its own page in a desktop window or a browser tab, and not on the phone. A panel that the phone draws too has "ui": "surface" and no entry.',
+      })
+  })
+  // A surface door is served by the worker as a surface panel is, under its
+  // id, so it needs the worker, has no entry, and shares no id with a panel.
+  const panelIds = new Set(contributes.panels.map((panel) => panel.id))
+  contributes.doors.forEach((door, index) => {
+    const path = `contributes.doors[${index}]`
+    if (door.ui === 'surface') {
+      if ((door as { entry?: string }).entry !== undefined)
+        issues.push({ path: `${path}.entry`, message: 'is not given for a surface door: its worker draws it.' })
+      if (manifest.main === undefined)
+        issues.push({ path, message: 'a surface door needs a worker (main), which sends what it draws.' })
+      if (panelIds.has(door.id))
+        issues.push({
+          path: `${path}.id`,
+          message: `is a panel's id too: the worker serves a surface door and its panels by their ids, so give the door another.`,
+        })
+    } else if (door.entry === undefined)
+      issues.push({
+        path: `${path}.entry`,
+        message:
+          'is required for a door with "ui": "html", which draws its own page in a frame. A door that BuildDog draws with its own controls has "ui": "surface" and no entry.',
       })
   })
   const commandIds = new Set(contributes.commands.map((command) => command.id))

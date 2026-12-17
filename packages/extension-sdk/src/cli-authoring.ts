@@ -560,8 +560,8 @@ export type PanelsCheck = {
  * message that the reader refuses fail the check.
  */
 export function checkPanels(validated: ValidatedExtension): Promise<PanelsCheck | null> {
-  // A surface panel is opened in the headless viewer, on the worker that defines it.
-  const panels = validated.manifest.contributes.panels
+  // A surface panel or door is opened in the headless viewer, on the worker that defines it.
+  const panels = [...validated.manifest.contributes.panels, ...validated.manifest.contributes.doors]
     .filter((panel) => panel.ui === 'surface')
     .map((panel) => ({ id: panel.id, entry: validated.manifest.main ?? '' }))
   if (panels.length === 0) return Promise.resolve(null)

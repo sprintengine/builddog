@@ -7,6 +7,13 @@ import {
   type StudioSurfacePush,
   type StudioSurfaceUp,
 } from '../../studio-protocol/src/public.js'
+import {
+  readSurfaceDoorNav,
+  SURFACE_DOOR_NAV_SELECTED_PATH,
+  type ExtensionDoorNav,
+  type ExtensionDoorNavEventName,
+  type ExtensionDoorNavEvents,
+} from '../../extension-sdk/src/door-nav.js'
 import type { SurfaceFileTarget } from './functions.js'
 import { createSurfaceReader, type SurfaceReader, type SurfaceView } from './reader.js'
 
@@ -49,6 +56,12 @@ export type SurfacePanelState = {
   refused: string | null
   /** The edits that the tree draws ahead of the worker, by number, until it deals with them. */
   pendingEdits: readonly number[]
+  /**
+   * A surface door's navigation, which the client draws in its sidebar: the
+   * list at `/nav` with this viewer's selection. Null while there is none, and
+   * for a panel.
+   */
+  nav: ExtensionDoorNav | null
 }
 
 export type SurfacePanelSession = {
@@ -56,6 +69,12 @@ export type SurfacePanelSession = {
   subscribe(listener: () => void): () => void
   /** A press or an edit from the drawn tree, with the client's gesture grant for this press. */
   dispatch(callback: string, args: readonly unknown[], options?: { edit?: number; gesture?: boolean }): void
+  /**
+   * The person used a surface door's navigation: a row (`nav.select`, which
+   * also selects it here at once), the "New …" row or an item of a row's menu.
+   * The worker hears it as an action of the same name.
+   */
+  navigate<E extends ExtensionDoorNavEventName>(event: E, payload: ExtensionDoorNavEvents[E]): void
   /** The panel was opened again with new `args`: sent now, or once the panel can be drawn. */
   reopen(args: unknown): void
   /** Subscribe afresh, with the newest args: the person's way back to a panel that stopped. */
@@ -148,6 +167,7 @@ export function createSurfaceSession(options: SurfaceSessionOptions): SurfacePan
     unavailable: null,
     refused: null,
     pendingEdits: [],
+    nav: null,
   }
   // The viewer whose envelopes the reader holds now; null until the first, and while the panel cannot be drawn.
   let viewer: string | null = null
@@ -158,8 +178,19 @@ export function createSurfaceSession(options: SurfaceSessionOptions): SurfacePan
   let args: { value: unknown } | null = options.args === undefined ? null : { value: options.args }
   let reopened = false
 
+  // The last problem with a door's list that was warned of, so that each is said once.
+  let navProblem: string | null = null
+
+  /** The door's list as the reader's data holds it now. */
+  function navNow(): ExtensionDoorNav | null {
+    const read = readSurfaceDoorNav((path) => reader.read(path))
+    if (read.problem !== null && read.problem !== navProblem) options.warn?.(read.problem)
+    navProblem = read.problem
+    return read.nav
+  }
+
   function change(next: Partial<SurfacePanelState>): void {
-    state = { ...state, ...next, revision: state.revision + 1 }
+    state = { ...state, ...next, ...('view' in next ? { nav: navNow() } : {}), revision: state.revision + 1 }
     for (const listener of [...listeners]) listener()
   }
 
@@ -287,6 +318,14 @@ export function createSurfaceSession(options: SurfaceSessionOptions): SurfacePan
       // A new action leaves the last refusal behind.
       if (state.refused !== null) change({ refused: null })
       reader.dispatch(callback, args, extra)
+    },
+    navigate(event, payload) {
+      if (closed || viewer === null) return
+      if (state.refused !== null) change({ refused: null })
+      const context = payload as Record<string, unknown>
+      if (event === 'nav.select')
+        reader.act(event, context, { path: SURFACE_DOOR_NAV_SELECTED_PATH, value: (payload as { id: string }).id })
+      else reader.act(event, context)
     },
     reopen: sendReopen,
     retry() {

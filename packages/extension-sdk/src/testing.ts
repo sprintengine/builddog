@@ -230,7 +230,7 @@ export type FakeExtensionManifest = {
   id: string
   permissions?: readonly string[]
   contributes?: {
-    doors?: ReadonlyArray<{ id: string; sidebar?: boolean }>
+    doors?: ReadonlyArray<{ id: string; sidebar?: boolean; ui?: string }>
     panels?: ReadonlyArray<{ id: string; ui?: string }>
     mcpTools?: ReadonlyArray<{ name: string; description: string; access: 'read' | 'operate' }>
     hiddenPages?: ReadonlyArray<{ id: string; entry?: string }>
@@ -444,6 +444,8 @@ export type FakeMainHost = {
      * subscribes through it. An id the worker did not register throws.
      */
     server(id: string): SurfacePanelServer
+    /** Whether extension.json declares `id` as a door, which BuildDog opens in no workspace. */
+    door(id: string): boolean
     /** Resolves once every registered panel has sent what it changed and handled every action it was given. */
     settled(): Promise<void>
   }
@@ -747,6 +749,7 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
           )
         return entry.server
       },
+      door: (id) => (options.manifest?.contributes?.doors ?? []).some((door) => door.id === id),
       async settled() {
         for (const entry of surfacePanels.values()) await entry.settled?.()
       },
@@ -972,11 +975,12 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
       // As every host reads them: panels made with definePanel, none registered twice.
       readPanelRegistrations<SurfacePanelServer>(moduleId, batch, surfacePanels)
       for (const panel of batch) {
-        // As the host checks it: extension.json declares the panel, and as a surface.
-        const declared = options.manifest?.contributes?.panels
+        // As the host checks it: extension.json declares the panel, or a door, and as a surface.
+        const contributes = options.manifest?.contributes
+        const declared = contributes && [...(contributes.panels ?? []), ...(contributes.doors ?? [])]
         if (declared && !declared.some((entry) => entry.id === panel.id && entry.ui === 'surface'))
           throw new Error(
-            `Panel "${panel.id}" is not declared in extension.json as a surface (contributes.panels, with "ui": "surface").`,
+            `Panel "${panel.id}" is not declared in extension.json as a surface (contributes.panels or contributes.doors, with "ui": "surface").`,
           )
       }
       for (const panel of batch) {

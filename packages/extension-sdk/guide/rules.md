@@ -14,15 +14,15 @@ fixes follow.
    `registerMcpTools`); it never adds one that extension.json does not list.
 3. **Lowest tier, fewest permissions.** The tier and the permissions are what
    the person is asked to allow. A field above the tier fails validation.
-4. **A panel is data.** A surface panel's layout, model and view are JSON that
-   the worker sends. The desktop window, a paired window, a browser tab and
-   the phone draw it. Its handlers check what a
+4. **A panel is data.** A surface panel's or a surface door's layout, model
+   and view are JSON that the worker sends. The desktop window, a paired
+   window, a browser tab and the phone draw it. Its handlers check what a
    viewer sends, since the worker trusts nothing that a client says, and a
    draft lives under `/view` at a path that the worker does not write (the
    `panels` topic).
-5. **A frame is sandboxed.** An html panel, a door, a settings section or a
-   custom editor runs in a desktop window or a browser tab, and a door runs
-   on the phone too, with no network and no Node: ship what it shows in the
+5. **A frame is sandboxed.** An html panel, an html door, a settings section
+   or a custom editor runs in a desktop window or a browser tab, and an html
+   door runs on the phone too, with no network and no Node: ship what it shows in the
    extension, inline images and fonts as `data:` URLs, and ask BuildDog for the
    rest with `studio.host.call`.
 6. **The person approves installs, once per access.** A development folder
@@ -161,9 +161,9 @@ Extensions page. A `railIcon`, a top bar item, a log row's `target` or
 
 **A door's navigation goes in the sidebar.** A door that needs a list (its
 boards, its documents, its pages) says `"sidebar": true` and hands the list to
-`studio.nav.set`, rather than drawing a second list inside its page beside
-the sidebar. Put the "New …" action in `create`, and a row's actions in its
-`menu`.
+`studio.nav.set`, or, as a surface door, keeps it in its model at `/nav`,
+rather than drawing a second list inside its page beside the sidebar. Put the
+"New …" action in `create`, and a row's actions in its `menu`.
 
 **Toast or log?** A toast answers "did it work?" and leaves on its own; the
 log (`notify` from the worker, severity `warning` or `error`, in Settings ▸
