@@ -143,6 +143,9 @@ const COMPUTED_LOADS_ALLOWED: Readonly<Record<string, string>> = {
   // The `import()` is in the text of the script the server puts in an
   // extension's frame document; it runs in the frame, never in the server.
   'src/server/extensions/frames/frame-bootstrap.ts': 'the frame bootstrap’s source text, run in the frame',
+  // The same for an extension's hidden page: the `import()` is in the text of
+  // the page's document, which runs in the hidden page and never in the server.
+  'src/server/extensions/hidden-pages/hidden-page-document.ts': 'the hidden page’s source text, run in the page',
 }
 
 function sourceFilesUnder(directory: string): string[] {
