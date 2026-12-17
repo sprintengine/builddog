@@ -3,11 +3,23 @@
 // A frame that focuses one of its own elements otherwise (a timer, a message)
 // would take the keys the person is typing into Studio, so the window hands
 // focus straight back to where it was.
+//
+// The window can also give a frame the keyboard itself, for a gesture that the
+// person made outside the frame but toward it: an item of a door's row menu in
+// the sidebar, which the door answers with a dialog that has a field to type
+// in. See `giveExtensionFrameFocus`.
 
 /** A Tab press this recent walked focus into the frame. */
 const KEY_WINDOW_MS = 500
 
-type Guard = { dispose(): void }
+/** How long a frame that the window gave the keyboard may keep it without a gesture of its own. */
+const GIVEN_WINDOW_MS = 1_000
+
+type Guard = {
+  /** Lets `frame` hold focus for a moment, then focuses it. */
+  give(frame: HTMLIFrameElement): void
+  dispose(): void
+}
 
 let installed: Guard | null = null
 let users = 0
@@ -25,6 +37,7 @@ export function installExtensionFrameFocusGuard(
   const doc = win.document
   let hovered: Element | null = null
   let tabAt = Number.NEGATIVE_INFINITY
+  let given: { frame: HTMLIFrameElement; at: number } | null = null
   // The last element of the window's own that held focus: where focus goes back to.
   let lastOwn: HTMLElement | null = null
 
@@ -34,6 +47,7 @@ export function installExtensionFrameFocusGuard(
     if (!frame) return
     if (hovered === frame || frame.contains(hovered)) return
     if (clock() - tabAt <= KEY_WINDOW_MS) return
+    if (given?.frame === frame && clock() - given.at <= GIVEN_WINDOW_MS) return
     const back = lastOwn?.isConnected ? lastOwn : null
     if (back) back.focus({ preventScroll: true })
     else frame.blur()
@@ -70,6 +84,10 @@ export function installExtensionFrameFocusGuard(
   doc.addEventListener('pointerout', onPointerOut, true)
   doc.addEventListener('keydown', onKeyDown, true)
   return {
+    give(frame) {
+      given = { frame, at: clock() }
+      frame.focus({ preventScroll: true })
+    },
     dispose() {
       doc.removeEventListener('focusin', onFocusIn, true)
       win.removeEventListener('blur', onBlur)
@@ -78,6 +96,18 @@ export function installExtensionFrameFocusGuard(
       doc.removeEventListener('keydown', onKeyDown, true)
     },
   }
+}
+
+/**
+ * Gives an extension's frame the keyboard, for a gesture that the person made
+ * toward it outside the frame. The guard would hand back focus that the frame
+ * took by itself, and the browser does not always let a frame take it without
+ * a gesture inside it, so the window focuses the frame. The frame then moves
+ * focus within itself as it likes.
+ */
+export function giveExtensionFrameFocus(frame: HTMLIFrameElement): void {
+  if (installed) installed.give(frame)
+  else frame.focus({ preventScroll: true })
 }
 
 /** One guard per window while any extension surface is mounted. */

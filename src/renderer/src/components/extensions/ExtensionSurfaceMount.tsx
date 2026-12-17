@@ -34,7 +34,7 @@ import { showToast } from '../../store/toastStore'
 import { usePaneChat } from '../panels/agentChat/paneChat'
 import { onPanelOpenArgs, takePanelOpenArgs } from '../../modules/extension-panel-args'
 import { followEditorTypography } from '../../modules/extension-editor-typography'
-import { holdExtensionFrameFocusGuard } from '../../modules/extension-frame-focus'
+import { giveExtensionFrameFocus, holdExtensionFrameFocusGuard } from '../../modules/extension-frame-focus'
 import { attachDoorNavFrame, selectDoorNavRow, setDoorNav } from '../../modules/door-nav'
 import { EmptyState } from '../ui/EmptyState'
 import { SurfacePanelPane } from './surfaces/SurfacePanelPane'
@@ -378,7 +378,15 @@ function FrameSurfaceMount({
       attributeFilter: ['data-theme', 'data-mode', 'class'],
     })
     const stopEvents = studio.onEvents(extensionKey, (event) => bridge.push(event.topic, event.payload))
-    const detachNav = navDoor ? attachDoorNavFrame(navDoor, (event, payload) => bridge.nav(event, payload)) : null
+    // The "New …" row and a row's menu are the person turning to the door, which
+    // usually answers with a field or a dialog, so the frame gets the keyboard.
+    // A pressed row does not: the arrow keys keep walking the sidebar.
+    const detachNav = navDoor
+      ? attachDoorNavFrame(navDoor, (event, payload) => {
+          bridge.nav(event, payload)
+          if (event !== 'nav.select' && frameRef.current) giveExtensionFrameFocus(frameRef.current)
+        })
+      : null
     // Opened again while it runs, by the worker or an agent: the panel hears what with.
     const stopOpens = point === 'panels' && paneTabId ? onPanelOpenArgs(paneTabId, (args) => bridge.open(args)) : null
     // The frame's first paint uses the built-in theme that the server knows by
