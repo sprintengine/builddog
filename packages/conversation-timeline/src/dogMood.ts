@@ -1,16 +1,19 @@
-// What Dog is doing while he sits above a chat's box, read off the chat's own
-// transcript, so it reads the same for a chat on this machine and one on a
-// paired machine.
+// What Dog is doing while he sits at the foot of a chat, read off the chat's
+// own transcript, so it reads the same for a chat on this machine, one on a
+// paired machine and one open on the phone, which all draw him by this rule.
 //
 // While a turn runs, the newest step that is still running picks the clip:
 // reading is studying, writing a file is typing, searching is searching, and
 // anything else is plain work. Between turns, and while the chat waits on the
 // person, he faces them and waits.
 
-import type { TranscriptEntry, TranscriptToolEntry } from '../panels/agentChat/conversationProjection'
-import type { DogClip } from './dogSprites'
+import type { TranscriptEntry, TranscriptToolEntry } from './conversationProjection.js'
 
-export type DogMood = Extract<DogClip, 'waiting-for-input' | 'working' | 'studying' | 'typing' | 'searching'>
+/** The clips of the brand kit's sprite sheet (`resources/brand/mascot`) that a chat's state picks. */
+export type DogMood = 'waiting-for-input' | 'working' | 'studying' | 'typing' | 'searching'
+
+/** How long a quiet chat waits before Dog curls up and sleeps. */
+export const DOG_SLEEP_AFTER_MS = 3 * 60_000
 
 export function dogMoodOf(input: {
   activeTurn: boolean
