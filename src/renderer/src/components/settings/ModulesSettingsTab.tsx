@@ -27,6 +27,7 @@ import {
   ExtensionCatalogueApiContext,
   ExtensionCatalogueBrowse,
   ExtensionCataloguePage,
+  type CatalogueInstallSource,
 } from './ExtensionCatalogueBrowse'
 import { onExtensionPageRequest, takeExtensionPageRequest, type ExtensionPageRequest } from './extensionPageRequest'
 import { useExtensionCatalogues } from './useExtensionCatalogues'
@@ -294,6 +295,27 @@ export function ModulesSettingsTab(): JSX.Element {
     far ? { api: far.catalogue, lifecycle: extensions.installFrom ? far.lifecycle : null } : null,
   )
   const catalogueApi = far?.catalogue ?? extensionCatalogueApi
+  // Installing and updating from a catalogue, from its list or an
+  // extension's page. Either way the catalogue is read again afterwards:
+  // installed, or refused because it lists another release now.
+  const [installingId, setInstallingId] = useState<string | null>(null)
+  const installFrom = extensions.installFrom
+  const installFromCatalogue = installFrom
+    ? (from: CatalogueInstallSource) => {
+        setInstallingId(from.id)
+        void installFrom(from).finally(() => {
+          setInstallingId(null)
+          void catalogueState.reload()
+        })
+      }
+    : null
+  const update = extensions.update
+  const updateFromCatalogue = update
+    ? (id: string, version: string) => {
+        const module = extensions.modules.find((candidate) => candidate.manifest.id === id)
+        if (module) void update(module, version).then(() => catalogueState.reload())
+      }
+    : null
   const { confirm: confirmDialog, prompt: promptDialog } = useConfirmDialog()
   const addCatalogue = catalogueState.add
   // Adding a catalogue asks first: Studio reads it from then on, and labels
@@ -541,24 +563,8 @@ export function ModulesSettingsTab(): JSX.Element {
               id={page.id}
               busy={extensions.installing || extensions.pendingId === page.id}
               onBack={() => setPage(null)}
-              onInstall={
-                extensions.installFrom
-                  ? (from) =>
-                      void extensions.installFrom?.(from).then((outcome) => {
-                        // Installed, or refused because the catalogue lists another now: read it again.
-                        void catalogueState.reload()
-                        return outcome
-                      })
-                  : null
-              }
-              onUpdate={
-                extensions.update
-                  ? (id, version) => {
-                      const module = extensions.modules.find((candidate) => candidate.manifest.id === id)
-                      if (module) void extensions.update?.(module, version).then(() => catalogueState.reload())
-                    }
-                  : null
-              }
+              onInstall={installFromCatalogue}
+              onUpdate={updateFromCatalogue}
             />
           ) : (
             <ExtensionCatalogueBrowse
@@ -568,6 +574,9 @@ export function ModulesSettingsTab(): JSX.Element {
               selected={catalogueTab}
               onSelect={setCatalogueTab}
               onOpen={(catalogue, id) => setPage({ catalogue, id })}
+              busyId={extensions.pendingId ?? (extensions.installing ? installingId : null)}
+              onInstall={installFromCatalogue}
+              onUpdate={updateFromCatalogue}
               onRefresh={catalogueState.refresh}
               onAddCatalogue={
                 catalogueState.add

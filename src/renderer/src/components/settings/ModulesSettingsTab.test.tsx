@@ -700,6 +700,33 @@ test('an install link opens the extension’s page and installs nothing until In
   ])
 })
 
+test('a catalogue row installs from the list, pinned to the release that it lists, and the rest of the row opens its page', async () => {
+  await mount()
+  await click(button('Browse', panel()))
+  await click([...panel().querySelectorAll('[role="radio"]')].find((radio) => radio.textContent?.includes('Community')))
+  const rows = list('Community')
+  expect(rows).toBeTruthy()
+  // The row that the Extensions page draws: the name opens the page, and Install sits beside it.
+  expect(rows?.textContent).toContain('Notes')
+  expect(rows?.textContent).toContain('Take notes.')
+  await click(button('Install Notes', rows!))
+  expect(catalogueEntryCalls).toEqual([['community', 'acme.notes']])
+  expect(installFromCalls).toEqual([
+    {
+      catalogue: 'community',
+      id: 'acme.notes',
+      version: NOTES_LISTING.version,
+      commit: 'a'.repeat(40),
+      contentHash: 'b'.repeat(64),
+      source: { url: 'https://github.com/acme/notes.git', ref: 'main' },
+      ownerId: 7,
+    },
+  ])
+  expect(panel().querySelector('article[aria-label="Notes"]')).toBeNull()
+  await click(button('Show details for Notes', list('Community')!))
+  expect(panel().querySelector('article[aria-label="Notes"]')).toBeTruthy()
+})
+
 test('an install link naming a catalogue not added asks before adding it, and adds nothing when declined', async () => {
   requestExtensionPage({ catalogue: 'git:https://github.com/acme/catalogue.git', id: 'acme.notes' })
   await mount()
