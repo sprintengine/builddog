@@ -23,6 +23,7 @@ function scene() {
   document.body.append(composer, frame, plain)
   composer.focus()
   return {
+    guard,
     composer,
     frame,
     plain,
@@ -80,4 +81,16 @@ test('with nothing of the window focused before, the frame still loses focus', a
   composer.remove()
   await frameTakesFocus()
   assert.notEqual(document.activeElement, frame)
+})
+
+test('a frame that the window gives the keyboard keeps it, for a moment', async () => {
+  const { guard, composer, frame, advance, frameTakesFocus } = scene()
+  frame.tabIndex = 0
+  guard.give(frame)
+  await Promise.resolve()
+  assert.equal(document.activeElement, frame)
+  composer.focus()
+  advance(2_000)
+  await frameTakesFocus()
+  assert.equal(document.activeElement, composer)
 })
