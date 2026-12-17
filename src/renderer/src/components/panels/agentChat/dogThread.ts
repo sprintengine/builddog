@@ -25,11 +25,11 @@ type WorkingRow = Extract<ConversationTimelineRow, { kind: 'working' }>
 type AssistantEntry = Extract<TranscriptEntry, { kind: 'assistant' }>
 
 // The BuildDog MCP server's id, as the timeline package spells it out.
-const STUDIO_SERVER_ID = 'sprintengine-studio'
+const STUDIO_SERVER_ID = 'builddog'
 
 /**
  * A BuildDog MCP tool's own name, under any runtime's spelling of it
- * (`mcp__sprintengine-studio__agent_launch`, `sprintengine-studio.agent_launch`,
+ * (`mcp__builddog__agent_launch`, `builddog.agent_launch`,
  * or `agent_launch` with the server named beside it). Null for any other tool.
  */
 function studioToolName(tool: Pick<TranscriptToolEntry, 'name' | 'serverName'>): string | null {

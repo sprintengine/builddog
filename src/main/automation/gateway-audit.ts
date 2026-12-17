@@ -8,7 +8,7 @@ import type { McpConnectionMetadata, McpToolResult } from './mcp-socket-server'
 /** The client that ran a client tool: who answered for the agent. */
 export type GatewayAuditServedBy = { clientId: string; clientName: string; instanceId: string; kind: string }
 
-export const STUDIO_GATEWAY_AUDIT_FILENAME = 'sprintengine-studio-mcp-audit.jsonl'
+export const STUDIO_GATEWAY_AUDIT_FILENAME = 'builddog-mcp-audit.jsonl'
 
 /**
  * A paired device's token presented from a tailnet node other than the one it

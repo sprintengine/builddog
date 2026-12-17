@@ -16,10 +16,11 @@ Pick the smallest surface and the lowest tier that do the job.
 | A button in the top bar | `topBarItems[]` with a `command` or a `door` | `declarative` | top-bar-item |
 | A tab in a workspace's pane: lists, forms, tables, trees, boards, drawers and dialogs, drawn in the desktop window, a paired window, a browser tab and the phone | `panels[]` with `"ui": "surface"` and no `entry`; the worker defines it with `definePanel` and hands it to `registerPanels` (the `panels` topic) | `worker` | surface-panel |
 | A tab that draws its own page, in a desktop window or a browser tab | `panels[]` with `"ui": "html"` and an `entry` (the end of the `panels` topic) | `ui` | panel, blank |
-| A page of its own, with a row on the Extensions page, in a desktop window or a browser tab | `doors[]` with an `entry` | `ui` | door |
+| A page of its own that fills the window, with a row on the Extensions page, in a desktop window, a browser tab and on the phone; with `"sidebar": true`, its own list in the sidebar | `doors[]` with an `entry` | `ui` | door |
 | Options in Settings beyond what declared `settings` draw, in a desktop window or a browser tab | `settingsSections[]` with an `entry` | `ui` | settings-section |
 | An editor for files of a type (a form, a diagram, a binary format), in a desktop window or a browser tab | `customEditors[]` with an `entry` and its `extensions` or `filenames`; `workspace-files:read`, and `workspace-files:write` to save | `ui` | editor |
 | Tools agents call | `mcpTools[]`, served by the worker; `tools:contribute` | `worker` | mcp-tools |
+| Work that needs a browser and no window (text measurement, layout, drawing a picture), called by the worker | `hiddenPages[]` with an `entry`; the worker calls `studio.hiddenPage(id).call` (the `api-main` topic) | `worker` | — |
 | Checks on what agents and BuildDog do (tool calls, prompts, launches, saves) | `hooks[]`, served by the worker (`registerHooks`) | `worker` | hook-guard |
 | Turning dictation into text with a speech server or model | `speechProviders[]`, served by the worker (`registerMethods`) | `worker` | speech-provider |
 | A skill every agent on the machine can use | `skills[]`, a folder holding a `SKILL.md` | `declarative` | agent-kit |
@@ -27,10 +28,13 @@ Pick the smallest surface and the lowest tier that do the job.
 | A few lines for agents that start in a project holding a given file | `agentContext[]`, a Markdown file and the path to look for | `declarative` | — |
 | Work with no window open, Node, or a service only the worker has | `main` | `worker` | chat-companion |
 
-A panel is a surface panel unless it must own its pixels at the desktop. A
-frame (an html panel, a door, a settings section, a custom editor) runs the
-extension's code in the desktop's own window, and a browser tab, a paired
-window and the phone do not show it.
+A panel is a surface panel unless it must own its pixels. A frame (an html
+panel, a door, a settings section, a custom editor) runs the extension's code
+in a window: a desktop window and a browser tab draw it, and the phone draws
+doors and no other frame. A door that lists its own navigation says
+`"sidebar": true`, and its list stands in the sidebar where the chats are
+listed while it is open, as Settings lists its pages (`studio.nav`, the
+`api-renderer` topic).
 
 A command's context tells the worker how it ran (`where`), the workspace, and
 what the menu was opened on: `filePaths`
@@ -64,6 +68,7 @@ its worker, in an action's handler. A frame of the frame kind asks with
 | Saving data | worker: `getModuleStorage(studio)` (`list({ prefix })`, `getMany`, `watch`), `studio.getModuleDataDir()` past 1 MB | `storage:own` |
 | Settings values | worker: `getModuleAppState`, `watchModuleAppState` | `settings:own` |
 | Files inside the extension (WASM, data) | worker: `studio.getAssetPath('src/data.json')` | — |
+| A DOM for the worker: a canvas, text measurement, a picture for an agent | worker: `studio.hiddenPage(id).call(method, params)`, served by the page's `studio.serve` | — |
 | A frame asking the worker | worker `studio.registerMethods<Contract>({ … })`, frame `studio.methods<Contract>().read` and `.operate`; the worker pushes with `studio.emit`, and the frame hears it with `studio.on('push', …)` | — |
 | What a frame asks BuildDog for itself (files, a drafted chat, a toast) | frame: the host methods of the `api-renderer` topic | as that topic's table says |
 

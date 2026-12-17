@@ -11,7 +11,7 @@ const start = (overrides: Partial<TranscriptToolEntry> = {}) =>
   ({
     kind: 'tool',
     id: 'tool-1',
-    name: 'mcp__sprintengine-studio__subagent_start',
+    name: 'mcp__builddog__subagent_start',
     status: 'completed',
     input: { cli: 'cursor', cliModel: 'muse-wonder-1.0[context=300k,reasoning_effort=high]', readOnly: true },
     ...overrides,
@@ -46,7 +46,7 @@ test('a lane of a chat on a paired machine, which has no record here, wears the 
 
 test('the start of a sub-agent reads as who was started, however the CLI spells the tool', () => {
   expect(isSubagentStart(start())).toBe(true)
-  expect(isSubagentStart({ name: 'sprintengine-studio.subagent.start' })).toBe(true)
+  expect(isSubagentStart({ name: 'builddog.subagent.start' })).toBe(true)
   expect(isSubagentStart({ name: 'mcp__other__subagent_start' })).toBe(false)
   expect(subagentStartWords(start())).toBe('Started a subagent · Cursor · muse-wonder-1.0 · Read-only')
   expect(subagentStartWords(start({ input: {} }))).toBe('Started a subagent')

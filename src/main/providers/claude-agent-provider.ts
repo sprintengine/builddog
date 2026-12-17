@@ -185,7 +185,7 @@ const CLAUDE_AGENT_MODELS = ['claude-opus-5-5', 'claude-opus-5', 'sonnet', 'opus
 
 // Env marker so process-tree diagnostics can attribute the headless child to
 // its conversation session (the SDK exposes no child PID).
-export const CLAUDE_AGENT_SESSION_ENV_KEY = 'SPRINTENGINE_CONVERSATION_SESSION_ID'
+export const CLAUDE_AGENT_SESSION_ENV_KEY = 'BUILDDOG_CONVERSATION_SESSION_ID'
 
 type SdkQueryFunction = typeof import('@anthropic-ai/claude-agent-sdk').query
 
@@ -4856,7 +4856,7 @@ function withValuesByReference(
 // so the launch cap never rests on how the CLI builds a server's environment.
 function withAgentIdentity(server: ConversationMcpServer, env: Record<string, string>): ConversationMcpServer {
   const identity = Object.fromEntries(AGENT_IDENTITY_ENV_KEYS.flatMap((key) => (env[key] ? [[key, env[key]]] : [])))
-  return { ...server, env: { ...server.env, ...identity, SPRINTENGINE_AGENT_CLI: 'claude-code' } }
+  return { ...server, env: { ...server.env, ...identity, BUILDDOG_AGENT_CLI: 'claude-code' } }
 }
 
 // The actions a `result` says auto mode refused without its safety check

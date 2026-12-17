@@ -116,10 +116,13 @@ export default defineConfig({
         // URL and pins in `will-attach-webview`.
         // A third: the launch plate's, which exposes one channel and so need
         // not evaluate the app's whole API surface in a second renderer at boot.
+        // A fourth: an extension's hidden page's, which hands the page the one
+        // message port that the shell speaks to it over.
         input: {
           index: resolve('src/preload/index.ts'),
           'browser-guest': resolve('src/preload/browser-guest.ts'),
           splash: resolve('src/preload/splash.ts'),
+          'hidden-page': resolve('src/preload/hidden-page.ts'),
         },
       },
     },

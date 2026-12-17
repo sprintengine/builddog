@@ -51,7 +51,7 @@ test('branch-steps', async () => {
 
   const created: string[] = []
   function repo(): string {
-    const dir = mkdtempSync(join(tmpdir(), 'sprintengine-steps-'))
+    const dir = mkdtempSync(join(tmpdir(), 'builddog-steps-'))
     created.push(dir)
     git(dir, 'init', '-b', 'main')
     writeFileSync(join(dir, 'a.txt'), 'one\ntwo\nthree\n')
@@ -139,7 +139,7 @@ test('branch-steps', async () => {
     })
 
     await run('a non-repo and a missing folder report an empty strip, never a throw', async () => {
-      const plain = mkdtempSync(join(tmpdir(), 'sprintengine-steps-plain-'))
+      const plain = mkdtempSync(join(tmpdir(), 'builddog-steps-plain-'))
       created.push(plain)
       const snapshot = await listBranchSteps(plain)
       assert.deepEqual(snapshot, {
@@ -266,7 +266,7 @@ test('branch-steps', async () => {
     })
 
     await run('a ROOT commit reports its whole tree rather than failing', async () => {
-      const dir = mkdtempSync(join(tmpdir(), 'sprintengine-steps-root-'))
+      const dir = mkdtempSync(join(tmpdir(), 'builddog-steps-root-'))
       created.push(dir)
       git(dir, 'init', '-b', 'main')
       writeFileSync(join(dir, 'first.txt'), 'x\n')
@@ -335,7 +335,7 @@ test('branch-steps', async () => {
     // `--output=<file>`. A review confirmed this writing a file from main.
     await run('an option-shaped hash never reaches git', async () => {
       const dir = repo()
-      const target = join(tmpdir(), `sprintengine-steps-pwned-${process.pid}.txt`)
+      const target = join(tmpdir(), `builddog-steps-pwned-${process.pid}.txt`)
       const diff = await diffBranchSelection(dir, { kind: 'commit', hash: `--output=${target}` })
       assert.deepEqual(diff.files, [], 'refused, not run')
       assert.equal(existsSync(target), false, 'and nothing was written')
@@ -345,7 +345,7 @@ test('branch-steps', async () => {
 
     await run('readFileAtRev refuses an option-shaped rev or path, and escapes nothing', async () => {
       const dir = repo()
-      const target = join(tmpdir(), `sprintengine-steps-pwned2-${process.pid}.txt`)
+      const target = join(tmpdir(), `builddog-steps-pwned2-${process.pid}.txt`)
       assert.deepEqual(await readFileAtRev(dir, `--output=${target}`, 'a.txt'), { kind: 'absent' })
       assert.equal(existsSync(target), false)
       assert.deepEqual(await readFileAtRev(dir, 'HEAD', '--output=x'), { kind: 'absent' })
@@ -378,7 +378,7 @@ test('branch-steps', async () => {
     // The row diffs an unborn HEAD against the empty tree; the pane ran
     // `git diff HEAD`, which fails there, so the row said +2 and the pane nothing.
     await run('an unborn HEAD shows its staged work, matching the row', async () => {
-      const dir = mkdtempSync(join(tmpdir(), 'sprintengine-steps-unborn-'))
+      const dir = mkdtempSync(join(tmpdir(), 'builddog-steps-unborn-'))
       created.push(dir)
       git(dir, 'init', '-b', 'main')
       writeFileSync(join(dir, 'a.txt'), 'one\ntwo\n')
@@ -444,7 +444,7 @@ test('branch-steps', async () => {
 
     await run('and they agree when the checkout cannot be read at all', async () => {
       const source = repo()
-      const bare = mkdtempSync(join(tmpdir(), 'sprintengine-steps-bare-'))
+      const bare = mkdtempSync(join(tmpdir(), 'builddog-steps-bare-'))
       created.push(bare)
       execFileSync('git', ['clone', '--quiet', '--bare', source, bare])
       // No working tree: the row clamps to `folder`, so the strip must too, or the
@@ -499,7 +499,7 @@ function gitIn(cwd: string, ...args: string[]): string {
 }
 
 function movedRepo(): { dir: string; index: string } {
-  const dir = mkdtempSync(join(tmpdir(), 'sprintengine-steps-moved-'))
+  const dir = mkdtempSync(join(tmpdir(), 'builddog-steps-moved-'))
   gitIn(dir, 'init', '-b', 'main')
   mkdirSync(join(dir, 'src'))
   writeFileSync(join(dir, 'src', 'a.ts'), 'export const one = 1\nexport const two = 2\nexport const three = 3\n')

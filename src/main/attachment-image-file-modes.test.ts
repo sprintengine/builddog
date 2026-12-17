@@ -10,8 +10,8 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).toStri
 test('on Linux the images folder is named for this user', () => {
   const uid = process.getuid?.()
   if (uid === undefined) return
-  expect(attachmentImagesRoot('linux')).toBe(join(tmpdir(), `sprintengine-images-${uid}`))
-  expect(attachmentImagesRoot('darwin')).toBe(join(tmpdir(), 'sprintengine-images'))
+  expect(attachmentImagesRoot('linux')).toBe(join(tmpdir(), `builddog-images-${uid}`))
+  expect(attachmentImagesRoot('darwin')).toBe(join(tmpdir(), 'builddog-images'))
 })
 
 test.skipIf(process.platform === 'win32')('a saved image is readable by this user only', async () => {

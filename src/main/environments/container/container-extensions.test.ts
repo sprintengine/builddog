@@ -51,7 +51,7 @@ test('what a container is given: installed, switched on and approved on the desk
     view('local.draft', { development: true }),
     view('local.killed', { killed: true }),
     view('local.broken', { signature: 'invalid' }),
-    view('local.sprintengine-tools'),
+    view('local.builddog-tools'),
     view('acme.notes'),
   ]
   const carried = carriedExtensions(installed, [on('local.off', false), on('local.tasks')])
@@ -187,7 +187,7 @@ function setup(
       get: () => ({
         container: {
           host: { kind: 'local' },
-          name: 'sprintengine-0123456789abcdef',
+          name: 'builddog-0123456789abcdef',
           context: null,
           // Put there by the desktop at an earlier start.
           carriedExtensions: options.carriedBefore ?? ['local.old'],
@@ -262,7 +262,7 @@ test("a desktop whose server is not connected carries nothing, and the container
     desktop: () => null,
     moduleRoot: () => '/Users/dev/.builddog/extensions',
     machines: {
-      get: () => ({ container: { host: { kind: 'local' }, name: 'sprintengine-0123456789abcdef' } }),
+      get: () => ({ container: { host: { kind: 'local' }, name: 'builddog-0123456789abcdef' } }),
       docker: () => {
         throw new Error('not reached')
       },

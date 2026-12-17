@@ -248,7 +248,7 @@ test('a chat is named by its workspace, and by its agent where the workspace hol
 test("a chat is named by its address or its link, wherever it is; a link's agent is the one it names", async () => {
   const h = harness({ agents: { 'ws-target': ['agent-1', 'agent-2'] } })
   const byLink = await h.call('conversation.send', {
-    chat: 'sprintengine://chat/env-ssh/ws-target?agent=agent-2',
+    chat: 'builddog://chat/env-ssh/ws-target?agent=agent-2',
     message: 'Ship it.',
   })
   assert.equal(byLink.isError, undefined, JSON.stringify(body(byLink)))
@@ -261,7 +261,7 @@ test("a chat is named by its address or its link, wherever it is; a link's agent
   assert.deepEqual(h.found[1], { environmentId: 'env-ssh', chatId: 'ws-target' })
 
   // A link from before links named an environment is this machine's chat.
-  await h.call('conversation.read', { chat: 'sprintengine://chat/ws-target', agentId: 'agent-1' })
+  await h.call('conversation.read', { chat: 'builddog://chat/ws-target', agentId: 'agent-1' })
   assert.deepEqual(h.found[2], { environmentId: null, chatId: 'ws-target' })
   // A workspace id is this machine's chat.
   await h.call('conversation.read', { workspaceId: 'ws-target', agentId: 'agent-1' })
@@ -289,7 +289,7 @@ test("an agent's own chat is its own only on this machine", async () => {
   const h = harness()
   const there = await h.call('conversation.send', { chat: 'env-ssh:ws-caller', message: 'hi' })
   assert.equal(there.isError, undefined, 'a chat on another machine with the same id is not the caller’s')
-  const here = await h.call('conversation.send', { chat: 'sprintengine://chat/ws-caller', message: 'hi' })
+  const here = await h.call('conversation.send', { chat: 'builddog://chat/ws-caller', message: 'hi' })
   assert.equal(errorCode(here), 'own_chat')
 })
 

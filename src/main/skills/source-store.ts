@@ -98,7 +98,7 @@ function isCachedAlwaysPresentSource(stored: SkillSource): boolean {
  * — name, repository, monogram, blurb — is this build's and is never overruled
  * by the persisted copy: `scanGithubSource` names a source after its repository
  * ("claude-plugins-official", "studio-releases"), and these sources are called
- * Anthropic and SprintEngine Studio.
+ * Anthropic and BuildDog.
  */
 function withPersistedScanState(always: SkillSource, stored: SkillSource | undefined): SkillSource {
   // Each field is checked rather than copied: `isPersistableSource` validates

@@ -93,7 +93,7 @@ function rewindingProvider(record: Calls, options: { rewind?: boolean; cursors?:
 }
 
 async function setup(options: { rewind?: boolean; cursors?: boolean } = {}) {
-  const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-conversation-rewind-'))
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-conversation-rewind-'))
   roots.add(workspaceRoot)
   const record: Calls = { starts: [], rewinds: [] }
   const key = { workspaceRoot, workspaceId: 'workspace', agentId: 'agent' }

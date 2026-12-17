@@ -31,20 +31,19 @@ vi.mock('electron', () => import('../../tests/stubs/electron'))
 // can run here, so these cases pin the strings the launch writes and, where a
 // POSIX shell is the reader, run them through one.
 
-const PIPE = '\\\\.\\pipe\\sprintengine-agent-state-abc'
-const NODE = '/home/dev/.local/share/sprintengine-studio/runtime/node-v24.21.0/bin/node'
-const SOCK = '/run/user/1000/sprintengine/abc123def456/agent.sock'
+const PIPE = '\\\\.\\pipe\\builddog-agent-state-abc'
+const NODE = '/home/dev/.local/share/builddog/runtime/node-v24.21.0/bin/node'
+const SOCK = '/run/user/1000/builddog/abc123def456/agent.sock'
 // What the WSL host hands the installer: its Node, and how a native path reads there.
 const WSL_RUNTIME = { executable: NODE, toCommandPath: (nativePath: string) => toWslPath(nativePath) }
 const INTEGRATION: HostAgentIntegration = {
   agentStateSocketPath: SOCK,
   commandRuntime: WSL_RUNTIME,
   pluginDirs: [
-    '/home/dev/.local/share/sprintengine-studio/0.4.0/plugin/sprintengine-studio',
-    '/home/dev/.local/share/sprintengine-studio/0.4.0/plugin/studio-skills',
+    '/home/dev/.local/share/builddog/0.4.0/plugin/builddog',
+    '/home/dev/.local/share/builddog/0.4.0/plugin/studio-skills',
   ],
-  statusLineScriptPath:
-    '/home/dev/.local/share/sprintengine-studio/0.4.0/plugin/sprintengine-studio/hooks/status-line.mjs',
+  statusLineScriptPath: '/home/dev/.local/share/builddog/0.4.0/plugin/builddog/hooks/status-line.mjs',
   studioMcpEntry: { command: NODE, args: [], env: {} },
   home: { host: '/home/dev', native: '\\\\wsl.localhost\\Ubuntu\\home\\dev' },
 }
@@ -71,8 +70,8 @@ test('a drive path crosses into WSL through /mnt', () => {
   assert.equal(toWslPath('C:\\'), '/mnt/c/')
   assert.equal(toWslPath('C:'), '/mnt/c/')
   assert.equal(
-    toWslPath('C:\\Users\\dev\\AppData\\Roaming\\SprintEngine Studio\\terminal-startup\\s1.sh'),
-    '/mnt/c/Users/dev/AppData/Roaming/SprintEngine Studio/terminal-startup/s1.sh',
+    toWslPath('C:\\Users\\dev\\AppData\\Roaming\\BuildDog\\terminal-startup\\s1.sh'),
+    '/mnt/c/Users/dev/AppData/Roaming/BuildDog/terminal-startup/s1.sh',
   )
 })
 
@@ -92,15 +91,15 @@ test('a path already in Linux form is left alone', () => {
 
 test('a WSL hook command runs the pinned Linux Node on the Linux path and reports to the helper', () => {
   const command = buildAgentStateReporterCommand(
-    'C:\\Users\\dev\\repo\\.sprintengine\\hooks\\agent-state.mjs',
+    'C:\\Users\\dev\\repo\\.builddog\\hooks\\agent-state.mjs',
     SOCK,
     WSL_RUNTIME,
   )
-  assert.equal(command, `env '${NODE}' '/mnt/c/Users/dev/repo/.sprintengine/hooks/agent-state.mjs' --socket '${SOCK}'`)
+  assert.equal(command, `env '${NODE}' '/mnt/c/Users/dev/repo/.builddog/hooks/agent-state.mjs' --socket '${SOCK}'`)
   // Native launches are unchanged.
   assert.equal(
-    buildAgentStateReporterCommand('C:/Users/dev/repo/.sprintengine/hooks/agent-state.mjs', PIPE),
-    `node "C:/Users/dev/repo/.sprintengine/hooks/agent-state.mjs" --socket "${PIPE}"`,
+    buildAgentStateReporterCommand('C:/Users/dev/repo/.builddog/hooks/agent-state.mjs', PIPE),
+    `node "C:/Users/dev/repo/.builddog/hooks/agent-state.mjs" --socket "${PIPE}"`,
   )
 })
 
@@ -110,7 +109,7 @@ test('a POSIX shell running the WSL hook command hands Node the paths intact, a 
   const recorder = join(temp, 'Linux Node.sh')
   writeFileSync(recorder, '#!/bin/sh\nprintf "%s\\n" "$@"\n', 'utf8')
   chmodSync(recorder, 0o755)
-  const hostile = '/home/dev/$(touch pwned)/`id`/.sprintengine/hooks/agent-state.mjs'
+  const hostile = '/home/dev/$(touch pwned)/`id`/.builddog/hooks/agent-state.mjs'
   const command = buildAgentStateReporterCommand(hostile, SOCK, { executable: recorder })
   const [script, flag, socket] = execFileSync('/bin/sh', ['-c', command], {
     cwd: temp,
@@ -169,12 +168,12 @@ test("in WSL a person's own status line is wrapped again, run by the Linux Node"
   })
   assert.equal(result.ok, true)
   const settings = JSON.parse(readFileSync(join(root, '.claude', 'settings.local.json'), 'utf8')) as {
-    statusLine: { command: string; _sprintengineWrapped?: unknown }
+    statusLine: { command: string; _builddogWrapped?: unknown }
     hooks: Record<string, unknown>
   }
   assert.ok(settings.statusLine.command.startsWith(`env '${NODE}' `), settings.statusLine.command)
   assert.ok(settings.statusLine.command.includes(' --wrap '), 'theirs rides along to be run')
-  assert.deepEqual(settings.statusLine._sprintengineWrapped, theirs, 'and is put back on uninstall')
+  assert.deepEqual(settings.statusLine._builddogWrapped, theirs, 'and is put back on uninstall')
   assert.ok(settings.hooks.SessionStart, 'the hooks are still installed')
 })
 
@@ -182,7 +181,7 @@ test('the MCP gateway written for a WSL launch is the helper bridge, with no WSL
   const root = join(temp, 'mcp-wsl')
   mkdirSync(root, { recursive: true })
   const service = createMcpConfigService({ homeDir: () => join(temp, 'home'), userDataDir: () => join(temp, 'ud') })
-  const bridge = '/home/dev/.local/share/sprintengine-studio/0.4.0/automation/mcp-stdio-bridge.mjs'
+  const bridge = '/home/dev/.local/share/builddog/0.4.0/automation/mcp-stdio-bridge.mjs'
   const result = await syncStudioMcpConfig(
     {
       workspaceRoot: root,
@@ -195,7 +194,7 @@ test('the MCP gateway written for a WSL launch is the helper bridge, with no WSL
       studioGateway: () => ({
         command: NODE,
         args: [bridge],
-        env: { SPRINTENGINE_USER_DATA_DIR: '/run/user/1000/sprintengine/abc123def456' },
+        env: { BUILDDOG_USER_DATA_DIR: '/run/user/1000/builddog/abc123def456' },
       }),
     },
   )
@@ -206,8 +205,8 @@ test('the MCP gateway written for a WSL launch is the helper bridge, with no WSL
   const gateway = Object.values(config.mcpServers).find((server) => server.command === NODE)
   assert.ok(gateway, JSON.stringify(config))
   assert.deepEqual(gateway.args, [bridge])
-  assert.equal(gateway.env.SPRINTENGINE_USER_DATA_DIR, '/run/user/1000/sprintengine/abc123def456')
-  assert.equal(gateway.env.SPRINTENGINE_AGENT_CLI, 'claude-code')
+  assert.equal(gateway.env.BUILDDOG_USER_DATA_DIR, '/run/user/1000/builddog/abc123def456')
+  assert.equal(gateway.env.BUILDDOG_AGENT_CLI, 'claude-code')
   assert.equal(gateway.env.WSLENV, undefined)
 })
 
@@ -226,22 +225,22 @@ test("Codex in WSL is told to pass the launch's MCP channel token on to the gate
       mcpConfigService: service,
       studioGateway: () => ({
         command: NODE,
-        args: ['/home/dev/.local/share/sprintengine-studio/0.4.0/automation/mcp-stdio-bridge.mjs'],
-        env: { SPRINTENGINE_USER_DATA_DIR: '/run/user/1000/sprintengine/abc123def456' },
-        envVarNames: ['SPRINTENGINE_MCP_CHANNEL_TOKEN'],
+        args: ['/home/dev/.local/share/builddog/0.4.0/automation/mcp-stdio-bridge.mjs'],
+        env: { BUILDDOG_USER_DATA_DIR: '/run/user/1000/builddog/abc123def456' },
+        envVarNames: ['BUILDDOG_MCP_CHANNEL_TOKEN'],
       }),
     },
   )
   assert.equal(result.ok, true, result.ok ? '' : result.message)
   const config = readFileSync(join(root, '.codex', 'config.toml'), 'utf8')
   // Codex hands a stdio server only the variables its entry names.
-  assert.match(config, /env_vars = \["SPRINTENGINE_MCP_CHANNEL_TOKEN"\]/u)
+  assert.match(config, /env_vars = \["BUILDDOG_MCP_CHANNEL_TOKEN"\]/u)
 })
 
 // The helper's private directories inside the distribution, as its hello
 // names them.
-const SESSION_DIR = '/home/dev/.local/share/sprintengine-studio/sessions/abc123def456'
-const PID_DIR = '/run/user/1000/sprintengine/abc123def456/sessions'
+const SESSION_DIR = '/home/dev/.local/share/builddog/sessions/abc123def456'
+const PID_DIR = '/run/user/1000/builddog/abc123def456/sessions'
 
 type WslTarget = {
   kind: 'wsl'
@@ -305,11 +304,11 @@ test('an agent in WSL gets its identity and the helper socket as exports, not th
       env: {},
       integration: INTEGRATION,
       identity: {
-        SPRINTENGINE_WORKSPACE_ID: 'ws-1',
-        SPRINTENGINE_AGENT_ID: 'agent-1',
-        SPRINTENGINE_AGENT_CLI: 'claude-code',
+        BUILDDOG_WORKSPACE_ID: 'ws-1',
+        BUILDDOG_AGENT_ID: 'agent-1',
+        BUILDDOG_AGENT_CLI: 'claude-code',
         // This machine's own pipe, which Linux cannot open: replaced.
-        SPRINTENGINE_AGENT_STATE_SOCKET: PIPE,
+        BUILDDOG_AGENT_STATE_SOCKET: PIPE,
       },
     })
   } finally {
@@ -320,9 +319,9 @@ test('an agent in WSL gets its identity and the helper socket as exports, not th
   assert.equal(config.args.at(-1), config.startupScriptPath)
   assert.equal(config.env?.WSLENV, process.env.WSLENV, 'the launch leaves WSLENV as the person has it')
   const script = scriptOf(config)
-  assert.ok(script.includes("export SPRINTENGINE_AGENT_ID='agent-1'"), script)
-  assert.ok(script.includes("export SPRINTENGINE_WORKSPACE_ID='ws-1'"), script)
-  assert.ok(script.includes(`export SPRINTENGINE_AGENT_STATE_SOCKET='${SOCK}'`), script)
+  assert.ok(script.includes("export BUILDDOG_AGENT_ID='agent-1'"), script)
+  assert.ok(script.includes("export BUILDDOG_WORKSPACE_ID='ws-1'"), script)
+  assert.ok(script.includes(`export BUILDDOG_AGENT_STATE_SOCKET='${SOCK}'`), script)
   assert.ok(!script.includes('pipe'), 'the Windows pipe never reaches Linux')
   for (const dir of INTEGRATION.pluginDirs) {
     assert.ok(script.includes(`--plugin-dir ${dir}`), `Claude in WSL takes the in-distro copy: ${script}`)
@@ -372,14 +371,14 @@ test("a WSL agent's MCP channel token is exported by its startup script and by n
     distro: 'Ubuntu',
     env: {},
     integration: INTEGRATION,
-    identity: { SPRINTENGINE_AGENT_ID: 'agent-t' },
+    identity: { BUILDDOG_AGENT_ID: 'agent-t' },
     channelToken: token,
   })
-  assert.ok(scriptOf(config).includes(`export SPRINTENGINE_MCP_CHANNEL_TOKEN='${token}'`), scriptOf(config))
+  assert.ok(scriptOf(config).includes(`export BUILDDOG_MCP_CHANNEL_TOKEN='${token}'`), scriptOf(config))
   assert.ok(!config.args.some((arg) => arg.includes(token)), 'not on the command line')
   assert.ok(!Object.values(config.env ?? {}).includes(token), 'not in the Windows environment')
   const without = launchInWsl(cwd, 'sid-token-2', { kind: 'wsl', distro: 'Ubuntu', env: {} })
-  assert.ok(!scriptOf(without).includes('SPRINTENGINE_MCP_CHANNEL_TOKEN'), 'a launch without one exports none')
+  assert.ok(!scriptOf(without).includes('BUILDDOG_MCP_CHANNEL_TOKEN'), 'a launch without one exports none')
 })
 
 test("a WSL agent's host-context document goes into the distribution with its script", () => {
@@ -406,7 +405,7 @@ test('a WSL agent whose helper has not written the plugin copy gets no --plugin-
     distro: 'Ubuntu',
     env: {},
     integration: { ...INTEGRATION, pluginDirs: [] },
-    identity: { SPRINTENGINE_AGENT_ID: 'agent-2' },
+    identity: { BUILDDOG_AGENT_ID: 'agent-2' },
   })
   assert.ok(!scriptOf(config).includes('--plugin-dir'), scriptOf(config))
 })
@@ -595,7 +594,7 @@ test("OpenCode in WSL gets the helper's Unix socket baked into its plugin", asyn
     hostId: 'wsl:Ubuntu',
     integration: INTEGRATION,
   })
-  const plugin = readFileSync(join(root, '.opencode', 'plugin', 'sprintengine-agent-state.js'), 'utf8')
+  const plugin = readFileSync(join(root, '.opencode', 'plugin', 'builddog-agent-state.js'), 'utf8')
   assert.ok(plugin.includes(JSON.stringify(SOCK)), 'the Unix socket is baked in')
   assert.ok(plugin.includes(`const BAKED_SOCKET = ${JSON.stringify(SOCK)}`), 'the baked socket is the helper one')
 })

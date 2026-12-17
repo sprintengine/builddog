@@ -6,6 +6,7 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import {
+  DOOR_RAIL_ICON_MAX_BYTES,
   EXTENSION_MANIFEST_SINCE,
   EXTENSION_RESERVED_POINTS,
   extensionInstallKey,
@@ -15,6 +16,7 @@ import {
   isSafeExtensionPath,
   parseExtensionInstallKey,
   parseExtensionManifest,
+  railIconProblem,
   requiredExtensionTier,
   studioReadsManifest,
   validateExtensionManifest,
@@ -70,6 +72,7 @@ test('the smallest manifest validates, with no permissions and every point empty
     doors: [],
     settingsSections: [],
     mcpTools: [],
+    hiddenPages: [],
     hooks: [],
     events: [],
     syntaxes: [],
@@ -268,6 +271,34 @@ test('a point above the tier fails, naming the tier it needs', () => {
   accepted(base({ tier: 'ui', contributes: { commands: [{ id: 'open', title: 'Open', action: 'chat.new' }] } }))
 })
 
+test('a hidden page needs the worker tier, and names a unique id and an entry inside the extension', () => {
+  const worker = (hiddenPages: unknown) => base({ tier: 'worker', main: 'dist/main.cjs', contributes: { hiddenPages } })
+  const manifest = accepted(worker([{ id: 'measure', entry: 'dist/measure.js' }]))
+  assert.deepEqual(manifest.contributes.hiddenPages, [{ id: 'measure', entry: 'dist/measure.js' }])
+  assert.equal(requiredExtensionTier(manifest), 'worker')
+
+  refusedAt(
+    base({ tier: 'ui', contributes: { hiddenPages: [{ id: 'measure', entry: 'dist/measure.js' }] } }),
+    'tier',
+    /needs "worker"/,
+  )
+  refusedAt(
+    worker([
+      { id: 'measure', entry: 'dist/measure.js' },
+      { id: 'measure', entry: 'dist/other.js' },
+    ]),
+    'contributes.hiddenPages[1]',
+    /duplicate id: measure/,
+  )
+  refusedAt(worker([{ id: 'measure', entry: '../measure.js' }]), 'contributes.hiddenPages[0].entry')
+  refusedAt(worker([{ id: 'measure' }]), 'contributes.hiddenPages[0].entry', /is required/)
+  refusedAt(worker([{ id: 'measure', entry: 'dist/measure.js', show: true }]), 'contributes.hiddenPages[0].show')
+  refusedAt(
+    worker(Array.from({ length: 5 }, (_, index) => ({ id: `page-${index}`, entry: `dist/page-${index}.js` }))),
+    'contributes.hiddenPages',
+  )
+})
+
 test('permissions on a content or declarative extension fail', () => {
   refusedAt(base({ tier: 'content', permissions: ['storage:own'] }), 'tier', /needs "ui"/)
   refusedAt(base({ tier: 'declarative', permissions: ['storage:own'] }), 'tier', /needs "ui"/)
@@ -317,7 +348,7 @@ test('a worker command may replace one of BuildDog’s actions, once, and only a
   accepted(worker([{ ...back, replaces: 'chat.new' }]))
   for (const action of ['app.settings.open', 'commandPalette.open', 'app.quit'])
     refusedAt(worker([{ ...back, replaces: action }]), 'contributes.commands[0].replaces', /must be one of/)
-  // And a declarative command may now run the pane's and the canvas's toggles too.
+  // And a declarative command may now run the pane's toggle too.
   accepted(
     base({
       tier: 'declarative',
@@ -491,6 +522,55 @@ test('a speech provider names its worker methods, and needs the worker tier and 
   refusedAt(worker([{ ...provider, url: 'http://localhost:9000' }]), 'contributes.speechProviders[0].url')
 })
 
+test('a door may name an SVG image in the extension as its glyph on the app rail', () => {
+  const door = (railIcon: unknown) => panel({ railIcon })
+  const manifest = accepted(base({ tier: 'ui', contributes: { doors: [door('assets/rail.svg')] } }), {
+    authoring: true,
+  })
+  assert.equal(manifest.contributes.doors[0]?.railIcon, 'assets/rail.svg')
+  accepted(base({ tier: 'ui', contributes: { doors: [door('Rail.SVG')] } }))
+  refusedAt(
+    base({ tier: 'ui', contributes: { doors: [door('assets/rail.png')] } }),
+    'contributes.doors[0].railIcon',
+    /\.svg/,
+  )
+  refusedAt(
+    base({ tier: 'ui', contributes: { doors: [door('../rail.svg')] } }),
+    'contributes.doors[0].railIcon',
+    /inside the extension/,
+  )
+  refusedAt(base({ tier: 'ui', contributes: { doors: [door('/rail.svg')] } }), 'contributes.doors[0].railIcon')
+  refusedAt(base({ tier: 'ui', contributes: { doors: [door(7)] } }), 'contributes.doors[0].railIcon')
+  // It stands on the door, which needs the ui tier, so it does too.
+  refusedAt(base({ tier: 'declarative', contributes: { doors: [door('assets/rail.svg')] } }), 'tier', /needs "ui"/)
+  // Only a door stands on the rail.
+  refusedAt(
+    base({ tier: 'ui', contributes: { panels: [panel({ railIcon: 'assets/rail.svg' })] } }),
+    'contributes.panels[0].railIcon',
+  )
+  refusedAt(
+    base({ tier: 'ui', contributes: { settingsSections: [panel({ railIcon: 'assets/rail.svg' })] } }),
+    'contributes.settingsSections[0].railIcon',
+  )
+})
+
+test('a door may list its own navigation in the sidebar', () => {
+  const manifest = accepted(base({ tier: 'ui', contributes: { doors: [panel({ sidebar: true })] } }))
+  assert.equal(manifest.contributes.doors[0]?.sidebar, true)
+  accepted(base({ tier: 'ui', contributes: { doors: [panel({ sidebar: false })] } }))
+  refusedAt(base({ tier: 'ui', contributes: { doors: [panel({ sidebar: 'yes' })] } }), 'contributes.doors[0].sidebar')
+  // Only a door has a list in the sidebar.
+  refusedAt(base({ tier: 'ui', contributes: { panels: [panel({ sidebar: true })] } }), 'contributes.panels[0].sidebar')
+})
+
+test('a rail glyph is an SVG image of at most 32 KiB', () => {
+  assert.equal(DOOR_RAIL_ICON_MAX_BYTES, 32 * 1024)
+  assert.equal(railIconProblem('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"></svg>'), null)
+  assert.equal(railIconProblem('<?xml version="1.0"?>\n<SVG viewBox="0 0 1 1"/>'), null)
+  assert.match(railIconProblem('<html><body>not a picture</body></html>') ?? '', /no <svg> element/)
+  assert.match(railIconProblem('<svg>\0</svg>') ?? '', /binary/)
+})
+
 test('ids are unique within a point', () => {
   refusedAt(
     base({ tier: 'ui', contributes: { panels: [panel(), panel({ entry: 'dist/other.js' })] } }),
@@ -570,10 +650,10 @@ test('an install key is <publisher>.<id>, and only a well-formed one parses', ()
 
 test('reserved ids and publishers are BuildDog’s own', () => {
   assert.equal(isReservedExtensionId('studio-notes'), true)
-  assert.equal(isReservedExtensionId('sprintengine-notes'), true)
+  assert.equal(isReservedExtensionId('builddog-notes'), true)
   assert.equal(isReservedExtensionId('notes'), false)
   assert.equal(isReservedExtensionId('my-studio-notes'), false)
-  for (const publisher of ['sprintengine', 'official', 'local', 'studio', 'studio-labs']) {
+  for (const publisher of ['sprintengine', 'builddog', 'official', 'local', 'studio', 'studio-labs']) {
     assert.equal(isReservedExtensionPublisher(publisher), true, publisher)
   }
   assert.equal(isReservedExtensionPublisher('acme'), false)

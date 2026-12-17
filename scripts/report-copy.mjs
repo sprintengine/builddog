@@ -124,7 +124,7 @@ const LOG_RECEIVERS = /^(console|logger|log|diagnostics)$/
 // Helpers that refuse or fail with a sentence: their arguments are words
 // whatever their shape.
 const REFUSES =
-  /^(refuse|refused|refusal|notFound|fail|failure|failed|toolError|canvasFail|invalid|invalidGrant|conflict|unreadable|hold|holdIdle|step|say|badRequest|reject)$/
+  /^(refuse|refused|refusal|notFound|fail|failure|failed|toolError|invalid|invalidGrant|conflict|unreadable|hold|holdIdle|step|say|badRequest|reject)$/
 // Calls that compare or take text apart, not show it.
 const READS_TEXT =
   /^(includes|startsWith|endsWith|indexOf|lastIndexOf|match|matchAll|test|replace|replaceAll|split|search|localeCompare|querySelector|querySelectorAll|getElementById|addEventListener|removeEventListener|setAttribute|getAttribute|removeAttribute|getItem|setItem|removeItem|createElement|require|get|has|delete|getPropertyValue|setProperty)$/

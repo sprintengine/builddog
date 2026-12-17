@@ -581,7 +581,7 @@ test('plugin-registry', async () => {
   }
 
   async function testIdDirectoryMismatchRejected(): Promise<void> {
-    const userRootParent = await mkdtemp(join(tmpdir(), 'sprintengine-mismatch-'))
+    const userRootParent = await mkdtemp(join(tmpdir(), 'builddog-mismatch-'))
     const userRoot = join(userRootParent, 'plugins')
     const dir = join(userRoot, 'wrong-dir-name')
     await mkdir(dir, { recursive: true })
@@ -793,7 +793,7 @@ test('plugin-registry', async () => {
   }
 
   async function testBundledExecutableProviderClassifiedAsExecutable(): Promise<void> {
-    const bundledRoot = await mkdtemp(join(tmpdir(), 'sprintengine-bundled-provider-'))
+    const bundledRoot = await mkdtemp(join(tmpdir(), 'builddog-bundled-provider-'))
     const providerRoot = join(bundledRoot, 'bundled-adapter')
     await mkdir(providerRoot, { recursive: true })
     await writeProviderManifest(providerRoot, {
@@ -862,7 +862,7 @@ test('plugin-registry', async () => {
   }
 
   async function createUserProvider(id: string, manifest: ConversationProviderManifest): Promise<string> {
-    const userRootParent = await mkdtemp(join(tmpdir(), 'sprintengine-provider-plugins-'))
+    const userRootParent = await mkdtemp(join(tmpdir(), 'builddog-provider-plugins-'))
     const userRoot = join(userRootParent, 'plugins')
     await writeProviderManifest(join(userRoot, id), manifest)
     return userRoot

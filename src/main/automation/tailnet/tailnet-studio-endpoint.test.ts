@@ -79,7 +79,7 @@ async function rig(clock: { now: number } | null = null, tools: McpToolRegistrat
     createTailnetGatewayServer({
       bindAddress: '127.0.0.1',
       port,
-      serverName: 'sprintengine-studio',
+      serverName: 'builddog',
       serverVersion: '9.9.9',
       resolveTools: () => tools,
       isMutation: () => false,
@@ -485,7 +485,7 @@ test('a stream evicted past its budget is served nothing more, and let go of, th
   const gateway = createTailnetGatewayServer({
     bindAddress: '127.0.0.1',
     port: 0,
-    serverName: 'sprintengine-studio',
+    serverName: 'builddog',
     serverVersion: '9.9.9',
     resolveTools: () => [
       {
@@ -562,7 +562,7 @@ test('a tool stream that sends faster than it is answered is closed, not queued 
   const gateway = createTailnetGatewayServer({
     bindAddress: '127.0.0.1',
     port: 0,
-    serverName: 'sprintengine-studio',
+    serverName: 'builddog',
     serverVersion: '9.9.9',
     resolveTools: () => [
       {

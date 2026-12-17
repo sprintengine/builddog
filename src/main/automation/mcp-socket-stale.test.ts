@@ -33,7 +33,7 @@ skipOnWindows('the run lock holder replaces a stale socket file', async () => {
   assert.ok(taken.ok)
   const server = createMcpSocketServer({
     socketPath,
-    serverName: 'sprintengine-automation',
+    serverName: 'builddog-automation',
     serverVersion: '0.0.0-test',
     resolveTools: () => [],
     mayRemoveStaleSocket: () => taken.lock.isHeld(),
@@ -53,7 +53,7 @@ skipOnWindows('a process without the run lock leaves the file and does not liste
   const logged: string[] = []
   const server = createMcpSocketServer({
     socketPath,
-    serverName: 'sprintengine-automation',
+    serverName: 'builddog-automation',
     serverVersion: '0.0.0-test',
     resolveTools: () => [],
     // Another process took the lock over: this one no longer holds it.

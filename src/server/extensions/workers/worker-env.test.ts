@@ -15,8 +15,8 @@ test('the environment is the allow-list, and Electron runs as Node', () => {
       PATH: '/usr/bin',
       HOME: '/Users/dev',
       LANG: 'en_GB.UTF-8',
-      SPRINTENGINE_AUTOMATION_TOKEN: 'secret',
-      SPRINTENGINE_DATA_DIR: '/Users/dev/studio',
+      BUILDDOG_AUTOMATION_TOKEN: 'secret',
+      BUILDDOG_DATA_DIR: '/Users/dev/studio',
       GITHUB_TOKEN: 'ghp_secret',
       ANTHROPIC_API_KEY: 'sk-secret',
       CLAUDE_CODE_ENTRYPOINT: 'studio',
@@ -78,7 +78,7 @@ afterEach(async () => {
 })
 
 test('a real worker sees only the allow-list, and runs with no Node flags of Studio’s', async () => {
-  vi.stubEnv('SPRINTENGINE_AUTOMATION_TOKEN', 'secret')
+  vi.stubEnv('BUILDDOG_AUTOMATION_TOKEN', 'secret')
   vi.stubEnv('GITHUB_TOKEN', 'ghp_secret')
   vi.stubEnv('NODE_OPTIONS', '')
   harness = startWorkerHarness([

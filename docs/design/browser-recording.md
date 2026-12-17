@@ -65,10 +65,9 @@ reference (a file it wrote through `files.*`, or a URL) and a summary".
   agent in the distribution reads the same folder; the answer gives the file
   relative to the workspace and as a Linux path.
 - **An SSH machine.** Nothing on the desktop can write a file into a folder on
-  the machine yet: its BuildDog is reached on the BuildDog protocol, and
-  `files.write` writes canvas boards only, under roots its own (empty)
-  workspace registry knows. A recording kept on the desktop would be a path the
-  agent cannot open. So `browser.record_start` answers
+  the machine yet: its BuildDog is reached on the BuildDog protocol, which has
+  no method that writes a file there. A recording kept on the desktop would be
+  a path the agent cannot open. So `browser.record_start` answers
   `recording_unavailable` for such a workspace, naming the machine, before
   anything is captured. Section 6 is the design that lifts it.
 - **The web client.** It offers no `browser` toolset, so there is nothing to
@@ -167,7 +166,7 @@ hop at a time, so each server only ever writes its own disk:
 It is a change to the published BuildDog protocol (a capability flag, the
 compatibility policy in `docs/compatibility.md`), to the SDK, the client-tool
 registry and the relay, and it serves any client tool that produces a file
-(the canvas's exports, a future screenshot to disk), not only recordings. That
+(a future screenshot to disk, for one), not only recordings. That
 makes it its own change with its own review, and an owner decision.
 
 ## 7. Lifecycle and safety

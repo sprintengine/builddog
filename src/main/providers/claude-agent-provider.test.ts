@@ -427,11 +427,11 @@ test('claude-agent-provider', async () => {
       ANTHROPIC_AUTH_TOKEN: 'third-party-token',
       ANTHROPIC_BASE_URL: 'https://api.z.ai',
       CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR: '3',
-      SPRINTENGINE_WORKSPACE_ID: 'workspace',
+      BUILDDOG_WORKSPACE_ID: 'workspace',
     })
     for (const key of STRIPPED_ANTHROPIC_AUTH_ENV_KEYS) assert.equal(key in stripped, false)
     assert.equal(stripped.PATH, '/usr/bin')
-    assert.equal(stripped.SPRINTENGINE_WORKSPACE_ID, 'workspace')
+    assert.equal(stripped.BUILDDOG_WORKSPACE_ID, 'workspace')
   }
 
   // Text-only turns keep the plain-string content shape (unchanged path);
@@ -2415,7 +2415,7 @@ test('Claude shell results say whether a command was declined, stopped or exited
   )
   assert.equal(stopped?.status, 'stopped')
   state.declinedToolUseIds.add('declined')
-  const declined = output('declined', { content: 'The user denied this tool use in SprintEngine.', is_error: true })
+  const declined = output('declined', { content: 'The user denied this tool use in BuildDog.', is_error: true })
   assert.equal(declined?.status, 'declined')
   assert.equal(declined?.exitCode, undefined)
   assert.equal(state.declinedToolUseIds.size, 0)
@@ -2539,7 +2539,7 @@ test('a skills plugin left by a process that is gone is swept, one a live proces
       await utimes(join(staged, name), old, old)
     }
     // What an older version staged in the temp folder itself is not this sweep's.
-    const older = join(tempDir, 'sprintengine-claude-skills-99999999-abc')
+    const older = join(tempDir, 'builddog-claude-skills-99999999-abc')
     await mkdir(older)
     await utimes(older, old, old)
     await sweepStaleSkillPlugins(tempDir)

@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 const REPO = '/code/app'
-const SLOT = '/code/.sprintengine-worktrees/app/pool-01'
+const SLOT = '/code/.builddog-worktrees/app/pool-01'
 const HEAD = 'a41c9e2aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 
 const fixtures = vi.hoisted(() => ({
@@ -62,7 +62,7 @@ beforeEach(() => {
       getWorktreePoolSnapshot: async () => ({
         poolId: 'p1',
         repoRoot: REPO,
-        containerPath: '/code/.sprintengine-worktrees/app',
+        containerPath: '/code/.builddog-worktrees/app',
         heldByOtherInstance: false,
         defaultRef: 'origin/main',
         lastFetchAt: null,

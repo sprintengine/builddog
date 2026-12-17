@@ -3,7 +3,6 @@ import type {
   ConversationStoredImageAttachment,
 } from '../../../../../shared/conversation-runtime'
 import type { TranscriptEntry, TranscriptToolEntry } from './conversationProjection'
-import { canvasBoardName } from '../../../../../shared/canvas/paths'
 import { STUDIO_MCP_SERVER_ID } from '../../../../../shared/product-identity'
 import { copy } from '../../../../../shared/copy'
 
@@ -12,9 +11,9 @@ import { copy } from '../../../../../shared/copy'
 // title bar shows in its place when the chat is too narrow for it.
 //
 // A row appears the first time the agent touches that thing — edits a file,
-// takes a page in the browser pane, draws on a canvas board, sends off an
-// agent — and the rows keep that order for the rest of the chat, so the set
-// reads as a short history of the run and a row someone found stays where it
+// takes a page in the browser pane, sends off an agent — and the rows keep
+// that order for the rest of the chat, so the set reads as a short history of
+// the run and a row someone found stays where it
 // is. Library holds the images the chat carries, which is what came out of the
 // run rather than a place the agent worked, so it is always last.
 //
@@ -22,7 +21,7 @@ import { copy } from '../../../../../shared/copy'
 // is the transcript's own word, so it holds for a chat on a paired machine as
 // well as one here.
 
-export type ChatActivityKind = 'changes' | 'files' | 'browser' | 'canvas' | 'agents' | 'library'
+export type ChatActivityKind = 'changes' | 'files' | 'browser' | 'agents' | 'library'
 
 export type ChatImageSource =
   | { kind: 'attachment'; attachment: ConversationImageAttachment }
@@ -34,7 +33,7 @@ export type ChatImage = {
   /** Stable across redraws: the attachment's id, or the step and the file. */
   key: string
   /** Who put it in the chat: the person, or the agent through one of its tools. */
-  from: 'you' | 'browser' | 'canvas' | 'agent'
+  from: 'you' | 'browser' | 'agent'
   /** The person's turn it belongs to, which "Jump to message" scrolls to. */
   turnSeq?: number
   /** When, where the transcript says. */
@@ -54,7 +53,6 @@ export type ChatActivity = {
     paths: string[]
   }
   browser: { live: boolean; url: string | null } | null
-  canvas: { live: boolean; board: string | null } | null
   agents: { total: number; working: number } | null
   /** Newest first. */
   images: ChatImage[]
@@ -64,15 +62,14 @@ const EMPTY: ChatActivity = {
   order: [],
   edits: { live: false, paths: [] },
   browser: null,
-  canvas: null,
   agents: null,
   images: [],
 }
 
 /**
  * The tool's own name with any server prefix taken off, and whether it is one
- * of this app's: `mcp__sprintengine-studio__browser_open` (Claude Code),
- * `sprintengine-studio.browser_open` and `sprintengine-studio/browser_open`
+ * of this app's: `mcp__builddog__browser_open` (Claude Code),
+ * `builddog.browser_open` and `builddog/browser_open`
  * (other runtimes) all read as `browser_open` from the studio server. A
  * browser tool another MCP server offers drives no tab of ours, so it is not
  * the Browser row.
@@ -123,7 +120,6 @@ export function deriveChatActivity(entries: readonly TranscriptEntry[]): ChatAct
   const paths: string[] = []
   let editsLive = false
   let browser: ChatActivity['browser'] = null
-  let canvas: ChatActivity['canvas'] = null
   let total = 0
   let working = 0
   const images: ChatImage[] = []
@@ -179,16 +175,9 @@ export function deriveChatActivity(entries: readonly TranscriptEntry[]): ChatAct
         const url = inputString(tool, 'url')
         const seen = browser as ChatActivity['browser']
         browser = { live: running || Boolean(seen?.live), url: url ?? seen?.url ?? null }
-      } else if (studio?.startsWith('canvas_')) {
-        touch('canvas')
-        // A board named by its id reads as its name, as every other board does.
-        const named = inputString(tool, 'board')
-        const board = named && named.includes('://') ? canvasBoardName(named) : named
-        const seen = canvas as ChatActivity['canvas']
-        canvas = { live: running || Boolean(seen?.live), board: board ?? seen?.board ?? null }
       }
       if (tool.images?.length) {
-        const from = studio?.startsWith('browser_') ? 'browser' : studio?.startsWith('canvas_') ? 'canvas' : 'agent'
+        const from = studio?.startsWith('browser_') ? 'browser' : 'agent'
         for (const path of tool.images)
           images.push({
             key: `tool:${tool.id}:${path}`,
@@ -208,7 +197,6 @@ export function deriveChatActivity(entries: readonly TranscriptEntry[]): ChatAct
     order,
     edits: { live: editsLive, paths },
     browser,
-    canvas,
     agents: total ? { total, working } : null,
     images: images.reverse(),
   }

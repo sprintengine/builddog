@@ -580,8 +580,8 @@ function workingTurn(): ConversationEvent[] {
     }),
     event("subagent_status", { toolUseId: "agent-nested", status: "running", background: true, subagentType: "Explore", description: "Check the scopes table", taskId: "t-nested" }, 20 * seconds),
     // A chat this one started with Studio, drawn as who it started.
-    tool("start-review", "mcp__sprintengine-studio__subagent_start", { cli: "codex", cliModel: "gpt-5.5", readOnly: true, task: "Review the gateway change" }, 18 * seconds, {
-      serverName: "sprintengine-studio",
+    tool("start-review", "mcp__builddog__subagent_start", { cli: "codex", cliModel: "gpt-5.5", readOnly: true, task: "Review the gateway change" }, 18 * seconds, {
+      serverName: "builddog",
     }),
     done("start-review", JSON.stringify({ subagentId: VERIFY_SUBAGENTS[0].agentId }), 17 * seconds),
     done("gw-read-3", "…", 21 * seconds, { parentToolUseId: "agent-gateway" }),
@@ -603,7 +603,7 @@ function planTurn(): ConversationEvent[] {
       tool(`read-${index}`, "Read", { path: `src/features/pairing/${file}` }, (170 - index) * seconds),
       done(`read-${index}`, "…", (169 - index) * seconds),
     ]),
-    tool("grep", "Grep", { pattern: "sprintengine-tailnet" }, 160 * seconds),
+    tool("grep", "Grep", { pattern: "builddog-tailnet" }, 160 * seconds),
     done("grep", "2 hits", 159 * seconds),
     event("approval_requested", {
       ...turn,
@@ -630,7 +630,7 @@ function planTurn(): ConversationEvent[] {
       requestId: "plan",
       kind: "plan",
       plan:
-        "# Pair by sprintengine-tailnet link\n\nThe desktop mints a one-time link; the phone opens it from any messenger and finishes pairing without the camera.\n\n1. Register the `sprintengine-tailnet` scheme on Android and iOS.\n2. Parse and validate the link in mobilePairing.ts.\n3. Reuse the QR path's handshake from there.\n4. Say why a stale link fails.\n\n## Tests\n\n- A link with a spent code says so.\n- A link for another desktop is refused.",
+        "# Pair by builddog-tailnet link\n\nThe desktop mints a one-time link; the phone opens it from any messenger and finishes pairing without the camera.\n\n1. Register the `builddog-tailnet` scheme on Android and iOS.\n2. Parse and validate the link in mobilePairing.ts.\n3. Reuse the QR path's handshake from there.\n4. Say why a stale link fails.\n\n## Tests\n\n- A link with a spent code says so.\n- A link for another desktop is refused.",
     }, 120 * seconds),
   ];
 }
@@ -1026,7 +1026,7 @@ function shownTurn(
   day: number,
 ): ConversationEvent[] {
   const turn = "files-shown";
-  const studio = { serverName: "sprintengine-studio" };
+  const studio = { serverName: "builddog" };
   const shown = {
     ok: true,
     files: [
@@ -1049,9 +1049,9 @@ function shownTurn(
     said(turn, "turn_started", {}, 2 * day + 40 * minutes),
     said(turn, "tool_started", { toolUseId: "shown-read", name: "Read", input: { path: FAKE_SHOWN_FILES[0].path } }, 2 * day + 39 * minutes),
     said(turn, "tool_output", { toolUseId: "shown-read", output: "…", status: "ok" }, 2 * day + 39 * minutes),
-    said(turn, "tool_started", { toolUseId: "shown-view", name: "mcp__sprintengine-studio__file_view", ...studio, input: { files: shown.files.map(({ path, highlights }) => ({ path, highlights })) } }, 2 * day + 38 * minutes),
+    said(turn, "tool_started", { toolUseId: "shown-view", name: "mcp__builddog__file_view", ...studio, input: { files: shown.files.map(({ path, highlights }) => ({ path, highlights })) } }, 2 * day + 38 * minutes),
     said(turn, "tool_output", { toolUseId: "shown-view", output: JSON.stringify(shown, null, 2), status: "ok" }, 2 * day + 38 * minutes),
-    said(turn, "tool_started", { toolUseId: "shown-offer", name: "mcp__sprintengine-studio__plugin_offer", ...studio, input: { sourceId: "acme-plugins", pluginId: "sheets" } }, 2 * day + 37 * minutes),
+    said(turn, "tool_started", { toolUseId: "shown-offer", name: "mcp__builddog__plugin_offer", ...studio, input: { sourceId: "acme-plugins", pluginId: "sheets" } }, 2 * day + 37 * minutes),
     said(turn, "tool_output", { toolUseId: "shown-offer", output: JSON.stringify(offered, null, 2), status: "ok" }, 2 * day + 37 * minutes),
     said(turn, "content_delta", { text: "Lines 9 to 12 of the notes say what a paired phone may do. Sheets reads the budget workbook; install it if you want me to compare it line by line." }, 2 * day + 36 * minutes),
     said(turn, "turn_completed", { durationMs: 4 * minutes }, 2 * day + 36 * minutes),

@@ -31,7 +31,7 @@ async function domainOver(options: { checkouts?: Record<string, PullRequestCheck
   const listeners: Array<(event: ConversationEvent) => void> = []
   const changes: PullRequestsChanged[] = []
   const detailReads: string[] = []
-  const userDataDir = await mkdtemp(join(tmpdir(), 'sprintengine-pr-domain-'))
+  const userDataDir = await mkdtemp(join(tmpdir(), 'builddog-pr-domain-'))
   const record = createPullRequestRecord({
     database: testDatabaseAt(userDataDir),
     reads: { readPullRequestState: async () => read() },

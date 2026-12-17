@@ -145,7 +145,7 @@ test('extensionsProvider', async () => {
             {
               id: 'studio-notes',
               name: 'Notes',
-              publisher: { name: 'SprintEngine', verified: true },
+              publisher: { name: 'BuildDog', verified: true },
               summary: 'Keep notes',
               category: 'productivity',
               icon: 'icons/notes.svg',
@@ -252,7 +252,7 @@ test('extensionsProvider', async () => {
               {
                 id: 'studio-notes',
                 name: 'Notes',
-                publisher: { name: 'SprintEngine', verified: true },
+                publisher: { name: 'BuildDog', verified: true },
                 summary: 'Keep notes',
                 category: 'productivity',
                 latest: 1,
@@ -466,7 +466,7 @@ test('extensionsProvider', async () => {
           {
             id: 'studio-notes',
             name: 'Notes',
-            publisher: { name: 'SprintEngine', verified: true },
+            publisher: { name: 'BuildDog', verified: true },
             summary: 'Keep notes',
             category: 'productivity',
             icon: 'icons/notes.svg',

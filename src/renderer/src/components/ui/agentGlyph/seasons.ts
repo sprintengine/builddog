@@ -20,9 +20,9 @@ export function seasonFor(date: Date): AgentSeason {
   return 'everyday'
 }
 
-// Set `sprintengine.agentSeason` in localStorage to see another season's
+// Set `builddog.agentSeason` in localStorage to see another season's
 // characters without changing the clock.
-const SEASON_OVERRIDE_KEY = 'sprintengine.agentSeason'
+const SEASON_OVERRIDE_KEY = 'builddog.agentSeason'
 
 function seasonOverride(): AgentSeason | null {
   try {

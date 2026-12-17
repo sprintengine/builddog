@@ -74,8 +74,8 @@ test("a project with no remote wears its checkout's colour on every worktree, as
   // The desktop hashes each workspace's hue from its own folder when there is
   // no repository, so each slot arrives in a colour of its own.
   const workspaces = await listed([
-    { id: "ws-04", name: "Chat", folderPath: "/Users/dev/.sprintengine-worktrees/demo-app/demo-app-04", projectHue: 40 },
-    { id: "ws-07", name: "Chat", folderPath: "/Users/dev/.sprintengine-worktrees/demo-app/demo-app-07", projectHue: 200 },
+    { id: "ws-04", name: "Chat", folderPath: "/Users/dev/.builddog-worktrees/demo-app/demo-app-04", projectHue: 40 },
+    { id: "ws-07", name: "Chat", folderPath: "/Users/dev/.builddog-worktrees/demo-app/demo-app-07", projectHue: 200 },
     { id: "ws-main", name: "Chat", folderPath: "/Users/dev/demo-app", projectHue: 310 },
   ]);
   assert.deepEqual(

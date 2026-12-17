@@ -84,6 +84,8 @@ export type ExtensionTopBarItemContributionView = {
   door?: string
 }
 export type ExtensionSurfaceContributionView = { id: string; title: string; icon?: string; entry: string }
+/** A door: with `railIcon`, an SVG image in the extension that stands on the app rail and opens it. */
+export type ExtensionDoorContributionView = ExtensionSurfaceContributionView & { railIcon?: string }
 /**
  * A panel: drawn by Studio from the layout and data that the extension's
  * worker sends (`surface`), which has no entry, or by its own page in a frame
@@ -157,6 +159,8 @@ export type ExtensionMcpServerContributionView = {
   env?: Array<{ name: string; value: string }>
   url?: string
 }
+/** A page with a browser's DOM and no window, which only the extension's worker calls. */
+export type ExtensionHiddenPageContributionView = { id: string; entry: string }
 /** A speech engine for BuildDog's dictation: the worker methods that transcribe and, optionally, polish. */
 export type ExtensionSpeechProviderContributionView = {
   id: string
@@ -170,9 +174,11 @@ export type ExtensionContributionsView = {
   menus: ExtensionMenuContributionView[]
   topBarItems: ExtensionTopBarItemContributionView[]
   panels: ExtensionPanelContributionView[]
-  doors: ExtensionSurfaceContributionView[]
+  doors: ExtensionDoorContributionView[]
   settingsSections: ExtensionSurfaceContributionView[]
   mcpTools: ExtensionMcpToolContributionView[]
+  /** Absent from a server older than the point. */
+  hiddenPages?: ExtensionHiddenPageContributionView[]
   hooks: ExtensionHookContributionView[]
   events: ExtensionEventContributionView[]
   syntaxes: ExtensionSyntaxContributionView[]
@@ -496,8 +502,8 @@ export type ExtensionFrameDocument = {
 
 // ── What a content extension adds ───────────────────────────────────────────
 
-/** What `extension.content` serves. */
-export type StudioExtensionContentKind = 'syntax' | 'theme'
+/** What `extension.content` serves: a syntax, a theme, or a door's glyph on the app rail (its id is the door's). */
+export type StudioExtensionContentKind = 'syntax' | 'theme' | 'railIcon'
 
 /** `extension.content`'s params: an extension, a kind, and the contribution's id in its extension.json. */
 export type StudioExtensionContentRequest = { moduleId: string; kind: StudioExtensionContentKind; id: string }
@@ -523,6 +529,11 @@ export type ExtensionContent =
       configuration?: LanguageConfigurationView
     }
   | { kind: 'theme'; scheme: 'light' | 'dark'; colors: Record<string, string> }
+  /**
+   * A door's rail glyph, as a `data:image/svg+xml;base64,` URL that a client
+   * puts in an `<img>`: never as markup, so the image's scripts never run.
+   */
+  | { kind: 'railIcon'; src: string }
 
 /** `extension.settings`: an extension's declared settings' values here, each its default until set. */
 export type ExtensionSettingValues = { values: Record<string, ExtensionSettingValueView> }

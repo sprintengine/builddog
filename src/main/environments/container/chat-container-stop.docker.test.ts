@@ -32,7 +32,7 @@ const bash = (script: string) => spawnSync('bash', ['-c', script], { encoding: '
 const running = (name: string) => docker('inspect', '-f', '{{.State.Running}}', name) === 'true'
 
 function run(labelled: boolean): string {
-  const name = `sprintengine-${randomBytes(8).toString('hex')}`
+  const name = `builddog-${randomBytes(8).toString('hex')}`
   made.push(name)
   docker(
     'run',
@@ -70,7 +70,7 @@ test.skipIf(!DOCKER_TESTS)(
     assert.equal(running(theirs), true)
 
     // One that is gone says so.
-    assert.match(bash(stopContainerScript(`sprintengine-${randomBytes(8).toString('hex')}`)), /^@@stopped absent$/mu)
+    assert.match(bash(stopContainerScript(`builddog-${randomBytes(8).toString('hex')}`)), /^@@stopped absent$/mu)
   },
   180_000,
 )
@@ -80,7 +80,7 @@ test.skipIf(!DOCKER_TESTS)(
   () => {
     const name = run(true)
     // The lock that a server leaves in the home: process 1 here, and when process 1 started.
-    const lockDir = '$HOME/.local/share/sprintengine-studio/data/run'
+    const lockDir = '$HOME/.local/share/builddog/data/run'
     docker(
       'exec',
       name,

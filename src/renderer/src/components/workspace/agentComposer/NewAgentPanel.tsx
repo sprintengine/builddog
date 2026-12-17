@@ -1761,7 +1761,7 @@ export default function NewAgentPanel({
   // An extension is made in a folder of its own, never inside the project the
   // door is on (which says nothing about where an extension belongs). By
   // default that is a new folder, named as the chip is typed, in the
-  // extensions home main keeps (Documents/SprintEngine/Extensions). A folder
+  // extensions home main keeps (Documents/BuildDog/Extensions). A folder
   // the person picks is the extension's instead, and its name is the id —
   // so picking one is naming it, and making the folder first is how to choose
   // both. What is at the folder is asked as the name changes, so a name
@@ -1823,7 +1823,7 @@ export default function NewAgentPanel({
   const extensionFolderShown =
     extensionFolder ?? (extensionHome ? pathJoin(extensionHome, extensionName || 'extension-name') : null)
   // The end of that path: the folder and its parent for one picked, and from
-  // SprintEngine on for a new one in the home, which says whose folder it is.
+  // BuildDog on for a new one in the home, which says whose folder it is.
   const extensionFolderLabel = extensionFolderShown
     ? extensionFolderShown
         .split(/[\\/]+/)

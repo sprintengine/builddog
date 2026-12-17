@@ -7,7 +7,7 @@ import { copy } from '../../../shared/copy'
 // the relay's ready line on the session's stdout, skipping whatever a login
 // profile printed before it, then speak the multiplexer on the rest.
 
-export const RELAY_MARKER = '@@SPRINTENGINE_RELAY'
+export const RELAY_MARKER = '@@BUILDDOG_RELAY'
 
 /** What the relay said about the server it found, from that server's record. */
 export type RelayReady = {
@@ -31,7 +31,7 @@ export type AttachedRelay = { ready: RelayReady; endpoint: MuxEndpoint; noise: s
 const MAX_NOISE = 64 * 1024
 
 /**
- * Resolves once `@@SPRINTENGINE_RELAY {…}` has arrived on `stdout`; the bytes
+ * Resolves once `@@BUILDDOG_RELAY {…}` has arrived on `stdout`; the bytes
  * after its line are the multiplexer's. Rejects when the stream ends first,
  * or after `timeoutMs`, with what came before for diagnostics.
  */

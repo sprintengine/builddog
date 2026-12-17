@@ -29,7 +29,7 @@ test('git-patch', async () => {
 
   /** A repo holding `src/[id].tsx` beside `src/i.tsx`, both changed. */
   function makeRepo(): { root: string; repo: string } {
-    const root = mkdtempSync(join(tmpdir(), 'sprintengine-git-patch-'))
+    const root = mkdtempSync(join(tmpdir(), 'builddog-git-patch-'))
     const repo = join(root, 'repo')
     execFileSync('git', ['init', '--quiet', '--initial-branch=main', repo], { encoding: 'utf8' })
     git(repo, ['config', 'user.email', 'test@example.com'])
@@ -102,7 +102,7 @@ test('git-patch', async () => {
 })
 
 test('a patch keeps its a/ b/ prefixes and git’s own rendering whatever the repo is set to', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'sprintengine-git-patch-pins-'))
+  const root = mkdtempSync(join(tmpdir(), 'builddog-git-patch-pins-'))
   const repo = join(root, 'repo')
   const git = (args: string[]): string => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' })
   try {

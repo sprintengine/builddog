@@ -14,7 +14,7 @@ test('bundled-workspace-types', async () => {
     'no bundled workspace type is registered: the review, roadmap, guided-brief and automations-host types all retired',
   )
   assert.equal(
-    host.getWorkspaceTypeModule('sprintengine'),
+    host.getWorkspaceTypeModule('builddog'),
     undefined,
     'the in-tree sprint workspace type retired with the engine',
   )

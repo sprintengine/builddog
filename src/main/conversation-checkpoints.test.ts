@@ -49,7 +49,7 @@ async function repository() {
   await git(root, ['config', 'user.email', 'dev@example.com'])
   await writeFile(join(root, 'existing.txt'), 'original\n')
   await writeFile(join(root, 'deleted.txt'), 'keep\n')
-  await writeFile(join(root, '.gitignore'), 'ignored.txt\n.sprintengine/\n')
+  await writeFile(join(root, '.gitignore'), 'ignored.txt\n.builddog/\n')
   await git(root, ['add', '.'])
   await git(root, ['commit', '-m', 'Initial files'])
   return { root, directory, key: { workspaceRoot: root, workspaceId: 'workspace', agentId: 'agent' } }
@@ -250,10 +250,7 @@ test('revert restores modified/deleted files, removes later files, and can undo 
     assert.equal(await readFile(join(f.root, 'created.txt'), 'utf8'), 'created\n')
     await assert.rejects(stat(join(f.root, 'deleted.txt')), { code: 'ENOENT' })
     await checkpoints.deleteConversation(f.key)
-    assert.equal(
-      (await git(f.root, ['for-each-ref', '--format=%(refname)', 'refs/sprintengine/checkpoints/'])).trim(),
-      '',
-    )
+    assert.equal((await git(f.root, ['for-each-ref', '--format=%(refname)', 'refs/builddog/checkpoints/'])).trim(), '')
   } finally {
     await rm(f.directory, { recursive: true, force: true })
   }
@@ -279,10 +276,7 @@ test('checkpoint capture supports linked worktrees and refuses oversized untrack
     const countLimited = new ConversationCheckpoints({ bytes: 100, files: 0 })
     assert.equal((await countLimited.capture(key, 2, 'pre')).ok, false)
     await checkpoints.collectExpired(root, Date.now() + 31 * 24 * 60 * 60 * 1000)
-    assert.equal(
-      (await git(root, ['for-each-ref', '--format=%(refname)', 'refs/sprintengine/checkpoints/'])).trim(),
-      '',
-    )
+    assert.equal((await git(root, ['for-each-ref', '--format=%(refname)', 'refs/builddog/checkpoints/'])).trim(), '')
   } finally {
     await rm(f.directory, { recursive: true, force: true })
   }
@@ -387,7 +381,7 @@ test('revert restores work tree files only and leaves the index exactly as the u
 test('undo keeps a recovery point of work done after the revert, and repeated reverts keep every recovery ref', async () => {
   const f = await repository()
   const refs = async () =>
-    (await git(f.root, ['for-each-ref', '--format=%(refname:lstrip=4)', 'refs/sprintengine/checkpoints/']))
+    (await git(f.root, ['for-each-ref', '--format=%(refname:lstrip=4)', 'refs/builddog/checkpoints/']))
       .trim()
       .split('\n')
   try {
@@ -455,7 +449,7 @@ test('revert never replaces or removes a file its recovery checkpoint cannot bri
     await writeFile(join(f.root, 'notes.log'), 'untracked before the turn\n')
     assert.ok((await checkpoints.capture(f.key, 1, 'pre')).ok)
     // The turn swaps which of the two files is ignored, then both change.
-    await writeFile(join(f.root, '.gitignore'), '*.log\n.sprintengine/\n')
+    await writeFile(join(f.root, '.gitignore'), '*.log\n.builddog/\n')
     await writeFile(join(f.root, 'notes.log'), 'edited after it became ignored\n')
     await writeFile(join(f.root, 'ignored.txt'), 'edited after it stopped being ignored\n')
     const reverted = await previewThenRevert((input) => checkpoints.revert(input), { key: f.key, turnSeq: 1 })
@@ -477,7 +471,7 @@ test('expiry keeps every checkpoint of a conversation that is still active, howe
   const f = await repository()
   const day = 24 * 60 * 60 * 1000
   const refs = async () =>
-    (await git(f.root, ['for-each-ref', '--format=%(refname:lstrip=4)', 'refs/sprintengine/checkpoints/'])).trim()
+    (await git(f.root, ['for-each-ref', '--format=%(refname:lstrip=4)', 'refs/builddog/checkpoints/'])).trim()
   try {
     const checkpoints = new ConversationCheckpoints()
     const other = { ...f.key, agentId: 'other' }

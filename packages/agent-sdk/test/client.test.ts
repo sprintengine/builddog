@@ -122,12 +122,12 @@ test('the data directory and the socket are found the way Studio writes them', a
       env: {},
       platform: 'darwin',
       home: '/Users/dev',
-      exists: (path) => path.endsWith('sprintengine-studio'),
+      exists: (path) => path.endsWith('builddog'),
     }),
-    '/Users/dev/Library/Application Support/sprintengine-studio',
+    '/Users/dev/Library/Application Support/builddog',
     'a BuildDog that has not moved its folder yet is found under the old name',
   )
-  assert.equal(studioDataDir({ env: { SPRINTENGINE_USER_DATA_DIR: '/Users/dev/p' } }), '/Users/dev/p')
+  assert.equal(studioDataDir({ env: { BUILDDOG_USER_DATA_DIR: '/Users/dev/p' } }), '/Users/dev/p')
   const target = await studio()
   assert.equal((await discoverStudio({ dataDir: target.dataDir })).socketPath, target.server.socketPath())
   await assert.rejects(

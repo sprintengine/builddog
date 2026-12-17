@@ -275,23 +275,23 @@ test('two captures within the same second are both kept, the second numbered', a
 })
 
 test('user agent: a packaged build loses its space-less productName token', () => {
-  assert.equal(stripUserAgent(electronUserAgent('SprintEngineStudio/0.4.0')), CHROME_UA)
+  assert.equal(stripUserAgent(electronUserAgent('BuildDog/0.4.0')), CHROME_UA)
   assert.equal(stripUserAgent(electronUserAgent('BuildDog/0.4.0')), CHROME_UA)
 })
 
 test('user agent: a dev build loses its package-name token', () => {
-  assert.equal(stripUserAgent(electronUserAgent('sprintengine-studio/0.4.0')), CHROME_UA)
-  assert.equal(stripUserAgent(electronUserAgent('sprintengine/0.4.0')), CHROME_UA)
+  assert.equal(stripUserAgent(electronUserAgent('builddog/0.4.0')), CHROME_UA)
+  assert.equal(stripUserAgent(electronUserAgent('builddog/0.4.0')), CHROME_UA)
 })
 
 test('user agent: what is left is single-spaced, with no space at either end', () => {
-  const stripped = stripUserAgent(`Electron/38.0.0  ${electronUserAgent('SprintEngineStudio/0.4.0')}  `)
+  const stripped = stripUserAgent(`Electron/38.0.0  ${electronUserAgent('BuildDog/0.4.0')}  `)
   assert.equal(stripped, CHROME_UA)
   assert.doesNotMatch(stripped, /\s{2}|^\s|\s$/)
 })
 
 test('user agent: a token that only contains the name is left alone', () => {
-  const ua = `${CHROME_UA} NotSprintEngineStudio/1.0`
+  const ua = `${CHROME_UA} NotBuildDog/1.0`
   assert.equal(stripUserAgent(ua), ua)
 })
 

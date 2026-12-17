@@ -45,7 +45,7 @@ test('a huge paste is collapsed at the head and counted', () => {
 
 test('paths in a sentence shorten to their names; a path on its own line is dropped', () => {
   const dropped = collapsePeekText(
-    'Read `design-system/USAGE.md` and conform.\n/home/dev/projects/sprintengine/src/main/app.ts\n@src/renderer/App.tsx',
+    'Read `design-system/USAGE.md` and conform.\n/home/dev/projects/builddog/src/main/app.ts\n@src/renderer/App.tsx',
   )
   assert.equal(dropped.text, 'Read USAGE.md and conform.', dropped.text)
 
@@ -239,6 +239,6 @@ test('a quote in a message reads as its passage and comment, never as its addres
     comment: 'Still true?',
   })
   const text = collapsePeekText(`Is this right? ${token} Thanks.`).text
-  assert.equal(text.includes('sprintengine-quote'), false)
+  assert.equal(text.includes('builddog-quote'), false)
   assert.match(text, /Is this right\? “Keep the cache warm\.” \(Still true\?\) Thanks\./)
 })

@@ -20,7 +20,7 @@ const CHECKPOINT_FAILED = copy.main.conversationCheckpoints.checkpointOperationF
 
 export type ConversationCheckpointResult = { ok: true; ref: string } | { ok: false; message: string; skipped?: boolean }
 
-const PREFIX = 'refs/sprintengine/checkpoints/'
+const PREFIX = 'refs/builddog/checkpoints/'
 // Refs removed by one `update-ref --stdin`, and untracked files measured at once.
 const REF_BATCH = 1000
 const LSTAT_BATCH = 64

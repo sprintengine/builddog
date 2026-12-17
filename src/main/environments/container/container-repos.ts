@@ -9,9 +9,9 @@ import { createHash } from 'node:crypto'
 // at the real repository. The scripts are in container-scripts.ts.
 
 /** The volume's name on every host. */
-export const REPOS_VOLUME = 'sprintengine-repos'
+export const REPOS_VOLUME = 'builddog-repos'
 /** The label it carries: Studio's, and never removed with a container. */
-export const REPOS_LABEL = 'sprintengine.studio.repos'
+export const REPOS_LABEL = 'builddog.repos'
 /** Where it is mounted, read-only in a container and writable only in the helper. */
 export const REPOS_ROOT = '/studio-repos'
 /**

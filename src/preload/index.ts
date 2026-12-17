@@ -5,7 +5,7 @@ import { readStudioEnv } from '../shared/studio-env'
 import { instrumentApi, snapshotIpcStats } from './ipcStats'
 import { apiModules } from './api-surface'
 
-const diagnosticsEnabled = process.env.NODE_ENV === 'development' || readStudioEnv('SPRINTENGINE_DIAGNOSTICS') === '1'
+const diagnosticsEnabled = process.env.NODE_ENV === 'development' || readStudioEnv('BUILDDOG_DIAGNOSTICS') === '1'
 
 const api = {
   platform: process.platform,
@@ -15,7 +15,7 @@ const api = {
   // SSH machines and containers, which main holds: always on in the desktop app.
   containersEnabled: true,
   isDevelopment: process.env.NODE_ENV === 'development',
-  isDiagnosticsEnabled: readStudioEnv('SPRINTENGINE_DIAGNOSTICS') === '1',
+  isDiagnosticsEnabled: readStudioEnv('BUILDDOG_DIAGNOSTICS') === '1',
   diagnosticsGetIpcStats: snapshotIpcStats,
   ...apiModules,
 } satisfies ElectronApi

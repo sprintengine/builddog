@@ -119,3 +119,15 @@ test('a mail address opens without a question, and an address that is not on the
   assert.equal(asked.length, 0)
   assert.deepEqual(opened, ['mailto:dev@example.com'])
 })
+
+test('an address that another parser could read with another host opens as it was checked', async () => {
+  const { opened, asked, open, settle } = scene()
+  const first = open('https://example.com/a')
+  await settle()
+  asked[0]!.answer('alternate')
+  await first
+  // A backslash before an @ is a path separator to the check, but a system
+  // parser could read what follows the @ as the host.
+  assert.equal(await open('https://example.com\\@example.org/b'), true)
+  assert.deepEqual(opened, ['https://example.com/a', 'https://example.com/@example.org/b'])
+})

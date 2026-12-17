@@ -109,7 +109,7 @@ export function wslServerPaths(home: string, profile: { id: string; isDefault: b
   return {
     dataDir,
     runDir: `${dataDir}/run`,
-    logsDir: `${root}/.local/state/sprintengine-studio/logs/${dataName}`,
+    logsDir: `${root}/.local/state/builddog/logs/${dataName}`,
     tempDir: `${dataDir}/tmp`,
   }
 }

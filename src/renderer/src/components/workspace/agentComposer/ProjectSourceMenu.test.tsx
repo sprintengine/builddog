@@ -69,11 +69,11 @@ test('ProjectSourceMenu', async () => {
     const markup = renderToStaticMarkup(
       <ProjectSourceMenu
         options={[
-          { path: '/w/sprintengine', label: 'sprintengine' },
+          { path: '/w/builddog', label: 'builddog' },
           { path: '/w/toolbox', label: 'toolbox' },
           { path: '/w/old-repo', label: 'old-repo' },
         ]}
-        selectedPath="/w/sprintengine"
+        selectedPath="/w/builddog"
         defaultParent="/w"
         onSelect={() => {}}
         onBrowse={() => {}}
@@ -85,7 +85,7 @@ test('ProjectSourceMenu', async () => {
     await check('the selector opens on a search field over the project rows', () => {
       assert.match(markup, /aria-label="Search projects"/)
       const search = markup.indexOf('Search projects')
-      const firstRow = markup.indexOf('sprintengine')
+      const firstRow = markup.indexOf('builddog')
       assert.ok(search !== -1 && firstRow !== -1 && search < firstRow, 'search leads the list')
     })
 
@@ -102,7 +102,7 @@ test('ProjectSourceMenu', async () => {
     await check('every project is one list in the order given, with no Recent section below it', () => {
       assert.doesNotMatch(markup, /aria-label="Recent"/)
       assert.doesNotMatch(markup, />Recent</)
-      const order = ['sprintengine', 'toolbox', 'old-repo'].map((name) => markup.indexOf(`/w/${name}`))
+      const order = ['builddog', 'toolbox', 'old-repo'].map((name) => markup.indexOf(`/w/${name}`))
       assert.ok(
         order.every((at, index) => at !== -1 && (index === 0 || at > order[index - 1])),
         'in the host order',
@@ -210,8 +210,8 @@ test('ProjectSourceMenu', async () => {
             )}
           >
             <ProjectSourceMenu
-              options={[{ path: '/w/sprintengine', label: 'sprintengine' }]}
-              selectedPath="/w/sprintengine"
+              options={[{ path: '/w/builddog', label: 'builddog' }]}
+              selectedPath="/w/builddog"
               defaultParent="/w"
               onSelect={(path) => selections.push(path)}
               onBrowse={() => {}}
@@ -245,7 +245,7 @@ test('ProjectSourceMenu', async () => {
     await check('opening the list puts the focus in its search field, once the surface shows', async () => {
       const { focusProjectSearch } = await import('./ProjectSourceMenu')
       const surface = dom.window.document.createElement('div')
-      surface.innerHTML = '<input aria-label="Search projects"><button>sprintengine</button>'
+      surface.innerHTML = '<input aria-label="Search projects"><button>builddog</button>'
       dom.window.document.body.appendChild(surface)
       const field = surface.querySelector('input')!
       // Still hidden while the popover measures it: the first focus lands nowhere.
@@ -277,7 +277,7 @@ test('ProjectSourceMenu', async () => {
       const view = await mount(async () => ({ ok: false, message: 'unused' }))
       try {
         const search = surface()!.querySelector<HTMLInputElement>('[aria-label="Search projects"]')!
-        await type(search, 'sprint')
+        await type(search, 'build')
         const press = (init: Record<string, unknown>) =>
           act(async () => {
             search.dispatchEvent(
@@ -287,7 +287,7 @@ test('ProjectSourceMenu', async () => {
         await press({ isComposing: true })
         assert.deepEqual(view.selections, [], 'the Enter that confirms composed text picks nothing')
         await press({})
-        assert.deepEqual(view.selections, ['/w/sprintengine'])
+        assert.deepEqual(view.selections, ['/w/builddog'])
       } finally {
         view.unmount()
       }

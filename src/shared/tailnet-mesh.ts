@@ -121,36 +121,6 @@ export type MeshWorkspaceExtensionsResult =
   | { ok: true; extensions: import('./workspace-extensions').WorkspaceExtensions }
   | { ok: false; code: string; message: string }
 
-/** One board on a paired machine. */
-export type MeshCanvasBoard = {
-  id: string | null
-  path: string
-  name: string
-  /** Its project there; null for a project that machine has removed. */
-  project: string | null
-  /** That machine's workspace in the board's folder, the one a new chat there starts beside. */
-  workspaceId: string | null
-  /** Epoch milliseconds. */
-  modifiedAt: number
-  elementCount: number
-  /** It is in the project of the chat that asked. */
-  here: boolean
-}
-
-/**
- * A paired machine's boards (`canvas.list` there). `allBoards`: the list is the
- * whole machine's, each row with its project; otherwise the asking chat's
- * project's alone.
- */
-export type MeshCanvasBoardsResult =
-  | { ok: true; boards: MeshCanvasBoard[]; allBoards: boolean; note: string | null }
-  | { ok: false; code: string; message: string }
-
-/** A picture of a board on a paired machine (`canvas.picture` there). */
-export type MeshCanvasScreenshotResult =
-  | { ok: true; mimeType: string; data: string; width: number; height: number }
-  | { ok: false; code: string; message: string }
-
 /**
  * A part of a browse this machine is not allowed to read, named with the reason.
  *

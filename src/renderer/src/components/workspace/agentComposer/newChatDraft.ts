@@ -95,8 +95,8 @@ type StoredState = {
 
 type DraftStorage = Pick<Storage, 'getItem' | 'setItem'>
 
-export const NEW_CHAT_DRAFTS_STORAGE_KEY = 'sprintengine-new-chat-drafts'
-const IMAGE_DB = 'sprintengine-new-chat-drafts'
+export const NEW_CHAT_DRAFTS_STORAGE_KEY = 'builddog-new-chat-drafts'
+const IMAGE_DB = 'builddog-new-chat-drafts'
 /** Past this the oldest kept drafts go: a list nobody reads is not a list. */
 export const MAX_NEW_CHAT_DRAFTS = 30
 /** Every kept draft's words together; past it the oldest go, as above. */

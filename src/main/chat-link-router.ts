@@ -1,6 +1,6 @@
 import type { ChatLink } from '../shared/deep-link'
 
-// Where a `sprintengine://chat/…` link lands (packages/studio-protocol's
+// Where a `builddog://chat/…` link lands (packages/studio-protocol's
 // chat-link.ts has the grammar). Main picks the window and brings it forward; the window's renderer
 // opens the chat, or says it is not on this machine, because its store is
 // where the chat is or is not (workspaceManager's `chatLinkOpener`).
@@ -36,7 +36,7 @@ export type ChatLinkWindow = {
 }
 
 export type ChatLinkRouterDeps<W extends ChatLinkWindow> = {
-  /** The open workspace windows: never an aux window or the hidden canvas worker. */
+  /** The open workspace windows: never an aux window. */
   windows: () => W[]
   /** The workspace-window id a window was opened with. */
   windowIdOf: (window: W) => string

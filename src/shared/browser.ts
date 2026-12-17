@@ -6,7 +6,7 @@
 // it. `will-attach-webview` refuses any other partition.
 import { copy } from './copy'
 
-export const BROWSER_PARTITION = 'persist:sprintengine-browser'
+export const BROWSER_PARTITION = 'persist:builddog-browser'
 
 // The guest's webpreferences string. Whitespace-free `key=value` pairs — a
 // space in the attribute silently breaks parsing. `sandbox=true` keeps Node

@@ -41,7 +41,7 @@ test("ripgrep's binary package is allowed for whichever platform packages", () =
 })
 
 test("the renderer's packages are not allowed", () => {
-  for (const name of ['monaco-editor', 'mermaid', '@excalidraw/excalidraw', 'katex', 'shiki', '@xterm/xterm', 'react']) {
+  for (const name of ['monaco-editor', 'mermaid', 'katex', 'shiki', '@xterm/xterm', 'react']) {
     assert.equal(isAllowedPackage(name), false, name)
   }
 })

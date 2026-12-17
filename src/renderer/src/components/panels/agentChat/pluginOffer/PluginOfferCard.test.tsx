@@ -103,7 +103,7 @@ const TOOL: TranscriptToolEntry = {
   kind: 'tool',
   id: 'offer-1',
   turnId: 'turn',
-  name: 'mcp__sprintengine-studio__plugin_offer',
+  name: 'mcp__builddog__plugin_offer',
   status: 'done',
   input: { sourceId: 'official', pluginId: 'sentry' },
 }

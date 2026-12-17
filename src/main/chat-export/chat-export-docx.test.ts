@@ -45,7 +45,7 @@ async function written(): Promise<Map<string, Buffer>> {
       attachments: new Map([[EXPORT_CHAT_IMAGE_REF, { mediaType: 'image/png', data: EXPORT_CHAT_PNG }]]),
     },
     {
-      title: 'Release SprintEngine Studio',
+      title: 'Release BuildDog',
       project: 'acme-app',
       engine: 'Claude Code',
       model: null,
@@ -85,7 +85,7 @@ test('the title, the facts and each message are Word headings and paragraphs', a
   const xml = (await written()).get('word/document.xml')!.toString('utf8')
   const found = paragraphs(xml)
   const styled = (style: string) => found.filter((paragraph) => paragraph.style === style).map((p) => p.text)
-  assert.deepEqual(styled('Title'), ['Release SprintEngine Studio'])
+  assert.deepEqual(styled('Title'), ['Release BuildDog'])
   assert.deepEqual(styled('Heading2'), [
     'You · 20 Oct 2026, 09:12',
     'Claude Code · 20 Oct 2026, 09:12',

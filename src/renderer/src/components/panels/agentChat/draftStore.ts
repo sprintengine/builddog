@@ -348,7 +348,7 @@ export function createComposerDraftStore(storage: StateStorage, now = Date.now) 
           }),
       }),
       {
-        name: 'sprintengine-conversation-drafts',
+        name: 'builddog-conversation-drafts',
         // 2: filed by the chat's address. A version 1 blob reads as it is: its
         // keys name no address, so nothing reads them and they age out.
         version: 2,

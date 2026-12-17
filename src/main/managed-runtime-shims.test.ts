@@ -17,7 +17,7 @@ function env(execPathIsElectron: boolean | undefined) {
     platform: 'linux' as const,
     resourcesPath: '/app/resources',
     isPackaged: true,
-    execPath: execPathIsElectron === false ? '/usr/local/bin/node' : '/app/sprintengine',
+    execPath: execPathIsElectron === false ? '/usr/local/bin/node' : '/app/builddog',
     ...(execPathIsElectron === undefined ? {} : { execPathIsElectron }),
     cwd: '/checkout',
     exists: (path: string) => path === npmCli,
@@ -31,7 +31,7 @@ test.skipIf(process.platform === 'win32')(
     assert.ok(electron)
     assert.match(
       readFileSync(join(electron.shimDir, 'node'), 'utf8'),
-      /exec env ELECTRON_RUN_AS_NODE=1 '\/app\/sprintengine'/,
+      /exec env ELECTRON_RUN_AS_NODE=1 '\/app\/builddog'/,
     )
 
     const node = ensureManagedRuntimeShims(env(false))

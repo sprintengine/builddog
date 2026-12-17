@@ -84,7 +84,7 @@ export type TextGenerationServiceDeps = {
   managedMcpConfig?: () => boolean
 }
 
-const SCRATCH_PREFIX = 'sprintengine-text-'
+const SCRATCH_PREFIX = 'builddog-text-'
 // `codex mcp list` only reads the config, and answers in about a second with
 // servers configured; a listing slower than this is not worth the call's wait.
 const CODEX_MCP_LIST_TIMEOUT_MS = 10_000

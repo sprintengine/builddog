@@ -289,7 +289,7 @@ export function describeUpdateError(error: unknown): string {
   }
 }
 
-export class SprintEngineUpdateService {
+export class BuildDogUpdateService {
   private readonly writeDiagnosticLog: WriteDiagnosticLog
   private readonly channelStore: UpdateServiceOptions['channelStore']
   private readonly installNotes: UpdateServiceOptions['installNotes']
@@ -633,7 +633,7 @@ export class SprintEngineUpdateService {
     }
   }
 
-  private beginDownload(updater: UpdaterModule): NonNullable<SprintEngineUpdateService['download']> {
+  private beginDownload(updater: UpdaterModule): NonNullable<BuildDogUpdateService['download']> {
     let settle: () => void = () => undefined
     const settled = new Promise<void>((resolve) => {
       settle = resolve

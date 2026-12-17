@@ -11,7 +11,7 @@
 //   - one custom property per token: `--` + token path with `.` → `-`
 //   - `:root { … }` holds every token at its light/default $value
 //   - `[data-mode="dark"] { … }` re-declares only the tokens whose
-//     $extensions["com.sprintengine"].modes.dark differs from modes.light
+//     $extensions["com.builddog"].modes.dark differs from modes.light
 //   - aliases emit var(--target); literals emit as-is; fontFamily arrays join
 //     with commas, quoting names that contain spaces
 //
@@ -23,7 +23,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const VENDOR_NAMESPACE = 'com.sprintengine'
+const VENDOR_NAMESPACE = 'com.builddog'
 const ALIAS_PATTERN = /^\{([a-z0-9.-]+)\}$/
 
 class BuildFailure extends Error {

@@ -93,7 +93,7 @@ test('Move to project on a chat here slides to this computer’s projects and mo
   const workspaces = [
     workspace('w1', 'Alpha'),
     workspace('w2', 'Bravo', {
-      folderPath: '/Users/dev/.sprintengine-worktrees/acme/chat-b',
+      folderPath: '/Users/dev/.builddog-worktrees/acme/chat-b',
       worktree: { sourcePath: '/Users/dev/acme', branch: 'agent/chat-b' },
     } as Partial<Workspace>),
     workspace('w7', 'Golf', { folderPath: '/Users/dev/site' }),

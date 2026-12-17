@@ -5,7 +5,7 @@ import type { WorktreeEntry } from '../../../shared/workspace'
 import { releaseWorktreeEntriesOwnedBy } from '../store/slices/worktreesSlice'
 import { agentWorktreeCleanupPlan, chatsReclaimedBy, entriesRemovedBy } from './agentWorktreeCleanup'
 
-const CONTAINER = '/Users/dev/.sprintengine-worktrees/app'
+const CONTAINER = '/Users/dev/.builddog-worktrees/app'
 
 function entry(id: string, patch: Partial<WorktreeEntry> = {}): WorktreeEntry {
   return {

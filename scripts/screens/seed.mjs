@@ -41,7 +41,7 @@ async function pickProject(ui) {
   const choose = page.getByRole('button', { name: 'Choose a project' }).filter({ visible: true })
   if (!(await choose.count())) return
   await choose.first().click()
-  // Open Folder is answered by SPRINTENGINE_TEST_OPEN_DIR, with no dialog.
+  // Open Folder is answered by BUILDDOG_TEST_OPEN_DIR, with no dialog.
   await page.getByText('Open a folder…').filter({ visible: true }).first().click()
   await ui.wait(800)
 }

@@ -160,7 +160,7 @@ export function createClientToolGateway(options: {
   registry: ClientToolRegistry
   /**
    * The shell's toolsets this server waits for at start: the desktop's own
-   * server lists the browser and the canvas from an agent's very first
+   * server lists the browser and the editor from an agent's very first
    * `tools/list`. A server with no shell of its own names none and never waits.
    * As a function it is asked when the first list comes, not at start: the
    * person can switch a toolset off (the agents' browser) in between, and a
@@ -297,7 +297,7 @@ export function createClientToolGateway(options: {
   })
 
   return {
-    /** The shell's toolsets for this connection, in the slots the browser and canvas tools always held. */
+    /** The shell's toolsets for this connection, in the slots the browser tools always held. */
     builtIns(context?: McpConnectionContext): McpToolRegistration[] {
       return listed(context)
         .filter((definition) => definition.builtIn)

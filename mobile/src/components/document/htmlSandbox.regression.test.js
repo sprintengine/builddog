@@ -37,7 +37,7 @@ test("the first request is refused when it is not the initial document url", () 
     "file:///etc/passwd",
     // The app's own deep-link scheme and the one it was renamed from. A
     // sandboxed document must never be able to drive an app link.
-    "sprintengine://mobile-auth/callback",
+    "builddog://mobile-auth/callback",
     "multicode-companion://mobile-auth/callback",
     "about:srcdoc",
     "about:blank#fragment",

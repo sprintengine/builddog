@@ -131,7 +131,7 @@ describe('new project', () => {
     expect(push?.args.slice(-4)).toEqual(['push', '-u', 'origin', 'main'])
     // The token rides the environment, never the argument list.
     expect(push?.args.join(' ')).not.toContain('ghp_fixture')
-    expect(push?.env).toMatchObject({ SPRINTENGINE_CLONE_TOKEN: 'ghp_fixture' })
+    expect(push?.env).toMatchObject({ BUILDDOG_CLONE_TOKEN: 'ghp_fixture' })
   })
 
   test('an organisation owner posts to that organisation, and public is only what was asked for', async () => {

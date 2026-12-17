@@ -36,7 +36,7 @@ test("the row leaves out the name Studio's words open with, and nothing else", (
   assert.equal(withoutStudioNoticePrefix(`  ${STUDIO_NOTICE_PREFIX}\nAgent audit finished.`), "Agent audit finished.");
   // Only at the start: the name quoted later stays, and so does text without it.
   assert.equal(withoutStudioNoticePrefix(`It said ${STUDIO_NOTICE_PREFIX} first.`), `It said ${STUDIO_NOTICE_PREFIX} first.`);
-  assert.equal(withoutStudioNoticePrefix("[SprintEngine] hello"), "[SprintEngine] hello");
+  assert.equal(withoutStudioNoticePrefix("[Other app] hello"), "[Other app] hello");
   assert.equal(STUDIO_NOTICE_PREFIX, "[BuildDog]");
 });
 

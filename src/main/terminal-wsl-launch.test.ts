@@ -90,7 +90,7 @@ async function harness(terminal: StubTerminalHostHandlers = {}): Promise<Harness
     electron: {
       app: {
         getAppPath: () => process.cwd(),
-        getPath: () => join(tmpdir(), 'sprintengine-wsl-launch-user-data'),
+        getPath: () => join(tmpdir(), 'builddog-wsl-launch-user-data'),
       },
       BrowserWindow: { getAllWindows: () => [{ isDestroyed: () => false, webContents: sender }] },
     },
@@ -108,7 +108,7 @@ async function harness(terminal: StubTerminalHostHandlers = {}): Promise<Harness
   const runtimeModule = await import('./terminal-runtime')
   runtimeModule.__setAgentCliPreflightForTest({ platform: 'win32', deps: { listEntries: () => [] } })
   const runtime = runtimeModule.createTerminalRuntime({ diagnosticsEnabled: false, logMainPerfEvent: () => undefined })
-  const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-wsl-launch-'))
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-wsl-launch-'))
   const spawn = async (payload: Record<string, unknown>) => {
     const platform = Object.getOwnPropertyDescriptor(process, 'platform')
     Object.defineProperty(process, 'platform', { value: 'win32' })
@@ -163,7 +163,7 @@ test('an agent on a WSL machine runs its startup script from inside the distribu
   const text = decoded(written[0].files[0].b64)
   assert.ok(text.includes(`'${STUB_PID_DIR}'`), "the shell records its pid in the distribution server's own directory")
   // Its hooks report to the distribution's Studio server, which it holds up while it runs.
-  assert.ok(text.includes(`export SPRINTENGINE_AGENT_STATE_SOCKET='${STUB_AGENT_STATE_SOCKET}'`), text)
+  assert.ok(text.includes(`export BUILDDOG_AGENT_STATE_SOCKET='${STUB_AGENT_STATE_SOCKET}'`), text)
   assert.equal(h.distribution.holds.size, 1)
 
   // The launch's token: exported by the script, live while the session is,
@@ -171,7 +171,7 @@ test('an agent on a WSL machine runs its startup script from inside the distribu
   assert.equal(h.distribution.tokens.size, 1)
   const [[token, identity]] = [...h.distribution.tokens]
   assert.deepEqual(identity, { workspaceId: 'ws-wsl-a', agentId: 'wsl-a', cliId: 'claude-code' })
-  assert.ok(text.includes(`export SPRINTENGINE_MCP_CHANNEL_TOKEN='${token}'`), text)
+  assert.ok(text.includes(`export BUILDDOG_MCP_CHANNEL_TOKEN='${token}'`), text)
   h.runtime.sessions.killTerminal('wsl-a')
   await new Promise((resolve) => setTimeout(resolve, 20))
   assert.equal(h.distribution.tokens.size, 0, 'revoked with the session')
@@ -214,7 +214,7 @@ test("a plain terminal on a WSL machine waits for its distribution's server and 
   assert.ok(h.distribution.connects() > 0, 'the server was started for it')
   assert.equal(h.distribution.tokens.size, 0)
   const text = decoded(writes(h)[0].files[0].b64)
-  assert.ok(!text.includes('SPRINTENGINE_MCP_CHANNEL_TOKEN'))
+  assert.ok(!text.includes('BUILDDOG_MCP_CHANNEL_TOKEN'))
   await h.runtime.shutdown()
 })
 

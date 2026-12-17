@@ -39,7 +39,7 @@ vi.mock('../store/toastStore', () => ({
 
 const { ensureChatWorktree } = await import('./chatWorktreeRestore')
 
-const CONTAINER = '/Users/dev/.sprintengine-worktrees/app'
+const CONTAINER = '/Users/dev/.builddog-worktrees/app'
 const SLOT_STEM = 'app'
 const originalWindow = (globalThis as { window?: unknown }).window
 
@@ -202,7 +202,7 @@ test('a settled agent-branch chat whose folder is gone comes back even without t
     {
       id: 'opened',
       folderPath: `${CONTAINER}/opened`,
-      worktree: { branch: 'sprintengine/opened' },
+      worktree: { branch: 'builddog/opened' },
       settledAt: 1,
     },
     // Settled on the project's own checkout.
@@ -282,7 +282,7 @@ test('an unmarked settled chat in a pool slot asks main even with its folder the
 })
 
 test('a chat on an SSH machine whose worktree the sweep gave back is brought back there, by that machine’s path', async () => {
-  const slot = 'ssh://build-box/home/dev/.sprintengine-worktrees/app/app-01'
+  const slot = 'ssh://build-box/home/dev/.builddog-worktrees/app/app-01'
   state.workspaces = [
     {
       id: 'ssh',

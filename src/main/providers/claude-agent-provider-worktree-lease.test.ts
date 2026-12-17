@@ -19,8 +19,8 @@ import type { MockAdapterTurnInput } from './conversation-provider-adapter'
 // the hook's refusal or with the command's output.
 
 const GATEWAY: ConversationMcpServer = {
-  id: 'sprintengine-studio',
-  name: 'SprintEngine Studio',
+  id: 'builddog',
+  name: 'BuildDog',
   transport: 'stdio',
   command: '/Applications/Studio.app/launcher',
   args: ['mcp'],
@@ -142,9 +142,7 @@ test('a chat with the gateway in a git checkout is told to lease, before the pro
   const { adapter, run, systemPrompt } = harness(GATEWAY, root)
   await run('ls')
   const append = systemPrompt().append ?? ''
-  expect(append).toMatch(
-    /^To work in a separate git worktree, call the BuildDog tool `mcp__sprintengine-studio__worktree_lease`/u,
-  )
+  expect(append).toMatch(/^To work in a separate git worktree, call the BuildDog tool `mcp__builddog__worktree_lease`/u)
   expect(append).toContain(`\n\n${VISUALS_INSTRUCTION}\n\n`)
   expect(append).toContain('(project instructions):\n\nRun npm test before you commit.')
   await adapter.disposeAll()
@@ -173,9 +171,7 @@ test('the first git worktree add is turned back quietly with a pointer to the po
   const { adapter, run, answers } = harness(GATEWAY, root)
   const first = await run(`cd ${root} && git -C ${root} worktree add ../app-fix -b fix`)
   expect(answers[0]?.hookSpecificOutput).toMatchObject({ permissionDecision: 'deny' })
-  expect(answers[0]?.hookSpecificOutput?.permissionDecisionReason).toContain(
-    '`mcp__sprintengine-studio__worktree_lease`',
-  )
+  expect(answers[0]?.hookSpecificOutput?.permissionDecisionReason).toContain('`mcp__builddog__worktree_lease`')
   // Declined, not failed: the row reads as a step Studio held back, with no error tone.
   expect(outputStatus(first)).toBe('declined')
   const again = await run(`git -C ${root} worktree add ../app-fix -b fix`)

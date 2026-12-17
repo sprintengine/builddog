@@ -152,13 +152,13 @@ test('a worktree step on an SSH machine is asked of that machine’s own Studio,
     method === 'worktrees.create'
       ? {
           ok: true,
-          data: { path: '/home/dev/.sprintengine-worktrees/app/app-01', branch: 'agent/one', leaseId: 'lease-1' },
+          data: { path: '/home/dev/.builddog-worktrees/app/app-01', branch: 'agent/one', leaseId: 'lease-1' },
         }
       : { ok: true, message: null }
   const made = await worktreesApi.createGitWorktree({
     repoRoot: app,
-    containerPath: 'ssh://build-box/home/dev/.sprintengine-worktrees/app',
-    destinationPath: 'ssh://build-box/home/dev/.sprintengine-worktrees/app/one',
+    containerPath: 'ssh://build-box/home/dev/.builddog-worktrees/app',
+    destinationPath: 'ssh://build-box/home/dev/.builddog-worktrees/app/one',
     branchName: 'agent/one',
     baseRef: 'HEAD',
     fromPool: true,
@@ -166,7 +166,7 @@ test('a worktree step on an SSH machine is asked of that machine’s own Studio,
   assert.deepEqual(made, {
     ok: true,
     data: {
-      path: 'ssh://build-box/home/dev/.sprintengine-worktrees/app/app-01',
+      path: 'ssh://build-box/home/dev/.builddog-worktrees/app/app-01',
       branch: 'agent/one',
       leaseId: 'lease-1',
     },
@@ -175,7 +175,7 @@ test('a worktree step on an SSH machine is asked of that machine’s own Studio,
   // A lease names no folder: it goes to the machine of the worktree it was handed out for.
   await worktreesApi.worktreePoolAction(
     { kind: 'release', leaseId: 'lease-1', unused: true },
-    'ssh://build-box/home/dev/.sprintengine-worktrees/app/app-01',
+    'ssh://build-box/home/dev/.builddog-worktrees/app/app-01',
   )
   await worktreesApi.worktreePoolAction({ kind: 'evict', repoRoot: app, slotId: 'app-01' })
   assert.equal(fake.requests.length, 0, 'nothing of it is asked of this computer’s Studio')
@@ -189,8 +189,8 @@ test('a worktree step on an SSH machine is asked of that machine’s own Studio,
           commandId: undefined,
           input: {
             repoRoot: '/home/dev/app',
-            containerPath: '/home/dev/.sprintengine-worktrees/app',
-            destinationPath: '/home/dev/.sprintengine-worktrees/app/one',
+            containerPath: '/home/dev/.builddog-worktrees/app',
+            destinationPath: '/home/dev/.builddog-worktrees/app/one',
             branchName: 'agent/one',
             baseRef: 'HEAD',
             fromPool: true,

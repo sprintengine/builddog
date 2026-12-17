@@ -50,7 +50,7 @@ test('only a web address, without credentials, is ever handed out', () => {
     'javascript:alert(1)',
     'file:///Users/dev/.ssh/id_rsa',
     'data:text/html,<p>x</p>',
-    'sprintengine://chat/abc',
+    'builddog://chat/abc',
     'vscode://file/x',
     'mailto:dev@example.com',
     'https://user:secret@example.com/',

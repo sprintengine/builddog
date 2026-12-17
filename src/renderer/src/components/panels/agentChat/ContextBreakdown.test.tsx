@@ -40,7 +40,7 @@ function breakdown(overrides: Partial<ConversationContextBreakdown> = {}): Conve
     ],
     mcpServers: [
       {
-        name: 'sprintengine-studio',
+        name: 'builddog',
         tokens: 12_000,
         tools: [
           { name: 'tour_create', tokens: 9_000, loaded: false },
@@ -204,10 +204,7 @@ test('a category opens to its list from the keyboard’s button, and a server op
   await act(async () => toggle.click())
   expect(toggle.getAttribute('aria-expanded')).toBe('true')
   const servers = [...mcp.querySelectorAll('[data-context-mcp-server]')]
-  expect(servers.map((server) => server.getAttribute('data-context-mcp-server'))).toEqual([
-    'sprintengine-studio',
-    'linear',
-  ])
+  expect(servers.map((server) => server.getAttribute('data-context-mcp-server'))).toEqual(['builddog', 'linear'])
   expect(servers[0]!.textContent).toContain('2 of 3 loaded')
   await act(async () => servers[0]!.querySelector<HTMLButtonElement>('button')!.click())
   const tools = [...servers[0]!.querySelectorAll('li')].map((row) => row.textContent)

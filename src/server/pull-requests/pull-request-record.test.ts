@@ -55,7 +55,7 @@ function makeClock() {
 }
 
 function freshUserDataDir(): Promise<string> {
-  return mkdtemp(join(tmpdir(), 'sprintengine-pr-record-'))
+  return mkdtemp(join(tmpdir(), 'builddog-pr-record-'))
 }
 
 function opened(overrides: Partial<Extract<PullRequestStateRead, { settled: true }>> = {}): PullRequestStateRead {

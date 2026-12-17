@@ -253,11 +253,11 @@ studio.registerMcpTools([
   contract: keep them stable, in a family of your own named for the extension
   (`decisions_record`, `decisions_list`). The gateway serves names verbatim. A
   name that matches a core tool (`workspace_list`), falls in a shell family
-  (`browser`, `canvas`, `editor`, `tour`, `terminal`) or matches another
+  (`browser`, `editor`, `tour`, `terminal`) or matches another
   extension's tool is a registration error naming the conflict. Keep out of
   the core families too (`agent`, `cli`, `conversation`,
   `extension`, `local_server`, `marketplace`, `module`, `pull_request`,
-  `schedule`, `tailnet`, `workspace`, `worktree`, `studio`, `sprintengine`,
+  `schedule`, `tailnet`, `workspace`, `worktree`, `studio`, `builddog`,
   `app`): new core tools land there.
 - `context.metadata` says who is calling. `verified: true` means a launch token
   or the tailnet proved it; a chat BuildDog launched is always `studio-agent`,
@@ -268,6 +268,94 @@ studio.registerMcpTools([
   with a sentence the agent can act on rather than throwing.
 - While the extension is off its tools stay listed and answer with an
   "enable the extension" error.
+- A tool may answer with a picture as well as text: an `image` item holds
+  the image as base64 and its `mimeType`, and reaches the agent as it is.
+  A hidden page (below) can draw one.
+
+```ts
+handler: async () => ({
+  content: [
+    { type: 'text', text: 'The board, as a picture.' },
+    { type: 'image', data: pngBase64, mimeType: 'image/png' },
+  ],
+}),
+```
+
+## Hidden pages
+
+Some work needs a browser and not a window: measuring text with a canvas,
+laying out a diagram, or drawing a picture to hand an agent. A worker has
+Node and no DOM, so it asks a hidden page to do that work. A hidden page is
+a page with a DOM that nobody sees. Only the extension's own worker calls it.
+
+Declare the page in extension.json. It needs the worker tier:
+
+```json
+"main": "dist/main.cjs",
+"contributes": {
+  "hiddenPages": [{ "id": "measure", "entry": "src/measure.ts" }]
+}
+```
+
+The entry is loaded as a frame's entry is. It imports only its own files,
+by relative paths, and its `mount(root, studio)` says which methods the
+worker may call:
+
+```ts
+import type { HiddenPageStudio } from '@builddog/extension-sdk'
+
+export function mount(_root: HTMLElement, studio: HiddenPageStudio): void {
+  const context = document.createElement('canvas').getContext('2d')!
+  studio.serve({
+    measure: async (params) => {
+      const { text, font } = params as { text: string; font: string }
+      context.font = font
+      return { width: context.measureText(text).width }
+    },
+  })
+}
+```
+
+The worker calls it by its id:
+
+```ts
+if (studio.supports('hiddenPages')) {
+  const { width } = await studio.hiddenPage('measure').call<{ width: number }>('measure', {
+    text: 'Hello',
+    font: '16px sans-serif',
+  })
+}
+```
+
+- BuildDog starts the page on the worker's first call and keeps it while
+  the worker runs. It starts the page again after a crash, and stops it when
+  the worker stops or the extension is switched off or removed. A page whose
+  `mount` throws is not started again for that call.
+- Params and answers are structured clones, so they may hold typed arrays,
+  maps and dates but not functions. Each may be 16 MiB
+  (`HIDDEN_PAGE_MAX_BYTES`).
+- A call waits 30 s for its answer (`HIDDEN_PAGE_CALL_TIMEOUT_MS`), counted
+  from when the page is ready. `call(method, params, { timeoutMs })` waits
+  longer or shorter, up to 10 minutes. A call that times out does not stop
+  the page. The call that BuildDog made into the worker keeps its own limit:
+  an MCP tool's handler, for one, has 30 s in all, page or no page.
+- A call that fails rejects with an error whose `code` says why:
+  `unavailable` (no page can run here, or it would not start),
+  `not_declared` (extension.json lists no page with that id),
+  `unknown_method`, `invalid_params`, `too_large`, `timeout`, or `failed`
+  (the method threw, and its message comes with it).
+- The page is sandboxed as a frame is. It has an opaque origin, reaches no
+  network, keeps no storage, and cannot reach BuildDog's windows. What it
+  prints with `console.error` and `console.warn`, and what it throws, goes to
+  the extension's log.
+- A page runs only where the desktop app runs the worker's server. On a
+  headless server, in WSL or over SSH, `studio.supports('hiddenPages')` is
+  false and every call rejects with `unavailable`. Have a plan for that case,
+  such as a smaller answer or an error that the agent can act on.
+- `mountHiddenPage` in `@builddog/extension-sdk/testing` mounts the entry in
+  a test, by the same rules, and `createFakeMainHost({ hiddenPages })` hands
+  it to the worker under test. Its handlers run in the test's own runtime,
+  so run that test in a DOM environment when they need one.
 
 ## Surface panels
 

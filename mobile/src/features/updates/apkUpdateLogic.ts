@@ -51,13 +51,11 @@ export const UPDATE_DOWNLOAD_PREFIX = `https://github.com/${UPDATE_REPOSITORY}/r
 export const UPDATE_MANIFEST_URL = `${UPDATE_DOWNLOAD_PREFIX}${UPDATE_MANIFEST_NAME}`;
 
 /**
- * The repositories whose release may serve the APK: the repository's name,
- * and the one it had before it was renamed (GitHub redirects it), which a
- * manifest published before the rename still names. Two names, spelled out:
- * a pattern over the owner or the repository would let in a release someone
- * else publishes.
+ * The repositories whose release may serve the APK, spelled out: a pattern
+ * over the owner or the repository would let in a release that someone else
+ * publishes.
  */
-export const UPDATE_DOWNLOAD_REPOSITORIES = ["sprintengine/builddog", "sprintengine/sprintengine"] as const;
+export const UPDATE_DOWNLOAD_REPOSITORIES = [UPDATE_REPOSITORY] as const;
 export const UPDATE_DOWNLOAD_PREFIXES = UPDATE_DOWNLOAD_REPOSITORIES.map(
   (repository) => `https://github.com/${repository}/releases/download/${UPDATE_TAG}/`,
 );
@@ -367,5 +365,5 @@ export function appUpdateView(state: {
 
 /** The cache file a version downloads to, inside the app's cache directory. */
 export function apkFileName(versionCode: number): string {
-  return `sprintengine-${versionCode}.apk`;
+  return `builddog-${versionCode}.apk`;
 }

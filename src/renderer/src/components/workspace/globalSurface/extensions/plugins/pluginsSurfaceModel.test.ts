@@ -485,19 +485,17 @@ test('pluginsSurfaceModel', async () => {
       sourceId: studio.id,
       pluginId: 'studio-skills',
       pluginName: 'studio-skills',
-      marketplaceName: 'sprintengine-studio',
-      claudePluginKey: 'studio-skills@sprintengine-studio',
+      marketplaceName: 'builddog',
+      claudePluginKey: 'studio-skills@builddog',
       skillDirNames: ['architect'],
       commitSha: 'oldcommit',
     })
     assert.equal(
-      derivePluginInstallState([installed], studio.id, plugin('studio-skills'), 'sprintengine-studio', studio.commitSha)
-        .kind,
+      derivePluginInstallState([installed], studio.id, plugin('studio-skills'), 'builddog', studio.commitSha).kind,
       'update-available',
     )
     assert.equal(
-      derivePluginInstallState([installed], studio.id, plugin('studio-skills'), 'sprintengine-studio', 'oldcommit')
-        .kind,
+      derivePluginInstallState([installed], studio.id, plugin('studio-skills'), 'builddog', 'oldcommit').kind,
       'installed',
       'the same commit is not an update, and no file is rewritten until the person accepts',
     )

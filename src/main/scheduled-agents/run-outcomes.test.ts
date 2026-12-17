@@ -19,7 +19,7 @@ afterEach(() => {
 })
 
 async function setup(schedule: { once?: number } = { once: ONCE }) {
-  const dir = mkdtempSync(join(tmpdir(), 'sprintengine-run-outcomes-'))
+  const dir = mkdtempSync(join(tmpdir(), 'builddog-run-outcomes-'))
   cleanups.push(() => rmSync(dir, { recursive: true, force: true }))
   const store = createScheduledAgentsStore({
     storage: schedulesAt(join(dir, 'scheduled-agents.json')),

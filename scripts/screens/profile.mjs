@@ -133,19 +133,19 @@ export function prepareWorld(root, work, { firstRun = false } = {}) {
   write(join(profile, 'window-material.json'), JSON.stringify({ material: 'solid' }))
 
   const env = launchEnv(profile)
-  delete env.SPRINTENGINE_STARTUP_TIMELINE
+  delete env.BUILDDOG_STARTUP_TIMELINE
   env.HOME = home
   env.SHELL = shell
   env.PATH = [bin, '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(':')
-  env.SPRINTENGINE_TEST_OPEN_DIR = project
+  env.BUILDDOG_TEST_OPEN_DIR = project
   // A made-up tailnet, so Settings ▸ Remote never lists the real machines.
   const tailnet = join(work, 'tailnet.json')
   write(tailnet, JSON.stringify({ self: 'mac-mini', nodes: { 'mac-mini': '100.64.0.11', 'build-box': '100.64.0.12' } }))
-  env.SPRINTENGINE_TEST_TAILSCALE_CLI = join(root, 'tests', 'docker', 'bin', 'tailscale')
+  env.BUILDDOG_TEST_TAILSCALE_CLI = join(root, 'tests', 'docker', 'bin', 'tailscale')
   env.STUDIO_TAILNET_FILE = tailnet
   // zsh's own prompt names the machine, which a picture should not show.
   env.PS1 = 'dev %1~ %# '
-  env.SPRINTENGINE_DIAGNOSTICS = '1'
+  env.BUILDDOG_DIAGNOSTICS = '1'
   // Docker's contexts (Colima's, Docker Desktop's) live in the real home's
   // .docker folder, so the container screens reach the machine's Docker.
   env.DOCKER_CONFIG = process.env.DOCKER_CONFIG ?? join(homedir(), '.docker')

@@ -42,7 +42,7 @@ async function committedEntry(
   commit: string,
   sourcePath: string | undefined,
 ): Promise<{ entry: CatalogueRelease; id: string } | { note: string }> {
-  const tree = await mkdtemp(join(tmpdir(), 'sprintengine-release-entry-'))
+  const tree = await mkdtemp(join(tmpdir(), 'builddog-release-entry-'))
   const withoutTree = (message: string) => message.replaceAll(`${tree}${sep}`, '')
   try {
     try {

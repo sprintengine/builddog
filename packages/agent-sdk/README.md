@@ -222,7 +222,7 @@ await game.withdraw()
   given, so a handler runs once per call.
 - **Names.** A toolset name is bound to your pairing the first time you offer
   it; another app is refused it (`name_taken`), and BuildDog's own families
-  (`browser`, `canvas`, `workspace`, …) are refused (`reserved_name`).
+  (`browser`, `editor`, `workspace`, …) are refused (`reserved_name`).
   Revoking the pairing releases the name and forgets every approval for it.
 
 `client.tools.catalog()` lists the toolsets this client may see. When more

@@ -41,13 +41,13 @@ test('remoteProjects', async () => {
 
   check('chats in one folder are one project, named after the folder', () => {
     const projects = remoteProjectsOf([
-      chat('w3', 'Yeah, that’s a good spot', '/Users/dev/sprintengine'),
-      chat('w1', 'Improve Search Glass Effect', '/Users/dev/sprintengine'),
-      chat('w2', 'Fix Reaped Terminal Brightness', '/Users/dev/sprintengine'),
+      chat('w3', 'Yeah, that’s a good spot', '/Users/dev/builddog'),
+      chat('w1', 'Improve Search Glass Effect', '/Users/dev/builddog'),
+      chat('w2', 'Fix Reaped Terminal Brightness', '/Users/dev/builddog'),
     ])
     assert.equal(projects.length, 1, 'three chats in one checkout are one row')
-    assert.equal(projects[0]!.name, 'sprintengine', 'named after the folder, not after a chat')
-    assert.equal(projects[0]!.folderPath, '/Users/dev/sprintengine')
+    assert.equal(projects[0]!.name, 'builddog', 'named after the folder, not after a chat')
+    assert.equal(projects[0]!.folderPath, '/Users/dev/builddog')
     assert.equal(projects[0]!.conversationCount, 3)
   })
 
@@ -89,9 +89,9 @@ test('remoteProjects', async () => {
     // — the worktrees chats over there run in, each listed as a project.
     const projects = remoteProjectsOf([
       chat('w9', 'plain', '/Users/dev/app', repo('app')),
-      chat('w1', 'pool', '/Users/dev/.sprintengine-worktrees/app/pool-01', repo('app')),
-      chat('w2', 'cut', '/Users/dev/.sprintengine-worktrees/app/chat-k_iq', repo('app')),
-      chat('w3', 'named', '/Users/dev/.sprintengine-worktrees/app/hidden-tool-calls', repo('app')),
+      chat('w1', 'pool', '/Users/dev/.builddog-worktrees/app/pool-01', repo('app')),
+      chat('w2', 'cut', '/Users/dev/.builddog-worktrees/app/chat-k_iq', repo('app')),
+      chat('w3', 'named', '/Users/dev/.builddog-worktrees/app/hidden-tool-calls', repo('app')),
       chat('w4', 'other', '/Users/dev/toolbox'),
     ])
     assert.deepEqual(
@@ -111,8 +111,8 @@ test('remoteProjects', async () => {
 
   check('a project open there only through worktree chats is still listed, as the project', () => {
     const workspaces = [
-      chat('w5', 'cut', '/Users/dev/.sprintengine-worktrees/site/chat-3kmu', repo('site')),
-      chat('w2', 'pool', '/Users/dev/.sprintengine-worktrees/site/pool-02', null),
+      chat('w5', 'cut', '/Users/dev/.builddog-worktrees/site/chat-3kmu', repo('site')),
+      chat('w2', 'pool', '/Users/dev/.builddog-worktrees/site/pool-02', null),
     ]
     const projects = remoteProjectsOf(workspaces)
     assert.equal(projects.length, 1)
@@ -145,7 +145,7 @@ test('remoteProjects', async () => {
 
   check('a project open only through worktree chats says its seat is not in the project’s folder', () => {
     const projects = remoteProjectsOf([
-      chat('w1', 'pool', '/data/projects/.sprintengine-worktrees/demo/demo-01'),
+      chat('w1', 'pool', '/data/projects/.builddog-worktrees/demo/demo-01'),
       chat('w2', 'plain', '/srv/app'),
     ])
     assert.deepEqual(
@@ -204,11 +204,11 @@ test('remoteProjects', async () => {
   check('a machine copy found by repository resolves to the folder it stands in', () => {
     const workspaces = [
       chat('w1', 'other', '/srv/other', repo('other')),
-      chat('w2', 'sprintengine-air', '/srv/sprintengine', repo('sprintengine')),
+      chat('w2', 'builddog-air', '/srv/builddog', repo('builddog')),
     ]
     const projects = remoteProjectsOf(workspaces)
     const found = remoteProjectOfWorkspace(projects, workspaces, 'w2')
-    assert.equal(found?.name, 'sprintengine')
+    assert.equal(found?.name, 'builddog')
     assert.equal(
       remoteProjectOfWorkspace(projects, workspaces, 'nope'),
       null,

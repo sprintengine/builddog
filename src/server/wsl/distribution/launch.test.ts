@@ -52,26 +52,26 @@ const mode = (path: string) => statSync(path).mode & 0o777
 
 test('the launch directory is private at every level the server makes, and a loose one is narrowed', () => {
   const home = join(temp, 'home-a')
-  mkdirSync(join(home, '.local', 'share', 'sprintengine-studio'), { recursive: true })
+  mkdirSync(join(home, '.local', 'share', 'builddog'), { recursive: true })
   // Made by something with a looser umask: it is ours, so it is narrowed.
-  mkdirSync(join(home, '.local', 'share', 'sprintengine-studio', 'sessions'), { mode: 0o755 })
-  chmodSync(join(home, '.local', 'share', 'sprintengine-studio', 'sessions'), 0o755)
+  mkdirSync(join(home, '.local', 'share', 'builddog', 'sessions'), { mode: 0o755 })
+  chmodSync(join(home, '.local', 'share', 'builddog', 'sessions'), 0o755)
   const dir = sessions.ensureSessionDir({ home, uid, profile: 'abc123def456' })
-  assert.equal(dir, join(home, '.local', 'share', 'sprintengine-studio', 'sessions', 'abc123def456'))
+  assert.equal(dir, join(home, '.local', 'share', 'builddog', 'sessions', 'abc123def456'))
   assert.equal(mode(dir), 0o700)
   assert.equal(mode(join(dir, '..')), 0o700)
 })
 
 test('a launch directory that is a link, or is not ours, is refused', () => {
   const home = join(temp, 'home-b')
-  const base = join(home, '.local', 'share', 'sprintengine-studio')
+  const base = join(home, '.local', 'share', 'builddog')
   mkdirSync(base, { recursive: true })
   const elsewhere = join(temp, 'elsewhere')
   mkdirSync(elsewhere, { mode: 0o700 })
   symlinkSync(elsewhere, join(base, 'sessions'))
   assert.throws(() => sessions.ensureSessionDir({ home, uid, profile: 'p1' }), /not a directory owned by this user/u)
   const home2 = join(temp, 'home-c')
-  mkdirSync(join(home2, '.local', 'share', 'sprintengine-studio'), { recursive: true })
+  mkdirSync(join(home2, '.local', 'share', 'builddog'), { recursive: true })
   assert.throws(
     () => sessions.ensureSessionDir({ home: home2, uid: (uid ?? 0) + 1, profile: 'p1' }),
     /not a directory owned by this user/u,

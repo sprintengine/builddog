@@ -22,12 +22,12 @@ does. Its code is of two kinds:
   own controls, and no code of the extension runs in any of them. The
   `panels` topic teaches it from end to end.
 
-One kind of code does run in a window, and only in the desktop's own: a
-frame (`"ui": "html"` on a panel, and every door, settings section and custom
-editor), a module exporting `mount(root, studio)` that draws its own page in a
-sandboxed frame. A browser tab, a paired window and the phone do not show it.
-Use it only for what must own its pixels at the desktop, such as a custom
-editor (the end of the `panels` topic).
+One kind of code does run in a window: a frame (`"ui": "html"` on a panel,
+and every door, settings section and custom editor), a module exporting
+`mount(root, studio)` that draws its own page in a sandboxed frame. A desktop
+window and a browser tab draw frames, and the phone draws doors and no other
+frame. Use it only for what must own its pixels, such as a custom editor or a
+whiteboard (the end of the `panels` topic).
 
 The contract is `@builddog/extension-sdk` and nothing else; an extension
 never imports BuildDog's source. The SDK's type declarations
@@ -90,7 +90,7 @@ IDEA.md                       what the person wants: read it first
 ## The loop
 
 ```sh
-npm run dev     # builddog-extension dev watch extension --check --shot extension/.sprintengine/shots
+npm run dev     # builddog-extension dev watch extension --check --shot extension/.builddog/shots
 ```
 
 `npm run dev` registers `extension/` with the BuildDog running on this machine as
@@ -114,7 +114,7 @@ JSON object per line. The `dev-loop` topic is the full reference.
    prints arrive as `[worker]`, at the file and line: `[worker]
    src/main.ts:28:17 Cannot read properties of undefined`. Fix it at that
    place and save again. `--shot` writes a PNG of a frame of the frame
-   kind to `extension/.sprintengine/shots/`. A surface panel has no frame:
+   kind to `extension/.builddog/shots/`. A surface panel has no frame:
    BuildDog's tool `extension.dev.panel` opens it in a headless viewer on the
    server that runs its worker, acts on it as the person would, and answers
    an outline of what it drew (the `panels` topic). A frame's

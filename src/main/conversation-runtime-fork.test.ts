@@ -134,7 +134,7 @@ function forkingProvider(
 }
 
 async function setup(options: Parameters<typeof forkingProvider>[1] & { transcript?: object[] } = {}) {
-  const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-conversation-fork-'))
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-conversation-fork-'))
   roots.add(workspaceRoot)
   const record: Calls = { starts: [], forks: [], messages: [] }
   const key = { workspaceRoot, workspaceId: 'workspace', agentId: 'agent' }

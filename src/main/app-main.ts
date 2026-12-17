@@ -1,7 +1,7 @@
 import { app, ipcMain, protocol, shell } from 'electron'
 import { windowOfRecord } from '../shared/workspace-sync'
 import { shellTrash } from './cards/shell-trash'
-import { buildStamp as mainBuildStamp } from 'virtual:sprintengine-build-stamp'
+import { buildStamp as mainBuildStamp } from 'virtual:builddog-build-stamp'
 import { withoutDeepLinks } from '../shared/deep-link-scheme'
 import { registerAppLifecycle } from './app-lifecycle'
 import { createAppServices } from './app-services'
@@ -20,6 +20,7 @@ import { registerStudioServerIpc } from './ipc/studio-server-ipc'
 import { broadcastToAllWindows } from './window-broadcast'
 import { STUDIO_SERVER_CHANNELS } from '../shared/studio-server-status'
 import { createDesktopServerHost } from './server-supervisor/desktop-server-host'
+import { createDesktopHiddenPages } from './hidden-pages/hidden-page-window'
 import { channelForVersion } from './update-channel-store'
 
 /** How long the boot's workspace pass waits for the Studio server. */
@@ -50,7 +51,7 @@ const extensionFolders = ensureExtensionFolders()
 raiseConnectAttemptTimeout()
 ignoreMacosTypeOfServiceEinval()
 
-const DIAGNOSTICS_ENABLED = readStudioEnv('SPRINTENGINE_DIAGNOSTICS') === '1'
+const DIAGNOSTICS_ENABLED = readStudioEnv('BUILDDOG_DIAGNOSTICS') === '1'
 
 // The Studio server, in a process of its own: it holds the core, the chats,
 // the stores and the extensions, one writer for each. This process is the
@@ -109,13 +110,15 @@ registerStudioServerIpc(ipcMain, {
 // launches, the integrations gate, a removed skill's Trash, Studio's own
 // plugin in a workspace, which the shell installs, the windows
 // `extension.open` shows an extension in, the built-in browser's tabs, and
-// the machine's boards for other devices (`canvas.*`).
+// the extensions' hidden pages, which their workers call.
 serverHost.serveShell(services.shellBridge, {
   trash: (path) => shellTrash(path),
   studioPluginStatus: (workspaceRoot) => services.studioPluginStatus(workspaceRoot),
   extensionOpener: services.extensionOpener,
   browserTabs: services.browserTabs,
-  canvas: services.canvasHost,
+  hiddenPages: createDesktopHiddenPages((message, details) =>
+    serverHost.log.note(details ? `${message} ${JSON.stringify(details)}` : message),
+  ),
 })
 
 registerAppLifecycle({
@@ -123,7 +126,6 @@ registerAppLifecycle({
   allowMultipleInstances: allowsMultipleInstances(app),
   agentStateService: services.agentStateService,
   removeSessionIntegrations: services.removeSessionIntegrations,
-  canvasService: services.canvasService,
   browserRecorder: services.browserRecorder,
   desktopShell: services.desktopShell,
   onAgentAttentionReady: (attention) => services.setTourAttention((key) => attention.notify(key)),

@@ -110,7 +110,7 @@ test('the environment: prompts to the shim with a per-spawn token, C locale, non
   )
   assert.equal(env.SSH_ASKPASS, '/app/askpass')
   assert.equal(env.SSH_ASKPASS_REQUIRE, 'force')
-  assert.equal(env.SPRINTENGINE_ASKPASS_TOKEN, 't0k')
+  assert.equal(env.BUILDDOG_ASKPASS_TOKEN, 't0k')
   assert.equal(env.LC_ALL, 'C')
   assert.equal(env.SSH_AUTH_SOCK, '/tmp/agent.sock', "the person's agent is theirs to use")
   assert.equal(env.ELECTRON_RUN_AS_NODE, undefined)

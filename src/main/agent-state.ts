@@ -43,12 +43,12 @@ import { hasManagedBlock, stripManagedBlocks } from './managed-toml-block'
 // stays importable from a plain Node test harness.
 // =============================================================================
 
-export const AGENT_STATE_HOOK_TAG = 'sprintengine-agent-state'
+export const AGENT_STATE_HOOK_TAG = 'builddog-agent-state'
 
 // Where the reporter script is copied inside a workspace. The reporter also
-// honours a SPRINTENGINE_AGENT_STATE_SOCKET env fallback (see the .mjs), but the
+// honours a BUILDDOG_AGENT_STATE_SOCKET env fallback (see the .mjs), but the
 // install always passes the socket via --socket, so it is not referenced here.
-export const AGENT_STATE_HOOK_SCRIPT_REL = join('.sprintengine', 'hooks', 'agent-state.mjs')
+export const AGENT_STATE_HOOK_SCRIPT_REL = join('.builddog', 'hooks', 'agent-state.mjs')
 
 // =============================================================================
 // Frame resolution against a manifest agentStateSpec
@@ -316,7 +316,7 @@ export function keepsTurnEnd(input: {
 // $comment on the claude-code plugin carries the full rationale).
 /**
  * The hook events on which the reporter forwards the person's prompt
- * (`resources/hooks/sprintengine-agent-state.mjs`). `UserPromptSubmit` is
+ * (`resources/hooks/builddog-agent-state.mjs`). `UserPromptSubmit` is
  * Claude/Codex/Kimi vocabulary; Cursor spells the same moment
  * `beforeSubmitPrompt`. Named here because the reporter's list and any reader's
  * idea of "does this runtime report messages" have to be the same list.
@@ -924,14 +924,14 @@ function parseFrameWakeup(raw: unknown): AgentStateFrameWakeup | null {
 // =============================================================================
 // Frame → session resolution (pure; tested independently of the runtime)
 //
-// The reporter frame carries SPRINTENGINE_AGENT_ID — for an interactively-launched
+// The reporter frame carries BUILDDOG_AGENT_ID — for an interactively-launched
 // agent that equals the session's agentId; we also match the execution and PTY
 // session ids so resolution is robust to launch paths that key identity
 // differently. When more than one live session matches the same id (e.g. a
 // relaunch reusing it), the most recently started wins.
 //
 // An agent id is only unique WITHIN a chat: nearly every chat's first agent is
-// `agent-1`. So the frame's workspace (SPRINTENGINE_WORKSPACE_ID, which every
+// `agent-1`. So the frame's workspace (BUILDDOG_WORKSPACE_ID, which every
 // launch with a workspace exports beside the agent id) is a hard boundary, not a
 // preference: a frame from one chat never moves another chat's terminal. A frame
 // whose workspace has no live match is a late hook from a closed chat, and is
@@ -1012,7 +1012,7 @@ export function selectAgentStateTarget<T>(
 type ClaudeHookEntry = {
   type: 'command'
   command: string
-  _sprintengine?: string
+  _builddog?: string
 }
 
 type ClaudeMatcherBlock = {
@@ -1126,7 +1126,7 @@ async function readJsonIfExists<T>(path: string): Promise<T | null> {
   }
 }
 
-// Reporter entries are recognized primarily by the `_sprintengine` tag, but other
+// Reporter entries are recognized primarily by the `_builddog` tag, but other
 // writers round-trip settings.local.json through schemas that drop unknown keys
 // (Claude Code does this when it records e.g. enabledMcpjsonServers), stripping
 // the tag. An untagged entry is unremovable by tag alone, and once the workspace
@@ -1142,7 +1142,7 @@ async function readJsonIfExists<T>(path: string): Promise<T | null> {
 // writes that pair.
 //
 // The script's folder is the home's `.builddog/hooks`, or a checkout's
-// `.sprintengine/hooks` where the reporter was copied there.
+// `.builddog/hooks` where the reporter was copied there.
 const AGENT_STATE_COMMAND_SIGNATURE = new RegExp(
   `\\/${HOOK_SCRIPT_DIR_PATTERN}\\/hooks\\/agent-state\\.mjs(["']) --socket \\1`,
   'u',
@@ -1156,7 +1156,7 @@ export function isAgentStateReporterCommand(command: unknown): boolean {
 }
 
 function isAgentStateEntry(entry: ClaudeHookEntry): boolean {
-  if (entry?._sprintengine === AGENT_STATE_HOOK_TAG) return true
+  if (entry?._builddog === AGENT_STATE_HOOK_TAG) return true
   return isAgentStateReporterCommand(entry?.command)
 }
 
@@ -1214,7 +1214,7 @@ export async function mergeAgentStateHooks(
     if (!Array.isArray(settings.hooks[event])) settings.hooks[event] = []
     const blocks = settings.hooks[event]
     const block = ensureMatcherBlock(blocks, matcher)
-    const ours: ClaudeHookEntry = { type: 'command', command, _sprintengine: AGENT_STATE_HOOK_TAG }
+    const ours: ClaudeHookEntry = { type: 'command', command, _builddog: AGENT_STATE_HOOK_TAG }
     const filtered = (block.hooks ?? []).filter((entry) => !isAgentStateEntry(entry))
     filtered.push(ours)
     block.hooks = filtered
@@ -1241,9 +1241,9 @@ export async function mergeAgentStateHooks(
 // would be a straight theft of their terminal. So install WRAPS: their command
 // is base64'd into `--wrap`, the forwarder runs it with the same stdin bytes and
 // passes its stdout and exit code through, and the object we displaced is kept
-// verbatim under `_sprintengineWrapped` so uninstall can put it back exactly.
+// verbatim under `_builddogWrapped` so uninstall can put it back exactly.
 //
-// Same `_sprintengine` discipline as the hooks: our entry is recognizable, ours
+// Same `_builddog` discipline as the hooks: our entry is recognizable, ours
 // alone is ever replaced, every other key in the file is preserved, and install
 // is idempotent (a second install unwraps our own entry rather than wrapping
 // itself). Serialization is the caller's, and it is the SAME per-target-file
@@ -1251,11 +1251,11 @@ export async function mergeAgentStateHooks(
 // =============================================================================
 
 // Where the forwarder script is copied inside a workspace, beside the reporter.
-export const STATUS_LINE_HOOK_SCRIPT_REL = join('.sprintengine', 'hooks', 'status-line.mjs')
+export const STATUS_LINE_HOOK_SCRIPT_REL = join('.builddog', 'hooks', 'status-line.mjs')
 
 // The same tag-stripping problem the hook entries have (a writer round-tripping
 // settings.local.json through a schema that drops unknown keys would take
-// `_sprintengine` with it, leaving an unremovable entry pointing at a script path
+// `_builddog` with it, leaving an unremovable entry pointing at a script path
 // that dangles the moment the workspace moves). So ours is claimed by the
 // command's shape too, exactly as buildStatusLineForwarderCommand emits it.
 const STATUS_LINE_COMMAND_SIGNATURE = new RegExp(
@@ -1273,7 +1273,7 @@ export function isStatusLineForwarderCommand(command: unknown): boolean {
 
 // The person's own command, as it rides in our argv: base64 of
 // {"command": "..."}, double-quoted. Read back out of a command string when a
-// tag-stripping writer has taken `_sprintengineWrapped` — the envelope is then the
+// tag-stripping writer has taken `_builddogWrapped` — the envelope is then the
 // only surviving copy of what we displaced.
 const STATUS_LINE_WRAP_ARGUMENT = /--wrap "([A-Za-z0-9+/=]+)"/
 
@@ -1344,7 +1344,7 @@ function withWrapArgument(base: string, wrapped: WrappedStatusLine | null): stri
 /** Whether a `statusLine` value is one this app wrote. */
 function isOurStatusLine(value: unknown): boolean {
   if (!isRecord(value)) return false
-  if (value._sprintengine === true) return true
+  if (value._builddog === true) return true
   return isStatusLineForwarderCommand(value.command)
 }
 
@@ -1406,7 +1406,7 @@ type DisplacedStatusLine =
   | { kind: 'unusable' }
 
 // The person's own status line rebuilt out of OUR entry — the only surviving
-// copy once a schema-normalizing writer has taken `_sprintengineWrapped`. The
+// copy once a schema-normalizing writer has taken `_builddogWrapped`. The
 // command comes from the base64 in our argv; `padding` and `refreshInterval`
 // come from our own entry, which carries them precisely so that Claude keeps
 // running their script the way they configured it. `padding: 0` is a setting a
@@ -1433,14 +1433,14 @@ function statusLineFromWrapArgument(ours: Record<string, unknown>): Record<strin
 // The origin recorded on one of our entries, when it is still there and still
 // one of the three we write.
 function recordedStatusLineOrigin(ours: Record<string, unknown>): WrappedStatusLineOrigin | null {
-  const recorded = ours._sprintengineWrappedFrom
+  const recorded = ours._builddogWrappedFrom
   return typeof recorded === 'string' && WRAPPED_STATUS_LINE_ORIGINS.has(recorded)
     ? (recorded as WrappedStatusLineOrigin)
     : null
 }
 
 function displacedStatusLine(ours: Record<string, unknown>): DisplacedStatusLine {
-  const previous = ours._sprintengineWrapped
+  const previous = ours._builddogWrapped
   if (isRecord(previous)) {
     const statusLine = wrappableStatusLine(previous)
     if (!statusLine) return { kind: 'unusable' }
@@ -1450,7 +1450,7 @@ function displacedStatusLine(ours: Record<string, unknown>): DisplacedStatusLine
   if (previous === null) return { kind: 'none' }
   // Absent: the same writer the command-shape signature exists for has round-
   // tripped this file through a schema that drops unknown keys, taking
-  // `_sprintengineWrapped` with the tag. It may or may not have taken the origin
+  // `_builddogWrapped` with the tag. It may or may not have taken the origin
   // too — when the origin survived it is still the truth about where the
   // command came from, and using it is what stops a project-level status line
   // being copied down into the local file as a permanent shadow of itself.
@@ -1610,7 +1610,7 @@ export function buildLaunchStatusLineSetting(input: {
     : buildStatusLineForwarderCommand(input.scriptPath, input.socketPath, resolved.wrapped, input.runtime)
   if (command.length > MAX_STATUS_LINE_RENDERED_COMMAND_LENGTH) return null
 
-  // No `_sprintengine` bookkeeping here, unlike the install: nothing is written to
+  // No `_builddog` bookkeeping here, unlike the install: nothing is written to
   // disk, so there is no entry for a later run to recognise or restore from.
   const setting: Record<string, unknown> = { type: 'command', command }
   // Carried over for the same reason the install carries them: they configure
@@ -1670,12 +1670,12 @@ function applyStatusLineForwarder(settings: ClaudeSettings, install: StatusLineF
   if (typeof refreshInterval === 'number' && Number.isFinite(refreshInterval)) {
     ours.refreshInterval = refreshInterval
   }
-  ours._sprintengine = true
+  ours._builddog = true
   // Verbatim, so restore is byte-identical to what was there. Explicitly null
   // (rather than absent) when we installed over nothing: uninstall reads the
   // difference between "restore this" and "delete the key".
-  ours._sprintengineWrapped = install.wrapped?.statusLine ?? null
-  if (install.wrapped) ours._sprintengineWrappedFrom = install.wrapped.origin
+  ours._builddogWrapped = install.wrapped?.statusLine ?? null
+  if (install.wrapped) ours._builddogWrappedFrom = install.wrapped.origin
   settings.statusLine = ours
 }
 
@@ -1696,7 +1696,7 @@ function applyStatusLineForwarder(settings: ClaudeSettings, install: StatusLineF
 function removeStatusLineForwarder(settings: ClaudeSettings): void {
   const current = settings.statusLine
   if (!isOurStatusLine(current) || !isRecord(current)) return
-  const previous = current._sprintengineWrapped
+  const previous = current._builddogWrapped
   const recordedOrigin = recordedStatusLineOrigin(current)
   const restorable = recordedOrigin === null || recordedOrigin === 'local'
   if (restorable && isRecord(previous) && !isOurStatusLine(previous)) {
@@ -1776,7 +1776,7 @@ async function prepareStatusLineForwarder(
 // "timeout"?, "matcher"? } ] } } — event keys map straight to entry arrays,
 // with no matcher-block nesting. The file is shared with the user's own hooks,
 // so this merges rather than owns. Unlike the Claude settings writer, NO
-// `_sprintengine` tag key is written: the entry schema is the vendor's, an
+// `_builddog` tag key is written: the entry schema is the vendor's, an
 // unknown key risks strict-validation rejection, and the command-shape
 // signature (the same one that reclaims tag-stripped Claude entries) is a
 // sufficient identity on its own.
@@ -1847,9 +1847,9 @@ async function mergeFlatAgentStateHooks(
 // =============================================================================
 
 // not-copy: this line marks the managed block in a CLI's config file, and code finds the block by matching it.
-export const AGENT_STATE_TOML_START = '# >>> sprintengine agent-state hooks managed'
+export const AGENT_STATE_TOML_START = '# >>> builddog agent-state hooks managed'
 // not-copy: this line marks the managed block in a CLI's config file, and code finds the block by matching it.
-export const AGENT_STATE_TOML_END = '# <<< sprintengine agent-state hooks managed'
+export const AGENT_STATE_TOML_END = '# <<< builddog agent-state hooks managed'
 
 // TOML basic strings share JSON's escaping (matches the repo's MCP writer), so
 // JSON.stringify yields a valid quoted value — and correctly escapes the Windows
@@ -1989,7 +1989,7 @@ export function renderOwnedJsonAgentStateHooksConfig(
 // removal takes it out only while every command under it is the reporter.
 // =============================================================================
 
-export const AGENT_STATE_HOOK_NAME = 'sprintengine-agent-state'
+export const AGENT_STATE_HOOK_NAME = 'builddog-agent-state'
 
 /**
  * The file with this app's named hook set to the reporter for each event, every
@@ -2070,7 +2070,7 @@ function namedAgentStateHookIsOurs(value: unknown): boolean {
 //
 // A plugin can't take a --socket arg, so the live socket path is baked into the
 // file at install time (token substitution); the plugin also honours
-// SPRINTENGINE_AGENT_STATE_SOCKET as a fallback. Note the OpenCode dest extension
+// BUILDDOG_AGENT_STATE_SOCKET as a fallback. Note the OpenCode dest extension
 // is .js while the bundled template ships as .mjs (the packaging filter is
 // **/*.mjs; OpenCode's loader picks up .js/.ts but not .mjs, verified against
 // opencode v1.17.11) — the manifest declares both names, so the rename is data.
@@ -2081,15 +2081,15 @@ function namedAgentStateHookIsOurs(value: unknown): boolean {
 // the value valid even for a Windows pipe path full of backslashes (splicing a
 // bare string back inside the quotes would let those backslashes act as JS
 // escapes and corrupt the path).
-const PLUGIN_SOCKET_PLACEHOLDER = "'__SPRINTENGINE_AGENT_STATE_SOCKET__'"
+const PLUGIN_SOCKET_PLACEHOLDER = "'__BUILDDOG_AGENT_STATE_SOCKET__'"
 
 export function renderAgentStatePluginTemplate(template: string, socketPath: string): string {
   return template.split(PLUGIN_SOCKET_PLACEHOLDER).join(JSON.stringify(socketPath))
 }
 
 // Every OpenCode plugin this app has shipped reads its socket from a
-// `SPRINTENGINE_AGENT_STATE_SOCKET` variable.
-const AGENT_STATE_PLUGIN_SIGNATURE = /\bSPRINTENGINE_AGENT_STATE_SOCKET\b/u
+// `BUILDDOG_AGENT_STATE_SOCKET` variable.
+const AGENT_STATE_PLUGIN_SIGNATURE = /\bBUILDDOG_AGENT_STATE_SOCKET\b/u
 
 function ownedAgentStateFileIsOurs(raw: string, kind: 'owned-json' | 'plugin-file'): boolean {
   return kind === 'plugin-file' ? AGENT_STATE_PLUGIN_SIGNATURE.test(raw) : ownedJsonIsOurs(raw)
@@ -2476,7 +2476,7 @@ async function workspaceRegistrationsNameReporter(
 }
 
 /**
- * Remove a `hooks` folder (a project's `.sprintengine/hooks`, or the one in the
+ * Remove a `hooks` folder (a project's `.builddog/hooks`, or the one in the
  * app's folder in a home) and the emptied folder above it, when only our files
  * were in it.
  */

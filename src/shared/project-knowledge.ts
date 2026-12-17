@@ -76,7 +76,7 @@ export type ProjectKnowledgeEntry = {
   key: string
   /** Project-root path with original casing, for display. */
   projectRoot: string
-  /** Final path segment of `projectRoot` (e.g. `sprintengine`). */
+  /** Final path segment of `projectRoot` (e.g. `builddog`). */
   name: string
   /** Its knowledge base, or null when it has none. */
   knowledgeBase: KnowledgeBaseSetting | null

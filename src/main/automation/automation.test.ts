@@ -196,7 +196,7 @@ test('automation', async () => {
       createAgentWorktree:
         overrides.createAgentWorktree ??
         (async ({ workspaceRoot, name }) => ({
-          worktreePath: `${workspaceRoot}/.sprintengine-worktrees/${name}`,
+          worktreePath: `${workspaceRoot}/.builddog-worktrees/${name}`,
           branch: `agent/${name}`,
         })),
       // The core's own reads of a project, over the same records.
@@ -306,20 +306,20 @@ test('automation', async () => {
   }
 
   async function testStudioGatewayEndpointContractAcrossPlatforms(): Promise<void> {
-    const windows = resolveSocketPath('C:\\Users\\test\\AppData\\Roaming\\sprintengine', 'win32')
-    assert.match(windows, /^\\\\\.\\pipe\\sprintengine-automation-[a-f0-9]{12}$/)
-    const mac = resolveSocketPath('/Users/test/Library/Application Support/sprintengine', 'darwin')
-    assert.equal(mac, '/Users/test/Library/Application Support/sprintengine/automation.sock')
-    const linux = resolveSocketPath('/home/test/.config/sprintengine', 'linux')
-    assert.equal(linux, '/home/test/.config/sprintengine/automation.sock')
+    const windows = resolveSocketPath('C:\\Users\\test\\AppData\\Roaming\\builddog', 'win32')
+    assert.match(windows, /^\\\\\.\\pipe\\builddog-automation-[a-f0-9]{12}$/)
+    const mac = resolveSocketPath('/Users/test/Library/Application Support/builddog', 'darwin')
+    assert.equal(mac, '/Users/test/Library/Application Support/builddog/automation.sock')
+    const linux = resolveSocketPath('/home/test/.config/builddog', 'linux')
+    assert.equal(linux, '/home/test/.config/builddog/automation.sock')
     if (process.platform !== 'win32') {
       // Too long for a socket: a folder only this user can enter, never a
       // fixed name in the shared temp folder.
       const base = mkdtempSync(join(tmpdir(), 'se-socket-base-'))
       try {
-        const longLinux = resolveSocketPath(`/home/test/${'nested/'.repeat(20)}sprintengine`, 'linux', base)
+        const longLinux = resolveSocketPath(`/home/test/${'nested/'.repeat(20)}builddog`, 'linux', base)
         const uid = process.getuid?.() ?? 0
-        assert.equal(dirname(longLinux), join(base, `sprintengine-${uid}`))
+        assert.equal(dirname(longLinux), join(base, `builddog-${uid}`))
         assert.match(basename(longLinux), /^automation-[a-f0-9]{12}\.sock$/)
         assert.equal(statSync(dirname(longLinux)).mode & 0o777, 0o700)
       } finally {
@@ -495,9 +495,9 @@ test('automation', async () => {
         contextUsage: { usedPercentage: 62, at: 43 },
         pullRequests: [
           {
-            url: 'https://github.com/acme/sprintengine/pull/7',
-            repoKey: 'github.com/acme/sprintengine',
-            repoName: 'sprintengine',
+            url: 'https://github.com/acme/builddog/pull/7',
+            repoKey: 'github.com/acme/builddog',
+            repoName: 'builddog',
             number: 7,
             title: 'Carry the row',
             state: 'open',
@@ -529,15 +529,15 @@ test('automation', async () => {
       backendsOf({
         sessions,
         workspaces: [
-          testWorkspace('ws-1', { folderPath: '/code/sprintengine', snoozedUntil: 9_000 }),
+          testWorkspace('ws-1', { folderPath: '/code/builddog', snoozedUntil: 9_000 }),
           testWorkspace('ws-2', { folderPath: null }),
         ],
         readRepositoryIdentity: async (folderPath) =>
-          folderPath === '/code/sprintengine'
+          folderPath === '/code/builddog'
             ? {
-                canonicalKey: 'github.com/acme/sprintengine',
-                remoteUrl: 'git@github.com:acme/sprintengine.git',
-                name: 'sprintengine',
+                canonicalKey: 'github.com/acme/builddog',
+                remoteUrl: 'git@github.com:acme/builddog.git',
+                name: 'builddog',
               }
             : null,
       }),
@@ -561,7 +561,7 @@ test('automation', async () => {
 
     // The hue is the shared hash of the REPOSITORY key, so this row is the same
     // degree in this list as in the desktop's own sidebar.
-    assert.equal(listed[0].projectHue, projectHue('repo:github.com/acme/sprintengine'))
+    assert.equal(listed[0].projectHue, projectHue('repo:github.com/acme/builddog'))
     assert.equal(listed[1].projectHue, null, 'a chat with no folder is not a project and wears no colour')
 
     assert.equal(listed[0].snoozedUntil, 9_000, 'a sleeping chat says when it wakes')
@@ -571,9 +571,9 @@ test('automation', async () => {
     // draft flag to draw its mark, and nothing needs the read timestamps.
     assert.deepEqual(listed[0].pullRequests, [
       {
-        url: 'https://github.com/acme/sprintengine/pull/7',
-        repoKey: 'github.com/acme/sprintengine',
-        repoName: 'sprintengine',
+        url: 'https://github.com/acme/builddog/pull/7',
+        repoKey: 'github.com/acme/builddog',
+        repoName: 'builddog',
         number: 7,
         title: 'Carry the row',
         state: 'open',
@@ -729,7 +729,7 @@ test('automation', async () => {
         (async (input) => {
           worktreeCalls.push(input)
           return {
-            worktreePath: `${input.workspaceRoot}/.sprintengine-worktrees/${input.name}`,
+            worktreePath: `${input.workspaceRoot}/.builddog-worktrees/${input.name}`,
             branch: `agent/${input.name}`,
           }
         }),
@@ -960,10 +960,10 @@ test('automation', async () => {
     assert.equal(okWorktree.isError, undefined, JSON.stringify(okWorktree.structuredContent))
     assert.deepEqual(isolated.worktreeCalls, [{ workspaceRoot: '/tmp/project-a', name: 'Scout' }])
     const worktreeReq = isolated.requests[0]
-    assert.equal(worktreeReq.worktreePath, '/tmp/project-a/.sprintengine-worktrees/Scout')
+    assert.equal(worktreeReq.worktreePath, '/tmp/project-a/.builddog-worktrees/Scout')
     assert.equal(
       (okWorktree.structuredContent as { worktreePath?: string }).worktreePath,
-      '/tmp/project-a/.sprintengine-worktrees/Scout',
+      '/tmp/project-a/.builddog-worktrees/Scout',
     )
     assert.equal(
       (okWorktree.structuredContent as { worktreeBranch?: string }).worktreeBranch,
@@ -999,7 +999,7 @@ test('automation', async () => {
     assert.deepEqual(connector.worktreeCalls, [{ workspaceRoot: '/tmp/project-a', name: 'Scout' }])
     const connectorReq = connector.requests[0]
     assert.equal(connectorReq.connectorId, 'railway')
-    assert.equal(connectorReq.worktreePath, '/tmp/project-a/.sprintengine-worktrees/Scout')
+    assert.equal(connectorReq.worktreePath, '/tmp/project-a/.builddog-worktrees/Scout')
 
     // A worktree-creation failure is fatal isolation — worktree_unavailable, and
     // the launch never happens.
@@ -1025,7 +1025,7 @@ test('automation', async () => {
     const view = (state: 'running' | 'failed'): WorktreeDependencyInstallView => ({
       id: 'install-1',
       repoRoot: '/tmp/project-a',
-      path: '/tmp/project-a/.sprintengine-worktrees/x',
+      path: '/tmp/project-a/.builddog-worktrees/x',
       branch: 'agent/x',
       command: 'npm ci',
       reason: 'changed',
@@ -1055,7 +1055,7 @@ test('automation', async () => {
         listTerminalSessions: () => sessions,
         ...(linkLaunchedAgent ? { linkLaunchedAgent } : {}),
         createAgentWorktree: async (input) => ({
-          worktreePath: `${input.workspaceRoot}/.sprintengine-worktrees/${input.name}`,
+          worktreePath: `${input.workspaceRoot}/.builddog-worktrees/${input.name}`,
           branch: `agent/${input.name}`,
           dependencyInstall: { view: view('running'), current: () => current, settled },
         }),
@@ -1119,7 +1119,7 @@ test('automation', async () => {
       { state: first.agent.dependencyInstall.state, command: first.agent.dependencyInstall.command },
       { state: 'running', command: 'npm ci' },
     )
-    assert.equal(first.worktreePath, '/tmp/project-a/.sprintengine-worktrees/x')
+    assert.equal(first.worktreePath, '/tmp/project-a/.builddog-worktrees/x')
     assert.equal(first.notifyParent, false)
     assert.match(first.notifyParentReason, /linked to it then/u)
     assert.equal(h.requests.length, 0, 'nothing started while the install runs')
@@ -1142,7 +1142,7 @@ test('automation', async () => {
     letLaunchAnswer()
     await flush()
     assert.equal(h.requests[0]!.agentId, first.agent.agentId)
-    assert.equal(h.requests[0]!.worktreePath, '/tmp/project-a/.sprintengine-worktrees/x')
+    assert.equal(h.requests[0]!.worktreePath, '/tmp/project-a/.builddog-worktrees/x')
     assert.equal(links.length, 1)
     assert.equal(links[0]!.child.agentId, first.agent.agentId)
     const started = await tool(h.tools, 'agent.status').handler({ workspaceId: 'ws-1', agentId: first.agent.agentId })
@@ -1383,7 +1383,7 @@ test('automation', async () => {
     }
     const server = createMcpSocketServer({
       socketPath,
-      serverName: 'sprintengine-automation',
+      serverName: 'builddog-automation',
       serverVersion: '0.0.0-test',
       resolveTools: () => [echoTool],
     })
@@ -1434,7 +1434,7 @@ test('automation', async () => {
       }
 
       socket.write(
-        `${JSON.stringify({ jsonrpc: '2.0', method: 'sprintengine.studio/connect', params: { agentId: 'agent-a', workspaceId: 'ws-1' } })}\n`,
+        `${JSON.stringify({ jsonrpc: '2.0', method: 'builddog/connect', params: { agentId: 'agent-a', workspaceId: 'ws-1' } })}\n`,
       )
       socket.write(
         `${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } })}\n`,
@@ -1456,7 +1456,7 @@ test('automation', async () => {
         result: { protocolVersion: string; serverInfo: { name: string }; capabilities: { tools: object } }
       }
       assert.equal(init.result.protocolVersion, '2025-03-26')
-      assert.equal(init.result.serverInfo.name, 'sprintengine-automation')
+      assert.equal(init.result.serverInfo.name, 'builddog-automation')
       assert.ok(init.result.capabilities.tools)
 
       const tools = byId.get(2) as { result: { tools: Array<{ name: string }> } }
@@ -1518,7 +1518,7 @@ test('automation', async () => {
     const socketPath = join(dir, 'automation.sock')
     const server = createMcpSocketServer({
       socketPath,
-      serverName: 'sprintengine-automation',
+      serverName: 'builddog-automation',
       serverVersion: '0.0.0-test',
       resolveTools: () => [],
     })
@@ -1601,7 +1601,7 @@ test('automation', async () => {
     const socketPath = join(dir, 'automation.sock')
     const server = createMcpSocketServer({
       socketPath,
-      serverName: 'sprintengine-automation',
+      serverName: 'builddog-automation',
       serverVersion: '0.0.0-test',
       resolveTools: () => [
         {
@@ -1647,7 +1647,7 @@ test('automation', async () => {
     // client opens the socket and calls straight away. That already worked here (the
     // dispatch has no handshake gate), which is exactly why it needs pinning: nothing
     // in the code says "do not add a gate", so only this test stops one being added.
-    const client = await handshakelessClient('sprintengine-mcp-nohandshake-')
+    const client = await handshakelessClient('builddog-mcp-nohandshake-')
     try {
       client.send({ jsonrpc: '2.0', id: 1, method: 'tools/list' })
       client.send({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'workspace.list', arguments: {} } })
@@ -1681,7 +1681,7 @@ test('automation', async () => {
     const unsupported = '2099-01-01'
     assert.ok(!SUPPORTED_MCP_PROTOCOL_VERSIONS.includes(unsupported), 'this test needs a version we do NOT serve')
 
-    const client = await handshakelessClient('sprintengine-mcp-declared-')
+    const client = await handshakelessClient('builddog-mcp-declared-')
     try {
       const meta = (protocolVersion: unknown): Record<string, unknown> => ({ _meta: { protocolVersion } })
       client.send({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: meta(DEFAULT_MCP_PROTOCOL_VERSION) })
@@ -1735,7 +1735,7 @@ test('automation', async () => {
     writeFileSync(socketPath, '')
     const server = createMcpSocketServer({
       socketPath,
-      serverName: 'sprintengine-automation',
+      serverName: 'builddog-automation',
       serverVersion: '0.0.0-test',
       resolveTools: () => [],
     })
@@ -1798,7 +1798,7 @@ test('automation', async () => {
     const infoPath = join(dir, BUILDDOG_MCP_SERVER_INFO_FILENAME)
     const server = createMcpSocketServer({
       socketPath,
-      serverName: 'sprintengine-automation',
+      serverName: 'builddog-automation',
       serverVersion: '0.0.0-test',
       resolveTools: () => [
         {
@@ -1821,7 +1821,7 @@ test('automation', async () => {
 
       const byId = new Map(bridge.stdoutLines.map((response) => [response.id, response]))
       const init = byId.get(1) as { result: { serverInfo: { name: string } } }
-      assert.equal(init.result.serverInfo.name, 'sprintengine-automation')
+      assert.equal(init.result.serverInfo.name, 'builddog-automation')
       const tools = byId.get(2) as { result: { tools: Array<{ name: string }> } }
       assert.deepEqual(
         tools.result.tools.map((entry) => entry.name),
@@ -1848,7 +1848,7 @@ test('automation', async () => {
     const infoPath = join(dir, BUILDDOG_MCP_SERVER_INFO_FILENAME)
     const server = createMcpSocketServer({
       socketPath,
-      serverName: 'sprintengine-studio',
+      serverName: 'builddog',
       serverVersion: '0.0.0-test',
       resolveTools: () => [
         {
@@ -1866,8 +1866,8 @@ test('automation', async () => {
     })
     await server.start()
     writeFileSync(infoPath, JSON.stringify({ socketPath, protocol: 'mcp-jsonrpc-ndjson', pid: process.pid }))
-    const first = spawnBridge(infoPath, { ...process.env, SPRINTENGINE_AGENT_ID: 'agent-first' })
-    const second = spawnBridge(infoPath, { ...process.env, SPRINTENGINE_AGENT_ID: 'agent-second' })
+    const first = spawnBridge(infoPath, { ...process.env, BUILDDOG_AGENT_ID: 'agent-first' })
+    const second = spawnBridge(infoPath, { ...process.env, BUILDDOG_AGENT_ID: 'agent-second' })
     try {
       for (const bridge of [first, second]) {
         bridge.child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} })}\n`)
@@ -2457,16 +2457,6 @@ test('automation', async () => {
     assert.equal(isStudioGatewayMutation('browser.click'), true)
     assert.equal(isStudioGatewayMutation('browser.open'), true)
     assert.equal(isStudioGatewayMutation('browser.snapshot'), false)
-    // canvas-pane package F: drawing on a board writes a file in the person's
-    // project, so it is audited and needs `operate`; reading the board is not.
-    assert.equal(isStudioGatewayMutation('canvas.edit'), true)
-    assert.equal(isStudioGatewayMutation('canvas.open'), true)
-    assert.equal(isStudioGatewayMutation('canvas.layout'), true)
-    assert.equal(isStudioGatewayMutation('canvas.import'), true)
-    assert.equal(isStudioGatewayMutation('canvas.describe'), false)
-    assert.equal(isStudioGatewayMutation('canvas.find'), false)
-    assert.equal(isStudioGatewayMutation('canvas.list'), false)
-    assert.equal(isStudioGatewayMutation('canvas.screenshot'), false)
 
     // A module's tool classifies itself (D11): core has no table it could appear
     // in, so `mutates: true` on the registration is what makes a remote caller
@@ -2688,7 +2678,7 @@ test('automation', async () => {
     })
     const server = createMcpSocketServer({
       socketPath,
-      serverName: 'sprintengine-automation',
+      serverName: 'builddog-automation',
       serverVersion: '0.0.0-test',
       resolveTools: resolveGatewayTools,
     })
@@ -2731,7 +2721,7 @@ test('automation', async () => {
 
       // A Studio-launched agent's bridge announces itself, then lists.
       socket.write(
-        `${JSON.stringify({ jsonrpc: '2.0', method: 'sprintengine.studio/connect', params: { agentId: 'agent-a', workspaceId: 'ws-1' } })}\n`,
+        `${JSON.stringify({ jsonrpc: '2.0', method: 'builddog/connect', params: { agentId: 'agent-a', workspaceId: 'ws-1' } })}\n`,
       )
       const listed = await call(1, 'tools/list')
       const names = (listed.result as { tools: Array<{ name: string; description: string }> }).tools
@@ -3106,7 +3096,7 @@ test('automation', async () => {
     )
     const server = createMcpSocketServer({
       socketPath,
-      serverName: 'sprintengine-studio',
+      serverName: 'builddog',
       serverVersion: '0.0.0-test',
       resolveTools: createStudioGatewayTools({
         callerInvoker: () => ownerInvoker(),

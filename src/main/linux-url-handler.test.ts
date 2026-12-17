@@ -15,9 +15,9 @@ import {
 
 const HOME = '/home/dev'
 const APPS = '/home/dev/.local/share/applications'
-const ENTRY = `${APPS}/sprintengine-url-handler.desktop`
-const APPIMAGE = '/home/dev/Applications/SprintEngine-Studio.AppImage'
-const MIME = 'x-scheme-handler/sprintengine'
+const ENTRY = `${APPS}/builddog-url-handler.desktop`
+const APPIMAGE = '/home/dev/Applications/BuildDog-Studio.AppImage'
+const MIME = 'x-scheme-handler/builddog'
 
 type Options = {
   platform?: NodeJS.Platform
@@ -66,7 +66,7 @@ function harness(options: Options = {}) {
     record: (path, scheme) => void recorded.push(`${scheme} ${path}`),
   }
   return {
-    run: () => registerLinuxUrlHandler(deps, ['sprintengine']),
+    run: () => registerLinuxUrlHandler(deps, ['builddog']),
     files,
     writes,
     commands,
@@ -81,7 +81,7 @@ test('nothing happens off Linux, in a build that is not packaged, or outside an 
     { platform: 'win32' as const },
     { isPackaged: false },
     { env: {} },
-    { env: { APPIMAGE: 'relative/SprintEngine-Studio.AppImage' } },
+    { env: { APPIMAGE: 'relative/BuildDog-Studio.AppImage' } },
   ]) {
     const h = harness(options)
     await h.run()
@@ -104,15 +104,15 @@ test('a missing entry is written, the MIME cache refreshed, and it is made the d
   assert.deepEqual(h.commands, [
     `update-desktop-database ${APPS}`,
     `xdg-mime query default ${MIME}`,
-    `xdg-mime default sprintengine-url-handler.desktop ${MIME}`,
+    `xdg-mime default builddog-url-handler.desktop ${MIME}`,
   ])
-  assert.deepEqual(h.recorded, [`sprintengine ${ENTRY}`])
+  assert.deepEqual(h.recorded, [`builddog ${ENTRY}`])
 })
 
 test('XDG_DATA_HOME, when it is an absolute path, is where the entry goes', async () => {
   const h = harness({ env: { APPIMAGE, XDG_DATA_HOME: '/home/dev/.data' } })
   await h.run()
-  assert.deepEqual(h.writes, ['/home/dev/.data/applications/sprintengine-url-handler.desktop'])
+  assert.deepEqual(h.writes, ['/home/dev/.data/applications/builddog-url-handler.desktop'])
   const relative = harness({ env: { APPIMAGE, XDG_DATA_HOME: 'data' } })
   await relative.run()
   assert.deepEqual(relative.writes, [ENTRY], 'a relative XDG_DATA_HOME is ignored')
@@ -120,13 +120,13 @@ test('XDG_DATA_HOME, when it is an absolute path, is where the entry goes', asyn
 
 test('a current entry that is already the default is left alone', async () => {
   const h = harness({
-    files: { [ENTRY]: renderUrlHandlerEntry('sprintengine', APPIMAGE) },
-    currentDefault: 'sprintengine-url-handler.desktop',
+    files: { [ENTRY]: renderUrlHandlerEntry('builddog', APPIMAGE) },
+    currentDefault: 'builddog-url-handler.desktop',
   })
   await h.run()
   assert.deepEqual(h.writes, [])
   assert.deepEqual(h.commands, [`xdg-mime query default ${MIME}`])
-  assert.deepEqual(h.recorded, [`sprintengine ${ENTRY}`], 'listed in the ledger even when nothing was written')
+  assert.deepEqual(h.recorded, [`builddog ${ENTRY}`], 'listed in the ledger even when nothing was written')
 })
 
 test('a default the person or another app chose is theirs: it is not taken back at the next start', async () => {
@@ -136,13 +136,13 @@ test('a default the person or another app chose is theirs: it is not taken back 
     ['one in a subdirectory', { '/usr/share/applications/other/app.desktop': '[Desktop Entry]\n' }],
   ] as const) {
     const h = harness({
-      files: { [ENTRY]: renderUrlHandlerEntry('sprintengine', APPIMAGE), ...files },
+      files: { [ENTRY]: renderUrlHandlerEntry('builddog', APPIMAGE), ...files },
       currentDefault: 'other-app.desktop',
     })
     await h.run()
     assert.deepEqual(h.writes, [], label)
     assert.deepEqual(h.commands, [`xdg-mime query default ${MIME}`], label)
-    assert.deepEqual(h.recorded, [`sprintengine ${ENTRY}`], label)
+    assert.deepEqual(h.recorded, [`builddog ${ENTRY}`], label)
   }
   // The same on a first start: the entry is written, the choice kept.
   const first = harness({
@@ -158,7 +158,7 @@ test('a default that names an entry no longer on the machine is claimed', async 
   const h = harness({
     env: { APPIMAGE, XDG_DATA_DIRS: '/opt/share' },
     files: {
-      [ENTRY]: renderUrlHandlerEntry('sprintengine', APPIMAGE),
+      [ENTRY]: renderUrlHandlerEntry('builddog', APPIMAGE),
       // Where the default XDG_DATA_DIRS would look, but not this machine's.
       '/usr/share/applications/removed-app.desktop': '[Desktop Entry]\n',
     },
@@ -167,13 +167,13 @@ test('a default that names an entry no longer on the machine is claimed', async 
   await h.run()
   assert.deepEqual(h.commands, [
     `xdg-mime query default ${MIME}`,
-    `xdg-mime default sprintengine-url-handler.desktop ${MIME}`,
+    `xdg-mime default builddog-url-handler.desktop ${MIME}`,
   ])
 })
 
 test('a file of the entry’s name the app did not write is left alone', async () => {
   const theirs =
-    '[Desktop Entry]\nType=Application\nName=Mine\nExec=/opt/mine %U\nMimeType=x-scheme-handler/sprintengine;\n'
+    '[Desktop Entry]\nType=Application\nName=Mine\nExec=/opt/mine %U\nMimeType=x-scheme-handler/builddog;\n'
   const h = harness({ files: { [ENTRY]: theirs } })
   await h.run()
   assert.deepEqual(h.writes, [])
@@ -185,8 +185,8 @@ test('a file of the entry’s name the app did not write is left alone', async (
 
 test('an entry written for an AppImage that has moved is rewritten and registered again', async () => {
   const h = harness({
-    files: { [ENTRY]: renderUrlHandlerEntry('sprintengine', '/home/dev/Downloads/SprintEngine-Studio.AppImage') },
-    currentDefault: 'sprintengine-url-handler.desktop',
+    files: { [ENTRY]: renderUrlHandlerEntry('builddog', '/home/dev/Downloads/BuildDog-Studio.AppImage') },
+    currentDefault: 'builddog-url-handler.desktop',
   })
   await h.run()
   assert.deepEqual(h.writes, [ENTRY])
@@ -206,7 +206,7 @@ test('the AppImage path is quoted and escaped by the desktop-entry Exec rules', 
   )
   assert.equal(escapeExecArgument('/home/dev/back\\slash'), '"/home/dev/back\\\\\\\\slash"')
   assert.equal(escapeExecArgument('/home/dev/tab\there'), '"/home/dev/tab\\there"')
-  const text = renderUrlHandlerEntry('sprintengine', '/home/dev/My Apps/50% off.AppImage')
+  const text = renderUrlHandlerEntry('builddog', '/home/dev/My Apps/50% off.AppImage')
   assert.ok(text.includes('Exec="/home/dev/My Apps/50%% off.AppImage" %U\n'))
 })
 
@@ -231,11 +231,11 @@ test('a missing xdg-mime or update-desktop-database is logged and swallowed', as
 test('a command that fails is logged, and the default is still set when only the cache refresh failed', async () => {
   const h = harness({ failing: ['update-desktop-database'] })
   await h.run()
-  assert.ok(h.commands.includes(`xdg-mime default sprintengine-url-handler.desktop ${MIME}`))
+  assert.ok(h.commands.includes(`xdg-mime default builddog-url-handler.desktop ${MIME}`))
   assert.deepEqual(h.logs, ['warning: update-desktop-database did not succeed', 'info: Registered the link handler'])
 
   const current = harness({
-    files: { [ENTRY]: renderUrlHandlerEntry('sprintengine', APPIMAGE) },
+    files: { [ENTRY]: renderUrlHandlerEntry('builddog', APPIMAGE) },
     failing: ['xdg-mime'],
   })
   await current.run()

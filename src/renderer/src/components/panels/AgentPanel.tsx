@@ -135,8 +135,8 @@ export default function AgentPanel({ workspaceId, agentId, sessionId, shouldKill
       if (detail?.sessionId !== effectiveSessionId) return
       setIsResumePending(Boolean(detail?.resuming))
     }
-    window.addEventListener('sprintengine:terminal-resume-state', onResumeState)
-    return () => window.removeEventListener('sprintengine:terminal-resume-state', onResumeState)
+    window.addEventListener('builddog:terminal-resume-state', onResumeState)
+    return () => window.removeEventListener('builddog:terminal-resume-state', onResumeState)
   }, [effectiveSessionId])
   // Layout effect: a fresh suspend re-expands the footer, and the stale pending
   // flag from the previous resume must clear before that first paint or the
@@ -198,7 +198,7 @@ export default function AgentPanel({ workspaceId, agentId, sessionId, shouldKill
   // session id — same path as typing into the suspended terminal.
   const resumeTerminal = () => {
     if (!effectiveSessionId) return
-    window.dispatchEvent(new CustomEvent('sprintengine:resume-terminal', { detail: { sessionId: effectiveSessionId } }))
+    window.dispatchEvent(new CustomEvent('builddog:resume-terminal', { detail: { sessionId: effectiveSessionId } }))
   }
   if (isConversationRuntime) {
     // A chat that throws while rendering, or whose code fails to load, stops

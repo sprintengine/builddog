@@ -18,7 +18,7 @@ async function repo(): Promise<string> {
 test("the folder that the app writes into a checkout never keeps a worktree, and a person's ignored files do", async () => {
   const root = await repo()
   try {
-    const hooks = join(root, '.sprintengine', 'hooks')
+    const hooks = join(root, '.builddog', 'hooks')
     await mkdir(hooks, { recursive: true })
     await writeFile(join(hooks, '.gitignore'), '*\n')
     await writeFile(join(hooks, 'agent-state.mjs'), '// reporter\n')

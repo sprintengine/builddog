@@ -477,12 +477,12 @@
   --diff-removed: var(--sem-color-diff-removed);
 
   /* Tool identity dots only — header chrome, never row chrome. */
-  --tool-sprintengine: #fcc030;
+  --tool-builddog: #fcc030;
   /* Brand mark ink: the brand yellow pulled toward the theme's strongest text
      color, so small glyphs stay legible everywhere — pure #fcc030 vanishes on
      light backgrounds. Derived, so every theme (and any future one) adapts
      without its own override. */
-  --tool-sprintengine-ink: color-mix(in srgb, var(--tool-sprintengine) 60%, var(--text-strong));
+  --tool-builddog-ink: color-mix(in srgb, var(--tool-builddog) 60%, var(--text-strong));
 
   /* Scrollbar surfaces. Pull from the ink scale so each theme can re-tune. */
   --scrollbar-thumb: #24242c;
@@ -3797,10 +3797,12 @@ body[data-selection-pane-focused]
   opacity: 0;
 }
 
-/* A horizontal strip that scrolls without ever drawing a scrollbar (the pane
-   tab row, the Git view strip). A 10px bar under a 36px band of chrome is a
-   second horizontal line the band did not ask for and cost the strip a third of
-   its height; the edge fade the scroller paints says "there is more" instead.
+/* A strip that scrolls without ever drawing a scrollbar (the pane tab row, the
+   Git view strip, and the extensions' doors on the app rail). A 10px bar under
+   a 36px band of chrome is a second horizontal line the band did not ask for
+   and cost the strip a third of its height; the edge fade the scroller paints
+   says "there is more" instead. In the app rail, a bar would take a sixth of a
+   56px column and push its glyphs off centre.
    Firefox/standard first, WebKit second — Electron needs the second. */
 .strip-scroll {
   scrollbar-width: none;

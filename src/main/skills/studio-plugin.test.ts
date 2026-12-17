@@ -58,18 +58,18 @@ test('studio-plugin', async () => {
 
   function tokens(workspace: string): StudioPluginTokens {
     return {
-      nodeCommand: '/Applications/SprintEngine Studio.app/Contents/MacOS/Studio',
-      bridgeScriptPath: '/Applications/SprintEngine Studio.app/Contents/Resources/automation/mcp-stdio-bridge.mjs',
-      userDataDir: '/Users/someone/Library/Application Support/sprintengine-studio',
-      agentStateReporterPath: join(workspace, '.sprintengine', 'hooks', 'agent-state.mjs'),
-      agentStateSocketPath: '/Users/someone/Library/Application Support/sprintengine-studio/agent-state.sock',
+      nodeCommand: '/Applications/BuildDog.app/Contents/MacOS/Studio',
+      bridgeScriptPath: '/Applications/BuildDog.app/Contents/Resources/automation/mcp-stdio-bridge.mjs',
+      userDataDir: '/Users/someone/Library/Application Support/builddog',
+      agentStateReporterPath: join(workspace, '.builddog', 'hooks', 'agent-state.mjs'),
+      agentStateSocketPath: '/Users/someone/Library/Application Support/builddog/agent-state.sock',
     }
   }
 
   async function workspaceAndReporter(): Promise<{ workspace: string; reporter: string }> {
-    const workspace = await mkdtemp(join(tmpdir(), 'sprintengine-studio-plugin-'))
+    const workspace = await mkdtemp(join(tmpdir(), 'builddog-plugin-'))
     const reporter = join(workspace, 'bundled-reporter.mjs')
-    await writeFile(reporter, '// stand-in for resources/hooks/sprintengine-agent-state.mjs\n', 'utf8')
+    await writeFile(reporter, '// stand-in for resources/hooks/builddog-agent-state.mjs\n', 'utf8')
     return { workspace, reporter }
   }
 
@@ -132,7 +132,7 @@ test('studio-plugin', async () => {
   }
 
   async function aMissingTemplateIsNamedNotGuessed(): Promise<void> {
-    const empty = await mkdtemp(join(tmpdir(), 'sprintengine-studio-plugin-empty-'))
+    const empty = await mkdtemp(join(tmpdir(), 'builddog-plugin-empty-'))
     const read = await readStudioPluginTemplate(empty)
     assert.equal(read.ok, false)
     assert.match(read.ok ? '' : read.message, /missing from this build/)
@@ -143,19 +143,16 @@ test('studio-plugin', async () => {
     const windows: StudioPluginTokens = {
       nodeCommand: 'C:\\Program Files\\Studio\\Studio.exe',
       bridgeScriptPath: 'C:\\Program Files\\Studio\\resources\\automation\\mcp-stdio-bridge.mjs',
-      userDataDir: 'C:\\Users\\Someone\\AppData\\Roaming\\sprintengine-studio',
-      agentStateReporterPath: 'C:\\repo\\.sprintengine\\hooks\\agent-state.mjs',
-      agentStateSocketPath: '\\\\.\\pipe\\sprintengine-agent-state-abc123',
+      userDataDir: 'C:\\Users\\Someone\\AppData\\Roaming\\builddog',
+      agentStateReporterPath: 'C:\\repo\\.builddog\\hooks\\agent-state.mjs',
+      agentStateSocketPath: '\\\\.\\pipe\\builddog-agent-state-abc123',
     }
-    const out = substituteStudioPluginTokens(
-      '{"a":"__SPRINTENGINE_NODE__","b":"__SPRINTENGINE_AGENT_STATE_SOCKET__"}',
-      windows,
-    )
+    const out = substituteStudioPluginTokens('{"a":"__BUILDDOG_NODE__","b":"__BUILDDOG_AGENT_STATE_SOCKET__"}', windows)
     const parsed = JSON.parse(out) as { a: string; b: string }
     // Paths become forward slashes (Node accepts `C:/...`); the named pipe keeps
     // its backslashes, because they are the name.
     assert.equal(parsed.a, 'C:/Program Files/Studio/Studio.exe')
-    assert.equal(parsed.b, '\\\\.\\pipe\\sprintengine-agent-state-abc123')
+    assert.equal(parsed.b, '\\\\.\\pipe\\builddog-agent-state-abc123')
     assert.equal(hasUnsubstitutedTokens(out), false)
   }
 
@@ -191,7 +188,7 @@ test('studio-plugin', async () => {
     const mcp = await readFile(join(materialised, STUDIO_PLUGIN_ID, '.mcp.json'), 'utf8')
     assert.equal(hasUnsubstitutedTokens(mcp), false, 'the bridge command is rewritten at install')
     const server = (JSON.parse(mcp) as { mcpServers: Record<string, { command: string; args: string[] }> }).mcpServers[
-      'sprintengine-studio'
+      'builddog'
     ]
     // The copy stays in the repository after the app has gone, so its gateway
     // runs the Studio launcher rather than this build's executable and bridge.
@@ -254,7 +251,7 @@ test('studio-plugin', async () => {
     //    the claude-code manifest names — and pointing at a reporter that exists.
     assert.equal(result.hookSettingsPath, resolve(workspace, CLAUDE_LOCAL_SETTINGS_RELATIVE_PATH))
     const local = JSON.parse(await readFile(result.hookSettingsPath, 'utf8')) as {
-      hooks: Record<string, { hooks: { command: string; _sprintengine?: string }[] }[]>
+      hooks: Record<string, { hooks: { command: string; _builddog?: string }[] }[]>
       extraKnownMarketplaces: Record<string, { source: { source: string; path: string } }>
     }
     assert.deepEqual(Object.keys(local.hooks).sort(), [
@@ -268,9 +265,9 @@ test('studio-plugin', async () => {
       'UserPromptSubmit',
     ])
     const entry = local.hooks.Stop[0].hooks[0]
-    assert.equal(entry._sprintengine, 'sprintengine-agent-state')
-    assert.match(entry.command, /\/\.(builddog|sprintengine)\/bin\/studio-run(\.cmd)?["'] agent-state --socket /)
-    assert.equal(existsSync(join(workspace, '.sprintengine', 'hooks', 'agent-state.mjs')), false, 'nothing copied')
+    assert.equal(entry._builddog, 'builddog-agent-state')
+    assert.match(entry.command, /\/\.builddog\/bin\/studio-run(\.cmd)?["'] agent-state --socket /)
+    assert.equal(existsSync(join(workspace, '.builddog', 'hooks', 'agent-state.mjs')), false, 'nothing copied')
     // PreToolUse is deliberately absent: PostToolUse alone is load-bearing.
     assert.equal('PreToolUse' in local.hooks, false)
 
@@ -390,7 +387,7 @@ test('studio-plugin', async () => {
   }
 
   async function aMissingReporterStopsTheInstallBeforeItRegistersAnything(): Promise<void> {
-    const workspace = await mkdtemp(join(tmpdir(), 'sprintengine-studio-plugin-noreporter-'))
+    const workspace = await mkdtemp(join(tmpdir(), 'builddog-plugin-noreporter-'))
     const result = await installStudioPlugin({
       workspaceRoot: workspace,
       templateRoot: TEMPLATE_ROOT,
@@ -406,7 +403,7 @@ test('studio-plugin', async () => {
   }
 
   async function aWorkspaceThatVanishedIsRefusedByName(): Promise<void> {
-    const workspace = await mkdtemp(join(tmpdir(), 'sprintengine-studio-plugin-gone-'))
+    const workspace = await mkdtemp(join(tmpdir(), 'builddog-plugin-gone-'))
     await rm(workspace, { recursive: true, force: true })
     const result = await installStudioPlugin({
       workspaceRoot: workspace,

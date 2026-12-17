@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 
 // The workspace pane's strip and the width a new tab arrives at.
 //
-// Two rules live here. A new Canvas tab opens docked, like every other kind
-// (owner ruling 2026-09-22): it used to maximise the pane, which read as the
-// pane opening full screen by default. And there is one close-pane control on
+// Two rules live here. A new tab opens docked, whatever its kind (owner ruling
+// 2026-09-22): a board tab used to maximise the pane, which read as the pane
+// opening full screen by default. And there is one close-pane control on
 // screen, not two: docked, it is the strip's, and the band's toggle steps aside
 // (BandPanelToggle.test.tsx); maximised, the strip sits directly under the
 // band, whose toggle is the same control one row up, and the band keeps the
@@ -147,19 +147,19 @@ function captionReserveWidth(container: HTMLElement): number {
   return spacer ? Number.parseFloat(spacer.style.width) : 0
 }
 
-test('a new Canvas tab opened from the panel opens docked', async () => {
+test('a new tab opened from the panel opens docked', async () => {
   const container = await renderPane({ open: true, activeTabId: null, tabs: [] }, false)
-  const canvasCard = [...container.querySelectorAll<HTMLButtonElement>('[data-panel-row="action"]')].find((row) =>
-    row.textContent?.startsWith('Canvases'),
+  const libraryRow = [...container.querySelectorAll<HTMLButtonElement>('[data-panel-row="action"]')].find((row) =>
+    row.textContent?.startsWith('Library'),
   )
-  assert.ok(canvasCard, 'the empty pane is the panel, which offers the canvases')
-  act(() => canvasCard.click())
+  assert.ok(libraryRow, 'the empty pane is the panel, which offers the Library')
+  act(() => libraryRow.click())
 
   const { useWorkspaceStore } = await import('../../../store/workspaceStore')
   const state = useWorkspaceStore.getState()
   const pane = chatViewOfWorkspace(state, WS)?.paneState
-  assert.equal(pane?.tabs.filter((tab) => tab.kind === 'canvas').length, 1, 'the click made a Canvas tab')
-  assert.equal(state.workspacePaneMaximised, false, 'a new Canvas tab leaves the pane docked')
+  assert.equal(pane?.tabs.filter((tab) => tab.kind === 'library').length, 1, 'the click made a Library tab')
+  assert.equal(state.workspacePaneMaximised, false, 'a new tab leaves the pane docked')
 })
 
 // Over the menu the strip holds only the close control, and a band that drew

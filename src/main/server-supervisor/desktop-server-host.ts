@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { buildStamp as mainBuildStamp } from 'virtual:sprintengine-build-stamp'
+import { buildStamp as mainBuildStamp } from 'virtual:builddog-build-stamp'
 
 import {
   app,
@@ -21,14 +21,13 @@ import {
   type ShellConnectResult,
 } from '../../server/desktop/server-methods'
 import { serveShellBridge } from '../../server/shell-bridge/serve-shell-bridge'
-import { serveCanvasShell } from '../../server/canvas/canvas-shell-bridge'
-import type { StudioCanvasHost } from '../../server/canvas/canvas-domain'
 import { serveExtensionOpen } from '../../server/extensions/extension-open-bridge'
+import { serveHiddenPages, type ShellHiddenPages } from '../../server/extensions/hidden-pages/hidden-page-bridge'
 import type { ExtensionOpener } from '../../shared/extension-open'
 import type { ShellBridge } from '../../server/shell-bridge/shell-bridge'
 import type { StudioWindowTicket } from '../../shared/studio-connection'
 import type { StudioWindowTicketIssuer } from '../ipc/studio-window-ticket-ipc'
-import { isCanvasWorkerWindow } from '../canvas/canvas-worker-window'
+import { isHiddenPageWindow } from '../hidden-pages/hidden-page-window'
 import { listWorkspaceWindows, workspaceWindowIdOf } from '../window-factory'
 import { writeDiagnosticLog } from '../diagnostics-service'
 import type { ShellServerLink } from './remote-core'
@@ -61,7 +60,7 @@ export type DesktopServerHost = {
   /**
    * Answer the server's requests of the shell: the bridge, its Trash, Studio's
    * plugin it installs, `extension.open`'s windows, the built-in
-   * browser's tabs, and the canvas service's boards for other devices.
+   * browser's tabs, and the extensions' hidden pages.
    */
   serveShell(
     bridge: ShellBridge,
@@ -71,8 +70,8 @@ export type DesktopServerHost = {
       extensionOpener: ExtensionOpener
       /** The built-in browser's tabs, which the server lists and closes from any client. */
       browserTabs: StudioBrowserTabs
-      /** The canvas service as other devices reach it, every board held to where its file really is. */
-      canvas: StudioCanvasHost
+      /** The extensions' hidden pages, which their workers in the server call. */
+      hiddenPages: ShellHiddenPages
     },
   ): void
   /** Tickets for the windows' connections to the server's window listener, once it is serving. */
@@ -158,7 +157,7 @@ export function createDesktopServerHost(options: {
   })
 
   function sendWindowHints(): void {
-    const windows = BrowserWindow.getAllWindows().filter((win) => !win.isDestroyed() && !isCanvasWorkerWindow(win))
+    const windows = BrowserWindow.getAllWindows().filter((win) => !win.isDestroyed() && !isHiddenPageWindow(win))
     const showing = windows.filter((win) => win.isVisible() && !win.isMinimized())
     supervisor.rpc.emit(SERVER_EVENTS.hintVisibility, {
       anyWindowVisible: showing.length > 0,
@@ -238,11 +237,12 @@ export function createDesktopServerHost(options: {
         const tabId = (params as { tabId?: unknown } | null)?.tabId
         return typeof tabId === 'string' && tabId.length > 0 ? caches.browserTabs.close(tabId) : false
       })
-      // A server that stopped held boards open for devices that are gone with
-      // it: its subscribers go, and the next server makes its own.
-      const canvas = serveCanvasShell(supervisor.rpc, caches.canvas)
+      // A server that stopped took the workers that called the extensions'
+      // hidden pages with it, so the pages are reset for the next one.
+      const hiddenPages = serveHiddenPages(supervisor.rpc, caches.hiddenPages)
       supervisor.onState((state) => {
-        if (state.kind !== 'ready') canvas.reset()
+        if (state.kind === 'ready') return
+        hiddenPages.reset()
       })
     },
     windowTickets: {

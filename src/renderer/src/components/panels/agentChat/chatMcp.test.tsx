@@ -317,7 +317,7 @@ test('without the action from the chatâ€™s CLI there is no button, and the appâ€
   card()
   act(() => host.querySelector<HTMLElement>('[data-chat-mcp-server="figma"]')!.click())
   expect(host.querySelector('[data-chat-mcp-action]')).toBeNull()
-  expect(mcpServerActionFor({ ...SERVERS[1], id: 'sprintengine-studio' }, ['sign-in'])).toBeNull()
+  expect(mcpServerActionFor({ ...SERVERS[1], id: 'builddog' }, ['sign-in'])).toBeNull()
   expect(mcpServerActionFor(SERVERS[0], ['reconnect'])).toBe('reconnect')
   // A server switched off is only said to be: switching it on is a settings change.
   expect(mcpServerActionFor({ ...SERVERS[0], status: 'disabled' }, ['enable'])).toBeNull()

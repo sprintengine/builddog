@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Independent SprintEngine Studio instances in Docker, for test agents that
+// Independent BuildDog instances in Docker, for test agents that
 // drive the window over the Chrome DevTools Protocol. tests/docker/README.md
 // says what each topology is and how to drive one.
 //
@@ -38,10 +38,10 @@ const LABEL = 'studio-harness.stack'
 const DATA_LABEL = 'studio-harness.data'
 /** The images' tag: an agent building its own checkout beside others names its own (`STUDIO_DOCKER_TAG`). */
 const TAG = process.env.STUDIO_DOCKER_TAG?.trim() || 'latest'
-const APP_IMAGE = `sprintengine-studio-app:${TAG}`
-const DESKTOP_IMAGE = `sprintengine-studio-desktop:${TAG}`
-const SSHD_IMAGE = 'sprintengine-test-sshd:1'
-const SSH_MACHINE_IMAGE = `sprintengine-studio-ssh-machine:${TAG}`
+const APP_IMAGE = `builddog-app:${TAG}`
+const DESKTOP_IMAGE = `builddog-desktop:${TAG}`
+const SSHD_IMAGE = 'builddog-test-sshd:1'
+const SSH_MACHINE_IMAGE = `builddog-ssh-machine:${TAG}`
 /** What one desktop may use; the VM is shared by every stack and by other work. */
 const DESKTOP_MEMORY = process.env.STUDIO_DOCKER_MEMORY ?? '1536m'
 const DESKTOP_CPUS = process.env.STUDIO_DOCKER_CPUS ?? '2'
@@ -255,7 +255,7 @@ async function startDesktop(stack, network, name, ip, nodes, options) {
     STUDIO_TAILNET_NODES: nodes,
     // Every Open Folder answers this folder (the app's own test hook, unpackaged builds only);
     // `open-dir` changes it in a running desktop.
-    SPRINTENGINE_TEST_OPEN_DIR: '/data/projects/demo',
+    BUILDDOG_TEST_OPEN_DIR: '/data/projects/demo',
     ...(options.ssh ? { STUDIO_SSH_MACHINES: 'on' } : {}),
   }
   // Opt-in, for a real agent CLI a tester installs in the container; never set
@@ -614,7 +614,7 @@ async function openDir(stack, desktopName, path) {
   if (!desktop) throw new Error(`No desktop ${desktopName} in ${stack}.`)
   const exists = spawnSync('docker', ['exec', '-u', 'tester', desktop.container, 'test', '-d', path]).status === 0
   if (!exists) throw new Error(`${path} is not a folder in ${desktop.container}.`)
-  await evaluateInMain(desktop.mainInspector, `process.env.SPRINTENGINE_TEST_OPEN_DIR = ${JSON.stringify(path)}`)
+  await evaluateInMain(desktop.mainInspector, `process.env.BUILDDOG_TEST_OPEN_DIR = ${JSON.stringify(path)}`)
   say(`studio-docker: Open Folder in ${desktop.container} now answers ${path}`)
 }
 

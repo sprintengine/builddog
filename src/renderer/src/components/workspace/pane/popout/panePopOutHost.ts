@@ -1,7 +1,6 @@
 import { nanoid } from 'nanoid'
 import { useEffect, useRef } from 'react'
 
-import { isCanvasStoreKey } from '../../../../../../shared/canvas/paths'
 import type { PanePopOutAction, PanePopOutState } from '../../../../../../shared/ipc/pane-popout'
 import { clientSupports } from '../../../../clientCapabilities'
 import { showToast } from '../../../../store/toastStore'
@@ -200,7 +199,7 @@ export function revealPoppedOutTab(workspaceId: WorkspaceId, tabId: string): boo
 }
 
 /**
- * Show a pane tab something outside the strip asked for — a board an agent
+ * Show a pane tab something outside the strip asked for — a page an agent
  * opened, a link sent to the pane's browser. A tab out in
  * a window of its own is brought forward there and the pane is left as it is,
  * rather than opened on its placeholder; any other tab is selected and the
@@ -224,10 +223,9 @@ const POP_OUT_OPEN_KINDS: ReadonlySet<WorkspacePaneTabKind> = new Set<WorkspaceP
   'files',
   'diff',
   'git',
-  'canvas',
   'document',
 ])
-const POP_OUT_OPEN_FIELDS = ['title', 'url', 'diff', 'canvas', 'document'] as const
+const POP_OUT_OPEN_FIELDS = ['title', 'url', 'diff', 'document'] as const
 
 /**
  * The rows a pop-out window's "+" offers: the pane's own list, less what a
@@ -240,7 +238,7 @@ export function popOutAddKinds(kinds: readonly PaneKindDefinition[]): PaneKindDe
     (definition) => !definition.modalSurfaceId && POP_OUT_OPEN_KINDS.has(definition.kind as WorkspacePaneTabKind),
   )
 }
-const POP_OUT_PATCH_FIELDS = ['title', 'url', 'faviconUrl', 'diff', 'canvas', 'document', 'viewport'] as const
+const POP_OUT_PATCH_FIELDS = ['title', 'url', 'faviconUrl', 'diff', 'document', 'viewport'] as const
 
 function pickPopOutFields<K extends keyof WorkspacePaneTab>(
   source: object,
@@ -285,16 +283,6 @@ export function applyPanePopOutAction(popOutId: string, action: PanePopOutAction
       if (Object.keys(patch).length > 0) store.updatePaneTab(workspaceId, action.tabId, patch)
       return
     }
-    case 'set-board':
-      if (holds(action.tabId) && typeof action.path === 'string') {
-        store.setPaneTabBoard(
-          workspaceId,
-          action.tabId,
-          action.path,
-          isCanvasStoreKey(action.store) ? action.store : undefined,
-        )
-      }
-      return
     case 'recent-url':
       if (typeof action.url === 'string') store.notePaneRecentUrl(workspaceId, action.url)
       return

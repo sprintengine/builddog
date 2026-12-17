@@ -321,7 +321,7 @@ test("a path in the sending machine's home is written with the receiving machine
 
 test("BuildDog's own hooks, MCP server and skills, and the trusted projects, stay on each machine", async () => {
   const { a, b } = machines('a', 'b')
-  const own = { type: 'command', command: 'x', _sprintengine: AGENT_STATE_HOOK_TAG }
+  const own = { type: 'command', command: 'x', _builddog: AGENT_STATE_HOOK_TAG }
   write(
     join(a!.claude, 'settings.json'),
     JSON.stringify({ model: 'opus', hooks: { Stop: [{ hooks: [{ type: 'command', command: 'mine.sh' }, own] }] } }),
@@ -329,8 +329,8 @@ test("BuildDog's own hooks, MCP server and skills, and the trusted projects, sta
   // A skill that a launch copied in carries BuildDog's manifest.
   write(join(a!.claude, 'skills', 'builddog', 'SKILL.md'), 'ours\n')
   write(
-    join(a!.claude, 'skills', 'builddog', '.sprintengine-skill.json'),
-    JSON.stringify({ id: 'builddog', source: 'sprintengine-builtin' }),
+    join(a!.claude, 'skills', 'builddog', '.builddog-skill.json'),
+    JSON.stringify({ id: 'builddog', source: 'builddog-builtin' }),
   )
   write(
     join(a!.codex, 'config.toml'),
@@ -594,12 +594,12 @@ test("a take keeps this machine's own agent-state hooks and status line in Claud
   await settle(a!, b!)
 
   // B's BuildDog installed its own hooks and wrapped the status line, as it does once per run.
-  const hook = { type: 'command', command: 'b-reporter', _sprintengine: AGENT_STATE_HOOK_TAG }
+  const hook = { type: 'command', command: 'b-reporter', _builddog: AGENT_STATE_HOOK_TAG }
   const forwarder = {
     type: 'command',
     command: 'b-forwarder',
-    _sprintengine: true,
-    _sprintengineWrapped: { type: 'command', command: 'mine' },
+    _builddog: true,
+    _builddogWrapped: { type: 'command', command: 'mine' },
   }
   write(
     join(b!.claude, 'settings.json'),

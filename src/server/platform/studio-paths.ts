@@ -77,7 +77,7 @@ export type ServerLocationInput = {
  *
  * The XDG base directories on every host a server is installed on (Linux, a
  * WSL distribution, a Mac reached over SSH), beside the runtime and bundles the
- * WSL install already puts under `~/.local/share/sprintengine-studio/`. A
+ * WSL install already puts under `~/.local/share/builddog/`. A
  * Windows host runs its server in WSL or as the desktop's own, with the
  * desktop's `userData` handed over, so its branch only has to be somewhere
  * sensible.
@@ -89,7 +89,7 @@ export function defaultServerLocations(input: ServerLocationInput = {}): { dataD
   if (platform === 'win32') {
     // not-copy: The name of a Windows folder on disk, which no person reads as words.
     const roaming = nonEmpty(env.APPDATA) ?? win32.join(home, 'AppData', 'Roaming')
-    const root = win32.join(roaming, 'sprintengine-studio')
+    const root = win32.join(roaming, 'builddog')
     return { dataDir: win32.join(root, 'data'), logsDir: win32.join(root, 'logs') }
   }
   // The spec says a relative XDG path is invalid and is to be ignored.
@@ -100,8 +100,8 @@ export function defaultServerLocations(input: ServerLocationInput = {}): { dataD
   const dataHome = xdg(env.XDG_DATA_HOME) ?? posix.join(home, '.local', 'share')
   const stateHome = xdg(env.XDG_STATE_HOME) ?? posix.join(home, '.local', 'state')
   return {
-    dataDir: posix.join(dataHome, 'sprintengine-studio', 'data'),
-    logsDir: posix.join(stateHome, 'sprintengine-studio', 'logs'),
+    dataDir: posix.join(dataHome, 'builddog', 'data'),
+    logsDir: posix.join(stateHome, 'builddog', 'logs'),
   }
 }
 

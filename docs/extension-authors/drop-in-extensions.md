@@ -16,7 +16,7 @@ way: they ship with the app, and nothing a user installs adds or replaces one.
 Skills and MCP servers come from extensions (`contributes.skills`,
 `contributes.mcpServers`).
 
-The extension root can be relocated with the `SPRINTENGINE_USER_EXTENSION_ROOT`
+The extension root can be relocated with the `BUILDDOG_USER_EXTENSION_ROOT`
 environment variable (the dev harness honours it).
 
 ## Extensions
@@ -135,7 +135,7 @@ may do (the `permissions` reference).
   more. An `extension.sig` is a badge (verified, by a publisher key BuildDog
   trusts) and approves nothing; a changed, missing or extra file after signing
   is refused as tampered.
-- Ids starting `studio-` or `sprintengine-` install only from BuildDog's own
+- Ids starting `studio-` or `builddog-` install only from BuildDog's own
   catalogue.
 - Permissions are install-time disclosure — see [permissions.md](./permissions.md).
 - **What a person sees of an extension.** Each door is a row on the
@@ -190,7 +190,7 @@ cat > resources/marketplace/trusted-publishers.dev.json <<'JSON'
   "schemaVersion": 1,
   "publishers": [
     {
-      "name": "SprintEngine Labs",
+      "name": "BuildDog Labs",
       "verified": true,
       "publicKey": "<the public key the keygen printed>",
       "fingerprint": "<fingerprint>",

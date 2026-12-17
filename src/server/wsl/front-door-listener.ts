@@ -108,7 +108,7 @@ function listenOnPath(server: Server, path: string): Promise<void> {
 export function frontDoorSocketPath(runDir: string, temporaryDir: string = tmpdir()): string {
   const direct = join(runDir, 'front-door.sock')
   if (direct.length <= MAX_POSIX_SOCKET_PATH) return direct
-  return join(temporaryDir, `sprintengine-${randomBytes(6).toString('hex')}`, 'front-door.sock')
+  return join(temporaryDir, `builddog-${randomBytes(6).toString('hex')}`, 'front-door.sock')
 }
 
 export async function startFrontDoorListeners(options: FrontDoorListenerOptions): Promise<FrontDoorListeners> {

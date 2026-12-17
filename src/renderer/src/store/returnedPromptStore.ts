@@ -11,7 +11,7 @@ import { persist } from 'zustand/middleware'
 // what the person wrote, and a reload must not lose it. It lives in this
 // window's storage only, never in a log file.
 
-const RETURNED_PROMPT_STORAGE_KEY = 'sprintengine-returned-prompts'
+const RETURNED_PROMPT_STORAGE_KEY = 'builddog-returned-prompts'
 // A cap, so a CLI that fails at every start cannot grow the list for ever. The
 // oldest go first; each one is also on its log row.
 const MAX_RETURNED_PROMPTS = 50

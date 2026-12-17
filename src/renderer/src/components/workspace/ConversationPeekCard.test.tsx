@@ -247,9 +247,9 @@ test('ConversationPeekCard', async () => {
   // What the words say is held in `PullRequestMark.test.tsx`; what is held here
   // is that the head carries it, in the right place, in the right shape.
   const pullRequest = (over: Partial<BranchPullRequest> & { number: number }): BranchPullRequest => ({
-    url: `https://github.com/acme/sprintengine/pull/${over.number}`,
-    repoKey: 'github.com/acme/sprintengine',
-    repoName: 'sprintengine',
+    url: `https://github.com/acme/builddog/pull/${over.number}`,
+    repoKey: 'github.com/acme/builddog',
+    repoName: 'builddog',
     title: `Pull request ${over.number}`,
     state: 'open',
     isDraft: false,

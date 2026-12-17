@@ -264,7 +264,7 @@ test("a write another window queued before a removal does not bring the machine'
   // The other window writes what it queued before it has heard of the removal.
   other.drafts.flushDrafts()
   other.page.dispatchEvent(new Event('pagehide'))
-  const raw = [...['sprintengine-conversation-drafts', 'sprintengine-conversation-view']].map(
+  const raw = [...['builddog-conversation-drafts', 'builddog-conversation-view']].map(
     (key) => shared.storage.getItem(key) ?? '',
   )
   assert.ok(raw[0]!.includes('kept'), "another machine's draft is written")

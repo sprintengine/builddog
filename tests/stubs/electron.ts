@@ -130,15 +130,13 @@ export const app = {
   isPackaged: false,
   // A per-process scratch directory, so a suite that registers an IPC surface
   // keyed on `userData` (the marketplace install receipts) writes somewhere
-  // disposable instead of the real profile. `SPRINTENGINE_USER_DATA_DIR` wins
+  // disposable instead of the real profile. `BUILDDOG_USER_DATA_DIR` wins
   // when a suite wants to look at what was written, under either of its names
   // because this stub cannot import the TypeScript seam that reconciles them.
   getPath(name: string) {
-    const override = process.env.SPRINTENGINE_USER_DATA_DIR ?? process.env.SPRINTENGINE_USER_DATA_DIR
+    const override = process.env.BUILDDOG_USER_DATA_DIR ?? process.env.BUILDDOG_USER_DATA_DIR
     const base =
-      override && override.trim().length > 0
-        ? override.trim()
-        : join(tmpdir(), `sprintengine-electron-stub-${process.pid}`)
+      override && override.trim().length > 0 ? override.trim() : join(tmpdir(), `builddog-electron-stub-${process.pid}`)
     mkdirSync(base, { recursive: true })
     return name === 'userData' ? base : join(base, String(name))
   },

@@ -17,7 +17,7 @@ test('an image on another machine is refused before the disk is asked', async ()
 })
 
 test('an image on this disk is still read', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'sprintengine-image-read-'))
+  const dir = await mkdtemp(join(tmpdir(), 'builddog-image-read-'))
   try {
     const path = join(dir, 'dot.png')
     await writeFile(path, Buffer.from([0x89, 0x50, 0x4e, 0x47]))

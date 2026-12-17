@@ -19,15 +19,6 @@
     "src/preload/api-surface.ts",
     "src/preload/api/**/*",
     "src/preload/ipc-router.ts",
-    // The canvas toolset a web tab offers runs the portable canvas service and
-    // its tools in the page (src/renderer/src/web/canvas/), with node:crypto
-    // and node:path swapped for the browser's at build time.
-    "src/main/canvas/canvas-service.ts",
-    "src/main/canvas/canvas-export.ts",
-    "src/main/canvas/canvas-service-types.ts",
-    "src/main/canvas/canvas-worker-host.ts",
-    "src/main/canvas/protocol-canvas-fs.ts",
-    "src/main/automation/canvas-tools.ts",
     "src/shared/**/*",
     "packages/extension-sdk/src/index.ts",
     "packages/extension-sdk/src/manifest-validate.ts",
@@ -47,11 +38,13 @@
     "packages/extension-sdk/src/content-themes.ts",
     "packages/extension-sdk/src/permissions.ts",
     "packages/extension-sdk/src/custom-editors.ts",
+    "packages/extension-sdk/src/door-nav.ts",
     "packages/extension-sdk/src/hooks.ts",
     "packages/extension-sdk/src/events.ts",
     "packages/extension-sdk/src/terminals.ts",
     "packages/extension-sdk/src/speech.ts",
     "packages/extension-sdk/src/panels.ts",
+    "packages/extension-sdk/src/hidden-pages.ts",
     "packages/extension-sdk/src/editor-document-script.ts",
     "packages/extension-sdk/src/catalogue.ts",
     "packages/extension-sdk/src/components/catalog.ts",
@@ -68,10 +61,8 @@
     // every un-annotated parameter was silently `any` until this line. Kept here
     // rather than in the vendored base, which npm rewrites.
     "noImplicitAny": true,
-    // The canvas editor (`@excalidraw/excalidraw`) publishes its types only
-    // through its `exports` map, so `node`/`node10` resolution cannot see
-    // either the package or its `/types` subpath. The renderer is bundled by
-    // Vite, which resolves exactly this way; the other two projects already do.
+    // The renderer is bundled by Vite, which resolves modules this way, so its
+    // types are resolved the same way. The other two projects already do.
     "moduleResolution": "bundler",
     "types": ["vite/client"],
     "paths": {

@@ -16,10 +16,10 @@ import { join, posix } from 'node:path'
  *
  * This is read out of the HTML rather than guessed from a filename. The startup
  * harness once took "the largest `index-*.js`", which was true while the shell
- * was the only HTML entry. The canvas worker made it a third one, and with it
- * came lazy chunks that are also called `index-*.js` (the Mermaid importer is
- * about 1 MB of one), so the old rule was one growth spurt away from reporting
- * a chunk that the shell never loads.
+ * was the only HTML entry. Other entries came, and with them came lazy chunks
+ * that are also called `index-*.js` (the Mermaid importer is about 1 MB of
+ * one), so the old rule was one growth spurt away from reporting a chunk that
+ * the shell never loads.
  */
 export function rendererBootScripts(html) {
   const refs = []

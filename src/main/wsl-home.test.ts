@@ -75,9 +75,9 @@ test('a WSL launch installs a user-scoped hook into the Linux home, a native one
   assert.equal(existsSync(join(windowsHome, '.builddog', 'agents', 'kimi', 'config.toml')), false)
 
   // With the helper: the config and the reporter copy land in the Linux home.
-  const node = '/home/dev/.local/share/sprintengine-studio/runtime/node-v24.21.0/bin/node'
+  const node = '/home/dev/.local/share/builddog/runtime/node-v24.21.0/bin/node'
   const integration: HostAgentIntegration = {
-    agentStateSocketPath: '/run/user/1000/sprintengine/abc123def456/agent.sock',
+    agentStateSocketPath: '/run/user/1000/builddog/abc123def456/agent.sock',
     commandRuntime: {
       executable: node,
       toCommandPath: (nativePath) => nativePath.replace(wslHome, '/home/dev').split('\\').join('/'),
@@ -92,7 +92,7 @@ test('a WSL launch installs a user-scoped hook into the Linux home, a native one
   assert.ok(config.includes('event = "Stop"'), config)
   assert.ok(config.includes(node), 'the hook runs the pinned Linux Node')
   assert.ok(config.includes('/home/dev/.builddog/hooks/agent-state.mjs'), 'on the Linux path of the home copy')
-  assert.ok(config.includes('/run/user/1000/sprintengine/abc123def456/agent.sock'), 'reporting to the helper')
+  assert.ok(config.includes('/run/user/1000/builddog/abc123def456/agent.sock'), 'reporting to the helper')
   assert.ok(!config.includes('.exe'), 'no Windows program')
   assert.equal(existsSync(join(wslHome, '.builddog', 'hooks', 'agent-state.mjs')), true)
   assert.equal(existsSync(join(windowsHome, '.builddog', 'agents', 'kimi', 'config.toml')), false)

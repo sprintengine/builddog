@@ -297,7 +297,7 @@ jobs:
         timeout-minutes: 12
         run: |
           for attempt in 1 2 3; do
-            docker build -t sprintengine-test-sshd:1 \
+            docker build -t builddog-test-sshd:1 \
               -f src/main/environments/ssh/__fixtures__/sshd.Dockerfile \
               src/main/environments/ssh/__fixtures__ && exit 0
             echo "::warning::sshd image build failed (attempt $attempt)"
@@ -397,7 +397,7 @@ jobs:
         timeout-minutes: 12
         run: |
           for attempt in 1 2 3; do
-            docker build -t sprintengine-test-sshd:1 \
+            docker build -t builddog-test-sshd:1 \
               -f src/main/environments/ssh/__fixtures__/sshd.Dockerfile \
               src/main/environments/ssh/__fixtures__ && exit 0
             echo "::warning::sshd image build failed (attempt $attempt)"

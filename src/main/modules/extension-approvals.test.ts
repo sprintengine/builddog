@@ -40,6 +40,7 @@ const NO_CONTRIBUTIONS: ExtensionManifest['contributes'] = {
   doors: [],
   settingsSections: [],
   mcpTools: [],
+  hiddenPages: [],
   hooks: [],
   events: [],
   syntaxes: [],

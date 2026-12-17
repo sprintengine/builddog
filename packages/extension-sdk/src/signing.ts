@@ -126,7 +126,7 @@ export type ExtensionSignature = {
 
 // A tag in front of the signed bytes, so a signature made for an extension can
 // never be passed off as one over a bundle manifest, or the other way round.
-const EXTENSION_SIGNATURE_DOMAIN = 'sprintengine-extension-signature:1\n'
+const EXTENSION_SIGNATURE_DOMAIN = 'builddog-extension-signature:1\n'
 
 function extensionSignaturePayload(files: ModuleFileDigests): Buffer {
   return Buffer.from(`${EXTENSION_SIGNATURE_DOMAIN}${canonicalJsonStringify(files)}`, 'utf8')

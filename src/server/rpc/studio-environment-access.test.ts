@@ -64,7 +64,7 @@ async function shellOf(server: Awaited<ReturnType<typeof startTestServer>>['serv
     throw new Error(`No matching frame in ${JSON.stringify(frames)}`)
   }
   cleanups.push(() => toServer.end())
-  toServer.write(`${JSON.stringify(hello({ token: OWNER_TOKEN }, { client: { name: 'SprintEngine Studio' } }))}\n`)
+  toServer.write(`${JSON.stringify(hello({ token: OWNER_TOKEN }, { client: { name: 'BuildDog' } }))}\n`)
   const welcome = await until((frame) => frame.t === 'welcome')
   let sequence = 0
   return {
@@ -368,7 +368,7 @@ test("a WSL terminal's launch files and processes are the shell's alone to ask o
       pluginCopy: async () => {
         asked.push('pluginCopy')
         return {
-          pluginDirs: ['/home/dev/data/terminal-plugin/sprintengine-studio'],
+          pluginDirs: ['/home/dev/data/terminal-plugin/builddog'],
           skillPluginDirs: {},
           statusLineScriptPath: null,
         }
@@ -395,7 +395,7 @@ test("a WSL terminal's launch files and processes are the shell's alone to ask o
   // The plugin copy: nothing needs to cross. An older desktop's list of area
   // skills, which this desktop still sends empty, is accepted and not read.
   const copy = {
-    pluginDirs: ['/home/dev/data/terminal-plugin/sprintengine-studio'],
+    pluginDirs: ['/home/dev/data/terminal-plugin/builddog'],
     skillPluginDirs: {},
     statusLineScriptPath: null,
   }

@@ -187,7 +187,7 @@ test('other-host sources', async () => {
   }
 
   async function serviceWith(extra: Partial<SkillsServiceDeps>): Promise<ReturnType<typeof createSkillsService>> {
-    const userData = await mkdtemp(join(tmpdir(), 'sprintengine-other-host-'))
+    const userData = await mkdtemp(join(tmpdir(), 'builddog-other-host-'))
     return createSkillsService(
       userData,
       {
@@ -238,7 +238,7 @@ test('other-host sources', async () => {
     assert.equal(synced.ok, true, synced.ok ? '' : synced.message)
 
     // A plugin whose server runs from its own files installs from it too.
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-other-host-ws-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-other-host-ws-'))
     const installed = await service.installPlugin({ sourceId: added.source.id, pluginId: 'runner', workspaceRoot })
     assert.equal(installed.ok, true, installed.ok ? '' : installed.message)
     assert.ok(reader.asked.filter((repo) => repo === MARKETPLACE_REPO).length > 2, "the plugin's files were listed")

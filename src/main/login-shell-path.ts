@@ -38,7 +38,7 @@ export type LoginShellPathDescriptor = { file: string; args: string[]; timeoutMs
 export type LoginShellPathOutcome = { code: number; stdout: string; timedOut: boolean }
 
 /** Marks the line carrying the PATH, so rc-file chatter on stdout cannot be mistaken for it. */
-export const LOGIN_PATH_SENTINEL = 'SPRINTENGINE_LOGIN_PATH:'
+export const LOGIN_PATH_SENTINEL = 'BUILDDOG_LOGIN_PATH:'
 
 // A slow `.zshrc` must not wedge detection. The person's own interactive shell
 // gets the shorter budget, because bash is still there behind it.
@@ -46,7 +46,7 @@ export const USER_SHELL_PATH_TIMEOUT_MS = 5_000
 export const LOGIN_BASH_PATH_TIMEOUT_MS = 10_000
 
 /** Marks a line carrying one of `LOGIN_SHELL_ENV_VARIABLES` as `NAME=value`. */
-export const LOGIN_ENV_SENTINEL = 'SPRINTENGINE_LOGIN_ENV:'
+export const LOGIN_ENV_SENTINEL = 'BUILDDOG_LOGIN_ENV:'
 
 /**
  * Certificate trust a person sets in their shell profile. Opened from Finder or

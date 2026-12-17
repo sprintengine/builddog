@@ -135,7 +135,7 @@ test('a confirmed revert acts on the paths named, says what it kept, and a repea
       ok: true,
       files: [file],
       reverted: true,
-      undoRef: 'refs/sprintengine/undo/1',
+      undoRef: 'refs/builddog/undo/1',
       kept: ['.env.local'],
     })
     const command = { kind: 'revert' as const, turnSeq: 4, confirmed: true as const, files: ['src/app.ts'] }

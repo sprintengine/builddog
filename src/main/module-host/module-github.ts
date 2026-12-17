@@ -277,7 +277,7 @@ export function createModuleGitHubRegistry(deps: ModuleGitHubDeps): ModuleGitHub
       // not-copy: This is the HTTP Authorization header that the server reads, not words for a person.
       Authorization: `Bearer ${token}`,
       // not-copy: this is the client name that GitHub reads in the User-Agent header.
-      'User-Agent': 'SprintEngine-Studio',
+      'User-Agent': 'BuildDog-Studio',
       'X-GitHub-Api-Version': '2022-11-28',
     }
     if (extra.ifNoneMatch) headers['If-None-Match'] = extra.ifNoneMatch
@@ -471,7 +471,7 @@ export function createModuleGitHubRegistry(deps: ModuleGitHubDeps): ModuleGitHub
           fetchImpl,
           location,
           // not-copy: this is the client name that GitHub reads in the User-Agent header.
-          { method: 'GET', headers: { 'User-Agent': 'SprintEngine-Studio' } },
+          { method: 'GET', headers: { 'User-Agent': 'BuildDog-Studio' } },
           {
             timeoutMs: GITHUB_DOWNLOAD_TIMEOUT_MS,
             maxBytes: MODULE_GITHUB_DOWNLOAD_LIMIT_BYTES,

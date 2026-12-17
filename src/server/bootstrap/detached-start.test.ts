@@ -68,7 +68,7 @@ async function until(check: () => boolean, ms: number): Promise<boolean> {
 function homeOf(name: string) {
   const home = join(scratch, name)
   mkdirSync(home, { recursive: true })
-  const dataDir = join(home, '.local', 'share', 'sprintengine-studio', 'data')
+  const dataDir = join(home, '.local', 'share', 'builddog', 'data')
   return { home, dataDir, runDir: join(dataDir, 'run') }
 }
 
@@ -149,15 +149,7 @@ test('a detached start: one server, its token private, reached through the relay
 
   // The audit line names the relay and the SSH client, never what was said.
   const log = readFileSync(
-    join(
-      home,
-      '.local',
-      'state',
-      'sprintengine-studio',
-      'logs',
-      'data',
-      `server-${new Date().toISOString().slice(0, 10)}.log`,
-    ),
+    join(home, '.local', 'state', 'builddog', 'logs', 'data', `server-${new Date().toISOString().slice(0, 10)}.log`),
     'utf8',
   )
   assert.match(log, /Admitted a studio connection on the bridge door via ssh-relay from 203\.0\.113\.7/u)
@@ -227,6 +219,6 @@ test('a run lock that names another machine is refused in words, its pid never s
   })
   assert.match(
     result.stdout,
-    /@@SPRINTENGINE_FAIL other-host A BuildDog server is already running for this home on build-box-2/u,
+    /@@BUILDDOG_FAIL other-host A BuildDog server is already running for this home on build-box-2/u,
   )
 })

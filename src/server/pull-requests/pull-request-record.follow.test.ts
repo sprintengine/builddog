@@ -32,7 +32,7 @@ const CHAT = { workspaceId: 'ws-1', agentId: 'agent-1' }
 type StateRead = Extract<PullRequestStateRead, { settled: true }>
 
 async function setUp(extra: Partial<PullRequestRecordOptions> = {}) {
-  const dataDir = await mkdtemp(join(tmpdir(), 'sprintengine-pr-follow-'))
+  const dataDir = await mkdtemp(join(tmpdir(), 'builddog-pr-follow-'))
   let nowMs = NOW
   const timers = new Map<number, () => void>()
   const delays = new Map<number, number>()

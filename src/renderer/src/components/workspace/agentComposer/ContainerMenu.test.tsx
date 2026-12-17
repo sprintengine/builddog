@@ -68,8 +68,8 @@ const machine = (id: string, label: string, extra: Record<string, unknown> = {})
 })
 const container = (id: string, label: string, host: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
   machine(id, label, {
-    destination: `sprintengine-${id}`,
-    container: { host, name: `sprintengine-${id}`, image: 'sprintengine-studio-agent:0123456789ab', createdAt: 0 },
+    destination: `builddog-${id}`,
+    container: { host, name: `builddog-${id}`, image: 'builddog-agent:0123456789ab', createdAt: 0 },
     ...extra,
   })
 

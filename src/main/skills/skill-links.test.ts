@@ -39,7 +39,7 @@ describe.skipIf(process.platform === 'win32')('skill folders stay inside the pro
   let workspace: string
   let outside: string
   beforeEach(async () => {
-    base = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-skill-links-')))
+    base = await realpath(await mkdtemp(join(tmpdir(), 'builddog-skill-links-')))
     workspace = join(base, 'workspace')
     outside = join(base, 'outside')
     await mkdir(workspace, { recursive: true })

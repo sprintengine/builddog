@@ -11,9 +11,9 @@ import { stdioChannel } from './stdio'
 const ENVELOPE: ServerBootstrapEnvelope = {
   v: 1,
   role: 'headless',
-  dataDir: '/Users/dev/.local/share/sprintengine-studio/data',
-  logsDir: '/Users/dev/.local/state/sprintengine-studio/logs',
-  runDir: '/Users/dev/.local/share/sprintengine-studio/data/run',
+  dataDir: '/Users/dev/.local/share/builddog/data',
+  logsDir: '/Users/dev/.local/state/builddog/logs',
+  runDir: '/Users/dev/.local/share/builddog/data/run',
   tempDir: '/tmp',
   paths: { resourcesDir: null, appPath: '/Users/dev/studio', isPackaged: false, appExecPath: '/usr/bin/node' },
   app: { version: '0.4.0', buildStamp: 'aaaaaaa', channel: 'nightly' },
@@ -66,7 +66,7 @@ function fakeServer(overrides: Partial<RunningServer> = {}): RunningServer & { s
   const stops: Array<{ drain: boolean }> = []
   return {
     environmentId: '00000000-0000-4000-8000-000000000000',
-    gatewaySocket: '/Users/dev/.local/share/sprintengine-studio/data/automation.sock',
+    gatewaySocket: '/Users/dev/.local/share/builddog/data/automation.sock',
     tailnetBound: null,
     stops,
     async stop({ drain, onLeg }) {

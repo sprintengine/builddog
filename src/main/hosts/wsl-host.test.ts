@@ -102,10 +102,7 @@ function hostWith(
 }
 
 test('a git argument that is a Windows path crosses as the path in the distribution', () => {
-  assert.equal(
-    wslGitArg('C:\\Users\\dev\\repo\\.sprintengine-worktrees\\x'),
-    '/mnt/c/Users/dev/repo/.sprintengine-worktrees/x',
-  )
+  assert.equal(wslGitArg('C:\\Users\\dev\\repo\\.builddog-worktrees\\x'), '/mnt/c/Users/dev/repo/.builddog-worktrees/x')
   assert.equal(wslGitArg('\\\\wsl.localhost\\Ubuntu\\home\\dev\\wt'), '/home/dev/wt')
   assert.equal(wslGitArg('--git-dir=C:\\repo\\.git'), '--git-dir=/mnt/c/repo/.git')
   assert.equal(wslGitArg('status'), 'status')
@@ -142,7 +139,7 @@ test('with -z every worktree record comes back native, not only the first', () =
     'HEAD abc',
     'branch refs/heads/main',
     '',
-    'worktree /home/dev/repo/.sprintengine-worktrees/repo/fix',
+    'worktree /home/dev/repo/.builddog-worktrees/repo/fix',
     'HEAD def',
     'branch refs/heads/fix',
     '',
@@ -157,7 +154,7 @@ test('with -z every worktree record comes back native, not only the first', () =
     native.filter((field) => field.startsWith('worktree ')),
     [
       'worktree //wsl.localhost/Ubuntu/home/dev/repo',
-      'worktree //wsl.localhost/Ubuntu/home/dev/repo/.sprintengine-worktrees/repo/fix',
+      'worktree //wsl.localhost/Ubuntu/home/dev/repo/.builddog-worktrees/repo/fix',
       'worktree C:/Users/dev/other',
     ],
   )
@@ -391,8 +388,8 @@ test("prepare asks the distribution's server for the plugin copy, and exposes th
     command: '/bin/sh',
     args: ['/home/dev/.builddog/bin/studio-run', 'mcp'],
     // The distribution's own gateway, found by its server's data directory.
-    env: { SPRINTENGINE_USER_DATA_DIR: STUB_SERVER_DATA_DIR },
-    envVarNames: ['SPRINTENGINE_MCP_CHANNEL_TOKEN'],
+    env: { BUILDDOG_USER_DATA_DIR: STUB_SERVER_DATA_DIR },
+    envVarNames: ['BUILDDOG_MCP_CHANNEL_TOKEN'],
   })
   assert.equal(JSON.stringify(integration.studioMcpEntry).includes(STUB_SERVER_RESOURCES), false)
   assert.deepEqual(integration.home, {
@@ -459,7 +456,7 @@ test("a launch is prepared against the distribution's server, and a server that 
 
   // The server came back with its socket elsewhere: the next launch prepares
   // again, so its hooks never name a socket nothing listens on.
-  socket = '/tmp/sprintengine-1000/agent-state-abc.sock'
+  socket = '/tmp/builddog-1000/agent-state-abc.sock'
   await host.prepare()
   assert.equal(pluginAsks().length, 2)
   assert.equal(host.agentIntegration()?.agentStateSocketPath, socket)

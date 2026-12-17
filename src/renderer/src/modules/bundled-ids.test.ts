@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-import { BUNDLED_MODULE_IDS, CANVAS_MODULE_DEFAULT_ENABLED } from '../../../shared/modules/manifest'
+import { BUNDLED_MODULE_IDS } from '../../../shared/modules/manifest'
 import { BUNDLED_RENDERER_MODULE_MANIFESTS } from './index'
 import { test } from 'vitest'
 
@@ -16,8 +16,9 @@ test('bundled-ids', async () => {
   // in-tree one — is still an id a person recognises and a first-party trust
   // decision may key on, so releasing it back into the third-party namespace
   // would let an impostor inherit that trust. `review` is the extracted Reviews
-  // module, `sprint-engine` the extracted Sprint Engine and `design` the
-  // extracted Design (all publisher-locked reservations); the others are retired — `mobile-relay` with
+  // module, `sprint-engine` the extracted Sprint Engine, `design` the
+  // extracted Design and `canvas` the extracted Canvas (all publisher-locked
+  // reservations); the others are retired — `mobile-relay` with
   // the hosted relay, when the phone moved to the tailnet, `automations` when
   // scheduled agents replaced it, `voice-dictation` when dictation was
   // removed, and `memory-graph` when the knowledge graph panel was.
@@ -28,6 +29,7 @@ test('bundled-ids', async () => {
     'review',
     'sprint-engine',
     'design',
+    'canvas',
     'mobile-relay',
     'automations',
     'voice-dictation',
@@ -45,17 +47,6 @@ test('bundled-ids', async () => {
     assert.ok(reserved.includes(id), `reserved module id "${id}" must stay reserved`)
     assert.ok(!bundled.includes(id), `reserved module id "${id}" must not be a live bundled module`)
   }
-
-  // The same drift guard for the one manifest field main has to read without
-  // importing the renderer: the canvas tools answer on the shared default until a
-  // window's registry mirror carries an entry, so the two must be the same value.
-  const canvasManifest = BUNDLED_RENDERER_MODULE_MANIFESTS.find((manifest) => manifest.id === 'canvas')
-  assert.ok(canvasManifest, 'the canvas module is bundled')
-  assert.equal(
-    canvasManifest.defaultEnabled,
-    CANVAS_MODULE_DEFAULT_ENABLED,
-    'CANVAS_MODULE_DEFAULT_ENABLED is what main answers on before a window has spoken',
-  )
 
   console.log('bundled-ids guard passed')
 })

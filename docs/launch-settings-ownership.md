@@ -124,4 +124,4 @@ owns (recent folders, sidebar state and the rest) but not the launch settings:
 those were never in localStorage's care and main's file still has them.
 
 The per-CLI permission presets an older window kept under their own
-localStorage key (`sprintengine.cli-permission-presets`) are not read either.
+localStorage key (`builddog.cli-permission-presets`) are not read either.

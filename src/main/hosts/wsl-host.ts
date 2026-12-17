@@ -437,7 +437,7 @@ export function createWslHost(distro: string, deps: WslHostDeps): ExecutionHost 
         // reaches the tools of the environment it runs in.
         env: {
           ...(launcher ? {} : { ELECTRON_RUN_AS_NODE: '1' }),
-          SPRINTENGINE_USER_DATA_DIR: server.dataDir,
+          BUILDDOG_USER_DATA_DIR: server.dataDir,
         },
         // The launch token is never written into a config file; the bridge
         // inherits it from the CLI, which inherits it from the startup script,

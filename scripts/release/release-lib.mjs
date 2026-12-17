@@ -196,7 +196,7 @@ export function buildReleaseNotes({ version, channel, sourceRepo, sha, sourcePri
 // an anonymous API budget is per address and shared with everything else on the
 // runner.
 
-const ANONYMOUS_USER_AGENT = 'sprintengine-release'
+const ANONYMOUS_USER_AGENT = 'builddog-release'
 
 // fetch is a parameter so the tests can read back exactly what was sent: the
 // point of this function is the headers it does NOT carry, and an ambient

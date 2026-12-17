@@ -50,7 +50,7 @@ async function rig(): Promise<
     },
   })
   const worktree = {
-    path: '/Users/dev/.sprintengine-worktrees/app/chat-k',
+    path: '/Users/dev/.builddog-worktrees/app/chat-k',
     name: 'chat-k',
     branch: 'agent/chat-k',
     pooled: false,
@@ -205,7 +205,7 @@ test('a read-only pairing searches and reads a plan, and is refused every change
 })
 
 test('a delete the filesystem refuses is said without the folder it failed in', async () => {
-  const history = '/Users/dev/.sprintengine/conversations/ws-rest'
+  const history = '/Users/dev/.builddog/conversations/ws-rest'
   const domain = createStudioChatLifecycleDomain({
     lifecycle: {} as never,
     deletion: () => ({

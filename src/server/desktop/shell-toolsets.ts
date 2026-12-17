@@ -3,7 +3,7 @@ import type { McpToolRegistration } from '../../shared/modules/mcp-tools'
 
 /**
  * The toolsets the shell offers a server out of process (phase 6, 6.3,
- * decision R78): phase 5's browser and canvas, then the editor and tours,
+ * decision R78): phase 5's browser, then the editor and tours,
  * which act on a screen the shell holds.
  *
  * The terminals are the server's (studio-agent-terminals.ts), so `terminal.*`
@@ -13,7 +13,7 @@ import type { McpToolRegistration } from '../../shared/modules/mcp-tools'
  * and `plugin` are the server's own (the scaffold and the plugin sources are
  * its extensions').
  */
-export const SHELL_TOOLSETS = ['browser', 'canvas', 'editor', 'tour', 'visual'] as const
+export const SHELL_TOOLSETS = ['browser', 'editor', 'tour', 'visual'] as const
 
 /** Whether a gateway tool is one the shell offers, out of process, and not the server's. */
 export function isShellToolName(name: string): boolean {

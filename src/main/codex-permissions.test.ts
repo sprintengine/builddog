@@ -57,7 +57,7 @@ for (const preset of Object.keys(permissionArgs) as CliPermissionPreset[]) {
         preset,
       )
       assert.deepEqual(scriptArgs(windows), ['-C', 'C:\\work dir', ...rendered.argv.slice(1)])
-      assert.equal(windows.includes('& $resolvedCommand.Source --% %SPRINTENGINE_LAUNCH_ARGS%'), true)
+      assert.equal(windows.includes('& $resolvedCommand.Source --% %BUILDDOG_LAUNCH_ARGS%'), true)
     }
   })
 }
@@ -84,7 +84,7 @@ test('Windows YOLO preserves quoted prompts, host context and reasoning through 
   assert.ok(args.includes('tui.theme="catppuccin-mocha"'))
   assert.ok(!args.includes('--sandbox'))
   assert.ok(!args.includes('--ask-for-approval'))
-  const encodedLine = script.split('\r\n').find((line) => line.startsWith('$env:SPRINTENGINE_LAUNCH_ARGS = '))!
+  const encodedLine = script.split('\r\n').find((line) => line.startsWith('$env:BUILDDOG_LAUNCH_ARGS = '))!
   const encoded = encodedLine.match(/FromBase64String\('([^']*)'\)/)![1]
   const commandLine = Buffer.from(encoded, 'base64').toString('utf8')
   assert.ok(commandLine.includes('model_reasoning_effort=\\"high\\"'))

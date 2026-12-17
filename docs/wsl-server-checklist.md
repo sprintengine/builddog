@@ -32,21 +32,21 @@ Commands marked **PowerShell** run in a Windows terminal. Commands marked
    version.
 3. **PowerShell:** `wsl --install -d Debian`, for the isolation checks.
 4. Install the build under test with its installer, not a dev build.
-   **Expect:** `%LOCALAPPDATA%\Programs\sprintengine-studio\resources\wsl-server\server.cjs`
+   **Expect:** `%LOCALAPPDATA%\Programs\builddog\resources\wsl-server\server.cjs`
    and `build.json` exist.
    - To use a dev build instead, run `npm run build:server:wsl` first. If you
      skip it, a chat on the server fails with "this build shipped without the
      BuildDog server for WSL".
 5. Know where the logs are.
-   - Windows: `%APPDATA%\sprintengine-studio\logs\diagnostics-YYYY-MM-DD.jsonl`.
+   - Windows: `%APPDATA%\builddog\logs\diagnostics-YYYY-MM-DD.jsonl`.
      Search for `WSL server`.
    - **distro:** the server's own log,
-     `~/.local/state/sprintengine-studio/logs/data/server-YYYY-MM-DD.log`
+     `~/.local/state/builddog/logs/data/server-YYYY-MM-DD.log`
      (`data-<id>/` for a nightly or a pinned profile, as for its data). A day's
      file stops at 10 MB and the next part begins (`server-YYYY-MM-DD.1.log`);
      fourteen days are kept.
    - **distro:** the server's data is in
-     `~/.local/share/sprintengine-studio/data/` (`data-<id>/` for a nightly
+     `~/.local/share/builddog/data/` (`data-<id>/` for a nightly
      or a pinned profile).
 6. In the app, add a workspace inside the distribution:
    `\\wsl.localhost\Ubuntu-24.04\home\<you>\repo` (any git repository).
@@ -64,7 +64,7 @@ data folder and the distribution's are both in an older format.
    `Local Storage\`, `IndexedDB\`) and `run\` are still in the data folder.
    Windows' diagnostics log has a "Data folder set aside" line.
 2. Open the distribution in the sidebar.
-   **Expect:** **distro:** `ls ~/.local/share/sprintengine-studio/` shows a
+   **Expect:** **distro:** `ls ~/.local/share/builddog/` shows a
    `data-set-aside-YYYY-MM-DD` folder beside `data/`; `data/` holds `run/`,
    `tmp/` and a fresh `format.json` (`"format":11`). The server log has a "Data
    folder set aside" line. No older chat is listed: everything starts empty.
@@ -204,7 +204,7 @@ data folder and the distribution's are both in an older format.
 ## E. Agents, tools and sign-in (spec V7, V10)
 
 1. In a server chat, ask the agent to list BuildDog's tools.
-   **Expect:** the core's tools, plus `browser` and `canvas`. Ask it which
+   **Expect:** the core's tools, plus `browser`. Ask it which
    agent CLIs it can launch and which workspaces it has.
    **Expect:** the CLIs and workspaces of the distribution's own BuildDog
    (`cli.runtime.list`, `workspace.list`), not the Windows desktop's.
@@ -299,7 +299,7 @@ distribution's own BuildDog server's. Run every step that is listed.
 
 1. Start an agent in a terminal of a WSL workspace and give it a task.
    **Expect:** the sidebar shows it working, then waiting, as on this PC.
-   **distro:** `ls -l ~/.local/share/sprintengine-studio/data*/agent-state.sock`
+   **distro:** `ls -l ~/.local/share/builddog/data*/agent-state.sock`
    (or the `agent-state-*.sock` under `$XDG_RUNTIME_DIR`): the socket is the
    server's, mode `srw-------`.
 2. Leave that terminal open, with no chat, for more than ten minutes.
@@ -313,22 +313,22 @@ distribution's own BuildDog server's. Run every step that is listed.
 5. Start an agent in a WSL terminal and ask it to list BuildDog's tools, then
    to list the chats in this workspace.
    **Expect:** it lists them: its tools are the distribution's own BuildDog's
-   (its chats, workspaces, CLIs, files and git), plus the browser, canvas,
+   (its chats, workspaces, CLIs, files and git), plus the browser,
    editor and tour this desktop offers that BuildDog. **distro:** read the
-   agent's MCP config: its `SPRINTENGINE_USER_DATA_DIR` is the server's data
-   directory (`~/.local/share/sprintengine-studio/data*`), and no token is in
+   agent's MCP config: its `BUILDDOG_USER_DATA_DIR` is the server's data
+   directory (`~/.local/share/builddog/data*`), and no token is in
    it.
 6. Ask that agent to open a page in the browser pane.
    **Expect:** the page opens in this desktop's browser pane.
 7. Close that terminal, then in another terminal of the same distribution
    (not started as an agent) run the app's MCP bridge by hand with
-   `SPRINTENGINE_USER_DATA_DIR` set to that data directory, and send it
+   `BUILDDOG_USER_DATA_DIR` set to that data directory, and send it
    `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`.
    **Expect:** it answers, as any process of this user reaches the
    distribution's gateway, but it is no agent: a plain shell carries no
    launch token, and the closed terminal's token was revoked.
 8. Start an agent in a WSL terminal. **distro:**
-   `ls -l ~/.local/share/sprintengine-studio/sessions/*/`.
+   `ls -l ~/.local/share/builddog/sessions/*/`.
    **Expect:** its startup script was there and deleted itself once read
    (the directory is `drwx------`; a host-context file, if any, is
    `-rw-------`).
@@ -345,7 +345,7 @@ distribution's own BuildDog server's. Run every step that is listed.
     quitting): the first WSL launch after the restart ends it.
 12. Turn on a BuildDog skill in Settings (for example the canvas one), then
     start a Claude agent in a WSL terminal. **distro:**
-    `ls ~/.local/share/sprintengine-studio/data/terminal-plugin/sprintengine-studio/skills/`
+    `ls ~/.local/share/builddog/data/terminal-plugin/builddog/skills/`
     and `cat ~/.builddog/bin/current`.
     **Expect:** the copy holds that skill and its hooks name the server's own
     Node; the launcher's `payload=` names the server tree's `resources`; in the
@@ -366,7 +366,7 @@ distribution's own BuildDog server's. Run every step that is listed.
     example `npm i -g @openai/codex`), then open the agent picker for a WSL
     workspace.
     **Expect:** within a few seconds it shows the change, with no Re-check.
-    **distro:** `ls ~/.local/share/sprintengine-studio/` lists no
+    **distro:** `ls ~/.local/share/builddog/` lists no
     `<version>/` folder holding `wsl-helper/` once the server was installed
     again, and `pgrep -af helper.mjs` lists nothing.
 17. Settings › Agents › Re-check, and the GitHub status of a WSL workspace.

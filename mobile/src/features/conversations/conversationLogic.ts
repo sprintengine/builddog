@@ -65,7 +65,7 @@ export type ConversationLink = { deviceId: string; workspaceId: string; agentId:
 export function parseConversationLink(value: string): ConversationLink | null {
   try {
     const url = new URL(value);
-    if (url.protocol !== "sprintengine:" || url.hostname !== "conversation" || url.username || url.password) return null;
+    if (url.protocol !== "builddog:" || url.hostname !== "conversation" || url.username || url.password) return null;
     const parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
     if (parts.length !== 3 || parts.some((part) => !part || part.length > 200 || /[\u0000-\u001f]/.test(part))) return null;
     return { deviceId: parts[0], workspaceId: parts[1], agentId: parts[2] };
@@ -73,14 +73,14 @@ export function parseConversationLink(value: string): ConversationLink | null {
 }
 
 /**
- * A Studio chat link, `sprintengine://chat/<environmentId>/<chatId>[?agent=<agentId>]`,
+ * A Studio chat link, `builddog://chat/<environmentId>/<chatId>[?agent=<agentId>]`,
  * which a desktop's "Copy link to chat" writes: the grammar is the protocol
  * package's (`chat-link.ts`), read here exactly as the desktop reads it. A
  * link that names no environment is looked for on every paired desktop.
  */
 export type { ChatLink };
 
-/** What a `sprintengine://` link opens: a conversation on a named desktop, or a Studio chat link. */
+/** What a `builddog://` link opens: a conversation on a named desktop, or a Studio chat link. */
 export type AppLink = { kind: "conversation"; link: ConversationLink } | { kind: "chat"; link: ChatLink };
 
 export function parseAppLink(value: string): AppLink | null {

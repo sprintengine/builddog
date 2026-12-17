@@ -287,7 +287,7 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
           command: process.execPath,
           args: [studioBridgeScriptPath(platform.paths)],
           env: {
-            SPRINTENGINE_USER_DATA_DIR: platform.paths.dataDir(),
+            BUILDDOG_USER_DATA_DIR: platform.paths.dataDir(),
             ...(process.versions.electron ? { ELECTRON_RUN_AS_NODE: '1' } : {}),
           },
         }

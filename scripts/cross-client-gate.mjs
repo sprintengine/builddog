@@ -5,7 +5,7 @@
 //   npm run build:server && npm run test:cross-client [-- --require-ssh]
 //
 // It bundles the gate, the server host and the phone's protocol client with
-// esbuild into node_modules/.cache/sprintengine/cross-client/, then runs the
+// esbuild into node_modules/.cache/builddog/cross-client/, then runs the
 // gate under plain Node. Everything it writes at run time goes under a fresh
 // temporary directory, never into the checkout.
 //
@@ -29,7 +29,7 @@ if (!existsSync(serverBundle)) {
   console.error(`cross-client gate: ${serverBundle} is missing. Run npm run build:server first.`)
   process.exit(1)
 }
-const out = join(root, 'node_modules', '.cache', 'sprintengine', 'cross-client')
+const out = join(root, 'node_modules', '.cache', 'builddog', 'cross-client')
 mkdirSync(out, { recursive: true })
 
 const common = {
@@ -66,7 +66,7 @@ await build({
 
 const requireSsh = process.argv.includes('--require-ssh')
 if (process.env.STUDIO_TEST_DOCKER === '1' && spawnSync('docker', ['info'], { stdio: 'ignore' }).status === 0) {
-  const image = 'sprintengine-test-sshd:1'
+  const image = 'builddog-test-sshd:1'
   if (spawnSync('docker', ['image', 'inspect', image], { stdio: 'ignore' }).status !== 0) {
     const fixtures = join(root, 'src', 'main', 'environments', 'ssh', '__fixtures__')
     console.log(`cross-client gate: building ${image} (once per Docker)…`)

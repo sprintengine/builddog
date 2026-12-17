@@ -13,12 +13,12 @@ import {
 
 test('Claude Code is told the pool tools by the names it files the gateway tools under', () => {
   expect(CLAUDE_WORKTREE_LEASE_TOOLS).toEqual({
-    lease: 'mcp__sprintengine-studio__worktree_lease',
-    release: 'mcp__sprintengine-studio__worktree_release',
+    lease: 'mcp__builddog__worktree_lease',
+    release: 'mcp__builddog__worktree_release',
   })
   expect(worktreeLeaseInstruction(CLAUDE_WORKTREE_LEASE_TOOLS)).toBe(
     'To work in a separate git worktree, call the BuildDog tool ' +
-      '`mcp__sprintengine-studio__worktree_lease` (and `mcp__sprintengine-studio__worktree_release` when done) ' +
+      '`mcp__builddog__worktree_lease` (and `mcp__builddog__worktree_release` when done) ' +
       'instead of running `git worktree add`: it gives you a pooled worktree on a fresh branch off the default ' +
       'branch, with dependencies installed when the project has turned that on.',
   )
@@ -26,14 +26,14 @@ test('Claude Code is told the pool tools by the names it files the gateway tools
 
 test('Codex is told the gateway names and the server they are on', () => {
   expect(worktreeLeaseInstruction(GATEWAY_WORKTREE_LEASE_TOOLS)).toContain(
-    'call the BuildDog tool `worktree.lease` from its `sprintengine-studio` MCP server ' +
+    'call the BuildDog tool `worktree.lease` from its `builddog` MCP server ' +
       '(and `worktree.release` when done) instead of running `git worktree add`',
   )
 })
 
 test('the redirect names the tool and says a repeat of the command goes through', () => {
   const redirect = worktreeLeaseRedirect(CLAUDE_WORKTREE_LEASE_TOOLS)
-  expect(redirect).toContain('`mcp__sprintengine-studio__worktree_lease`')
+  expect(redirect).toContain('`mcp__builddog__worktree_lease`')
   expect(redirect).toContain('explicitly asked for `git worktree add`')
   expect(redirect).toContain('run the same command again')
 })

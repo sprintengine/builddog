@@ -54,7 +54,7 @@ ones below it do; a field or a contribution above the tier fails validation.
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `content`     | Its name and images, and content BuildDog draws itself: syntaxes, themes, keybindings, status bar items and settings. Nothing that runs, so it installs without an approval prompt.   |
 | `declarative` | Commands that run BuildDog's own commands (`action`), menu items and top bar items for them, and the skills, agent context and MCP servers it hands agents and chats. No permissions. |
-| `ui`          | Frames drawn by its own code in the desktop's own window (html panels, doors, settings sections, custom editors), and permissions.                                                    |
+| `ui`          | Frames drawn by its own code in a window (html panels, doors, settings sections, custom editors), and permissions.                                                                    |
 | `worker`      | `main`: code that runs in the background, serves surface panels, commands without an `action`, methods and MCP tools.                                                                 |
 
 Pick the lowest tier that does the job. The install review says what the tier
@@ -84,9 +84,29 @@ answers the least tier a manifest needs.
   an html panel is: each names an `entry`, a module exporting
   `mount(root, studio)`, loaded as written with the files it imports by
   relative paths (the `rules` topic), and a desktop window and a browser tab
-  draw it. A door is a full-window surface with a row on the Extensions page. A
-  settings section sits in Settings; declared `settings` (below) need no
-  code at all.
+  draw it. A door is a full-window surface with a row on the Extensions page,
+  and the phone draws it too. A settings section sits in Settings; declared
+  `settings` (below) need no code at all.
+- A door that says **`"sidebar": true`** lists its own navigation in the
+  sidebar at the window's left, where the chats are listed, while it is open,
+  as Settings lists its pages there. Its frame sets the rows with
+  `studio.nav.set` and hears them pressed (the `api-renderer` topic).
+- A door that names a **`railIcon`** also stands on the app rail, the column
+  of glyphs at the window's left edge, below BuildDog's own glyphs. The
+  `railIcon` is the path of an SVG image in the extension, of at most 32 KiB,
+  and BuildDog shows it in the colours that it holds. Clicking it opens the
+  door, and the door's `title` is its tooltip. The image is drawn as a
+  picture, never as part of the page, so its scripts, event handlers and
+  links do nothing. Every door that names one shows, ordered by the
+  extension's name and then by the door's place in `doors`, and the rail
+  scrolls when they do not fit. The phone has no app rail, and lists the
+  doors in its own navigation instead.
+
+  ```json
+  "doors": [
+    { "id": "tides", "title": "Tides", "entry": "dist/tides.js", "railIcon": "assets/tides.svg", "sidebar": true }
+  ]
+  ```
 - **`customEditors`** open the person's files of a type in the extension's
   own editor, drawn in a frame in the file's tab like a panel. An editor names
   the file-name suffixes (`extensions`, with the dot) and exact file names
@@ -266,7 +286,7 @@ a folder install is `local`, so a packed copy installed from a folder lands
 in `~/.builddog/extensions/local.<id>/`. A development folder loads under
 the same key, `local.<id>`, from where it is. The install key is what
 `studio.moduleId` answers and what storage and approval are keyed by, so never
-change `id` after you release. Ids starting `studio-` or `sprintengine-` install
+change `id` after you release. Ids starting `studio-` or `builddog-` install
 only from BuildDog's own catalogue.
 
 ## Versions
@@ -312,7 +332,7 @@ markers.
 |---|---|---|---|---|---|
 | `$schema` | string |  | 0.13.0 |  | JSON Schema URL for editor completion. BuildDog ignores it. |
 | `manifestVersion` | `1` | yes | 0.13.0 |  | The manifest format. Always `1`. |
-| `id` | string | yes | 0.13.0 |  | Extension id, kebab-case. BuildDog installs it under `<publisher>.<id>`, the publisher derived from where it came from (`local` for a folder). Ids starting `studio-` or `sprintengine-` install only from BuildDog’s own catalogue. |
+| `id` | string | yes | 0.13.0 |  | Extension id, kebab-case. BuildDog installs it under `<publisher>.<id>`, the publisher derived from where it came from (`local` for a folder). Ids starting `studio-` or `builddog-` install only from BuildDog’s own catalogue. |
 | `version` | string | yes | 0.13.0 |  | The extension’s version, semver. |
 | `engines` | object | yes | 0.13.0 |  | The BuildDog versions it runs on. |
 | `engines.studio` | string | yes | 0.13.0 |  | The oldest BuildDog it runs on, as `>=x.y.z`: at least the newest “since” of any field it uses. |
@@ -333,8 +353,8 @@ markers.
 | `contributes.commands[].id` | string | yes | 0.13.0 |  | Command id, unique among this extension’s commands. Without `action`, running the command calls the worker method of this name (`registerMethods`, access `operate`). |
 | `contributes.commands[].title` | string | yes | 0.13.0 |  | Title in the command palette and in menus. |
 | `contributes.commands[].when` | `global` \| `workspace` |  | 0.13.0 |  | Where the command is offered. `workspace` hides it while no workspace is open. Defaults to `global`. |
-| `contributes.commands[].action` | `app.settings.open` \| `commandPalette.open` \| `search.everywhere` \| `search.goToFile` \| `chat.new` \| `workspace.history.back` \| `workspace.history.forward` \| `workspace.sidebar.toggle` \| `pane.toggle` \| `panel.files.toggle` \| `panel.editor.toggle` \| `panel.git.toggle` \| `panel.canvas.toggle` \| `git.refresh` \| `git.fetch` \| `terminal.new` \| `usage.show` |  | 0.13.0 |  | A BuildDog command this command runs. A command with an `action` is declarative and runs no extension code; one without needs the worker tier. |
-| `contributes.commands[].replaces` | `search.everywhere` \| `search.goToFile` \| `chat.new` \| `workspace.history.back` \| `workspace.history.forward` \| `workspace.sidebar.toggle` \| `pane.toggle` \| `panel.files.toggle` \| `panel.editor.toggle` \| `panel.git.toggle` \| `panel.canvas.toggle` \| `git.refresh` \| `git.fetch` \| `terminal.new` \| `usage.show` |  | 0.13.0 |  | A BuildDog action this worker command runs in place of, when the person fires that action from its shortcut, the palette or a menu. If the worker fails, or has not answered within 2 s, BuildDog runs its own. A command that calls `studio.runCommand(<action>)` (needs `workspace:operate`) always runs BuildDog’s own, never a replacement. The person sees the replacement before approving the extension and can switch it off on the extension’s page; when two extensions replace one action, the one installed first does. Every command action may be replaced but `app.settings.open` and `commandPalette.open`, which lead the person back to that switch. |
+| `contributes.commands[].action` | `app.settings.open` \| `commandPalette.open` \| `search.everywhere` \| `search.goToFile` \| `chat.new` \| `workspace.history.back` \| `workspace.history.forward` \| `workspace.sidebar.toggle` \| `pane.toggle` \| `panel.files.toggle` \| `panel.editor.toggle` \| `panel.git.toggle` \| `git.refresh` \| `git.fetch` \| `terminal.new` \| `usage.show` |  | 0.13.0 |  | A BuildDog command this command runs. A command with an `action` is declarative and runs no extension code; one without needs the worker tier. |
+| `contributes.commands[].replaces` | `search.everywhere` \| `search.goToFile` \| `chat.new` \| `workspace.history.back` \| `workspace.history.forward` \| `workspace.sidebar.toggle` \| `pane.toggle` \| `panel.files.toggle` \| `panel.editor.toggle` \| `panel.git.toggle` \| `git.refresh` \| `git.fetch` \| `terminal.new` \| `usage.show` |  | 0.13.0 |  | A BuildDog action this worker command runs in place of, when the person fires that action from its shortcut, the palette or a menu. If the worker fails, or has not answered within 2 s, BuildDog runs its own. A command that calls `studio.runCommand(<action>)` (needs `workspace:operate`) always runs BuildDog’s own, never a replacement. The person sees the replacement before approving the extension and can switch it off on the extension’s page; when two extensions replace one action, the one installed first does. Every command action may be replaced but `app.settings.open` and `commandPalette.open`, which lead the person back to that switch. |
 | `contributes.menus` | object[] (at most 64) |  | 0.13.0 | declarative | Items in BuildDog’s own menus. |
 | `contributes.menus[].where` | `file` \| `notification` | yes | 0.13.0 |  | The menu: a file’s in the Files tree, or one of this extension’s own notifications. |
 | `contributes.menus[].command` | string | yes | 0.13.0 |  | A command this extension contributes. Its title is the menu item’s label, and it runs with the item it was picked on. |
@@ -348,18 +368,20 @@ markers.
 | `contributes.panels[].id` | string | yes | 0.13.0 |  | Id, unique within this point. |
 | `contributes.panels[].title` | string | yes | 0.13.0 |  | What BuildDog calls it. |
 | `contributes.panels[].icon` | `extension` \| `chat` \| `branch` \| `folder` \| `schedule` \| `spark` \| `lock` \| `settings` \| `check` \| `warning` \| `copy` \| `notes` |  | 0.13.0 |  | Glyph beside the title. Defaults to `extension`. |
-| `contributes.panels[].entry` | string |  | 0.13.0 |  | For a panel with `ui` `html`: what the panel draws, as a tab in a workspace’s pane of the desktop’s own window. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) that imports only its own files, by relative paths, and exports `mount(root, studio)`, which draws into `root` and may return a cleanup function. A panel with `ui` `surface` has none. |
-| `contributes.panels[].ui` | `html` \| `surface` |  | 0.13.0 |  | How the panel is drawn. `surface`: the extension’s worker (`main`) defines the panel with `definePanel` from `@builddog/extension-sdk/surfaces` and hands it to `host.registerPanels`; it sends the panel’s layout and data, and BuildDog draws them with its own controls. The desktop window, a paired window, a browser tab and the phone draw a surface panel. A surface panel has no `entry`. `html` (the default): its entry draws its own page in a sandboxed frame, which runs only in the desktop’s own window and is not shown by a browser tab, a paired window or the phone. |
-| `contributes.doors` | object[] (at most 8) |  | 0.13.0 | ui | Full-window surfaces, opened from the Extensions page. |
+| `contributes.panels[].entry` | string |  | 0.13.0 |  | For a panel with `ui` `html`: what the panel draws, as a tab in a workspace’s pane. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) that imports only its own files, by relative paths, and exports `mount(root, studio)`, which draws into `root` and may return a cleanup function. A panel with `ui` `surface` has none. |
+| `contributes.panels[].ui` | `html` \| `surface` |  | 0.13.0 |  | How the panel is drawn. `surface`: the extension’s worker (`main`) defines the panel with `definePanel` from `@builddog/extension-sdk/surfaces` and hands it to `host.registerPanels`; it sends the panel’s layout and data, and BuildDog draws them with its own controls. The desktop window, a paired window, a browser tab and the phone draw a surface panel. A surface panel has no `entry`. `html` (the default): its entry draws its own page in a sandboxed frame, which a desktop window and a browser tab draw, and the phone does not. |
+| `contributes.doors` | object[] (at most 8) |  | 0.13.0 | ui | Full-window surfaces, opened from the Extensions page, and from the app rail when a door has a `railIcon`. |
 | `contributes.doors[].id` | string | yes | 0.13.0 |  | Id, unique within this point. |
 | `contributes.doors[].title` | string | yes | 0.13.0 |  | What BuildDog calls it. |
 | `contributes.doors[].icon` | `extension` \| `chat` \| `branch` \| `folder` \| `schedule` \| `spark` \| `lock` \| `settings` \| `check` \| `warning` \| `copy` \| `notes` |  | 0.13.0 |  | Glyph beside the title. Defaults to `extension`. |
-| `contributes.doors[].entry` | string | yes | 0.13.0 |  | What the door draws when it is open. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) whose `mount(root, studio)` draws into `root` and may return a cleanup function; it imports only its own files, by relative paths. It runs in a frame in a desktop window, local or paired, and in a browser tab. The phone does not show it. |
+| `contributes.doors[].entry` | string | yes | 0.13.0 |  | What the door draws when it is open. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) whose `mount(root, studio)` draws into `root` and may return a cleanup function; it imports only its own files, by relative paths. It runs in a frame in a desktop window, in a browser tab and on the phone, each drawing the doors of the machine that it belongs to (the phone, those of the desktop that it is paired with). |
+| `contributes.doors[].railIcon` | string |  | 0.13.0 |  | An SVG image in the extension, at most 32 KiB, that stands on the app rail at the window’s left edge, below BuildDog’s own glyphs. Clicking it opens the door, and the door’s `title` is its name. BuildDog draws it with the colours that it holds, as a picture, so its scripts, event handlers and links do nothing. A door without one has no glyph on the rail. |
+| `contributes.doors[].sidebar` | boolean |  | 0.13.0 |  | The door lists its own navigation in the sidebar at the window’s left, where the chats are listed, while it is open, as Settings lists its pages there. BuildDog hands the sidebar to the door as soon as it opens, with the list that the door set last, and the door sets its rows with `studio.nav.set` and hears them pressed with `studio.on('nav.select')`. Without it, the sidebar keeps the chats beside the door. |
 | `contributes.settingsSections` | object[] (at most 4) |  | 0.13.0 | ui | Sections in Settings. |
 | `contributes.settingsSections[].id` | string | yes | 0.13.0 |  | Id, unique within this point. |
 | `contributes.settingsSections[].title` | string | yes | 0.13.0 |  | What BuildDog calls it. |
 | `contributes.settingsSections[].icon` | `extension` \| `chat` \| `branch` \| `folder` \| `schedule` \| `spark` \| `lock` \| `settings` \| `check` \| `warning` \| `copy` \| `notes` |  | 0.13.0 |  | Glyph beside the title. Defaults to `extension`. |
-| `contributes.settingsSections[].entry` | string | yes | 0.13.0 |  | What the section draws in Settings. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) whose `mount(root, studio)` draws into `root` and may return a cleanup function; it imports only its own files, by relative paths. It runs in a frame in a desktop window, local or paired, and in a browser tab. The phone does not show it. |
+| `contributes.settingsSections[].entry` | string | yes | 0.13.0 |  | What the section draws in Settings. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) whose `mount(root, studio)` draws into `root` and may return a cleanup function; it imports only its own files, by relative paths. It runs in a frame in a desktop window and in a browser tab, each drawing the extensions of the machine that it belongs to. The phone does not show it. |
 | `contributes.syntaxes` | object[] (at most 16) |  | 0.13.0 | content | Syntax highlighting for a language, in chat code blocks and the editor. |
 | `contributes.syntaxes[].id` | string | yes | 0.13.0 |  | Language id, unique among this extension’s syntaxes. A chat code block whose fence names it (```gleam), or one of its extensions without the dot, is highlighted with it. |
 | `contributes.syntaxes[].title` | string | yes | 0.13.0 |  | The language’s name. |
@@ -409,6 +431,9 @@ markers.
 | `contributes.mcpTools[].description` | string | yes | 0.13.0 |  | What agents are told the tool does. |
 | `contributes.mcpTools[].access` | `read` \| `operate` | yes | 0.13.0 |  | `read` changes nothing; `operate` may, and agents are asked before it runs where their settings say so. |
 | `contributes.mcpTools[].inputSchema` | JSON Schema object | yes | 0.13.0 |  | The tool’s parameters, as a JSON Schema for an object: what agents see, before the worker has ever run. The schema the worker registers must take no more than this one (no parameter it leaves out, none it requires dropped). A tool that takes none says `{ "type": "object", "properties": {} }`. |
+| `contributes.hiddenPages` | object[] (at most 4) |  | 0.13.0 | worker | Pages with a browser’s DOM and no window, which only the worker calls: for code that needs a canvas, text measurement or layout, such as rendering a picture. BuildDog starts a page on the worker’s first call, keeps it while the worker runs, starts it again after a crash, and stops it when the extension is switched off. A call and its answer may each carry 16 MiB. A page runs where the worker can reach the desktop app; elsewhere `studio.supports('hiddenPages')` is false. |
+| `contributes.hiddenPages[].id` | string | yes | 0.13.0 |  | Id, unique among this extension’s hidden pages. The worker calls the page with `studio.hiddenPage(id).call(method, params)`. |
+| `contributes.hiddenPages[].entry` | string | yes | 0.13.0 |  | The page’s module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written), loaded as a frame’s entry is: it imports only its own files, by relative paths, and reaches no network. Its `mount(root, studio)` registers what the worker may call with `studio.serve({ [method]: async (params) => result })`. |
 | `contributes.hooks` | object[] (at most 8) |  | 0.13.0 | worker | Hooks the worker runs before (or after) BuildDog acts: BuildDog calls them in order, the installed extensions by install key and then the development folders in the order they were registered, waiting at most 2 s on each. The approval names each point in plain words, and an update that adds one asks again. |
 | `contributes.hooks[].point` | `agent.launch.before` \| `agent.prompt.before` \| `agent.tool.before` \| `agent.tool.after` \| `terminal.write.before` \| `workspace.create.before` \| `workspace.create.after` \| `editor.save.before` | yes | 0.13.0 |  | Where BuildDog asks the worker, which serves it with `registerHooks`. A `.before` point may refuse or change what BuildDog is about to do; an `.after` point only hears what it did. The guide’s hooks topic says what each one carries. |
 | `contributes.hooks[].onError` | `pass` \| `deny` |  | 0.13.0 |  | What a failed hook does: one that throws, answers after 2 s, answers something else, or whose worker crashed or did not start. `pass` (the default) lets the action go on as if it had passed; `deny` refuses it, naming the extension, so a guard fails closed. Ignored for an `.after` point. |
@@ -454,7 +479,7 @@ Reserved, and must be empty for now: `contributes.terminalThemes`, `contributes.
 
 Icons: `extension`, `chat`, `branch`, `folder`, `schedule`, `spark`, `lock`, `settings`, `check`, `warning`, `copy`, `notes`.
 
-Command actions: `app.settings.open`, `commandPalette.open`, `search.everywhere`, `search.goToFile`, `chat.new`, `workspace.history.back`, `workspace.history.forward`, `workspace.sidebar.toggle`, `pane.toggle`, `panel.files.toggle`, `panel.editor.toggle`, `panel.git.toggle`, `panel.canvas.toggle`, `git.refresh`, `git.fetch`, `terminal.new`, `usage.show`.
+Command actions: `app.settings.open`, `commandPalette.open`, `search.everywhere`, `search.goToFile`, `chat.new`, `workspace.history.back`, `workspace.history.forward`, `workspace.sidebar.toggle`, `pane.toggle`, `panel.files.toggle`, `panel.editor.toggle`, `panel.git.toggle`, `git.refresh`, `git.fetch`, `terminal.new`, `usage.show`.
 
 A worker command may replace (`replaces`) each of them but `app.settings.open` and `commandPalette.open`: Settings, where the person switches a replacement off, and the palette, where they find it, stay BuildDog's own.
 

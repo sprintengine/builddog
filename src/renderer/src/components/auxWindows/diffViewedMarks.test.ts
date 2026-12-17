@@ -92,7 +92,7 @@ test('marks are kept per repository, and a store that cannot be read holds none'
   writeViewedMarks('/Users/dev/acme', { 'unstaged:a.ts': 'x' }, storage)
   assert.deepEqual(readViewedMarks('/Users/dev/acme', storage), { 'unstaged:a.ts': 'x' })
   assert.deepEqual(readViewedMarks('/Users/dev/other', storage), {})
-  store.set('sprintengine.diffViewed.v1:/Users/dev/broken', 'not json')
+  store.set('builddog.diffViewed.v1:/Users/dev/broken', 'not json')
   assert.deepEqual(readViewedMarks('/Users/dev/broken', storage), {})
   writeViewedMarks('/Users/dev/acme', {}, storage)
   assert.equal(store.size, 1, 'an empty set of marks leaves nothing behind')

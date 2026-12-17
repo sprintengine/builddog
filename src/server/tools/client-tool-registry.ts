@@ -63,7 +63,7 @@ export type ClientToolConnection = ClientToolInstanceInfo & {
   /**
    * The toolsets reserved for Studio's own shell this connection may offer:
    * `'all'` for the shell, a list for a client that may offer only some (a
-   * web client offers the canvas), none for an app.
+   * headless client offers the browser), none for an app.
    */
   shell: 'all' | readonly string[] | null
   /** Whether what it offers is audited. Studio's own shell, over its own port, is the app rather than a client of it. */
@@ -636,8 +636,8 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
 
   /**
    * Whether a connection is the active client's own: of the owner's, with its
-   * client id, and a desktop client exactly when the sender was one. So a
-   * browser tab that the person sent from takes the canvas that it offers.
+   * client id, and a desktop client exactly when the sender was one. So the
+   * client that the person sent from takes the tools that it offers.
    */
   function isActiveClient(instance: Instance, active: ActiveClient | null): boolean {
     return (
@@ -660,8 +660,7 @@ export function createClientToolRegistry(options: ClientToolRegistryOptions) {
    * Where one call goes. A tool that needs a real machine goes to the active
    * client when it is the owner's and offers the tool, otherwise to the home
    * client. Any other offer, and a real-machine tool that neither of those
-   * offers (the canvas of a browser tab), goes to the client that offered it
-   * most recently.
+   * offers, goes to the client that offered it most recently.
    */
   function route(caller: ClientToolCaller, toolset: string, tool: string): Instance | null {
     const list = offering(toolset).filter((instance) => instance.offers.get(toolset)!.tools.has(tool))

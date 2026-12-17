@@ -11,7 +11,7 @@ import { MAX_AGENT_PROMPT_LENGTH } from './agent-state'
 import { test } from 'vitest'
 
 async function scratch(): Promise<string> {
-  return mkdtemp(join(tmpdir(), 'sprintengine-agent-prompts-'))
+  return mkdtemp(join(tmpdir(), 'builddog-agent-prompts-'))
 }
 
 const databases = new Map<string, StudioDatabase>()

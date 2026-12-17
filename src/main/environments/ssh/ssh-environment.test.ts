@@ -127,7 +127,7 @@ test('connect: installed, started, connected; a second client attaches; a lost s
   assert.equal(first.environmentIds.length, 1)
   assert.ok((await a.owner.request('conversation.list', {})).conversations)
   const record = JSON.parse(
-    readFileSync(join(home, '.local', 'share', 'sprintengine-studio', 'data', 'run', 'server.json'), 'utf8'),
+    readFileSync(join(home, '.local', 'share', 'builddog', 'data', 'run', 'server.json'), 'utf8'),
   ) as { pid: number }
   pids.add(record.pid)
 
@@ -152,7 +152,7 @@ test('connect: installed, started, connected; a second client attaches; a lost s
   assert.equal(first.spawned.length, beforeDrop + 1, 'one session for the reconnect, however many asked')
   assert.equal(first.spawned.at(-1)!.interactive, false, 'a background reconnect never prompts')
   const after = JSON.parse(
-    readFileSync(join(home, '.local', 'share', 'sprintengine-studio', 'data', 'run', 'server.json'), 'utf8'),
+    readFileSync(join(home, '.local', 'share', 'builddog', 'data', 'run', 'server.json'), 'utf8'),
   ) as { pid: number }
   assert.equal(after.pid, record.pid, 'the server outlived the session')
 
@@ -195,9 +195,9 @@ test('a server that stays hung is not replaced, and the machine says so in words
   })
   const serverPid = () =>
     (
-      JSON.parse(
-        readFileSync(join(home, '.local', 'share', 'sprintengine-studio', 'data', 'run', 'server.json'), 'utf8'),
-      ) as { pid: number }
+      JSON.parse(readFileSync(join(home, '.local', 'share', 'builddog', 'data', 'run', 'server.json'), 'utf8')) as {
+        pid: number
+      }
     ).pid
   await machine.env.connect({ interactive: true })
   const hung = serverPid()
@@ -254,9 +254,9 @@ test('the server dying or hanging under a live SSH session is noticed by its own
   })
   const serverPid = () =>
     (
-      JSON.parse(
-        readFileSync(join(home, '.local', 'share', 'sprintengine-studio', 'data', 'run', 'server.json'), 'utf8'),
-      ) as { pid: number }
+      JSON.parse(readFileSync(join(home, '.local', 'share', 'builddog', 'data', 'run', 'server.json'), 'utf8')) as {
+        pid: number
+      }
     ).pid
   const first = await machine.env.connect({ interactive: true })
   const killed = serverPid()
@@ -304,7 +304,7 @@ test('the server dying or hanging under a live SSH session is noticed by its own
 
 test('a newer server on the machine is left alone: version-blocked, in words', async () => {
   const home = join(scratch, 'newer')
-  const run = join(home, '.local', 'share', 'sprintengine-studio', 'data', 'run')
+  const run = join(home, '.local', 'share', 'builddog', 'data', 'run')
   mkdirSync(run, { recursive: true, mode: 0o700 })
   // A live holder of the run lock (this test process) with a newer record.
   writeFileSync(
@@ -335,7 +335,7 @@ test('a newer server on the machine is left alone: version-blocked, in words', a
 
 test('an update that failed before is not tried again on its own: the row says what failed and offers Retry', async () => {
   const home = join(scratch, 'failed-update')
-  const run = join(home, '.local', 'share', 'sprintengine-studio', 'data', 'run')
+  const run = join(home, '.local', 'share', 'builddog', 'data', 'run')
   mkdirSync(run, { recursive: true, mode: 0o700 })
   // The previous server runs again (this test process holds its lock, so
   // nothing here may replace it), and its update to this version failed.
@@ -378,7 +378,7 @@ test('Disconnect and Stop server hold until the person connects again; nothing i
   mkdirSync(home)
   const machine = harness(home)
   await machine.env.connect({ interactive: true })
-  const serverJson = join(home, '.local', 'share', 'sprintengine-studio', 'data', 'run', 'server.json')
+  const serverJson = join(home, '.local', 'share', 'builddog', 'data', 'run', 'server.json')
   const record = JSON.parse(readFileSync(serverJson, 'utf8')) as { pid: number }
   pids.add(record.pid)
   machine.env.disconnect()
@@ -413,7 +413,7 @@ test('Disconnect and Stop server hold until the person connects again; nothing i
 
 test('Stop server never signals the pid in a lock another machine holds', async () => {
   const home = join(scratch, 'shared-home')
-  const run = join(home, '.local', 'share', 'sprintengine-studio', 'data', 'run')
+  const run = join(home, '.local', 'share', 'builddog', 'data', 'run')
   mkdirSync(run, { recursive: true, mode: 0o700 })
   // A home shared over NFS: the lock is another machine's, and its pid here is someone else's process.
   const bystander = spawn('sleep', ['30'], { stdio: 'ignore' })
@@ -480,14 +480,14 @@ test("ssh's failures become the machine's state in words; a reconnect that needs
 
 test('a machine Studio cannot run on is named, and nothing is installed there', async () => {
   const probe = [
-    '@@SPRINTENGINE_PROBE proto=1',
-    '@@SPRINTENGINE_PROBE os=Linux',
-    '@@SPRINTENGINE_PROBE machine=x86_64',
-    '@@SPRINTENGINE_PROBE libc=musl',
-    '@@SPRINTENGINE_PROBE writable=1',
-    '@@SPRINTENGINE_PROBE exec=1',
-    '@@SPRINTENGINE_PROBE end=1',
-    '@@SPRINTENGINE_SEND',
+    '@@BUILDDOG_PROBE proto=1',
+    '@@BUILDDOG_PROBE os=Linux',
+    '@@BUILDDOG_PROBE machine=x86_64',
+    '@@BUILDDOG_PROBE libc=musl',
+    '@@BUILDDOG_PROBE writable=1',
+    '@@BUILDDOG_PROBE exec=1',
+    '@@BUILDDOG_PROBE end=1',
+    '@@BUILDDOG_SEND',
   ].join('\\n')
   const alpine = harness(scratch, {
     spawnWith: () =>
@@ -513,7 +513,7 @@ test('a wake tries again: time asleep is not counted, a machine shown Disconnect
   })
   await machine.env.connect({ interactive: true })
   const record = JSON.parse(
-    readFileSync(join(home, '.local', 'share', 'sprintengine-studio', 'data', 'run', 'server.json'), 'utf8'),
+    readFileSync(join(home, '.local', 'share', 'builddog', 'data', 'run', 'server.json'), 'utf8'),
   ) as { pid: number }
   pids.add(record.pid)
 
@@ -599,9 +599,9 @@ test('Disconnect during a bootstrap, then Connect: the dropped bootstrap kills o
   const connection = await connected
   pids.add(
     (
-      JSON.parse(
-        readFileSync(join(home, '.local', 'share', 'sprintengine-studio', 'data', 'run', 'server.json'), 'utf8'),
-      ) as { pid: number }
+      JSON.parse(readFileSync(join(home, '.local', 'share', 'builddog', 'data', 'run', 'server.json'), 'utf8')) as {
+        pid: number
+      }
     ).pid,
   )
   assert.equal(machine.env.summary().state, 'connected', machine.changes.join('\n'))
@@ -627,9 +627,9 @@ test('Connect on a machine shown Disconnected replaces the quiet background try 
   await machine.env.connect({ interactive: true })
   pids.add(
     (
-      JSON.parse(
-        readFileSync(join(home, '.local', 'share', 'sprintengine-studio', 'data', 'run', 'server.json'), 'utf8'),
-      ) as { pid: number }
+      JSON.parse(readFileSync(join(home, '.local', 'share', 'builddog', 'data', 'run', 'server.json'), 'utf8')) as {
+        pid: number
+      }
     ).pid,
   )
   mode = 'refuse'

@@ -28,7 +28,7 @@ function mcpCall(result: unknown): ThreadItem {
   return {
     type: 'mcpToolCall',
     id: 'shot',
-    server: 'sprintengine-studio',
+    server: 'builddog',
     tool: 'browser_screenshot',
     status: 'completed',
     arguments: {},

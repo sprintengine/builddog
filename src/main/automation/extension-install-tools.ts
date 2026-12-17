@@ -338,7 +338,7 @@ export function createExtensionInstallTools(deps: ExtensionInstallToolsDeps): Mc
         }
         const outcome = await deps.openInWindow(request)
         if (outcome.ok) return shown(outcome.workspaceId, outcome.revealed ? 'revealed' : 'waiting')
-        // A named workspace no window shows or holds is the same answer as the canvas's: not revealed.
+        // A named workspace no window shows or holds is the same answer as the editor's: not revealed.
         if (workspaceId && outcome.code !== 'not_found') return shown(workspaceId, 'nowhere')
         return toolError(outcome.code, outcome.message)
       },

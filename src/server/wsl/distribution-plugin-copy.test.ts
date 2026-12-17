@@ -14,9 +14,9 @@ import { buildPluginCopy, createDistributionPluginCopies, pinHookNode } from './
 import { checkTreePath, ensureTree } from './distribution/files.mjs'
 import { FIXTURE_SKILL_ID, writeFixtureSkillSource } from '../../../tests/fixture-skill'
 
-const NODE = '/home/dev/.local/share/sprintengine-studio/runtime/node-v24.21.0/bin/node'
+const NODE = '/home/dev/.local/share/builddog/runtime/node-v24.21.0/bin/node'
 const RESOURCES = join(process.cwd(), 'resources')
-const SOCKET = '/run/user/1000/sprintengine/abc123def456/agent.sock'
+const SOCKET = '/run/user/1000/builddog/abc123def456/agent.sock'
 const FIXTURE_SKILLS = writeFixtureSkillSource()
 
 let temp = ''
@@ -27,8 +27,8 @@ afterAll(() => rmSync(temp, { recursive: true, force: true }))
 
 const sources = () => ({
   templateRoot: join(RESOURCES, 'studio-plugin'),
-  reporterSourcePath: join(RESOURCES, 'hooks', 'sprintengine-agent-state.mjs'),
-  statusLineSourcePath: join(RESOURCES, 'hooks', 'sprintengine-status-line.mjs'),
+  reporterSourcePath: join(RESOURCES, 'hooks', 'builddog-agent-state.mjs'),
+  statusLineSourcePath: join(RESOURCES, 'hooks', 'builddog-status-line.mjs'),
   launchSkillsSourceRoot: FIXTURE_SKILLS,
 })
 
@@ -43,26 +43,26 @@ test('hook commands run the pinned Node, not whatever node is on PATH', () => {
 })
 
 test("the copy names this server's paths throughout, and the same inputs give the same digest", async () => {
-  const dataDir = '/home/dev/.local/share/sprintengine-studio/profiles/abc123def456'
-  const resourcesDir = '/home/dev/.local/share/sprintengine-studio/server-0.4.0/resources'
+  const dataDir = '/home/dev/.local/share/builddog/profiles/abc123def456'
+  const resourcesDir = '/home/dev/.local/share/builddog/server-0.4.0/resources'
   const tokens = { nodeCommand: NODE, resourcesDir, dataDir, agentStateSocketPath: SOCKET }
   const copy = await buildPluginCopy(sources(), tokens)
   assert.ok(copy)
   const root = `${dataDir}/terminal-plugin`
-  assert.deepEqual(copy.pluginDirs, [`${root}/sprintengine-studio`])
-  assert.equal(copy.statusLineScriptPath, `${root}/sprintengine-studio/hooks/status-line.mjs`)
+  assert.deepEqual(copy.pluginDirs, [`${root}/builddog`])
+  assert.equal(copy.statusLineScriptPath, `${root}/builddog/hooks/status-line.mjs`)
   const text = (path: string) =>
     Buffer.from(copy.files.find((file) => file.path === path)?.b64 ?? '', 'base64').toString('utf8')
-  const mcp = JSON.parse(text('sprintengine-studio/.mcp.json')) as {
+  const mcp = JSON.parse(text('builddog/.mcp.json')) as {
     mcpServers: Record<string, { command: string; args: string[]; env: Record<string, string> }>
   }
   const gateway = Object.values(mcp.mcpServers)[0]
   assert.equal(gateway.command, NODE)
   assert.deepEqual(gateway.args, [`${resourcesDir}/automation/mcp-stdio-bridge.mjs`])
   // The bridge finds this server's gateway by its data directory.
-  assert.equal(gateway.env.SPRINTENGINE_USER_DATA_DIR, dataDir)
-  const hooks = text('sprintengine-studio/hooks/hooks.json')
-  assert.ok(hooks.includes(`'${NODE}' \\"${root}/sprintengine-studio/hooks/agent-state.mjs\\"`), hooks)
+  assert.equal(gateway.env.BUILDDOG_USER_DATA_DIR, dataDir)
+  const hooks = text('builddog/hooks/hooks.json')
+  assert.ok(hooks.includes(`'${NODE}' \\"${root}/builddog/hooks/agent-state.mjs\\"`), hooks)
   assert.ok(hooks.includes(SOCKET))
   assert.ok(!/node \\"/u.test(hooks), 'no hook runs a bare node')
   for (const file of copy.files) {
@@ -70,14 +70,14 @@ test("the copy names this server's paths throughout, and the same inputs give th
     assert.equal(hasUnsubstitutedTokens(content), false, file.path)
     assert.doesNotMatch(content, /[A-Z]:[\\/]Users|\\\\wsl/u, `${file.path} names no Windows path`)
   }
-  assert.ok(copy.files.some((file) => file.path === 'sprintengine-studio/hooks/agent-state.mjs'))
+  assert.ok(copy.files.some((file) => file.path === 'builddog/hooks/agent-state.mjs'))
   assert.equal((await buildPluginCopy(sources(), tokens))?.digest, copy.digest)
   assert.equal(await buildPluginCopy({ ...sources(), templateRoot: join(temp, 'none') }, tokens), null)
   assert.equal(await buildPluginCopy({ ...sources(), reporterSourcePath: join(temp, 'none.mjs') }, tokens), null)
 
   // The plugin ships no skills of its own.
   assert.equal(
-    copy.files.some((file) => file.path.startsWith('sprintengine-studio/skills/')),
+    copy.files.some((file) => file.path.startsWith('builddog/skills/')),
     false,
   )
 
@@ -105,22 +105,22 @@ test('the server writes the copy under its data directory, and rewrites it only 
   })
   const root = join(dataDir, 'terminal-plugin')
   const first = await copies.ensure()
-  assert.deepEqual(first.pluginDirs, [`${root}/sprintengine-studio`])
+  assert.deepEqual(first.pluginDirs, [`${root}/builddog`])
   const marker = readFileSync(join(root, '.ready'), 'utf8')
-  assert.ok(statSync(join(root, 'sprintengine-studio', 'hooks', 'agent-state.mjs')).isFile())
-  assert.equal(statSync(join(root, 'sprintengine-studio', '.mcp.json')).mode & 0o077, 0, 'private to this user')
+  assert.ok(statSync(join(root, 'builddog', 'hooks', 'agent-state.mjs')).isFile())
+  assert.equal(statSync(join(root, 'builddog', '.mcp.json')).mode & 0o077, 0, 'private to this user')
   // Asked at once, twice: one after the other, never two writers.
   const [again] = await Promise.all([copies.ensure(), copies.ensure()])
   assert.deepEqual(again, first)
   assert.equal(readFileSync(join(root, '.ready'), 'utf8'), marker)
   // What an earlier build wrote: the area skills the person had on, under
   // another digest. The next ensure replaces the tree whole, without them.
-  mkdirSync(join(root, 'sprintengine-studio', 'skills', 'studio-ship'), { recursive: true })
-  writeFileSync(join(root, 'sprintengine-studio', 'skills', 'studio-ship', 'SKILL.md'), '# ship it\n')
+  mkdirSync(join(root, 'builddog', 'skills', 'studio-ship'), { recursive: true })
+  writeFileSync(join(root, 'builddog', 'skills', 'studio-ship', 'SKILL.md'), '# ship it\n')
   writeFileSync(join(root, '.ready'), 'a'.repeat(64))
   await copies.ensure()
   assert.equal(readFileSync(join(root, '.ready'), 'utf8'), marker)
-  assert.equal(existsSync(join(root, 'sprintengine-studio', 'skills')), false)
+  assert.equal(existsSync(join(root, 'builddog', 'skills')), false)
   // Nothing is left beside it.
   assert.deepEqual(readdirSync(dataDir), ['terminal-plugin'])
 
@@ -134,14 +134,14 @@ test('a tree lands whole with its marker, is skipped when current, and refuses a
   mkdirSync(base, { recursive: true })
   const digest = 'a'.repeat(64)
   const tree = [
-    { path: 'sprintengine-studio/hooks/hooks.json', b64: Buffer.from('{"hooks":{}}').toString('base64') },
+    { path: 'builddog/hooks/hooks.json', b64: Buffer.from('{"hooks":{}}').toString('base64') },
     { path: 'studio-skills/skills/x/SKILL.md', b64: Buffer.from('# x').toString('base64') },
   ]
   assert.deepEqual(ensureTree({ base, name: 'plugin', digest }), { root: join(base, 'plugin'), current: false })
   assert.equal(ensureTree({ base, name: 'plugin', digest, files: tree }).current, true)
   assert.equal(readFileSync(join(base, 'plugin', 'studio-skills/skills/x/SKILL.md'), 'utf8'), '# x')
   assert.equal(readFileSync(join(base, 'plugin', '.ready'), 'utf8'), digest)
-  assert.equal(statSync(join(base, 'plugin', 'sprintengine-studio/hooks/hooks.json')).mode & 0o077, 0)
+  assert.equal(statSync(join(base, 'plugin', 'builddog/hooks/hooks.json')).mode & 0o077, 0)
   assert.equal(ensureTree({ base, name: 'plugin', digest }).current, true)
   // A new digest replaces the tree wholesale.
   ensureTree({ base, name: 'plugin', digest: 'b'.repeat(64), files: [tree[0]] })

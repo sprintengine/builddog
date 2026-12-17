@@ -153,13 +153,13 @@ test('live-runtime', async () => {
   type WorkingRootInput = Pick<Workspace, 'folderPath' | 'worktree'>
 
   const worktreeBackedWorkspace: WorkingRootInput = {
-    folderPath: '/Users/example/.sprintengine-worktrees/project/auth',
+    folderPath: '/Users/example/.builddog-worktrees/project/auth',
     worktree: { branch: 'agent/auth' },
   }
 
   async function testEffectiveWorkingRoot(): Promise<void> {
     // Worktree-backed workspace: live work happens under the worktree.
-    assert.equal(workspaceWorkingRoot(worktreeBackedWorkspace), '/Users/example/.sprintengine-worktrees/project/auth')
+    assert.equal(workspaceWorkingRoot(worktreeBackedWorkspace), '/Users/example/.builddog-worktrees/project/auth')
     // Plain workspace: the primary checkout IS the working root.
     assert.equal(
       workspaceWorkingRoot({ folderPath: '/Users/example/project', worktree: null }),
@@ -183,7 +183,7 @@ test('live-runtime', async () => {
     const stop = await watcher('ws-1', 'state/loop.json', () => {})
     assert.equal(
       watchedPaths[0],
-      '/Users/example/.sprintengine-worktrees/project/auth/state',
+      '/Users/example/.builddog-worktrees/project/auth/state',
       'the watch attaches under the worktree, not the primary checkout',
     )
     stop()

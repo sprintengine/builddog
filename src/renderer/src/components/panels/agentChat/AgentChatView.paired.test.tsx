@@ -2536,7 +2536,7 @@ async function restartSession(chat: Awaited<ReturnType<typeof mountRemote>>) {
   const view = chat.document.defaultView!
   await chat.act(async () => {
     chat.composer().focus()
-    view.dispatchEvent(new view.CustomEvent('sprintengine:panel-command', { detail: { id: 'chat.restartSession' } }))
+    view.dispatchEvent(new view.CustomEvent('builddog:panel-command', { detail: { id: 'chat.restartSession' } }))
   })
 }
 
@@ -3600,7 +3600,7 @@ test('a machine that expands a quote gets a chip in the composer, as a chat here
   const chat = await mountRemote({ access: 'operate', quotes: true })
   try {
     await quoteReply(chat)
-    expect(chat.draft()).toContain('sprintengine-quote:')
+    expect(chat.draft()).toContain('builddog-quote:')
     expect(chat.draft()).toContain('turn=turn_reply')
     expect(chat.draft()).not.toContain('> What was merged')
   } finally {
@@ -3613,7 +3613,7 @@ test('a machine that does not say it expands a quote keeps the blockquote', asyn
   try {
     await quoteReply(chat)
     expect(chat.draft()).toContain('> What was merged')
-    expect(chat.draft()).not.toContain('sprintengine-quote:')
+    expect(chat.draft()).not.toContain('builddog-quote:')
   } finally {
     await chat.unmount()
   }
@@ -3635,7 +3635,7 @@ test('a sent message that comes back with its token is drawn as the chip', async
       chat.emit({ type: 'event', event: event('user_message', { turnId: 'turn_next', text: `Why ${token}` }) })
     })
     expect(chat.host.textContent).toContain('Which pull request?')
-    expect(chat.host.textContent).not.toContain('sprintengine-quote:')
+    expect(chat.host.textContent).not.toContain('builddog-quote:')
   } finally {
     await chat.unmount()
   }

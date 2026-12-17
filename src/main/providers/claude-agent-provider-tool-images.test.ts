@@ -58,7 +58,7 @@ function toolResult(id: string, content: unknown[]) {
 test("a screenshot a tool returns is written to disk and named on its step's output", () => {
   const state = session()
   const { saved, save } = recordingSaver()
-  mapSdkMessage(state, toolUse('shot', 'mcp__sprintengine-studio__browser_screenshot'))
+  mapSdkMessage(state, toolUse('shot', 'mcp__builddog__browser_screenshot'))
   const [output] = mapSdkMessage(
     state,
     toolResult('shot', [
@@ -83,7 +83,7 @@ test("a screenshot a tool returns is written to disk and named on its step's out
 test('a step with more pictures than are kept says how many more, and its words are not blanked as a binary', () => {
   const state = session()
   const { saved, save } = recordingSaver()
-  mapSdkMessage(state, toolUse('shots', 'mcp__sprintengine-studio__browser_screenshot'))
+  mapSdkMessage(state, toolUse('shots', 'mcp__builddog__browser_screenshot'))
   const shot = { type: 'image', source: { type: 'base64', media_type: 'image/png', data: PNG } }
   const [output] = mapSdkMessage(
     state,
@@ -116,7 +116,7 @@ test("a file read's picture is not kept twice, and a step with no picture carrie
 test('an import keeps no pictures', () => {
   const state = session()
   const { saved, save } = recordingSaver()
-  mapSdkMessage(state, toolUse('shot', 'mcp__sprintengine-studio__browser_screenshot'))
+  mapSdkMessage(state, toolUse('shot', 'mcp__builddog__browser_screenshot'))
   const [output] = mapSdkMessage(
     state,
     toolResult('shot', [{ type: 'image', source: { type: 'base64', media_type: 'image/png', data: PNG } }]),

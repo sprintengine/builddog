@@ -117,7 +117,7 @@ const ASK_STUDIO = `async (method, params) => {
 }`
 
 // A server run with no inherited Studio settings: nothing of this machine's own Studio is read.
-const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('SPRINTENGINE_')))
+const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('BUILDDOG_')))
 
 function startServer() {
   const child = spawn(
@@ -372,14 +372,14 @@ try {
   await step('a bundle replaced under an open tab makes it offer a reload', async () => {
     const index = join(webRoot, 'index.html')
     const html = readFileSync(index, 'utf8')
-    const next = html.replace(/(<meta name="sprintengine-web-build" content=")[^"]+"/u, '$1smoke-next"')
+    const next = html.replace(/(<meta name="builddog-web-build" content=")[^"]+"/u, '$1smoke-next"')
     assert.notEqual(next, html, 'the bundle carries a build id')
     writeFileSync(index, next)
     await owner.evaluate(() => window.dispatchEvent(new Event('online')))
     await owner.getByText('BuildDog was updated').waitFor({ timeout: 10_000 })
     await owner.getByRole('button', { name: 'Reload' }).click()
     await owner.waitForFunction(
-      () => document.querySelector('meta[name="sprintengine-web-build"]')?.content === 'smoke-next',
+      () => document.querySelector('meta[name="builddog-web-build"]')?.content === 'smoke-next',
       null,
       { timeout: 15_000 },
     )

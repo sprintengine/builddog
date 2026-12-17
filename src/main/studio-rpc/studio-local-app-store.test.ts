@@ -130,7 +130,7 @@ test('a local app is recorded in the gateway audit by the identity its token pro
     args: { workspaceId: 'ws-1', agentId: 'agent-1', id: 'cmd-1', message: 'never recorded' },
   })
   await audit.close()
-  const line = JSON.parse((await readFile(join(dir, 'sprintengine-studio-mcp-audit.jsonl'), 'utf8')).trim())
+  const line = JSON.parse((await readFile(join(dir, 'builddog-mcp-audit.jsonl'), 'utf8')).trim())
   assert.deepEqual(line.connection, { kind: 'studio-client', clientId: 'sla_1', clientName: 'release-bot' })
   assert.deepEqual(line.targets, { workspaceId: 'ws-1', agentId: 'agent-1', id: 'cmd-1' })
 })

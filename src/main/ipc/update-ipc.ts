@@ -1,10 +1,10 @@
 import type { IpcMain } from 'electron'
 import type { AppUpdateChannelSetting, AppUpdateCheckResult, AppUpdateState } from '../../shared/electron-api'
 import { isUpdateTrack } from '../update-channel-store'
-import type { SprintEngineUpdateService } from '../update-service'
+import type { BuildDogUpdateService } from '../update-service'
 
 type UpdateIpcDependencies = {
-  updateService: SprintEngineUpdateService
+  updateService: BuildDogUpdateService
 }
 
 export function registerUpdateIpc(ipcMain: IpcMain, { updateService }: UpdateIpcDependencies): void {

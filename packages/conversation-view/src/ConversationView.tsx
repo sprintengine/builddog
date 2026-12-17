@@ -25,7 +25,7 @@ import {
 //
 // By default it draws inside a shadow root it makes, so the page's styles and
 // the view's do not meet; `isolation="none"` draws in the page, its rules
-// scoped to `.se-conversation` under `@layer sprintengine`.
+// scoped to `.se-conversation` under `@layer builddog`.
 
 export type ConversationViewProps = {
   /** How the view follows the conversation: an agent SDK client's `conversations`. */
@@ -76,7 +76,7 @@ export function ConversationView(props: ConversationViewProps): React.JSX.Elemen
   if (props.isolation === 'none')
     return (
       <>
-        <style>{`@layer sprintengine {${CONVERSATION_VIEW_CSS}}`}</style>
+        <style>{`@layer builddog {${CONVERSATION_VIEW_CSS}}`}</style>
         {body}
       </>
     )

@@ -1,7 +1,7 @@
 // The app's own plugin as the catalogue shows it.
 //
 // Renderer-safe (no node imports): the built-in row is the first row of the
-// SprintEngine Studio tab in every catalogue that has one, and deriving it here
+// BuildDog tab in every catalogue that has one, and deriving it here
 // keeps the chips, the words and the drift rule testable without a DOM.
 //
 // The row has no Install and no Remove. This plugin is not something a person
@@ -18,7 +18,7 @@ import { copy } from './copy'
  * recognise it: our marketplace lists it like any other plugin, and the row it
  * gets there is the built-in row below, not an installable one.
  */
-export const STUDIO_PLUGIN_ID = 'sprintengine-studio'
+export const STUDIO_PLUGIN_ID = 'builddog'
 
 const STUDIO_PLUGIN_ROW_NAME = 'BuildDog'
 

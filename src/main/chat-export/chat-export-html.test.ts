@@ -24,7 +24,7 @@ function exported(): ChatExportDocument {
       attachments: new Map([[EXPORT_CHAT_IMAGE_REF, { mediaType: 'image/png', data: EXPORT_CHAT_PNG }]]),
     },
     {
-      title: 'Release <b>SprintEngine</b> Studio',
+      title: 'Release <b>BuildDog</b> Studio',
       project: 'acme-app',
       engine: 'Claude Code',
       model: null,
@@ -39,7 +39,7 @@ function exported(): ChatExportDocument {
 test('the PDF page is the chat as one document: header, then each message under its author', () => {
   const html = buildChatExportHtml(exported())
   assert.ok(html.startsWith('<!doctype html>'))
-  assert.match(html, /<h1>Release &lt;b&gt;SprintEngine&lt;\/b&gt; Studio<\/h1>/u)
+  assert.match(html, /<h1>Release &lt;b&gt;BuildDog&lt;\/b&gt; Studio<\/h1>/u)
   assert.match(html, /<dt>Project<\/dt><dd>acme-app<\/dd><dt>Agent<\/dt><dd>Claude Code · claude-sonnet-4-5<\/dd>/u)
   assert.match(html, /Exported from BuildDog on 20 Oct 2026, 11:00/u)
   assert.equal(html.match(/<article class="message user">/gu)?.length, 2)
@@ -92,8 +92,8 @@ test('the page loads nothing: its policy allows only its own pictures and styles
 })
 
 test('the print window answers only its own page and what is inside it', () => {
-  const pages = new Set(['file:///tmp/sprintengine-chat-export-x/page.html'])
-  assert.equal(mayLoad('file:///tmp/sprintengine-chat-export-x/page.html', pages), true)
+  const pages = new Set(['file:///tmp/builddog-chat-export-x/page.html'])
+  assert.equal(mayLoad('file:///tmp/builddog-chat-export-x/page.html', pages), true)
   assert.equal(mayLoad('data:image/png;base64,AAAA', pages), true)
   assert.equal(mayLoad('https://example.com/pixel.png', pages), false)
   assert.equal(mayLoad('file:///etc/passwd', pages), false)
@@ -122,7 +122,7 @@ test('the pasted HTML is plain tags with inline styles, which mail keeps', () =>
   assert.ok(!html.includes('<style'), 'no style block')
   assert.ok(!html.includes('<script'), 'no script element')
   assert.ok(html.includes('&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt; is only text.'))
-  assert.match(html, /<h1 style="[^"]+">Release &lt;b&gt;SprintEngine&lt;\/b&gt; Studio<\/h1>/u)
+  assert.match(html, /<h1 style="[^"]+">Release &lt;b&gt;BuildDog&lt;\/b&gt; Studio<\/h1>/u)
   assert.match(html, /<h2 style="[^"]+">You · 20 Oct 2026, 09:12<\/h2>/u)
   assert.match(html, /<h4 style="[^"]+">Release checklist<\/h4>/u)
   assert.match(html, /<strong>checks the tag<\/strong>/u)

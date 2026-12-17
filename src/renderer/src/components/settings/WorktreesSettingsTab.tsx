@@ -801,7 +801,7 @@ export function WorktreesSettingsTab({
         </SettingRow>
         <SettingRow label={appCopy.settings.worktreesSettingsTab.location}>
           <code className="rounded-[var(--radius-chip)] bg-[color:var(--bg-well)] px-2 py-1 font-mono text-meta text-[color:var(--text-default)]">
-            {appCopy.settings.worktreesSettingsTab.projectSprintengineWorktreesProject}
+            {appCopy.settings.worktreesSettingsTab.projectBuilddogWorktreesProject}
           </code>
         </SettingRow>
       </SettingCard>

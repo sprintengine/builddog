@@ -35,10 +35,10 @@ const VerifyHarness: ComponentType | null = process.env.EXPO_PUBLIC_VERIFY_HARNE
   : null;
 
 export default function App() {
-  return VerifyHarness ? <VerifyHarness /> : <SprintEngineApp />;
+  return VerifyHarness ? <VerifyHarness /> : <BuildDogApp />;
 }
 
-function SprintEngineApp() {
+function BuildDogApp() {
 
   const themeStore = useMemo(() => createSecureThemePreferenceStore(), []);
 

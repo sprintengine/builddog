@@ -25,7 +25,7 @@ import type { MeshConnection, MeshMachineReachability } from '../../shared/tailn
 // The shell's read-only copy of what the Studio server owns and the shell
 // reads synchronously (phase 6 spec, section 5): the workspace registry, the
 // launch settings, and the desktops the server's mesh is paired with. A terminal launch, the agent registration, the plugin
-// pass over every workspace, the canvas and the tours all ask these at once,
+// pass over every workspace and the tours all ask these at once,
 // in the middle of their own work; out of process the answer has to be here
 // already. The server pushes each change as it is accepted, and the mirror
 // starts over from a fresh snapshot after every server restart.

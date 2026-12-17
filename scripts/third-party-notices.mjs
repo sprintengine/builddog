@@ -54,7 +54,7 @@ import { wslServerBundledPackages } from './build-server.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const NOTICES_FILE = join(ROOT, 'resources', 'third-party-notices.txt')
-const RECORDS_DIR = join(ROOT, 'node_modules', '.cache', 'sprintengine', 'bundled-packages')
+const RECORDS_DIR = join(ROOT, 'node_modules', '.cache', 'builddog', 'bundled-packages')
 
 // Permissive and weak-copyleft licences, by SPDX identifier.
 const ALLOWED_LICENCES = new Set([
@@ -115,13 +115,11 @@ const DECLARED_LICENCE_FIXES = {
 const EXTRA_BUNDLED = ['node_modules/tailwindcss']
 
 // Every font that the desktop app ships, matched on the file that the build
-// took it from. A font's licence is often not its package's (the canvas fonts
-// come in @excalidraw/excalidraw, which is MIT, but most of them are under
-// the SIL Open Font License), so each family's licence and copyright notice
-// are recorded here from its own upstream source, and the check fails for a
+// took it from. A font's licence is often not its package's (the KaTeX fonts
+// come in katex, which is MIT, but they are under the SIL Open Font License),
+// so each family's licence and copyright notice are recorded here from its own upstream source, and the check fails for a
 // shipped font that no entry matches. `text` names a licence whose full text
 // is in scripts/notice-texts/ and is printed once, after the fonts.
-const EXCALIDRAW_FONTS = 'node_modules/@excalidraw/excalidraw/dist/prod/fonts'
 const FONTS = [
   {
     family: 'Inter',
@@ -156,116 +154,12 @@ const FONTS = [
       'shipped unchanged as monaco-editor publishes it. Licence: https://creativecommons.org/licenses/by/4.0/',
     ],
   },
-  {
-    family: 'Assistant',
-    source: new RegExp(`^${EXCALIDRAW_FONTS}/Assistant/`, 'u'),
-    licence: 'OFL-1.1',
-    notice: [
-      'Copyright 2020 The Assistant Project Authors (https://github.com/hafontia/Assistant).',
-      'Copyright 2010 The Source Sans Pro Authors (https://github.com/adobe-fonts/source-sans-pro),',
-      "with Reserved Font Name 'Source'. Source is a trademark of Adobe Systems Incorporated in the United States",
-      'and/or other countries.',
-    ],
-  },
-  {
-    family: 'Cascadia Code',
-    source: new RegExp(`^${EXCALIDRAW_FONTS}/Cascadia/`, 'u'),
-    licence: 'OFL-1.1',
-    notice: [
-      'Copyright (c) 2019 - Present, Microsoft Corporation, with Reserved Font Name Cascadia Code.',
-      'Source: https://github.com/microsoft/cascadia-code',
-    ],
-  },
-  {
-    family: 'Comic Shanns',
-    source: new RegExp(`^${EXCALIDRAW_FONTS}/ComicShanns/`, 'u'),
-    licence: 'MIT',
-    notice: [
-      'Copyright (c) 2018 Shannon Miwa',
-      'Copyright (c) 2023 Jesus Gonzalez',
-      'Copyright (c) 2023 Rodrigo Batista de Moraes',
-      'Copyright (c) 2024 Fini Jastrow',
-      'Copyright (c) 2024 Kyle Beechly',
-      'Source: https://github.com/jesusmgg/comic-shanns-mono',
-      '',
-      'Permission is hereby granted, free of charge, to any person obtaining a copy',
-      'of this software and associated documentation files (the "Software"), to deal',
-      'in the Software without restriction, including without limitation the rights',
-      'to use, copy, modify, merge, publish, distribute, sublicense, and/or sell',
-      'copies of the Software, and to permit persons to whom the Software is',
-      'furnished to do so, subject to the following conditions:',
-      '',
-      'The above copyright notice and this permission notice shall be included in all',
-      'copies or substantial portions of the Software.',
-      '',
-      'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR',
-      'IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,',
-      'FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE',
-      'AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER',
-      'LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,',
-      'OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE',
-      'SOFTWARE.',
-    ],
-  },
-  {
-    family: 'Excalifont',
-    source: new RegExp(`^${EXCALIDRAW_FONTS}/Excalifont/`, 'u'),
-    licence: 'OFL-1.1',
-    notice: [
-      'Copyright (c) 2024 by Excalidraw.',
-      'Source: https://github.com/excalidraw/excalidraw/tree/master/packages/excalidraw/fonts/Excalifont',
-    ],
-  },
-  {
-    family: 'Liberation Sans 1.05',
-    source: new RegExp(`^${EXCALIDRAW_FONTS}/Liberation/`, 'u'),
-    licence: 'LicenseRef-Liberation-1',
-    exception:
-      'Liberation fonts before version 2 are under the GNU General Public License, version 2, with an ' +
-      'exception for documents that embed them. A font under it does not make the app that ships it GPL, ' +
-      'but its licence text has to go with it and its source has to be available. It is listed here so that ' +
-      'shipping it is a decision on record.',
-    notice: [
-      'Digitized data copyright (c) 2007 Ascender Corporation. All rights reserved.',
-      'Copyright (c) 2007-2011 Red Hat, Inc. All rights reserved. LIBERATION is a trademark of Red Hat, Inc.',
-      'The font is the one that @excalidraw/excalidraw publishes. Its source is the Liberation Sans 1.05',
-      'TrueType font that Red Hat released under this licence.',
-    ],
-  },
-  {
-    family: 'Lilita One',
-    source: new RegExp(`^${EXCALIDRAW_FONTS}/Lilita/`, 'u'),
-    licence: 'OFL-1.1',
-    notice: [
-      'Copyright (c) 2011 Juan Montoreano (juan@remolacha.biz), with Reserved Font Name Lilita.',
-      'Source: https://github.com/google/fonts/tree/main/ofl/lilitaone',
-    ],
-  },
-  {
-    family: 'Nunito',
-    source: new RegExp(`^${EXCALIDRAW_FONTS}/Nunito/`, 'u'),
-    licence: 'OFL-1.1',
-    notice: ['Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)'],
-  },
-  {
-    family: 'Virgil',
-    source: new RegExp(`^${EXCALIDRAW_FONTS}/Virgil/`, 'u'),
-    licence: 'OFL-1.1',
-    notice: [
-      'Copyright (c) 2021 - Present, Ellinor Rapp, with Reserved Font Name Virgil.',
-      'Source: https://github.com/excalidraw/virgil',
-    ],
-  },
 ]
 
 // The full texts of the licences that the fonts name, printed once each.
 const FONT_LICENCE_TEXTS = {
   'OFL-1.1': { title: 'SIL Open Font License, Version 1.1', file: 'OFL-1.1.txt' },
   'CC-BY-4.0': { title: 'Creative Commons Attribution 4.0 International', file: 'CC-BY-4.0.txt' },
-  'LicenseRef-Liberation-1': {
-    title: 'The Liberation font licence (GNU General Public License, version 2, with exceptions)',
-    file: 'Liberation-1.txt',
-  },
 }
 const NOTICE_TEXTS_DIR = join(ROOT, 'scripts', 'notice-texts')
 

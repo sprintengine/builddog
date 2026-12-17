@@ -578,13 +578,11 @@ test('what a client that is not an owner names for a chat is held to the folders
     code(await handle(paired, 'providers.list', { cliRuntimes: { 'claude-code': { models: ['m'] } } })),
     'ok',
   )
-  // A file's bytes for `files.write` are staged only under files:write.
+  // A file's bytes for `agentSync.receiveSetups` are staged only by a client
+  // that may send them, which is an owner.
   const file = { purpose: 'file', mediaType: 'application/octet-stream', byteLength: 4 }
-  assert.equal(
-    code(await handle({ ...paired, scopes: ['conversation:operate'] }, 'uploads.begin', file)),
-    'scope_required',
-  )
-  assert.equal(code(await handle(paired, 'uploads.begin', file)), 'ok')
+  assert.equal(code(await handle(paired, 'uploads.begin', file)), 'scope_required')
+  assert.equal(code(await handle(owner, 'uploads.begin', file)), 'ok')
 })
 
 test('a revoked app is refused everything: its connection is closed, and it cannot connect again', async () => {
@@ -732,7 +730,7 @@ test('a file sent up with a session’s message is kept on this machine and atta
       const entry = { clientId, name: file.name, bytes: file.bytes.toString('utf8'), discarded: false }
       kept.push(entry)
       return {
-        path: `/home/dev/.sprintengine/uploads/${kept.length}/${file.name}`,
+        path: `/home/dev/.builddog/uploads/${kept.length}/${file.name}`,
         discard: () => (entry.discarded = true),
       }
     },
@@ -756,7 +754,7 @@ test('a file sent up with a session’s message is kept on this machine and atta
   assert.ok((await call('session.send', send)).ok)
   assert.deepEqual(kept, [{ clientId: grant.clientId, name: 'f1.txt', bytes: 'the notes', discarded: false }])
   const carried = chat.calls.sends[0]!
-  assert.deepEqual(carried.files, [{ path: '/home/dev/.sprintengine/uploads/1/f1.txt' }], 'attached by its path here')
+  assert.deepEqual(carried.files, [{ path: '/home/dev/.builddog/uploads/1/f1.txt' }], 'attached by its path here')
   assert.equal((carried as { fileUploadIds?: unknown }).fileUploadIds, undefined)
   // The same send again is answered from its receipt, and keeps nothing more.
   assert.ok((await call('session.send', send)).ok)
@@ -903,9 +901,7 @@ test('a window is answered as its IPC was, never busy: a transcript checks every
 test('a stream Studio cannot read is told to a client in stable words with an id, and to a window as its IPC says it', async () => {
   const { server, path, backend, logs } = await served()
   backend.follow = (_key, _cursor, listener) => {
-    queueMicrotask(() =>
-      listener({ type: 'error', message: 'EACCES: /Users/dev/app/.sprintengine/conversations/a.jsonl' }),
-    )
+    queueMicrotask(() => listener({ type: 'error', message: 'EACCES: /Users/dev/app/.builddog/conversations/a.jsonl' }))
     return { dispose: () => undefined, ready: Promise.resolve() }
   }
   const key = { workspaceId: 'ws-1', agentId: 'agent-1' }
@@ -919,7 +915,7 @@ test('a stream Studio cannot read is told to a client in stable words with an id
   const window = await windowClient(server)
   window.send({ t: 'sub', id: 'w', topic: 'conversation.session', params: { key } })
   const shown = await window.next(isT('subFailed'))
-  assert.equal(shown.t === 'subFailed' && shown.message, 'EACCES: /Users/dev/app/.sprintengine/conversations/a.jsonl')
+  assert.equal(shown.t === 'subFailed' && shown.message, 'EACCES: /Users/dev/app/.builddog/conversations/a.jsonl')
   owner.close()
   window.close()
 })

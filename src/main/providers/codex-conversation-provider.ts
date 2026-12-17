@@ -100,7 +100,7 @@ const SKILLS_WAIT_MS = 5_000
 // outright for any other client. The card that such a command raises is
 // marked so that nothing answers it but the person.
 const CODEX_INITIALIZE = {
-  clientInfo: { name: 'sprintengine_studio', title: STUDIO_PRODUCT_NAME, version: '1.0.0' },
+  clientInfo: { name: 'builddog', title: STUDIO_PRODUCT_NAME, version: '1.0.0' },
   capabilities: { experimentalApi: true, requiredHumanApproval: true },
 }
 // How long the read of the account's usage limits at start may take before it
@@ -1461,11 +1461,7 @@ export function createCodexConversationProvider(
         command,
         cwd: state.input.workspaceRoot ?? '',
         env: { ...env, ...mcp.env },
-        args: [
-          ...codexAppServerArgs(env.SPRINTENGINE_CODEX_APP_SERVER_ARGS),
-          ...CODEX_MCP_STARTUP_GRACE_ARGS,
-          ...mcp.args,
-        ],
+        args: [...codexAppServerArgs(env.BUILDDOG_CODEX_APP_SERVER_ARGS), ...CODEX_MCP_STARTUP_GRACE_ARGS, ...mcp.args],
         onMessage: (message) => onMessage(state, message),
         onToolFailure: (reason) => toolFailure(state, reason),
         onClose: (error) => {
@@ -2042,7 +2038,7 @@ function withCodexConfigDir(env: NodeJS.ProcessEnv, setup: AgentSetupMode = mach
 export function codexChildEnv(env: NodeJS.ProcessEnv, input: Pick<MockAdapterSessionInput, 'sessionId'>) {
   const next = { ...env }
   for (const key of [...CODEX_STRIPPED_AUTH_ENV_KEYS, 'ELECTRON_RUN_AS_NODE']) delete next[key]
-  next.SPRINTENGINE_CONVERSATION_SESSION_ID = input.sessionId
+  next.BUILDDOG_CONVERSATION_SESSION_ID = input.sessionId
   return next
 }
 
@@ -2066,14 +2062,14 @@ export async function probeCodexConversationCommands(
     (await (async () => {
       const { getTerminalEnv } = await import('../terminal-launch')
       const next = codexChildEnv(getTerminalEnv(), { sessionId: '' })
-      delete next.SPRINTENGINE_CONVERSATION_SESSION_ID
+      delete next.BUILDDOG_CONVERSATION_SESSION_ID
       return withCodexConfigDir(next)
     })())
   const transport = (options.createTransport ?? createCodexRpcTransport)({
     command,
     cwd: input.cwd,
     env,
-    args: codexAppServerArgs(env.SPRINTENGINE_CODEX_APP_SERVER_ARGS),
+    args: codexAppServerArgs(env.BUILDDOG_CODEX_APP_SERVER_ARGS),
     onMessage: () => undefined,
     onClose: () => undefined,
     timeoutMs: 15_000,

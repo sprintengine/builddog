@@ -28,9 +28,9 @@ test('both spellings are read back as the same sequence of numbers', () => {
 })
 
 test('a slot folder is recognised by the container it sits in', () => {
-  assert.equal(isPoolSlotPath('/Users/dev/.sprintengine-worktrees/app/app-03'), true)
-  assert.equal(isPoolSlotPath('/Users/dev/.sprintengine-worktrees/app/pool-03/'), true)
-  assert.equal(isPoolSlotPath('C:\\Users\\dev\\.sprintengine-worktrees\\My App\\my-app-03'), true)
-  assert.equal(isPoolSlotPath('/Users/dev/.sprintengine-worktrees/app/other-03'), false)
-  assert.equal(isPoolSlotPath('/Users/dev/.sprintengine-worktrees/app/chat-ab12'), false)
+  assert.equal(isPoolSlotPath('/Users/dev/.builddog-worktrees/app/app-03'), true)
+  assert.equal(isPoolSlotPath('/Users/dev/.builddog-worktrees/app/pool-03/'), true)
+  assert.equal(isPoolSlotPath('C:\\Users\\dev\\.builddog-worktrees\\My App\\my-app-03'), true)
+  assert.equal(isPoolSlotPath('/Users/dev/.builddog-worktrees/app/other-03'), false)
+  assert.equal(isPoolSlotPath('/Users/dev/.builddog-worktrees/app/chat-ab12'), false)
 })

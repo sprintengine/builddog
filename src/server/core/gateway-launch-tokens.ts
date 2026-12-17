@@ -2,7 +2,7 @@ import { createHash, randomBytes } from 'node:crypto'
 
 // Every agent Studio launches is issued its own gateway token, bound to the
 // conversation it belongs to, and taken back when the launch ends. The MCP
-// bridge the agent's CLI starts presents it on its `sprintengine.studio/connect`,
+// bridge the agent's CLI starts presents it on its `builddog/connect`,
 // and the gateway takes the agent's identity from the token, never from what
 // the connection declares beside it.
 //
@@ -208,15 +208,15 @@ export function resolveGatewayLaunchToken(token: string): GatewayLaunchIdentity 
 }
 
 /**
- * The launch identity a child's environment names (`SPRINTENGINE_WORKSPACE_ID`
- * and `SPRINTENGINE_AGENT_ID`, with its name and CLI), or null for a child
+ * The launch identity a child's environment names (`BUILDDOG_WORKSPACE_ID`
+ * and `BUILDDOG_AGENT_ID`, with its name and CLI), or null for a child
  * that is no agent of a conversation.
  */
 export function launchIdentityOfEnv(env: Readonly<Record<string, string | undefined>>): GatewayLaunchIdentity | null {
-  const workspaceId = env.SPRINTENGINE_WORKSPACE_ID?.trim()
-  const agentId = env.SPRINTENGINE_AGENT_ID?.trim()
+  const workspaceId = env.BUILDDOG_WORKSPACE_ID?.trim()
+  const agentId = env.BUILDDOG_AGENT_ID?.trim()
   if (!workspaceId || !agentId) return null
-  const agentName = env.SPRINTENGINE_AGENT_NAME?.trim()
-  const cliId = env.SPRINTENGINE_AGENT_CLI?.trim()
+  const agentName = env.BUILDDOG_AGENT_NAME?.trim()
+  const cliId = env.BUILDDOG_AGENT_CLI?.trim()
   return { workspaceId, agentId, ...(agentName ? { agentName } : {}), ...(cliId ? { cliId } : {}) }
 }

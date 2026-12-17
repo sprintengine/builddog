@@ -147,7 +147,7 @@ async function serialize(element: Element): Promise<BrowserPickedElement> {
 function ensureOverlay(): { host: HTMLElement; box: HTMLElement; chip: HTMLElement } {
   if (overlay) return overlay
   const host = document.createElement('div')
-  host.setAttribute('data-sprintengine-picker', '')
+  host.setAttribute('data-builddog-picker', '')
   host.style.cssText = 'position:fixed;inset:0;z-index:2147483647;pointer-events:none;'
   // Closed shadow root: the page can neither see nor restyle the overlay.
   const shadow = host.attachShadow({ mode: 'closed' })

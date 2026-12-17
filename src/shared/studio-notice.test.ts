@@ -21,5 +21,5 @@ test('the name anywhere but the start, or another bracket, stays', () => {
     withoutStudioNoticePrefix(`It said ${STUDIO_NOTICE_PREFIX} first.`),
     `It said ${STUDIO_NOTICE_PREFIX} first.`,
   )
-  assert.equal(withoutStudioNoticePrefix('[SprintEngine] hello'), '[SprintEngine] hello')
+  assert.equal(withoutStudioNoticePrefix('[Other app] hello'), '[Other app] hello')
 })

@@ -38,6 +38,7 @@ import {
 } from './hooks.js'
 import { EXTENSION_EVENTS, EXTENSION_EVENTS_MAX, EXTENSION_EVENT_SPECS, type ExtensionEventName } from './events.js'
 import { MODULE_METHOD_MAX_CHARS } from './methods.js'
+import { HIDDEN_PAGE_MAX_BYTES } from './hidden-pages.js'
 import {
   SPEECH_CONTEXT_MAX_CHARS,
   SPEECH_LANGUAGE_RE,
@@ -112,7 +113,6 @@ export const EXTENSION_COMMAND_ACTIONS = [
   'panel.files.toggle',
   'panel.editor.toggle',
   'panel.git.toggle',
-  'panel.canvas.toggle',
   'git.refresh',
   'git.fetch',
   'terminal.new',
@@ -173,6 +173,18 @@ export const SKILL_FILE_MAX_BYTES = 256 * 1024
 export const SKILL_FOLDER_MAX_FILES = 256
 /** The most a contributed agent context file may hold. */
 export const AGENT_CONTEXT_FILE_MAX_BYTES = 4 * 1024
+/** The most a door's rail glyph (`railIcon`) may hold. */
+export const DOOR_RAIL_ICON_MAX_BYTES = 32 * 1024
+
+/**
+ * What is wrong with the text of a door's rail glyph, or null. It has to be
+ * an SVG image: BuildDog draws it as a picture, never as markup in the page,
+ * so this only checks that it is one.
+ */
+export function railIconProblem(text: string): string | null {
+  if (text.includes('\0')) return 'is not an SVG image: it holds binary data.'
+  return /<svg[\s>]/i.test(text) ? null : 'is not an SVG image: it holds no <svg> element.'
+}
 
 // ── Field rules ─────────────────────────────────────────────────────────────
 
@@ -296,7 +308,11 @@ const iconField = (doc: string): FieldSpec => ({
   example: 'notes',
 })
 
-const surfaceObject = (title: string, entryDoc: string): ObjectNode => ({
+// Where a frame is drawn, as the entry's doc says it.
+const FRAME_WHERE =
+  'It runs in a frame in a desktop window and in a browser tab, each drawing the extensions of the machine that it belongs to. The phone does not show it.'
+
+const surfaceObject = (title: string, entryDoc: string, where = FRAME_WHERE): ObjectNode => ({
   kind: 'object',
   title,
   fields: {
@@ -306,7 +322,7 @@ const surfaceObject = (title: string, entryDoc: string): ObjectNode => ({
     entry: {
       node: pathNode(UI_ENTRY_EXTENSIONS),
       required: true,
-      doc: `${entryDoc} A module (\`.js\`, \`.mjs\`, or \`.ts\`, \`.mts\`, \`.tsx\`, \`.jsx\` loaded as written) whose \`mount(root, studio)\` draws into \`root\` and may return a cleanup function; it imports only its own files, by relative paths. It runs in a frame in a desktop window, local or paired, and in a browser tab. The phone does not show it.`,
+      doc: `${entryDoc} A module (\`.js\`, \`.mjs\`, or \`.ts\`, \`.mts\`, \`.tsx\`, \`.jsx\` loaded as written) whose \`mount(root, studio)\` draws into \`root\` and may return a cleanup function; it imports only its own files, by relative paths. ${where}`,
       since: V1,
       example: 'dist/notes.js',
     },
@@ -322,6 +338,33 @@ const surfaceObject = (title: string, entryDoc: string): ObjectNode => ({
 export const EXTENSION_PANEL_UIS = ['html', 'surface'] as const
 export type ExtensionPanelUi = (typeof EXTENSION_PANEL_UIS)[number]
 
+// A door may also ask for a glyph on the app rail, which opens it.
+const doorObject = (): ObjectNode => {
+  const surface = surfaceObject(
+    'DoorContribution',
+    'What the door draws when it is open.',
+    'It runs in a frame in a desktop window, in a browser tab and on the phone, each drawing the doors of the machine that it belongs to (the phone, those of the desktop that it is paired with).',
+  )
+  return {
+    ...surface,
+    fields: {
+      ...surface.fields,
+      railIcon: {
+        node: pathNode(['.svg']),
+        doc: `An SVG image in the extension, at most ${DOOR_RAIL_ICON_MAX_BYTES / 1024} KiB, that stands on the app rail at the window’s left edge, below BuildDog’s own glyphs. Clicking it opens the door, and the door’s \`title\` is its name. BuildDog draws it with the colours that it holds, as a picture, so its scripts, event handlers and links do nothing. A door without one has no glyph on the rail.`,
+        since: V1,
+        example: 'assets/rail.svg',
+      },
+      sidebar: {
+        node: { kind: 'boolean' },
+        doc: "The door lists its own navigation in the sidebar at the window’s left, where the chats are listed, while it is open, as Settings lists its pages there. BuildDog hands the sidebar to the door as soon as it opens, with the list that the door set last, and the door sets its rows with `studio.nav.set` and hears them pressed with `studio.on('nav.select')`. Without it, the sidebar keeps the chats beside the door.",
+        since: V1,
+        example: true,
+      },
+    },
+  }
+}
+
 const panelObject = (): ObjectNode => {
   const surface = surfaceObject('PanelContribution', 'What the panel draws, as a tab in a workspace’s pane.')
   return {
@@ -331,11 +374,11 @@ const panelObject = (): ObjectNode => {
       entry: {
         ...surface.fields.entry!,
         required: false,
-        doc: 'For a panel with `ui` `html`: what the panel draws, as a tab in a workspace’s pane of the desktop’s own window. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) that imports only its own files, by relative paths, and exports `mount(root, studio)`, which draws into `root` and may return a cleanup function. A panel with `ui` `surface` has none.',
+        doc: 'For a panel with `ui` `html`: what the panel draws, as a tab in a workspace’s pane. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) that imports only its own files, by relative paths, and exports `mount(root, studio)`, which draws into `root` and may return a cleanup function. A panel with `ui` `surface` has none.',
       },
       ui: {
         node: { kind: 'string', max: 16, enum: EXTENSION_PANEL_UIS },
-        doc: 'How the panel is drawn. `surface`: the extension’s worker (`main`) defines the panel with `definePanel` from `@builddog/extension-sdk/surfaces` and hands it to `host.registerPanels`; it sends the panel’s layout and data, and BuildDog draws them with its own controls. The desktop window, a paired window, a browser tab and the phone draw a surface panel. A surface panel has no `entry`. `html` (the default): its entry draws its own page in a sandboxed frame, which runs only in the desktop’s own window and is not shown by a browser tab, a paired window or the phone.',
+        doc: 'How the panel is drawn. `surface`: the extension’s worker (`main`) defines the panel with `definePanel` from `@builddog/extension-sdk/surfaces` and hands it to `host.registerPanels`; it sends the panel’s layout and data, and BuildDog draws them with its own controls. The desktop window, a paired window, a browser tab and the phone draw a surface panel. A surface panel has no `entry`. `html` (the default): its entry draws its own page in a sandboxed frame, which a desktop window and a browser tab draw, and the phone does not.',
         since: V1,
         example: 'surface',
       },
@@ -625,9 +668,9 @@ const CONTRIBUTES: ObjectNode = {
         kind: 'array',
         max: 8,
         unique: byId,
-        items: surfaceObject('DoorContribution', 'What the door draws when it is open.'),
+        items: doorObject(),
       },
-      doc: 'Full-window surfaces, opened from the Extensions page.',
+      doc: 'Full-window surfaces, opened from the Extensions page, and from the app rail when a door has a `railIcon`.',
       since: V1,
       tier: 'ui',
     },
@@ -1022,6 +1065,36 @@ const CONTRIBUTES: ObjectNode = {
       since: V1,
       tier: 'worker',
     },
+    hiddenPages: {
+      node: {
+        kind: 'array',
+        max: 4,
+        unique: byId,
+        items: {
+          kind: 'object',
+          title: 'HiddenPageContribution',
+          fields: {
+            id: {
+              node: idNode(),
+              required: true,
+              doc: 'Id, unique among this extension’s hidden pages. The worker calls the page with `studio.hiddenPage(id).call(method, params)`.',
+              since: V1,
+              example: 'renderer',
+            },
+            entry: {
+              node: pathNode(UI_ENTRY_EXTENSIONS),
+              required: true,
+              doc: 'The page’s module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written), loaded as a frame’s entry is: it imports only its own files, by relative paths, and reaches no network. Its `mount(root, studio)` registers what the worker may call with `studio.serve({ [method]: async (params) => result })`.',
+              since: V1,
+              example: 'dist/renderer.js',
+            },
+          },
+        },
+      },
+      doc: `Pages with a browser’s DOM and no window, which only the worker calls: for code that needs a canvas, text measurement or layout, such as rendering a picture. BuildDog starts a page on the worker’s first call, keeps it while the worker runs, starts it again after a crash, and stops it when the extension is switched off. A call and its answer may each carry ${HIDDEN_PAGE_MAX_BYTES / (1024 * 1024)} MiB. A page runs where the worker can reach the desktop app; elsewhere \`studio.supports('hiddenPages')\` is false.`,
+      since: V1,
+      tier: 'worker',
+    },
     hooks: {
       node: {
         kind: 'array',
@@ -1397,7 +1470,7 @@ export const EXTENSION_MANIFEST_FIELDS: ObjectNode = {
     id: {
       node: idNode(),
       required: true,
-      doc: 'Extension id, kebab-case. BuildDog installs it under `<publisher>.<id>`, the publisher derived from where it came from (`local` for a folder). Ids starting `studio-` or `sprintengine-` install only from BuildDog’s own catalogue.',
+      doc: 'Extension id, kebab-case. BuildDog installs it under `<publisher>.<id>`, the publisher derived from where it came from (`local` for a folder). Ids starting `studio-` or `builddog-` install only from BuildDog’s own catalogue.',
       since: V1,
       example: 'notes',
     },
@@ -1521,6 +1594,13 @@ export type ExtensionSurfaceContribution = {
   /** A panel's way of drawing; absent is `html`. Only panels carry it. */
   ui?: ExtensionPanelUi
 }
+/** A door: a full-window surface, with a glyph on the app rail when it names a `railIcon`. */
+export type ExtensionDoorContribution = ExtensionSurfaceContribution & {
+  /** An SVG image in the extension that stands on the app rail and opens the door. */
+  railIcon?: string
+  /** The door lists its own navigation in the window's sidebar while it is open (`studio.nav`). */
+  sidebar?: boolean
+}
 /**
  * A panel: with `ui` `surface`, drawn by the layout and data that the
  * extension's worker sends, with no entry at all; with `ui` `html`, by its
@@ -1533,6 +1613,8 @@ export type ExtensionPanelContribution =
 export type ExtensionEventContribution = { on: ExtensionEventName }
 /** A point the worker hooks, and what its failure does. */
 export type ExtensionHookContribution = { point: ExtensionHookPoint; onError?: ExtensionHookOnError }
+/** A page with a browser's DOM and no window, which the worker calls (hidden-pages.ts). */
+export type ExtensionHiddenPageContribution = { id: string; entry: string }
 export type ExtensionMcpToolContribution = {
   name: string
   description: string
@@ -1622,9 +1704,10 @@ export type ExtensionContributions = {
   menus: ExtensionMenuContribution[]
   topBarItems: ExtensionTopBarItemContribution[]
   panels: ExtensionPanelContribution[]
-  doors: ExtensionSurfaceContribution[]
+  doors: ExtensionDoorContribution[]
   settingsSections: ExtensionSurfaceContribution[]
   mcpTools: ExtensionMcpToolContribution[]
+  hiddenPages: ExtensionHiddenPageContribution[]
   hooks: ExtensionHookContribution[]
   events: ExtensionEventContribution[]
   syntaxes: ExtensionSyntaxContribution[]
@@ -1682,6 +1765,7 @@ const EMPTY_CONTRIBUTIONS = (): ExtensionContributions => ({
   doors: [],
   settingsSections: [],
   mcpTools: [],
+  hiddenPages: [],
   hooks: [],
   events: [],
   syntaxes: [],
@@ -1763,7 +1847,7 @@ function crossFieldIssues(manifest: ExtensionManifest, options: ExtensionManifes
       issues.push({
         path: `${path}.entry`,
         message:
-          'is required for a panel with "ui": "html", which draws its own page and runs only in the desktop’s own window: a browser tab, a paired window and the phone do not show it. A panel that a paired window and a browser tab draw too has "ui": "surface" and no entry.',
+          'is required for a panel with "ui": "html", which draws its own page in a desktop window or a browser tab, and not on the phone. A panel that the phone draws too has "ui": "surface" and no entry.',
       })
   })
   const commandIds = new Set(contributes.commands.map((command) => command.id))
@@ -2067,7 +2151,7 @@ export function studioReadsManifest(
 /** The publisher of an extension installed from a folder. */
 export const LOCAL_EXTENSION_PUBLISHER = 'local'
 
-const RESERVED_PUBLISHERS = new Set(['sprintengine', 'official', 'local'])
+const RESERVED_PUBLISHERS = new Set(['sprintengine', 'builddog', 'official', 'local'])
 const PUBLISHER_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 /** Publishers only Studio itself may assign: its own, the official catalogue’s and a folder’s. */
@@ -2077,7 +2161,7 @@ export function isReservedExtensionPublisher(publisher: string): boolean {
 
 /** Ids that install only from Studio’s own catalogue. */
 export function isReservedExtensionId(id: string): boolean {
-  return id.startsWith('studio-') || id.startsWith('sprintengine-')
+  return id.startsWith('studio-') || id.startsWith('builddog-')
 }
 
 /** The install key `<publisher>.<id>`: the folder it lives in and the id the Studio protocol names it by. */

@@ -32,17 +32,17 @@ test("no paired desktop starts the gate at the welcome screen; an online one ope
 // stands between a delivered link and it being dropped as "not an auth
 // callback" — the bug that made tailnet pairing links un-openable.
 test("a tailnet pairing link is recognised by its scheme alone", () => {
-  assert.equal(isPairingDeepLink("sprintengine-tailnet://pair?endpoint=host:8443&token=abc"), true);
+  assert.equal(isPairingDeepLink("builddog-tailnet://pair?endpoint=host:8443&token=abc"), true);
   // The desktop mints it for nothing else, so even a shapeless one is claimed
   // and allowed to fail loudly on the pairing screen rather than vanish.
-  assert.equal(isPairingDeepLink("sprintengine-tailnet://pair"), true);
+  assert.equal(isPairingDeepLink("builddog-tailnet://pair"), true);
 });
 
 test("an auth callback is not mistaken for a pairing link", () => {
   // The app's own scheme also carries auth callbacks and conversation links;
   // claiming one as a pairing would drop it on the wrong screen.
-  assert.equal(isPairingDeepLink("sprintengine://auth/callback?code=abc123&state=xyz"), false);
-  assert.equal(isPairingDeepLink("sprintengine://"), false);
+  assert.equal(isPairingDeepLink("builddog://auth/callback?code=abc123&state=xyz"), false);
+  assert.equal(isPairingDeepLink("builddog://"), false);
 });
 
 test("a URL that is not ours, or not a URL, is left alone", () => {
@@ -57,7 +57,7 @@ test("a URL that is not ours, or not a URL, is left alone", () => {
 // unreadable string above a dead control with no reason given. The screen
 // derives its message from these two, so pin the pair together.
 test("a malformed pairing link is claimed AND carries a message to show", () => {
-  const malformed = new URL("sprintengine-tailnet://pair");
+  const malformed = new URL("builddog-tailnet://pair");
   malformed.searchParams.set("endpoint", "mac-mini.tail1234.ts.net:8443");
   // A tailnet link with no token is the malformed case the parser names.
   assert.equal(isPairingDeepLink(malformed.toString()), true);
@@ -77,7 +77,7 @@ test("only Studio's tailnet link pairs: a bare code or a retired link form is re
   for (const input of [
     "123 456",
     "123456",
-    "sprintengine://mobile/pair?pairingChallengeId=c1&secret=s1",
+    "builddog://mobile/pair?pairingChallengeId=c1&secret=s1",
     "multicode://mobile/pair?pairingChallengeId=c1&secret=s1",
     "https://example.com/pair?pairingPayload=%7B%7D",
     JSON.stringify({ pairingChallengeId: "c1", pairingSecret: "s1" }),

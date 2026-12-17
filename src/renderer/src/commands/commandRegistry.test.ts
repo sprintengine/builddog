@@ -23,7 +23,6 @@ test('commandRegistry', async () => {
     'commandPalette.open',
     'search.everywhere',
     'panel.files.toggle',
-    'panel.canvas.toggle',
     'git.worktrees.open',
     'git.refresh',
     'git.fetch',

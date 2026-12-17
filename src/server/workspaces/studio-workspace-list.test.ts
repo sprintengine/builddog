@@ -32,7 +32,7 @@ function workspace(id: string, overrides: Partial<Workspace> = {}): Workspace {
 const WORKSPACES = [
   workspace('ws-app', { folderPath: '/Users/dev/app' }),
   workspace('ws-wt', {
-    folderPath: '/Users/dev/.sprintengine-worktrees/app/login-fix',
+    folderPath: '/Users/dev/.builddog-worktrees/app/login-fix',
     worktree: { branch: 'agent/login-fix', repoRoot: '/Users/dev/app' },
   }),
   workspace('ws-notes', { folderPath: '/Users/dev/notes' }),
@@ -88,7 +88,7 @@ test('a Studio with no usage to give lists the rows without the fields', async (
 
 test('each row carries what its chat’s row draws, and leaves out what it has none of (chat-rows)', async () => {
   const marked = workspace('ws-marked', {
-    folderPath: '/Users/dev/.sprintengine-worktrees/app/login-fix',
+    folderPath: '/Users/dev/.builddog-worktrees/app/login-fix',
     worktree: { branch: 'agent/login-fix', repoRoot: '/Users/dev/app' },
     createdAt: NOW - 10_000,
     lastUserMessageAt: NOW - 5_000,

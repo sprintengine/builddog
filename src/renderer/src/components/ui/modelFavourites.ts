@@ -11,7 +11,7 @@ import type { AgentCli } from '../../../../shared/workspace'
 // keeps the star, and a model that leaves the catalog simply stops matching
 // any row rather than resurrecting as a ghost entry.
 
-const STORAGE_KEY = 'sprintengine.model-favourites'
+const STORAGE_KEY = 'builddog.model-favourites'
 
 export function modelFavouriteKey(cli: AgentCli, model: string | null | undefined): string {
   return `${cli}:${model ?? ''}`

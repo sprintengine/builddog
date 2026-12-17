@@ -108,7 +108,7 @@ export async function buildPluginCopy(sources: PluginSources, tokens: PluginToke
   const read = await readStudioPluginTemplate(sources.templateRoot)
   if (!read.ok) return null
   const root = posixJoin(tokens.dataDir, PLUGIN_TREE)
-  const staging = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-plugin-'))
+  const staging = await mkdtemp(join(tmpdir(), 'builddog-terminal-plugin-'))
   try {
     const destination = join(staging, 'copy')
     const materialised = await materialiseStudioPluginInto({
@@ -186,8 +186,8 @@ export function createDistributionPluginCopies(options: {
         const copy = await buildPluginCopy(
           {
             templateRoot: posixJoin(resourcesDir, 'studio-plugin'),
-            reporterSourcePath: posixJoin(resourcesDir, 'hooks', 'sprintengine-agent-state.mjs'),
-            statusLineSourcePath: posixJoin(resourcesDir, 'hooks', 'sprintengine-status-line.mjs'),
+            reporterSourcePath: posixJoin(resourcesDir, 'hooks', 'builddog-agent-state.mjs'),
+            statusLineSourcePath: posixJoin(resourcesDir, 'hooks', 'builddog-status-line.mjs'),
             launchSkillsSourceRoot: posixJoin(resourcesDir, 'builtin-skills'),
           },
           {

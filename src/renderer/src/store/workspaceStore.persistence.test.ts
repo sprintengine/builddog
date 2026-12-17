@@ -62,12 +62,12 @@ test('workspaceStore.persistence', async () => {
   // The settings key this window wrote, and the registry key an older build
   // left: the settings are read; the old registry never is (main's is the one).
   const stored: Record<string, string> = {
-    'sprintengine.workspaceStorageLiveSync': '1',
-    'sprintengine-app-settings': JSON.stringify({
+    'builddog.workspaceStorageLiveSync': '1',
+    'builddog-app-settings': JSON.stringify({
       state: { appSettings: {}, sidebarCollapsed: true },
       version: CURRENT_STORE_VERSION,
     }),
-    'sprintengine-workspaces': JSON.stringify({
+    'builddog-workspaces': JSON.stringify({
       state: { workspaces: [persistedWorkspace], activeWorkspaceId: persistedWorkspace.id },
       version: 44,
     }),
@@ -164,14 +164,14 @@ test('workspaceStore.persistence', async () => {
   useWorkspaceStore.setState({ workspaces: [persistedWorkspace] })
 
   // The registry key is FROZEN: main owns the registry, so a workspace
-  // mutation no longer rewrites sprintengine-workspaces. The key keeps its last
+  // mutation no longer rewrites builddog-workspaces. The key keeps its last
   // written value for one release as the rollback artifact, and the release after
   // this deletes it.
-  const frozenRegistryRaw = stored['sprintengine-workspaces']
+  const frozenRegistryRaw = stored['builddog-workspaces']
   useWorkspaceStore.getState().renameWorkspace(persistedWorkspace.id, 'Retained Workspace')
   await new Promise<void>((resolve) => setTimeout(resolve, 50))
   assert.equal(
-    stored['sprintengine-workspaces'],
+    stored['builddog-workspaces'],
     frozenRegistryRaw,
     'a workspace rename does not write the legacy registry key: main persists the registry now',
   )
@@ -186,24 +186,20 @@ test('workspaceStore.persistence', async () => {
   // SETTINGS key and still writes it, while the registry key is never written at
   // all. Both halves are asserted, because "nothing is written" would also be
   // satisfied by a persistence layer that had stopped working entirely.
-  const settingsRawBefore = stored['sprintengine-app-settings']
+  const settingsRawBefore = stored['builddog-app-settings']
   useWorkspaceStore.getState().setSidebarCollapsed(false)
   assert.equal(
-    stored['sprintengine-app-settings'],
+    stored['builddog-app-settings'],
     settingsRawBefore,
     'the settings write is coalesced: nothing is serialized in the store write itself',
   )
   flushWorkspaceSettingsWrite()
   assert.notEqual(
-    stored['sprintengine-app-settings'],
+    stored['builddog-app-settings'],
     settingsRawBefore,
     'a settings change still writes the app-settings key: the renderer owns settings',
   )
-  assert.equal(
-    stored['sprintengine-workspaces'],
-    frozenRegistryRaw,
-    'and it still does not touch the frozen registry key',
-  )
+  assert.equal(stored['builddog-workspaces'], frozenRegistryRaw, 'and it still does not touch the frozen registry key')
 
   // Pre-seed an agent into the live store so reconcileWorkspaceAgentLaunchFlags
   // has something real to mutate. Durable resume fields (cliStartRequested,
@@ -230,7 +226,7 @@ test('workspaceStore.persistence', async () => {
       }
     }),
   }))
-  const registryRawBefore = stored['sprintengine-workspaces']
+  const registryRawBefore = stored['builddog-workspaces']
   // Durable resume identity is main's to persist now, so it is asserted against
   // the normalized record main receives rather than the frozen localStorage key:
   // cliSessionId survives and cliRestartNonce does not.
@@ -252,9 +248,9 @@ test('workspaceStore.persistence', async () => {
   for (const surface of startupWriteSurfaces) {
     surface.mutate()
     assert.equal(
-      stored['sprintengine-workspaces'],
+      stored['builddog-workspaces'],
       registryRawBefore,
-      `${surface.label} must NOT touch the sprintengine-workspaces key (by-construction guarantee)`,
+      `${surface.label} must NOT touch the builddog-workspaces key (by-construction guarantee)`,
     )
   }
 
@@ -312,12 +308,12 @@ test('workspaceStore.persistence', async () => {
 
   // A store write that leaves every persisted settings field alone writes
   // nothing and schedules nothing: the reference check is the whole cost.
-  const settingsRawBeforeNoop = stored['sprintengine-app-settings']
+  const settingsRawBeforeNoop = stored['builddog-app-settings']
   const backupCallsBeforeNoop = backupWriteCalls.length
   let settingsWrites = 0
   const countingSetItem = localStorageMock.setItem
   localStorageMock.setItem = (key: string, value: string) => {
-    if (key === 'sprintengine-app-settings') settingsWrites += 1
+    if (key === 'builddog-app-settings') settingsWrites += 1
     countingSetItem(key, value)
   }
   for (let i = 0; i < 5; i += 1) useWorkspaceStore.setState({})
@@ -325,7 +321,7 @@ test('workspaceStore.persistence', async () => {
   await new Promise<void>((resolve) => setTimeout(resolve, 1100))
   localStorageMock.setItem = countingSetItem
   assert.equal(settingsWrites, 0, 'a no-op store write does not touch the settings key')
-  assert.equal(stored['sprintengine-app-settings'], settingsRawBeforeNoop)
+  assert.equal(stored['builddog-app-settings'], settingsRawBeforeNoop)
   assert.equal(backupWriteCalls.length, backupCallsBeforeNoop, 'a no-op store write does not refresh the backup')
 
   // Several settings changes in a burst reach localStorage as one write
@@ -334,14 +330,14 @@ test('workspaceStore.persistence', async () => {
   useWorkspaceStore.getState().setSidebarCollapsed(false)
   useWorkspaceStore.getState().setSidebarCollapsed(true)
   localStorageMock.setItem = (key: string, value: string) => {
-    if (key === 'sprintengine-app-settings') settingsWrites += 1
+    if (key === 'builddog-app-settings') settingsWrites += 1
     countingSetItem(key, value)
   }
   await new Promise<void>((resolve) => setTimeout(resolve, 350))
   localStorageMock.setItem = countingSetItem
   assert.equal(settingsWrites, 1, 'a burst of settings changes is one localStorage write')
   assert.equal(
-    (JSON.parse(stored['sprintengine-app-settings']) as SettingsRecord).state.sidebarCollapsed,
+    (JSON.parse(stored['builddog-app-settings']) as SettingsRecord).state.sidebarCollapsed,
     true,
     'and it carries the last value',
   )
@@ -353,7 +349,7 @@ test('workspaceStore.persistence', async () => {
   // it, hydration refuses to seed and retries on the next boot. It is asserted in
   // memory now, because the frozen registry key is no longer written.
   const backupCallsBeforeClear = backupWriteCalls.length
-  const frozenBeforeClear = stored['sprintengine-workspaces']
+  const frozenBeforeClear = stored['builddog-workspaces']
   useWorkspaceStore.getState().removeWorkspace(persistedWorkspace.id)
   await new Promise<void>((resolve) => setTimeout(resolve, 350))
 
@@ -369,7 +365,7 @@ test('workspaceStore.persistence', async () => {
     'updatedAt timestamp present',
   )
   assert.equal(
-    stored['sprintengine-workspaces'],
+    stored['builddog-workspaces'],
     frozenBeforeClear,
     'removing the last workspace does not write the frozen registry key',
   )
@@ -480,8 +476,8 @@ test('workspaceStore.persistence', async () => {
       recentWorkspaceFolders: [],
     },
   })
-  stored['sprintengine-workspaces'] = 'unreadable garbage {{{'
-  delete stored['sprintengine-app-settings']
+  stored['builddog-workspaces'] = 'unreadable garbage {{{'
+  delete stored['builddog-app-settings']
   const backupSettings = JSON.stringify({
     state: {
       appSettings: {
@@ -527,7 +523,7 @@ test('workspaceStore.persistence', async () => {
   assert.deepEqual(recoveredState.appSettings.projectKnowledgeRoots, {})
   assert.deepEqual(recoveredState.appSettings.recentWorkspaceFolders, ['/Users/example/recovered'])
   assert.equal(recoveredState.sidebarCollapsed, true, 'recovery restores sidebarCollapsed')
-  assert.equal(stored['sprintengine-app-settings'], backupSettings, 'the settings key is written back')
+  assert.equal(stored['builddog-app-settings'], backupSettings, 'the settings key is written back')
   assert.equal(diagnosticLog.length, 1)
   assert.equal((diagnosticLog[0].payload as { storageSource: string }).storageSource, 'backup')
 
@@ -541,7 +537,7 @@ test('workspaceStore.persistence', async () => {
   // A settings change made while the backup is being read is newer than the
   // backup, and is not replaced by it.
   diagnosticLog.length = 0
-  delete stored['sprintengine-app-settings']
+  delete stored['builddog-app-settings']
   let resolveBackupRead!: (value: WorkspaceBackupReadResult) => void
   backupReadDeferred = new Promise<WorkspaceBackupReadResult>((resolve) => {
     resolveBackupRead = resolve
@@ -550,7 +546,7 @@ test('workspaceStore.persistence', async () => {
   await new Promise<void>((resolve) => setTimeout(resolve, 0))
   useWorkspaceStore.getState().setSidebarCollapsed(true)
   flushWorkspaceSettingsWrite()
-  const settingsWhileReading = stored['sprintengine-app-settings']
+  const settingsWhileReading = stored['builddog-app-settings']
   assert.ok(settingsWhileReading, 'the change reached the settings key')
   resolveBackupRead({
     ok: true,
@@ -563,13 +559,13 @@ test('workspaceStore.persistence', async () => {
   await inFlightRecovery
   backupReadDeferred = null
   assert.equal(useWorkspaceStore.getState().sidebarCollapsed, true, 'the newer change stands')
-  assert.equal(stored['sprintengine-app-settings'], settingsWhileReading)
+  assert.equal(stored['builddog-app-settings'], settingsWhileReading)
 
   // ── CASE 8 ──────────────────────────────────────────────────────────────────
   // A backup with no settings half (the bare registry envelope of a much older
   // build) restores nothing.
   diagnosticLog.length = 0
-  delete stored['sprintengine-app-settings']
+  delete stored['builddog-app-settings']
   useWorkspaceStore.setState({ sidebarCollapsed: false })
   backupReadResponse = {
     ok: true,
@@ -589,11 +585,11 @@ test('workspaceStore.persistence', async () => {
   await __workspaceStoreRunBackupRecoveryForTests()
   assert.equal(useWorkspaceStore.getState().workspaces.length, 0)
   assert.equal(useWorkspaceStore.getState().sidebarCollapsed, false)
-  assert.equal(stored['sprintengine-app-settings'], undefined)
+  assert.equal(stored['builddog-app-settings'], undefined)
   assert.equal((diagnosticLog[0]?.payload as { storageSource: string }).storageSource, 'fresh')
 
   // The cases below work on a workspace, as the server's snapshot would have given this window, and on stored settings.
-  stored['sprintengine-app-settings'] = settingsWhileReading
+  stored['builddog-app-settings'] = settingsWhileReading
   useWorkspaceStore.setState({
     workspaces: [persistedWorkspace],
     chatViews: [windowChatView(ownChatView(persistedWorkspace.id))],
@@ -704,7 +700,7 @@ test('workspaceStore.persistence', async () => {
   )
   assert.equal(
     workspaceProjectRoot({
-      folderPath: '/Users/example/.sprintengine-worktrees/project/chat-a1b2',
+      folderPath: '/Users/example/.builddog-worktrees/project/chat-a1b2',
       worktree: partializedLegacyWorktree.worktree,
     }),
     '/Users/example/project',
@@ -719,12 +715,12 @@ test('workspaceStore.persistence', async () => {
   // it, exactly as it does for every other retired key.
   {
     const { WORKSPACE_STORE_VERSION } = await import('./slices/persistenceSlice')
-    const settingsEnvelope = JSON.parse(stored['sprintengine-app-settings']) as {
+    const settingsEnvelope = JSON.parse(stored['builddog-app-settings']) as {
       state: { appSettings?: Record<string, unknown> }
       version: number
     }
     const persistedAppSettings = (settingsEnvelope.state.appSettings ?? {}) as Record<string, unknown>
-    stored['sprintengine-app-settings'] = JSON.stringify({
+    stored['builddog-app-settings'] = JSON.stringify({
       state: {
         ...settingsEnvelope.state,
         appSettings: {
@@ -754,13 +750,13 @@ test('workspaceStore.persistence', async () => {
   // ── A stored row layout ─────────────────────────────────────────────────────
   {
     const { WORKSPACE_STORE_VERSION } = await import('./slices/persistenceSlice')
-    const settingsEnvelope = JSON.parse(stored['sprintengine-app-settings']) as {
+    const settingsEnvelope = JSON.parse(stored['builddog-app-settings']) as {
       state: Record<string, unknown>
       version: number
     }
     const { chatRowLayout: _layout, ...withoutLayout } = settingsEnvelope.state
     const seed = (state: Record<string, unknown>): void => {
-      stored['sprintengine-app-settings'] = JSON.stringify({ state, version: WORKSPACE_STORE_VERSION })
+      stored['builddog-app-settings'] = JSON.stringify({ state, version: WORKSPACE_STORE_VERSION })
     }
     seed({ ...withoutLayout, chatRowLayout: { lines: [['project', 'agents', 'nonsense']] } })
     await useWorkspaceStore.persist.rehydrate()
@@ -783,7 +779,7 @@ test('workspaceStore.persistence', async () => {
   // either way.
   {
     const { WORKSPACE_STORE_VERSION } = await import('./slices/persistenceSlice')
-    const settingsEnvelope = JSON.parse(stored['sprintengine-app-settings']) as SettingsRecord
+    const settingsEnvelope = JSON.parse(stored['builddog-app-settings']) as SettingsRecord
     assert.equal(
       settingsEnvelope.version,
       WORKSPACE_STORE_VERSION,
@@ -791,7 +787,7 @@ test('workspaceStore.persistence', async () => {
     )
     const persistedAppSettings = (settingsEnvelope.state.appSettings ?? {}) as Record<string, unknown>
     const seedCatalog = (cliModelCatalog: unknown): void => {
-      stored['sprintengine-app-settings'] = JSON.stringify({
+      stored['builddog-app-settings'] = JSON.stringify({
         state: {
           ...settingsEnvelope.state,
           appSettings: {

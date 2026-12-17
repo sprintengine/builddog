@@ -11,7 +11,7 @@ import { test } from 'vitest'
 import { createKeepAwakeStore } from './keep-awake-store'
 
 async function withUserData(body: (dir: string) => Promise<void>): Promise<void> {
-  const dir = await mkdtemp(join(tmpdir(), 'sprintengine-keep-awake-'))
+  const dir = await mkdtemp(join(tmpdir(), 'builddog-keep-awake-'))
   try {
     await body(dir)
   } finally {

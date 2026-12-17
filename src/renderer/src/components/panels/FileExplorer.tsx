@@ -171,7 +171,7 @@ export type CreateEntryRequest = {
   token: number
 }
 
-const SPRINTENGINE_EXPLORER_MOVE_MIME = 'application/x-sprintengine-explorer-move'
+const BUILDDOG_EXPLORER_MOVE_MIME = 'application/x-builddog-explorer-move'
 
 type ExplorerMovePayload = {
   version: 1
@@ -264,7 +264,7 @@ function topLevelEntries(entries: Entry[]): Entry[] {
 }
 
 function parseExplorerMovePayload(dataTransfer: DataTransfer): ExplorerMovePayload | null {
-  const raw = dataTransfer.getData(SPRINTENGINE_EXPLORER_MOVE_MIME)
+  const raw = dataTransfer.getData(BUILDDOG_EXPLORER_MOVE_MIME)
   if (!raw) return null
 
   try {
@@ -297,12 +297,12 @@ function parseExplorerMovePayload(dataTransfer: DataTransfer): ExplorerMovePaylo
 }
 
 function hasExplorerMovePayload(dataTransfer: DataTransfer): boolean {
-  return Array.from(dataTransfer.types).includes(SPRINTENGINE_EXPLORER_MOVE_MIME)
+  return Array.from(dataTransfer.types).includes(BUILDDOG_EXPLORER_MOVE_MIME)
 }
 
 // True for OS-level file drags (Finder, desktop, browser). The browser only adds
 // the read-only `Files` type for native drags, so this never matches an in-app
-// explorer move, which carries SPRINTENGINE_EXPLORER_MOVE_MIME instead.
+// explorer move, which carries BUILDDOG_EXPLORER_MOVE_MIME instead.
 function hasNativeFileDrop(dataTransfer: DataTransfer): boolean {
   return Array.from(dataTransfer.types).includes('Files')
 }
@@ -1209,7 +1209,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
     if (dragFilesOutOfWindow(event, dropPayload, handleDragEnd)) return
     setFileDropData(event.dataTransfer, dropPayload)
     event.dataTransfer.effectAllowed = 'copyMove'
-    event.dataTransfer.setData(SPRINTENGINE_EXPLORER_MOVE_MIME, JSON.stringify(movePayload))
+    event.dataTransfer.setData(BUILDDOG_EXPLORER_MOVE_MIME, JSON.stringify(movePayload))
   }
 
   const readMoveDragPayload = (dataTransfer: DataTransfer): ExplorerMovePayload | null => {

@@ -433,7 +433,7 @@ function storageRegistry(context: FakeServiceContext): { registry: object; handl
         throw new Error(`Module id "${moduleId}" is not usable as a data folder.`)
       }
       if (dataDir === null) {
-        dataDir = context.dataDir ?? join(mkdtempSync(join(tmpdir(), 'sprintengine-extension-data-')), moduleId)
+        dataDir = context.dataDir ?? join(mkdtempSync(join(tmpdir(), 'builddog-extension-data-')), moduleId)
         mkdirSync(dataDir, { recursive: true })
       }
       return dataDir

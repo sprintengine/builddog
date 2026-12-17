@@ -12,7 +12,7 @@ describe.skipIf(process.platform === 'win32')('.worktreeinclude copies stay insi
   let worktree: string
   let outside: string
   beforeEach(async () => {
-    base = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-include-links-')))
+    base = await realpath(await mkdtemp(join(tmpdir(), 'builddog-include-links-')))
     repo = join(base, 'repo')
     worktree = join(base, 'worktree')
     outside = join(base, 'outside')

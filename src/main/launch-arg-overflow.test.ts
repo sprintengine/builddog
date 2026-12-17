@@ -192,7 +192,7 @@ test('no bundled CLI renders an argument over the platform budget, whatever it i
           sessionId: 'sid',
           resume,
           initialPrompt: prompt,
-          contextFile: '/Users/dev/.config/sprintengine/host-context/sid.md',
+          contextFile: '/Users/dev/.config/builddog/host-context/sid.md',
           contextText,
         }
         try {
@@ -200,7 +200,7 @@ test('no bundled CLI renders an argument over the platform budget, whatever it i
         } catch {
           continue // no resume declared
         }
-        const { plan } = silentPlan(input, budget, () => '/Users/dev/.config/sprintengine/launch-prompts/sid.md')
+        const { plan } = silentPlan(input, budget, () => '/Users/dev/.config/builddog/launch-prompts/sid.md')
         const measured = measureLaunchArgv(plan.argv, budget)
         assert.ok(
           measured.largest <= budget.maxArg && measured.total <= budget.maxTotal,
@@ -213,7 +213,7 @@ test('no bundled CLI renders an argument over the platform budget, whatever it i
 })
 
 test("Codex's host-context document is cut to fit, with a marker naming the file that holds all of it", () => {
-  const contextFile = '/home/dev/.local/share/sprintengine-studio/host-context/sid.md'
+  const contextFile = '/home/dev/.local/share/builddog/host-context/sid.md'
   const contextText = `# Design system\n\n${pastedLog(300 * 1024)}`
   const { plan, logged } = silentPlan(
     { cli: 'codex', sessionId: 'sid', initialPrompt: 'hi', contextFile, contextText },
@@ -231,7 +231,7 @@ test("Codex's host-context document is cut to fit, with a marker naming the file
 })
 
 test("Grok's host-context text is cut to fit on Windows, and an ordinary one is untouched", () => {
-  const contextFile = 'C:\\Users\\dev\\AppData\\Roaming\\SprintEngine Studio\\host-context\\sid.md'
+  const contextFile = 'C:\\Users\\dev\\AppData\\Roaming\\BuildDog\\host-context\\sid.md'
   const { plan } = silentPlan(
     { cli: 'grok', sessionId: 'sid', contextFile, contextText: `# Rules\n\n${pastedLog(60_000)}` },
     WINDOWS,
@@ -253,7 +253,7 @@ test("Grok's host-context text is cut to fit on Windows, and an ordinary one is 
 test('OpenCode takes an overflowed message as a documented file attachment, with a note first', () => {
   const prompt = pastedLog(200 * 1024)
   const written: string[] = []
-  const path = '/Users/dev/.config/sprintengine/launch-prompts/sid.md'
+  const path = '/Users/dev/.config/builddog/launch-prompts/sid.md'
   const { plan } = silentPlan({ cli: 'opencode', sessionId: 'sid', initialPrompt: prompt }, LINUX, (text) => {
     written.push(text)
     return path
@@ -301,8 +301,8 @@ test('a resumed Claude Code session with a long message types it in too', () => 
 
 // ── Through the real launch builder ─────────────────────────────────────────
 
-const SESSION_DIR = '/home/dev/.local/share/sprintengine-studio/sessions/abc123def456'
-const PID_DIR = '/run/user/1000/sprintengine/abc123def456/sessions'
+const SESSION_DIR = '/home/dev/.local/share/builddog/sessions/abc123def456'
+const PID_DIR = '/run/user/1000/builddog/abc123def456/sessions'
 
 function launch(cwd: string, prompt: string, target?: Parameters<typeof getShellLaunchConfig>[14]) {
   return getShellLaunchConfig(
@@ -365,7 +365,7 @@ test('a POSIX launch with a small first message is unchanged; a 300 KB one on ma
 })
 
 test('a host-context document that fits is never cut, even when it is most of the budget', () => {
-  const contextFile = 'C:\\Users\\dev\\AppData\\Roaming\\SprintEngine Studio\\host-context\\sid.md'
+  const contextFile = 'C:\\Users\\dev\\AppData\\Roaming\\BuildDog\\host-context\\sid.md'
   const contextText = `# Design system\n\n${'Use the tokens. '.repeat(1_250)}`
   assert.ok(contextText.length > 20_000)
   for (const cli of ['codex', 'grok'] as AgentCli[]) {
@@ -381,11 +381,11 @@ test('only a launch whose prompt is typed in announces its CLI exiting, before t
   const cwd = join(temp, 'sentinel-workspace')
   mkdirSync(cwd, { recursive: true })
   const small = readFileSync(launch(cwd, 'hello there').startupScriptPath ?? '', 'utf8')
-  assert.ok(!small.includes('sprintengine-cli-exited'), 'an ordinary launch is unchanged')
+  assert.ok(!small.includes('builddog-cli-exited'), 'an ordinary launch is unchanged')
   const typed = launch(cwd, pastedLog(600 * 1024))
   const script = readFileSync(typed.startupScriptPath ?? '', 'utf8')
   const cliAt = script.indexOf('--session-id')
-  const sentinelAt = script.indexOf("printf '\\033]6973;sprintengine-cli-exited\\007'")
+  const sentinelAt = script.indexOf("printf '\\033]6973;builddog-cli-exited\\007'")
   const shellAt = script.lastIndexOf('exec ')
   assert.ok(cliAt > 0 && sentinelAt > cliAt && shellAt > sentinelAt, script.slice(-600))
 })

@@ -98,7 +98,7 @@ const script = (stageId: string, extra: Partial<Parameters<typeof buildConnectSc
   })
 
 async function probeOf(session: RemoteSession): Promise<Probe> {
-  await session.waitFor((line) => line === '@@SPRINTENGINE_PROBE end=1', 30_000, 'the probe')
+  await session.waitFor((line) => line === '@@BUILDDOG_PROBE end=1', 30_000, 'the probe')
   const probe = parseProbe(session.lines)
   assert.ok(probe)
   return probe
@@ -111,7 +111,7 @@ test('a fresh machine: probed, installed in one session, started, reached throug
 
   // First session: the probe says what is missing; the archive goes after SEND.
   const first = RemoteSession.start(spawnSsh, script('i1'))
-  assert.throws(() => first.send('install'), /before it says @@SPRINTENGINE_SEND/u)
+  assert.throws(() => first.send('install'), /before it says @@BUILDDOG_SEND/u)
   const probe = await probeOf(first)
   assert.match(first.noise, /Welcome to build-box/u, "the profile's lines are noise, kept, never parsed")
   assert.equal(probe.home, home)
@@ -129,7 +129,7 @@ test('a fresh machine: probed, installed in one session, started, reached throug
   assert.equal(spaceFor(probe, archive.unpackedBytes, 'build-box'), null)
   await first.waitForSend(10_000)
   first.send('install', { body: archive.tarGz, end: true })
-  await first.waitFor((line) => line === '@@SPRINTENGINE_COMMITTED', 60_000, 'the commit')
+  await first.waitFor((line) => line === '@@BUILDDOG_COMMITTED', 60_000, 'the commit')
   await first.closed()
 
   // Second session: everything installed; nothing running, so start.
@@ -153,7 +153,7 @@ test('a fresh machine: probed, installed in one session, started, reached throug
   assert.equal(relay.ready.server?.startedBy, 'Studio on dev-macbook-air')
   const serverPid = relay.ready.server!.pid!
   pids.add(serverPid)
-  assert.ok(second.lines.some((line) => line.startsWith('@@SPRINTENGINE_READY ')))
+  assert.ok(second.lines.some((line) => line.startsWith('@@BUILDDOG_READY ')))
   // Main's owner door answers with its one-use ticket; the WSL-only backend wire is no purpose here.
   const door = await relay.endpoint.open({ kind: 'owner', purpose: 'studio' })
   assert.ok(await readTicket(door, 10_000))
@@ -215,8 +215,8 @@ test('a fresh machine: probed, installed in one session, started, reached throug
   await probeOf(fifth)
   await fifth.waitForSend(10_000)
   fifth.send('stop', { end: true })
-  await fifth.waitFor((line) => line === '@@SPRINTENGINE_STOPPED', 90_000, 'the stop')
-  assert.ok(!existsSync(join(home, '.local', 'share', 'sprintengine-studio', 'data', 'run', 'server.json')))
+  await fifth.waitFor((line) => line === '@@BUILDDOG_STOPPED', 90_000, 'the stop')
+  assert.ok(!existsSync(join(home, '.local', 'share', 'builddog', 'data', 'run', 'server.json')))
 })
 
 test('a decision the script does not know, or a start with words in it, changes nothing', async () => {
@@ -228,7 +228,7 @@ test('a decision the script does not know, or a start with words in it, changes 
     session.send(decision, { end: true })
     const { code } = await session.closed()
     assert.notEqual(code, 5, decision)
-    assert.ok(!session.lines.some((line) => line.startsWith('@@SPRINTENGINE_READY')), decision)
+    assert.ok(!session.lines.some((line) => line.startsWith('@@BUILDDOG_READY')), decision)
   }
   assert.ok(existsSync(home), 'the home is still there')
 })
@@ -242,11 +242,11 @@ const probeOfFields = (fields: Record<string, string>, extra: string[] = []) =>
       libc: 'glibc-2.39',
       writable: '1',
       exec: '1',
-      base: '/home/dev/.local/share/sprintengine-studio',
+      base: '/home/dev/.local/share/builddog',
       ...fields,
-    }).map(([key, value]) => `@@SPRINTENGINE_PROBE ${key}=${value}`),
+    }).map(([key, value]) => `@@BUILDDOG_PROBE ${key}=${value}`),
     ...extra,
-    '@@SPRINTENGINE_PROBE end=1',
+    '@@BUILDDOG_PROBE end=1',
   ])!
 
 test('machines Studio cannot run on are named, with what was found', () => {
@@ -280,15 +280,15 @@ test('machines Studio cannot run on are named, with what was found', () => {
     spaceFor(probeOfFields({ free_kb: '10240' }), 50 * 1024 * 1024, 'build-box') ?? '',
     /Not enough space on build-box: BuildDog needs 60 MB/u,
   )
-  assert.equal(parseProbe(['@@SPRINTENGINE_PROBE os=Linux']), null, 'a probe cut off is not read')
+  assert.equal(parseProbe(['@@BUILDDOG_PROBE os=Linux']), null, 'a probe cut off is not read')
 })
 
 test("the probe reads the machine's gh: installed, its version, and whether it holds a token", () => {
   assert.deepEqual(
-    probeOfFields({ gh_version: 'gh version 2.62.0 (2024-11-14)', gh_auth: '0' }, ['@@SPRINTENGINE_PROBE has=gh']).gh,
+    probeOfFields({ gh_version: 'gh version 2.62.0 (2024-11-14)', gh_auth: '0' }, ['@@BUILDDOG_PROBE has=gh']).gh,
     { installed: true, version: '2.62.0', signedIn: false },
   )
-  assert.equal(probeOfFields({ gh_auth: '1' }, ['@@SPRINTENGINE_PROBE has=gh']).gh.signedIn, true)
+  assert.equal(probeOfFields({ gh_auth: '1' }, ['@@BUILDDOG_PROBE has=gh']).gh.signedIn, true)
   assert.deepEqual(probeOfFields({}).gh, { installed: false, version: null, signedIn: null })
   // The script asks without reading the token back, and never signs in.
   const text = script('gh')
@@ -343,7 +343,7 @@ test("the probe finds a gh a package manager put off the plain ssh PATH, and gh 
 
 /** The probe, run once in a plain shell over `home`, with a run lock that names `lock` written there first. */
 function probeWithLock(home: string, lock: Record<string, unknown>): Probe {
-  const run = join(home, '.local', 'share', 'sprintengine-studio', 'data', 'run')
+  const run = join(home, '.local', 'share', 'builddog', 'data', 'run')
   mkdirSync(run, { recursive: true })
   writeFileSync(join(run, 'studio.lock'), JSON.stringify(lock))
   // Its stdin ends after the script, so it stops at the decision it never gets.
@@ -380,7 +380,7 @@ test('a lock that names a running process is alive, and one written before proce
 
 test('a home shared with another machine is refused, naming it', () => {
   const probe = probeOfFields({ hostname: 'build-box', lock_alive: '1', lock_host: 'build-box-2', lock_pid: '42' }, [
-    `@@SPRINTENGINE_PROBE server_json=${JSON.stringify({ version: VERSION, hostId: 'host:build-box-2', origin: 'bootstrap' })}`,
+    `@@BUILDDOG_PROBE server_json=${JSON.stringify({ version: VERSION, hostId: 'host:build-box-2', origin: 'bootstrap' })}`,
   ])
   const located = locateServer(probe, { version: VERSION }, 'build-box')
   assert.equal(located.action, 'blocked')
@@ -397,7 +397,7 @@ test('two nightlies are ordered by their build, so an older desktop never replac
   assert.equal(compareVersions('?', '0.5.0'), null)
   const running = (version: string) =>
     probeOfFields({ hostname: 'build-box', lock_alive: '1', lock_host: 'build-box', lock_pid: '42' }, [
-      `@@SPRINTENGINE_PROBE server_json=${JSON.stringify({ version, origin: 'bootstrap' })}`,
+      `@@BUILDDOG_PROBE server_json=${JSON.stringify({ version, origin: 'bootstrap' })}`,
     ])!
   const app = (version: string) => ({ version })
   const fromOlder = locateServer(running(newer), app(older), 'build-box')
@@ -406,7 +406,7 @@ test('two nightlies are ordered by their build, so an older desktop never replac
   assert.deepEqual(locateServer(running(older), app(newer), 'build-box'), { action: 'upgrade', from: older })
   const unknown = locateServer(
     probeOfFields({ hostname: 'build-box', lock_alive: '1', lock_host: 'build-box', lock_pid: '42' }, [
-      `@@SPRINTENGINE_PROBE server_json=${JSON.stringify({ origin: 'bootstrap' })}`,
+      `@@BUILDDOG_PROBE server_json=${JSON.stringify({ origin: 'bootstrap' })}`,
     ])!,
     app(newer),
     'build-box',

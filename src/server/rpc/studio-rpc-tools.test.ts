@@ -364,7 +364,7 @@ test('what a chat’s editor shows comes to the front only for the client that s
 
 test('a send that is refused leaves the active client as it was', async () => {
   const { open, registry } = await setup()
-  // A home desktop and a browser tab that both offer the canvas.
+  // A home desktop and a browser tab that both offer the browser.
   const frames: Record<string, StudioCallFrame[]> = { home: [], tab: [] }
   for (const [name, kind] of [
     ['home', 'desktop'],
@@ -378,11 +378,11 @@ test('a send that is refused leaves the active client as it was', async () => {
       instanceId: `${name}-0123456789abcdef`,
       owner: true,
       home: name === 'home',
-      shell: name === 'home' ? 'all' : ['canvas'],
+      shell: name === 'home' ? 'all' : ['browser'],
       audited: false,
       send: (frame) => void (frame.t === 'call' && frames[name].push(frame)),
     })
-  for (const name of ['home', 'tab']) registry.offer(`fake-${name}`, toolset('canvas'))
+  for (const name of ['home', 'tab']) registry.offer(`fake-${name}`, toolset('browser'))
   const key = { workspaceId: 'ws-1', agentId: 'agent-1' }
   const desktop = await open(OWNER_TOKEN, { name: 'Desk', kind: 'desktop', instanceId: 'desk-0123456789abcdef' })
   await request(desktop, 's1', 'conversation.send', { key, commandId: 'c1', message: 'hi' })
@@ -390,6 +390,6 @@ test('a send that is refused leaves the active client as it was', async () => {
   const tab = await open(OWNER_TOKEN, { name: 'Tab', kind: 'web', instanceId: 'tab-0123456789abcdef' })
   const refused = await request(tab, 's2', 'conversation.send', { key, commandId: 'c2', message: 'behind another' })
   assert.equal(refused.t === 'res' && refused.ok, false)
-  void registry.call({ caller: { ...caller, conversation: key }, toolset: 'canvas', tool: 'spawn_enemy', args: {} })
+  void registry.call({ caller: { ...caller, conversation: key }, toolset: 'browser', tool: 'spawn_enemy', args: {} })
   assert.deepEqual([frames.home.length, frames.tab.length], [1, 0])
 })

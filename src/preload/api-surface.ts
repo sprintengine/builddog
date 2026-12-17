@@ -17,7 +17,6 @@ import { startupApi } from './api/startup'
 import { updateApi } from './api/update'
 import { windowApi } from './api/window'
 import { browserApi } from './api/browser'
-import { canvasApi } from './api/canvas'
 import { editorRevealApi } from './api/editor-reveal'
 import { extensionOpenApi } from './api/extension-open'
 import { toursApi } from './api/tours'
@@ -40,7 +39,6 @@ export type ComputedApiMembers =
 export const apiModules = {
   ...windowApi,
   ...browserApi,
-  ...canvasApi,
   ...editorRevealApi,
   ...extensionOpenApi,
   ...toursApi,

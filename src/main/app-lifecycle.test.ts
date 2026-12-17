@@ -15,7 +15,7 @@ test('app-lifecycle', async () => {
   const appEvents = new Map<string, Handler[]>()
   let exitCalls: number[] = []
   // The app's paths, logs among them: a quit that gives up on a leg says so there.
-  const appPath = mkdtempSync(join(tmpdir(), 'sprintengine-lifecycle-test-'))
+  const appPath = mkdtempSync(join(tmpdir(), 'builddog-lifecycle-test-'))
 
   const mockApp = {
     isPackaged: false,
@@ -105,18 +105,12 @@ test('app-lifecycle', async () => {
       refreshHostedFeeds: async () => undefined,
       checkPluginSourceUpdates: async () => undefined,
       allowMultipleInstances: true,
-      // A leg that fails must not cost the legs after it.
-      canvasService: {
-        dispose: async () => {
-          order.push('canvas.dispose')
-          throw new Error('canvas worker gone')
-        },
-      },
-      // A recording an agent started is saved, with its length, before the
-      // canvas's last write.
+      // A recording an agent started is saved, with its length, early. A leg
+      // that fails, as this one does, must not cost the legs after it.
       browserRecorder: {
         stopAll: async () => {
           order.push('browserRecorder.stopAll')
+          throw new Error('recorder gone')
         },
       },
       // The shell's client of its server closes before the server drains, so
@@ -159,7 +153,6 @@ test('app-lifecycle', async () => {
     assert.deepEqual(order, [
       'server.recordStoppedWork',
       'browserRecorder.stopAll',
-      'canvas.dispose',
       'desktopShell.stop',
       'server.shutdown',
       'agentState.shutdown',
@@ -177,10 +170,10 @@ test('app-lifecycle', async () => {
     assert.ok(reports.every((leg) => leg.total === reports.length))
     assert.deepEqual(
       reports.filter((leg) => leg.failed).map((leg) => leg.name),
-      ['canvas'],
+      ['browser recordings'],
     )
     // Not the integrations' removal: the new build writes them straight back.
-    assert.deepEqual(order.slice(6), ['server.exited'])
+    assert.deepEqual(order.slice(5), ['server.exited'])
 
     let prevented = 0
     beforeQuit[0]({

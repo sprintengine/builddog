@@ -4,12 +4,11 @@
   // be. The check is for code that nothing uses at all.
   "ignoreExportsUsedInFile": true,
   // The main and preload entries come from electron.vite.config.ts; these are
-  // the rest: the three renderer documents and the scripts the package.json
+  // the rest: the renderer documents and the scripts the package.json
   // scripts and workflows run by path.
   "entry": [
     "src/renderer/index.html",
     "src/renderer/splash.html",
-    "src/renderer/canvas-worker.html",
     // The web client's build (vite.web.config.ts, on the renderer config both
     // builds share): the pairing page, and the modules it swaps in for a
     // browser — the tab's window.api, Electron's stand-in and the IPC router.

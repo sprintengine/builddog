@@ -73,7 +73,7 @@ function ready(child: FakeChild): ServerReady {
     environmentId: 'env',
     version: '0.4.0',
     buildStamp: 'abc',
-    gateway: { socketPath: '/Users/dev/Library/Application Support/SprintEngine Studio/automation.sock' },
+    gateway: { socketPath: '/Users/dev/Library/Application Support/BuildDog/automation.sock' },
     tailnet: { bound: null },
     bootMs: 40,
   }

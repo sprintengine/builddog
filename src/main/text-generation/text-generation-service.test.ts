@@ -117,7 +117,7 @@ test('text-generation-service', async () => {
     assert.equal(d.runs.length, 1)
     const call = d.runs[0]!
     assert.equal(call.file, '/bin/claude', 'the probe path is what runs')
-    assert.ok(call.cwd.includes('sprintengine-text-'), 'runs in a scratch directory, not a checkout')
+    assert.ok(call.cwd.includes('builddog-text-'), 'runs in a scratch directory, not a checkout')
     assert.ok(call.stdin.endsWith('User message:\nso basically fix the sidebar'), 'the prompt rides stdin')
     assert.equal(call.timeoutMs, 1234)
     assert.equal(call.env.ANTHROPIC_API_KEY, undefined, 'no API key reaches claude')
@@ -410,7 +410,7 @@ test('a commit message is the same headless call, asking for a subject and a bod
   assert.deepEqual(JSON.parse(schema).required, ['subject', 'body'])
   assert.match(runs[0].stdin ?? '', /The subject must be a Conventional Commit/)
   assert.match(runs[0].stdin ?? '', /Diff:\n-old\n\+new/)
-  assert.match(runs[0].cwd, /sprintengine-text-/, 'the CLI runs in a scratch directory, never the checkout')
+  assert.match(runs[0].cwd, /builddog-text-/, 'the CLI runs in a scratch directory, never the checkout')
 })
 
 test('a commit message that breaks the convention it was asked for is a guardrail failure', async () => {

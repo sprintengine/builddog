@@ -63,7 +63,7 @@ function notesManifest(over: Record<string, unknown> = {}) {
 }
 
 function setup() {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'sprintengine-catalogue-')))
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'builddog-catalogue-')))
   dirs.push(root)
   const dataDir = join(root, 'data')
   keepTestApprovalsIn(dataDir)
@@ -995,7 +995,7 @@ describe('the release lock and the owner records', () => {
     mkdirSync(temp)
     const before = process.env.TMPDIR
     process.env.TMPDIR = temp
-    const checkouts = () => readdirSync(temp).filter((name) => name.startsWith('sprintengine-extension-git-'))
+    const checkouts = () => readdirSync(temp).filter((name) => name.startsWith('builddog-extension-git-'))
     try {
       expect(await env.lifecycle.catalogue.add(index.url)).toMatchObject({ ok: true })
       expect(checkouts()).toHaveLength(1)

@@ -3,7 +3,7 @@ import { isHtmlPath, terminalLinkActions, type TerminalLinkActionId } from './te
 import { test } from 'vitest'
 
 test('terminalLinkActions', async () => {
-  const ROOT = '/Users/dev/workspace/sprintengine'
+  const ROOT = '/Users/dev/workspace/builddog'
 
   function fileMenu(resolvedPath: string, isDirectory = false): TerminalLinkActionId[] {
     return terminalLinkActions({

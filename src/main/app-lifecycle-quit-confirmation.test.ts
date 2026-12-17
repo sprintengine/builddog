@@ -37,8 +37,8 @@ const mockApp = {
   exit: (code: number) => {
     exitCalls.push(code)
   },
-  getPath: () => '/tmp/sprintengine-lifecycle-quit-test',
-  getAppPath: () => '/tmp/sprintengine-lifecycle-quit-test',
+  getPath: () => '/tmp/builddog-lifecycle-quit-test',
+  getAppPath: () => '/tmp/builddog-lifecycle-quit-test',
   setAppLogsPath: () => undefined,
   setAsDefaultProtocolClient: () => true,
 }
@@ -173,7 +173,7 @@ test('a relaunch while the shutdown runs opens no window', async () => {
   beforeQuit()
   await settle()
   assert.equal(calls.shutdowns, 1, 'the shutdown is running')
-  appEvents.get('second-instance')?.[0]?.({}, ['/opt/SprintEngine Studio/sprintengine-studio'])
+  appEvents.get('second-instance')?.[0]?.({}, ['/opt/BuildDog/builddog'])
   assert.equal(windowsCreated.length, 0, 'a window opened now would be gone when the app exits')
   finishLeg()
   await settle()
@@ -182,7 +182,7 @@ test('a relaunch while the shutdown runs opens no window', async () => {
 
 test('a relaunch with no window open, and no quit under way, opens one', () => {
   register('quit', { allowMultipleInstances: false })
-  appEvents.get('second-instance')?.[0]?.({}, ['/opt/SprintEngine Studio/sprintengine-studio'])
+  appEvents.get('second-instance')?.[0]?.({}, ['/opt/BuildDog/builddog'])
   assert.equal(windowsCreated.length, 1)
 })
 

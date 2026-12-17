@@ -14,7 +14,7 @@ import {
 } from './live-instances'
 
 async function home(): Promise<string> {
-  return mkdtemp(join(tmpdir(), 'sprintengine-instances-'))
+  return mkdtemp(join(tmpdir(), 'builddog-instances-'))
 }
 
 test('an instance leaving alone takes the list, and the folder, with it', async () => {

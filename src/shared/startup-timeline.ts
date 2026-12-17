@@ -338,10 +338,7 @@ export function formatStartupTimeline(report: StartupTimelineReport): string {
 // and the renderer's reporting can never disagree about whether boot is being
 // measured. Off by default: this is a diagnostic, not a always-on cost.
 export function startupTimelineEnabledFor(env?: Record<string, string | undefined>): boolean {
-  return (
-    readStudioEnv('SPRINTENGINE_STARTUP_TIMELINE', env) === '1' ||
-    readStudioEnv('SPRINTENGINE_DIAGNOSTICS', env) === '1'
-  )
+  return readStudioEnv('BUILDDOG_STARTUP_TIMELINE', env) === '1' || readStudioEnv('BUILDDOG_DIAGNOSTICS', env) === '1'
 }
 
 export const STARTUP_MARK_CHANNEL = 'app:startup-mark'

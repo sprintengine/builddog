@@ -68,11 +68,11 @@ test("a quote goes as its token only where the desktop takes one", () => {
   const message = `${token(1, "this one")} why?`;
   assert.equal(messageForDesktop(message, true), message);
   const words = messageForDesktop(message, false);
-  assert.equal(words.includes("sprintengine-quote:"), false, "never the address");
+  assert.equal(words.includes("builddog-quote:"), false, "never the address");
   assert.match(words, /^> passage 1\n\nthis one\n\nwhy\?$/u);
   assert.equal(messageForDesktop("no quotes", false), "no quotes");
   assert.equal(messageInline(message), "“passage 1” (this one) why?");
-  assert.equal(messageCopyText(message).includes("sprintengine-quote:"), false, "Copy message copies the words");
+  assert.equal(messageCopyText(message).includes("builddog-quote:"), false, "Copy message copies the words");
 });
 
 test("a sent message is cut into its words and its quotes, in order", () => {

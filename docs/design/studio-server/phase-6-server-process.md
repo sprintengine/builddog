@@ -9,6 +9,11 @@ server/client split that phase 10 completes (section 12 here). Where this
 document asks for a change to the overall design, it says so in section 3. The
 owner rules on it there or in section 14 before code lands.
 
+Since 2026-12-17 the built-in Canvas is gone. Canvas became an extension, and
+the app no longer has a canvas service, a `canvas` toolset, the `canvas.*`
+methods or the canvas worker. What this file says about them describes the
+design as it was.
+
 Amended 2026-10-02 for the owner ruling of that date: the server has no
 browser and no canvas. Phase 5 is now client tools
 (`phase-5-client-tools.md`), so the shell's pane and canvas reach the server
@@ -18,7 +23,7 @@ members, and the canvas service is the shell's.
 ## Implementation status (2026-11-25)
 
 **The only mode.** The server always runs in its own process. The in-process
-mode, `SPRINTENGINE_SERVER_MODE`, `server-mode.json`, the Advanced toggle, the
+mode, `BUILDDOG_SERVER_MODE`, `server-mode.json`, the Advanced toggle, the
 boot fallback (7.1, O9) and "Restart in compatibility mode" are deleted
 (decision R04 is void). A server that cannot start is the `stopped` phase every
 window shows, with the server's reason, Retry and Open log. Main's entry never
@@ -29,7 +34,7 @@ the mode as it was, and "out of process" is the app as it is.
 
 ## Implementation status (2026-10-03)
 
-Built, behind `SPRINTENGINE_SERVER_MODE` and the Advanced toggle, with in
+Built, behind `BUILDDOG_SERVER_MODE` and the Advanced toggle, with in
 process still the default (decision R04): the bootstrap envelope and control
 frames (6.1), the stdio and parent-port carriers and the serve loop (7.2),
 the run lock guarding the socket (7.2), `ShellBridge` both ways (6.3, the
@@ -242,8 +247,8 @@ conversation-attachments/  conversation-commands-cache.json  git-changelists/
 host-context/  integration-ledger.json  marketplace-registry-cache.json
 model-discovery-cache.json  model-feed-cache.json  module-asset-origin-secret
 module-enablement.json  plugin-installs.json  pull-requests/  skill-repos/
-skill-sources*.json  sources-feed-cache.json  sprintengine-launch-settings.json
-sprintengine-studio-mcp-audit.jsonl  sprintengine-studio-mcp-info.json
+skill-sources*.json  sources-feed-cache.json  builddog-launch-settings.json
+builddog-mcp-audit.jsonl  builddog-mcp-info.json
 studio-area-skills.json  studio-plugin.json  tailnet-mesh-connections.json
 tailnet-remote-devices.json  tailnet-remote-settings.json  terminal-snapshots/
 terminal-startup/  tool-bin/  trusted-modules.json  window-material.json
@@ -352,8 +357,8 @@ at boot by the flag.** The other process reaches it over the protocol.
 
 | Owner with the flag on           | Files and services                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Server**                       | `automation.sock`, `sprintengine-studio-mcp-info.json`, `automation-server-info.json`, `automation-settings.json`, `sprintengine-studio-mcp-audit.jsonl`; `tailnet-remote-settings.json`, `tailnet-remote-devices.json`, `tailnet-mesh-connections.json`; `provider-secrets/`, `github-token.bin`, `module-secrets/`; `module-storage/`, `module-enablement.json`, `trusted-modules.json`; scheduled agents; `conversation-attachments/`, conversation plans, approval rules, `conversation-commands-cache.json`; `sprintengine-launch-settings.json`, the CLI runtime and host settings; `workspace-registry.json`, `workspace-backup.json`; `model-discovery-cache.json`, `model-feed-cache.json`, `cli-update-notices.json`; canvas board files (written only through `files.write`, phase 5); checkpoints and their sweep; title generation; companion agents; mobile control; `pull-requests/` (the pull request record, a server domain since 2026-10-03, 5.2)                  |
-| **Shell**                        | Chromium's own files, the pane's partitions included; the canvas service, its worker window and its pending writes (it keeps boards through the server's `files.*`); `window-material.json`, background mode, update channel and install note, color scheme; account refresh tokens; `terminal-snapshots/`, `terminal-startup/`, `agent-state.sock`, `agent-prompts/`, `agent-launch-settings.json` (terminal launches); `integration-ledger.json`, `agent-integration/`, `tool-bin/`, the `~/.sprintengine/bin` launcher and pointer, `~/.sprintengine/instances`; `git-changelists/`; skills, plugins and marketplace caches and installs; tours; design system; hosted card and source feeds; `module-asset-origin-secret` and the `studio-module://` handler                                                                                                                                                                                                        |
+| **Server**                       | `automation.sock`, `builddog-mcp-info.json`, `automation-server-info.json`, `automation-settings.json`, `builddog-mcp-audit.jsonl`; `tailnet-remote-settings.json`, `tailnet-remote-devices.json`, `tailnet-mesh-connections.json`; `provider-secrets/`, `github-token.bin`, `module-secrets/`; `module-storage/`, `module-enablement.json`, `trusted-modules.json`; scheduled agents; `conversation-attachments/`, conversation plans, approval rules, `conversation-commands-cache.json`; `builddog-launch-settings.json`, the CLI runtime and host settings; `workspace-registry.json`, `workspace-backup.json`; `model-discovery-cache.json`, `model-feed-cache.json`, `cli-update-notices.json`; canvas board files (written only through `files.write`, phase 5); checkpoints and their sweep; title generation; companion agents; mobile control; `pull-requests/` (the pull request record, a server domain since 2026-10-03, 5.2)                  |
+| **Shell**                        | Chromium's own files, the pane's partitions included; the canvas service, its worker window and its pending writes (it keeps boards through the server's `files.*`); `window-material.json`, background mode, update channel and install note, color scheme; account refresh tokens; `terminal-snapshots/`, `terminal-startup/`, `agent-state.sock`, `agent-prompts/`, `agent-launch-settings.json` (terminal launches); `integration-ledger.json`, `agent-integration/`, `tool-bin/`, the `~/.builddog/bin` launcher and pointer, `~/.builddog/instances`; `git-changelists/`; skills, plugins and marketplace caches and installs; tours; design system; hosted card and source feeds; `module-asset-origin-secret` and the `studio-module://` handler                                                                                                                                                                                                        |
 | **Read by both, written by one** | `trusted-modules.json` and `module-enablement.json` (written by the server; read per request by the shell's asset handler); the launcher pointer (written by the shell; read by the server to build MCP entries); `host-context/`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 
 Notes:
@@ -458,7 +463,7 @@ interface ServerBootstrapEnvelope {
   owner: { tokenHash?: string } // headless only; the desktop needs no token (D2)
   listeners: { gateway: boolean; tailnet: 'from-settings' | 'off' }
   secrets: { kind: 'shell'; available: boolean } | { kind: 'key-file' } // section 9
-  flags: Record<string, boolean> // forwarded SPRINTENGINE_* switches (diagnostics, timeline)
+  flags: Record<string, boolean> // forwarded BUILDDOG_* switches (diagnostics, timeline)
 }
 
 type ServerToSupervisor =
@@ -749,7 +754,7 @@ info file's `pid` changed or the socket reappears within 30 s.
 
 1. The bridge keeps the client's MCP `initialize` request and the
    `notifications/initialized` that followed.
-2. On reconnect it resends the `sprintengine.studio/connect` frame, replays
+2. On reconnect it resends the `builddog/connect` frame, replays
    `initialize`, and swallows the duplicate response.
 3. It answers in-flight requests with an MCP error ("BuildDog restarted; retry").
 4. It then sends `notifications/tools/list_changed`.
@@ -878,7 +883,7 @@ message that names the file to remove, which is the safe side of a guess.
 
 1. `index.ts` takes the single-instance lock. This is unchanged.
 2. `app-main.ts` reads `server-mode.json`, a shell-owned file, synchronously.
-   `SPRINTENGINE_SERVER_MODE` overrides it for dev and CI. Then:
+   `BUILDDOG_SERVER_MODE` overrides it for dev and CI. Then:
    - it builds **shell services only** (`createShellServices`);
    - it registers the shell's IPC handlers;
    - it builds the `ServerStateMirror`, which is empty until the server is
@@ -1253,7 +1258,7 @@ them kept. They are not committed with this document.
 | O5  | Local render host (D5)                                          | **Superseded (2026-10-02).** No render host anywhere. The shell's worker and pane are its `canvas` and `browser` toolsets (phase 5) on every server.                                                                                                                                                                                      |
 | O6  | The phase 6 domain cut (D7, section 5)                          | Approve the table. Git panel, file explorer, skills, marketplace, tours, memory, PRs and design stay in the shell until phase 10.                                                                                                                                                                                                         |
 | O7  | Confirm before quitting with running chat turns                 | **No**: parity with today. Revisit when the server can outlive the app.                                                                                                                                                                                                                                                                   |
-| O8  | Default and rollback                                            | Flag **off** for the phase 6 release. A Settings → Advanced toggle ("Run BuildDog server in its own process", restart required) plus `SPRINTENGINE_SERVER_MODE`. Default on only after a release of dogfooding with zero `FAILED` reports and R6 verified. The in-process path stays for **at least two releases after** the default flips. |
+| O8  | Default and rollback                                            | Flag **off** for the phase 6 release. A Settings → Advanced toggle ("Run BuildDog server in its own process", restart required) plus `BUILDDOG_SERVER_MODE`. Default on only after a release of dogfooding with zero `FAILED` reports and R6 verified. The in-process path stays for **at least two releases after** the default flips. |
 | O9  | Automatic fallback when the server cannot start                 | **At boot only**: three failed boots means the session runs in process, with a notice in words and a Diagnostics entry. Never fall back mid-session (two writers).                                                                                                                                                                        |
 | O10 | Server heap cap                                                 | `--max-old-space-size=4096`. A crash and restart beats a machine-wide memory squeeze.                                                                                                                                                                                                                                                     |
 | O11 | MCP bridge reconnect (6.5)                                      | **Yes**, in phase 6. Without it, every server restart silently removes BuildDog tools from running agents.                                                                                                                                                                                                                                  |
@@ -1361,7 +1366,7 @@ them kept. They are not committed with this document.
 ### 16.3 Electron-level checks
 
 - `scripts/smoke-server-mode.mjs`, a sibling of `measure-startup.mjs`. It
-  launches the built app with `SPRINTENGINE_SERVER_MODE=out-of-process` and a
+  launches the built app with `BUILDDOG_SERVER_MODE=out-of-process` and a
   temp profile, then:
   1. waits for `ready` in the server log;
   2. drives a mock chat through the owner protocol;

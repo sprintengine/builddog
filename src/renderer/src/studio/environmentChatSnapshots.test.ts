@@ -432,7 +432,7 @@ test('the last-known lists keep their own database as it was, so a build without
   await snapshots.save({ ...chat('rw1'), events: turn('a') })
   // What a build without snapshots opens: the lists' database at its first version.
   const version = await new Promise<number>((resolve, reject) => {
-    const request = factory.open('sprintengine-environment-chats', 1)
+    const request = factory.open('builddog-environment-chats', 1)
     request.onsuccess = () => {
       resolve(request.result.version)
       request.result.close()

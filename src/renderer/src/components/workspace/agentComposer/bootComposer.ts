@@ -46,7 +46,7 @@ type BootComposerSnapshot = {
 
 function bridge(): BootComposerBridge | null {
   if (typeof window === 'undefined') return null
-  const candidate = (window as unknown as { sprintengineBootComposer?: BootComposerBridge }).sprintengineBootComposer
+  const candidate = (window as unknown as { builddogBootComposer?: BootComposerBridge }).builddogBootComposer
   return candidate && typeof candidate.lookSignature === 'function' ? candidate : null
 }
 

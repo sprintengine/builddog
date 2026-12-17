@@ -1,0 +1,312 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { BackHandler, StyleSheet, Text, View } from "react-native";
+import { useNavigation } from "@react-navigation/native";
+import { WebView } from "react-native-webview";
+
+import type { MobileSession } from "../../api/types";
+import { PrimaryButton } from "../../components/PrimaryButton";
+import { ScreenFrame } from "../../components/Screen";
+import { SkeletonRows } from "../../components/Skeleton";
+import { useToast, type ToastTone } from "../../components/Toast";
+import { useSessionData } from "../../navigation/SessionDataProvider";
+import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
+import { space, typography, type Theme } from "../../theme/tokens";
+import { copy } from "../../../../src/shared/copy";
+import { askToOpenLink } from "../panels/askToOpenLink";
+import { createDoorHost, type DoorHost } from "./doorHost";
+import {
+  DOOR_PAGE_BRIDGE,
+  createDoorNavigationGate,
+  doorDeliverScript,
+  doorPageHtml,
+  doorTheme,
+  doorThemeId,
+  type DoorNav,
+  type PhoneDoor,
+} from "./doorLogic";
+import { DoorNavList } from "./DoorNavList";
+import { useDoorSource } from "./DoorSourceContext";
+
+// One door of an extension on a paired desktop, full screen, drawn from the
+// same document and through the same host calls as the desktop's own window
+// draws it. The frame runs in a WebView, inside the phone's wrapper page
+// (`doorPageHtml`), and the phone passes its host calls to the desktop over
+// its one connection there (`doorHost.ts`), where each is checked as the
+// extension and as this phone's pairing.
+//
+// A door that keeps its navigation in the sidebar (`sidebar: true`) opens on
+// that list, drawn by the phone. Its frame loads behind the list, so that it
+// can set the list and so that a row opens at once. A press on a row selects
+// it in the door and shows the door; Back from the door returns to the list.
+
+/** The last navigation that each door set, so that the list shows at once when the door is opened again. */
+const lastNav = new Map<string, DoorNav>();
+
+const TOAST_TONES: Record<string, ToastTone> = { good: "success", warn: "warn", error: "error" };
+
+export type DoorScreenProps = {
+  deviceId: string;
+  extensionId: string;
+  doorId: string;
+  /** The door's title, shown until the desktop has said it. */
+  title?: string;
+  onBack: () => void;
+  /** Another door of the same desktop, which a door's frame asked to open. */
+  onOpenDoor: (door: { deviceId: string; extensionId: string; doorId: string; title: string }) => void;
+};
+
+export function DoorScreen({ deviceId, extensionId, doorId, title, onBack, onOpenDoor }: DoorScreenProps) {
+  const styles = useThemedStyles(createStyles);
+  const theme = useTheme();
+  const toast = useToast();
+  const source = useDoorSource();
+  const navigation = useNavigation();
+  const { sessions } = useSessionData();
+  const found = sessions.find((entry) => entry.deviceId === deviceId) ?? null;
+  // The same desktop from one session read to the next: a status or a
+  // last-seen stamp moving is no reason to draw the door again.
+  const reach = found ? [found.baseUrl, found.deviceToken].join("\u0000") : "";
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const session = useMemo<MobileSession | null>(() => found, [reach]);
+
+  const navKey = `${deviceId}\n${extensionId}\n${doorId}`;
+  const [doors, setDoors] = useState<PhoneDoor[] | null>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [page, setPage] = useState<string | null>(null);
+  const [nav, setNav] = useState<DoorNav | null>(() => lastNav.get(navKey) ?? null);
+  const [inDoor, setInDoor] = useState(false);
+  const webViewRef = useRef<WebView>(null);
+  const hostRef = useRef<DoorHost | null>(null);
+  const themeId = doorThemeId(theme.isDark);
+  const themeRef = useRef(themeId);
+  themeRef.current = themeId;
+  const locale = useMemo(() => Intl.DateTimeFormat().resolvedOptions().locale, []);
+  const latest = useRef({ onOpenDoor, toast, doors });
+  latest.current = { onOpenDoor, toast, doors };
+  // Each page is a new document with its own gate.
+  const gate = useMemo(() => {
+    void page;
+    return createDoorNavigationGate();
+  }, [page]);
+
+  const door = doors?.find((each) => each.extensionId === extensionId && each.doorId === doorId) ?? null;
+  const sidebar = door?.sidebar ?? false;
+
+  // What the desktop's extensions offer now: whether the door is still there,
+  // its title, and whether it keeps a navigation list.
+  useEffect(() => {
+    if (!session) return;
+    let live = true;
+    setFailure(null);
+    void source.list(session).then((listed) => {
+      if (!live) return;
+      if (!listed.ok) return setFailure(listed.message ?? copy.phone.doors.couldNotOpen);
+      const doorsThere = listed.data ?? [];
+      setDoors(doorsThere);
+      const opened = doorsThere.find((each) => each.extensionId === extensionId && each.doorId === doorId);
+      if (!opened) setFailure(copy.phone.doors.gone);
+      else setInDoor(!opened.sidebar);
+    });
+    return () => {
+      live = false;
+    };
+  }, [session, source, extensionId, doorId, attempt]);
+
+  const doorFound = door !== null;
+  useEffect(() => {
+    if (!session || !doorFound) return;
+    const studio = source.studio(session);
+    let closed = false;
+    let hash = "";
+    const fail = (error: unknown) => {
+      if (closed) return;
+      setFailure(error instanceof Error ? error.message : String(error) || copy.phone.doors.couldNotOpen);
+    };
+    const host = createDoorHost({
+      post: (message) => webViewRef.current?.injectJavaScript(doorDeliverScript(message)),
+      async call(method, params) {
+        const answer = await studio.call({ moduleId: extensionId, frame: hash, method, params });
+        if (answer.ok || answer.code !== "frame_outdated") return answer;
+        // Drawn before the extension's access changed: draw it again from the extension as it is now.
+        if (!closed) setAttempt((count) => count + 1);
+        return { ok: false, code: "unavailable", message: answer.message };
+      },
+      client: {
+        toast: (params) =>
+          latest.current.toast.show({
+            title: String(params.message ?? ""),
+            ...(typeof params.detail === "string" ? { message: params.detail } : {}),
+            tone: TOAST_TONES[String(params.tone)] ?? "neutral",
+          }),
+        openDoor(id) {
+          const other = latest.current.doors?.find((each) => each.extensionId === extensionId && each.doorId === id);
+          if (!other) return false;
+          latest.current.onOpenDoor({ deviceId, extensionId, doorId: id, title: other.title });
+          return true;
+        },
+        // The editor's typography is a desktop window's own; the extension's
+        // settings changing, and the rest, are the desktop's stream.
+        followStudioEvent: (event, deliver) =>
+          event === "editor.typography.changed"
+            ? () => undefined
+            : event === "settings.changed"
+              ? studio.onSettingsChanged((moduleId) => {
+                  if (moduleId === null || moduleId === extensionId) deliver({});
+                })
+              : studio.onStudioEvents(extensionId, event, deliver),
+        openLink: (url) =>
+          askToOpenLink(
+            {
+              deviceId,
+              extensionId,
+              extensionName: latest.current.doors?.find((each) => each.extensionId === extensionId)?.extensionName ?? extensionId,
+            },
+            url,
+          ),
+        nav(next) {
+          lastNav.set(navKey, next);
+          setNav(next);
+        },
+        navSelected(id) {
+          setNav((current) => {
+            if (!current) return current;
+            const next = { ...current, selected: id !== null && current.items.some((item) => item.id === id) ? id : null };
+            lastNav.set(navKey, next);
+            return next;
+          });
+        },
+      },
+      theme: () => doorTheme(themeRef.current),
+      locale,
+      onReady: () => undefined,
+      onFailed: (message) => fail(new Error(message)),
+      onLeft: () => fail(new Error(copy.extensions.extensionSurfaceMount.itTriedToLoadAnother)),
+    });
+    hostRef.current = host;
+    const stopEvents = studio.onEvents(extensionId, (event) => host.push(event.topic, event.payload));
+    studio.frame({ moduleId: extensionId, point: "doors", id: doorId, theme: themeRef.current }).then((document) => {
+      hash = document.hash;
+      if (!closed) setPage(doorPageHtml(document.html, doorTheme(themeRef.current)));
+    }, fail);
+    return () => {
+      closed = true;
+      host.dispose();
+      stopEvents();
+      hostRef.current = null;
+      setPage(null);
+    };
+  }, [session, source, doorFound, extensionId, doorId, deviceId, navKey, locale, attempt]);
+
+  // The phone's theme moved: the frame is told, as a window tells its frames.
+  useEffect(() => {
+    hostRef.current?.sendTheme();
+  }, [themeId]);
+
+  // In a door with a list, Back (the header's, the system's and the edge
+  // swipe) returns to the list rather than leaving the door.
+  const backToList = sidebar && inDoor;
+  useEffect(() => {
+    navigation.setOptions({ gestureEnabled: !backToList });
+    if (!backToList) return;
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      setInDoor(false);
+      return true;
+    });
+    return () => subscription.remove();
+  }, [navigation, backToList]);
+
+  const doorTitle = door?.title ?? title ?? "";
+  const selectedLabel = nav?.selected ? (nav.items.find((item) => item.id === nav.selected)?.label ?? null) : null;
+  const opening = copy.phone.doors.opening(doorTitle);
+  const showList = sidebar && !inDoor && !failure;
+
+  return (
+    <ScreenFrame
+      backLabel={copy.phone.doors.back}
+      onBack={backToList ? () => setInDoor(false) : onBack}
+      title={backToList ? (selectedLabel ?? doorTitle) : doorTitle}
+    >
+      <View style={styles.body}>
+        {page && !failure ? (
+          <View
+            accessibilityElementsHidden={showList}
+            importantForAccessibility={showList ? "no-hide-descendants" : "auto"}
+            style={styles.fill}
+          >
+            <WebView
+              allowFileAccess={false}
+              allowFileAccessFromFileURLs={false}
+              allowUniversalAccessFromFileURLs={false}
+              allowsLinkPreview={false}
+              cacheEnabled={false}
+              domStorageEnabled={false}
+              geolocationEnabled={false}
+              incognito
+              injectedJavaScript={DOOR_PAGE_BRIDGE}
+              javaScriptCanOpenWindowsAutomatically={false}
+              javaScriptEnabled
+              mediaPlaybackRequiresUserAction
+              mixedContentMode="never"
+              onContentProcessDidTerminate={() => setAttempt((count) => count + 1)}
+              onLoadStart={() => {
+                if (gate.noteLoadStart() === "unauthorized") webViewRef.current?.stopLoading();
+              }}
+              onMessage={(event) => hostRef.current?.receive(event.nativeEvent.data)}
+              onOpenWindow={() => undefined}
+              onRenderProcessGone={() => setAttempt((count) => count + 1)}
+              onShouldStartLoadWithRequest={(request) => gate.allowRequest(request)}
+              // Everything passes the list, so that the gate above is the only way out.
+              originWhitelist={["*"]}
+              ref={webViewRef}
+              setSupportMultipleWindows={false}
+              source={{ html: page, baseUrl: "" }}
+              style={styles.page}
+              textZoom={100}
+              thirdPartyCookiesEnabled={false}
+            />
+          </View>
+        ) : null}
+        {failure ? (
+          <View style={styles.center}>
+            <Text style={styles.heading}>{copy.phone.doors.couldNotOpen}</Text>
+            <Text style={styles.sentence}>{failure}</Text>
+            <PrimaryButton label={copy.phone.doors.tryAgain} onPress={() => setAttempt((count) => count + 1)} variant="secondary" />
+          </View>
+        ) : showList ? (
+          <View style={styles.cover}>
+            <DoorNavList
+              loadingLabel={opening}
+              nav={nav}
+              onCreate={() => {
+                hostRef.current?.create();
+                setInDoor(true);
+              }}
+              onMenu={(id, action) => hostRef.current?.menu(id, action)}
+              onSelect={(id) => {
+                setNav((current) => (current ? { ...current, selected: id } : current));
+                hostRef.current?.select(id);
+                setInDoor(true);
+              }}
+            />
+          </View>
+        ) : !page ? (
+          <View style={styles.cover}>
+            <SkeletonRows label={opening} />
+          </View>
+        ) : null}
+      </View>
+    </ScreenFrame>
+  );
+}
+
+const createStyles = ({ colors }: Theme) =>
+  StyleSheet.create({
+    body: { flex: 1 },
+    fill: { flex: 1 },
+    page: { flex: 1, backgroundColor: colors.bgSurface },
+    cover: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.bgApp },
+    center: { flex: 1, alignItems: "center", justifyContent: "center", gap: space.lg, padding: space["2xl"] },
+    heading: { ...typography.body, color: colors.textPrimary, textAlign: "center" },
+    sentence: { ...typography.meta, color: colors.textMuted, textAlign: "center", maxWidth: 320 },
+  });

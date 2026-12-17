@@ -26,7 +26,7 @@ import { writeDiagnosticLog } from './diagnostics-service'
 import { createMainThreadStallMonitor } from './main-thread-stall-monitor'
 import { bindPollerToActivity, gateStallMonitorOnActivity, powerActivity } from './power-activity'
 import { sendWindowHidden } from './ipc/window-ipc'
-import type { SprintEngineUpdateService } from './update-service'
+import type { BuildDogUpdateService } from './update-service'
 import { registerUnaskedQuits, type QuitConfirmation } from './quit-confirmation'
 import type { ShutdownLegReport } from './update-install-progress'
 import type { AgentPhaseEvent } from '../shared/agent-runtime'
@@ -34,7 +34,7 @@ import type { DesktopServerHost } from './server-supervisor/desktop-server-host'
 import { createAgentAttention, isScriptSecondLaunch } from './agent-attention'
 import type { AgentKeepAwake } from './agent-keep-awake'
 import { createHostedFeedPoller, type HostedFeedPoller } from './hosted-feed/poller'
-import { isCanvasWorkerWindow } from './canvas/canvas-worker-window'
+import { isHiddenPageWindow } from './hidden-pages/hidden-page-window'
 import { hostRegistry } from './hosts/host-registry'
 import { recordIntegrationWrite } from './integrations/ledger'
 import { anyWindowFocused } from './window-broadcast'
@@ -59,13 +59,6 @@ type RegisterAppLifecycleOptions = {
    * so deleting the app leaves none of them behind. Once no agent is running.
    */
   removeSessionIntegrations?: () => Promise<void>
-  // The Canvas pane's service: it holds a board mid-write (temp file, then a
-  // rename), a directory watcher per open board, and a hidden worker window.
-  // Quitting between those two fs calls would leave a stray temp file in the
-  // person's project, so its own dispose waits for the write to land.
-  canvasService?: {
-    dispose(): Promise<void>
-  }
   // Recordings of browser tabs an agent started: each is a file still being
   // written, so quit saves what was captured, with its length, before the
   // windows that encode them close.
@@ -76,9 +69,9 @@ type RegisterAppLifecycleOptions = {
   // before the server drains, so the server's goodbye is not one it answers
   // by reconnecting.
   desktopShell: { stop(): void }
-  updateService: SprintEngineUpdateService
+  updateService: BuildDogUpdateService
   /**
-   * The registry's windows, for a `sprintengine://chat/…` link: the one that
+   * The registry's windows, for a `builddog://chat/…` link: the one that
    * holds the chat, and the primary. Absent, a link opens in the focused window.
    */
   chatWindows?: {
@@ -147,7 +140,6 @@ export function registerAppLifecycle({
   allowMultipleInstances = false,
   agentStateService,
   removeSessionIntegrations,
-  canvasService,
   browserRecorder,
   desktopShell,
   updateService,
@@ -187,10 +179,9 @@ export function registerAppLifecycle({
   // Reopening from the tray (or a second launch of the app) has to work on
   // Windows and Linux, where there is no `activate` event to fall back on.
   function openWindowFromBackground(): void {
-    // The hidden canvas worker is not a way back into the app: with the pane
-    // closed and an agent drawing, it can be the only window there is, and
-    // focusing it would drop the tray and leave nothing on screen.
-    const existing = BrowserWindow.getAllWindows().find((win) => !isCanvasWorkerWindow(win))
+    // An extension's hidden page is not a way back into the app: focusing it
+    // would leave nothing on screen.
+    const existing = BrowserWindow.getAllWindows().find((win) => !isHiddenPageWindow(win))
     if (existing) {
       if (existing.isMinimized()) existing.restore()
       existing.focus()
@@ -203,7 +194,7 @@ export function registerAppLifecycle({
     backgroundPresence.onWindowOpened()
   }
 
-  // A `sprintengine://chat/…` link (packages/studio-protocol/src/chat-link.ts),
+  // A `builddog://chat/…` link (packages/studio-protocol/src/chat-link.ts),
   // held until the window it is for is listening, then opened there
   // (chat-link-router.ts). It only ever selects a chat; the auth callback
   // keeps its own path below.
@@ -236,7 +227,7 @@ export function registerAppLifecycle({
     isWorkspaceWindow: isWorkspaceWindowWebContents,
   })
 
-  // An install link (`sprintengine://extensions/…`, extension-link-router.ts)
+  // An install link (`builddog://extensions/…`, extension-link-router.ts)
   // opens an extension's page in a workspace window's Settings, and never installs.
   const extensionLinks = createExtensionLinkRouter<BrowserWindow>({
     send: (win, link) => {
@@ -507,7 +498,7 @@ export function registerAppLifecycle({
     // bounces the dock; the window itself stays where the person left it.
     const agentAttention = createAgentAttention({
       platform: process.platform,
-      listWindows: () => BrowserWindow.getAllWindows().filter((win) => !isCanvasWorkerWindow(win)),
+      listWindows: () => BrowserWindow.getAllWindows().filter((win) => !isHiddenPageWindow(win)),
       bounceDock: () => app.dock?.bounce('informational'),
       setBadgeCount: (count) => app.setBadgeCount(count),
     })
@@ -523,7 +514,7 @@ export function registerAppLifecycle({
     server.onAttentionPhase(onAgentPhase)
     onAgentAttentionReady?.(agentAttention)
     app.on('browser-window-focus', (_event, win) => {
-      if (!isCanvasWorkerWindow(win)) agentAttention.onWindowFocused()
+      if (!isHiddenPageWindow(win)) agentAttention.onWindowFocused()
     })
 
     // A link that launched the app on Windows or Linux is one of its arguments.
@@ -534,7 +525,7 @@ export function registerAppLifecycle({
       // A Dock click while the quit's shutdown runs opens nothing, as for the
       // tray above.
       if (shutdownRun) return
-      if (BrowserWindow.getAllWindows().every((win) => isCanvasWorkerWindow(win))) {
+      if (BrowserWindow.getAllWindows().every((win) => isHiddenPageWindow(win))) {
         createMainWindow({ diagnosticsEnabled })
       }
       // The tray stands in for a window; with one on screen it goes away, so a
@@ -569,8 +560,8 @@ export function registerAppLifecycle({
   // and most-missed first, within what they depend on. The chats, terminals,
   // registry, pool and modules are the Studio server's, which drains them on
   // its own (transcripts first) in parallel with the shell's legs:
-  //  1. Stop new work: the timers, the browser recordings being written, the
-  //     canvas's in-flight write, and the shell's own client of the server.
+  //  1. Stop new work: the timers, the browser recordings being written, and
+  //     the shell's own client of the server.
   //  2. The server's drain, then the agent-state socket the shell installed.
   //  3. The integrations the app writes into repositories, once the server is
   //     gone, so no chat agent is left to use the entries being removed (spec
@@ -609,9 +600,7 @@ export function registerAppLifecycle({
       ['stopped work', () => server.recordStoppedWork()],
       ['timers', () => hostedFeedPoller?.stop()],
       ['browser recordings', () => browserRecorder?.stopAll('app_quit')],
-      // The canvas's last board write lands before the server stops serving.
       // The worktree pool and its installs are the server's, which ends them.
-      ['canvas', () => canvasService?.dispose()],
       ['desktop tools', () => desktopShell.stop()],
       [
         'studio server (drain)',
@@ -775,7 +764,7 @@ const SERVER_UPDATE_DRAIN_BUDGET_MS = 6_000
 /**
  * The drain's budget when leaving for an update, counted from when the
  * shutdown began rather than from when the drain does: the legs before it (the
- * canvas's last write, the modules' begin hooks) can take a while, and the kill
+ * browser recordings, the modules' begin hooks) can take a while, and the kill
  * at the budget still has to land inside the update's 10 s with time for the
  * exit to be seen.
  */
@@ -800,11 +789,10 @@ const UPDATE_INSTALL_QUIT_FALLBACK_MS = 30_000
  * Focus is "any app window is focused", recomputed on every focus and blur so
  * moving between two app windows does not read as leaving the app. A locked
  * screen counts as unfocused whatever the key window says: nobody is typing.
- * The canvas worker window is a hidden headless renderer and never counts.
  */
 function bindElectronPowerActivity(): void {
   const syncFocus = (): void => {
-    const focused = !powerActivity.isScreenLocked() && anyWindowFocused({ skipCanvasWorker: true })
+    const focused = !powerActivity.isScreenLocked() && anyWindowFocused()
     powerActivity.noteFocus(focused)
   }
   app.on('browser-window-focus', syncFocus)

@@ -12,7 +12,7 @@ WSL distribution `Ubuntu`.
 
 ## Before each setup
 
-1. Quit BuildDog. In PowerShell, run `docker ps -a --filter label=sprintengine.studio.container`
+1. Quit BuildDog. In PowerShell, run `docker ps -a --filter label=builddog.container`
    with each Docker that is there, and note what it lists, so that you can
    tell what the checks made.
 2. Open BuildDog and go to Settings › Machines › Containers.
@@ -37,7 +37,7 @@ Run these checks in each of the four setups below.
 5. Delete each chat, and say yes to deleting its container.
    Expect: the chat and its container are gone. The `docker ps -a` from
    before lists only what it listed then, and `docker volume ls` has no
-   `sprintengine-…-home` volume for the deleted container.
+   `builddog-…-home` volume for the deleted container.
 
 ## Setup 1: Docker Desktop, with its WSL integration off
 

@@ -22,7 +22,7 @@ installElectronPlatformOver()
 
 let temp = ''
 beforeAll(() => {
-  temp = mkdtempSync(join(tmpdir(), 'sprintengine-session-env-'))
+  temp = mkdtempSync(join(tmpdir(), 'builddog-session-env-'))
   __resetPluginRegistryForTest()
   const registry = createPluginRegistry({
     bundledRoot: join(process.cwd(), 'resources', 'plugins'),

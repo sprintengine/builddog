@@ -48,7 +48,7 @@ export function mayLoad(url: string, allowed: ReadonlySet<string> = pages): bool
 }
 
 export async function renderChatExportPdf(html: string, paper: 'A4' | 'Letter'): Promise<Buffer> {
-  const folder = await mkdtemp(join(tmpdir(), 'sprintengine-chat-export-'))
+  const folder = await mkdtemp(join(tmpdir(), 'builddog-chat-export-'))
   const file = join(folder, `${randomUUID()}.html`)
   await writeFile(file, html, 'utf8')
   const pageUrl = pathToFileURL(file).toString()

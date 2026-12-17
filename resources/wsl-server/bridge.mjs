@@ -26,8 +26,8 @@ import { isAbsolute } from 'node:path'
 
 import { MUX_VERSION, readServerRecord, serveRelay } from './relay-mux.mjs'
 
-const BRIDGE_READY = '@@SPRINTENGINE_BRIDGE_READY'
-const RELAY_READY = '@@SPRINTENGINE_RELAY'
+const BRIDGE_READY = '@@BUILDDOG_BRIDGE_READY'
+const RELAY_READY = '@@BUILDDOG_RELAY'
 
 const MAX_PATH_LINE = 1024
 

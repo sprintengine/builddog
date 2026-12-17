@@ -152,18 +152,14 @@ export async function runSshLeg(input: {
     const out = sshd.exec(
       `echo ${encoded(script)} | base64 -d > /tmp/gate-agent-call.cjs && ` +
         `"$(readlink /proc/${serverPid()}/exe)" /tmp/gate-agent-call.cjs ` +
-        `/home/dev/.local/share/sprintengine-studio/data/builddog-mcp-info.json ` +
+        `/home/dev/.local/share/builddog/data/builddog-mcp-info.json ` +
         encoded(JSON.stringify({ name, arguments: args })),
       'dev',
     )
     return JSON.parse(out) as Record<string, any>
   }
   const serverPid = () =>
-    Number(
-      sshd.exec(
-        'sed -n \'s/.*"pid":\\([0-9]*\\).*/\\1/p\' /home/dev/.local/share/sprintengine-studio/data/run/server.json',
-      ),
-    )
+    Number(sshd.exec('sed -n \'s/.*"pid":\\([0-9]*\\).*/\\1/p\' /home/dev/.local/share/builddog/data/run/server.json'))
   // Main's loopback route to the machine's front door, and the window's client
   // over it: each connection on a ticket the machine's window listener mints
   // for the window's origin, asked over main's owner connection, as main asks.

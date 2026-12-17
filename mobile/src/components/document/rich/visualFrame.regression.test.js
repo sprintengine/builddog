@@ -74,7 +74,7 @@ test("the chart colours and the well are the desktop's, light and dark", () => {
     const ref = /^\{ref\.color\.([^}]+)\}$/.exec(value);
     return ref ? tokens.ref.color[ref[1]].$value : value;
   };
-  const modes = (token) => token.$extensions["com.sprintengine"].modes;
+  const modes = (token) => token.$extensions["com.builddog"].modes;
   const chart = tokens.sem.color.chart;
   for (const mode of ["light", "dark"]) {
     const colors = themes[mode].colors;
@@ -167,7 +167,7 @@ test("a visual hands out web addresses only, with no credentials and nothing to 
     "data:text/html,<p>hi</p>",
     "file:///etc/passwd",
     "intent://scan#Intent;end",
-    "sprintengine://conversation/1",
+    "builddog://conversation/1",
     "mailto:dev@example.com",
     "//example.com",
     "https://user:secret@example.com",

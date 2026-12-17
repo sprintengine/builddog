@@ -2,7 +2,7 @@
 // gateway's local socket (the one Studio's own agents use, owner-only), over
 // which they call the dev loop's tools (`extension.dev.*`,
 // `visual.extension_shot`). Found from the discovery file in Studio's data
-// folder: `--data-dir`, else $SPRINTENGINE_USER_DATA_DIR, else the desktop
+// folder: `--data-dir`, else $BUILDDOG_USER_DATA_DIR, else the desktop
 // app's default.
 //
 // An agent Studio launched carries its launch token in its environment; it
@@ -32,7 +32,7 @@ function defaultDataDir(): string | null {
 
 /** The discovery file in the data folder, or null when the folder has none. */
 export function infoPath(dataDir?: string): string | null {
-  const dir = dataDir ?? (process.env.SPRINTENGINE_USER_DATA_DIR?.trim() || defaultDataDir())
+  const dir = dataDir ?? (process.env.BUILDDOG_USER_DATA_DIR?.trim() || defaultDataDir())
   if (!dir) return null
   const path = join(dir, INFO_FILENAME)
   try {
@@ -130,15 +130,15 @@ export async function connectBuildDog(options: { dataDir?: string } = {}): Promi
     })
 
   const env = (name: string) => process.env[name]?.trim() ?? ''
-  if (env('SPRINTENGINE_MCP_CHANNEL_TOKEN') || env('SPRINTENGINE_AGENT_ID'))
+  if (env('BUILDDOG_MCP_CHANNEL_TOKEN') || env('BUILDDOG_AGENT_ID'))
     write({
-      method: 'sprintengine.studio/connect',
+      method: 'builddog/connect',
       params: {
-        workspaceId: env('SPRINTENGINE_WORKSPACE_ID'),
-        agentId: env('SPRINTENGINE_AGENT_ID'),
-        agentName: env('SPRINTENGINE_AGENT_NAME'),
-        cliId: env('SPRINTENGINE_AGENT_CLI'),
-        ...(env('SPRINTENGINE_MCP_CHANNEL_TOKEN') ? { launchToken: env('SPRINTENGINE_MCP_CHANNEL_TOKEN') } : {}),
+        workspaceId: env('BUILDDOG_WORKSPACE_ID'),
+        agentId: env('BUILDDOG_AGENT_ID'),
+        agentName: env('BUILDDOG_AGENT_NAME'),
+        cliId: env('BUILDDOG_AGENT_CLI'),
+        ...(env('BUILDDOG_MCP_CHANNEL_TOKEN') ? { launchToken: env('BUILDDOG_MCP_CHANNEL_TOKEN') } : {}),
       },
     })
   await request('initialize', {

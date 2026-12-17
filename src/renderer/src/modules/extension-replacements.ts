@@ -86,7 +86,7 @@ export const useExtensionReplacementSwitches = create<ReplacementSwitches>()(
           return { off }
         }),
     }),
-    { name: 'sprintengine-extension-replacements', version: 1 },
+    { name: 'builddog-extension-replacements', version: 1 },
   ),
 )
 

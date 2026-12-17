@@ -39,11 +39,11 @@ export const WORKSPACE_STORE_MANIFEST = 'workspace.json'
 
 /**
  * The home folder the stores (and the project-less chats' folders) are kept
- * under. `SPRINTENGINE_STORE_HOME` moves it: the test setup points it at a
+ * under. `BUILDDOG_STORE_HOME` moves it: the test setup points it at a
  * temporary folder, so no suite writes into the home of whoever runs it.
  */
 export function studioStoreHome(): string {
-  return process.env.SPRINTENGINE_STORE_HOME?.trim() || homedir()
+  return process.env.BUILDDOG_STORE_HOME?.trim() || homedir()
 }
 
 /** `<home>/.builddog/workspaces`. */
@@ -75,7 +75,7 @@ function canonical(path: string): string {
  *
  * A worktree whose folder is gone (removed by the pool, or by hand) still
  * answers, from the container layout every Studio worktree is made in
- * (`<parent>/.sprintengine-worktrees/<repo>/<slug>`), so its history is found
+ * (`<parent>/.builddog-worktrees/<repo>/<slug>`), so its history is found
  * in the same store it was written to.
  */
 export function projectRootOf(root: string): string {
@@ -152,7 +152,7 @@ export function storeKey(canonicalProject: string): string {
  * first chat without a project was stored and must not change. Nothing reads
  * or writes a folder by that name.
  */
-const PROJECTLESS_STORE_NAME = '.sprintengine'
+const PROJECTLESS_STORE_NAME = '.builddog'
 
 /** The key of the store that the chats without a project share. */
 function projectlessStoreKey(root: string): string {

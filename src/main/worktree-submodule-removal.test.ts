@@ -65,7 +65,7 @@ async function sweep(path: string) {
 }
 
 beforeAll(async () => {
-  scratch = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-worktree-submodules-')))
+  scratch = await realpath(await mkdtemp(join(tmpdir(), 'builddog-worktree-submodules-')))
   const libSeed = join(scratch, 'lib-seed')
   await mkdir(libSeed, { recursive: true })
   await git(libSeed, 'init', '-q', '-b', 'main')
@@ -86,7 +86,7 @@ beforeAll(async () => {
   await git(scratch, 'clone', '-q', '--bare', seed, join(scratch, 'origin.git'))
   repo = join(scratch, 'app')
   await git(scratch, 'clone', '-q', join(scratch, 'origin.git'), repo)
-  container = join(scratch, '.sprintengine-worktrees', 'app')
+  container = join(scratch, '.builddog-worktrees', 'app')
   await mkdir(container, { recursive: true })
 })
 

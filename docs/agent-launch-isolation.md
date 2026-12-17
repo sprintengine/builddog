@@ -23,7 +23,7 @@ Two rules drive everything below.
    reads it. A launch flag passes it, because the flag exists only on the
    command line the app built. Where only user-level configuration is left,
    the hook does nothing without the launch's environment (the reporter exits
-   when `SPRINTENGINE_AGENT_ID` is unset), and the entry is taken back out when
+   when `BUILDDOG_AGENT_ID` is unset), and the entry is taken back out when
    the app quits.
 
 ## Per CLI
@@ -34,7 +34,7 @@ Two rules drive everything below.
 | Codex                          | `-c hooks.<Event>=[…]`                                            | `-c mcp_servers.<id>={…}`                                                 | copied into `~/.codex/skills` while the app runs |
 | OpenCode                       | `OPENCODE_CONFIG_CONTENT` `plugin` (a `file://` URL)              | `OPENCODE_CONFIG_CONTENT` `mcp`                                           | `OPENCODE_CONFIG_CONTENT` `skills.paths`         |
 | Cursor                         | `~/.cursor/hooks.json`, while the app runs                        | one more `--plugin-dir` (its `.mcp.json`)                                 | the same `--plugin-dir`                          |
-| Grok                           | `~/.grok/hooks/sprintengine-agent-state.json`, while the app runs | `~/.grok/config.toml` marked block; the gateway leaves at quit            | copied into `~/.grok/skills` while the app runs  |
+| Grok                           | `~/.grok/hooks/builddog-agent-state.json`, while the app runs | `~/.grok/config.toml` marked block; the gateway leaves at quit            | copied into `~/.grok/skills` while the app runs  |
 | Kimi Code                      | `~/.kimi-code/config.toml`, while the app runs                    | —                                                                         | —                                                |
 
 Each manifest says which per-launch channels its CLI takes
@@ -49,7 +49,7 @@ The app materialises its own plugin once per build under the profile's
 userData directory (`src/main/agent-integration-home.ts`) and passes it at
 launch:
 
-- `--plugin-dir <userData>/agent-integration/<version>/sprintengine-studio`
+- `--plugin-dir <userData>/agent-integration/<version>/builddog`
   carries the agent-state hook (`hooks/hooks.json` and the reporter beside it)
   and the MCP gateway (`.mcp.json`). It carries no skills: the plugin's area
   skills were removed on 2026-12-06, and a copy an earlier layout wrote with
@@ -71,7 +71,7 @@ launch:
   project's and every plugin's.
 
 A plugin skill is invoked by its bare name (`/<id>`) whenever no other command
-claims that name, and always as `/sprintengine-<id>:<id>`, so the invocations
+claims that name, and always as `/builddog-<id>:<id>`, so the invocations
 the app already prefills keep resolving. A person's own `.claude/skills/<id>`
 takes the bare name ahead of the plugin's, which is the precedence they would
 expect.
@@ -134,7 +134,7 @@ servers and a launch skill ride one more `--plugin-dir`, beside the
 host-context plugin: a plugin's `.mcp.json` server starts with no
 server-approval dialog (a project `.cursor/mcp.json` one stops the start at
 one), and its `skills/<id>/SKILL.md` loads. The plugin folder is always named
-`sprintengine-studio`, because Cursor names a plugin's servers after it.
+`builddog`, because Cursor names a plugin's servers after it.
 
 The hook is not in the plugin: a plugin's `stop` and `beforeSubmitPrompt` hooks
 fire only when the person's or the project's own hooks file names the same
@@ -152,7 +152,7 @@ The Grok TUI takes no MCP flag, plugin directory or config overlay at launch
 (grok 1.0.41: `--plugin-dir` is on `grok agent` only, `GROK_CONFIG` carries no
 `mcp_servers`, `GROK_HOME` moves the whole home and its sign-in). So:
 
-- the hook is the owned file `~/.grok/hooks/sprintengine-agent-state.json`
+- the hook is the owned file `~/.grok/hooks/builddog-agent-state.json`
   (grok lists user hooks as always trusted);
 - the gateway and the synced servers are the marked block in
   `~/.grok/config.toml`, which takes the same `[mcp_servers.<id>]` tables Codex
@@ -233,16 +233,16 @@ Every path the main process writes for agent integration, and where it is now.
 | Was                                                                                                                                                       | Read by                               | Now                                                                                                                                                                                                                                  |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `.claude/settings.local.json` → agent-state hooks, status line, `extraKnownMarketplaces`, `enabledPlugins`                                                | Claude family                         | `--plugin-dir` and `--settings`, every platform. Written only when this build's plugin copy failed.                                                                                                                                  |
-| `.sprintengine/studio-plugin/`, `.sprintengine/hooks/agent-state.mjs`, `status-line.mjs`                                                                  | Claude family, every command-hook CLI | Not written (the launcher runs the shipped reporter); the plugin copy only when this build's failed.                                                                                                                                 |
+| `.builddog/studio-plugin/`, `.builddog/hooks/agent-state.mjs`, `status-line.mjs`                                                                  | Claude family, every command-hook CLI | Not written (the launcher runs the shipped reporter); the plugin copy only when this build's failed.                                                                                                                                 |
 | `.mcp.json` → gateway; `enabledMcpjsonServers`                                                                                                            | Claude family, Grok                   | The Claude plugin's `.mcp.json`; Grok's `~/.grok/config.toml`.                                                                                                                                                                       |
 | `.mcp.json` → the person's synced servers                                                                                                                 | Claude family                         | `--mcp-config <file>`.                                                                                                                                                                                                               |
 | `.codex/config.toml` → MCP block, hooks block                                                                                                             | Codex                                 | `-c` overrides.                                                                                                                                                                                                                      |
 | `.cursor/mcp.json`, `.cursor/hooks.json`                                                                                                                  | Cursor                                | Launch `--plugin-dir`; `~/.cursor/hooks.json`.                                                                                                                                                                                       |
-| `opencode.json` → `mcp`; `.opencode/plugin/sprintengine-agent-state.js`                                                                                   | OpenCode                              | `OPENCODE_CONFIG_CONTENT`.                                                                                                                                                                                                           |
-| `.grok/hooks/sprintengine-agent-state.json`                                                                                                               | Grok                                  | `~/.grok/hooks/`.                                                                                                                                                                                                                    |
+| `opencode.json` → `mcp`; `.opencode/plugin/builddog-agent-state.js`                                                                                   | OpenCode                              | `OPENCODE_CONFIG_CONTENT`.                                                                                                                                                                                                           |
+| `.grok/hooks/builddog-agent-state.json`                                                                                                               | Grok                                  | `~/.grok/hooks/`.                                                                                                                                                                                                                    |
 | `.agents/skills/<id>`, `.claude/skills/<id>`, `.codex/skills/<id>`, `.opencode/skills/<id>`, `.grok/skills/<id>` (the skill a prompt invokes)             | each CLI                              | Per the table above; a launch with no route of its own (another machine) still fans it out.                                                                                                                                          |
 | `claude-plugins/<id>` in the workspace's store (a catalogue plugin's own files) | the servers it declares               | The project's store, outside the repository. |
-| `<worktree git dir>/sprintengine-exclude`                                                                                                                 | git                                   | Unchanged: per connector worktree, never the shared `info/exclude`.                                                                                                                                                                  |
+| `<worktree git dir>/builddog-exclude`                                                                                                                 | git                                   | Unchanged: per connector worktree, never the shared `info/exclude`.                                                                                                                                                                  |
 
 The host-context document every launch writes (and the one-session plugin
 directory Cursor receives it in) lives under `<userData>/host-context/`, and is

@@ -48,7 +48,7 @@ export type HomeStackParamList = {
   };
   ConversationLink: import("../features/conversations/conversationLogic").ConversationLink;
   /**
-   * A chat link (`sprintengine://chat/<environmentId>/<workspaceId>?agent=<agentId>`):
+   * A chat link (`builddog://chat/<environmentId>/<workspaceId>?agent=<agentId>`):
    * the chat on the paired desktop that is that environment, or, for an old
    * link that names none, on whichever paired desktops list it. `agent` keeps
    * the link's own name for it.
@@ -98,30 +98,15 @@ export type HomeStackParamList = {
    */
   Scheduled: undefined;
   /**
-   * Every Canvas board on the paired desktops, by project. From a chat, its
-   * desktop alone (`deviceId`), with the chat's workspace and project.
-   */
-  Canvases: { deviceId?: string; workspaceId?: string; projectName?: string } | undefined;
-  /**
    * One surface panel of an extension on a paired desktop, opened from a
    * chat's page: its data is kept for the chat's workspace there.
    */
   SurfacePanel: { deviceId: string; workspaceId: string; extensionId: string; panelId: string; title: string };
   /**
-   * One board as a picture, with Refresh and Continue in a new chat. Flat, so
-   * a deep link reaches it: `id` where the desktop gave one, else `path` in
-   * `workspaceId`'s project; `asker` is the chat it was opened from. A
-   * `project` absent is one nobody said, null a removed one.
+   * One door of an extension on a paired desktop, full screen, opened from
+   * Settings or by another door. `title` is shown until the desktop says it.
    */
-  CanvasBoard: {
-    deviceId: string;
-    name: string;
-    path: string;
-    id?: string | null;
-    project?: string | null;
-    workspaceId?: string | null;
-    asker?: string | null;
-  };
+  Door: { deviceId: string; extensionId: string; doorId: string; title?: string };
   Appearance: undefined;
   ChatGrouping: undefined;
   Pairing: undefined;

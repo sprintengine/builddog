@@ -55,9 +55,9 @@ test('PullRequestMark', async () => {
   const DAY = 24 * HOUR
 
   const pr = (over: Partial<BranchPullRequest> & { number: number }): BranchPullRequest => ({
-    url: `https://github.com/acme/sprintengine/pull/${over.number}`,
-    repoKey: 'github.com/acme/sprintengine',
-    repoName: 'sprintengine',
+    url: `https://github.com/acme/builddog/pull/${over.number}`,
+    repoKey: 'github.com/acme/builddog',
+    repoName: 'builddog',
     title: `Pull request ${over.number}`,
     state: 'open',
     isDraft: false,
@@ -131,9 +131,9 @@ test('PullRequestMark', async () => {
       // never can. Rendered naively that was a bold empty line over the identity
       // line, and "Pull request 418, open: . Open it on GitHub" out loud.
       const captured: BranchPullRequest = {
-        url: 'https://github.com/acme/sprintengine/pull/418',
-        repoKey: 'github.com/acme/sprintengine',
-        repoName: 'sprintengine',
+        url: 'https://github.com/acme/builddog/pull/418',
+        repoKey: 'github.com/acme/builddog',
+        repoName: 'builddog',
         number: 418,
         title: '',
         state: 'open',
@@ -407,7 +407,7 @@ test('PullRequestMark', async () => {
       const host = document.createElement('div')
       document.body.append(host)
       const root = createRoot(host)
-      act(() => root.render(<ProjectPullRequestMark openCount={3} projectName="sprintengine" />))
+      act(() => root.render(<ProjectPullRequestMark openCount={3} projectName="builddog" />))
       assert.equal(host.querySelector('button'), null, "a button here would steal the folder header's own click")
       act(() => root.unmount())
       host.remove()

@@ -35,7 +35,7 @@ export const CLIENT_CAPABILITIES = [
   'previews',
   /** A native app menu. */
   'app-menu',
-  /** `sprintengine://` links. */
+  /** `builddog://` links. */
   'deep-links',
   /** A dropped file's path on disk. */
   'drag-paths',

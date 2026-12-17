@@ -142,7 +142,7 @@ test('conversationSeam', async () => {
   // --- 1798: one definition of busy, on both sides of the boundary -------------
 
   async function testContinuationTurnIsBusyOnBothSidesOfTheBoundary(): Promise<void> {
-    await withWorkspaceRoot('sprintengine-seam-conversation-busy-', async (workspaceRoot) => {
+    await withWorkspaceRoot('builddog-seam-conversation-busy-', async (workspaceRoot) => {
       const { ConversationRuntime } = await import('../main/conversation-runtime')
       const { connectChatOverStudio } = await import('../../tests/studio-chat-wire')
       const { projectConversation } = await import('../renderer/src/components/panels/agentChat/conversationProjection')
@@ -275,7 +275,7 @@ test('conversationSeam', async () => {
   // --- 1809: the pill reports the session, not a stale record ------------------
 
   async function testPermissionPillReportsTheLiveSession(): Promise<void> {
-    await withWorkspaceRoot('sprintengine-seam-conversation-permission-', async (workspaceRoot) => {
+    await withWorkspaceRoot('builddog-seam-conversation-permission-', async (workspaceRoot) => {
       const { ConversationRuntime } = await import('../main/conversation-runtime')
       const { resolvePermissionPreset } = await import('../renderer/src/components/panels/agentChat/chatPermissions')
 

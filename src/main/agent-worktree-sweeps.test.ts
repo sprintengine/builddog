@@ -17,7 +17,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-const CONTAINER = '/Users/dev/.sprintengine-worktrees/app'
+const CONTAINER = '/Users/dev/.builddog-worktrees/app'
 
 function chat(id: string, folderPath: string, settledAt: number | null = null) {
   return {

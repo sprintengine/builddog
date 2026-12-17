@@ -11,7 +11,7 @@ import { clearStaleGpuCaches } from './gpu-cache'
 import { ensureGuiLocale } from './gui-locale'
 import { REMOVE_INTEGRATIONS_FLAG } from '../shared/integration-removal'
 import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
-import { buildStamp } from 'virtual:sprintengine-build-stamp'
+import { buildStamp } from 'virtual:builddog-build-stamp'
 import { COMPILE_CACHE_PRUNE_DELAY_MS, compileCacheBuildKey, enableMainCompileCache } from './compile-cache'
 import { guardIpcSenders } from './ipc/ipc-sender-guard'
 import { mayRegisterIpcChannel } from '../shared/ipc-inventory'
@@ -54,7 +54,7 @@ guardIpcSenders(
   mayRegisterIpcChannel,
 )
 
-// Boot measurement, off unless SPRINTENGINE_STARTUP_TIMELINE=1 or the
+// Boot measurement, off unless BUILDDOG_STARTUP_TIMELINE=1 or the
 // diagnostics flag is set. Attached before anything else registers so the
 // renderer's marks have somewhere to land the moment it starts sending them.
 attachStartupTimeline(ipcMain)

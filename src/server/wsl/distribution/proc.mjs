@@ -169,7 +169,7 @@ export function subtreeLiveReason(root, rows, listening, cpuByPid, busyCpuPercen
 
 /**
  * The per-user directory the startup scripts write their pid files into, or
- * null when it is not ours. Another user could create `/tmp/sprintengine-…`
+ * null when it is not ours. Another user could create `/tmp/builddog-…`
  * first; a directory we do not own is never read, so its files can never
  * point the survivor kill at anything.
  */

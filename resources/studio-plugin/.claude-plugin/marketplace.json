@@ -1,5 +1,5 @@
 {
-  "name": "sprintengine-studio",
+  "name": "builddog",
   "owner": {
     "name": "BuildDog",
     "url": "https://github.com/sprintengine"
@@ -7,8 +7,8 @@
   "description": "What BuildDog publishes: the plugin it installs into every workspace it opens.",
   "plugins": [
     {
-      "name": "sprintengine-studio",
-      "source": "./sprintengine-studio",
+      "name": "builddog",
+      "source": "./builddog",
       "description": "Drive BuildDog from an agent: scheduled agents, workspaces and terminals, review.",
       "version": "1.1.0"
     }

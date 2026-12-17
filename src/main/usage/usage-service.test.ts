@@ -186,7 +186,7 @@ test('Studio transcripts are read from the project’s store, which a chat in a 
         chat: {
           name: 'Chat',
           runtimeKind: 'conversation',
-          execution: { mode: 'worktree', worktreeId: 'w', cwd: '/Users/dev/.sprintengine-worktrees/acme/chat-1' },
+          execution: { mode: 'worktree', worktreeId: 'w', cwd: '/Users/dev/.builddog-worktrees/acme/chat-1' },
         },
         term: {
           name: 'Term',
@@ -204,7 +204,7 @@ test('Studio transcripts are read from the project’s store, which a chat in a 
     [
       [
         'ws-1',
-        '/Users/dev/.sprintengine-worktrees/acme/chat-1',
+        '/Users/dev/.builddog-worktrees/acme/chat-1',
         workspaceStorePath('/Users/dev/acme', 'conversations', 'ws-1'),
       ],
     ],

@@ -158,27 +158,27 @@ test('extensionsCatalogue', async () => {
     fileCount: 0,
     commitSha: 'seed0001',
     shape: 'claude-marketplace',
-    marketplaceName: 'sprintengine-studio',
+    marketplaceName: 'builddog',
     pluginRenames: {},
     mcpServers: [
       {
-        id: 'sprintengine-studio',
-        name: 'sprintengine-studio',
+        id: 'builddog',
+        name: 'builddog',
         description: '',
         transport: 'stdio',
-        command: '__SPRINTENGINE_NODE__',
+        command: '__BUILDDOG_NODE__',
         args: [],
         url: '',
         env: {},
         envVarNames: [],
         headers: {},
-        declaredIn: 'sprintengine-studio/.mcp.json',
-        declaredBy: 'sprintengine-studio',
+        declaredIn: 'builddog/.mcp.json',
+        declaredBy: 'builddog',
       },
     ],
     plugins: [
       {
-        id: 'sprintengine-studio',
+        id: 'builddog',
         name: 'BuildDog',
         description: 'Drive BuildDog from an agent.',
         version: '1.0.0',
@@ -188,7 +188,7 @@ test('extensionsCatalogue', async () => {
         strict: true,
         tags: [],
         keywords: [],
-        origin: { kind: 'in-tree', path: 'sprintengine-studio' },
+        origin: { kind: 'in-tree', path: 'builddog' },
         componentsKnown: true,
         components: {
           skills: [],
@@ -617,7 +617,7 @@ test('extensionsCatalogue', async () => {
       assert.ok(body.includes('Studio skills'), 'the marketplace’s other plugin is an ordinary row')
       // Once, not twice: a second row for it would carry an Open/Install, and
       // what we publish is a template whose `.mcp.json` still holds
-      // `__SPRINTENGINE_*`. The built-in row has no such control at all, so its
+      // `__BUILDDOG_*`. The built-in row has no such control at all, so its
       // absence is exactly what says the marketplace's copy is not drawn.
       assert.ok(
         container.querySelector('[aria-label="Details for Studio skills"]'),
@@ -629,7 +629,7 @@ test('extensionsCatalogue', async () => {
         'our plugin is not listed a second time under Plugins',
       )
       assert.equal(
-        body.includes('__SPRINTENGINE_NODE__'),
+        body.includes('__BUILDDOG_NODE__'),
         false,
         'and the server it declares is never offered as one to add',
       )

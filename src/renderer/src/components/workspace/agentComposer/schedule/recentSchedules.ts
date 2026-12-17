@@ -5,7 +5,7 @@
 
 import { parseCronSchedule } from '../../../../../../shared/cron'
 
-const STORAGE_KEY = 'sprintengine.scheduledAgents.recentSchedules'
+const STORAGE_KEY = 'builddog.scheduledAgents.recentSchedules'
 const MAX_RECENTS = 5
 
 export function readRecentSchedules(): string[] {

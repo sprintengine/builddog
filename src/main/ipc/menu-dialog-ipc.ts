@@ -3,7 +3,7 @@ import { BrowserWindow, Menu, app, dialog, type IpcMain, type OpenDialogOptions 
 import { isAppMenuBarId } from '../../shared/app-menu-bar'
 import { copy } from '../../shared/copy'
 
-export const TEST_OPEN_DIR_ENV = 'SPRINTENGINE_TEST_OPEN_DIR'
+export const TEST_OPEN_DIR_ENV = 'BUILDDOG_TEST_OPEN_DIR'
 
 export type TestOpenDirOverrideOptions = {
   isPackaged: boolean

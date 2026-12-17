@@ -43,8 +43,7 @@ test('repository-identity', async () => {
   let counter = 0
   const uniqueFolder = () => `/tmp/repo-identity-${(counter += 1)}`
 
-  const REMOTE_V =
-    'origin\tgit@github.com:acme/sprintengine.git (fetch)\norigin\tgit@github.com:acme/sprintengine.git (push)\n'
+  const REMOTE_V = 'origin\tgit@github.com:acme/builddog.git (fetch)\norigin\tgit@github.com:acme/builddog.git (push)\n'
 
   const suiteRun = (async () => {
     await run('a completed read is settled, and names the repository', async () => {
@@ -53,7 +52,7 @@ test('repository-identity', async () => {
         readers: { readRepoRoot: async () => folder, readRemotes: async () => REMOTE_V },
       })
       assert.equal(read.settled, true)
-      assert.equal(read.identity?.canonicalKey, 'github.com/acme/sprintengine')
+      assert.equal(read.identity?.canonicalKey, 'github.com/acme/builddog')
     })
 
     await run('a folder that is not a repository is a settled null, not an unknown', async () => {
@@ -113,7 +112,7 @@ test('repository-identity', async () => {
         readers: { readRepoRoot: async () => folder, readRemotes: async () => REMOTE_V },
       })
       assert.equal(answered.settled, true)
-      assert.equal(answered.identity?.canonicalKey, 'github.com/acme/sprintengine')
+      assert.equal(answered.identity?.canonicalKey, 'github.com/acme/builddog')
     })
 
     await run('a settled answer is held for the full minute', async () => {
@@ -143,7 +142,7 @@ test('repository-identity', async () => {
       const identity = await readRepositoryIdentity(folder, {
         readers: { readRepoRoot: async () => folder, readRemotes: async () => REMOTE_V },
       })
-      assert.equal(identity?.canonicalKey, 'github.com/acme/sprintengine')
+      assert.equal(identity?.canonicalKey, 'github.com/acme/builddog')
 
       // The gateway's projection only groups, so it is handed the identity and
       // never has to think about whether the question was answered: an
@@ -181,7 +180,7 @@ function withTempDir(prefix: string, fn: (dir: string) => Promise<void>): Promis
 }
 
 test('a bare clone reads the identity of its remote', async () => {
-  await withTempDir('sprintengine-repo-identity-bare-', async (dir) => {
+  await withTempDir('builddog-repo-identity-bare-', async (dir) => {
     git(dir, ['init', '--quiet', '--bare'])
     git(dir, ['remote', 'add', 'origin', 'git@github.com:acme/app.git'])
     const read = await readRepositoryIdentityRead(dir)
@@ -190,7 +189,7 @@ test('a bare clone reads the identity of its remote', async () => {
 })
 
 test('a folder whose .git file points at ./.bare reads the identity of its remote', async () => {
-  await withTempDir('sprintengine-repo-identity-dotbare-', async (dir) => {
+  await withTempDir('builddog-repo-identity-dotbare-', async (dir) => {
     git(dir, ['init', '--quiet', '--bare', join(dir, '.bare')])
     writeFileSync(join(dir, '.git'), 'gitdir: ./.bare\n')
     git(dir, ['remote', 'add', 'origin', 'https://github.com/acme/app.git'])
@@ -200,7 +199,7 @@ test('a folder whose .git file points at ./.bare reads the identity of its remot
 })
 
 test('a checkout still reads the identity of its remote', async () => {
-  await withTempDir('sprintengine-repo-identity-checkout-', async (dir) => {
+  await withTempDir('builddog-repo-identity-checkout-', async (dir) => {
     git(dir, ['init', '--quiet'])
     git(dir, ['remote', 'add', 'origin', 'git@github.com:acme/app.git'])
     const identity = await readRepositoryIdentity(dir)
@@ -209,7 +208,7 @@ test('a checkout still reads the identity of its remote', async () => {
 })
 
 test("a checkout's .git folder is not taken for a bare repository", async () => {
-  await withTempDir('sprintengine-repo-identity-gitdir-', async (dir) => {
+  await withTempDir('builddog-repo-identity-gitdir-', async (dir) => {
     git(dir, ['init', '--quiet'])
     git(dir, ['remote', 'add', 'origin', 'git@github.com:acme/app.git'])
     const read = await readRepositoryIdentityRead(join(dir, '.git'))

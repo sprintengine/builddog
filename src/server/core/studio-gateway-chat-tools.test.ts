@@ -281,7 +281,7 @@ test("a tool given a link to an SSH machine's chat drives it there, and a paired
     const call = (name: string, args: Record<string, unknown>) =>
       tool(name).handler(args, script) as Promise<McpToolResult>
 
-    const sent = await call('conversation.send', { chat: 'sprintengine://chat/env-ssh/ws-deploy', message: 'Ship it.' })
+    const sent = await call('conversation.send', { chat: 'builddog://chat/env-ssh/ws-deploy', message: 'Ship it.' })
     assert.equal(sent.isError, undefined, JSON.stringify(body(sent)))
     assert.equal(body(sent).workspaceId, 'ws-deploy')
     const send = machine.asked.find((entry) => entry.method === 'conversation.send')
@@ -494,7 +494,7 @@ test("each lifecycle tool given an SSH machine's chat by address changes the mac
   assert.equal(starred.isError, undefined, JSON.stringify(body(starred)))
   assert.deepEqual(body(starred), { ok: true, workspaceId: 'ws-deploy', starred: true, color: 'blue' })
 
-  const settled = await call('conversation.settle', { chat: 'sprintengine://chat/env-ssh/ws-deploy' })
+  const settled = await call('conversation.settle', { chat: 'builddog://chat/env-ssh/ws-deploy' })
   assert.equal(settled.isError, undefined, JSON.stringify(body(settled)))
   assert.equal(body(settled).settledAt, 1234)
 
@@ -573,7 +573,7 @@ test('conversation.create starts a chat on an SSH machine by its environment', a
 
   // A link names the machine as well; with no project, the folder is made there.
   const loose = await call('conversation.create', {
-    environment: 'sprintengine://chat/env-ssh/ws-deploy',
+    environment: 'builddog://chat/env-ssh/ws-deploy',
     noProject: true,
     notifyParent: false,
   })

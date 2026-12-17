@@ -319,8 +319,6 @@ export function ConversationScreen({
   onOpenChanges,
   onOpenEditorShown,
   onOpenPullRequest,
-  onOpenCanvas: openCanvas,
-  onOpenCanvases: openCanvases,
   onOpenPanel: openPanel,
   opening,
   onOpeningTaken,
@@ -367,10 +365,6 @@ export function ConversationScreen({
   onOpenChanges?: (turnSeq: number) => void;
   /** What the chat's editor shows (`editor.open`), opened on the phone that sent the chat's latest message. */
   onOpenEditorShown?: (shown: StudioEditorShown) => void;
-  /** A picture of a board the agent drew on, as it named the board (an id or a bare name). */
-  onOpenCanvas?: (board: string) => void;
-  /** The boards on this chat's desktop, from this chat's project. */
-  onOpenCanvases?: (projectName: string | null) => void;
   /** An extension's surface panel on this chat's desktop, kept for this chat's workspace. */
   onOpenPanel?: (panel: PhonePanel) => void;
 }) {
@@ -397,10 +391,8 @@ export function ConversationScreen({
     if (!container || !baseUrl || !deviceToken) return;
     return holdContainerWhileInFront(AppState, { baseUrl, deviceToken, container });
   }, [baseUrl, deviceToken, container]);
-  // The phone opens panels and canvases from the desktop itself, not from a
-  // container, so a container chat offers none rather than a broken screen.
-  const onOpenCanvas = container ? undefined : openCanvas;
-  const onOpenCanvases = container ? undefined : openCanvases;
+  // The phone opens panels from the desktop itself, not from a container,
+  // so a container chat offers none rather than a broken screen.
   const onOpenPanel = container ? undefined : openPanel;
   const chat = usePhoneConversation(session, thread, apiOverride ?? conversationsApiOverride ?? undefined, offersOverride);
   // Files of any type, beside photos, where the desktop takes them.
@@ -2451,10 +2443,6 @@ export function ConversationScreen({
         activity={activity}
         diff={changes ? { added: changes.addedLines, removed: changes.removedLines, files: changes.files } : null}
         onOpenChanges={openChanges}
-        onOpenCanvas={
-          onOpenCanvas && activity.canvas?.ref ? () => onOpenCanvas(activity.canvas!.ref!) : undefined
-        }
-        onOpenCanvases={onOpenCanvases ? () => onOpenCanvases(project) : undefined}
         panels={onOpenPanel ? panels.map((panel) => ({ key: panel.key, title: panel.title, onPress: () => onOpenPanel(panel) })) : []}
         onOpenAgents={onOpenAgents && hasSubagents ? onOpenAgents : undefined}
         subagents={subagents}

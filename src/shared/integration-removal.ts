@@ -11,7 +11,7 @@ export type IntegrationRemovalGroup =
   | 'tailnet'
   /** `git worktree lock`s this profile placed. */
   | 'worktree-locks'
-  /** The `sprintengine://` link handler. */
+  /** The `builddog://` link handler. */
   | 'protocol'
   /** Everything inside a WSL distribution, including the app's files there. */
   | 'wsl'

@@ -170,8 +170,11 @@ jobs:
         run: npm ci
 
       # The version is in the tree's build.json and its server, as in the app.
+      # The extension SDK that the tree carries has the app's version too.
       - name: Stamp the release version
-        run: npm pkg set "version=${VERSION}"
+        run: |
+          npm pkg set "version=${VERSION}"
+          npm pkg set "version=${VERSION}" --prefix packages/extension-sdk
 
       # The tree carries the SDK's tarball that a new extension project depends on.
       - name: Pack the module SDK the tree carries
@@ -248,12 +251,12 @@ jobs:
           - name: windows
             os: windows-2022
             runtimeArgs: --platform win32 --arch x64
-            artifactName: sprintengine-windows
+            artifactName: builddog-windows
           - name: macos-x64
             os: macos-15-intel
             builderArgs: --mac --x64
             runtimeArgs: --platform darwin --arch x64
-            artifactName: sprintengine-macos-x64
+            artifactName: builddog-macos-x64
           # The self-hosted runner lives in ~/actions-runner on the INTERNAL
           # disk: macOS TCC refuses to exec a LaunchAgent from an external
           # volume ("Operation not permitted"), so do not relocate it to
@@ -265,11 +268,11 @@ jobs:
             os: ""
             builderArgs: --mac --arm64
             runtimeArgs: --platform darwin --arch arm64
-            artifactName: sprintengine-macos-arm64
+            artifactName: builddog-macos-arm64
           - name: linux
             os: ubuntu-latest
             runtimeArgs: --platform linux --arch x64
-            artifactName: sprintengine-linux
+            artifactName: builddog-linux
 
     env:
       VERSION: ${{ needs.validate.outputs.version }}
@@ -300,10 +303,13 @@ jobs:
 
       # Before the build, not only at packaging: a nightly or promoted version is
       # not what package.json says at this commit, and the version must be the
-      # same in the bundle, the app's own About box and the updater manifests.
+      # same in the bundle, the app's own About box, the updater manifests and
+      # the extension SDK that the app carries, which has the app's version.
       - name: Stamp the release version
         shell: bash
-        run: npm pkg set "version=${VERSION}"
+        run: |
+          npm pkg set "version=${VERSION}"
+          npm pkg set "version=${VERSION}" --prefix packages/extension-sdk
 
       # A nightly packages with the night-sky icon so it can be told from a
       # stable install in the Dock, the taskbar and the tray. The script copies
@@ -685,7 +691,7 @@ jobs:
       - name: Download packaged artifacts
         uses: actions/download-artifact@v8
         with:
-          pattern: sprintengine-*-${{ needs.validate.outputs.version }}
+          pattern: builddog-*-${{ needs.validate.outputs.version }}
           merge-multiple: true
           path: release-assets
 

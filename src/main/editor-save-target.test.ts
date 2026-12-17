@@ -19,7 +19,7 @@ describe.skipIf(process.platform === 'win32')('an editor save stays in the proje
   let project: string
   let outside: string
   beforeEach(async () => {
-    base = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-save-target-')))
+    base = await realpath(await mkdtemp(join(tmpdir(), 'builddog-save-target-')))
     project = join(base, 'project')
     outside = join(base, 'outside')
     await mkdir(join(project, 'src'), { recursive: true })

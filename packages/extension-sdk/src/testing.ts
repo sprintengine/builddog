@@ -34,6 +34,8 @@ import { dirname, resolve as resolvePath } from 'node:path'
 
 import { jsonValueProblem, type JsonValue } from './json-value.js'
 import { createPanelOpenBudget, panelOpenArgsProblem, readPanelOpenShape } from './panels.js'
+import { hiddenPageError, type HiddenPageCallOptions } from './hidden-pages.js'
+import type { HiddenPageUnderTest } from './testing-hidden-pages.js'
 import { isModuleMethodName, MODULE_METHOD_MAX_CHARS } from './methods.js'
 import type { HostCapability } from './host-api.js'
 import type {
@@ -48,6 +50,14 @@ import type {
   ExtensionSurface,
 } from './frame.js'
 import { EXTENSION_EDITOR_FLUSH_TIMEOUT_MS } from './custom-editors.js'
+import {
+  doorNavProblem,
+  doorNavSelectProblem,
+  isExtensionDoorNavEventName,
+  normalizeDoorNav,
+  type ExtensionDoorNav,
+  type ExtensionDoorNavEventName,
+} from './door-nav.js'
 import {
   chainExtensionHookHandlers,
   isExtensionHookPoint,
@@ -144,6 +154,8 @@ export type { PanelControls, PanelElement, PanelQuery, PanelTarget, PanelTreeNod
 // A surface panel under test: a headless viewer that runs BuildDog's own surface reader.
 export { defineSurfaceCheck, openSurface } from './testing-surfaces.js'
 export { agentContextFor, type AgentContextForInput } from './testing-agent-context.js'
+// A hidden page under test: its handlers, called as the worker calls them.
+export { mountHiddenPage, type HiddenPageUnderTest, type MountHiddenPageOptions } from './testing-hidden-pages.js'
 export type {
   HeadlessSurfaceReader,
   HeadlessSurfaceReaderModule,
@@ -170,6 +182,7 @@ const KNOWN_CAPABILITIES: readonly HostCapability[] = [
   'events',
   'open-panel',
   'surface-panels',
+  'hiddenPages',
   'conversations',
   'conversation-controls',
   'conversation-streams',
@@ -217,9 +230,10 @@ export type FakeExtensionManifest = {
   id: string
   permissions?: readonly string[]
   contributes?: {
-    doors?: ReadonlyArray<{ id: string }>
+    doors?: ReadonlyArray<{ id: string; sidebar?: boolean }>
     panels?: ReadonlyArray<{ id: string; ui?: string }>
     mcpTools?: ReadonlyArray<{ name: string; description: string; access: 'read' | 'operate' }>
+    hiddenPages?: ReadonlyArray<{ id: string; entry?: string }>
     hooks?: ReadonlyArray<{ point: string; onError?: 'pass' | 'deny' }>
     events?: ReadonlyArray<{ on: string }>
   }
@@ -386,6 +400,13 @@ export type FakeMainHostOptions = FakeModuleIdentity & {
    * does; absent, any file that exists under `moduleRoot`.
    */
   verifiedFiles?: readonly string[]
+  /**
+   * The hidden pages that `studio.hiddenPage(id).call` reaches, by id, each
+   * mounted with `mountHiddenPage`. A call to a page that extension.json
+   * does not list rejects with `not_declared` (when a manifest is given), and
+   * one to a page that is not given here rejects with `unavailable`.
+   */
+  hiddenPages?: Record<string, HiddenPageUnderTest>
 }
 
 export type FakeMainHost = {
@@ -1136,6 +1157,33 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
       for (const listener of [...panelOpenListeners]) listener(structuredClone(opened))
       return { revealed: fake.revealPanels }
     },
+    hiddenPage(id) {
+      return Object.freeze({
+        id,
+        async call<Result>(method: string, params?: unknown, callOptions?: HiddenPageCallOptions): Promise<Result> {
+          use('hiddenPage')
+          // As the host checks it: a page that extension.json lists, where BuildDog can run one.
+          const listed = options.manifest
+            ? (options.manifest.contributes?.hiddenPages ?? []).map((page) => page.id)
+            : null
+          if (listed && !listed.includes(id))
+            throw hiddenPageError(
+              'not_declared',
+              `Extension "${moduleId}" lists no hidden page "${id}" in extension.json.`,
+            )
+          if (!capabilities.has('hiddenPages'))
+            throw hiddenPageError('unavailable', 'BuildDog cannot run a hidden page here.')
+          const page =
+            options.hiddenPages && Object.hasOwn(options.hiddenPages, id) ? options.hiddenPages[id] : undefined
+          if (!page)
+            throw hiddenPageError(
+              'unavailable',
+              `No hidden page "${id}" was given to the fake host; mount one with mountHiddenPage and pass it as hiddenPages.`,
+            )
+          return page.call<Result>(method, params, callOptions)
+        },
+      })
+    },
     emit(topic, payload) {
       const valid = validateTopic(moduleId, topic)
       // The payload crosses the Studio protocol: one that is not JSON throws here as it would there.
@@ -1280,8 +1328,22 @@ export type FakeFrameHost = {
   drafts: Array<{ workspaceId: string; prompt: string; name?: string }>
   /** Doors opened, by id. */
   openedDoors: string[]
+  /**
+   * The list that each door with `"sidebar": true` last set with
+   * `studio.nav.set`, by door id, with the row that is selected now, as the
+   * window's sidebar draws it.
+   */
+  nav: Record<string, ExtensionDoorNav>
+  /** The person pressed a row of a door's list: it is selected, and the door's `on('nav.select')` hears it. */
+  selectNavRow(doorId: string, id: string): void
+  /** The person pressed the door's `create` row: its `on('nav.create')` hears it. */
+  pressNavCreate(doorId: string): void
+  /** The person chose `action` in the right-click menu of row `id`: the door's `on('nav.menu')` hears it. */
+  chooseNavMenu(doorId: string, id: string, action: string): void
   /** Chats and files brought to the front, with the line and column that a file was opened at. */
   focusedTabs: Array<{ workspaceId: string; kind: 'chat' | 'file'; id: string; line?: number; column?: number }>
+  /** Web addresses opened in the person's browser (`links.open`), in order. */
+  openedLinks: string[]
   /** Log rows raised with `notify` (Settings ▸ Log). */
   notifications: ModuleNotifyInput[]
   /** Lines written to its log (`log.write`), in order. */
@@ -1289,8 +1351,9 @@ export type FakeFrameHost = {
   /** Every surface that called `ready()`, in order. */
   readied: ExtensionSurface[]
   /**
-   * Grant one gesture: the next `tabs.focus` within a second is admitted, as a
-   * click inside the frame is. Without one, it is `not_permitted`.
+   * Grant one gesture: the next `tabs.focus` or `links.open` within a second
+   * is admitted, as a click inside the frame is. Without one, it is
+   * `not_permitted`.
    */
   grantGesture(): void
   /** The names of the secrets set (their values never reach a surface). */
@@ -1473,6 +1536,15 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
   const internals = main ? mainInternals.get(main) : undefined
   const invoker = options.invoker ? new Set(options.invoker) : null
   const doors = new Set((options.manifest?.contributes?.doors ?? []).map((door) => door.id))
+  // The doors that list their navigation in the sidebar, and the listeners
+  // that each one's studio has for it.
+  const sidebarDoors = new Set(
+    (options.manifest?.contributes?.doors ?? []).filter((door) => door.sidebar === true).map((door) => door.id),
+  )
+  const navListeners = new Map<string, Map<ExtensionDoorNavEventName, Set<(payload: unknown) => void>>>()
+  const hearNav = (doorId: string, event: ExtensionDoorNavEventName, payload: unknown) => {
+    for (const listener of [...(navListeners.get(doorId)?.get(event) ?? [])]) listener(structuredClone(payload))
+  }
 
   const world = ((): {
     workspaces: FakeWorkspaces
@@ -1541,7 +1613,13 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
   const clock = options.now ?? Date.now
 
   type Params = Record<string, unknown>
-  const serve: Record<ExtensionFrameMethod, (params: Params) => unknown> = {
+  // A door's list, refused to every surface but a door that declares `"sidebar": true`, as the window refuses it.
+  const navDoor = (method: string, surface: ExtensionSurface | undefined): string => {
+    if (surface?.point !== 'doors' || !sidebarDoors.has(surface.id))
+      throw frameError('invalid_params', `"${method}" is for a door whose extension.json says "sidebar": true.`)
+    return surface.id
+  }
+  const serve: Record<ExtensionFrameMethod, (params: Params, surface?: ExtensionSurface) => unknown> = {
     'secrets.has': (p) => ({ has: typeof p.key === 'string' && secrets.has(p.key) }),
     'secrets.set': (p) => {
       if (typeof p.key !== 'string' || typeof p.value !== 'string' || !p.value)
@@ -1675,10 +1753,35 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
       })
       return { focused: true }
     },
+    'links.open': (p) => {
+      // The address is checked before the press is spent, as BuildDog's window checks it.
+      const url = p.url
+      if (typeof url !== 'string' || url.length > 8192 || !/^https?:\/\/[^/?#\s]+\S*$/iu.test(url))
+        throw frameError('invalid_params', '"links.open" takes a url that starts with https: or http:.')
+      if (clock() > gestureUntil) throw frameError('not_permitted', 'Opening a link needs a press inside the frame.')
+      gestureUntil = 0
+      fake.openedLinks.push(url)
+      return { opened: true }
+    },
     'doors.open': (p) => {
       const opened = typeof p.id === 'string' && doors.has(p.id)
       if (opened) fake.openedDoors.push(p.id as string)
       return { opened }
+    },
+    'nav.set': (p, surface) => {
+      const door = navDoor('nav.set', surface)
+      const problem = doorNavProblem(p)
+      if (problem) throw frameError('invalid_params', problem)
+      fake.nav[door] = normalizeDoorNav(p as ExtensionDoorNav)
+      return { ok: true as const }
+    },
+    'nav.select': (p, surface) => {
+      const door = navDoor('nav.select', surface)
+      const problem = doorNavSelectProblem(p)
+      if (problem) throw frameError('invalid_params', problem)
+      const current = fake.nav[door] ?? { items: [] }
+      fake.nav[door] = { ...current, selected: p.id as string | null }
+      return { ok: true as const }
     },
     'events.subscribe': (p) => {
       const event = p.event
@@ -1709,7 +1812,7 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
     },
   }
 
-  async function call(method: string, params: unknown): Promise<unknown> {
+  async function call(method: string, params: unknown, surface?: ExtensionSurface): Promise<unknown> {
     fake.calls.push({ method, params: structuredClone(params) })
     const requirement = extensionFrameMethod(method)
     if (!requirement) throw frameError('unknown_method', `"${method}" is not a host method a frame may call.`)
@@ -1730,7 +1833,7 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
     const stub = options.results?.[method as ExtensionFrameMethod]
     if (stub !== undefined)
       return structuredClone(await (typeof stub === 'function' ? (stub as (params: Params) => unknown)(given) : stub))
-    return structuredClone(await serve[method as ExtensionFrameMethod](given))
+    return structuredClone(await serve[method as ExtensionFrameMethod](given, surface))
   }
 
   const editor = createFakeEditor(options.document ?? { text: '' })
@@ -1742,7 +1845,20 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
     toasts: [],
     drafts: [],
     openedDoors: [],
+    nav: {},
+    selectNavRow(doorId, id) {
+      const current = fake.nav[doorId]
+      if (current) fake.nav[doorId] = { ...current, selected: id }
+      hearNav(doorId, 'nav.select', { id })
+    },
+    pressNavCreate(doorId) {
+      hearNav(doorId, 'nav.create', {})
+    },
+    chooseNavMenu(doorId, id, action) {
+      hearNav(doorId, 'nav.menu', { id, action })
+    },
     focusedTabs: [],
+    openedLinks: [],
     notifications: [],
     logs: [],
     readied: [],
@@ -1802,8 +1918,20 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
           return current
         },
         ...(surface.point === 'customEditors' ? { document: editor.api() } : {}),
+        ...(surface.point === 'doors' && sidebarDoors.has(surface.id)
+          ? {
+              nav: Object.freeze({
+                set: async (nav: ExtensionDoorNav) => {
+                  await call('nav.set', nav, surface)
+                },
+                select: async (id: string | null) => {
+                  await call('nav.select', { id }, surface)
+                },
+              }),
+            }
+          : {}),
         host: Object.freeze({
-          call: (method: string, params: unknown) => call(method, params),
+          call: (method: string, params: unknown) => call(method, params, surface),
           has: (method: string) => extensionFrameMethod(method) !== undefined,
         }),
         methods,
@@ -1822,6 +1950,17 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
               )
             heard.add(entry)
             const set = heard
+            return { dispose: () => set.delete(entry) }
+          }
+          if (isExtensionDoorNavEventName(event)) {
+            let byEvent = navListeners.get(surface.id)
+            if (!byEvent) navListeners.set(surface.id, (byEvent = new Map()))
+            let heard = byEvent.get(event)
+            if (!heard) byEvent.set(event, (heard = new Set()))
+            const entry = (payload: unknown) => listener(payload as never)
+            const set = heard
+            // Only a door hears its list; on any other surface the listener is kept and never called.
+            if (surface.point === 'doors') set.add(entry)
             return { dispose: () => set.delete(entry) }
           }
           const set = event === 'open' ? openListeners : listeners[event as 'theme' | 'push']

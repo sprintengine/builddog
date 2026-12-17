@@ -158,7 +158,7 @@ test('the install result carries the content digest an approval binds to', async
 test('an id only Studio’s own catalogue installs is refused from a folder', async () => {
   await withTempDir(async (dir) => {
     const root = join(dir, 'extensions')
-    for (const id of ['studio-notes', 'sprintengine-notes']) {
+    for (const id of ['studio-notes', 'builddog-notes']) {
       const src = writeExtensionFolder(join(dir, id), { manifest: extensionManifest({ id }) })
       const install = await installModuleFolder(src, root, EMPTY_TRUST)
       assert.equal(install.ok, false, `${id} is refused`)
@@ -349,7 +349,7 @@ test('only a folder install’s key is discovered: another publisher, or a reser
   await withTempDir(async (dir) => {
     const root = join(dir, 'extensions')
     writeExtensionFolder(join(root, 'acme.demo'))
-    writeExtensionFolder(join(root, 'sprintengine.demo'))
+    writeExtensionFolder(join(root, 'builddog.demo'))
     writeExtensionFolder(join(root, 'local.studio-x'), { manifest: extensionManifest({ id: 'studio-x' }) })
     writeExtensionFolder(join(root, 'local.demo'))
     const listed = await discoverUserModules(root, EMPTY_TRUST)
@@ -359,8 +359,8 @@ test('only a folder install’s key is discovered: another publisher, or a reser
     )
     assert.deepEqual(listed.rejected.map((rejection) => rejection.path.split(/[\\/]/).at(-2)).sort(), [
       'acme.demo',
+      'builddog.demo',
       'local.studio-x',
-      'sprintengine.demo',
     ])
   })
 })

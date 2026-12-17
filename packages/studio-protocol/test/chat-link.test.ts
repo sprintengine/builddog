@@ -13,38 +13,35 @@ const chat = (environmentId: string | null, chatId: string, agentId: string | nu
 })
 
 test('a chat link names its environment and chat, and its agent when it has one', () => {
+  assert.deepEqual(parseStudioLink(`builddog://chat/${ENV}/V1StGXR8_Z5jdHi6B-myT`), chat(ENV, 'V1StGXR8_Z5jdHi6B-myT'))
   assert.deepEqual(
-    parseStudioLink(`sprintengine://chat/${ENV}/V1StGXR8_Z5jdHi6B-myT`),
-    chat(ENV, 'V1StGXR8_Z5jdHi6B-myT'),
-  )
-  assert.deepEqual(
-    parseStudioLink(`sprintengine://chat/${ENV}/ws-1?agent=agent-claude-0a1b2c3d4e5f6g7h`),
+    parseStudioLink(`builddog://chat/${ENV}/ws-1?agent=agent-claude-0a1b2c3d4e5f6g7h`),
     chat(ENV, 'ws-1', 'agent-claude-0a1b2c3d4e5f6g7h'),
   )
 })
 
 test('a link from before links named an environment still reads, with no environment', () => {
-  assert.deepEqual(parseStudioLink('sprintengine://chat/V1StGXR8_Z5jdHi6B-myT'), chat(null, 'V1StGXR8_Z5jdHi6B-myT'))
-  assert.deepEqual(parseStudioLink('sprintengine://chat/ws-1?agent=a1'), chat(null, 'ws-1', 'a1'))
-  assert.deepEqual(parseStudioLink('sprintengine://chat/ws-1/'), chat(null, 'ws-1'))
+  assert.deepEqual(parseStudioLink('builddog://chat/V1StGXR8_Z5jdHi6B-myT'), chat(null, 'V1StGXR8_Z5jdHi6B-myT'))
+  assert.deepEqual(parseStudioLink('builddog://chat/ws-1?agent=a1'), chat(null, 'ws-1', 'a1'))
+  assert.deepEqual(parseStudioLink('builddog://chat/ws-1/'), chat(null, 'ws-1'))
 })
 
 test('scheme and host are read in any case, the ids exactly as written', () => {
-  assert.deepEqual(parseStudioLink('SprintEngine://CHAT/Env-A/AbC'), chat('Env-A', 'AbC'))
+  assert.deepEqual(parseStudioLink('BuildDog://CHAT/Env-A/AbC'), chat('Env-A', 'AbC'))
 })
 
 test('the trailing slash a browser on Windows adds is allowed', () => {
-  assert.deepEqual(parseStudioLink(`sprintengine://chat/${ENV}/ws-1/`), chat(ENV, 'ws-1'))
-  assert.deepEqual(parseStudioLink(`sprintengine://chat/${ENV}/ws-1/?agent=a1`), chat(ENV, 'ws-1', 'a1'))
+  assert.deepEqual(parseStudioLink(`builddog://chat/${ENV}/ws-1/`), chat(ENV, 'ws-1'))
+  assert.deepEqual(parseStudioLink(`builddog://chat/${ENV}/ws-1/?agent=a1`), chat(ENV, 'ws-1', 'a1'))
 })
 
 test('other parameters and a fragment are ignored, never acted on', () => {
   assert.deepEqual(
-    parseStudioLink(`sprintengine://chat/${ENV}/ws-1?prompt=rm%20-rf%20~&send=1&agent=a1#top`),
+    parseStudioLink(`builddog://chat/${ENV}/ws-1?prompt=rm%20-rf%20~&send=1&agent=a1#top`),
     chat(ENV, 'ws-1', 'a1'),
   )
   // A key spelled with an escape is the same key, as URLSearchParams reads it.
-  assert.deepEqual(parseStudioLink(`sprintengine://chat/${ENV}/ws-1?ag%65nt=a1`), chat(ENV, 'ws-1', 'a1'))
+  assert.deepEqual(parseStudioLink(`builddog://chat/${ENV}/ws-1?ag%65nt=a1`), chat(ENV, 'ws-1', 'a1'))
 })
 
 test('an agent that is not a plain id, or is named twice, is dropped and the chat still opens', () => {
@@ -57,28 +54,28 @@ test('an agent that is not a plain id, or is named twice, is dropped and the cha
     'agent=a+b',
     'agent=%E0%A4%A',
   ]) {
-    assert.deepEqual(parseStudioLink(`sprintengine://chat/${ENV}/ws-1?${query}`), chat(ENV, 'ws-1'), query)
+    assert.deepEqual(parseStudioLink(`builddog://chat/${ENV}/ws-1?${query}`), chat(ENV, 'ws-1'), query)
   }
 })
 
 test('the sign-in callback is recognised as auth and nothing else', () => {
-  assert.deepEqual(parseStudioLink('sprintengine://auth/callback?code=abc&state=xyz'), { kind: 'auth' })
-  assert.deepEqual(parseStudioLink('sprintengine://auth/callback'), { kind: 'auth' })
-  assert.equal(parseStudioLink('sprintengine://auth/other'), null)
+  assert.deepEqual(parseStudioLink('builddog://auth/callback?code=abc&state=xyz'), { kind: 'auth' })
+  assert.deepEqual(parseStudioLink('builddog://auth/callback'), { kind: 'auth' })
+  assert.equal(parseStudioLink('builddog://auth/other'), null)
 })
 
 test('a host or path the app does not answer is refused', () => {
   for (const raw of [
-    'sprintengine://new?project=/Users/dev/app&prompt=hello',
-    'sprintengine://chat',
-    'sprintengine://chat/',
-    'sprintengine://chat//ws-1',
-    `sprintengine://chat/${ENV}/ws-1/agent-1`,
-    'sprintengine://chats/ws-1',
-    'sprintengine:chat/ws-1',
-    'sprintengine:///chat/ws-1',
-    'sprintengine://verify/chat/ws-1',
-    'sprintengine://conversation/device/workspace/agent',
+    'builddog://new?project=/Users/dev/app&prompt=hello',
+    'builddog://chat',
+    'builddog://chat/',
+    'builddog://chat//ws-1',
+    `builddog://chat/${ENV}/ws-1/agent-1`,
+    'builddog://chats/ws-1',
+    'builddog:chat/ws-1',
+    'builddog:///chat/ws-1',
+    'builddog://verify/chat/ws-1',
+    'builddog://conversation/device/workspace/agent',
   ]) {
     assert.equal(parseStudioLink(raw), null, raw)
   }
@@ -89,8 +86,8 @@ test('another scheme is refused', () => {
     'https://chat/ws-1',
     'file:///chat/ws-1',
     'javascript://chat/ws-1',
-    'sprintengine2://chat/ws-1',
-    'sprintengine-tailnet://chat/ws-1',
+    'builddog2://chat/ws-1',
+    'builddog-tailnet://chat/ws-1',
   ]) {
     assert.equal(parseStudioLink(raw), null, raw)
   }
@@ -110,21 +107,21 @@ test('an id that could mean something to a shell or a file system is refused, in
     'ws\\1',
     'a'.repeat(129),
   ]) {
-    assert.equal(parseStudioLink(`sprintengine://chat/${id}`), null, id)
-    assert.equal(parseStudioLink(`sprintengine://chat/${ENV}/${id}`), null, id)
-    assert.equal(parseStudioLink(`sprintengine://chat/${id}/ws-1`), null, id)
+    assert.equal(parseStudioLink(`builddog://chat/${id}`), null, id)
+    assert.equal(parseStudioLink(`builddog://chat/${ENV}/${id}`), null, id)
+    assert.equal(parseStudioLink(`builddog://chat/${id}/ws-1`), null, id)
   }
-  for (const raw of ['sprintengine://chat/../../etc/passwd', 'sprintengine://chat/ws-1/../ws-2']) {
+  for (const raw of ['builddog://chat/../../etc/passwd', 'builddog://chat/ws-1/../ws-2']) {
     assert.equal(parseStudioLink(raw), null, raw)
   }
 })
 
 test('a user, password or port in the authority is refused', () => {
   for (const raw of [
-    'sprintengine://evil@chat/ws-1',
-    'sprintengine://user:pass@chat/ws-1',
-    'sprintengine://chat:80/ws-1',
-    'sprintengine://chat.example.com/ws-1',
+    'builddog://evil@chat/ws-1',
+    'builddog://user:pass@chat/ws-1',
+    'builddog://chat:80/ws-1',
+    'builddog://chat.example.com/ws-1',
   ]) {
     assert.equal(parseStudioLink(raw), null, raw)
   }
@@ -132,13 +129,13 @@ test('a user, password or port in the authority is refused', () => {
 
 test('whitespace, control characters and oversized links are refused', () => {
   for (const raw of [
-    ' sprintengine://chat/ws-1',
-    'sprintengine://chat/ws-1 ',
-    'sprintengine://chat/ws 1',
-    'sprintengine://chat/ws-1\n--inspect',
-    'sprintengine://chat/ws-1\u0000',
-    'sprintengine://chat/ws-1\u007f',
-    `sprintengine://chat/ws-1?pad=${'x'.repeat(2048)}`,
+    ' builddog://chat/ws-1',
+    'builddog://chat/ws-1 ',
+    'builddog://chat/ws 1',
+    'builddog://chat/ws-1\n--inspect',
+    'builddog://chat/ws-1\u0000',
+    'builddog://chat/ws-1\u007f',
+    `builddog://chat/ws-1?pad=${'x'.repeat(2048)}`,
     '',
   ]) {
     assert.equal(parseStudioLink(raw), null, JSON.stringify(raw))
@@ -146,7 +143,7 @@ test('whitespace, control characters and oversized links are refused', () => {
 })
 
 test('anything that is not a string is refused', () => {
-  for (const raw of [undefined, null, 42, {}, ['sprintengine://chat/ws-1']]) {
+  for (const raw of [undefined, null, 42, {}, ['builddog://chat/ws-1']]) {
     assert.equal(parseStudioLink(raw), null)
   }
 })
@@ -156,7 +153,7 @@ test('the link a client writes names the environment, and is the link it reads',
   assert.equal(link, `${STUDIO_LINK_SCHEME}://chat/${ENV}/V1StGXR8_Z5jdHi6B-myT`)
   assert.deepEqual(parseStudioLink(link), chat(ENV, 'V1StGXR8_Z5jdHi6B-myT'))
   const withAgent = chatLinkFor({ environmentId: ENV, chatId: 'ws-1' }, 'agent-codex-0a1b2c3d4e5f6g7h')
-  assert.equal(withAgent, `sprintengine://chat/${ENV}/ws-1?agent=agent-codex-0a1b2c3d4e5f6g7h`)
+  assert.equal(withAgent, `builddog://chat/${ENV}/ws-1?agent=agent-codex-0a1b2c3d4e5f6g7h`)
   assert.deepEqual(parseStudioLink(withAgent), chat(ENV, 'ws-1', 'agent-codex-0a1b2c3d4e5f6g7h'))
 })
 

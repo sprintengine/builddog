@@ -73,7 +73,7 @@ export type { PoolChat } from './pool-idle'
  * most once a minute per repository, and never waiting longer than
  * LEASE_FETCH_TIMEOUT_MS: offline, it forks from what the ref already says).
  *
- * A slot lives at `<repo-parent>/.sprintengine-worktrees/<repo>/pool-NN` and
+ * A slot lives at `<repo-parent>/.builddog-worktrees/<repo>/pool-NN` and
  * keeps that path for its whole life: virtual environments and build caches
  * record absolute paths and do not survive a move. A leased slot is on
  * `<prefix>/<slug>` (the person's branch prefix, `agent` unless changed) and

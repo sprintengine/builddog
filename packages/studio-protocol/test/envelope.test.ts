@@ -113,7 +113,7 @@ const welcome = {
   t: 'welcome',
   protocolVersion: 1,
   minProtocolVersion: 1,
-  server: { name: 'SprintEngine Studio', version: '0.9.0' },
+  server: { name: 'BuildDog', version: '0.9.0' },
   environment: { id: 'env-1', hostKind: 'local', os: 'darwin', arch: 'arm64' },
   capabilities: ['conversations', 'conversation-create'],
   conversation: {
@@ -209,7 +209,7 @@ test('a frame over the cap is chunked contiguously and reassembles exactly', () 
 
 test('a discovery file is written in the shape a client reads back', () => {
   const written = studioServerDiscovery({
-    socketPath: '/Users/dev/Library/Application Support/SprintEngine Studio/run/studio.sock',
+    socketPath: '/Users/dev/Library/Application Support/BuildDog/run/studio.sock',
     transport: 'unix-socket',
     pid: 4242,
     version: '0.9.0',
@@ -219,7 +219,7 @@ test('a discovery file is written in the shape a client reads back', () => {
   assert.equal(parseStudioServerDiscovery({ ...written, framing: 'websocket' }), null)
 })
 
-test('a discovery file is written as sprintengine-studio, and read under that product or BuildDog’s', () => {
+test('a discovery file is written as builddog, and read under that product or BuildDog’s', () => {
   const written = studioServerDiscovery({
     socketPath: '/Users/dev/Library/Application Support/BuildDog/run/studio.sock',
     transport: 'unix-socket',
@@ -227,7 +227,7 @@ test('a discovery file is written as sprintengine-studio, and read under that pr
     version: '0.9.0',
     startedAt: '2026-10-01T00:00:00.000Z',
   })
-  assert.equal(written.product, 'sprintengine-studio', 'older clients accept only this product')
+  assert.equal(written.product, 'builddog', 'older clients accept only this product')
   assert.deepEqual(parseStudioServerDiscovery({ ...written, product: 'builddog' }), { ...written, product: 'builddog' })
   assert.equal(parseStudioServerDiscovery({ ...written, product: 'another-app' }), null)
 })

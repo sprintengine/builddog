@@ -580,7 +580,7 @@ export type WorkspaceGitPanelState = {
 // tabset because the pane mixes kinds FlexLayout used to scatter across two
 // exclusive rails.
 export type WorkspacePaneTabKind =
-  'browser' | 'terminal' | 'files' | 'diff' | 'git' | 'canvas' | 'document' | 'library' | 'extension'
+  'browser' | 'terminal' | 'files' | 'diff' | 'git' | 'document' | 'library' | 'extension'
 
 export type WorkspacePaneTab = {
   id: string
@@ -645,28 +645,22 @@ export type WorkspacePaneTab = {
      */
     kept?: { step: BranchStepSelection; afterReveal: string | null }
   }
-  // Canvas only: the board the tab is drawing on, project-relative and
-  // normalized (`normalizeCanvasPath`). Absent is a real state, not a broken
-  // one — that tab shows the board picker. A workspace holds at most one tab
-  // per board, so this doubles as the tab's identity for the opener.
-  // `store`: the board is another project's, by its store's key (`CanvasBoardRef`).
-  canvas?: { path: string; store?: string }
   // Document only: the markdown file the tab reads, absolute. Required — a
   // document tab is always opened ON something (a plan an agent proposed), so
-  // the normalizer drops one without it. One tab per file, like Canvas.
+  // the normalizer drops one without it. One tab per file.
   document?: { path: string }
   // Extension only: the installed extension (its install key) and the panel of
   // its extension.json the tab draws. Required; one tab per panel.
   extension?: { key: string; panel: string }
   // Browser only: the device toolbar's viewport; absent means fill.
   viewport?: BrowserViewport
-  // Browser and canvas only: where the floating player sits, in viewport pixels. Persisted
+  // Browser only: where the floating player sits, in viewport pixels. Persisted
   // — the rect is the thing worth remembering across a restart. Keyed on the
   // TAB rather than the workspace so two agents floating previews do not fight
   // over one rectangle: a floating player is keyed per thread, and a tab is this
   // app's equivalent grain now that agents hold tabs of their own.
   float?: { x: number; y: number; width: number; height: number }
-  // Browser and canvas only: whether the tab is floating right now. Session-only —
+  // Browser only: whether the tab is floating right now. Session-only —
   // partialize strips it, because a cold start showing a collapsed pane and a
   // window floating over the workspace is a confusing first frame, and the
   // spec only promises the RECT across restarts.

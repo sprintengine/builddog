@@ -61,7 +61,7 @@ import type { PanelCheckAnswer } from '../src/check-panel.js'
 const REPO = process.cwd()
 const SDK = join(REPO, 'packages/extension-sdk')
 const TEMPLATES = join(SDK, 'templates')
-const SDK_VERSION = '4.0.0-beta.1'
+const SDK_VERSION = '0.13.0'
 
 const PROJECT_SCRIPTS = ['typecheck', 'test', 'validate', 'check', 'dev', 'pack', 'keygen']
 const BUILD_SCRIPTS = ['build', 'build:ui', 'build:main', 'build:server', 'build:test', 'dev:install']
@@ -287,14 +287,14 @@ let env: NodeJS.ProcessEnv = {}
 beforeAll(() => {
   // Its real path: the source hooks hold a file to the folder they are rooted
   // at by path, and the temporary folder may sit behind a symbolic link.
-  work = realpathSync(mkdtempSync(join(tmpdir(), 'sprintengine-scaffold-')))
+  work = realpathSync(mkdtempSync(join(tmpdir(), 'builddog-scaffold-')))
   sharedNodeModules(work)
-  const { SPRINTENGINE_SIGNING_KEY: _ownKey, ...inherited } = process.env
+  const { BUILDDOG_SIGNING_KEY: _ownKey, ...inherited } = process.env
   env = {
     ...inherited,
     // Keep everything away from the real ~/.builddog.
     HOME: join(work, 'home'),
-    SPRINTENGINE_USER_EXTENSION_ROOT: join(work, 'installed'),
+    BUILDDOG_USER_EXTENSION_ROOT: join(work, 'installed'),
     npm_config_update_notifier: 'false',
   }
   const hooks = pathToFileURL(join(work, 'node_modules/@builddog/extension-sdk/dist/source-hooks.js')).href
@@ -396,7 +396,7 @@ test('the templates on offer, what no template or part carries, and the refusals
   await refused({ id: 'trailing-' }, 'invalid_id')
   await refused({ id: 'constructor' }, 'invalid_id')
   await refused({ id: 'studio-notes' }, 'invalid_id')
-  await refused({ id: 'sprintengine-notes' }, 'invalid_id')
+  await refused({ id: 'builddog-notes' }, 'invalid_id')
   await refused({ templateId: 'no-such-template' }, 'unknown_template')
   await refused({ templateId: 'workspace-type' }, 'unknown_template')
   await refused({ templateId: '_shared' }, 'unknown_template')
@@ -486,7 +486,7 @@ for (const template of templates) {
     assert.equal(readFileSync(join(dir, 'CLAUDE.md'), 'utf8').trim(), '@AGENTS.md')
     if (idea) assert.equal(readFileSync(join(dir, 'IDEA.md'), 'utf8'), `${idea}\n`)
     const gitignore = readFileSync(join(dir, '.gitignore'), 'utf8')
-    for (const pattern of ['node_modules/', 'packed/', '.sprintengine/', '*.key', '*.pem', '.DS_Store']) {
+    for (const pattern of ['node_modules/', 'packed/', '.builddog/', '*.key', '*.pem', '.DS_Store']) {
       assert.ok(gitignore.includes(pattern), `${template.id}: .gitignore does not ignore ${pattern}`)
     }
 

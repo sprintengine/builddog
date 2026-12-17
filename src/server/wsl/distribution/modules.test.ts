@@ -187,7 +187,7 @@ test('only the listed variables are kept from the login shell, and only after th
   const dump = Buffer.from(
     [
       'Welcome banner from .bashrc',
-      '\0__SPRINTENGINE_ENV__\0',
+      '\0__BUILDDOG_ENV__\0',
       'PATH=/home/dev/.local/bin:/usr/bin\0',
       'SSH_AUTH_SOCK=/tmp/ssh-x/agent.1\0',
       'GIT_AUTHOR_NAME=Dev\0',
@@ -259,8 +259,8 @@ test('the socket directory is private and owned, and one planted by someone else
   statSync(open)
   assert.throws(() => sockets.ensureSocketDir({ env: {}, uid, profile: 'p', base: open }), /refusing/u)
   assert.throws(() => sockets.ensureSocketDir({ env: {}, uid, profile: '../x', base }), /plain token/u)
-  assert.equal(sockets.runtimeBase({ env: { XDG_RUNTIME_DIR: open }, uid }), `/tmp/sprintengine-${uid}`)
-  assert.equal(sockets.runtimeBase({ env: { XDG_RUNTIME_DIR: base }, uid }), join(base, 'sprintengine'))
+  assert.equal(sockets.runtimeBase({ env: { XDG_RUNTIME_DIR: open }, uid }), `/tmp/builddog-${uid}`)
+  assert.equal(sockets.runtimeBase({ env: { XDG_RUNTIME_DIR: base }, uid }), join(base, 'builddog'))
 })
 
 test('a binary is found on the PATH the way the shell would, Linux directories first', () => {

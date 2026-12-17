@@ -83,7 +83,7 @@ test('Copy MCP URL names the client, then copies the URL with its token as a cli
   const copied = JSON.parse(clipboard.mock.calls[0]![0])
   expect(copied).toEqual({
     mcpServers: {
-      'sprintengine-studio': {
+      builddog: {
         type: 'http',
         url: 'http://127.0.0.1:41234/mcp',
         headers: { Authorization: 'Bearer semcp_secret' },

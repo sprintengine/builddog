@@ -11,12 +11,12 @@ import { skillContentDigest } from '../../src/main/marketplace/skill-content'
 import { test } from 'vitest'
 
 test("verify-marketplace", async () => {
-const workDir = mkdtempSync(join(tmpdir(), 'sprintengine-marketplace-publish-'))
-const verifierBundle = join(process.cwd(), 'node_modules', '.cache', 'sprintengine', 'marketplace-registry-verify-for-test.cjs')
+const workDir = mkdtempSync(join(tmpdir(), 'builddog-marketplace-publish-'))
+const verifierBundle = join(process.cwd(), 'node_modules', '.cache', 'builddog', 'marketplace-registry-verify-for-test.cjs')
 const seedRoot = join(process.cwd(), 'resources', 'marketplace')
 const registryWorkflowPath = join(seedRoot, '.github', 'workflows', 'marketplace-registry.yml')
 
-mkdirSync(join(process.cwd(), 'node_modules', '.cache', 'sprintengine'), { recursive: true })
+mkdirSync(join(process.cwd(), 'node_modules', '.cache', 'builddog'), { recursive: true })
 buildSync({
   entryPoints: [join(process.cwd(), 'resources', 'marketplace', 'verify-marketplace.ts')],
   bundle: true,
@@ -133,7 +133,7 @@ function testClaudePluginRowWithoutPayloadVerifies(): void {
 
 function testOnlyAnInlineCliRowMayClaimAVerifiedPublisher(): void {
   const root = copySeedRegistry('claude-verified-registry')
-  addClaudePluginRow(root, { publisher: { name: 'SprintEngine Labs', verified: true } })
+  addClaudePluginRow(root, { publisher: { name: 'BuildDog Labs', verified: true } })
   const result = runVerifier(root)
   assert.equal(result.status, 1)
   assert.match(result.stderr, /publisher\.verified/)

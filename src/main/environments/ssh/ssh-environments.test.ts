@@ -136,17 +136,17 @@ test('a CLI Studio cannot sign in without a terminal is told the exact command, 
   // A container's command names the Docker context it is kept on.
   assert.match(
     signInOverSsh('opencode', {
-      destination: 'sprintengine-0123456789abcdef',
+      destination: 'builddog-0123456789abcdef',
       label: 'sandbox',
       container: {
         host: { kind: 'local' },
-        name: 'sprintengine-0123456789abcdef',
+        name: 'builddog-0123456789abcdef',
         context: 'colima',
-        image: 'sprintengine-studio-agent:0123456789ab',
+        image: 'builddog-agent:0123456789ab',
         createdAt: 0,
       },
     }),
-    /docker --context colima exec -it sprintengine-0123456789abcdef opencode auth login$/u,
+    /docker --context colima exec -it builddog-0123456789abcdef opencode auth login$/u,
   )
 })
 

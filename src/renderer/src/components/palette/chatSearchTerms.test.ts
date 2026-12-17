@@ -111,7 +111,7 @@ test('a chat whose only pull request closed unmerged wears no badge unless it is
 test('a chat found by its pull request says so under its title, with the title the word was in', () => {
   const chat = {
     name: 'Fix open issues for production',
-    folderPath: '/Users/dev/.sprintengine-worktrees/app/pool-08',
+    folderPath: '/Users/dev/.builddog-worktrees/app/pool-08',
     pullRequests: [pullRequest({ number: 79, title: 'Read wave directions from open water' })],
     branch: 'agent/open-water',
   }
@@ -136,7 +136,7 @@ test("this computer's chat names its project as the sidebar does: the project a 
   const local = {
     route: 'local',
     machineName: 'This computer',
-    workspaceRoot: '/Users/dev/.sprintengine-worktrees/app/pool-08',
+    workspaceRoot: '/Users/dev/.builddog-worktrees/app/pool-08',
     projectFolder: '/Users/dev/app',
     branch: ' agent/x ',
     agents: [{ branch: 'agent/other', pullRequests: [] }],
@@ -155,7 +155,7 @@ test("another environment's chat is a switch row at its address, found by its fo
     key: 'env-ssh:rw1',
     title: 'Parser review',
     machineName: 'build-box',
-    workspaceRoot: '/home/dev/.sprintengine-worktrees/app/pool-02',
+    workspaceRoot: '/home/dev/.builddog-worktrees/app/pool-02',
     projectFolder: '/home/dev/app',
     agents: [
       { branch: ' agent/parser ', pullRequests: [pullRequest({ number: 77 })] },
@@ -173,7 +173,7 @@ test("another environment's chat is a switch row at its address, found by its fo
   expect(facts.project).toBe('app')
   expect(facts.branch).toBe('agent/parser')
   expect(facts.pullRequests.map((entry) => entry.number)).toEqual([77, 78])
-  expect(facts.folderPath).toBe('/home/dev/.sprintengine-worktrees/app/pool-02')
+  expect(facts.folderPath).toBe('/home/dev/.builddog-worktrees/app/pool-02')
   const row = chatRow([facts.folderPath, chatSearchKeywords(facts.pullRequests, facts.branch)].join(' '))
   expect(commandMatchesQuery(row, '#78')).toBe(true)
   expect(commandMatchesQuery(row, 'agent/parser')).toBe(true)

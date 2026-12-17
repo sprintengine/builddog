@@ -23,7 +23,7 @@ import { filesApi } from '../studio/files'
 // The window's half of an agent's editor reveal (editor.open / open_diff).
 //
 // Main asks every workspace window; only the one whose ACTIVE workspace it is
-// acts, the same rule the browser and Canvas reveals follow, so a window that
+// acts, the same rule the browser's reveals follow, so a window that
 // merely retains the workspace off screen never grows a tab nobody sees. The
 // answer says what the person could see:
 //

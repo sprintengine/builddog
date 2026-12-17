@@ -42,7 +42,7 @@ import { copy } from '../../shared/copy'
 //      is not its end; Node's `detached` needs no `setsid` binary, which
 //      macOS lacks), its stderr to a log, hands it the envelope over a pipe
 //      once it says `boot`, and waits for `ready`;
-//   5. prints `@@SPRINTENGINE_READY <record>` and leaves; the server writes
+//   5. prints `@@BUILDDOG_READY <record>` and leaves; the server writes
 //      `run/server.json` itself and removes it when it stops.
 //
 // An upgrade whose new server does not start, once the old one has left,
@@ -52,10 +52,10 @@ import { copy } from '../../shared/copy'
 // is never left with nothing running, and a desktop does not retry the same
 // update on its own. The next start that succeeds removes the record.
 //
-// Every failure is one `@@SPRINTENGINE_FAIL <code> <words>` line.
+// Every failure is one `@@BUILDDOG_FAIL <code> <words>` line.
 
-export const READY_MARKER = '@@SPRINTENGINE_READY'
-const FAIL_MARKER = '@@SPRINTENGINE_FAIL'
+export const READY_MARKER = '@@BUILDDOG_READY'
+const FAIL_MARKER = '@@BUILDDOG_FAIL'
 
 const START_LOCK_STALE_MS = 120_000
 const START_LOCK_WAIT_MS = 90_000

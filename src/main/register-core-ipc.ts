@@ -26,16 +26,10 @@ import { registerUpdateIpc } from './ipc/update-ipc'
 import { registerWindowIpc } from './ipc/window-ipc'
 import { registerPanePopOutIpc } from './ipc/pane-popout-ipc'
 import { registerBrowserIpc } from './ipc/browser-ipc'
-import { stat } from 'node:fs/promises'
 
-import { continueCanvasBoardInNewChat } from './canvas/canvas-board-chat'
-import { createProjectlessChatFolder } from './projectless-chat-folders'
-import { registerCanvasIpc } from './ipc/canvas-ipc'
-import { createNodeCanvasFs } from './canvas/canvas-node-fs'
 import { registerEditorRevealIpc } from './ipc/editor-reveal-ipc'
 import { registerExtensionOpenIpc } from './ipc/extension-open-ipc'
 import { registerToursIpc } from './ipc/tours-ipc'
-import { pickCanvasExportDirectory, revealCanvasBoardFile } from './ipc/canvas-export-dialog'
 import {
   confirmWorkspaceWindowClose,
   createDiagnosticsWindow,
@@ -77,29 +71,6 @@ export function registerCoreIpc(
     windowOf: (contents) => BrowserWindow.fromWebContents(contents),
   })
   registerBrowserIpc(ipcMain, services.browserManager, services.browserRecorder)
-  registerCanvasIpc(ipcMain, services.canvasService, services.canvasSubscribers, {
-    pickExportDirectory: pickCanvasExportDirectory,
-    revealFile: revealCanvasBoardFile,
-    exportFs: createNodeCanvasFs(),
-    continueInNewChat: (input) =>
-      continueCanvasBoardInNewChat(
-        {
-          folderOf: (workspaceId) =>
-            services.workspaceSyncService
-              .getSnapshot()
-              .state.workspaces.find((workspace) => workspace.id === workspaceId)?.folderPath ?? null,
-          folderExists: (folder) =>
-            stat(folder).then(
-              (found) => found.isDirectory(),
-              () => false,
-            ),
-          // The person's own window; the chat is the server's to start.
-          launch: (request) => services.launchConversation({ ...request, startedBy: { kind: 'person' } }),
-          newProjectlessFolder: createProjectlessChatFolder,
-        },
-        input,
-      ),
-  })
   registerEditorRevealIpc(ipcMain, services.editorRevealBroker, {
     // The answering window, never a name the message carries; only workspace
     // windows show a workspace, so only they are heard.

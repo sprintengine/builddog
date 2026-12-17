@@ -40,7 +40,7 @@ test:release` runs the same check on every pull request.
 Removals an installed profile cannot be migrated through. State each in the notes
 of the first release that ships it, then delete the line.
 
-- The extension-builder skill, 2026-10-30: the `sprintengine-extension-builder`
+- The extension-builder skill, 2026-10-30: the `builddog-extension-builder`
   skill is no longer offered by the Extensions page or listed in Settings ->
   Skills, and the next workspace pass removes the copy an earlier build
   installed (one the repository committed, or someone edited, is left). New chat's
@@ -72,7 +72,7 @@ of the first release that ships it, then delete the line.
   the application. The Sprints door, the run board and its inspector, the New
   sprint dialog, the run-backed workspace mode, the `sprint.*` MCP tools, the
   `panel.sprint-engines.toggle` shortcut and the board and New sprint shortcuts
-  (`sprint-engine.*`, and the older `sprintengine.*` spellings) all go with it;
+  (`sprint-engine.*`, and the older `builddog.*` spellings) all go with it;
   a custom shortcut saved for any of those commands is dropped when Settings ->
   Shortcuts is opened. A board or Architect Plan tab dragged into another
   workspace is removed from its layout.
@@ -357,10 +357,10 @@ GitHub settings.
   and Nightly on a nightly build.
 - Confirm terminal sessions launch.
 - Confirm Git panel reads status in a real repository.
-- Confirm protocol registration for `sprintengine://` auth callbacks still works.
+- Confirm protocol registration for `builddog://` auth callbacks still works.
 - Confirm a chat's "Copy link to chat" link opens that chat from a browser or a
   terminal, with the app quit, in the background, and in front; that a link
-  from an older build (`sprintengine://chat/<chatId>`) still opens it; and that
+  from an older build (`builddog://chat/<chatId>`) still opens it; and that
   a finished chat's banner opens it.
 
 ## Update Validation
@@ -440,15 +440,15 @@ Run every row on a Windows 10 or 11 VM with a fresh snapshot per row. Install
 0.6.0 from its GitHub release, start it, let it offer the candidate, and update
 through Restart to update. Then check every column; "one entry" means Settings
 -> Apps -> Installed apps lists the app exactly once. 0.6.0 was published as
-SprintEngine Studio and the candidate is BuildDog: an update keeps the folder
+BuildDog and the candidate is BuildDog: an update keeps the folder
 it was installed in, so the old folder name is expected and a `BuildDog`
 folder beside it is a failure.
 
 | Row | Install 0.6.0 as                                                          | UAC                                                                                    | Version launched afterwards                                         | `%LOCALAPPDATA%\Programs`                                                                                                | Apps & features                          | Shortcuts                                                                           |
 | --- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------- | ----------------------------------------------------------------------------------- |
-| a   | Only for me, default folder                                               | None                                                                                   | The candidate, relaunched by the installer                          | Only the original `SprintEngine Studio` folder, now holding the candidate; no `BuildDog` or `sprintengine-studio` folder | One entry, candidate version             | Start menu and desktop start the candidate                                          |
-| b   | Only for me, a custom folder (for example `D:\Tools\SprintEngine Studio`) | None                                                                                   | The candidate, from the custom folder                               | No `BuildDog`, `SprintEngine Studio` or `sprintengine-studio` folder created                                             | One entry, candidate version             | Start menu and desktop start `D:\Tools\SprintEngine Studio\SprintEngine Studio.exe` |
-| c   | Anyone who uses this computer (Program Files)                             | One prompt, from the installer that 0.6.0 started, naming "BuildDog" and its publisher | The candidate, from `C:\Program Files\SprintEngine Studio`          | No `BuildDog`, `SprintEngine Studio` or `sprintengine-studio` folder created                                             | One entry (all users), candidate version | The all-users Start menu and Public Desktop shortcuts start the Program Files copy  |
+| a   | Only for me, default folder                                               | None                                                                                   | The candidate, relaunched by the installer                          | Only the original `BuildDog` folder, now holding the candidate; no `BuildDog` or `builddog` folder | One entry, candidate version             | Start menu and desktop start the candidate                                          |
+| b   | Only for me, a custom folder (for example `D:\Tools\BuildDog`) | None                                                                                   | The candidate, from the custom folder                               | No `BuildDog`, `BuildDog` or `builddog` folder created                                             | One entry, candidate version             | Start menu and desktop start `D:\Tools\BuildDog\BuildDog.exe` |
+| c   | Anyone who uses this computer (Program Files)                             | One prompt, from the installer that 0.6.0 started, naming "BuildDog" and its publisher | The candidate, from `C:\Program Files\BuildDog`          | No `BuildDog`, `BuildDog` or `builddog` folder created                                             | One entry (all users), candidate version | The all-users Start menu and Public Desktop shortcuts start the Program Files copy  |
 | d   | As (c), and answer No on the UAC prompt                                   | Declined                                                                               | 0.6.0 again, restarted by the installer; it offers the update again | Nothing created                                                                                                          | One entry, 0.6.0                         | Unchanged                                                                           |
 
 Then, from the candidate itself (the path this build's app takes), install
@@ -471,14 +471,14 @@ For each of (a) to (h) also check:
   shortcut (for an all-users installation Windows asks for permission once, and
   the "are you sure" question is asked once).
 - Row (c) or (g) on a machine that also has a stray per-user copy under
-  `%LOCALAPPDATA%\Programs\sprintengine-studio` (left by a nightly from before
+  `%LOCALAPPDATA%\Programs\builddog` (left by a nightly from before
   this change): the update removes that copy, its HKCU entry, and its per-user
   shortcuts; the all-users shortcuts remain. Repeat it through 0.6.0's
   install at quit (Later on its ready toast, then quit 0.6.0): the Program
   Files copy is the one updated, after one UAC prompt.
 - An older build's install at quit cannot see which copy it came from, so the
   installer picks by registry: the per-user installation, unless it sits in
-  the one-click default folder (`%LOCALAPPDATA%\Programs\sprintengine-studio`)
+  the one-click default folder (`%LOCALAPPDATA%\Programs\builddog`)
   beside an all-users one, which is the stray case above. Known limit, stated
   in the release notes: a person running a pre-fix nightly per-user on a
   machine where another account installed 0.6.0 for all users is asked for

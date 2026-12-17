@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware'
 import { immer } from 'zustand/middleware/immer'
 import type { AppNotification, DiagnosticLevel, DiagnosticLogEntry } from '../../../shared/workspace'
 
-const NOTIFICATION_STORAGE_KEY = 'sprintengine-notifications'
+const NOTIFICATION_STORAGE_KEY = 'builddog-notifications'
 const MAX_NOTIFICATIONS = 120
 
 // This window's log: what Settings ▸ Log lists, and what a failure toast is

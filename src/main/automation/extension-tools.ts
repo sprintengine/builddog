@@ -15,7 +15,7 @@ import { toolError, type McpToolRegistration, type McpToolResult } from '../../s
 import type { createExtensionScaffoldHandlers } from '../extension-scaffold'
 import { copy } from '../../shared/copy'
 
-// How an agent builds a SprintEngine Studio extension: `extension.create`
+// How an agent builds a BuildDog extension: `extension.create`
 // makes the project, and `extension.guide` is the manual, a topic at a time.
 // They replace the extension-builder skill (owner ruling 2026-10-30). A skill
 // had to be installed into a workspace before an agent could see it, and was
@@ -141,7 +141,7 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
           description:
             'Absolute path of the project folder itself, when one was chosen: one that does not exist yet (its ' +
             'parent must) or an empty one. Give this or parentDir, not both; with neither, the project goes in a ' +
-            'new folder in this computer’s extensions home (Documents/SprintEngine/Extensions).',
+            'new folder in this computer’s extensions home (Documents/BuildDog/Extensions).',
         },
         parentDir: {
           type: 'string',

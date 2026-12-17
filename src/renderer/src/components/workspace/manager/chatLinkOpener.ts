@@ -4,7 +4,7 @@ import { WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
 import type { RemoteConversation } from '../otherMachines/remoteSessionsModel'
 import { copy } from '../../../../../shared/copy'
 
-// What a window does with a `sprintengine://chat/…` link main handed it
+// What a window does with a `builddog://chat/…` link main handed it
 // (main/chat-link-router.ts picked the window): select the chat, and bring the
 // named agent's tab forward when the chat has that agent. Nothing else: no
 // agent starts, nothing is typed or sent.

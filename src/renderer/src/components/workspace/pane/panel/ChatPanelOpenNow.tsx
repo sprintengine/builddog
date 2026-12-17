@@ -14,8 +14,8 @@ import { copy } from '../../../../../../shared/copy'
 // menu. The tab the column would go Back to reads as current, which is also
 // what Control-Tab starts from while the menu has the keyboard.
 //
-// A page the chat's agent drove, or a board it drew on, is listed too once its
-// tab has gone, by the chat's own activity: pressing it opens one again.
+// A page the chat's agent drove is listed too once its tab has gone, by the
+// chat's own activity: pressing it opens one again.
 
 export type OpenNowProps = {
   workspaceId: string
@@ -121,7 +121,7 @@ export function ChatPanelOpenNow({
   activity,
 }: OpenNowProps & { activity: PublishedChatActivity | null }) {
   const lapsed = (activity?.rows ?? []).filter(
-    (row) => (row.kind === 'browser' || row.kind === 'canvas') && !tabs.some((tab) => tab.kind === row.kind),
+    (row) => row.kind === 'browser' && !tabs.some((tab) => tab.kind === row.kind),
   )
   const Row = lapsed.length + tabs.length > 0 ? PanelGroup : React.Fragment
   return (

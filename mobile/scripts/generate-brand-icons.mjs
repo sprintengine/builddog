@@ -27,10 +27,10 @@
 //
 // Outputs (all committed):
 //
-//   iOS  ios/SprintEngine/Images.xcassets/AppIcon.appiconset/App-Icon-1024x1024@1x.png
+//   iOS  ios/BuildDog/Images.xcassets/AppIcon.appiconset/App-Icon-1024x1024@1x.png
 //        Full-bleed square, RGB with no alpha channel. iOS applies its own
 //        corner mask, and App Store Connect rejects an icon with transparency.
-//        ios/SprintEngine/Images.xcassets/SplashScreenLogo.imageset/image{,-dark}{,@2x,@3x}.png
+//        ios/BuildDog/Images.xcassets/SplashScreenLogo.imageset/image{,-dark}{,@2x,@3x}.png
 //        The hound, centred, for both appearances (see README-splash.md).
 //   Android  android/app/src/main/res/mipmap-<density>/
 //        ic_launcher.png             the rounded card, as on the Mac (API < 26)
@@ -64,9 +64,9 @@ const MASTER = join(repoRoot, 'scripts/brand/build-dog-card-1024.png')
 const FOREGROUND_MASTER = join(repoRoot, 'scripts/brand/build-dog-foreground-1024.png')
 const BACKGROUND_MASTER = join(repoRoot, 'scripts/brand/build-dog-background-1024.png')
 const HOUND_MASTER = join(repoRoot, 'scripts/brand/build-dog-hound-1024.png')
-const SPLASH = join(repoRoot, 'ios/SprintEngine/Images.xcassets/SplashScreenLogo.imageset')
+const SPLASH = join(repoRoot, 'ios/BuildDog/Images.xcassets/SplashScreenLogo.imageset')
 const RES = join(repoRoot, 'android/app/src/main/res')
-const IOS_ICON = join(repoRoot, 'ios/SprintEngine/Images.xcassets/AppIcon.appiconset/App-Icon-1024x1024@1x.png')
+const IOS_ICON = join(repoRoot, 'ios/BuildDog/Images.xcassets/AppIcon.appiconset/App-Icon-1024x1024@1x.png')
 const BRAND = join(repoRoot, 'src/assets/brand')
 const DOG_PORTRAIT = join(repoRoot, '../resources/brand/mascot/portrait.png')
 

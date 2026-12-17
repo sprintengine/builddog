@@ -20,14 +20,14 @@ type Record = {
 
 function probe(record: Record | null, options: { alive?: boolean; failed?: object } = {}) {
   const parsed = parseProbe([
-    '@@SPRINTENGINE_PROBE proto=1',
-    '@@SPRINTENGINE_PROBE hostname=build-box',
-    '@@SPRINTENGINE_PROBE lock_host=build-box',
-    '@@SPRINTENGINE_PROBE lock_pid=42',
-    `@@SPRINTENGINE_PROBE lock_alive=${options.alive === false ? '0' : '1'}`,
-    ...(record ? [`@@SPRINTENGINE_PROBE server_json=${JSON.stringify({ hostId: 'host:build-box', ...record })}`] : []),
-    ...(options.failed ? [`@@SPRINTENGINE_PROBE update_failed=${JSON.stringify(options.failed)}`] : []),
-    '@@SPRINTENGINE_PROBE end=1',
+    '@@BUILDDOG_PROBE proto=1',
+    '@@BUILDDOG_PROBE hostname=build-box',
+    '@@BUILDDOG_PROBE lock_host=build-box',
+    '@@BUILDDOG_PROBE lock_pid=42',
+    `@@BUILDDOG_PROBE lock_alive=${options.alive === false ? '0' : '1'}`,
+    ...(record ? [`@@BUILDDOG_PROBE server_json=${JSON.stringify({ hostId: 'host:build-box', ...record })}`] : []),
+    ...(options.failed ? [`@@BUILDDOG_PROBE update_failed=${JSON.stringify(options.failed)}`] : []),
+    '@@BUILDDOG_PROBE end=1',
   ])
   assert.ok(parsed)
   return parsed

@@ -15,18 +15,11 @@ export const STUDIO_SERVER_DISCOVERY_FILENAME = 'server.json'
 /** The run directory's name inside the data directory. */
 export const STUDIO_RUN_DIRECTORY = 'run'
 
-/**
- * The `product` values a discovery file may carry: the one a server writes
- * today, and BuildDog's, which a later server will write. A reader accepts
- * both, so that a client and a server of different ages still find each other.
- */
-export const STUDIO_SERVER_PRODUCTS = ['sprintengine-studio', 'builddog'] as const
+/** The `product` value that a discovery file carries. */
+export const STUDIO_SERVER_PRODUCTS = ['builddog'] as const
 
 export type StudioServerDiscovery = {
-  /**
-   * Written as `sprintengine-studio`, because a client older than BuildDog's
-   * name accepts only that. `builddog` is read too.
-   */
+  /** Always `builddog`. */
   product: (typeof STUDIO_SERVER_PRODUCTS)[number]
   socketPath: string
   transport: 'unix-socket' | 'named-pipe'
@@ -50,7 +43,7 @@ export function studioServerDiscovery(input: {
   startedAt: string
 }): StudioServerDiscovery {
   return {
-    product: 'sprintengine-studio',
+    product: 'builddog',
     socketPath: input.socketPath,
     transport: input.transport,
     framing: 'ndjson',

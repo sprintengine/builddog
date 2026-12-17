@@ -13,7 +13,7 @@ import { createQuitConfirmationStore } from './quit-confirmation-store'
 const FILE_NAME = 'quit-confirmation.json'
 
 async function withUserData(body: (dir: string) => Promise<void>): Promise<void> {
-  const dir = await mkdtemp(join(tmpdir(), 'sprintengine-quit-confirmation-'))
+  const dir = await mkdtemp(join(tmpdir(), 'builddog-quit-confirmation-'))
   try {
     await body(dir)
   } finally {

@@ -62,6 +62,7 @@ export function CardRow({
   trailing,
   chevron = false,
   onPress,
+  onLongPress,
   accessibilityLabel,
   accessibilityHint,
   selected = false,
@@ -76,6 +77,8 @@ export function CardRow({
   trailing?: ReactNode;
   chevron?: boolean;
   onPress?: () => void;
+  /** A row's menu, where it has one. */
+  onLongPress?: () => void;
   accessibilityLabel?: string;
   accessibilityHint?: string;
   selected?: boolean;
@@ -133,6 +136,7 @@ export function CardRow({
       accessibilityState={{ disabled, selected }}
       disabled={disabled}
       onPress={onPress}
+      onLongPress={onLongPress}
       {...focusProps}
       style={({ pressed }) => [
         styles.row,

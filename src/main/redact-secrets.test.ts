@@ -45,7 +45,7 @@ test('ordinary diagnostic text is left as it is', () => {
     'Basic authentication is not supported by this server',
     'maxTokens: 4096, inputTokens=12',
     'the token expired; signing in again',
-    '/Users/dev/app/.sprintengine-worktrees/app/pool-01: recovery failed',
+    '/Users/dev/app/.builddog-worktrees/app/pool-01: recovery failed',
     'https://github.com/acme/repo/pull/12',
   ]) {
     assert.equal(redactSecrets(line), line)

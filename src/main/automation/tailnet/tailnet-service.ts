@@ -212,7 +212,7 @@ export type TailnetRemoteServiceOptions = {
   resolveBindAddress?: () => string | null
   /**
    * Whether this process runs inside WSL, where the listener is refused
-   * unless the owner set `SPRINTENGINE_TAILNET_IN_WSL=1`. Tests stand in.
+   * unless the owner set `BUILDDOG_TAILNET_IN_WSL=1`. Tests stand in.
    */
   insideWsl?: () => boolean
   /**
@@ -1064,7 +1064,7 @@ export function formatEndpoint(address: string, port: number): string {
  */
 export function pairingUrl(address: string, port: number, token: string): string {
   const query = new URLSearchParams({ endpoint: formatEndpoint(address, port), token })
-  return `sprintengine-tailnet://pair?${query.toString()}`
+  return `builddog-tailnet://pair?${query.toString()}`
 }
 
 function message(error: unknown): string {

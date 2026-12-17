@@ -52,6 +52,9 @@ export function createExtensionOpener(options: ExtensionOpenerOptions): Extensio
       return false
     }
     if (target.protocol !== 'https:' && target.protocol !== 'http:') return false
+    // The address as this parser read it is what is shown and opened, so the
+    // system's own parser cannot find another host in the given text.
+    url = target.href
     if (!allowedHosts.get(extensionKey)?.has(target.host)) {
       const dialog = options.dialog()
       if (!dialog) return false

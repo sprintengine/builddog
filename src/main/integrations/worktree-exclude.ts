@@ -36,11 +36,11 @@ import { copy } from '../../shared/copy'
 type RunGit = (cwd: string, args: string[]) => Promise<GitCommandResult>
 
 /** The file name, inside the worktree's private git directory. */
-export const WORKTREE_EXCLUDE_FILE = 'sprintengine-exclude'
+export const WORKTREE_EXCLUDE_FILE = 'builddog-exclude'
 // not-copy: The marker line is found again by code that reads the exclude file.
-export const WORKTREE_EXCLUDE_START = '# >>> sprintengine worktree excludes'
+export const WORKTREE_EXCLUDE_START = '# >>> builddog worktree excludes'
 // not-copy: The marker line is found again by code that reads the exclude file.
-export const WORKTREE_EXCLUDE_END = '# <<< sprintengine worktree excludes'
+export const WORKTREE_EXCLUDE_END = '# <<< builddog worktree excludes'
 // not-copy: The prefix is found again by code that reads the exclude file.
 const INHERITED_PREFIX = '# inherited from: '
 

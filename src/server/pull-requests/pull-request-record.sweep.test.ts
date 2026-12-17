@@ -57,7 +57,7 @@ function clockOf() {
 }
 
 async function setUp(extra: Partial<PullRequestRecordOptions> = {}) {
-  const userDataDir = await mkdtemp(join(tmpdir(), 'sprintengine-pr-sweep-'))
+  const userDataDir = await mkdtemp(join(tmpdir(), 'builddog-pr-sweep-'))
   const clock = clockOf()
   const stateReads: string[] = []
   const watchReads: Array<{ url: string; at: number }> = []

@@ -49,6 +49,8 @@ import type { McpToolRegistration } from '../../shared/modules/mcp-tools'
 import { EMPTY_MODULE_SURFACES, extensionContributedSurfaces } from '../../shared/modules/registry-snapshot'
 import { createExtensionScaffoldHandlers, resolveScaffoldRoots } from '../../main/extension-scaffold'
 import { createExtensionAgentTools } from './extension-agent-tools'
+import { createServerHiddenPages, type HiddenPageShell } from './hidden-pages/hidden-pages'
+import { createHiddenPageDocuments } from './hidden-pages/hidden-page-documents'
 
 // The module kernel in a Studio server (phase 6 spec, 12.2): every module's
 // server half, its MCP tools on the server's gateway, its events and bell rows
@@ -108,14 +110,17 @@ export function createServerModules(deps: {
    * with no window of its own, which refuses a report, so that the registry of
    * another machine's window is never taken as this server's.
    */
-  windows?: {
-    /** Told of every registry a window reports: the shell's canvas tools read the Canvas switch from it. */
-    registryReported: (snapshot: ModuleRegistrySnapshot) => void
-  }
+  hasWindows?: boolean
   /** The shell's windows, which show an extension's panel when its worker asks (`studio.openPanel`). */
   extensionOpener?: ExtensionOpener
   /** Each extension's budget for its own `openPanel`. */
   panelOpenBudgets?: PanelOpenBudgets
+  /**
+   * The desktop shell, which runs the extensions' hidden pages in windows
+   * that nobody sees. Absent on a server with no desktop app beside it, where
+   * `supports('hiddenPages')` is false.
+   */
+  hiddenPageShell?: HiddenPageShell
 }): ServerModules {
   const { platform, core, moduleRoot } = deps
   const dataDir = platform.paths.dataDir()
@@ -128,8 +133,8 @@ export function createServerModules(deps: {
   }
   const enabled = new Set<string>()
   const hub = createStudioModuleHub()
-  const registry: ModuleRegistryMirror = deps.windows
-    ? createModuleRegistryMirror({ onWrite: deps.windows.registryReported })
+  const registry: ModuleRegistryMirror = deps.hasWindows
+    ? createModuleRegistryMirror()
     : {
         read: () => null,
         write: () => ({ ok: false, message: copy.server.extensions.noWindowToReport }),
@@ -206,8 +211,18 @@ export function createServerModules(deps: {
   // list (an install, an approval, a switch) or the choice is told to them.
   hub.onChanged(() => speech.recheck())
   const stopFollowingSpeechSettings = core.agentLaunchSettings.subscribe(() => speech.recheck())
+  // The extensions' hidden pages, which the desktop shell runs where there is one.
+  const hiddenPages = createServerHiddenPages({
+    shell: deps.hiddenPageShell ?? null,
+    document: createHiddenPageDocuments({
+      installed: () => discovery.current().modules,
+      switchedOff: (extensionId) => readOverrides()[extensionId] === false,
+    }),
+  })
   // Every worker extension's code runs in a process of its own.
   const { workers, bind: bindWorkers } = createExtensionWorkers({
+    // A page runs while its extension's worker does.
+    workerStopped: (moduleId) => hiddenPages.stop(moduleId),
     surfaces: surfaces.workers,
     entryPath: resolveWorkerEntryPath(),
     sdkRoot: resolveExtensionSdkRoot(platform.paths.resourcesDir(), platform.paths.appRoot() ?? process.cwd()),
@@ -229,6 +244,10 @@ export function createServerModules(deps: {
       hub.deliverChanged()
     },
   })
+  // What a hidden page prints goes to its extension's log.
+  const stopHearingHiddenPages = deps.hiddenPageShell?.onLog((line) =>
+    workers.logHiddenPage(line.extensionId, line.pageId, line.message),
+  )
   // The core's actions ask these workers' hooks (extension-hooks.ts).
   core.extensionHooks.bind(workers)
   // Studio's events reach these workers, and the frames these extensions draw (extension-events.ts).
@@ -334,7 +353,7 @@ export function createServerModules(deps: {
    * modules too; a server with none runs only what its kernel holds.
    */
   const agentRegistry = (): ModuleRegistrySnapshot | null => {
-    if (deps.windows) return registry.read()
+    if (deps.hasWindows) return registry.read()
     if (!load) return null
     const summaries = lifecycle.list()
     // What each extension's extension.json contributes, as a window would register it.
@@ -477,6 +496,7 @@ export function createServerModules(deps: {
                 openExtensionPanel({ lifecycle: () => lifecycle, opener: deps.extensionOpener ?? null }, order),
             }
           : {}),
+        hiddenPages,
         frameFileExclusions: () => [dataDir, moduleRoot()],
         // A save in a custom text editor meets the save hooks as one in Studio's text editor does.
         frameEditorSaveHooks: ({ invoker, ...event }) => editorSaveDecision(core.extensionHooks, event, invoker),
@@ -548,6 +568,7 @@ export function createServerModules(deps: {
       stopWatchingModules?.()
       stopWatchingModules = null
       stopFollowingSpeechSettings()
+      stopHearingHiddenPages?.()
       devWatch.close()
       stopCatalogue()
       await lifecycle.catalogue.dispose()

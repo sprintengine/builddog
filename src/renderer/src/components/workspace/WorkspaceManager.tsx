@@ -137,7 +137,7 @@ import {
 import WorkspaceLayout from './WorkspaceLayout'
 import WorkspaceSidebar from './WorkspaceSidebar'
 import { DogSidebarButton } from '../dog/DogSidebarButton'
-import { AppRail, railSurfacesOf, type RailSection, type RailSurface } from './AppRail'
+import { AppRail, railDoorsOf, railSurfacesOf, type RailSection, type RailSurface } from './AppRail'
 import { useRailBadges } from './useRailBadges'
 import {
   EXTENSIONS_PAGE_SURFACE_ID,
@@ -195,6 +195,7 @@ import { useStableCallback } from '../../hooks/useStableCallback'
 import { useNarrowViewport } from '../../hooks/useNarrowViewport'
 import { type RemoteSessionOpenSpec, type RemoteWindowPlace } from './otherMachines/remoteSessionsModel'
 import { useSurfaceView } from './surfaceView'
+import { useDoorNav } from '../../modules/door-nav'
 import type { NewAgentPanelMode, RemoteNewChatLaunch } from './agentComposer/NewAgentPanel'
 import { containerRoute } from './agentComposer/ContainerMenu'
 import { useScheduledAgents } from '../../store/scheduledAgentsStore'
@@ -855,9 +856,12 @@ export default function WorkspaceManager() {
   const [narrowSidebarShown, setNarrowSidebarShown] = useState(false)
   const narrowViewportRef = useRef(narrowViewport)
   narrowViewportRef.current = narrowViewport
+  // A row pressed in a door's list in the sidebar shows the door's page, as a
+  // section of Settings does.
+  const doorNavPresses = useDoorNav(activeGlobalSurface ?? '').presses
   useEffect(() => {
     setNarrowSidebarShown(false)
-  }, [narrowViewport, windowActiveWorkspaceId, newChatPanelOpen, activeGlobalSurface, settingsSection])
+  }, [narrowViewport, windowActiveWorkspaceId, newChatPanelOpen, activeGlobalSurface, settingsSection, doorNavPresses])
   // The collapsed sidebar shown beside the rail, called from Home or from the
   // window's left edge (Settings ▸ Appearance). It goes away on the same moves
   // that hand a phone's screen back to the content: choosing a chat, New chat,
@@ -997,11 +1001,8 @@ export default function WorkspaceManager() {
     // What needs this computer's record of the chat (not another machine's chat held by address).
     if (workspaceActionsEnabled && activeWorkspace) context.activeRecord = true
     // The performance diagnostics panel is an engineering tool, offered only in
-    // dev or when SPRINTENGINE_DIAGNOSTICS=1 (matching the View-menu gate).
+    // dev or when BUILDDOG_DIAGNOSTICS=1 (matching the View-menu gate).
     if (window.api.isDevelopment || window.api.isDiagnosticsEnabled) context.diagnosticsEnabled = true
-    // The Canvas tab is a pane tab the canvas module gates; with it off the
-    // pane renders the unavailable surface, so the toggle is not offered.
-    if (selectModuleEnabled(moduleEnablement, 'canvas')) context.canvasEnabled = true
     // The Git panel mounts only while its pane tab is the one showing (the
     // pane unmounts a hidden Git tab) and the git module is on — a disabled
     // module renders the unavailable surface, whose handlers cannot act.
@@ -1354,6 +1355,13 @@ export default function WorkspaceManager() {
   // as the Extensions drawer's rows.
   const railSurfaces = useMemo(
     () => railSurfacesOf(getRendererHost().getGlobalSurfaces((id) => selectModuleEnabled(moduleEnablement, id))),
+    [moduleEnablement, moduleRegistryGeneration],
+  )
+  // The extensions' doors that stand on the rail below Dog: every door that
+  // names a `railIcon`, from the same registry and gating, so a switched-off
+  // or removed extension takes its glyph with it.
+  const railDoors = useMemo(
+    () => railDoorsOf(getRendererHost().getGlobalSurfaces((id) => selectModuleEnabled(moduleEnablement, id))),
     [moduleEnablement, moduleRegistryGeneration],
   )
   const openRailSurface = useCallback(
@@ -4262,20 +4270,6 @@ export default function WorkspaceManager() {
         showPaneMenu(windowActiveWorkspaceId)
         return true
       }
-      if (commandId === 'panel.canvas.toggle' && windowActiveWorkspaceId) {
-        // The module guard mirrors the command's availability, so a binding that
-        // outlived a module being turned off cannot mount a surface that is not
-        // there.
-        if (!selectModuleEnabled(moduleEnablement, 'canvas')) return false
-        // The pane keeps whatever width the person last gave it: a new Canvas
-        // tab opens docked like every other kind (owner ruling 2026-09-22), and
-        // Maximise in the pane strip is one click away when a board wants room.
-        keepFocusOutOfClosedPane(
-          () => togglePaneKind(windowActiveWorkspaceId, 'canvas'),
-          paneOpenOf(windowActiveWorkspaceId),
-        )
-        return true
-      }
       if (commandId === 'git.worktrees.open' && windowActiveWorkspaceId) {
         // Worktrees live in the Git panel, so reveal (never toggle) its pane tab
         // via the same route the command palette uses. Sharing the route keeps a
@@ -4806,7 +4800,7 @@ export default function WorkspaceManager() {
     setActiveWorkspaceForWindow(workspaceWindowId, id)
     setNarrowSidebarShown(false)
   })
-  // An install link (`sprintengine://extensions/…`) main handed this window:
+  // An install link (`builddog://extensions/…`) main handed this window:
   // it opens the extension's page in Settings → Extensions, and never installs.
   // Only where the operating system hands links over: a browser tab has none.
   useEffect(() => {
@@ -4824,7 +4818,7 @@ export default function WorkspaceManager() {
       openSettingsOverlay({ initialTab: MODULES_SETTINGS_TAB })
     })
   }, [openSettingsOverlay])
-  // A `sprintengine://chat/…` link main handed this window (chatLinkOpener.ts).
+  // A `builddog://chat/…` link main handed this window (chatLinkOpener.ts).
   // Listening only once the registry has loaded: main holds a link that
   // launched the app until then, and a store that has not loaded yet would
   // answer that every chat is missing.
@@ -4991,6 +4985,7 @@ export default function WorkspaceManager() {
             onSelectSection={selectRailSection}
             badges={railBadges}
             surfaces={railSurfaces}
+            doors={railDoors}
             activeGlobalSurface={activeGlobalSurface}
             onOpenSurface={openRailSurface}
             // Collapsed, nothing of the left side stands between the rail and

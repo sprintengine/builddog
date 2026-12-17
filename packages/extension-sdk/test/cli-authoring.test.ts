@@ -19,7 +19,7 @@ let workDir = ''
 let cli = ''
 
 beforeAll(async () => {
-  workDir = mkdtempSync(join(tmpdir(), 'sprintengine-cli-authoring-'))
+  workDir = mkdtempSync(join(tmpdir(), 'builddog-cli-authoring-'))
   const bin = join(workDir, 'bin')
   // As the package ships them: the CLI with its two helpers beside it.
   for (const [entry, out] of [
@@ -85,7 +85,7 @@ function run(args: string[], cwd = workDir): { status: number | null; answer: An
   const { status, stdout, stderr } = spawnSync(process.execPath, [cli, ...args, '--json'], {
     cwd,
     encoding: 'utf8',
-    env: { ...process.env, SPRINTENGINE_USER_DATA_DIR: join(workDir, 'no-studio') },
+    env: { ...process.env, BUILDDOG_USER_DATA_DIR: join(workDir, 'no-studio') },
   })
   const line = stdout.trim().split('\n').at(-1) ?? ''
   return { status, answer: JSON.parse(line) as Answer, stderr }
@@ -131,7 +131,7 @@ test('the CLI is builddog-extension, and it is the only command', () => {
   const help = spawnSync(process.execPath, [cli, '--help'], { encoding: 'utf8' })
   assert.equal(help.status, 0, help.stderr)
   assert.match(help.stdout, /^builddog-extension /u)
-  assert.doesNotMatch(help.stdout, /sprintengine-extension/u)
+  assert.doesNotMatch(help.stdout, /sprintengine/iu)
 })
 
 test('every code is one of the kept codes, and each has its exit code', () => {
@@ -381,6 +381,67 @@ test('a skill folder BuildDog would refuse fails validate and check, as it fails
   writeFileSync(join(dir, 'skills', 'empty', 'SKILL.md'), '---\nname: empty\ndescription: d\n---\n')
   mkdirSync(join(dir, 'skills', 'missing'), { recursive: true })
   writeFileSync(join(dir, 'skills', 'missing', 'SKILL.md'), '---\nname: missing\ndescription: d\n---\n')
+  assert.equal(run(['validate', dir]).status, 0)
+})
+
+test('a door’s rail glyph must be an SVG image in the folder, of at most 32 KiB', () => {
+  const over = {
+    contributes: {
+      panels: [{ id: 'p', title: 'P', entry: 'src/panel.ts' }],
+      doors: [{ id: 'd', title: 'D', entry: 'src/panel.ts', railIcon: 'src/rail.svg' }],
+    },
+  }
+  const dir = extension('cli-rail-icon', GOOD, over)
+  const railIssue = () => {
+    const answer = run(['validate', dir])
+    assert.equal(answer.status, 2)
+    assert.equal(answer.answer.error?.code, 'extension_invalid')
+    const issues = answer.answer.error?.data?.issues as Array<{ path: string; message: string }>
+    const found = issues.find((issue) => issue.path === 'contributes.doors[0].railIcon')
+    assert.ok(found, JSON.stringify(issues))
+    return found.message
+  }
+  assert.match(railIssue(), /not in the folder/u, 'a missing file is named')
+  writeFileSync(join(dir, 'src', 'rail.svg'), `<svg xmlns="http://www.w3.org/2000/svg">${' '.repeat(33 * 1024)}</svg>`)
+  assert.match(railIssue(), /larger than 32 KiB/u, 'a file over the cap is refused')
+  writeFileSync(join(dir, 'src', 'rail.svg'), '<html><body>not a picture</body></html>')
+  assert.match(railIssue(), /not an SVG image/u, 'a file that is not an SVG image is refused')
+  writeFileSync(
+    join(dir, 'src', 'rail.svg'),
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="#e0532f"/></svg>',
+  )
+  assert.equal(run(['validate', dir]).status, 0)
+})
+
+test('a hidden page’s entry must be in the folder and export mount, as a frame’s must', () => {
+  const over = {
+    contributes: {
+      panels: [{ id: 'p', title: 'P', entry: 'src/panel.ts' }],
+      hiddenPages: [{ id: 'measure', entry: 'src/measure.ts' }],
+    },
+  }
+  const dir = extension('cli-hidden-page', GOOD, over)
+  const issues = () => {
+    const answer = run(['validate', dir])
+    assert.equal(answer.status, 2)
+    return answer.answer.error?.data?.issues as Array<{ path: string; message: string }>
+  }
+  assert.ok(
+    issues().some(
+      (issue) => issue.path === 'contributes.hiddenPages[0].entry' && /not in the folder/u.test(issue.message),
+    ),
+  )
+  writeFileSync(join(dir, 'src', 'measure.ts'), 'export function measure(): number {\n  return 1\n}\n')
+  assert.ok(
+    issues().some(
+      (issue) => issue.path === 'contributes.hiddenPages' && /must export mount\(root, studio\)/u.test(issue.message),
+    ),
+    JSON.stringify(issues()),
+  )
+  writeFileSync(
+    join(dir, 'src', 'measure.ts'),
+    'export function mount(_root: unknown, studio: any): void {\n  studio.serve({ measure: async () => 1 })\n}\n',
+  )
   assert.equal(run(['validate', dir]).status, 0)
 })
 

@@ -19,23 +19,23 @@ import type {
 import type { GatewayLaunchIdentity } from '../src/server/core/gateway-launch-tokens'
 
 /** The socket a stand-in distribution's Studio server says its terminal agents report to. */
-export const STUB_AGENT_STATE_SOCKET = '/home/dev/.local/share/sprintengine-studio/data/agent-state.sock'
+export const STUB_AGENT_STATE_SOCKET = '/home/dev/.local/share/builddog/data/agent-state.sock'
 /** That server's data directory, where its gateway's discovery file is. */
-export const STUB_SERVER_DATA_DIR = '/home/dev/.local/share/sprintengine-studio/data'
+export const STUB_SERVER_DATA_DIR = '/home/dev/.local/share/builddog/data'
 
 /** Where the stand-in server writes launch files, and where each launch's shell records its pid. */
-export const STUB_SESSION_DIR = '/home/dev/.local/share/sprintengine-studio/sessions/abc123def456'
-export const STUB_PID_DIR = '/run/user/1000/sprintengine/abc123def456/sessions'
+export const STUB_SESSION_DIR = '/home/dev/.local/share/builddog/sessions/abc123def456'
+export const STUB_PID_DIR = '/run/user/1000/builddog/abc123def456/sessions'
 
 /** The Node that server runs on, and its tree's resources (which hold `hooks/` and `automation/`). */
-export const STUB_SERVER_NODE = '/home/dev/.local/share/sprintengine-studio/runtime/node-v24.21.0/bin/node'
-export const STUB_SERVER_RESOURCES = '/home/dev/.local/share/sprintengine-studio/server-0.4.0/resources'
+export const STUB_SERVER_NODE = '/home/dev/.local/share/builddog/runtime/node-v24.21.0/bin/node'
+export const STUB_SERVER_RESOURCES = '/home/dev/.local/share/builddog/server-0.4.0/resources'
 
 /** What a stand-in server answers `pluginCopy` with unless told otherwise. */
 export const STUB_PLUGIN_COPY: StudioTerminalPluginCopy = {
-  pluginDirs: [`${STUB_SERVER_DATA_DIR}/terminal-plugin/sprintengine-studio`],
+  pluginDirs: [`${STUB_SERVER_DATA_DIR}/terminal-plugin/builddog`],
   skillPluginDirs: { changelog: `${STUB_SERVER_DATA_DIR}/terminal-plugin/launch-skills/changelog` },
-  statusLineScriptPath: `${STUB_SERVER_DATA_DIR}/terminal-plugin/sprintengine-studio/hooks/status-line.mjs`,
+  statusLineScriptPath: `${STUB_SERVER_DATA_DIR}/terminal-plugin/builddog/hooks/status-line.mjs`,
 }
 
 /** The facts a stand-in distribution's server gives a launch. */

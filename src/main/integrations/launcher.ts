@@ -52,8 +52,8 @@ export const LAUNCHER_POINTER_NAME = 'current'
  * argument, so they are part of every entry already written: never rename one.
  */
 export const LAUNCHER_TARGETS = {
-  'agent-state': 'hooks/sprintengine-agent-state.mjs',
-  'status-line': 'hooks/sprintengine-status-line.mjs',
+  'agent-state': 'hooks/builddog-agent-state.mjs',
+  'status-line': 'hooks/builddog-status-line.mjs',
   mcp: 'automation/mcp-stdio-bridge.mjs',
 } as const
 
@@ -234,7 +234,7 @@ se_empty_mcp() {
       '"initialize"')
         version=$(se_field "$line" protocolVersion)
         [ -n "$version" ] || version='"2025-06-18"'
-        result="{\"protocolVersion\":$version,\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"sprintengine-studio\",\"version\":\"0.0.0\"},\"instructions\":\"BuildDog is not installed on this machine, so this server offers no tools.\"}" ;;
+        result="{\"protocolVersion\":$version,\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"builddog\",\"version\":\"0.0.0\"},\"instructions\":\"BuildDog is not installed on this machine, so this server offers no tools.\"}" ;;
       '"tools/list"') result='{"tools":[]}' ;;
       '"resources/list"') result='{"resources":[]}' ;;
       '"resources/templates/list"') result='{"resourceTemplates":[]}' ;;
@@ -371,7 +371,7 @@ export function renderWindowsEmptyMcp(): string {
     '  switch ($message.method) {',
     '    "initialize" {',
     '      $version = if ($message.params.protocolVersion) { [string]$message.params.protocolVersion } else { "2025-06-18" }',
-    '      $result = @{ protocolVersion = $version; capabilities = @{ tools = @{} }; serverInfo = @{ name = "sprintengine-studio"; version = "0.0.0" }; instructions = "BuildDog is not installed on this machine, so this server offers no tools." } | ConvertTo-Json -Compress -Depth 5',
+    '      $result = @{ protocolVersion = $version; capabilities = @{ tools = @{} }; serverInfo = @{ name = "builddog"; version = "0.0.0" }; instructions = "BuildDog is not installed on this machine, so this server offers no tools." } | ConvertTo-Json -Compress -Depth 5',
     '    }',
     '    "tools/list" { $result = \'{"tools":[]}\' }',
     '    "resources/list" { $result = \'{"resources":[]}\' }',

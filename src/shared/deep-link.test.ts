@@ -8,22 +8,22 @@ import { chatLinkFromArgv } from './deep-link'
 test('a launch hands its link over among other arguments', () => {
   assert.deepEqual(
     chatLinkFromArgv([
-      'C:\\Program Files\\SprintEngine Studio\\SprintEngine Studio.exe',
+      'C:\\Program Files\\BuildDog\\BuildDog.exe',
       '--allow-file-access-from-files',
-      'sprintengine://chat/env-1/ws-1?agent=a1',
+      'builddog://chat/env-1/ws-1?agent=a1',
     ]),
     { kind: 'chat', environmentId: 'env-1', chatId: 'ws-1', agentId: 'a1' },
   )
-  assert.deepEqual(chatLinkFromArgv(['/opt/app/sprintengine', 'sprintengine://chat/ws-1']), {
+  assert.deepEqual(chatLinkFromArgv(['/opt/app/builddog', 'builddog://chat/ws-1']), {
     kind: 'chat',
     environmentId: null,
     chatId: 'ws-1',
     agentId: null,
   })
-  assert.equal(chatLinkFromArgv(['/opt/app/sprintengine', '--no-sandbox']), null)
+  assert.equal(chatLinkFromArgv(['/opt/app/builddog', '--no-sandbox']), null)
   assert.equal(chatLinkFromArgv([]), null)
 })
 
 test('the sign-in callback is not a chat link', () => {
-  assert.equal(chatLinkFromArgv(['/Applications/app', 'sprintengine://auth/callback?code=abc']), null)
+  assert.equal(chatLinkFromArgv(['/Applications/app', 'builddog://auth/callback?code=abc']), null)
 })

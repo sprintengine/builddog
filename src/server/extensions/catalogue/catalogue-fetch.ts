@@ -34,9 +34,9 @@ export type CatalogueUrls = {
 export const ADDED_CATALOGUE_FILENAME = 'catalogue.json'
 
 /**
- * Studio's catalogue addresses. `SPRINTENGINE_EXTENSION_CATALOGUE_BASE` moves
+ * Studio's catalogue addresses. `BUILDDOG_EXTENSION_CATALOGUE_BASE` moves
  * them to another folder (a `file://` folder or a local server) for a
- * development Studio and end-to-end tests, as `SPRINTENGINE_USER_EXTENSION_ROOT`
+ * development Studio and end-to-end tests, as `BUILDDOG_USER_EXTENSION_ROOT`
  * moves the install folder.
  */
 export function extensionCatalogueUrls(base: string = defaultBase()): CatalogueUrls {
@@ -52,16 +52,16 @@ export function extensionCatalogueUrls(base: string = defaultBase()): CatalogueU
 }
 
 function defaultBase(): string {
-  return readStudioEnv('SPRINTENGINE_EXTENSION_CATALOGUE_BASE')?.trim() || EXTENSION_CATALOGUE_BASE
+  return readStudioEnv('BUILDDOG_EXTENSION_CATALOGUE_BASE')?.trim() || EXTENSION_CATALOGUE_BASE
 }
 
 /**
  * Whether git may read `file://` URLs and local paths: only when the
  * catalogue addresses were moved for a development Studio or a test
- * (`SPRINTENGINE_EXTENSION_GIT_FILE_URLS=1`). A shipped Studio reads HTTPS and SSH only.
+ * (`BUILDDOG_EXTENSION_GIT_FILE_URLS=1`). A shipped Studio reads HTTPS and SSH only.
  */
 export function defaultGitOptions(): GitOptions {
-  return readStudioEnv('SPRINTENGINE_EXTENSION_GIT_FILE_URLS') === '1' ? { allowFileUrls: true } : {}
+  return readStudioEnv('BUILDDOG_EXTENSION_GIT_FILE_URLS') === '1' ? { allowFileUrls: true } : {}
 }
 
 const MAX_JSON_BYTES = 16 * 1024 * 1024

@@ -83,7 +83,7 @@ const WORKSPACES = [
     folderPath: EXPORT_CHAT_WORKSPACE_ROOT,
     agents: {
       'agent-1': {
-        name: 'Release: SprintEngine Studio?',
+        name: 'Release: BuildDog?',
         runtimeKind: 'conversation',
         conversation: { providerId: 'claude-agent', modelId: 'default' },
         execution: { mode: 'current_workspace', worktreeId: null, cwd: null },
@@ -104,11 +104,11 @@ test('a PDF is offered under the chat’s name and the day, in Downloads, and pr
   const t = harness({ region: 'US' })
   const { recorded } = t
   const result = await exported(t, 'pdf')
-  const name = 'Release SprintEngine Studio – 2026-10-20.pdf'
+  const name = 'Release BuildDog – 2026-10-20.pdf'
   assert.deepEqual(recorded.dialogs, [{ defaultPath: `/Users/dev/Downloads/${name}`, format: 'pdf' }])
   assert.deepEqual(result, { ok: true, kind: 'saved', path: `/Users/dev/Downloads/${name}`, fileName: name })
   assert.equal(String(recorded.files.get(`/Users/dev/Downloads/${name}`)), '%PDF-1.7 Letter')
-  assert.match(recorded.pdfHtml[0]!, /<h1>Release: SprintEngine Studio\?<\/h1>/u)
+  assert.match(recorded.pdfHtml[0]!, /<h1>Release: BuildDog\?<\/h1>/u)
   // The transcript was read from where the chat keeps it.
   assert.deepEqual(recorded.read, [
     { workspaceRoot: EXPORT_CHAT_WORKSPACE_ROOT, workspaceId: 'workspace-1', agentId: 'agent-1' },
@@ -153,7 +153,7 @@ test('Copy chat puts the Markdown and the HTML on the clipboard together', async
   assert.deepEqual(await exported(t, 'copy'), { ok: true, kind: 'copied' })
   assert.equal(recorded.clipboard.length, 1)
   const [copied] = recorded.clipboard
-  assert.ok(copied!.text.startsWith('# Release: SprintEngine Studio?\n'))
+  assert.ok(copied!.text.startsWith('# Release: BuildDog?\n'))
   assert.ok(copied!.text.includes('*Read 1 file and ran 1 command*'))
   assert.ok(copied!.html?.startsWith('<div style="'))
   assert.ok(!copied!.html!.includes('class=') && !copied!.html!.includes('var(--') && !copied!.html!.includes('<style'))
@@ -195,15 +195,15 @@ test('a disk that refuses the file is an error, not a success', async () => {
 })
 
 test('the suggested name is the title made safe for every system, and the day', () => {
-  assert.equal(sanitizeExportTitle('Release: SprintEngine Studio?'), 'Release SprintEngine Studio')
+  assert.equal(sanitizeExportTitle('Release: BuildDog?'), 'Release BuildDog')
   assert.equal(sanitizeExportTitle('../../etc/passwd'), 'etc passwd')
   assert.equal(sanitizeExportTitle('  .hidden \u0007 name.  '), 'hidden name')
   assert.equal(sanitizeExportTitle('CON'), 'CON chat')
   assert.equal(sanitizeExportTitle('???'), 'Chat')
   assert.equal([...sanitizeExportTitle('a'.repeat(300))].length, 80)
   assert.equal(
-    chatExportFileName('Release SprintEngine Studio', 'docx', Date.UTC(2026, 9, 20, 23, 30), 'Pacific/Auckland'),
-    'Release SprintEngine Studio – 2026-10-21.docx',
+    chatExportFileName('Release BuildDog', 'docx', Date.UTC(2026, 9, 20, 23, 30), 'Pacific/Auckland'),
+    'Release BuildDog – 2026-10-21.docx',
   )
   assert.equal(chatExportFileName('Notes', 'markdown', Date.UTC(2026, 9, 20), 'UTC'), 'Notes – 2026-10-20.md')
 })

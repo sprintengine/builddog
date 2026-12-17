@@ -53,9 +53,7 @@ export function machineCopyOf(
   // A plain checkout over a worktree of the same repository (its worktrees
   // share its remote): the copy a person means is the clone, not a branch
   // of it that happens to be open there.
-  return (
-    copies.find((workspace) => !/\/\.sprintengine-worktrees\//u.test(workspace.folderPath ?? '')) ?? copies[0] ?? null
-  )
+  return copies.find((workspace) => !/\/\.builddog-worktrees\//u.test(workspace.folderPath ?? '')) ?? copies[0] ?? null
 }
 
 const words = appCopy.workspace.agentComposer.newChatMachines

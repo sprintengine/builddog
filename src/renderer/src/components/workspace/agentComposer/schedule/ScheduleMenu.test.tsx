@@ -162,7 +162,7 @@ test('a row that cannot be picked says why and slides nowhere', () => {
 
 test('New chat: the page starts the chat later and offers the schedules used last', () => {
   dom.window.localStorage.setItem(
-    'sprintengine.scheduledAgents.recentSchedules',
+    'builddog.scheduledAgents.recentSchedules',
     JSON.stringify(['0 9 * * 1-5', 'not a cron', '0 18 * * *']),
   )
   const m = mount({ target: 'chat' })

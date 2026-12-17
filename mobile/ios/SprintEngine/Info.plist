@@ -27,9 +27,9 @@
 		<dict>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>sprintengine</string>
+				<string>builddog</string>
 				<string>ai.sprintengine.mobile</string>
-				<string>sprintengine-tailnet</string>
+				<string>builddog-tailnet</string>
 			</array>
 		</dict>
 	</array>

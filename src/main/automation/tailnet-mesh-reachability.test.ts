@@ -62,7 +62,7 @@ test('tailnet-mesh-reachability', async () => {
 
   /** One "machine": a listener with its device store, and a mesh that can ask others. */
   async function startMachine(name: string, options: { reachabilityIntervalMs?: number } = {}): Promise<Machine> {
-    const dir = mkdtempSync(join(tmpdir(), `sprintengine-reach-${name}-`))
+    const dir = mkdtempSync(join(tmpdir(), `builddog-reach-${name}-`))
     const devices = createTailnetDeviceStore({ database: testDatabaseAt(dir) })
     const events: MeshEvent[] = []
     // The mesh is built first so the listener's reverse-grant hook can reach it.
@@ -71,7 +71,7 @@ test('tailnet-mesh-reachability', async () => {
       createTailnetGatewayServer({
         bindAddress: '127.0.0.1',
         port,
-        serverName: 'sprintengine-studio',
+        serverName: 'builddog',
         serverVersion: '9.9.9',
         resolveTools: tools,
         isMutation: () => false,

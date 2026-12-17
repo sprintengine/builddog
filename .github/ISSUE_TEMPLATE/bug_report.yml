@@ -23,7 +23,7 @@ body:
     id: version
     attributes:
       label: App version
-      description: Help → About SprintEngine Studio, or the name of the installer you ran.
+      description: Help → About BuildDog, or the name of the installer you ran.
     validations:
       required: true
   - type: dropdown

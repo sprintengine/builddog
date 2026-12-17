@@ -24,17 +24,17 @@ const uid = process.getuid?.() ?? 0
 test.runIf(posix)('the folder is made owner-only, and found again by the next caller', () => {
   const root = base()
   const dir = privateSocketDirectory(root)
-  assert.equal(dir, join(root, `sprintengine-${uid}`))
+  assert.equal(dir, join(root, `builddog-${uid}`))
   assert.equal(statSync(dir).mode & 0o777, 0o700)
   assert.equal(privateSocketDirectory(root), dir)
 })
 
 test.runIf(posix)('a folder of that name others can enter, or a link in its place, is not used', () => {
   const open = base()
-  mkdirSync(join(open, `sprintengine-${uid}`))
-  chmodSync(join(open, `sprintengine-${uid}`), 0o777)
+  mkdirSync(join(open, `builddog-${uid}`))
+  chmodSync(join(open, `builddog-${uid}`), 0o777)
   const instead = privateSocketDirectory(open)
-  assert.notEqual(instead, join(open, `sprintengine-${uid}`))
+  assert.notEqual(instead, join(open, `builddog-${uid}`))
   assert.equal(dirname(instead), open)
   assert.equal(statSync(instead).mode & 0o777, 0o700)
   // The same stand-in for the rest of this process, so every socket agrees.
@@ -43,9 +43,9 @@ test.runIf(posix)('a folder of that name others can enter, or a link in its plac
   const linked = base()
   const elsewhere = join(linked, 'elsewhere')
   mkdirSync(elsewhere, { mode: 0o700 })
-  symlinkSync(elsewhere, join(linked, `sprintengine-${uid}`))
+  symlinkSync(elsewhere, join(linked, `builddog-${uid}`))
   const notTheLink = privateSocketDirectory(linked)
-  assert.notEqual(notTheLink, join(linked, `sprintengine-${uid}`))
+  assert.notEqual(notTheLink, join(linked, `builddog-${uid}`))
   assert.equal(lstatSync(notTheLink).isSymbolicLink(), false)
 })
 

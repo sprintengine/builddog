@@ -225,10 +225,10 @@ export async function installPlugin(options: PluginInstallOptions): Promise<Plug
   }
   if (plugin.id === STUDIO_PLUGIN_ID) {
     // The app installs its own plugin itself, by materialising the bundled
-    // template into `.sprintengine/studio-plugin` and copying the skills from
+    // template into `.builddog/studio-plugin` and copying the skills from
     // there (studio-plugin.ts). A catalogue install would be a SECOND copy of
     // the same skills under a second provenance marker — and of the published
-    // template, whose `.mcp.json` and hooks still carry `__SPRINTENGINE_*` tokens
+    // template, whose `.mcp.json` and hooks still carry `__BUILDDOG_*` tokens
     // only that materialise step can fill in. The catalogue draws it as the
     // built-in row with no Install; this refuses the same install reached any
     // other way, such as from a hand-added source pointing at our releases

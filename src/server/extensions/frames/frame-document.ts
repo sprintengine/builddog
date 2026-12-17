@@ -42,6 +42,8 @@ textarea.se-input{height:auto;padding:6px 8px;resize:vertical}
 
 export type FrameDocumentInput = {
   surface: { point: string; id: string }
+  /** A door that lists its navigation in the sidebar (`"sidebar": true`): its `studio` has `nav`. */
+  nav?: boolean
   entryPath: string
   /** The entry and the modules it imports, as source-modules.ts builds them. */
   modules: ReadonlyArray<{ path: string; code: string }>
@@ -88,6 +90,7 @@ export function buildExtensionFrameDocument(input: FrameDocumentInput): string {
     token: input.token,
     ...(input.problem ? { problem: input.problem } : {}),
     surface: input.surface,
+    ...(input.nav ? { nav: true } : {}),
     colorScheme: scheme,
   })
   return [

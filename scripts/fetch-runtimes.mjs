@@ -133,7 +133,7 @@ async function main() {
   if (present) log(`replacing vendored npm ${present}`)
 
   mkdirSync(RUNTIME_DIR, { recursive: true })
-  const tmp = await mkdtemp(join(tmpdir(), 'sprintengine-runtimes-'))
+  const tmp = await mkdtemp(join(tmpdir(), 'builddog-runtimes-'))
   try {
     await fetchNpm(tmp)
     log('done')

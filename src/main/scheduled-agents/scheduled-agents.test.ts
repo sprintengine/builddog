@@ -52,7 +52,7 @@ function agent(overrides: Partial<ScheduledAgent> = {}): ScheduledAgent {
 }
 
 function tempFile(): { path: string; cleanup: () => void } {
-  const dir = mkdtempSync(join(tmpdir(), 'sprintengine-scheduled-agents-'))
+  const dir = mkdtempSync(join(tmpdir(), 'builddog-scheduled-agents-'))
   return { path: join(dir, 'scheduled-agents.json'), cleanup: () => rmSync(dir, { recursive: true, force: true }) }
 }
 

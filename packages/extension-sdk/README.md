@@ -181,9 +181,9 @@ are generated from the validator's field table.
 
 **Install keys.** BuildDog installs an extension under `<publisher>.<id>`; a
 folder install is `local.<id>`, in `~/.builddog/extensions/local.<id>/`
-(`SPRINTENGINE_USER_EXTENSION_ROOT` moves the root). The key is
+(`BUILDDOG_USER_EXTENSION_ROOT` moves the root). The key is
 `studio.moduleId`, and what approval and storage are keyed by. Ids starting
-`studio-` or `sprintengine-` install only from BuildDog's own catalogue.
+`studio-` or `builddog-` install only from BuildDog's own catalogue.
 
 **Approval.** Anything beyond content runs only once the person approves it in
 Settings → Extensions. The approval names a fingerprint over its permissions,
@@ -261,8 +261,8 @@ const html = await renderToHtml(createElement(Notes, { studio }))
   given), and carried out against the same fakes. `studio(surface)` is what
   one `mount` is handed; `mount(entry, surface, root)` runs a ui entry into a
   root you give it and resolves to its cleanup. It records `readied`,
-  `toasts`, `drafts`, `openedDoors`, `focusedTabs`, `notifications` and
-  `undeclared`; `settings()` and `file(workspaceId, path)` read back what was
+  `toasts`, `drafts`, `openedDoors`, `focusedTabs`, `openedLinks`,
+  `notifications` and `undeclared`; `settings()` and `file(workspaceId, path)` read back what was
   written, `emit` delivers a worker event and `setColorScheme` a theme change.
   Given `main`, the worker's methods, events, Settings values, storage and
   usage are main's; alone, it keeps its own.
@@ -471,6 +471,10 @@ in its composer as a **draft** the person reads and sends. Declare
 brings a chat or a file to the front, and a file's editor to a 1-based line
 and column. It needs the person's press in the frame: their recent
 activation while the frame has the keyboard, and one call a second at most.
+`links.open` (`{ url }`) opens an `https:` or `http:` address in the person's
+browser, after the same press, and answers `{ opened }`. BuildDog asks the
+person before it opens the address, unless they chose "Always allow" for
+that host.
 
 A runtime's `id` (`claude-code`, `codex`, `cursor`, `opencode`, `grok`) is the
 one id every API takes for it: a conversation's and a scheduled agent's
@@ -651,11 +655,11 @@ MCP tool names are lower-case letters, digits and underscores. A name is a
 registration error, which names the conflict, when it matches a core gateway
 tool or another extension's tool. It is one too when its family, the part
 before its first dot or underscore, is one that BuildDog keeps for its own tools
-on any server: the shell's (`browser`, `canvas`, `editor`, `tour`, `terminal`)
+on any server: the shell's (`browser`, `editor`, `tour`, `terminal`)
 and the core's (`agent`, `artifacts`, `cli`, `conversation`,
 `extension`, `file`, `marketplace`, `module`, `plugin`, `schedule`,
 `subagent`, `tailnet`, `visual`, `workspace`, `worktree`, `studio`,
-`sprintengine` and `app`). Name yours in a family of your own
+`builddog` and `app`). Name yours in a family of your own
 (`decisions_record`). The gateway does not rename or prefix
 extension tools. A tool's handler receives `context.metadata.verified`: true
 when a launch token or the tailnet proved who is calling
@@ -665,7 +669,8 @@ when a launch token or the tailnet proved who is calling
 
 A panel with `"ui": "html"`, a door or a settings section runs in a
 sandboxed frame of its own, in a desktop window or a browser tab: no Node, no
-network, and nothing of BuildDog's window. The phone does not show it. Its
+network, and nothing of BuildDog's window. The phone draws doors, and no other
+frame. Its
 `mount(root, studio)` is handed the frame's root and an `ExtensionMountContext`:
 
 - **`surface`**: `{ point, id, workspaceId?, args? }`, which contribution this
@@ -680,7 +685,7 @@ network, and nothing of BuildDog's window. The phone does not show it. Its
   `workspace.list` / `.get`; `usage.query`; `storage.get` / `.set` / `.delete` / `.list`; `settings.get` /
   `.set`; `files.read` / `.stat` / `.search` / `.write` (inside a workspace's
   folder only, never through a link out of it); `notify`; `toast`;
-  `chat.draft`; `tabs.focus`; `doors.open`.
+  `chat.draft`; `tabs.focus`; `links.open`; `doors.open`; `nav.set` / `nav.select`.
 - **`host.has(method)`**: whether this BuildDog offers it.
 - **`methods<Contract>()`**: the worker's declared methods (below).
 - **`on('push' | 'theme', fn)`** and **`theme`**: the worker's events, and the
@@ -688,6 +693,12 @@ network, and nothing of BuildDog's window. The phone does not show it. Its
 - **`on('open', fn)`**: a panel that is already open was opened again with a
   new argument, `{ args }`. One tab shows each panel, so the second open
   reaches the same frame.
+- **`nav`**: a door whose extension.json says `"sidebar": true` lists its own
+  navigation in the window's sidebar while it is open, as Settings lists its
+  pages there. `nav.set({ items, selected?, create? })` hands over the rows,
+  `nav.select(id)` marks one, and `on('nav.select' | 'nav.create' |
+  'nav.menu', fn)` hears a row pressed, the "New …" row, or an item of a row's
+  right-click menu.
 - **`ready()`**: say the surface has drawn its content.
 
 A frame sends at most 120 messages in 10 seconds, each at most 64 KiB. The
@@ -975,9 +986,9 @@ always valid for the app:
 
 ## Versioning
 
-Semver; `4.0.0-beta.1` is the first release of the extension.json format (see
-`CHANGELOG.md`). Which BuildDog an extension needs is its `engines.studio`,
-not the package version; each field of extension.json says the first BuildDog
+The SDK has the version of the BuildDog that carries it: the SDK in BuildDog
+0.13.0 is `0.13.0`, and a nightly's SDK has the nightly's version (see
+`CHANGELOG.md`). Which BuildDog an extension needs is its `engines.studio`; each field of extension.json says the first BuildDog
 that reads it. In the app repository a drift guard
 (`drift/sdk-drift-guard.ts`, `npm run test:sdk:drift`) fails the build
 whenever these declarations diverge from the app's own contracts, and

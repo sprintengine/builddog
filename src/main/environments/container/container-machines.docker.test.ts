@@ -44,19 +44,19 @@ const VERSION = (JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as
 const CACHE = process.env.STUDIO_TEST_CACHE || join(tmpdir(), 'se-ssh-node-cache')
 const DOCKERFILE = readFileSync(join(__dirname, '__fixtures__', 'container-test.Dockerfile'), 'utf8')
 const IMAGE: ContainerImage = {
-  tag: `sprintengine-studio-agent:${createHash('sha256').update(DOCKERFILE).digest('hex').slice(0, 12)}`,
+  tag: `builddog-agent:${createHash('sha256').update(DOCKERFILE).digest('hex').slice(0, 12)}`,
   dockerfile: DOCKERFILE,
   agents: [],
   refused: [],
 }
 let image = IMAGE
 // A logins volume of this suite's own: Studio's real one on this Docker is never touched.
-const LOGINS = `sprintengine-logins-suite-${randomBytes(4).toString('hex')}`
+const LOGINS = `builddog-logins-suite-${randomBytes(4).toString('hex')}`
 // And a repository cache of its own.
-const REPOS = `sprintengine-repos-suite-${randomBytes(4).toString('hex')}`
+const REPOS = `builddog-repos-suite-${randomBytes(4).toString('hex')}`
 // And agent caches of its own: one that installs, and one whose helper has no network.
-const AGENTS = `sprintengine-agents-suite-${randomBytes(4).toString('hex')}`
-const AGENTS_OFFLINE = `sprintengine-agents-suite-${randomBytes(4).toString('hex')}`
+const AGENTS = `builddog-agents-suite-${randomBytes(4).toString('hex')}`
+const AGENTS_OFFLINE = `builddog-agents-suite-${randomBytes(4).toString('hex')}`
 // The real image, slim, which this suite builds when it reaches the agent cache.
 let slimImage: ContainerImage | null = null
 // The stand-in with this build's server as its last layers, once the server is built.
@@ -211,7 +211,7 @@ test.skipIf(!DOCKER_TESTS)(
     assert.equal(inside('git -C work/app log --format=%s agent/fix'), 'fix\nfirst')
 
     // Deleting: Studio's own only, its home volume with it.
-    const foreign = 'sprintengine-fedcba9876543210'
+    const foreign = 'builddog-fedcba9876543210'
     docker('run', '-d', '--name', foreign, IMAGE.tag)
     made.push(foreign)
     assert.ok((await machines.forget(created.id)).ok)
@@ -254,7 +254,7 @@ test.skipIf(!DOCKER_TESTS)(
         docker('exec', '-u', 'node', '-w', '/home/node', who, 'sh', '-c', command)
       assert.ok(machines.connection(first), 'connected after create')
       assert.match(inside(name!, `ls ${SERVER_BASE}`), new RegExp(`server-${VERSION.replace(/\./gu, '\\.')}`, 'u'))
-      assert.equal(inside(name!, 'ls .local/share/sprintengine-studio | grep -c "^server-" || true'), '0')
+      assert.equal(inside(name!, 'ls .local/share/builddog | grep -c "^server-" || true'), '0')
 
       // A clone goes through the cache, and a second container's clone of it too.
       const address = 'https://github.com/octocat/Hello-World.git'
@@ -294,10 +294,10 @@ test.skipIf(!DOCKER_TESTS)(
     image = serverImage
     const local = serverImage.tag
     // A registry of this suite's own on loopback, which Docker trusts without TLS; a port that Docker picks.
-    const registry = `sprintengine-suite-registry-${randomBytes(4).toString('hex')}`
+    const registry = `builddog-suite-registry-${randomBytes(4).toString('hex')}`
     docker('run', '-d', '--name', registry, '-p', '127.0.0.1::5000', 'registry:2')
     const port = docker('port', registry, '5000/tcp').split('\n')[0]!.split(':').pop()
-    const repository = `127.0.0.1:${port}/sprintengine-suite-published`
+    const repository = `127.0.0.1:${port}/builddog-suite-published`
     const published = publishedImageName(serverImage, repository)
     const untag = (...names: string[]) => spawnSync('docker', ['image', 'rm', ...names], { stdio: 'ignore' })
     // Publish the image that was built here under its published name, with the recipe label given.
@@ -337,10 +337,7 @@ test.skipIf(!DOCKER_TESTS)(
         'Starting the container on this Mac…',
         "Starting BuildDog's server in the container…",
       ])
-      assert.match(
-        logged.join('\n'),
-        /was not pulled to this Mac from 127\.0\.0\.1:\d+\/sprintengine-suite-published:/u,
-      )
+      assert.match(logged.join('\n'), /was not pulled to this Mac from 127\.0\.0\.1:\d+\/builddog-suite-published:/u)
 
       // Published under this tag from another recipe: never used, and built instead.
       publish('cd'.repeat(32))
@@ -360,10 +357,7 @@ test.skipIf(!DOCKER_TESTS)(
         docker('image', 'inspect', '-f', `{{index .Config.Labels "${RECIPE_LABEL}"}}`, local),
         recipeDigest(serverImage),
       )
-      assert.equal(
-        docker('image', 'inspect', '-f', '{{index .Config.Labels "sprintengine.studio.image"}}', local),
-        'agent',
-      )
+      assert.equal(docker('image', 'inspect', '-f', '{{index .Config.Labels "builddog.image"}}', local), 'agent')
       assert.notEqual(spawnSync('docker', ['image', 'inspect', published], { stdio: 'ignore' }).status, 0)
 
       // The place has it now: the next container neither downloads nor builds.
@@ -386,14 +380,14 @@ test.skipIf(!DOCKER_TESTS)(
     const { machines, containers } = setup('cache')
     // The stand-in image, labelled as BuildDog's, is what the cache's helpers run.
     if (spawnSync('docker', ['image', 'inspect', IMAGE.tag], { stdio: 'ignore' }).status !== 0)
-      execFileSync('docker', ['build', '-q', '-t', IMAGE.tag, '--label', 'sprintengine.studio.image=agent', '-'], {
+      execFileSync('docker', ['build', '-q', '-t', IMAGE.tag, '--label', 'builddog.image=agent', '-'], {
         input: DOCKERFILE,
         stdio: ['pipe', 'ignore', 'inherit'],
         timeout: 10 * 60_000,
       })
-    const holder = `sprintengine-suite-holder-${randomBytes(4).toString('hex')}`
+    const holder = `builddog-suite-holder-${randomBytes(4).toString('hex')}`
     try {
-      docker('volume', 'create', '--label', 'sprintengine.studio.repos=1', REPOS)
+      docker('volume', 'create', '--label', 'builddog.repos=1', REPOS)
       docker(
         'run',
         '--rm',
@@ -446,7 +440,7 @@ test.skipIf(!DOCKER_TESTS)(
   async () => {
     const { machines, containers } = setup('github')
     if (spawnSync('docker', ['image', 'inspect', IMAGE.tag], { stdio: 'ignore' }).status !== 0)
-      execFileSync('docker', ['build', '-q', '-t', IMAGE.tag, '--label', 'sprintengine.studio.image=agent', '-'], {
+      execFileSync('docker', ['build', '-q', '-t', IMAGE.tag, '--label', 'builddog.image=agent', '-'], {
         input: DOCKERFILE,
         stdio: ['pipe', 'ignore', 'inherit'],
         timeout: 10 * 60_000,
@@ -662,7 +656,7 @@ test.skipIf(!DOCKER_TESTS)(
       assert.equal(dockerRuns, 0)
       // Nothing is left of the folder that the server unpacked them into.
       const inside = (command: string) => docker('exec', '-u', 'node', name, 'sh', '-c', command)
-      const data = '/home/node/.local/share/sprintengine-studio/data'
+      const data = '/home/node/.local/share/builddog/data'
       assert.equal(inside(`ls -A ${data}/extension-uploads | wc -l`).trim(), '0')
       assert.equal(inside('ls /tmp | grep -c builddog-extensions || true'), '0')
 
@@ -672,7 +666,7 @@ test.skipIf(!DOCKER_TESTS)(
       assert.deepEqual(asked, ['extension.installed', 'extension.list'])
 
       // A file changed inside the container: it waits there for an approval that it never gets.
-      const folder = '/home/node/.local/share/sprintengine-studio/data/installed-extensions/local.tasks'
+      const folder = '/home/node/.local/share/builddog/data/installed-extensions/local.tasks'
       inside(`echo '// changed' >> "$(find ${folder}/src -type f | head -1)"`)
       const changed = await tasksThere()
       assert.equal(changed?.approval.state, 'pending')
@@ -684,7 +678,7 @@ test.skipIf(!DOCKER_TESTS)(
 
       // Switched off on the desktop: it is switched off in the container, and
       // what it stored in the chat there is kept for when it comes back.
-      const stored = '/home/node/.local/share/sprintengine-studio/data/module-storage/local.tasks'
+      const stored = '/home/node/.local/share/builddog/data/module-storage/local.tasks'
       inside(`mkdir -p ${stored} && echo '[]' > ${stored}/tasks.chat.json`)
       const switchedThere = async () =>
         (await owner.client.request('extension.list', {})).modules.find((module) => module.id === 'local.tasks')

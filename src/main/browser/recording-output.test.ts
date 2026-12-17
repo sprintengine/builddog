@@ -136,8 +136,8 @@ test('a workspace with no folder here is refused', async () => {
 
 test('a WSL workspace’s file is named for the agent by its Linux path', () => {
   assert.equal(
-    agentPathOf('\\\\wsl.localhost\\Ubuntu\\home\\dev\\.sprintengine\\workspaces\\app-0123456789abcdef\\r.webm'),
-    '/home/dev/.sprintengine/workspaces/app-0123456789abcdef/r.webm',
+    agentPathOf('\\\\wsl.localhost\\Ubuntu\\home\\dev\\.builddog\\workspaces\\app-0123456789abcdef\\r.webm'),
+    '/home/dev/.builddog/workspaces/app-0123456789abcdef/r.webm',
   )
   assert.equal(agentPathOf('/Users/dev/app/r.webm'), '/Users/dev/app/r.webm')
 })

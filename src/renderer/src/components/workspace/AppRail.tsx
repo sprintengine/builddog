@@ -31,13 +31,23 @@ import { copy } from '../../../../shared/copy'
 // With the sidebar hidden, the rail stays, and resting on Home brings the chat
 // list out beside it for a moment (sidebarHoverReveal.tsx).
 //
-// TWO glyphs at the top, Dog's face under them while he is on, and three at
-// the foot:
+// TWO glyphs at the top, Dog's face under them while he is on, the
+// extensions' doors under him, and three at the foot:
 //   Home        — the chat (or New chat) in the main area, beside the chats.
 //   Extensions  — the Extensions page takes the main area, and the sidebar
 //                 keeps the chats (owner, 2026-12-04).
 //   Dog         — opens Dog's chat (dog/DogSidebarButton.tsx). It moved here
 //                 from the chat list's header (owner, 2026-12-11).
+//   Doors       — one glyph for each extension door that names a `railIcon`
+//                 in its extension.json, which opens that door (owner,
+//                 2026-12-16). Each is the extension's own SVG image, in its
+//                 own colours, drawn as a picture (modules/extension-rail-icons.tsx).
+//                 They always show, with no setting and no cap, in order of
+//                 the extension's name and then of the door's place in its
+//                 extension.json (railDoorsOf). They stand below the app's own
+//                 glyphs, which never move for them, and when there are more
+//                 than the window's height holds, they scroll between Dog and
+//                 the foot, which is never pushed off the window.
 //   The foot    — the update glyph (while an update waits, or failed),
 //                 Settings, and the account button, in that order.
 // Plugins left the rail because it is one of the things under Extensions.
@@ -107,6 +117,31 @@ export function railSurfacesOf(surfaces: readonly RegisteredGlobalSurface[]): Ra
   })
 }
 
+/** A registered surface that asks for a glyph on the rail (an extension's door). */
+type RailDoorSurface = RegisteredGlobalSurface & {
+  label: string
+  appRail: NonNullable<RegisteredGlobalSurface['appRail']>
+}
+
+/**
+ * The extensions' doors that stand on the rail, below the app's own glyphs,
+ * from the host's enablement-filtered list. Each wears its rail glyph, and they
+ * are put in a stable order: by the extension's name, then by the extension's
+ * install key (two extensions may share a name), then by the door's place in
+ * its extension.json.
+ */
+export function railDoorsOf(surfaces: readonly RegisteredGlobalSurface[]): RailSurface[] {
+  return surfaces
+    .filter((surface): surface is RailDoorSurface => Boolean(surface.label && surface.appRail))
+    .sort(
+      (a, b) =>
+        a.appRail.group.localeCompare(b.appRail.group) ||
+        (a.moduleId < b.moduleId ? -1 : a.moduleId > b.moduleId ? 1 : 0) ||
+        a.appRail.position - b.appRail.position,
+    )
+    .map((surface) => ({ ...surface, Icon: surface.appRail.Icon }))
+}
+
 // A house: the workspaces tree, where every chat lives.
 function HomeGlyph({ className }: { className?: string }) {
   return (
@@ -157,6 +192,9 @@ type AppRailProps = {
   // The module surfaces promoted onto the rail (railSurfacesOf), already
   // enablement-filtered by the host.
   surfaces: readonly RailSurface[]
+  // The extensions' doors that stand on the rail below Dog (railDoorsOf),
+  // already enablement-filtered by the host and in rail order.
+  doors?: readonly RailSurface[]
   activeGlobalSurface: string | null
   onOpenSurface: (surface: RailSurface) => void
   // The update glyph, Settings and the account stay at the rail's foot across
@@ -261,6 +299,7 @@ export function AppRail({
   onSelectSection,
   badges,
   surfaces,
+  doors = [],
   activeGlobalSurface,
   onOpenSurface,
   accountSlot,
@@ -348,7 +387,30 @@ export function AppRail({
         </RailGlyph>
         {dogSlot}
       </div>
-      <div className="flex-1" />
+      {/* The extensions' doors, below the app's own glyphs. This is the part
+          of the rail that gives way: it takes the height left between Dog and
+          the foot and scrolls when its glyphs need more, so the foot always
+          stays on the window. It draws no scroll bar in a column this narrow
+          (`strip-scroll`). The column stays a drag region where it is empty;
+          the list of glyphs opts out, so a wheel over it scrolls. */}
+      <div data-rail-doors="" className="strip-scroll min-h-0 flex-1 overflow-y-auto">
+        {doors.length > 0 ? (
+          <div className="app-no-drag flex flex-col items-center gap-1.5 px-2 pb-1.5 pt-1.5">
+            {doors.map((door) => (
+              <RailGlyph
+                key={door.id}
+                label={door.label}
+                current="surface"
+                active={activeGlobalSurface === door.id}
+                badge={badges?.[door.id]}
+                onClick={() => onOpenSurface(door)}
+              >
+                <door.Icon className="icon-lg" />
+              </RailGlyph>
+            ))}
+          </div>
+        ) : null}
+      </div>
       {accountSlot}
     </nav>
   )

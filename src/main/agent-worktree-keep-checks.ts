@@ -258,7 +258,7 @@ const MAX_WALKED_ENTRIES = 5_000
  * - the per-agent files every launch writes (`.mcp.json`, the CLIs' local
  *   approvals), which the pool deletes on every return anyway.
  * - the skills the app installs into each CLI's folder (`.claude/skills/<id>`
- *   with its `.sprintengine-skill.json` beside `SKILL.md`), and what OpenCode
+ *   with its `.builddog-skill.json` beside `SKILL.md`), and what OpenCode
  *   installs into `.opencode/`.
  *
  * A harness folder is walked: a skill folder without the app's manifest, or

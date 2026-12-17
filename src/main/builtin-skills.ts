@@ -22,14 +22,14 @@ import { copy } from '../shared/copy'
 // The marker a managed copy carries. Exported because the attach path
 // (src/main/agent-skill-installer.ts) reads and writes the same file, and two
 // spellings of this name would be two conventions.
-export const MANAGED_SKILL_MANIFEST_FILE = '.sprintengine-skill.json'
+export const MANAGED_SKILL_MANIFEST_FILE = '.builddog-skill.json'
 
 const DEFAULT_HARNESSES: readonly SkillHarness[] = ['agents']
 const ALL_NATIVE_TARGET_POLICY = 'all-native'
 
 export type ManagedSkillManifest = {
   id: string
-  source: 'sprintengine-builtin'
+  source: 'builddog-builtin'
   version: string
   sourceHash: string
   installedSkillHash: string
@@ -157,7 +157,7 @@ export async function writeManagedSkillManifest(input: {
   const timestamp = input.now ?? new Date().toISOString()
   const manifest: ManagedSkillManifest = {
     id: input.skill.id,
-    source: 'sprintengine-builtin',
+    source: 'builddog-builtin',
     version: input.skill.version,
     sourceHash: input.sourceHash,
     // Taken before the manifest exists, which is also how it is re-checked.
@@ -175,7 +175,7 @@ export async function writeManagedSkillManifest(input: {
 /** The managed manifest a copy this installer wrote carries, or null for any other directory. */
 export async function readManagedSkillManifest(directory: string): Promise<ManagedSkillManifest | null> {
   const manifest = await readJson<ManagedSkillManifest>(join(directory, MANAGED_SKILL_MANIFEST_FILE))
-  return manifest?.source === 'sprintengine-builtin' && typeof manifest.id === 'string' ? manifest : null
+  return manifest?.source === 'builddog-builtin' && typeof manifest.id === 'string' ? manifest : null
 }
 
 export function findBuiltinSkill(skillId: string): BuiltinSkill | null {
@@ -372,7 +372,7 @@ export function createBuiltinSkillManager(options: BuiltinSkillManagerOptions = 
     }
 
     const manifest = await readJson<ManagedSkillManifest>(join(destinationPath, MANAGED_SKILL_MANIFEST_FILE))
-    if (!manifest || manifest.id !== skill.id || manifest.source !== 'sprintengine-builtin') {
+    if (!manifest || manifest.id !== skill.id || manifest.source !== 'builddog-builtin') {
       return { ...base, destinationPath, status: 'local' }
     }
 

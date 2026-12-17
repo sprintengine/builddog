@@ -5,13 +5,13 @@ import { join } from 'node:path'
 import { afterAll, afterEach, expect, vi } from 'vitest'
 import { useFileTempFolder } from './temp-folders'
 
-// The app exports its own SPRINTENGINE_* / SPRINTENGINE_* variables into every
+// The app exports its own BUILDDOG_* / BUILDDOG_* variables into every
 // terminal it opens, and this repository is developed in the app — so a suite
 // started from a Studio terminal would inherit a user-data dir, an agent id and
 // a state socket that a CI shell never has. A test that needs one of these
 // sets it itself; none may depend on which shell ran the suite.
 for (const name of Object.keys(process.env)) {
-  if (name.startsWith('SPRINTENGINE_') || name.startsWith('SPRINTENGINE_')) delete process.env[name]
+  if (name.startsWith('BUILDDOG_') || name.startsWith('BUILDDOG_')) delete process.env[name]
 }
 
 // The variables that move an agent runtime's config folder, which BuildDog
@@ -39,7 +39,7 @@ afterAll(useFileTempFolder(expect.getState().testPath ?? 'an unnamed test file')
 // runs writes its transcript there, so without this the suite would fill the
 // home of whoever ran it. One folder per test file, in its scratch folder; a
 // test that needs a store of its own sets the variable itself.
-process.env.SPRINTENGINE_STORE_HOME = mkdtempSync(join(tmpdir(), 'se-store-home-'))
+process.env.BUILDDOG_STORE_HOME = mkdtempSync(join(tmpdir(), 'se-store-home-'))
 
 // `DEV` is false, as the app's own build compiles it; Vitest's default is a dev
 // build. `PROD` is left false on purpose: the renderer keys its production

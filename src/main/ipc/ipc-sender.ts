@@ -9,8 +9,8 @@ import { copy } from '../../shared/copy'
 //
 // The app's windows load exactly one document, the renderer's index.html:
 // from the dev server's origin under `electron-vite dev`, from a file: URL in
-// a packaged build (window-factory.ts). Everything else — the canvas worker's
-// own page, the browser pane's windows on the web — is not the app asking.
+// a packaged build (window-factory.ts). Everything else, such as the browser
+// pane's windows on the web, is not the app asking.
 
 // The dev server the renderer is served from, when there is one.
 function devRendererOrigin(): string | null {
@@ -53,9 +53,9 @@ export function isAppSender(event: SenderEvent | null | undefined): boolean {
 }
 
 // Every document the app loads in a window of its own with one of its
-// preloads attached: the workspace and aux windows' renderer, the launch
-// plate, and the canvas worker's page.
-const APP_DOCUMENTS = new Set(['index.html', 'splash.html', 'canvas-worker.html'])
+// preloads attached: the workspace and aux windows' renderer, and the launch
+// plate.
+const APP_DOCUMENTS = new Set(['index.html', 'splash.html'])
 
 /** Whether `url` is one of the app's own documents (`APP_DOCUMENTS`), wherever this build serves them from. */
 export function isAppDocumentUrl(url: string): boolean {

@@ -94,8 +94,8 @@ function fakeBin(name: string, tools: Record<string, string>): string {
 const runnerFor = (dir: string) =>
   localHostRunner({ env: { PATH: `${dir}:${BASE}`, HOME: scratch }, searchPath: false })
 
-const IMAGE = 'sprintengine-studio-agent:0123456789ab'
-const NAME = 'sprintengine-0123456789abcdef'
+const IMAGE = 'builddog-agent:0123456789ab'
+const NAME = 'builddog-0123456789abcdef'
 
 async function statusWith(dir: string) {
   const result = await runOnHost(runnerFor(dir), dockerStatusScript(IMAGE), { timeoutMs: 10_000 })
@@ -183,12 +183,12 @@ test('Docker on a host, in words: running, Colima stopped, not running, missing'
 })
 
 test('only names Studio minted are spelled bare in a script', () => {
-  assert.throws(() => execSessionScript('sprintengine-x; rm -rf /'))
+  assert.throws(() => execSessionScript('builddog-x; rm -rf /'))
   assert.throws(() => removeContainerScript('postgres'))
   assert.throws(() => runContainerScript({ name: NAME, image: 'x; id', machineId: '0123456789abcdef' }))
   assert.throws(() => dockerCommand('colima; id'))
   assert.throws(() => cloneScript({ name: NAME, address: 'x', folder: '../etc' }))
-  assert.throws(() => unpushedScript('sprintengine-x; id'))
+  assert.throws(() => unpushedScript('builddog-x; id'))
   // A repository's address is a quoted word, whatever it holds.
   const script = cloneScript({ name: NAME, address: "https://example.com/it's $(here).git", folder: 'x' })
   assert.ok(script.includes(`'https://example.com/it'\\''s $(here).git'`))
@@ -198,34 +198,28 @@ test('a container is made without capabilities, with its home and the host login
   const run = runContainerScript({ name: NAME, image: IMAGE, machineId: '0123456789abcdef', context: 'colima' })
   assert.match(
     run,
-    /^docker --context colima volume create --label sprintengine\.studio\.container=1 --label sprintengine\.studio\.machine=0123456789abcdef sprintengine-0123456789abcdef-home /u,
+    /^docker --context colima volume create --label builddog\.container=1 --label builddog\.machine=0123456789abcdef builddog-0123456789abcdef-home /u,
   )
   assert.match(run, /\ndocker --context colima run -d /u)
   assert.match(run, / --cap-drop ALL --security-opt no-new-privileges /u)
-  assert.match(run, /--label sprintengine\.studio\.container=1 /u)
+  assert.match(run, /--label builddog\.container=1 /u)
   // Its own home, the host's logins, and the host's repository cache and agent cache, read-only:
   // Studio's volumes. Nothing of the host's folders is mounted.
   assert.deepEqual(run.match(/-v \S+/gu), [
-    '-v sprintengine-0123456789abcdef-home:/home/node',
-    '-v sprintengine-logins:/studio-logins',
-    '-v sprintengine-repos:/studio-repos:ro',
-    '-v sprintengine-agents:/studio-agents:ro',
+    '-v builddog-0123456789abcdef-home:/home/node',
+    '-v builddog-logins:/studio-logins',
+    '-v builddog-repos:/studio-repos:ro',
+    '-v builddog-agents:/studio-agents:ro',
   ])
-  assert.match(
-    run,
-    /docker --context colima volume create --label sprintengine\.studio\.agents=1 sprintengine-agents /u,
-  )
+  assert.match(run, /docker --context colima volume create --label builddog\.agents=1 builddog-agents /u)
   assert.throws(() =>
     runContainerScript({ name: NAME, image: IMAGE, machineId: '0123456789abcdef', agentsVolume: 'other; id' }),
   )
-  assert.match(run, /docker --context colima volume create --label sprintengine\.studio\.repos=1 sprintengine-repos /u)
+  assert.match(run, /docker --context colima volume create --label builddog\.repos=1 builddog-repos /u)
   assert.throws(() =>
     runContainerScript({ name: NAME, image: IMAGE, machineId: '0123456789abcdef', reposVolume: 'other; id' }),
   )
-  assert.match(
-    run,
-    /docker --context colima volume create --label sprintengine\.studio\.logins=1 sprintengine-logins /u,
-  )
+  assert.match(run, /docker --context colima volume create --label builddog\.logins=1 builddog-logins /u)
   // Each CLI is pointed into the logins by name.
   for (const variable of [
     'CLAUDE_CONFIG_DIR=/studio-logins/claude',
@@ -252,12 +246,9 @@ test('the image is built from the Dockerfile carried in the script, so a host is
   const dir = fakeBin('build', { docker: 'cat > "$HOME/received-dockerfile"; echo "args: $*"' })
   const dockerfile = 'FROM node:22\nRUN echo "it\'s $HOME"\n'
   const result = await runOnHost(runnerFor(dir), buildImageScript(IMAGE, dockerfile))
-  assert.match(
-    result.stdout,
-    /args: build -q -t sprintengine-studio-agent:0123456789ab --label sprintengine\.studio\.image=agent -/u,
-  )
+  assert.match(result.stdout, /args: build -q -t builddog-agent:0123456789ab --label builddog\.image=agent -/u)
   assert.equal(execFileSync('cat', [join(scratch, 'received-dockerfile')], { encoding: 'utf8' }), dockerfile)
-  assert.throws(() => buildImageScript(IMAGE, 'FROM x\nSPRINTENGINE_DOCKERFILE_END_7f3a\n'))
+  assert.throws(() => buildImageScript(IMAGE, 'FROM x\nBUILDDOG_DOCKERFILE_END_7f3a\n'))
 })
 
 test('an image that carries the server is built from a context sent after the script says it is ready', async () => {
@@ -268,10 +259,7 @@ test('an image that carries the server is built from a context sent after the sc
   assert.equal(script.split('\n')[0], `echo ${BUILD_READY_MARKER}`)
   const fakeDocker = script.replace('docker --context colima', 'docker')
   const result = await runOnHost(runnerFor(dir), fakeDocker, { input: 'the context' })
-  assert.match(
-    result.stdout,
-    /args: build -q -t sprintengine-studio-agent:0123456789ab --label sprintengine\.studio\.image=agent -/u,
-  )
+  assert.match(result.stdout, /args: build -q -t builddog-agent:0123456789ab --label builddog\.image=agent -/u)
   assert.equal(readFileSync(join(scratch, 'received-context'), 'utf8'), 'the context')
   const arch = await runOnHost(runnerFor(dir), dockerArchScript())
   assert.equal(arch.stdout.trim(), '@@arch arm64')
@@ -347,7 +335,7 @@ test("a container is removed only when it carries Studio's label, and called gon
   const ours = await remove(docker('echo 1'))
   assert.equal(ours.said, 'yes')
   // Its home volume goes with it, by its own name.
-  assert.match(ours.result.stderr, /volume removed sprintengine-0123456789abcdef-home/u)
+  assert.match(ours.result.stderr, /volume removed builddog-0123456789abcdef-home/u)
   const theirs = await remove(docker('echo ""'))
   assert.equal(theirs.said, 'not-ours')
   assert.doesNotMatch(theirs.result.stderr, /removed/u)
@@ -388,7 +376,7 @@ test('a clone runs inside as the agent, with no password prompt, and never over 
   )
   assert.match(
     result.stdout,
-    /args: exec -u node -e HOME=\/home\/node -w \/home\/node sprintengine-0123456789abcdef sh -c /u,
+    /args: exec -u node -e HOME=\/home\/node -w \/home\/node builddog-0123456789abcdef sh -c /u,
   )
   assert.match(result.stdout, /GIT_TERMINAL_PROMPT=0 git clone -q -- "\$1" \/home\/node\/work\/app/u)
   assert.match(result.stdout, /if \[ -e \/home\/node\/work\/app \]; then echo "@@clone exists/u)
@@ -420,11 +408,11 @@ test('what deleting a container would lose: unpushed branches, uncommitted chang
   writeFileSync(join(repo, 'stashed.txt'), 'x\n')
   git(repo, 'stash', 'push', '-q', '-u')
   // A worktree with an untracked file and an uncommitted change.
-  const dirty = join(work, 'home', 'work', '.sprintengine-worktrees', 'app', 'dirty')
+  const dirty = join(work, 'home', 'work', '.builddog-worktrees', 'app', 'dirty')
   git(repo, 'worktree', 'add', '-q', '-b', 'agent/dirty', dirty, 'main')
   writeFileSync(join(dirty, 'new.txt'), 'x\n')
   // A detached worktree with a commit on no branch.
-  const detached = join(work, 'home', 'work', '.sprintengine-worktrees', 'app', 'detached')
+  const detached = join(work, 'home', 'work', '.builddog-worktrees', 'app', 'detached')
   git(repo, 'worktree', 'add', '-q', '--detach', detached, 'main')
   git(detached, 'commit', '-q', '--allow-empty', '-m', 'adrift')
   // A stand-in docker that runs the inside script here, with this scratch home as the container's.
@@ -474,7 +462,7 @@ test("a container's session is a shell inside it, as the agent's user, once Dock
   assert.match(result.stderr, /started/u)
   assert.match(
     result.stdout,
-    /args: exec -i -u node -w \/home\/node -e HOME=\/home\/node sprintengine-0123456789abcdef sh -s/u,
+    /args: exec -i -u node -w \/home\/node -e HOME=\/home\/node builddog-0123456789abcdef sh -s/u,
   )
 })
 
@@ -489,7 +477,7 @@ test('a container that did not start is never said to run', async () => {
 
 test('the logins volume is readied once a container is made: every folder, first files only where none is, the home linked', () => {
   const script = prepareLoginsScript(NAME)
-  assert.match(script, /^docker exec -u node -e HOME=\/home\/node sprintengine-0123456789abcdef sh -c /u)
+  assert.match(script, /^docker exec -u node -e HOME=\/home\/node builddog-0123456789abcdef sh -c /u)
   // Run for real against a scratch folder standing in for the volume and the home.
   const root = mkdtempSync(join(scratch, 'logins-'))
   const home = join(root, 'home')
@@ -530,17 +518,11 @@ test("a clone through the host's cache: a helper fetches into the mirror, and th
   })
   const helper = script.split('\n').find((line) => line.includes(' run --rm '))!
   // The helper: Studio's label, no capabilities, the agent's user, the cache writable and the sign-ins read-only.
-  assert.match(
-    helper,
-    /docker --context colima volume create --label sprintengine\.studio\.repos=1 sprintengine-repos /u,
-  )
-  assert.match(
-    helper,
-    / --label sprintengine\.studio\.container=1 --cap-drop ALL --security-opt no-new-privileges -u node /u,
-  )
+  assert.match(helper, /docker --context colima volume create --label builddog\.repos=1 builddog-repos /u)
+  assert.match(helper, / --label builddog\.container=1 --cap-drop ALL --security-opt no-new-privileges -u node /u)
   assert.deepEqual(helper.match(/-v \S+/gu), [
-    '-v sprintengine-logins:/studio-logins:ro',
-    '-v sprintengine-repos:/studio-repos',
+    '-v builddog-logins:/studio-logins:ro',
+    '-v builddog-repos:/studio-repos',
   ])
   assert.ok(helper.includes(` ${IMAGE} sh -c `))
   // The address is one quoted word wherever it goes.
@@ -712,13 +694,10 @@ test('Clear waits for a clone that holds the cache, then removes everything in i
 
 test("the cache's size is read read-only, it is cleared writable, and a host with no cache has nothing to read", async () => {
   const size = repoCacheScript({ context: 'colima' })
-  assert.match(size, / -v sprintengine-repos:\/studio-repos:ro "\$1" /u)
-  assert.match(
-    size,
-    /--label sprintengine\.studio\.container=1 --cap-drop ALL --security-opt no-new-privileges -u node /u,
-  )
-  assert.match(size, /image ls -q --filter label=sprintengine\.studio\.image=agent/u)
-  assert.match(clearRepoCacheScript(), / -v sprintengine-repos:\/studio-repos "\$1" /u)
+  assert.match(size, / -v builddog-repos:\/studio-repos:ro "\$1" /u)
+  assert.match(size, /--label builddog\.container=1 --cap-drop ALL --security-opt no-new-privileges -u node /u)
+  assert.match(size, /image ls -q --filter label=builddog\.image=agent/u)
+  assert.match(clearRepoCacheScript(), / -v builddog-repos:\/studio-repos "\$1" /u)
   assert.throws(() => repoCacheScript({ volume: 'other; id' }))
   assert.deepEqual(parseRepoCache('@@cache 2048 3\n'), { bytes: 2048 * 1024, mirrors: 3 })
   assert.equal(parseRepoCache('@@cache none\n'), null)
@@ -732,8 +711,8 @@ test("the cache's size is read read-only, it is cleared writable, and a host wit
 })
 
 test('whether GitHub is signed in is read from the logins volume, mounted read-only in a helper', () => {
-  const script = gitHubSignedInScript({ loginsVolume: 'sprintengine-logins-test' })
-  assert.match(script, /-v sprintengine-logins-test:\/studio-logins:ro /u)
+  const script = gitHubSignedInScript({ loginsVolume: 'builddog-logins-test' })
+  assert.match(script, /-v builddog-logins-test:\/studio-logins:ro /u)
   assert.match(script, /\/studio-logins\/config\/gh\/hosts\.yml/u)
   assert.match(script, /--rm /u)
   assert.throws(() => gitHubSignedInScript({ loginsVolume: 'other' }))

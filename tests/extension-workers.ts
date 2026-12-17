@@ -48,6 +48,8 @@ export type TestExtension = {
   events?: string[]
   /** The speech providers it contributes (`contributes.speechProviders`). */
   speechProviders?: Array<{ id: string; name: string; transcribe: string; polish?: string; languages?: string[] }>
+  /** The hidden pages it declares (`contributes.hiddenPages`); their entries go in `sources`. */
+  hiddenPages?: Array<{ id: string; entry: string }>
   /** Its display name; the id when absent. */
   name?: string
   /** Registered as an approved development folder (`<scratch>/work/<id>`), not installed. */
@@ -99,7 +101,7 @@ export function startWorkerHarness(
   extensions: TestExtension[],
   options: Partial<Omit<ExtensionWorkersOptions, 'gate' | 'grant' | 'toolNameProblem' | 'notify' | 'approvals'>> = {},
   services: Record<string, unknown> = {},
-  wiring: Pick<Parameters<typeof loadMainModules>[0], 'openExtensionPanel'> = {},
+  wiring: Pick<Parameters<typeof loadMainModules>[0], 'openExtensionPanel' | 'hiddenPages'> = {},
 ): WorkerHarness {
   const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'extension-workers-')))
   const root = join(scratch, 'extensions')
@@ -116,13 +118,18 @@ export function startWorkerHarness(
         permissions: extension.permissions ?? [],
         ...(extension.mainPath ? { main: extension.mainPath } : {}),
         ...(extension.background ? { background: true } : {}),
-        ...(extension.mcpTools || extension.hooks || extension.events || extension.speechProviders
+        ...(extension.mcpTools ||
+        extension.hooks ||
+        extension.events ||
+        extension.speechProviders ||
+        extension.hiddenPages
           ? {
               contributes: {
                 ...(extension.mcpTools ? { mcpTools: extension.mcpTools } : {}),
                 ...(extension.hooks ? { hooks: extension.hooks } : {}),
                 ...(extension.events ? { events: extension.events.map((on) => ({ on })) } : {}),
                 ...(extension.speechProviders ? { speechProviders: extension.speechProviders } : {}),
+                ...(extension.hiddenPages ? { hiddenPages: extension.hiddenPages } : {}),
               },
             }
           : {}),

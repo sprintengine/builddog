@@ -346,7 +346,7 @@ test('NewAgentPanel', async () => {
           {
             ...useWorkspaceStore.getState().workspaces[0],
             id: 'ws-1',
-            name: 'sprintengine',
+            name: 'builddog',
             folderPath: '/proj',
             mode: 'standard',
             agents: {},
@@ -492,7 +492,7 @@ test('NewAgentPanel', async () => {
       // called things like "new chat panel", which says nothing about where the
       // agent runs. The fixture names them differently on purpose.
       assert.ok(text.includes('proj'), 'the scope line names the folder the agent will run in')
-      assert.ok(!text.includes('sprintengine'), 'and not the workspace’s own name')
+      assert.ok(!text.includes('builddog'), 'and not the workspace’s own name')
       // Permissions used to stand beside the engine as their own chip. They are a
       // property of the runtime the row names, so they moved INSIDE the model
       // picker (owner, 2026-09-05) and are remembered per CLI — the row itself
@@ -1437,7 +1437,7 @@ test('NewAgentPanel', async () => {
       for (const label of ['Skills in this workspace', 'Available to install', 'Install']) {
         assert.ok(text.includes(label), `the open picker shows "${label}"`)
       }
-      assert.ok(!text.includes('sprintengine-studio'), 'the servers wait behind their tab')
+      assert.ok(!text.includes('builddog'), 'the servers wait behind their tab')
       const showServers = async () => {
         const tab = Array.from(surface()!.querySelectorAll('[role="radio"]')).find(
           (el) => el.textContent === 'MCP servers',
@@ -1501,7 +1501,7 @@ test('NewAgentPanel', async () => {
       // and the catalogue is gone. What is left is the studio gateway and the
       // servers this workspace installed.
       await showServers()
-      assert.ok((surface()!.textContent ?? '').includes('sprintengine-studio'), 'the studio gateway is listed')
+      assert.ok((surface()!.textContent ?? '').includes('builddog'), 'the studio gateway is listed')
       const linearRow = surface()!.querySelector('[data-picker-row="mcp:linear"]') as HTMLElement | null
       assert.ok(linearRow, 'the installed server is listed')
       await act(async () => {
@@ -1608,7 +1608,7 @@ test('NewAgentPanel', async () => {
         scope: 'workspace' as const,
         source: 'source' as const,
         sourceRef: {
-          sourceId: 'sprintengine-studio',
+          sourceId: 'builddog',
           itemId: 'io-snyk-mcp',
           commitSha: '4f2a91c0000',
           // Where the declaring plugin's own files landed — what makes this a
@@ -2201,10 +2201,10 @@ test('NewAgentPanel', async () => {
           scopes: [],
           workspaces: [
             workspace('w1', 'alpha', '/Users/dev/alpha'),
-            workspace('w2', 'slot', '/Users/dev/.sprintengine-worktrees/alpha/pool-01'),
-            workspace('w3', 'cut', '/Users/dev/.sprintengine-worktrees/alpha/chat-k_iq'),
+            workspace('w2', 'slot', '/Users/dev/.builddog-worktrees/alpha/pool-01'),
+            workspace('w3', 'cut', '/Users/dev/.builddog-worktrees/alpha/chat-k_iq'),
             // Open over there only through a worktree chat: still its project.
-            workspace('w4', 'cut', '/Users/dev/.sprintengine-worktrees/beta/chat-3kmu'),
+            workspace('w4', 'cut', '/Users/dev/.builddog-worktrees/beta/chat-3kmu'),
           ],
           gaps: [],
         })
@@ -2993,7 +2993,7 @@ test('NewAgentPanel', async () => {
           unreachableReason: null,
           unauthorized: false,
           scopes: [],
-          workspaces: [workspace('w1', 'pool chat', '/data/projects/.sprintengine-worktrees/demo/demo-01')],
+          workspaces: [workspace('w1', 'pool chat', '/data/projects/.builddog-worktrees/demo/demo-01')],
           gaps: [],
         })
         // The seat's checkout is that chat's worktree, on a branch of its own.
@@ -3195,7 +3195,7 @@ test('NewAgentPanel', async () => {
         ],
         worktrees: [
           { path: '/srv/alpha', branch: 'main', isMain: true },
-          { path: '/srv/.sprintengine-worktrees/alpha/search', branch: 'feat/search', isMain: false },
+          { path: '/srv/.builddog-worktrees/alpha/search', branch: 'feat/search', isMain: false },
         ],
       },
     })
@@ -3440,12 +3440,12 @@ test('NewAgentPanel', async () => {
       async () => {
         seedStore()
         resetRememberedMachineForTests()
-        const sprintengine = {
-          canonicalKey: 'github.com/acme/sprintengine',
-          remoteUrl: 'git@github.com:acme/sprintengine.git',
-          name: 'sprintengine',
+        const builddog = {
+          canonicalKey: 'github.com/acme/builddog',
+          remoteUrl: 'git@github.com:acme/builddog.git',
+          name: 'builddog',
         }
-        localIdentityAnswer = (folderPath) => (folderPath === '/proj' ? sprintengine : null)
+        localIdentityAnswer = (folderPath) => (folderPath === '/proj' ? builddog : null)
         meshConnections = [machine('m1', 'Air'), machine('m2', 'Mini'), machine('m3', 'Down')]
         const browsed: string[] = []
         machineBrowse = (id) => {
@@ -3463,7 +3463,7 @@ test('NewAgentPanel', async () => {
                       ...workspace('w1', 'other', '/srv/other'),
                       repository: { canonicalKey: 'github.com/acme/other', remoteUrl: '', name: 'other' },
                     },
-                    { ...workspace('w2', 'sprintengine-air', '/srv/sprintengine'), repository: sprintengine },
+                    { ...workspace('w2', 'builddog-air', '/srv/builddog'), repository: builddog },
                   ]
                 : [{ ...workspace('w9', 'scratch', '/srv/scratch'), repository: null }],
             gaps: [],
@@ -3496,12 +3496,12 @@ test('NewAgentPanel', async () => {
         const down = rowsByName.get('Down')!
         assert.equal(air.getAttribute('data-machine-availability'), 'has')
         assert.equal(air.disabled, false)
-        assert.ok(air.textContent?.includes('Has sprintengine'), `the row names the copy; got: ${air.textContent}`)
+        assert.ok(air.textContent?.includes('Has builddog'), `the row names the copy; got: ${air.textContent}`)
         assert.equal(mini.getAttribute('data-machine-availability'), 'lacks')
         // Its folders are still a page away: a folder picked there is the answer.
         assert.equal(mini.disabled, false, 'a machine without the project still slides to its folders')
         assert.ok(
-          mini.textContent?.includes('No copy of sprintengine on Mini'),
+          mini.textContent?.includes('No copy of builddog on Mini'),
           `with the reason; got: ${mini.textContent}`,
         )
         assert.equal(down.disabled, true)
@@ -3513,15 +3513,15 @@ test('NewAgentPanel', async () => {
         // The copy of the project in hand leads the machine's folders.
         const airPage = menu.querySelector('[data-sliding-menu-page][data-active="true"]')!
         const first = airPage.querySelector<HTMLButtonElement>('[data-remote-project]')
-        assert.equal(first?.getAttribute('data-remote-project'), '/srv/sprintengine', 'its copy is first')
+        assert.equal(first?.getAttribute('data-remote-project'), '/srv/builddog', 'its copy is first')
         await click(first)
         await settle()
         // The chip names the FOLDER, not the chat standing in it: `w2` is a
-        // conversation called "sprintengine-air" open in /srv/sprintengine, and the
-        // project the launch is scoped to is /srv/sprintengine.
+        // conversation called "builddog-air" open in /srv/builddog, and the
+        // project the launch is scoped to is /srv/builddog.
         assert.equal(
           view.container.querySelector('[data-project-trigger="true"]')?.textContent?.trim(),
-          'sprintengine',
+          'builddog',
           'picking its copy keeps the project',
         )
         assert.equal(browsed.filter((id) => id === 'm1').length, 2, 'the pick re-reads the machine for freshness')
@@ -3544,9 +3544,9 @@ test('NewAgentPanel', async () => {
           onSelectProject: (path: string) => selected.push(path),
         })
         await settle()
-        // The row is the folder /srv/sprintengine, whatever the chat standing in it
+        // The row is the folder /srv/builddog, whatever the chat standing in it
         // happens to be called over there.
-        await pickMachine(elsewhere, 'Air', 'sprintengine')
+        await pickMachine(elsewhere, 'Air', 'builddog')
         await settle()
         await pickMachine(elsewhere, 'This device')
         await settle()
@@ -3608,7 +3608,7 @@ test('NewAgentPanel', async () => {
           ({
             appSettings: {
               ...state.appSettings,
-              recentWorkspaceFolders: ['/w/.sprintengine-worktrees/old-a/pool-01', '/old-b'],
+              recentWorkspaceFolders: ['/w/.builddog-worktrees/old-a/pool-01', '/old-b'],
               projectUsage: {
                 '/third': used(1, 0),
                 '/second': used(9, day),
@@ -3654,7 +3654,7 @@ test('NewAgentPanel', async () => {
       resetRememberedMachineForTests()
       meshConnections = []
       const view = await render({
-        folderPath: '/w/.sprintengine-worktrees/app/pool-01',
+        folderPath: '/w/.builddog-worktrees/app/pool-01',
         projectOptions: [{ path: '/w/app', label: 'app' }],
         onSelectProject: () => {},
         onBrowseProject: () => {},
@@ -3700,12 +3700,12 @@ test('NewAgentPanel', async () => {
         seedColours()
         resetRememberedMachineForTests()
         meshConnections = []
-        const sprintengine = {
-          canonicalKey: 'github.com/acme/sprintengine',
-          remoteUrl: 'git@github.com:acme/sprintengine.git',
-          name: 'sprintengine',
+        const builddog = {
+          canonicalKey: 'github.com/acme/builddog',
+          remoteUrl: 'git@github.com:acme/builddog.git',
+          name: 'builddog',
         }
-        localIdentityAnswer = (folderPath) => (folderPath === '/proj' ? sprintengine : null)
+        localIdentityAnswer = (folderPath) => (folderPath === '/proj' ? builddog : null)
 
         const view = await render({
           folderPath: '/proj',
@@ -3730,7 +3730,7 @@ test('NewAgentPanel', async () => {
         // is written — the map holds only what a person chose.
         assert.equal(
           mark,
-          projectHue('repo:github.com/acme/sprintengine'),
+          projectHue('repo:github.com/acme/builddog'),
           'the chip wears the hue hashed from the repository key',
         )
         assert.deepEqual(useWorkspaceStore.getState().appSettings.projectColors ?? {}, {}, 'and nothing is stored')
@@ -3778,12 +3778,12 @@ test('NewAgentPanel', async () => {
       seedStore()
       seedColours()
       resetRememberedMachineForTests()
-      const sprintengine = {
-        canonicalKey: 'github.com/acme/sprintengine',
-        remoteUrl: 'git@github.com:acme/sprintengine.git',
-        name: 'sprintengine',
+      const builddog = {
+        canonicalKey: 'github.com/acme/builddog',
+        remoteUrl: 'git@github.com:acme/builddog.git',
+        name: 'builddog',
       }
-      localIdentityAnswer = (folderPath) => (folderPath === '/proj' ? sprintengine : null)
+      localIdentityAnswer = (folderPath) => (folderPath === '/proj' ? builddog : null)
       meshConnections = [machine('m1', 'Air')]
       machineBrowse = (id) => ({
         connectionId: id,
@@ -3796,7 +3796,7 @@ test('NewAgentPanel', async () => {
             ...workspace('w1', 'other', '/srv/other'),
             repository: { canonicalKey: 'github.com/acme/other', remoteUrl: '', name: 'other' },
           },
-          { ...workspace('w2', 'sprintengine-air', '/srv/sprintengine'), repository: sprintengine },
+          { ...workspace('w2', 'builddog-air', '/srv/builddog'), repository: builddog },
         ],
         gaps: [],
       })
@@ -3806,14 +3806,14 @@ test('NewAgentPanel', async () => {
       const localMark = glyphMark(view.container.querySelector('[data-project-trigger="true"]'))
       assert.ok(localMark, 'the local clone has a hue to match')
 
-      await pickMachine(view, 'Air', 'sprintengine')
+      await pickMachine(view, 'Air', 'builddog')
       await settle()
       await settle()
       // Two projects on the Air, one of them the repository in hand.
       const remoteTrigger = view.container.querySelector<HTMLButtonElement>('[data-project-trigger="true"]')
       assert.equal(
         remoteTrigger?.textContent?.trim(),
-        'sprintengine',
+        'builddog',
         `the remote copy is the picked project; got ${remoteTrigger?.textContent}`,
       )
       assert.equal(
@@ -3830,9 +3830,9 @@ test('NewAgentPanel', async () => {
       await settle()
       const remoteMenu = dom.window.document.querySelector('[role="menu"][aria-label="Project on Air"]')!
       const rows = [...remoteMenu.querySelectorAll('[role="menuitemradio"]')]
-      // The rows are FOLDERS: /srv/sprintengine and /srv/other, not the chats
+      // The rows are FOLDERS: /srv/builddog and /srv/other, not the chats
       // standing in them.
-      const twinRow = rows.find((row) => (row.textContent ?? '').includes('/srv/sprintengine'))
+      const twinRow = rows.find((row) => (row.textContent ?? '').includes('/srv/builddog'))
       const strangerRow = rows.find((row) => (row.textContent ?? '').includes('/srv/other'))
       assert.equal(glyphMark(twinRow), localMark, 'the row for the repository open here wears the hue it wears here')
       assert.equal(
@@ -3852,12 +3852,12 @@ test('NewAgentPanel', async () => {
         seedColours()
         resetRememberedMachineForTests()
         meshConnections = []
-        const sprintengine = {
-          canonicalKey: 'github.com/acme/sprintengine',
-          remoteUrl: 'git@github.com:acme/sprintengine.git',
-          name: 'sprintengine',
+        const builddog = {
+          canonicalKey: 'github.com/acme/builddog',
+          remoteUrl: 'git@github.com:acme/builddog.git',
+          name: 'builddog',
         }
-        localIdentityAnswer = (folderPath) => (folderPath === '/proj' || folderPath === '/clone' ? sprintengine : null)
+        localIdentityAnswer = (folderPath) => (folderPath === '/proj' || folderPath === '/clone' ? builddog : null)
 
         // The tab strip's "+": the project is a fact rather than a choice, so the
         // strip names it as a line and not a control — and it still wears the
@@ -3935,7 +3935,7 @@ test('NewAgentPanel', async () => {
         )
         assert.equal(
           mark,
-          projectHue('repo:github.com/acme/sprintengine'),
+          projectHue('repo:github.com/acme/builddog'),
           'because both clones read ONE key: the repository’s',
         )
         view.unmount()
@@ -4910,7 +4910,7 @@ test('NewAgentPanel', async () => {
     // a required name chip where the worktree chip sits, and ideas that fill
     // the box rather than start anything.
 
-    const EXTENSIONS_HOME = '/Users/dev/Documents/SprintEngine/Extensions'
+    const EXTENSIONS_HOME = '/Users/dev/Documents/BuildDog/Extensions'
     const extensionDoor = async (targets: Record<string, string> = {}, picks: Array<string | null> = []) => {
       const api = (dom.window as unknown as { api: Record<string, unknown> }).api
       const asked: Array<Record<string, unknown>> = []

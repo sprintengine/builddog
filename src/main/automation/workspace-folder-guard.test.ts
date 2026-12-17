@@ -11,7 +11,7 @@ import { refuseWorkspaceFolder, workspaceFolderRefusal, type WorkspaceFolderGuar
 const MAC: WorkspaceFolderGuard = {
   platform: 'darwin',
   homeDir: '/Users/dev',
-  dataDirs: ['/Users/dev/Library/Application Support/SprintEngine Studio', '/Users/dev/.sprintengine/workspaces'],
+  dataDirs: ['/Users/dev/Library/Application Support/BuildDog', '/Users/dev/.builddog/workspaces'],
 }
 
 test('the home folder, a root, a system folder and Studio’s own data are refused; a project folder is not', () => {
@@ -27,11 +27,11 @@ test('the home folder, a root, a system folder and Studio’s own data are refus
     '/System/Library',
     '/Library',
     '/tmp',
-    '/Users/dev/Library/Application Support/SprintEngine Studio',
-    '/Users/dev/Library/Application Support/SprintEngine Studio/artifacts',
+    '/Users/dev/Library/Application Support/BuildDog',
+    '/Users/dev/Library/Application Support/BuildDog/artifacts',
     '/Users/dev/Library/Application Support',
-    '/Users/dev/.sprintengine',
-    '/Users/dev/.sprintengine/workspaces/app-1a2b',
+    '/Users/dev/.builddog',
+    '/Users/dev/.builddog/workspaces/app-1a2b',
   ]) {
     assert.notEqual(workspaceFolderRefusal(folder, MAC), null, folder)
   }
@@ -77,12 +77,12 @@ test('workspace.create from an agent refuses the home folder, and opens a projec
       created.push(input)
       return { ok: false, reason: 'not_in_this_test', message: 'not created' }
     },
-    studioDataDirs: () => ['/Users/dev/Library/Application Support/SprintEngine Studio'],
+    studioDataDirs: () => ['/Users/dev/Library/Application Support/BuildDog'],
   } as unknown as WorkspaceToolsDeps)
   const create = tools.find((tool) => tool.name === 'workspace.create') as McpToolRegistration
   const agent = { metadata: { kind: 'studio-agent' as const, workspaceId: 'ws-1', agentId: 'agent-1' } }
 
-  for (const folderPath of [homedir(), '/', '/Users/dev/Library/Application Support/SprintEngine Studio']) {
+  for (const folderPath of [homedir(), '/', '/Users/dev/Library/Application Support/BuildDog']) {
     const refused = await create.handler({ folderPath }, agent)
     assert.equal((refused.structuredContent as { error: { code: string } }).error.code, 'folder_refused', folderPath)
   }

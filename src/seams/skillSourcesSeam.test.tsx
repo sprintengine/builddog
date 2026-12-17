@@ -316,11 +316,11 @@ test('skillSourcesSeam', async () => {
   // ── The suite ────────────────────────────────────────────────────────────────
 
   async function main(): Promise<void> {
-    const workspaceRoot = temporaryDir('sprintengine-seam-skills-ws-')
-    const userDataDir = temporaryDir('sprintengine-seam-skills-userdata-')
+    const workspaceRoot = temporaryDir('builddog-seam-skills-ws-')
+    const userDataDir = temporaryDir('builddog-seam-skills-userdata-')
     // Installs land in the home folder by default. This one is the test's own,
     // so nothing here ever writes into the skills of the machine running it.
-    const homeDir = temporaryDir('sprintengine-seam-skills-home-')
+    const homeDir = temporaryDir('builddog-seam-skills-home-')
 
     const { createSkillsService } = await import('../main/skills')
     const { createAgentCapabilityService, createFsSkillDirectoryReader, createWorkspaceSkillsService } =
@@ -545,7 +545,7 @@ test('skillSourcesSeam', async () => {
     /**
      * The rows ONE source lists under a search. A query reads every source at
      * once now and groups the hits by source in tab order (skills-everywhere,
-     * 2026-09-10), so "the first button reading prototype" is SprintEngine
+     * 2026-09-10), so "the first button reading prototype" is BuildDog
      * Studio's own `prototype`, not mattpocock's; a row has to be found under
      * the section its source heads.
      */
@@ -666,7 +666,7 @@ test('skillSourcesSeam', async () => {
       SHIPPED_PLUGIN_IDS,
       'the offline listing is the marketplace, in its own order',
     )
-    assert.equal(SHIPPED_PLUGIN_IDS[0], 'sprintengine-studio', 'and ours is what leads it')
+    assert.equal(SHIPPED_PLUGIN_IDS[0], 'builddog', 'and ours is what leads it')
     assert.equal(SHIPPED_PLUGIN_IDS.includes('studio-skills'), false, 'and the retired bundle is not listed')
     assert.equal(studio.skills.length, SHIPPED_SKILL_COUNT)
     await openSource('BuildDog')
@@ -898,7 +898,7 @@ test('skillSourcesSeam', async () => {
       }>
     }
 
-    const workspaceRoot = temporaryDir('sprintengine-seam-skills-collision-')
+    const workspaceRoot = temporaryDir('builddog-seam-skills-collision-')
     const installedPath = (harness: string, ...rest: string[]): string =>
       join(workspaceRoot, harness, 'skills', ...rest)
     const HARNESS_DIRS = ['.claude', '.agents'] as const

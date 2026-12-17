@@ -268,7 +268,7 @@ export function createMcpSocketServer(options: McpSocketServerOptions): McpSocke
         // notifications this server does not implement stay quiet: clients send
         // them routinely.
         if (!isNotification) respond(socket, jsonRpcErrorResponse(id, result.code, result.errorMessage))
-        else if (parsed.method === 'sprintengine.studio/connect') {
+        else if (parsed.method === 'builddog/connect') {
           options.log?.(`automation socket refused ${parsed.method}: ${result.errorMessage}`)
         }
         return

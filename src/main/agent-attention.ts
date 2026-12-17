@@ -30,7 +30,7 @@ export type AttentionWindow = {
 
 export type AgentAttentionDeps = {
   platform: string
-  /** Windows the person uses — never the hidden canvas worker. */
+  /** The windows the person uses. */
   listWindows(): readonly AttentionWindow[]
   /** macOS dock bounce. `informational` bounces once rather than until focus. */
   bounceDock?(): void

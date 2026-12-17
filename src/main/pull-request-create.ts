@@ -487,7 +487,7 @@ export function createPullRequestCreator(deps: PullRequestCreateDeps = {}) {
         ...(page.descriptionFilled ? {} : { descriptionLeftOut: true as const }),
       }
     }
-    const scratch = await mkdtemp(path.join(tmpdir(), 'sprintengine-pr-'))
+    const scratch = await mkdtemp(path.join(tmpdir(), 'builddog-pr-'))
     try {
       const bodyFile = path.join(scratch, 'body.md')
       await writeFile(bodyFile, text.body, 'utf8')

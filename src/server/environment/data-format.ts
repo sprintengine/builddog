@@ -290,7 +290,6 @@ const DESKTOP_STUDIO_ENTRIES = new Set([
   // Folders.
   'agent-prompts',
   'artifacts',
-  'canvas',
   'cloudflare',
   'conversation-attachments',
   'conversation-first-messages',
@@ -403,8 +402,8 @@ const DESKTOP_STUDIO_ENTRIES = new Set([
   'skill-sources-legacy-adoption.json',
   'skill-sources.json',
   'sources-feed-cache.json',
-  'sprintengine-launch-settings.json',
-  'sprintengine-studio-mcp-audit.jsonl',
+  'builddog-launch-settings.json',
+  'builddog-mcp-audit.jsonl',
   'ssh-environments.json',
   'ssh-machines-preview.json',
   'studio-area-skills.json',

@@ -67,7 +67,7 @@ test('parent replacement during exclusive open never writes content or cleans up
 test('bounded descriptor reads and atomic updates keep regular conversation files usable', async () => {
   const f = await fixture()
   try {
-    const path = join(f.root, '.sprintengine/conversations/workspace/handoffs/agent-1.md')
+    const path = join(f.root, '.builddog/conversations/workspace/handoffs/agent-1.md')
     await writeConversationStorage(f.root, path, 'first')
     await writeConversationStorage(f.root, path, 'second')
     expect((await readConversationStorage(f.root, path, 1024)).toString('utf8')).toBe('second')
@@ -84,7 +84,7 @@ test('a detail file from before the database that is a link is never imported, n
   try {
     const secret = join(f.outside, 'secret.json')
     await writeFile(secret, JSON.stringify({ secret: 'outside sentinel' }))
-    const folder = join(f.root, '.sprintengine/conversations/workspace/agent.tools')
+    const folder = join(f.root, '.builddog/conversations/workspace/agent.tools')
     await mkdir(folder, { recursive: true })
     const runtime = new ConversationRuntime({
       database: testChatDatabase(),
@@ -116,8 +116,8 @@ test('sidecar ancestor symlinks refuse reads, writes, append and deletion withou
   const f = await fixture()
   try {
     await writeFile(join(f.outside, 'target.json'), 'outside sentinel')
-    await symlink(f.outside, join(f.root, '.sprintengine'))
-    const path = join(f.root, '.sprintengine/target.json')
+    await symlink(f.outside, join(f.root, '.builddog'))
+    const path = join(f.root, '.builddog/target.json')
     await expect(readConversationStorage(f.root, path, 1024)).rejects.toThrow('Symbolic links')
     await expect(writeConversationStorage(f.root, path, 'replacement')).rejects.toThrow('real directory')
     await expect(openConversationAppendFile(f.root, path)).rejects.toThrow('real directory')

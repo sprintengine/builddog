@@ -35,13 +35,11 @@ import {
   setLaunchSkillPluginDirsResolver,
   setLaunchStatusLineScriptResolver,
 } from './terminal-launch'
-import { CANVAS_MODULE_DEFAULT_ENABLED } from '../shared/modules/manifest'
 import { createShellBridge } from './shell-bridge'
 import { createShellReveal } from './shell-reveal'
 import { revealMainWindow } from './window-factory'
 import { createDesktopShellTools } from './desktop-shell-tools'
 import { liveGatewayLaunchTokens, onGatewayLaunchTokenChange } from '../server/core/gateway-launch-tokens'
-import { createModuleRegistryMirror } from './modules/registry-mirror'
 import type { StudioPluginStatus } from '../../packages/studio-protocol/src/public'
 import { formatEnvironmentRoute, isEnvironmentId } from '../../packages/studio-protocol/src/environment'
 import { CARRIED_TICKET_TIMEOUT_MS } from './automation/tailnet/tailnet-routes'
@@ -96,7 +94,6 @@ import { createBrowserRecorder } from './browser/browser-recorder'
 import { createHostRecordingEncoder } from './browser/recording-encoder'
 import { createWorkspaceRecordingOutputs } from './browser/recording-output'
 import { createBrowserTools } from './automation/browser-tools'
-import { createCanvasTools } from './automation/canvas-tools'
 import { createEditorStateTool } from './automation/editor-tools'
 import { createEditorRevealBroker } from './editor-reveal/editor-reveal-broker'
 import { EDITOR_REVEAL_PENDING_CHANNEL } from '../shared/editor-reveal'
@@ -109,17 +106,9 @@ import { createExtensionShotTool } from './automation/extension-shot-tool'
 import type { McpToolRegistration } from '../shared/modules/mcp-tools'
 import type { StudioClient } from '../../packages/client-runtime/src/public'
 import { createAppTourService } from './tours/tour-app'
-import { canvasBoardStoreDir } from './canvas/canvas-board-store'
-import { createCanvasService } from './canvas/canvas-service'
-import type { CanvasService } from './canvas/canvas-service-types'
-import { createCanvasStoreCatalogue } from './canvas/canvas-store-catalogue'
-import { createNodeCanvasFs, watchCanvasDirectory } from './canvas/canvas-node-fs'
-import { createCanvasSubscriberRegistry } from './canvas/canvas-subscribers'
-import { createCanvasRemoteSubscribers, isRemoteCanvasSubscriber } from './canvas/canvas-remote-subscribers'
-import { createCanvasWorkerHost } from './canvas/canvas-worker-host'
-import { createCanvasWorkerTransport, isCanvasWorkerWindow } from './canvas/canvas-worker-window'
+import { isHiddenPageWindow } from './hidden-pages/hidden-page-window'
 import { broadcastToWorkspaceWindows, isBrowserHostWebContents, listWorkspaceWindows } from './window-factory'
-import { SprintEngineUpdateService } from './update-service'
+import { BuildDogUpdateService } from './update-service'
 import { channelForVersion, createUpdateChannelStore } from './update-channel-store'
 import { createUpdateInstallNoteStore } from './update-install-note'
 import { sendSplashProgress, showUpdateProgressWindow } from './splash-window'
@@ -151,7 +140,6 @@ import { noteMachineAgentSetup, setAgentSetupFolder } from '../server/platform/a
 import { isAgentSetupMode } from '../../packages/studio-protocol/src/agent-sync'
 import { isRecord } from '../shared/records'
 import { createRemoteCore, createRemoteGitHubTokenStore, type ShellServerLink } from './server-supervisor/remote-core'
-import type { ConversationLaunchRequest, ConversationLaunchResult } from './conversation-launch-service'
 import { anyWindowFocused, broadcastToAllWindows } from './window-broadcast'
 
 // How long the quit gives the session integrations' removal. What it does not
@@ -174,9 +162,6 @@ import {
   INTEGRATION_LEDGER_FILE,
 } from './integrations/ledger'
 import { copy } from '../shared/copy'
-
-/** How long a chat the shell asks the server to start may take: a worktree lease, then the launch. */
-const CONVERSATION_LAUNCH_TIMEOUT_MS = 120_000
 
 export function createAppServices(
   diagnosticsEnabled: boolean,
@@ -205,10 +190,8 @@ export function createAppServices(
     safeStorage,
     launches: () => terminalLaunchPreparation,
     reveal: createShellReveal({
-      windows: () => BrowserWindow.getAllWindows(),
-      // Never the hidden canvas worker: with the pane closed and an agent
-      // drawing it can be the only window open.
-      isCanvasWorker: isCanvasWorkerWindow,
+      // Never an extension's hidden page, which nobody can look at.
+      windows: () => BrowserWindow.getAllWindows().filter((window) => !isHiddenPageWindow(window)),
       revealMainWindow,
       openChat: () => chatLinkOpener,
     }),
@@ -317,12 +300,12 @@ export function createAppServices(
       return {
         command: process.execPath,
         args: [resolveStudioMcpBridgeScriptPath()],
-        env: { ELECTRON_RUN_AS_NODE: '1', SPRINTENGINE_USER_DATA_DIR: app.getPath('userData') },
+        env: { ELECTRON_RUN_AS_NODE: '1', BUILDDOG_USER_DATA_DIR: app.getPath('userData') },
       }
     }
     return {
       ...buildLauncherMcpServer(launcher),
-      env: { SPRINTENGINE_USER_DATA_DIR: app.getPath('userData') },
+      env: { BUILDDOG_USER_DATA_DIR: app.getPath('userData') },
     }
   }
   // The agent-state hook a launch hands Codex on its command line: the
@@ -752,7 +735,7 @@ export function createAppServices(
     mode: () => agentNotificationsStore.mode(),
     isAnyWindowFocused: () =>
       BrowserWindow.getAllWindows().some(
-        (window) => !window.isDestroyed() && !isCanvasWorkerWindow(window) && window.isFocused(),
+        (window) => !window.isDestroyed() && !isHiddenPageWindow(window) && window.isFocused(),
       ),
     chatLabel: (workspaceId) => {
       const workspace = workspaceSyncService
@@ -800,12 +783,6 @@ export function createAppServices(
   // on every WSL launch, and the same sentence each time is noise.
   const mcpWslWarningsSeen = new Set<string>()
 
-  // The renderer's module registry, as a window reports it to its Studio
-  // (`extension.reportRegistry`) and the server passes it on: the canvas tools
-  // below hold to the person's Canvas switch in it.
-  const moduleRegistryMirror = createModuleRegistryMirror()
-  server.rpc.on(SERVER_EVENTS.mirrorModuleRegistry, (snapshot) => void moduleRegistryMirror.write(snapshot))
-
   // The saved update channel is main's: the updater is configured here, before
   // any renderer exists to ask.
   const updateChannelStore = createUpdateChannelStore({
@@ -814,7 +791,7 @@ export function createAppServices(
       void writeDiagnosticLog({ ...diagnostic, source: 'update' })
     },
   })
-  const updateService = new SprintEngineUpdateService({
+  const updateService = new BuildDogUpdateService({
     writeDiagnosticLog,
     channelStore: updateChannelStore,
     // The note an update leaves for the build that starts after it.
@@ -927,11 +904,6 @@ export function createAppServices(
   })
   browserManager.onUnregister((tabId) => browserRecorder.tabClosed(tabId))
 
-  // The Canvas pane's main half. It owns the `.excalidraw` files under a
-  // workspace root — the SAME root the browser sidecar resolves against — and it is the only writer of them: the tab commits through it and
-  // the `canvas.*` tools call it directly, so a board has one merge and one
-  // revision however it was edited. The hidden worker window behind it is built
-  // lazily on the first call that needs a DOM and disposed when it goes idle.
   // The editor reveal's main half (editor.* tools): asks the windows to open a
   // file or diff, and keeps what no window could show for when one does.
   const editorRevealBroker = createEditorRevealBroker({
@@ -958,64 +930,6 @@ export function createAppServices(
   })
   const extensionOpener = extensionOpenBroker.open
 
-  const canvasSubscribers = createCanvasSubscriberRegistry()
-  // A board another device holds over the Studio protocol is a subscriber too
-  // (canvas-remote-subscribers.ts): it hears every write a window here would.
-  const canvasRemoteSubscribers = createCanvasRemoteSubscribers()
-  const canvasStoreCatalogue = createCanvasStoreCatalogue({
-    userDataDir: app.getPath('userData'),
-    listWorkspaces: () => workspaceSyncService.getSnapshot().state.workspaces,
-    log: (message, details) => {
-      void writeDiagnosticLog({
-        level: 'warning',
-        source: 'workspace',
-        title: 'Canvas',
-        message,
-        ...(details ? { details: JSON.stringify(details) } : {}),
-      })
-    },
-  })
-  const canvasService = createCanvasService({
-    fs: createNodeCanvasFs(),
-    now: () => Date.now(),
-    resolveWorkspaceRoot: (workspaceId) =>
-      workspaceSyncService.getSnapshot().state.workspaces.find((workspace) => workspace.id === workspaceId)
-        ?.folderPath ?? null,
-    resolveBoardStore: (_workspaceId, workspaceRoot) => canvasBoardStoreDir(app.getPath('userData'), workspaceRoot),
-    storeCatalogue: canvasStoreCatalogue,
-    broadcast: (channel, payload) => {
-      broadcastToWorkspaceWindows(channel, payload)
-      canvasRemoteSubscribers.broadcast(channel, payload)
-    },
-    sendTo: (subscriberId, channel, payload) => {
-      if (isRemoteCanvasSubscriber(subscriberId)) canvasRemoteSubscribers.sendTo(subscriberId, channel, payload)
-      else canvasSubscribers.sendTo(subscriberId, channel, payload)
-    },
-    watch: watchCanvasDirectory,
-    worker: createCanvasWorkerHost({
-      transport: createCanvasWorkerTransport({
-        ipcMain,
-        log: (message, details) => {
-          void writeDiagnosticLog({
-            level: 'warning',
-            source: 'workspace',
-            title: 'Canvas',
-            message,
-            ...(details ? { details: JSON.stringify(details) } : {}),
-          })
-        },
-      }),
-    }),
-    log: (message, details) => {
-      void writeDiagnosticLog({
-        level: 'info',
-        source: 'workspace',
-        title: 'Canvas',
-        message,
-        ...(details ? { details: JSON.stringify(details) } : {}),
-      })
-    },
-  })
   // Diff tours (tour.* tools, the Diff viewer's tour mode). One owner for
   // every tour: the gateway writes them, the viewer plays them, and an owner's
   // question is typed into the author's terminal from here.
@@ -1037,41 +951,15 @@ export function createAppServices(
       return launched.ok ? { ok: true, agentId: launched.agentId } : { ok: false, message: launched.message }
     },
     broadcastToWorkspaceWindows,
-    broadcastToViewers: (channel, payload) => broadcastToAllWindows(channel, payload, { skipCanvasWorker: true }),
+    broadcastToViewers: (channel, payload) => broadcastToAllWindows(channel, payload),
     isAppFocused: () => anyWindowFocused(),
   })
   const tourService = tours.service
   // The author's phases, from the server's attention relay, which carries every agent's.
   server.rpc.on(SERVER_EVENTS.attentionPhase, (event) => tourService.onAgentPhase(event as AgentPhaseEvent))
 
-  /**
-   * Whether the Canvas module is on.
-   *
-   * `canvas` is a renderer-only module: main's enablement gate resolves the
-   * manifests of modules with a MAIN half, and a module whose whole substance
-   * is a pane tab is not in that list — it would answer false for a module the
-   * person can see switched on. The renderer's mirrored registry is the one
-   * place main can read the user's actual switch, and until a window has pushed
-   * one the module's own `defaultEnabled` stands: refusing every canvas tool
-   * for the first seconds of a run would read as a broken capability, not a
-   * disabled one.
-   *
-   * A snapshot that ARRIVED but carries no `canvas` entry means the same thing
-   * as no snapshot at all — the window's registry has not listed it yet — so it
-   * falls to the same default. Reading it as "off" put the answer through a
-   * resolver that has no canvas manifest to resolve and therefore always says
-   * false, which turned a module the person can see switched on into every
-   * canvas tool refusing.
-   */
-  const isCanvasEnabled = (): boolean => {
-    const snapshot = moduleRegistryMirror.read()
-    const entry = snapshot?.modules.find((module) => module.id === 'canvas')
-    if (entry) return entry.enabled
-    return CANVAS_MODULE_DEFAULT_ENABLED
-  }
-
-  // The browser and canvas tools, as main runs them. The shell offers both to
-  // the server's gateway as client toolsets, the way any app offers its tools.
+  // The browser tools, as main runs them. The shell offers them to the
+  // server's gateway as a client toolset, the way any app offers its tools.
   // "Let agents use the built-in browser" (Settings → Agents): the browser
   // toolset is withdrawn and offered again as it changes, read when it is
   // needed, never kept.
@@ -1089,14 +977,6 @@ export function createAppServices(
     hasWorkspace: (workspaceId) =>
       workspaceSyncService.getSnapshot().state.workspaces.some((workspace) => workspace.id === workspaceId),
   })
-  const canvasToolsOver = (service: CanvasService) =>
-    createCanvasTools({
-      service,
-      hasWorkspace: (workspaceId) =>
-        workspaceSyncService.getSnapshot().state.workspaces.some((workspace) => workspace.id === workspaceId),
-      isCanvasEnabled,
-    })
-  const canvasTools = canvasToolsOver(canvasService)
   // The editor's state and the tour tools act on what a window shows: the
   // shell offers them as its `editor` and `tour` toolsets (phase 6, 6.3).
   // `editor.open` and `editor.open_diff` are the server's own (editor-state.ts).
@@ -1320,7 +1200,7 @@ export function createAppServices(
   // front of them when more than one desktop offers a toolset.
   const desktopFocus = {
     current: () => ({
-      focused: anyWindowFocused({ skipCanvasWorker: true }),
+      focused: anyWindowFocused(),
       // A desktop shows every chat of its own its windows hold, each a tab
       // away: its own views' chat ids (`shared/chat-views.ts`).
       workspaceIds: ownChatIdsHeld(workspaceSyncService.getSnapshot().state).slice(0, 64),
@@ -1342,7 +1222,7 @@ export function createAppServices(
   shellClient = () => desktopShell.client()
   // The shell, a client of its own server over a port it brokers to the
   // server. It offers what only a screen can serve (phase 6, 6.3, decision
-  // R78): the browser and the canvas, the editor and tours, and previews. The
+  // R78): the browser, the editor and tours, and previews. The
   // terminal and agent tools are the server's own, as the terminals are, and
   // so are `extension.*` and `plugin.*`.
   const desktopShell = createDesktopShellTools({
@@ -1350,7 +1230,6 @@ export function createAppServices(
     version: app.getVersion(),
     toolsets: [
       { name: 'browser', registrations: browserTools, enabled: browserToolsOffered },
-      { name: 'canvas', registrations: canvasTools },
       { name: 'editor', registrations: editorTools },
       { name: 'tour', registrations: tourTools },
       { name: 'visual', registrations: visualTools },
@@ -1569,15 +1448,6 @@ export function createAppServices(
     agentStateService,
     browserManager,
     browserRecorder,
-    canvasService,
-    canvasSubscribers,
-    /**
-     * Another device's boards (a paired desktop's Canvas pane, the phone's
-     * list and pictures), served by the server over this canvas service and
-     * the same tools that list and draw them, each held to where a board's
-     * file really is.
-     */
-    canvasHost: canvasRemoteSubscribers.host(canvasService, canvasToolsOver),
     /** Ask the pane pop-out relay which window may take over a running terminal. */
     setTerminalAttachGuard: (guard: (windowKey: string, sessionId: string) => boolean) => {
       terminalAttachGuard.current = guard
@@ -1598,7 +1468,6 @@ export function createAppServices(
     keepAwakeStore,
     agentKeepAwake,
     readBackgroundStatus,
-    moduleRegistryMirror,
     /** What the shell reads of the terminals and asks of them (shell-terminals.ts). */
     shellTerminals,
     tourService,
@@ -1618,19 +1487,6 @@ export function createAppServices(
     extensionOpenBroker,
     /** `extension.open`'s window half, for the shell to serve the server. */
     extensionOpener,
-    /** A chat the person starts from a window here (a board's "Continue in new chat"), started by the server. */
-    launchConversation: (request: ConversationLaunchRequest): Promise<ConversationLaunchResult> =>
-      server.rpc
-        .call<ConversationLaunchResult>(SERVER_METHODS.conversationLaunch, request, {
-          timeoutMs: CONVERSATION_LAUNCH_TIMEOUT_MS,
-        })
-        .catch((error: unknown): ConversationLaunchResult => ({
-          ok: false,
-          code: 'server_unavailable',
-          message: copy.main.appServices.theBuildDogServerDidNot(
-            error instanceof Error ? error.message : String(error),
-          ),
-        })),
     updateService,
     withIpcDiagnostics,
     workspaceSyncService,

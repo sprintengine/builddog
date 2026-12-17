@@ -3,7 +3,7 @@
 // zsh as sh, and this machine's /bin/sh, which on macOS is the one a macOS
 // remote runs), against a temporary home standing in for `/home/dev`. The
 // archive follows the decision line only once the script has said
-// `@@SPRINTENGINE_SEND`, as the SSH client writes it.
+// `@@BUILDDOG_SEND`, as the SSH client writes it.
 //
 // Busybox (an Alpine remote) runs the same cases in a container when
 // `STUDIO_TEST_DOCKER=1` and Docker answers; every generated script passes

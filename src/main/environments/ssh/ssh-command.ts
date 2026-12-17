@@ -179,8 +179,8 @@ export function sshEnvironment(
   if (askpass) {
     env.SSH_ASKPASS = askpass.program
     env.SSH_ASKPASS_REQUIRE = 'force'
-    env.SPRINTENGINE_ASKPASS_SOCKET = askpass.socket
-    env.SPRINTENGINE_ASKPASS_TOKEN = askpass.token
+    env.BUILDDOG_ASKPASS_SOCKET = askpass.socket
+    env.BUILDDOG_ASKPASS_TOKEN = askpass.token
   } else {
     // A background reconnect: nothing may ask (BatchMode says the same to ssh).
     env.SSH_ASKPASS_REQUIRE = 'never'

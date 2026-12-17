@@ -35,7 +35,7 @@ function claudeSession(id: string, cwd: string, prompt: string, day = '2026-09-0
 }
 
 async function fixture() {
-  const home = await mkdtemp(join(tmpdir(), 'sprintengine-import-service-'))
+  const home = await mkdtemp(join(tmpdir(), 'builddog-import-service-'))
   roots.add(home)
   const app = join(home, 'code', 'app')
   const site = join(home, 'code', 'site')
@@ -277,7 +277,7 @@ test('a session that is not on disk any more fails on its own', async () => {
 })
 
 test('a machine with neither CLI has nothing to import', async () => {
-  const home = await mkdtemp(join(tmpdir(), 'sprintengine-import-empty-'))
+  const home = await mkdtemp(join(tmpdir(), 'builddog-import-empty-'))
   roots.add(home)
   assert.deepEqual(await harness(home).service.scan(), { ok: true, folders: [], sources: [] })
 })
@@ -285,7 +285,7 @@ test('a machine with neither CLI has nothing to import', async () => {
 test('a CLI home that is there but cannot be read says so, rather than offering nothing', async () => {
   // Root reads any folder; the permission this stands in for is not one it lacks.
   if (process.platform === 'win32' || process.getuid?.() === 0) return
-  const home = await mkdtemp(join(tmpdir(), 'sprintengine-import-locked-'))
+  const home = await mkdtemp(join(tmpdir(), 'builddog-import-locked-'))
   roots.add(home)
   const projects = join(home, '.claude', 'projects')
   await mkdir(projects, { recursive: true })

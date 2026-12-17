@@ -178,6 +178,8 @@ export function loadMainModules(options: {
   openExtensionPanel?: MainKernelOptions['openExtensionPanel']
   /** Each extension's budget for its own panel opens: see `MainKernelOptions.panelOpenBudgets`. */
   panelOpenBudgets?: MainKernelOptions['panelOpenBudgets']
+  /** The extensions' hidden pages: see `MainKernelOptions.hiddenPages`. */
+  hiddenPages?: MainKernelOptions['hiddenPages']
 }): LoadMainModulesResult {
   const { overrides = {}, provideServices, ineligible, launchErrors = [] } = options
   // Changed in place by `replaceModules`.
@@ -209,6 +211,7 @@ export function loadMainModules(options: {
     ...(options.resolveFrameGrant ? { resolveFrameGrant: options.resolveFrameGrant } : {}),
     ...(options.openExtensionPanel ? { openExtensionPanel: options.openExtensionPanel } : {}),
     ...(options.panelOpenBudgets ? { panelOpenBudgets: options.panelOpenBudgets } : {}),
+    ...(options.hiddenPages ? { hiddenPages: options.hiddenPages } : {}),
     resolveExtensionGrant: (moduleId) => {
       // Without the loader's record (tests), an extension holds what its manifest asks.
       if (!options.extensionApprovals) return byId.get(moduleId)?.manifest.permissions ?? []

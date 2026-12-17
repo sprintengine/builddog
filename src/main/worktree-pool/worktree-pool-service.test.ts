@@ -226,7 +226,7 @@ beforeAll(async () => {
     saved[key] = process.env[key]
     process.env[key] = value
   }
-  scratch = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-worktree-pool-')))
+  scratch = await realpath(await mkdtemp(join(tmpdir(), 'builddog-worktree-pool-')))
 })
 
 afterAll(async () => {
@@ -256,7 +256,7 @@ beforeEach(async () => {
   await git(caseDir, 'clone', '-q', '--bare', seed, origin)
   repo = join(caseDir, 'app')
   await git(caseDir, 'clone', '-q', origin, repo)
-  container = join(caseDir, '.sprintengine-worktrees', 'app')
+  container = join(caseDir, '.builddog-worktrees', 'app')
   userData = join(caseDir, 'user-data')
   setAgentWorktreeLockProfile(userData)
   installWorktreePool(null)
@@ -277,7 +277,7 @@ test('a first lease makes a slot on the freshly fetched default branch, whatever
   assert.equal(leased.branch, 'agent/fix-login')
   assert.equal(leased.baseRef, 'origin/main')
   assert.equal(leased.baseSha, pushed)
-  assert.match(leased.path, /\.sprintengine-worktrees[\\/]app[\\/]app-01$/)
+  assert.match(leased.path, /\.builddog-worktrees[\\/]app[\\/]app-01$/)
   assert.equal(await git(leased.path, 'rev-parse', 'HEAD'), pushed)
   assert.equal(await git(leased.path, 'branch', '--show-current'), 'agent/fix-login')
   assert.equal(await exists(join(leased.path, 'local.txt')), false, 'nothing of the checkout’s branch')
@@ -1137,7 +1137,7 @@ test('what the app and the agent CLIs wrote, and a linked node_modules, do not k
   const skill = join(first.path, '.agents', 'skills', 'design-system')
   await mkdir(skill, { recursive: true })
   await writeFile(join(skill, 'SKILL.md'), '# design system\n')
-  await writeFile(join(skill, '.sprintengine-skill.json'), '{}\n')
+  await writeFile(join(skill, '.builddog-skill.json'), '{}\n')
   await mkdir(join(first.path, '.opencode', 'node_modules', 'plugin'), { recursive: true })
   await writeFile(join(first.path, '.opencode', 'package.json'), '{}\n')
   await mkdir(join(first.path, '.claude'), { recursive: true })

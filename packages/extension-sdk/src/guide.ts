@@ -4,7 +4,7 @@
 // order, and what each answers.
 //
 // Subpath export `@builddog/extension-sdk/guide`. Node-only (it reads the
-// files), like `./scaffold`. SprintEngine Studio serves the same topics to
+// files), like `./scaffold`. BuildDog serves the same topics to
 // agents with its `extension.guide` tool, and `extension.create` answers with
 // the `start` topic, so an agent working on an extension never needs a copy of
 // the guide inside the project.

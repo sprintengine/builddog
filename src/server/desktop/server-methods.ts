@@ -65,12 +65,6 @@ export const SERVER_METHODS = {
    * ptys are the server's (studio-agent-terminals.ts).
    */
   agentLaunch: 'agents.launch',
-  /**
-   * `ConversationLaunchRequest` → `ConversationLaunchResult`: a chat the shell
-   * starts for the person (a Canvas board's "Continue in new chat"), through
-   * the server's conversation launch service.
-   */
-  conversationLaunch: 'conversations.launch',
   /** `{ sessionId, data }` → nothing: typed into one of the server's terminals (a tour's question). */
   terminalWrite: 'terminals.write',
   /**
@@ -183,6 +177,14 @@ export const SHELL_METHODS = {
    * windows are the shell's.
    */
   extensionOpen: 'shell.extension-open',
+  /**
+   * `HiddenPageShellCall` → `HiddenPageShellAnswer`: one call of an extension's
+   * worker to one of its hidden pages, which the shell runs in a window that
+   * nobody sees (main/hidden-pages/). Answered `document_missing` when the
+   * shell does not hold the page's document, and the server sends it again
+   * with the document.
+   */
+  hiddenPageCall: 'shell.hidden-page.call',
   /** → `StudioBrowserTab[]`: the built-in browser's tabs, which only the shell has (`browserTabs.list`). */
   browserTabsList: 'shell.browser-tabs.list',
   /** `{ tabId }` → whether it closed: a tab closed as its pane's close button does (`browserTabs.close`). */
@@ -193,18 +195,6 @@ export const SHELL_METHODS = {
    * that terminal out there (pane-popout-broker.ts), which only the shell knows.
    */
   terminalMayAttach: 'shell.terminal.may-attach',
-  // The machine's boards, for another device (`canvas.*`): the canvas service
-  // is the shell's (canvas-shell-bridge.ts). Each answers a `CanvasResult`.
-  /** `{ ref }`: whether the board's file really is inside the folder its ref is held to. */
-  canvasConfine: 'shell.canvas.confine',
-  /** `{ ref, create, subscriberId }` → the board, opened for the server's subscriber. */
-  canvasOpen: 'shell.canvas.open',
-  /** `{ ref }` → the board as it stands. */
-  canvasRead: 'shell.canvas.read',
-  /** `{ input, subscriberId }` → the new revision: a change another device committed. */
-  canvasCommit: 'shell.canvas.commit',
-  /** `{ name, args }` → `McpToolResult`: `canvas.list` or `canvas.screenshot`, over the held view. */
-  canvasTool: 'shell.canvas.tool',
 } as const
 
 /** One-way, either direction. */
@@ -243,12 +233,6 @@ export const SERVER_EVENTS = {
    * own readers see (tours, keep-awake, the tray, the quit's count).
    */
   terminalSessions: 'terminals.sessions',
-  /**
-   * Server → shell: the module registry a window reported
-   * (`ModuleRegistrySnapshot`), on every report: the shell's canvas tools
-   * hold to the person's Canvas switch in it.
-   */
-  mirrorModuleRegistry: 'mirror.module-registry',
   /**
    * Shell → server: the gateway launch tokens the shell issued, by digest
    * (decision R87). `{ reset, changes }`: `reset` says
@@ -322,14 +306,10 @@ export const SERVER_EVENTS = {
    * (`conversation.containerSetup`).
    */
   chatContainerSetup: 'chat-containers.setup',
-  /** Shell → server: `{ subscriberId, channel, payload }`, what the canvas service pushed to one of the server's subscribers. */
-  canvasPush: 'canvas.push',
-  /** Shell → server: a `CanvasBoardRef`, an agent's `canvas.open`, for the clients that follow its workspace. */
-  canvasOpenRequest: 'canvas.open-request',
-  /** Server → shell: `{ subscriberId }`, a board another device held is closed. */
-  canvasUnsubscribe: 'canvas.unsubscribe',
-  /** Server → shell: `{ ref, subscriberId }`, a person drew on a board from another device. */
-  canvasHumanInput: 'canvas.human-input',
+  /** Server → shell: `{ extensionId }`, an extension's worker stopped, and its hidden pages stop with it. */
+  hiddenPageStop: 'hidden-pages.stop',
+  /** Shell → server: a `HiddenPageLogLine`, an error or warning that a hidden page printed, for its extension's log. */
+  hiddenPageLog: 'hidden-pages.log',
   /** Shell → server hints (6.3). */
   hintPower: 'hint.power',
   /**

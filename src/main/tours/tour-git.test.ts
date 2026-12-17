@@ -12,7 +12,7 @@ import { listTourFiles, parseNameStatus, readTourFile, resolveCommit, resolveHea
 // untracked, renamed, deleted and binary), each file's two sides and its
 // `-U0` hunks — and a committed range, read at its SHAs.
 
-const root = realpathSync(mkdtempSync(join(tmpdir(), 'sprintengine-tour-git-')))
+const root = realpathSync(mkdtempSync(join(tmpdir(), 'builddog-tour-git-')))
 const repo = join(root, 'repo')
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 

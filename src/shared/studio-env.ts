@@ -1,4 +1,4 @@
-/** The app's own environment variables, all spelled `SPRINTENGINE_*`. */
+/** The app's own environment variables, all spelled `BUILDDOG_*`. */
 
 export type EnvRecord = Record<string, string | undefined>
 
@@ -36,17 +36,17 @@ export function withoutStudioEnv(env: Record<string, string>, names: readonly st
 
 // The identity vars an agent launch owns (see `applyAgentIdentityEnv` in
 // terminal-launch.ts). Cleared from a base env before the session's own
-// identity is applied, so a stale `SPRINTENGINE_AGENT_ID` inherited by the app's
+// identity is applied, so a stale `BUILDDOG_AGENT_ID` inherited by the app's
 // own process (e.g. the app launched from inside an agent shell) never leaks
 // into a plain terminal or the wrong agent. Shared because a launch in WSL
 // exports exactly these from its startup script, the one way they reach a Linux
 // agent whatever the person's `WSLENV` says.
 export const AGENT_IDENTITY_ENV_KEYS = [
-  'SPRINTENGINE_WORKSPACE_ID',
-  'SPRINTENGINE_AGENT_ID',
-  'SPRINTENGINE_AGENT_NAME',
-  'SPRINTENGINE_AGENT_STATE_SOCKET',
-  'SPRINTENGINE_AGENT_CLI',
+  'BUILDDOG_WORKSPACE_ID',
+  'BUILDDOG_AGENT_ID',
+  'BUILDDOG_AGENT_NAME',
+  'BUILDDOG_AGENT_STATE_SOCKET',
+  'BUILDDOG_AGENT_CLI',
 ] as const
 
 // A WSL agent launch's token, which proves the agent to the gateway of the
@@ -54,10 +54,10 @@ export const AGENT_IDENTITY_ENV_KEYS = [
 // script exports it; the CLI's MCP bridge inherits it and presents it on
 // connect. Codex hands an MCP server only the variables its entry names, so
 // the gateway entry names this one (`env_vars`).
-export const MCP_CHANNEL_TOKEN_ENV = 'SPRINTENGINE_MCP_CHANNEL_TOKEN'
+export const MCP_CHANNEL_TOKEN_ENV = 'BUILDDOG_MCP_CHANNEL_TOKEN'
 
 // The prefix of the variables a chat's CLI child is started with to carry its
 // MCP servers' env values and header values, which the server entries on its
 // command line name instead of holding (codex-mcp-overrides.ts and
 // `claudeMcpLaunch`). A WSL child reads every one from stdin (`cliHostSpawn`).
-export const MCP_SECRET_ENV_PREFIX = 'SPRINTENGINE_MCP_SECRET_'
+export const MCP_SECRET_ENV_PREFIX = 'BUILDDOG_MCP_SECRET_'

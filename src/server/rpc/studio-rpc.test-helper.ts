@@ -40,13 +40,11 @@ import type { CliRuntimes } from '../../main/cli-runtimes'
 import type { StudioSchedulesDomain } from '../schedules/schedules-domain'
 import type { StudioPhoneReads } from '../phone/phone-reads'
 import type { StudioChatLifecycleDomain } from '../chat-lifecycle/chat-lifecycle-domain'
-import type { StudioCanvasDomain } from '../canvas/canvas-domain'
 import type { StudioChatStores } from '../chat-stores/chat-stores-domain'
 import type { StudioAgentSettings } from '../agent-settings/agent-settings-domain'
 import type { StudioAgentSetup } from '../agent-setup/agent-setup-domain'
 import type { StudioAgentSkills } from '../core/studio-agent-skills'
 import type { StudioTerminals } from '../terminals/studio-terminals'
-import type { StudioFiles } from './studio-files'
 import type { StudioFileSystem } from '../files/studio-file-system'
 import type { SignIns } from '../machine/machine-sign-in'
 import type { StudioExtensions } from '../extensions/extensions-domain'
@@ -201,7 +199,7 @@ export function createFakeBackend(agentIds: string[] = ['agent-1']): FakeBackend
         return { ok: false, code: 'ceiling_exceeded', message: `This conversation runs on "${running}".` }
       // A refusal in the runtime's own words, which can name internals.
       if (command.kind === 'send' && command.message === 'explode')
-        return { ok: false, message: 'ENOENT: no such file, open /Users/dev/app/.sprintengine/secret.json' }
+        return { ok: false, message: 'ENOENT: no such file, open /Users/dev/app/.builddog/secret.json' }
       // Another send to the chat is still being prepared.
       if (command.kind === 'send' && command.message === 'behind another')
         return { ok: false, code: 'busy', message: 'A send to this chat is being prepared.', retryAfterMs: 400 }
@@ -402,7 +400,6 @@ export async function startTestServer(
     chat?: StudioChatBackend
     tools?: ClientToolRegistry
     editorStates?: Pick<EditorStates, 'read'>
-    files?: StudioFiles
     fileSystem?: StudioFileSystem
     editorSaveHooks?: StudioEditorSaveHooks
     git?: StudioGit
@@ -432,7 +429,6 @@ export async function startTestServer(
     agentSync?: AgentSyncService
     machineMarkSync?: Pick<MachineMarkSync, 'list' | 'take'>
     sharedPlaces?: SharedPlacesService
-    canvas?: StudioCanvasDomain
     updates?: StudioUpdates
     protocol?: StudioProtocolWindow
     modules?: StudioModules
@@ -472,7 +468,6 @@ export async function startTestServer(
     ...(input.chat ? { chat: () => input.chat! } : {}),
     ...(input.tools ? { tools: input.tools } : {}),
     ...(input.editorStates ? { editorStates: input.editorStates } : {}),
-    ...(input.files ? { files: input.files } : {}),
     ...(input.fileSystem ? { fileSystem: input.fileSystem } : {}),
     ...(input.editorSaveHooks ? { editorSaveHooks: input.editorSaveHooks } : {}),
     ...(input.git ? { git: input.git } : {}),
@@ -502,7 +497,6 @@ export async function startTestServer(
     ...(input.agentSync ? { agentSync: input.agentSync } : {}),
     ...(input.machineMarkSync ? { machineMarkSync: input.machineMarkSync } : {}),
     ...(input.sharedPlaces ? { sharedPlaces: input.sharedPlaces } : {}),
-    ...(input.canvas ? { canvas: input.canvas } : {}),
     ...(input.updates ? { updates: input.updates } : {}),
     ...(input.protocol ? { protocol: input.protocol } : {}),
     ...(input.modules ? { modules: input.modules } : {}),

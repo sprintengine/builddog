@@ -140,7 +140,7 @@
   }
   var paint = { theme: 'dark', scheme: 'dark', vars: {} }
   try {
-    var KEY = 'sprintengine-app-settings'
+    var KEY = 'builddog-app-settings'
     var raw = window.localStorage.getItem(KEY)
     var persisted = raw ? JSON.parse(raw) : null
     var theme =

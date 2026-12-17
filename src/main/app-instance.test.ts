@@ -4,7 +4,7 @@ import { afterEach, test } from 'vitest'
 
 import { allowsMultipleInstances, claimAppInstance, configureDevUserData } from './app-instance'
 
-const VARIABLES = ['SPRINTENGINE_USER_DATA_DIR', 'SPRINTENGINE_ALLOW_MULTI_INSTANCE'] as const
+const VARIABLES = ['BUILDDOG_USER_DATA_DIR', 'BUILDDOG_ALLOW_MULTI_INSTANCE'] as const
 
 afterEach(() => {
   for (const name of VARIABLES) delete process.env[name]
@@ -31,7 +31,7 @@ function fakeApp(options: { isPackaged?: boolean; lock?: boolean } = {}) {
 }
 
 test('a dev build pinned to a profile moves there, a packaged build never does', () => {
-  process.env.SPRINTENGINE_USER_DATA_DIR = ' /Users/dev/profiles/one '
+  process.env.BUILDDOG_USER_DATA_DIR = ' /Users/dev/profiles/one '
   const dev = fakeApp()
   configureDevUserData(dev.app as never)
   assert.deepEqual(dev.calls.setPath, [['userData', '/Users/dev/profiles/one']])
@@ -43,7 +43,7 @@ test('a dev build pinned to a profile moves there, a packaged build never does',
   assert.deepEqual(packaged.calls.setPath, [])
   assert.deepEqual(packaged.calls.logs, [])
 
-  delete process.env.SPRINTENGINE_USER_DATA_DIR
+  delete process.env.BUILDDOG_USER_DATA_DIR
   const unpinned = fakeApp()
   configureDevUserData(unpinned.app as never)
   assert.deepEqual(unpinned.calls.setPath, [])
@@ -51,9 +51,9 @@ test('a dev build pinned to a profile moves there, a packaged build never does',
 
 test('multiple instances need a dev build, the opt-in and a profile of its own', () => {
   assert.equal(allowsMultipleInstances({ isPackaged: false }), false)
-  process.env.SPRINTENGINE_ALLOW_MULTI_INSTANCE = '1'
+  process.env.BUILDDOG_ALLOW_MULTI_INSTANCE = '1'
   assert.equal(allowsMultipleInstances({ isPackaged: false }), false, 'no profile of its own')
-  process.env.SPRINTENGINE_USER_DATA_DIR = '/Users/dev/profiles/two'
+  process.env.BUILDDOG_USER_DATA_DIR = '/Users/dev/profiles/two'
   assert.equal(allowsMultipleInstances({ isPackaged: false }), true)
   assert.equal(allowsMultipleInstances({ isPackaged: true }), false, 'never a packaged build')
 })
@@ -69,8 +69,8 @@ test('the first launch takes the lock and a second one is told to exit', () => {
 })
 
 test('a dev build allowed to run beside another never asks for the lock', () => {
-  process.env.SPRINTENGINE_ALLOW_MULTI_INSTANCE = '1'
-  process.env.SPRINTENGINE_USER_DATA_DIR = '/Users/dev/profiles/three'
+  process.env.BUILDDOG_ALLOW_MULTI_INSTANCE = '1'
+  process.env.BUILDDOG_USER_DATA_DIR = '/Users/dev/profiles/three'
   const side = fakeApp({ lock: false })
   assert.equal(claimAppInstance(side.app), true)
   assert.equal(side.calls.locks, 0)

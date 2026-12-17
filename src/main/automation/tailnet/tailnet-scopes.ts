@@ -238,9 +238,6 @@ export function localOnlyGatewayToolReason(toolName: string, ownersDevice = fals
   if (toolName.startsWith('schedule.')) {
     return copy.main.automation.tailnet.tailnetScopes.isAnAgentsWayTo2(toolName)
   }
-  if (toolName.startsWith('canvas.')) {
-    return copy.main.automation.tailnet.tailnetScopes.isAnAgentsWayTo3(toolName)
-  }
   if (toolName.startsWith('terminal.')) {
     return copy.main.automation.tailnet.tailnetScopes.readsTheTerminalsOnThis(toolName)
   }

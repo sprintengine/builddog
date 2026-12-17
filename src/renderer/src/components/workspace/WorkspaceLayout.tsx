@@ -1078,7 +1078,7 @@ function WorkspaceLayoutBody({
         )
           return undefined
         const nodeId = node?.getId() ?? String(action.data.node ?? '')
-        const preserveRuntime = (action.data as Record<string, unknown>).__sprintenginePreserveRuntime === true
+        const preserveRuntime = (action.data as Record<string, unknown>).__builddogPreserveRuntime === true
         if (preserveRuntime) {
           hideTabWithoutCleanupRef.current.delete(nodeId)
         } else if (hideTabWithoutCleanupRef.current.has(nodeId)) {

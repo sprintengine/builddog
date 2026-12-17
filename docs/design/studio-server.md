@@ -2,7 +2,7 @@
 
 Status: proposed, 2026-10-01. Phases 1 (the Electron seams), 2 (the BuildDog
 RPC), 3 (the Electron-free core and the `studio-server` entry) and 4 (the chat
-view over the protocol, at first behind the `SPRINTENGINE_CHAT_TRANSPORT=studio`
+view over the protocol, at first behind the `BUILDDOG_CHAT_TRANSPORT=studio`
 environment variable) have landed (section 13, "As
 landed"). Since 2026-11-12 the chat view runs on the
 protocol only: the variable, the window's conversation IPC and the
@@ -22,6 +22,12 @@ the remaining steps of the agent SDK plan on `feat/studio-agent-sdk` (the work
 after the protocol package and the tailnet lane and module service that speak
 it) with the phases in section 13. When code and this file disagree, fix one of
 them in the same change.
+
+Since 2026-12-17 the built-in Canvas is gone. Canvas became an extension, and
+the app no longer has a canvas service, a `canvas` toolset, the `canvas.*`
+methods or the canvas worker, and the `files-write` family of `files.*` by
+root, which served the boards, went with them. What this file says about them
+describes the design as it was.
 
 ## 1. What is being built
 
@@ -143,7 +149,7 @@ calls.
 | Conversation runtime | `conversation-runtime.ts`, `conversation-session-api.ts` (the transport-independent replay/subscribe/command boundary IPC and the tailnet both wrap), `conversation-event-log.ts`, `conversation-transcript-reader.ts`, `conversation-*-store.ts`, `conversation-commands/` | none directly                                                                                            |
 | Providers            | `providers/claude-agent-provider.ts`, `codex-conversation-provider.ts`, `acp-conversation-provider.ts`, `openai-compatible-provider.ts`, `cli-host-child.ts`, `cli-child-process.ts`                                                                                        | none                                                                                                     |
 | Launch               | `conversation-launch-service.ts`, `agent-launch-service.ts`                                                                                                                                                                                                                 | none                                                                                                     |
-| Checkpoints          | `conversation-checkpoints.ts` (git refs under `refs/sprintengine/checkpoints/`)                                                                                                                                                                                             | none                                                                                                     |
+| Checkpoints          | `conversation-checkpoints.ts` (git refs under `refs/builddog/checkpoints/`)                                                                                                                                                                                             | none                                                                                                     |
 | Thread index         | `conversation-index.ts` (per-workspace `index.json` in the workspace sidecar)                                                                                                                                                                                               | none                                                                                                     |
 | Git                  | `git-run.ts` (the one place git processes start), `git*.ts`                                                                                                                                                                                                                 | none                                                                                                     |
 | MCP gateway          | `automation/automation-service.ts`, `mcp-socket-server.ts`, `mcp-dispatch.ts`, `studio-gateway-tools.ts`, `gateway-audit.ts`, the tool files                                                                                                                                | none; wired in `app-services.ts`                                                                         |
@@ -479,7 +485,7 @@ grants on every frame.
   and its saved connections on it, so a server reached by two routes (an SSH
   tunnel and the tailnet) is recognised as one. A paired desktop says the same
   id on the tailnet's `identity`.
-- An unauthenticated `GET /.well-known/sprintengine-studio` answers the
+- An unauthenticated `GET /.well-known/builddog` answers the
   product, `server.version`, the protocol window and the auth methods it
   accepts, and nothing else (no label, no paths), so a client can tell "wrong
   version" from "wrong credentials" before it pairs. It is the tailnet
@@ -881,17 +887,17 @@ directory. One that cannot be read is kept aside as `.corrupt`.
 | Host                              | Server data directory                                                                                                            | Logs                                                             |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
 | macOS or Windows, desktop-spawned | the app's userData directory as it is today (`app.getPath('userData')`, handed over in the bootstrap envelope), so nothing moves | the app's logs directory (`app.getPath('logs')`), `server-*.log` |
-| Linux, WSL, SSH                   | `${XDG_DATA_HOME:-~/.local/share}/sprintengine-studio/data`                                                                      | `${XDG_STATE_HOME:-~/.local/state}/sprintengine-studio/logs`     |
+| Linux, WSL, SSH                   | `${XDG_DATA_HOME:-~/.local/share}/builddog/data`                                                                      | `${XDG_STATE_HOME:-~/.local/state}/builddog/logs`     |
 
 The runtime, bundles and launcher live beside it as they already do for WSL:
-`~/.local/share/sprintengine-studio/runtime/node-<v>/` and
-`~/.local/share/sprintengine-studio/<version>/`. A `--data-dir` flag (and the
-existing `SPRINTENGINE_USER_DATA_DIR` profile override) points a server at any
+`~/.local/share/builddog/runtime/node-<v>/` and
+`~/.local/share/builddog/<version>/`. A `--data-dir` flag (and the
+existing `BUILDDOG_USER_DATA_DIR` profile override) points a server at any
 other directory. One server per data directory, enforced by a lock file in
 `<dataDir>/run/`.
 
 Per-workspace data does not move: transcripts, the thread index and tool
-details stay in each workspace's `.sprintengine/` sidecar, and checkpoints stay
+details stay in each workspace's `.builddog/` sidecar, and checkpoints stay
 git refs in each repository, because they belong to the checkout.
 
 ### 7.2 Splitting today's userData
@@ -1169,7 +1175,7 @@ Install and start:
 
 1. `wsl-install.ts` gains the server bundle as one more archive beside the
    helper, hooks, automation and plugin payloads, under
-   `~/.local/share/sprintengine-studio/<appVersion>/server/`, with the same
+   `~/.local/share/builddog/<appVersion>/server/`, with the same
    staging, `flock`, digest marker and `mv -T`. The pinned Node is already
    there.
 2. The shell starts it with `wsl.exe -d <distro> --cd ~ --exec sh -s`, the
@@ -1211,7 +1217,7 @@ same shape as the WSL install):
    the archive over the SSH session's stdin into `tar -x` in a staging
    directory. The remote needs no network, no `curl` and no Node.
 3. **Install the server bundle** for the desktop's own version the same way,
-   into `~/.local/share/sprintengine-studio/<version>/`, then `flock`, verify,
+   into `~/.local/share/builddog/<version>/`, then `flock`, verify,
    write the marker, `mv -T`, prune versions nothing references.
 4. **Start or reuse**: if a server of a compatible version is already running
    on the data directory, use it and mark it **external** (it was not started
@@ -1226,7 +1232,7 @@ same shape as the WSL install):
    the remote server every process is its `local`.
 
 As built in phase 8 (2026-10-03), the bootstrap is one script per session, a
-probe and then one decision after `@@SPRINTENGINE_SEND` (install, attach,
+probe and then one decision after `@@BUILDDOG_SEND` (install, attach,
 start, upgrade, stop), so a connect is one authentication and a first install
 two. The marker rule is the same one stdin envelopes need everywhere: nothing
 is written to a remote shell before it asks, or it is run as a command. The
@@ -1354,7 +1360,7 @@ and a paired machine's rows in the sidebar read the same status.
 | The browser pane (`WebContentsView`)            | previews of the server's dev servers on an origin of their own (8.2); no `browser` toolset in v1                     |
 | Terminals                                       | the server machine's, over the tab's socket, to an owner's grant (2026-12-08; ruling a before)                       |
 | Auto-update, window material, splash            | none                                                                                                                 |
-| Deep links (`sprintengine://`)                  | URL routes                                                                                                           |
+| Deep links (`builddog://`)                  | URL routes                                                                                                           |
 | Appearance                                      | `prefers-color-scheme` plus a stored choice                                                                          |
 
 - About 72 renderer files already guard members with `typeof window.api.X ===
@@ -1385,7 +1391,7 @@ but every intermediate state is a shippable app:
    the standalone server and drives a chat through the SDK.
 4. **The chat view over the protocol** (phase 4), still against the in-process
    core: the renderer's adapter routes the v1 members to the SDK client,
-   behind the `SPRINTENGINE_CHAT_TRANSPORT` environment variable until it is at
+   behind the `BUILDDOG_CHAT_TRANSPORT` environment variable until it is at
    parity, then by default. IPC stays for
    everything else.
 5. **Client tools** (phase 5). The browser and canvas tools become toolsets
@@ -1519,7 +1525,7 @@ Each phase lands as reviewable commits on `feat/studio-agent-sdk`, leaves
     class. The runtime is its only implementation; phases 7 and 8 add the
     remote and routed ones.
   - _The entry._ `src/server/main.ts` (`serve`, `--version`, `--help`):
-    `--data-dir` (XDG by default, or `SPRINTENGINE_USER_DATA_DIR`),
+    `--data-dir` (XDG by default, or `BUILDDOG_USER_DATA_DIR`),
     `--logs-dir` (inside a given data directory by default), `--app-root`,
     `--resources-dir` with `--packaged`, `--share-desktop-data-dir`, `--stdio`.
     One JSON line on stdout, `{"ready":{pid, version, dataDir, gatewaySocket,
@@ -1655,7 +1661,7 @@ rpcSocket, secrets}}` or `{"fatal":{code, message}}`; everything for a
   gains a server implementation; the ~75 v1 members route through it; the
   preload's `studioConnection.current()` with per-connection tickets;
   `files.*`, `providers.*`, `workspaces.*`, `settings.launch.*`, `skills.*`
-  namespaces server-side. Behind the `SPRINTENGINE_CHAT_TRANSPORT` environment variable, then the default.
+  namespaces server-side. Behind the `BUILDDOG_CHAT_TRANSPORT` environment variable, then the default.
 - **Tests.** The existing chat view tests run against both transports; the
   conversation seam suite runs over the socket; a reconnect test (kill the
   socket mid-turn, resume from the cursor, no duplicated text).
@@ -1717,7 +1723,7 @@ rpcSocket, secrets}}` or `{"fatal":{code, message}}`; everything for a
     files, a plan as a document and the command lists. The chat files call
     those instead of `window.api`. Each has an IPC and a protocol
     implementation with the same answers (`chatServices.ts`, `studioChat.ts`);
-    the window's choice is `SPRINTENGINE_CHAT_TRANSPORT` (`studio`, else the
+    the window's choice is `BUILDDOG_CHAT_TRANSPORT` (`studio`, else the
     IPC), read when a call is made behind one transport object. The window's
     client is the SDK's (`windowStudioClient`), bound to the environment it
     first reached. A chat on the protocol says "Reconnecting to BuildDog" in

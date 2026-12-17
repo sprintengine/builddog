@@ -227,10 +227,9 @@ const DOG_CLIENT_ID = 'studio-dog'
 //
 // What is not, yet: the module host and its bundled modules (they still take
 // the shell's account bridge), and everything the shell owns.
-// What is not, ever: the browser and the canvas (owner ruling 2026-10-02: the
-// server draws nothing). They are toolsets a client offers, which the gateway
-// lists and routes (src/server/tools/); the server keeps only the board files,
-// read and written through `files.*`.
+// What is not, ever: the browser (owner ruling 2026-10-02: the server draws
+// nothing). It is a toolset a client offers, which the gateway lists and
+// routes (src/server/tools/).
 
 export type StudioCoreOptions = {
   /** Which kind of process this core runs in; decides the lock and secret rules below. */

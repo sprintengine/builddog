@@ -30,7 +30,7 @@ export type ChatLinkIpcDeps<C extends ChatLinkContents, W extends ChatLinkHostWi
   router: Pick<ChatLinkRouter<W>, 'windowReady' | 'windowGone' | 'ack'>
   /** The window a page belongs to; null when it belongs to none. */
   windowOf: (contents: C) => W | null
-  /** Whether a page is a workspace window's: no aux window, pop-out or canvas worker takes a link. */
+  /** Whether a page is a workspace window's: no aux window or pop-out takes a link. */
   isWorkspaceWindow: (contents: C) => boolean
 }
 

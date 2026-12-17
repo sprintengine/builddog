@@ -16,7 +16,8 @@
         "id": "workspaces",
         "title": "{{displayName}}",
         "icon": "folder",
-        "entry": "src/workspaces.ts"
+        "entry": "src/workspaces.ts",
+        "sidebar": true
       }
     ]
   }

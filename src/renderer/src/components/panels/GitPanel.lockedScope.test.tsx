@@ -45,7 +45,7 @@ class NoopResizeObserver {
 }
 anyGlobal.ResizeObserver = NoopResizeObserver
 dom.window.ResizeObserver = NoopResizeObserver as unknown as typeof dom.window.ResizeObserver
-const SLOT = '/home/dev/.sprintengine-worktrees/proj/proj-01'
+const SLOT = '/home/dev/.builddog-worktrees/proj/proj-01'
 const PROJECT = '/home/dev/proj'
 let slotLock: { lockedReason: string | null; agentLock?: 'this-profile' | 'other-profile' } = { lockedReason: null }
 const worktree = (path: string, branch: string, locked: boolean, extra: Record<string, unknown> = {}) => ({

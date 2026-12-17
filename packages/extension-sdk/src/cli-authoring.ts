@@ -24,12 +24,14 @@ import { CliError } from './cli-output.js'
 import { parseLanguageConfiguration, parseTextMateGrammar } from './content-syntaxes.js'
 import { parseThemeFile } from './content-themes.js'
 import {
+  DOOR_RAIL_ICON_MAX_BYTES,
   EXTENSION_MANIFEST_FILENAME,
   EXTENSION_SURFACE_POINTS,
   LOCAL_EXTENSION_PUBLISHER,
   extensionInstallKey,
   isReservedExtensionId,
   parseExtensionManifest,
+  railIconProblem,
   type ExtensionManifest,
 } from './extension-manifest.js'
 import { surfaceHostCallIssues, workerHostCallIssues } from './host-calls.js'
@@ -62,6 +64,9 @@ export function declaredExtensionFiles(manifest: ExtensionManifest): Array<{ pat
       // A surface panel has no entry: its worker draws it.
       if (surface.entry !== undefined) files.push({ path: `contributes.${point}[${index}].entry`, file: surface.entry })
     })
+  manifest.contributes.hiddenPages.forEach((page, index) =>
+    files.push({ path: `contributes.hiddenPages[${index}].entry`, file: page.entry }),
+  )
   manifest.contributes.syntaxes.forEach((syntax, index) => {
     files.push({ path: `contributes.syntaxes[${index}].path`, file: syntax.path })
     if (syntax.configuration)
@@ -70,6 +75,9 @@ export function declaredExtensionFiles(manifest: ExtensionManifest): Array<{ pat
   manifest.contributes.themes.forEach((theme, index) =>
     files.push({ path: `contributes.themes[${index}].path`, file: theme.path }),
   )
+  manifest.contributes.doors.forEach((door, index) => {
+    if (door.railIcon) files.push({ path: `contributes.doors[${index}].railIcon`, file: door.railIcon })
+  })
   if (manifest.icon) files.push({ path: 'icon', file: manifest.icon })
   if (manifest.cover) files.push({ path: 'cover', file: manifest.cover })
   manifest.screenshots?.forEach((file, index) => files.push({ path: `screenshots[${index}]`, file }))
@@ -140,6 +148,28 @@ export function checkSurfaces(root: string, manifest: ExtensionManifest): Surfac
           : { ...base, ok: false, ...counted, problem: problems.join('; ') },
       )
     }
+  }
+  // A hidden page's entry is built as a frame's is, and needs `mount` too;
+  // its `studio` only serves, so it has no host calls to check.
+  for (const page of manifest.contributes.hiddenPages) {
+    const graph = buildSurfaceModules(page.entry, read)
+    const base = { point: 'hiddenPages', id: page.id, entry: page.entry }
+    if (!graph.ok) {
+      checks.push({ ...base, ok: false, problem: formatSourceProblem(graph.problem) })
+      continue
+    }
+    let exported: string[] = []
+    try {
+      exported = parse(graph.modules.at(-1)!.code)[1].map((each) => (each as { name?: string }).name ?? '')
+    } catch {
+      exported = []
+    }
+    const counted = { modules: graph.modules.length }
+    checks.push(
+      exported.includes('mount')
+        ? { ...base, ok: true, ...counted }
+        : { ...base, ok: false, ...counted, problem: `${page.entry} must export mount(root, studio).` },
+    )
   }
   return checks
 }
@@ -229,6 +259,25 @@ export function validateExtensionFolder(dir: string): ValidatedExtension {
           message: `${theme.path}${issue.path ? ` (${issue.path})` : ''}: ${issue.message}`,
         })
   })
+  // A door's rail glyph, held to the size and kind that Studio serves.
+  manifest.contributes.doors.forEach((door, index) => {
+    if (!door.railIcon) return
+    const path = `contributes.doors[${index}].railIcon`
+    const absolute = resolve(root, door.railIcon)
+    let size: number
+    try {
+      size = statSync(absolute).size
+    } catch {
+      return
+    }
+    if (size > DOOR_RAIL_ICON_MAX_BYTES) {
+      issues.push({ path, message: `${door.railIcon} is larger than ${DOOR_RAIL_ICON_MAX_BYTES / 1024} KiB.` })
+      return
+    }
+    const text = reader(root)(door.railIcon)
+    const problem = text === null ? null : railIconProblem(text)
+    if (problem) issues.push({ path, message: `${door.railIcon} ${problem}` })
+  })
   const surfaces = checkSurfaces(root, manifest)
   for (const surface of surfaces)
     if (!surface.ok)
@@ -236,11 +285,11 @@ export function validateExtensionFolder(dir: string): ValidatedExtension {
         path: `contributes.${surface.point}`,
         message: `${surface.id}: ${surface.problem ?? 'cannot load.'}`,
       })
-  // A panel that draws its own page runs only in the desktop's own window.
+  // A panel that draws its own page is not drawn on the phone.
   for (const panel of manifest.contributes.panels)
     if (panel.ui !== 'surface')
       warnings.push(
-        `panel "${panel.id}" has "ui": "html": it runs only in the desktop's own window, and a browser tab, a paired window and the phone do not show it. A surface panel ("ui": "surface") is drawn by the desktop window, a paired window and a browser tab, and not yet by the phone.`,
+        `panel "${panel.id}" has "ui": "html": a desktop window and a browser tab draw it, and the phone does not. A surface panel ("ui": "surface") is drawn by the desktop window, a paired window, a browser tab and the phone.`,
       )
   if (existsSync(join(root, 'extension.sig')))
     warnings.push('extension.sig is not read in a development folder; sign the folder you pack.')
@@ -390,7 +439,7 @@ export default {
   resolve: { alias: OWN.map((each) => ({ find: new RegExp(each.find), replacement: each.replacement })) },
   plugins: [
     {
-      name: 'sprintengine-extension-sources',
+      name: 'builddog-extension-sources',
       enforce: 'pre',
       transform(code, id) {
         const file = id.split('?')[0]
@@ -426,8 +475,8 @@ export async function runExtensionTests(
   const vitest = projectVitest(root)
   let args: string[]
   if (vitest) {
-    // `.sprintengine/` is the CLI's own folder in a project, as its shots are.
-    const configDir = join(root, '.sprintengine', 'test')
+    // `.builddog/` is the CLI's own folder in a project, as its shots are.
+    const configDir = join(root, '.builddog', 'test')
     mkdirSync(configDir, { recursive: true })
     const config = join(configDir, 'vitest.config.mjs')
     writeFileSync(config, vitestConfig())
@@ -441,7 +490,7 @@ export async function runExtensionTests(
       cwd: root,
       env: {
         ...process.env,
-        SPRINTENGINE_EXTENSION_TEST_ROOT: root,
+        BUILDDOG_EXTENSION_TEST_ROOT: root,
       },
       // With --json the answer alone is on stdout; what the runner prints goes to stderr.
       stdio: json ? ['ignore', process.stderr, 'inherit'] : 'inherit',

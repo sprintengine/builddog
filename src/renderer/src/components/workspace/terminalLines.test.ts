@@ -76,9 +76,9 @@ test('terminalLines', async () => {
   // A pull request as main resolves it onto the session snapshot:
   // only its state and number matter to the line.
   const pr = (over: Partial<BranchPullRequest> = {}): BranchPullRequest => ({
-    url: 'https://github.com/acme/sprintengine/pull/418',
-    repoKey: 'github.com/acme/sprintengine',
-    repoName: 'sprintengine',
+    url: 'https://github.com/acme/builddog/pull/418',
+    repoKey: 'github.com/acme/builddog',
+    repoName: 'builddog',
     number: 418,
     title: 'The sidebar number is the branch diff',
     state: 'open',
@@ -619,7 +619,7 @@ test('terminalLines', async () => {
     assert.deepEqual(
       lineDiffOf(withUncommitted, [
         pr({ number: 418, state: 'merged', openedAt: 1_000 }),
-        pr({ number: 420, state: 'open', openedAt: 2_000, url: 'https://github.com/acme/sprintengine/pull/420' }),
+        pr({ number: 420, state: 'open', openedAt: 2_000, url: 'https://github.com/acme/builddog/pull/420' }),
       ]).scope,
       'branch',
       'a newer open pull request takes the mark back, and the number with it',
@@ -695,9 +695,9 @@ test('terminalLines', async () => {
   // an empty one draw the same thing, which is nothing.
   {
     const opened = {
-      url: 'https://github.com/acme/sprintengine/pull/418',
-      repoKey: 'github.com/acme/sprintengine',
-      repoName: 'sprintengine',
+      url: 'https://github.com/acme/builddog/pull/418',
+      repoKey: 'github.com/acme/builddog',
+      repoName: 'builddog',
       number: 418,
       title: 'Extensions icon carries its unread count',
       state: 'open' as const,

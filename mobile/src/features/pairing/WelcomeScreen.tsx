@@ -26,7 +26,7 @@ export function WelcomeScreen({ onStartPairing }: { onStartPairing: () => void }
             from the same master by scripts/generate-brand-icons.mjs. It is the
             same dark tile in both themes, as the icon is. The wordmark under
             it is the name, live text as everywhere else. */}
-        <View accessibilityLabel={copy.phone.pairing.welcomeScreen.sprintEngine} accessible style={styles.markGroup}>
+        <View accessibilityLabel={copy.phone.pairing.welcomeScreen.buildDog} accessible style={styles.markGroup}>
           <Image source={iconCard} style={styles.mark} accessibilityIgnoresInvertColors />
           <View style={styles.wordmarkRow}>
             <BuildDogWordmark size="header" />

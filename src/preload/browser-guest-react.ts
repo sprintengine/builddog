@@ -15,7 +15,7 @@
 // and capped here, and the preload waits only so long for it.
 
 /** The attribute the picked element carries while the page's world reads it. */
-export const REACT_READER_ATTRIBUTE = 'data-sprintengine-pick'
+export const REACT_READER_ATTRIBUTE = 'data-builddog-pick'
 
 const MAX_COMPONENTS = 3
 const MAX_COMPONENT_NAME = 80

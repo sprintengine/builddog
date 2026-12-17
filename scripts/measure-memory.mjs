@@ -85,7 +85,7 @@ function bootTimeline(app) {
 }
 
 async function measureOnce(index) {
-  const profileDir = mkdtempSync(join(tmpdir(), 'sprintengine-memory-'))
+  const profileDir = mkdtempSync(join(tmpdir(), 'builddog-memory-'))
   let app = null
   try {
     app = await electronDriver.launch({

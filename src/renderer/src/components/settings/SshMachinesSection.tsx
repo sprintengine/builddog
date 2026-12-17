@@ -210,7 +210,7 @@ export function SshMachineDetail({
             value={installDir}
             onChange={(event) => setInstallDir(event.target.value)}
             onBlur={() => write({ installDir: installDir.trim() || null })}
-            placeholder={copy.settings.sshMachinesSection.localShareSprintengineStudio}
+            placeholder={copy.settings.sshMachinesSection.localShareBuilddogStudio}
             size="md"
             variant="well"
             fullWidth={false}

@@ -17,7 +17,6 @@ export * from './followed.js'
 export * from './providers.js'
 export * from './discovery.js'
 export * from './tools.js'
-export * from './files.js'
 export * from './pull-requests.js'
 export * from './local-servers.js'
 export * from './processes.js'
@@ -57,8 +56,6 @@ export * from './chat-lifecycle.js'
 export * from './file-views.js'
 // Dog, the app's orchestrator: his chat, and his settings.
 export * from './dog.js'
-// A machine's Canvas boards, for a client on another device.
-export * from './canvas.js'
 // Keeping a Studio up to date, and reaching one whose protocol does not meet the client's.
 export * from './update.js'
 export * from './modules.js'
@@ -80,7 +77,7 @@ export * from './readiness.js'
 export * from './environment-access.js'
 export * from './permissions.js'
 export * from './environment.js'
-// `sprintengine://` links: the one grammar every client reads and writes.
+// `builddog://` links: the one grammar every client reads and writes.
 export * from './chat-link.js'
 export * from './git-types.js'
 export * from './worktree-types.js'

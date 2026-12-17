@@ -57,7 +57,7 @@ export async function deviceRig(
     bindAddress: '127.0.0.1',
     // A fixed port lets a test stop the listener and start it again where a client looks for it.
     port: options.port ?? 0,
-    serverName: 'sprintengine-studio',
+    serverName: 'builddog',
     serverVersion: '9.9.9',
     resolveTools: () => [],
     isMutation: () => false,

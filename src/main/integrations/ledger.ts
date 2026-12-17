@@ -29,13 +29,13 @@ export type IntegrationKind =
   | 'agent-state-hooks'
   /** Our `statusLine` in a Claude settings file (wrapping the person's own). */
   | 'status-line'
-  /** A reporter script copied under `.sprintengine/hooks`, where a launch cannot carry the app's plugin. */
+  /** A reporter script copied under `.builddog/hooks`, where a launch cannot carry the app's plugin. */
   | 'hook-script'
   /** The app's MCP gateway entry in a CLI's MCP config. */
   | 'mcp-gateway'
-  /** `sprintengine-studio` in `enabledMcpjsonServers`. */
+  /** `builddog` in `enabledMcpjsonServers`. */
   | 'mcp-approval'
-  /** The materialised plugin under `.sprintengine/studio-plugin`. */
+  /** The materialised plugin under `.builddog/studio-plugin`. */
   | 'studio-plugin-copy'
   /** `enabledPlugins` / `extraKnownMarketplaces` naming the app's plugin in a Claude settings file. */
   | 'claude-plugin-setting'
@@ -49,11 +49,11 @@ export type IntegrationKind =
   | 'worktree-lock'
   /** A `tailscale serve --bg` mapping this app published. */
   | 'tailnet-share'
-  /** The `sprintengine://` protocol registration. */
+  /** The `builddog://` protocol registration. */
   | 'protocol-handler'
   /** The launcher directory under a home. */
   | 'launcher'
-  /** The WSL data directory (`~/.local/share/sprintengine-studio`) in a distribution. */
+  /** The WSL data directory (`~/.local/share/builddog`) in a distribution. */
   | 'wsl-data'
 
 // Every kind this build knows. An entry of any other kind (one a retired

@@ -1187,7 +1187,7 @@ test('settingsSlice', async () => {
       normalizeAppSettings(
         {
           projectColors: {
-            'repo:github.com/acme/sprintengine': 'blue',
+            'repo:github.com/acme/builddog': 'blue',
             'folder:/notes': 'teal',
             'repo:logo': 'none',
           } as never,

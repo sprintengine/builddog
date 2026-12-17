@@ -10,7 +10,7 @@ import { hostIdForPath, recordIntegrationWrite } from './integrations/ledger'
  *
  * The agent worktree cleanup (agent-worktree-cleanup.ts) used to judge a
  * worktree unused from this process's memory alone. That is blind to every
- * other Studio profile sharing the same `.sprintengine-worktrees` container (a
+ * other Studio profile sharing the same `.builddog-worktrees` container (a
  * second dev build runs on its own profile), and to a worktree created between
  * the moment a sweep read the app's records and the moment it listed the
  * repository. So every agent worktree is locked with `git worktree lock` as soon
@@ -22,7 +22,7 @@ import { hostIdForPath, recordIntegrationWrite } from './integrations/ledger'
  *     agent <owner> (BuildDog profile <tag>)
  *
  * Builds from before the app was called BuildDog wrote `Build Dog profile`,
- * `Code Dog profile` or `SprintEngine Studio profile` there, and those locks
+ * `Code Dog profile` or `BuildDog profile` there, and those locks
  * are still in repositories, so every one of those names is read as an agent
  * lock.
  * `<tag>` is a short hash of the profile's user-data directory, so two profiles
@@ -34,7 +34,7 @@ import { hostIdForPath, recordIntegrationWrite } from './integrations/ledger'
  * placed by hand, is never touched.
  */
 
-const LOCK_REASON = /^agent (\S+) \((?:BuildDog|Build Dog|Code Dog|SprintEngine Studio) profile ([0-9a-f]{6,})\)$/
+const LOCK_REASON = /^agent (\S+) \((?:BuildDog|Build Dog|Code Dog) profile ([0-9a-f]{6,})\)$/
 
 let profileTag: string | null = null
 

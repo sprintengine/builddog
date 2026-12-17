@@ -88,8 +88,8 @@ test('a map keyed by paths goes to the machine keyed as it spells them, and come
     dependencyInstall: { 'ssh://box-1/home/dev/app': { mode: 'auto' } },
   })
   // A pool's container, in its snapshot, is the machine's folder.
-  assert.deepEqual(machinePanePathsOut(ssh('box-1'), { containerPath: '/home/dev/.sprintengine-worktrees/app' }), {
-    containerPath: 'ssh://box-1/home/dev/.sprintengine-worktrees/app',
+  assert.deepEqual(machinePanePathsOut(ssh('box-1'), { containerPath: '/home/dev/.builddog-worktrees/app' }), {
+    containerPath: 'ssh://box-1/home/dev/.builddog-worktrees/app',
   })
 })
 

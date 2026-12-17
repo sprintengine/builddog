@@ -120,7 +120,7 @@ export async function checkOutExtension(input: {
           ),
         }
   }
-  const staging = await mkdtemp(join(tmpdir(), 'sprintengine-extension-install-'))
+  const staging = await mkdtemp(join(tmpdir(), 'builddog-extension-install-'))
   const dir = join(staging, 'extension')
   const dispose = () => rm(staging, { recursive: true, force: true })
   try {

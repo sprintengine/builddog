@@ -79,8 +79,8 @@ type AutomationServiceOptions = {
    */
   onTailnetEvent?: (payload: TailnetPushPayload) => void
   /**
-   * Whether an app window is visible and not minimized (the canvas worker never
-   * counts): the mesh's reachability timer only runs while one is.
+   * Whether an app window is visible and not minimized: the mesh's
+   * reachability timer only runs while one is.
    */
   hasWindow?: () => boolean
   onMeshEvent?: (event: MeshEvent) => void
@@ -537,7 +537,7 @@ export function resolveSocketPath(
   temporaryDir?: string,
 ): string {
   if (platform === 'win32') {
-    return `\\\\.\\pipe\\sprintengine-automation-${profileHash(userDataDir)}`
+    return `\\\\.\\pipe\\builddog-automation-${profileHash(userDataDir)}`
   }
   const direct = join(userDataDir, 'automation.sock')
   if (direct.length <= MAX_POSIX_SOCKET_PATH) return direct

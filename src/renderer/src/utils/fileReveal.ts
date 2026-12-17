@@ -10,7 +10,7 @@
 // clicked — the same click reveals it via the panel rail, so it mounts a tick
 // later and can miss a live event. The latch covers that race.
 
-const FILE_REVEAL_EVENT = 'sprintengine:reveal-file'
+const FILE_REVEAL_EVENT = 'builddog:reveal-file'
 
 export type FileRevealDetail = {
   workspaceId: string

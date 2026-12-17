@@ -141,7 +141,7 @@ async function agent(socketPath: string, declared: Record<string, unknown> = {})
     }
   }
   const send = (message: Record<string, unknown>) => socket.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`)
-  send({ method: 'sprintengine.studio/connect', params: declared })
+  send({ method: 'builddog/connect', params: declared })
   return {
     socket,
     messages,
@@ -170,7 +170,7 @@ const toolset = (name: string, tools: string[], extra: Partial<StudioToolsetOffe
 test('the shell’s toolsets come first, apps’ last, and an app’s description says where it is from', async () => {
   const { registry, socketPath, client } = await harness({ reach: 'all' })
   const shell = client('owner', 'all')
-  registry.offer(shell.connectionId, toolset('canvas', ['list']))
+  registry.offer(shell.connectionId, toolset('tour', ['status']))
   registry.offer(shell.connectionId, toolset('browser', ['status', 'open']))
   const game = client('game-app')
   registry.offer(
@@ -181,7 +181,7 @@ test('the shell’s toolsets come first, apps’ last, and an app’s descriptio
   assert.deepEqual(await names(caller), [
     'browser.status',
     'browser.open',
-    'canvas.list',
+    'tour.status',
     'workspace.list',
     'game.spawn_enemy',
   ])
@@ -343,14 +343,14 @@ test('an agent that goes away cancels what it was waiting on', async () => {
 })
 
 test('a desktop’s server lists the shell’s toolsets from the first tools/list, waiting for them at start', async () => {
-  const { registry, socketPath, client } = await harness({ expect: ['browser', 'canvas'] })
+  const { registry, socketPath, client } = await harness({ expect: ['browser', 'tour'] })
   const caller = await agent(socketPath)
   const listing = names(caller)
   await new Promise((resolve) => setTimeout(resolve, 50))
   const shell = client('owner', 'all')
   registry.offer(shell.connectionId, toolset('browser', ['status']))
-  registry.offer(shell.connectionId, toolset('canvas', ['list']))
-  assert.deepEqual(await listing, ['browser.status', 'canvas.list', 'workspace.list'])
+  registry.offer(shell.connectionId, toolset('tour', ['status']))
+  assert.deepEqual(await listing, ['browser.status', 'tour.status', 'workspace.list'])
 })
 
 test('the shell toolsets to wait for are asked when the first list comes, so one switched off is not waited for', async () => {

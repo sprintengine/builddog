@@ -187,7 +187,7 @@ test('generateHeadlessText runs Claude Code in a scratch folder with the prompt 
   expect(runs[0]!.args).toContain('--system-prompt')
   expect(runs[0]!.env.ANTHROPIC_API_KEY).toBeUndefined()
   expect(runs[0]!.env.CLAUDE_CODE_MAX_OUTPUT_TOKENS).toBe('300')
-  expect(runs[0]!.cwd).toContain('sprintengine-text-')
+  expect(runs[0]!.cwd).toContain('builddog-text-')
 
   const missing = await generateHeadlessText(
     { prompt: 'x', engine: { cli: 'claude-code', model: 'haiku' } },

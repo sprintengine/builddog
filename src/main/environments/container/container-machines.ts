@@ -247,7 +247,7 @@ export class ContainerMachines {
       : { imageProblem: planned.message }
     if (this.windows(host)) {
       const status = await windowsDockerStatus(this.deps.windowsDocker ?? this.windowsProbe(), {
-        image: planned.ok ? planned.image.tag : 'sprintengine-studio-agent:none',
+        image: planned.ok ? planned.image.tag : 'builddog-agent:none',
         context,
         where,
         timeoutMs: this.timing.statusMs,
@@ -261,7 +261,7 @@ export class ContainerMachines {
     try {
       const docker = await this.docker(host, { quiet })
       const { status, said } = await docker.status(
-        { image: planned.ok ? planned.image.tag : 'sprintengine-studio-agent:none', context, where },
+        { image: planned.ok ? planned.image.tag : 'builddog-agent:none', context, where },
         { timeoutMs: this.timing.statusMs },
       )
       if (status.state === 'unreachable' && said) this.log(`Docker on ${where}: ${said}`)
@@ -601,7 +601,7 @@ export class ContainerMachines {
     const docker = await this.status(request.host)
     if (docker.state !== 'ready') return { ok: false, message: docker.words }
     const id = randomBytes(8).toString('hex')
-    const name = `sprintengine-${id}`
+    const name = `builddog-${id}`
     const context = docker.context ?? null
     const engine = engineOf(docker)
     const step = (words: string) => {

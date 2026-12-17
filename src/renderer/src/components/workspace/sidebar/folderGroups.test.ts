@@ -100,13 +100,13 @@ test('chats started without a project on every machine share one "No project" he
   )
 })
 
-const SLOT = '/Users/dev/.sprintengine-worktrees/demo-app/demo-app-04'
+const SLOT = '/Users/dev/.builddog-worktrees/demo-app/demo-app-04'
 
 test('a chat in a pool slot on a paired machine is named for its project', () => {
   assert.equal(remoteProjectName(SLOT, 'mac-mini'), 'demo-app')
   assert.equal(remoteProjectName(`${SLOT}/`, 'mac-mini'), 'demo-app', 'a trailing separator changes nothing')
   assert.equal(
-    remoteProjectName('C:\\dev\\.sprintengine-worktrees\\demo-app\\chat-k_iq', 'build-box'),
+    remoteProjectName('C:\\dev\\.builddog-worktrees\\demo-app\\chat-k_iq', 'build-box'),
     'demo-app',
     'on a Windows machine too',
   )
@@ -114,7 +114,7 @@ test('a chat in a pool slot on a paired machine is named for its project', () =>
 })
 
 test('a nested worktree on a paired machine is named for the project, not the worktree it was cut from', () => {
-  const nested = '/Users/dev/.sprintengine-worktrees/demo-app/.sprintengine-worktrees/demo-app-04/chat-1'
+  const nested = '/Users/dev/.builddog-worktrees/demo-app/.builddog-worktrees/demo-app-04/chat-1'
   assert.equal(remoteProjectName(nested, 'mac-mini'), 'demo-app')
 })
 
@@ -126,6 +126,6 @@ test('a folder on a paired machine that is not an app-made worktree keeps its ow
 })
 
 test('the slots of a project with no repository share one header with its checkout', () => {
-  const folders = [SLOT, '/Users/dev/.sprintengine-worktrees/demo-app/demo-app-07', '/Users/dev/demo-app']
+  const folders = [SLOT, '/Users/dev/.builddog-worktrees/demo-app/demo-app-07', '/Users/dev/demo-app']
   assert.equal(new Set(folders.map((folder) => key('env-mini', remoteProjectFolder(folder)))).size, 1)
 })

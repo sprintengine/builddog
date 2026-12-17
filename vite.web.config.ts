@@ -14,14 +14,11 @@ import { WEB_BUILD_META } from './src/shared/web-client'
 //
 // It is the desktop renderer's own config (renderer.vite.config.ts), with:
 // - `base: './'`, so the app works from any path a proxy puts it under;
-// - the app, the pairing page and the canvas worker's document, and not the
+// - the app, the pairing page and the embedded conversation view, and not the
 //   desktop's splash plate;
 // - the two modules that are Electron's swapped for a browser's: `electron`
 //   itself (the preload's api modules import `webUtils` from it), and the
 //   preload's IPC router, which becomes the tab's router over its socket;
-// - the two Node modules the portable canvas service imports, `node:crypto`
-//   and `node:path`, swapped for browser stand-ins, for the canvas toolset a
-//   tab runs in the page (src/renderer/src/web/canvas/);
 // - the app page's `window.api`, installed by a module script of its own ahead
 //   of the app's: module scripts run in document order, each graph whole, so
 //   the tab's `window.api` is in place where a desktop window's preload puts
@@ -40,21 +37,14 @@ const ROOT = resolve('.')
 const PRELOAD_DIR = posix(resolve('src/preload'))
 const WEB_DIR = resolve('src/renderer/src/web')
 const OUT_DIR = resolve('out/web')
-const SRC_DIR = posix(resolve('src'))
-const NODE_STAND_INS: Readonly<Record<string, string>> = {
-  'node:crypto': join(WEB_DIR, 'canvas', 'nodeCryptoShim.ts'),
-  'node:path': join(WEB_DIR, 'canvas', 'nodePathShim.ts'),
-}
 
 /** Electron's modules, as a browser tab has them. */
 function browserShellModules(): Plugin {
   return {
-    name: 'sprintengine-web-shell-modules',
+    name: 'builddog-web-shell-modules',
     enforce: 'pre',
     resolveId(source, importer) {
       if (source === 'electron') return join(WEB_DIR, 'electronShim.ts')
-      // The app's own modules only: a dependency that imports a Node module is not ours to stand in for.
-      if (NODE_STAND_INS[source] && importer && posix(importer).startsWith(SRC_DIR)) return NODE_STAND_INS[source]
       if (source === '../ipc-router' && importer && posix(dirname(importer)).startsWith(PRELOAD_DIR)) {
         return join(WEB_DIR, 'webIpcRouter.ts')
       }
@@ -74,7 +64,7 @@ const WEB_API_ENTRY = 'web-api'
  */
 function installWebApiFirst(): Plugin {
   return {
-    name: 'sprintengine-web-install-api',
+    name: 'builddog-web-install-api',
     apply: 'build',
     transformIndexHtml: {
       order: 'post',
@@ -108,7 +98,7 @@ function markBuild(): Plugin {
   }
   const id = `${commit}.${randomBytes(6).toString('hex')}`
   return {
-    name: 'sprintengine-web-build-id',
+    name: 'builddog-web-build-id',
     apply: 'build',
     transformIndexHtml: () => [{ tag: 'meta', attrs: { name: WEB_BUILD_META, content: id }, injectTo: 'head-prepend' }],
   }
@@ -128,7 +118,7 @@ function* filesUnder(directory: string): Generator<string> {
 /** Write `.br` and `.gz` beside each text file the bundle holds. */
 function precompress(): Plugin {
   return {
-    name: 'sprintengine-web-precompress',
+    name: 'builddog-web-precompress',
     apply: 'build',
     closeBundle() {
       for (const file of filesUnder(OUT_DIR)) {

@@ -84,7 +84,7 @@ export function ExtensionNameChip({
 
 /**
  * Where the extension is made, on the strip where a chat's project sits: the
- * end of the folder's path ("SprintEngine/Extensions/weekly-summary"), so
+ * end of the folder's path ("BuildDog/Extensions/weekly-summary"), so
  * where it goes is read off the line rather than worked out from a project
  * and a name side by side, and the whole path is in the tooltip. By
  * default that is a new folder in the extensions home; a press picks a folder

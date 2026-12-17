@@ -159,7 +159,7 @@ async function setup(
     approvalRules?: ConversationApprovalRuleStore
   } = {},
 ) {
-  const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-conversation-steer-'))
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-conversation-steer-'))
   roots.add(workspaceRoot)
   const provider = steeringProvider(options)
   const runtime = new ConversationRuntime({

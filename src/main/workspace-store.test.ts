@@ -24,7 +24,7 @@ function folder(prefix = 'se-store-'): string {
 
 beforeEach(() => {
   home = folder('se-store-home-')
-  process.env.SPRINTENGINE_STORE_HOME = home
+  process.env.BUILDDOG_STORE_HOME = home
 })
 
 afterEach(() => {
@@ -36,7 +36,7 @@ function repoWithWorktree(): { main: string; worktree: string } {
   const parent = folder()
   const main = join(parent, 'acme')
   mkdirSync(join(main, '.git', 'worktrees', 'chat-1'), { recursive: true })
-  const worktree = join(parent, '.sprintengine-worktrees', 'acme', 'chat-1')
+  const worktree = join(parent, '.builddog-worktrees', 'acme', 'chat-1')
   mkdirSync(worktree, { recursive: true })
   writeFileSync(join(worktree, '.git'), `gitdir: ${join(main, '.git', 'worktrees', 'chat-1')}\n`)
   writeFileSync(join(main, '.git', 'worktrees', 'chat-1', 'commondir'), '../..\n')
@@ -72,7 +72,7 @@ test('a worktree whose folder is gone still finds its project from the container
   const parent = folder()
   const main = join(parent, 'acme')
   mkdirSync(main)
-  const gone = join(parent, '.sprintengine-worktrees', 'acme', 'pool-03')
+  const gone = join(parent, '.builddog-worktrees', 'acme', 'pool-03')
   assert.equal(projectRootOf(gone), main)
   assert.equal(workspaceStoreRoot(gone), workspaceStoreRoot(main))
 })

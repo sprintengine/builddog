@@ -62,7 +62,7 @@ test('debounces persistence, flushes on unmount, restores failed sends and clear
     // Out of the drafts before the send leaves: a reload mid-send cannot bring
     // it back as a draft. It is kept as the chat's pending send instead.
     expect(composerDraftStore().getState().read('workspace', 'agent').text).toBe('')
-    const stored = () => JSON.parse(window.localStorage.getItem('sprintengine-conversation-drafts') ?? '{}')
+    const stored = () => JSON.parse(window.localStorage.getItem('builddog-conversation-drafts') ?? '{}')
     expect(JSON.stringify(stored().state.drafts)).not.toContain('new unsaved text')
     expect(Object.values(stored().state.sends)).toMatchObject([{ text: 'new unsaved text', commandId: 'cmd-1' }])
     await act(async () => {

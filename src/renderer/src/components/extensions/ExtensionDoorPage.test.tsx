@@ -1,0 +1,159 @@
+// @vitest-environment jsdom
+import assert from 'node:assert/strict'
+
+import React, { act } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { afterEach, beforeEach, test } from 'vitest'
+
+import { attachDoorNavFrame, getDoorNav, resetDoorNavs, setDoorNav } from '../../modules/door-nav'
+import { ContextRailSlotContext } from '../workspace/globalSurface/contextRail'
+import { SurfaceExitContext } from '../workspace/globalSurface/surfaceBackNav'
+import { DoorNavRail, doorNavSections } from './ExtensionDoorPage'
+import { GlobalSurfaceShell } from '../workspace/globalSurface/GlobalSurfaceShell'
+
+// A door that lists its navigation in the sidebar (`"sidebar": true`): its
+// list is the door's rail, which the window lifts into the sidebar's column,
+// as Settings' sections are. A row back to the chats heads it, then the door's
+// "New …" row, then its rows by section. Pressing a row selects it and tells
+// the door; a row's menu is its right-click menu.
+
+const DOOR = 'acme.canvas:boards'
+let root: Root | null = null
+let host: HTMLElement | null = null
+
+beforeEach(() => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  ;(window as unknown as { api: unknown }).api = {}
+  host = document.createElement('div')
+  document.body.append(host)
+  root = createRoot(host)
+})
+
+afterEach(async () => {
+  await act(async () => root?.unmount())
+  host?.remove()
+  root = null
+  host = null
+  resetDoorNavs()
+})
+
+async function render(node: React.ReactNode): Promise<void> {
+  await act(async () => root!.render(node))
+}
+
+const rows = () => [...host!.querySelectorAll<HTMLButtonElement>('[data-door-nav-row]')]
+
+test('the rows stand in their sections, each where its first row is, and the loose rows first', () => {
+  const sections = doorNavSections([
+    { id: 'a', label: 'A', section: 'Shared' },
+    { id: 'b', label: 'B' },
+    { id: 'c', label: 'C', section: 'Archive' },
+    { id: 'd', label: 'D', section: 'Shared' },
+  ])
+  assert.deepEqual(
+    sections.map((section) => [section.name, section.items.map((item) => item.id)]),
+    [
+      [null, ['b']],
+      ['Shared', ['a', 'd']],
+      ['Archive', ['c']],
+    ],
+  )
+})
+
+test('the list the door set last shows at once, and a press selects the row and tells the door', async () => {
+  setDoorNav(DOOR, {
+    items: [
+      { id: 'b1', label: 'Roadmap', detail: 'Edited today' },
+      { id: 'b2', label: 'Ideas', section: 'Shared' },
+    ],
+    selected: 'b1',
+    create: { label: 'New board' },
+  })
+  const heard: unknown[] = []
+  attachDoorNavFrame(DOOR, (event, payload) => heard.push([event, payload]))
+  let left = 0
+  await render(
+    <SurfaceExitContext.Provider value={{ leave: () => void (left += 1) }}>
+      <DoorNavRail surfaceId={DOOR} title="Canvas" />
+    </SurfaceExitContext.Provider>,
+  )
+  const text = host!.textContent ?? ''
+  assert.ok(text.indexOf('Chats') < text.indexOf('New board'))
+  assert.ok(text.indexOf('New board') < text.indexOf('Roadmap'))
+  assert.ok(text.includes('Edited today'))
+  assert.ok(text.indexOf('Roadmap') < text.indexOf('Shared'))
+  assert.deepEqual(
+    rows().map((row) => [row.dataset.doorNavRow, row.getAttribute('aria-current')]),
+    [
+      ['b1', 'true'],
+      ['b2', null],
+    ],
+  )
+  await act(async () => rows()[1]!.click())
+  assert.equal(getDoorNav(DOOR).nav?.selected, 'b2')
+  assert.equal(rows()[1]!.getAttribute('aria-current'), 'true')
+  const create = [...host!.querySelectorAll('button')].find((button) => button.textContent === 'New board')!
+  await act(async () => create.click())
+  const chats = [...host!.querySelectorAll('button')].find((button) => button.textContent === 'Chats')!
+  await act(async () => chats.click())
+  assert.deepEqual(heard, [
+    ['nav.select', { id: 'b2' }],
+    ['nav.create', {}],
+  ])
+  assert.equal(left, 1)
+})
+
+test('a row’s menu opens on a right click and tells the door which item was chosen', async () => {
+  setDoorNav(DOOR, {
+    items: [
+      {
+        id: 'b1',
+        label: 'Roadmap',
+        menu: [
+          { id: 'rename', label: 'Rename' },
+          { id: 'delete', label: 'Delete', danger: true },
+        ],
+      },
+      { id: 'b2', label: 'Ideas' },
+    ],
+  })
+  const heard: unknown[] = []
+  attachDoorNavFrame(DOOR, (event, payload) => heard.push([event, payload]))
+  await render(<DoorNavRail surfaceId={DOOR} title="Canvas" />)
+  // A row without a menu keeps the right click to itself.
+  await act(async () => {
+    rows()[1]!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 5, clientY: 5 }))
+  })
+  assert.equal(document.querySelector('[role="menu"]'), null)
+  await act(async () => {
+    rows()[0]!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 10, clientY: 10 }))
+  })
+  const menu = document.querySelector('[role="menu"]')!
+  const items = [...menu.querySelectorAll('[role="menuitem"]')]
+  assert.deepEqual(
+    items.map((item) => item.textContent),
+    ['Rename', 'Delete'],
+  )
+  await act(async () => (items[1] as HTMLElement).click())
+  assert.deepEqual(heard, [['nav.menu', { id: 'b1', action: 'delete' }]])
+  assert.equal(document.querySelector('[role="menu"]'), null)
+})
+
+test('the rail is declared before the door has set any list, and lifts into the sidebar’s column', async () => {
+  const column = document.createElement('div')
+  document.body.append(column)
+  const presence: boolean[] = []
+  await render(
+    <ContextRailSlotContext.Provider value={{ el: column, onRailPresence: (present) => presence.push(present) }}>
+      <GlobalSurfaceShell ariaLabel="Canvas" rail={<DoorNavRail surfaceId={DOOR} title="Canvas" />}>
+        <div />
+      </GlobalSurfaceShell>
+    </ContextRailSlotContext.Provider>,
+  )
+  assert.equal(presence.at(-1), true)
+  assert.ok(column.textContent?.includes('Chats'))
+  assert.equal(column.querySelectorAll('[data-door-nav-row]').length, 0)
+  await act(async () => setDoorNav(DOOR, { items: [{ id: 'b1', label: 'Roadmap' }] }))
+  assert.equal(column.querySelectorAll('[data-door-nav-row]').length, 1)
+  column.remove()
+})

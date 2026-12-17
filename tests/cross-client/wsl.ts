@@ -317,8 +317,8 @@ export async function runWslLeg(input: {
     }
     const session = await agentSession(socketPath)
     try {
-      void session.call('sprintengine.studio/connect', { ...agent, launchToken: token })
-      const again = await session.call('sprintengine.studio/connect', { ...agent, launchToken: other })
+      void session.call('builddog/connect', { ...agent, launchToken: token })
+      const again = await session.call('builddog/connect', { ...agent, launchToken: other })
       return /already belongs to another agent/u.test(String(again?.error?.message))
     } finally {
       session.close()
@@ -375,11 +375,11 @@ export async function runWslLeg(input: {
           env: {
             PATH: process.env.PATH,
             HOME: home,
-            SPRINTENGINE_USER_DATA_DIR: connection.dataDir,
-            SPRINTENGINE_WORKSPACE_ID: agent.workspaceId,
-            SPRINTENGINE_AGENT_ID: agent.agentId,
-            SPRINTENGINE_AGENT_CLI: agent.cliId,
-            SPRINTENGINE_MCP_CHANNEL_TOKEN: issued.token,
+            BUILDDOG_USER_DATA_DIR: connection.dataDir,
+            BUILDDOG_WORKSPACE_ID: agent.workspaceId,
+            BUILDDOG_AGENT_ID: agent.agentId,
+            BUILDDOG_AGENT_CLI: agent.cliId,
+            BUILDDOG_MCP_CHANNEL_TOKEN: issued.token,
           },
         })
         let text = ''

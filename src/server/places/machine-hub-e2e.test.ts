@@ -63,7 +63,7 @@ const test = anywhere.skipIf(process.platform === 'win32')
 // opened it, which an AsyncLocalStorage carries through each machine's own
 // work. `tailscale whois` is then answered from the same table by the
 // repository's stand-in CLI (tests/docker/bin/tailscale), through the switch
-// that a build which is not packaged reads (`SPRINTENGINE_TEST_TAILSCALE_CLI`).
+// that a build which is not packaged reads (`BUILDDOG_TEST_TAILSCALE_CLI`).
 // Everything above that runs as it does in the app: the binding of each device
 // to its node, the check of that binding on every call, the shared list, the
 // introductions, the records and the mesh.
@@ -549,16 +549,16 @@ test('a screen tool goes to the client that sent the latest message, then to the
   const key = await chatOnA()
   const offer = (client: StudioClient, answer: string) =>
     client.tools.offer({
-      name: 'canvas',
-      title: 'Canvas',
+      name: 'browser',
+      title: 'Browser',
       tools: [
-        { name: 'draw', description: 'Draw on the canvas.', inputSchema: { type: 'object' }, handler: () => answer },
+        { name: 'draw', description: 'Draw on the page.', inputSchema: { type: 'object' }, handler: () => answer },
       ],
     })
-  // A browser tab of the owner's on A: an owner's connection that says it is a web client.
+  // A headless client of the owner's on A: an owner's connection that offers the browser.
   const tab = await connect({
     transport: socketTransport({ socketPath: a.rpc.getStatus().socketPath! }),
-    client: { name: 'browser tab', kind: 'web' },
+    client: { name: 'headless client', kind: 'headless' },
     auth: { token: a.rpc.ownerToken() },
     heartbeat: false,
   })
@@ -579,7 +579,7 @@ test('a screen tool goes to the client that sent the latest message, then to the
         metadata: { kind: 'studio-agent', workspaceId: key.workspaceId, agentId: key.agentId },
         conversation: { workspaceId: key.workspaceId, agentId: key.agentId },
       },
-      toolset: 'canvas',
+      toolset: 'browser',
       tool: 'draw',
       args: {},
     })

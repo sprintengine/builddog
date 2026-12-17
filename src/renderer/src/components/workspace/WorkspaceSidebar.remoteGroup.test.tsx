@@ -68,32 +68,32 @@ test('WorkspaceSidebar.remoteGroup', async () => {
       detected.push(folderPath)
       return null
     },
-    // One project across machines: /projA is a clone of acme/sprintengine; the
+    // One project across machines: /projA is a clone of acme/builddog; the
     // remote row Foxtrot below is that repository on the Air.
     getGitRepositoryIdentity: async (folderPath: string) => {
       identityReads.push(folderPath)
       return folderPath === '/projA'
         ? {
-            canonicalKey: 'github.com/acme/sprintengine',
-            remoteUrl: 'git@github.com:acme/sprintengine.git',
-            name: 'sprintengine',
+            canonicalKey: 'github.com/acme/builddog',
+            remoteUrl: 'git@github.com:acme/builddog.git',
+            name: 'builddog',
           }
         : null
     },
   }
   // The Air's Studio, as this window's own client of it reaches it, and the
   // window following it (`useFollowWindowEnvironments`).
-  const SPRINTENGINE = {
-    canonicalKey: 'github.com/acme/sprintengine',
-    remoteUrl: 'git@github.com:acme/sprintengine.git',
-    name: 'sprintengine',
+  const BUILDDOG = {
+    canonicalKey: 'github.com/acme/builddog',
+    remoteUrl: 'git@github.com:acme/builddog.git',
+    name: 'builddog',
   }
   const hour = 60 * 60_000
   const airChats = [
-    // The Air's clone of acme/sprintengine, the same repository as /projA:
+    // The Air's clone of acme/builddog, the same repository as /projA:
     // both file under projA's header.
-    { id: 'rw3', name: 'Zulu', folderPath: '/Users/dev/sprintengine', repository: SPRINTENGINE },
-    { id: 'rw2', name: 'Foxtrot', folderPath: '/Users/dev/sprintengine', repository: SPRINTENGINE },
+    { id: 'rw3', name: 'Zulu', folderPath: '/Users/dev/builddog', repository: BUILDDOG },
+    { id: 'rw2', name: 'Foxtrot', folderPath: '/Users/dev/builddog', repository: BUILDDOG },
     // Working on a worktree the create minted there, cut from /Users/me/relay.
     {
       id: 'rw1',
@@ -228,7 +228,7 @@ test('WorkspaceSidebar.remoteGroup', async () => {
     const rowsOf = (name: string) => [...sectionOf(name).querySelectorAll('[role="treeitem"]')]
     const textOf = (name: string) => rowsOf(name).map((row) => row.textContent ?? '')
 
-    // projA is a clone of acme/sprintengine, and so are Zulu and Foxtrot on the Air:
+    // projA is a clone of acme/builddog, and so are Zulu and Foxtrot on the Air:
     // four rows, one project, one header.
     const localRows = textOf('projA')
     assert.equal(localRows.length, 4, 'the two local chats and the Air’s two chats in the same repository')
@@ -270,7 +270,7 @@ test('WorkspaceSidebar.remoteGroup', async () => {
 
     assert.ok(!detected.includes('/Users/me/relay'), 'the remote root is never looked up on the local disk')
     assert.ok(identityReads.includes('/projA'), 'the local folder is still asked which repository it is')
-    assert.ok(!identityReads.includes('/Users/dev/sprintengine'), 'a remote root is never asked on this disk')
+    assert.ok(!identityReads.includes('/Users/dev/builddog'), 'a remote root is never asked on this disk')
 
     const noFolderRows = textOf('No folder')
     assert.equal(noFolderRows.length, 1, 'only the genuinely folderless local row is under No folder')

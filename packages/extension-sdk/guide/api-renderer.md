@@ -1,12 +1,14 @@
 # A frame's `studio`: the frame kind
 
 This topic is about frames: a panel with `"ui": "html"`, a door, a settings
-section and a custom editor. A frame runs the extension's code in the
-desktop's own window, and only there: a browser tab, a desktop window paired
-with the machine and the phone do not show it. A panel that a paired window
-and a browser tab should draw too is a surface panel, which runs no code in any window (the
-`panels` topic). Choose a frame only for what must own its pixels at the
-desktop, such as a custom editor.
+section and a custom editor. A frame runs the extension's code in a window
+of BuildDog. A desktop window draws the frames of its own machine's
+extensions, and a pane that shows a chat on a paired machine draws that
+machine's html panels. A browser tab draws the frames of the machine that it
+is connected to. The phone draws doors, from the desktop that it is paired
+with, and no other frame. A panel that the phone should draw too is a surface
+panel, which runs no code in any window (the `panels` topic). Choose a frame
+only for what must own its pixels, such as a custom editor or a whiteboard.
 
 Each frame in extension.json names an `entry`: a module exporting `mount`
 (`.ts`, `.tsx`, `.js`, … loaded as written, with the files it imports by
@@ -54,11 +56,13 @@ seconds, each at most 64 KiB.
 | --- | --- |
 | `surface` | `{ point, id, workspaceId?, args? }`: which contribution this is (`panels`, `doors`, `settingsSections` or `customEditors`, and its id in extension.json), and for a panel or a custom editor, the workspace it was opened in. A panel that the worker's `studio.openPanel` or an agent's `extension.open` opened has `args`, the JSON that it was opened with. It is frozen. It is absent when the person opened the panel, when the frame was drawn again later, and when the tab was restored after BuildDog started again: each open hands it over once. |
 | `document` | A custom editor's file (below); absent in every other surface. |
+| `nav` | A door's list in the sidebar, for a door whose extension.json says `"sidebar": true` (below); absent in every other surface. |
 | `host.call(method, params, { signal }?)` | Ask BuildDog to do one thing (the table below). Resolves with the method's result; rejects with an `Error` whose `code` says why (`not_permitted`, `approval_required`, `unknown_method`, `invalid_params`, `rate_limited`, `too_large`, `unavailable`, `timeout`, `cancelled`, `action_failed`, `conflict`, `missing`) and `retryable`. |
 | `host.has(method)` | Whether this BuildDog offers a method. |
 | `methods<Contract>()` | The worker's declared methods (`registerMethods`): `.read(name, params)`, `.operate(name, params)`. Never throws: a refusal, the worker's or BuildDog's, is an answer. |
 | `on('push', fn)` | The worker's events (`MainHost.emit`): `{ topic, payload? }`. Nothing is replayed: read the state again when an event says so. |
 | `on('open', fn)` | A panel that is already open was opened again with a new argument: `{ args }`. `surface.args` is the new argument by then. One tab shows each panel, so a second open reaches the same frame rather than a new one. |
+| `on('nav.select', fn)`, `on('nav.create', fn)`, `on('nav.menu', fn)` | A door with a sidebar: the person pressed a row (`{ id }`, which is selected now), the `create` row (`{}`), or an item of a row's right-click menu (`{ id, action }`). What the person did before the door listened, while it was still loading, is heard by its first listener. |
 | `on('theme', fn)`, `theme` | The person's theme changed: `{ colorScheme }`. The CSS variables are already updated. |
 | `on(event, fn)` for a BuildDog event | `workspace.created`, `.removed`, `.changed`, `agent.status.changed` and the window's `editor.typography.changed`: the first listener subscribes (`events.subscribe`), held to the extension's approval and to whoever opened the surface; a refusal goes to the frame's console. The `events` topic has the payloads. |
 | `ready()` | Say the surface has drawn its content. BuildDog measures the time from opening to this call. Call it once, after the first meaningful paint. |
@@ -83,6 +87,9 @@ seconds, each at most 64 KiB.
 | `chat.draft` | `{ workspaceId, prompt, name? }`: a chat with the prompt drafted for the person to send | `chat:draft` | `conversation:create` |
 | `tabs.focus` | `{ workspaceId, kind: 'chat' \| 'file', id, line?, column? }`: a file's tab at a 1-based line and column. Only after the person's press in the surface (`not_permitted` otherwise) | — | `workspace:read` |
 | `doors.open` | `{ id }`: one of the extension's own doors | — | `extension:read` |
+| `links.open` | `{ url }` → `{ opened }`: an `https:` or `http:` address, in the person's browser. Only after the person's press in the surface (`not_permitted` otherwise); any other address is `invalid_params`. BuildDog asks the person first, and `opened` is false when they said no | — | `extension:read` |
+| `nav.set` | `{ items, selected?, create? }`: a door's list in the sidebar (`studio.nav.set`) | — | `extension:read` |
+| `nav.select` | `{ id }`, a row's id or null: the selected row (`studio.nav.select`) | — | `extension:read` |
 
 `files.*` reach only files inside a workspace's folder: a path is relative to
 the folder, and a file is found by its real path, so a link out of the folder
@@ -102,8 +109,52 @@ A project's files can run code (its scripts, its tools' settings), so the
 approval of an extension holding `workspace-files:write` says it has full
 access to the person's account.
 
-Opening a link in the person's browser is not offered to a frame yet: BuildDog
-cannot tell a click in a frame from one in its own window.
+## A door's list in the sidebar: `studio.nav`
+
+A door fills the window, as Settings does. A door whose extension.json says
+`"sidebar": true` also lists its own navigation in the sidebar at the
+window's left, where the chats are listed, while it is open, the way Settings
+lists its pages there. A row back to the chats heads the list. BuildDog hands
+the sidebar to the door as soon as it opens, before its frame has loaded, and
+shows the list that the door set last, which the window keeps while it is
+open. The door then sets its list again.
+
+```ts
+import type { ExtensionDoorNavItem, ExtensionMount } from '@builddog/extension-sdk'
+
+export const mount: ExtensionMount = async (root, studio) => {
+  const boards = await studio.methods().read('boards.list', {})
+  const rows = (list: Board[]): ExtensionDoorNavItem[] =>
+    list.map((board) => ({
+      id: board.id,
+      label: board.name,
+      menu: [
+        { id: 'rename', label: 'Rename' },
+        { id: 'delete', label: 'Delete', danger: true },
+      ],
+    }))
+  await studio.nav!.set({ items: rows(boards), selected: boards[0]?.id ?? null, create: { label: 'New board' } })
+  studio.on('nav.select', ({ id }) => show(id))
+  studio.on('nav.create', () => createBoard())
+  studio.on('nav.menu', ({ id, action }) => (action === 'delete' ? remove(id) : rename(id)))
+  studio.ready()
+}
+```
+
+- `nav.set({ items, selected?, create? })` replaces the whole list. Each row
+  is `{ id, label, detail?, section?, menu? }`. `detail` is a second, quieter
+  line. Rows that share a `section` are drawn together under its name, each
+  section where its first row stands, and rows without one come first.
+  `menu` is the row's right-click menu, of `{ id, label, danger? }`, where
+  `danger` draws a destructive item. `create` is a row at the top of the list,
+  such as "New board".
+- `nav.select(id)` marks a row as selected, or none with `null`. Pressing a
+  row selects it too, and the door hears `nav.select`.
+- At most 1,000 rows, 16 items in a row's menu, ids of 200 characters and
+  labels of 200 characters, and one list of at most 256 KiB. A list that is
+  not this shape is refused with `invalid_params`, which says where.
+- A door without `"sidebar": true` has no `nav`, and the sidebar keeps the
+  chats beside it.
 
 ## Custom editors: `studio.document`
 

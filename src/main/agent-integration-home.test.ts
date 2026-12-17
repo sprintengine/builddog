@@ -20,12 +20,12 @@ import { FIXTURE_SKILL_ID, writeFixtureSkillSource } from '../../tests/fixture-s
 
 // Shared by the per-case tests below the legacy suite.
 const TEMPLATE_ROOT = join(process.cwd(), 'resources', 'studio-plugin')
-const REPORTER_SOURCE = join(process.cwd(), 'resources', 'hooks', 'sprintengine-agent-state.mjs')
+const REPORTER_SOURCE = join(process.cwd(), 'resources', 'hooks', 'builddog-agent-state.mjs')
 const TOKENS = {
-  nodeCommand: '/Applications/SprintEngine Studio.app/Contents/MacOS/Studio',
-  bridgeScriptPath: '/Applications/SprintEngine Studio.app/Contents/Resources/bridge.mjs',
-  userDataDir: '/Users/dev/Library/Application Support/sprintengine-studio',
-  agentStateSocketPath: '/Users/dev/Library/Application Support/sprintengine-studio/agent-state.sock',
+  nodeCommand: '/Applications/BuildDog.app/Contents/MacOS/Studio',
+  bridgeScriptPath: '/Applications/BuildDog.app/Contents/Resources/bridge.mjs',
+  userDataDir: '/Users/dev/Library/Application Support/builddog',
+  agentStateSocketPath: '/Users/dev/Library/Application Support/builddog/agent-state.sock',
 }
 
 /** Every `$comment` key in every JSON file under `root`, as `file: key.path`. */
@@ -54,7 +54,7 @@ test('the copy a launch hands Claude Code carries no $comment key in any JSON fi
   // in the source — so this check is only meaningful while that stays true.
   assert.notDeepEqual(await commentKeysUnder(TEMPLATE_ROOT), [], 'the template keeps its explanatory comments')
 
-  const dir = await mkdtemp(join(tmpdir(), 'sprintengine-agent-integration-'))
+  const dir = await mkdtemp(join(tmpdir(), 'builddog-agent-integration-'))
   const result = await ensureAgentIntegrationHome({
     templateRoot: TEMPLATE_ROOT,
     reporterSourcePath: REPORTER_SOURCE,
@@ -65,26 +65,26 @@ test('the copy a launch hands Claude Code carries no $comment key in any JSON fi
   // Claude Code prints `hooks.json: unknown key "$comment" ignored` for every
   // load of a plugin whose hook file carries one.
   assert.deepEqual(await commentKeysUnder(result.home.root), [])
-  const hooks = JSON.parse(
-    await readFile(join(result.home.root, 'sprintengine-studio', 'hooks', 'hooks.json'), 'utf8'),
-  ) as { hooks: Record<string, unknown> }
+  const hooks = JSON.parse(await readFile(join(result.home.root, 'builddog', 'hooks', 'hooks.json'), 'utf8')) as {
+    hooks: Record<string, unknown>
+  }
   assert.ok(Object.keys(hooks.hooks).length >= 8, 'stripping the comment keeps the declaration')
 })
 
 test('on Windows the copy runs its hooks through the launcher, and a copy written the other way is rebuilt', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'sprintengine-agent-integration-launcher-'))
+  const dir = await mkdtemp(join(tmpdir(), 'builddog-agent-integration-launcher-'))
   const options = {
     templateRoot: TEMPLATE_ROOT,
     reporterSourcePath: REPORTER_SOURCE,
     userDataDir: dir,
-    tokens: { ...TOKENS, agentStateSocketPath: '\\\\.\\pipe\\sprintengine-agent-state-abc' },
+    tokens: { ...TOKENS, agentStateSocketPath: '\\\\.\\pipe\\builddog-agent-state-abc' },
   }
   const plain = await ensureAgentIntegrationHome(options)
   assert.ok(plain.ok)
-  const hooksPath = join(plain.home.root, 'sprintengine-studio', 'hooks', 'hooks.json')
+  const hooksPath = join(plain.home.root, 'builddog', 'hooks', 'hooks.json')
   assert.match(await readFile(hooksPath, 'utf8'), /"node \\"/u, 'by default the reporter runs under node')
 
-  const launcher = { path: 'C:/Users/dev/.sprintengine/bin/studio-run.cmd', shell: 'windows' as const }
+  const launcher = { path: 'C:/Users/dev/.builddog/bin/studio-run.cmd', shell: 'windows' as const }
   const viaLauncher = await ensureAgentIntegrationHome({ ...options, hookLauncher: launcher })
   assert.ok(viaLauncher.ok)
   const hooks = JSON.parse(await readFile(hooksPath, 'utf8')) as {
@@ -93,12 +93,12 @@ test('on Windows the copy runs its hooks through the launcher, and a copy writte
   const commands = Object.values(hooks.hooks).flatMap((blocks) => blocks.flatMap((block) => block.hooks))
   assert.ok(commands.length > 0)
   for (const { command } of commands) {
-    assert.ok(command.startsWith('C:/Users/dev/.sprintengine/bin/studio-run.cmd agent-state --socket '), command)
+    assert.ok(command.startsWith('C:/Users/dev/.builddog/bin/studio-run.cmd agent-state --socket '), command)
   }
 })
 
 test('a copy materialised before the comment strip is rebuilt, not trusted', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'sprintengine-agent-integration-'))
+  const dir = await mkdtemp(join(tmpdir(), 'builddog-agent-integration-'))
   const first = await ensureAgentIntegrationHome({
     templateRoot: TEMPLATE_ROOT,
     reporterSourcePath: REPORTER_SOURCE,
@@ -110,7 +110,7 @@ test('a copy materialised before the comment strip is rebuilt, not trusted', asy
   assert.equal((JSON.parse(await readFile(marker, 'utf8')) as { layout?: number }).layout, AGENT_INTEGRATION_LAYOUT)
 
   // The marker an earlier build wrote: the same plugin version, no layout.
-  await writeFile(marker, JSON.stringify({ plugin: 'sprintengine-studio', version: first.home.version }), 'utf8')
+  await writeFile(marker, JSON.stringify({ plugin: 'builddog', version: first.home.version }), 'utf8')
   const sentinel = join(first.home.root, 'sentinel.txt')
   await writeFile(sentinel, 'should not survive', 'utf8')
 
@@ -125,7 +125,7 @@ test('a copy materialised before the comment strip is rebuilt, not trusted', asy
 })
 
 test('each bundled skill is a plugin of its own, for the one launch that invokes it', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'sprintengine-agent-integration-'))
+  const dir = await mkdtemp(join(tmpdir(), 'builddog-agent-integration-'))
   const LAUNCH_SKILLS_SOURCE = writeFixtureSkillSource()
   const result = await ensureAgentIntegrationHome({
     templateRoot: TEMPLATE_ROOT,
@@ -145,7 +145,7 @@ test('each bundled skill is a plugin of its own, for the one launch that invokes
     }
     // Not the skill's own name, so `/<skill>` stays the skill's, and unique
     // beside the studio plugin.
-    assert.equal(manifest.name, `sprintengine-${skillId}`)
+    assert.equal(manifest.name, `builddog-${skillId}`)
     assert.deepEqual(await readdir(join(pluginDir, 'skills')), [skillId], 'one skill, and only that one')
     assert.equal(
       await readFile(join(pluginDir, 'skills', skillId, 'SKILL.md'), 'utf8'),
@@ -166,7 +166,7 @@ test('each bundled skill is a plugin of its own, for the one launch that invokes
 })
 
 test('a copy from before the bundle was retired is rebuilt without it', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'sprintengine-agent-integration-'))
+  const dir = await mkdtemp(join(tmpdir(), 'builddog-agent-integration-'))
   const options = {
     templateRoot: TEMPLATE_ROOT,
     reporterSourcePath: REPORTER_SOURCE,
@@ -179,7 +179,7 @@ test('a copy from before the bundle was retired is rebuilt without it', async ()
   await mkdir(join(first.home.root, 'studio-skills', 'skills', 'frontend-design'), { recursive: true })
   await writeFile(
     join(first.home.root, '.installed.json'),
-    JSON.stringify({ plugin: 'sprintengine-studio', version: first.home.version, layout: 2 }),
+    JSON.stringify({ plugin: 'builddog', version: first.home.version, layout: 2 }),
     'utf8',
   )
   const second = await ensureAgentIntegrationHome(options)
@@ -192,7 +192,7 @@ test('a copy from before the bundle was retired is rebuilt without it', async ()
   await writeFile(join(second.home.root, 'launch-skills', 'debug', 'skills', 'debug', 'SKILL.md'), '# debug\n', 'utf8')
   await writeFile(
     join(second.home.root, '.installed.json'),
-    JSON.stringify({ plugin: 'sprintengine-studio', version: second.home.version, layout: 3 }),
+    JSON.stringify({ plugin: 'builddog', version: second.home.version, layout: 3 }),
     'utf8',
   )
   const third = await ensureAgentIntegrationHome(withLaunchSkills)
@@ -202,7 +202,7 @@ test('a copy from before the bundle was retired is rebuilt without it', async ()
 })
 
 test('the copy carries no skills of the plugin, and a copy an earlier layout wrote with them is rebuilt', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'sprintengine-agent-integration-'))
+  const dir = await mkdtemp(join(tmpdir(), 'builddog-agent-integration-'))
   const ensure = () =>
     ensureAgentIntegrationHome({
       templateRoot: TEMPLATE_ROOT,
@@ -210,7 +210,7 @@ test('the copy carries no skills of the plugin, and a copy an earlier layout wro
       userDataDir: dir,
       tokens: TOKENS,
     })
-  const skills = (root: string) => join(root, 'sprintengine-studio', 'skills')
+  const skills = (root: string) => join(root, 'builddog', 'skills')
 
   const first = await ensure()
   assert.ok(first.ok, first.ok ? '' : first.message)
@@ -221,7 +221,7 @@ test('the copy carries no skills of the plugin, and a copy an earlier layout wro
   await writeFile(join(skills(first.home.root), 'studio-ship', 'SKILL.md'), '# ship it\n', 'utf8')
   await writeFile(
     join(first.home.root, '.installed.json'),
-    JSON.stringify({ plugin: 'sprintengine-studio', version: first.home.version, layout: 5 }),
+    JSON.stringify({ plugin: 'builddog', version: first.home.version, layout: 5 }),
     'utf8',
   )
   const second = await ensure()
@@ -234,18 +234,18 @@ test('agent-integration-home', async () => {
   // studio-plugin.test.ts uses them: a fixture would keep passing while the
   // thing that actually ships drifted out from under it.
   const TEMPLATE_ROOT = join(process.cwd(), 'resources', 'studio-plugin')
-  const REPORTER_SOURCE = join(process.cwd(), 'resources', 'hooks', 'sprintengine-agent-state.mjs')
-  const STATUS_LINE_SOURCE = join(process.cwd(), 'resources', 'hooks', 'sprintengine-status-line.mjs')
+  const REPORTER_SOURCE = join(process.cwd(), 'resources', 'hooks', 'builddog-agent-state.mjs')
+  const STATUS_LINE_SOURCE = join(process.cwd(), 'resources', 'hooks', 'builddog-status-line.mjs')
 
   const TOKENS = {
-    nodeCommand: '/Applications/SprintEngine Studio.app/Contents/MacOS/Studio',
-    bridgeScriptPath: '/Applications/SprintEngine Studio.app/Contents/Resources/bridge.mjs',
-    userDataDir: '/Users/someone/Library/Application Support/sprintengine-studio',
-    agentStateSocketPath: '/Users/someone/Library/Application Support/sprintengine-studio/agent-state.sock',
+    nodeCommand: '/Applications/BuildDog.app/Contents/MacOS/Studio',
+    bridgeScriptPath: '/Applications/BuildDog.app/Contents/Resources/bridge.mjs',
+    userDataDir: '/Users/someone/Library/Application Support/builddog',
+    agentStateSocketPath: '/Users/someone/Library/Application Support/builddog/agent-state.sock',
   }
 
   async function userData(): Promise<string> {
-    return mkdtemp(join(tmpdir(), 'sprintengine-agent-integration-'))
+    return mkdtemp(join(tmpdir(), 'builddog-agent-integration-'))
   }
 
   // --- the copy a launch points at ---------------------------------------------
@@ -267,7 +267,7 @@ test('agent-integration-home', async () => {
     // One flag per plugin directory — a marketplace root loads nothing. Every
     // launch gets the studio plugin (hooks, MCP bridge, opted-in Studio skills)
     // and nothing else; the retired `studio-skills` bundle is gone.
-    assert.deepEqual(result.home.pluginDirs, [join(result.home.root, 'sprintengine-studio')])
+    assert.deepEqual(result.home.pluginDirs, [join(result.home.root, 'builddog')])
     assert.equal(existsSync(join(result.home.root, 'studio-skills')), false)
     // No launch skill plugins without a source to write them from.
     assert.deepEqual(result.home.skillPluginDirs, {})
@@ -292,13 +292,13 @@ test('agent-integration-home', async () => {
 
     // Unlike the workspace copy, this one's hook declaration is the ONLY
     // registration there is, so it must survive materialising intact.
-    const hooks = await readFile(join(result.home.root, 'sprintengine-studio', 'hooks', 'hooks.json'), 'utf8')
+    const hooks = await readFile(join(result.home.root, 'builddog', 'hooks', 'hooks.json'), 'utf8')
     const parsed = JSON.parse(hooks) as { hooks: Record<string, unknown> }
     assert.ok(Object.keys(parsed.hooks).length >= 8, 'the app-owned copy keeps its hooks')
     assert.ok(hooks.includes(LAUNCH_REPORTER_REL.split('\\').join('/')), 'the hook command names the copied reporter')
     assert.equal(hasUnsubstitutedTokens(hooks), false, 'no token may survive into a materialised file')
 
-    const mcp = await readFile(join(result.home.root, 'sprintengine-studio', '.mcp.json'), 'utf8')
+    const mcp = await readFile(join(result.home.root, 'builddog', '.mcp.json'), 'utf8')
     assert.equal(hasUnsubstitutedTokens(mcp), false)
     assert.ok(mcp.includes('bridge.mjs'), 'the bridge path is substituted')
   }

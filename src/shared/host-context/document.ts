@@ -134,7 +134,7 @@ export function wrapHostContextForPrompt(document: string | null, userPrompt: st
  */
 export const CURSOR_HOST_CONTEXT_PLUGIN_MANIFEST_REL = '.cursor-plugin/plugin.json'
 export const CURSOR_HOST_CONTEXT_PLUGIN_RULE_REL = 'rules/host-context.mdc'
-export const CURSOR_HOST_CONTEXT_PLUGIN_NAME = 'sprintengine-host-context'
+export const CURSOR_HOST_CONTEXT_PLUGIN_NAME = 'builddog-host-context'
 
 /**
  * The always-apply rule file that carries the host-context document inside a

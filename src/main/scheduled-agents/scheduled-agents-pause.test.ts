@@ -50,7 +50,7 @@ afterEach(() => {
 })
 
 function tempFile(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'sprintengine-scheduled-agents-pause-'))
+  const dir = mkdtempSync(join(tmpdir(), 'builddog-scheduled-agents-pause-'))
   cleanups.push(() => rmSync(dir, { recursive: true, force: true }))
   return join(dir, 'scheduled-agents.json')
 }

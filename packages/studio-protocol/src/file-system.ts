@@ -15,10 +15,8 @@ import { isStudioPath } from './key.js'
 // paired desktop, a browser tab and the phone reach one machine's files the
 // same way, on whichever machine the Studio runs.
 //
-// The family beside it (`files.ts`) addresses a workspace's files by a root
-// and a relative path, for the canvas's boards. The search, stat, picture and
-// repository-root reads in `chat.ts` take absolute paths as these do, and the
-// same core serves them.
+// The search, stat, picture and repository-root reads in `chat.ts` take
+// absolute paths as these do, and the same core serves them.
 //
 // Grants. Reading is `files:read`; changing a file, a folder or a name is
 // `files:write`. A client that is not an owner names paths only inside the

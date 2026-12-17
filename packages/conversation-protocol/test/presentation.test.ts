@@ -6,7 +6,7 @@ import { presentToolItem, toolActionVerb } from '../src/presentation'
 test('an MCP call reads as its server and tool, made readable from the wire name', () => {
   const title = (name: string) => presentToolItem({ name, status: 'ok' }).title
   assert.equal(title('mcp__claude_ai_Gmail__search_threads'), 'Gmail: search threads')
-  assert.equal(title('mcp__sprintengine-studio__browser_open'), 'sprintengine studio: browser open')
+  assert.equal(title('mcp__builddog__browser_open'), 'builddog: browser open')
   assert.equal(title('mcp__linear__list-issues'), 'linear: list issues')
   // A name with no server part is the tool alone.
   assert.equal(title('mcp__search'), 'search')

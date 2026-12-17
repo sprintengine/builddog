@@ -51,14 +51,14 @@ test('workspaceManagerHelpers', async () => {
         id,
         name: id,
         folderPath,
-        worktree: folderPath.includes('.sprintengine-worktrees') ? { branch: `agent/${id}`, repoRoot } : null,
+        worktree: folderPath.includes('.builddog-worktrees') ? { branch: `agent/${id}`, repoRoot } : null,
         agents: {},
       }) as unknown as Workspace
     const order = buildSidebarWorkspaceOrder([
       ws('parent', '/repo/a'),
       ws('other-project', '/repo/b'),
-      ws('worktree', '/repo/.sprintengine-worktrees/a/chat-a1b2', '/repo/a'),
-      ws('legacy-worktree', '/repo/.sprintengine-worktrees/a/chat-c3d4'),
+      ws('worktree', '/repo/.builddog-worktrees/a/chat-a1b2', '/repo/a'),
+      ws('legacy-worktree', '/repo/.builddog-worktrees/a/chat-c3d4'),
     ])
     const at = (id: string): number => order.get(id) ?? -1
     assert.deepEqual(
@@ -537,11 +537,11 @@ test('New chat offers each project once, never a chat worktree folder, with its 
     chat('plain', '/Users/dev/app', { lastUserMessageAt: 10 }),
     // A pool slot recorded with its project, and one recorded before the
     // marker carried it: both are the app.
-    chat('slot', '/Users/dev/.sprintengine-worktrees/app/pool-06', {
+    chat('slot', '/Users/dev/.builddog-worktrees/app/pool-06', {
       worktree: { repoRoot: '/Users/dev/app', branch: 'agent/chat-ab' },
       lastUserMessageAt: 50,
     }),
-    chat('legacy', '/Users/dev/.sprintengine-worktrees/app/chat-k_iq', { lastUserMessageAt: 30 }),
+    chat('legacy', '/Users/dev/.builddog-worktrees/app/chat-k_iq', { lastUserMessageAt: 30 }),
     chat('other', '/Users/dev/toolbox', { lastUserMessageAt: 40 }),
     chat('pending', '', { worktree: { repoRoot: '/Users/dev/site' } }),
   ])
@@ -580,18 +580,15 @@ test('New chat never offers Dog’s working directory, and opens on no project f
 
 test('New chat opens on the project an open worktree chat was cut from, never the worktree', () => {
   const slot = {
-    folderPath: '/Users/dev/.sprintengine-worktrees/app/pool-01',
+    folderPath: '/Users/dev/.builddog-worktrees/app/pool-01',
     worktree: { repoRoot: '/Users/dev/app', branch: 'agent/chat-ab' },
   } as unknown as Workspace
   assert.equal(newChatInheritedScope(undefined, null, slot), '/Users/dev/app')
   // One recorded before the marker carried its project, by the folder layout.
-  const legacy = { folderPath: '/Users/dev/.sprintengine-worktrees/app/chat-k_iq' } as unknown as Workspace
+  const legacy = { folderPath: '/Users/dev/.builddog-worktrees/app/chat-k_iq' } as unknown as Workspace
   assert.equal(newChatInheritedScope(undefined, null, legacy), '/Users/dev/app')
   // A draft parked on a worktree before this rule held is mapped the same way.
-  assert.equal(
-    newChatInheritedScope(undefined, '/Users/dev/.sprintengine-worktrees/app/pool-02', null),
-    '/Users/dev/app',
-  )
+  assert.equal(newChatInheritedScope(undefined, '/Users/dev/.builddog-worktrees/app/pool-02', null), '/Users/dev/app')
   // A plain project, nothing open, and a folder handed in on purpose are kept.
   const plain = { folderPath: '/Users/dev/toolbox' } as unknown as Workspace
   assert.equal(newChatInheritedScope(undefined, null, plain), '/Users/dev/toolbox')

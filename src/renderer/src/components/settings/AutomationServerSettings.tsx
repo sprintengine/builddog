@@ -65,9 +65,7 @@ export function AutomationServerSettings() {
   const status = useAutomationServerStatus()
   if (!status) return null
 
-  const bridgeCommand = status.bridgeScriptPath
-    ? `claude mcp add sprintengine-studio -- node "${status.bridgeScriptPath}"`
-    : null
+  const bridgeCommand = status.bridgeScriptPath ? `claude mcp add builddog -- node "${status.bridgeScriptPath}"` : null
 
   // One row, no prose: the command that an outside MCP client needs, behind a
   // copy glyph, since a path nobody can retype is a thing to copy rather than

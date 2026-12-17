@@ -57,7 +57,7 @@ function event(input: MockAdapterSessionInput, type: ConversationEventType, payl
 }
 
 async function setup() {
-  const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-conversation-import-'))
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-conversation-import-'))
   roots.add(workspaceRoot)
   const starts: Array<string | undefined> = []
   const adapter: ConversationProviderAdapter = {

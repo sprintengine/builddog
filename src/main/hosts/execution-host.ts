@@ -54,7 +54,7 @@ export type HostLaunchTarget =
       /** How an agent here reports back; null before a launch was prepared. */
       integration?: HostAgentIntegration | null
       /**
-       * The launch's agent identity (`SPRINTENGINE_AGENT_ID` and the rest),
+       * The launch's agent identity (`BUILDDOG_AGENT_ID` and the rest),
        * exported by the startup script. Windows variables reach Linux only
        * through `WSLENV`, which the person's own configuration may override, so
        * the identity travels in the script, like every other launch variable.

@@ -160,7 +160,7 @@ test('no MCP server value names a variable or a file of the machine, the extensi
     /args\[0\]: must not name a variable/,
   )
   expect(
-    issues(manifest({ mcpServers: [{ ...stdio, env: [{ name: 'TOKEN', value: '${SPRINTENGINE_MCP_SECRET_1}' }] }] })),
+    issues(manifest({ mcpServers: [{ ...stdio, env: [{ name: 'TOKEN', value: '${BUILDDOG_MCP_SECRET_1}' }] }] })),
   ).toEqual([expect.stringMatching(/env\[0\]\.value: must not name a variable/)])
   expect(mcpCommandProblem(`${EXTENSION_PATH_TOKEN}/bin/\${HOME}`)).toMatch(/must not name a variable/)
   // A token hidden around the extension path is still a reference once the token is taken out.

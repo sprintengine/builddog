@@ -27,7 +27,7 @@ import { copy } from '../../shared/copy'
  * click: a folder, under the suggested name. A development build only, as the
  * Open Folder picker's own override is (menu-dialog-ipc.ts).
  */
-export const TEST_SAVE_DIR_ENV = 'SPRINTENGINE_TEST_SAVE_DIR'
+export const TEST_SAVE_DIR_ENV = 'BUILDDOG_TEST_SAVE_DIR'
 
 const FILTERS: Readonly<Record<ChatExportFileFormat, SaveDialogOptions['filters']>> = {
   pdf: [{ name: 'PDF', extensions: [CHAT_EXPORT_EXTENSIONS.pdf] }],

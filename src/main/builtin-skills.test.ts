@@ -43,7 +43,7 @@ test('builtin-skills', async () => {
       await readFile(join(shipped, skill.id, 'agents', 'openai.yaml'), 'utf-8')
     }
 
-    const temp = await mkdtemp(join(tmpdir(), 'sprintengine-builtin-skills-'))
+    const temp = await mkdtemp(join(tmpdir(), 'builddog-builtin-skills-'))
     const sourceRoot = join(temp, 'source')
     const workspaceRoot = join(temp, 'workspace')
     await mkdir(workspaceRoot, { recursive: true })
@@ -271,7 +271,7 @@ test('builtin-skills', async () => {
   // A skill id the app does not ship resolves to nothing, and the launch
   // boundary says so loudly rather than launching without it.
   async function testUnknownSkill(): Promise<void> {
-    const temp = await mkdtemp(join(tmpdir(), 'sprintengine-unknown-skill-'))
+    const temp = await mkdtemp(join(tmpdir(), 'builddog-unknown-skill-'))
     const bundledRoot = join(temp, 'bundled')
     const workspaceRoot = join(temp, 'workspace')
     await mkdir(workspaceRoot, { recursive: true })

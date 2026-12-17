@@ -26,13 +26,11 @@ import { useRemoteChat } from '../../panels/agentChat/remoteChatRegistry'
 import { defaultDiffSource } from './defaultDiffSource'
 
 // The pane's content region: one layer per tab that needs to stay mounted
-// (terminal, browser, canvas) plus the active tab. Inactive retained layers are
+// (terminal, browser) plus the active tab. Inactive retained layers are
 // `invisible` rather than `hidden` so xterm keeps its measured size and a tab
 // switch never refits the buffer; everything else mounts only while showing.
-// A canvas layer hides the same way, and for the same reason: the editor
-// measures its container, and a layer with no box would be re-laid-out on
-// every tab switch. The offscreen park below is the browser's alone — it exists
-// because a <webview> guest cannot survive `visibility: hidden`.
+// The offscreen park below is the browser's alone — it exists because a
+// <webview> guest cannot survive `visibility: hidden`.
 
 const FileExplorer = React.lazy(() => import('../../panels/FileExplorer'))
 const PlainTerminalPanel = React.lazy(() => import('../../panels/PlainTerminalPanel'))
@@ -43,13 +41,6 @@ const DiffViewer = React.lazy(() =>
 )
 const BrowserTab = React.lazy(() => import('./browser/BrowserTab').then((module) => ({ default: module.BrowserTab })))
 const PreviewTab = React.lazy(() => import('./browser/PreviewTab').then((module) => ({ default: module.PreviewTab })))
-// The canvas editor is the heaviest dependency in the tree, and this is the
-// boundary that keeps it off the boot path: nothing is drawn on a board until a
-// Canvas tab is on screen, so its evaluation waits for one. A local lazy const rather
-// than a host-registered panel because the tab needs the tab RECORD — which
-// board it is on — and whether it is the one on screen, and a host panel is
-// handed neither; the same split dev-tools makes for its explorer.
-const CanvasTab = React.lazy(() => import('./canvas/CanvasTab').then((module) => ({ default: module.CanvasTab })))
 const LibraryTab = React.lazy(() => import('./library/LibraryTab').then((module) => ({ default: module.LibraryTab })))
 const DocumentTab = React.lazy(() =>
   import('./document/DocumentTab').then((module) => ({ default: module.DocumentTab })),
@@ -127,8 +118,8 @@ function PaneUnavailable() {
 
 /**
  * Where a popped-out tab's body would be. The body is mounted in the tab's own
- * window, and mounting it here as well would put one terminal, one page, one
- * live board on screen twice — and for a terminal or a browser, take it back
+ * window, and mounting it here as well would put one terminal or one page on
+ * screen twice — and for a terminal or a browser, take it back
  * from the window. So the pane says where the tab is, and offers the two ways
  * to it: the window, or the tab back here.
  */
@@ -425,12 +416,6 @@ function PaneTabPanel({ workspaceId, tab, active, onDiffCountChange }: PaneTabPa
       ) : (
         <BrowserTab workspaceId={workspaceId} tab={tab} active={active} />
       )
-    case 'canvas':
-      return selectModuleEnabled(moduleOverrides, 'canvas') ? (
-        <CanvasTab workspaceId={workspaceId} tab={tab} active={active} />
-      ) : (
-        <PaneUnavailable />
-      )
     case 'document':
       return <DocumentTab tab={tab} active={active} />
     case 'library':
@@ -549,7 +534,7 @@ export function WorkspacePaneBody({
         const selected = tab.id === selectedTabId || floating
         const active = floating || (selected && tab.id === activeTabId)
         // A tab in a window of its own keeps no layer here, retained kind or
-        // not: its window holds the terminal, the page, the board. Selected,
+        // not: its window holds the terminal or the page. Selected,
         // it is the placeholder.
         const poppedOut = Boolean(tab.poppedOut)
         if (!selected && (poppedOut || !paneKindRetainsPanel(tab.kind))) return null
@@ -564,11 +549,6 @@ export function WorkspacePaneBody({
             // No stacking tier: an unselected panel is offscreen or, while it
             // records, under everything (browser), or invisible (terminal), so
             // the selected one is the only paint.
-            // `aria-hidden` below is load-bearing as well as correct: a canvas
-            // layer needs its subtree hidden a second time, because the editor's
-            // own stylesheet takes `visibility` back on a few of its nodes, and
-            // `canvasTheme.css` matches those layers through this attribute.
-            //
             // FLOATING is the one case that leaves the pane's box: the SAME
             // element is restyled to `position: fixed`, never moved in the
             // tree. Re-parenting a <webview> unmounts and remounts it, and the

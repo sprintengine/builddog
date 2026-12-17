@@ -1,6 +1,6 @@
 import { parseChatLink, type ChatLink } from '../../packages/studio-protocol/src/chat-link'
 
-// The desktop's side of a `sprintengine://` link. The grammar, what a link may
+// The desktop's side of a `builddog://` link. The grammar, what a link may
 // ask and how it is read, is the protocol package's (`chat-link.ts`), which the
 // phone reads too; here are the channels main hands a chat link to a window
 // on, and how a launch's arguments carry one.

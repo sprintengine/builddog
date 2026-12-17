@@ -1,4 +1,4 @@
-// `@builddog/agent-sdk`: drive SprintEngine Studio's agents from your own
+// `@builddog/agent-sdk`: drive BuildDog's agents from your own
 // code. This entry is the transport-agnostic client, `@builddog/client-runtime`'s,
 // and runs in Node and in a browser; `@builddog/agent-sdk/node` adds the
 // owner socket on this machine, discovery and token keeping.

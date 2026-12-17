@@ -30,8 +30,8 @@ start without it.
 together; main forks the BuildDog server (`out/main/studio-server.js`, built with
 main) as a process of its own, as the packaged app does. It takes port 5173 by default; if that port is busy it moves to the
 next free one and gives that instance its own user-data directory, so you can
-run more than one dev build side by side. Set `SPRINTENGINE_RENDERER_PORT` to
-pin a port, or `SPRINTENGINE_USER_DATA_DIR` to pin a profile.
+run more than one dev build side by side. Set `BUILDDOG_RENDERER_PORT` to
+pin a port, or `BUILDDOG_USER_DATA_DIR` to pin a profile.
 
 The toolchain is Node and nothing else. No gate in this repository needs a
 Python on your machine, and the app neither ships nor resolves one.
@@ -98,7 +98,7 @@ There is one suite, with no Python half. `npm test` runs Vitest over every
 test. `tests/` holds what they share: the setup every worker runs
 (`tests/setup.ts`), stand-ins for modules that only exist inside Electron
 (`tests/stubs/`, `tests/stand-in.ts`) and fixtures. Each test runs with the
-app's own `SPRINTENGINE_*` variables removed from its
+app's own `BUILDDOG_*` variables removed from its
 environment, so the suite behaves the same from a BuildDog terminal as from CI.
 Each test file's `tmpdir()` is a scratch folder of its own, removed once the
 file is done (`tests/temp-folders.ts`), so a test need not remove what it
@@ -215,7 +215,7 @@ before you touch anything visual. In short:
   overrides.
 - Two font families exist permanently, `--sem-font-family-ui` and
   `--sem-font-family-mono`. Adding a third is a system change, not a styling
-  choice. Typeset content (math in replies, canvas drawings) brings its own
+  choice. Typeset content (math in replies) brings its own
   faces inside that content only; `design-system/foundations/principles.md`
   lists them.
 

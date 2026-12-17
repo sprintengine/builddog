@@ -1,4 +1,4 @@
-// What a `sprintengine://` link may ask of a Studio client, and nothing more:
+// What a `builddog://` link may ask of a Studio client, and nothing more:
 // one grammar, read the same way by the desktop and the phone.
 //
 // A link is untrusted input: any web page or app on the device can open one,
@@ -7,14 +7,14 @@
 // folds what it cannot read into something it can), and everything it does not
 // name is a link that is ignored:
 //
-//   sprintengine://auth/callback?…                        the sign-in callback,
+//   builddog://auth/callback?…                        the sign-in callback,
 //                                                         which the desktop's
 //                                                         auth service reads
-//   sprintengine://chat/<environmentId>/<chatId>          open that chat, in
+//   builddog://chat/<environmentId>/<chatId>          open that chat, in
 //                                                         the Studio that holds it
-//   sprintengine://chat/<environmentId>/<chatId>?agent=<id>  …on that agent's tab
+//   builddog://chat/<environmentId>/<chatId>?agent=<id>  …on that agent's tab
 //
-// A link a build before environments wrote, `sprintengine://chat/<chatId>`, is
+// A link a build before environments wrote, `builddog://chat/<chatId>`, is
 // still read, with no environment: the client looks for the chat among every
 // environment it lists (one opens, several are offered, none is said). Nothing
 // writes that form any more.
@@ -28,7 +28,7 @@
 // No imports: the phone builds this file on its own.
 
 /** The scheme a Studio client registers with the OS and writes its links in. */
-export const STUDIO_LINK_SCHEME = 'sprintengine' as const
+export const STUDIO_LINK_SCHEME = 'builddog' as const
 
 /** Every scheme a Studio client answers to: today only `STUDIO_LINK_SCHEME`. */
 export const STUDIO_LINK_SCHEMES = [STUDIO_LINK_SCHEME] as const

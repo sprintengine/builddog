@@ -46,7 +46,7 @@ function tailscaleEnv(): NodeJS.ProcessEnv {
  * (tests/docker/bin/tailscale), so that a screenshot run or a test shows a
  * made-up tailnet rather than the machines on the real one.
  */
-export const TEST_TAILSCALE_CLI_ENV = 'SPRINTENGINE_TEST_TAILSCALE_CLI'
+export const TEST_TAILSCALE_CLI_ENV = 'BUILDDOG_TEST_TAILSCALE_CLI'
 
 function resolveTailscaleBinary(): string {
   const standIn = readStudioEnv(TEST_TAILSCALE_CLI_ENV)?.trim()

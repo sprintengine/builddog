@@ -11,7 +11,7 @@ import { createDesktopWslServers } from './desktop-wsl-servers'
 function servers(hosts: Partial<Record<ExecutionHostId, Partial<ExecutionHostSettings>>>) {
   return createDesktopWslServers({
     readHostSettings: () => hosts as Partial<Record<ExecutionHostId, ExecutionHostSettings>>,
-    userDataDir: '/Users/dev/Library/Application Support/SprintEngine Studio',
+    userDataDir: '/Users/dev/Library/Application Support/BuildDog',
     app: { version: '0.4.0', channel: 'latest' },
     packaged: false,
     resourcesDir: null,

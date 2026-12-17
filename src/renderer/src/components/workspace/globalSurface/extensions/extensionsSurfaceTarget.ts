@@ -54,7 +54,7 @@ export type ExtensionsSurfaceTarget = {
   skillId?: string
 }
 
-const EXTENSIONS_SURFACE_TARGET_EVENT = 'sprintengine:extensions-surface-target'
+const EXTENSIONS_SURFACE_TARGET_EVENT = 'builddog:extensions-surface-target'
 
 const VIEWS: readonly string[] = Object.values(CATALOGUE_VIEWS)
 

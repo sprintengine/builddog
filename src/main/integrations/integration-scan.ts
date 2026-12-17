@@ -110,14 +110,14 @@ export async function scanRepositoryIntegrations(root: ScanRoot): Promise<Integr
     if (
       claudeHooksContain(
         local.hooks,
-        (entry) => entry._sprintengine === AGENT_STATE_HOOK_TAG || isAgentStateReporterCommand(entry.command),
+        (entry) => entry._builddog === AGENT_STATE_HOOK_TAG || isAgentStateReporterCommand(entry.command),
       )
     ) {
       found.push({ kind: 'agent-state-hooks', path: localPath, marker: 'settings-json', cli: 'claude-code', ...base })
     }
     if (
       isRecord(local.statusLine) &&
-      (local.statusLine._sprintengine === true || isStatusLineForwarderCommand(local.statusLine.command))
+      (local.statusLine._builddog === true || isStatusLineForwarderCommand(local.statusLine.command))
     ) {
       found.push({ kind: 'status-line', path: localPath, marker: 'statusLine', cli: 'claude-code', ...base })
     }
@@ -199,7 +199,7 @@ export async function scanRepositoryIntegrations(root: ScanRoot): Promise<Integr
     found.push({ kind: 'agent-state-hooks', path: cursorHooksPath, marker: 'flat-hooks-json', cli: 'cursor', ...base })
   }
   // agent-config-dir-allow: what an earlier build wrote into a checkout.
-  const grokPath = at('.grok', 'hooks', 'sprintengine-agent-state.json')
+  const grokPath = at('.grok', 'hooks', 'builddog-agent-state.json')
   if (existsSync(grokPath)) {
     found.push({
       kind: 'agent-state-hooks',
@@ -210,9 +210,9 @@ export async function scanRepositoryIntegrations(root: ScanRoot): Promise<Integr
       ...base,
     })
   }
-  const opencodePluginPath = at('.opencode', 'plugin', 'sprintengine-agent-state.js')
+  const opencodePluginPath = at('.opencode', 'plugin', 'builddog-agent-state.js')
   const opencodePlugin = await readText(opencodePluginPath)
-  if (opencodePlugin?.includes('SPRINTENGINE_AGENT_STATE')) {
+  if (opencodePlugin?.includes('BUILDDOG_AGENT_STATE')) {
     found.push({
       kind: 'agent-state-hooks',
       path: opencodePluginPath,
@@ -236,7 +236,7 @@ export async function scanRepositoryIntegrations(root: ScanRoot): Promise<Integr
     })
   }
   for (const name of ['agent-state.mjs', 'status-line.mjs']) {
-    const path = at('.sprintengine', 'hooks', name)
+    const path = at('.builddog', 'hooks', name)
     if (existsSync(path)) found.push({ kind: 'hook-script', path, marker: 'owned', createdFile: true, ...base })
   }
 

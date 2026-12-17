@@ -309,6 +309,10 @@ export const EXTENSION_MAIN_HOST_METHODS: Readonly<Record<string, ExtensionHostR
   // open the extension's surfaces could do, so it asks that of whoever set it
   // off, and no permission of the extension (it is rate limited instead).
   openPanel: need(null, 'extension:read', 'reject'),
+  // One of its own hidden pages, which runs only its own verified code with
+  // no network and nothing of BuildDog's: it reaches nothing that the worker
+  // could not reach itself, so it needs no permission of either side.
+  hiddenPage: need(null, null, 'reject'),
 }
 
 /** What a frame's host call needs, and where it is carried out once admitted. */
@@ -316,7 +320,8 @@ export type ExtensionFrameRequirement = ExtensionHostRequirement & {
   /**
    * `server`: Studio carries it out where the extension is installed.
    * `client`: Studio admits it there, and the window that drew the frame
-   * carries it out (a toast, a drafted chat, opening a door).
+   * carries it out (a toast, a drafted chat, opening a door, a door's list in
+   * the sidebar).
    */
   readonly runs: 'server' | 'client'
 }
@@ -361,10 +366,18 @@ export const EXTENSION_FRAME_METHODS: Readonly<Record<ExtensionFrameMethod, Exte
   toast: inFrame(null, 'extension:read', 'client'),
   'chat.draft': inFrame('chat:draft', 'conversation:create', 'client'),
   'doors.open': inFrame(null, 'extension:read', 'client'),
+  // A door's list in the sidebar: drawn by the window that shows the door,
+  // for whoever may open the extension's surfaces, and nothing beyond it.
+  'nav.set': inFrame(null, 'extension:read', 'client'),
+  'nav.select': inFrame(null, 'extension:read', 'client'),
   // Bringing a chat or a file to the front moves the person, so the window
   // carries it out only after their press inside the frame while it holds the
   // keyboard.
   'tabs.focus': inFrame(null, 'workspace:read', 'client'),
+  // Opening a web address takes the person out of BuildDog, so it too needs
+  // their press inside the frame, and a desktop window asks them first. It
+  // reaches nothing of the extension's or the machine's.
+  'links.open': inFrame(null, 'extension:read', 'client'),
   // Studio's events: each event's own permission is checked beside this row
   // (extension-frame-calls.ts), as the extension and as whoever opened the
   // surface; the window that drew it follows them.

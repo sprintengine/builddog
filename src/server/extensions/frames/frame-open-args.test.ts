@@ -61,6 +61,8 @@ async function until<T>(read: () => T | undefined): Promise<T> {
 test('a panel reads its argument on mount, and hears a later one as open', async () => {
   fromWindow('hello', { theme: { colorScheme: 'dark' }, workspaceId: 'ws-1', args: { card: 'c-7', tags: ['a'] } })
   const panel = await until(() => hooks.__panel)
+  // A door's list in the sidebar is a sidebar door's alone.
+  assert.equal(panel.studio.nav, undefined)
   assert.deepEqual(panel.studio.surface, {
     point: 'panels',
     id: 'board',

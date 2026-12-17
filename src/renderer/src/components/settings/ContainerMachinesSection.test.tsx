@@ -22,7 +22,7 @@ const api = {
     imageReady: true,
     canStart: null,
     image: {
-      tag: 'sprintengine-studio-agent:fedcba987654',
+      tag: 'builddog-agent:fedcba987654',
       agents: [
         { cli: 'claude-code', name: 'Claude Code', version: '2.1.325' },
         { cli: 'cursor', name: 'Cursor', version: 'the newest when the image was built' },
@@ -42,15 +42,15 @@ const api = {
 const sandbox: SshEnvironmentSummary = {
   id: '0123456789abcdef',
   label: 'sandbox',
-  destination: 'sprintengine-0123456789abcdef',
+  destination: 'builddog-0123456789abcdef',
   resolved: null,
   environmentId: null,
   settings: { keepRunning: true, paneTraffic: 'all', installDir: null, remoteDownload: false },
   addedAt: 0,
   container: {
     host: { kind: 'ssh', machine: 'aaaaaaaaaaaaaaaa' },
-    name: 'sprintengine-0123456789abcdef',
-    image: 'sprintengine-studio-agent:0123456789ab',
+    name: 'builddog-0123456789abcdef',
+    image: 'builddog-agent:0123456789ab',
     agents: ['claude-code'],
     createdAt: 0,
   },
@@ -102,7 +102,7 @@ test('a container made by hand says where it runs and its Docker name, and offer
   await renderDetail()
   await flush()
   expect(host.textContent).toContain('build-box')
-  expect(host.textContent).toContain('sprintengine-0123456789abcdef')
+  expect(host.textContent).toContain('builddog-0123456789abcdef')
   // Its image is older than the one a container gets now, and still nothing offers to make it again.
   expect(button('Rebuild')).toBeUndefined()
   expect(button('Clone')).toBeUndefined()
@@ -114,8 +114,8 @@ test('Delete container first lists what exists only in it, and deletes only when
   unpushed = {
     ok: true,
     branches: [{ repo: '/home/node/work/app', branch: 'agent/fix', commits: 2 }],
-    dirty: [{ worktree: '/home/node/work/.sprintengine-worktrees/app/one', files: 3 }],
-    detached: [{ worktree: '/home/node/work/.sprintengine-worktrees/app/two', commits: 1 }],
+    dirty: [{ worktree: '/home/node/work/.builddog-worktrees/app/one', files: 3 }],
+    detached: [{ worktree: '/home/node/work/.builddog-worktrees/app/two', commits: 1 }],
     stashes: [{ repo: '/home/node/work/app', count: 1 }],
     chats: 1,
   }
@@ -126,8 +126,8 @@ test('Delete container first lists what exists only in it, and deletes only when
   expect(document.body.textContent).toContain("What stays is on this machine's logins volume")
   expect(items).toEqual([
     'agent/fix in ~/work/app: 2 commits on no remote',
-    '~/work/.sprintengine-worktrees/app/one: 3 files changed and not committed',
-    '~/work/.sprintengine-worktrees/app/two: 1 commit on a detached HEAD, on no branch or remote',
+    '~/work/.builddog-worktrees/app/one: 3 files changed and not committed',
+    '~/work/.builddog-worktrees/app/two: 1 commit on a detached HEAD, on no branch or remote',
     '~/work/app: 1 stash',
   ])
   expect(document.body.textContent).toContain('1 chat is in it, and goes with it.')
@@ -172,7 +172,7 @@ test('nothing found is said as what was looked at, not as everything pushed', as
 test('a container Docker cannot remove may have only its record forgotten', async () => {
   unpushed = { ok: true, ...nothing }
   forgetAnswers = [
-    { ok: false, message: 'Docker is not running on build-box, so sprintengine-0123456789abcdef is still there.' },
+    { ok: false, message: 'Docker is not running on build-box, so builddog-0123456789abcdef is still there.' },
   ]
   await renderDetail()
   await act(async () => button('Delete container')!.click())

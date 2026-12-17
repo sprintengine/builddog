@@ -1063,7 +1063,7 @@ export type WorkspaceSyncEventHandlers = {
 /** Where this window keeps the new chats main has not answered for, across a reload. */
 function unansweredCreatesStorage(): WorkspaceSyncClientDependencies['unansweredCreates'] {
   if (typeof window === 'undefined') return undefined
-  const key = () => `sprintengine-unanswered-workspace-creates:${defaultGetWindowId()}`
+  const key = () => `builddog-unanswered-workspace-creates:${defaultGetWindowId()}`
   return {
     read: () => {
       const raw = window.localStorage.getItem(key())

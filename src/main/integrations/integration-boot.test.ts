@@ -20,9 +20,9 @@ import { scanForIntegrations } from './integration-scan'
 import { launcherRefForHome } from './launcher'
 import { createIntegrationLedger } from './ledger'
 
-const APP_EXE = '/Applications/SprintEngine Studio.app/Contents/MacOS/SprintEngine Studio'
-const BRIDGE = '/Applications/SprintEngine Studio.app/Contents/Resources/automation/mcp-stdio-bridge.mjs'
-const SOCKET = '/Users/dev/Library/Application Support/SprintEngine Studio/agent-state.sock'
+const APP_EXE = '/Applications/BuildDog.app/Contents/MacOS/BuildDog'
+const BRIDGE = '/Applications/BuildDog.app/Contents/Resources/automation/mcp-stdio-bridge.mjs'
+const SOCKET = '/Users/dev/Library/Application Support/BuildDog/agent-state.sock'
 
 async function json(path: string): Promise<any> {
   return JSON.parse(await readFile(path, 'utf8'))
@@ -35,7 +35,7 @@ async function write(path: string, content: string | object): Promise<void> {
 
 /** A repository and a home as an earlier build left them, with the person's own content around ours. */
 async function legacyWorld() {
-  const root = await mkdtemp(join(tmpdir(), 'sprintengine-boot-'))
+  const root = await mkdtemp(join(tmpdir(), 'builddog-boot-'))
   const home = join(root, 'home')
   const repo = join(root, 'repo')
   await mkdir(repo, { recursive: true })
@@ -45,19 +45,19 @@ async function legacyWorld() {
   ]) {
     assert.ok((await runGitCommand(repo, args)).ok)
   }
-  const reporter = `${repo}/.sprintengine/hooks/agent-state.mjs`
+  const reporter = `${repo}/.builddog/hooks/agent-state.mjs`
   const legacyHook = `node "${reporter}" --socket "${SOCKET}"`
-  const legacyStatusLine = `node "${repo}/.sprintengine/hooks/status-line.mjs" --socket "${SOCKET}" --wrap "eyJjb21tYW5kIjoibHMifQ=="`
+  const legacyStatusLine = `node "${repo}/.builddog/hooks/status-line.mjs" --socket "${SOCKET}" --wrap "eyJjb21tYW5kIjoibHMifQ=="`
   const legacyGateway = {
     type: 'stdio',
     command: APP_EXE,
     args: [BRIDGE],
-    env: { ELECTRON_RUN_AS_NODE: '1', SPRINTENGINE_USER_DATA_DIR: '/Users/dev/ud' },
+    env: { ELECTRON_RUN_AS_NODE: '1', BUILDDOG_USER_DATA_DIR: '/Users/dev/ud' },
   }
 
-  await write(join(repo, '.sprintengine', 'hooks', 'agent-state.mjs'), '// old copy\n')
-  await write(join(repo, '.sprintengine', 'hooks', 'status-line.mjs'), '// old copy\n')
-  await write(join(repo, '.sprintengine', 'hooks', '.gitignore'), '*\n')
+  await write(join(repo, '.builddog', 'hooks', 'agent-state.mjs'), '// old copy\n')
+  await write(join(repo, '.builddog', 'hooks', 'status-line.mjs'), '// old copy\n')
+  await write(join(repo, '.builddog', 'hooks', '.gitignore'), '*\n')
   await write(join(repo, '.claude', 'settings.local.json'), {
     permissions: { allow: ['Bash(ls:*)'] },
     hooks: {
@@ -65,7 +65,7 @@ async function legacyWorld() {
         {
           hooks: [
             { type: 'command', command: 'say done' },
-            { type: 'command', command: legacyHook, _sprintengine: 'sprintengine-agent-state' },
+            { type: 'command', command: legacyHook, _builddog: 'builddog-agent-state' },
           ],
         },
       ],
@@ -73,21 +73,21 @@ async function legacyWorld() {
     statusLine: {
       type: 'command',
       command: legacyStatusLine,
-      _sprintengine: true,
-      _sprintengineWrapped: { type: 'command', command: 'ls' },
+      _builddog: true,
+      _builddogWrapped: { type: 'command', command: 'ls' },
     },
-    enabledMcpjsonServers: ['theirs', 'sprintengine-studio'],
+    enabledMcpjsonServers: ['theirs', 'builddog'],
     extraKnownMarketplaces: {
-      'sprintengine-studio': { source: { source: 'directory', path: `${repo}/.sprintengine/studio-plugin` } },
+      builddog: { source: { source: 'directory', path: `${repo}/.builddog/studio-plugin` } },
     },
   })
   await write(join(repo, '.claude', 'settings.json'), {
-    enabledPlugins: { 'theirs@theirs': true, 'sprintengine-studio@sprintengine-studio': true },
+    enabledPlugins: { 'theirs@theirs': true, 'builddog@builddog': true },
   })
   await write(join(repo, '.mcp.json'), {
-    mcpServers: { theirs: { command: 'npx', args: ['theirs'] }, 'sprintengine-studio': legacyGateway },
+    mcpServers: { theirs: { command: 'npx', args: ['theirs'] }, builddog: legacyGateway },
   })
-  await write(join(repo, '.cursor', 'mcp.json'), { mcpServers: { 'sprintengine-studio': legacyGateway } })
+  await write(join(repo, '.cursor', 'mcp.json'), { mcpServers: { builddog: legacyGateway } })
   await write(join(repo, '.cursor', 'hooks.json'), {
     version: 1,
     hooks: { stop: [{ command: 'notify-send hi' }, { command: legacyHook }] },
@@ -97,40 +97,40 @@ async function legacyWorld() {
     [
       'model = "gpt-5-codex"',
       '',
-      '# >>> sprintengine agent-state hooks managed',
+      '# >>> builddog agent-state hooks managed',
       '[[hooks.Stop]]',
       '[[hooks.Stop.hooks]]',
       'type = "command"',
       `command = ${JSON.stringify(legacyHook)}`,
-      '# <<< sprintengine agent-state hooks managed',
+      '# <<< builddog agent-state hooks managed',
       '',
-      '# >>> sprintengine mcp managed',
-      '# This section is generated by SprintEngine Settings. Edit MCPs in SprintEngine or remove this block.',
+      '# >>> builddog mcp managed',
+      '# This section is generated by BuildDog Settings. Edit MCPs in BuildDog or remove this block.',
       '',
       '[mcp_servers.theirs]',
       'command = "npx"',
       'enabled = true',
       '',
-      '[mcp_servers.sprintengine-studio]',
+      '[mcp_servers.builddog]',
       `command = ${JSON.stringify(APP_EXE)}`,
       `args = [${JSON.stringify(BRIDGE)}]`,
-      'env = { "ELECTRON_RUN_AS_NODE" = "1", "SPRINTENGINE_USER_DATA_DIR" = "/Users/dev/ud" }',
+      'env = { "ELECTRON_RUN_AS_NODE" = "1", "BUILDDOG_USER_DATA_DIR" = "/Users/dev/ud" }',
       'enabled = true',
-      '# <<< sprintengine mcp managed',
+      '# <<< builddog mcp managed',
       '',
     ].join('\n'),
   )
   await write(join(repo, 'opencode.json'), {
     mcp: {
-      'sprintengine-studio': { type: 'local', command: [APP_EXE, BRIDGE], environment: { ELECTRON_RUN_AS_NODE: '1' } },
+      builddog: { type: 'local', command: [APP_EXE, BRIDGE], environment: { ELECTRON_RUN_AS_NODE: '1' } },
     },
   })
-  await write(join(repo, '.grok', 'hooks', 'sprintengine-agent-state.json'), {
+  await write(join(repo, '.grok', 'hooks', 'builddog-agent-state.json'), {
     hooks: { Stop: [{ hooks: [{ type: 'command', command: legacyHook }] }] },
   })
   await write(join(repo, '.agents', 'skills', 'studio-backlog', 'SKILL.md'), '# skill\n')
-  await write(join(repo, '.agents', 'skills', 'studio-backlog', '.sprintengine-skill.json'), {
-    sourceId: 'sprintengine-studio',
+  await write(join(repo, '.agents', 'skills', 'studio-backlog', '.builddog-skill.json'), {
+    sourceId: 'builddog',
     skillId: 'studio-backlog',
     commitSha: '1',
   })
@@ -140,15 +140,15 @@ async function legacyWorld() {
     join(home, '.kimi-code', 'config.toml'),
     [
       'default_model = "k2"',
-      '# >>> sprintengine agent-state hooks managed',
+      '# >>> builddog agent-state hooks managed',
       '[[hooks]]',
       'event = "Stop"',
-      `command = ${JSON.stringify(`node "${home}/.sprintengine/hooks/agent-state.mjs" --socket "${SOCKET}"`)}`,
-      '# <<< sprintengine agent-state hooks managed',
+      `command = ${JSON.stringify(`node "${home}/.builddog/hooks/agent-state.mjs" --socket "${SOCKET}"`)}`,
+      '# <<< builddog agent-state hooks managed',
       '',
     ].join('\n'),
   )
-  await write(join(home, '.sprintengine', 'hooks', 'agent-state.mjs'), '// old home copy\n')
+  await write(join(home, '.builddog', 'hooks', 'agent-state.mjs'), '// old home copy\n')
   return { root, home, repo }
 }
 
@@ -175,7 +175,7 @@ test('the scan reaches the worktrees of a repository it was pointed at', async (
   // Git lists it by its real path (macOS's temporary directory is a symlink).
   const worktree = await realpath(join(root, 'wt'))
   await write(join(worktree, '.mcp.json'), {
-    mcpServers: { 'sprintengine-studio': { command: APP_EXE, args: [BRIDGE], env: { ELECTRON_RUN_AS_NODE: '1' } } },
+    mcpServers: { builddog: { command: APP_EXE, args: [BRIDGE], env: { ELECTRON_RUN_AS_NODE: '1' } } },
   })
   const found = await scanForIntegrations({ roots: [{ path: repo, hostId: 'local' }], homes: [], env: {} })
   assert.ok(
@@ -189,19 +189,19 @@ test('a start takes out what earlier launches wrote into a repository, and leave
   const launcher = "/bin/sh '/Users/dev/.builddog/bin/studio-run' agent-state --socket '/tmp/s.sock'"
   // An earlier build's per-CLI registrations, none of them in the ledger.
   await write(join(repo, '.cursor', 'hooks.json'), { version: 1, hooks: { stop: [{ command: launcher }] } })
-  await write(join(repo, '.grok', 'hooks', 'sprintengine-agent-state.json'), {
+  await write(join(repo, '.grok', 'hooks', 'builddog-agent-state.json'), {
     hooks: { Stop: [{ hooks: [{ type: 'command', command: launcher }] }] },
   })
   await write(
-    join(repo, '.opencode', 'plugin', 'sprintengine-agent-state.js'),
-    'const s = process.env.SPRINTENGINE_AGENT_STATE_SOCKET\n',
+    join(repo, '.opencode', 'plugin', 'builddog-agent-state.js'),
+    'const s = process.env.BUILDDOG_AGENT_STATE_SOCKET\n',
   )
   // The person's own file in the same folder stays.
   await write(join(repo, '.cursor', 'rules', 'style.mdc'), 'be brief\n')
   // A committed `.mcp.json` whose gateway the project chose to keep.
   const committedGateway = {
     mcpServers: {
-      'sprintengine-studio': { command: '/bin/sh', args: ['/Users/dev/.builddog/bin/studio-run', 'mcp'] },
+      builddog: { command: '/bin/sh', args: ['/Users/dev/.builddog/bin/studio-run', 'mcp'] },
     },
   }
   await write(join(repo, '.mcp.json'), committedGateway)
@@ -221,10 +221,10 @@ test('a start takes out what earlier launches wrote into a repository, and leave
   assert.equal(existsSync(join(repo, '.cursor', 'hooks.json')), false)
   assert.equal(existsSync(join(repo, '.cursor', 'rules', 'style.mdc')), true)
   assert.equal(existsSync(join(repo, '.grok')), false, 'an emptied folder the app made goes too')
-  assert.equal(existsSync(join(repo, '.opencode', 'plugin', 'sprintengine-agent-state.js')), false)
+  assert.equal(existsSync(join(repo, '.opencode', 'plugin', 'builddog-agent-state.js')), false)
   const settings = await json(join(repo, '.claude', 'settings.local.json'))
   assert.deepEqual(settings.permissions, { allow: ['Bash(ls:*)'] }, 'the person’s own settings stay')
-  assert.equal(JSON.stringify(settings).includes('sprintengine-agent-state'), false)
+  assert.equal(JSON.stringify(settings).includes('builddog-agent-state'), false)
   assert.deepEqual(await json(join(repo, '.mcp.json')), committedGateway, 'a committed entry is the project’s')
 
   // The scan ran once: a second start reads only the ledger.
@@ -235,10 +235,10 @@ test('a start takes out what earlier launches wrote into a repository, and leave
 })
 
 test('a start takes BuildDog’s marketplace entry out of the global Claude folder, and leaves the one in its own folder', async () => {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-boot-global-')))
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'builddog-boot-global-')))
   const home = join(root, 'home')
   const known = {
-    'sprintengine-studio': { source: { source: 'directory', path: `${root}/repo/.sprintengine/studio-plugin` } },
+    builddog: { source: { source: 'directory', path: `${root}/repo/.builddog/studio-plugin` } },
     theirs: { source: { source: 'github', repo: 'acme/plugins' } },
   }
   const globalFile = join(home, '.claude', 'plugins', 'known_marketplaces.json')
@@ -250,7 +250,7 @@ test('a start takes BuildDog’s marketplace entry out of the global Claude fold
     [globalFile, ownFile].map((path) => ({
       kind: 'claude-known-marketplace' as const,
       path,
-      marker: 'sprintengine-studio',
+      marker: 'builddog',
       cli: 'claude-code',
       hostId: 'local',
     })),
@@ -258,7 +258,7 @@ test('a start takes BuildDog’s marketplace entry out of the global Claude fold
 
   await cleanRepositoriesAtBoot({ ledger, listRoots: () => [], home, env: {} })
   assert.deepEqual(Object.keys(await json(globalFile)), ['theirs'], 'the person’s own entry stays')
-  assert.deepEqual(Object.keys(await json(ownFile)), ['sprintengine-studio', 'theirs'])
+  assert.deepEqual(Object.keys(await json(ownFile)), ['builddog', 'theirs'])
   assert.deepEqual(
     (await ledger.list()).map((entry) => entry.path),
     [ownFile],
@@ -266,7 +266,7 @@ test('a start takes BuildDog’s marketplace entry out of the global Claude fold
 })
 
 test('choosing BuildDog’s own setup again takes BuildDog’s entries out of the global folders, and leaves the person’s byte for byte', async () => {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-setup-switch-')))
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'builddog-setup-switch-')))
   const home = join(root, 'home')
   // What the person had before the agents here used their global folders.
   const theirsKnown = `${JSON.stringify({ theirs: { source: { source: 'github', repo: 'acme/plugins' } } }, null, 2)}\n`
@@ -279,7 +279,7 @@ test('choosing BuildDog’s own setup again takes BuildDog’s entries out of th
   const ownKnown = join(home, '.builddog', 'agents', 'claude', 'plugins', 'known_marketplaces.json')
   await write(globalKnown, {
     theirs: { source: { source: 'github', repo: 'acme/plugins' } },
-    'sprintengine-studio': { source: { source: 'directory', path: `${root}/repo/.sprintengine/studio-plugin` } },
+    builddog: { source: { source: 'directory', path: `${root}/repo/.builddog/studio-plugin` } },
   })
   await write(
     globalKimi,
@@ -287,21 +287,21 @@ test('choosing BuildDog’s own setup again takes BuildDog’s entries out of th
   )
   await write(join(home, '.claude', 'settings.json'), theirsSettings)
   await write(cursorHooks, '{"version":1,"hooks":{}}\n')
-  await write(ownKnown, { 'sprintengine-studio': { source: { source: 'directory', path: `${root}/plugin` } } })
+  await write(ownKnown, { builddog: { source: { source: 'directory', path: `${root}/plugin` } } })
   const ownBefore = await readFile(ownKnown, 'utf8')
   const ledger = createIntegrationLedger({ path: join(root, 'userData', 'integration-ledger.json') })
   await ledger.record([
     {
       kind: 'claude-known-marketplace',
       path: globalKnown,
-      marker: 'sprintengine-studio',
+      marker: 'builddog',
       cli: 'claude-code',
       hostId: 'local',
     },
     {
       kind: 'claude-known-marketplace',
       path: ownKnown,
-      marker: 'sprintengine-studio',
+      marker: 'builddog',
       cli: 'claude-code',
       hostId: 'local',
     },

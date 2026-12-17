@@ -122,7 +122,7 @@ export function currentRuntimeEnv(overrides: Partial<RuntimeEnv> = {}): RuntimeE
 
 /** User-writable directory that npm global installs are redirected into. */
 function getManagedNpmPrefixDir(platform: NodeJS.Platform = process.platform): string {
-  const override = readStudioEnv('SPRINTENGINE_NODE_PREFIX')
+  const override = readStudioEnv('BUILDDOG_NODE_PREFIX')
   if (override && override.trim()) return override.trim()
   if (platform === 'win32') {
     return join(windowsLocalDir(), 'node')

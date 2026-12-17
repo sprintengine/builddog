@@ -41,7 +41,7 @@ export function BuildDogWordmark({ style, size = "title" }: { style?: TextStyle;
   return (
     <Text
       accessibilityRole="header"
-      accessibilityLabel={copy.phone.components.sprintEngineWordmark.sprintEngine}
+      accessibilityLabel={copy.phone.components.buildDogWordmark.buildDog}
       style={[
         {
           ...WORDMARK_SIZE[size],
@@ -54,7 +54,7 @@ export function BuildDogWordmark({ style, size = "title" }: { style?: TextStyle;
         style,
       ]}
     >
-      {copy.phone.components.sprintEngineWordmark.sprintEngine}
+      {copy.phone.components.buildDogWordmark.buildDog}
     </Text>
   );
 }

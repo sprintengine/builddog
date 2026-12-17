@@ -8,7 +8,7 @@ import { test } from 'vitest'
 
 test('workspace-backup', async () => {
   async function main(): Promise<void> {
-    const dir = await mkdtemp(join(tmpdir(), 'sprintengine-workspace-backup-'))
+    const dir = await mkdtemp(join(tmpdir(), 'builddog-workspace-backup-'))
     try {
       const service = createWorkspaceBackupService({ resolveUserDataDir: () => dir })
 
@@ -86,7 +86,7 @@ test('workspace-backup', async () => {
 // A window sends only the settings envelope it owns, and that is what is kept:
 // the chat records are the server's, never copied into the backup.
 test("a window's settings are written as it sent them, with no registry", async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'sprintengine-workspace-backup-'))
+  const dir = await mkdtemp(join(tmpdir(), 'builddog-workspace-backup-'))
   try {
     const service = createWorkspaceBackupService({ resolveUserDataDir: () => dir })
     const payload = {

@@ -159,7 +159,7 @@ test('a source too slow to answer is named unreadable, and Studio’s own plugin
         : Promise.resolve({
             ok: true,
             source: official,
-            scan: scan([plugin('sprintengine-studio'), plugin('sentry')]),
+            scan: scan([plugin('builddog'), plugin('sentry')]),
           }),
     sourceReadMs: 10,
   })
@@ -169,5 +169,5 @@ test('a source too slow to answer is named unreadable, and Studio’s own plugin
     (result.plugins as Array<Record<string, unknown>>).map((found) => found.pluginId),
     ['sentry'],
   )
-  assert.equal((await offer!.handler({ sourceId: 'official', pluginId: 'sprintengine-studio' })).isError, true)
+  assert.equal((await offer!.handler({ sourceId: 'official', pluginId: 'builddog' })).isError, true)
 })

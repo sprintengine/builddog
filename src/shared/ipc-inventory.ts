@@ -39,7 +39,8 @@ const BOOT = shell("This window's own startup.")
 // not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
 const BROWSER_PANE = shell('The browser pane, a page this app shows (the browser tool agents are offered).')
 // not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
-const CANVAS = shell('The canvas this window draws (the canvas tool agents are offered).')
+// not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
+const HIDDEN_PAGE = shell("An extension's hidden page, which this app runs in a window that nobody sees.")
 // not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
 const EDITOR = shell("This window's editor and tours (the editor and tour tools agents are offered).")
 // not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
@@ -157,6 +158,7 @@ export const IPC_INVENTORY: Readonly<Record<string, IpcInventoryRow>> = {
   'app:build-stamp': BOOT('send'),
   'app:startup-mark': BOOT('send'),
   'splash:progress': BOOT('push'),
+  'hidden-page:port': HIDDEN_PAGE('push'),
   'browser:back': BROWSER_PANE('invoke'),
   'browser:local-servers': BROWSER_PANE('invoke'),
   'browser:capture': BROWSER_PANE('invoke'),
@@ -189,22 +191,6 @@ export const IPC_INVENTORY: Readonly<Record<string, IpcInventoryRow>> = {
   'browser:unregister': BROWSER_PANE('invoke'),
   'browser:viewport-request': BROWSER_PANE('push'),
   'browser:zoom-step': BROWSER_PANE('invoke'),
-  'canvas-worker:ready': CANVAS('send'),
-  'canvas-worker:request': CANVAS('push'),
-  'canvas-worker:response': CANVAS('send'),
-  'canvas:close-board': CANVAS('invoke'),
-  'canvas:commit-scene': CANVAS('invoke'),
-  'canvas:continue-in-new-chat': CANVAS('invoke'),
-  'canvas:export-board': CANVAS('invoke'),
-  'canvas:export-scene': CANVAS('invoke'),
-  'canvas:list-all-boards': CANVAS('invoke'),
-  'canvas:list-boards': CANVAS('invoke'),
-  'canvas:note-human-input': CANVAS('send'),
-  'canvas:open-board': CANVAS('invoke'),
-  'canvas:open-request': CANVAS('push'),
-  'canvas:presence': CANVAS('push'),
-  'canvas:reveal-board': CANVAS('invoke'),
-  'canvas:scene': CANVAS('push'),
   'editor-reveal:ack': EDITOR('send'),
   'editor-reveal:claim': EDITOR('invoke'),
   'editor-reveal:list-pending': EDITOR('invoke'),

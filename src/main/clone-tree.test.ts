@@ -15,7 +15,7 @@ afterEach(async () => {
 })
 
 test('files, folders and symlinks are copied', async () => {
-  scratch = await mkdtemp(join(tmpdir(), 'sprintengine-clone-tree-'))
+  scratch = await mkdtemp(join(tmpdir(), 'builddog-clone-tree-'))
   const source = join(scratch, 'src')
   await mkdir(join(source, 'nested'), { recursive: true })
   await writeFile(join(source, 'nested', 'a.txt'), 'a\n')
@@ -28,7 +28,7 @@ test('files, folders and symlinks are copied', async () => {
 // A FIFO opened for copying blocks until a writer appears, which never happens:
 // the clone used to hang for good and pin a threadpool thread.
 test.skipIf(process.platform === 'win32')('a FIFO is skipped rather than waited on', async () => {
-  scratch = await mkdtemp(join(tmpdir(), 'sprintengine-clone-tree-'))
+  scratch = await mkdtemp(join(tmpdir(), 'builddog-clone-tree-'))
   const source = join(scratch, 'src')
   await mkdir(source, { recursive: true })
   await writeFile(join(source, 'kept.txt'), 'kept\n')

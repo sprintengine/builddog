@@ -71,17 +71,17 @@ test('a plugin Studio offered stands outside the runs of steps, under any runtim
     name,
     ...(serverName ? { serverName } : {}),
   })
-  expect(stepShownToUser(offer('mcp__sprintengine-studio__plugin_offer'))).toBe(true)
-  expect(stepShownToUser(offer('sprintengine-studio.plugin_offer'))).toBe(true)
-  expect(stepShownToUser(offer('plugin_offer', 'sprintengine-studio'))).toBe(true)
-  expect(stepShownToUser(offer('sprintengine-studio_plugin_offer'))).toBe(true)
+  expect(stepShownToUser(offer('mcp__builddog__plugin_offer'))).toBe(true)
+  expect(stepShownToUser(offer('builddog.plugin_offer'))).toBe(true)
+  expect(stepShownToUser(offer('plugin_offer', 'builddog'))).toBe(true)
+  expect(stepShownToUser(offer('builddog_plugin_offer'))).toBe(true)
   // Another server's tool of the same name is not ours to draw.
   expect(stepShownToUser(offer('mcp__other__plugin_offer'))).toBe(false)
   expect(stepShownToUser(offer('plugin_offer', 'other'))).toBe(false)
   // Nor is the search, or an offer the gateway refused.
-  expect(stepShownToUser(offer('mcp__sprintengine-studio__plugin_search'))).toBe(false)
-  expect(stepShownToUser({ ...offer('mcp__sprintengine-studio__plugin_offer'), outputStatus: 'error' })).toBe(false)
-  const shown = offer('mcp__sprintengine-studio__plugin_offer')
+  expect(stepShownToUser(offer('mcp__builddog__plugin_search'))).toBe(false)
+  expect(stepShownToUser({ ...offer('mcp__builddog__plugin_offer'), outputStatus: 'error' })).toBe(false)
+  const shown = offer('mcp__builddog__plugin_offer')
   expect(turnFoldedSteps([shown, ...tools])).toEqual(tools)
 })
 
@@ -92,12 +92,12 @@ test('files Studio showed stand outside the runs of steps, under any runtime’s
     name,
     ...(serverName ? { serverName } : {}),
   })
-  expect(stepShownToUser(view('mcp__sprintengine-studio__file_view'))).toBe(true)
-  expect(stepShownToUser(view('sprintengine-studio.file_view'))).toBe(true)
-  expect(stepShownToUser(view('file_view', 'sprintengine-studio'))).toBe(true)
-  expect(stepShownToUser(view('sprintengine-studio_file_view'))).toBe(true)
+  expect(stepShownToUser(view('mcp__builddog__file_view'))).toBe(true)
+  expect(stepShownToUser(view('builddog.file_view'))).toBe(true)
+  expect(stepShownToUser(view('file_view', 'builddog'))).toBe(true)
+  expect(stepShownToUser(view('builddog_file_view'))).toBe(true)
   expect(stepShownToUser(view('mcp__other__file_view'))).toBe(false)
-  expect(stepShownToUser({ ...view('mcp__sprintengine-studio__file_view'), outputStatus: 'error' })).toBe(false)
+  expect(stepShownToUser({ ...view('mcp__builddog__file_view'), outputStatus: 'error' })).toBe(false)
 })
 
 test('a surface that the agent drew stands outside the runs of steps, and a change of one stays a step', () => {
@@ -108,22 +108,22 @@ test('a surface that the agent drew stands outside the runs of steps, and a chan
     input: { surfaceId: 's', components: [] },
     ...(serverName ? { serverName } : {}),
   })
-  expect(agentSurfaceCall(call('mcp__sprintengine-studio__surface_show'))).toBe('show')
-  expect(agentSurfaceCall(call('sprintengine-studio.surface_ask'))).toBe('ask')
-  expect(agentSurfaceCall(call('surface_ask', 'sprintengine-studio'))).toBe('ask')
+  expect(agentSurfaceCall(call('mcp__builddog__surface_show'))).toBe('show')
+  expect(agentSurfaceCall(call('builddog.surface_ask'))).toBe('ask')
+  expect(agentSurfaceCall(call('surface_ask', 'builddog'))).toBe('ask')
   // OpenCode joins the server and the tool with one underscore, and turns the tool's own dot into one too.
-  expect(agentSurfaceCall(call('sprintengine-studio_surface_show'))).toBe('show')
+  expect(agentSurfaceCall(call('builddog_surface_show'))).toBe('show')
   expect(agentSurfaceCall(call('mcp__other__surface_show'))).toBe(null)
-  expect(stepShownToUser(call('mcp__sprintengine-studio__surface_show'))).toBe(true)
-  expect(stepShownToUser(call('mcp__sprintengine-studio__surface_update'))).toBe(false)
-  expect(stepShownToUser(call('mcp__sprintengine-studio__surface_check'))).toBe(false)
-  expect(stepShownToUser({ ...call('mcp__sprintengine-studio__surface_ask'), outputStatus: 'error' })).toBe(false)
+  expect(stepShownToUser(call('mcp__builddog__surface_show'))).toBe(true)
+  expect(stepShownToUser(call('mcp__builddog__surface_update'))).toBe(false)
+  expect(stepShownToUser(call('mcp__builddog__surface_check'))).toBe(false)
+  expect(stepShownToUser({ ...call('mcp__builddog__surface_ask'), outputStatus: 'error' })).toBe(false)
 })
 
 test('an ask that only waits again on a surface stays a step, so the surface is drawn once', () => {
   const ask = (input: TranscriptToolEntry['input'], inputTruncated?: boolean): TranscriptToolEntry => ({
     ...tools[0],
-    name: 'mcp__sprintengine-studio__surface_ask',
+    name: 'mcp__builddog__surface_ask',
     input,
     ...(inputTruncated ? { inputTruncated } : {}),
   })

@@ -927,7 +927,7 @@ async function restoreGitWorktreeOnce(input: GitWorktreeRestoreInput): Promise<G
 
 /**
  * The repository a worktree path belongs to by the container convention
- * (`<parent>/.sprintengine-worktrees/<repo>/<slug…>`), for an absolute path
+ * (`<parent>/.builddog-worktrees/<repo>/<slug…>`), for an absolute path
  * every segment of whose slug is a real name; null for anything else.
  */
 function containedWorktreeRepoRoot(pathValue: string): string | null {

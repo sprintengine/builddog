@@ -18,7 +18,7 @@ const require = createRequire(import.meta.url)
 const { GitHubProvider } = require('electron-updater/out/providers/GitHubProvider')
 
 const MOBILE_TAG = 'mobile-android'
-const REPO = { owner: 'sprintengine', repo: 'sprintengine' }
+const REPO = { owner: 'sprintengine', repo: 'builddog' }
 const NIGHTLY = 'v0.11.0-nightly.20261104.244'
 const STABLE = 'v0.10.0'
 const SHA = 'a'.repeat(40)
@@ -38,10 +38,10 @@ function atomFeed(tags) {
 
 const manifest = (version) => `version: ${version}
 files:
-  - url: SprintEngine-Studio-${version}-mac-arm64.zip
+  - url: BuildDog-Studio-${version}-mac-arm64.zip
     sha512: abc
     size: 10
-path: SprintEngine-Studio-${version}-mac-arm64.zip
+path: BuildDog-Studio-${version}-mac-arm64.zip
 sha512: abc
 releaseDate: '2026-11-04T00:00:00.000Z'
 `

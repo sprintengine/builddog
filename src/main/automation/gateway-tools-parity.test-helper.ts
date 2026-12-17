@@ -3,7 +3,6 @@ import { createDogTools } from './dog-tools'
 import type { McpToolRegistration } from '../../shared/modules/mcp-tools'
 import { createAutomationTools } from './automation-tools'
 import { createBrowserTools } from './browser-tools'
-import { createCanvasTools } from './canvas-tools'
 import { createConversationTools } from './conversation-tools'
 import { createConversationChatTools } from './conversation-chat-tools'
 import { createSubagentTools } from './subagent-tools'
@@ -30,7 +29,6 @@ import { createPluginTools } from './plugin-tools'
 
 export type DesktopToolParts = {
   browser: McpToolRegistration[]
-  canvas: McpToolRegistration[]
   editor: McpToolRegistration[]
   tour: McpToolRegistration[]
   visual: McpToolRegistration[]
@@ -46,7 +44,6 @@ export function desktopToolParts(): DesktopToolParts {
   const stub = {} as never
   return {
     browser: createBrowserTools(stub),
-    canvas: createCanvasTools(stub),
     editor: createEditorStateTool(stub),
     tour: createTourTools(stub),
     visual: [...createVisualTools(stub), createExtensionShotTool(stub)],

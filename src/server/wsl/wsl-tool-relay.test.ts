@@ -66,7 +66,7 @@ test("a WSL agent's call runs through the Windows side's registry as that agent'
     owner: { state: 'open', closed: new Promise<void>(() => undefined) } as unknown as WslServerConnection['owner'],
     driveMountRoot: '/mnt/',
     agentStateSocket: null,
-    dataDir: '/home/dev/.local/share/sprintengine-studio/data',
+    dataDir: '/home/dev/.local/share/builddog/data',
     terminals: { nodePath: '/usr/bin/node', resourcesDir: '/srv/studio/resources', sessionDir: null, pidDir: null },
     environmentId: 'env',
     open: async () => assert.fail('the fake client opens nothing'),
@@ -158,7 +158,7 @@ async function relayed(
     owner: { state: 'open', closed: new Promise<void>(() => undefined) } as unknown as WslServerConnection['owner'],
     driveMountRoot: '/mnt/',
     agentStateSocket: null,
-    dataDir: '/home/dev/.local/share/sprintengine-studio/data',
+    dataDir: '/home/dev/.local/share/builddog/data',
     terminals: { nodePath: '/usr/bin/node', resourcesDir: '/srv/studio/resources', sessionDir: null, pidDir: null },
     environmentId: 'env',
     open: async () => assert.fail('the fake client opens nothing'),
@@ -190,16 +190,16 @@ function agentCall(toolset: string, tool: string): ToolCall {
   } as ToolCall
 }
 
-test('in process, a WSL server is offered all six of the shell’s toolsets, though only two are client toolsets on Windows', async () => {
-  // In process the shell offers the browser and the canvas; the editor,
+test('in process, a WSL server is offered all five of the shell’s toolsets, though only the browser is a client toolset on Windows', async () => {
+  // In process the shell offers the browser; the editor,
   // tours, terminals and agent launches are the Windows gateway's own tools.
   const parts = desktopToolParts()
   const { offers } = await relayed(
-    [definition('browser', 'navigate'), definition('canvas', 'list')],
+    [definition('browser', 'navigate')],
     [...parts.editor, ...parts.tour, ...parts.core, ...parts.automation, ...parts.tailnet],
   )
   const names = offers.map((offer) => offer.name)
-  for (const toolset of ['browser', 'canvas', 'editor', 'tour', 'terminal', 'agent'])
+  for (const toolset of ['browser', 'editor', 'tour', 'terminal', 'agent'])
     assert.ok(names.includes(toolset), `${toolset} is offered; offered: ${names.join(', ')}`)
   const wire = offers.flatMap((offer) => offer.tools.map((tool) => `${offer.name}.${tool.name}`))
   for (const name of ['editor.state', 'tour.create', 'terminal.create', 'agent.launch', 'agent.status'])
@@ -360,7 +360,7 @@ test('a toolset is offered with each tool name once, and offered again when its 
     owner: { state: 'open', closed: new Promise<void>(() => undefined) } as unknown as WslServerConnection['owner'],
     driveMountRoot: '/mnt/',
     agentStateSocket: null,
-    dataDir: '/home/dev/.local/share/sprintengine-studio/data',
+    dataDir: '/home/dev/.local/share/builddog/data',
     terminals: { nodePath: '/usr/bin/node', resourcesDir: '/srv/studio/resources', sessionDir: null, pidDir: null },
     environmentId: 'env',
     open: async () => assert.fail('the fake client opens nothing'),
@@ -403,7 +403,7 @@ test('a tools stream that closes while the server stays up is opened again, and 
     owner: { state: 'open', closed: new Promise<void>(() => undefined) } as unknown as WslServerConnection['owner'],
     driveMountRoot: '/mnt/',
     agentStateSocket: null,
-    dataDir: '/home/dev/.local/share/sprintengine-studio/data',
+    dataDir: '/home/dev/.local/share/builddog/data',
     terminals: { nodePath: '/usr/bin/node', resourcesDir: '/srv/studio/resources', sessionDir: null, pidDir: null },
     environmentId: 'env',
     open: async () => assert.fail('the fake client opens nothing'),
@@ -458,7 +458,7 @@ test('a tools stream that fails to open is tried again while the server is up, a
     } as unknown as WslServerConnection['owner'],
     driveMountRoot: '/mnt/',
     agentStateSocket: null,
-    dataDir: '/home/dev/.local/share/sprintengine-studio/data',
+    dataDir: '/home/dev/.local/share/builddog/data',
     terminals: { nodePath: '/usr/bin/node', resourcesDir: '/srv/studio/resources', sessionDir: null, pidDir: null },
     environmentId: 'env',
     open: async () => assert.fail('the fake client opens nothing'),

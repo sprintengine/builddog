@@ -13,15 +13,15 @@ function envelope(overrides: Record<string, unknown> = {}): Record<string, unkno
   const base: ServerBootstrapEnvelope = {
     v: 1,
     role: 'desktop-local',
-    dataDir: '/Users/dev/Library/Application Support/SprintEngine Studio',
-    logsDir: '/Users/dev/Library/Logs/SprintEngine Studio',
-    runDir: '/Users/dev/Library/Application Support/SprintEngine Studio/run',
+    dataDir: '/Users/dev/Library/Application Support/BuildDog',
+    logsDir: '/Users/dev/Library/Logs/BuildDog',
+    runDir: '/Users/dev/Library/Application Support/BuildDog/run',
     tempDir: '/tmp',
     paths: {
-      resourcesDir: '/Applications/SprintEngine Studio.app/Contents/Resources',
-      appPath: '/Applications/SprintEngine Studio.app/Contents/Resources/app.asar',
+      resourcesDir: '/Applications/BuildDog.app/Contents/Resources',
+      appPath: '/Applications/BuildDog.app/Contents/Resources/app.asar',
       isPackaged: true,
-      appExecPath: '/Applications/SprintEngine Studio.app/Contents/MacOS/SprintEngine Studio',
+      appExecPath: '/Applications/BuildDog.app/Contents/MacOS/BuildDog',
     },
     app: { version: '0.4.0', buildStamp: 'abc123', channel: 'latest' },
     owner: {},
@@ -76,15 +76,15 @@ test('a complete envelope is accepted as it is', () => {
 test('a Windows envelope is accepted wherever it is checked', () => {
   const parsed = parseServerBootstrapEnvelope(
     envelope({
-      dataDir: 'C:\\Users\\dev\\AppData\\Roaming\\SprintEngine Studio',
-      logsDir: 'C:\\Users\\dev\\AppData\\Roaming\\SprintEngine Studio\\logs',
-      runDir: 'C:\\Users\\dev\\AppData\\Roaming\\SprintEngine Studio\\run',
+      dataDir: 'C:\\Users\\dev\\AppData\\Roaming\\BuildDog',
+      logsDir: 'C:\\Users\\dev\\AppData\\Roaming\\BuildDog\\logs',
+      runDir: 'C:\\Users\\dev\\AppData\\Roaming\\BuildDog\\run',
       tempDir: 'C:\\Users\\dev\\AppData\\Local\\Temp',
       paths: {
-        resourcesDir: 'C:\\Program Files\\SprintEngine Studio\\resources',
+        resourcesDir: 'C:\\Program Files\\BuildDog\\resources',
         appPath: null,
         isPackaged: true,
-        appExecPath: 'C:\\Program Files\\SprintEngine Studio\\SprintEngine Studio.exe',
+        appExecPath: 'C:\\Program Files\\BuildDog\\BuildDog.exe',
       },
     }),
   )
@@ -150,14 +150,14 @@ test('a front door is opened only by a headless server with an owner token hash 
   const wsl = (overrides: Record<string, unknown> = {}) =>
     envelope({
       role: 'headless',
-      dataDir: '/home/dev/.local/share/sprintengine-studio/data',
-      logsDir: '/home/dev/.local/state/sprintengine-studio/logs/data',
-      runDir: '/home/dev/.local/share/sprintengine-studio/data/run',
+      dataDir: '/home/dev/.local/share/builddog/data',
+      logsDir: '/home/dev/.local/state/builddog/logs/data',
+      runDir: '/home/dev/.local/share/builddog/data/run',
       paths: {
-        resourcesDir: '/home/dev/.local/share/sprintengine-studio/server-0.4.0/resources',
-        appPath: '/home/dev/.local/share/sprintengine-studio/server-0.4.0',
+        resourcesDir: '/home/dev/.local/share/builddog/server-0.4.0/resources',
+        appPath: '/home/dev/.local/share/builddog/server-0.4.0',
         isPackaged: true,
-        appExecPath: '/home/dev/.local/share/sprintengine-studio/runtime/node-v24.21.0/bin/node',
+        appExecPath: '/home/dev/.local/share/builddog/runtime/node-v24.21.0/bin/node',
       },
       owner: { tokenHash: hash },
       listeners: { gateway: true, tailnet: 'off', frontDoor: { loopback: true } },

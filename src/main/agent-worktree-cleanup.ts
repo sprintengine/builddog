@@ -38,7 +38,7 @@ import { copy } from '../shared/copy'
  * A worktree is removed only when ALL of these hold:
  *
  * 1. **It is an agent worktree.** It lives in the app's own worktree container
- *    (`.sprintengine-worktrees`) and Studio made it: its branch is under
+ *    (`.builddog-worktrees`) and Studio made it: its branch is under
  *    `agent/` (every Studio branch was, before the prefix could be chosen) or
  *    in the record of the branches Studio made (worktree-branch-ledger.ts), or
  *    it carries this profile's agent lock, which only Studio places as it makes

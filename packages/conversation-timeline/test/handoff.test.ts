@@ -22,7 +22,7 @@ function event(type: ConversationEventType, at: number, payload: Record<string, 
   }
 }
 
-const FILE = '/Users/dev/.sprintengine/workspaces/app/conversations/workspace/handoffs/agent-20261021-0942.md'
+const FILE = '/Users/dev/.builddog/workspaces/app/conversations/workspace/handoffs/agent-20261021-0942.md'
 
 const handedOff: ConversationEvent[] = [
   event('user_message', 1, { turnId: 't1', text: 'Fix the test' }),

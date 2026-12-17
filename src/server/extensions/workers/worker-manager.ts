@@ -164,6 +164,11 @@ export type ExtensionWorkersOptions = {
   surfaces?: WorkerSurfaceEvents
   /** Studio's SDK package, for workers that import it without carrying it (resolveExtensionSdkRoot). */
   sdkRoot?: string | null
+  /**
+   * Its worker stopped, for whatever reason (idle, a crash, switched off,
+   * shut down): what it kept running beside it stops too (its hidden pages).
+   */
+  workerStopped?: (moduleId: string) => void
 }
 
 /** What the viewers of an extension's surface panels hear from its workers (surface-hub.ts). */
@@ -785,9 +790,10 @@ export class ExtensionWorkers implements KernelWorkerPort {
   private initFor(entry: Entry) {
     const { spec, host } = entry
     const supports: Record<string, boolean> = {}
-    // `notifications` and `open-panel` depend on what this Studio wired (a
-    // client delivery, a window opener), so they are asked of the host too.
-    for (const capability of [...HOST_CAPABILITIES, 'notifications', 'open-panel'])
+    // `notifications`, `open-panel` and `hiddenPages` depend on what this
+    // Studio wired (a client delivery, a window opener, a desktop shell), so
+    // they are asked of the host too.
+    for (const capability of [...HOST_CAPABILITIES, 'notifications', 'open-panel', 'hiddenPages'])
       supports[capability] = host.supports(capability)
     // Its panels reach the clients only where a hub carries them.
     supports['surface-panels'] = this.options.surfaces !== undefined
@@ -957,6 +963,11 @@ export class ExtensionWorkers implements KernelWorkerPort {
   /** A line in the extension's log, from its hooks' chain. */
   logHook(moduleId: string, line: string): void {
     this.entries.get(moduleId)?.log(`[studio] ${line}`)
+  }
+
+  /** An error or warning that one of its hidden pages printed, in the extension's log. */
+  logHiddenPage(moduleId: string, pageId: string, message: string): void {
+    this.entries.get(moduleId)?.log(`[stderr] [hidden page ${pageId}] ${message}`)
   }
 
   /** Whether the extension still runs under the approval it was listed with. */
@@ -1197,6 +1208,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
     entry.session = null
     entry.slot?.release()
     entry.slot = null
+    this.options.workerStopped?.(entry.spec.extensionId)
     if (exit.requested) return
     const next = this.recordFailure(entry, words.itExitedUnexpectedly(exit.signal, exit.code))
     this.options.surfaces?.stopped(entry.spec.extensionId, entry.message ?? null)
@@ -1217,6 +1229,7 @@ export class ExtensionWorkers implements KernelWorkerPort {
     entry.slot = null
     this.setState(entry, state, message)
     if (proc) this.options.surfaces?.stopped(entry.spec.extensionId, message ?? null)
+    if (proc) this.options.workerStopped?.(entry.spec.extensionId)
     const stopping = (async () => {
       if (proc && session) {
         const shutdown = session.begin(ownerInvoker(null, words.buildDogStoppingIt))

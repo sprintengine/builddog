@@ -89,8 +89,8 @@ function classifyText(prompt: string, askpassPrompt: string): ClassifiedPrompt {
 
 /** The shim's script: one line in, one line out, nothing kept. */
 const SHIM_SCRIPT = `import { connect } from 'node:net'
-const socketPath = process.env.SPRINTENGINE_ASKPASS_SOCKET
-const token = process.env.SPRINTENGINE_ASKPASS_TOKEN
+const socketPath = process.env.BUILDDOG_ASKPASS_SOCKET
+const token = process.env.BUILDDOG_ASKPASS_TOKEN
 if (!socketPath || !token) process.exit(1)
 const socket = connect(socketPath)
 let buffer = ''
@@ -170,7 +170,7 @@ export async function createAskpassBroker(options: AskpassBrokerOptions): Promis
     )
   }
   const socketPath =
-    platform === 'win32' ? `\\\\.\\pipe\\sprintengine-askpass-${randomBytes(8).toString('hex')}` : join(dir, 'a.sock')
+    platform === 'win32' ? `\\\\.\\pipe\\builddog-askpass-${randomBytes(8).toString('hex')}` : join(dir, 'a.sock')
 
   const tokens = new Map<string, string>()
   const open = new Set<Socket>()

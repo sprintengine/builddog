@@ -114,7 +114,7 @@ test('a folder on an SSH machine or in a WSL share is cut by that machine’s ow
   assert.equal(made.ok && made.folderPath, `${app}-pool/app-01`)
   assert.equal(made.ok && made.worktree.repoRoot, app, 'filed under the project on that machine')
   assert.equal(creates[0]?.repoRoot, app)
-  assert.equal(creates[0]?.containerPath, 'ssh://build-box/home/dev/.sprintengine-worktrees/app')
+  assert.equal(creates[0]?.containerPath, 'ssh://build-box/home/dev/.builddog-worktrees/app')
   assert.equal(creates[0]?.hostId, undefined)
   assert.equal(creates[0]?.fromPool, true, 'from that machine’s pool')
   await createNewChatWorktree('\\\\wsl.localhost\\Ubuntu\\home\\dev\\app', 'fix-login', 'wsl:Ubuntu')

@@ -39,7 +39,7 @@ import { copy } from '../../shared/copy'
 // Off loopback it is reached through `tailscale serve`, which terminates HTTPS
 // in front of it (R19), never as plain HTTP on a tailnet address.
 //
-//   GET  /.well-known/sprintengine-studio   who this is (no auth)
+//   GET  /.well-known/builddog   who this is (no auth)
 //   GET  /assets/*, /fonts/*, other files    the web bundle (no auth; cached)
 //   GET  /pair                               the pairing page (no auth)
 //   POST /pair/exchange                      a one-time code for a session cookie
@@ -123,7 +123,7 @@ function pathOf(request: IncomingMessage): URL {
  * reads as its `hostPlatform` before anything renders (phase 9 spec, 3.3).
  */
 function withHostPlatform(html: string): string {
-  return html.replace('<head>', `<head>\n    <meta name="sprintengine-host-platform" content="${process.platform}" />`)
+  return html.replace('<head>', `<head>\n    <meta name="builddog-host-platform" content="${process.platform}" />`)
 }
 
 /**
@@ -234,7 +234,7 @@ export function createWebListener(options: WebListenerOptions): WebListener {
       return
     }
 
-    if (url.pathname === '/.well-known/sprintengine-studio' && (method === 'GET' || method === 'HEAD')) {
+    if (url.pathname === '/.well-known/builddog' && (method === 'GET' || method === 'HEAD')) {
       sendJson(response, 200, {
         product: STUDIO_PRODUCT_NAME,
         version: options.version,
@@ -418,13 +418,7 @@ export function createWebListener(options: WebListenerOptions): WebListener {
         response,
         file,
         url.pathname,
-        url.pathname === '/canvas-worker.html'
-          ? // The canvas worker runs in a hidden frame of the app's own page
-            // (phase 9 spec, 3.8): framed by this origin, and by nothing else.
-            { ...headersForPage(origin, ["'self'"]), 'X-Frame-Options': 'SAMEORIGIN' }
-          : file.endsWith('.html')
-            ? headersForPage(origin)
-            : { 'Cross-Origin-Resource-Policy': 'same-origin' },
+        file.endsWith('.html') ? headersForPage(origin) : { 'Cross-Origin-Resource-Policy': 'same-origin' },
       )
       return
     }

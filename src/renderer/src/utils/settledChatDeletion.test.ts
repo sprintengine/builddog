@@ -8,7 +8,7 @@ const titleOf = (id: string) => titles[id] ?? id
 
 function worktree(patch: Partial<SettledChatWorktreePlan> = {}): SettledChatWorktreePlan {
   return {
-    path: '/Users/dev/.sprintengine-worktrees/app/fix-login',
+    path: '/Users/dev/.builddog-worktrees/app/fix-login',
     name: 'fix-login',
     branch: 'agent/fix-login',
     pooled: false,

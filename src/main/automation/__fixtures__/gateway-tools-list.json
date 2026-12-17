@@ -81,38 +81,6 @@
       "sha256": "df9334857feef5330ac0dd637bbac5b91bd1312fe655a5676ad4a162f2e11982"
     },
     {
-      "name": "canvas.list",
-      "sha256": "685f6313230c5227d254906454a7addaefa3bf65d87b715b220400a127c2d79e"
-    },
-    {
-      "name": "canvas.open",
-      "sha256": "7aaa5cba01ddb1b54c340f5446b3c8987667126a0c7c4bf9ac6bea0130e6bdfe"
-    },
-    {
-      "name": "canvas.describe",
-      "sha256": "eed7a0182a4b985c9f4f6d8a655cf6703c7d4848343fb9283fb5e8524d510230"
-    },
-    {
-      "name": "canvas.find",
-      "sha256": "62816da14e423483de7464bad7f0557759655e1f94dc64b67b7e6dc790b14bf6"
-    },
-    {
-      "name": "canvas.edit",
-      "sha256": "cf4ad115852be317b44cbf314cf57f356bda4c2330315f44120d8a77322649a1"
-    },
-    {
-      "name": "canvas.layout",
-      "sha256": "ce124e54dabed654e3b2a9c0703cc5b2a830589318e698c04326f0b08689fbfb"
-    },
-    {
-      "name": "canvas.import",
-      "sha256": "22421cd84b0586aad7c09f2356efae86052f406f36e9a1858298f43e0506c3cc"
-    },
-    {
-      "name": "canvas.screenshot",
-      "sha256": "e781853a246fcd3259ca3f359259842838308dd9ece387315a663576d5882e1f"
-    },
-    {
       "name": "editor.state",
       "sha256": "a1a6c0f321b9092f7ecc3c1d0c1e7dd48162752b762c3740c15a541b9cff16e3"
     },
@@ -565,38 +533,6 @@
     {
       "name": "browser.record_stop",
       "sha256": "df9334857feef5330ac0dd637bbac5b91bd1312fe655a5676ad4a162f2e11982"
-    },
-    {
-      "name": "canvas.list",
-      "sha256": "685f6313230c5227d254906454a7addaefa3bf65d87b715b220400a127c2d79e"
-    },
-    {
-      "name": "canvas.open",
-      "sha256": "7aaa5cba01ddb1b54c340f5446b3c8987667126a0c7c4bf9ac6bea0130e6bdfe"
-    },
-    {
-      "name": "canvas.describe",
-      "sha256": "eed7a0182a4b985c9f4f6d8a655cf6703c7d4848343fb9283fb5e8524d510230"
-    },
-    {
-      "name": "canvas.find",
-      "sha256": "62816da14e423483de7464bad7f0557759655e1f94dc64b67b7e6dc790b14bf6"
-    },
-    {
-      "name": "canvas.edit",
-      "sha256": "cf4ad115852be317b44cbf314cf57f356bda4c2330315f44120d8a77322649a1"
-    },
-    {
-      "name": "canvas.layout",
-      "sha256": "ce124e54dabed654e3b2a9c0703cc5b2a830589318e698c04326f0b08689fbfb"
-    },
-    {
-      "name": "canvas.import",
-      "sha256": "22421cd84b0586aad7c09f2356efae86052f406f36e9a1858298f43e0506c3cc"
-    },
-    {
-      "name": "canvas.screenshot",
-      "sha256": "e781853a246fcd3259ca3f359259842838308dd9ece387315a663576d5882e1f"
     },
     {
       "name": "editor.state",

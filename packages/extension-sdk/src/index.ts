@@ -1,5 +1,5 @@
 // @builddog/extension-sdk — the published contract surface external authors
-// compile against when building SprintEngine Studio capability modules.
+// compile against when building BuildDog capability modules.
 //
 // The repository is the consumer-of-record: a drift guard inside the studio
 // repo (packages/extension-sdk/drift/sdk-drift-guard.ts) type-checks that these
@@ -18,6 +18,7 @@ import type { ExtensionHookHandlers } from './hooks.js'
 import type { ExtensionWorkerEvents } from './events.js'
 import type { ExtensionCommandAction, ExtensionReplaceableAction } from './extension-manifest.js'
 import type { ExtensionPanelOpenRequest, ExtensionPanelOpenResult } from './panels.js'
+import type { HiddenPageHandle } from './hidden-pages.js'
 
 // ── Manifest ─────────────────────────────────────────────────────────────────
 
@@ -301,11 +302,11 @@ export type McpConnectionContext = {
  * The gateway serves the name verbatim. MCP clients that take no dot write
  * `a_b` for `a.b`, so names are compared in that form: a name that matches a
  * core gateway tool (`workspace_list` vs the core's `workspace.list`), falls in one
- * of the shell's families (`browser`, `canvas`, `editor`, `tour`, `terminal`),
+ * of the shell's families (`browser`, `editor`, `tour`, `terminal`),
  * or matches another module's tool is a registration error that names the
  * conflict. The core families (`agent`, `conversation`, `schedule`,
  * `workspace`, `worktree`, `module`, `marketplace`, `tailnet`, `studio`,
- * `sprintengine`, `app`, …) are reserved: new core tools land in them, so keep
+ * `builddog`, `app`, …) are reserved: new core tools land in them, so keep
  * out of them even where no tool collides today.
  */
 export type McpToolRegistration = {
@@ -584,6 +585,20 @@ export type MainHost = {
    * permission. Check `host.supports('open-panel')`.
    */
   openPanel(request?: ExtensionPanelOpenRequest): Promise<ExtensionPanelOpenResult>
+  /**
+   * One of the hidden pages that your extension.json lists
+   * (`contributes.hiddenPages`): a page with a browser's DOM and no window,
+   * for work that needs a canvas, text measurement or layout. Its `call`
+   * runs a method that the page serves (`studio.serve` in the page) and
+   * resolves with its answer. BuildDog starts the page on the first call,
+   * keeps it while the worker runs, starts it again after a crash, and stops
+   * it when the extension is switched off. Params and answer may each carry
+   * `HIDDEN_PAGE_MAX_BYTES`. A call waits `HIDDEN_PAGE_CALL_TIMEOUT_MS`
+   * unless it says `timeoutMs`. Needs no permission. Check
+   * `host.supports('hiddenPages')`: where it is false, every call rejects
+   * with `unavailable`.
+   */
+  hiddenPage(id: string): HiddenPageHandle
   /**
    * Push an event to your extension's surfaces — the subscribe verb your
    * declared methods do not have. The receiving end is
@@ -1152,7 +1167,7 @@ export type ModuleStorageResult<T> = ({ ok: true } & T) | { ok: false; code: Mod
  * Workspace-scoped keys are not in the project's folder, so they never show
  * in its `git status` and do not travel with a clone; data that belongs to
  * the project is a file the module writes where the person asks. (Builds
- * before the store kept them in `<project>/.sprintengine/modules/<moduleId>/`;
+ * before the store kept them in `<project>/.builddog/modules/<moduleId>/`;
  * the host moves them out once, leaving each file git tracks where it is.)
  * Data past the 1 MB value limit — caches, blobs, indexes — belongs
  * in `MainHost.getModuleDataDir()` instead.
@@ -1572,6 +1587,7 @@ export {
   EXTENSION_SETTING_TYPES,
   SKILL_FILE_MAX_BYTES,
   AGENT_CONTEXT_FILE_MAX_BYTES,
+  DOOR_RAIL_ICON_MAX_BYTES,
   SKILL_FOLDER_MAX_FILES,
   compareBuildDogVersions,
   extensionInstallKey,
@@ -1587,6 +1603,7 @@ export {
   isSafeExtensionPath,
   parseExtensionInstallKey,
   parseExtensionManifest,
+  railIconProblem,
   requiredExtensionTier,
   WORKER_ONLY_PERMISSIONS,
   studioReadsManifest,
@@ -1596,8 +1613,10 @@ export {
   type ExtensionCommandContribution,
   type ExtensionContributions,
   type ExtensionCustomEditorContribution,
+  type ExtensionDoorContribution,
   type ExtensionEditorContentKind,
   type ExtensionEditorPriority,
+  type ExtensionHiddenPageContribution,
   type ExtensionIcon,
   type ExtensionManifest,
   type ExtensionManifestResult,
@@ -1624,6 +1643,30 @@ export {
   type ExtensionTopBarItemContribution,
   type ManifestIssue,
 } from './extension-manifest.js'
+
+// A door's list in the sidebar (`"sidebar": true`, `studio.nav`): its shape,
+// its limits and the check that BuildDog holds it to.
+export {
+  DOOR_NAV_MAX_BYTES,
+  DOOR_NAV_MAX_ID_CHARS,
+  DOOR_NAV_MAX_ITEMS,
+  DOOR_NAV_MAX_MENU_ITEMS,
+  DOOR_NAV_MAX_TEXT_CHARS,
+  EXTENSION_DOOR_NAV_EVENTS,
+  doorNavProblem,
+  doorNavSelectProblem,
+  isExtensionDoorNavEventName,
+  normalizeDoorNav,
+  type ExtensionDoorNav,
+  type ExtensionDoorNavApi,
+  type ExtensionDoorNavCreate,
+  type ExtensionDoorNavEventName,
+  type ExtensionDoorNavEvents,
+  type ExtensionDoorNavItem,
+  type ExtensionDoorNavMenu,
+  type ExtensionDoorNavMenuItem,
+  type ExtensionDoorNavSelect,
+} from './door-nav.js'
 
 // Which custom editor opens a file, and how large its document may be.
 export {
@@ -1695,6 +1738,28 @@ export {
   type ExtensionPanelOpenResult,
 } from './panels.js'
 export type { JsonValue } from './json-value.js'
+
+// Pages with a browser's DOM and no window, which the worker calls
+// (`contributes.hiddenPages`, `studio.hiddenPage(id).call`).
+export {
+  HIDDEN_PAGE_CALL_TIMEOUT_MS,
+  HIDDEN_PAGE_ERROR_CODES,
+  HIDDEN_PAGE_MAX_BYTES,
+  HIDDEN_PAGE_MAX_TIMEOUT_MS,
+  HIDDEN_PAGE_METHOD_MAX_CHARS,
+  hiddenPageError,
+  hiddenPageMethodProblem,
+  hiddenPageTimeoutProblem,
+  isHiddenPageErrorCode,
+  type HiddenPageCallOptions,
+  type HiddenPageEntry,
+  type HiddenPageError,
+  type HiddenPageErrorCode,
+  type HiddenPageHandle,
+  type HiddenPageHandler,
+  type HiddenPageHandlers,
+  type HiddenPageStudio,
+} from './hidden-pages.js'
 
 export type { SurfaceInvoker, SurfacePanelServer, SurfaceViewer } from './surfaces/panel.js'
 

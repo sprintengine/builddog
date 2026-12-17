@@ -14,7 +14,7 @@ import type { ChatLink, ConversationTarget } from "./conversationLogic";
 import { copy } from "../../../../src/shared/copy";
 
 /**
- * A chat link opened on the phone (`sprintengine://chat/<environmentId>/<id>`,
+ * A chat link opened on the phone (`builddog://chat/<environmentId>/<id>`,
  * which "Copy link to chat" writes on a desktop). The phone reads every paired
  * desktop's chats afresh and looks for it on the desktop that is that
  * environment (`resolveChatLink`); a link that names no environment is

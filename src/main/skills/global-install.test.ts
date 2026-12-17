@@ -35,7 +35,7 @@ const reader: SkillRepoReader = {
 }
 
 async function setup(): Promise<{ service: SkillsService; home: string; workspace: string }> {
-  const temp = await mkdtemp(join(tmpdir(), 'sprintengine-global-install-'))
+  const temp = await mkdtemp(join(tmpdir(), 'builddog-global-install-'))
   const home = join(temp, 'home')
   const workspace = join(temp, 'workspace')
   await mkdir(home, { recursive: true })

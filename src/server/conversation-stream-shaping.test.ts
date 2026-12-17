@@ -127,7 +127,7 @@ test('a result the runtime kept no detail for crosses whole, but once', () => {
 })
 
 test('a step’s pictures cross as at most eight paths, never their bytes', () => {
-  const paths = Array.from({ length: 12 }, (_, index) => `/Users/dev/.sprintengine/pictures/shot-${index}.png`)
+  const paths = Array.from({ length: 12 }, (_, index) => `/Users/dev/.builddog/pictures/shot-${index}.png`)
   const shown = projectConversationEvent(
     event(1, 'tool_output', { toolUseId: 'u', output: '', images: [...paths, 'x'.repeat(5000), 7] }),
   )

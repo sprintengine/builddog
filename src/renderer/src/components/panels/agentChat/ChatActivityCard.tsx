@@ -19,7 +19,7 @@ import {
 import { copy } from '../../../../../shared/copy'
 
 // What the agent touched in a chat — the files it changed and where they sit,
-// the page it drove, the board it drew on, the agents it sent off and the
+// the page it drove, the agents it sent off and the
 // pictures in the chat — each opening the workspace pane on that tab, so none
 // of it is a hunt after a run. The right-hand panel draws it (`ChatPanel`). It is
 // never docked over the transcript at any width (owner ruling 2026-11-02): a
@@ -89,15 +89,6 @@ export function chatActivityRows(
           live ? copy.panels.agentChat.chatActivityCard.agentHere : hostOf(activity.browser?.url ?? null),
           live,
           activity.browser?.url ?? '',
-        )
-      }
-      case 'canvas': {
-        const live = activity.canvas?.live ?? false
-        return row(
-          copy.panels.agentChat.chatActivityCard.canvas,
-          live ? copy.panels.agentChat.chatActivityCard.drawing : (activity.canvas?.board ?? null),
-          live,
-          activity.canvas?.board ?? '',
         )
       }
       case 'agents': {
@@ -201,21 +192,6 @@ export function useChatActivityCard({
                   }
                 : {}),
             })
-          return
-        }
-        case 'canvas': {
-          // The board's tab, by its name; the canvas picker when it is not open.
-          const board = activity.canvas?.board?.replace(/\.excalidraw$/u, '') ?? null
-          const tab = pane?.tabs.find(
-            (candidate) =>
-              candidate.kind === 'canvas' &&
-              board !== null &&
-              (candidate.canvas?.path.split(/[\\/]/u).at(-1) ?? '').replace(/\.excalidraw$/u, '') === board,
-          )
-          if (tab) {
-            setActivePaneTab(workspaceId, tab.id)
-            useWorkspaceStore.getState().setPaneOpen(workspaceId, true)
-          } else openPaneTab(workspaceId, { kind: 'canvas' })
           return
         }
         case 'agents':

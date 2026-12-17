@@ -83,7 +83,7 @@ async function withGateway(
   const server = createTailnetGatewayServer({
     bindAddress: '127.0.0.1',
     port: 0,
-    serverName: 'sprintengine-studio',
+    serverName: 'builddog',
     serverVersion: '9.9.9',
     resolveTools: () => [tool],
     isMutation: (name) => isStudioGatewayMutation(name),
@@ -465,7 +465,7 @@ test('a reverse grant is bound to the machine being asked', async () => {
   const remote = createTailnetRemoteService({
     resolveUserDataDir: () => dir,
     database: testDatabaseAt(dir),
-    serverName: 'sprintengine-studio',
+    serverName: 'builddog',
     serverVersion: '9.9.9',
     resolveTools: () => [],
     isMutation: () => false,
@@ -507,7 +507,7 @@ test('an introduced device holds machine:operate alone, is bound to its node, an
   const remote = createTailnetRemoteService({
     resolveUserDataDir: () => dir,
     database: testDatabaseAt(dir),
-    serverName: 'sprintengine-studio',
+    serverName: 'builddog',
     serverVersion: '9.9.9',
     resolveTools: () => [],
     isMutation: () => false,

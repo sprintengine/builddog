@@ -10,7 +10,7 @@ const { LocalAppsSettings } = await import('./LocalAppsSettings')
 
 const base: StudioLocalAppsStatus = {
   running: true,
-  socketPath: '/Users/dev/Library/Application Support/SprintEngine Studio/run/studio.sock',
+  socketPath: '/Users/dev/Library/Application Support/BuildDog/run/studio.sock',
   lastError: null,
   apps: [
     {

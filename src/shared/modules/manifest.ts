@@ -1,7 +1,7 @@
 // Capability module system — shared contracts.
 //
 // A "capability module" is a self-describing unit that owns one feature end to
-// end (git, the editor, the canvas, …) and contributes to the extension
+// end (git, the editor, the terminal, …) and contributes to the extension
 // surfaces it needs. This file holds the process-agnostic types so
 // the main, preload, and renderer hosts all speak the same vocabulary.
 //
@@ -44,6 +44,8 @@ export type {
 // from the actual bundled renderer module manifests.
 export const BUNDLED_MODULE_IDS: readonly string[] = [
   'agent-runtime',
+  // RESERVED for the out-of-tree Canvas extension, which replaced the built-in
+  // Canvas. Same rule as 'sprint-engine' below.
   'canvas',
   // RESERVED for the out-of-tree Design extension, which replaced the built-in
   // Design. Same rule as 'sprint-engine' below.
@@ -74,19 +76,6 @@ export const BUNDLED_MODULE_IDS: readonly string[] = [
   // as 'switchboard'.
   'voice-dictation',
 ]
-
-/**
- * The Canvas module's own default, in the one place both processes can read it.
- *
- * `canvas` is renderer-only, so main has no manifest of it to resolve: the
- * module's surface is a pane tab, and its enablement reaches main only through
- * the window's mirrored registry. Until that mirror carries a `canvas` entry —
- * at start-up, or because the window has not listed it — this is what the
- * canvas tools answer on. Kept here rather than read off the renderer manifest
- * so main never imports renderer code, and asserted against that manifest by
- * the bundled-module drift guard.
- */
-export const CANVAS_MODULE_DEFAULT_ENABLED = true
 
 /**
  * The bundled modules whose enablement takes effect WITHOUT an app restart —

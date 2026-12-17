@@ -16,7 +16,7 @@ import {
 afterEach(() => installIntegrationLedger(null))
 
 async function ledgerAt(label: string, mirror?: string) {
-  const dir = await mkdtemp(join(tmpdir(), `sprintengine-ledger-${label}-`))
+  const dir = await mkdtemp(join(tmpdir(), `builddog-ledger-${label}-`))
   let tick = 0
   const ledger = createIntegrationLedger({
     path: join(dir, 'integration-ledger.json'),
@@ -74,8 +74,8 @@ test('a scan never demotes what a write recorded, and forgetting takes out exact
 })
 
 test("a distribution's entries are mirrored into it, and only its own", async () => {
-  const mirrorDir = await mkdtemp(join(tmpdir(), 'sprintengine-ledger-mirror-'))
-  const mirror = join(mirrorDir, '.sprintengine', 'integration-ledger.json')
+  const mirrorDir = await mkdtemp(join(tmpdir(), 'builddog-ledger-mirror-'))
+  const mirror = join(mirrorDir, '.builddog', 'integration-ledger.json')
   const { ledger } = await ledgerAt('mirror', mirror)
   await ledger.record([
     hook,

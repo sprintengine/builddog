@@ -158,7 +158,7 @@ export function PairingScreen({ onCancel, onConnected, initialPairingLink }: Pai
             setPairingInput(value);
             if (errorMessage) setErrorMessage(null);
           }}
-          placeholder={appCopy.phone.pairing.pairingScreen.sprintengineTailnetPair}
+          placeholder={appCopy.phone.pairing.pairingScreen.builddogTailnetPair}
           placeholderTextColor={colors.textSubtle}
           style={styles.pairingInput}
           value={pairingInput}

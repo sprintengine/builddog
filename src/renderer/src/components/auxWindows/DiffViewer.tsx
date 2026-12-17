@@ -1075,15 +1075,15 @@ export function DiffViewer({
       // `]` / `[` step a tour while the diff has the keyboard — and only while
       // one plays: the context key keeps both keys ordinary characters
       // otherwise, and neither touches F7 or ⌘↑ / ⌘↓.
-      const tourPlaying = editor.createContextKey('sprintengineTourPlaying', tourActiveRef.current)
+      const tourPlaying = editor.createContextKey('builddogTourPlaying', tourActiveRef.current)
       tourPlayingKeyRef.current = tourPlaying
-      editor.addCommand(monaco.KeyCode.BracketRight, () => tourKeyRef.current('next'), 'sprintengineTourPlaying')
-      editor.addCommand(monaco.KeyCode.BracketLeft, () => tourKeyRef.current('prev'), 'sprintengineTourPlaying')
+      editor.addCommand(monaco.KeyCode.BracketRight, () => tourKeyRef.current('next'), 'builddogTourPlaying')
+      editor.addCommand(monaco.KeyCode.BracketLeft, () => tourKeyRef.current('prev'), 'builddogTourPlaying')
       // The diff editor's own commands reach the modified side; an old-side
       // step plays in the original editor, so the keys are bound there too.
       const original = editor.getOriginalEditor()
-      original.addCommand(monaco.KeyCode.BracketRight, () => tourKeyRef.current('next'), 'sprintengineTourPlaying')
-      original.addCommand(monaco.KeyCode.BracketLeft, () => tourKeyRef.current('prev'), 'sprintengineTourPlaying')
+      original.addCommand(monaco.KeyCode.BracketRight, () => tourKeyRef.current('next'), 'builddogTourPlaying')
+      original.addCommand(monaco.KeyCode.BracketLeft, () => tourKeyRef.current('prev'), 'builddogTourPlaying')
       // The one editor drawn in BOTH views: side-by-side shows it beside the
       // original, unified relays both sides into it. Every hunk box goes here,
       // so the gutter does not half-vanish with the layout toggle.
@@ -1125,7 +1125,7 @@ export function DiffViewer({
       // own command list and ⌘⇧A reach the toolbar's field (DiffChatToolbar).
       for (const side of [editor.getModifiedEditor(), original]) {
         side.addAction({
-          id: 'sprintengine.diff.addSelectionToChat',
+          id: 'builddog.diff.addSelectionToChat',
           label: appCopy.auxWindows.diffViewer.addSelectionToChat,
           keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyMod.Shift | monaco.KeyCode.KeyA],
           run: () => askChatRef.current(),

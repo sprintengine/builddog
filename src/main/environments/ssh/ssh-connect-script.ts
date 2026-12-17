@@ -21,7 +21,7 @@ import {
 import { copy } from '../../../shared/copy'
 
 // The one script every SSH session runs (phase 8 spec, 5.2): a probe of what
-// the machine is, then `@@SPRINTENGINE_SEND`, then one decision line from the
+// the machine is, then `@@BUILDDOG_SEND`, then one decision line from the
 // client, then that decision carried out:
 //
 //   install          the archive follows on stdin; staged, checked, committed
@@ -33,13 +33,13 @@ import { copy } from '../../../shared/copy'
 //   upgrade <idle> <b>  the same with `--replace`: the old one drains and goes
 //   stop             the running managed server asked to drain and leave
 //
-// Every line the client reads starts `@@SPRINTENGINE_`; anything before the
+// Every line the client reads starts `@@BUILDDOG_`; anything before the
 // first (a login profile's greeting) is noise, kept for diagnostics only. No
 // secret is ever in this script, in the decision, or in any argv: the owner
 // token is minted and read on the remote, by the starter and the relay.
 
 export const PROBE_PROTO = 1
-const MARK = '@@SPRINTENGINE_'
+const MARK = '@@BUILDDOG_'
 
 /** The pinned runtimes a remote can fetch for itself, by `uname -s`-`uname -m`. */
 // not-copy: The keys are what `uname -s` and `uname -m` print, which the script matches.
@@ -158,7 +158,7 @@ export function buildConnectScript(input: ConnectScriptInput): string {
     'probe free_kb "$(df -Pk "$b" 2>/dev/null | awk \'NR==2{print $4}\')"',
     '[ "$os" = Linux ] && probe fstype "$(stat -f -c %T "$b" 2>/dev/null)"',
     // Can the install directory run what is put there? A home mounted noexec cannot.
-    'e=0; t="$b/.sprintengine-exec-$$"',
+    'e=0; t="$b/.builddog-exec-$$"',
     `if printf '#!/bin/sh\\nexit 0\\n' > "$t" 2>/dev/null && chmod 700 "$t" && "$t" 2>/dev/null; then e=1; fi`,
     'rm -f "$t"',
     'probe exec "$e"',

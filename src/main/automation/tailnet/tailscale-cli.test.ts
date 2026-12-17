@@ -53,12 +53,12 @@ test('a write asks the binary to be the CLI', async () => {
 })
 
 test('the rest of the environment is kept', async () => {
-  process.env.SPRINTENGINE_TEST_CANARY = 'kept'
+  process.env.BUILDDOG_TEST_CANARY = 'kept'
   try {
     await runTailscale(['status', '--json'], 1000)
-    assert.equal(envOfLastRun().SPRINTENGINE_TEST_CANARY, 'kept')
+    assert.equal(envOfLastRun().BUILDDOG_TEST_CANARY, 'kept')
   } finally {
-    delete process.env.SPRINTENGINE_TEST_CANARY
+    delete process.env.BUILDDOG_TEST_CANARY
   }
 })
 

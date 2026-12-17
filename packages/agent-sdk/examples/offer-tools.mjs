@@ -23,7 +23,7 @@ if (!workspaceId) {
 
 const studio = await connectToStudio({
   name: 'Dice',
-  tokenFile: join(homedir(), '.config', 'sprintengine-agent-sdk', 'offer-tools.token'),
+  tokenFile: join(homedir(), '.config', 'builddog-agent-sdk', 'offer-tools.token'),
   pairingCode: process.env.STUDIO_PAIRING_CODE,
 })
 

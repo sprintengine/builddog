@@ -32,7 +32,7 @@ vi.mock('electron', () => import('../../tests/stubs/electron'))
 // What terminal-launch writes beside the app's data goes under the stub's userData.
 installElectronPlatformOver()
 
-const PLUGIN_DIRS = ['C:\\Users\\dev\\AppData\\Roaming\\sprintengine-studio\\agent-integration\\1\\plugin']
+const PLUGIN_DIRS = ['C:\\Users\\dev\\AppData\\Roaming\\builddog\\agent-integration\\1\\plugin']
 
 let temp = ''
 
@@ -82,8 +82,8 @@ test('a WSL launch whose helper holds no copy passes no --plugin-dir, which is w
       kind: 'wsl',
       distro: 'Ubuntu',
       env: {},
-      sessionDir: '/home/dev/.local/share/sprintengine-studio/sessions/abc123def456',
-      pidDir: '/run/user/1000/sprintengine/abc123def456/sessions',
+      sessionDir: '/home/dev/.local/share/builddog/sessions/abc123def456',
+      pidDir: '/run/user/1000/builddog/abc123def456/sessions',
     },
   ] as const
   for (const target of targets) {
@@ -120,7 +120,7 @@ test('a WSL launch whose helper holds no copy passes no --plugin-dir, which is w
 })
 
 test('a launch is handed a bundled skill as one more --plugin-dir only when its prompt invokes it', () => {
-  const base = '/Users/dev/agent-integration/1/sprintengine-studio'
+  const base = '/Users/dev/agent-integration/1/builddog'
   const changelogPlugin = '/Users/dev/agent-integration/1/launch-skills/changelog'
   setLaunchPluginDirsResolver(() => [base])
   setLaunchSkillPluginDirsResolver(() => ({ changelog: changelogPlugin }))
@@ -178,7 +178,7 @@ test('on Windows, as elsewhere, the workspace gets no Claude hook once the plugi
   const userData = join(temp, 'userData')
   mkdirSync(workspace, { recursive: true })
   mkdirSync(userData, { recursive: true })
-  const reporter = join(temp, 'sprintengine-agent-state.mjs')
+  const reporter = join(temp, 'builddog-agent-state.mjs')
   writeFileSync(reporter, '// reporter\n', 'utf8')
   const service = createStudioPluginService({
     resolveTemplateRoot: () => resolve(process.cwd(), 'resources', 'studio-plugin'),
@@ -195,11 +195,11 @@ test('on Windows, as elsewhere, the workspace gets no Claude hook once the plugi
   const record = service.installed(workspace)
   assert.equal(record?.hookSettingsPath || null, null, 'the launch registers the hook, not the workspace')
   assert.equal(existsSync(join(workspace, '.claude', 'settings.local.json')), false)
-  assert.equal(existsSync(join(workspace, '.sprintengine')), false, 'nothing of the app is in the repository')
+  assert.equal(existsSync(join(workspace, '.builddog')), false, 'nothing of the app is in the repository')
 })
 
 test('what the launch integration carries reaches the command line, the settings and the environment', () => {
-  const base = '/Users/dev/agent-integration/1/sprintengine-studio'
+  const base = '/Users/dev/agent-integration/1/builddog'
   setLaunchPluginDirsResolver(() => [base])
   const cwd = join(temp, 'workspace-integration')
   mkdirSync(cwd, { recursive: true })

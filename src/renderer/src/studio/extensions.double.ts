@@ -48,7 +48,7 @@ function blank(): Api {
       claudePluginKey: '',
       hooksAcknowledgedAt: '',
     }),
-    extensionScaffoldHome: async () => '/Users/dev/Documents/SprintEngine/Extensions',
+    extensionScaffoldHome: async () => '/Users/dev/Documents/BuildDog/Extensions',
     extensionScaffoldTarget: async () => null,
     extensionScaffoldCreate: async () => ({ ok: false, code: 'io_error', message: NONE }),
     hostedSourcesFeedGet: async () => ({ ok: false, state: 'offline', feedUrl: '', message: NONE }),

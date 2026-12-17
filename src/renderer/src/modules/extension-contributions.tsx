@@ -15,8 +15,10 @@ import { normalizeKeybinding } from '../commands/keybindings'
 import { keybindingProblem } from '../../../../packages/extension-sdk/src/extension-manifest'
 import { ExtensionSettingsForm } from '../components/extensions/ExtensionSettingsForm'
 import { ExtensionSurfaceMount } from '../components/extensions/ExtensionSurfaceMount'
+import { ExtensionDoorPage } from '../components/extensions/ExtensionDoorPage'
 import { GhostButton, IconButton, Tooltip } from '../components/ui'
 import { extensionGlyph } from './extension-glyphs'
+import { extensionRailIcon } from './extension-rail-icons'
 import { registerExtensionSurface, retireExtensionSurfaces, type LoadedExtensionSurface } from './extension-surfaces'
 import { forgetExtensionReplacements, registerExtensionReplacement } from './extension-replacements'
 import type { InternalRendererHost, RendererKernel } from './renderer-host'
@@ -37,7 +39,8 @@ import type { InternalRendererHost, RendererKernel } from './renderer-host'
 //   that action (extension-replacements.ts);
 // - menus add items to the file and notification menus, each
 //   running one of the extension's commands with what it was picked on;
-// - top bar items run a command or open a door;
+// - top bar items run a command or open a door, and a door that names a
+//   `railIcon` also stands on the app rail (extension-rail-icons.tsx);
 // - keybindings bind a key to one of its commands, or to one of Studio's own
 //   (a content extension binds Studio's without any code), joining Settings ▸
 //   Shortcuts like Studio's, where they can be changed or removed;
@@ -254,6 +257,7 @@ function registerContributions(
   drawsFrames: boolean,
   drawsEditors: boolean,
   installedAt: number | undefined,
+  revision = '',
 ): void {
   const { contributes } = extension
   const live = () => !retired.has(key) && isEnabled(key)
@@ -289,16 +293,34 @@ function registerContributions(
   if (!drawsFrames)
     for (const contribution of contributes.panels.filter((panel) => panel.ui !== 'surface'))
       registerExtensionSurface({ key, point: 'panels', contribution, host, live, desktopOnly: true })
-  for (const door of surfaces.doors) {
+  surfaces.doors.forEach((door, position) => {
+    const Icon = extensionGlyph(door.icon)
     host.registerGlobalSurface({
       id: extensionSurfaceId(key, door.id),
       label: door.title,
-      Icon: extensionGlyph(door.icon),
-      Component: function ExtensionDoor() {
-        return <ExtensionSurfaceMount extensionKey={key} point="doors" id={door.id} />
-      },
+      Icon,
+      // A door that names a rail glyph stands on the app rail too, below the
+      // app's own glyphs, in the extension's own SVG image.
+      ...(door.railIcon
+        ? {
+            appRail: {
+              Icon: extensionRailIcon({ moduleId: key, doorId: door.id, revision, Fallback: Icon }),
+              group: extension.name,
+              position,
+            },
+          }
+        : {}),
+      // A door that lists its navigation in the sidebar takes the sidebar's
+      // column for its list, as Settings does (ExtensionDoorPage).
+      Component: door.sidebar
+        ? function ExtensionSidebarDoor() {
+            return <ExtensionDoorPage extensionKey={key} doorId={door.id} title={door.title} />
+          }
+        : function ExtensionDoor() {
+            return <ExtensionSurfaceMount extensionKey={key} point="doors" id={door.id} />
+          },
     })
-  }
+  })
   surfaces.settingsSections.forEach((section, index) => {
     host.registerSettingsSection({
       id: extensionSurfaceId(key, section.id),
@@ -520,6 +542,7 @@ export function loadExtensionContributions(
         drawsFrames,
         drawsEditors,
         entry.installedAt,
+        entry.revision,
       )
       loadStates.set(entry.id, { status: 'loaded' })
       loadedSignatures.set(entry.id, servedSignature(entry))

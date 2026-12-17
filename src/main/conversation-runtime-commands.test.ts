@@ -38,7 +38,7 @@ function event(input: MockAdapterSessionInput, type: ConversationEventType, payl
  * session as one whose files were put back, so the runtime carries its note.
  */
 async function chat(options: { reverted?: boolean } = {}) {
-  const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-conversation-commands-'))
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-conversation-commands-'))
   roots.add(workspaceRoot)
   const sent: string[] = []
   const sentSkills: Array<string[] | undefined> = []

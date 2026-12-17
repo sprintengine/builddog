@@ -21,8 +21,8 @@ fixes follow.
    draft lives under `/view` at a path that the worker does not write (the
    `panels` topic).
 5. **A frame is sandboxed.** An html panel, a door, a settings section or a
-   custom editor runs in a desktop window or a browser tab, never on the
-   phone, with no network and no Node: ship what it shows in the
+   custom editor runs in a desktop window or a browser tab, and a door runs
+   on the phone too, with no network and no Node: ship what it shows in the
    extension, inline images and fonts as `data:` URLs, and ask BuildDog for the
    rest with `studio.host.call`.
 6. **The person approves installs, once per access.** A development folder
@@ -125,7 +125,7 @@ Sign the folder you pack, after its last change. A development folder's
 **Keys never live in the project.** `~/.builddog/keys/<id>.key`, mode 600.
 The validators fail on key files in the project.
 
-**Reserved ids.** Ids starting `studio-` or `sprintengine-` install only from
+**Reserved ids.** Ids starting `studio-` or `builddog-` install only from
 BuildDog's own catalogue; `init` and `validate` refuse them.
 
 ## Data
@@ -156,8 +156,14 @@ its working mark. A little coloured circle is not one of them.
 cluster belongs in the door.
 
 **A door's way in is its row.** Each door in extension.json has a row on the
-Extensions page. A top bar item, a log row's `target` or
+Extensions page. A `railIcon`, a top bar item, a log row's `target` or
 `studio.openGlobalSurface(id)` opens it too.
+
+**A door's navigation goes in the sidebar.** A door that needs a list (its
+boards, its documents, its pages) says `"sidebar": true` and hands the list to
+`studio.nav.set`, rather than drawing a second list inside its page beside
+the sidebar. Put the "New …" action in `create`, and a row's actions in its
+`menu`.
 
 **Toast or log?** A toast answers "did it work?" and leaves on its own; the
 log (`notify` from the worker, severity `warning` or `error`, in Settings ▸

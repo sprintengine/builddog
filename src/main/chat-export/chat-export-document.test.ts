@@ -18,7 +18,7 @@ import {
 } from './chat-export-document'
 
 const META: ChatExportMeta = {
-  title: 'Release SprintEngine Studio',
+  title: 'Release BuildDog',
   project: 'acme-app',
   engine: 'Claude Code',
   model: 'default',
@@ -45,7 +45,7 @@ function assistantParts(message: ExportMessage | undefined): ExportPart[] {
 
 test('the header names the chat, its project, its agent and model, and when it ran', () => {
   const document = exported()
-  assert.equal(document.title, 'Release SprintEngine Studio')
+  assert.equal(document.title, 'Release BuildDog')
   assert.equal(document.project, 'acme-app')
   assert.equal(document.engine, 'Claude Code')
   // The model the turns ran on, not the chat's "default" setting.
@@ -183,5 +183,5 @@ test('a chat with no messages has nothing to export', () => {
     META,
   )
   assert.equal(chatExportHasMessages(document), false)
-  assert.equal(document.title, 'Release SprintEngine Studio')
+  assert.equal(document.title, 'Release BuildDog')
 })

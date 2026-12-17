@@ -91,7 +91,7 @@ test('the boot script stamps the persisted chat appearance before the first pain
   const stamped = (appearance: Record<string, unknown>) => {
     applyChatAppearance(html, 100, 'full')
     html.removeAttribute('data-chat-width')
-    window.localStorage.setItem('sprintengine-app-settings', JSON.stringify({ state: { appSettings: { appearance } } }))
+    window.localStorage.setItem('builddog-app-settings', JSON.stringify({ state: { appSettings: { appearance } } }))
     new Function(boot)()
     return {
       width: html.getAttribute('data-chat-width'),
@@ -118,7 +118,7 @@ test('the boot script stamps the persisted chat appearance before the first pain
     // store's normaliser reads it.
     expect(stamped(undefined as unknown as Record<string, unknown>)).toEqual(expected(100, 'comfortable'))
   } finally {
-    window.localStorage.removeItem('sprintengine-app-settings')
+    window.localStorage.removeItem('builddog-app-settings')
   }
 })
 
@@ -133,7 +133,7 @@ test('under System, the boot script and the hook paint the theme chosen for the 
     removeEventListener: () => undefined,
   })) as unknown as typeof window.matchMedia
   const booted = (appearance: Record<string, unknown>) => {
-    window.localStorage.setItem('sprintengine-app-settings', JSON.stringify({ state: { appSettings: { appearance } } }))
+    window.localStorage.setItem('builddog-app-settings', JSON.stringify({ state: { appSettings: { appearance } } }))
     new Function(boot)()
     return [html.getAttribute('data-theme'), html.getAttribute('data-mode')]
   }
@@ -167,7 +167,7 @@ test('under System, the boot script and the hook paint the theme chosen for the 
     act(() => root.unmount())
   } finally {
     window.matchMedia = original
-    window.localStorage.removeItem('sprintengine-app-settings')
+    window.localStorage.removeItem('builddog-app-settings')
     window.localStorage.removeItem(THEME_PAINT_KEY)
     useWorkspaceStore.getState().setAppearanceSystemTheme('dark', 'dark')
   }
@@ -216,7 +216,7 @@ test('the boot script paints the copy that the hook stored, and refuses one that
 
     clearRoot()
     window.localStorage.setItem(
-      'sprintengine-app-settings',
+      'builddog-app-settings',
       JSON.stringify({ state: { appSettings: { appearance: { theme: 'catppuccin-latte' } } } }),
     )
     new Function(boot)()
@@ -241,7 +241,7 @@ test('the boot script paints the copy that the hook stored, and refuses one that
   } finally {
     clearRoot()
     useWorkspaceStore.getState().setAppearanceTheme('dark')
-    window.localStorage.removeItem('sprintengine-app-settings')
+    window.localStorage.removeItem('builddog-app-settings')
     window.localStorage.removeItem(THEME_PAINT_KEY)
   }
 })

@@ -32,7 +32,7 @@ const incompatible = {
   t: 'incompatible',
   protocolVersion: 3,
   minProtocolVersion: 2,
-  server: { name: 'SprintEngine Studio', version: '1.2.3' },
+  server: { name: 'BuildDog', version: '1.2.3' },
   environment: { id: 'env-1', hostKind: 'ssh', os: 'linux', arch: 'x64' },
   compatibility: 'client-outdated',
   message: 'Update this app.',

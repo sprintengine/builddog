@@ -1,7 +1,7 @@
 // A plugin's OWN files, in the workspace, so the server it declares can start.
 //
 // The app already does exactly this for its own plugin: `studio-plugin.ts`
-// materialises the bundled tree into `<workspace>/.sprintengine/studio-plugin` and
+// materialises the bundled tree into `<workspace>/.builddog/studio-plugin` and
 // substitutes the tokens, so the command it writes points at real files. A
 // plugin from a source needs the same treatment, and this is it — the copy;
 // `src/shared/mcp/plugin-root.ts` is the substitution.
@@ -50,13 +50,13 @@ export const PLUGIN_STORE_DIR = 'claude-plugins'
  * The provenance marker, written last into each copied plugin directory so a
  * plugin shipping a file of this name cannot forge its own provenance.
  *
- * Its own name rather than the skill installer's `.sprintengine-skill.json`: a
+ * Its own name rather than the skill installer's `.builddog-skill.json`: a
  * plugin directory is not a skill directory, no skill sync may claim it, and
  * one reader recognising both shapes is how a marker ends up meaning the wrong
  * thing. It is also the guard on the destination — a directory carrying no
  * marker of ours is somebody else's and is never written over.
  */
-export const PLUGIN_PROVENANCE_FILE = '.sprintengine-plugin.json'
+export const PLUGIN_PROVENANCE_FILE = '.builddog-plugin.json'
 
 /** One file of a plugin's own directory, relative to that directory. */
 export type PluginDirectoryFile = { path: string; size: number }
@@ -192,7 +192,7 @@ export async function installPluginDirectory(
   }
 
   const maxTotalBytes = options.maxTotalBytes ?? DEFAULT_SKILL_INSTALL_MAX_TOTAL_BYTES
-  const stagingRoot = options.stagingRoot ?? join(tmpdir(), 'sprintengine-plugin-install')
+  const stagingRoot = options.stagingRoot ?? join(tmpdir(), 'builddog-plugin-install')
   let stage: string | null = null
   try {
     await mkdir(stagingRoot, { recursive: true })

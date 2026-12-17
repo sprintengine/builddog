@@ -171,7 +171,7 @@ export function projectKeyOf(
  * The project a folder on another machine stands for: the folder, or the
  * checkout an app-made worktree there was cut from. All this side has of a
  * chat over there is its path, so the path is what is read: a pool slot or a
- * `chat-…` folder sits under `.sprintengine-worktrees/<project>/` on every
+ * `chat-…` folder sits under `.builddog-worktrees/<project>/` on every
  * machine, and its folder name is a seat, not a project. Every name and key a
  * paired machine's chat files by comes through here, so that a row opened here
  * and one only listed cannot file differently. A worktree outside the container
@@ -211,7 +211,7 @@ export function newChatProjectTarget(workspace: Workspace): string | null {
  * A remote-only project's header: the FOLDER's name on that machine, and
  * nothing else (owner, 2026-09-11).
  *
- * It used to read "mac-mini.example.ts.net · sprintengine" — the machine
+ * It used to read "mac-mini.example.ts.net · builddog" — the machine
  * first, the project second, so the same repository on two machines read as two
  * different projects and neither header lined up with the local one. The
  * machine is a glyph on each row now, with the device's name on hover, which is

@@ -34,10 +34,9 @@ beforeEach(async () => {
   mkdirSync(join(web, 'assets'), { recursive: true })
   writeFileSync(
     join(web, 'index.html'),
-    '<!doctype html><meta name="sprintengine-web-build" content="build-one"><title>app</title>',
+    '<!doctype html><meta name="builddog-web-build" content="build-one"><title>app</title>',
   )
   writeFileSync(join(web, 'pair.html'), '<!doctype html><title>pair</title>')
-  writeFileSync(join(web, 'canvas-worker.html'), '<!doctype html><title>worker</title>')
   const script = 'console.log("app")'.repeat(100)
   writeFileSync(join(web, 'assets', 'app-abc123.js'), script)
   writeFileSync(join(web, 'assets', 'app-abc123.js.br'), brotliCompressSync(script))
@@ -342,7 +341,7 @@ test('the session answers which web bundle is served now, so an older tab can of
   const before = JSON.parse((await ask('/api/session', { headers: { Cookie: cookie } })).body) as { build: string }
   expect(before.build).toBe('build-one')
   const file = join(dir, 'web', 'index.html')
-  writeFileSync(file, '<!doctype html><meta name="sprintengine-web-build" content="build-two"><title>app</title>')
+  writeFileSync(file, '<!doctype html><meta name="builddog-web-build" content="build-two"><title>app</title>')
   // A rebuild in the same millisecond keeps its mtime; move it on so the cache reads again.
   utimesSync(file, new Date(), new Date(Date.now() + 5_000))
   const after = JSON.parse((await ask('/api/session', { headers: { Cookie: cookie } })).body) as { build: string }
@@ -355,11 +354,7 @@ test('no GET changes anything: logging out takes a POST', async () => {
   expect((await ask('/api/session', { headers: { Cookie: cookie } })).status).toBe(200)
 })
 
-test('the canvas worker page may be framed by the app itself, and by nothing else', async () => {
-  const answer = await ask('/canvas-worker.html')
-  expect(answer.status).toBe(200)
-  expect(String(answer.headers['content-security-policy'])).toContain("frame-ancestors 'self'")
-  expect(answer.headers['x-frame-options']).toBe('SAMEORIGIN')
+test('a page of the app may be framed by nothing', async () => {
   expect(String((await ask('/pair')).headers['content-security-policy'])).toContain("frame-ancestors 'none'")
 })
 

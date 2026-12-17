@@ -91,7 +91,7 @@ function harness(options: { refuseOutput?: boolean } = {}) {
         : {
             ok: true,
             output: {
-              path: `/Users/dev/.sprintengine/workspaces/app-0123456789abcdef/browser/recordings/${stem}.webm`,
+              path: `/Users/dev/.builddog/workspaces/app-0123456789abcdef/browser/recordings/${stem}.webm`,
               append: async () => undefined,
               finish: async () => ({ bytes: 40 }),
               discard: async () => undefined,
@@ -173,7 +173,7 @@ for (const through of ['direct', 'the shell'] as const) {
     assert.equal(recording.maxDurationMs, 20_000)
     assert.match(
       recording.path,
-      /^\/Users\/dev\/\.sprintengine\/workspaces\/app-0123456789abcdef\/browser\/recordings\/recording-localhost-5173-.*\.webm$/,
+      /^\/Users\/dev\/\.builddog\/workspaces\/app-0123456789abcdef\/browser\/recordings\/recording-localhost-5173-.*\.webm$/,
     )
     assert.equal(recording.workspacePath, undefined, 'no path relative to the project names a file kept outside it')
     assert.deepEqual(h.starts[0]?.cursor, true)

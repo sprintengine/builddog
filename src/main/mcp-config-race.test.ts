@@ -71,7 +71,7 @@ async function assertNoTemporaries(directory: string): Promise<void> {
 test('parallel Claude syncs keep the person’s settings and .mcp.json servers', async () => {
   const lookupPlugin = pluginLookup()
   for (let round = 0; round < ROUNDS; round++) {
-    const { temp, root } = await freshWorkspace('sprintengine-mcp-race-claude-')
+    const { temp, root } = await freshWorkspace('builddog-mcp-race-claude-')
     await seedClaudeWorkspace(root)
     const service = createMcpConfigService({
       lookupPlugin,
@@ -106,13 +106,13 @@ test('parallel Codex syncs keep the rest of config.toml', async () => {
   const lookupPlugin = pluginLookup()
   const userConfig = 'model = "gpt-5"\n\n[profiles.fast]\nmodel = "gpt-5-mini"\n'
   const staleBlock = [
-    '# >>> sprintengine mcp managed',
+    '# >>> builddog mcp managed',
     `[mcp_servers.${STUDIO_MCP_SERVER_ID}]`,
     'command = "/old/path"',
-    '# <<< sprintengine mcp managed',
+    '# <<< builddog mcp managed',
   ].join('\n')
   for (let round = 0; round < ROUNDS; round++) {
-    const { temp, root } = await freshWorkspace('sprintengine-mcp-race-codex-')
+    const { temp, root } = await freshWorkspace('builddog-mcp-race-codex-')
     await writeFile(join(root, '.codex', 'config.toml'), `${userConfig}\n${staleBlock}\n`)
     const service = createMcpConfigService({
       lookupPlugin,
@@ -133,7 +133,7 @@ test('parallel Codex syncs keep the rest of config.toml', async () => {
     for (const result of results) assert.equal(result.ok, true, result.ok ? '' : `round ${round}: ${result.message}`)
     const toml = await readFile(join(root, '.codex', 'config.toml'), 'utf8')
     assert.ok(toml.startsWith(userConfig.trimEnd()), `round ${round}: the person's config survives:\n${toml}`)
-    assert.equal(toml.split('# >>> sprintengine mcp managed').length, 2, `round ${round}: one managed block`)
+    assert.equal(toml.split('# >>> builddog mcp managed').length, 2, `round ${round}: one managed block`)
     assert.match(toml, /\/new\/bridge\.js/)
     await assertNoTemporaries(join(root, '.codex'))
   }
@@ -142,7 +142,7 @@ test('parallel Codex syncs keep the rest of config.toml', async () => {
 test('a gateway removal racing a gateway sync never loses the person’s settings', async () => {
   const lookupPlugin = pluginLookup()
   for (let round = 0; round < ROUNDS; round++) {
-    const { temp, root } = await freshWorkspace('sprintengine-mcp-race-mixed-')
+    const { temp, root } = await freshWorkspace('builddog-mcp-race-mixed-')
     await seedClaudeWorkspace(root)
     const service = createMcpConfigService({
       lookupPlugin,
@@ -174,7 +174,7 @@ test('a gateway removal racing a gateway sync never loses the person’s setting
 })
 
 test('an unparsable settings.local.json is reported and left exactly as it was', async () => {
-  const { temp, root } = await freshWorkspace('sprintengine-mcp-unparsable-')
+  const { temp, root } = await freshWorkspace('builddog-mcp-unparsable-')
   const broken = '{ "permissions": { "allow": ["Bash(npm test)"] ,\n'
   await writeFile(join(root, '.claude', 'settings.local.json'), broken)
   const service = createMcpConfigService({
@@ -195,7 +195,7 @@ test('an unparsable settings.local.json is reported and left exactly as it was',
 })
 
 test('an unparsable .mcp.json is reported and left exactly as it was', async () => {
-  const { temp, root } = await freshWorkspace('sprintengine-mcp-unparsable-')
+  const { temp, root } = await freshWorkspace('builddog-mcp-unparsable-')
   const broken = '{ "mcpServers": { "other": '
   await writeFile(join(root, '.mcp.json'), broken)
   const service = createMcpConfigService({
@@ -216,7 +216,7 @@ test('an unparsable .mcp.json is reported and left exactly as it was', async () 
 })
 
 test('a rewrite keeps the file’s permission bits and writes through a symlink', async () => {
-  const { temp, root } = await freshWorkspace('sprintengine-mcp-mode-')
+  const { temp, root } = await freshWorkspace('builddog-mcp-mode-')
   await seedClaudeWorkspace(root)
   const shared = join(temp, 'shared-settings.json')
   await rename(join(root, '.claude', 'settings.local.json'), shared)
@@ -250,7 +250,7 @@ test('the agent-state hook install and the MCP sync keep each other’s writes t
     agentStateSpec: PluginAgentStateSpec
   }
   for (let round = 0; round < ROUNDS / 2; round++) {
-    const { temp, root } = await freshWorkspace('sprintengine-mcp-race-hooks-')
+    const { temp, root } = await freshWorkspace('builddog-mcp-race-hooks-')
     await seedClaudeWorkspace(root)
     const service = createMcpConfigService({
       lookupPlugin,
@@ -266,7 +266,7 @@ test('the agent-state hook install and the MCP sync keep each other’s writes t
         },
       ),
       installAgentStateReporter(root, manifest.agentStateSpec, {
-        sourceScriptPath: join(resources, 'hooks', 'sprintengine-agent-state.mjs'),
+        sourceScriptPath: join(resources, 'hooks', 'builddog-agent-state.mjs'),
         socketPath: join(temp, 'agent-state.sock'),
         homeDir: temp,
         env: {},

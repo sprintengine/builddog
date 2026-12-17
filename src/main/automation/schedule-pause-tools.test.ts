@@ -48,7 +48,7 @@ async function harness(
     machineSchedules?: AutomationBackends['machineSchedules']
   } = {},
 ) {
-  const dir = mkdtempSync(join(tmpdir(), 'sprintengine-schedule-pause-tools-'))
+  const dir = mkdtempSync(join(tmpdir(), 'builddog-schedule-pause-tools-'))
   cleanups.push(() => rmSync(dir, { recursive: true, force: true }))
   const store = createScheduledAgentsStore({
     storage: schedulesAt(join(dir, 'scheduled-agents.json')),
@@ -190,8 +190,8 @@ test('pausing and resuming are mutations, and resuming is asked about as a launc
     isStudioGatewayMutation('schedule.resume', () => []),
     true,
   )
-  assert.equal(isAgentLaunchingGatewayTool('sprintengine-studio', 'schedule.resume'), true)
-  assert.equal(isAgentLaunchingGatewayTool('sprintengine-studio', 'schedule.pause'), false)
+  assert.equal(isAgentLaunchingGatewayTool('builddog', 'schedule.resume'), true)
+  assert.equal(isAgentLaunchingGatewayTool('builddog', 'schedule.pause'), false)
 })
 
 test('schedule.update changes a schedule in place and keeps what it was not told', async () => {

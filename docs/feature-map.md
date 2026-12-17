@@ -609,6 +609,16 @@ call has to reach its chat, and `workspace.list` lists container chats (`src/ser
 **The phone app**: its own package in `mobile/` (`mobile/README.md`), chats in
 `mobile/src/features/conversations/`, the protocol client in `mobile/src/api/`. Gate: `npm run ci` inside `mobile/`.
 
+**The phone's doors** (the paired desktops' extension doors, listed in Settings where Canvas used to be, each with
+its rail glyph, and opened full screen in a WebView): the list in `mobile/src/features/doors/useDesktopDoors.ts` and
+`mobile/src/features/settings/SettingsScreen.tsx`, the door in `mobile/src/features/doors/DoorScreen.tsx`, its
+navigation list in `DoorNavList.tsx`, the page around the frame and its rules in `doorLogic.ts`, the bridge in
+`doorHost.ts`, and the calls in `mobile/src/api/extensionDoors.ts`. The phone is one more client of the desktop's
+extension frames: it asks for the door's document (`extension.frame`) and passes each host call (`extension.call`)
+over its own connection, so the desktop checks the extension's approval and the pairing's grant. Doc:
+`mobile/docs/doors.md`. Tests: `mobile/src/features/doors/doorLogic.regression.test.js`,
+`mobile/src/features/doors/doorHost.regression.test.js`, `mobile/src/api/extensionDoors.regression.test.js`.
+
 **Web client** (a browser tab on a BuildDog): served by `src/server/web/` (`web-front-door.ts`, `web-listener.ts`),
 the browser build's shims in `src/renderer/src/web/`; embedded chats in `src/renderer/src/web/embed/`
 (doc `docs/embedding-a-conversation.md`).
@@ -681,7 +691,7 @@ window's button and ⌘O, and the palette's `file.open`): `src/renderer/src/util
 `src/renderer/src/components/auxWindows/ExternalEditorWindow.diskSync.test.tsx`,
 `src/renderer/src/components/auxWindows/EditorFileTree.test.tsx`, `src/renderer/src/utils/openAnyFile.test.ts`.
 
-**Workspace pane** (tabs, browser, canvas, documents): `src/renderer/src/components/workspace/pane/WorkspacePane.tsx`.
+**Workspace pane** (tabs, browser, documents): `src/renderer/src/components/workspace/pane/WorkspacePane.tsx`.
 
 **Browser pane**: `src/main/browser/`, agents' tools in `src/main/automation/browser-tools.ts`.
 Doc: `docs/design/browser-recording.md`.
@@ -692,9 +702,6 @@ and `browserPick.ts`, handed to the composer by
 the chat's own (`src/shared/chat-quotes.ts`, `page`). Doc: `docs/conversations.md` ("Quoting a web page"). Tests:
 `src/renderer/src/components/workspace/pane/browser/BrowserTab.quote.test.tsx`, `browserPick.test.ts`,
 `src/shared/chat-quotes.test.ts`.
-
-**Canvas boards**: `src/main/canvas/canvas-service.ts`, `src/server/canvas/canvas-domain.ts`,
-`src/main/automation/canvas-tools.ts`. Doc: `docs/design/canvas-pane.md`.
 
 ## Running on its own
 
@@ -793,9 +800,10 @@ its folder and access), the review `src/renderer/src/components/settings/Approva
 `src/main/modules/extension-approvals.test.ts`.
 
 **Extension frames** (a panel with `"ui": "html"`, a door, a settings section or a custom editor, drawn in a sandboxed
-frame in a desktop window, local or paired, and in a browser tab, which loads it inside the web listener's wrapper
-document; the phone does not draw one, and `drawsExtensionFrames` in `src/renderer/src/studio/extensions.ts` says
-which windows do): the
+frame in a desktop window, which draws its own machine's extensions and the html panels of a paired machine's chat,
+in a browser tab, which loads it inside the web listener's wrapper document, and on the phone, which draws doors only,
+in a WebView inside a wrapper of its own (`mobile/src/features/doors/`); `drawsExtensionFrames` in
+`src/renderer/src/studio/extensions.ts` says which windows do): the
 document in `src/server/extensions/frames/` (`frame-document.ts`, `frame-bootstrap.ts`, and the web listener's
 `frame-route.ts` with its `frame-cache.ts`), the desktop shell's `src/main/extension-frames/extension-frame-shell.ts`, the window's bridge
 `src/renderer/src/modules/extension-frame-host.ts` and mount
@@ -804,6 +812,18 @@ document in `src/server/extensions/frames/` (`frame-document.ts`, `frame-bootstr
 Wire: `extension.frame`, `extension.call`, `extension.contributions` (capability `extension-frames`). Tests:
 `src/server/extensions/frames/frame-document.test.ts`, `src/renderer/src/modules/extension-frame-host.test.ts`,
 `src/main/module-host/extension-frame-calls.test.ts`.
+
+**A door's list in the sidebar** (a door whose extension.json says `"sidebar": true` lists its own navigation where
+the chats are listed while it is open, as Settings lists its pages): the door's page and its list, handed to
+`GlobalSurfaceShell` as the door's rail, which the window lifts into the sidebar's column, in
+`src/renderer/src/components/extensions/ExtensionDoorPage.tsx`, registered for such a door by
+`src/renderer/src/modules/extension-contributions.tsx`; each door's last list, kept for the window's life, and the
+presses that wait for its frame, in `src/renderer/src/modules/door-nav.ts`; the frame calls `nav.set` and
+`nav.select`, carried out in `src/renderer/src/modules/extension-frame-host.ts`, and the frame's `studio.nav` and its
+`nav.select`, `nav.create` and `nav.menu` events in `src/server/extensions/frames/frame-bootstrap.ts`; the list's
+shape and checks in `packages/extension-sdk/src/door-nav.ts`. Tests:
+`src/renderer/src/components/extensions/ExtensionDoorPage.test.tsx`, `src/renderer/src/modules/door-nav.test.ts`,
+`src/server/extensions/frames/frame-door-nav.test.ts`, `packages/extension-sdk/test/door-nav.test.ts`.
 
 **The window's controls for a surface panel** (the catalogue's components, drawn with the app's own controls from
 the tree that the surface reader makes): `src/renderer/src/components/extensions/components/` (`ComponentsView.tsx`,
@@ -917,6 +937,15 @@ file's line and column, are checked in `src/renderer/src/modules/extension-frame
 `src/renderer/src/modules/live-runtime.test.ts`, `src/renderer/src/modules/workspace-tabs.test.ts`,
 `src/renderer/src/modules/extension-frame-host.test.ts`.
 
+**Opening a link from a frame** (the frame method `links.open`, an `https:` or `http:` address in the person's
+browser): the address and the press that it needs are checked in `src/renderer/src/modules/extension-frame-host.ts`,
+and `src/renderer/src/components/extensions/ExtensionSurfaceMount.tsx` opens it through the extension opener
+(`src/renderer/src/components/extensions/extensionOpener.ts`), which asks the person first. The phone checks the
+address in `mobile/src/features/doors/doorHost.ts` and asks the person in
+`mobile/src/features/panels/askToOpenLink.ts`. Doc: `packages/extension-sdk/guide/api-renderer.md`. Tests:
+`src/renderer/src/modules/extension-frame-host.test.ts`, `mobile/src/features/doors/doorHost.regression.test.js`,
+`packages/extension-sdk/test/testing.test.ts`.
+
 **What extensions hand agents** (an extension's skills, agent context and MCP servers, `contributes.skills`,
 `.agentContext` and `.mcpServers`; a
 manifest that still declares `contributes.providers` is accepted and the field is not read): the points and their
@@ -942,6 +971,24 @@ Tests: `src/server/extensions/agent-contributions/projection.test.ts`, `packages
 (`worker-manager.ts`, `worker-process.ts`, the fork's own `worker-entry.ts`, its environment in
 `worker-env.ts`; its TypeScript loaded as written by `packages/extension-sdk/src/source-hooks.ts`). Tests: `src/server/extensions/workers/worker-lifecycle.test.ts`,
 `src/server/extensions/workers/worker-invocations.test.ts`.
+
+**Hidden pages for extensions** (`contributes.hiddenPages`: a page with a DOM that nobody sees, which a worker calls
+with `studio.hiddenPage(id).call`): the contract, its limits and its error codes in
+`packages/extension-sdk/src/hidden-pages.ts`, the manifest field in `packages/extension-sdk/src/extension-manifest.ts`,
+and the test helper `mountHiddenPage` in `packages/extension-sdk/src/testing-hidden-pages.ts`. On the server: the
+worker's call through `worker-entry.ts`, `worker-session.ts` and the kernel's `src/main/module-host/main-host.ts`, the
+checks and the document's staging in `src/server/extensions/hidden-pages/hidden-pages.ts`, the page's document built
+from the extension's verified files by `hidden-page-documents.ts` and `hidden-page-document.ts`, and the control
+channel to the shell in `hidden-page-bridge.ts`, wired in `src/server/extensions/server-modules.ts` and
+`src/server/desktop/desktop-server.ts` (a server with no shell has no pages). In the shell: the registry of pages in
+`src/main/hidden-pages/hidden-pages-shell.ts`, each page's start, calls, crash and stop in `hidden-page-host.ts`, and
+its sandboxed window, session and message port in `hidden-page-window.ts` with the preload
+`src/preload/hidden-page.ts`, served from `src/main/server-supervisor/desktop-server-host.ts` and
+`src/main/app-main.ts`. Guide `packages/extension-sdk/guide/api-main.md` ("Hidden pages"). Tests:
+`src/main/hidden-pages/hidden-page-host.test.ts`, `src/server/extensions/hidden-pages/hidden-pages.test.ts`,
+`src/server/extensions/hidden-pages/hidden-page-document.test.ts`,
+`src/server/extensions/workers/worker-hidden-pages.test.ts` (a real worker, and a tool that answers with an image),
+`packages/extension-sdk/test/testing.test.ts`, `packages/extension-sdk/test/extension-manifest.test.ts`.
 
 **BuildDog's events for extensions** (a worker's `contributes.events` and `studio.events.on`, a surface's `studio.on`):
 the events, their permissions and payloads in `packages/extension-sdk/src/events.ts` (the manifest field in
@@ -1404,9 +1451,15 @@ was last counted and asks again once the logs are read (`src/renderer/src/compon
 `src/main/usage/usage-scan.test.ts`, `src/main/usage/usage-pricing.test.ts`, `src/main/usage/usage-report.test.ts`,
 `src/main/usage/usage-service.test.ts`, `src/main/usage/usage-mesh.test.ts`.
 
-**App rail** (Home, Extensions, and at its foot the update glyph, Settings and the account):
-`src/renderer/src/components/workspace/AppRail.tsx`, mounted in `WorkspaceManager.tsx` with
-`SidebarAccountBar.tsx` at its foot. With the chat list hidden, Home brings it out beside the rail (the hover and
+**App rail** (Home, Extensions, Dog, the extensions' doors that ask for it, and at its foot the update glyph,
+Settings and the account): `src/renderer/src/components/workspace/AppRail.tsx`, mounted in `WorkspaceManager.tsx` with
+`SidebarAccountBar.tsx` at its foot. A door that names a `railIcon` in its extension.json stands below Dog, in the
+part of the rail that scrolls (`railDoorsOf`, ordered by the extension's name and then by the door's place); the
+window registers it in `src/renderer/src/modules/extension-contributions.tsx` and draws the extension's SVG image
+with an `<img>` from a data URL that the Studio serves (`src/renderer/src/modules/extension-rail-icons.tsx`,
+`extension.content` with kind `railIcon` in `src/main/modules/extension-content.ts`), so it shows in a paired window
+and a browser tab too. The manifest field and its checks are in `packages/extension-sdk/src/extension-manifest.ts`
+and `packages/extension-sdk/src/cli-authoring.ts`. With the chat list hidden, Home brings it out beside the rail (the hover and
 keyboard reveal in `src/renderer/src/components/workspace/sidebarHoverReveal.tsx`, which the window's left edge
 also calls); the update glyph in `AppUpdateRailButton.tsx` and `appUpdateRail.ts`. Restart
 to update waits for the agents that are working, ten minutes at most, and a press while it waits is Update now
@@ -1414,8 +1467,9 @@ to update waits for the agents that are working, ten minutes at most, and a pres
 account button's face (the app's logo; there is nothing to sign in to) in `src/renderer/src/components/brand/BrandMark.tsx`. The account menu is a sliding menu
 (`AccountControl` in `SidebarAccountBar.tsx`): Usage opens its page, and Remote, Sessions and Processes slide to
 their lists, built in `AccountSurfaces.tsx` from `src/renderer/src/components/workspace/topbar/RemotePopover.tsx`, `SessionsPopover.tsx` and
-`ProcessesPopover.tsx`. Tests: `AppRail.test.tsx`, `SidebarAccountBar.railFoot.test.tsx`,
-`SidebarAccountBar.accountMenu.test.tsx`, `AccountUsageRow.test.tsx`.
+`ProcessesPopover.tsx`. Tests: `AppRail.test.tsx`, `AppRail.doors.test.tsx`, `SidebarAccountBar.railFoot.test.tsx`,
+`SidebarAccountBar.accountMenu.test.tsx`, `AccountUsageRow.test.tsx`,
+`src/renderer/src/modules/extension-rail-icons.test.tsx`, `src/main/modules/extension-rail-icon.test.ts`.
 
 **Design system** (every visual change): `design-system/` (`design-system/USAGE.md`, one
 `component.md` per component), the app's tokens in `src/renderer/src/assets/index.css`, primitives in

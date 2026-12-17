@@ -12,7 +12,7 @@ import type { Workspace } from '../../../shared/workspace'
 
 test('a pane pop-out window persists nothing', async () => {
   const stored: Record<string, string> = {
-    'sprintengine-app-settings': JSON.stringify({ state: { sidebarCollapsed: true }, version: 1 }),
+    'builddog-app-settings': JSON.stringify({ state: { sidebarCollapsed: true }, version: 1 }),
   }
   const localStorageMock = {
     getItem: (key: string) => stored[key] ?? null,
@@ -46,10 +46,10 @@ test('a pane pop-out window persists nothing', async () => {
     await import('./workspaceStore')
   await __workspaceStoreBackupRecoveryPromise
 
-  const settingsBefore = stored['sprintengine-app-settings']
+  const settingsBefore = stored['builddog-app-settings']
   useWorkspaceStore.getState().setSidebarCollapsed(false)
   flushWorkspaceSettingsWrite()
-  assert.equal(stored['sprintengine-app-settings'], settingsBefore, 'the settings key is not written')
+  assert.equal(stored['builddog-app-settings'], settingsBefore, 'the settings key is not written')
   assert.equal(useWorkspaceStore.getState().sidebarCollapsed, false, 'the change still lands in this window')
 
   // The owner's pushes, and the registry's broadcasts, move the workspace list.

@@ -69,7 +69,7 @@ export function dockerContextArgs(context: string | null | undefined): string[] 
 }
 
 /** A heredoc delimiter no Dockerfile line will be. */
-const DOCKERFILE_END = 'SPRINTENGINE_DOCKERFILE_END_7f3a'
+const DOCKERFILE_END = 'BUILDDOG_DOCKERFILE_END_7f3a'
 
 export function checkImage(image: string): string {
   // not-copy: The image tag is one that BuildDog computed, so only a programming mistake reaches this.
@@ -380,7 +380,7 @@ export function runContainerArgs(input: RunContainerInput): { volumes: string[][
 export function checkLoginsVolume(volume: string | undefined): string {
   const logins = volume ?? LOGINS_VOLUME
   // not-copy: The logins volume is one that BuildDog named, so only a programming mistake reaches this.
-  if (!/^sprintengine-logins[a-z0-9-]{0,40}$/u.test(logins)) throw new Error('Not a logins volume BuildDog named.')
+  if (!/^builddog-logins[a-z0-9-]{0,40}$/u.test(logins)) throw new Error('Not a logins volume BuildDog named.')
   return logins
 }
 
@@ -388,7 +388,7 @@ export function checkLoginsVolume(volume: string | undefined): string {
 export function checkReposVolume(volume: string | undefined): string {
   const repos = volume ?? REPOS_VOLUME
   // not-copy: The cache volume is one that BuildDog named, so only a programming mistake reaches this.
-  if (!/^sprintengine-repos[a-z0-9-]{0,40}$/u.test(repos)) throw new Error('Not a repository cache BuildDog named.')
+  if (!/^builddog-repos[a-z0-9-]{0,40}$/u.test(repos)) throw new Error('Not a repository cache BuildDog named.')
   return repos
 }
 
@@ -396,7 +396,7 @@ export function checkReposVolume(volume: string | undefined): string {
 export function checkAgentsVolume(volume: string | undefined): string {
   const agents = volume ?? AGENTS_VOLUME
   // not-copy: The cache volume is one that BuildDog named, so only a programming mistake reaches this.
-  if (!/^sprintengine-agents[a-z0-9-]{0,40}$/u.test(agents)) throw new Error('Not an agent cache BuildDog named.')
+  if (!/^builddog-agents[a-z0-9-]{0,40}$/u.test(agents)) throw new Error('Not an agent cache BuildDog named.')
   return agents
 }
 

@@ -33,7 +33,7 @@ function files() {
 }
 
 test('copies, renames, moves and dropped pictures', async () => {
-  const tempRoot = await mkdtemp(join(tmpdir(), 'sprintengine-fs-mutation-'))
+  const tempRoot = await mkdtemp(join(tmpdir(), 'builddog-fs-mutation-'))
   const files = createStudioFileSystem({ readableRoots: () => [], writableRoots: () => [] })
   try {
     const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0xff, 0x00])
@@ -63,7 +63,7 @@ test('copies, renames, moves and dropped pictures', async () => {
     const sourceManifestsDir = join(sourceRoot, 'manifests')
     const sourceSkillsDir = join(sourceRoot, 'skills')
     const sourceSkillDir = join(sourceSkillsDir, 'growth-copywriter')
-    const destinationRoot = join(tempRoot, 'workspace', '.sprintengine')
+    const destinationRoot = join(tempRoot, 'workspace', '.builddog')
     const destinationManifestsDir = join(destinationRoot, 'manifests')
     const destinationSkillsDir = join(destinationRoot, 'skills')
     await mkdir(sourceManifestsDir, { recursive: true })
@@ -171,7 +171,7 @@ test('copies, renames, moves and dropped pictures', async () => {
 })
 
 test('a copy into itself or over itself is refused, and nothing is emptied or made', async () => {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-fs-self-copy-')))
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'builddog-fs-self-copy-')))
   try {
     await mkdir(join(root, 'a', 'sub'), { recursive: true })
     await writeFile(join(root, 'a', 'keep.txt'), 'kept', 'utf-8')
@@ -207,7 +207,7 @@ test('a copy into itself or over itself is refused, and nothing is emptied or ma
 })
 
 test('a Studio with no Trash says so rather than removing the file', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'sprintengine-fs-trash-'))
+  const root = await mkdtemp(join(tmpdir(), 'builddog-fs-trash-'))
   try {
     await writeFile(join(root, 'keep.md'), 'keep')
     await assert.rejects(
@@ -224,7 +224,7 @@ describe('new files and folders are named, never placed by path', () => {
   let root: string
   let parent: string
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), 'sprintengine-fs-names-'))
+    root = await mkdtemp(join(tmpdir(), 'builddog-fs-names-'))
     parent = await files().createDirectory(root, 'project', 'keep')
   })
   afterEach(async () => {
@@ -258,7 +258,7 @@ describe('new files and folders are named, never placed by path', () => {
 test.runIf(process.platform !== 'win32')(
   'a link swapped in after a save is checked is not written through',
   async () => {
-    const root = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-fs-swap-')))
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'builddog-fs-swap-')))
     const project = join(root, 'project')
     const file = join(project, 'notes.md')
     const secret = join(root, 'private', 'secret.md')
@@ -288,7 +288,7 @@ test.runIf(process.platform !== 'win32')(
 // client held to known folders does not save through it; the owner, who may
 // name that file anyway, does.
 test.runIf(process.platform !== 'win32')('a save to a file with a second name is the owner’s alone', async () => {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-fs-hardlink-')))
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'builddog-fs-hardlink-')))
   const project = join(root, 'project')
   const file = join(project, 'notes.md')
   const secret = join(root, 'private', 'secret.md')
@@ -312,7 +312,7 @@ test.runIf(process.platform !== 'win32')('a save to a file with a second name is
 test.runIf(process.platform !== 'win32')(
   'a link swapped in after a copy or move is checked is not followed',
   async () => {
-    const root = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-fs-copy-swap-')))
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'builddog-fs-copy-swap-')))
     const project = join(root, 'project')
     const outside = join(root, 'private')
     const secret = join(outside, 'secret.md')
@@ -372,7 +372,7 @@ test.runIf(process.platform !== 'win32')(
 test.runIf(process.platform !== 'win32')(
   'a held copy refuses a file with a second name; the owner’s copies it',
   async () => {
-    const root = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-fs-copy-hardlink-')))
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'builddog-fs-copy-hardlink-')))
     const project = join(root, 'project')
     const secret = join(root, 'private', 'secret.md')
     try {

@@ -271,7 +271,7 @@ export function wslScriptDescriptor(distro: string | null | undefined, script: s
   }
 }
 
-const LOGIN_SCRIPT_END = '__SPRINTENGINE_LOGIN_SCRIPT_END__'
+const LOGIN_SCRIPT_END = '__BUILDDOG_LOGIN_SCRIPT_END__'
 
 /**
  * `body` run by a login `bash`, for scripts that need what the person's profile

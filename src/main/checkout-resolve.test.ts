@@ -90,7 +90,7 @@ test('checkout-resolve', async () => {
   async function run(): Promise<void> {
     assertHostPathTranslation()
     assertCommonGitDirParsing()
-    const scratch = await mkdtemp(join(tmpdir(), 'sprintengine-checkout-resolve-'))
+    const scratch = await mkdtemp(join(tmpdir(), 'builddog-checkout-resolve-'))
     try {
       // --- a primary checkout ---------------------------------------------
       const repo = join(scratch, 'repo')

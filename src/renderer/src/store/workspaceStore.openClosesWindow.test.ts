@@ -12,7 +12,7 @@ import { windowChatView } from './windowChatViews'
 // out does: it never goes on showing the primary window's chats.
 
 test('a detached window an open empties closes itself, but not while its own Move to New Window runs', async () => {
-  const stored: Record<string, string> = { 'sprintengine.workspaceStorageLiveSync': '1' }
+  const stored: Record<string, string> = { 'builddog.workspaceStorageLiveSync': '1' }
   const localStorageMock = {
     getItem: (key: string) => stored[key] ?? null,
     setItem: (key: string, value: string) => {

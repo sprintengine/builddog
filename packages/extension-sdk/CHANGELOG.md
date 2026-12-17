@@ -1,5 +1,110 @@
 # Changelog
 
+## 0.13.0
+
+The SDK now has the version of the BuildDog that carries it, so `0.13.0` is
+the SDK in BuildDog 0.13.0, and a nightly's SDK has the nightly's version.
+The `4.0.0-beta` numbers below were the SDK's own.
+
+
+### A door's list in the sidebar
+
+- A door may say `"sidebar": true`. While it is open, the sidebar at the
+  window's left, where the chats are listed, then shows the door's own
+  navigation, as Settings lists its pages there, under a row back to the
+  chats. BuildDog hands the sidebar over as soon as the door opens, with the
+  list that the door set last, which the window keeps while it is open.
+- In such a door, `studio.nav.set({ items, selected?, create? })` hands over
+  the list, and `studio.nav.select(id)` marks a row, or none with `null`. A row
+  is `{ id, label, detail?, section?, menu? }`: rows that share a `section` are
+  drawn under its name, and `menu` is the row's right-click menu, of
+  `{ id, label, danger? }`. `create` is a row at the top, such as "New board".
+- `studio.on('nav.select', …)`, `studio.on('nav.create', …)` and
+  `studio.on('nav.menu', …)` hear a row pressed (which selects it), the
+  `create` row, and an item of a row's menu (`{ id, action }`). What the
+  person did while the door was still loading is heard by its first listener.
+- They are the frame methods `nav.set` and `nav.select`, which ask
+  `extension:read` of whoever opened the door and no permission of the
+  extension. A list holds at most 1,000 rows and 256 KiB; `doorNavProblem`,
+  `doorNavSelectProblem`, the `DOOR_NAV_*` limits and the
+  `ExtensionDoorNav*` types are exported. The testing kit's frame host keeps
+  each door's list (`nav`) and plays the person's part (`selectNavRow`,
+  `pressNavCreate`, `chooseNavMenu`).
+- The `door` template is a door with a sidebar: it lists the open workspaces
+  there.
+- The guide now says where frames are drawn as it is: a desktop window and a
+  browser tab draw every frame, and the phone draws doors and no other frame.
+  It used to say both that frames run only in the desktop's own window and
+  that a browser tab draws them.
+
+### Opening a link from a frame
+
+- A frame can open a web address in the person's browser with
+  `studio.host.call('links.open', { url })`, which answers `{ opened }`. It
+  takes `https:` and `http:` addresses alone, and refuses any other with
+  `invalid_params`. It asks `extension:read` of whoever opened the surface
+  and no permission of the extension.
+- It works only just after the person pressed something in the frame, as
+  `tabs.focus` does, and is refused `not_permitted` otherwise. BuildDog
+  asks the person before it opens the address, as it does for a surface
+  panel's link, unless they chose "Always allow" for that host. `opened` is
+  false when they said no.
+- The testing kit's frame host records each address in `openedLinks`, and
+  `grantGesture()` admits one `links.open` as it admits one `tabs.focus`.
+
+### Hidden pages
+
+- `contributes.hiddenPages` lets a worker extension run code that needs a
+  browser's DOM, such as a canvas, text measurement or layout, in a page that
+  nobody sees. Each entry has an `id` and an `entry`, which is loaded as a
+  frame's entry is. It needs the worker tier, and an extension may declare
+  four.
+- The entry's `mount(root, studio)` registers its methods with
+  `studio.serve({ [method]: async (params) => result })`. The worker calls
+  them with `studio.hiddenPage(id).call(method, params, { timeoutMs })`.
+- BuildDog starts a page on the worker's first call, keeps it while the
+  worker runs, starts it again after a crash, and stops it when the worker
+  stops or the extension is switched off or removed. A call and its answer
+  may each carry 16 MiB. A call waits 30 s by default and at most 10 minutes.
+  A failed call rejects with a `code`: `unavailable`, `not_declared`,
+  `unknown_method`, `invalid_params`, `too_large`, `timeout` or `failed`.
+- The page is sandboxed as a frame is: an opaque origin, no network, no
+  storage and no access to BuildDog's windows. It runs only where the desktop
+  app runs the worker's server, and `studio.supports('hiddenPages')` is false
+  everywhere else.
+- `validate` and `check` refuse a hidden page whose entry is missing or does
+  not export `mount`. `mountHiddenPage` in `@builddog/extension-sdk/testing`
+  mounts an entry in a test, and `createFakeMainHost({ hiddenPages })` hands
+  it to the worker under test. The types (`HiddenPageHandle`,
+  `HiddenPageStudio`, `HiddenPageError` and the rest), the limits and
+  `ExtensionHiddenPageContribution` are exported.
+- An MCP tool's answer may hold an `image` item (base64 `data` and its
+  `mimeType`), and it reaches the agent as it is. The guide now says so.
+
+### A door's glyph on the app rail
+
+- A door may name a `railIcon`: the path of an SVG image in the extension,
+  of at most 32 KiB. BuildDog then shows that image, in the colours that it
+  holds, as a glyph on the app rail at the window's left edge, below its own
+  glyphs, and clicking it opens the door. The door's `title` is the glyph's
+  tooltip and accessible name. The image is drawn as a picture, so its
+  scripts, event handlers and links do nothing.
+- Every door that names one shows, with no setting and no limit, ordered by
+  the extension's name and then by the door's place in `doors`. The rail
+  scrolls when they do not fit. It shows in a desktop window, a paired window
+  and a browser tab. The phone has no app rail.
+- `validate` and `check` refuse a `railIcon` that is missing, is larger than
+  32 KiB or is not an SVG image, and BuildDog refuses the same when it
+  installs the extension. `railIconProblem`, `DOOR_RAIL_ICON_MAX_BYTES` and
+  the `ExtensionDoorContribution` type are exported.
+
+### Canvas is an extension
+
+- BuildDog no longer has a built-in Canvas, so its `canvas` tools are gone
+  from BuildDog's MCP server, and an extension may name its own tools
+  `canvas_*`. The `panel.canvas.toggle` action is gone from the actions that a
+  command may run.
+
 ## 4.0.0-beta.1
 
 ### Speech providers

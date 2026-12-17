@@ -21,8 +21,8 @@ import { NoticesProvider } from "../features/notices/NoticesContext";
 import { ThemeProvider, useTheme } from "../theme/ThemeProvider";
 import type { DeviceNotesStore } from "../storage/sessionStore";
 import { fakeWorkspacesApi } from "./fakeWorkspaces";
-import { fakeCanvasSource } from "./fakeCanvases";
-import { CanvasSourceContext } from "../features/canvas/CanvasSourceContext";
+import { fakeDoorSource } from "./fakeDoors";
+import { DoorSourceContext } from "../features/doors/DoorSourceContext";
 import { ConversationScreen } from "../features/conversations/ConversationScreen";
 import { ConversationAgentsScreen } from "../features/conversations/ConversationAgentsScreen";
 import { ConversationAgentScreen } from "../features/conversations/ConversationAgentScreen";
@@ -47,7 +47,7 @@ import { subagentThread } from "../features/conversations/subagentLogic";
  * paired desktop. Bundled only when `EXPO_PUBLIC_VERIFY_HARNESS=1` at build time (see
  * index.js). Screens are reached by deep link, e.g.
  *
- *   adb shell am start -d "sprintengine://verify/notices"
+ *   adb shell am start -d "builddog://verify/notices"
  *
  * The theme follows the emulator's appearance, so `cmd uimode night yes|no`
  * photographs both themes from one build.
@@ -73,7 +73,7 @@ export default function VerifyHarness() {
 // EXPO_PUBLIC_VERIFY_URL starts on that link instead, so the same screens
 // photograph on an iPhone simulator without the prompt:
 //
-//   EXPO_PUBLIC_VERIFY_HARNESS=1 EXPO_PUBLIC_VERIFY_URL=sprintengine://verify/notices
+//   EXPO_PUBLIC_VERIFY_HARNESS=1 EXPO_PUBLIC_VERIFY_URL=builddog://verify/notices
 const verifyInitialUrl = async () => process.env.EXPO_PUBLIC_VERIFY_URL || (await Linking.getInitialURL());
 
 // The app's stack, and beside it the one screen the harness draws over a
@@ -84,27 +84,27 @@ type VerifyRootParamList = {
 };
 const VerifyRoot = createNativeStackNavigator<VerifyRootParamList>();
 const linking: LinkingOptions<VerifyRootParamList> = {
-  prefixes: ["sprintengine://verify"],
+  prefixes: ["builddog://verify"],
   getInitialURL: verifyInitialUrl,
   config: {
     screens: {
       // Every screen off home has a deep link, so both themes photograph from
-      // one build: `adb shell am start -d "sprintengine://verify/notices"`.
+      // one build: `adb shell am start -d "builddog://verify/notices"`.
       // New on a project, and with its model picker up:
-      //   sprintengine://verify/new/dev_verify/ws-studio/multicode/MBP-M3
-      //   sprintengine://verify/new/dev_verify/ws-studio/multicode/MBP-M3/model
-      // A desktop's chat link, as `sprintengine://chat/…` reaches the app:
-      //   sprintengine://verify/chat/ws-docs            (one desktop: the chat opens)
-      //   sprintengine://verify/chat/ws-docs?agent=agent-docs
-      //   sprintengine://verify/chat/ws-nowhere         (no desktop has it)
-      //   sprintengine://verify/chat-twins/ws-docs      (two desktops: pick one)
-      //   sprintengine://verify/chat/ws-notices         (Studio's own messages)
-      //   sprintengine://verify/chat/ws-files           (files attached by path; files shown and a plugin offered)
+      //   builddog://verify/new/dev_verify/ws-studio/multicode/MBP-M3
+      //   builddog://verify/new/dev_verify/ws-studio/multicode/MBP-M3/model
+      // A desktop's chat link, as `builddog://chat/…` reaches the app:
+      //   builddog://verify/chat/ws-docs            (one desktop: the chat opens)
+      //   builddog://verify/chat/ws-docs?agent=agent-docs
+      //   builddog://verify/chat/ws-nowhere         (no desktop has it)
+      //   builddog://verify/chat-twins/ws-docs      (two desktops: pick one)
+      //   builddog://verify/chat/ws-notices         (Studio's own messages)
+      //   builddog://verify/chat/ws-files           (files attached by path; files shown and a plugin offered)
       // Mark unread (the fixture desktop keeps its chats' rest): open
       // the green chat, then its More menu's Mark unread closes it back to a
       // green row, and opening it again lands on "New" above its second turn.
       // Long-press a read row on `…/home` for the same from the list.
-      //   sprintengine://verify/chat/ws-docs
+      //   builddog://verify/chat/ws-docs
       App: {
         screens: {
           HomeOverview: "home",
@@ -114,11 +114,10 @@ const linking: LinkingOptions<VerifyRootParamList> = {
           ChatLink: "chat/:workspaceId",
           Notices: "notices",
           SettingsHome: "settings",
-          // Every board, and one board's picture (see fakeCanvases.ts):
-          //   sprintengine://verify/canvases
-          //   sprintengine://verify/canvas/dev_verify/export-flow?path=export-flow.excalidraw&workspaceId=ws-mobile
-          Canvases: "canvases",
-          CanvasBoard: "canvas/:deviceId/:name",
+          // A door, full screen (see fakeDoors.ts); Canvas opens on its list of boards:
+          //   builddog://verify/door/dev_verify/sprintengine.canvas/boards
+          //   builddog://verify/door/dev_verify/sprintengine.notes/notes
+          Door: "door/:deviceId/:extensionId/:doorId",
           Desktop: "desktop/:deviceId",
           Appearance: "appearance",
           ChatGrouping: "grouping",
@@ -166,12 +165,12 @@ function ChatLinkTwins({
 // changes screens pushed over it, so each photographs from a link while the chat
 // stays mounted beneath as it does in the app:
 //
-//   sprintengine://verify/conversation/model     (the chat with its model picker up)
-//   sprintengine://verify/agents
-//   sprintengine://verify/agent/agent-gateway   (agent-mesh, agent-tests, agent-scopes)
-//   sprintengine://verify/plan/plan             (EXPO_PUBLIC_VERIFY_CONVERSATION=plan)
-//   sprintengine://verify/changes/1             (the settled turn's files)
-//   sprintengine://verify/diff/1/src%2Fcomponents%2FToast.tsx
+//   builddog://verify/conversation/model     (the chat with its model picker up)
+//   builddog://verify/agents
+//   builddog://verify/agent/agent-gateway   (agent-mesh, agent-tests, agent-scopes)
+//   builddog://verify/plan/plan             (EXPO_PUBLIC_VERIFY_CONVERSATION=plan)
+//   builddog://verify/changes/1             (the settled turn's files)
+//   builddog://verify/diff/1/src%2Fcomponents%2FToast.tsx
 type VerifyConversationParamList = {
   Conversation: { sheet?: "model" } | undefined;
   ConversationAgents: undefined;
@@ -184,7 +183,7 @@ type VerifyConversationParamList = {
 };
 const ConversationStack = createNativeStackNavigator<VerifyConversationParamList>();
 const conversationLinking: LinkingOptions<VerifyConversationParamList> = {
-  prefixes: ["sprintengine://verify"],
+  prefixes: ["builddog://verify"],
   getInitialURL: verifyInitialUrl,
   config: {
     // A pushed screen opened by link still has the chat beneath it.
@@ -395,7 +394,7 @@ function VerifyShell() {
       <StatusBar barStyle={theme.isDark ? "light-content" : "dark-content"} />
       <ToastProvider>
         <SessionDataContext.Provider value={sessionData}>
-          <CanvasSourceContext.Provider value={fakeCanvasSource}>
+          <DoorSourceContext.Provider value={fakeDoorSource}>
             <ChatsProvider
               activeDeviceId={verifySession.deviceId}
               conversationsApiOverride={fakeConversationsApi}
@@ -428,7 +427,7 @@ function VerifyShell() {
                 )}
               </NoticesProvider>
             </ChatsProvider>
-          </CanvasSourceContext.Provider>
+          </DoorSourceContext.Provider>
         </SessionDataContext.Provider>
       </ToastProvider>
     </PairingLinkProvider>

@@ -52,7 +52,7 @@ pool of readers, so a slow disk delays writes without holding up the server.
   can lose the last moments but never leaves half a record. A folder whose file
   system cannot hold a WAL database (a network drive or share) is refused at
   start, saying to pick a data folder on a local disk (`--data-dir`, or
-  `SPRINTENGINE_USER_DATA_DIR`).
+  `BUILDDOG_USER_DATA_DIR`).
 - **Damage is never read as empty.** A database that is damaged, or is not a
   SQLite file, stops the start with its path and what to do: quit, move the
   file and its `-wal` and `-shm` files out of the folder, and start again with
@@ -222,7 +222,7 @@ recognises a folder that an older build named differently.
 The folder in a home is `<home>/.builddog` for every process, on this machine,
 on a WSL distribution and on an SSH machine (`src/main/studio-home.ts`). A
 server's data folder on a remote machine is still
-`~/.local/share/sprintengine-studio`.
+`~/.local/share/builddog`.
 
 Where BuildDog writes its own entry into another tool's config (the MCP
 server, the agent-state hooks), it names the launcher in the new folder.

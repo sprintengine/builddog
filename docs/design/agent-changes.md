@@ -49,7 +49,7 @@ list named after that agent:
 
 | Step | Where                                                                    | What it does                                                                                                                                                                                                                                                            |
 | ---- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1    | `resources/hooks/sprintengine-agent-state.mjs:726` (`deriveFileChanges`) | The hook reporter turns one tool call into the files it changed, with minimal changed regions in git's hunk convention. The table keys on the CLI's event spelling and tool name.                                                                                       |
+| 1    | `resources/hooks/builddog-agent-state.mjs:726` (`deriveFileChanges`) | The hook reporter turns one tool call into the files it changed, with minimal changed regions in git's hunk convention. The table keys on the CLI's event spelling and tool name.                                                                                       |
 | 2    | `src/main/terminal-runtime.ts:2335`                                      | Each frame's `fileChange` goes to the session ledger and to `onAgentFileEdit`.                                                                                                                                                                                          |
 | 3    | `src/main/app-services.ts:763`                                           | Hands it to the editor's written-files list and to the changelist feed.                                                                                                                                                                                                 |
 | 4    | `src/main/agent-changelist-feed.ts:57`, `:164`                           | Keys the edit by the session's observed checkout (`gitRoot`, the worktree, not the primary repository), drops paths outside it, and coalesces a burst for 250 ms.                                                                                                       |
@@ -115,7 +115,7 @@ folder. Before the turn's first tool that is not read-only,
 snapshot. At turn end the runtime takes the `post` snapshot (`:2018`). Each
 snapshot is `git add -A -- .` into a throwaway index
 (`src/main/conversation-checkpoints.ts:371`), committed under
-`refs/sprintengine/checkpoints/` (`:19`). The card shows
+`refs/builddog/checkpoints/` (`:19`). The card shows
 `git diff --no-renames` between them (`:421`).
 
 Two consequences. In a shared folder, every edit made during the turn by
@@ -141,7 +141,7 @@ agent's own work") and the line's spoken label ("Open this agent's diff",
 ### 2.5 The server split
 
 Phase 6 runs the BuildDog server out of process (written when it was behind
-`SPRINTENGINE_SERVER_MODE` and an Advanced toggle with in process the default;
+`BUILDDOG_SERVER_MODE` and an Advanced toggle with in process the default;
 since 2026-11-25 it is the only mode). Its
 decision D7 (`docs/design/studio-server/phase-6-server-process.md:252`, and the
 ownership table in section 5, `:334`) leaves git changelists and pull requests

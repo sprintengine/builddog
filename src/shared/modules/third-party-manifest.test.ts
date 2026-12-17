@@ -72,8 +72,8 @@ test('an install key is <publisher>.<id>, and nothing else parses as one', () =>
   }
 })
 
-test('studio- and sprintengine- ids are reserved for Studio’s own catalogue', () => {
+test('studio- and builddog- ids are reserved for Studio’s own catalogue', () => {
   assert.equal(isReservedExtensionId('studio-notes'), true)
-  assert.equal(isReservedExtensionId('sprintengine-notes'), true)
+  assert.equal(isReservedExtensionId('builddog-notes'), true)
   assert.equal(isReservedExtensionId('notes'), false)
 })

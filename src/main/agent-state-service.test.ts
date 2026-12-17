@@ -58,7 +58,7 @@ test('agent-state-service', async () => {
     await writeFile(reporterSrc, '// reporter\n', 'utf8')
 
     const opencodeReporterSrc = join(workspaceRoot, 'opencode-reporter-src.mjs')
-    await writeFile(opencodeReporterSrc, "const BAKED = '__SPRINTENGINE_AGENT_STATE_SOCKET__'\n", 'utf8')
+    await writeFile(opencodeReporterSrc, "const BAKED = '__BUILDDOG_AGENT_STATE_SOCKET__'\n", 'utf8')
 
     let resolveCalls = 0
     let templateResolveCalls = 0
@@ -134,12 +134,12 @@ test('agent-state-service', async () => {
       "without the distribution's server nothing is written for WSL",
     )
     assert.ok(wslWarnings.some((line) => line.includes('BuildDog server in WSL was not running')))
-    const node = '/home/dev/.local/share/sprintengine-studio/runtime/node-v24.21.0/bin/node'
+    const node = '/home/dev/.local/share/builddog/runtime/node-v24.21.0/bin/node'
     await wslSvc.installForWorkspace(wslRoot, 'codex', {
       pathStyle: 'wsl',
       hostId: 'wsl:Ubuntu',
       integration: {
-        agentStateSocketPath: '/run/user/1000/sprintengine/abc123def456/agent.sock',
+        agentStateSocketPath: '/run/user/1000/builddog/abc123def456/agent.sock',
         commandRuntime: {
           executable: node,
           toCommandPath: (nativePath) => nativePath.replace(wslRoot, '/home/dev/repo').split('\\').join('/'),
@@ -154,7 +154,7 @@ test('agent-state-service', async () => {
     wslConfig = await readFile(join(wslRoot, '.codex', 'config.toml'), 'utf8')
     assert.ok(
       wslConfig.includes(
-        `/bin/sh '/home/dev/.builddog/bin/studio-run' agent-state --socket '/run/user/1000/sprintengine/abc123def456/agent.sock'`,
+        `/bin/sh '/home/dev/.builddog/bin/studio-run' agent-state --socket '/run/user/1000/builddog/abc123def456/agent.sock'`,
       ),
       `the WSL hook runs the distribution's launcher and reports to the helper: ${wslConfig}`,
     )
@@ -171,7 +171,7 @@ test('agent-state-service', async () => {
     // takes back out the copy an earlier build wrote into the workspace.
     await mkdir(join(workspaceRoot, '.grok', 'hooks'), { recursive: true })
     await writeFile(
-      join(workspaceRoot, '.grok', 'hooks', 'sprintengine-agent-state.json'),
+      join(workspaceRoot, '.grok', 'hooks', 'builddog-agent-state.json'),
       JSON.stringify({
         hooks: {
           Stop: [
@@ -191,11 +191,11 @@ test('agent-state-service', async () => {
     await installSvc.installForWorkspace(workspaceRoot, 'grok')
     assert.equal(resolveCalls, 3)
     assert.ok(
-      !existsSync(join(workspaceRoot, '.grok', 'hooks', 'sprintengine-agent-state.json')),
+      !existsSync(join(workspaceRoot, '.grok', 'hooks', 'builddog-agent-state.json')),
       'the workspace copy an earlier build wrote is removed',
     )
     const grokHooksConfig = JSON.parse(
-      await readFile(join(testHome, '.builddog', 'agents', 'grok', 'hooks', 'sprintengine-agent-state.json'), 'utf8'),
+      await readFile(join(testHome, '.builddog', 'agents', 'grok', 'hooks', 'builddog-agent-state.json'), 'utf8'),
     ) as { hooks?: Record<string, unknown> }
     assert.ok(grokHooksConfig.hooks?.SessionStart, 'grok reporter hook not installed')
     assert.ok(!grokHooksConfig.hooks?.PreToolUse, 'PreToolUse must not be installed for grok (trimmed)')
@@ -210,18 +210,12 @@ test('agent-state-service', async () => {
     assert.equal(templateResolveCalls, 1)
     assert.equal(lastTemplateName, 'opencode-agent-state.mjs', 'template name comes from the manifest registration')
     assert.equal(resolveCalls, 3, 'opencode must not consume the shared stdin reporter resolver')
-    const opencodePlugin = await readFile(
-      join(workspaceRoot, '.opencode', 'plugin', 'sprintengine-agent-state.js'),
-      'utf8',
-    )
+    const opencodePlugin = await readFile(join(workspaceRoot, '.opencode', 'plugin', 'builddog-agent-state.js'), 'utf8')
     assert.ok(
       opencodePlugin.includes(JSON.stringify(installSvc.getSocketPath())),
       'opencode plugin missing baked socket path',
     )
-    assert.ok(
-      !opencodePlugin.includes("'__SPRINTENGINE_AGENT_STATE_SOCKET__'"),
-      'opencode socket token left unsubstituted',
-    )
+    assert.ok(!opencodePlugin.includes("'__BUILDDOG_AGENT_STATE_SOCKET__'"), 'opencode socket token left unsubstituted')
     // …and is install-once.
     await installSvc.installForWorkspace(workspaceRoot, 'opencode')
     assert.equal(templateResolveCalls, 1)
@@ -316,7 +310,7 @@ test('agent-state-service', async () => {
     // rewritten (last-writer-wins) — so env must win, arg is the fallback for
     // sessions launched outside the app.
     if (process.platform !== 'win32') {
-      const reporterScript = join(process.cwd(), 'resources', 'hooks', 'sprintengine-agent-state.mjs')
+      const reporterScript = join(process.cwd(), 'resources', 'hooks', 'builddog-agent-state.mjs')
       const sockDir = await mkdtemp(join(tmpdir(), 'se-agent-state-prec-'))
 
       const listenLines = async (socketPath: string, sink: string[]): Promise<Server> => {
@@ -354,10 +348,10 @@ test('agent-state-service', async () => {
               // agent session, the launch env carries the LIVE app's socket —
               // inheriting it would silently redirect the "fallback" run to the
               // real app. Empty string is falsy, so the reporter falls to --socket.
-              // Both spellings: the reporter reads SPRINTENGINE_* first.
-              ...studioEnvEntry('SPRINTENGINE_AGENT_ID', 'prec-agent'),
-              ...studioEnvEntry('SPRINTENGINE_WORKSPACE_ID', 'prec-ws'),
-              ...studioEnvEntry('SPRINTENGINE_AGENT_STATE_SOCKET', envSocket ?? ''),
+              // Both spellings: the reporter reads BUILDDOG_* first.
+              ...studioEnvEntry('BUILDDOG_AGENT_ID', 'prec-agent'),
+              ...studioEnvEntry('BUILDDOG_WORKSPACE_ID', 'prec-ws'),
+              ...studioEnvEntry('BUILDDOG_AGENT_STATE_SOCKET', envSocket ?? ''),
             },
             stdio: ['pipe', 'ignore', 'ignore'],
           })
@@ -1423,7 +1417,7 @@ test('agent-state-service', async () => {
       // be the seven values, the prompt cache's three and the usage windows' two
       // each, and nothing else. Then the wrap path: the person's own
       // command runs with the same stdin bytes and its stdout is ours.
-      const statusLineScript = join(process.cwd(), 'resources', 'hooks', 'sprintengine-status-line.mjs')
+      const statusLineScript = join(process.cwd(), 'resources', 'hooks', 'builddog-status-line.mjs')
       const slSockPath = join(sockDir, 'status-line.sock')
       const slFrames: string[] = []
       const slServer = await listenLines(slSockPath, slFrames)
@@ -1488,10 +1482,10 @@ test('agent-state-service', async () => {
               // Always overridden: this suite can itself be running inside a
               // studio agent terminal, whose launch env names the LIVE app's
               // socket and agent. Both spellings: the forwarder reads
-              // SPRINTENGINE_* first.
-              ...studioEnvEntry('SPRINTENGINE_AGENT_STATE_SOCKET', options.envSocket ?? ''),
-              ...studioEnvEntry('SPRINTENGINE_AGENT_ID', options.agentId ?? ''),
-              ...studioEnvEntry('SPRINTENGINE_WORKSPACE_ID', 'sl-ws'),
+              // BUILDDOG_* first.
+              ...studioEnvEntry('BUILDDOG_AGENT_STATE_SOCKET', options.envSocket ?? ''),
+              ...studioEnvEntry('BUILDDOG_AGENT_ID', options.agentId ?? ''),
+              ...studioEnvEntry('BUILDDOG_WORKSPACE_ID', 'sl-ws'),
               // Pinned rather than inherited: the wrapped command runs under the
               // person's own $SHELL, and a suite whose result depends on the
               // developer's login shell is a suite that passes for the wrong
@@ -1735,8 +1729,8 @@ test('agent-state-service', async () => {
           {
             env: {
               ...process.env,
-              ...studioEnvEntry('SPRINTENGINE_AGENT_STATE_SOCKET', ''),
-              ...studioEnvEntry('SPRINTENGINE_AGENT_ID', ''),
+              ...studioEnvEntry('BUILDDOG_AGENT_STATE_SOCKET', ''),
+              ...studioEnvEntry('BUILDDOG_AGENT_ID', ''),
               SHELL: '/bin/sh',
             },
             stdio: ['pipe', 'ignore', 'ignore'],

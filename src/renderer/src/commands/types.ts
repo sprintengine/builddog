@@ -32,17 +32,13 @@ export type CommandAvailability =
   // folder, a terminal of this computer, its title) is offered only then.
   | 'activeRecord'
   | 'activeFile'
-  // The canvas capability module is enabled, so the pane can actually mount a
-  // Canvas tab. Without it the toggle would open a tab that renders the
-  // unavailable surface, which is a worse answer than not offering the command.
-  | 'canvasEnabled'
   // The Git tab is showing in the active workspace's pane, so its
   // panel-command handlers (refresh/fetch/commit) can receive and act on a
   // dispatch.
   | 'gitPanelActive'
   // The active workspace has at least one live terminal session to focus/stop.
   | 'terminalActive'
-  // Dev build or SPRINTENGINE_DIAGNOSTICS=1: the performance diagnostics panel is
+  // Dev build or BUILDDOG_DIAGNOSTICS=1: the performance diagnostics panel is
   // an engineering tool, so its command is offered only when diagnostics are on.
   | 'diagnosticsEnabled'
   // Open at the type level so a compiled module built against a

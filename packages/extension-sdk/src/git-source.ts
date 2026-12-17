@@ -60,7 +60,7 @@ let emptyHooks: string | null = null
  * maintenance or garbage collection in a repository that lives for one fetch.
  */
 function safeConfig(): string[] {
-  emptyHooks ??= mkdtempSync(join(tmpdir(), 'sprintengine-git-no-hooks-'))
+  emptyHooks ??= mkdtempSync(join(tmpdir(), 'builddog-git-no-hooks-'))
   return ['-c', `core.hooksPath=${emptyHooks}`, '-c', 'maintenance.auto=false', '-c', 'gc.auto=0']
 }
 
@@ -247,7 +247,7 @@ export async function fetchGitCommit(
   if (!isFetchableGitUrl(input.url, input)) throw new Error('The git URL must use HTTPS or SSH, with no password.')
   const ref = input.ref.trim()
   if (!ref || ref.startsWith('-') || /\s/.test(ref)) throw new Error(`"${input.ref}" is not a branch, tag or commit.`)
-  const root = await mkdtemp(join(tmpdir(), 'sprintengine-extension-git-'))
+  const root = await mkdtemp(join(tmpdir(), 'builddog-extension-git-'))
   const repository = join(root, 'repository.git')
   const dispose = () => rm(root, { recursive: true, force: true })
   const options: GitOptions = input.allowFileUrls ? { allowFileUrls: true } : {}

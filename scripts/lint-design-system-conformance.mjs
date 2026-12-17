@@ -246,7 +246,7 @@ const OFF_RAMP_RADIUS_STEPS = new Set(['composer', 'composer-strip', 'composer-c
 // Whether a `sem.radius.*` step is a named exception rather than a rung of the
 // ramp: its metadata carries `offRamp: true` (see readBundleDimensions).
 function radiusStepIsOffRamp(tokens, step) {
-  return tokens?.sem?.radius?.[step]?.$extensions?.['com.sprintengine']?.offRamp === true
+  return tokens?.sem?.radius?.[step]?.$extensions?.['com.builddog']?.offRamp === true
 }
 
 function readBundleDimensions() {

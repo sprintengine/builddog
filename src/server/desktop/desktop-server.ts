@@ -7,13 +7,13 @@ import { EXTENSION_PROMPT_INPUT_KINDS } from '../../../packages/extension-sdk/sr
 import { backgroundWorkOf, quitStopsOf } from '../core/background-work'
 
 import { SHELL_TOOLSETS, serverAutomationTools } from './shell-toolsets'
-import { shellCanvasOverControl } from '../canvas/canvas-shell-bridge'
 import { createAgentChangelistFeed } from '../../main/agent-changelist-feed'
 import { listTerminalRoots } from '../../main/terminal-runtime'
 import { createConversationPeekService } from '../../main/conversation-peek/service'
 import { announceChangelistsChanged } from '../git/changelist-events'
 import { getGitRepoWatch } from '../git/checkout-watch'
 import { shellExtensionOpenOverControl } from '../extensions/extension-open-bridge'
+import { shellHiddenPagesOverControl } from '../extensions/hidden-pages/hidden-page-bridge'
 import type { AgentLaunchRequest, AgentLaunchResult } from '../../shared/agent-launch'
 import { isRecord } from '../../shared/records'
 import { applyGatewayLaunchTokenChanges, type LaunchTokenChange } from '../core/gateway-launch-tokens'
@@ -363,7 +363,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
           packaged: envelope.paths.isPackaged,
           resourcesDir: envelope.paths.resourcesDir,
           appRoot: envelope.paths.appPath,
-          isDefaultProfile: envelope.paths.isPackaged && !readStudioEnv('SPRINTENGINE_USER_DATA_DIR')?.trim(),
+          isDefaultProfile: envelope.paths.isPackaged && !readStudioEnv('BUILDDOG_USER_DATA_DIR')?.trim(),
           log: (message) => {
             void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'WSL server', message })
           },
@@ -376,11 +376,11 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
         await whenAgentLaunchReady()
         const launcher = usableLocalLauncherRef(homedir())
         const entry: { command: string; args: string[]; env: Record<string, string> } = launcher
-          ? { ...buildLauncherMcpServer(launcher), env: { SPRINTENGINE_USER_DATA_DIR: envelope.dataDir } }
+          ? { ...buildLauncherMcpServer(launcher), env: { BUILDDOG_USER_DATA_DIR: envelope.dataDir } }
           : {
               command: envelope.paths.appExecPath,
               args: [studioBridgeScriptPath(platform.paths)],
-              env: { ELECTRON_RUN_AS_NODE: '1', SPRINTENGINE_USER_DATA_DIR: envelope.dataDir },
+              env: { ELECTRON_RUN_AS_NODE: '1', BUILDDOG_USER_DATA_DIR: envelope.dataDir },
             }
         return { id: STUDIO_MCP_SERVER_ID, name: STUDIO_MCP_SERVER_NAME, transport: 'stdio', ...entry }
       },
@@ -430,10 +430,11 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     // windows and the extension SDK's tools put them.
     moduleRoot: defaultUserModuleRoot,
     machine: () => hostname().trim(),
-    // The shell's canvas tools hold to the person's Canvas switch, which a window reports here.
-    windows: { registryReported: (snapshot) => rpc.emit(SERVER_EVENTS.mirrorModuleRegistry, snapshot) },
+    hasWindows: true,
     extensionOpener,
     panelOpenBudgets,
+    // The extensions' hidden pages run in the shell, in windows that nobody sees (hidden-page-bridge.ts).
+    hiddenPageShell: shellHiddenPagesOverControl(rpc),
   })
   gateway = createStudioGateway(core, {
     chatContainers: {
@@ -479,8 +480,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     resolveModuleTools: () => modules.mcpTools(),
     isModuleEnabled: (moduleId) => modules.isEnabled(moduleId),
     // The shell offers what acts on a screen or a terminal (6.3): an agent's
-    // first list waits for them, as in process it waits for the browser and
-    // the canvas.
+    // first list waits for them, as in process it waits for the browser.
     // Not the browser while the person has it switched off: the shell does not
     // offer it then, and the setting is read from the profile when the first
     // list comes, since the shell's copy is in another process.
@@ -553,7 +553,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
         void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'WSL server', message })
       },
     })
-  // An SSH machine's agents get the desktop's browser and canvas (phase 8),
+  // An SSH machine's agents get the desktop's browser (phase 8),
   // offered while this process's owner connection to that machine's server
   // lasts, each time main says it connected.
   relayShellToolsets({
@@ -650,9 +650,6 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
             env: getTerminalEnv,
           })),
       ),
-    // Another device's boards, through the shell's canvas service, which its
-    // windows and agents draw through too (canvas-shell-bridge.ts).
-    canvas: shellCanvasOverControl(rpc),
     // This desktop's own places, as main's registry of places says them.
     ownPlaces: (listener) =>
       rpc.on(SERVER_EVENTS.ownPlaces, (payload) =>
@@ -700,11 +697,6 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   terminals?.runtime.subscribeSessionsChanged(sendTerminalSessions)
   serveShellTerminalRequests(rpc, terminals, launchAgent)
   serveShellAgentRequests(rpc, core.agents)
-  // A chat the person starts from a window of the shell's own (a Canvas
-  // board's "Continue in new chat"), through the one launch service.
-  rpc.handle(SERVER_METHODS.conversationLaunch, (params) =>
-    core.conversationLaunchService.launch(params as Parameters<typeof core.conversationLaunchService.launch>[0]),
-  )
   // The terminal agents' pull request marks, read from this process's record
   // over a connection of its own, as every client reads them.
   terminalPullRequests = terminals

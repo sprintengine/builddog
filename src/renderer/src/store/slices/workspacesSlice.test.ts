@@ -630,12 +630,12 @@ test('workspacesSlice', async () => {
   // that project rather than at the registry head.
   useWorkspaceStore.getState().applyWorkspaceCreatedEvent({
     workspace: {
-      ...driftWorkspace('repo-b-worktree', '/repo/.sprintengine-worktrees/b/chat-a1b2'),
+      ...driftWorkspace('repo-b-worktree', '/repo/.builddog-worktrees/b/chat-a1b2'),
       worktree: { branch: 'agent/chat-a1b2', repoRoot: '/repo/b' },
     } as Workspace,
     view: ownChatView('repo-b-worktree'),
     windowId: 'primary',
-    folderPath: '/repo/.sprintengine-worktrees/b/chat-a1b2',
+    folderPath: '/repo/.builddog-worktrees/b/chat-a1b2',
     createdAt: 4200,
     isCurrentWindowTarget: true,
     activate: true,
@@ -836,12 +836,12 @@ test('workspacesSlice', async () => {
   })
   const worktreeChatId = useWorkspaceStore.getState().addWorkspace(standardTemplate, {
     name: 'Worktree chat',
-    folderPath: '/Users/example/.sprintengine-worktrees/worktree-parent/chat-a1b2',
+    folderPath: '/Users/example/.builddog-worktrees/worktree-parent/chat-a1b2',
     worktree: { branch: 'agent/chat-a1b2', baseRef: 'HEAD', repoRoot: worktreeParent },
   })
   const legacyWorktreeChatId = useWorkspaceStore.getState().addWorkspace(standardTemplate, {
     name: 'Legacy worktree chat',
-    folderPath: '/Users/example/.sprintengine-worktrees/worktree-parent/chat-c3d4',
+    folderPath: '/Users/example/.builddog-worktrees/worktree-parent/chat-c3d4',
     worktree: { branch: 'agent/chat-c3d4' },
   })
   state = useWorkspaceStore.getState()
@@ -862,7 +862,7 @@ test('workspacesSlice', async () => {
     appSettings: {
       ...state.appSettings,
       recentWorkspaceFolders: [
-        '/Users/example/.sprintengine-worktrees/worktree-parent/chat-legacy',
+        '/Users/example/.builddog-worktrees/worktree-parent/chat-legacy',
         ...state.appSettings.recentWorkspaceFolders,
       ],
     },
@@ -870,9 +870,7 @@ test('workspacesSlice', async () => {
   assert.ok(
     useWorkspaceStore
       .getState()
-      .appSettings.recentWorkspaceFolders.includes(
-        '/Users/example/.sprintengine-worktrees/worktree-parent/chat-legacy',
-      ),
+      .appSettings.recentWorkspaceFolders.includes('/Users/example/.builddog-worktrees/worktree-parent/chat-legacy'),
     'the stale worktree recent is actually in place before forgetting',
   )
   useWorkspaceStore.getState().forgetFolder(worktreeParent)
@@ -1272,7 +1270,7 @@ test('a chat worktree given back is marked on its marker, and the mark comes off
   useWorkspaceStore.setState((state) => ({
     workspaces: [
       ...state.workspaces,
-      { id, folderPath: '/Users/dev/.sprintengine-worktrees/app/chat-ab12', worktree: marker } as unknown as Workspace,
+      { id, folderPath: '/Users/dev/.builddog-worktrees/app/chat-ab12', worktree: marker } as unknown as Workspace,
     ],
   }))
   const markerOf = () => useWorkspaceStore.getState().workspaces.find((workspace) => workspace.id === id)?.worktree

@@ -38,7 +38,7 @@ test('du output becomes a total and the largest top-level entries, the rest summ
 })
 
 test('a real tree measures at least what is in it, its biggest folder first', async () => {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-disk-usage-')))
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'builddog-disk-usage-')))
   try {
     await mkdir(join(root, 'node_modules', 'pkg'), { recursive: true })
     await writeFile(join(root, 'node_modules', 'pkg', 'blob'), Buffer.alloc(256 * 1024, 1))
@@ -61,8 +61,8 @@ test.each([
 ] as const)(
   'pnpm packages count only when they do not share the store: $store, $manifest manifest, $platform',
   async ({ store, manifest, platform, counted }) => {
-    const root = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-disk-usage-')))
-    const storeDir = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-pnpm-store-')))
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'builddog-disk-usage-')))
+    const storeDir = await realpath(await mkdtemp(join(tmpdir(), 'builddog-pnpm-store-')))
     const realPlatform = process.platform
     try {
       const nodeModules = join(root, 'node_modules')

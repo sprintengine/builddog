@@ -10,7 +10,7 @@ export const EDITOR_TREE_DEFAULT_WIDTH = 260
 export const EDITOR_TREE_MIN_WIDTH = 180
 export const EDITOR_TREE_MAX_WIDTH = 480
 
-export const EDITOR_TREE_PREFS_KEY = 'sprintengine.auxWindow.file.tree'
+export const EDITOR_TREE_PREFS_KEY = 'builddog.auxWindow.file.tree'
 
 export type EditorTreePrefs = {
   visible: boolean
@@ -46,8 +46,8 @@ function defaultStorage(): StorageLike | null {
  * would leave neither readable — and the window's starts shown, like the
  * editor window's.
  */
-export const DIFF_WINDOW_TREE_PREFS_KEY = 'sprintengine.auxWindow.diff.tree'
-export const DIFF_PANE_TREE_PREFS_KEY = 'sprintengine.pane.diff.tree'
+export const DIFF_WINDOW_TREE_PREFS_KEY = 'builddog.auxWindow.diff.tree'
+export const DIFF_PANE_TREE_PREFS_KEY = 'builddog.pane.diff.tree'
 
 export function readTreeColumnPrefs(
   key: string,

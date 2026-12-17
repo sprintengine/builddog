@@ -13,17 +13,17 @@ import { resolveGatewayLaunchToken } from '../../server/core/gateway-launch-toke
 import { ACP_PROFILES, createAcpConversationProvider, type AcpProfile } from './acp-conversation-provider'
 import type { MockAdapterSessionInput } from './conversation-provider-adapter'
 
-const TOKEN_ENV = 'SPRINTENGINE_MCP_CHANNEL_TOKEN'
-const STUDIO_ID = 'sprintengine-studio'
+const TOKEN_ENV = 'BUILDDOG_MCP_CHANNEL_TOKEN'
+const STUDIO_ID = 'builddog'
 
 // The gateway as this machine's resolver hands it out.
 const LOCAL_GATEWAY: ConversationMcpServer = {
   id: STUDIO_ID,
-  name: 'SprintEngine Studio MCP',
+  name: 'BuildDog MCP',
   transport: 'stdio',
-  command: '/Users/dev/.sprintengine/bin/studio',
+  command: '/Users/dev/.builddog/bin/studio',
   args: ['mcp'],
-  env: { SPRINTENGINE_USER_DATA_DIR: '/Users/dev/Library/Application Support/SprintEngine Studio' },
+  env: { BUILDDOG_USER_DATA_DIR: '/Users/dev/Library/Application Support/BuildDog' },
 }
 const OWN_SERVER: ConversationMcpServer = {
   id: 'railway',
@@ -126,10 +126,10 @@ for (const profile of ACP_PROFILES) {
       expect(gateway).toMatchObject({ command: LOCAL_GATEWAY.command, args: ['mcp'] })
       const env = envOf(gateway)
       expect(env).toMatchObject({
-        SPRINTENGINE_USER_DATA_DIR: LOCAL_GATEWAY.env!.SPRINTENGINE_USER_DATA_DIR,
-        SPRINTENGINE_WORKSPACE_ID: 'workspace',
-        SPRINTENGINE_AGENT_ID: `agent-${profile.cli}`,
-        SPRINTENGINE_AGENT_CLI: profile.cli,
+        BUILDDOG_USER_DATA_DIR: LOCAL_GATEWAY.env!.BUILDDOG_USER_DATA_DIR,
+        BUILDDOG_WORKSPACE_ID: 'workspace',
+        BUILDDOG_AGENT_ID: `agent-${profile.cli}`,
+        BUILDDOG_AGENT_CLI: profile.cli,
       })
       token = env[TOKEN_ENV]!
       expect(token).toMatch(/^selaunch_/u)

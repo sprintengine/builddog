@@ -12,7 +12,7 @@ import { installJsxHooks } from './source-jsx-hooks.js'
 import { installTypeScriptHooks } from './source-hooks.js'
 import { ownSdkPackages } from './own-sdk.js'
 
-const root = resolve(process.env.SPRINTENGINE_EXTENSION_TEST_ROOT || process.cwd())
+const root = resolve(process.env.BUILDDOG_EXTENSION_TEST_ROOT || process.cwd())
 installTypeScriptHooks(root, { fallbackPackages: ownSdkPackages() })
 // Registered after the TypeScript hooks, so these run first and hand on what they do not take.
 installJsxHooks(root)

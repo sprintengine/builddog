@@ -147,7 +147,7 @@ export function hostedSourcesFeedUpdatedAtMs(feed: Pick<HostedSourcesFeed, 'upda
  * would be offered as an Add that does nothing.
  *
  * Matching is by the minted id and case-folded, because GitHub treats
- * `SprintEngine` and `sprintengine` as one owner and a rule that did not would
+ * `BuildDog` and `builddog` as one owner and a rule that did not would
  * be one capital letter away from listing a source twice.
  */
 export function recommendedSourcesToAdd(

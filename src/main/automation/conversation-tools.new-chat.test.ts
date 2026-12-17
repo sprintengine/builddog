@@ -133,7 +133,7 @@ test('a chat whose worktree is still installing says so, with no path on this ma
       dependencyInstall: {
         id: 'install-1',
         repoRoot: '/Users/dev/app',
-        path: '/Users/dev/.sprintengine-worktrees/app/chat-k7qz',
+        path: '/Users/dev/.builddog-worktrees/app/chat-k7qz',
         branch: 'agent/chat-k7qz',
         command: 'npm ci',
         reason: 'changed',
@@ -189,11 +189,11 @@ test('inWorktree with newChat reaches the launch as the existing worktree to sta
   const result = await registration.handler({
     workspaceId: 'ws-1',
     newChat: true,
-    inWorktree: '/Users/dev/.sprintengine-worktrees/app/login-fix',
+    inWorktree: '/Users/dev/.builddog-worktrees/app/login-fix',
   })
   assert.equal(result.isError, undefined)
   assert.deepEqual(requests, [
-    { workspaceId: 'ws-1', newChat: true, existingWorktreePath: '/Users/dev/.sprintengine-worktrees/app/login-fix' },
+    { workspaceId: 'ws-1', newChat: true, existingWorktreePath: '/Users/dev/.builddog-worktrees/app/login-fix' },
   ])
 })
 

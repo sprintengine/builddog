@@ -313,7 +313,7 @@ test('NewAgentPanel interaction', async () => {
           {
             ...useWorkspaceStore.getState().workspaces[0],
             id: 'ws-1',
-            name: 'sprintengine',
+            name: 'builddog',
             folderPath: '/proj',
             mode: 'standard',
             agents: {},

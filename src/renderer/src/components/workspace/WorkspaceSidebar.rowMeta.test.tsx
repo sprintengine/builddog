@@ -157,9 +157,9 @@ test('truncation is an ordered give-way: the branch yields, never mark / diff / 
 // peek lists the chat's pull requests, and the line keeps to the branch and
 // what changed.
 const pullRequest = (over: Partial<BranchPullRequest> & { number: number }): BranchPullRequest => ({
-  url: `https://github.com/acme/sprintengine/pull/${over.number}`,
-  repoKey: 'github.com/acme/sprintengine',
-  repoName: 'sprintengine',
+  url: `https://github.com/acme/builddog/pull/${over.number}`,
+  repoKey: 'github.com/acme/builddog',
+  repoName: 'builddog',
   title: `Pull request ${over.number}`,
   state: 'open',
   isDraft: false,
@@ -371,25 +371,25 @@ test('a persisted mesh-terminal tab is stale: no pane, and no grouping of its ow
 
 test('a worktree row groups under the project it was cut from, not under its own slug', () => {
   const parent = {
-    folderPath: '/home/dev/projects/sprintengine',
+    folderPath: '/home/dev/projects/builddog',
     layoutModel: { layout: { type: 'row', children: [] } },
   } as unknown as Workspace
   const parentKey = groupKeyOf(parent)
-  assert.equal(parentKey, '/home/dev/projects/sprintengine')
+  assert.equal(parentKey, '/home/dev/projects/builddog')
 
   // The row the Worktree manager writes today: it carries the project it came
   // from explicitly, so no path convention has to be trusted.
   const declared = {
-    folderPath: '/home/dev/projects/.sprintengine-worktrees/sprintengine/perf-review-wholesale',
-    worktree: { branch: 'wt/perf-review-wholesale', repoRoot: '/home/dev/projects/sprintengine' },
+    folderPath: '/home/dev/projects/.builddog-worktrees/builddog/perf-review-wholesale',
+    worktree: { branch: 'wt/perf-review-wholesale', repoRoot: '/home/dev/projects/builddog' },
     layoutModel: { layout: { type: 'row', children: [] } },
   } as unknown as Workspace
   assert.equal(groupKeyOf(declared), parentKey, 'the recorded project is the header')
 
   // A row written before that field existed: the container convention says
-  // where it came from — `<parent>/.sprintengine-worktrees/<repo>/<slug>`.
+  // where it came from — `<parent>/.builddog-worktrees/<repo>/<slug>`.
   const legacyWorktree = {
-    folderPath: '/home/dev/projects/.sprintengine-worktrees/sprintengine/perf-review-wholesale',
+    folderPath: '/home/dev/projects/.builddog-worktrees/builddog/perf-review-wholesale',
     worktree: { branch: 'wt/perf-review-wholesale' },
     layoutModel: { layout: { type: 'row', children: [] } },
   } as unknown as Workspace
@@ -398,7 +398,7 @@ test('a worktree row groups under the project it was cut from, not under its own
   // A row whose folderPath is ALREADY the parent project, with no worktree
   // marker, files under that project unchanged.
   const atProjectRoot = {
-    folderPath: '/home/dev/projects/sprintengine',
+    folderPath: '/home/dev/projects/builddog',
     layoutModel: { layout: { type: 'row', children: [] } },
   } as unknown as Workspace
   assert.equal(groupKeyOf(atProjectRoot), parentKey, 'a row at the project root stays filed under it')

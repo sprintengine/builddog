@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SprintEngine Studio authoritative-agent-state reporter for OpenCode.
+// BuildDog authoritative-agent-state reporter for OpenCode.
 //
 // Unlike Claude Code / Codex — which run an external command per lifecycle event
 // and pipe a JSON payload to its stdin — OpenCode has no command-hook mechanism.
@@ -10,8 +10,8 @@
 // socket that the .claude/.codex reporter writes, so the runtime ingestion is
 // unchanged.
 //
-// Agent identity comes from the SPRINTENGINE_* env the app injects at launch. The
-// socket address prefers SPRINTENGINE_AGENT_STATE_SOCKET from that same env — it
+// Agent identity comes from the BUILDDOG_* env the app injects at launch. The
+// socket address prefers BUILDDOG_AGENT_STATE_SOCKET from that same env — it
 // is per-process, so the agent always reports to the instance that launched it.
 // The install-time baked path (the quoted token below, replaced with the live
 // path) is the fallback for sessions launched outside the app: the baked copy
@@ -34,12 +34,12 @@ const studioEnv = (name) => process.env[name] || ''
 
 // Replaced with the live socket path (as a JSON string literal) at install time.
 // Left as the raw token only if the file was copied without substitution.
-const BAKED_SOCKET = '__SPRINTENGINE_AGENT_STATE_SOCKET__'
+const BAKED_SOCKET = '__BUILDDOG_AGENT_STATE_SOCKET__'
 // Reconstructed by concatenation so the install-time replacer (a plain replace
 // of the quoted token) can never rewrite this guard value.
-const RAW_TOKEN = '__SPRINTENGINE' + '_AGENT_STATE_SOCKET__'
+const RAW_TOKEN = '__BUILDDOG' + '_AGENT_STATE_SOCKET__'
 const CONNECT_TIMEOUT_MS = 1000
-// Bounded retry, mirroring sprintengine-agent-state.mjs: a transiently busy
+// Bounded retry, mirroring builddog-agent-state.mjs: a transiently busy
 // listener must not eat a frame (a lost final `idle` parks the agent as
 // working until the reap policy's stalled-expiry backstop). Capped by
 // attempts AND an absolute deadline; a dead socket fails fast. Duplicate
@@ -49,7 +49,7 @@ const RETRY_BACKOFF_MS = 200
 const TOTAL_DEADLINE_MS = 2000
 
 function resolveSocketPath() {
-  if (studioEnv('SPRINTENGINE_AGENT_STATE_SOCKET')) return studioEnv('SPRINTENGINE_AGENT_STATE_SOCKET')
+  if (studioEnv('BUILDDOG_AGENT_STATE_SOCKET')) return studioEnv('BUILDDOG_AGENT_STATE_SOCKET')
   if (BAKED_SOCKET && BAKED_SOCKET !== RAW_TOKEN) return BAKED_SOCKET
   return null
 }
@@ -94,7 +94,7 @@ function sessionIdFromEvent(event) {
 // =============================================================================
 // File changes — what the agent's changelist ends up owning, line by line.
 //
-// The stdin reporter (resources/hooks/sprintengine-agent-state.mjs) reads Claude
+// The stdin reporter (resources/hooks/builddog-agent-state.mjs) reads Claude
 // Code's `structuredPatch` OBJECTS. OpenCode hands its plugins a real unified
 // diff as TEXT, and this file is loaded into OpenCode's own process, so it can
 // import nothing from the app. The walk below is therefore the reporter's
@@ -466,12 +466,12 @@ async function report(phase, event, sessionId, fileChanges = [], toolUseId = nul
   lastEvent = event
   const socketPath = resolveSocketPath()
   if (!socketPath) return
-  const agentId = studioEnv('SPRINTENGINE_AGENT_ID')
+  const agentId = studioEnv('BUILDDOG_AGENT_ID')
   if (!agentId) return
   const frame = {
     type: 'agent_state',
     agentId,
-    workspaceId: studioEnv('SPRINTENGINE_WORKSPACE_ID') || null,
+    workspaceId: studioEnv('BUILDDOG_WORKSPACE_ID') || null,
     sessionId: lockedSessionId,
     phase,
     event: event || null,
@@ -533,7 +533,7 @@ function forwardedToolCall(toolName, args, output) {
 // object. The generic `event` hook receives the typed lifecycle event stream;
 // `tool.execute.before/after` are separate named hooks (not part of that stream)
 // and give the tool_use phase, mirroring Claude's PreToolUse/PostToolUse split.
-export const SprintEngineAgentState = async (context) => {
+export const BuildDogAgentState = async (context) => {
   // `directory` is the session's working directory in OpenCode's plugin
   // context (its `worktree` is the git root, which is the derived fact the app
   // computes itself). Older builds may pass no context: the frame then carries
