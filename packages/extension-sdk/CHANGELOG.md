@@ -32,6 +32,21 @@
   It used to say both that frames run only in the desktop's own window and
   that a browser tab draws them.
 
+### Opening a link from a frame
+
+- A frame can open a web address in the person's browser with
+  `studio.host.call('links.open', { url })`, which answers `{ opened }`. It
+  takes `https:` and `http:` addresses alone, and refuses any other with
+  `invalid_params`. It asks `extension:read` of whoever opened the surface
+  and no permission of the extension.
+- It works only just after the person pressed something in the frame, as
+  `tabs.focus` does, and is refused `not_permitted` otherwise. BuildDog
+  asks the person before it opens the address, as it does for a surface
+  panel's link, unless they chose "Always allow" for that host. `opened` is
+  false when they said no.
+- The testing kit's frame host records each address in `openedLinks`, and
+  `grantGesture()` admits one `links.open` as it admits one `tabs.focus`.
+
 ### Hidden pages
 
 - `contributes.hiddenPages` lets a worker extension run code that needs a

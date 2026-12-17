@@ -87,6 +87,7 @@ seconds, each at most 64 KiB.
 | `chat.draft` | `{ workspaceId, prompt, name? }`: a chat with the prompt drafted for the person to send | `chat:draft` | `conversation:create` |
 | `tabs.focus` | `{ workspaceId, kind: 'chat' \| 'file', id, line?, column? }`: a file's tab at a 1-based line and column. Only after the person's press in the surface (`not_permitted` otherwise) | — | `workspace:read` |
 | `doors.open` | `{ id }`: one of the extension's own doors | — | `extension:read` |
+| `links.open` | `{ url }` → `{ opened }`: an `https:` or `http:` address, in the person's browser. Only after the person's press in the surface (`not_permitted` otherwise); any other address is `invalid_params`. BuildDog asks the person first, and `opened` is false when they said no | — | `extension:read` |
 | `nav.set` | `{ items, selected?, create? }`: a door's list in the sidebar (`studio.nav.set`) | — | `extension:read` |
 | `nav.select` | `{ id }`, a row's id or null: the selected row (`studio.nav.select`) | — | `extension:read` |
 
@@ -107,9 +108,6 @@ answers what was written when one did.
 A project's files can run code (its scripts, its tools' settings), so the
 approval of an extension holding `workspace-files:write` says it has full
 access to the person's account.
-
-Opening a link in the person's browser is not offered to a frame yet: BuildDog
-cannot tell a click in a frame from one in its own window.
 
 ## A door's list in the sidebar: `studio.nav`
 

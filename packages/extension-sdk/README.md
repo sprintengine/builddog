@@ -261,8 +261,8 @@ const html = await renderToHtml(createElement(Notes, { studio }))
   given), and carried out against the same fakes. `studio(surface)` is what
   one `mount` is handed; `mount(entry, surface, root)` runs a ui entry into a
   root you give it and resolves to its cleanup. It records `readied`,
-  `toasts`, `drafts`, `openedDoors`, `focusedTabs`, `notifications` and
-  `undeclared`; `settings()` and `file(workspaceId, path)` read back what was
+  `toasts`, `drafts`, `openedDoors`, `focusedTabs`, `openedLinks`,
+  `notifications` and `undeclared`; `settings()` and `file(workspaceId, path)` read back what was
   written, `emit` delivers a worker event and `setColorScheme` a theme change.
   Given `main`, the worker's methods, events, Settings values, storage and
   usage are main's; alone, it keeps its own.
@@ -471,6 +471,10 @@ in its composer as a **draft** the person reads and sends. Declare
 brings a chat or a file to the front, and a file's editor to a 1-based line
 and column. It needs the person's press in the frame: their recent
 activation while the frame has the keyboard, and one call a second at most.
+`links.open` (`{ url }`) opens an `https:` or `http:` address in the person's
+browser, after the same press, and answers `{ opened }`. BuildDog asks the
+person before it opens the address, unless they chose "Always allow" for
+that host.
 
 A runtime's `id` (`claude-code`, `codex`, `cursor`, `opencode`, `grok`) is the
 one id every API takes for it: a conversation's and a scheduled agent's
@@ -681,7 +685,7 @@ frame. Its
   `workspace.list` / `.get`; `usage.query`; `storage.get` / `.set` / `.delete` / `.list`; `settings.get` /
   `.set`; `files.read` / `.stat` / `.search` / `.write` (inside a workspace's
   folder only, never through a link out of it); `notify`; `toast`;
-  `chat.draft`; `tabs.focus`; `doors.open`; `nav.set` / `nav.select`.
+  `chat.draft`; `tabs.focus`; `links.open`; `doors.open`; `nav.set` / `nav.select`.
 - **`host.has(method)`**: whether this BuildDog offers it.
 - **`methods<Contract>()`**: the worker's declared methods (below).
 - **`on('push' | 'theme', fn)`** and **`theme`**: the worker's events, and the

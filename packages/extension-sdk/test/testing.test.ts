@@ -1544,6 +1544,14 @@ describe('createFakeFrameHost', () => {
     assert.deepEqual(await studio.host.call('doors.open', { id: 'elsewhere' }), { opened: false })
     assert.deepEqual(frame.toasts, [{ tone: 'good', message: 'Saved' }])
     assert.deepEqual(frame.drafts, [{ workspaceId: 'ws-app', prompt: 'Look at this' }])
+    // A link opens only after a press, and only a web address.
+    const pr = 'https://github.com/acme/app/pull/12'
+    await assert.rejects(studio.host.call('links.open', { url: pr }), { code: 'not_permitted' })
+    frame.grantGesture()
+    await assert.rejects(studio.host.call('links.open', { url: 'file:///Users/dev/a.txt' }), { code: 'invalid_params' })
+    assert.deepEqual(await studio.host.call('links.open', { url: pr }), { opened: true })
+    await assert.rejects(studio.host.call('links.open', { url: pr }), { code: 'not_permitted' })
+    assert.deepEqual(frame.openedLinks, [pr])
     const themes: unknown[] = []
     studio.on('theme', (theme) => themes.push(theme))
     frame.setColorScheme('dark')

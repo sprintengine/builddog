@@ -119,6 +119,13 @@ export type ExtensionFrameMethods = {
   /** Open one of the extension's doors (`contributes.doors`) in the window that opened the surface. */
   'doors.open': { params: { id: string }; result: { opened: boolean } }
   /**
+   * Open a web address (`https:` or `http:`) in the person's browser. It works
+   * only just after the person pressed something inside the frame. A desktop
+   * window asks the person first, unless they chose "Always allow" for that
+   * host. `opened` is false when they said no.
+   */
+  'links.open': { params: { url: string }; result: { opened: boolean } }
+  /**
    * A door that declares `"sidebar": true`: the list that the sidebar shows
    * while the door is open (`studio.nav.set` calls it). It replaces the list
    * before, and the window keeps it, so it shows at once the next time that

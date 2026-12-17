@@ -1342,6 +1342,8 @@ export type FakeFrameHost = {
   chooseNavMenu(doorId: string, id: string, action: string): void
   /** Chats and files brought to the front, with the line and column that a file was opened at. */
   focusedTabs: Array<{ workspaceId: string; kind: 'chat' | 'file'; id: string; line?: number; column?: number }>
+  /** Web addresses opened in the person's browser (`links.open`), in order. */
+  openedLinks: string[]
   /** Log rows raised with `notify` (Settings ▸ Log). */
   notifications: ModuleNotifyInput[]
   /** Lines written to its log (`log.write`), in order. */
@@ -1349,8 +1351,9 @@ export type FakeFrameHost = {
   /** Every surface that called `ready()`, in order. */
   readied: ExtensionSurface[]
   /**
-   * Grant one gesture: the next `tabs.focus` within a second is admitted, as a
-   * click inside the frame is. Without one, it is `not_permitted`.
+   * Grant one gesture: the next `tabs.focus` or `links.open` within a second
+   * is admitted, as a click inside the frame is. Without one, it is
+   * `not_permitted`.
    */
   grantGesture(): void
   /** The names of the secrets set (their values never reach a surface). */
@@ -1750,6 +1753,16 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
       })
       return { focused: true }
     },
+    'links.open': (p) => {
+      // The address is checked before the press is spent, as BuildDog's window checks it.
+      const url = p.url
+      if (typeof url !== 'string' || url.length > 8192 || !/^https?:\/\/[^/?#\s]+\S*$/iu.test(url))
+        throw frameError('invalid_params', '"links.open" takes a url that starts with https: or http:.')
+      if (clock() > gestureUntil) throw frameError('not_permitted', 'Opening a link needs a press inside the frame.')
+      gestureUntil = 0
+      fake.openedLinks.push(url)
+      return { opened: true }
+    },
     'doors.open': (p) => {
       const opened = typeof p.id === 'string' && doors.has(p.id)
       if (opened) fake.openedDoors.push(p.id as string)
@@ -1845,6 +1858,7 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
       hearNav(doorId, 'nav.menu', { id, action })
     },
     focusedTabs: [],
+    openedLinks: [],
     notifications: [],
     logs: [],
     readied: [],

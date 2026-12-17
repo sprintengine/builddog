@@ -374,6 +374,10 @@ export const EXTENSION_FRAME_METHODS: Readonly<Record<ExtensionFrameMethod, Exte
   // carries it out only after their press inside the frame while it holds the
   // keyboard.
   'tabs.focus': inFrame(null, 'workspace:read', 'client'),
+  // Opening a web address takes the person out of BuildDog, so it too needs
+  // their press inside the frame, and a desktop window asks them first. It
+  // reaches nothing of the extension's or the machine's.
+  'links.open': inFrame(null, 'extension:read', 'client'),
   // Studio's events: each event's own permission is checked beside this row
   // (extension-frame-calls.ts), as the extension and as whoever opened the
   // surface; the window that drew it follows them.
