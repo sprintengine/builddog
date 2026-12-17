@@ -79,6 +79,8 @@ export type SurfacePanelBodyProps = {
   words?: PhoneSurfaceWords;
   /** Hears the session each time that one is opened, and null when it goes: a door reads its list from it. */
   onSession?: (session: SurfacePanelSession | null) => void;
+  /** Hears whether the surface cannot be drawn now, so that a door can show this sentence in place of its list. */
+  onDown?: (down: boolean) => void;
 };
 
 /** A surface drawn in the phone's own controls, with its notices and its loading state. */
@@ -91,6 +93,7 @@ export function SurfacePanelBody({
   onOpenChat,
   words = copy.phone.panels,
   onSession,
+  onDown,
 }: SurfacePanelBodyProps) {
   const styles = useThemedStyles(createStyles);
   const { sessions } = useSessionData();
@@ -201,6 +204,10 @@ export function SurfacePanelBody({
 
   const tree = state.view?.ok ? state.view.tree : null;
   const unavailable = failure ?? state.unavailable;
+  const down = unavailable !== null;
+  useEffect(() => {
+    onDown?.(down);
+  }, [onDown, down]);
   const retry = (
     <PrimaryButton
       label={copy.phone.panels.tryAgain}

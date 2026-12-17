@@ -104,6 +104,8 @@ export function DoorScreen({ deviceId, extensionId, doorId, title, onBack, onOpe
   const sidebar = door?.sidebar ?? false;
   const surface = door?.surface ?? false;
   const [surfaceSession, setSurfaceSession] = useState<SurfacePanelSession | null>(null);
+  // Whether a surface door cannot be drawn now: with no list to show, its sentence and its retry button show instead.
+  const [surfaceDown, setSurfaceDown] = useState(false);
   // What the person pressed in a surface door's list before the door was drawn, sent once it is.
   const heldPresses = useRef<{ event: ExtensionDoorNavEventName; payload: unknown }[]>([]);
 
@@ -270,7 +272,7 @@ export function DoorScreen({ deviceId, extensionId, doorId, title, onBack, onOpe
   const doorTitle = door?.title ?? title ?? "";
   const selectedLabel = nav?.selected ? (nav.items.find((item) => item.id === nav.selected)?.label ?? null) : null;
   const opening = copy.phone.doors.opening(doorTitle);
-  const showList = sidebar && !inDoor && !failure;
+  const showList = sidebar && !inDoor && !failure && !(surfaceDown && !nav);
 
   return (
     <ScreenFrame
@@ -290,6 +292,7 @@ export function DoorScreen({ deviceId, extensionId, doorId, title, onBack, onOpe
               extensionId={extensionId}
               extensionName={door.extensionName}
               onOpenChat={onOpenChat}
+              onDown={setSurfaceDown}
               onSession={setSurfaceSession}
               panelId={doorId}
               words={copy.phone.doors.surface}
