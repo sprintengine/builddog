@@ -3944,11 +3944,11 @@ test('multiple active warnings in a paired chat unify into a single warning area
     expect(toggle.textContent).toContain('2/2')
     expect(tray.textContent).toContain("mac-mini isn't responding. Showing the last synced messages.")
 
-    // Opening the dropdown exposes both active warnings and lets the user switch between them.
+    // Opening the dropdown lists the other warning, not the one already shown, and lets the user switch to it.
     await chat.act(async () => toggle.click())
     const items = Array.from(tray.querySelectorAll<HTMLButtonElement>('[role="option"]'))
-    expect(items).toHaveLength(2)
-    expect(items.some((item) => item.textContent?.includes("mac-mini isn't responding."))).toBe(true)
+    expect(items).toHaveLength(1)
+    expect(items.some((item) => item.textContent?.includes("mac-mini isn't responding."))).toBe(false)
     const limitItem = items.find((item) => item.textContent?.includes("Claude's session limit is used up."))!
     await chat.act(async () => limitItem.click())
     expect(tray.querySelectorAll('[data-tray-tone="warn"]')).toHaveLength(1)

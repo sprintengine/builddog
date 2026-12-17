@@ -36,6 +36,7 @@ import {
   hostIdToRecord,
   isWslHostId,
   LOCAL_HOST_ID,
+  wslHostId,
   type ExecutionHostId,
 } from '../../../../../shared/execution-host'
 import { distroOfUncPath, isWindowsPath, toWslPath } from '../../../../../shared/host-paths'
@@ -137,7 +138,7 @@ import { readPickedSchedule, ScheduleFailureRow, SchedulePausedRow, ScheduleTag 
 import type { ScheduleMenuModel } from './schedule/ScheduleMenu'
 import { useScheduledAgentsPause } from '../../../store/scheduledAgentsStore'
 import { setScheduledAgentPaused } from '../../../utils/scheduledAgentsPause'
-import { ComposerTray } from '../../panels/agentChat/composerTray'
+import { ComposerTray, ComposerTrayRow } from '../../panels/agentChat/composerTray'
 import { PROMPT_STASH_COMMAND, usePromptStash } from '../../panels/agentChat/promptStashPicker'
 import { StartAsGlyph, startAsLabel, type StartAs } from './ComposerOptionsMenu'
 import { ComposerPlusMenu } from './ComposerPlusMenu'
@@ -250,27 +251,35 @@ export type NewAgentLaunch = AgentComposerConfirm & {
   stay?: true
 }
 
+/** The warning for a folder on the other side of the Windows and WSL line, and the machine that reaches it fast. */
+export type SlowFolderHint = { message: string; fasterHost: ExecutionHostId; fasterLabel: string }
+
 /**
- * A chat on one side of the Windows ↔ WSL line in a folder on the other:
- * supported, never blocked (decisions R73 and R88), but every file its agents
- * touch crosses the line, which is much slower than either side's own disk.
- * One short line saying so, and which machine is fast, and nothing else.
+ * A chat on one side of the Windows and WSL line, in a folder on the other
+ * side. That is supported and never blocked (decisions R73 and R88), but every
+ * file that its agents touch crosses the line, which is much slower than
+ * either side's own disk. The warning says where the project is and how to
+ * make it fast, and offers the machine that reaches the folder directly.
  *
- *   - a WSL machine on a Windows drive: "On C: — slow from Ubuntu. Run on
- *     This PC for full speed." (the distribution's Studio server runs its
- *     agents, over the drive mount);
- *   - This PC in a folder inside a distribution: "In Ubuntu — slow from
- *     Windows. Run on WSL: Ubuntu for full speed."
+ *   - A WSL machine with a folder on a Windows drive: the project is on the
+ *     Windows file system, and This PC reaches it directly.
+ *   - This PC with a folder inside a distribution: the project is on the WSL
+ *     file system, and that distribution reaches it directly.
  */
-export function slowFolderHint(hostId: ExecutionHostId, folder: string | null | undefined): string | null {
+export function slowFolderHint(hostId: ExecutionHostId, folder: string | null | undefined): SlowFolderHint | null {
   if (!folder) return null
-  const distro = distroOfHostId(hostId)
-  const drive = /^([A-Za-z]):[\\/]/u.exec(folder)
-  if (distro && drive) {
-    return appCopy.workspace.agentComposer.newAgentPanel.onSlowFromRunOn(drive[1].toUpperCase(), distro)
+  const words = appCopy.workspace.agentComposer.newAgentPanel
+  if (distroOfHostId(hostId) && /^[A-Za-z]:[\\/]/u.test(folder)) {
+    return { message: words.onTheWindowsFileSystem, fasterHost: LOCAL_HOST_ID, fasterLabel: words.runOnThisPc }
   }
   const folderDistro = hostId === LOCAL_HOST_ID ? distroOfUncPath(folder) : null
-  if (folderDistro) return appCopy.workspace.agentComposer.newAgentPanel.inSlowFromWindowsRun(folderDistro)
+  if (folderDistro) {
+    return {
+      message: words.onTheWslFileSystem,
+      fasterHost: wslHostId(folderDistro),
+      fasterLabel: words.runInWsl(folderDistro),
+    }
+  }
   return null
 }
 
@@ -837,7 +846,11 @@ export default function NewAgentPanel({
   const setLastNewChatAgent = useWorkspaceStore((s) => s.setLastNewChatAgent)
   const isChatLaunch = selection.kind === 'conversation'
 
-  const driveAdvisory = slowFolderHint(hostId, workspaceRoot)
+  const driveHint = slowFolderHint(hostId, workspaceRoot)
+  // Closing the warning hides it for this machine and folder until either changes.
+  const [closedDriveHint, setClosedDriveHint] = React.useState<string | null>(null)
+  const driveHintKey = `${hostId}\u0000${workspaceRoot ?? ''}`
+  const driveAdvisory = driveHint && closedDriveHint !== driveHintKey ? driveHint : null
   // Picks were installed and synced into ONE project; a change of project
   // after picking would launch the agent somewhere they are not.
   const pickedForRoot = React.useRef(workspaceRoot)
@@ -3355,9 +3368,43 @@ export default function NewAgentPanel({
             warning area rather than stacking: why the last run of the
             scheduled agent being edited did not start, until the person has
             seen it; a paused schedule's editor saying so while it is; and the
-            stash ⌘S opened on an empty box. */}
-        {!terminalUnavailable && ((scheduled && (lastRunFailure || editing)) || stashPicker.picker) ? (
+            stash ⌘S opened on an empty box. The notes about this chat sit
+            here too: a folder across the Windows and WSL line, an image that
+            could not be attached, and the extension's name. */}
+        {!terminalUnavailable &&
+        ((scheduled && (lastRunFailure || editing)) ||
+          stashPicker.picker ||
+          driveAdvisory ||
+          attachNote ||
+          (extensionMode && (extensionNote || extensionTargetState === 'extension'))) ? (
           <ComposerTray>
+            {driveAdvisory ? (
+              <ComposerTrayRow
+                tone="warn"
+                onDismiss={() => setClosedDriveHint(driveHintKey)}
+                actions={
+                  hostChoosable && stillOffered(driveAdvisory.fasterHost) ? (
+                    <GhostButton size="xs" onClick={() => pickLocalHost(driveAdvisory.fasterHost)}>
+                      {driveAdvisory.fasterLabel}
+                    </GhostButton>
+                  ) : undefined
+                }
+              >
+                {driveAdvisory.message}
+              </ComposerTrayRow>
+            ) : null}
+            {attachNote ? (
+              <ComposerTrayRow tone="error" onDismiss={() => setAttachNote(null)}>
+                {attachNote}
+              </ComposerTrayRow>
+            ) : null}
+            {extensionMode && extensionNote ? (
+              <ComposerTrayRow tone="error">{extensionNote}</ComposerTrayRow>
+            ) : extensionMode && extensionTargetState === 'extension' ? (
+              <ComposerTrayRow>
+                {appCopy.workspace.agentComposer.newAgentPanel.alreadyExistsOnThisMachine(extensionName)}
+              </ComposerTrayRow>
+            ) : null}
             {scheduled && lastRunFailure ? (
               <ScheduleFailureRow failure={lastRunFailure} onDismiss={() => setLastRunFailure(null)} />
             ) : null}
@@ -3876,24 +3923,6 @@ export default function NewAgentPanel({
               </span>
             ) : null}
           </ComposerStrip>
-        ) : null}
-        {driveAdvisory ? (
-          <p className="mt-2 px-6 text-meta leading-5 text-[color:var(--text-muted)]">{driveAdvisory}</p>
-        ) : null}
-
-        {attachNote ? (
-          <p role="status" className="mt-1.5 text-meta leading-5 text-[color:var(--tone-error)]">
-            {attachNote}
-          </p>
-        ) : null}
-        {extensionMode && extensionNote ? (
-          <p role="status" className="mt-1.5 text-meta leading-5 text-[color:var(--tone-error)]">
-            {extensionNote}
-          </p>
-        ) : extensionMode && extensionTargetState === 'extension' ? (
-          <p role="status" className="mt-1.5 text-meta leading-5 text-[color:var(--text-muted)]">
-            {appCopy.workspace.agentComposer.newAgentPanel.alreadyExistsOnThisMachine(extensionName)}
-          </p>
         ) : null}
 
         {/* Extension mode's cards fill the box and start nothing: the words

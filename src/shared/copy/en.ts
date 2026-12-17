@@ -6955,6 +6955,10 @@ export const en = {
         onlyImagesFitInOne: (limit: number, dropped: string) =>
           `Only ${limit} images fit in one message — ${dropped} were not queued.`,
       },
+      // src/renderer/src/components/panels/agentChat/apiBillingNotice.tsx
+      apiBillingNotice: {
+        dontShowAgain: "Don't show again",
+      },
       // src/renderer/src/components/panels/agentChat/composerTray.tsx
       composerTray: {
         dismiss: 'Dismiss',
@@ -17824,10 +17828,11 @@ export const en = {
         schedule: 'Schedule',
         showFewer: 'Show fewer',
         showAll: (count: unknown) => `Show all ${count}`,
-        onSlowFromRunOn: (drive: string, distro: string) =>
-          `On ${drive}: — slow from ${distro}. Run on This PC for full speed.`,
-        inSlowFromWindowsRun: (folderDistro: unknown) =>
-          `In ${folderDistro} — slow from Windows. Run on WSL: ${folderDistro} for full speed.`,
+        onTheWindowsFileSystem:
+          'This project is on the Windows file system. Open projects on the WSL file system for faster file operations.',
+        onTheWslFileSystem: 'This project is on the WSL file system. Run it in WSL for faster file operations.',
+        runOnThisPc: 'Run on This PC',
+        runInWsl: (distro: string) => `Run in WSL: ${distro}`,
         couldNotAttachThatImage: 'Could not attach that image.',
         nameTheFolderWithLetters: 'Name the folder with letters or digits: the extension takes its name from it.',
         alreadyHasFilesInIt: (folderName: unknown) =>

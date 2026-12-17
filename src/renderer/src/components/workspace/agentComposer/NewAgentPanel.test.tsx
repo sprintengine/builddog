@@ -2314,17 +2314,21 @@ test('NewAgentPanel', async () => {
           assert.equal(debian?.disabled, true, 'another distribution cannot take a folder inside this one')
           assert.match(debian?.textContent ?? '', /cannot open a folder inside Ubuntu/u)
           // This PC can take it (owner ruling 2026-10-03): the pick wins over
-          // the folder, rides the launch, and the line under the scope says
-          // what it costs.
+          // the folder and rides the launch, and the tray above the box warns
+          // what it costs and offers the machine that is fast.
           const thisPc = [...distroMenu.querySelectorAll<HTMLButtonElement>('[data-machine-option="true"]')][0]
           assert.equal(thisPc?.textContent?.trim(), 'This PC (Windows)')
           assert.equal(thisPc?.disabled, false, 'This PC is never refused a folder inside a distribution')
           await click(thisPc!)
           await settle()
           assert.equal(machineTrigger(inDistro)?.textContent?.trim(), 'This PC (Windows)', 'the pick wins')
-          assert.match(
-            inDistro.container.textContent ?? '',
-            /In Ubuntu — slow from Windows\. Run on WSL: Ubuntu for full speed\./u,
+          const warning = inDistro.container.querySelector('[data-tray-tone="warn"]')
+          assert.equal(
+            warning?.textContent?.includes(
+              'This project is on the WSL file system. Run it in WSL for faster file operations.',
+            ),
+            true,
+            'the warning sits in the tray, not on a line under the box',
           )
           const startHere = [...inDistro.container.querySelectorAll('button')].find(
             (button) => button.getAttribute('aria-label') === 'Start agent',
@@ -2333,6 +2337,13 @@ test('NewAgentPanel', async () => {
             startHere!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
           })
           assert.equal(inDistro.launches.at(-1)?.hostId, 'local', 'This PC rides the launch') // chat-locality-allow: the launch's machine
+          const runInWsl = [...inDistro.container.querySelectorAll('button')].find(
+            (button) => button.textContent?.trim() === 'Run in WSL: Ubuntu',
+          )
+          await click(runInWsl!)
+          await settle()
+          assert.equal(machineTrigger(inDistro)?.textContent?.trim(), 'WSL: Ubuntu', 'the warning switches machine')
+          assert.equal(inDistro.container.querySelector('[data-tray-tone="warn"]'), null, 'and then has nothing to say')
           inDistro.unmount()
         } finally {
           hostsAnswer = { hosts: [], wsl: null }
@@ -4830,7 +4841,8 @@ test('NewAgentPanel', async () => {
       const options = Array.from(container.querySelectorAll('[data-tray-warning-option]'))
       assert.deepEqual(
         options.map((option) => option.getAttribute('data-tray-warning-option')),
-        ['error', 'warn'],
+        ['warn'],
+        'the list holds the other warning, not the error already shown above it',
       )
       door.view.unmount()
     })
