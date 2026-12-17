@@ -320,6 +320,21 @@ export const SCREENS = [
     },
   },
   {
+    // Settings opened from a chat whose pane is open: the page takes the
+    // main area, and the chat's pane does not stand beside it.
+    name: 'settings-over-pane',
+    group: 'Settings',
+    run: async (ui) => {
+      await ui.openChat('reply')
+      await openPane(ui, 'Files')
+      await ui.settings('general')
+    },
+    after: async (ui) => {
+      await ui.openChat('reply')
+      await ui.command('pane.toggle')
+    },
+  },
+  {
     name: 'settings-shortcuts-reset',
     group: 'Settings',
     run: async (ui) => {

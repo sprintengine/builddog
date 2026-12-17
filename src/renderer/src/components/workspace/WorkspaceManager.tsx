@@ -835,7 +835,13 @@ export default function WorkspaceManager() {
   // Below 640px the column floats over the content instead (WorkspacePaneColumn),
   // so the card keeps the edge and the band keeps the corner.
   const narrowViewport = useNarrowViewport()
-  const paneOwnsRightEdge = activeWorkspacePaneOpen && !newChatPanelOpen && !narrowViewport
+  // A page over the chats (Settings, Extensions, Usage, a module's page)
+  // shows no chat either, as `onScreenWorkspaceId` below already says, so the
+  // chat's pane does not stand beside it the way it does not beside New chat.
+  // It took the page's width: Settings ▸ General was squeezed to a word a
+  // line between the sections and the pane.
+  const chatCovered = newChatPanelOpen || Boolean(activeGlobalSurface)
+  const paneOwnsRightEdge = activeWorkspacePaneOpen && !chatCovered && !narrowViewport
   // The caption corner is narrower than the right edge: a MAXIMISED pane fills
   // the row below the band, so the band keeps the corner and its own
   // reserve (paneStripOwnsCaptionCorner). The card's right-edge gap below still
@@ -5481,7 +5487,7 @@ export default function WorkspaceManager() {
             <WorkspacePaneColumn
               activeWorkspaceId={windowActiveWorkspaceId}
               renderedWorkspaceIds={renderedWorkspaceIds}
-              suppressed={newChatPanelOpen}
+              suppressed={chatCovered}
               windowWorkspaceIds={ownWorkspaceWindowPresent ? visibleWorkspaceIdSet : null}
             />
           </React.Suspense>
