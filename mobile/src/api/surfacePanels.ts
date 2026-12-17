@@ -8,6 +8,7 @@ import {
   createSurfacePanelSession,
   type SurfacePanelClient,
   type SurfacePanelSession,
+  type SurfacePanelWords,
 } from "../../../packages/surface-reader/src/session";
 import type { SurfaceFileTarget } from "../../../packages/surface-reader/src/functions";
 import { surfacePanelsOf, type PhonePanel } from "../features/panels/panelLogic";
@@ -73,21 +74,24 @@ export async function listSurfacePanels(target: DesktopTarget, options: DesktopS
  * the panel only stops taking presses in the meantime. A connection that
  * closes for good ends the subscription, and the panel says that itself.
  */
-export function watchPanelDesktop(target: DesktopTarget, listener: (away: string | null) => void): () => void {
-  return watchDesktopStudio(target, (state) => listener(state === "reconnecting" || state === "parked" ? copy.phone.panels.away : null));
+export function watchPanelDesktop(target: DesktopTarget, away: string, listener: (away: string | null) => void): () => void {
+  return watchDesktopStudio(target, (state) => listener(state === "reconnecting" || state === "parked" ? away : null));
 }
 
 export type OpenSurfacePanel = {
   client: SurfacePanelClient;
   extensionId: string;
   panelId: string;
-  /** The chat's workspace on the desktop, which the panel keeps its data for, as a window's pane does. */
-  workspaceId: string;
+  /** The chat's workspace on the desktop, which the panel keeps its data for, as a window's pane does; null for a door. */
+  workspaceId: string | null;
+  /** The sentences that the session says itself; a panel's when absent. */
+  words?: SurfacePanelWords;
   /** A fresh id for each action, which names it in the desktop's audit. */
   commandId(): string;
   /** Called only from a press that stood still. */
   openUrl(url: string): void;
-  openChat(id: string): void;
+  /** Brings a chat forward, and answers whether it could: a door has no chat to bring forward. */
+  openChat(id: string): boolean;
   openFile(file: SurfaceFileTarget): void;
   locale?: string;
   warn?: (message: string) => void;
@@ -95,7 +99,7 @@ export type OpenSurfacePanel = {
 
 /** One surface panel, held while the phone shows it. */
 export function openSurfacePanel(options: OpenSurfacePanel): SurfacePanelSession {
-  const words = copy.phone.panels;
+  const words = options.words ?? copy.phone.panels;
   return createSurfacePanelSession({
     client: options.client,
     panel: { extensionId: options.extensionId, panelId: options.panelId, workspaceId: options.workspaceId },
@@ -109,10 +113,7 @@ export function openSurfacePanel(options: OpenSurfacePanel): SurfacePanelSession
     commandId: options.commandId,
     openUrl: options.openUrl,
     // The phone opens a chat through its link screen, which says so itself when the chat cannot be found.
-    openChat: (id) => {
-      options.openChat(id);
-      return true;
-    },
+    openChat: (id) => options.openChat(id),
     openFile: options.openFile,
     ...(options.locale ? { locale: options.locale } : {}),
     ...(options.warn ? { warn: options.warn } : {}),

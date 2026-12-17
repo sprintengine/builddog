@@ -164,7 +164,7 @@ function open(studio) {
     workspaceId: "ws-chat",
     commandId: () => `cmd-${(commands += 1)}`,
     openUrl: () => undefined,
-    openChat: () => undefined,
+    openChat: () => true,
     openFile: () => undefined,
     locale: "en",
   });
@@ -224,7 +224,7 @@ test("an open panel hears when its desktop is out of reach, and again when the d
   const where = target();
   const client = await desktopStudio(where, { fetchImpl: desktop.fetchImpl, WebSocket: desktop.WebSocket });
   const heard = [];
-  const stop = watchPanelDesktop(where, (away) => heard.push(away));
+  const stop = watchPanelDesktop(where, copy.phone.panels.away, (away) => heard.push(away));
   const until = async (check, what) => {
     for (let waited = 0; !check(); waited += 10) {
       if (waited > 5000) throw new Error(`timed out waiting for ${what}`);
