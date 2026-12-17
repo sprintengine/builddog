@@ -2102,9 +2102,16 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       options.discovery
         ? discovered(await options.discovery.checkout(workspaceId), voice)
         : unserved('workspaces.checkout'),
-    'workspaces.extensions': async ({ workspaceId, cli, agentId }, { voice }) =>
+    // By a folder only for an owner (`namesFolder`): New chat reads a WSL
+    // distribution's or an SSH machine's skills for the folder picked there.
+    'workspaces.extensions': async (params, { voice }) =>
       options.discovery
-        ? discovered(await options.discovery.extensions(workspaceId, cli, agentId), voice)
+        ? discovered(
+            'workspaceRoot' in params
+              ? await options.discovery.extensionsAt(params.workspaceRoot, params.cli)
+              : await options.discovery.extensions(params.workspaceId, params.cli, params.agentId),
+            voice,
+          )
         : unserved('workspaces.extensions'),
     'hosts.list': async (asked) =>
       options.hosts ? { ok: true, result: await options.hosts.list(asked) } : unserved('hosts.list'),

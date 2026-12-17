@@ -214,6 +214,8 @@ import { gitApi } from '../../../studio/git'
 import { extensionsApi, windowHasStudio } from '../../../studio/extensions'
 import { schedulesApi } from '../../../studio/schedules'
 import type { ScheduleFileSource, ScheduleFilesEdit } from '../../../studio/scheduleUploads'
+import type { RemoteExtensionsPlace } from './SkillsAndMcpsPicker'
+import { RemoteInlineSkillPicker } from '../../panels/agentChat/composerContextPicker'
 import { FileTypeGlyph } from '../../ui/FileTypeGlyph'
 import { copy as appCopy } from '../../../../../shared/copy'
 import { newChatWorktreeName } from '../../../../../shared/new-chat-memory'
@@ -856,13 +858,16 @@ export default function NewAgentPanel({
   const driveAdvisory = driveHint && closedDriveHint !== driveHintKey ? driveHint : null
   // Picks were installed and synced into ONE project; a change of project
   // after picking would launch the agent somewhere they are not.
-  const pickedForRoot = React.useRef(workspaceRoot)
+  // Nor would picks from this computer's lists mean anything in a WSL
+  // distribution, whose lists are its own: a change of machine clears them too.
+  const pickedPlace = `${isWslHostId(hostId) ? hostId : LOCAL_HOST_ID}\u0000${workspaceRoot ?? ''}`
+  const pickedForRoot = React.useRef(pickedPlace)
   React.useEffect(() => {
-    if (pickedForRoot.current === workspaceRoot) return
-    pickedForRoot.current = workspaceRoot
+    if (pickedForRoot.current === pickedPlace) return
+    pickedForRoot.current = pickedPlace
     composer.setSkills([])
     composer.setMcpServers([])
-  }, [composer, workspaceRoot])
+  }, [composer, pickedPlace])
   // The PROJECT, not the workspace: a solo-chat workspace is called things like
   // "new chat panel", which says nothing about where the agent will run. The
   // folder it opens in is the fact worth showing, so a wrong-project spawn is
@@ -2112,21 +2117,11 @@ export default function NewAgentPanel({
       })
       return
     }
-    // This computer's skills are picked from this computer's list; the
-    // distribution installs its own, by its own ids.
-    if (confirm.skills?.length) {
-      showToast({
-        tone: 'warn',
-        title: appCopy.workspace.agentComposer.newAgentPanel.notScheduled,
-        description: appCopy.workspace.agentComposer.newAgentPanel.schedulesOnCanTTakeSkills(machineName),
-      })
-      return
-    }
     setScheduleBusy(true)
     try {
       const target = { route, name: machineName }
-      // As a launch there now is: no MCP server of this computer's goes with
-      // it. Its pictures and files are sent up to it, which keeps them.
+      // Its skills and MCP servers are the distribution's own, picked from its
+      // lists, and its pictures and files are sent up to it, which keeps them.
       const draft = {
         workspaceRoot: folder,
         prompt: text.trim(),
@@ -2137,6 +2132,8 @@ export default function NewAgentPanel({
         model: confirm.model ?? null,
         permissionPreset: effectivePreset,
         worktreeName: confirm.worktree ? confirm.worktree.name : null,
+        skills: (confirm.skills ?? []).map((skill) => skill.id),
+        mcpServers: composer.mcpServers.map((server) => server.id),
       }
       const result = await createPairedScheduledAgent(
         target,
@@ -2514,12 +2511,6 @@ export default function NewAgentPanel({
         refuse(appCopy.workspace.agentComposer.newAgentPanel.removeTheAttachedFilesOr)
         return
       }
-      // This computer's skills are picked from this computer's list; the
-      // distribution installs its own, by its own ids.
-      if (confirm.skills?.length) {
-        refuse(appCopy.workspace.agentComposer.newAgentPanel.removeTheAttachedSkillsOr)
-        return
-      }
       if (remoteLaunching) return
       const folder = workspaceRoot && !projectless ? workspaceRoot : null
       setRemoteLaunching(true)
@@ -2539,6 +2530,8 @@ export default function NewAgentPanel({
         ...(confirm.worktree ? { worktree: { kind: 'new' as const, name: confirm.worktree.name.trim() } } : {}),
         remoteRepository: null,
         ...(images.length > 0 ? { images: images.map(remoteImage) } : {}),
+        // The distribution's own skills, picked from its list: it installs and runs them.
+        ...(confirm.skills?.length ? { skills: confirm.skills.map((skill) => skill.id) } : {}),
       })
         .finally(() => setRemoteLaunching(false))
         .catch(() => {})
@@ -2945,12 +2938,28 @@ export default function NewAgentPanel({
   const { skills: pickedSkills, setSkills, mcpServers: pickedMcpServers, setMcpServers } = composer
   const remotePickedRoute = remoteTarget?.picked ? remoteTarget.target.route : null
   const remotePickedWorkspace = remoteTarget?.picked?.workspaceId || null
-  const remoteSkillsSource = React.useMemo(
+  // A chat agent in a WSL distribution is that distribution's own chat, as
+  // another machine's is: its skills and MCP servers are the distribution's,
+  // read by its server for the folder picked, never this computer's.
+  const wslSkillsRoute =
+    hostChoosable && isWslHostId(hostId) && selection.kind === 'conversation' && !extensionMode ? hostId : null
+  const wslSkillsFolder = wslSkillsRoute && workspaceRoot && !projectless ? workspaceRoot : null
+  const wslMachineName = wslSkillsRoute
+    ? (hereEnvironments.find((entry) => environmentRouteOf(entry) === wslSkillsRoute)?.displayName ??
+      executionHostLabel(wslSkillsRoute, 'win32'))
+    : null
+  const remoteSkillsSource = React.useMemo<RemoteExtensionsPlace | null>(
     () =>
       remotePickedRoute && remotePickedWorkspace
         ? { route: remotePickedRoute, workspaceId: remotePickedWorkspace, machineName: remoteMachineName }
-        : null,
-    [remotePickedRoute, remotePickedWorkspace, remoteMachineName],
+        : wslSkillsRoute
+          ? {
+              route: wslSkillsRoute,
+              folder: wslSkillsFolder,
+              ...(wslMachineName ? { machineName: wslMachineName } : {}),
+            }
+          : null,
+    [remotePickedRoute, remotePickedWorkspace, remoteMachineName, wslSkillsRoute, wslSkillsFolder, wslMachineName],
   )
   // The project's knowledge base on the machine the chat will run on: its
   // chip shows it once set, and the "+" menu sets it there. Picking one here
@@ -3454,7 +3463,17 @@ export default function NewAgentPanel({
               onDismiss={() => setSlashDismissed(true)}
             />
           ) : null}
-          {mentionQuery !== null ? (
+          {mentionQuery !== null && remoteSkillsSource ? (
+            // A chat on another machine or in a WSL distribution is offered
+            // that machine's skills, as its "+" offers them.
+            <RemoteInlineSkillPicker
+              ref={mentionRef}
+              remote={remoteSkillsSource}
+              query={mentionQuery}
+              onPick={applySkillMention}
+              onDismiss={dismissMention}
+            />
+          ) : mentionQuery !== null ? (
             <InlineSkillPicker
               ref={mentionRef}
               workspaceRoot={workspaceRoot}

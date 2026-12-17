@@ -6,6 +6,7 @@ import {
   type StudioParamsRefusal,
 } from './contract.js'
 import { STUDIO_WORKSPACES_CAPABILITY } from './handshake.js'
+import { isStudioPath } from './key.js'
 
 // What a client reads before it starts a chat on a Studio: the projects it has
 // open, the CLIs a chat may run and their models, where a project's folder
@@ -118,9 +119,13 @@ export type StudioWorkspaceCheckout = {
   [member: string]: unknown
 }
 
-/** What a chat in a workspace's folder can use: its skills, and with a CLI, that CLI's MCP servers. */
+/**
+ * What a chat in a workspace's folder can use: its skills, and with a CLI,
+ * that CLI's MCP servers. Read by a folder (`workspaceRoot`), it names no
+ * workspace.
+ */
 export type StudioWorkspaceExtensions = {
-  workspaceId: string
+  workspaceId?: string
   skills: Array<{ id: string; name?: string; description?: string; [member: string]: unknown }>
   /** Each by the id its CLI's config names it by. */
   servers?: Array<{ id: string; name?: string; status?: string; [member: string]: unknown }>
@@ -135,9 +140,11 @@ export type StudioWorkspacesMethodMap = {
   'workspaces.extensions': {
     /**
      * With `agentId`, read where that chat runs: its worktree when it runs in
-     * one apart from the workspace's folder, else that folder.
+     * one apart from the workspace's folder, else that folder. An owner may
+     * name a folder instead of a workspace (`workspaceRoot`), as New chat does
+     * for a folder on that machine that no workspace names yet.
      */
-    params: { workspaceId: string; cli?: string; agentId?: string }
+    params: { workspaceId: string; cli?: string; agentId?: string } | { workspaceRoot: string; cli?: string }
     result: StudioWorkspaceExtensions
     errors: 'not_found'
   }
@@ -175,6 +182,14 @@ export const STUDIO_WORKSPACES_METHODS: StudioMethodTable<StudioWorkspacesMethod
   'workspaces.extensions': {
     ...read,
     params: (value) => {
+      if (value.workspaceRoot !== undefined && value.workspaceId === undefined && value.agentId === undefined) {
+        if (!isStudioPath(value.workspaceRoot)) return refuse('"workspaceRoot" is the folder to read.')
+        if (value.cli !== undefined && !id(value.cli)) return refuse(CLI_ID)
+        return studioParams({
+          workspaceRoot: value.workspaceRoot,
+          ...(value.cli === undefined ? {} : { cli: (value.cli as string).trim() }),
+        })
+      }
       if (!id(value.workspaceId)) return refuse(WORKSPACE_ID)
       if (value.cli !== undefined && !id(value.cli)) return refuse(CLI_ID)
       if (value.agentId !== undefined && !id(value.agentId)) return refuse(AGENT_ID)

@@ -17314,8 +17314,6 @@ export const en = {
         chooseAProject: 'Choose a project',
         schedulesOnRunInA: (machineName: unknown) => `Schedules on ${machineName} run in a project.`,
         notScheduled: 'Not scheduled',
-        schedulesOnCanTTakeSkills: (machineName: unknown) =>
-          `Schedules on ${machineName} can’t take this computer’s skills. Remove them.`,
         sayWhatItShouldDo: 'Say what it should do',
         eachRunStartsFromThis: 'Each run starts from this prompt.',
         pickATimeAhead: 'Pick a time ahead',
@@ -17335,7 +17333,6 @@ export const en = {
         chatNotStartedIn: (machineName: unknown) => `No chat started in ${machineName}`,
         aChatThereStartsOnItsServer:
           "Can't reach that distribution's BuildDog server from this window. Start it from the main window, or pick a terminal agent.",
-        removeTheAttachedSkillsOr: 'Remove the attached skills, or start it on This PC.',
         runsInAFolderOf: (renderKeybinding: unknown) => `Runs in a folder of its own · ${renderKeybinding}`,
         runsInAFolderOf2: 'Runs in a folder of its own',
         orStartWithoutAProject: 'or start without a project',

@@ -43,6 +43,7 @@ const discovery = createStudioDiscovery({
       asked.push(['extensions', workspaceId, cli, options])
       return { ok: true, extensions: { workspaceId, skills: [], servers: [] } }
     },
+    extensionsAt: async (folder) => ({ workspaceRoot: folder, skills: [], servers: [] }),
   },
 })
 

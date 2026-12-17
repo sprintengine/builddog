@@ -906,11 +906,15 @@ export function useCliMcpServers(
 }
 
 /**
- * Where a paired machine's skills and servers are read: one of its projects,
+ * Where another machine's skills and servers are read: one of its projects,
  * and for an open chat that chat, so the machine reads them where the chat
- * runs (its worktree when it has one).
+ * runs (its worktree when it has one). New chat names a folder there instead
+ * when no project there names it, as for a WSL distribution's folder.
  */
-export type RemoteExtensionsPlace = { route: string; workspaceId: string; agentId?: string; machineName?: string }
+export type RemoteExtensionsPlace = { route: string; machineName?: string } & (
+  | { workspaceId: string; agentId?: string; folder?: undefined }
+  | { folder: string | null; workspaceId?: undefined; agentId?: undefined }
+)
 
 /**
  * A paired machine's skills and MCP servers for one of its projects, read on
@@ -932,14 +936,25 @@ export function useRemoteExtensions(
   }>({ skills: [], servers: [], loading: false, error: null })
   const route = remote?.route ?? null
   const workspaceId = remote?.workspaceId ?? null
+  const folder = remote?.folder ?? null
   const agentId = remote?.agentId ?? null
   const machineName = remote?.machineName ?? copy.workspace.agentComposer.skillsAndMcpsPicker.thatMachine
   useEffect(() => {
-    if (!active || !route || !workspaceId) return
+    // A place with no project and no folder there has nothing of that machine's to list.
+    if (!route || (!workspaceId && !folder)) {
+      setState({ skills: [], servers: [], loading: false, error: null })
+      return
+    }
+    if (!active) return
     let cancelled = false
     setState((current) => ({ ...current, loading: true, error: null }))
     // Asked of that machine's Studio by this window itself.
-    environmentWorkspaceExtensions({ route, name: machineName }, workspaceId, cli ?? undefined, agentId ?? undefined)
+    environmentWorkspaceExtensions(
+      { route, name: machineName },
+      workspaceId ?? { folder: folder! },
+      cli ?? undefined,
+      agentId ?? undefined,
+    )
       .then((answer) => {
         if (cancelled) return
         setState(
@@ -963,7 +978,7 @@ export function useRemoteExtensions(
     return () => {
       cancelled = true
     }
-  }, [active, cli, route, workspaceId, agentId, machineName, read])
+  }, [active, cli, route, workspaceId, folder, agentId, machineName, read])
   return state
 }
 

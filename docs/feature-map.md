@@ -157,6 +157,11 @@ Its field walks that machine's folders as a path is typed in it
 (`src/renderer/src/components/workspace/agentComposer/machineFolderBrowse.ts`), by the machine's own
 `files.listFolders` (`src/server/rpc/studio-file-system.ts`, `listFoldersIn` in
 `src/server/files/studio-file-system.ts`); a machine that lacks the capability takes a typed path and lists nothing.
+For a chat on another machine or in a WSL distribution, its skills and MCP servers are that machine's own, read by
+`workspaces.extensions` for a project or for a typed folder (`extensionsAt` in
+`src/server/workspaces/studio-workspace-reads.ts`, `useRemoteExtensions` in
+`src/renderer/src/components/workspace/agentComposer/SkillsAndMcpsPicker.tsx`), and a launch or a schedule there
+sends their ids. Tests: `NewAgentPanel.test.tsx`, `src/server/core/studio-rpc-workspaces-list.test.ts`.
 The phone's New chat picks among a desktop's projects and has no folder field, so it has no walk.
 Tests: `src/renderer/src/components/workspace/agentComposer/MachineFolders.test.tsx`,
 `src/renderer/src/components/workspace/agentComposer/machineFolderBrowse.test.ts`,

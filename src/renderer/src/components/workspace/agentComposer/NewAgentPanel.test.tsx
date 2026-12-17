@@ -4317,6 +4317,10 @@ test('NewAgentPanel', async () => {
       return { view, drafts, scheduled, type, enter }
     }
 
+    const settlePicker = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    const skillRow = (id: string) =>
+      dom.window.document.querySelector<HTMLElement>(`[data-skill-row="${id}"]`) ?? undefined
+
     // The Schedule row of the "+" menu, and whether it can be picked.
     const scheduleRow = async (view: Harness): Promise<HTMLElement | null> => {
       const menu = await openOptions(view)
@@ -4443,6 +4447,99 @@ test('NewAgentPanel', async () => {
         resetNewChatDraftsForTests()
       }
     })
+
+    await check(
+      'a schedule in a WSL distribution sends its pictures and files up to it, with the distribution’s own skills',
+      async () => {
+        seedStore()
+        resetRememberedMachineForTests()
+        meshConnections = []
+        const { writeNewChatDraft, resetNewChatDraftsForTests } = await import('./newChatDraft')
+        resetNewChatDraftsForTests()
+        writeNewChatDraft('wsl-files', {
+          prompt: '',
+          files: ['C:\\Users\\dev\\spec.md'],
+          images: [{ id: 'i', mediaType: 'image/png', dataBase64: 'AAAA', byteLength: 3, path: 'C:\\Temp\\shot.png' }],
+        })
+        hostsAnswer = {
+          hosts: [
+            { id: 'local', kind: 'windows', label: 'This PC (Windows)', pathStyle: 'windows', state: 'ready' },
+            { id: 'wsl:Ubuntu', kind: 'wsl', label: 'WSL: Ubuntu', pathStyle: 'wsl', state: 'ready', enabled: true },
+          ],
+          wsl: { available: true },
+        }
+        const api = (dom.window as unknown as { api: Record<string, unknown> }).api
+        api.readAttachedFile = async (path: string) => ({
+          ok: true,
+          name: path.split('\\').pop(),
+          dataBase64: 'IyBTcGVj',
+        })
+        let uploads = 0
+        const begun: Array<Record<string, unknown>> = []
+        pairedStudio.answers['uploads.begin'] = (params) => {
+          begun.push(params)
+          return { uploadId: `up-${++uploads}`, chunkBytes: 512 * 1024 }
+        }
+        pairedStudio.answers['uploads.append'] = () => ({ received: 3 })
+        pairedStudio.answers['workspaces.extensions'] = () => ({
+          skills: [{ id: 'triage', name: 'triage', source: 'custom' }],
+          servers: [],
+        })
+        const made: Array<{ connectionId: string; params: Record<string, unknown> }> = []
+        pairedStudio.answers['schedules.create'] = (params, connectionId) => {
+          made.push({ connectionId, params })
+          return {
+            schedule: {
+              id: 'sa-ubuntu',
+              prompt: params.prompt,
+              schedule: { cron: params.cron, timezone: params.timezone, once: params.once },
+              folderPath: '/home/dev/repo',
+              cli: params.cli,
+            },
+          }
+        }
+        try {
+          const door = await scheduleDoor({
+            draftKey: 'wsl-files',
+            folderPath: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo',
+          })
+          await settle()
+          await scheduleOnce(door.view)
+          const field = await door.type('/')
+          await settlePicker()
+          assert.ok(skillRow('triage'), 'the distribution’s own skill is offered')
+          await act(async () => {
+            skillRow('triage')!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+          })
+          await settlePicker()
+          await act(async () => typeIntoComposer(field, 'Compare the page with the spec.'))
+          await door.enter(field)
+          await settle()
+          assert.equal(made.length, 1, 'made on the distribution')
+          const params = made[0]!.params
+          assert.equal(made[0]!.connectionId, 'wsl:Ubuntu')
+          assert.equal(params.prompt, 'Compare the page with the spec.', 'no path of this computer’s is typed into it')
+          assert.deepEqual(params.attachments, [{ uploadId: 'up-1' }, { uploadId: 'up-2' }])
+          assert.deepEqual(
+            begun.map((entry) => entry.purpose ?? 'picture'),
+            ['picture', 'attachment'],
+            'the picture goes as a picture, the file as a file',
+          )
+          assert.deepEqual(params.skills, ['triage'], 'with the skill picked from its list')
+          const extensions = pairedStudio.calls.find((call) => call.method === 'workspaces.extensions')
+          assert.equal(extensions?.connectionId, 'wsl:Ubuntu', 'its skills are asked of its own server')
+          assert.equal(extensions?.params.workspaceRoot, '/home/dev/repo', 'for the folder picked, as it spells it')
+          door.view.unmount()
+        } finally {
+          for (const method of ['schedules.create', 'uploads.begin', 'uploads.append', 'workspaces.extensions'])
+            delete pairedStudio.answers[method]
+          delete api.readAttachedFile
+          hostsAnswer = { hosts: [], wsl: null }
+          resetRememberedMachineForTests()
+          resetNewChatDraftsForTests()
+        }
+      },
+    )
 
     await check('Schedule saves the launch on screen, to send once at the tag’s time, and starts nothing', async () => {
       seedStore()
@@ -5143,9 +5240,6 @@ test('NewAgentPanel', async () => {
     // `/` opens the skill picker wherever a token starts — the draft's start, a
     // later line, after a space — and never inside a word, a path or a URL. A
     // chat takes the pick as a chip, the "+" menu's, and loses only the token.
-    const settlePicker = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
-    const skillRow = (id: string) =>
-      dom.window.document.querySelector<HTMLElement>(`[data-skill-row="${id}"]`) ?? undefined
     await check('a chat: / after text opens the skill picker, and a pick becomes a chip', async () => {
       seedStore()
       // A chat's picker lists the workspace-wide inventory, as its "+" does.
