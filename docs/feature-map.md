@@ -772,9 +772,9 @@ its folder and access), the review `src/renderer/src/components/settings/Approva
 `src/main/modules/extension-approvals.test.ts`.
 
 **Extension frames** (a panel with `"ui": "html"`, a door, a settings section or a custom editor, drawn in a sandboxed
-frame in a desktop window, local or paired, and in a browser tab, which loads it inside the web listener's wrapper
-document; the phone does not draw one, and `drawsExtensionFrames` in `src/renderer/src/studio/extensions.ts` says
-which windows do): the
+frame in a desktop window, which draws its own machine's extensions and the html panels of a paired machine's chat,
+and in a browser tab, which loads it inside the web listener's wrapper document; the phone draws doors only, and
+`drawsExtensionFrames` in `src/renderer/src/studio/extensions.ts` says which windows do): the
 document in `src/server/extensions/frames/` (`frame-document.ts`, `frame-bootstrap.ts`, and the web listener's
 `frame-route.ts` with its `frame-cache.ts`), the desktop shell's `src/main/extension-frames/extension-frame-shell.ts`, the window's bridge
 `src/renderer/src/modules/extension-frame-host.ts` and mount
@@ -783,6 +783,18 @@ document in `src/server/extensions/frames/` (`frame-document.ts`, `frame-bootstr
 Wire: `extension.frame`, `extension.call`, `extension.contributions` (capability `extension-frames`). Tests:
 `src/server/extensions/frames/frame-document.test.ts`, `src/renderer/src/modules/extension-frame-host.test.ts`,
 `src/main/module-host/extension-frame-calls.test.ts`.
+
+**A door's list in the sidebar** (a door whose extension.json says `"sidebar": true` lists its own navigation where
+the chats are listed while it is open, as Settings lists its pages): the door's page and its list, handed to
+`GlobalSurfaceShell` as the door's rail, which the window lifts into the sidebar's column, in
+`src/renderer/src/components/extensions/ExtensionDoorPage.tsx`, registered for such a door by
+`src/renderer/src/modules/extension-contributions.tsx`; each door's last list, kept for the window's life, and the
+presses that wait for its frame, in `src/renderer/src/modules/door-nav.ts`; the frame calls `nav.set` and
+`nav.select`, carried out in `src/renderer/src/modules/extension-frame-host.ts`, and the frame's `studio.nav` and its
+`nav.select`, `nav.create` and `nav.menu` events in `src/server/extensions/frames/frame-bootstrap.ts`; the list's
+shape and checks in `packages/extension-sdk/src/door-nav.ts`. Tests:
+`src/renderer/src/components/extensions/ExtensionDoorPage.test.tsx`, `src/renderer/src/modules/door-nav.test.ts`,
+`src/server/extensions/frames/frame-door-nav.test.ts`, `packages/extension-sdk/test/door-nav.test.ts`.
 
 **The window's controls for a surface panel** (the catalogue's components, drawn with the app's own controls from
 the tree that the surface reader makes): `src/renderer/src/components/extensions/components/` (`ComponentsView.tsx`,

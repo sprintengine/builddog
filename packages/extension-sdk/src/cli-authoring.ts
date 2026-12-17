@@ -260,11 +260,11 @@ export function validateExtensionFolder(dir: string): ValidatedExtension {
         path: `contributes.${surface.point}`,
         message: `${surface.id}: ${surface.problem ?? 'cannot load.'}`,
       })
-  // A panel that draws its own page runs only in the desktop's own window.
+  // A panel that draws its own page is not drawn on the phone.
   for (const panel of manifest.contributes.panels)
     if (panel.ui !== 'surface')
       warnings.push(
-        `panel "${panel.id}" has "ui": "html": it runs only in the desktop's own window, and a browser tab, a paired window and the phone do not show it. A surface panel ("ui": "surface") is drawn by the desktop window, a paired window and a browser tab, and not yet by the phone.`,
+        `panel "${panel.id}" has "ui": "html": a desktop window and a browser tab draw it, and the phone does not. A surface panel ("ui": "surface") is drawn by the desktop window, a paired window, a browser tab and the phone.`,
       )
   if (existsSync(join(root, 'extension.sig')))
     warnings.push('extension.sig is not read in a development folder; sign the folder you pack.')

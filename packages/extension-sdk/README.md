@@ -665,7 +665,8 @@ when a launch token or the tailnet proved who is calling
 
 A panel with `"ui": "html"`, a door or a settings section runs in a
 sandboxed frame of its own, in a desktop window or a browser tab: no Node, no
-network, and nothing of BuildDog's window. The phone does not show it. Its
+network, and nothing of BuildDog's window. The phone draws doors, and no other
+frame. Its
 `mount(root, studio)` is handed the frame's root and an `ExtensionMountContext`:
 
 - **`surface`**: `{ point, id, workspaceId?, args? }`, which contribution this
@@ -680,7 +681,7 @@ network, and nothing of BuildDog's window. The phone does not show it. Its
   `workspace.list` / `.get`; `usage.query`; `storage.get` / `.set` / `.delete` / `.list`; `settings.get` /
   `.set`; `files.read` / `.stat` / `.search` / `.write` (inside a workspace's
   folder only, never through a link out of it); `notify`; `toast`;
-  `chat.draft`; `tabs.focus`; `doors.open`.
+  `chat.draft`; `tabs.focus`; `doors.open`; `nav.set` / `nav.select`.
 - **`host.has(method)`**: whether this BuildDog offers it.
 - **`methods<Contract>()`**: the worker's declared methods (below).
 - **`on('push' | 'theme', fn)`** and **`theme`**: the worker's events, and the
@@ -688,6 +689,12 @@ network, and nothing of BuildDog's window. The phone does not show it. Its
 - **`on('open', fn)`**: a panel that is already open was opened again with a
   new argument, `{ args }`. One tab shows each panel, so the second open
   reaches the same frame.
+- **`nav`**: a door whose extension.json says `"sidebar": true` lists its own
+  navigation in the window's sidebar while it is open, as Settings lists its
+  pages there. `nav.set({ items, selected?, create? })` hands over the rows,
+  `nav.select(id)` marks one, and `on('nav.select' | 'nav.create' |
+  'nav.menu', fn)` hears a row pressed, the "New …" row, or an item of a row's
+  right-click menu.
 - **`ready()`**: say the surface has drawn its content.
 
 A frame sends at most 120 messages in 10 seconds, each at most 64 KiB. The

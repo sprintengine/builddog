@@ -22,12 +22,12 @@ does. Its code is of two kinds:
   own controls, and no code of the extension runs in any of them. The
   `panels` topic teaches it from end to end.
 
-One kind of code does run in a window, and only in the desktop's own: a
-frame (`"ui": "html"` on a panel, and every door, settings section and custom
-editor), a module exporting `mount(root, studio)` that draws its own page in a
-sandboxed frame. A browser tab, a paired window and the phone do not show it.
-Use it only for what must own its pixels at the desktop, such as a custom
-editor (the end of the `panels` topic).
+One kind of code does run in a window: a frame (`"ui": "html"` on a panel,
+and every door, settings section and custom editor), a module exporting
+`mount(root, studio)` that draws its own page in a sandboxed frame. A desktop
+window and a browser tab draw frames, and the phone draws doors and no other
+frame. Use it only for what must own its pixels, such as a custom editor or a
+whiteboard (the end of the `panels` topic).
 
 The contract is `@builddog/extension-sdk` and nothing else; an extension
 never imports BuildDog's source. The SDK's type declarations

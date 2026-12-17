@@ -2,6 +2,36 @@
 
 ## 4.0.0-beta.1
 
+### A door's list in the sidebar
+
+- A door may say `"sidebar": true`. While it is open, the sidebar at the
+  window's left, where the chats are listed, then shows the door's own
+  navigation, as Settings lists its pages there, under a row back to the
+  chats. BuildDog hands the sidebar over as soon as the door opens, with the
+  list that the door set last, which the window keeps while it is open.
+- In such a door, `studio.nav.set({ items, selected?, create? })` hands over
+  the list, and `studio.nav.select(id)` marks a row, or none with `null`. A row
+  is `{ id, label, detail?, section?, menu? }`: rows that share a `section` are
+  drawn under its name, and `menu` is the row's right-click menu, of
+  `{ id, label, danger? }`. `create` is a row at the top, such as "New board".
+- `studio.on('nav.select', …)`, `studio.on('nav.create', …)` and
+  `studio.on('nav.menu', …)` hear a row pressed (which selects it), the
+  `create` row, and an item of a row's menu (`{ id, action }`). What the
+  person did while the door was still loading is heard by its first listener.
+- They are the frame methods `nav.set` and `nav.select`, which ask
+  `extension:read` of whoever opened the door and no permission of the
+  extension. A list holds at most 1,000 rows and 256 KiB; `doorNavProblem`,
+  `doorNavSelectProblem`, the `DOOR_NAV_*` limits and the
+  `ExtensionDoorNav*` types are exported. The testing kit's frame host keeps
+  each door's list (`nav`) and plays the person's part (`selectNavRow`,
+  `pressNavCreate`, `chooseNavMenu`).
+- The `door` template is a door with a sidebar: it lists the open workspaces
+  there.
+- The guide now says where frames are drawn as it is: a desktop window and a
+  browser tab draw every frame, and the phone draws doors and no other frame.
+  It used to say both that frames run only in the desktop's own window and
+  that a browser tab draws them.
+
 ### A door's glyph on the app rail
 
 - A door may name a `railIcon`: the path of an SVG image in the extension,
@@ -13,7 +43,7 @@
 - Every door that names one shows, with no setting and no limit, ordered by
   the extension's name and then by the door's place in `doors`. The rail
   scrolls when they do not fit. It shows in a desktop window, a paired window
-  and a browser tab. The phone has no app rail and does not draw doors.
+  and a browser tab. The phone has no app rail.
 - `validate` and `check` refuse a `railIcon` that is missing, is larger than
   32 KiB or is not an SVG image, and BuildDog refuses the same when it
   installs the extension. `railIconProblem`, `DOOR_RAIL_ICON_MAX_BYTES` and

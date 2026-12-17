@@ -1,17 +1,19 @@
-import type { ExtensionMount, ModuleWorkspaceView } from '@builddog/extension-sdk'
+import type { ExtensionDoorNav, ExtensionMount, ModuleWorkspaceView } from '@builddog/extension-sdk'
 
 // A door: a full-window surface with its own row on the Extensions page,
 // declared in extension.json (`contributes.doors`). Studio draws the
 // row and the window around it, and the door in a sandboxed frame of its own:
 // everything inside the element `mount` is handed is this extension's, and it
-// reaches Studio only through `studio.host.call`. Another of the extension's
-// surfaces opens it with `studio.host.call('doors.open', { id: 'workspaces' })`.
+// reaches Studio only through `studio`. Another of the extension's surfaces
+// opens it with `studio.host.call('doors.open', { id: 'workspaces' })`.
+//
+// The door says `"sidebar": true`, so its list stands in the sidebar at the
+// window's left while it is open, where the chats are listed: `studio.nav.set`
+// hands Studio the rows, and `studio.on('nav.select')` hears one pressed.
+// Studio keeps the list, so it shows at once the next time the door opens.
 
 const STYLES = `
-.workspaces { display: flex; height: 100%; }
-.workspaces__list { width: 240px; border-right: 1px solid var(--border-subtle); overflow-y: auto; }
-.workspaces__list .se-button { width: 100%; justify-content: flex-start; }
-.workspaces__detail { flex: 1; padding: 16px; }
+.workspaces { padding: 16px; }
 .workspaces__facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
 .workspaces__facts dd { margin: 0; }
 `
@@ -24,6 +26,18 @@ export function workspaceFacts(workspace: ModuleWorkspaceView): Array<[string, s
   ]
 }
 
+/** The door's list in the sidebar: one row for each open workspace, those without a folder in a section of their own. */
+export function workspaceNav(workspaces: readonly ModuleWorkspaceView[], selected: string | null): ExtensionDoorNav {
+  return {
+    items: workspaces.map((workspace) => ({
+      id: workspace.id,
+      label: workspace.name,
+      ...(workspace.folderPath ? {} : { section: 'Without a folder' }),
+    })),
+    selected,
+  }
+}
+
 export const mount: ExtensionMount = async (root, studio) => {
   const document = root.ownerDocument
   const style = document.createElement('style')
@@ -34,14 +48,8 @@ export const mount: ExtensionMount = async (root, studio) => {
   // `workspace:read`); the door draws as soon as they arrive.
   const workspaces = await studio.host.call('workspace.list', {}).catch(() => [])
 
-  const view = document.createElement('div')
+  const view = document.createElement('section')
   view.className = 'workspaces'
-  const nav = document.createElement('nav')
-  nav.className = 'workspaces__list'
-  nav.setAttribute('aria-label', 'Workspaces')
-  const detail = document.createElement('section')
-  detail.className = 'workspaces__detail'
-  view.append(nav, detail)
   root.append(view)
 
   const muted = (text: string) => {
@@ -51,7 +59,9 @@ export const mount: ExtensionMount = async (root, studio) => {
     return note
   }
 
-  const show = (workspace: ModuleWorkspaceView) => {
+  const show = (id: string) => {
+    const workspace = workspaces.find((candidate) => candidate.id === id)
+    if (!workspace) return
     const heading = document.createElement('h2')
     heading.className = 'se-heading'
     heading.textContent = workspace.name
@@ -65,32 +75,17 @@ export const mount: ExtensionMount = async (root, studio) => {
       description.textContent = value
       facts.append(term, description)
     }
-    detail.replaceChildren(heading, facts)
-    for (const button of nav.querySelectorAll('button')) {
-      button.setAttribute('aria-pressed', String(button.dataset.id === workspace.id))
-    }
+    view.replaceChildren(heading, facts)
   }
 
-  if (workspaces.length === 0) nav.append(muted('No workspace is open.'))
-  const list = document.createElement('ul')
-  list.className = 'se-list'
-  for (const workspace of workspaces) {
-    const row = document.createElement('li')
-    row.className = 'se-list-row'
-    const button = document.createElement('button')
-    button.type = 'button'
-    button.className = 'se-button'
-    button.dataset.id = workspace.id
-    button.textContent = workspace.name
-    button.addEventListener('click', () => show(workspace))
-    row.append(button)
-    list.append(row)
-  }
-  nav.append(list)
-  detail.append(muted('Pick a workspace to see where it lives.'))
+  // Pressing a row selects it in the sidebar; the door shows what it is.
+  const pressed = studio.on('nav.select', ({ id }) => show(id))
+  await studio.nav?.set(workspaceNav(workspaces, null))
+  view.append(muted(workspaces.length === 0 ? 'No workspace is open.' : 'Pick a workspace to see where it lives.'))
 
   studio.ready()
   return () => {
+    pressed.dispose()
     view.remove()
     style.remove()
   }
