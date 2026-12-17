@@ -3934,6 +3934,8 @@ export default function WorkspaceManager() {
           // The staged images, as bytes: staged there once the chat exists, and
           // its first message names them.
           ...(launch.images?.length ? { images: launch.images } : {}),
+          // Files on this computer, read here and sent up with the first message.
+          ...(launch.files?.length ? { files: launch.files } : {}),
           // That machine's skills, installed and run over there.
           ...(launch.skills?.length ? { skills: launch.skills } : {}),
           // A fresh container of its own, made by that machine at the place picked.

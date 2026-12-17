@@ -17331,7 +17331,6 @@ export const en = {
         notResumed: 'Not resumed',
         whichFolder: 'Which folder?',
         thatChatCannotTravelYet: "Attached files aren't supported on remote machines",
-        removeTheAttachedFilesOr: 'Remove the attached files, or start this chat on this device.',
         chatNotStartedIn: (machineName: unknown) => `No chat started in ${machineName}`,
         aChatThereStartsOnItsServer:
           "Can't reach that distribution's BuildDog server from this window. Start it from the main window, or pick a terminal agent.",

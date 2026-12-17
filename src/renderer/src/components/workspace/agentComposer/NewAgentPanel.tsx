@@ -501,6 +501,12 @@ export type RemoteNewChatLaunch = {
    * there.
    */
   images?: ConversationImageAttachment[]
+  /**
+   * Files attached from this computer's disk, by path: read here and sent up
+   * with the first message (`uploads.*`, `purpose: 'attachment'`), and kept
+   * by that machine, which attaches them by its own path to them.
+   */
+  files?: string[]
 }
 
 // A staged image as it crosses to a paired machine: the attachment alone,
@@ -1355,8 +1361,10 @@ export default function NewAgentPanel({
   const [attachNote, setAttachNote] = React.useState<string | null>(null)
   const [images, setImages] = React.useState<PromptImage[]>(() => draft?.images ?? [])
   // Files attached by path: cards in the box. A chat on this computer sends
-  // them as its first message's `files`, beside the words; anywhere else they
-  // are typed after the words as their paths when it starts (`typedFiles`).
+  // them as its first message's `files`, beside the words. A chat on another
+  // machine or in a WSL distribution, and a schedule anywhere, sends them up
+  // to the machine that runs it, which keeps them. A terminal agent is typed
+  // them after the words as their paths when it starts (`typedFiles`).
   const [files, setFiles] = React.useState<string[]>(() => draft?.files ?? [])
   // The pictures and files a schedule being edited already keeps, on the
   // machine that runs it: chips that can be taken off. New ones join
@@ -1371,12 +1379,17 @@ export default function NewAgentPanel({
   const tabChat = usePaneChat(workspaceId)
   const tabHostId = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.hostId ?? null) // chat-locality-allow: a file dropped on a chat whose terminals run in WSL is typed as its path
   const tabWorkspaceRunsHere = chatRunsHere(tabChat.environment, tabHostId)
-  // A schedule keeps its files wherever it runs: they are sent up to the
-  // machine that keeps it, so there a file is a card too.
+  // A chat or a schedule takes its files wherever it runs: they are sent up
+  // to the machine that runs it, so there a file is a card too. Only a
+  // terminal agent in a WSL distribution is typed their paths, which it reads
+  // through the distribution's view of this computer's drives.
   const filesAsCards =
     clientSupports('drag-paths') &&
     (hostChoosable || tabWorkspaceRunsHere) &&
-    ((!remoteTarget && hostId === LOCAL_HOST_ID) || scheduled)
+    ((!remoteTarget && hostId === LOCAL_HOST_ID) ||
+      scheduled ||
+      remoteTarget !== null ||
+      (isWslHostId(hostId) && isChatLaunch && !extensionMode))
   const [attachingCount, setAttachingCount] = React.useState(0)
 
   // Write-through to the parked draft: every change the person makes is safe
@@ -2445,19 +2458,10 @@ export default function NewAgentPanel({
         })
         return
       }
-      // Attached files are files on this disk, and a path here typed into
-      // that machine's prompt names nothing there, so their chips refuse
-      // rather than vanish. Images travel as bytes with the launch, and skills
-      // are that machine's own, picked from its list: it installs and runs
-      // them, and refuses them in words if it is too old to.
-      if (files.length > 0) {
-        showToast({
-          tone: 'warn',
-          title: appCopy.workspace.agentComposer.newAgentPanel.thatChatCannotTravelYet,
-          description: appCopy.workspace.agentComposer.newAgentPanel.removeTheAttachedFilesOr,
-        })
-        return
-      }
+      // Pictures travel as bytes with the launch, and files are read off this
+      // disk and sent up with the first message, which that machine keeps.
+      // Skills are that machine's own, picked from its list: it installs and
+      // runs them, and refuses them in words if it is too old to.
       setRemoteLaunching(true)
       if (folder !== null) lastTypedFolders.set(remoteTarget.target.route, folder)
       onLaunchRemote({
@@ -2479,6 +2483,7 @@ export default function NewAgentPanel({
         ...(confirm.worktree ? { worktree: { kind: 'new' as const, name: confirm.worktree.name.trim() } } : {}),
         remoteRepository: remoteTarget.picked.repository,
         ...(images.length > 0 ? { images: images.map(remoteImage) } : {}),
+        ...(files.length > 0 ? { files } : {}),
         ...(confirm.skills?.length ? { skills: confirm.skills.map((skill) => skill.id) } : {}),
       })
         .finally(() => setRemoteLaunching(false))
@@ -2507,10 +2512,6 @@ export default function NewAgentPanel({
         refuse(appCopy.workspace.agentComposer.newAgentPanel.aChatThereStartsOnItsServer)
         return
       }
-      if (files.length > 0) {
-        refuse(appCopy.workspace.agentComposer.newAgentPanel.removeTheAttachedFilesOr)
-        return
-      }
       if (remoteLaunching) return
       const folder = workspaceRoot && !projectless ? workspaceRoot : null
       setRemoteLaunching(true)
@@ -2530,6 +2531,8 @@ export default function NewAgentPanel({
         ...(confirm.worktree ? { worktree: { kind: 'new' as const, name: confirm.worktree.name.trim() } } : {}),
         remoteRepository: null,
         ...(images.length > 0 ? { images: images.map(remoteImage) } : {}),
+        // Files on this computer, sent up with the first message and kept there.
+        ...(files.length > 0 ? { files } : {}),
         // The distribution's own skills, picked from its list: it installs and runs them.
         ...(confirm.skills?.length ? { skills: confirm.skills.map((skill) => skill.id) } : {}),
       })

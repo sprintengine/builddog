@@ -8,6 +8,7 @@ import {
   STUDIO_FILES_CAPABILITY,
   STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY,
   STUDIO_PULL_REQUEST_WATCH_CAPABILITY,
+  STUDIO_SESSION_FILE_UPLOADS_CAPABILITY,
   STUDIO_WORKSPACES_CAPABILITY,
   type StudioContainerPlace,
   type StudioScope,
@@ -355,6 +356,11 @@ export type EnvironmentChatLaunch = {
   worktree?: MeshNewChatWorktree
   /** Pictures that go with the first message, staged there once the chat exists. */
   images?: ConversationImageAttachment[]
+  /**
+   * Files on this computer, by path, that go with the first message: read
+   * here and sent up once the chat exists, and kept by that machine.
+   */
+  files?: string[]
   /** That machine's skills, installed into the chat's folder there and run with its first message. */
   skills?: string[]
   /** A fresh container of the chat's own, made at this place by that machine, with the chat started in it. */
@@ -413,9 +419,10 @@ function firstMessageTaken(
  * Start a chat agent on another environment, the one way New chat starts one
  * anywhere but this computer. It runs there, in that machine's conversation
  * runtime; a pane here follows it by the address this answers. With
- * pictures, the chat is started without its prompt, and the prompt is then
- * sent with them under its session, as a message to a chat here is; a chat
- * whose first message did not go is put to rest there, and refused here.
+ * pictures or files, the chat is started without its prompt, and the prompt
+ * is then sent with them under its session, as a message to a chat on that
+ * machine is; a chat whose first message did not go is put to rest there,
+ * and refused here.
  */
 export async function createEnvironmentChat(
   target: EnvironmentTarget,
@@ -427,6 +434,9 @@ export async function createEnvironmentChat(
   if (launch.worktree?.kind === 'existing' && !launch.worktree.path.trim())
     return { ok: false, code: 'invalid_arguments', message: copy.studio.environmentDiscovery.nameTheWorktreeToStart }
   const images = launch.images ?? []
+  const files = launch.files ?? []
+  // Pictures and files go with the first message, sent once the chat exists.
+  const carries = images.length > 0 || files.length > 0
   const skills = launch.skills ?? []
   const worktreeName = launch.worktree?.kind === 'new' ? launch.worktree.name.trim() : ''
   // A folder named as this computer spells it (a WSL distribution's `D:\…`
@@ -449,20 +459,23 @@ export async function createEnvironmentChat(
         ? { folder }
         : { workspaceId: launch.workspaceId!, newChat: true }),
     ...(launch.cli ? { cli: launch.cli } : {}),
-    // With pictures the prompt is the first message's words, sent once they are up.
-    ...(launch.prompt && images.length === 0 ? { prompt: launch.prompt } : {}),
+    // With pictures or files the prompt is the first message's words, sent once they are up.
+    ...(launch.prompt && !carries ? { prompt: launch.prompt } : {}),
     ...(launch.cliModel ? { model: launch.cliModel } : {}),
     ...(launch.permissionPreset ? { permissionPreset: launch.permissionPreset } : {}),
     ...(launch.effort ? { effort: launch.effort } : {}),
     ...(launch.worktree?.kind === 'new' ? { worktree: true, ...(worktreeName ? { worktreeName } : {}) } : {}),
     ...(worktreePath ? { inWorktree: worktreePath } : {}),
-    ...(skills.length > 0 && images.length === 0 ? { skills } : {}),
+    ...(skills.length > 0 && !carries ? { skills } : {}),
     ...(launch.container ? { container: launch.container } : {}),
   }
   const start = async (client: StudioClient) => {
     // A server that does not make chats' containers would start the chat where it is.
     if (launch.container && !client.supports(STUDIO_CHAT_CONTAINERS_CAPABILITY))
       throw new Error(copy.studio.environmentDiscovery.makesNoChatContainers(target.name))
+    // Asked before the chat is made, so that no empty chat is left there.
+    if (files.length > 0 && !client.supports(STUDIO_SESSION_FILE_UPLOADS_CAPABILITY))
+      throw new Error(copy.panels.agentChat.studioChat.buildDogOnThatMachineCannot)
     const environmentId = client.welcome.environment?.id ?? null
     // Heard before the create is sent, so that its first step is not missed.
     const onSetup = launch.container ? launch.onContainerSetup : undefined
@@ -477,15 +490,16 @@ export async function createEnvironmentChat(
     const created = await client.rpc['conversation.create'](
       create as Parameters<StudioClient['rpc']['conversation.create']>[0],
     ).finally(() => stopSetup?.())
-    if (images.length === 0) return { created, first: null, environmentId }
-    // The first message, with its pictures, the way a chat here sends one.
+    if (!carries) return { created, first: null, environmentId }
+    // The first message, with its pictures and files, the way a chat there is sent one.
     const sessionId = created.conversation.sessionId
     if (!sessionId) return { created, first: copy.studio.environmentDiscovery.theChatDidNotStart, environmentId }
-    const sent = createStudioConversationParts(async () => client)
+    const sent = createStudioConversationParts(async () => client, { filesFromThisDisk: true })
       .send({
         sessionId,
         message: launch.prompt ?? '',
-        attachments: images,
+        ...(images.length > 0 ? { attachments: images } : {}),
+        ...(files.length > 0 ? { files: files.map((path) => ({ path })) } : {}),
         ...(skills.length > 0 ? { skills: skills.map((id) => ({ id })) } : {}),
       })
       .then(
@@ -515,9 +529,9 @@ export async function createEnvironmentChat(
   // Not answered in time, the chat may have started there all the same. The
   // same create, under the same command id, is answered with the chat that it
   // made, or starts it now. It is asked on a connection of its own, because
-  // the one that did not answer may still be stuck. A chat with pictures is
-  // not asked again, because its first message would go a second time.
-  if (!answer.ok && answer.unanswered && !launch.container && images.length === 0)
+  // the one that did not answer may still be stuck. A chat with pictures or
+  // files is not asked again, because its first message would go a second time.
+  if (!answer.ok && answer.unanswered && !launch.container && !carries)
     answer = await ask({ timeoutMs: CREATE_TIMEOUT_MS, fresh: true })
   if (!answer.ok) return answer
   const { created, first, environmentId } = answer.value

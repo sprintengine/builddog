@@ -162,6 +162,10 @@ For a chat on another machine or in a WSL distribution, its skills and MCP serve
 `src/server/workspaces/studio-workspace-reads.ts`, `useRemoteExtensions` in
 `src/renderer/src/components/workspace/agentComposer/SkillsAndMcpsPicker.tsx`), and a launch or a schedule there
 sends their ids. Tests: `NewAgentPanel.test.tsx`, `src/server/core/studio-rpc-workspaces-list.test.ts`.
+Pictures and files attached to a chat on another machine or in a WSL distribution go with its first message:
+`createEnvironmentChat` starts the chat without its prompt, then sends the prompt with them under its session. The
+files are read off this computer's disk and sent up with `uploads.*` (`session-file-uploads`), and that machine keeps
+them. Tests: `src/renderer/src/studio/environmentDiscovery.test.ts`, `NewAgentPanel.test.tsx`.
 The phone's New chat picks among a desktop's projects and has no folder field, so it has no walk.
 Tests: `src/renderer/src/components/workspace/agentComposer/MachineFolders.test.tsx`,
 `src/renderer/src/components/workspace/agentComposer/machineFolderBrowse.test.ts`,

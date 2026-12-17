@@ -2486,6 +2486,52 @@ test('NewAgentPanel', async () => {
       }
     })
 
+    await check('a chat in a WSL distribution takes the files attached from this computer', async () => {
+      seedStore()
+      resetRememberedMachineForTests()
+      meshConnections = []
+      const { writeNewChatDraft, resetNewChatDraftsForTests } = await import('./newChatDraft')
+      resetNewChatDraftsForTests()
+      writeNewChatDraft('wsl-chat-files', { prompt: 'summarise', files: ['C:\\Users\\dev\\Desktop\\budget.xlsx'] })
+      hostsAnswer = {
+        hosts: [
+          { id: 'local', kind: 'windows', label: 'This PC (Windows)', pathStyle: 'windows', state: 'ready' },
+          { id: 'wsl:Ubuntu', kind: 'wsl', label: 'WSL: Ubuntu', pathStyle: 'wsl', state: 'ready', enabled: true },
+        ],
+        wsl: { available: true },
+      }
+      try {
+        const remoteLaunches: Array<Record<string, unknown>> = []
+        const view = await render({
+          initialSelection: { kind: 'conversation' },
+          draftKey: 'wsl-chat-files',
+          folderPath: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo',
+          projectOptions: [],
+          onSelectProject: () => {},
+          onLaunchRemote: async (launch: Record<string, unknown>) => {
+            remoteLaunches.push(launch)
+          },
+        })
+        await settle()
+        useToastStore.setState({ toasts: [] })
+        const field = composerField(view.container)
+        await act(async () => {
+          field.dispatchEvent(
+            new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+          )
+        })
+        assert.equal(useToastStore.getState().toasts.length, 0, 'nothing is refused')
+        assert.equal(remoteLaunches[0]?.route, 'wsl:Ubuntu')
+        assert.deepEqual(remoteLaunches[0]?.files, ['C:\\Users\\dev\\Desktop\\budget.xlsx'], 'sent up by its path here')
+        assert.equal(remoteLaunches[0]?.prompt, 'summarise', 'and not typed into the words')
+        view.unmount()
+      } finally {
+        hostsAnswer = { hosts: [], wsl: null }
+        resetRememberedMachineForTests()
+        resetNewChatDraftsForTests()
+      }
+    })
+
     // The agent picker for a chat on another machine lists that machine's
     // agent CLIs, asked of its own Studio, never this computer's.
     await check(
@@ -2756,48 +2802,53 @@ test('NewAgentPanel', async () => {
       },
     )
 
-    await check('a remote launch refuses attached files rather than typing this disk’s paths there', async () => {
-      seedStore()
-      resetRememberedMachineForTests()
-      const { writeNewChatDraft, resetNewChatDraftsForTests } = await import('./newChatDraft')
-      resetNewChatDraftsForTests()
-      writeNewChatDraft('win-files', { prompt: 'summarise', files: ['/Users/dev/Desktop/Q3 budget.xlsx'] })
-      meshConnections = [machine('m1', 'Air')]
-      machineBrowse = (id) => ({
-        connectionId: id,
-        reachable: true,
-        unreachableReason: null,
-        unauthorized: false,
-        scopes: [],
-        workspaces: [workspace('w1', 'alpha', '/srv/alpha')],
-        gaps: [],
-      })
-      const remoteLaunches: Array<Record<string, unknown>> = []
-      const view = await remoteRender({
-        initialSelection: { kind: 'conversation' },
-        draftKey: 'win-files',
-        onLaunchRemote: async (launch: Record<string, unknown>) => {
-          remoteLaunches.push(launch)
-        },
-      })
-      await settle()
-      await pickMachine(view, 'Air')
-      useToastStore.setState({ toasts: [] })
-      const field = composerField(view.container)
-      await act(async () => {
-        field.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
-      })
-      assert.equal(remoteLaunches.length, 0, 'nothing launched with a file attached')
-      const refusal = useToastStore
-        .getState()
-        .toasts.find((toast) => toast.title === "Attached files aren't supported on remote machines")
-      assert.ok(
-        refusal?.description?.includes('the attached files'),
-        `it names the files; got: ${refusal?.description}`,
-      )
-      view.unmount()
-      resetNewChatDraftsForTests()
-    })
+    await check(
+      'a remote launch carries attached files from this disk, to be sent up with its first message',
+      async () => {
+        seedStore()
+        resetRememberedMachineForTests()
+        const { writeNewChatDraft, resetNewChatDraftsForTests } = await import('./newChatDraft')
+        resetNewChatDraftsForTests()
+        writeNewChatDraft('win-files', { prompt: 'summarise', files: ['/Users/dev/Desktop/Q3 budget.xlsx'] })
+        meshConnections = [machine('m1', 'Air')]
+        machineBrowse = (id) => ({
+          connectionId: id,
+          reachable: true,
+          unreachableReason: null,
+          unauthorized: false,
+          scopes: [],
+          workspaces: [workspace('w1', 'alpha', '/srv/alpha')],
+          gaps: [],
+        })
+        const remoteLaunches: Array<Record<string, unknown>> = []
+        const view = await remoteRender({
+          initialSelection: { kind: 'conversation' },
+          draftKey: 'win-files',
+          onLaunchRemote: async (launch: Record<string, unknown>) => {
+            remoteLaunches.push(launch)
+          },
+        })
+        await settle()
+        await pickMachine(view, 'Air')
+        useToastStore.setState({ toasts: [] })
+        const field = composerField(view.container)
+        await act(async () => {
+          field.dispatchEvent(
+            new dom.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+          )
+        })
+        assert.equal(remoteLaunches.length, 1, 'launched with the file attached')
+        assert.deepEqual(
+          remoteLaunches[0]?.files,
+          ['/Users/dev/Desktop/Q3 budget.xlsx'],
+          'the file goes by its path here',
+        )
+        assert.equal(remoteLaunches[0]?.prompt, 'summarise', 'and its path is not typed into the words')
+        assert.equal(useToastStore.getState().toasts.length, 0, 'nothing is refused')
+        view.unmount()
+        resetNewChatDraftsForTests()
+      },
+    )
 
     await check(
       'a terminal agent on a WSL machine is typed its files as Linux spells this computer’s drives',

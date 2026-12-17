@@ -162,6 +162,84 @@ test('a first message that is refused before its turn begins still says why', as
   assert.equal(air.stopped.length, 1)
 })
 
+// A file attached from this computer's disk names nothing on that machine:
+// it is read here and sent up with the first message, which that machine keeps.
+
+/** A machine that notes every create and request, and serves what `supports` says. */
+function fileMachine(supports: (capability: string) => boolean) {
+  const creates: Array<Record<string, unknown>> = []
+  const requests: Array<{ method: string; params: Record<string, unknown> }> = []
+  let uploads = 0
+  configureEnvironmentStudio(api, {
+    connect: async () =>
+      ({
+        state: 'open',
+        supports,
+        welcome: { environment: { id: 'env-box' } },
+        rpc: {
+          'conversation.create': async (params: Record<string, unknown>) => {
+            creates.push(params)
+            return {
+              conversation: {
+                workspaceId: 'ws-1',
+                agentId: 'agent-1',
+                sessionId: 'session-1',
+                name: 'Budget',
+                providerId: 'p',
+                modelId: 'm',
+              },
+            }
+          },
+        },
+        request: async (method: string, params: Record<string, unknown>) => {
+          requests.push({ method, params })
+          if (method === 'uploads.begin') return { uploadId: `upload-${++uploads}`, chunkBytes: 1024 }
+          if (method === 'session.send') return { ok: true, receipt: 'kept' }
+          return {}
+        },
+        conversations: { follow: () => () => undefined },
+        closed: new Promise(() => undefined),
+        close: () => undefined,
+      }) as never,
+  })
+  return { creates, requests }
+}
+
+test('a chat with a file from this disk starts bare, and its first message sends the file up', async () => {
+  ;(api as { readAttachedFile?: unknown }).readAttachedFile = async (path: string) => ({
+    ok: true,
+    name: path.split('/').pop(),
+    dataBase64: 'IyBCdWRnZXQ=',
+  })
+  const box = fileMachine(() => true)
+  const created = await createEnvironmentChat(MACHINE, {
+    workspaceId: 'ws-1',
+    prompt: 'Summarise it',
+    files: ['/Users/dev/Desktop/budget.md'],
+  })
+  assert.ok(created.ok, created.ok ? '' : created.message)
+  assert.equal(box.creates[0]?.prompt, undefined, 'the words go with the file, not with the create')
+  const begun = box.requests.find((request) => request.method === 'uploads.begin')
+  assert.equal(begun?.params.purpose, 'attachment')
+  assert.equal(begun?.params.name, 'budget.md')
+  const sent = box.requests.find((request) => request.method === 'session.send')
+  assert.equal(sent?.params.message, 'Summarise it')
+  assert.deepEqual(sent?.params.fileUploadIds, ['upload-1'], 'named by its upload')
+  assert.equal(sent?.params.files, undefined, 'and not by its path here, which names nothing there')
+})
+
+test('a machine too old to keep a file is refused before any chat is made there', async () => {
+  const box = fileMachine((capability) => capability !== 'session-file-uploads')
+  const created = await createEnvironmentChat(MACHINE, {
+    workspaceId: 'ws-1',
+    prompt: 'Summarise it',
+    files: ['/Users/dev/Desktop/budget.md'],
+  })
+  assert.equal(created.ok, false)
+  assert.match(created.ok ? '' : created.message, /cannot take files from this computer/u)
+  assert.equal(box.creates.length, 0, 'no empty chat is left there')
+})
+
 test('a browse reads which chat is Dog’s from its mark alone', async () => {
   const listed = [
     { id: 'w-dog', name: 'Dog', folderPath: '/Users/dev/.builddog/dog', dog: true },
