@@ -46,7 +46,6 @@ export {
   WorktreeGlyph,
   DiffGlyph,
   BrowserGlyph,
-  CanvasGlyph,
   AgentsGlyph,
   LibraryGlyph,
   DownloadIcon,

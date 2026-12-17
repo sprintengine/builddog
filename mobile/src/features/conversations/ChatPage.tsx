@@ -6,7 +6,6 @@ import { CircleButton } from "../../components/CircleButton";
 import {
   AgentsGlyph,
   BrowserGlyph,
-  CanvasGlyph,
   ChevronIcon,
   CliLogo,
   DiffGlyph,
@@ -28,9 +27,9 @@ import { copy } from "../../../../src/shared/copy";
 // actions the header's More menu used to hold.
 //
 // Changes and Agents open the screens the phone already has. The Library, and
-// what the agent did in the browser and on a canvas, are views of this page.
+// what the agent did in the browser, are views of this page.
 
-type View_ = "page" | "library" | "browser" | "canvas" | "usage";
+type View_ = "page" | "library" | "browser" | "usage";
 
 /**
  * A fact of the chat that is a control of its own, as the desktop's panel
@@ -54,7 +53,6 @@ const GLYPH: Record<ChatActivityKind, typeof DiffGlyph> = {
   changes: DiffGlyph,
   agents: AgentsGlyph,
   browser: BrowserGlyph,
-  canvas: CanvasGlyph,
   library: LibraryGlyph,
 };
 
@@ -71,8 +69,6 @@ export function ChatPage({
   diff,
   onOpenChanges,
   onOpenAgents,
-  onOpenCanvas,
-  onOpenCanvases,
   subagents,
   parent,
   rows = [],
@@ -108,10 +104,6 @@ export function ChatPage({
   diff: { added: number | null; removed: number | null; files: number } | null;
   onOpenChanges?: () => void;
   onOpenAgents?: () => void;
-  /** The picture of the board the agent named; absent where it named none, or the desktop cannot show one. */
-  onOpenCanvas?: () => void;
-  /** The chat's desktop's boards, where this phone can read them. */
-  onOpenCanvases?: () => void;
   actions: ChatPageAction[];
   sent: SentImages | null;
   images: ChatImages | null;
@@ -160,15 +152,6 @@ export function ChatPage({
           meta: activity.browser?.live ? copy.phone.conversations.chatPage.agentHere : urlHost(activity.browser?.url ?? null),
           live: activity.browser?.live ?? false,
           onPress: () => setView("browser"),
-        };
-      case "canvas":
-        return {
-          label: copy.phone.conversations.chatPage.canvas,
-          meta: activity.canvas?.live ? copy.phone.conversations.chatPage.drawing : (activity.canvas?.board ?? null),
-          live: activity.canvas?.live ?? false,
-          // The board the agent named opens as its picture; otherwise this
-          // page's Canvas view says what is known.
-          onPress: onOpenCanvas ? leaveFor(onOpenCanvas) : () => setView("canvas"),
         };
       case "library":
         return {
@@ -340,7 +323,7 @@ export function ChatPage({
                 </View>
               ))}
             </>
-          ) : view === "browser" ? (
+          ) : (
             <>
               <Text accessibilityRole="header" style={styles.viewTitle}>{copy.phone.conversations.chatPage.browser}</Text>
               <Group>
@@ -352,28 +335,6 @@ export function ChatPage({
                   metaTone="live"
                 />
               </Group>
-            </>
-          ) : (
-            <>
-              <Text accessibilityRole="header" style={styles.viewTitle}>{copy.phone.conversations.chatPage.canvas}</Text>
-              <Group>
-                <GroupRow
-                  first
-                  glyph={<CanvasGlyph size={iconSize.md} tone={activity.canvas?.live ? "markViolet" : "textMuted"} />}
-                  label={activity.canvas?.board ?? copy.phone.conversations.chatPage.aBoardOnTheDesktop}
-                  meta={activity.canvas?.live ? copy.phone.conversations.chatPage.drawing : null}
-                  metaTone="live"
-                />
-              </Group>
-              {onOpenCanvases ? (
-                <View style={styles.after}>
-                  <Group>
-                    <GroupRow first label={copy.phone.conversations.chatPage.theDesktopSBoards} onPress={leaveFor(onOpenCanvases)} />
-                  </Group>
-                </View>
-              ) : (
-                <Text style={styles.note}>{copy.phone.conversations.chatPage.drawnOnADesktopBoard}</Text>
-              )}
             </>
           )}
         </ScrollView>
@@ -510,6 +471,4 @@ const createStyles = ({ colors }: Theme) =>
     section: { ...typography.heading, color: colors.textMuted, marginTop: space.lg, marginBottom: space.sm },
     picture: { marginBottom: space.lg },
     caption: { ...typography.meta, color: colors.textMuted, marginTop: space["2xs"] },
-    note: { ...typography.meta, color: colors.textMuted },
-    after: { marginTop: space.lg },
   });

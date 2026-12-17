@@ -252,7 +252,7 @@ export function AppearanceIcon({ tone, size = iconSize.md, label }: AppGlyphProp
 
 // ── What the agent touched: the chat page's rows ─────────────────────────
 // The desktop pane's own tab glyphs (`pane/paneKinds.tsx`), on the same 16
-// grid, so a row reads the same on both: Diff, Browser, Canvas, Agents and
+// grid, so a row reads the same on both: Diff, Browser, Agents and
 // Library.
 
 /** Plus over minus in a frame: what a chat changed. Desktop `DiffGlyph`. */
@@ -275,22 +275,6 @@ export function BrowserGlyph({ tone, size = iconSize.xs, label, ink }: AppGlyphP
         stroke="currentColor"
         strokeWidth={STROKE}
         strokeLinecap="round"
-      />
-    </GlyphFrame>
-  );
-}
-
-/** A board with a pen: the canvas the agent drew on. Desktop `CanvasGlyph`. */
-export function CanvasGlyph({ tone, size = iconSize.xs, label, ink }: AppGlyphProps) {
-  return (
-    <GlyphFrame viewBox="0 0 16 16" color={useInk(tone, ink)} size={size} label={label}>
-      <Path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h9A1.5 1.5 0 0 1 14 4.5v4" stroke="currentColor" strokeWidth={STROKE} strokeLinecap="round" />
-      <Path d="M2 8.5v3A1.5 1.5 0 0 0 3.5 13H7" stroke="currentColor" strokeWidth={STROKE} strokeLinecap="round" />
-      <Path
-        d="M13.2 8.3 9 12.5l-2 .5.5-2 4.2-4.2a1.06 1.06 0 0 1 1.5 1.5Z"
-        stroke="currentColor"
-        strokeWidth={STROKE}
-        strokeLinejoin="round"
       />
     </GlyphFrame>
   );

@@ -8,7 +8,6 @@ import { MobileSession } from "../../api/types";
 import {
   AppearanceIcon,
   BoltIcon,
-  CanvasGlyph,
   FolderGlyph,
   iconSize,
   RemoteMachineGlyph,
@@ -36,8 +35,6 @@ interface SettingsScreenProps {
   webTargetCount?: number;
   /** The scheduled agents on the paired desktops. Absent where the stack has no screen for them. */
   onOpenScheduled?: () => void;
-  /** Every Canvas board on the paired desktops. Absent where the stack has no screen for them. */
-  onOpenCanvases?: () => void;
   /** How Home lists its chats: newest first, under their projects, by date or by connection. */
   chatGrouping: ChatGrouping;
   /** Whether each chat on Home takes two lines or one. */
@@ -74,7 +71,6 @@ export function SettingsScreen({
   onOpenWeb,
   webTargetCount,
   onOpenScheduled,
-  onOpenCanvases,
   chatGrouping,
   chatRowStyle,
   steerFollowUps,
@@ -118,15 +114,6 @@ export function SettingsScreen({
             icon={<RemoteMachineGlyph size={iconSize.md} />}
             onPress={onOpenScheduled}
             title={appCopy.phone.settings.settingsScreen.scheduledAgents}
-          />
-        ) : null}
-        {onOpenCanvases ? (
-          <SettingsRow
-            accessibilityHint={appCopy.phone.settings.settingsScreen.boardsAgentsDrewOnDesktop}
-            chevron
-            icon={<CanvasGlyph size={iconSize.md} />}
-            onPress={onOpenCanvases}
-            title={appCopy.phone.settings.settingsScreen.canvases}
           />
         ) : null}
 
