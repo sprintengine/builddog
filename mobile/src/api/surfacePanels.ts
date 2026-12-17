@@ -72,8 +72,13 @@ export async function listSurfacePanels(target: DesktopTarget, options: DesktopS
  * once it is back. The client resumes the panel's subscription by itself, so
  * the panel only stops taking presses in the meantime. A connection that
  * closes for good ends the subscription, and the panel says that itself.
+ * `away` is the sentence: a panel's unless a door gives its own.
  */
-export function watchPanelDesktop(target: DesktopTarget, away: string, listener: (away: string | null) => void): () => void {
+export function watchPanelDesktop(
+  target: DesktopTarget,
+  listener: (away: string | null) => void,
+  away: string = copy.phone.panels.away,
+): () => void {
   return watchDesktopStudio(target, (state) => listener(state === "reconnecting" || state === "parked" ? away : null));
 }
 

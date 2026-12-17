@@ -164,7 +164,7 @@ export function SurfacePanelBody({
   // While the desktop is out of reach, the panel says so and takes no presses, which would go nowhere.
   useEffect(() => {
     if (!baseUrl || !deviceToken) return;
-    const stop = watchPanelDesktop({ baseUrl, deviceToken }, wordsRef.current.away, setAway);
+    const stop = watchPanelDesktop({ baseUrl, deviceToken }, setAway, wordsRef.current.away);
     return () => {
       stop();
       setAway(null);
