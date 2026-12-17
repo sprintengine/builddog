@@ -308,7 +308,11 @@ const iconField = (doc: string): FieldSpec => ({
   example: 'notes',
 })
 
-const surfaceObject = (title: string, entryDoc: string): ObjectNode => ({
+// Where a frame is drawn, as the entry's doc says it.
+const FRAME_WHERE =
+  'It runs in a frame in a desktop window and in a browser tab, each drawing the extensions of the machine that it belongs to. The phone does not show it.'
+
+const surfaceObject = (title: string, entryDoc: string, where = FRAME_WHERE): ObjectNode => ({
   kind: 'object',
   title,
   fields: {
@@ -318,7 +322,7 @@ const surfaceObject = (title: string, entryDoc: string): ObjectNode => ({
     entry: {
       node: pathNode(UI_ENTRY_EXTENSIONS),
       required: true,
-      doc: `${entryDoc} A module (\`.js\`, \`.mjs\`, or \`.ts\`, \`.mts\`, \`.tsx\`, \`.jsx\` loaded as written) whose \`mount(root, studio)\` draws into \`root\` and may return a cleanup function; it imports only its own files, by relative paths. It runs in a frame in a desktop window, local or paired, and in a browser tab. The phone does not show it.`,
+      doc: `${entryDoc} A module (\`.js\`, \`.mjs\`, or \`.ts\`, \`.mts\`, \`.tsx\`, \`.jsx\` loaded as written) whose \`mount(root, studio)\` draws into \`root\` and may return a cleanup function; it imports only its own files, by relative paths. ${where}`,
       since: V1,
       example: 'dist/notes.js',
     },
@@ -336,7 +340,11 @@ export type ExtensionPanelUi = (typeof EXTENSION_PANEL_UIS)[number]
 
 // A door may also ask for a glyph on the app rail, which opens it.
 const doorObject = (): ObjectNode => {
-  const surface = surfaceObject('DoorContribution', 'What the door draws when it is open.')
+  const surface = surfaceObject(
+    'DoorContribution',
+    'What the door draws when it is open.',
+    'It runs in a frame in a desktop window, in a browser tab and on the phone, each drawing the doors of the machine that it belongs to (the phone, those of the desktop that it is paired with).',
+  )
   return {
     ...surface,
     fields: {
@@ -346,6 +354,12 @@ const doorObject = (): ObjectNode => {
         doc: `An SVG image in the extension, at most ${DOOR_RAIL_ICON_MAX_BYTES / 1024} KiB, that stands on the app rail at the window’s left edge, below BuildDog’s own glyphs. Clicking it opens the door, and the door’s \`title\` is its name. BuildDog draws it with the colours that it holds, as a picture, so its scripts, event handlers and links do nothing. A door without one has no glyph on the rail.`,
         since: V1,
         example: 'assets/rail.svg',
+      },
+      sidebar: {
+        node: { kind: 'boolean' },
+        doc: "The door lists its own navigation in the sidebar at the window’s left, where the chats are listed, while it is open, as Settings lists its pages there. BuildDog hands the sidebar to the door as soon as it opens, with the list that the door set last, and the door sets its rows with `studio.nav.set` and hears them pressed with `studio.on('nav.select')`. Without it, the sidebar keeps the chats beside the door.",
+        since: V1,
+        example: true,
       },
     },
   }
@@ -360,11 +374,11 @@ const panelObject = (): ObjectNode => {
       entry: {
         ...surface.fields.entry!,
         required: false,
-        doc: 'For a panel with `ui` `html`: what the panel draws, as a tab in a workspace’s pane of the desktop’s own window. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) that imports only its own files, by relative paths, and exports `mount(root, studio)`, which draws into `root` and may return a cleanup function. A panel with `ui` `surface` has none.',
+        doc: 'For a panel with `ui` `html`: what the panel draws, as a tab in a workspace’s pane. A module (`.js`, `.mjs`, or `.ts`, `.mts`, `.tsx`, `.jsx` loaded as written) that imports only its own files, by relative paths, and exports `mount(root, studio)`, which draws into `root` and may return a cleanup function. A panel with `ui` `surface` has none.',
       },
       ui: {
         node: { kind: 'string', max: 16, enum: EXTENSION_PANEL_UIS },
-        doc: 'How the panel is drawn. `surface`: the extension’s worker (`main`) defines the panel with `definePanel` from `@builddog/extension-sdk/surfaces` and hands it to `host.registerPanels`; it sends the panel’s layout and data, and BuildDog draws them with its own controls. The desktop window, a paired window, a browser tab and the phone draw a surface panel. A surface panel has no `entry`. `html` (the default): its entry draws its own page in a sandboxed frame, which runs only in the desktop’s own window and is not shown by a browser tab, a paired window or the phone.',
+        doc: 'How the panel is drawn. `surface`: the extension’s worker (`main`) defines the panel with `definePanel` from `@builddog/extension-sdk/surfaces` and hands it to `host.registerPanels`; it sends the panel’s layout and data, and BuildDog draws them with its own controls. The desktop window, a paired window, a browser tab and the phone draw a surface panel. A surface panel has no `entry`. `html` (the default): its entry draws its own page in a sandboxed frame, which a desktop window and a browser tab draw, and the phone does not.',
         since: V1,
         example: 'surface',
       },
@@ -1554,6 +1568,8 @@ export type ExtensionSurfaceContribution = {
 export type ExtensionDoorContribution = ExtensionSurfaceContribution & {
   /** An SVG image in the extension that stands on the app rail and opens the door. */
   railIcon?: string
+  /** The door lists its own navigation in the window's sidebar while it is open (`studio.nav`). */
+  sidebar?: boolean
 }
 /**
  * A panel: with `ui` `surface`, drawn by the layout and data that the
@@ -1797,7 +1813,7 @@ function crossFieldIssues(manifest: ExtensionManifest, options: ExtensionManifes
       issues.push({
         path: `${path}.entry`,
         message:
-          'is required for a panel with "ui": "html", which draws its own page and runs only in the desktop’s own window: a browser tab, a paired window and the phone do not show it. A panel that a paired window and a browser tab draw too has "ui": "surface" and no entry.',
+          'is required for a panel with "ui": "html", which draws its own page in a desktop window or a browser tab, and not on the phone. A panel that the phone draws too has "ui": "surface" and no entry.',
       })
   })
   const commandIds = new Set(contributes.commands.map((command) => command.id))

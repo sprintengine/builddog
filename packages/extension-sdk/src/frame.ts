@@ -1,8 +1,9 @@
 // What a surface's code sees inside its frame.
 //
 // A panel that draws its own page, a door, a settings section or a custom
-// editor runs in a sandboxed frame of its own, in the desktop's own window
-// only: no Node, no network, no reach into the app's window. Its
+// editor runs in a sandboxed frame of its own, with no Node, no network and no
+// reach into the app's window. A desktop window and a browser tab draw it, and
+// the phone draws a door. Its
 // `mount(root, studio)` is handed the `studio` below, and that object is the
 // only way out of the frame: `studio.host.call(method, params)` asks Studio to
 // do one thing on the extension's behalf. Studio checks each call twice, at
@@ -19,6 +20,7 @@ import type { ModuleNotifyInput, ModuleStorageResult, ModuleToastTone, ModuleWor
 import type { ModuleMethodAnswer, ModuleMethodContract, ModuleMethodContracts, ModuleMethodsClient } from './methods.js'
 import type { ExtensionEventPayloads, ExtensionFrameEventName } from './events.js'
 import type { JsonValue } from './json-value.js'
+import type { ExtensionDoorNav, ExtensionDoorNavApi, ExtensionDoorNavEvents } from './door-nav.js'
 
 /** A path inside a workspace's folder, relative to it, with `/` between its parts. */
 export type ExtensionFilePath = string
@@ -116,6 +118,15 @@ export type ExtensionFrameMethods = {
   }
   /** Open one of the extension's doors (`contributes.doors`) in the window that opened the surface. */
   'doors.open': { params: { id: string }; result: { opened: boolean } }
+  /**
+   * A door that declares `"sidebar": true`: the list that the sidebar shows
+   * while the door is open (`studio.nav.set` calls it). It replaces the list
+   * before, and the window keeps it, so it shows at once the next time that
+   * the door opens.
+   */
+  'nav.set': { params: ExtensionDoorNav; result: { ok: true } }
+  /** A door that declares `"sidebar": true`: which row of its list is selected, or none (`studio.nav.select`). */
+  'nav.select': { params: { id: string | null }; result: { ok: true } }
   // ── Its worker ──
   /** One of the methods its worker declared `read` (`registerMethods`). */
   'worker.read': { params: { method: string; params?: unknown }; result: ModuleMethodAnswer<ModuleMethodContract> }
@@ -284,7 +295,7 @@ export type ExtensionFrameEvents = {
   push: ExtensionFramePush
   /** A panel only: it was opened again with a new argument; `surface.args` is that argument from now on. */
   open: ExtensionPanelOpened
-} & { [E in ExtensionFrameEventName]: ExtensionEventPayloads[E] }
+} & ExtensionDoorNavEvents & { [E in ExtensionFrameEventName]: ExtensionEventPayloads[E] }
 
 /** The `studio` a `mount` is handed, inside the surface's frame. */
 export type ExtensionMountContext = {
@@ -310,11 +321,18 @@ export type ExtensionMountContext = {
   methods<Cs extends ModuleMethodContracts = ModuleMethodContracts>(): ModuleMethodsClient<Cs>
   /** The file a custom editor is open on; absent in every other surface. */
   readonly document?: ExtensionEditorDocumentApi
+  /**
+   * A door's list in the sidebar, for a door that declares `"sidebar": true`;
+   * absent in every other surface. `on('nav.select')`, `on('nav.create')` and
+   * `on('nav.menu')` hear the person use it.
+   */
+  readonly nav?: ExtensionDoorNavApi
   /** The theme now; `on('theme')` hears it change. */
   readonly theme: ExtensionFrameTheme
   /**
    * Hear the theme change, the worker's events (`push`), a panel being opened
-   * again with a new argument (`open`), or one of Studio's events (`workspace.created`, `agent.status.changed`, …): the first
+   * again with a new argument (`open`), a door's sidebar list being used
+   * (`nav.select`, `nav.create`, `nav.menu`), or one of Studio's events (`workspace.created`, `agent.status.changed`, …): the first
    * listener for one subscribes (`events.subscribe`), and a refusal is written
    * to the frame's console, and so to its log. Returns the way to stop hearing.
    */

@@ -49,6 +49,14 @@ import type {
 } from './frame.js'
 import { EXTENSION_EDITOR_FLUSH_TIMEOUT_MS } from './custom-editors.js'
 import {
+  doorNavProblem,
+  doorNavSelectProblem,
+  isExtensionDoorNavEventName,
+  normalizeDoorNav,
+  type ExtensionDoorNav,
+  type ExtensionDoorNavEventName,
+} from './door-nav.js'
+import {
   chainExtensionHookHandlers,
   isExtensionHookPoint,
   readExtensionHookAnswer,
@@ -217,7 +225,7 @@ export type FakeExtensionManifest = {
   id: string
   permissions?: readonly string[]
   contributes?: {
-    doors?: ReadonlyArray<{ id: string }>
+    doors?: ReadonlyArray<{ id: string; sidebar?: boolean }>
     panels?: ReadonlyArray<{ id: string; ui?: string }>
     mcpTools?: ReadonlyArray<{ name: string; description: string; access: 'read' | 'operate' }>
     hooks?: ReadonlyArray<{ point: string; onError?: 'pass' | 'deny' }>
@@ -1280,6 +1288,18 @@ export type FakeFrameHost = {
   drafts: Array<{ workspaceId: string; prompt: string; name?: string }>
   /** Doors opened, by id. */
   openedDoors: string[]
+  /**
+   * The list that each door with `"sidebar": true` last set with
+   * `studio.nav.set`, by door id, with the row that is selected now, as the
+   * window's sidebar draws it.
+   */
+  nav: Record<string, ExtensionDoorNav>
+  /** The person pressed a row of a door's list: it is selected, and the door's `on('nav.select')` hears it. */
+  selectNavRow(doorId: string, id: string): void
+  /** The person pressed the door's `create` row: its `on('nav.create')` hears it. */
+  pressNavCreate(doorId: string): void
+  /** The person chose `action` in the right-click menu of row `id`: the door's `on('nav.menu')` hears it. */
+  chooseNavMenu(doorId: string, id: string, action: string): void
   /** Chats and files brought to the front, with the line and column that a file was opened at. */
   focusedTabs: Array<{ workspaceId: string; kind: 'chat' | 'file'; id: string; line?: number; column?: number }>
   /** Log rows raised with `notify` (Settings ▸ Log). */
@@ -1473,6 +1493,15 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
   const internals = main ? mainInternals.get(main) : undefined
   const invoker = options.invoker ? new Set(options.invoker) : null
   const doors = new Set((options.manifest?.contributes?.doors ?? []).map((door) => door.id))
+  // The doors that list their navigation in the sidebar, and the listeners
+  // that each one's studio has for it.
+  const sidebarDoors = new Set(
+    (options.manifest?.contributes?.doors ?? []).filter((door) => door.sidebar === true).map((door) => door.id),
+  )
+  const navListeners = new Map<string, Map<ExtensionDoorNavEventName, Set<(payload: unknown) => void>>>()
+  const hearNav = (doorId: string, event: ExtensionDoorNavEventName, payload: unknown) => {
+    for (const listener of [...(navListeners.get(doorId)?.get(event) ?? [])]) listener(structuredClone(payload))
+  }
 
   const world = ((): {
     workspaces: FakeWorkspaces
@@ -1541,7 +1570,13 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
   const clock = options.now ?? Date.now
 
   type Params = Record<string, unknown>
-  const serve: Record<ExtensionFrameMethod, (params: Params) => unknown> = {
+  // A door's list, refused to every surface but a door that declares `"sidebar": true`, as the window refuses it.
+  const navDoor = (method: string, surface: ExtensionSurface | undefined): string => {
+    if (surface?.point !== 'doors' || !sidebarDoors.has(surface.id))
+      throw frameError('invalid_params', `"${method}" is for a door whose extension.json says "sidebar": true.`)
+    return surface.id
+  }
+  const serve: Record<ExtensionFrameMethod, (params: Params, surface?: ExtensionSurface) => unknown> = {
     'secrets.has': (p) => ({ has: typeof p.key === 'string' && secrets.has(p.key) }),
     'secrets.set': (p) => {
       if (typeof p.key !== 'string' || typeof p.value !== 'string' || !p.value)
@@ -1680,6 +1715,21 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
       if (opened) fake.openedDoors.push(p.id as string)
       return { opened }
     },
+    'nav.set': (p, surface) => {
+      const door = navDoor('nav.set', surface)
+      const problem = doorNavProblem(p)
+      if (problem) throw frameError('invalid_params', problem)
+      fake.nav[door] = normalizeDoorNav(p as ExtensionDoorNav)
+      return { ok: true as const }
+    },
+    'nav.select': (p, surface) => {
+      const door = navDoor('nav.select', surface)
+      const problem = doorNavSelectProblem(p)
+      if (problem) throw frameError('invalid_params', problem)
+      const current = fake.nav[door] ?? { items: [] }
+      fake.nav[door] = { ...current, selected: p.id as string | null }
+      return { ok: true as const }
+    },
     'events.subscribe': (p) => {
       const event = p.event
       if (!isExtensionFrameEventName(event))
@@ -1709,7 +1759,7 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
     },
   }
 
-  async function call(method: string, params: unknown): Promise<unknown> {
+  async function call(method: string, params: unknown, surface?: ExtensionSurface): Promise<unknown> {
     fake.calls.push({ method, params: structuredClone(params) })
     const requirement = extensionFrameMethod(method)
     if (!requirement) throw frameError('unknown_method', `"${method}" is not a host method a frame may call.`)
@@ -1730,7 +1780,7 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
     const stub = options.results?.[method as ExtensionFrameMethod]
     if (stub !== undefined)
       return structuredClone(await (typeof stub === 'function' ? (stub as (params: Params) => unknown)(given) : stub))
-    return structuredClone(await serve[method as ExtensionFrameMethod](given))
+    return structuredClone(await serve[method as ExtensionFrameMethod](given, surface))
   }
 
   const editor = createFakeEditor(options.document ?? { text: '' })
@@ -1742,6 +1792,18 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
     toasts: [],
     drafts: [],
     openedDoors: [],
+    nav: {},
+    selectNavRow(doorId, id) {
+      const current = fake.nav[doorId]
+      if (current) fake.nav[doorId] = { ...current, selected: id }
+      hearNav(doorId, 'nav.select', { id })
+    },
+    pressNavCreate(doorId) {
+      hearNav(doorId, 'nav.create', {})
+    },
+    chooseNavMenu(doorId, id, action) {
+      hearNav(doorId, 'nav.menu', { id, action })
+    },
     focusedTabs: [],
     notifications: [],
     logs: [],
@@ -1802,8 +1864,20 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
           return current
         },
         ...(surface.point === 'customEditors' ? { document: editor.api() } : {}),
+        ...(surface.point === 'doors' && sidebarDoors.has(surface.id)
+          ? {
+              nav: Object.freeze({
+                set: async (nav: ExtensionDoorNav) => {
+                  await call('nav.set', nav, surface)
+                },
+                select: async (id: string | null) => {
+                  await call('nav.select', { id }, surface)
+                },
+              }),
+            }
+          : {}),
         host: Object.freeze({
-          call: (method: string, params: unknown) => call(method, params),
+          call: (method: string, params: unknown) => call(method, params, surface),
           has: (method: string) => extensionFrameMethod(method) !== undefined,
         }),
         methods,
@@ -1822,6 +1896,17 @@ export function createFakeFrameHost(options: FakeFrameHostOptions): FakeFrameHos
               )
             heard.add(entry)
             const set = heard
+            return { dispose: () => set.delete(entry) }
+          }
+          if (isExtensionDoorNavEventName(event)) {
+            let byEvent = navListeners.get(surface.id)
+            if (!byEvent) navListeners.set(surface.id, (byEvent = new Map()))
+            let heard = byEvent.get(event)
+            if (!heard) byEvent.set(event, (heard = new Set()))
+            const entry = (payload: unknown) => listener(payload as never)
+            const set = heard
+            // Only a door hears its list; on any other surface the listener is kept and never called.
+            if (surface.point === 'doors') set.add(entry)
             return { dispose: () => set.delete(entry) }
           }
           const set = event === 'open' ? openListeners : listeners[event as 'theme' | 'push']

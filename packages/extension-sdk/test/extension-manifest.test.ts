@@ -525,6 +525,15 @@ test('a door may name an SVG image in the extension as its glyph on the app rail
   )
 })
 
+test('a door may list its own navigation in the sidebar', () => {
+  const manifest = accepted(base({ tier: 'ui', contributes: { doors: [panel({ sidebar: true })] } }))
+  assert.equal(manifest.contributes.doors[0]?.sidebar, true)
+  accepted(base({ tier: 'ui', contributes: { doors: [panel({ sidebar: false })] } }))
+  refusedAt(base({ tier: 'ui', contributes: { doors: [panel({ sidebar: 'yes' })] } }), 'contributes.doors[0].sidebar')
+  // Only a door has a list in the sidebar.
+  refusedAt(base({ tier: 'ui', contributes: { panels: [panel({ sidebar: true })] } }), 'contributes.panels[0].sidebar')
+})
+
 test('a rail glyph is an SVG image of at most 32 KiB', () => {
   assert.equal(DOOR_RAIL_ICON_MAX_BYTES, 32 * 1024)
   assert.equal(railIconProblem('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"></svg>'), null)
