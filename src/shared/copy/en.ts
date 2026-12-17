@@ -1600,6 +1600,8 @@ export const en = {
         extensionMayNotRunAs: (key: unknown) => `Extension "${key}" may not run as it is now.`,
         extensionHasNoSyntax: (key: unknown, id: unknown) => `Extension "${key}" has no syntax "${id}".`,
         extensionHasNoTheme: (key: unknown, id: unknown) => `Extension "${key}" has no theme "${id}".`,
+        extensionHasNoRailIcon: (key: unknown, id: unknown) =>
+          `Extension "${key}" has no door "${id}" with a glyph for the app rail.`,
         namesWhichIsMissingOr: (path: unknown) => `names ${path}, which is missing or too large.`,
         namesWhichIsMissingOr2: (configuration: unknown) => `names ${configuration}, which is missing or too large.`,
         firstProblem: (path: string, issuePath: string | undefined, message: string | undefined) =>
