@@ -1,6 +1,11 @@
 # Changelog
 
-## 4.0.0-beta.2
+## 0.13.0
+
+The SDK now has the version of the BuildDog that carries it, so `0.13.0` is
+the SDK in BuildDog 0.13.0, and a nightly's SDK has the nightly's version.
+The `4.0.0-beta` numbers below were the SDK's own.
+
 
 ### A door's list in the sidebar
 

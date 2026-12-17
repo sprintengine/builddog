@@ -170,8 +170,11 @@ jobs:
         run: npm ci
 
       # The version is in the tree's build.json and its server, as in the app.
+      # The extension SDK that the tree carries has the app's version too.
       - name: Stamp the release version
-        run: npm pkg set "version=${VERSION}"
+        run: |
+          npm pkg set "version=${VERSION}"
+          npm pkg set "version=${VERSION}" --prefix packages/extension-sdk
 
       # The tree carries the SDK's tarball that a new extension project depends on.
       - name: Pack the module SDK the tree carries
@@ -300,10 +303,13 @@ jobs:
 
       # Before the build, not only at packaging: a nightly or promoted version is
       # not what package.json says at this commit, and the version must be the
-      # same in the bundle, the app's own About box and the updater manifests.
+      # same in the bundle, the app's own About box, the updater manifests and
+      # the extension SDK that the app carries, which has the app's version.
       - name: Stamp the release version
         shell: bash
-        run: npm pkg set "version=${VERSION}"
+        run: |
+          npm pkg set "version=${VERSION}"
+          npm pkg set "version=${VERSION}" --prefix packages/extension-sdk
 
       # A nightly packages with the night-sky icon so it can be told from a
       # stable install in the Dock, the taskbar and the tray. The script copies

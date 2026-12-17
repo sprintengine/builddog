@@ -986,9 +986,9 @@ always valid for the app:
 
 ## Versioning
 
-Semver; `4.0.0-beta.1` is the first release of the extension.json format (see
-`CHANGELOG.md`). Which BuildDog an extension needs is its `engines.studio`,
-not the package version; each field of extension.json says the first BuildDog
+The SDK has the version of the BuildDog that carries it: the SDK in BuildDog
+0.13.0 is `0.13.0`, and a nightly's SDK has the nightly's version (see
+`CHANGELOG.md`). Which BuildDog an extension needs is its `engines.studio`; each field of extension.json says the first BuildDog
 that reads it. In the app repository a drift guard
 (`drift/sdk-drift-guard.ts`, `npm run test:sdk:drift`) fails the build
 whenever these declarations diverge from the app's own contracts, and
