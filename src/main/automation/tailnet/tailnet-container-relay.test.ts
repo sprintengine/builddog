@@ -260,8 +260,8 @@ function rawUpgrade(port: number, path: string): Promise<string> {
 }
 
 /** The code a request is refused with, or null for one that is not refused for who asked. */
-async function refusal(client: StudioClient, method: 'terminal.list' | 'files.read'): Promise<string | null> {
-  const params = method === 'files.read' ? { path: '/home/dev/project/README.md' } : {}
+async function refusal(client: StudioClient, method: 'terminal.list' | 'files.readText'): Promise<string | null> {
+  const params = method === 'files.readText' ? { path: '/home/dev/project/README.md' } : {}
   try {
     await (client.request as (name: string, value: unknown) => Promise<unknown>)(method, params)
     return null
@@ -293,7 +293,7 @@ test("a device opens a container's chat on that container's server, as itself, w
   )
   // What it may not do here it may not do there: no owner's method, and no file it may not read here.
   assert.equal(await refusal(client, 'terminal.list'), 'owner_required')
-  assert.equal(await refusal(client, 'files.read'), 'scope_required')
+  assert.equal(await refusal(client, 'files.readText'), 'scope_required')
   // A read-only device stays read-only there.
   const reader = r.pair(['conversation:read'])
   const readOnly = await carriedClient(r, reader.token)
@@ -316,7 +316,7 @@ test("the owner's own device here is the owner's own there, with every scope tha
   assert.equal(r.seen.asked[0]!.owner, true)
   // An owner's method is not refused for who asks, nor a file for a scope.
   assert.equal(await refusal(client, 'terminal.list'), null)
-  assert.equal(await refusal(client, 'files.read'), null)
+  assert.equal(await refusal(client, 'files.readText'), null)
 
   // The same device paired again as less than the owner's own loses the socket, and is carried as less.
   r.devices.updateDeviceScopes(desktop.id, ['conversation:operate'])

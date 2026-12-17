@@ -56,12 +56,6 @@ export const STUDIO_CHAT_ROWS_CAPABILITY = 'chat-rows' as const
  */
 export const STUDIO_CLIENT_TOOLS_CAPABILITY = 'client-tools' as const
 /**
- * Files under a workspace's roots, by root and relative path: `files.roots`,
- * `list`, `read`, `write`, `remove`, `stat` with a root, and the `files.watch`
- * stream, by `files:read` and `files:write`. What a client runs the canvas over a Studio's boards with.
- */
-export const STUDIO_BOARD_FILES_CAPABILITY = 'files-write' as const
-/**
  * The pull requests a Studio's conversations opened: `pullRequests.list`,
  * `refresh` and `noteWork`, and the `pullRequests.changed` stream. `noteWork`
  * is an owner's; the rest are reached by `workspaces:read`.
@@ -752,7 +746,6 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_FILES_CAPABILITY,
   STUDIO_WORKSPACES_CAPABILITY,
   STUDIO_CLIENT_TOOLS_CAPABILITY,
-  STUDIO_BOARD_FILES_CAPABILITY,
   STUDIO_PULL_REQUESTS_CAPABILITY,
   STUDIO_PULL_REQUEST_TOOL_CALLS_CAPABILITY,
   STUDIO_PULL_REQUEST_LINK_CAPABILITY,

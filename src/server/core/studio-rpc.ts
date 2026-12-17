@@ -17,8 +17,6 @@ import {
   type StudioRpcService,
   type StudioRpcServiceOptions,
 } from '../../main/studio-rpc/studio-rpc-service'
-import { workspaceStoreRoot } from '../../main/workspace-store'
-import { createStudioFiles } from '../rpc/studio-files'
 import { createStudioFileSystem, type StudioFileSystemShell } from '../files/studio-file-system'
 import { knownFolders, projectFolders, workspaceFolders } from '../files/known-folders'
 import { createStudioGit } from '../git/studio-git'
@@ -29,7 +27,6 @@ import { createStudioDiscovery } from './studio-discovery'
 import { backgroundWorkOf } from './background-work'
 import { applyGatewayLaunchTokenChanges } from './gateway-launch-tokens'
 import { chatsAreWorking } from './chats-working'
-import { isMachinePath } from '../../shared/machine-paths'
 import type { StudioUpdates } from '../update/studio-updates'
 import type { SignIns } from '../machine/machine-sign-in'
 import type { StudioCore } from './studio-core'
@@ -405,25 +402,6 @@ export function createStudioRpc(
     audit: () => gateway.gatewayAudit(),
     tools: gateway.clientTools,
     forgetToolApprovals: (toolsets) => core.approvalRules.forgetGatewayToolsets(toolsets),
-    // A workspace's folder, and its project's store in the person's home,
-    // where its captures, recordings and transcripts are.
-    files: createStudioFiles({
-      resolveRoot: (root) => {
-        const folder = core.workspaceSyncService
-          .getSnapshot()
-          .state.workspaces.find((workspace) => workspace.id === root.workspaceId)?.folderPath
-        if (!folder) return null
-        // A folder on an SSH machine (`ssh://…`) is not on this disk, so it is
-        // no root here, and neither is its project's store, which is on that
-        // machine.
-        if (root.kind === 'workspace') return isMachinePath(folder) ? null : folder
-        try {
-          return workspaceStoreRoot(folder)
-        } catch {
-          return null
-        }
-      },
-    }),
     // The files on this machine by path, for every client: a non-owner's
     // paths held to the folders Studio knows, its writes to the workspaces'.
     fileSystem: createStudioFileSystem({

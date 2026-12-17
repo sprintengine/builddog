@@ -52,12 +52,6 @@ import {
 } from './followed.js'
 import { parseStudioConversationKey, type StudioConversationKey } from './key.js'
 import {
-  STUDIO_FILES_METHODS,
-  STUDIO_FILES_TOPICS,
-  type StudioFilesMethodMap,
-  type StudioFilesTopicMap,
-} from './files.js'
-import {
   STUDIO_PULL_REQUESTS_METHODS,
   STUDIO_PULL_REQUESTS_TOPICS,
   type StudioPullRequestsMethodMap,
@@ -352,7 +346,6 @@ export type StudioMethodMap = StudioConversationMethodMap &
   StudioFollowedMethodMap &
   StudioChatMethodMap &
   StudioToolsMethodMap &
-  StudioFilesMethodMap &
   StudioPullRequestsMethodMap &
   StudioLocalServersMethodMap &
   StudioProcessesMethodMap &
@@ -908,7 +901,6 @@ export const STUDIO_METHODS: StudioMethodTable<StudioMethodMap> = {
   ...STUDIO_FOLLOWED_METHODS,
   ...STUDIO_CHAT_METHODS,
   ...STUDIO_TOOLS_METHODS,
-  ...STUDIO_FILES_METHODS,
   ...STUDIO_PULL_REQUESTS_METHODS,
   ...STUDIO_LOCAL_SERVERS_METHODS,
   ...STUDIO_PROCESSES_METHODS,
@@ -991,7 +983,6 @@ export type StudioTopicMap = {
 } & StudioFollowedTopicMap &
   StudioChatTopicMap &
   StudioToolsTopicMap &
-  StudioFilesTopicMap &
   StudioPullRequestsTopicMap &
   StudioLocalServersTopicMap &
   StudioModulesTopicMap &
@@ -1045,7 +1036,6 @@ export const STUDIO_TOPICS: StudioTopicTable<StudioTopicMap> = {
   ...STUDIO_FOLLOWED_TOPICS,
   ...STUDIO_CHAT_TOPICS,
   ...STUDIO_TOOLS_TOPICS,
-  ...STUDIO_FILES_TOPICS,
   ...STUDIO_PULL_REQUESTS_TOPICS,
   ...STUDIO_LOCAL_SERVERS_TOPICS,
   ...STUDIO_MODULES_TOPICS,
@@ -1138,7 +1128,7 @@ export const STUDIO_TOPIC_ACCESS = Object.freeze(
  * (`authorizeStudioMethod`), for a client deciding whether to offer a control.
  * Unknown methods are not reached. A request it allows can still be refused
  * by a rule on its params (a folder only an owner may name, a file's bytes
- * staged for `files.write`) or for a capability the Studio does not advertise.
+ * staged for `agentSync.receiveSetups`) or for a capability the Studio does not advertise.
  */
 export function studioGrantAllows(grant: { owner: boolean; scopes: readonly string[] }, method: string): boolean {
   return authorizeStudioMethod(grant, method).ok
@@ -1179,10 +1169,7 @@ export function parseStudioTopicParams<T extends StudioTopic>(
   params: unknown,
 ): StudioParsed<StudioTopicParams<T>> {
   const definition = STUDIO_TOPICS[topic] as StudioTopicDefinition<StudioTopicMap[T]>
-  const notObject = refuse(
-    'invalid_params',
-    topic === 'files.watch' ? 'files.watch takes { root, path }.' : `${topic} takes an object of params.`,
-  )
+  const notObject = refuse('invalid_params', `${topic} takes an object of params.`)
   // A topic that follows everything takes nothing; one that names what it
   // follows (its validator refuses `{}`) needs its params.
   if (params === undefined) {

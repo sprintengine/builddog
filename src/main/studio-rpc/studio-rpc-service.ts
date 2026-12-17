@@ -57,7 +57,6 @@ import {
   type StudioRpcServerOptions,
 } from '../../server/rpc/studio-rpc-server'
 import type { ClientToolRegistry } from '../../server/tools/client-tool-registry'
-import type { StudioFiles } from '../../server/rpc/studio-files'
 import type { StudioFileSystem } from '../../server/files/studio-file-system'
 import type { StudioGit } from '../../server/git/studio-git-types'
 import type { StudioWorktrees } from '../../server/worktrees/studio-worktrees-types'
@@ -220,8 +219,6 @@ export type StudioRpcServiceOptions = {
   audit: () => GatewayAuditStore
   /** The client toolsets the gateway lists to agents, offered over this RPC. */
   tools?: ClientToolRegistry
-  /** Files under a workspace's roots, for owners (`files-write`). */
-  files?: StudioFiles
   /** The files on this machine by path (`file-system`, `files-mention`). */
   fileSystem?: StudioFileSystem
   /** Extensions' `editor.save.before` hooks on a save the person made. */
@@ -558,7 +555,6 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
       authenticator: authenticator(appStore()),
       audit,
       ...(options.tools ? { tools: options.tools } : {}),
-      ...(options.files ? { files: options.files } : {}),
       ...(options.fileSystem ? { fileSystem: options.fileSystem } : {}),
       ...(options.editorSaveHooks ? { editorSaveHooks: options.editorSaveHooks } : {}),
       ...(options.git ? { git: options.git } : {}),

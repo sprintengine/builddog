@@ -52,7 +52,6 @@ import { createStudioUploads, type StudioUploads } from './studio-uploads'
 import { refusedOutsideWindow, WINDOW_ONLY } from './studio-browser-reach'
 import { boundConversationPage } from '../conversation-stream-shaping'
 import type { ClientToolRegistry } from '../tools/client-tool-registry'
-import type { StudioFiles } from './studio-files'
 import type { StudioPullRequests } from '../pull-requests/pull-request-domain'
 import {
   isChatPullRequestRefusal,
@@ -242,8 +241,6 @@ export type StudioRpcRouterOptions = {
   chat?: () => StudioChatBackend | null
   /** Client toolsets; without it, `tools.*` is answered `unavailable`. */
   tools?: ClientToolRegistry
-  /** Files under a workspace's roots; without it, `files.*` by root is answered `unavailable`. */
-  files?: StudioFiles
   /** The files on this machine by path; without it, `files.*` by path is answered `unavailable`. */
   fileSystem?: StudioFileSystem
   /** Extensions' `editor.save.before` hooks on a save the person made. */
@@ -1698,9 +1695,9 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       return { ok: true, result: voice.redact(sent) }
     },
     'uploads.begin': (input, asking) => {
-      // A file's bytes are only ever spent by `files.write`: staged only by a
-      // client that may write one.
-      if (input.purpose === 'file' && !studioGrantAllows(asking.grant, 'files.write'))
+      // A file's bytes are only ever spent by `agentSync.receiveSetups`: staged
+      // only by a client that may send them.
+      if (input.purpose === 'file' && !studioGrantAllows(asking.grant, 'agentSync.receiveSetups'))
         return refuse('scope_required', copy.server.studioRpcRouter.thisAppsGrantDoesNot2)
       // An extension's archive is only ever spent by `extension.install`, which is an owner's.
       if (input.purpose === 'extension' && !asking.grant.owner) return refuse('owner_required', OWNER_ONLY)
@@ -1853,13 +1850,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     },
     'files.search': (search, asking) => fileSystem.byPath.search(search, asking),
     'files.cancelSearch': ({ channel }, { context }) => fileSystem.byPath.cancelSearch(channel, context),
-    'files.stat': async ({ path, root }, asking) => {
-      // By root it is the board files' family, served with or without a chat surface.
-      if (root !== undefined) {
-        if (!options.files) return refuse('unavailable', copy.server.studioRpcRouter.thisBuildDogDoesNotServe2)
-        const found = await options.files.stat(root, path)
-        return found.ok ? { ok: true, result: { stat: found.stat } } : refused(found)
-      }
+    'files.stat': async ({ path }, asking) => {
       const read = await fileSystem.byPath.stat(path, asking)
       return read.ok ? { ok: true, result: { stat: read.result } } : read
     },
@@ -1991,69 +1982,6 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       if (!key) return notFound(wire)
       const answer = options.tools.grant({ workspaceId: key.workspaceId, agentId: key.agentId }, toolset, granted)
       return answer.ok ? { ok: true, result: { grants: answer.grants } } : refused(answer)
-    },
-
-    // ── Files under a workspace's roots ────────────────────────────────────
-
-    'files.roots': ({ workspaceId }) =>
-      options.files ? { ok: true, result: options.files.roots(workspaceId) } : unserved('files.roots'),
-    'files.list': async ({ root, path }) => {
-      if (!options.files) return unserved('files.list')
-      const listed = await options.files.list(root, path)
-      return listed.ok ? { ok: true, result: { entries: listed.entries } } : refused(listed)
-    },
-    'files.read': async ({ root, path }) => {
-      if (!options.files) return unserved('files.read')
-      const read = await options.files.read(root, path)
-      if (!read.ok) return refused(read)
-      const { ok: _ok, ...result } = read
-      return { ok: true, result }
-    },
-    'files.write': ({ root, path, text, uploadId, ifMatch, commandId }, { grant, voice }) => {
-      const files = options.files
-      if (!files) return unserved('files.write')
-      const id = runtimeId(grant, commandId)
-      // A retry of a write is answered with the first one's outcome: carried
-      // out again, its own write would read as another writer's conflict.
-      return once(
-        `files.write:${id}`,
-        async (): Promise<StudioRpcAnswer<'files.write'>> => {
-          let bytes: Buffer
-          if (text !== undefined) bytes = Buffer.from(text, 'utf8')
-          else {
-            const spent = uploads.spend(grant.clientId, [uploadId!], id, 'file')
-            if (!spent.ok) return refused(spent)
-            bytes = spent.pictures[0].bytes
-          }
-          // A conflict is an answer, kept for every repeat of this command,
-          // so its bytes go as a write's do; a write that could not be
-          // carried out leaves them unsent, for a retry or a discard.
-          let written: Awaited<ReturnType<typeof files.write>>
-          try {
-            written = await files.write(root, path, bytes, ifMatch)
-          } catch (error) {
-            if (uploadId !== undefined) uploads.settle(grant.clientId, id, false)
-            throw error
-          }
-          if (uploadId !== undefined) uploads.settle(grant.clientId, id, written.ok || written.code === 'conflict')
-          return written.ok || written.code === 'conflict' ? { ok: true, result: written } : refused(written)
-        },
-        voice,
-        'files.write',
-      )
-    },
-    'files.remove': ({ root, path, ifMatch, commandId }, { grant, voice }) => {
-      const files = options.files
-      if (!files) return unserved('files.remove')
-      return once(
-        `files.remove:${runtimeId(grant, commandId)}`,
-        async (): Promise<StudioRpcAnswer<'files.remove'>> => {
-          const removed = await files.remove(root, path, ifMatch)
-          return removed.ok || removed.code === 'conflict' ? { ok: true, result: removed } : refused(removed)
-        },
-        voice,
-        'files.remove',
-      )
     },
 
     // ── Pull requests ──────────────────────────────────────────────────────

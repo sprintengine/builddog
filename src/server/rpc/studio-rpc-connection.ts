@@ -56,7 +56,6 @@ import {
   type StudioRpcRouter,
 } from './studio-rpc-router'
 import type { ClientToolConnection, ClientToolRegistry } from '../tools/client-tool-registry'
-import type { StudioFiles } from './studio-files'
 import type { StudioPullRequests } from '../pull-requests/pull-request-domain'
 import type { StudioLocalServers } from '../local-servers/local-server-domain'
 import type { StudioWebDevicesDomain } from './studio-web-devices'
@@ -192,8 +191,6 @@ export type StudioRpcConnectionOptions = {
   workBudget?: StudioWorkBudget
   /** The client tools registry, when this Studio serves client tools. */
   tools?: ClientToolRegistry
-  /** Files under a workspace's roots: the `files.watch` stream. */
-  files?: StudioFiles
   /** The pull requests the conversations opened: the `pullRequests.changed` stream. */
   pullRequests?: StudioPullRequests
   /** The local servers the conversations started: the `localServers.changed` stream. */
@@ -983,67 +980,6 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     subscription.handle = { dispose: stop }
   }
 
-  /** One directory's changed names, as they happen, until the client unsubscribes or the folder goes. */
-  function subscribeWatch(id: string, params: StudioTopicParams<'files.watch'>): void {
-    const files = options.files
-    if (!files) {
-      subscriptionFailed(id, 'unavailable', copy.server.rpc.studioRpcConnection.thisBuildDogDoesNotServe4)
-      return
-    }
-    const subscription: Subscription = { id, topic: 'files.watch', key: null, replay: null, handle: null }
-    subscriptions.set(id, subscription)
-    void files
-      .watch(
-        params.root,
-        params.path,
-        (names) => {
-          if (state === 'closed' || subscriptions.get(id) !== subscription) return
-          const grant = liveGrant()
-          if (!grant) return
-          if (!authorizeStudioTopic(grant, 'files.watch').ok) {
-            refreshGrant()
-            return
-          }
-          push('files.watch', id, { names })
-        },
-        () => {
-          // The folder stopped reporting (removed, or the watcher failed): the
-          // client is told, and may follow it again.
-          if (state === 'closed' || subscriptions.get(id) !== subscription) return
-          subscriptions.delete(id)
-          subscriptionFailed(
-            id,
-            'unavailable',
-            copy.server.rpc.studioRpcConnection.buildDogStoppedWatchingThatFolder,
-            SUBSCRIBE_RETRY_MS,
-          )
-        },
-      )
-      .then(
-        (watched) => {
-          if (!watched.ok) {
-            if (subscriptions.get(id) === subscription) {
-              subscriptions.delete(id)
-              subscriptionFailed(id, watched.code, watched.message)
-            }
-            return
-          }
-          if (state === 'closed' || subscriptions.get(id) !== subscription) watched.dispose()
-          else subscription.handle = { dispose: () => watched.dispose() }
-        },
-        () => {
-          if (subscriptions.get(id) !== subscription) return
-          subscriptions.delete(id)
-          subscriptionFailed(
-            id,
-            'unavailable',
-            copy.server.rpc.studioRpcConnection.buildDogCouldNotWatchThat,
-            SUBSCRIBE_RETRY_MS,
-          )
-        },
-      )
-  }
-
   /**
    * Changes under one folder on this machine, until the client unsubscribes:
    * the folder is held to what the grant may name when the stream opens, and
@@ -1639,7 +1575,6 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     'conversation.subagents': subscribeSubagents,
     'conversation.changes': subscribeChanges,
     'tools.catalog': subscribeCatalog,
-    'files.watch': subscribeWatch,
     'files.watchPath': subscribeWatchPath,
     'git.checkoutChanged': subscribeCheckout,
     'git.changelistsChanged': (id) =>

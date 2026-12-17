@@ -578,13 +578,11 @@ test('what a client that is not an owner names for a chat is held to the folders
     code(await handle(paired, 'providers.list', { cliRuntimes: { 'claude-code': { models: ['m'] } } })),
     'ok',
   )
-  // A file's bytes for `files.write` are staged only under files:write.
+  // A file's bytes for `agentSync.receiveSetups` are staged only by a client
+  // that may send them, which is an owner.
   const file = { purpose: 'file', mediaType: 'application/octet-stream', byteLength: 4 }
-  assert.equal(
-    code(await handle({ ...paired, scopes: ['conversation:operate'] }, 'uploads.begin', file)),
-    'scope_required',
-  )
-  assert.equal(code(await handle(paired, 'uploads.begin', file)), 'ok')
+  assert.equal(code(await handle(paired, 'uploads.begin', file)), 'scope_required')
+  assert.equal(code(await handle(owner, 'uploads.begin', file)), 'ok')
 })
 
 test('a revoked app is refused everything: its connection is closed, and it cannot connect again', async () => {

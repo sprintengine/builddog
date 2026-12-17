@@ -57,13 +57,6 @@ import {
   type StudioCapability,
 } from './handshake.js'
 import { isStudioPath, parseStudioConversationKey, type StudioConversationKey } from './key.js'
-import {
-  STUDIO_MAX_FILE_BYTES,
-  isStudioRelativePath,
-  parseStudioFileRoot,
-  type StudioFileRoot,
-  type StudioFileStat,
-} from './files.js'
 import { STUDIO_EXTENSION_ARCHIVE_LIMITS, STUDIO_EXTENSION_ARCHIVE_MEDIA_TYPE } from './modules.js'
 import { STUDIO_SPEECH_AUDIO } from './speech.js'
 import type { StudioProviderListResult, StudioProviderModelsResult, StudioSecretStatusResult } from './providers.js'
@@ -114,6 +107,8 @@ export const STUDIO_UPLOAD_CHUNK_BYTES = 512 * 1024
  * the chat, and attached to the message by its path there.
  */
 export const STUDIO_MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024
+/** The largest file that `uploads.begin` with `purpose: 'file'` may stage. */
+export const STUDIO_MAX_FILE_BYTES = 64 * 1024 * 1024
 /** The picture types a send may carry. */
 export const STUDIO_UPLOAD_MEDIA_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] as const
 
@@ -265,7 +260,7 @@ export type StudioChatMethodMap = {
     /**
      * A picture for a send; a file of any type a keyed send carries beside its
      * words (`purpose: 'attachment'`, named); or (`purpose: 'file'`, owners) a
-     * file's bytes for `files.write`; or, under `extension-upload`
+     * file's bytes for `agentSync.receiveSetups`; or, under `extension-upload`
      * (`purpose: 'extension'`, an owner's alone), an extension's archive for
      * `extension.install`; or, under `speech` (`purpose: 'audio'`), a
      * recording for `speech.transcribe`.
@@ -356,14 +351,10 @@ export type StudioChatMethodMap = {
     errors: 'not_found'
   }
   'files.cancelSearch': { params: { channel?: string }; result: Record<string, never> }
-  /**
-   * By an absolute path, answered as `StudioPathStat`; or, with `root` (the
-   * `files-write` capability), by a path relative to it, answered as
-   * `StudioFileStat`.
-   */
+  /** By an absolute path, answered as `StudioPathStat`. */
   'files.stat': {
-    params: { path: string; root?: StudioFileRoot }
-    result: { stat: StudioPathStat | StudioFileStat }
+    params: { path: string }
+    result: { stat: StudioPathStat }
     errors: 'not_found'
   }
   /**
@@ -1032,16 +1023,8 @@ export const STUDIO_CHAT_METHODS: StudioMethodTable<StudioChatMethodMap> = {
   },
   'files.stat': {
     ...files,
-    params: (value) => {
-      if (value.root === undefined)
-        return isStudioPath(value.path)
-          ? studioParams({ path: value.path })
-          : refuse('"path" is a path on BuildDog’s disk.')
-      const root = parseStudioFileRoot(value.root)
-      if (!root) return refuse('"root" is { kind: "boards" | "workspace" | "store", workspaceId }.')
-      if (!isStudioRelativePath(value.path)) return refuse('"path" is relative to its root, with "/" between parts.')
-      return studioParams({ path: value.path, root })
-    },
+    params: (value) =>
+      isStudioPath(value.path) ? studioParams({ path: value.path }) : refuse('"path" is a path on BuildDog’s disk.'),
   },
   'files.readImage': {
     ...files,

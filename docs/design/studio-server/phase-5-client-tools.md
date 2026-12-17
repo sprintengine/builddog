@@ -13,8 +13,9 @@ R80–R86 of `decisions.md`.
 
 Since 2026-12-17 the built-in Canvas is gone. Canvas became an extension, and
 the app no longer has a canvas service, a `canvas` toolset, the `canvas.*`
-methods or the canvas worker. What this file says about them describes the
-design as it was.
+methods or the canvas worker, and the `files-write` family of `files.*` by
+root, which served the boards, went with them. What this file says about them
+describes the design as it was.
 
 ## 1. Summary
 

@@ -970,8 +970,8 @@ to say. A client lists a machine's chats from these rows alone, a chat no
 session holds included. `conversation-handoff` (2026-10-21) adds the owner-only
 `conversation.handoff`, a chat handed off to a fresh session instead of
 compacted, answered with the path of the file its messages were saved to.
-`files-write` adds the owner-only `files.*` by root, which the canvas uses over
-a BuildDog's boards. `pull-requests` adds the owner-only `pullRequests.*`
+`files-write`, the owner-only `files.*` by root that the built-in Canvas used
+over a BuildDog's boards, was removed with it on 2026-12-17. `pull-requests` adds the owner-only `pullRequests.*`
 methods and stream, and `pull-request-tool-calls` the one method a client that
 runs its own agents forwards their tool calls with, `pullRequests.noteToolCall`,
 and `pull-request-link` `pullRequests.link`, which records a pull request an

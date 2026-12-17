@@ -13,6 +13,13 @@
 - `canvas` is no longer one of the shell's built-in toolsets
   (`STUDIO_BUILT_IN_TOOLSETS`), so the name is no longer reserved: the Canvas
   extension's tools use it.
+- Files by root, which the canvas ran over: the capability `files-write`
+  (`STUDIO_BOARD_FILES_CAPABILITY`), `files.roots`, `files.list`,
+  `files.read`, `files.write`, `files.remove`, the `files.watch` stream, the
+  `root` of `files.stat`, and their types in `files.ts`. `files.stat` takes an
+  absolute path alone. `STUDIO_MAX_FILE_BYTES` moved to `chat.ts`, and
+  `uploads.begin { purpose: 'file' }` now needs what
+  `agentSync.receiveSetups` needs, the one method that spends such an upload.
 
 ### Added (dictation)
 

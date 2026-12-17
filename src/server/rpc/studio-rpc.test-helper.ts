@@ -45,7 +45,6 @@ import type { StudioAgentSettings } from '../agent-settings/agent-settings-domai
 import type { StudioAgentSetup } from '../agent-setup/agent-setup-domain'
 import type { StudioAgentSkills } from '../core/studio-agent-skills'
 import type { StudioTerminals } from '../terminals/studio-terminals'
-import type { StudioFiles } from './studio-files'
 import type { StudioFileSystem } from '../files/studio-file-system'
 import type { SignIns } from '../machine/machine-sign-in'
 import type { StudioExtensions } from '../extensions/extensions-domain'
@@ -401,7 +400,6 @@ export async function startTestServer(
     chat?: StudioChatBackend
     tools?: ClientToolRegistry
     editorStates?: Pick<EditorStates, 'read'>
-    files?: StudioFiles
     fileSystem?: StudioFileSystem
     editorSaveHooks?: StudioEditorSaveHooks
     git?: StudioGit
@@ -470,7 +468,6 @@ export async function startTestServer(
     ...(input.chat ? { chat: () => input.chat! } : {}),
     ...(input.tools ? { tools: input.tools } : {}),
     ...(input.editorStates ? { editorStates: input.editorStates } : {}),
-    ...(input.files ? { files: input.files } : {}),
     ...(input.fileSystem ? { fileSystem: input.fileSystem } : {}),
     ...(input.editorSaveHooks ? { editorSaveHooks: input.editorSaveHooks } : {}),
     ...(input.git ? { git: input.git } : {}),

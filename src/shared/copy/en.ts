@@ -14241,7 +14241,6 @@ export const en = {
       thisAppsGrantDoesNot2: 'This app’s grant does not include "files:write".',
       theForkWasMadeBut: 'The fork was made but not named.',
       thatExportIsNoLonger: 'That export is no longer held. Start it again.',
-      thisBuildDogDoesNotServe2: 'This BuildDog does not serve files by root.',
       noWorkspaceHere: (workspaceId: unknown) => `No workspace "${workspaceId}" here.`,
       noMethod: (method: unknown) => `No method "${method}".`,
       thisAppsGrantDoesNot3: (spec: unknown) => `This app's grant does not include "${spec}".`,
@@ -15025,21 +15024,6 @@ export const en = {
         theChatSEditorShowsNo: 'The chat’s editor shows no diff with that file.',
         thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
       },
-      // src/server/rpc/studio-files.ts
-      studioFiles: {
-        thatPathIsNotRelative: 'That path is not relative to its root.',
-        thatPathIsAFolder: 'That path is a folder, not a board.',
-        thatPathIsAFolder2: 'That path is a folder.',
-        aFileReadHereMay: (megabytes: unknown) => `A file read here may be at most ${megabytes} MB.`,
-        onlyABoardExcalidrawMay: 'Only a board (*.excalidraw) may be written.',
-        aFileMayBeAt: (megabytes: unknown) => `A file may be at most ${megabytes} MB.`,
-        onlyABoardExcalidrawMay2: 'Only a board (*.excalidraw) may be removed.',
-        workspaceHasNoHere: (workspaceId: string, root: 'workspace' | 'boards' | 'store') =>
-          `Workspace ${workspaceId} has no ${root === 'workspace' ? 'folder' : root === 'boards' ? 'board store' : 'store'} here.`,
-        thatPathLeavesItsRoot: 'That path leaves its root.',
-        thereIsNoSuchFolder: 'There is no such folder here.',
-        thereIsNoSuchFile: 'There is no such file here.',
-      },
       // src/server/rpc/studio-frame-port.ts
       studioFramePort: {
         thisWindowsConnectionTicketIs: 'This window’s connection ticket is spent, expired or wrong. Reconnect.',
@@ -15083,8 +15067,6 @@ export const en = {
         thisBuildDogDoesNotServe: 'This BuildDog does not serve conversation.commands.',
         thisBuildDogDoesNotServe2: (topic: unknown) => `This BuildDog does not serve ${topic}.`,
         thisBuildDogDoesNotServe3: 'This BuildDog does not serve conversation.events.',
-        thisBuildDogDoesNotServe4: 'This BuildDog does not serve files.watch.',
-        buildDogStoppedWatchingThatFolder: 'BuildDog stopped watching that folder.',
         buildDogCouldNotWatchThat: 'BuildDog could not watch that folder.',
         buildDogCouldNotFollowThat: 'BuildDog could not follow that checkout.',
         thisBuildDogDoesNotServe5: 'This BuildDog does not serve pullRequests.changed.',

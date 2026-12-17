@@ -437,12 +437,6 @@ test('every method the server serves has its call in the SDK, under the same sco
     'tools.catalog': 'tools.catalog',
     'tools.grant': 'request',
     'tools.grants': 'request',
-    // Files by root are Studio's own clients' (the canvas over a server's boards), called by name.
-    'files.roots': 'request',
-    'files.list': 'request',
-    'files.read': 'request',
-    'files.write': 'request',
-    'files.remove': 'request',
     // A Studio's pull requests are its own clients' marks, called by name.
     'pullRequests.list': 'request',
     'pullRequests.refresh': 'request',

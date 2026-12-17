@@ -22,7 +22,6 @@ import {
   STUDIO_TERMINAL_HANDOFF_CAPABILITY,
   STUDIO_CHAT_EXPORT_CAPABILITY,
   STUDIO_CLIENT_TOOLS_CAPABILITY,
-  STUDIO_BOARD_FILES_CAPABILITY,
   STUDIO_FILE_SYSTEM_CAPABILITY,
   STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY,
   STUDIO_CHAT_CONTAINERS_CAPABILITY,
@@ -102,7 +101,6 @@ import { createStudioRpcConnection, type StudioRpcConnection } from './studio-rp
 import { createStudioRpcListener, type StudioRpcListener } from './studio-rpc-listener'
 import { createStudioRpcRouter, type StudioHosts } from './studio-rpc-router'
 import type { ClientToolRegistry } from '../tools/client-tool-registry'
-import type { StudioFiles } from './studio-files'
 import type { StudioFileSystem } from '../files/studio-file-system'
 import type { StudioExtensions } from '../extensions/extensions-domain'
 import type { StudioAccessDomain } from './studio-access'
@@ -207,8 +205,6 @@ export type StudioRpcServerOptions = {
   audit?: (entry: StudioAuditEntry) => void
   /** Client toolsets: offered here, listed to agents by the gateway. Advertised as `client-tools` only when given. */
   tools?: ClientToolRegistry
-  /** Files under a workspace's roots, for owners. Advertised as `files-write` only when given. */
-  files?: StudioFiles
   /** The files on this machine by path. Advertised as `file-system` and `files-mention` only when given; every Studio's core gives them. */
   fileSystem?: StudioFileSystem
   /** Extensions' `editor.save.before` hooks on a save the person made. */
@@ -373,7 +369,6 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
     capabilities: STUDIO_CAPABILITIES.filter(
       (capability) =>
         (capability !== STUDIO_CLIENT_TOOLS_CAPABILITY || options.tools !== undefined) &&
-        (capability !== STUDIO_BOARD_FILES_CAPABILITY || options.files !== undefined) &&
         ((capability !== STUDIO_FILE_SYSTEM_CAPABILITY &&
           capability !== STUDIO_FILES_CAPABILITY &&
           capability !== STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY) ||
@@ -472,7 +467,6 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
     info: welcome,
     audit: options.audit,
     ...(options.tools ? { tools: options.tools } : {}),
-    ...(options.files ? { files: options.files } : {}),
     ...(options.fileSystem ? { fileSystem: options.fileSystem } : {}),
     ...(options.editorSaveHooks ? { editorSaveHooks: options.editorSaveHooks } : {}),
     ...(options.git ? { git: options.git } : {}),
@@ -547,7 +541,6 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         welcome,
         audit: options.audit,
         ...(options.tools ? { tools: options.tools } : {}),
-        ...(options.files ? { files: options.files } : {}),
         ...(options.pullRequests ? { pullRequests: options.pullRequests } : {}),
         ...(options.pullRequestCreation ? { pullRequestCreation: options.pullRequestCreation } : {}),
         ...(options.localServers ? { localServers: options.localServers } : {}),
@@ -609,7 +602,6 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         welcome,
         audit: options.audit,
         ...(options.tools ? { tools: options.tools } : {}),
-        ...(options.files ? { files: options.files } : {}),
         ...(options.pullRequests ? { pullRequests: options.pullRequests } : {}),
         ...(options.pullRequestCreation ? { pullRequestCreation: options.pullRequestCreation } : {}),
         ...(options.localServers ? { localServers: options.localServers } : {}),
