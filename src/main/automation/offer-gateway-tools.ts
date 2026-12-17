@@ -10,16 +10,14 @@ import { isStudioGatewayMutation } from './studio-gateway-tools'
 // The desktop's gateway tools offered as a client toolset: today's
 // registrations, unchanged, turned into tool definitions for
 // `@builddog/agent-sdk`. A call rebuilds the connection context each
-// handler reads from the call's own context, so `createBrowserTools(...)` and
-// `createCanvasTools(...)` run exactly as they did when the gateway called
-// them in process.
+// handler reads from the call's own context, so `createBrowserTools(...)` runs
+// exactly as it did when the gateway called it in process.
 
 /**
  * How long Studio waits for each of its own tools a client runs (the shell's
  * built-ins, and the Windows side's tools a WSL server is offered): enough to
  * cover each one's own internal deadlines (the pane's open and load waits,
- * `wait_for`, the canvas worker's cold start and its mermaid import, a
- * launch), so moving a tool behind the protocol never cuts one short.
+ * `wait_for`, a launch), so moving a tool behind the protocol never cuts one short.
  */
 export const BUILT_IN_TOOL_TIMEOUTS_MS: Readonly<Record<string, number>> = {
   'browser.open': 30_000,
@@ -32,10 +30,6 @@ export const BUILT_IN_TOOL_TIMEOUTS_MS: Readonly<Record<string, number>> = {
   // A stop waits for the window's last second of video, then writes a file of
   // up to 60 MB with its length in it.
   'browser.record_stop': 60_000,
-  'canvas.import': 90_000,
-  'canvas.edit': 45_000,
-  'canvas.layout': 45_000,
-  'canvas.screenshot': 45_000,
   // Builds the surface's document, waits up to 8 s for it to settle, then captures.
   'visual.extension_shot': 45_000,
   // A launch may cut a worktree, then waits up to 20 s for a live session.
@@ -45,7 +39,7 @@ export const BUILT_IN_TOOL_TIMEOUTS_MS: Readonly<Record<string, number>> = {
   'subagent.start': 660_000,
   'subagent.status': 660_000,
 }
-const BUILT_IN_DEFAULT_TIMEOUT_MS: Readonly<Record<string, number>> = { browser: 20_000, canvas: 15_000 }
+const BUILT_IN_DEFAULT_TIMEOUT_MS: Readonly<Record<string, number>> = { browser: 20_000 }
 
 /** How long Studio waits for one of its own tools, `<toolset>.<tool>`, once a client runs it. */
 export function gatewayToolTimeoutMs(name: string): number {

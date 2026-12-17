@@ -18,7 +18,6 @@ test('a chat target opens the chat through the link router', () => {
   const revealed: BrowserWindow[] = []
   const reveal = createShellReveal({
     windows: () => [window()],
-    isCanvasWorker: () => false,
     revealMainWindow: (win) => revealed.push(win),
     openChat: () => (link) => opened.push(link),
   })
@@ -31,7 +30,6 @@ test('before the router exists, a chat target brings the app forward', () => {
   const revealed: BrowserWindow[] = []
   const reveal = createShellReveal({
     windows: () => [window()],
-    isCanvasWorker: () => false,
     revealMainWindow: (win) => revealed.push(win),
     openChat: () => null,
   })

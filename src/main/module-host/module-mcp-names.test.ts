@@ -83,7 +83,9 @@ test('a module tool named like a core tool is refused, naming the core tool', ()
 
 test("a name in one of the shell's own families is refused", () => {
   assert.equal(coreMcpToolConflict('browser_click', []), 'browser.*')
-  assert.equal(coreMcpToolConflict('canvas.paint', []), 'canvas.*')
+  assert.equal(coreMcpToolConflict('tour.paint', []), 'tour.*')
+  // The Canvas extension's tools are its own family, not the shell's.
+  assert.equal(coreMcpToolConflict('canvas_screenshot', []), null)
   assert.equal(coreMcpToolConflict('browsers_click', []), null)
   assert.throws(
     () =>

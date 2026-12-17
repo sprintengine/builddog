@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
@@ -95,112 +95,6 @@ function buildIdMetaPlugin(): Plugin {
           injectTo: 'head-prepend',
         },
       ]
-    },
-  }
-}
-
-// The canvas editor's scene fonts. `@excalidraw/excalidraw` does not import
-// these files — it builds `<window.EXCALIDRAW_ASSET_PATH>fonts/<Family>/<file>`
-// at runtime and hands it to the FontFace API, appending a public CDN as the
-// last candidate for anything that misses (see src/renderer/src/canvasAssetPath.ts).
-// Nothing in the module graph points at them, so the bundler never sees them,
-// and an offline desktop app that leaned on the fallback would draw in the
-// wrong face. They are therefore placed next to the renderer documents by hand.
-//
-// Read out of node_modules rather than copied into the tree: these are ~500 KB
-// of binaries that belong to the dependency, and a checked-in copy is a second
-// thing to remember on every upgrade. The one plugin covers dev and build, and
-// every renderer HTML entry with them, because each document resolves the same
-// `fonts/` directory beside itself.
-const CANVAS_FONTS_DIR = resolve('node_modules/@excalidraw/excalidraw/dist/prod/fonts')
-
-// The CJK family (Xiaolai) is ~12 MB, about twenty-five times the rest of that
-// directory together, in some two hundred unicode-range subsets of which a
-// page fetches only the ones its text needs. R48 (owner ruling 2026-10-02)
-// bundles it in both clients that draw boards. The web client carries it: its
-// bundle is served by a Studio server, not shipped in an installer, and a
-// browser's last-resort source for it, a public CDN, is refused by the page's
-// policy, so without it CJK labels fall back to the browser's own face. The
-// desktop renderer does not carry it yet; adding twelve megabytes to every
-// installer is that ruling's own change, not the web client's.
-const CANVAS_FONTS_CJK_FAMILY = 'Xiaolai'
-
-// The three families the agent format can ask for, by the directory name the
-// package gives them (src/renderer/src/canvasWorker/skeletonMap.ts maps the
-// file format's numeric ids onto their CSS names). The worker waits for these
-// and only these before it answers, so a rename in the dependency has to fail
-// the build rather than ship a worker that measures every label in a fallback
-// face — the one degradation nothing on screen shows.
-const CANVAS_FONTS_REQUIRED_FAMILIES = ['Excalifont', 'Nunito', 'ComicShanns']
-
-// No family we ship is anywhere near this but the CJK one, which is named. So
-// this catches the case the name cannot: a family renamed in the dependency,
-// which would fall through and quietly put twelve megabytes in every
-// installer.
-const CANVAS_FONTS_MAX_FAMILY_BYTES = 3 * 1024 * 1024
-
-function canvasSceneFontFiles(options: { cjk: boolean }): Array<{ urlPath: string; filePath: string }> {
-  const families = readdirSync(CANVAS_FONTS_DIR, { withFileTypes: true }).filter((entry) => entry.isDirectory())
-  const present = new Set(families.map((family) => family.name))
-  const missing = CANVAS_FONTS_REQUIRED_FAMILIES.filter((family) => !present.has(family))
-  if (missing.length > 0) {
-    throw new Error(
-      `The canvas scene fonts are missing ${missing.join(', ')} in ${CANVAS_FONTS_DIR}. ` +
-        `The editor package's font directories have been renamed; update CANVAS_FONTS_REQUIRED_FAMILIES ` +
-        `and the family names in src/renderer/src/canvasWorker/skeletonMap.ts together.`,
-    )
-  }
-
-  const files: Array<{ urlPath: string; filePath: string }> = []
-  for (const family of families) {
-    const cjk = family.name === CANVAS_FONTS_CJK_FAMILY
-    if (cjk && !options.cjk) continue
-    let familyBytes = 0
-    const inFamily: Array<{ urlPath: string; filePath: string }> = []
-    for (const file of readdirSync(join(CANVAS_FONTS_DIR, family.name))) {
-      if (!file.endsWith('.woff2')) continue
-      const filePath = join(CANVAS_FONTS_DIR, family.name, file)
-      familyBytes += statSync(filePath).size
-      inFamily.push({ urlPath: `fonts/${family.name}/${file}`, filePath })
-    }
-    if (!cjk && familyBytes > CANVAS_FONTS_MAX_FAMILY_BYTES) {
-      throw new Error(
-        `The canvas scene font family ${family.name} is ${Math.round(familyBytes / (1024 * 1024))} MB, ` +
-          `over the ${CANVAS_FONTS_MAX_FAMILY_BYTES / (1024 * 1024)} MB one family may be. ` +
-          `A large family is left out of the installer by name, as ${CANVAS_FONTS_CJK_FAMILY} is.`,
-      )
-    }
-    files.push(...inFamily)
-  }
-  return files
-}
-
-function canvasSceneFontsPlugin(options: { cjk: boolean }): Plugin {
-  return {
-    name: 'builddog-canvas-scene-fonts',
-    // Dev: the renderer root is src/renderer, which has no fonts directory, so
-    // the requests are answered from node_modules. The table doubles as the
-    // allowlist — a request that is not one of the files the build emits falls
-    // through to the rest of the dev server rather than reaching the disk.
-    configureServer(server) {
-      const byUrlPath = new Map(canvasSceneFontFiles(options).map((f) => [`/${f.urlPath}`, f.filePath]))
-      server.middlewares.use((req, res, next) => {
-        const filePath = byUrlPath.get((req.url ?? '').split('?')[0])
-        if (!filePath) {
-          next()
-          return
-        }
-        res.setHeader('Content-Type', 'font/woff2')
-        res.end(readFileSync(filePath))
-      })
-    },
-    // Build: emitted at the bundle root, not under `assets/`, and unhashed —
-    // the URL the editor builds names the family and file itself, so these two
-    // are the parts of the layout that are not ours to choose.
-    generateBundle() {
-      for (const { urlPath, filePath } of canvasSceneFontFiles(options)) {
-        this.emitFile({ type: 'asset', fileName: urlPath, originalFileName: filePath, source: readFileSync(filePath) })
-      }
     },
   }
 }
@@ -309,23 +203,17 @@ export type StudioClient = 'desktop' | 'web'
 // otherwise infers the single implicit `src/renderer/index.html`. The web's
 // `pair` is the pairing page a browser sees before it holds a session, also
 // standalone, and `embed` is the read-only conversation view another page
-// frames. The hidden canvas worker document is in both: the desktop's
-// worker window loads it, and the web client loads it in a hidden frame to
-// offer the `canvas` toolset. It needs nothing else from this config, since
-// the scene fonts sit beside every document and the asset-path bootstrap is a
-// module it imports for itself.
+// frames.
 function rendererInputs(client: StudioClient): Record<string, string> {
   return client === 'desktop'
     ? {
         index: resolve('src/renderer/index.html'),
         splash: resolve('src/renderer/splash.html'),
-        'canvas-worker': resolve('src/renderer/canvas-worker.html'),
       }
     : {
         index: resolve('src/renderer/index.html'),
         pair: resolve('src/renderer/pair.html'),
         embed: resolve('src/renderer/embed.html'),
-        'canvas-worker': resolve('src/renderer/canvas-worker.html'),
       }
 }
 
@@ -352,10 +240,6 @@ export function rendererViteConfig(options: { client: StudioClient; devBuild: bo
       },
     },
     optimizeDeps: {
-      // Pre-bundled up front rather than on the first Canvas tab: the editor's
-      // graph is large enough (it carries its own diagram importer) that
-      // discovering it mid-session costs a full dev-server reload.
-      include: ['@excalidraw/excalidraw'],
       rolldownOptions: {
         // The dep optimizer pre-bundles against Vite's browser matrix, which is
         // well below what Electron runs and makes it down-level a graph this
@@ -374,7 +258,6 @@ export function rendererViteConfig(options: { client: StudioClient; devBuild: bo
       tailwindcss(),
       buildStampPlugin(options.devBuild),
       ...(options.client === 'desktop' ? [buildIdMetaPlugin()] : []),
-      canvasSceneFontsPlugin({ cjk: options.client === 'web' }),
       ...(options.client === 'desktop' && !options.devBuild ? [bundledPackagesPlugin('renderer')] : []),
     ],
   }

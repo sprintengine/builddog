@@ -219,16 +219,6 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'pullRequests.detail': WORKSPACE_OPERATE,
   'pullRequests.diff': WORKSPACE_OPERATE,
 
-  // The machine's boards: listed, pictured, opened and read on a workspace
-  // read; drawn on, staged for and the pen taken on `workspace:operate`.
-  'canvas.list': WORKSPACE,
-  'canvas.picture': WORKSPACE,
-  'canvas.read': WORKSPACE,
-  'canvas.files': WORKSPACE,
-  'canvas.stage': WORKSPACE_OPERATE,
-  'canvas.commit': WORKSPACE_OPERATE,
-  'canvas.takePen': WORKSPACE_OPERATE,
-
   // The desktop's built-in browser tabs: listed on a workspace read, closed
   // on `workspace:operate`, as a person closes one in the pane.
   'browserTabs.list': WORKSPACE,
@@ -281,8 +271,6 @@ const DEVICE_TOPICS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'usageLimitResumes.changed': CHAT_READ,
   'pullRequests.changed': WORKSPACE,
   'schedules.changed': WORKSPACE,
-  'canvas.board': WORKSPACE,
-  'canvas.openRequests': WORKSPACE,
   'extension.events': CHAT_READ,
   'extension.studioEvents': CHAT_READ,
   'extension.notifications': CHAT_READ,

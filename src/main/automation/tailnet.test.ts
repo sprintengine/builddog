@@ -881,16 +881,9 @@ test('tailnet', async () => {
     // The tools that start an agent in a terminal stay local too: a paired
     // device could not see the terminal it started. What it starts is a chat.
     const launchers = ['agent.launch']
-    // A paired device reaches the scheduled agents and the boards through the
-    // Studio (`schedules.*`, `canvas.*`).
-    for (const name of [
-      ...launchers,
-      'tailnet.status',
-      'schedule.run',
-      'schedule.list',
-      'canvas.list',
-      'canvas.edit',
-    ]) {
+    // A paired device reaches the scheduled agents through the Studio
+    // (`schedules.*`).
+    for (const name of [...launchers, 'tailnet.status', 'schedule.run', 'schedule.list']) {
       assert.notEqual(localOnlyGatewayToolReason(name), null, `${name} is local-only`)
     }
     for (const name of ['conversation.create', 'workspace.list', 'conversation.list']) {

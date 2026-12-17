@@ -16,8 +16,7 @@ const SERIAL = [
   'src/main/skills/studio-plugin.test.ts',
   'src/main/studio-plugin-service.test.ts',
   'src/main/terminal-runtime.test.ts',
-  // These two wait on a platform's directory watch, which a loaded machine delivers late.
-  'src/main/canvas/canvas-service-filesystems.test.ts',
+  // This one waits on a platform's directory watch, which a loaded machine delivers late.
   'src/server/rpc/studio-files.test.ts',
   // Forks extension workers and times their restarts, ready and call timeouts.
   'src/server/extensions/workers/worker-lifecycle.test.ts',

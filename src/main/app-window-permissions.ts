@@ -16,8 +16,7 @@
 //   (`agentChat/dictation/`). It is answered yes only for the app's own
 //   document in the window's main frame. The operating system still asks the
 //   person the first time, and the app's frames that are not the app (an
-//   agent's HTML in a sandboxed srcdoc frame, the canvas worker's page) are
-//   refused.
+//   agent's HTML in a sandboxed srcdoc frame) are refused.
 // - Anything with the camera (`video`), which is refused from everyone.
 //
 // The browser pane's pages run in sessions of their own, which refuse the
@@ -49,8 +48,8 @@ type PermissionCheckDetails = PermissionRequester & { mediaType?: string }
 /**
  * The app's own document in a main frame. Stricter than the navigation guard's
  * `isAppDocument`, which accepts any page on the dev server: here the page
- * must be the app's own path too, so the canvas worker's page on the same
- * origin does not count.
+ * must be the app's own path too, so another page on the same origin does not
+ * count.
  */
 function isAppMainFrame(requester: PermissionRequester | undefined, app: URL): boolean {
   if (requester?.isMainFrame !== true || !requester.requestingUrl) return false

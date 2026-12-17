@@ -418,13 +418,7 @@ export function createWebListener(options: WebListenerOptions): WebListener {
         response,
         file,
         url.pathname,
-        url.pathname === '/canvas-worker.html'
-          ? // The canvas worker runs in a hidden frame of the app's own page
-            // (phase 9 spec, 3.8): framed by this origin, and by nothing else.
-            { ...headersForPage(origin, ["'self'"]), 'X-Frame-Options': 'SAMEORIGIN' }
-          : file.endsWith('.html')
-            ? headersForPage(origin)
-            : { 'Cross-Origin-Resource-Policy': 'same-origin' },
+        file.endsWith('.html') ? headersForPage(origin) : { 'Cross-Origin-Resource-Policy': 'same-origin' },
       )
       return
     }

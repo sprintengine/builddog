@@ -52,21 +52,6 @@ import type {
   LocalServer,
 } from './browser'
 import type { BrowserColorScheme, BrowserViewport } from './browser-devices'
-import type {
-  CanvasBoardRef,
-  CanvasBoardState,
-  CanvasBoardSummary,
-  CanvasContinueInput,
-  CanvasContinueResult,
-  CanvasElement,
-  CanvasExportImages,
-  CanvasExportResult,
-  CanvasMachineListing,
-  CanvasPresence,
-  CanvasResult,
-  CanvasScenePush,
-} from './canvas/types'
-import type { CanvasWorkerReport, CanvasWorkerRequest, CanvasWorkerResponse } from './canvas/worker-protocol'
 import type { FolderOpenRequest, FolderOpenResult, FolderOpenTargetAvailability } from './folder-open-targets'
 // Re-exported because these shapes are the open-in-editor IPC contract itself:
 // the renderer reads them off this module like the rest of the API surface.
@@ -290,74 +275,6 @@ export type ElectronApi = {
   browserRecordingChunk: (recordingId: string, bytes: Uint8Array) => void
   /** After the last chunk. */
   browserRecordingEnded: (payload: BrowserRecordingEnded) => void
-  // The Canvas pane (src/shared/canvas). Main owns the `.excalidraw` file, the
-  // revision and the merge; a tab subscribes by opening a board and is pushed
-  // every accepted scene until it closes it. Every path crossing here is
-  // resolved against the workspace root on the main side, so a renderer cannot
-  // name a file outside the project however it spells one.
-  canvasListBoards: (workspaceId: string) => Promise<CanvasResult<CanvasBoardSummary[]>>
-  /** Every board on this machine, each with its project; `workspaceId` marks which rows are the asker's own. */
-  canvasListAllBoards: (workspaceId?: string) => Promise<CanvasResult<CanvasMachineListing>>
-  /** Start a chat whose first message names this board by id. The board's own tab is the caller's to open. */
-  canvasContinueInNewChat: (input: CanvasContinueInput) => Promise<CanvasResult<CanvasContinueResult>>
-  /** Opens (optionally creating) a board and subscribes the calling window to it. */
-  canvasOpenBoard: (input: CanvasBoardRef & { create?: boolean }) => Promise<CanvasResult<CanvasBoardState>>
-  canvasCloseBoard: (input: CanvasBoardRef) => Promise<void>
-  /**
-   * The person's edit, debounced by the tab. `elements` is the full array
-   * including tombstones, and `baseRevision` is what the tab last saw, so main
-   * can merge rather than overwrite. `elements` comes back non-null only when
-   * the merge differs from what was sent — that is the tab's cue to reconcile,
-   * and sending it back unconditionally would echo every keystroke.
-   */
-  canvasCommitScene: (
-    input: CanvasBoardRef & {
-      baseRevision: number
-      elements: CanvasElement[]
-      appState: Record<string, unknown>
-      files: Record<string, unknown>
-    },
-  ) => Promise<CanvasResult<{ revision: number; elements: CanvasElement[] | null }>>
-  /**
-   * Export the board into a folder the person picks: main shows the picker
-   * (opening at `defaultDirectory` when given) and writes `<name>.excalidraw`
-   * there, plus `<name>.png` / `<name>.svg` for each image the tab rendered.
-   * The board itself stays where it is. `cancelled` when the picker was
-   * dismissed.
-   */
-  canvasExportBoard: (
-    input: CanvasBoardRef & { defaultDirectory?: string; images?: CanvasExportImages },
-  ) => Promise<CanvasResult<CanvasExportResult>>
-  /**
-   * Show the board's file in the system file manager. Main resolves where it
-   * is: a store board lives in the app's data folder, outside the project.
-   */
-  canvasRevealBoard: (input: CanvasBoardRef) => Promise<CanvasResult<void>>
-  /**
-   * The person has started a gesture on this board. Presence ONLY: it moves the
-   * badge every other window shows, so an agent stops looking like it holds the
-   * pen. It cancels nothing — an agent action in flight keeps running, and what
-   * protects the person's work is the per-element merge in main, which
-   * recomputes a contested agent edit once and then fails it `interrupted`.
-   * Fire-and-forget.
-   */
-  canvasNoteHumanInput: (input: CanvasBoardRef) => void
-  onCanvasScene: (cb: (push: CanvasScenePush) => void) => () => void
-  onCanvasPresence: (cb: (presence: CanvasBoardRef & CanvasPresence) => void) => () => void
-  /** An agent asked for a board in this workspace's pane (canvas.open); the tab opens docked. */
-  onCanvasOpenRequest: (cb: (ref: CanvasBoardRef) => void) => () => void
-  /**
-   * Export a scene this window holds (a paired chat's board, as the window
-   * last read it) into a folder the person picks here: the copy is theirs, on
-   * this computer's disk.
-   */
-  canvasExportScene: (input: {
-    name: string
-    elements: CanvasElement[]
-    appState: Record<string, unknown>
-    files: Record<string, unknown>
-    images?: CanvasExportImages
-  }) => Promise<CanvasResult<CanvasExportResult>>
   // Diff tours (src/main/tours). The Diff viewer reads and plays them; the
   // workspace window docks a tour's Diff tab when an agent writes one.
   tourList: (workspaceId: string) => Promise<TourSummary[]>
@@ -382,18 +299,6 @@ export type ElectronApi = {
   onTourChanged: (cb: (event: TourChangedEvent) => void) => () => void
   onTourRevealRequest: (cb: (request: TourRevealRequest) => void) => () => void
   onTourGotoRequest: (cb: (request: TourGotoRequest) => void) => () => void
-  // The hidden canvas worker window's half of the same surface. Only that window
-  // uses these three: it announces itself once its editor instance has mounted,
-  // then answers requests until main disposes it.
-  /**
-   * Ready to take requests, and how the fonts went. A family in `missing` means
-   * every label the worker measures is measured in a fallback face and written
-   * to the person's file at that size, so main appends a warning to every edit,
-   * layout and import it makes while that is true.
-   */
-  canvasWorkerReady: (report: CanvasWorkerReport) => void
-  onCanvasWorkerRequest: (cb: (request: CanvasWorkerRequest) => void) => () => void
-  canvasWorkerRespond: (response: CanvasWorkerResponse) => void
   // The editor reveal (editor.* tools): main asks every workspace window to
   // open a file or diff an agent means; the window showing that workspace
   // does, and says how. `editorRevealClaim` takes the reveal that waited for a

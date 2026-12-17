@@ -11,10 +11,9 @@ type FakeWindow = {
   webContents: { isDestroyed(): boolean; send(...args: unknown[]): void }
 }
 
-const state = vi.hoisted(() => ({ windows: [] as unknown[], canvasWorker: null as unknown }))
+const state = vi.hoisted(() => ({ windows: [] as unknown[] }))
 
 vi.mock('electron', () => ({ BrowserWindow: { getAllWindows: () => state.windows } }))
-vi.mock('./canvas/canvas-worker-window', () => ({ isCanvasWorkerWindow: (win: unknown) => win === state.canvasWorker }))
 
 const { anyWindowFocused, broadcastToAllWindows } = await import('./window-broadcast')
 
@@ -40,40 +39,30 @@ function fakeWindow(
 }
 
 let live: FakeWindow
+let other: FakeWindow
 let closed: FakeWindow
 let closing: FakeWindow
-let worker: FakeWindow
 
 beforeEach(() => {
   live = fakeWindow('live')
+  other = fakeWindow('other')
   closed = fakeWindow('closed', { destroyed: true })
   closing = fakeWindow('closing', { contentsDestroyed: true })
-  worker = fakeWindow('worker')
-  state.windows = [live, closed, closing, worker]
-  state.canvasWorker = worker
+  state.windows = [live, other, closed, closing]
 })
 
-test('a push reaches every live window, the canvas worker included by default', () => {
+test('a push reaches every live window and skips the ones that are closed or closing', () => {
   broadcastToAllWindows('thing:changed', { id: 1 })
   expect(live.sent).toEqual([['thing:changed', { id: 1 }]])
-  expect(worker.sent).toEqual([['thing:changed', { id: 1 }]])
+  expect(other.sent).toEqual([['thing:changed', { id: 1 }]])
   expect(closed.sent).toEqual([])
   expect(closing.sent).toEqual([])
 })
 
-test('skipCanvasWorker leaves the hidden worker out', () => {
-  broadcastToAllWindows('thing:changed', null, { skipCanvasWorker: true })
-  expect(live.sent).toHaveLength(1)
-  expect(worker.sent).toEqual([])
-})
-
-test('the app is focused when a live window is, and the worker counts only when asked to', () => {
+test('the app is focused when a live window is, and a closed window that claims focus does not count', () => {
   expect(anyWindowFocused()).toBe(false)
-  worker.focused = true
-  expect(anyWindowFocused()).toBe(true)
-  expect(anyWindowFocused({ skipCanvasWorker: true })).toBe(false)
   closed.focused = true
-  expect(anyWindowFocused({ skipCanvasWorker: true })).toBe(false)
-  live.focused = true
-  expect(anyWindowFocused({ skipCanvasWorker: true })).toBe(true)
+  expect(anyWindowFocused()).toBe(false)
+  other.focused = true
+  expect(anyWindowFocused()).toBe(true)
 })

@@ -993,9 +993,6 @@ export default function WorkspaceManager() {
     // The performance diagnostics panel is an engineering tool, offered only in
     // dev or when BUILDDOG_DIAGNOSTICS=1 (matching the View-menu gate).
     if (window.api.isDevelopment || window.api.isDiagnosticsEnabled) context.diagnosticsEnabled = true
-    // The Canvas tab is a pane tab the canvas module gates; with it off the
-    // pane renders the unavailable surface, so the toggle is not offered.
-    if (selectModuleEnabled(moduleEnablement, 'canvas')) context.canvasEnabled = true
     // The Git panel mounts only while its pane tab is the one showing (the
     // pane unmounts a hidden Git tab) and the git module is on — a disabled
     // module renders the unavailable surface, whose handlers cannot act.
@@ -4261,20 +4258,6 @@ export default function WorkspaceManager() {
       }
       if (commandId === 'panel.subagents.show' && windowActiveWorkspaceId) {
         showPaneMenu(windowActiveWorkspaceId)
-        return true
-      }
-      if (commandId === 'panel.canvas.toggle' && windowActiveWorkspaceId) {
-        // The module guard mirrors the command's availability, so a binding that
-        // outlived a module being turned off cannot mount a surface that is not
-        // there.
-        if (!selectModuleEnabled(moduleEnablement, 'canvas')) return false
-        // The pane keeps whatever width the person last gave it: a new Canvas
-        // tab opens docked like every other kind (owner ruling 2026-09-22), and
-        // Maximise in the pane strip is one click away when a board wants room.
-        keepFocusOutOfClosedPane(
-          () => togglePaneKind(windowActiveWorkspaceId, 'canvas'),
-          paneOpenOf(windowActiveWorkspaceId),
-        )
         return true
       }
       if (commandId === 'git.worktrees.open' && windowActiveWorkspaceId) {

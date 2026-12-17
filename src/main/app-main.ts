@@ -108,14 +108,12 @@ registerStudioServerIpc(ipcMain, {
 // What the server asks of the shell: the keychain, notices, terminal
 // launches, the integrations gate, a removed skill's Trash, Studio's own
 // plugin in a workspace, which the shell installs, the windows
-// `extension.open` shows an extension in, the built-in browser's tabs, and
-// the machine's boards for other devices (`canvas.*`).
+// `extension.open` shows an extension in, and the built-in browser's tabs.
 serverHost.serveShell(services.shellBridge, {
   trash: (path) => shellTrash(path),
   studioPluginStatus: (workspaceRoot) => services.studioPluginStatus(workspaceRoot),
   extensionOpener: services.extensionOpener,
   browserTabs: services.browserTabs,
-  canvas: services.canvasHost,
 })
 
 registerAppLifecycle({
@@ -123,7 +121,6 @@ registerAppLifecycle({
   allowMultipleInstances: allowsMultipleInstances(app),
   agentStateService: services.agentStateService,
   removeSessionIntegrations: services.removeSessionIntegrations,
-  canvasService: services.canvasService,
   browserRecorder: services.browserRecorder,
   desktopShell: services.desktopShell,
   onAgentAttentionReady: (attention) => services.setTourAttention((key) => attention.notify(key)),

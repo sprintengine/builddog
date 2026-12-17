@@ -663,7 +663,7 @@ window's button and ⌘O, and the palette's `file.open`): `src/renderer/src/util
 `src/renderer/src/components/auxWindows/ExternalEditorWindow.diskSync.test.tsx`,
 `src/renderer/src/components/auxWindows/EditorFileTree.test.tsx`, `src/renderer/src/utils/openAnyFile.test.ts`.
 
-**Workspace pane** (tabs, browser, canvas, documents): `src/renderer/src/components/workspace/pane/WorkspacePane.tsx`.
+**Workspace pane** (tabs, browser, documents): `src/renderer/src/components/workspace/pane/WorkspacePane.tsx`.
 
 **Browser pane**: `src/main/browser/`, agents' tools in `src/main/automation/browser-tools.ts`.
 Doc: `docs/design/browser-recording.md`.
@@ -674,9 +674,6 @@ and `browserPick.ts`, handed to the composer by
 the chat's own (`src/shared/chat-quotes.ts`, `page`). Doc: `docs/conversations.md` ("Quoting a web page"). Tests:
 `src/renderer/src/components/workspace/pane/browser/BrowserTab.quote.test.tsx`, `browserPick.test.ts`,
 `src/shared/chat-quotes.test.ts`.
-
-**Canvas boards**: `src/main/canvas/canvas-service.ts`, `src/server/canvas/canvas-domain.ts`,
-`src/main/automation/canvas-tools.ts`. Doc: `docs/design/canvas-pane.md`.
 
 ## Running on its own
 

@@ -398,11 +398,11 @@ test("a WSL terminal's startup files are written by the distribution's server, p
 test("a WSL agent lists the editor, tours, terminals and agent launches, which in process are the Windows gateway's own", async () => {
   const home = fakeHome('own-tools')
   const listeners: Array<(connection: WslServerConnection) => void> = []
-  // In process the shell offers the browser and the canvas to the Windows
+  // In process the shell offers the browser to the Windows
   // side's registry, and every other tool is that side's gateway's own.
   const registry = {
     visibleTools: () =>
-      (['browser', 'canvas'] as const).map((toolset) => ({
+      (['browser'] as const).map((toolset) => ({
         toolset,
         builtIn: true,
         title: toolset,
@@ -453,7 +453,7 @@ test("a WSL agent lists the editor, tours, terminals and agent launches, which i
   ) as { socketPath: string }
 
   // The offers land one toolset after another; a new connection lists what is offered by then.
-  const wanted = ['browser', 'canvas', 'editor', 'tour', 'terminal', 'agent']
+  const wanted = ['browser', 'editor', 'tour', 'terminal', 'agent']
   wanted.push('schedule', 'marketplace')
   let names: string[] = []
   await waitFor(

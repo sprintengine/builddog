@@ -20,8 +20,8 @@ import type { WslServerConnection } from './wsl-environment-manager'
 // The desktop's toolsets, for a chat agent in WSL (phase 7 spec, 3.7). An
 // agent there reaches its own server's gateway, which serves the core's tools
 // (its chats, its workspaces, a project's checkout and extensions, the CLIs it
-// runs: all of the machine it runs on) but has no browser, canvas, editor,
-// tour, terminals or agent launches, and none of what the Windows side keeps:
+// runs: all of the machine it runs on) but has no browser, editor, tour,
+// terminals or agent launches, and none of what the Windows side keeps:
 // its scheduled agents. So the front door is a client of each
 // WSL server too, with the shell role, and offers it those as toolsets: the
 // ones the desktop's shell offers the Windows-side server, each call run
@@ -42,9 +42,9 @@ import type { WslServerConnection } from './wsl-environment-manager'
 // tools, which describe and make the extensions that run on Windows, stay on
 // Windows. Only the core's own tools are relayed, never a module's.
 //
-// In process the shell offers only the browser and the canvas, and the
-// editor, tours, terminals and agent launches are the Windows gateway's own
-// tools; out of process the shell offers all six (decision R78). Either way
+// In process the shell offers only the browser, and the editor, tours,
+// terminals and agent launches are the Windows gateway's own tools; out of
+// process the shell offers all five (decision R78). Either way
 // each family is offered once, from whichever of the two holds it.
 //
 // The offers follow the Windows side's: a toolset the shell offers later is
@@ -56,7 +56,7 @@ import type { WslServerConnection } from './wsl-environment-manager'
 // Tool inputs cross as the agent wrote them.
 
 /** The toolsets the desktop's shell offers (decision R78). */
-export const RELAYED_TOOLSETS = ['browser', 'canvas', 'editor', 'tour', 'terminal', 'agent'] as const
+export const RELAYED_TOOLSETS = ['browser', 'editor', 'tour', 'terminal', 'agent'] as const
 
 /**
  * The families of Studio's own tools whose data the Windows side keeps, which
@@ -74,8 +74,8 @@ export type WslToolRelay = { close(): void }
 /**
  * A server the desktop's toolsets are offered to: a WSL distribution's, or
  * an SSH machine's (phase 8), whose agents get the pane's browser (its tabs
- * reach that machine's network) and the canvas, and none of the toolsets
- * that act on this computer's files or processes.
+ * reach that machine's network), and none of the toolsets that act on this
+ * computer's files or processes.
  */
 export type RelayTarget = {
   /** `wsl:<distro>` or `ssh:<id>`: the gateway connection id's prefix. */
@@ -92,11 +92,11 @@ export type RelayTarget = {
 export type RelayLiveness = { isOpen(): boolean; onClose(listener: (reason: string) => void): void }
 
 /** The toolsets offered to an SSH machine's server: none that act on this computer's files or processes. */
-export const SSH_RELAYED_TOOLSETS = ['browser', 'canvas'] as const
+export const SSH_RELAYED_TOOLSETS = ['browser'] as const
 
 /**
  * An SSH machine's server as a relay target: alive while the owner connection
- * this computer holds to it is (that connection ending is the server lost), offered the browser and the canvas only, on a
+ * this computer holds to it is (that connection ending is the server lost), offered the browser only, on a
  * `studio` stream of its own.
  */
 export function sshRelayTarget(input: {

@@ -1,22 +1,18 @@
 import { useMemo, useSyncExternalStore } from 'react'
 
-import { onPairedCanvasPush } from '../../../studio/pairedCanvas'
 import type { BrowserController } from '../../../../../shared/browser'
-import type { CanvasBoardRef, CanvasPresence } from '../../../../../shared/canvas/types'
 import type { WorkspacePaneTab } from '../../../../../shared/workspace'
 import { normalizePathKey } from '../../../hooks/useGitStatus'
 import { AGENT_TRAIL_LINGER_MS } from '../../panels/agentFileTrail'
 import { useAgentFileTrail } from '../../panels/useAgentFileTrail'
-import { canvasBoardKey } from './canvas/canvasSync'
 
-// Which pane tabs an agent is using right now: a page it drives, a board it
-// draws on. The tab wears the agent pill and its panel the agent edge, in the
-// violet the Files tree marks a file an agent is in with — one colour for
-// "an agent is here", wherever here is.
+// Which pane tabs an agent is using right now: a page it drives, or a
+// document it reads or edits. The tab wears the agent pill and its panel the
+// agent edge, in the violet the Files tree marks a file an agent is in with —
+// one colour for "an agent is here", wherever here is.
 //
-// Main says who holds a page (`browser:state`) or a board's pen
-// (`canvas:presence`) to the window showing it, and lets an agent's claim
-// lapse 1.5 s after its last action. A model thinking between two steps takes
+// Main says who holds a page (`browser:state`) to the window showing it, and
+// lets an agent's claim lapse 1.5 s after its last action. A model thinking between two steps takes
 // far longer than that, so a claim going back to nobody is not the agent
 // leaving: the mark lingers as long as a Files tree mark does after its tool
 // call ends, and goes at once when the person takes the page back.
@@ -89,14 +85,9 @@ export function browserPresenceKey(tabId: string): string {
   return `browser\0${tabId}`
 }
 
-export function canvasPresenceKey(workspaceId: string, path: string, store?: string): string {
-  return `canvas\0${canvasBoardKey({ workspaceId, path, ...(store ? { store } : {}) })}`
-}
-
 /** The presence a pane tab can have, or null for a kind no agent holds. */
-export function paneTabPresenceKey(workspaceId: string, tab: WorkspacePaneTab): string | null {
+export function paneTabPresenceKey(tab: WorkspacePaneTab): string | null {
   if (tab.kind === 'browser') return browserPresenceKey(tab.id)
-  if (tab.kind === 'canvas' && tab.canvas) return canvasPresenceKey(workspaceId, tab.canvas.path, tab.canvas.store)
   return null
 }
 
@@ -112,14 +103,6 @@ function feedFromMain(): void {
   if (feeding || typeof window === 'undefined' || !window.api) return
   feeding = true
   window.api.onBrowserState?.((state) => agentPresence.observe(browserPresenceKey(state.tabId), state.controller))
-  window.api.onCanvasPresence?.((presence) =>
-    agentPresence.observe(canvasPresenceKey(presence.workspaceId, presence.path, presence.store), presence.controller),
-  )
-  // …and this window's paired boards, which the window reads of their machine's Studio itself.
-  onPairedCanvasPush('canvas:presence', (pushed) => {
-    const presence = pushed as CanvasBoardRef & CanvasPresence
-    agentPresence.observe(canvasPresenceKey(presence.workspaceId, presence.path, presence.store), presence.controller)
-  })
 }
 
 function subscribe(listener: () => void): () => void {
@@ -128,8 +111,7 @@ function subscribe(listener: () => void): () => void {
 }
 
 /**
- * The ids of the tabs in `tabs` an agent is using now: a page or a board it
- * holds, or a document whose file it is reading or editing (the Files tree's
+ * The ids of the tabs in `tabs` an agent is using now: a page it holds, or a document whose file it is reading or editing (the Files tree's
  * trail, so a plan an agent is writing is marked on its tab as on its row).
  */
 export function useAgentPresentTabIds(workspaceId: string, tabs: readonly WorkspacePaneTab[]): ReadonlySet<string> {
@@ -138,7 +120,7 @@ export function useAgentPresentTabIds(workspaceId: string, tabs: readonly Worksp
   return useMemo(() => {
     const present = new Set<string>()
     for (const tab of tabs) {
-      const key = paneTabPresenceKey(workspaceId, tab)
+      const key = paneTabPresenceKey(tab)
       if (key && agentPresence.isLit(key)) present.add(tab.id)
       else if (tab.kind === 'document' && tab.document && trail.marks.has(normalizePathKey(tab.document.path)))
         present.add(tab.id)

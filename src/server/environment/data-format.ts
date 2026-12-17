@@ -290,7 +290,6 @@ const DESKTOP_STUDIO_ENTRIES = new Set([
   // Folders.
   'agent-prompts',
   'artifacts',
-  'canvas',
   'cloudflare',
   'conversation-attachments',
   'conversation-first-messages',

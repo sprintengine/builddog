@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Removed (the built-in Canvas)
+
+- The `canvas.*` methods (`canvas.list`, `canvas.picture`, `canvas.read`,
+  `canvas.files`, `canvas.stage`, `canvas.commit`, `canvas.takePen`), the
+  `canvas.board` and `canvas.openRequests` streams, their types in
+  `canvas.ts`, and the capability `canvas-boards`
+  (`STUDIO_CANVAS_BOARDS_CAPABILITY`). Canvas is an extension now, and a
+  BuildDog no longer has a canvas service to serve them from.
+- `canvas` is no longer one of the shell's built-in toolsets
+  (`STUDIO_BUILT_IN_TOOLSETS`), so the name is no longer reserved: the Canvas
+  extension's tools use it.
+
 ### Added (dictation)
 
 - Capability `speech`, with `speech.status` (`conversation:read`):

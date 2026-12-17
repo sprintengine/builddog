@@ -132,8 +132,6 @@ type Registry = {
   held: Map<string, Held>
   /** Stops hearing the environment list; set once the first client is made. */
   unwatch: (() => void) | null
-  /** Who hears a route the environment list no longer holds. */
-  forgotten: Set<(route: string) => void>
 }
 
 const registries = new WeakMap<object, Registry>()
@@ -158,7 +156,7 @@ export function configureEnvironmentStudio(api: object, setup: EnvironmentStudio
 
 function registryOf(api: EnvironmentApi): Registry {
   let registry = registries.get(api)
-  if (!registry) registries.set(api, (registry = { held: new Map(), unwatch: null, forgotten: new Set() }))
+  if (!registry) registries.set(api, (registry = { held: new Map(), unwatch: null }))
   return registry
 }
 
@@ -201,22 +199,11 @@ function watchRoutes(api: EnvironmentApi, registry: Registry): void {
         for (const route of [...registry.held.keys()]) {
           if (listsRoute(entries, route)) continue
           close(api, route)
-          for (const listener of [...registry.forgotten]) listener(route)
         }
       },
       () => undefined,
     )
   })
-}
-
-/** Hear a route the environment list dropped, once its connection has been closed. Returns the unsubscriber. */
-export function onEnvironmentStudioForgotten(
-  listener: (route: string) => void,
-  api: EnvironmentApi = window.api,
-): () => void {
-  const registry = registryOf(api)
-  registry.forgotten.add(listener)
-  return () => registry.forgotten.delete(listener)
 }
 
 /** A new client of another machine's Studio, made the way this api makes them, with `onState` told how it moves. */
@@ -478,23 +465,6 @@ export function holdEnvironmentStudio(
       entry.holds -= 1
       settle(api, target.route, entry)
     },
-  }
-}
-
-/** What a coordinator over environments asks of them: one ask, or a hold. */
-export type EnvironmentStudios = {
-  ask<T>(target: EnvironmentTarget, work: (client: StudioClient) => Promise<T>, timeoutMs?: number): Promise<T>
-  hold(target: EnvironmentTarget): EnvironmentHold
-}
-
-/** This window's environments (or another api's), for a coordinator that asks and holds them. */
-export function environmentStudios(given?: EnvironmentApi): EnvironmentStudios {
-  // The window's bridge as it stands at each ask: a page may be given it late.
-  const api = () => given ?? window.api
-  return {
-    ask: (target, work, timeoutMs) =>
-      withEnvironmentStudio(target, work, { api: api(), ...(timeoutMs === undefined ? {} : { timeoutMs }) }),
-    hold: (target) => holdEnvironmentStudio(target, { api: api() }),
   }
 }
 

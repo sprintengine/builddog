@@ -28,7 +28,7 @@ const tool = (id: string, name: string, extra: Partial<TranscriptToolEntry> = {}
 describe('studioToolName', () => {
   it('reads every runtime spelling of a studio tool, and nothing else', () => {
     expect(studioToolName({ name: 'mcp__builddog__browser_open' })).toBe('browser_open')
-    expect(studioToolName({ name: 'builddog.canvas_edit' })).toBe('canvas_edit')
+    expect(studioToolName({ name: 'builddog.editor_open' })).toBe('editor_open')
     expect(studioToolName({ name: 'browser_open', serverName: 'builddog' })).toBe('browser_open')
     expect(studioToolName({ name: 'mcp__playwright__browser_navigate' })).toBeNull()
   })
@@ -58,15 +58,13 @@ describe('deriveChatActivity', () => {
         toolKind: 'file_write',
         input: { file_path: '/Users/dev/atlas/src/export/ExportFooter.tsx' },
       }),
-      tool('c1', 'mcp__builddog__canvas_edit', { status: 'running', input: { board: 'export-flow' } }),
     ])
-    expect(activity.order).toEqual(['changes', 'files', 'agents', 'browser', 'canvas', 'library'])
+    expect(activity.order).toEqual(['changes', 'files', 'agents', 'browser', 'library'])
     expect(activity.edits.paths).toEqual([
       '/Users/dev/atlas/src/export/ExportDialog.tsx',
       '/Users/dev/atlas/src/export/ExportFooter.tsx',
     ])
     expect(activity.browser).toEqual({ live: false, url: 'localhost:5173/export' })
-    expect(activity.canvas).toEqual({ live: true, board: 'export-flow' })
     expect(activity.agents).toEqual({ total: 1, working: 0 })
     // Newest first: the screenshot, then the person's picture.
     expect(activity.images.map((image) => [image.from, image.caption, image.turnSeq])).toEqual([

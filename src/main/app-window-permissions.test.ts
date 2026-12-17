@@ -36,9 +36,9 @@ test('the microphone is refused to every page and frame that is not the app’s 
     // An agent's HTML preview, and the app's page seen from a frame inside it.
     [{ requestingUrl: 'about:srcdoc', isMainFrame: false }, APP],
     [{ requestingUrl: APP_PAGE.requestingUrl, isMainFrame: false }, APP],
-    // The canvas worker's page beside the app's, on the same origin.
-    [{ requestingUrl: APP.href.replace('index.html', 'canvas-worker.html'), isMainFrame: true }, APP],
-    [{ requestingUrl: 'http://localhost:5173/canvas-worker.html', isMainFrame: true }, DEV_APP],
+    // The launch plate's page beside the app's, on the same origin.
+    [{ requestingUrl: APP.href.replace('index.html', 'splash.html'), isMainFrame: true }, APP],
+    [{ requestingUrl: 'http://localhost:5173/splash.html', isMainFrame: true }, DEV_APP],
     // Another origin altogether.
     [{ requestingUrl: 'https://example.com/', isMainFrame: true }, APP],
     [{ requestingUrl: 'http://localhost:5174/', isMainFrame: true }, DEV_APP],
@@ -79,9 +79,9 @@ test('a frame inside the app’s page may not', () => {
 
 test('another page in the session may not, even on the app’s own origin', () => {
   for (const [requestingUrl, app] of [
-    // The canvas worker's page beside the app's.
-    [APP.href.replace('index.html', 'canvas-worker.html'), APP],
-    ['http://localhost:5173/canvas-worker.html', DEV_APP],
+    // The launch plate's page beside the app's.
+    [APP.href.replace('index.html', 'splash.html'), APP],
+    ['http://localhost:5173/splash.html', DEV_APP],
     ['https://example.com/', APP],
     ['not a url', APP],
   ] as const) {

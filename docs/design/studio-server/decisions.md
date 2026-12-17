@@ -10,6 +10,11 @@ client-tools phase 5 spec's section 16, phase 6 section 14, phase 7 section
 parent). Questions that already have a settled answer are decided here. Only
 the rest go to the owner (owner ruling 2026-10-01).
 
+Since 2026-12-17 the built-in Canvas is gone. Canvas became an extension, and
+the app no longer has a canvas service, a `canvas` toolset, the `canvas.*`
+methods or the canvas worker. What this file says about them describes the
+design as it was.
+
 Where a row changes what a spec says, the spec is amended in the same change
 that lands that phase's first commit, as each spec already requires.
 

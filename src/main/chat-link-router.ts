@@ -36,7 +36,7 @@ export type ChatLinkWindow = {
 }
 
 export type ChatLinkRouterDeps<W extends ChatLinkWindow> = {
-  /** The open workspace windows: never an aux window or the hidden canvas worker. */
+  /** The open workspace windows: never an aux window. */
   windows: () => W[]
   /** The workspace-window id a window was opened with. */
   windowIdOf: (window: W) => string

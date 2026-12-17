@@ -215,7 +215,7 @@ before you touch anything visual. In short:
   overrides.
 - Two font families exist permanently, `--sem-font-family-ui` and
   `--sem-font-family-mono`. Adding a third is a system change, not a styling
-  choice. Typeset content (math in replies, canvas drawings) brings its own
+  choice. Typeset content (math in replies) brings its own
   faces inside that content only; `design-system/foundations/principles.md`
   lists them.
 

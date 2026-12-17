@@ -239,7 +239,7 @@ export const SCREENS = [
       await ui.command('pane.add')
     },
   },
-  ...['Browser', 'Terminal', 'Files', 'Diff', 'Git', 'Canvas', 'Library'].map((label) => ({
+  ...['Browser', 'Terminal', 'Files', 'Diff', 'Git', 'Library'].map((label) => ({
     name: `pane-${label.toLowerCase()}`,
     group: 'Pane',
     covers: [`pane:${label.toLowerCase()}`],

@@ -31,7 +31,7 @@ import { DiffWindowChromeContext, type DiffWindowChrome } from '../../../auxWind
 // the same tab bodies the pane does, and everything the person does to a tab
 // here goes back to the owner as an action (panePopOutRedirect.ts). Its own
 // strip is the pane's strip — the same tab items, the same close and context
-// menu, and the same "+" (owner ruling 2026-10-30: a window holding the canvas
+// menu, and the same "+" (owner ruling 2026-10-30: a window holding one tab
 // should be able to open Files or Agents beside it). A kind picked from "+" is
 // opened by the owner and joins this window, in front — the pane's own tab of
 // that kind moves over if it has one; it is still the pane's tab, and goes

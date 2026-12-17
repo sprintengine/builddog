@@ -642,7 +642,7 @@ function normalizeWindowBounds(
 
 // Push a main→renderer event to every workspace window (the embedded browser's
 // open/viewport requests, which any window hosting the workspace may answer).
-/** The live workspace windows — never an aux window, the splash or the canvas worker. */
+/** The live workspace windows — never an aux window or the splash. */
 export function listWorkspaceWindows(): BrowserWindow[] {
   return [...workspaceWindows].filter((win) => !win.isDestroyed())
 }

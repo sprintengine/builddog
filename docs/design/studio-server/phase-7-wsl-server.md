@@ -29,6 +29,11 @@ protocol and `@builddog/agent-sdk`, and a Windows-side local server running
 out of process. Where this file disagrees with the parent design, section 12
 lists the change the parent needs.
 
+Since 2026-12-17 the built-in Canvas is gone. Canvas became an extension, and
+the app no longer has a canvas service, a `canvas` toolset, the `canvas.*`
+methods or the canvas worker. What this file says about them describes the
+design as it was.
+
 Amended 2026-10-02 for the owner ruling of that date: the server has no
 browser and no canvas. A WSL server renders nothing and downloads no Chromium;
 its agents get `browser` and `canvas` from the Windows desktop, through the

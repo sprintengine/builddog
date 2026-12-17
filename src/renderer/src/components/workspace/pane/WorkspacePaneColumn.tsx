@@ -11,8 +11,7 @@ import { agentBrowserTracker, shouldFloatAgentOpen } from './browser/agentBrowse
 import { useAgentBrowserAutoFloat } from './browser/useAgentBrowserAutoFloat'
 import { hiddenBrowserLayerStyle } from './WorkspacePaneBody'
 import { useRecordingWorkspaceIds } from './browser/recordingTabs'
-import { revealPoppedOutTab, showPaneTab, usePanePopOutHost } from './popout/panePopOutHost'
-import { usePaneCanvasSource, watchPairedCanvasOpens } from './canvas/canvasBoardSource'
+import { revealPoppedOutTab, usePanePopOutHost } from './popout/panePopOutHost'
 import { copy } from '../../../../../shared/copy'
 import { closePaneTabAndItsTerminal } from './paneTerminals'
 
@@ -179,58 +178,12 @@ export function WorkspacePaneColumn({
     [],
   )
 
-  // canvas.open from an agent: the same rule as the browser's, and the same
-  // reason — only the window SHOWING that workspace answers, so no orphan tab
-  // appears in a second window and the tool can report honestly when no window
-  // shows it. One tab per board, so a board that is already open is focused
-  // rather than opened twice (the slice's own rule; this just asks).
-  //
-  // It does NOT maximise the pane. The editor drops to its compact layout in a
-  // docked pane, and that is the trade: an agent revealing what it is about to
-  // draw must not take the window away from what the person is doing. A Canvas
-  // tab the person opens is docked too (owner ruling 2026-09-22); only the
-  // strip's Maximise control widens the pane.
-  useEffect(
-    () =>
-      window.api.onCanvasOpenRequest(({ workspaceId, path, store }) => {
-        if (workspaceId !== activeWorkspaceId) return
-        const workspaces = useWorkspaceStore.getState()
-        // A pane already at its tab cap takes nothing, and opening the column
-        // on nothing new would be a window change with no answer in it.
-        const opened = workspaces.openPaneTab(workspaceId, {
-          kind: 'canvas',
-          canvas: { path, ...(store ? { store } : {}) },
-          activate: false,
-        })
-        if (opened === null) return
-        // A board already out in a window of its own comes forward there.
-        showPaneTab(workspaceId, opened)
-      }),
-    [activeWorkspaceId],
-  )
-
-  // The same, for a chat on a paired machine: its agent's canvas.open is told
-  // over that machine's canvas lane while this window shows the chat, and the
-  // tab it opens is the board in the same editor (`canvas-boards` on its Studio).
-  const canvasSource = usePaneCanvasSource(activeWorkspaceId ?? '')
-  useEffect(() => {
-    if (!activeWorkspaceId || canvasSource.kind !== 'paired') return
-    return watchPairedCanvasOpens(canvasSource, ({ path, store }) => {
-      const opened = useWorkspaceStore.getState().openPaneTab(activeWorkspaceId, {
-        kind: 'canvas',
-        canvas: { path, ...(store ? { store } : {}) },
-        activate: false,
-      })
-      if (opened !== null) showPaneTab(activeWorkspaceId, opened)
-    })
-  }, [activeWorkspaceId, canvasSource])
-
   // tour.create from an agent: dock the Diff tab with the tour offered on it,
   // WITHOUT selecting it or opening the pane — an agent finishing its tour must
   // not move the owner's view. The tab's "tour ready" mark and the one
   // attention event main raises are the whole announcement; the answer tells
   // the tool the tab is there (`revealed: true`). Only the window SHOWING the
-  // workspace answers, the same rule as the canvas and the browser.
+  // workspace answers, the same rule as the browser's.
   useEffect(
     () =>
       window.api.onTourRevealRequest(({ requestId, workspaceId, tourId }) => {

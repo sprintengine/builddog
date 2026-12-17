@@ -651,7 +651,7 @@ MCP tool names are lower-case letters, digits and underscores. A name is a
 registration error, which names the conflict, when it matches a core gateway
 tool or another extension's tool. It is one too when its family, the part
 before its first dot or underscore, is one that BuildDog keeps for its own tools
-on any server: the shell's (`browser`, `canvas`, `editor`, `tour`, `terminal`)
+on any server: the shell's (`browser`, `editor`, `tour`, `terminal`)
 and the core's (`agent`, `artifacts`, `cli`, `conversation`,
 `extension`, `file`, `marketplace`, `module`, `plugin`, `schedule`,
 `subagent`, `tailnet`, `visual`, `workspace`, `worktree`, `studio`,

@@ -9,13 +9,12 @@ import { redirectFileSurface } from '../../../../utils/openFileSurface'
 //
 // The tab bodies a pop-out mounts are the pane's own components, and they
 // write to the pane the way they always do: `updatePaneTab` when a page
-// navigates, `setPaneTabBoard` when a board is picked, `closePaneTab` from a
-// tab's close glyph. In this window those writes would land in a copy of the
+// navigates, `closePaneTab` from a tab's close glyph. In this window those writes would land in a copy of the
 // pane nobody else reads — the owner window's store is the record (see
 // panePopOutHost.ts) — so for the window's own workspace each one is sent to
 // the owner as an action instead, and this window shows what the owner pushes
 // back. Nothing is applied here first: the owner may answer differently (a
-// board already open in another tab closes this one), and a window that
+// document already open in another tab is focused there), and a window that
 // guessed would have to be corrected.
 //
 // Writes to any other workspace pass through untouched; this window shows one.
@@ -28,7 +27,6 @@ type RedirectedWrites = Pick<
   | 'closePaneTab'
   | 'setActivePaneTab'
   | 'updatePaneTab'
-  | 'setPaneTabBoard'
   | 'notePaneRecentUrl'
   | 'setPaneOpen'
   | 'setPaneTabFloating'
@@ -68,7 +66,6 @@ export function redirectPaneWrites({ workspaceId, act, select }: PanePopOutRedir
     closePaneTab: state.closePaneTab,
     setActivePaneTab: state.setActivePaneTab,
     updatePaneTab: state.updatePaneTab,
-    setPaneTabBoard: state.setPaneTabBoard,
     notePaneRecentUrl: state.notePaneRecentUrl,
     setPaneOpen: state.setPaneOpen,
     setPaneTabFloating: state.setPaneTabFloating,
@@ -99,10 +96,6 @@ export function redirectPaneWrites({ workspaceId, act, select }: PanePopOutRedir
     },
     updatePaneTab: (id, tabId, patch) =>
       mine(id) ? act({ type: 'update', tabId, patch }) : own.updatePaneTab(id, tabId, patch),
-    setPaneTabBoard: (id, tabId, path, store) =>
-      mine(id)
-        ? act({ type: 'set-board', tabId, path, ...(store ? { store } : {}) })
-        : own.setPaneTabBoard(id, tabId, path, store),
     notePaneRecentUrl: (id, url) => (mine(id) ? act({ type: 'recent-url', url }) : own.notePaneRecentUrl(id, url)),
     // No column here to open, close or toggle, no workspace to float a player
     // over, and no pane to pop out of: for this window's workspace these are

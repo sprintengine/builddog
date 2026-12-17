@@ -17,7 +17,7 @@ import { parseStudioConversationKey, type StudioConversationKey } from './key.js
 // checks who may see the tool, picks the client, holds the deadline and the
 // size limits, forwards a cancellation, and audits.
 //
-// The same mechanism carries the desktop's own browser and canvas, which is
+// The same mechanism carries the desktop's own browser and editor, which is
 // why the built-in toolset names are reserved for a client Studio knows is its
 // own shell, and a third-party app (a game offering `spawn_enemy`) offers its
 // tools exactly as the desktop does.
@@ -49,7 +49,7 @@ export const STUDIO_TOOL_NAME_PATTERN = /^[a-z][a-z0-9_]{0,31}$/
  * The toolsets a Studio's own shell offers. Only a connection Studio knows is
  * its shell may offer one; every other client is refused `reserved_name`.
  */
-export const STUDIO_BUILT_IN_TOOLSETS = ['browser', 'canvas', 'editor', 'tour', 'terminal'] as const
+export const STUDIO_BUILT_IN_TOOLSETS = ['browser', 'editor', 'tour', 'terminal'] as const
 export type StudioBuiltInToolset = (typeof STUDIO_BUILT_IN_TOOLSETS)[number]
 
 /**

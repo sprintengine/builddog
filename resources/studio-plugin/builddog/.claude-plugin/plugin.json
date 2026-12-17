@@ -1,10 +1,10 @@
 {
   "name": "builddog",
-  "description": "Drive BuildDog from an agent: scheduled agents, workspaces and terminals, canvas boards, review. Ships the stdio bridge to the running app and the agent-state hook.",
+  "description": "Drive BuildDog from an agent: scheduled agents, workspaces and terminals, review. Ships the stdio bridge to the running app and the agent-state hook.",
   "version": "1.7.0",
   "author": {
     "name": "BuildDog"
   },
   "homepage": "https://github.com/sprintengine/studio-releases",
-  "keywords": ["builddog", "studio", "scheduled-agents", "canvas"]
+  "keywords": ["builddog", "studio", "scheduled-agents"]
 }

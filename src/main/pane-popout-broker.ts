@@ -82,7 +82,6 @@ const MAX_PUSHED_TABS = 24
 const ACTION_TYPES: ReadonlySet<PanePopOutAction['type']> = new Set([
   'close',
   'update',
-  'set-board',
   'recent-url',
   'open',
   'add',

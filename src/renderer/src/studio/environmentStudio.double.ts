@@ -7,7 +7,6 @@ import {
 } from '../../../../packages/client-runtime/src/public'
 import {
   STUDIO_APPROVAL_RULES_CAPABILITY,
-  STUDIO_CANVAS_BOARDS_CAPABILITY,
   STUDIO_CHAT_LIFECYCLE_CAPABILITY,
   STUDIO_CONVERSATIONS_CAPABILITY,
   STUDIO_PULL_REQUEST_WATCH_CAPABILITY,
@@ -111,10 +110,6 @@ const READS = new Set([
   'conversation.deletePlan',
   'conversation.searchChats',
   'conversation.approvalRules',
-  'canvas.list',
-  'canvas.picture',
-  'canvas.read',
-  'canvas.files',
 ])
 
 /** What the double's Studio serves unless a test says otherwise: a Studio from before `chat-rows`. */
@@ -125,7 +120,6 @@ export const PAIRED_STUDIO_CAPABILITIES = [
   STUDIO_APPROVAL_RULES_CAPABILITY,
   STUDIO_SCHEDULES_CAPABILITY,
   STUDIO_PULL_REQUEST_WATCH_CAPABILITY,
-  STUDIO_CANVAS_BOARDS_CAPABILITY,
   STUDIO_NEW_CHAT_FOLDER_CAPABILITY,
   STUDIO_FILES_CAPABILITY,
 ]

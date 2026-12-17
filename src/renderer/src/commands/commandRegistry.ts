@@ -676,7 +676,7 @@ export const COMMAND_REGISTRY = [
     handlerPath: { kind: 'app-menu', command: 'panel.git.toggle' },
   }),
   // A chat's subagents are listed on the right-hand panel, so this opens it on
-  // its menu, and leaves it open if it is. Unbound, like Canvas.
+  // its menu, and leaves it open if it is. Unbound.
   command({
     id: 'panel.subagents.show',
     title: appCopy.commands.commandRegistry.showSubagents,
@@ -684,21 +684,6 @@ export const COMMAND_REGISTRY = [
     scopes: ['workspace'],
     availability: ['activeWorkspace'],
     handlerPath: { kind: 'workspace-manager', handler: 'showPaneMenu(windowActiveWorkspaceId)' },
-  }),
-  // Canvas is a pane tab like Files and Git, so its toggle reads the same way:
-  // showing → close it, present but behind → bring it forward, absent → open
-  // it. It ships UNBOUND, because the three letters a whiteboard wants
-  // (⌘⇧C/⌘⇧D/⌘⇧W) are all spoken for elsewhere and a new surface does not get
-  // to take a chord someone's hands already know; the launcher tile and the
-  // pane's "+" menu are its reachable entry points, and Shortcuts settings is
-  // where a person who draws every day binds it.
-  command({
-    id: 'panel.canvas.toggle',
-    title: appCopy.commands.commandRegistry.toggleCanvas,
-    category: 'panel',
-    scopes: ['workspace'],
-    availability: ['activeWorkspace', 'canvasEnabled'],
-    handlerPath: { kind: 'workspace-manager', handler: "togglePaneKind(windowActiveWorkspaceId, 'canvas')" },
   }),
   command({
     id: 'git.worktrees.open',

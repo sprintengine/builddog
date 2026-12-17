@@ -112,8 +112,6 @@ import { createStudioSharedPlacesHandlers } from './studio-shared-places'
 import type { SharedPlacesService } from '../places/shared-places-service'
 import type { FileViews } from '../file-views/file-views'
 import type { AgentSurfaces } from '../agent-surfaces/agent-surfaces'
-import type { StudioCanvasDomain } from '../canvas/canvas-domain'
-import { createStudioCanvasHandlers } from './studio-canvas'
 import {
   externalStudioUpdates,
   MANUAL_UPDATE_WORDS,
@@ -345,8 +343,6 @@ export type StudioRpcRouterOptions = {
   containerSetups?: ContainerSetupReceiver
   /** The shared list of places; without it, `places.list` is answered `unavailable`. */
   sharedPlaces?: Pick<SharedPlacesService, 'list' | 'introductions' | 'record' | 'revokes'>
-  /** The machine's boards, for another device; without them, `canvas.*` is answered `unavailable`. */
-  canvas?: StudioCanvasDomain
   uploads?: StudioUploads
   /** How this Studio is updated; without it, by hand (`update.status` says so, `update.start` is refused). */
   updates?: StudioUpdates
@@ -2796,13 +2792,6 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
     }),
 
-    // ── Canvas boards ──────────────────────────────────────────────────────
-
-    ...createStudioCanvasHandlers({
-      ...(options.canvas ? { canvas: options.canvas } : {}),
-      kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
-    }),
-
     // ── Updates ────────────────────────────────────────────────────────────
     // Served on every connection, and on one kept open only for them (an
     // incompatible client's), so their shapes never change.
@@ -2854,7 +2843,6 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
         exportSweep.unref?.()
       }
       if (slot !== undefined) options.fileSystem?.releaseSlot(slot)
-      options.canvas?.connectionClosed(connectionId)
     },
     watchPath: (params, asking, listener) => fileSystem.watch(params, asking, listener),
     followCheckout: (checkoutPath, asking, listener) => gitRouting.followCheckout(checkoutPath, asking, listener),
@@ -2872,7 +2860,6 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       uploads.close()
       // And what the conversation host holds for this Studio's clients.
       options.backend.dispose?.()
-      options.canvas?.close()
     },
     async handle(grant, method, params, context = NO_CONTEXT) {
       const spec = STUDIO_METHODS[method]

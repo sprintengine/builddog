@@ -23,6 +23,11 @@ after the protocol package and the tailnet lane and module service that speak
 it) with the phases in section 13. When code and this file disagree, fix one of
 them in the same change.
 
+Since 2026-12-17 the built-in Canvas is gone. Canvas became an extension, and
+the app no longer has a canvas service, a `canvas` toolset, the `canvas.*`
+methods or the canvas worker. What this file says about them describes the
+design as it was.
+
 ## 1. What is being built
 
 BuildDog becomes a headless **BuildDog server** that every client builds on

@@ -91,7 +91,7 @@ import { copy } from '../../shared/copy'
 // app through, and the opt-in tailnet listener, where paired devices speak the
 // Studio protocol. Composed beside the core rather than inside it,
 // because the desktop adds tools that act on what only it has (windows,
-// terminals, the browser pane, the canvas worker); a standalone server serves
+// terminals, the browser pane); a standalone server serves
 // the core's own tools alone.
 
 /** The conversation events that change what a paired device's list says: a start, an end, a phase. */
@@ -142,7 +142,7 @@ export type StudioGatewayOptions = Pick<
   isModuleEnabled?: (moduleId: string) => boolean
   /**
    * The shell's toolsets this server lists from an agent's first `tools/list`
-   * (the desktop's own: `browser`, `canvas`). A list that arrives before the
+   * (the desktop's own, such as `browser`). A list that arrives before the
    * shell has offered them waits for them, up to five seconds. A server with
    * no shell of its own names none and never waits.
    */
@@ -574,7 +574,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     ...(options.expectShellToolsets ? { expectShellToolsets: options.expectShellToolsets } : {}),
   })
   // The order agents have always listed: the shell's toolsets in the slots
-  // the browser and canvas tools held, Studio's own tools, then any app's.
+  // the browser tools held, Studio's own tools, then any app's.
   const hideTool = options.hideTool
   // The dev loop's tools that run extension code are held to who calls them
   // (extension-dev-tools.ts), whether this process serves them or the shell does.

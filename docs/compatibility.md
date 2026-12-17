@@ -164,21 +164,9 @@ running behind the answer, and then with `wait`, which answers after that read.
 The report's `costByKind` and `costBySpeed` are optional, and a window shows
 nothing for a BuildDog that sends neither.
 
-A machine's Canvas boards reach another device on the BuildDog protocol
-(`canvas.*`, capability `canvas-boards`). `canvas.list` answers every board on the machine with its project, `here`,
-`workspaceId` and `id`; `canvas.picture` draws one by its id or path. A board is
-opened by following `canvas.board`, which opens it as a subscriber of the
-machine's one canvas service and pushes only notices (opened, a revision, who
-holds the pen); the scene is read with `canvas.read` and its pictures by id with
-`canvas.files`, so each picture crosses once. A change goes inline up to 768 KB
-and otherwise in `canvas.stage` parts first, then `canvas.commit` under a
-command id. `canvas.openRequests` tells a device an agent's `canvas.open` in the
-workspaces it follows. Looking needs `workspaces:read` (a device's
-`workspace:read`); `canvas.commit`, `canvas.stage` and `canvas.takePen` need
-`workspaces:operate` (`workspace:operate`). Only a BuildDog given the machine's
-canvas service advertises `canvas-boards` (a desktop: its server reaches the
-shell's canvas service over their control channel); a client of one that does
-not says to open BuildDog there.
+The built-in Canvas was removed on 2026-12-17, with the `canvas.*` methods and
+streams and the `canvas-boards` capability. Canvas is an extension now, so no
+BuildDog advertises `canvas-boards` and no client asks for it.
 
 The files a chat's agent showed in the chat (`file.view`) are read and saved on
 the chat's BuildDog with `fileViews.read` and `fileViews.write` (capability

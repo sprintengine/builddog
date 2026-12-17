@@ -190,16 +190,16 @@ function agentCall(toolset: string, tool: string): ToolCall {
   } as ToolCall
 }
 
-test('in process, a WSL server is offered all six of the shell’s toolsets, though only two are client toolsets on Windows', async () => {
-  // In process the shell offers the browser and the canvas; the editor,
+test('in process, a WSL server is offered all five of the shell’s toolsets, though only the browser is a client toolset on Windows', async () => {
+  // In process the shell offers the browser; the editor,
   // tours, terminals and agent launches are the Windows gateway's own tools.
   const parts = desktopToolParts()
   const { offers } = await relayed(
-    [definition('browser', 'navigate'), definition('canvas', 'list')],
+    [definition('browser', 'navigate')],
     [...parts.editor, ...parts.tour, ...parts.core, ...parts.automation, ...parts.tailnet],
   )
   const names = offers.map((offer) => offer.name)
-  for (const toolset of ['browser', 'canvas', 'editor', 'tour', 'terminal', 'agent'])
+  for (const toolset of ['browser', 'editor', 'tour', 'terminal', 'agent'])
     assert.ok(names.includes(toolset), `${toolset} is offered; offered: ${names.join(', ')}`)
   const wire = offers.flatMap((offer) => offer.tools.map((tool) => `${offer.name}.${tool.name}`))
   for (const name of ['editor.state', 'tour.create', 'terminal.create', 'agent.launch', 'agent.status'])

@@ -279,50 +279,6 @@ export const en = {
       beforeTheChange: (reference: unknown) => `\`${reference}\` (before the change)`,
     },
   },
-  canvasWorker: {
-    // src/renderer/src/canvasWorker/applyEdit.ts
-    applyEdit: {
-      cannotBeDeleted: (id: unknown) => `${id} is not on this board, so it cannot be deleted.`,
-      cannotBeUpdated: (id: unknown) => `${id} is not on this board, so it cannot be updated.`,
-      theLabelOnDidNotFit: (id: string, width: number, height: number, askedWidth: number, askedHeight: number) =>
-        `The label on ${id} did not fit, so the shape grew to ${width}x${height} from ${askedWidth}x${askedHeight}. Shorten the text or ask for a bigger shape.`,
-      wasAlreadyDeletedTheTombstone: (id: unknown) => `${id} was already deleted; the tombstone was left as it was.`,
-      isDeletedTheUpdateTo: (id: unknown) => `${id} is deleted; the update to it was skipped.`,
-      isAWhichThisFormat: (id: unknown, type: unknown) =>
-        `${id} is a ${type}, which this format cannot re-describe; its geometry was left alone.`,
-      aCreatedElementWasGiven: (id: unknown) =>
-        `A created element was given an id already on the board (${id}); it was skipped.`,
-      namesAsAChildWhich: (frame: unknown, child: unknown) =>
-        `${frame} names ${child} as a child, which is not on this board; it was left out of the frame.`,
-      theOfNamedWhichIs: (which: unknown, owner: unknown, ref: unknown) =>
-        `The ${which} of ${owner} named ${ref}, which is not on this board; that end was left unfastened.`,
-      theOfNamedWhichIs2: (which: unknown, owner: unknown, ref: unknown, type: unknown) =>
-        `The ${which} of ${owner} named ${ref}, which is a ${type}; only a shape can hold an arrow.`,
-      theEditorDidNotProduce: (id: unknown) =>
-        `The editor did not produce an element for ${id}; it was left unchanged.`,
-      wasBoundToWhichIs: (id: unknown, targetId: unknown) =>
-        `${id} was bound to ${targetId}, which is not on the board; that end was unfastened.`,
-    },
-    // src/renderer/src/canvasWorker/handleRequest.ts
-    handleRequest: {
-      noneOfThoseElementsAre: 'None of those elements are on this board.',
-    },
-    // src/renderer/src/canvasWorker/layout.ts
-    layout: {
-      isNotOnThisBoard: (id: unknown) => `${id} is not on this board.`,
-      aLayoutOperationNeedsAt: 'A layout operation needs at least one element to work on.',
-      thoseElementsAreNotIn: 'Those elements are not in a group together.',
-    },
-    // src/renderer/src/canvasWorker/libraryBridge.ts
-    libraryBridge: {
-      aSceneMustBeAn: 'A scene must be an object or an array of elements.',
-      aSceneMustCarryAn: 'A scene must carry an `elements` array.',
-      thatSceneCouldNotBe: (reason: unknown) => `That scene could not be read: ${reason}`,
-      thereIsNothingOnThis: 'There is nothing on this board to render.',
-      theDiagramImporterCouldNot: (reason: unknown) => `The diagram importer could not be loaded: ${reason}`,
-      thatDiagramDefinitionCouldNot: (reason: unknown) => `That diagram definition could not be parsed: ${reason}`,
-    },
-  },
   commands: {
     // src/renderer/src/commands/commandRegistry.ts
     commandRegistry: {
@@ -376,7 +332,6 @@ export const en = {
       toggleCodeEditor: 'Toggle code editor',
       toggleGitPanel: 'Toggle Git panel',
       showSubagents: 'Show subagents',
-      toggleCanvas: 'Toggle canvas',
       gitManageWorktrees: 'Git: Manage worktrees',
       gitRefreshStatus: 'Git: Refresh status',
       gitFetchRemotes: 'Git: Fetch remotes',
@@ -3688,8 +3643,6 @@ export const en = {
             `"${toolName}" is an agent's way to a chat's record here. A paired device settles, marks, snoozes and highlights this machine's chats through this machine's BuildDog (\`conversation.settle\`, \`conversation.markUnread\` and the rest) instead.`,
           isAnAgentsWayTo2: (toolName: unknown) =>
             `"${toolName}" is an agent's way to this machine's scheduled agents. A paired device lists and changes them through this machine's BuildDog (\`schedules.*\`) instead.`,
-          isAnAgentsWayTo3: (toolName: unknown) =>
-            `"${toolName}" is an agent's way to this machine's boards. A paired device lists, shows and draws on them through this machine's BuildDog (\`canvas.*\`) instead.`,
           readsTheTerminalsOnThis: (toolName: unknown) =>
             `"${toolName}" reads the terminals on this machine, and terminals are not served over the tailnet. A paired device follows this machine's chats instead; run it from an agent on that machine.`,
         },
@@ -4032,54 +3985,6 @@ export const en = {
         mustBeAStringWhen: (key: unknown) => `"${key}" must be a string when provided.`,
         agentLaunchedButTheWorking: (message: unknown) =>
           `Agent launched but the working-agent link was not recorded: ${message}`,
-      },
-      // src/main/automation/canvas-tools.ts
-      canvasTools: {
-        xElementS: (name: unknown, width: unknown, height: unknown, mimeType: unknown, captured: unknown) =>
-          `${name}: ${width}x${height} ${mimeType}, ${captured} element(s).`,
-        lintScore: (score: number, truncated: boolean | undefined, total: number) =>
-          `Lint: ${score}/100, ${truncated ? 'at least ' : ''}${total} issue(s).`,
-        andMoreIssues: (truncated: boolean | undefined, omitted: number) =>
-          `- ... and ${truncated ? 'at least ' : ''}${omitted} more issue(s).`,
-        recentActionBy: (
-          action: unknown,
-          human: boolean,
-          agentName: string | null | undefined,
-          summary: unknown,
-          status: unknown,
-        ) => `- ${action} by ${human ? 'the person' : (agentName ?? 'an agent')}: ${summary} (${status})`,
-        aDeletedProject: 'a deleted project',
-        thisConnectionIsBoundTo: 'This connection is bound to its own workspace; drop `workspaceId`.',
-        thisConnectionIsNotBound: 'This connection is not bound to a workspace; pass `workspaceId`.',
-        workspaceIsNotKnownTo: (workspaceId: unknown) => `Workspace "${workspaceId}" is not known to the running app.`,
-        thisProjectHasNoBoard: (name: unknown, shown: unknown, hidden: number) =>
-          `This project has no board "${name}". Nothing was created, because another project has one: ${shown}${hidden > 0 ? ` and ${hidden} more` : ''}. To work on that board, name it by its id. To start a new board here, use another name.`,
-        thereIsNoBoardAt: (path: unknown) =>
-          `There is no board at ${path} yet. canvas.open creates it and shows it to the person, or canvas.edit creates it with your first shapes.`,
-        scopeMustBeWorkspaceOr: '`scope` must be "workspace" or "machine".',
-        noWindowIsShowingThis:
-          'No window is showing this workspace, so the tab could not be revealed. The board is on disk and every other canvas tool works on it.',
-        thisBoardIsTooLarge:
-          'This board is too large to return in full. Read it in pieces with canvas.find, narrowed by a `bbox` region or by `type`.',
-        changedSinceYouLastLooked: 'Changed since you last looked:',
-        recentActions: 'Recent actions',
-        bboxMustBeAnObject: '`bbox` must be an object with finite x, y, width and height.',
-        giveAtLeastOneOf:
-          'Give at least one of `query`, `type`, `bbox` or `ids` — this tool does not list a whole board. canvas.describe does that.',
-        furtherMatchEsDidNot: (omitted: unknown) =>
-          `${omitted} further match(es) did not fit in one answer. Narrow the search with a \`bbox\` region, a \`type\`, or a more specific \`query\`.`,
-        furtherMatchEsWereNot: (omitted: unknown) =>
-          `${omitted} further match(es) were not returned. Narrow the search with a bbox or a type.`,
-        anEditMustNameAt: 'An edit must name at least one of `delete`, `update` or `create`.',
-        opMustBeOneOf: (ops: unknown) => `\`op\` must be one of ${ops}.`,
-        elementIdsMustBeAnArray: '`elementIds` must be an array of element ids.',
-        giveExactlyOneOfMermaid: 'Give exactly one of `mermaid` or `scene`.',
-        theCanvasExtensionIsDisabled:
-          'The Canvas extension is disabled. Enable it in Settings → Extensions to use canvas tools.',
-        theseAreTheMostRecently: (shown: number, total: number) =>
-          `These are the ${shown} most recently changed of ${total} boards on this machine.`,
-        theseAreTheMostRecently2: (shown: number) =>
-          `These are the ${shown} most recently changed boards in this workspace; there may be more. Name a board directly with \`board\` if you do not see it.`,
       },
       // src/main/automation/conversation-lifecycle.ts
       conversationLifecycle: {
@@ -4587,11 +4492,6 @@ export const en = {
         theCaptureRequestWasIncomplete: 'The capture request was incomplete.',
         thisBrowserTabIsGone: 'This browser tab is gone.',
       },
-      // src/main/ipc/canvas-export-dialog.ts
-      canvasExportDialog: {
-        exportBoardToFolder: 'Export board to folder',
-        export: 'Export',
-      },
       // src/main/ipc/chat-export-ipc.ts
       chatExportIpc: {
         thatIsNotAFormat: 'That is not a format a chat exports as.',
@@ -4660,18 +4560,6 @@ export const en = {
       // src/main/ipc/ipc-sender.ts
       ipcSender: {
         thisRequestDidNotCome: 'This request did not come from a BuildDog window.',
-      },
-      // src/main/ipc/canvas-ipc.ts
-      canvasIpc: {
-        thisCallCarriedNoBoard: 'This call carried no board.',
-        thisCallNamedNoWorkspace: 'This call named no workspace.',
-        thisCallNamedNoBoard: 'This call named no board.',
-        aChatCannotBeStarted: 'A chat cannot be started from this window.',
-        exportingABoardIsNot: 'Exporting a board is not available in this window.',
-        theFolderPickerCouldNot: (reason: unknown) => `The folder picker could not be shown: ${reason}`,
-        revealingABoardIsNot: 'Revealing a board is not available in this window.',
-        thisCallCarriedNoScene: 'This call carried no scene to export.',
-        aBoardIsExportedBy: 'A board is exported by its own name, not a path.',
       },
       // src/main/ipc/filesystem-shell-ipc.ts
       filesystemShellIpc: {
@@ -5618,99 +5506,6 @@ export const en = {
       theWorkspaceSkillHasLocal: 'The workspace skill has local changes. It will not be overwritten.',
       unknownSkill: (skillId: unknown) => `Unknown skill: ${skillId}`,
     },
-    canvas: {
-      // src/main/canvas/canvas-export.ts
-      canvasExport: {
-        thisFilesystemCannotWriteBinary: 'this filesystem cannot write binary files',
-        anExportNeedsAnAbsolute: 'An export needs an absolute folder to write into.',
-        thePNGImageIsNot: 'The PNG image is not one this board could have produced.',
-        theSVGImageIsNot: 'The SVG image is not an SVG document.',
-        theFolderCouldNotBe: (directory: unknown, error: unknown) =>
-          `The folder ${directory} could not be created: ${error}`,
-        couldNotBeWritten: (file: unknown, error: unknown) => `${file} could not be written: ${error}`,
-      },
-      // src/main/canvas/canvas-node-fs.ts
-      canvasNodeFs: {
-        isALinkThatLeads: (at: unknown) => `${at} is a link that leads nowhere.`,
-      },
-      // src/main/canvas/canvas-service.ts
-      canvasService: {
-        thePersonEditedTheSame: 'The person edited the same elements while this ran. Read the board again and retry.',
-        createdUpdatedDeleted: (created: unknown, updated: unknown, deleted: unknown) =>
-          `created ${created}, updated ${updated}, deleted ${deleted}`,
-        overElementS: (op: unknown, count: unknown) => `${op} over ${count} element(s)`,
-        importOfElementS: (mode: unknown, importedCount: unknown) => `${mode} import of ${importedCount} element(s)`,
-        thisCallNamedNoWorkspace: 'This call named no workspace.',
-        workspaceIsNotOpenOr: (workspaceId: unknown) =>
-          `Workspace ${workspaceId} is not open, or has no project folder to keep boards in.`,
-        boardsInsideAFolderOn:
-          "Boards inside a folder on an SSH machine are not available yet. Name the board without a folder to keep it in this computer's board store.",
-        workspaceHasNoBoardStore: (workspaceId: unknown, path: unknown) =>
-          `Workspace ${workspaceId} has no board store to keep ${path} in.`,
-        aBoardMustLiveInside: (path: unknown) => `A board must live inside the board store: ${path}`,
-        aBoardMustLiveInside2: (path: unknown) => `A board must live inside the project: ${path}`,
-        thatIsNotABoard: 'That is not a board store.',
-        thisBuildDogCannotReachThe: 'This BuildDog cannot reach the boards of another project.',
-        thereIsNoBoardStore: (store: unknown) => `There is no board store ${store} on this machine.`,
-        theProjectOfIsNot: (store: unknown, path: unknown) =>
-          `The project of ${store} is not known on this machine, so ${path} cannot be found.`,
-        aBoardMustLiveInside3: (path: unknown) => `A board must live inside the folder of its id: ${path}`,
-        theBoardFileCouldNot: 'The board file could not be read',
-        thereIsNoBoardAt: (path: unknown) => `There is no board at ${path}.`,
-        theCanvasServiceIsShutting: 'The canvas service is shutting down.',
-        thereIsNoBoardA: (foreignStore: unknown) =>
-          `There is no board ${foreignStore}. A board named by its id is never created.`,
-        theFolderForCouldNot: (path: unknown) => `The folder for ${path} could not be created`,
-        changedOnDiskWhileIt: (path: unknown) => `${path} changed on disk while it was being written.`,
-        theBoardCouldNotBe: (path: unknown) => `The board ${path} could not be written`,
-        hasBeenChangedOnDisk: (path: unknown) =>
-          `${path} has been changed on disk into something this app cannot read, so nothing was written and that file is untouched. Fix or revert it and try again.`,
-        theBoardCouldNotBe2: (path: unknown) =>
-          `The board ${path} could not be written: it kept changing on disk. Read it again and retry.`,
-        inProgress: 'in progress',
-        textWasMeasuredWithA: (join: unknown) =>
-          `Text was measured with a fallback font: the board's own ${join} did not load, so label sizes may be a little off. Restart the app if the text looks wrong.`,
-        workspaceIsNotOpenOr2: (id: unknown) =>
-          `Workspace ${id} is not open, or has no project folder to keep boards in.`,
-        thisBuildDogCannotListThe: 'This BuildDog cannot list the boards of other projects.',
-        thereIsNoBoardAt2: (path: unknown) =>
-          `There is no board at ${path} inside its folder. A link that leads out of the folder is not followed for another device.`,
-        couldNotBeChecked: (path: unknown) => `${path} could not be checked`,
-        aLayoutNeedsAnOp: 'A layout needs an op and the elements to apply it to.',
-        theseElementsAreNotOn: (join: unknown) => `These elements are not on this board: ${join}`,
-        anImportTakesEitherA: 'An import takes either a mermaid definition or a scene, not both and not neither.',
-        noneOfThoseElementsAre: 'None of those elements are on this board; there is nothing to capture.',
-        theBoardIsEmptyThere: 'The board is empty; there is nothing to capture.',
-        thisBoardDoesNotFit:
-          'This board does not fit in one image at a readable size. Capture a frame or a selection instead.',
-        theseAreTheMostRecent: (scanned: number) => `These are the most recent of more than ${scanned} boards.`,
-        elementSOnTheBoard: (count: number) => `${count} element(s) on the board`,
-      },
-      // src/main/canvas/canvas-worker-window.ts
-      canvasWorkerWindow: {
-        theCanvasWorkerWindowClosed: 'The canvas worker window closed before it was ready.',
-        theCanvasWorkerDidNot: 'The canvas worker did not report ready.',
-        theCanvasWorkerWindowIs: 'The canvas worker window is gone.',
-      },
-      // src/main/canvas/protocol-canvas-fs.ts
-      protocolCanvasFs: {
-        changedWhileItWasBeing: (path: unknown) => `${path} changed while it was being written.`,
-        aBuildDogsFilesAreWritten: (from: unknown) =>
-          `A BuildDog's files are written in place; ${from} cannot be renamed over the protocol.`,
-        changedWhileItWasBeing2: (path: unknown) => `${path} changed while it was being removed.`,
-      },
-      // src/main/canvas/canvas-worker-host.ts
-      canvasWorkerHost: {
-        theCanvasWorkerDidNot: (reason: unknown) => `The canvas worker did not start: ${reason}`,
-        theCanvasWorkerAnsweredA: (kind: unknown, kind2: unknown) =>
-          `The canvas worker answered a ${kind} request with a ${kind2} result.`,
-        theCanvasWorkerDidNot2: (kind: unknown) =>
-          `The canvas worker did not answer a ${kind} request in time. The board is unchanged.`,
-        theCanvasWorkerIsNot: 'The canvas worker is not available. The board is unchanged; try again in a moment.',
-        theCanvasWorkerHasBeen: 'The canvas worker has been shut down.',
-        theCanvasWorkerWasShut: 'The canvas worker was shut down before this request ran.',
-      },
-    },
     // src/main/capability-watcher.ts
     capabilityWatcher: {
       changesHereArePickedUp: (error: unknown) => `${error} Changes here are picked up when the window regains focus.`,
@@ -5933,7 +5728,6 @@ export const en = {
     appServices: {
       chat: 'Chat',
       thisWindowReachesThatMachine: 'This window reaches that machine through this one.',
-      theBuildDogServerDidNot: (reason: unknown) => `The BuildDog server did not start the chat: ${reason}`,
     },
     // src/main/attached-files.ts
     attachedFiles: {
@@ -6373,12 +6167,6 @@ export const en = {
       globalSurface: 'Global surface',
       workspaceFileWatch: 'Workspace file watch',
       tabFocus: 'Tab focus',
-    },
-    // src/renderer/src/modules/canvas-module.ts
-    canvasModule: {
-      aWhiteboardTabInThe:
-        'A whiteboard tab in the workspace pane, backed by a board file in the project. Disabling hides the tab; the board files and the canvas tools stay.',
-      canvas: 'Canvas',
     },
     // src/renderer/src/modules/dev-tools-module.ts
     devToolsModule: {
@@ -7819,8 +7607,6 @@ export const en = {
         files: 'Files',
         browser: 'Browser',
         agentHere: 'Agent here',
-        canvas: 'Canvas',
-        drawing: 'Drawing',
         allDone: 'All done',
         library: 'Library',
         changesFiles: (count: number) => `Changes · ${count} ${count === 1 ? 'file' : 'files'}`,
@@ -13058,154 +12844,6 @@ export const en = {
       nestHub: 'Nest Hub',
       nestHubMax: 'Nest Hub Max',
     },
-    canvas: {
-      // src/shared/canvas/lint.ts
-      lint: {
-        idAppearsTimesEveryMerge: (id: unknown, count: unknown) =>
-          `Id ${id} appears ${count} times. Every merge and every binding resolves it to one element, so the others are unreachable.`,
-        textNamesContainerWhichIs: (id: unknown, containerId: unknown) =>
-          `Text ${id} names container ${containerId}, which is not on the board. The label floats free.`,
-        bindsToButDoesNot: (id: unknown, targetId: unknown) =>
-          `${id} binds to ${targetId}, but ${targetId} does not list it in boundElements. Dragging ${targetId} will leave the arrow behind.`,
-        labelNamesContainerButDoes: (id: unknown, containerId: unknown) =>
-          `Label ${id} names container ${containerId}, but ${containerId} does not list it. The label will not move with the shape.`,
-        listsLabelButThatText: (id: unknown, boundId: unknown) =>
-          `${id} lists label ${boundId}, but that text names a different container.`,
-        listsInBoundElementsButIs: (id: unknown, boundId: unknown) =>
-          `${id} lists ${boundId} in boundElements, but ${boundId} is not bound to it at either end.`,
-        theLabelOnNeedsAbout: (containerId: unknown, estimatedWidth: unknown, width: unknown) =>
-          `The label on ${containerId} needs about ${estimatedWidth}px but the shape is ${width}px wide. Widen the shape or shorten the label.`,
-        theLabelOnNeedsAbout2: (containerId: unknown, estimatedHeight: unknown, height: unknown) =>
-          `The label on ${containerId} needs about ${estimatedHeight}px of height but the shape is ${height}px tall.`,
-        andOverlapMoveOneAside: (id: unknown, otherId: unknown) =>
-          `${id} and ${otherId} overlap. Move one aside or make the containment deliberate by putting one fully inside the other.`,
-        andArePxApartBelow: (id: unknown, otherId: unknown, gap: unknown, crampedGap: unknown) =>
-          `${id} and ${otherId} are ${gap}px apart; below ${crampedGap}px they read as one shape.`,
-        arrowIsPxLongBelow: (id: unknown, length: unknown, shortArrow: unknown) =>
-          `Arrow ${id} is ${length}px long; below ${shortArrow}px its head and tail are hard to tell apart. Move the shapes further apart.`,
-        theOfArrowSitsInside: (end: 'start' | 'end', id: unknown, shapeId: unknown) =>
-          `The ${end} of arrow ${id} sits inside ${shapeId} without being bound to it. Bind it, or stop the arrow at the edge.`,
-        arrowsAndBothLandOn: (id: unknown, otherId: unknown, targetId: unknown) =>
-          `Arrows ${id} and ${otherId} both land on ${targetId} at the same point from the same side. Spread their focus so the fan reads.`,
-        isBoundAtItsTo: (type: unknown, id: unknown, which: 'startBinding' | 'endBinding', target: unknown) =>
-          `${type} ${id} is bound at its ${which === 'startBinding' ? 'start' : 'end'} to ${target}, which is not on the board. The end will not follow anything.`,
-        thisBoardIsLargeEnough:
-          'This board is large enough that the overlap, arrow-tip and fan-in checks stopped early. Lint a region of it by drawing the section on its own board, or reduce the number of elements.',
-      },
-      // src/shared/canvas/commit-checks.ts
-      commitChecks: {
-        thisCallCarriedNoBoard: 'This call carried no board.',
-        thisCallNamedNoWorkspace: 'This call named no workspace.',
-        aBoardPathMustBe: 'A board path must be a string.',
-        thatIsNotABoard: 'That is not a board store.',
-        aCommitMustCarryAn: 'A commit must carry an array of elements.',
-        aBoardMayHoldAt: (max: unknown, count: unknown) =>
-          `A board may hold at most ${max} elements; this one has ${count}.`,
-        everyElementMustBeAn: 'Every element must be an object.',
-        everyElementMustCarryAn: 'Every element must carry an id.',
-        everyElementMustCarryA: 'Every element must carry a type.',
-        elementHasNoVersionTo: (id: unknown) => `Element ${id} has no version to merge on.`,
-        elementHasNoVersionNonceTo: (id: unknown) => `Element ${id} has no versionNonce to merge on.`,
-        thisSceneCouldNotBe: 'This scene could not be serialized.',
-        theDrawingItselfIsOver: (size: unknown, max: unknown) =>
-          `The drawing itself is ${size}, over the ${max} a board may hold. Split it across two boards.`,
-        theEmbeddedFileCouldNot: (id: unknown) => `The embedded file ${id} could not be serialized.`,
-        theEmbeddedFileIsOver: (id: unknown, size: unknown, max: unknown) =>
-          `The embedded file ${id} is ${size}, over the ${max} one image may be. Remove it, or bring in a smaller copy.`,
-        theImagesOnThisBoard: (total: unknown, max: unknown) =>
-          `The images on this board come to ${total}, over the ${max} a board may hold. Remove some of them.`,
-        thisBoardComesToWith: (total: unknown, max: unknown) =>
-          `This board comes to ${total} with its images, over the ${max} one board may hold. Split it, or remove an embedded image.`,
-      },
-      // src/shared/canvas/describe.ts
-      describe: {
-        elements: 'Elements',
-        connections: 'Connections',
-        groups: 'Groups',
-        frames: 'Frames',
-        boardElementS: (count: number, breakdown: string) =>
-          `Board: ${count} element(s)${breakdown ? ` (${breakdown})` : ''}.`,
-        boundsX: (x: unknown, y: unknown, width: unknown, height: unknown) => `Bounds: (${x},${y}) ${width}x${height}.`,
-        boundsEmptyBoard: 'Bounds: empty board.',
-        labelledOf: (labelled: unknown, visibleCount: unknown) => `Labelled: ${labelled} of ${visibleCount}.`,
-        truncatedAt: (maxChars: number, elements: number, lines: number) =>
-          `... truncated at ${maxChars} characters: ${elements} more element(s) and ${lines} more line(s) omitted. Narrow the read with canvas.find.`,
-      },
-      // src/shared/canvas/diff.ts
-      diff: {
-        addedIdAt: (type: unknown, name: unknown, x: unknown, y: unknown) => `Added ${type} ${name} at (${x},${y})`,
-        andMoreChangeSRe: (count: unknown) => `... and ${count} more change(s). Re-read the board.`,
-        removed: (name: string) => `Removed ${name}`,
-        movedAndResized: (name: string, at: string, size: string) => `Moved ${name} to ${at} and resized to ${size}`,
-        moved: (name: string, at: string) => `Moved ${name} to ${at}`,
-        resized: (name: string, size: string) => `Resized ${name} to ${size}`,
-        relabelled: (subject: string, label: string | null | undefined) =>
-          `Relabelled ${subject} -> ${label ? `"${label}"` : '(no label)'}`,
-      },
-      // src/shared/canvas/paths.ts
-      paths: {
-        aBoardIdIsCanvas: (input: unknown) => `A board id is canvas://ws_…/<board>, from canvas.list: ${input}`,
-        aBoardPathMustBe: 'A board path must be a string.',
-        aBoardPathMustNot: 'A board path must not be empty.',
-        aBoardPathMustNot2: 'A board path must not contain a NUL byte.',
-        aBoardPathMustBe2: (input: unknown) => `A board path must be project-relative, not a drive path: ${input}`,
-        aBoardPathMustBe3: (input: unknown) => `A board path must be project-relative, not absolute: ${input}`,
-        aBoardPathMustNot3: (input: unknown) => `A board path must not climb out of the project: ${input}`,
-        aBoardPathMustNot4: (segment: unknown, input: unknown) =>
-          `A board path must not lead through ${segment}: ${input}`,
-        aBoardPathMustName: 'A board path must name a file.',
-        aBoardMustBeA: (extension: unknown, input: unknown) => `A board must be a ${extension} file: ${input}`,
-      },
-      // src/shared/canvas/scene-file.ts
-      sceneFile: {
-        theBoardFileIsNot: (message: unknown) => `The board file is not valid JSON: ${message}`,
-        theBoardFileMustContain: 'The board file must contain a JSON object.',
-        theBoardFileDeclaresType: (declaredType: unknown) =>
-          `The board file declares type ${declaredType}, not a scene.`,
-      },
-      // src/shared/canvas/skeleton.ts
-      skeleton: {
-        mustBeAnObject: (label: unknown) => `${label} must be an object.`,
-        hasAnUnknownFieldKnown: (label: unknown, key: unknown, join: unknown) =>
-          `${label} has an unknown field "${key}". Known fields: ${join}.`,
-        mustNotSetItIs: (label: unknown, key: unknown) =>
-          `${label} must not set "${key}" — it is fixed for the element's life.`,
-        isRequiredAndMustBe: (label: unknown, axis: unknown) =>
-          `${label}.${axis} is required and must be a finite number.`,
-        mustBeAString: (where: unknown) => `${where} must be a string.`,
-        mustBeAStringOr: (where: unknown) => `${where} must be a string or null.`,
-        mustBeTrueOrFalse: (where: unknown) => `${where} must be true or false.`,
-        mustBeAFiniteNumber: (where: unknown) => `${where} must be a finite number.`,
-        mustBeOneOf: (where: unknown, join: unknown) => `${where} must be one of ${join}.`,
-        mustBeAnArrayOf: (where: unknown) => `${where} must be an array of ids.`,
-        mustContainIdsOnly: (where: unknown) => `${where} must contain ids only.`,
-        mustBeAnArrayOf2: (where: unknown) => `${where} must be an array of [x, y] pairs.`,
-        mustBeAPairOf: (where: unknown, i: unknown) => `${where}[${i}] must be a pair of finite numbers.`,
-        anEditMustBeAn: 'An edit must be an object.',
-        anEditHasAnUnknown: (key: unknown) =>
-          `An edit has an unknown field "${key}". Known fields: delete, update, create.`,
-        editDeleteMustBeAn: 'edit.delete must be an array of ids.',
-        deleteMustBeAnId: (i: unknown) => `delete[${i}] must be an id string.`,
-        deleteNamesWhichIsNot: (i: unknown, id: unknown) => `delete[${i}] names ${id}, which is not on this board.`,
-        editUpdateMustBeAn: 'edit.update must be an array of { id, set } entries.',
-        mustBeAnObjectWith: (label: unknown) => `${label} must be an object with id and set.`,
-        hasAnUnknownFieldKnown2: (label: unknown, key: unknown) =>
-          `${label} has an unknown field "${key}". Known fields: id, set.`,
-        idMustBeAnId: (label: unknown) => `${label}.id must be an id string.`,
-        idNamesWhichIsNot: (label: unknown, id: unknown) => `${label}.id names ${id}, which is not on this board.`,
-        setIsRequired: (label: unknown) => `${label}.set is required.`,
-        editCreateMustBeAn: 'edit.create must be an array of elements.',
-        tempIdIsUsedTwiceIn: (label: unknown, tempId: unknown) =>
-          `${label}.tempId "${tempId}" is used twice in this edit.`,
-        namesWhichIsNeitherOn: (label: unknown, field: unknown, value: unknown) =>
-          `${label}.${field} names ${value}, which is neither on this board nor a tempId in this edit.`,
-        childrenNamesWhichIsNeither: (label: unknown, i: unknown, child: unknown) =>
-          `${label}.children[${i}] names ${child}, which is neither on this board nor a tempId in this edit.`,
-        typeIsRequiredOneOf: (label: unknown, types: string) => `${label}.type is required, one of ${types}.`,
-        anEditMayCreateAt: (max: number, count: number) =>
-          `An edit may create at most ${max} elements; this one creates ${count}. Build the board section by section.`,
-      },
-    },
     // src/shared/cli-plugin-manifest.ts
     cliPluginManifest: {
       cLIPluginManifestMustBe: 'CLI plugin manifest must be a JSON object.',
@@ -14108,37 +13746,6 @@ export const en = {
     moduleMethods: {
       thisStudioDoesNotServe: 'This copy of BuildDog does not serve extension methods.',
       thisWindowHasNoStudio: 'This window has no BuildDog connection.',
-    },
-    // src/renderer/src/studio/pairedCanvas.ts
-    pairedCanvas: {
-      thatMachineIsNotPaired: 'That machine is not paired here.',
-      canTShareItsBoards: (machineName: unknown) =>
-        `${machineName} can't share its boards here yet. Update BuildDog there.`,
-      isnTOfferingItsBoards: (machineName: unknown) =>
-        `${machineName} isn't offering its boards. Open BuildDog there and try again.`,
-      nameTheWorkspaceWhoseBoards: 'Select a workspace to list its boards.',
-      nameTheBoardToShow: 'Select a board to open.',
-      thatMachine: 'That machine',
-      thisPairingCanLookAt: (machineName: unknown) =>
-        `This pairing can look at boards on ${machineName} but not change them. Pair again with workspace operate access to draw here.`,
-      noLongerAcceptsThisPairing: (machineName: unknown) =>
-        `${machineName} no longer accepts this pairing, so this board cannot be saved there. Pair again to keep drawing.`,
-      didNotAnswer: (machineName: unknown) => `${machineName} did not answer.`,
-      thisCallCarriedNoBoard: 'This call carried no board.',
-      thisCallNamedNoPaired: 'This call named no paired machine.',
-      thisCallNamedNoChat: 'This call named no chat on the paired machine.',
-      isOutOfReachWhat: (machineName: unknown) =>
-        `${machineName} is out of reach. What you draw is kept here and saved there when it answers again.`,
-      didNotAnswerInTime: (machineName: unknown) => `${machineName} did not answer in time.`,
-      didNotHandOverThe: (machineName: unknown) => `${machineName} did not hand over the board.`,
-      thisPairingMayNoLonger: (machineName: unknown) => `This pairing may no longer look at boards on ${machineName}.`,
-      thatMachineClosedThisBoard: 'That machine closed this board.',
-      whatYouDrewCouldNot: 'What you drew could not be saved there.',
-      theBoardWasClosed: 'The board was closed.',
-      theAppIsShuttingDown: 'The app is shutting down.',
-      thisBoardIsNotOpen: 'This board is not open from here.',
-      theChangeWasNotSaved: 'The change was not saved.',
-      thatMachineIsNotPaired2: 'That machine is not paired here any more.',
     },
     // src/renderer/src/studio/environmentChatRecords.ts
     pairedChats: {
@@ -15389,10 +14996,6 @@ export const en = {
         thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
         thatFolderIsNotOne: 'That folder is not one BuildDog knows.',
       },
-      // src/server/rpc/studio-canvas.ts
-      studioCanvas: {
-        thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
-      },
       // src/server/rpc/studio-chat-lifecycle.ts
       studioChatLifecycle: {
         thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
@@ -15489,8 +15092,6 @@ export const en = {
         thisBuildDogDoesNotServe7: 'This BuildDog does not serve extension.events.',
         thisBuildDogDoesNotServe8: 'This BuildDog does not serve extension.studioEvents.',
         isNotOneOfBuildDogs: (event: unknown) => `"${event}" is not one of BuildDog's events a BuildDog sends.`,
-        thisBuildDogDoesNotServe9: 'This BuildDog does not serve canvas.board.',
-        buildDogCouldNotOpenThat: 'BuildDog could not open that board.',
         thisBuildDogDoesNotServe10: 'This BuildDog does not serve terminal.output.',
         thisBuildDogDoesNotServe11: 'This BuildDog does not serve terminal.sessions.',
         thisBuildDogDoesNotServe12: 'This BuildDog does not serve extension.notifications.',
@@ -16061,28 +15662,6 @@ export const en = {
         theBuildDogServerDidNot: 'The BuildDog server did not start.',
       },
     },
-    canvas: {
-      // src/server/canvas/canvas-domain.ts
-      canvasDomain: {
-        thisBuildDogDoesNotList: 'This BuildDog does not list its boards.',
-        thisBuildDogDoesNotDraw: 'This BuildDog does not draw its boards.',
-        theBoardWasDrawnWithout: 'The board was drawn without a picture.',
-        thisChangeIsLargerThan:
-          'This change is larger than a board may hold. Split the board, or remove an embedded image.',
-        tooManyChangesAreBeing:
-          'Too many changes are being sent at once. Wait for one to finish, then send this again.',
-        notEveryPartOfThis: 'Not every part of this change arrived. Send it again.',
-        theStagedChangeWasNot: 'The staged change was not one this BuildDog reads.',
-        theCanvasCouldNotAnswer: 'The canvas could not answer.',
-      },
-      // src/server/canvas/canvas-shell-bridge.ts
-      canvasShellBridge: {
-        theCanvasIsTheDesktop: (reason: unknown) => `The canvas is the desktop app's, which did not answer: ${reason}`,
-        theCanvasHasNoTool: (name: unknown) => `The canvas has no ${name} tool.`,
-        theCanvasIsTheDesktop2: (error: unknown) => `The canvas is the desktop app's, which did not answer: ${error}`,
-        theCanvasAnsweredWithSomething: 'The canvas answered with something that is not a result.',
-      },
-    },
     chatStores: {
       // src/server/chat-stores/chat-stores-domain.ts
       chatStoresDomain: {
@@ -16581,8 +16160,6 @@ export const en = {
       gitPanel: 'Git Panel',
       showSubagents: 'Show subagents',
       subagents: 'Subagents',
-      toggleCanvas: 'Toggle canvas',
-      canvas: 'Canvas',
       showUsage: 'Show usage',
       showUsageLimits: 'Show usage limits',
       newChatIn: (folderDisplayName: unknown) => `New chat in ${folderDisplayName}`,
@@ -17439,36 +17016,6 @@ export const en = {
     },
   },
   web: {
-    canvas: {
-      // src/renderer/src/web/canvas/webCanvasToolset.ts
-      webCanvasToolset: {
-        canvas: 'Canvas',
-      },
-      // src/renderer/src/web/canvas/frameWorkerTransport.ts
-      frameWorkerTransport: {
-        theCanvasWorkerDidNot: 'The canvas worker did not report ready.',
-        theCanvasWorkerDocumentDid: 'The canvas worker document did not load.',
-        theCanvasWorkerFrameIs: 'The canvas worker frame is gone.',
-      },
-      // src/renderer/src/web/canvas/startWebCanvas.ts
-      startWebCanvas: {
-        buildDogWeb: 'BuildDog web',
-      },
-      // src/renderer/src/web/canvas/webCanvasPane.ts
-      webCanvasPane: {
-        theCanvasIsNotAvailable:
-          'The canvas is not available in this browser tab: BuildDog did not start it for this session.',
-        thisCallNamedNoWorkspace: 'This call named no workspace.',
-        startingAChatFromA: 'Starting a chat from a board is not available in a browser tab yet. Use the desktop app.',
-        exportingABoardToA: 'Exporting a board to a folder is not available in a browser tab yet.',
-        aBrowserCannotShowA: 'A browser cannot show a file on the server in a file manager.',
-      },
-      // src/renderer/src/web/canvas/webCanvasTools.ts
-      webCanvasTools: {
-        aBrowserTabListsThe:
-          'A browser tab lists the boards of the projects this server still has. Boards left by a removed project are listed in the desktop app.',
-      },
-    },
     // src/renderer/src/web/createWebApi.ts
     createWebApi: {
       thatLinkIsNotA: 'That link is not a web address.',
@@ -19018,123 +18565,6 @@ export const en = {
           theTabStoppedBeingCaptured: 'The tab stopped being captured.',
         },
       },
-      canvas: {
-        // src/renderer/src/components/workspace/pane/canvas/CanvasBoardPicker.tsx
-        canvasBoardPicker: {
-          thisProject: 'This project',
-          allBoards: 'All boards',
-          theListOfBoardsCould: 'The list of boards could not be read.',
-          couldNotStartTheChat: 'Could not start the chat',
-          whichBoardsToList: 'Which boards to list',
-          theBoardsCouldNotBe: 'The boards could not be listed',
-          tryAgain: 'Try again',
-          newBoardName: 'New board name',
-          create: 'Create',
-          cancel: 'Cancel',
-          open: 'Open',
-          openHere: 'Open here',
-          continueInANewChat: 'Continue in a new chat',
-          newBoard: 'New board',
-          boards: 'Boards',
-          noBoardsOnThisMachine: 'No boards on this machine yet.',
-          noBoardsYet: 'No boards yet.',
-          boardsOnShowUpHere: (machineName: unknown) =>
-            `When you or an agent on ${machineName} makes a board, it will be listed here.`,
-          boardsDrawnByAgentsOn: (machineName: unknown) =>
-            `When an agent on ${machineName} draws a board, it will be listed here.`,
-          boardsLiveOutsideYourRepository: 'When you or an agent makes a board, it will be listed here.',
-          boardsInThisProject: 'Boards in this project',
-          boardsOn: (machineName: unknown) => `Boards on ${machineName}`,
-          thisProjectAlreadyHasA: (collision: unknown) => `This project already has a board at ${collision}.`,
-        },
-        // src/renderer/src/components/workspace/pane/canvas/canvasBoardSource.ts
-        canvasBoardSource: {
-          couldNotBeReached: (machineName: unknown) => `${machineName} could not be reached.`,
-          aBrowserTabShowsA:
-            "A browser tab shows a paired machine's boards as pictures. Open the chat in the desktop app to edit them.",
-          theChatStartedOnBut: (machineName: unknown) =>
-            `The chat started on ${machineName}, but it did not open here.`,
-          thisBoardHasNoId: 'This board has no id a chat could name it by.',
-          theChatCouldNotBe: 'The chat could not be started.',
-        },
-        // src/renderer/src/components/workspace/pane/canvas/CanvasEditor.tsx
-        canvasEditor: {
-          switchBoard: 'Switch board…',
-          revealFile: 'Reveal file',
-          copyPath: 'Copy path',
-          exportToFolder: 'Export to folder…',
-          continueInANewChat: 'Continue in a new chat',
-          anAgentIsDrawingOn: 'An agent is drawing on this board',
-          agent: 'Agent',
-        },
-        // src/renderer/src/components/workspace/pane/canvas/canvasExport.ts
-        canvasExport: {
-          boardExported: 'Board exported',
-          boardExportedWithImage: (value: unknown, value2: unknown) => `Board exported with ${value} image${value2}`,
-          in: (join: unknown, directory: unknown) => `${join} in ${directory}`,
-        },
-        // src/renderer/src/components/workspace/pane/canvas/CanvasExportDialog.tsx
-        canvasExportDialog: {
-          export: (boardName: unknown) => `Export ${boardName}`,
-          filesToExport: 'Files to export',
-          boardFile: 'Board file',
-          pNGImage: 'PNG image',
-          sVGImage: 'SVG image',
-          theBoardWasNotExported: 'The board was not exported',
-          cancel: 'Cancel',
-          exporting: 'Exporting…',
-          chooseFolderAndExport: 'Choose folder and export',
-        },
-        // src/renderer/src/components/workspace/pane/canvas/CanvasFarBoard.tsx
-        canvasFarBoard: {
-          sentNoPictureOfThis: (machineName: unknown) => `No preview received from ${machineName} for this board.`,
-          couldNotBeReached: (machineName: unknown) => `${machineName} could not be reached.`,
-          couldNotStartAChat: (machineName: unknown) => `Could not start a chat on ${machineName}`,
-          boards: 'Boards',
-          refresh: 'Refresh',
-          continueInANewChat: 'Continue in a new chat',
-          askingForThisBoard: (machineName: unknown) => `Loading board from ${machineName}…`,
-          thisBoardCouldNotBe: 'This board could not be shown',
-          tryAgain: 'Try again',
-          theBoard: (name: unknown) => `The board ${name}`,
-          pictureToChangeItContinueIn: (reason: string | null, machineName: unknown) =>
-            `${reason ?? `A picture of this board on ${machineName}.`} To change it, continue in a new chat there.`,
-        },
-        // src/renderer/src/components/workspace/pane/canvas/canvasPickerModel.ts
-        canvasPickerModel: {
-          noBoardsYet: 'No boards yet',
-          showingOf: (rangeStart: unknown, rangeEnd: unknown, total: unknown) =>
-            `Showing ${rangeStart}–${rangeEnd} of ${total}`,
-          changedJustNow: 'changed just now',
-          changedMinutesAgo: (minutes: number) => `changed ${minutes} minute${minutes === 1 ? '' : 's'} ago`,
-          changedHoursAgo: (hours: number) => `changed ${hours} hour${hours === 1 ? '' : 's'} ago`,
-          changedYesterday: 'changed yesterday',
-          changedDaysAgo: (days: number) => `changed ${days} days ago`,
-          changedOn: (date: string) => `changed on ${date}`,
-          deletedProject: 'Deleted project',
-          appStorage: 'app storage',
-          alreadyOpenInAnotherTab: 'already open in another tab',
-          openBoard: (name: unknown) => `Open board ${name}`,
-        },
-        // src/renderer/src/components/workspace/pane/canvas/CanvasTab.tsx
-        canvasTab: {
-          thisBoardCouldNotBe: 'This board could not be opened.',
-          boardPathCopied: 'Board path copied',
-          couldNotStartTheChat: 'Could not start the chat',
-          thisMachine: 'this machine',
-          askingAboutItsBoards: (value: unknown) => `Asking ${value} about its boards`,
-          theBoardsCouldNotBe: 'The boards could not be reached',
-          tryAgain: 'Try again',
-          thisBoardCouldNotBe2: 'This board could not be opened',
-          openingTheBoard: 'Opening the board',
-          loadingTheCanvas: 'Loading the canvas',
-          theBoardCouldNotBe: 'The board could not be exported.',
-          thisPairingCanLookAt: (machineName: unknown) =>
-            `This pairing can look at boards on ${machineName} but not add or change them.`,
-          thisPairingCanLookAt2: (machineName: unknown) =>
-            `This pairing can look at boards on ${machineName} but not change them.`,
-        },
-      },
       document: {
         // src/renderer/src/components/workspace/pane/document/DocumentTab.tsx
         documentTab: {
@@ -19147,7 +18577,6 @@ export const en = {
       floatingPlayer: {
         open: 'Open',
         close: 'Close',
-        closeTheFloatingBoard: 'Close the floating board',
         closeTheFloatingBrowser: 'Close the floating browser',
       },
       library: {
@@ -19175,7 +18604,6 @@ export const en = {
           noLongerAvailable: 'No longer available',
           you: 'You',
           browserScreenshot: 'Browser screenshot',
-          canvas: 'Canvas',
           theAgent: 'The agent',
         },
       },
@@ -19186,7 +18614,6 @@ export const en = {
         files: 'Files',
         diff: 'Diff',
         git: 'Git',
-        canvas: 'Canvas',
         library: 'Library',
         document: 'Document',
         extension: 'Extension',
@@ -19212,7 +18639,6 @@ export const en = {
           session: 'Session',
           project: 'Project',
           library: 'Library',
-          canvases: 'Canvases',
           on: (farMachine: unknown) => `On ${farMachine}`,
         },
         // src/renderer/src/components/workspace/pane/panel/ChatPanelFactRows.tsx

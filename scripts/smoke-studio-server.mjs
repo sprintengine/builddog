@@ -112,7 +112,7 @@ async function waitUntil(condition, what) {
 
 // One tool from each toolset the shell offers (phase 6, 6.3).
 // The terminal and agent tools are the server's own: the terminals run there.
-const SHELL_TOOLS = ['browser.open', 'canvas.list', 'editor.open', 'tour.status']
+const SHELL_TOOLS = ['browser.open', 'editor.open', 'tour.status']
 
 /**
  * One MCP session with the gateway, as an agent's bridge opens it: the names

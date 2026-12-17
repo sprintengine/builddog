@@ -148,7 +148,7 @@ test('an app binds a name on its first offer, and nobody else may take it', () =
 
 test('built-in and reserved names are the shell’s, and a name Studio serves is no one’s', () => {
   const app = connect('game-app')
-  for (const name of ['browser', 'canvas', 'studio', 'reserved-extra']) {
+  for (const name of ['browser', 'editor', 'studio', 'reserved-extra']) {
     const refused = registry.offer(app.connectionId, toolset(name))
     assert.deepEqual([name, refused.ok ? null : refused.code], [name, 'reserved_name'])
   }
@@ -157,11 +157,11 @@ test('built-in and reserved names are the shell’s, and a name Studio serves is
   assert.equal(registry.offer(shell.connectionId, toolset('schedule')).ok, true)
   const served = registry.offer(shell.connectionId, toolset('workspace'))
   assert.equal(served.ok ? null : served.code, 'reserved_name')
-  // A web client may offer the canvas and nothing else of the shell's.
-  const web = connect('owner', { shell: ['canvas'], kind: 'web' })
-  assert.equal(registry.offer(web.connectionId, toolset('canvas')).ok, true)
-  const browser = registry.offer(web.connectionId, toolset('browser'))
-  assert.equal(browser.ok ? null : browser.code, 'reserved_name')
+  // A headless client may offer the browser and nothing else of the shell's.
+  const headless = connect('owner', { shell: ['browser'], kind: 'headless' })
+  assert.equal(registry.offer(headless.connectionId, toolset('browser')).ok, true)
+  const editor = registry.offer(headless.connectionId, toolset('editor'))
+  assert.equal(editor.ok ? null : editor.code, 'reserved_name')
   // Built-ins are never bound to a pairing.
   assert.equal(store.binding('browser'), null)
 })
@@ -473,42 +473,42 @@ test('with no home client and a phone as the active client, the agent is told no
   assert.match(answered.result.content[0].type === 'text' ? answered.result.content[0].text : '', /No BuildDog desktop/)
 })
 
-test('a browser tab that the person sent from takes the canvas that it offers, and the browser stays with the desktop', async () => {
+test('a headless client that the person sent from takes the browser that it offers, and the editor stays with the desktop', async () => {
   const home = connect('owner', { shell: 'all', home: true })
-  const tab = connect('owner', { shell: ['canvas'], kind: 'web' })
-  registry.offer(home.connectionId, toolset('canvas', [tool('list')]))
+  const tab = connect('owner', { shell: ['browser'], kind: 'headless' })
   registry.offer(home.connectionId, toolset('browser', [tool('status')]))
-  registry.offer(tab.connectionId, toolset('canvas', [tool('list')]))
+  registry.offer(home.connectionId, toolset('editor', [tool('state')]))
+  registry.offer(tab.connectionId, toolset('browser', [tool('status')]))
   const chat = { workspaceId: 'ws-1', agentId: 'chat' }
   const calls = (connection: FakeConnection) => connection.frames.filter((frame) => frame.t === 'call').length
   const use = (name: string, toolName: string) =>
     void registry.call({ caller: agent('chat'), toolset: name, tool: toolName, args: {} })
-  // Sent from the tab: the canvas goes to the tab, and the browser, which only the desktop offers, to the desktop.
+  // Sent from the headless client: the browser goes to it, and the editor, which only the desktop offers, to the desktop.
   registry.noteSent(chat, { clientId: 'owner', desktop: false })
-  use('canvas', 'list')
   use('browser', 'status')
+  use('editor', 'state')
   assert.deepEqual([calls(home), calls(tab)], [1, 1])
-  // Sent from a desktop window: the canvas goes to the desktop.
+  // Sent from a desktop window: the browser goes to the desktop.
   registry.noteSent(chat, { clientId: 'owner', desktop: true })
-  use('canvas', 'list')
+  use('browser', 'status')
   assert.deepEqual([calls(home), calls(tab)], [2, 1])
 })
 
 test('any other offer goes to the client that offered it most recently', async () => {
-  // A browser tab's canvas, with no desktop client to take it.
-  const olderTab = connect('owner', { shell: ['canvas'], kind: 'web' })
-  const newerTab = connect('owner', { shell: ['canvas'], kind: 'web' })
-  registry.offer(olderTab.connectionId, toolset('canvas', [tool('list')]))
+  // Two headless clients' browsers, with no desktop client to take it.
+  const olderTab = connect('owner', { shell: ['browser'], kind: 'headless' })
+  const newerTab = connect('owner', { shell: ['browser'], kind: 'headless' })
+  registry.offer(olderTab.connectionId, toolset('browser', [tool('status')]))
   vi.advanceTimersByTime(1)
-  registry.offer(newerTab.connectionId, toolset('canvas', [tool('list')]))
-  void registry.call({ caller: agent(), toolset: 'canvas', tool: 'list', args: {} })
+  registry.offer(newerTab.connectionId, toolset('browser', [tool('status')]))
+  void registry.call({ caller: agent(), toolset: 'browser', tool: 'status', args: {} })
   assert.deepEqual([olderTab.frames.length, newerTab.frames.length], [0, 1])
-  // The home client takes a real-machine tool before any tab does.
+  // The home client takes a real-machine tool before any headless client does.
   const home = connect('owner', { shell: 'all', home: true })
-  registry.offer(home.connectionId, toolset('canvas', [tool('list')]))
+  registry.offer(home.connectionId, toolset('browser', [tool('status')]))
   vi.advanceTimersByTime(1)
-  registry.offer(olderTab.connectionId, toolset('canvas', [tool('list')]))
-  void registry.call({ caller: agent(), toolset: 'canvas', tool: 'list', args: {} })
+  registry.offer(olderTab.connectionId, toolset('browser', [tool('status')]))
+  void registry.call({ caller: agent(), toolset: 'browser', tool: 'status', args: {} })
   assert.deepEqual([home.frames.length, olderTab.frames.length], [1, 0])
   // An app's two processes: the newer offer.
   reach.set('game-app', 'all')
@@ -552,10 +552,10 @@ test('offers are rate limited and bounded per connection', () => {
 })
 
 test('the shell’s reserved toolsets do not count against a connection’s bound, and its own toolsets still do', () => {
-  // The WSL front door offers a server the shell's six and the Windows side's
+  // The WSL front door offers a server the shell's five and the Windows side's
   // own families: more reserved names than the bound holds.
   const shell = connect('owner', { shell: 'all' })
-  const reserved = ['browser', 'canvas', 'editor', 'tour', 'terminal', 'subagent', 'schedule', 'cli', 'module']
+  const reserved = ['browser', 'visual', 'editor', 'tour', 'terminal', 'subagent', 'schedule', 'cli', 'module']
   for (const name of reserved) assert.equal(registry.offer(shell.connectionId, toolset(name)).ok, true, name)
   for (let index = 0; index < 8; index++)
     assert.equal(registry.offer(shell.connectionId, toolset(`set-${index}`)).ok, true)
@@ -606,10 +606,10 @@ test('the catalog shows an app its own toolsets and the built-ins, and an owner 
 })
 
 test('whenOffered waits for the shell’s toolsets, and gives up after its wait', async () => {
-  const waiting = registry.whenOffered(['browser', 'canvas'], 5_000)
+  const waiting = registry.whenOffered(['browser', 'tour'], 5_000)
   const shell = connect('owner', { shell: 'all' })
   registry.offer(shell.connectionId, toolset('browser', [tool('status')]))
-  registry.offer(shell.connectionId, toolset('canvas', [tool('list')]))
+  registry.offer(shell.connectionId, toolset('tour', [tool('status')]))
   await vi.advanceTimersByTimeAsync(50)
   assert.equal(await waiting, true)
   const never = registry.whenOffered(['editor'], 5_000)

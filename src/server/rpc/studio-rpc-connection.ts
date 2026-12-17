@@ -17,7 +17,6 @@ import {
   parseStudioTopicParams,
   studioClientFrameIds,
   authorizeStudioTopic,
-  studioGrantAllows,
   projectTerminalSession,
   studioGrantPrincipal,
   studioRefusedGrantName,
@@ -70,7 +69,6 @@ import type { StudioTerminalFollow, StudioTerminals } from '../terminals/studio-
 import type { CliRuntimes } from '../../main/cli-runtimes'
 import type { StudioAgentSettings } from '../agent-settings/agent-settings-domain'
 import type { StudioSchedulesDomain } from '../schedules/schedules-domain'
-import type { StudioCanvasDomain } from '../canvas/canvas-domain'
 import type { StudioChatStores } from '../chat-stores/chat-stores-domain'
 import { copy } from '../../shared/copy'
 import type { StudioAgentSkills } from '../core/studio-agent-skills'
@@ -231,8 +229,6 @@ export type StudioRpcConnectionOptions = {
   sharedPlaces?: Pick<SharedPlacesService, 'onChanged'>
   /** The scheduled agents: the `schedules.changed` stream. */
   schedules?: StudioSchedulesDomain
-  /** The machine's boards: the `canvas.board` and `canvas.openRequests` streams. */
-  canvas?: StudioCanvasDomain
   /** The window this connection is one of Studio's own for, as main names it. */
   windowKey?: string
   /** The welcome's server-wide members: who this Studio is and what it serves. */
@@ -1296,68 +1292,6 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
   }
 
   /**
-   * One board, held open on the machine's canvas service while subscribed:
-   * notices only (opened, a revision, a presence), never the scene, which the
-   * client reads by request. Whether the grant may change the board is read
-   * at each open, a resubscribe after a drop included.
-   */
-  function subscribeCanvasBoard(id: string, params: StudioTopicParams<'canvas.board'>): void {
-    const canvas = options.canvas
-    if (!canvas) {
-      subscriptionFailed(id, 'unavailable', copy.server.rpc.studioRpcConnection.thisBuildDogDoesNotServe9)
-      return
-    }
-    const subscription: Subscription = { id, topic: 'canvas.board', key: null, replay: null, handle: null }
-    subscriptions.set(id, subscription)
-    const grant = liveGrant()
-    const canEdit = grant !== null && studioGrantAllows(grant, 'canvas.commit')
-    void canvas
-      .open(options.connectionId, params, canEdit, (notice) => {
-        if (state === 'closed' || subscriptions.get(id) !== subscription) return
-        if (stillGranted('canvas.board')) push('canvas.board', id, notice)
-      })
-      .then(
-        (opened) => {
-          if (!opened.ok) {
-            if (subscriptions.get(id) === subscription) {
-              subscriptions.delete(id)
-              subscriptionFailed(id, opened.code, opened.message)
-            }
-            return
-          }
-          if (state === 'closed' || subscriptions.get(id) !== subscription) opened.value.close()
-          else subscription.handle = { dispose: () => opened.value.close() }
-        },
-        () => {
-          if (subscriptions.get(id) !== subscription) return
-          subscriptions.delete(id)
-          subscriptionFailed(
-            id,
-            'unavailable',
-            copy.server.rpc.studioRpcConnection.buildDogCouldNotOpenThat,
-            SUBSCRIBE_RETRY_MS,
-          )
-        },
-      )
-  }
-
-  /** An agent's `canvas.open` in the workspaces the client follows: the board it wants shown. */
-  function subscribeCanvasOpenRequests(id: string, params: StudioTopicParams<'canvas.openRequests'>): void {
-    const canvas = options.canvas
-    const workspaces = new Set(params.workspaceIds)
-    subscribeFeed(
-      id,
-      'canvas.openRequests',
-      canvas
-        ? (deliver) =>
-            canvas.onOpenRequest((ref) => {
-              if (workspaces.has(ref.workspaceId)) deliver(ref)
-            })
-        : null,
-    )
-  }
-
-  /**
    * One surface panel of an extension, drawn while subscribed (surface-hub.ts).
    * Who views it is read from the grant as it stands each time the panel
    * subscribes a viewer for it, and each push is held to the grant too. What
@@ -1879,8 +1813,6 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
         options.router.skillSourceUpdatesFor(check, asking),
       ),
     'schedules.changed': (id) => subscribeFeed(id, 'schedules.changed', options.schedules?.onChanged ?? null),
-    'canvas.board': subscribeCanvasBoard,
-    'canvas.openRequests': subscribeCanvasOpenRequests,
     'surfaces.panel': subscribeSurfacePanel,
     'agentSurfaces.surface': subscribeAgentSurface,
   }
@@ -2050,10 +1982,8 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
         : kind === 'desktop'
           ? 'all'
           : kind === 'headless'
-            ? ['browser', 'canvas']
-            : kind === 'web'
-              ? ['canvas']
-              : null
+            ? ['browser']
+            : null
     return {
       connectionId: options.connectionId,
       clientId: grant.clientId,

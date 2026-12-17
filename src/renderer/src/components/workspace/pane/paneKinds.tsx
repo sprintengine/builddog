@@ -95,7 +95,7 @@ export function GitGlyph({ className }: { className?: string }) {
   )
 }
 
-// Plus over minus in the rounded frame the Terminal and Canvas glyphs share, so
+// Plus over minus in the rounded frame that the Terminal glyph has, so
 // it sits in the tab strip as one of the family. A page with ± on it was the
 // other candidate; it reads as `create-patch`, the Git panel's verb.
 export function DiffGlyph({ className }: { className?: string }) {
@@ -139,35 +139,8 @@ export function BrowserGlyph({ className }: { className?: string }) {
   )
 }
 
-// A pencil drawing on a frame: the board and the hand on it. The frame is the
-// same rounded rect the Terminal and Files marks are built from, so the six
-// kinds read as one family rather than as six drawings.
-//
-// Exported because the board picker plates the same mark on every one of its
-// rows: the tab's kind and the rows that open a tab of that kind must be one
-// drawing, not two that drift.
-export function CanvasGlyph({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
-      <path
-        d="M2 4.5A1.5 1.5 0 0 1 3.5 3h9A1.5 1.5 0 0 1 14 4.5v4"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-      <path d="M2 8.5v3A1.5 1.5 0 0 0 3.5 13H7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-      <path
-        d="M13.2 8.3 9 12.5l-2 .5.5-2 4.2-4.2a1.06 1.06 0 0 1 1.5 1.5Z"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-      />
-    </svg>
-  )
-}
-
 // A page with its lines: a document the pane reads, drawn on the same frame
-// as the Files and Canvas marks.
+// as the Files mark.
 function DocumentGlyph({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
@@ -182,16 +155,13 @@ function DocumentGlyph({ className }: { className?: string }) {
   )
 }
 
-// The five general-purpose kinds first, in the order below. Canvas follows
-// them: it is a workspace surface of ours, not one of the shared five, so it
-// appends rather than pushing a chord number along.
+// The five general-purpose kinds first, in the order below, then the Library.
 export const STATIC_PANE_KINDS: readonly PaneKindDefinition[] = [
   { kind: 'browser', label: copy.workspace.pane.paneKinds.browser, letter: 'B', Glyph: BrowserGlyph },
   { kind: 'terminal', label: copy.workspace.pane.paneKinds.terminal, letter: 'T', Glyph: TerminalGlyph },
   { kind: 'files', label: copy.workspace.pane.paneKinds.files, letter: 'F', moduleId: 'dev-tools', Glyph: FilesGlyph },
   { kind: 'diff', label: copy.workspace.pane.paneKinds.diff, letter: 'D', moduleId: 'git', Glyph: DiffGlyph },
   { kind: 'git', label: copy.workspace.pane.paneKinds.git, letter: 'G', moduleId: 'git', Glyph: GitGlyph },
-  { kind: 'canvas', label: copy.workspace.pane.paneKinds.canvas, letter: 'C', moduleId: 'canvas', Glyph: CanvasGlyph },
   // Every picture in the focused chat: what the person attached and what the
   // agent's steps returned.
   { kind: 'library', label: copy.workspace.pane.paneKinds.library, letter: 'I', Glyph: LibraryGlyph },
@@ -267,9 +237,6 @@ export function paneKindDefinition(kind: PaneLaunchKind): PaneKindDefinition {
 
 // Kinds that keep their panel mounted while another tab is showing: a
 // terminal's buffer (and, later, a browser's page) must survive a tab switch.
-// A canvas joins them because unmounting its editor drops the board's
-// subscription and the undo stack the person built up, and remounting reloads
-// and re-lays-out a scene — a tab switch must not cost either.
 export function paneKindRetainsPanel(kind: WorkspacePaneTabKind): boolean {
-  return kind === 'terminal' || kind === 'browser' || kind === 'canvas'
+  return kind === 'terminal' || kind === 'browser'
 }

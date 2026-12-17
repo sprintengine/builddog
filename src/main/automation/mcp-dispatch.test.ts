@@ -308,7 +308,7 @@ test('a tool whose schema leaves extra arguments open still takes them', async (
 test("every tool of the desktop's own that takes no other arguments names the ones it does take", async () => {
   const { desktopToolParts } = await import('./gateway-tools-parity.test-helper')
   const parts = desktopToolParts()
-  const tools = [...parts.core, ...parts.browser, ...parts.canvas, ...parts.editor, ...parts.tour, ...parts.automation]
+  const tools = [...parts.core, ...parts.browser, ...parts.editor, ...parts.tour, ...parts.automation]
   assert.ok(tools.length > 40)
   for (const tool of tools) {
     if (tool.inputSchema.additionalProperties !== false) continue

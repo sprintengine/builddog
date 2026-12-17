@@ -40,7 +40,6 @@ import type { CliRuntimes } from '../../main/cli-runtimes'
 import type { StudioSchedulesDomain } from '../schedules/schedules-domain'
 import type { StudioPhoneReads } from '../phone/phone-reads'
 import type { StudioChatLifecycleDomain } from '../chat-lifecycle/chat-lifecycle-domain'
-import type { StudioCanvasDomain } from '../canvas/canvas-domain'
 import type { StudioChatStores } from '../chat-stores/chat-stores-domain'
 import type { StudioAgentSettings } from '../agent-settings/agent-settings-domain'
 import type { StudioAgentSetup } from '../agent-setup/agent-setup-domain'
@@ -432,7 +431,6 @@ export async function startTestServer(
     agentSync?: AgentSyncService
     machineMarkSync?: Pick<MachineMarkSync, 'list' | 'take'>
     sharedPlaces?: SharedPlacesService
-    canvas?: StudioCanvasDomain
     updates?: StudioUpdates
     protocol?: StudioProtocolWindow
     modules?: StudioModules
@@ -502,7 +500,6 @@ export async function startTestServer(
     ...(input.agentSync ? { agentSync: input.agentSync } : {}),
     ...(input.machineMarkSync ? { machineMarkSync: input.machineMarkSync } : {}),
     ...(input.sharedPlaces ? { sharedPlaces: input.sharedPlaces } : {}),
-    ...(input.canvas ? { canvas: input.canvas } : {}),
     ...(input.updates ? { updates: input.updates } : {}),
     ...(input.protocol ? { protocol: input.protocol } : {}),
     ...(input.modules ? { modules: input.modules } : {}),

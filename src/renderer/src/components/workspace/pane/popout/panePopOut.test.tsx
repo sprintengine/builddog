@@ -220,12 +220,12 @@ test("the window's + brings the kind into the window, moving the pane's own tab 
   )
   assert.equal(last?.state.reveal?.tabId, 'files', 'in front')
 
-  send(popOutId, { type: 'add', kind: 'canvas' })
+  send(popOutId, { type: 'add', kind: 'diff' })
   tabs = (await pane())?.tabs ?? []
-  const canvas = tabs.find((tab) => tab.kind === 'canvas')
-  assert.equal(canvas?.poppedOut, popOutId, 'a kind the pane lacked is opened in the window')
+  const diff = tabs.find((tab) => tab.kind === 'diff')
+  assert.equal(diff?.poppedOut, popOutId, 'a kind the pane lacked is opened in the window')
   last = pushes.filter((push) => push.popOutId === popOutId).at(-1)
-  assert.equal(last?.state.reveal?.tabId, canvas?.id)
+  assert.equal(last?.state.reveal?.tabId, diff?.id)
 
   const before = (await pane())?.tabs.length
   send(popOutId, { type: 'add', kind: 'terminal' })
@@ -240,13 +240,13 @@ test("the window's + offers the pane's kinds less a terminal and the modal rows"
     { kind: 'browser', label: 'Browser', letter: 'B', Glyph: glyph },
     { kind: 'terminal', label: 'Terminal', letter: 'T', Glyph: glyph },
     { kind: 'files', label: 'Files', letter: 'F', Glyph: glyph },
-    { kind: 'canvas', label: 'Canvas', letter: 'C', Glyph: glyph },
+    { kind: 'diff', label: 'Diff', letter: 'D', Glyph: glyph },
     { kind: 'library', label: 'Library', letter: 'I', Glyph: glyph },
     { kind: 'reviews', label: 'Reviews', letter: 'R', Glyph: glyph, modalSurfaceId: 'reviews' },
   ])
   assert.deepEqual(
     kinds.map((definition) => definition.kind),
-    ['browser', 'files', 'canvas'],
+    ['browser', 'files', 'diff'],
   )
 })
 
@@ -406,20 +406,20 @@ test('a popped-out tab asked for from elsewhere comes forward in its window, and
       { id: 'files', kind: 'files' },
       { id: 'web', kind: 'browser', url: 'http://localhost:3000/' },
       { id: 'library', kind: 'library' },
-      { id: 'board', kind: 'canvas', canvas: { path: '/Users/dev/app/plan.canvas' } },
+      { id: 'plan', kind: 'document', document: { path: '/Users/dev/app/plan.md' } },
     ],
   })
   const useWorkspaceStore = await store()
   const { showPaneTab } = await import('./panePopOutHost')
   const { openUrlInPane } = await import('../browser/openInPane')
   await mountHost(new Set([WS, OTHER]))
-  const popOutId = await popOut(['web', 'library', 'board'])
+  const popOutId = await popOut(['web', 'library', 'plan'])
   act(() => useWorkspaceStore.getState().setPaneOpen(WS, false))
   const reveal = () => pushes.filter((push) => push.popOutId === popOutId).at(-1)?.state.reveal?.tabId
 
-  // An agent's canvas.open: forward in the window, which is not raised.
-  act(() => showPaneTab(WS, 'board'))
-  assert.equal(reveal(), 'board')
+  // An agent's reveal: forward in the window, which is not raised.
+  act(() => showPaneTab(WS, 'plan'))
+  assert.equal(reveal(), 'plan')
   assert.deepEqual(focused, [], 'an agent never raises a window')
 
   // The person's clicks: forward, and the window raised.

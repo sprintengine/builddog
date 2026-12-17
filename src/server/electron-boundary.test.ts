@@ -16,9 +16,9 @@ import { test } from 'vitest'
 // "Server-bound" is what the Studio server design (docs/design/studio-server.md,
 // sections 3.1 and 13) says the server owns: the conversation runtime and its
 // stores, the providers and the agent launch, checkpoints, the thread index,
-// git for chat, the MCP gateway and the tailnet lane, the canvas board store,
-// the module host's main halves, settings and credentials, the bundled resource
-// lookups, and file search for mentions. The list grows each phase; a file
+// git for chat, the MCP gateway and the tailnet lane, the module host's main
+// halves, settings and credentials, the bundled resource lookups, and file
+// search for mentions. The list grows each phase; a file
 // moved into src/server/ is covered by its glob.
 //
 // The core's composition root and the standalone server's entry live under
@@ -87,9 +87,6 @@ const SERVER_BOUND: readonly string[] = [
   'src/main/automation/launch-permission-cap.ts',
   'src/main/automation/tailnet/**',
   'src/main/mcp-config-service.ts',
-  // Where a workspace's boards are kept: the server resolves the board files'
-  // root with it, though the canvas service itself is a client's (PORTABLE).
-  'src/main/canvas/canvas-board-store.ts',
   // The module host's main halves and the bundled modules on it.
   'src/main/module-host/main-host.ts',
   'src/main/module-host/load-modules.ts',
@@ -126,18 +123,6 @@ const SERVER_BOUND: readonly string[] = [
   'src/main/text-generation/chat-titler.ts',
   'src/main/text-generation/text-generation-settings-store.ts',
   'src/main/text-generation/text-generation-service.ts',
-]
-
-/**
- * Code the server does not load but a client without Electron will: the
- * canvas service and its tools, which the desktop runs today and a web or
- * headless client runs later, over the same board files (the client-tools
- * spec, 10.2). Held to the same rule as server-bound code.
- */
-const PORTABLE: readonly string[] = [
-  'src/main/canvas/canvas-service.ts',
-  'src/main/automation/canvas-tools.ts',
-  'src/shared/canvas/**',
 ]
 
 // Electron itself and the packages built on it: `electron/main`, `@electron/*`,
@@ -255,8 +240,8 @@ function pathToElectron(inputs: Metafile['inputs'], entry: string): string[] | n
   return null
 }
 
-test('no server-bound or portable file reaches electron, directly or through what it imports', async () => {
-  const files = expand([...SERVER_BOUND, ...PORTABLE])
+test('no server-bound file reaches electron, directly or through what it imports', async () => {
+  const files = expand(SERVER_BOUND)
   const inputs = await importGraph(files)
   const reached = files.flatMap((file) => {
     const chain = pathToElectron(inputs, file)
@@ -278,7 +263,7 @@ test('the walk does find electron where it is', async () => {
 })
 
 test('no server-bound file loads something the walk cannot follow, unless it is listed with a reason', async () => {
-  const inputs = await importGraph(expand([...SERVER_BOUND, ...PORTABLE]))
+  const inputs = await importGraph(expand(SERVER_BOUND))
   assert.deepEqual(
     computedLoads(inputs),
     [],

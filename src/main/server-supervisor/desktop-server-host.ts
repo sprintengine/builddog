@@ -21,14 +21,11 @@ import {
   type ShellConnectResult,
 } from '../../server/desktop/server-methods'
 import { serveShellBridge } from '../../server/shell-bridge/serve-shell-bridge'
-import { serveCanvasShell } from '../../server/canvas/canvas-shell-bridge'
-import type { StudioCanvasHost } from '../../server/canvas/canvas-domain'
 import { serveExtensionOpen } from '../../server/extensions/extension-open-bridge'
 import type { ExtensionOpener } from '../../shared/extension-open'
 import type { ShellBridge } from '../../server/shell-bridge/shell-bridge'
 import type { StudioWindowTicket } from '../../shared/studio-connection'
 import type { StudioWindowTicketIssuer } from '../ipc/studio-window-ticket-ipc'
-import { isCanvasWorkerWindow } from '../canvas/canvas-worker-window'
 import { listWorkspaceWindows, workspaceWindowIdOf } from '../window-factory'
 import { writeDiagnosticLog } from '../diagnostics-service'
 import type { ShellServerLink } from './remote-core'
@@ -60,8 +57,8 @@ export type DesktopServerHost = {
   start(): void
   /**
    * Answer the server's requests of the shell: the bridge, its Trash, Studio's
-   * plugin it installs, `extension.open`'s windows, the built-in
-   * browser's tabs, and the canvas service's boards for other devices.
+   * plugin it installs, `extension.open`'s windows, and the built-in
+   * browser's tabs.
    */
   serveShell(
     bridge: ShellBridge,
@@ -71,8 +68,6 @@ export type DesktopServerHost = {
       extensionOpener: ExtensionOpener
       /** The built-in browser's tabs, which the server lists and closes from any client. */
       browserTabs: StudioBrowserTabs
-      /** The canvas service as other devices reach it, every board held to where its file really is. */
-      canvas: StudioCanvasHost
     },
   ): void
   /** Tickets for the windows' connections to the server's window listener, once it is serving. */
@@ -158,7 +153,7 @@ export function createDesktopServerHost(options: {
   })
 
   function sendWindowHints(): void {
-    const windows = BrowserWindow.getAllWindows().filter((win) => !win.isDestroyed() && !isCanvasWorkerWindow(win))
+    const windows = BrowserWindow.getAllWindows().filter((win) => !win.isDestroyed())
     const showing = windows.filter((win) => win.isVisible() && !win.isMinimized())
     supervisor.rpc.emit(SERVER_EVENTS.hintVisibility, {
       anyWindowVisible: showing.length > 0,
@@ -237,12 +232,6 @@ export function createDesktopServerHost(options: {
       supervisor.rpc.handle(SHELL_METHODS.browserTabsClose, async (params) => {
         const tabId = (params as { tabId?: unknown } | null)?.tabId
         return typeof tabId === 'string' && tabId.length > 0 ? caches.browserTabs.close(tabId) : false
-      })
-      // A server that stopped held boards open for devices that are gone with
-      // it: its subscribers go, and the next server makes its own.
-      const canvas = serveCanvasShell(supervisor.rpc, caches.canvas)
-      supervisor.onState((state) => {
-        if (state.kind !== 'ready') canvas.reset()
       })
     },
     windowTickets: {

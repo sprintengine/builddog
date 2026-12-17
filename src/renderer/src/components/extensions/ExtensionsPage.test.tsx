@@ -43,7 +43,7 @@ const { getRendererHost } = await import('../../modules')
 // lends one here: the page lists it under Extensions as it lists an installed
 // extension's door.
 getRendererHost()
-  .hostFor('canvas')
+  .hostFor('git')
   .registerGlobalSurface({ id: 'probe-door', label: 'Probe', Component: () => null })
 
 let root: Root

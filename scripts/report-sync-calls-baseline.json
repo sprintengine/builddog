@@ -84,9 +84,6 @@
   "src/main/bundled-resources.ts": {
     "fs": 6
   },
-  "src/main/canvas/canvas-store-catalogue.ts": {
-    "fs": 1
-  },
   "src/main/capability-watcher.ts": {
     "fs": 1
   },

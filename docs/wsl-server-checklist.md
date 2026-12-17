@@ -202,7 +202,7 @@ data folder and the distribution's are both in an older format.
 ## E. Agents, tools and sign-in (spec V7, V10)
 
 1. In a server chat, ask the agent to list BuildDog's tools.
-   **Expect:** the core's tools, plus `browser` and `canvas`. Ask it which
+   **Expect:** the core's tools, plus `browser`. Ask it which
    agent CLIs it can launch and which workspaces it has.
    **Expect:** the CLIs and workspaces of the distribution's own BuildDog
    (`cli.runtime.list`, `workspace.list`), not the Windows desktop's.
@@ -311,7 +311,7 @@ distribution's own BuildDog server's. Run every step that is listed.
 5. Start an agent in a WSL terminal and ask it to list BuildDog's tools, then
    to list the chats in this workspace.
    **Expect:** it lists them: its tools are the distribution's own BuildDog's
-   (its chats, workspaces, CLIs, files and git), plus the browser, canvas,
+   (its chats, workspaces, CLIs, files and git), plus the browser,
    editor and tour this desktop offers that BuildDog. **distro:** read the
    agent's MCP config: its `BUILDDOG_USER_DATA_DIR` is the server's data
    directory (`~/.local/share/builddog/data*`), and no token is in
