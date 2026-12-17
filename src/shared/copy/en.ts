@@ -6955,6 +6955,10 @@ export const en = {
         onlyImagesFitInOne: (limit: number, dropped: string) =>
           `Only ${limit} images fit in one message — ${dropped} were not queued.`,
       },
+      // src/renderer/src/components/panels/agentChat/apiBillingNotice.tsx
+      apiBillingNotice: {
+        dontShowAgain: "Don't show again",
+      },
       // src/renderer/src/components/panels/agentChat/composerTray.tsx
       composerTray: {
         dismiss: 'Dismiss',

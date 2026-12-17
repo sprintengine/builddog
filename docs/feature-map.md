@@ -78,6 +78,13 @@ messages, one card each; the tray's minimise): `src/renderer/src/components/pane
 `src/renderer/src/components/panels/agentChat/chatPills.test.tsx`, `composerTray.test.tsx`,
 `packages/conversation-timeline/test/chatPills.test.ts`, `mobile/src/features/conversations/chatPills.regression.test.js`.
 
+**The warning that a chat bills API usage** (shown when Claude Code reports that a session's key comes from an
+API key rather than the subscription; its close button hides it for that chat, and "Don't show again" hides it on
+this computer for that key source only, so a key that turns up from somewhere else still warns):
+`src/renderer/src/components/panels/agentChat/apiBillingNotice.tsx`, its wording in
+`packages/conversation-timeline/src/apiKeySource.ts`. Tests:
+`src/renderer/src/components/panels/agentChat/apiBillingNotice.test.tsx`.
+
 **The Skills button** (beside the composer's "+"; every skill a chat can use, used lately first, then grouped by
 where each comes from, searchable; a click puts it in the box; the "+" menu's "Skills, plugins & MCPs" row opens the
 same card in an open chat): `src/renderer/src/components/panels/agentChat/chatSkills.tsx` on the pills' card and
