@@ -72,6 +72,7 @@ import {
   STUDIO_PULL_REQUEST_READS_CAPABILITY,
   STUDIO_AGENT_SKILLS_CAPABILITY,
   STUDIO_SCHEDULES_CAPABILITY,
+  STUDIO_SCHEDULE_ATTACHMENTS_CAPABILITY,
   STUDIO_CHAT_LIFECYCLE_CAPABILITY,
   STUDIO_CHAT_MOVE_CAPABILITY,
   STUDIO_FILE_VIEWS_CAPABILITY,
@@ -414,6 +415,7 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
           options.phoneReads !== undefined) &&
         (capability !== STUDIO_AGENT_SKILLS_CAPABILITY || options.agentSkills !== undefined) &&
         (capability !== STUDIO_SCHEDULES_CAPABILITY || options.schedules !== undefined) &&
+        (capability !== STUDIO_SCHEDULE_ATTACHMENTS_CAPABILITY || options.schedules !== undefined) &&
         (capability !== STUDIO_CHAT_LIFECYCLE_CAPABILITY || options.chatLifecycle !== undefined) &&
         (capability !== STUDIO_CHAT_MOVE_CAPABILITY || options.chatLifecycle?.move !== undefined) &&
         // A row's reading guards both a settle and a snooze, so it is said only where both are served.

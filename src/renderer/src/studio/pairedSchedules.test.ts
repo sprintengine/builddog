@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { afterEach, test, vi } from 'vitest'
 
-import { fakePairedStudios } from './environmentStudio.double'
+import { fakePairedStudios, PAIRED_STUDIO_CAPABILITIES } from './environmentStudio.double'
 import { closeEnvironmentStudios, configureEnvironmentStudio } from './environmentStudio'
 import { createPairedScheduledAgent, pairedScheduledAgentAction } from './pairedSchedules'
 
@@ -105,6 +105,33 @@ test('every try of one draft goes under the command id given, so the machine mak
     studio.calls.filter((call) => call.method === 'schedules.create').map((call) => call.params.commandId),
     ['draft-1', 'draft-1'],
   )
+})
+
+test('a machine too old to keep a schedule’s pictures and files is refused them, and nothing is made there', async () => {
+  const studio = fakePairedStudios(
+    api,
+    { 'schedules.create': created },
+    { capabilities: PAIRED_STUDIO_CAPABILITIES.filter((capability) => capability !== 'schedule-attachments') },
+  )
+  const answer = await createPairedScheduledAgent(MACHINE, DRAFT, 'draft-old', [
+    { kind: 'picture', mediaType: 'image/png', dataBase64: 'iVBORw0KGgo=', byteLength: 8 },
+  ])
+  assert.equal(answer.ok, false)
+  assert.match(answer.ok ? '' : answer.message, /too old to keep a schedule's pictures and files/u)
+  assert.deepEqual(
+    studio.calls.filter((call) => call.method === 'schedules.create' || call.method === 'uploads.begin'),
+    [],
+    'nothing is sent up, and no schedule is made without them',
+  )
+})
+
+test('a picture too big to keep is named, not taken for a machine that is away', async () => {
+  fakePairedStudios(api, { 'schedules.create': created })
+  const answer = await createPairedScheduledAgent(MACHINE, DRAFT, 'draft-big', [
+    { kind: 'picture', mediaType: 'image/png', dataBase64: '', name: 'huge.png', byteLength: 1024 * 1024 * 1024 },
+  ])
+  assert.equal(answer.ok, false)
+  assert.match(answer.ok ? '' : answer.message, /huge\.png is too big to keep with a schedule/u)
 })
 
 test('pausing, running or deleting one while its machine is away is refused, not done on its return', async () => {

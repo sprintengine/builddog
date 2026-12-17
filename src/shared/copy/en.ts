@@ -13962,6 +13962,8 @@ export const en = {
       isTooBigToKeepFile: (name: string, megabytes: number) =>
         `${name} is too big to keep with a schedule. A file can be up to ${megabytes} MB.`,
       aPicture: 'A picture',
+      thatMachineCannotKeepThem:
+        "BuildDog on that machine is too old to keep a schedule's pictures and files. Update it there, or schedule without them.",
     },
     // src/renderer/src/studio/windowStudioClient.ts
     windowStudioClient: {
