@@ -291,10 +291,9 @@ export default function WorkspacePane({ workspaceId, active }: WorkspacePaneProp
         openModalSurface(definition.modalSurfaceId, { workspaceId })
         return
       }
-      // Every kind opens docked, Canvas included (owner ruling 2026-09-22): a
-      // tab that took the whole window on arrival read as the pane opening full
-      // screen by default. The editor falls back to its compact layout in a
-      // narrow pane, and Maximise beside "+" is the person's call to make.
+      // Every kind opens docked (owner ruling 2026-09-22): a tab that took the
+      // whole window on arrival read as the pane opening full screen by
+      // default. Maximise beside "+" is the person's call to make.
       if (kind === 'diff') openDiffTab(workspaceId)
       else openPaneTab(workspaceId, { kind: kind as WorkspacePaneTabKind })
     },

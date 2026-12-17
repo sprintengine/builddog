@@ -28,7 +28,7 @@ export function contentSecurityPolicy(input: CspInput): string {
   return [
     "default-src 'self'",
     "script-src 'self'",
-    // Monaco, the canvas editor and React's style props write inline styles.
+    // Monaco and React's style props write inline styles.
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",

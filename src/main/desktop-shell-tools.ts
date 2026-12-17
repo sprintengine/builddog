@@ -9,11 +9,10 @@ import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
 import { offerGatewayTools } from './automation/offer-gateway-tools'
 
 // The desktop's shell as a client of its own server: it offers the toolsets
-// only a screen can serve (the browser pane, and the canvas from phase 5's
-// second move) through the same `@builddog/agent-sdk` any app uses, over
-// a port main holds both ends of, which is what makes it the shell. The
-// handlers still run here in main, against the pane and the canvas worker;
-// only the way a call reaches them changes.
+// only a screen can serve (the browser pane, the editor, tours and previews)
+// through the same `@builddog/agent-sdk` any app uses, over a port main holds
+// both ends of, which is what makes it the shell. The handlers still run here
+// in main, against the pane; only the way a call reaches them changes.
 //
 // It also tells the server which workspaces this desktop shows and whether
 // the person is looking at it, so a call is routed to the window in front of

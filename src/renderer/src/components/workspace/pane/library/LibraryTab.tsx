@@ -13,13 +13,13 @@ import { useReadOnlyWhileCopyShown } from '../../../panels/agentChat/chatSource'
 import { useRemoteChat } from '../../../panels/agentChat/remoteChatRegistry'
 import { StoredAttachmentThumbnail } from '../../../panels/agentChat/storedAttachments'
 import { useToolImage } from '../../../panels/agentChat/useLocalImage'
-import { BrowserGlyph, CanvasGlyph } from '../paneKinds'
+import { BrowserGlyph } from '../paneKinds'
 import { agentDisplayTitle } from '../../../../../../shared/agent-state'
 import { copy } from '../../../../../../shared/copy'
 
 // The Library tab: every picture in the focused chat, newest first — what the
 // person attached to their messages and what the agent's steps returned (its
-// browser and canvas screenshots, any other step's picture) — so a run's
+// browser screenshots, any other step's picture) — so a run's
 // pictures can be looked over without scrolling the transcript for them. Each
 // one jumps back to the turn it came in.
 //
@@ -159,13 +159,12 @@ function ChatLibrary({
 const SOURCE_LABEL: Record<ChatImage['from'], string> = {
   you: copy.workspace.pane.library.libraryTab.you,
   browser: copy.workspace.pane.library.libraryTab.browserScreenshot,
-  canvas: copy.workspace.pane.library.libraryTab.canvas,
   agent: copy.workspace.pane.library.libraryTab.theAgent,
 }
 
 function LibraryTile({ image, workspaceId, agentId }: { image: ChatImage; workspaceId: string; agentId: string }) {
   const time = image.at ? new Date(image.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null
-  const SourceGlyph = image.from === 'browser' ? BrowserGlyph : image.from === 'canvas' ? CanvasGlyph : null
+  const SourceGlyph = image.from === 'browser' ? BrowserGlyph : null
   const jump =
     image.turnSeq !== undefined ? () => requestConversationJump(workspaceId, agentId, image.turnSeq!) : undefined
   return (

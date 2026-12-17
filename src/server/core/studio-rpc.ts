@@ -17,9 +17,6 @@ import {
   type StudioRpcService,
   type StudioRpcServiceOptions,
 } from '../../main/studio-rpc/studio-rpc-service'
-import { canvasBoardStoreDir } from '../../main/canvas/canvas-board-store'
-import { workspaceStoreRoot } from '../../main/workspace-store'
-import { createStudioFiles } from '../rpc/studio-files'
 import { createStudioFileSystem, type StudioFileSystemShell } from '../files/studio-file-system'
 import { knownFolders, projectFolders, workspaceFolders } from '../files/known-folders'
 import { createStudioGit } from '../git/studio-git'
@@ -30,7 +27,6 @@ import { createStudioDiscovery } from './studio-discovery'
 import { backgroundWorkOf } from './background-work'
 import { applyGatewayLaunchTokenChanges } from './gateway-launch-tokens'
 import { chatsAreWorking } from './chats-working'
-import { isMachinePath } from '../../shared/machine-paths'
 import type { StudioUpdates } from '../update/studio-updates'
 import type { SignIns } from '../machine/machine-sign-in'
 import type { StudioCore } from './studio-core'
@@ -45,7 +41,6 @@ import { createStudioChatLifecycleDomain } from '../chat-lifecycle/chat-lifecycl
 import { confineToRoots } from '../../main/studio-rpc/studio-file-confinement'
 import { searchChatsHere } from '../../main/automation/conversation-search'
 import { isSettledWorkspace, workspaceLastUserMessageAt } from '../../shared/workspace-lifecycle'
-import { createStudioCanvasDomain, type StudioCanvasHost } from '../canvas/canvas-domain'
 import { effectiveAgentLaunchSettings } from '../../shared/launch-settings'
 import { createStudioPhoneReads } from '../phone/phone-reads'
 import type { StudioTailnetDomain } from '../rpc/studio-tailnet'
@@ -92,12 +87,6 @@ export function createStudioRpc(
     fileSystemShell?: StudioFileSystemShell
     /** The GitHub token this Studio keeps, where its process holds one; without it `github.*` says so. */
     githubTokens?: GitHubTokenStore
-    /**
-     * The machine's one canvas service, where it runs in this process (the
-     * desktop with its server in process): another device's boards are served
-     * from it (`canvas-boards`). Absent, they are not served.
-     */
-    canvas?: StudioCanvasHost
     /** A CLI's login on this machine with no terminal; a Studio without it leaves `providers.signIn*` unserved. */
     signIns?: () => Promise<SignIns>
     /** A WSL distribution's: what it does for the desktop's WSL terminals. */
@@ -354,7 +343,6 @@ export function createStudioRpc(
     ...(options.modules ? { modules: options.modules } : {}),
     // A surface's `studio.on`, held to its extension's approval and its client's grant.
     extensionEvents: core.extensionEvents,
-    ...(options.canvas ? { canvas: createStudioCanvasDomain(options.canvas) } : {}),
     ...(options.signIns ? { signIns: options.signIns } : {}),
     // A WSL distribution's gateway knows the desktop's terminal agents that run
     // inside it by their launch tokens, which the desktop says by digest.
@@ -414,30 +402,6 @@ export function createStudioRpc(
     audit: () => gateway.gatewayAudit(),
     tools: gateway.clientTools,
     forgetToolApprovals: (toolsets) => core.approvalRules.forgetGatewayToolsets(toolsets),
-    // A workspace's folder, the board store Studio keeps for it under its
-    // data directory (the canvas reads and writes its boards through these),
-    // and its project's store in the person's home, where its captures,
-    // recordings and transcripts are.
-    files: createStudioFiles({
-      resolveRoot: (root) => {
-        const folder = core.workspaceSyncService
-          .getSnapshot()
-          .state.workspaces.find((workspace) => workspace.id === root.workspaceId)?.folderPath
-        if (!folder) return null
-        // A folder on an SSH machine (`ssh://…`) is not on this disk, so it is
-        // no root here, and neither is its project's store, which is on that
-        // machine; its board store, kept under the data directory, is.
-        if (root.kind === 'workspace') return isMachinePath(folder) ? null : folder
-        if (root.kind === 'store') {
-          try {
-            return workspaceStoreRoot(folder)
-          } catch {
-            return null
-          }
-        }
-        return canvasBoardStoreDir(core.platform.paths.dataDir(), folder)
-      },
-    }),
     // The files on this machine by path, for every client: a non-owner's
     // paths held to the folders Studio knows, its writes to the workspaces'.
     fileSystem: createStudioFileSystem({

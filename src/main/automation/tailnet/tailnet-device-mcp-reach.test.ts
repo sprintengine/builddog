@@ -25,7 +25,6 @@ import { createCliRuntimeTools } from '../../../server/core/cli-runtime-tools'
 import { createContainerTools } from '../../../server/core/container-tools'
 import { createMachineTools } from '../../../server/core/machine-tools'
 import { createBrowserTools } from '../browser-tools'
-import { createCanvasTools } from '../canvas-tools'
 import { createConversationChatTools } from '../conversation-chat-tools'
 import { createConversationPullRequestTools } from '../conversation-pull-request-tools'
 import { createConversationTools } from '../conversation-tools'
@@ -119,14 +118,6 @@ const DEVICE_TOOLS: Readonly<Record<string, typeof LOCAL | readonly TailnetScope
   'schedule.run': LOCAL,
   'schedule.pause': LOCAL,
   'schedule.resume': LOCAL,
-  'canvas.list': LOCAL,
-  'canvas.open': LOCAL,
-  'canvas.describe': LOCAL,
-  'canvas.find': LOCAL,
-  'canvas.edit': LOCAL,
-  'canvas.layout': LOCAL,
-  'canvas.import': LOCAL,
-  'canvas.screenshot': LOCAL,
   'visual.preview': LOCAL,
   // The in-app browser pane carries the person's own pages and sign-ins: even
   // a snapshot hands a device whatever page is open, so no grant reaches it.
@@ -202,7 +193,6 @@ function builtInTools(): McpToolRegistration[] {
     createEditorStateTool,
     createBrowserTools,
     createVisualTools,
-    createCanvasTools,
     createTourTools,
     createConversationTools,
     createConversationChatTools,

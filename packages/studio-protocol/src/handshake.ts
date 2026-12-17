@@ -56,12 +56,6 @@ export const STUDIO_CHAT_ROWS_CAPABILITY = 'chat-rows' as const
  */
 export const STUDIO_CLIENT_TOOLS_CAPABILITY = 'client-tools' as const
 /**
- * Files under a workspace's roots, by root and relative path: `files.roots`,
- * `list`, `read`, `write`, `remove`, `stat` with a root, and the `files.watch`
- * stream, by `files:read` and `files:write`. What a client runs the canvas over a Studio's boards with.
- */
-export const STUDIO_BOARD_FILES_CAPABILITY = 'files-write' as const
-/**
  * The pull requests a Studio's conversations opened: `pullRequests.list`,
  * `refresh` and `noteWork`, and the `pullRequests.changed` stream. `noteWork`
  * is an owner's; the rest are reached by `workspaces:read`.
@@ -341,13 +335,6 @@ export const STUDIO_SCHEDULES_CAPABILITY = 'schedules' as const
  * the rest, with the `files.watchPath` stream. Every Studio's core serves it.
  */
 export const STUDIO_FILE_SYSTEM_CAPABILITY = 'file-system' as const
-
-/**
- * A machine's Canvas boards for another client (`canvas.ts`): `canvas.*` and
- * the `canvas.board` and `canvas.openRequests` streams. Offered where the
- * Studio is given the machine's one canvas service.
- */
-export const STUDIO_CANVAS_BOARDS_CAPABILITY = 'canvas-boards' as const
 
 /**
  * Git on the Studio's machine (`git.ts`): `git.*`, `github.*` and
@@ -759,7 +746,6 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_FILES_CAPABILITY,
   STUDIO_WORKSPACES_CAPABILITY,
   STUDIO_CLIENT_TOOLS_CAPABILITY,
-  STUDIO_BOARD_FILES_CAPABILITY,
   STUDIO_PULL_REQUESTS_CAPABILITY,
   STUDIO_PULL_REQUEST_TOOL_CALLS_CAPABILITY,
   STUDIO_PULL_REQUEST_LINK_CAPABILITY,
@@ -798,7 +784,6 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_WORKTREES_CAPABILITY,
   STUDIO_CHAT_LIFECYCLE_CAPABILITY,
   STUDIO_CHAT_ROWS_CAPABILITY,
-  STUDIO_CANVAS_BOARDS_CAPABILITY,
   STUDIO_CHAT_EXPORT_CAPABILITY,
   STUDIO_EXTENSIONS_CAPABILITY,
   STUDIO_ACCESS_CAPABILITY,

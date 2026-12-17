@@ -18,12 +18,7 @@ export type ModuleRegistryMirror = {
   write(value: unknown): ModuleRegistrySnapshotWriteResult
 }
 
-export function createModuleRegistryMirror(
-  options: {
-    /** Told of every accepted snapshot: the server passes them on to the shell's canvas tools. */
-    onWrite?: (snapshot: ModuleRegistrySnapshot) => void
-  } = {},
-): ModuleRegistryMirror {
+export function createModuleRegistryMirror(): ModuleRegistryMirror {
   let snapshot: ModuleRegistrySnapshot | null = null
   return {
     read: () => snapshot,
@@ -34,7 +29,6 @@ export function createModuleRegistryMirror(
         return { ok: false, message: 'Malformed module registry snapshot; the cached registry is unchanged.' }
       }
       snapshot = normalized
-      options.onWrite?.(normalized)
       return { ok: true }
     },
   }

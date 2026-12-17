@@ -17,14 +17,13 @@ import { subagentViewOwner, useSubagentViews } from '../../../panels/agentChat/s
 import { DiffStatPill, FrontTruncatedText, MachineGlyph, Section, TruncatedText, WorktreeGlyph } from '../../../ui'
 import { useScrollEdges } from '../../../ui/useScrollEdges'
 import { dispatchFileReveal } from '../../../../utils/fileReveal'
-import { DiffGlyph, FilesGlyph, LibraryGlyph, CanvasGlyph, TerminalGlyph } from '../paneKinds'
+import { DiffGlyph, FilesGlyph, LibraryGlyph, TerminalGlyph } from '../paneKinds'
 import { PermissionsRow, PullRequestRow, ServerRow, TokensRow } from './ChatPanelFactRows'
 import { ChatPanelOpenNow, type OpenNowProps } from './ChatPanelOpenNow'
 import { ChatPanelParentLink, ChatPanelSubagents } from './ChatPanelSubagents'
 import { laneFacts } from './chatPanelLaneFacts'
 import { useChatPanelTarget } from './chatPanelTarget'
 import { PanelGroup, PanelRow } from './PanelRow'
-import { useCanvasBoardCount } from './useCanvasBoardCount'
 import { useWorkspaceCheckoutFacts } from './useWorkspaceCheckoutFacts'
 import { copy } from '../../../../../../shared/copy'
 
@@ -135,12 +134,6 @@ export function ChatPanel({ underStrip = false, ...openNow }: ChatPanelProps) {
 
   const filesEnabled = selectModuleEnabled(moduleOverrides, 'dev-tools')
   const gitEnabled = selectModuleEnabled(moduleOverrides, 'git')
-  const canvasEnabled = selectModuleEnabled(moduleOverrides, 'canvas')
-  const boardCount = useCanvasBoardCount(
-    workspaceId,
-    canvasEnabled,
-    `${tabs.filter((tab) => tab.kind === 'canvas').length}:${activity?.rows.find((row) => row.kind === 'canvas')?.meta ?? ''}`,
-  )
 
   // What opens beside the chat is read off its address (`paneReachOf`). An SSH
   // machine's or a WSL distribution's chat has its Files and Git asked of that
@@ -285,14 +278,6 @@ export function ChatPanel({ underStrip = false, ...openNow }: ChatPanelProps) {
             meta={activityRow('library')?.meta ?? null}
             onClick={() => openPaneTab(workspaceId, { kind: 'library' })}
           />
-          {canvasEnabled ? (
-            <PanelRow
-              glyph={<CanvasGlyph className="icon-sm" />}
-              label={copy.workspace.pane.panel.chatPanel.canvases}
-              meta={boardCount ? <span className="tabular-nums">{boardCount}</span> : null}
-              onClick={() => openPaneTab(workspaceId, { kind: 'canvas' })}
-            />
-          ) : null}
         </PanelGroup>
       </Section>
     </div>

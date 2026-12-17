@@ -58,10 +58,9 @@ test('a page nobody but the person has held is never tracked', () => {
   assert.equal(store.isLit('page'), false)
 })
 
-test('only pages and boards have a presence', () => {
-  assert.equal(paneTabPresenceKey('ws', { id: 't1', kind: 'browser' }), browserPresenceKey('t1'))
-  assert.notEqual(paneTabPresenceKey('ws', { id: 't2', kind: 'canvas', canvas: { path: '/b.excalidraw' } }), null)
-  assert.equal(paneTabPresenceKey('ws', { id: 't3', kind: 'files' }), null)
+test('only pages have a presence', () => {
+  assert.equal(paneTabPresenceKey({ id: 't1', kind: 'browser' }), browserPresenceKey('t1'))
+  assert.equal(paneTabPresenceKey({ id: 't3', kind: 'files' }), null)
 })
 
 test('a tab an agent is using wears the pill and says so; a popped-out one does not', () => {

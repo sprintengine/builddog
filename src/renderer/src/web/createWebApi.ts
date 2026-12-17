@@ -9,7 +9,6 @@ import { refuse } from './unsupported'
 import { randomId } from '../../../shared/random-id'
 import { webStudioTicket } from './webStudio'
 import { uploadFilesToServer } from './webUploads'
-import { webCanvasPaneApi } from './canvas/webCanvasPane'
 import { copy as appCopy } from '../../../shared/copy'
 
 // A web tab's `window.api` (phase 9 spec, 3.2): typed `ElectronApi`, with no
@@ -153,9 +152,6 @@ export function createWebApi(): ElectronApi {
 
     // The tab's own socket to its Studio.
     studioWindowTicket: webStudioTicket,
-
-    // The Canvas pane, over the canvas service the tab runs in the page.
-    ...webCanvasPaneApi(),
 
     // The person's machine, never the server's (R56).
     clipboardWriteText: (text) => writeClipboardText(text),

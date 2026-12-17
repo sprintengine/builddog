@@ -1,6 +1,5 @@
 import { BrowserWindow } from 'electron'
 
-import { isCanvasWorkerWindow } from './canvas/canvas-worker-window'
 import { isHiddenPageWindow } from './hidden-pages/hidden-page-window'
 
 // Main → every window, and "is any window focused": the two questions a dozen
@@ -8,36 +7,24 @@ import { isHiddenPageWindow } from './hidden-pages/hidden-page-window'
 // window-factory so a small service can push without importing everything a
 // window is built from.
 //
-// For the workspace windows alone (not Diagnostics, an aux view or the canvas
-// worker) use `broadcastToWorkspaceWindows` in window-factory instead.
+// For the workspace windows alone (not Diagnostics or an aux view) use
+// `broadcastToWorkspaceWindows` in window-factory instead.
 //
 // An extension's hidden page is never one of "every window": it listens to
 // nothing the app pushes, and it is no window that a person could focus.
 
-export type AllWindowsOptions = {
-  /**
-   * Leave out the hidden canvas worker window, which has no one looking at it:
-   * for a push only a person would act on, or focus a person would give.
-   */
-  skipCanvasWorker?: boolean
-}
-
-function liveWindows(options: AllWindowsOptions): BrowserWindow[] {
+function liveWindows(): BrowserWindow[] {
   return BrowserWindow.getAllWindows().filter(
-    (window) =>
-      !window.isDestroyed() &&
-      !window.webContents.isDestroyed() &&
-      !isHiddenPageWindow(window) &&
-      !(options.skipCanvasWorker && isCanvasWorkerWindow(window)),
+    (window) => !window.isDestroyed() && !window.webContents.isDestroyed() && !isHiddenPageWindow(window),
   )
 }
 
 /** Send `payload` on `channel` to every live window. */
-export function broadcastToAllWindows(channel: string, payload?: unknown, options: AllWindowsOptions = {}): void {
-  for (const window of liveWindows(options)) window.webContents.send(channel, payload)
+export function broadcastToAllWindows(channel: string, payload?: unknown): void {
+  for (const window of liveWindows()) window.webContents.send(channel, payload)
 }
 
 /** Whether any live window has the focus, i.e. the app is the one in front. */
-export function anyWindowFocused(options: AllWindowsOptions = {}): boolean {
-  return liveWindows(options).some((window) => window.isFocused())
+export function anyWindowFocused(): boolean {
+  return liveWindows().some((window) => window.isFocused())
 }

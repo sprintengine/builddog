@@ -29,7 +29,7 @@ server draws its panels.
 
 What an extension supplies is logic, data and a layout of catalogue
 components. When a feature has to own the pixels, the core ships that piece as
-a catalogue component. The canvas and the browser stay built in.
+a catalogue component. The browser stays built in.
 
 ## 2. What A2UI 1.0 gives, and what we add
 

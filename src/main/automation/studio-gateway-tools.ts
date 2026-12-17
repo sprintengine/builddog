@@ -1,5 +1,4 @@
 import { BROWSER_MUTATION_TOOL_NAMES } from './browser-tools'
-import { CANVAS_MUTATION_TOOL_NAMES } from './canvas-tools'
 import { EDITOR_MUTATION_TOOL_NAMES } from './editor-tools'
 import type { McpToolContribution } from '../module-host/main-host'
 import { CONVERSATION_MUTATION_TOOL_NAMES } from './conversation-tools'
@@ -18,11 +17,6 @@ import { copy } from '../../shared/copy'
 
 const APP_MUTATION_TOOLS = new Set([
   ...BROWSER_MUTATION_TOOL_NAMES,
-  // Drawing on a board writes a file in the person's project, so every one of
-  // these is audited and needs `<family>:operate` from a remote caller.
-  // `canvas.describe`, `canvas.find`, `canvas.list` and `canvas.screenshot`
-  // only look, and stay on the read scope.
-  ...CANVAS_MUTATION_TOOL_NAMES,
   // Putting a file or a diff in front of the person changes their screen, so
   // `editor.open` and `editor.open_diff` are audited and need
   // `workspace:operate` from a paired device. `editor.state` only looks.

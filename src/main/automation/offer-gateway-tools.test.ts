@@ -29,15 +29,7 @@ test('today’s registrations become a toolset with the gateway’s own classifi
       ['wait_for', false, 40_000],
     ],
   )
-  const canvas = gatewayToolDefinitions('canvas', [registration('canvas.list'), registration('canvas.import')])
-  assert.deepEqual(
-    canvas.map((definition) => [definition.name, definition.mutates, definition.timeoutMs]),
-    [
-      ['list', false, 15_000],
-      ['import', true, 90_000],
-    ],
-  )
-  assert.throws(() => gatewayToolDefinitions('browser', [registration('canvas.list')]), /not a browser tool/)
+  assert.throws(() => gatewayToolDefinitions('browser', [registration('editor.state')]), /not a browser tool/)
 })
 
 test('a recording start is given longer than its own start and stop deadlines', () => {

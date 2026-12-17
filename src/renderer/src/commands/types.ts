@@ -32,10 +32,6 @@ export type CommandAvailability =
   // folder, a terminal of this computer, its title) is offered only then.
   | 'activeRecord'
   | 'activeFile'
-  // The canvas capability module is enabled, so the pane can actually mount a
-  // Canvas tab. Without it the toggle would open a tab that renders the
-  // unavailable surface, which is a worse answer than not offering the command.
-  | 'canvasEnabled'
   // The Git tab is showing in the active workspace's pane, so its
   // panel-command handlers (refresh/fetch/commit) can receive and act on a
   // dispatch.

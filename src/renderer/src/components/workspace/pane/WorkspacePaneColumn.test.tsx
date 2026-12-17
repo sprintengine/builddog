@@ -76,7 +76,7 @@ async function renderColumn(suppressed: boolean, options: { floating?: boolean }
           open: true,
           activeTabId: 't1',
           tabs: [
-            { id: 't1', kind: 'canvas' },
+            { id: 't1', kind: 'library' },
             ...(options.floating ? [{ id: 't2', kind: 'browser', url: 'http://localhost:3000/', floating: true }] : []),
           ],
         },

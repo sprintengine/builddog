@@ -132,7 +132,6 @@ async function mountPanel({
         frames.push(receive)
         return () => undefined
       },
-      canvasListBoards: async () => ({ ok: true, value: [] }),
     },
   })
   installStudioLoopback(dom.window as never)

@@ -11,6 +11,12 @@ after phases 1–4. Section 13 lists what it changes in
 in the same change as this spec. Its open decisions (section 16) are rows
 R80–R86 of `decisions.md`.
 
+Since 2026-12-17 the built-in Canvas is gone. Canvas became an extension, and
+the app no longer has a canvas service, a `canvas` toolset, the `canvas.*`
+methods or the canvas worker, and the `files-write` family of `files.*` by
+root, which served the boards, went with them. What this file says about them
+describes the design as it was.
+
 ## 1. Summary
 
 ### 1.1 The ruling

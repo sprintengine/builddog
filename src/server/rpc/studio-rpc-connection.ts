@@ -17,7 +17,6 @@ import {
   parseStudioTopicParams,
   studioClientFrameIds,
   authorizeStudioTopic,
-  studioGrantAllows,
   projectTerminalSession,
   studioGrantPrincipal,
   studioRefusedGrantName,
@@ -57,7 +56,6 @@ import {
   type StudioRpcRouter,
 } from './studio-rpc-router'
 import type { ClientToolConnection, ClientToolRegistry } from '../tools/client-tool-registry'
-import type { StudioFiles } from './studio-files'
 import type { StudioPullRequests } from '../pull-requests/pull-request-domain'
 import type { StudioLocalServers } from '../local-servers/local-server-domain'
 import type { StudioWebDevicesDomain } from './studio-web-devices'
@@ -70,7 +68,6 @@ import type { StudioTerminalFollow, StudioTerminals } from '../terminals/studio-
 import type { CliRuntimes } from '../../main/cli-runtimes'
 import type { StudioAgentSettings } from '../agent-settings/agent-settings-domain'
 import type { StudioSchedulesDomain } from '../schedules/schedules-domain'
-import type { StudioCanvasDomain } from '../canvas/canvas-domain'
 import type { StudioChatStores } from '../chat-stores/chat-stores-domain'
 import { copy } from '../../shared/copy'
 import type { StudioAgentSkills } from '../core/studio-agent-skills'
@@ -194,8 +191,6 @@ export type StudioRpcConnectionOptions = {
   workBudget?: StudioWorkBudget
   /** The client tools registry, when this Studio serves client tools. */
   tools?: ClientToolRegistry
-  /** Files under a workspace's roots: the `files.watch` stream. */
-  files?: StudioFiles
   /** The pull requests the conversations opened: the `pullRequests.changed` stream. */
   pullRequests?: StudioPullRequests
   /** The local servers the conversations started: the `localServers.changed` stream. */
@@ -231,8 +226,6 @@ export type StudioRpcConnectionOptions = {
   sharedPlaces?: Pick<SharedPlacesService, 'onChanged'>
   /** The scheduled agents: the `schedules.changed` stream. */
   schedules?: StudioSchedulesDomain
-  /** The machine's boards: the `canvas.board` and `canvas.openRequests` streams. */
-  canvas?: StudioCanvasDomain
   /** The window this connection is one of Studio's own for, as main names it. */
   windowKey?: string
   /** The welcome's server-wide members: who this Studio is and what it serves. */
@@ -987,67 +980,6 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     subscription.handle = { dispose: stop }
   }
 
-  /** One directory's changed names, as they happen, until the client unsubscribes or the folder goes. */
-  function subscribeWatch(id: string, params: StudioTopicParams<'files.watch'>): void {
-    const files = options.files
-    if (!files) {
-      subscriptionFailed(id, 'unavailable', copy.server.rpc.studioRpcConnection.thisBuildDogDoesNotServe4)
-      return
-    }
-    const subscription: Subscription = { id, topic: 'files.watch', key: null, replay: null, handle: null }
-    subscriptions.set(id, subscription)
-    void files
-      .watch(
-        params.root,
-        params.path,
-        (names) => {
-          if (state === 'closed' || subscriptions.get(id) !== subscription) return
-          const grant = liveGrant()
-          if (!grant) return
-          if (!authorizeStudioTopic(grant, 'files.watch').ok) {
-            refreshGrant()
-            return
-          }
-          push('files.watch', id, { names })
-        },
-        () => {
-          // The folder stopped reporting (removed, or the watcher failed): the
-          // client is told, and may follow it again.
-          if (state === 'closed' || subscriptions.get(id) !== subscription) return
-          subscriptions.delete(id)
-          subscriptionFailed(
-            id,
-            'unavailable',
-            copy.server.rpc.studioRpcConnection.buildDogStoppedWatchingThatFolder,
-            SUBSCRIBE_RETRY_MS,
-          )
-        },
-      )
-      .then(
-        (watched) => {
-          if (!watched.ok) {
-            if (subscriptions.get(id) === subscription) {
-              subscriptions.delete(id)
-              subscriptionFailed(id, watched.code, watched.message)
-            }
-            return
-          }
-          if (state === 'closed' || subscriptions.get(id) !== subscription) watched.dispose()
-          else subscription.handle = { dispose: () => watched.dispose() }
-        },
-        () => {
-          if (subscriptions.get(id) !== subscription) return
-          subscriptions.delete(id)
-          subscriptionFailed(
-            id,
-            'unavailable',
-            copy.server.rpc.studioRpcConnection.buildDogCouldNotWatchThat,
-            SUBSCRIBE_RETRY_MS,
-          )
-        },
-      )
-  }
-
   /**
    * Changes under one folder on this machine, until the client unsubscribes:
    * the folder is held to what the grant may name when the stream opens, and
@@ -1293,68 +1225,6 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
         )
     })
     subscription.handle = { dispose: stop }
-  }
-
-  /**
-   * One board, held open on the machine's canvas service while subscribed:
-   * notices only (opened, a revision, a presence), never the scene, which the
-   * client reads by request. Whether the grant may change the board is read
-   * at each open, a resubscribe after a drop included.
-   */
-  function subscribeCanvasBoard(id: string, params: StudioTopicParams<'canvas.board'>): void {
-    const canvas = options.canvas
-    if (!canvas) {
-      subscriptionFailed(id, 'unavailable', copy.server.rpc.studioRpcConnection.thisBuildDogDoesNotServe9)
-      return
-    }
-    const subscription: Subscription = { id, topic: 'canvas.board', key: null, replay: null, handle: null }
-    subscriptions.set(id, subscription)
-    const grant = liveGrant()
-    const canEdit = grant !== null && studioGrantAllows(grant, 'canvas.commit')
-    void canvas
-      .open(options.connectionId, params, canEdit, (notice) => {
-        if (state === 'closed' || subscriptions.get(id) !== subscription) return
-        if (stillGranted('canvas.board')) push('canvas.board', id, notice)
-      })
-      .then(
-        (opened) => {
-          if (!opened.ok) {
-            if (subscriptions.get(id) === subscription) {
-              subscriptions.delete(id)
-              subscriptionFailed(id, opened.code, opened.message)
-            }
-            return
-          }
-          if (state === 'closed' || subscriptions.get(id) !== subscription) opened.value.close()
-          else subscription.handle = { dispose: () => opened.value.close() }
-        },
-        () => {
-          if (subscriptions.get(id) !== subscription) return
-          subscriptions.delete(id)
-          subscriptionFailed(
-            id,
-            'unavailable',
-            copy.server.rpc.studioRpcConnection.buildDogCouldNotOpenThat,
-            SUBSCRIBE_RETRY_MS,
-          )
-        },
-      )
-  }
-
-  /** An agent's `canvas.open` in the workspaces the client follows: the board it wants shown. */
-  function subscribeCanvasOpenRequests(id: string, params: StudioTopicParams<'canvas.openRequests'>): void {
-    const canvas = options.canvas
-    const workspaces = new Set(params.workspaceIds)
-    subscribeFeed(
-      id,
-      'canvas.openRequests',
-      canvas
-        ? (deliver) =>
-            canvas.onOpenRequest((ref) => {
-              if (workspaces.has(ref.workspaceId)) deliver(ref)
-            })
-        : null,
-    )
   }
 
   /**
@@ -1705,7 +1575,6 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
     'conversation.subagents': subscribeSubagents,
     'conversation.changes': subscribeChanges,
     'tools.catalog': subscribeCatalog,
-    'files.watch': subscribeWatch,
     'files.watchPath': subscribeWatchPath,
     'git.checkoutChanged': subscribeCheckout,
     'git.changelistsChanged': (id) =>
@@ -1879,8 +1748,6 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
         options.router.skillSourceUpdatesFor(check, asking),
       ),
     'schedules.changed': (id) => subscribeFeed(id, 'schedules.changed', options.schedules?.onChanged ?? null),
-    'canvas.board': subscribeCanvasBoard,
-    'canvas.openRequests': subscribeCanvasOpenRequests,
     'surfaces.panel': subscribeSurfacePanel,
     'agentSurfaces.surface': subscribeAgentSurface,
   }
@@ -2050,10 +1917,8 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
         : kind === 'desktop'
           ? 'all'
           : kind === 'headless'
-            ? ['browser', 'canvas']
-            : kind === 'web'
-              ? ['canvas']
-              : null
+            ? ['browser']
+            : null
     return {
       connectionId: options.connectionId,
       clientId: grant.clientId,

@@ -85,8 +85,6 @@ function legacyLocalOnly(toolName: string): boolean {
     toolName.startsWith('schedule.') ||
     // Since `conversation.settle` and `chat-lifecycle` on the protocol: a device's way to a chat's record.
     LEGACY_CHAT_LIFECYCLE_TOOLS.has(toolName) ||
-    // Since `canvas.*` on the protocol: a device's way to the boards.
-    toolName.startsWith('canvas.') ||
     toolName.startsWith('terminal.') ||
     // Since a device was found reading the person's in-app browser pane: the agents' tools here alone.
     toolName.startsWith('browser.') ||
@@ -181,8 +179,9 @@ test('an authenticated request names its route, and anything else is no route', 
 
 test('each upgrade path names its route, and every declared route is one some request resolves to', () => {
   assert.equal(tailnetUpgradeRouteOf(TAILNET_STREAM_PATH), 'stream')
-  // The lanes went to the Studio socket: boards with `canvas.*`, chats and
-  // the change feed with `conversation.*` and `conversations.changed`.
+  // The old lanes are gone. Chats and the change feed went to the Studio
+  // socket, with `conversation.*` and `conversations.changed`, and the boards
+  // went with the built-in Canvas.
   for (const gone of ['/tailnet/v1/canvas', '/tailnet/v1/conversation', '/tailnet/v1/events'])
     assert.equal(tailnetUpgradeRouteOf(gone), null, gone)
   assert.equal(tailnetUpgradeRouteOf(TAILNET_STUDIO_PATH), 'studio')

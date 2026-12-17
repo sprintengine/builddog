@@ -79,8 +79,8 @@ type AutomationServiceOptions = {
    */
   onTailnetEvent?: (payload: TailnetPushPayload) => void
   /**
-   * Whether an app window is visible and not minimized (the canvas worker never
-   * counts): the mesh's reachability timer only runs while one is.
+   * Whether an app window is visible and not minimized: the mesh's
+   * reachability timer only runs while one is.
    */
   hasWindow?: () => boolean
   onMeshEvent?: (event: MeshEvent) => void

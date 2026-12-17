@@ -253,7 +253,7 @@ studio.registerMcpTools([
   contract: keep them stable, in a family of your own named for the extension
   (`decisions_record`, `decisions_list`). The gateway serves names verbatim. A
   name that matches a core tool (`workspace_list`), falls in a shell family
-  (`browser`, `canvas`, `editor`, `tour`, `terminal`) or matches another
+  (`browser`, `editor`, `tour`, `terminal`) or matches another
   extension's tool is a registration error naming the conflict. Keep out of
   the core families too (`agent`, `cli`, `conversation`,
   `extension`, `local_server`, `marketplace`, `module`, `pull_request`,

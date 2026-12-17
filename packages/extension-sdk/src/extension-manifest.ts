@@ -113,7 +113,6 @@ export const EXTENSION_COMMAND_ACTIONS = [
   'panel.files.toggle',
   'panel.editor.toggle',
   'panel.git.toggle',
-  'panel.canvas.toggle',
   'git.refresh',
   'git.fetch',
   'terminal.new',

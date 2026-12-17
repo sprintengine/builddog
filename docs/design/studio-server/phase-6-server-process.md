@@ -9,6 +9,11 @@ server/client split that phase 10 completes (section 12 here). Where this
 document asks for a change to the overall design, it says so in section 3. The
 owner rules on it there or in section 14 before code lands.
 
+Since 2026-12-17 the built-in Canvas is gone. Canvas became an extension, and
+the app no longer has a canvas service, a `canvas` toolset, the `canvas.*`
+methods or the canvas worker. What this file says about them describes the
+design as it was.
+
 Amended 2026-10-02 for the owner ruling of that date: the server has no
 browser and no canvas. Phase 5 is now client tools
 (`phase-5-client-tools.md`), so the shell's pane and canvas reach the server

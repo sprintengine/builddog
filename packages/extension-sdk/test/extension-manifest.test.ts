@@ -348,7 +348,7 @@ test('a worker command may replace one of BuildDog’s actions, once, and only a
   accepted(worker([{ ...back, replaces: 'chat.new' }]))
   for (const action of ['app.settings.open', 'commandPalette.open', 'app.quit'])
     refusedAt(worker([{ ...back, replaces: action }]), 'contributes.commands[0].replaces', /must be one of/)
-  // And a declarative command may now run the pane's and the canvas's toggles too.
+  // And a declarative command may now run the pane's toggle too.
   accepted(
     base({
       tier: 'declarative',

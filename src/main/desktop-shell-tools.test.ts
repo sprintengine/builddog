@@ -166,12 +166,12 @@ test('a toolset switched off is not offered, and is offered or withdrawn as the 
     transport: fixture.transport,
     toolsets: [
       { name: 'browser', registrations: [tool('browser.open')], enabled: () => browserOn },
-      { name: 'canvas', registrations: [tool('canvas.open')] },
+      { name: 'tour', registrations: [tool('tour.create')] },
     ],
   })
   cleanups.push(() => shell.stop())
   await shell.start()
-  await waitFor(() => fixture.offered().has('canvas'), 'the canvas offered')
+  await waitFor(() => fixture.offered().has('tour'), 'the tours offered')
   assert.equal(fixture.offered().has('browser'), false, 'the browser is left out while it is off')
   browserOn = true
   await shell.refreshToolsets()
@@ -185,5 +185,5 @@ test('a toolset switched off is not offered, and is offered or withdrawn as the 
         .some((listing) => listing.name === 'browser' && listing.offeredBy.some((by) => by.connected)),
     'the browser withdrawn once it is switched off',
   )
-  assert.ok(fixture.offered().has('canvas'), 'the canvas is untouched')
+  assert.ok(fixture.offered().has('tour'), 'the tours are untouched')
 })

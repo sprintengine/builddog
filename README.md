@@ -73,10 +73,6 @@ The phone app is not in the app stores yet. To build it, see
   Finished copies are reset and reused, so the next chat starts quickly.
 - **A browser.** Agents open, read and click through pages in a built-in
   browser, and you can watch what they see.
-- **A canvas.** Ask for a diagram, and the agent draws it on a board beside the
-  chat. Move things around, and the agent reads your changes back.
-
-![The agent's colour-coded pipeline diagram open on a canvas next to the chat](docs/images/readme/canvas.png)
 
 BuildDog drives Claude Code, Codex, Cursor, Grok Build, Kimi Code, Muse Code and
 OpenCode, and any other command-line tool through a plugin manifest (see

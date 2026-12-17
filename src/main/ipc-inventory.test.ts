@@ -143,7 +143,6 @@ import { provideServerChat, type ServerChatDeps } from '../server/desktop/server
 import { onRendererBootComplete } from './boot-reveal'
 import { createHostRecordingEncoder } from './browser/recording-encoder'
 import { attachBuildSkewWatch } from './build-skew'
-import { createCanvasWorkerTransport } from './canvas/canvas-worker-window'
 import { registerChatLinkIpc } from './chat-link-ipc'
 import { registerExtensionLinkIpc } from './extension-link-router'
 import { registerAppRestartIpc } from './ipc/app-restart-ipc'
@@ -321,7 +320,6 @@ test('what main and the server register, and what the preload uses, is the inven
   registerChatLinkIpc({ ipcMain: shell, router: anything(), windowOf: anything(), isWorkspaceWindow: anything() })
   registerExtensionLinkIpc({ ipcMain: shell, router: anything(), windowOf: anything(), isWorkspaceWindow: anything() })
   createHostRecordingEncoder({ ipcMain: shell, tabs: anything() })
-  createCanvasWorkerTransport({ ipcMain: shell })
 
   // ── The server's chat surface and the module kernel, with an installed extension ──
   // The server registers no window channel: everything it serves is a

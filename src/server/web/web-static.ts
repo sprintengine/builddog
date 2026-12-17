@@ -41,8 +41,6 @@ export type WebStaticRoot = {
   directory: string
   /** The app page: small, and served on every app route. */
   indexHtml(): string | null
-  /** The canvas worker's page, when the build carries it (the web client's `canvas` toolset). */
-  canvasWorkerHtml(): string | null
   /** The embeddable conversation view's page. */
   embedHtml(): string | null
   /** The id of the bundle served now, off its app page; null for a build that carries none. */
@@ -68,7 +66,6 @@ export function openWebStaticRoot(directory: string): WebStaticRoot {
   return {
     directory,
     indexHtml: () => read('index.html'),
-    canvasWorkerHtml: () => read('canvas-worker.html'),
     embedHtml: () => read('embed.html'),
     buildId: () => {
       const html = read('index.html')

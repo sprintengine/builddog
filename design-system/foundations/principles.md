@@ -441,7 +441,6 @@ behalf carries the faces its notation needs, and only inside that content
 | Content | Faces | Why |
 |---|---|---|
 | Math in agent replies (KaTeX) | KaTeX's own families (`KaTeX_Main`, `KaTeX_Math`, `KaTeX_AMS`, …), serif included | Mathematical notation is defined by those glyphs; set in Inter, a formula stops reading as one. Bundled with the app and loaded with the first formula, so it costs nothing until a reply has math, and works offline. |
-| Canvas drawings | Excalifont, Nunito, Comic Shanns | They are the drawing's own lettering, chosen per element by the person who drew it. |
 
 Diagrams (Mermaid) are not on this list: they are drawn in
 `--sem-font-family-ui`. Any face a new kind of content brings is added to this

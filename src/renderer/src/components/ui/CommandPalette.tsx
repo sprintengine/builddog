@@ -596,27 +596,6 @@ export default function CommandPalette({
                 },
               ]
             : []),
-          // Canvas has no rail glyph either, so this row and the pane's "+"
-          // menu are its entry points. Availability-gated the same way, and run
-          // through the shell rather than `togglePaneKind` directly: the
-          // command's handler also widens the pane for a tab the person has
-          // just created, and the editor falls back to its phone layout in a
-          // pane narrower than 730px. A row that toggled the tab itself would
-          // quietly drop that.
-          ...(panelCommandEnabled('panel.canvas.toggle')
-            ? [
-                {
-                  id: 'panel.canvas.toggle',
-                  label: appCopy.ui.commandPalette.toggleCanvas,
-                  searchLabel: appCopy.ui.commandPalette.canvas,
-                  shortcut: shortcutFor('panel.canvas.toggle'),
-                  run: () => {
-                    onRunCommand('panel.canvas.toggle')
-                    onClose()
-                  },
-                },
-              ]
-            : []),
         ]
       : []
     // Commands contributed by enabled capability modules, gated by the same

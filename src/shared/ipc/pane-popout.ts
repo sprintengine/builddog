@@ -54,7 +54,7 @@ export type PanePopOutSnapshot = { workspaceId: string; state: PanePopOutState |
 
 /** A tab to open, as the pane's own opener takes it (`openPaneTab`). */
 export type PanePopOutOpenTabInput = { kind: WorkspacePaneTabKind } & Partial<
-  Pick<WorkspacePaneTab, 'title' | 'url' | 'terminalId' | 'diff' | 'canvas' | 'document'>
+  Pick<WorkspacePaneTab, 'title' | 'url' | 'terminalId' | 'diff' | 'document'>
 > & { activate?: boolean }
 
 /**
@@ -65,7 +65,6 @@ export type PanePopOutOpenTabInput = { kind: WorkspacePaneTabKind } & Partial<
 export type PanePopOutAction =
   | { type: 'close'; tabId: string }
   | { type: 'update'; tabId: string; patch: Partial<Omit<WorkspacePaneTab, 'id' | 'kind'>> }
-  | { type: 'set-board'; tabId: string; path: string; store?: string }
   | { type: 'recent-url'; url: string }
   | { type: 'open'; input: PanePopOutOpenTabInput }
   /**

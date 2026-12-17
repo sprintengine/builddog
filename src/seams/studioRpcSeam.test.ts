@@ -24,7 +24,6 @@ import {
   STUDIO_WORKTREES_METHODS,
   STUDIO_WORKSPACE_SYNC_METHODS,
   STUDIO_CHAT_LIFECYCLE_METHODS,
-  STUDIO_CANVAS_METHODS,
   STUDIO_EXTENSIONS_METHODS,
   STUDIO_ACCESS_METHODS,
   STUDIO_WEB_DEVICES_METHODS,
@@ -37,7 +36,6 @@ import {
   type StudioAgentSettingsMethod,
   type StudioSchedulesMethod,
   type StudioChatLifecycleMethod,
-  type StudioCanvasMethod,
   type StudioAgentSetupMethod,
   type StudioChatStoresMethod,
   type StudioAgentSkillsMethod,
@@ -439,12 +437,6 @@ test('every method the server serves has its call in the SDK, under the same sco
     'tools.catalog': 'tools.catalog',
     'tools.grant': 'request',
     'tools.grants': 'request',
-    // Files by root are Studio's own clients' (the canvas over a server's boards), called by name.
-    'files.roots': 'request',
-    'files.list': 'request',
-    'files.read': 'request',
-    'files.write': 'request',
-    'files.remove': 'request',
     // A Studio's pull requests are its own clients' marks, called by name.
     'pullRequests.list': 'request',
     'pullRequests.refresh': 'request',
@@ -604,12 +596,6 @@ test('every method the server serves has its call in the SDK, under the same sco
     // write (`chat-lifecycle.ts`), called by name.
     ...(Object.fromEntries(Object.keys(STUDIO_CHAT_LIFECYCLE_METHODS).map((method) => [method, 'request'])) as Record<
       StudioChatLifecycleMethod,
-      string
-    >),
-    // A machine's boards, which the phone and a paired desktop read and draw
-    // on (`canvas.ts`), called by name.
-    ...(Object.fromEntries(Object.keys(STUDIO_CANVAS_METHODS).map((method) => [method, 'request'])) as Record<
-      StudioCanvasMethod,
       string
     >),
     // And what it is extended with, which its Extensions door, Settings and New chat use, by name.

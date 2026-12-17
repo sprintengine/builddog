@@ -302,7 +302,7 @@ export type McpConnectionContext = {
  * The gateway serves the name verbatim. MCP clients that take no dot write
  * `a_b` for `a.b`, so names are compared in that form: a name that matches a
  * core gateway tool (`workspace_list` vs the core's `workspace.list`), falls in one
- * of the shell's families (`browser`, `canvas`, `editor`, `tour`, `terminal`),
+ * of the shell's families (`browser`, `editor`, `tour`, `terminal`),
  * or matches another module's tool is a registration error that names the
  * conflict. The core families (`agent`, `conversation`, `schedule`,
  * `workspace`, `worktree`, `module`, `marketplace`, `tailnet`, `studio`,

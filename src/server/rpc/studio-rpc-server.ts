@@ -22,7 +22,6 @@ import {
   STUDIO_TERMINAL_HANDOFF_CAPABILITY,
   STUDIO_CHAT_EXPORT_CAPABILITY,
   STUDIO_CLIENT_TOOLS_CAPABILITY,
-  STUDIO_BOARD_FILES_CAPABILITY,
   STUDIO_FILE_SYSTEM_CAPABILITY,
   STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY,
   STUDIO_CHAT_CONTAINERS_CAPABILITY,
@@ -88,7 +87,6 @@ import {
   STUDIO_AGENT_SYNC_SETUP_CAPABILITY,
   STUDIO_SHARED_PLACES_CAPABILITY,
   STUDIO_MACHINE_MARKS_SYNC_CAPABILITY,
-  STUDIO_CANVAS_BOARDS_CAPABILITY,
   STUDIO_PROTOCOL_MIN_SUPPORTED,
   STUDIO_PROTOCOL_VERSION,
   type StudioEnvironment,
@@ -103,7 +101,6 @@ import { createStudioRpcConnection, type StudioRpcConnection } from './studio-rp
 import { createStudioRpcListener, type StudioRpcListener } from './studio-rpc-listener'
 import { createStudioRpcRouter, type StudioHosts } from './studio-rpc-router'
 import type { ClientToolRegistry } from '../tools/client-tool-registry'
-import type { StudioFiles } from './studio-files'
 import type { StudioFileSystem } from '../files/studio-file-system'
 import type { StudioExtensions } from '../extensions/extensions-domain'
 import type { StudioAccessDomain } from './studio-access'
@@ -130,7 +127,6 @@ import type { StudioAgentSetup } from '../agent-setup/agent-setup-domain'
 import type { StudioSchedulesDomain } from '../schedules/schedules-domain'
 import type { StudioPhoneReads } from '../phone/phone-reads'
 import type { StudioChatLifecycleDomain } from '../chat-lifecycle/chat-lifecycle-domain'
-import type { StudioCanvasDomain } from '../canvas/canvas-domain'
 import type { StudioChatStores } from '../chat-stores/chat-stores-domain'
 import type { StudioAgentSkills } from '../core/studio-agent-skills'
 import type { AgentSyncService } from '../agent-sync/agent-sync-service'
@@ -209,8 +205,6 @@ export type StudioRpcServerOptions = {
   audit?: (entry: StudioAuditEntry) => void
   /** Client toolsets: offered here, listed to agents by the gateway. Advertised as `client-tools` only when given. */
   tools?: ClientToolRegistry
-  /** Files under a workspace's roots, for owners. Advertised as `files-write` only when given. */
-  files?: StudioFiles
   /** The files on this machine by path. Advertised as `file-system` and `files-mention` only when given; every Studio's core gives them. */
   fileSystem?: StudioFileSystem
   /** Extensions' `editor.save.before` hooks on a save the person made. */
@@ -287,8 +281,6 @@ export type StudioRpcServerOptions = {
   sharedPlaces?: SharedPlacesService
   /** The machine marks kept the same on the owner's desktops. Advertised as `machine-marks-sync` only when given. */
   machineMarkSync?: Pick<MachineMarkSync, 'list' | 'take'>
-  /** The machine's boards, for another device. Advertised as `canvas-boards` only when given. */
-  canvas?: StudioCanvasDomain
   /** How this Studio is updated (`update.*`); by hand when not given. */
   updates?: StudioUpdates
   /** The protocol window this Studio speaks: this build's unless given (a test standing in for an older or newer one). */
@@ -332,7 +324,7 @@ export type StudioRpcAttachOptions = {
   pairedDevice?: boolean
   /**
    * The desktop's own shell, over a port main holds both ends of: it may
-   * offer the built-in toolsets (`browser`, `canvas`), whatever its hello says.
+   * offer the built-in toolsets (`browser`, `editor`), whatever its hello says.
    */
   shell?: boolean
   /** Audit its mutations although it is Studio's own view: an owner's web tab. */
@@ -377,7 +369,6 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
     capabilities: STUDIO_CAPABILITIES.filter(
       (capability) =>
         (capability !== STUDIO_CLIENT_TOOLS_CAPABILITY || options.tools !== undefined) &&
-        (capability !== STUDIO_BOARD_FILES_CAPABILITY || options.files !== undefined) &&
         ((capability !== STUDIO_FILE_SYSTEM_CAPABILITY &&
           capability !== STUDIO_FILES_CAPABILITY &&
           capability !== STUDIO_NEW_CHAT_FOLDER_BROWSE_CAPABILITY) ||
@@ -443,7 +434,6 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
           (options.containerSetups !== undefined && chat() !== null)) &&
         (capability !== STUDIO_SHARED_PLACES_CAPABILITY || options.sharedPlaces !== undefined) &&
         (capability !== STUDIO_MACHINE_MARKS_SYNC_CAPABILITY || options.machineMarkSync !== undefined) &&
-        (capability !== STUDIO_CANVAS_BOARDS_CAPABILITY || options.canvas !== undefined) &&
         (capability !== STUDIO_EXTENSIONS_CAPABILITY || options.extensions !== undefined) &&
         (capability !== STUDIO_ACCESS_CAPABILITY || options.access !== undefined) &&
         (capability !== STUDIO_WEB_DEVICES_CAPABILITY || (options.webDevices?.() ?? null) !== null) &&
@@ -477,7 +467,6 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
     info: welcome,
     audit: options.audit,
     ...(options.tools ? { tools: options.tools } : {}),
-    ...(options.files ? { files: options.files } : {}),
     ...(options.fileSystem ? { fileSystem: options.fileSystem } : {}),
     ...(options.editorSaveHooks ? { editorSaveHooks: options.editorSaveHooks } : {}),
     ...(options.git ? { git: options.git } : {}),
@@ -523,7 +512,6 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
     ...(options.agentSetupImport ? { agentSetupImport: options.agentSetupImport } : {}),
     ...(options.containerSetups ? { containerSetups: options.containerSetups } : {}),
     ...(options.sharedPlaces ? { sharedPlaces: options.sharedPlaces } : {}),
-    ...(options.canvas ? { canvas: options.canvas } : {}),
     ...(options.updates ? { updates: options.updates } : {}),
     ...(options.modules ? { modules: options.modules } : {}),
     log: options.log,
@@ -553,7 +541,6 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         welcome,
         audit: options.audit,
         ...(options.tools ? { tools: options.tools } : {}),
-        ...(options.files ? { files: options.files } : {}),
         ...(options.pullRequests ? { pullRequests: options.pullRequests } : {}),
         ...(options.pullRequestCreation ? { pullRequestCreation: options.pullRequestCreation } : {}),
         ...(options.localServers ? { localServers: options.localServers } : {}),
@@ -571,7 +558,6 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         ...(options.agentSetupImport ? { agentSetupImport: options.agentSetupImport } : {}),
         ...(options.sharedPlaces ? { sharedPlaces: options.sharedPlaces } : {}),
         ...(options.schedules ? { schedules: options.schedules } : {}),
-        ...(options.canvas ? { canvas: options.canvas } : {}),
         ...(options.extensions ? { extensions: options.extensions } : {}),
         ...(options.access ? { access: options.access } : {}),
         ...(options.webDevices ? { webDevices: options.webDevices } : {}),
@@ -616,7 +602,6 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         welcome,
         audit: options.audit,
         ...(options.tools ? { tools: options.tools } : {}),
-        ...(options.files ? { files: options.files } : {}),
         ...(options.pullRequests ? { pullRequests: options.pullRequests } : {}),
         ...(options.pullRequestCreation ? { pullRequestCreation: options.pullRequestCreation } : {}),
         ...(options.localServers ? { localServers: options.localServers } : {}),
@@ -634,7 +619,6 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
         ...(options.agentSetupImport ? { agentSetupImport: options.agentSetupImport } : {}),
         ...(options.sharedPlaces ? { sharedPlaces: options.sharedPlaces } : {}),
         ...(options.schedules ? { schedules: options.schedules } : {}),
-        ...(options.canvas ? { canvas: options.canvas } : {}),
         ...(options.extensions ? { extensions: options.extensions } : {}),
         ...(options.access ? { access: options.access } : {}),
         ...(options.webDevices ? { webDevices: options.webDevices } : {}),

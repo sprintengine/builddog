@@ -28,7 +28,7 @@ import { webmDurationPatch } from './webm-duration'
 //
 // A workspace on an SSH machine is refused before anything is captured.
 // Studio has no way yet to write a file into a folder on that machine (its
-// server takes reads, and writes of canvas boards only), and a recording kept
+// server takes reads only), and a recording kept
 // on this computer would be a path the agent there cannot open. The design
 // for carrying it there is in docs/design/browser-recording.md.
 

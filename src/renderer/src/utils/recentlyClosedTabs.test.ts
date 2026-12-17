@@ -30,9 +30,9 @@ test('a browser tab comes back at its URL, a terminal as a new shell, a surface 
     kind: 'terminal',
   })
   expect(closedPaneTabSpec(tab({ kind: 'git' }))).toEqual({ kind: 'git' })
-  expect(closedPaneTabSpec(tab({ kind: 'canvas', canvas: { path: 'boards/plan.canvas' } }))).toEqual({
-    kind: 'canvas',
-    canvas: { path: 'boards/plan.canvas' },
+  expect(closedPaneTabSpec(tab({ kind: 'document', document: { path: '/Users/dev/app/plan.md' } }))).toEqual({
+    kind: 'document',
+    document: { path: '/Users/dev/app/plan.md' },
   })
 })
 
@@ -109,17 +109,5 @@ test("the pane's own close is what fills the stack", () => {
     where: 'pane',
     workspaceId: 'ws',
     open: { kind: 'browser', url: 'http://localhost/a' },
-  })
-})
-
-test('a closed Canvas tab comes back on the same store', () => {
-  const store = `ws_${'a'.repeat(24)}`
-  expect(closedPaneTabSpec(tab({ kind: 'canvas', canvas: { path: 'arch.excalidraw', store } }))).toEqual({
-    kind: 'canvas',
-    canvas: { path: 'arch.excalidraw', store },
-  })
-  expect(closedPaneTabSpec(tab({ kind: 'canvas', canvas: { path: 'arch.excalidraw' } }))).toEqual({
-    kind: 'canvas',
-    canvas: { path: 'arch.excalidraw' },
   })
 })

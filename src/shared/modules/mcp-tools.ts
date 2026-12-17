@@ -109,7 +109,7 @@ export function coreMcpToolConflict(name: string, coreToolNames: Iterable<string
   }
   // Every family that Studio keeps for its own tools is reserved, whether or
   // not this server serves it now. The shell's toolsets (the browser, the
-  // canvas, the editor, diff tours, terminals) may not be offered yet, and a
+  // editor, diff tours, terminals) may not be offered yet, and a
   // module tool in one would shadow a shell tool once the window connects.
   // The desktop offers a WSL server its scheduled agents and the
   // marketplace index, and a server that served one tool of such a family

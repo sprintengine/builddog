@@ -8,6 +8,11 @@ the same change. Where the scope below names `server.mjs`, the bundle as built
 is `server.cjs` (the parent's 10.4), and the relay is `bridge.mjs --mux` (5.4,
 as built).
 
+Since 2026-12-17 the built-in Canvas is gone. Canvas became an extension, and
+the app no longer has a canvas service, a `canvas` toolset, the `canvas.*`
+methods or the canvas worker. What this file says about them describes the
+design as it was.
+
 Amended 2026-10-02 for the owner ruling of that date: the server has no
 browser and no canvas. The remote gets no Chromium; the desktop's own pane
 reaches the remote through the SSH connection instead (6.8), and the canvas is

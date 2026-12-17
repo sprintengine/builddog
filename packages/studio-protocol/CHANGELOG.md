@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+### Removed (the built-in Canvas)
+
+- The `canvas.*` methods (`canvas.list`, `canvas.picture`, `canvas.read`,
+  `canvas.files`, `canvas.stage`, `canvas.commit`, `canvas.takePen`), the
+  `canvas.board` and `canvas.openRequests` streams, their types in
+  `canvas.ts`, and the capability `canvas-boards`
+  (`STUDIO_CANVAS_BOARDS_CAPABILITY`). Canvas is an extension now, and a
+  BuildDog no longer has a canvas service to serve them from.
+- `canvas` is no longer one of the shell's built-in toolsets
+  (`STUDIO_BUILT_IN_TOOLSETS`), so the name is no longer reserved: the Canvas
+  extension's tools use it.
+- Files by root, which the canvas ran over: the capability `files-write`
+  (`STUDIO_BOARD_FILES_CAPABILITY`), `files.roots`, `files.list`,
+  `files.read`, `files.write`, `files.remove`, the `files.watch` stream, the
+  `root` of `files.stat`, and their types in `files.ts`. `files.stat` takes an
+  absolute path alone. `STUDIO_MAX_FILE_BYTES` moved to `chat.ts`, and
+  `uploads.begin { purpose: 'file' }` now needs what
+  `agentSync.receiveSetups` needs, the one method that spends such an upload.
+
 ### Added (dictation)
 
 - Capability `speech`, with `speech.status` (`conversation:read`):

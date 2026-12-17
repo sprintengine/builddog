@@ -110,10 +110,7 @@ export function createServerModules(deps: {
    * with no window of its own, which refuses a report, so that the registry of
    * another machine's window is never taken as this server's.
    */
-  windows?: {
-    /** Told of every registry a window reports: the shell's canvas tools read the Canvas switch from it. */
-    registryReported: (snapshot: ModuleRegistrySnapshot) => void
-  }
+  hasWindows?: boolean
   /** The shell's windows, which show an extension's panel when its worker asks (`studio.openPanel`). */
   extensionOpener?: ExtensionOpener
   /** Each extension's budget for its own `openPanel`. */
@@ -136,8 +133,8 @@ export function createServerModules(deps: {
   }
   const enabled = new Set<string>()
   const hub = createStudioModuleHub()
-  const registry: ModuleRegistryMirror = deps.windows
-    ? createModuleRegistryMirror({ onWrite: deps.windows.registryReported })
+  const registry: ModuleRegistryMirror = deps.hasWindows
+    ? createModuleRegistryMirror()
     : {
         read: () => null,
         write: () => ({ ok: false, message: copy.server.extensions.noWindowToReport }),
@@ -356,7 +353,7 @@ export function createServerModules(deps: {
    * modules too; a server with none runs only what its kernel holds.
    */
   const agentRegistry = (): ModuleRegistrySnapshot | null => {
-    if (deps.windows) return registry.read()
+    if (deps.hasWindows) return registry.read()
     if (!load) return null
     const summaries = lifecycle.list()
     // What each extension's extension.json contributes, as a window would register it.
