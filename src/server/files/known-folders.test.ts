@@ -17,20 +17,20 @@ test('a chat in a worktree makes its project a known folder, not only the worktr
   const registry = {
     getRecords: () => [
       {
-        folderPath: '/data/projects/.sprintengine-worktrees/demo/demo-01',
+        folderPath: '/data/projects/.builddog-worktrees/demo/demo-01',
         worktree: { repoRoot: '/data/projects/demo' },
       },
     ],
   }
   assert.deepEqual(workspaceFolders(registry), [
-    '/data/projects/.sprintengine-worktrees/demo/demo-01',
+    '/data/projects/.builddog-worktrees/demo/demo-01',
     '/data/projects/demo',
   ])
 })
 
 test('a worktree recorded before it named its project files under the project its container names', () => {
-  const registry = { getRecords: () => [{ folderPath: '/srv/.sprintengine-worktrees/app/chat-x1' }] }
-  assert.deepEqual(workspaceFolders(registry), ['/srv/.sprintengine-worktrees/app/chat-x1', '/srv/app'])
+  const registry = { getRecords: () => [{ folderPath: '/srv/.builddog-worktrees/app/chat-x1' }] }
+  assert.deepEqual(workspaceFolders(registry), ['/srv/.builddog-worktrees/app/chat-x1', '/srv/app'])
 })
 
 test('a project is offered once, and neither the "No project" root nor an SSH machine’s folder is one', () => {
@@ -38,20 +38,20 @@ test('a project is offered once, and neither the "No project" root nor an SSH ma
   const registry = {
     getRecords: () => [
       { folderPath: '/srv/app' },
-      { folderPath: '/srv/.sprintengine-worktrees/app/pool-01', worktree: { repoRoot: '/srv/app' } },
+      { folderPath: '/srv/.builddog-worktrees/app/pool-01', worktree: { repoRoot: '/srv/app' } },
       { folderPath: projectless },
       { folderPath: 'ssh://build-box/home/dev/proj' },
       { folderPath: null },
     ],
   }
-  assert.deepEqual(workspaceFolders(registry), ['/srv/app', '/srv/.sprintengine-worktrees/app/pool-01', projectless])
+  assert.deepEqual(workspaceFolders(registry), ['/srv/app', '/srv/.builddog-worktrees/app/pool-01', projectless])
 })
 
 test('a connection held to known folders may name a worktree chat’s project, and still no folder beside it', async () => {
   const root = mkdtempSync(join(tmpdir(), 'known-'))
   made.push(root)
   const project = join(root, 'demo')
-  const slot = join(root, '.sprintengine-worktrees', 'demo', 'demo-01')
+  const slot = join(root, '.builddog-worktrees', 'demo', 'demo-01')
   const elsewhere = join(root, 'other')
   for (const folder of [project, slot, elsewhere]) mkdirSync(folder, { recursive: true })
   const registry = { getRecords: () => [{ folderPath: slot, worktree: { repoRoot: project } }] }
@@ -68,7 +68,7 @@ test('a move is held to the projects alone: never another chat’s worktree or a
   const registry = {
     getRecords: () => [
       { folderPath: '/srv/app' },
-      { folderPath: '/srv/.sprintengine-worktrees/app/pool-01', worktree: { repoRoot: '/srv/app' } },
+      { folderPath: '/srv/.builddog-worktrees/app/pool-01', worktree: { repoRoot: '/srv/app' } },
       { folderPath: '/srv/site/docs' },
       { folderPath: projectless },
       { folderPath: 'ssh://build-box/home/dev/proj' },
@@ -76,7 +76,7 @@ test('a move is held to the projects alone: never another chat’s worktree or a
   }
   const projects = projectFolders(registry)
   assert.ok(projects.includes('/srv/app'))
-  assert.ok(!projects.includes('/srv/.sprintengine-worktrees/app/pool-01'))
+  assert.ok(!projects.includes('/srv/.builddog-worktrees/app/pool-01'))
   assert.ok(!projects.includes(projectless))
   assert.ok(!projects.some((folder) => folder.startsWith('ssh://')))
 })

@@ -119,7 +119,7 @@ import { createCanvasRemoteSubscribers, isRemoteCanvasSubscriber } from './canva
 import { createCanvasWorkerHost } from './canvas/canvas-worker-host'
 import { createCanvasWorkerTransport, isCanvasWorkerWindow } from './canvas/canvas-worker-window'
 import { broadcastToWorkspaceWindows, isBrowserHostWebContents, listWorkspaceWindows } from './window-factory'
-import { SprintEngineUpdateService } from './update-service'
+import { BuildDogUpdateService } from './update-service'
 import { channelForVersion, createUpdateChannelStore } from './update-channel-store'
 import { createUpdateInstallNoteStore } from './update-install-note'
 import { sendSplashProgress, showUpdateProgressWindow } from './splash-window'
@@ -317,12 +317,12 @@ export function createAppServices(
       return {
         command: process.execPath,
         args: [resolveStudioMcpBridgeScriptPath()],
-        env: { ELECTRON_RUN_AS_NODE: '1', SPRINTENGINE_USER_DATA_DIR: app.getPath('userData') },
+        env: { ELECTRON_RUN_AS_NODE: '1', BUILDDOG_USER_DATA_DIR: app.getPath('userData') },
       }
     }
     return {
       ...buildLauncherMcpServer(launcher),
-      env: { SPRINTENGINE_USER_DATA_DIR: app.getPath('userData') },
+      env: { BUILDDOG_USER_DATA_DIR: app.getPath('userData') },
     }
   }
   // The agent-state hook a launch hands Codex on its command line: the
@@ -814,7 +814,7 @@ export function createAppServices(
       void writeDiagnosticLog({ ...diagnostic, source: 'update' })
     },
   })
-  const updateService = new SprintEngineUpdateService({
+  const updateService = new BuildDogUpdateService({
     writeDiagnosticLog,
     channelStore: updateChannelStore,
     // The note an update leaves for the build that starts after it.

@@ -6,14 +6,14 @@ import { copy } from '../../../shared/copy'
 
 // One SSH session as the client drives it (phase 8 spec, 5.2): the script
 // goes in, marker lines come out, and nothing more is written until the
-// script has said `@@SPRINTENGINE_SEND`. That rule is enforced here, not left
+// script has said `@@BUILDDOG_SEND`. That rule is enforced here, not left
 // to each caller: `send` refuses before the marker (spec E4.3a, E5, where an
 // envelope written early was run as a shell command and echoed into a log).
 //
 // Everything before the first marker (a login profile's greeting) is noise,
 // kept for diagnostics and never parsed. After an `attach`, `start` or
 // `upgrade` decision, the session's stdout turns into the relay's
-// multiplexer at the `@@SPRINTENGINE_RELAY` line, and is handed over whole.
+// multiplexer at the `@@BUILDDOG_RELAY` line, and is handed over whole.
 
 /** What spawning a session gives back: ssh, or in tests a plain `sh -s` standing in for it. */
 export type SessionProcess = {
@@ -25,7 +25,7 @@ export type SessionProcess = {
   once(event: 'error', listener: (error: Error) => void): unknown
 }
 
-const MARK = '@@SPRINTENGINE_'
+const MARK = '@@BUILDDOG_'
 const MAX_NOISE = 32 * 1024
 
 export class SessionClosedError extends Error {
@@ -150,12 +150,12 @@ export class RemoteSession {
 
   /**
    * Write the decision line, then `body` (an archive), then end stdin when
-   * `end`. Throws before `@@SPRINTENGINE_SEND`: nothing may reach a shell that
+   * `end`. Throws before `@@BUILDDOG_SEND`: nothing may reach a shell that
    * is still reading its script.
    */
   send(decision: string, options: { body?: Buffer | null; end?: boolean } = {}): void {
     // not-copy: Writing before the script asks is a programming mistake, and nothing shows it.
-    if (!this.sendReady) throw new Error('Nothing is written to a session before it says @@SPRINTENGINE_SEND.')
+    if (!this.sendReady) throw new Error('Nothing is written to a session before it says @@BUILDDOG_SEND.')
     // not-copy: Decisions are fixed words that BuildDog writes, so only a programming mistake reaches this.
     if (/[\r\n]/u.test(decision)) throw new Error('A decision is one line.')
     this.process.stdin.write(`${decision}\n`)

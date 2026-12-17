@@ -606,7 +606,7 @@ test('a download the agent’s tab saved is in its action history with the path,
     notePointer: () => {},
   })
   assert.equal((await control.console('t1', {})).ok, true)
-  const path = '/Users/dev/app/.sprintengine/browser/downloads/report.csv'
+  const path = '/Users/dev/app/.builddog/browser/downloads/report.csv'
   tell('t1', { url: 'http://localhost:5173/report.csv', path, state: 'started' })
   assert.deepEqual(
     control.actionsOf('t1').map(({ action, args, path, status }) => ({ action, args, path, status })),
@@ -762,7 +762,7 @@ test('a download from a data: URL is in the action history by its media type, wi
   assert.equal((await control.console('t1', {})).ok, true)
   tell({
     url: 'data:text/csv;base64,bmFtZSxlbWFpbApkZXYsZGV2QGV4YW1wbGUuY29t',
-    path: '/Users/dev/app/.sprintengine/browser/downloads/report.csv',
+    path: '/Users/dev/app/.builddog/browser/downloads/report.csv',
     state: 'started',
   })
   assert.deepEqual(

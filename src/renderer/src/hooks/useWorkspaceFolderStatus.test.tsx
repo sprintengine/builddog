@@ -38,7 +38,7 @@ vi.mock('../utils/chatWorktreeRestore', () => ({
 
 const { useWorkspaceFolderStatus } = await import('./useWorkspaceFolderStatus')
 
-const FOLDER = '/Users/dev/.sprintengine-worktrees/app/rested'
+const FOLDER = '/Users/dev/.builddog-worktrees/app/rested'
 const checks: string[] = []
 const originalApi = (window as { api?: unknown }).api
 

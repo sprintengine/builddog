@@ -35,7 +35,7 @@ function machines(hasServer: boolean) {
   } as unknown as ContainerMachinesStore
   const containers = new ContainerMachines({
     machines: store,
-    image: () => Promise.resolve({ tag: 'sprintengine-studio-agent:test', dockerfile: '', agents: [], refused: [] }),
+    image: () => Promise.resolve({ tag: 'builddog-agent:test', dockerfile: '', agents: [], refused: [] }),
     hostLabel: () => 'this Mac',
     hasServer: () => hasServer,
     log: (message) => logged.push(message),
@@ -75,7 +75,7 @@ test('a quiet status on an SSH machine asks the person nothing', async () => {
   } as unknown as ContainerMachinesStore
   const containers = new ContainerMachines({
     machines: store,
-    image: () => Promise.resolve({ tag: 'sprintengine-studio-agent:test', dockerfile: '', agents: [], refused: [] }),
+    image: () => Promise.resolve({ tag: 'builddog-agent:test', dockerfile: '', agents: [], refused: [] }),
     hostLabel: () => 'build-box',
   })
   await containers.status({ kind: 'ssh', machine: 'build-box' }, null, { quiet: true })
@@ -102,7 +102,7 @@ function installHost(status: () => string, other: { out: string; code: number })
   } as unknown as ContainerMachinesStore
   const containers = new ContainerMachines({
     machines: store,
-    image: () => Promise.resolve({ tag: 'sprintengine-studio-agent:test', dockerfile: '', agents: [], refused: [] }),
+    image: () => Promise.resolve({ tag: 'builddog-agent:test', dockerfile: '', agents: [], refused: [] }),
     hostLabel: () => 'this Mac',
     log: (message) => logged.push(message),
   })
@@ -157,7 +157,7 @@ test('the check before Delete counts every chat in the container, not only the r
   const store = {
     get: () => ({
       id: 'c1',
-      container: { host: { kind: 'local' }, name: 'sprintengine-0123456789abcdef', context: null },
+      container: { host: { kind: 'local' }, name: 'builddog-0123456789abcdef', context: null },
     }),
     list: () => [],
     docker: () => shellDocker(runner as unknown as HostRunner),
@@ -169,7 +169,7 @@ test('the check before Delete counts every chat in the container, not only the r
   } as unknown as ContainerMachinesStore
   const containers = new ContainerMachines({
     machines: store,
-    image: () => Promise.resolve({ tag: 'sprintengine-studio-agent:test', dockerfile: '', agents: [], refused: [] }),
+    image: () => Promise.resolve({ tag: 'builddog-agent:test', dockerfile: '', agents: [], refused: [] }),
     hostLabel: () => 'this Mac',
   })
   const work = await containers.unpushed('c1')
@@ -178,7 +178,7 @@ test('the check before Delete counts every chat in the container, not only the r
 
 test('containers made together at a place share one build of their image', async () => {
   const host = installHost(() => '@@docker ready 29.2.1\n', { out: '', code: 0 })
-  const image = { tag: 'sprintengine-studio-agent:test', dockerfile: 'FROM scratch', agents: [], refused: [] }
+  const image = { tag: 'builddog-agent:test', dockerfile: 'FROM scratch', agents: [], refused: [] }
   const docker = { state: 'ready', words: '', imageReady: false, canStart: null, context: null } as const
   const ensure = (host.containers as unknown as { ensureImage: (...args: unknown[]) => Promise<string | null> })
     .ensureImage
@@ -217,7 +217,7 @@ test('on Windows, a container is made with the Docker in the distribution that a
   } as unknown as ContainerMachinesStore
   const containers = new ContainerMachines({
     machines: store,
-    image: () => Promise.resolve({ tag: 'sprintengine-studio-agent:test', dockerfile: '', agents: [], refused: [] }),
+    image: () => Promise.resolve({ tag: 'builddog-agent:test', dockerfile: '', agents: [], refused: [] }),
     hostLabel: () => 'this PC',
     platform: 'win32',
     windowsDocker: {
@@ -274,7 +274,7 @@ test('on Windows, Docker on Windows that answers makes the container, every late
   let distrosAsked = 0
   const containers = new ContainerMachines({
     machines: store,
-    image: () => Promise.resolve({ tag: 'sprintengine-studio-agent:test', dockerfile: '', agents: [], refused: [] }),
+    image: () => Promise.resolve({ tag: 'builddog-agent:test', dockerfile: '', agents: [], refused: [] }),
     hostLabel: () => 'this PC',
     platform: 'win32',
     windowsDocker: {
@@ -311,7 +311,7 @@ test('on Windows, Start opens Docker Desktop where nothing answers, and says so 
   } as unknown as ContainerMachinesStore
   const containers = new ContainerMachines({
     machines: store,
-    image: () => Promise.resolve({ tag: 'sprintengine-studio-agent:test', dockerfile: '', agents: [], refused: [] }),
+    image: () => Promise.resolve({ tag: 'builddog-agent:test', dockerfile: '', agents: [], refused: [] }),
     hostLabel: () => 'this PC',
     platform: 'win32',
     windowsDocker: {

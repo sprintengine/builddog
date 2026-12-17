@@ -21,13 +21,13 @@ afterEach(async () => {
 })
 
 test('a launch names the agent-state socket in the platform data directory, and none without a platform', () => {
-  assert.equal(agentIdentityEnv({ agentId: 'agent-1' }).SPRINTENGINE_AGENT_STATE_SOCKET, undefined)
+  assert.equal(agentIdentityEnv({ agentId: 'agent-1' }).BUILDDOG_AGENT_STATE_SOCKET, undefined)
 
   installStudioPlatform(
     createNodeStudioPlatform({ dataDir: '/Users/dev/studio-data', packaged: false, version: '0.0.0' }),
   )
   assert.equal(
-    agentIdentityEnv({ agentId: 'agent-1' }).SPRINTENGINE_AGENT_STATE_SOCKET,
+    agentIdentityEnv({ agentId: 'agent-1' }).BUILDDOG_AGENT_STATE_SOCKET,
     resolveAgentStateSocketPath('/Users/dev/studio-data'),
   )
 })
@@ -54,7 +54,7 @@ test('a service’s narrated lines reach the diagnostics log under its title', a
     createNodeStudioPlatform({ dataDir: join(root, 'data'), logsDir, packaged: false, version: '0.0.0' }),
   )
   const log = diagnosticLogger('worktree-pool')
-  await log('/Users/dev/app/.sprintengine-worktrees/app/pool-01: recovery failed')
+  await log('/Users/dev/app/.builddog-worktrees/app/pool-01: recovery failed')
   const [file] = await readdir(logsDir)
   const text = await readFile(join(logsDir, file), 'utf8')
   assert.match(text, /"title":"worktree-pool"/)

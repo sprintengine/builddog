@@ -3,7 +3,7 @@ import type { ChatExportFileFormat } from '../../shared/chat-export'
 
 // The name an export is offered under: the chat's title made safe as a file
 // name on every system the file may travel to, then the day it was exported,
-// "Release SprintEngine Studio – 2026-10-20.pdf". The save dialog lets the
+// "Release BuildDog – 2026-10-20.pdf". The save dialog lets the
 // person change it; this is only the suggestion, and what a test run writes.
 
 export const CHAT_EXPORT_EXTENSIONS: Readonly<Record<ChatExportFileFormat, string>> = {

@@ -201,7 +201,7 @@ export function createFakeBackend(agentIds: string[] = ['agent-1']): FakeBackend
         return { ok: false, code: 'ceiling_exceeded', message: `This conversation runs on "${running}".` }
       // A refusal in the runtime's own words, which can name internals.
       if (command.kind === 'send' && command.message === 'explode')
-        return { ok: false, message: 'ENOENT: no such file, open /Users/dev/app/.sprintengine/secret.json' }
+        return { ok: false, message: 'ENOENT: no such file, open /Users/dev/app/.builddog/secret.json' }
       // Another send to the chat is still being prepared.
       if (command.kind === 'send' && command.message === 'behind another')
         return { ok: false, code: 'busy', message: 'A send to this chat is being prepared.', retryAfterMs: 400 }

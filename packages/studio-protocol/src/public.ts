@@ -80,7 +80,7 @@ export * from './readiness.js'
 export * from './environment-access.js'
 export * from './permissions.js'
 export * from './environment.js'
-// `sprintengine://` links: the one grammar every client reads and writes.
+// `builddog://` links: the one grammar every client reads and writes.
 export * from './chat-link.js'
 export * from './git-types.js'
 export * from './worktree-types.js'

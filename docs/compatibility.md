@@ -767,7 +767,7 @@ Not built in this platform, and not offered by the SDK:
   desktop shell's; an agent anywhere sees a surface panel with
   `extension.dev.panel`;
 - the CLI's dev loop (`npm run dev`) finding a server other than the
-  desktop's by itself: it needs `--data-dir` or `SPRINTENGINE_USER_DATA_DIR`
+  desktop's by itself: it needs `--data-dir` or `BUILDDOG_USER_DATA_DIR`
   naming that server's data directory;
 - the components runtime (host-drawn controls an extension declares);
 - a command that `replaces` a built-in action: commands bind to the fixed
@@ -858,7 +858,7 @@ cannot be an id (`isEnvironmentId`) is read as none.
 
 Chat links are data that outlives a build: they sit in transcripts, notes and
 clipboards. A client writes
-`sprintengine://chat/<environmentId>/<chatId>[?agent=<agentId>]`, one grammar in
+`builddog://chat/<environmentId>/<chatId>[?agent=<agentId>]`, one grammar in
 `packages/studio-protocol/src/chat-link.ts` that the desktop and the phone both
 read, with ids of `[A-Za-z0-9_-]{1,128}`, the environment id and chat address
 alphabet (the package's test pins the two together).

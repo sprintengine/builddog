@@ -527,7 +527,7 @@ function scheduleBackupWrite(): void {
 }
 
 // The custom storage adapter is the only place the app-settings key is read or
-// written. `sprintengine-app-settings` is written when a settings field
+// written. `builddog-app-settings` is written when a settings field
 // changes, and then only on a coalesced timer (see setItem). Main owns the
 // workspace registry, so this window never reads or writes it here.
 // Partialize hands setItem the settings fields by reference, so a store write

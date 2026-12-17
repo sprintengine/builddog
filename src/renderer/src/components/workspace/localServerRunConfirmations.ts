@@ -5,7 +5,7 @@
 // them. Per window's storage and best-effort: blocked storage or a corrupt
 // entry reads as nothing agreed, which only means being asked again.
 
-const STORAGE_KEY = 'sprintengine.localServers.confirmedRuns'
+const STORAGE_KEY = 'builddog.localServers.confirmedRuns'
 /** Enough for every server a person keeps around; the oldest agreement goes first. */
 const MAX_ENTRIES = 200
 

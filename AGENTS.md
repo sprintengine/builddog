@@ -1,4 +1,4 @@
-# Agent instructions — SprintEngine Studio
+# Agent instructions — BuildDog
 
 `CONTRIBUTING.md` is the contract: how to run the app, which gates have to be
 green, and how commit messages are written. Read it before you open a pull

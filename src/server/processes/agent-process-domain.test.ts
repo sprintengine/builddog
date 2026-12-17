@@ -49,7 +49,7 @@ function fakeMachine(processes: ScannedProcess[], ignoresTerm: readonly number[]
 
 const BASE = [
   proc(1, 0, '/sbin/launchd', { identity: null }),
-  proc(SELF, 1, '/Applications/SprintEngine Studio.app/Contents/MacOS/SprintEngine Studio', { identity: null }),
+  proc(SELF, 1, '/Applications/BuildDog.app/Contents/MacOS/BuildDog', { identity: null }),
   proc(20, SELF, '/Users/dev/.local/bin/claude --output-format stream-json'),
 ]
 const idOf = (entry: ScannedProcess) => studioProcessId(entry.pid, entry.startedAt)
@@ -70,11 +70,7 @@ test('a left-behind group leader is stopped by its group; what is gone or reused
 
 test('Studio, an agent’s CLI and anything untagged are refused, and nothing is signalled', async () => {
   const untagged = proc(60, 1, 'node /Users/dev/server.js', { identity: null })
-  const bridge = proc(
-    22,
-    20,
-    '/Applications/SprintEngine Studio.app/Contents/MacOS/SprintEngine Studio mcp-stdio-bridge.mjs',
-  )
+  const bridge = proc(22, 20, '/Applications/BuildDog.app/Contents/MacOS/BuildDog mcp-stdio-bridge.mjs')
   const machine = fakeMachine([...BASE, untagged, bridge])
   const answer = await machine.domain.stop([idOf(BASE[1]!), idOf(BASE[2]!), idOf(untagged), idOf(bridge)])
   assert.deepEqual(
@@ -129,7 +125,7 @@ test('inside the app every process of its bundle is Studio’s; a plain Node ser
   )
   const server = studioCommandMatcher('/usr/local/bin/node', false)
   assert.equal(server('/usr/local/bin/node /Users/dev/vite.js'), false)
-  assert.equal(server('/opt/sprintengine-studio/sprintengine-studio --type=gpu'), true)
+  assert.equal(server('/opt/builddog/builddog --type=gpu'), true)
 })
 
 // ── On this machine ─────────────────────────────────────────────────────────
@@ -151,7 +147,7 @@ test.skipIf(reader === null)(
   'a real process carrying an agent’s identity is read back and stopped, and nothing else is',
   async () => {
     const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], {
-      env: { PATH: process.env.PATH ?? '', SPRINTENGINE_WORKSPACE_ID: 'ws-test', SPRINTENGINE_AGENT_ID: 'agent-test' },
+      env: { PATH: process.env.PATH ?? '', BUILDDOG_WORKSPACE_ID: 'ws-test', BUILDDOG_AGENT_ID: 'agent-test' },
       stdio: 'ignore',
     })
     started.push(child.pid!)

@@ -55,7 +55,7 @@ test('agent-state', async () => {
   type Settings = {
     hooks?: Record<
       string,
-      Array<{ matcher?: string; hooks?: Array<{ type: string; command: string; _sprintengine?: string }> }>
+      Array<{ matcher?: string; hooks?: Array<{ type: string; command: string; _builddog?: string }> }>
     >
   }
 
@@ -68,7 +68,7 @@ test('agent-state', async () => {
     for (const blocks of Object.values(settings.hooks ?? {})) {
       for (const block of blocks) {
         for (const entry of block.hooks ?? []) {
-          if (entry._sprintengine === AGENT_STATE_HOOK_TAG) n += 1
+          if (entry._builddog === AGENT_STATE_HOOK_TAG) n += 1
         }
       }
     }
@@ -92,7 +92,7 @@ test('agent-state', async () => {
     // The reporter always exits 0 and stays silent on failure, so a wrong path
     // would read as "no frame" — i.e. as a drop assertion passing for the wrong
     // reason. Fail loudly instead.
-    const reporterPath = join(process.cwd(), 'resources', 'hooks', 'sprintengine-agent-state.mjs')
+    const reporterPath = join(process.cwd(), 'resources', 'hooks', 'builddog-agent-state.mjs')
     assert.ok(existsSync(reporterPath), `reporter script not found at ${reporterPath}`)
     const dir = await mkdtemp(join(tmpdir(), 'agent-state-reporter-'))
     const socketPath = join(dir, 'sock')
@@ -103,15 +103,15 @@ test('agent-state', async () => {
     await new Promise<void>((res) => server.listen(socketPath, res))
     try {
       const child = spawn(process.execPath, [reporterPath, '--socket', socketPath], {
-        // The reporter reads SPRINTENGINE_AGENT_STATE_SOCKET first (legacy
-        // SPRINTENGINE_* is the fallback), so when this suite runs inside a studio
+        // The reporter reads BUILDDOG_AGENT_STATE_SOCKET first (legacy
+        // BUILDDOG_* is the fallback), so when this suite runs inside a studio
         // agent terminal the inherited live-app value would steal the frame.
         // Pin both spellings; this is the same pair the app writes at launch.
         env: {
           ...process.env,
-          ...studioEnvEntry('SPRINTENGINE_AGENT_STATE_SOCKET', socketPath),
-          ...studioEnvEntry('SPRINTENGINE_AGENT_ID', 'agent-1'),
-          ...studioEnvEntry('SPRINTENGINE_WORKSPACE_ID', 'ws-1'),
+          ...studioEnvEntry('BUILDDOG_AGENT_STATE_SOCKET', socketPath),
+          ...studioEnvEntry('BUILDDOG_AGENT_ID', 'agent-1'),
+          ...studioEnvEntry('BUILDDOG_WORKSPACE_ID', 'ws-1'),
         },
         stdio: ['pipe', 'ignore', 'ignore'],
       })
@@ -1107,12 +1107,12 @@ test('agent-state', async () => {
     // double-quoted so spaces survive and forward-slashed so a Windows `C:\...` path
     // carries no unescaped backslashes into the JSON/TOML command string.
     const cmd = buildAgentStateReporterCommand(
-      '/abs/sprint engine/.sprintengine/hooks/agent-state.mjs',
+      '/abs/sprint engine/.builddog/hooks/agent-state.mjs',
       '/tmp/sprint engine/agent.sock',
     )
     assert.match(
       cmd,
-      /^node "\/abs\/sprint engine\/\.sprintengine\/hooks\/agent-state\.mjs" --socket "\/tmp\/sprint engine\/agent\.sock"$/,
+      /^node "\/abs\/sprint engine\/\.builddog\/hooks\/agent-state\.mjs" --socket "\/tmp\/sprint engine\/agent\.sock"$/,
     )
     // The host path separator is rewritten to '/': on Windows `resolve()` yields
     // backslashes, which Node accepts as forward slashes and which avoids embedding
@@ -1124,28 +1124,28 @@ test('agent-state', async () => {
     // A Windows named-pipe SOCKET path must survive verbatim — a separator rewrite
     // would corrupt `\\.\pipe\...` into `//./pipe/...`, which connect() cannot open.
     const winCmd = buildAgentStateReporterCommand(
-      '/abs/.sprintengine/hooks/agent-state.mjs',
-      '\\\\.\\pipe\\sprintengine-agent-state-abc',
+      '/abs/.builddog/hooks/agent-state.mjs',
+      '\\\\.\\pipe\\builddog-agent-state-abc',
     )
-    assert.ok(winCmd.includes('--socket "\\\\.\\pipe\\sprintengine-agent-state-abc"'), winCmd)
+    assert.ok(winCmd.includes('--socket "\\\\.\\pipe\\builddog-agent-state-abc"'), winCmd)
     // Another host's runtime (a WSL distribution's pinned Node) runs in a POSIX
     // shell there: every argument is single-quoted, and the script is named as
     // that host names it.
     const wslCmd = buildAgentStateReporterCommand(
-      'C:/work/app/.sprintengine/hooks/agent-state.mjs',
-      '/run/user/1000/sprintengine/abc123def456/agent.sock',
+      'C:/work/app/.builddog/hooks/agent-state.mjs',
+      '/run/user/1000/builddog/abc123def456/agent.sock',
       {
-        executable: '/home/dev/.local/share/sprintengine-studio/runtime/node-v24.21.0/bin/node',
+        executable: '/home/dev/.local/share/builddog/runtime/node-v24.21.0/bin/node',
         toCommandPath: (nativePath) => nativePath.replace('C:/', '/mnt/c/'),
       },
     )
     assert.equal(
       wslCmd,
-      "env '/home/dev/.local/share/sprintengine-studio/runtime/node-v24.21.0/bin/node' '/mnt/c/work/app/.sprintengine/hooks/agent-state.mjs' --socket '/run/user/1000/sprintengine/abc123def456/agent.sock'",
+      "env '/home/dev/.local/share/builddog/runtime/node-v24.21.0/bin/node' '/mnt/c/work/app/.builddog/hooks/agent-state.mjs' --socket '/run/user/1000/builddog/abc123def456/agent.sock'",
     )
 
     // --- settings-json install / uninstall round-trip (claude spec) ---------
-    const root = await mkdtemp(join(tmpdir(), 'sprintengine-agent-state-'))
+    const root = await mkdtemp(join(tmpdir(), 'builddog-agent-state-'))
     const sourceScriptPath = join(root, 'reporter-src.mjs')
     await writeFile(sourceScriptPath, '// reporter\n', 'utf8')
 
@@ -1161,7 +1161,7 @@ test('agent-state', async () => {
             PostToolUse: [
               { matcher: 'Read', hooks: [{ type: 'command', command: 'echo user' }] },
               // An untagged stale reporter: an external writer (e.g. Claude Code
-              // rewriting settings.local.json) stripped the `_sprintengine` tag, then the
+              // rewriting settings.local.json) stripped the `_builddog` tag, then the
               // workspace root moved so the absolute path dangles. Install must claim
               // it by command shape and migrate it away, not strand it.
               {
@@ -1169,7 +1169,7 @@ test('agent-state', async () => {
                 hooks: [
                   {
                     type: 'command',
-                    command: 'node "/old/root/.sprintengine/hooks/agent-state.mjs" --socket "/old/agent.sock"',
+                    command: 'node "/old/root/.builddog/hooks/agent-state.mjs" --socket "/old/agent.sock"',
                   },
                 ],
               },
@@ -1180,7 +1180,7 @@ test('agent-state', async () => {
             PreToolUse: [
               {
                 matcher: '*',
-                hooks: [{ type: 'command', command: 'old reporter', _sprintengine: AGENT_STATE_HOOK_TAG }],
+                hooks: [{ type: 'command', command: 'old reporter', _builddog: AGENT_STATE_HOOK_TAG }],
               },
             ],
           },
@@ -1229,7 +1229,7 @@ test('agent-state', async () => {
     // Our command runs the Studio launcher in the home by its ABSOLUTE path — hook
     // cwd is not guaranteed — and copies no reporter into the workspace: the
     // launcher runs the one that ships with the app.
-    const ourEntry = settings.hooks?.SessionStart?.[0]?.hooks?.find((h) => h._sprintengine === AGENT_STATE_HOOK_TAG)
+    const ourEntry = settings.hooks?.SessionStart?.[0]?.hooks?.find((h) => h._builddog === AGENT_STATE_HOOK_TAG)
     const expectedLauncher = join(installHome, '.builddog', 'bin', 'studio-run').split('\\').join('/')
     assert.ok(
       process.platform === 'win32' ||
@@ -1237,13 +1237,13 @@ test('agent-state', async () => {
       ourEntry?.command ?? 'no hook entry',
     )
     assert.ok(!ourEntry?.command.startsWith('node '), 'must not run a bare node')
-    assert.ok(!existsSync(join(root, '.sprintengine', 'hooks', 'agent-state.mjs')), 'no reporter copy in the workspace')
+    assert.ok(!existsSync(join(root, '.builddog', 'hooks', 'agent-state.mjs')), 'no reporter copy in the workspace')
     assert.equal(installed.ok && installed.hookScriptPath, localLauncherRef(installHome).path)
 
     // Idempotent: installing again does not duplicate entries.
     await mergeAgentStateHooks(
       settingsPath,
-      buildAgentStateReporterCommand(join(root, '.sprintengine', 'hooks', 'agent-state.mjs'), join(root, 'agent.sock')),
+      buildAgentStateReporterCommand(join(root, '.builddog', 'hooks', 'agent-state.mjs'), join(root, 'agent.sock')),
       claudeRegisteredEvents,
     )
     settings = await readSettings(settingsPath)
@@ -1258,8 +1258,8 @@ test('agent-state', async () => {
       'node "/abs/agent-state.mjs" --socket "/abs/agent-state.sock"',
       codexRegistered,
     )
-    assert.ok(codexBlock.startsWith('# >>> sprintengine agent-state hooks managed'))
-    assert.ok(codexBlock.trimEnd().endsWith('# <<< sprintengine agent-state hooks managed'))
+    assert.ok(codexBlock.startsWith('# >>> builddog agent-state hooks managed'))
+    assert.ok(codexBlock.trimEnd().endsWith('# <<< builddog agent-state hooks managed'))
     assert.ok(codexBlock.includes('[[hooks.PermissionRequest]]'))
     assert.ok(codexBlock.includes('[[hooks.Stop]]'))
     assert.ok(codexBlock.includes('[[hooks.PostToolUse]]') && codexBlock.includes('matcher = "*"'))
@@ -1278,14 +1278,14 @@ test('agent-state', async () => {
     assert.ok(mergedOnce.includes('[mcp_servers.foo]'), 'user MCP block dropped')
     const mergedTwice = mergeTomlAgentStateHooks(mergedOnce, 'node "/x.mjs" --socket "/s.sock"', codexRegistered)
     assert.equal(
-      (mergedTwice.match(/# >>> sprintengine agent-state hooks managed/gu) ?? []).length,
+      (mergedTwice.match(/# >>> builddog agent-state hooks managed/gu) ?? []).length,
       1,
       'agent-state block duplicated on re-merge',
     )
 
     // Install round-trip on disk: writes .codex/config.toml, copies the reporter,
     // and preserves prior content.
-    const codexRoot = await mkdtemp(join(tmpdir(), 'sprintengine-agent-state-codex-'))
+    const codexRoot = await mkdtemp(join(tmpdir(), 'builddog-agent-state-codex-'))
     const codexReporter = join(codexRoot, 'reporter-src.mjs')
     await writeFile(codexReporter, '// reporter\n', 'utf8')
     await mkdir(join(codexRoot, '.codex'), { recursive: true })
@@ -1306,19 +1306,19 @@ test('agent-state', async () => {
     assert.ok(codexConfig.includes(' agent-state --socket '), codexConfig)
 
     // --- plugin-file: socket baking renders a valid JS string literal --------
-    const ocTemplate = "const BAKED_SOCKET = '__SPRINTENGINE_AGENT_STATE_SOCKET__'\n"
+    const ocTemplate = "const BAKED_SOCKET = '__BUILDDOG_AGENT_STATE_SOCKET__'\n"
     // A Windows pipe path's backslashes must survive as data, not act as escapes.
-    const winSocket = '\\\\.\\pipe\\sprintengine-agent-state-abc'
+    const winSocket = '\\\\.\\pipe\\builddog-agent-state-abc'
     const renderedWin = renderAgentStatePluginTemplate(ocTemplate, winSocket)
     assert.ok(renderedWin.includes(`const BAKED_SOCKET = ${JSON.stringify(winSocket)}`), renderedWin)
-    assert.ok(!renderedWin.includes("'__SPRINTENGINE_AGENT_STATE_SOCKET__'"), 'token left unsubstituted')
+    assert.ok(!renderedWin.includes("'__BUILDDOG_AGENT_STATE_SOCKET__'"), 'token left unsubstituted')
     // The rendered literal round-trips back to the exact path.
     assert.equal(JSON.parse(renderedWin.split('= ')[1].trim()), winSocket)
 
     // --- plugin-file install round-trip on disk (opencode spec) --------------
-    // Writes .opencode/plugin/sprintengine-agent-state.js with the socket baked in,
+    // Writes .opencode/plugin/builddog-agent-state.js with the socket baked in,
     // and is idempotent.
-    const ocRoot = await mkdtemp(join(tmpdir(), 'sprintengine-agent-state-opencode-'))
+    const ocRoot = await mkdtemp(join(tmpdir(), 'builddog-agent-state-opencode-'))
     const ocReporter = join(ocRoot, 'opencode-reporter-src.mjs')
     await writeFile(ocReporter, ocTemplate, 'utf8')
     const ocSocket = join(ocRoot, 'agent-state.sock')
@@ -1328,10 +1328,10 @@ test('agent-state', async () => {
       socketPath: ocSocket,
     })
     assert.equal(ocInstalled.ok, true)
-    const ocPluginPath = join(ocRoot, '.opencode', 'plugin', 'sprintengine-agent-state.js')
+    const ocPluginPath = join(ocRoot, '.opencode', 'plugin', 'builddog-agent-state.js')
     let ocPlugin = await readFile(ocPluginPath, 'utf8')
     assert.ok(ocPlugin.includes(JSON.stringify(ocSocket)), 'opencode plugin missing baked socket')
-    assert.ok(!ocPlugin.includes("'__SPRINTENGINE_AGENT_STATE_SOCKET__'"), 'opencode socket token left unsubstituted')
+    assert.ok(!ocPlugin.includes("'__BUILDDOG_AGENT_STATE_SOCKET__'"), 'opencode socket token left unsubstituted')
 
     // Re-install is idempotent (overwrites in place, no second copy).
     const ocReinstall = await installAgentStateReporter(ocRoot, opencodeSpec, {
@@ -1387,7 +1387,7 @@ test('agent-state', async () => {
     )
 
     // --- owned-json install round-trip on disk (grok spec) -------------------
-    // Writes hooks/sprintengine-agent-state.json in Grok's folder in BuildDog's
+    // Writes hooks/builddog-agent-state.json in Grok's folder in BuildDog's
     // own setup (the Grok TUI takes no hook at launch, and grok lists user hooks
     // as always trusted), and runs the launcher of that same home.
     assert.equal(
@@ -1395,7 +1395,7 @@ test('agent-state', async () => {
       'agent-config',
       'grok hooks live in its config folder, never the repository',
     )
-    const grokRoot = await mkdtemp(join(tmpdir(), 'sprintengine-agent-state-grok-'))
+    const grokRoot = await mkdtemp(join(tmpdir(), 'builddog-agent-state-grok-'))
     const grokHome = join(grokRoot, 'home')
     const grokReporter = join(grokRoot, 'reporter-src.mjs')
     await writeFile(grokReporter, '// reporter\n', 'utf8')
@@ -1410,10 +1410,10 @@ test('agent-state', async () => {
     })
     assert.equal(grokInstalled.ok, true)
     assert.ok(!existsSync(join(grokRoot, '.grok')), 'nothing is written into the workspace')
-    const grokConfigPath = join(grokHome, '.builddog', 'agents', 'grok', 'hooks', 'sprintengine-agent-state.json')
+    const grokConfigPath = join(grokHome, '.builddog', 'agents', 'grok', 'hooks', 'builddog-agent-state.json')
     const grokOnDisk = JSON.parse(await readFile(grokConfigPath, 'utf8')) as Settings
     const grokEntry = grokOnDisk.hooks?.SessionStart?.[0]?.hooks?.[0]
-    const grokScript = join(grokRoot, '.sprintengine', 'hooks', 'agent-state.mjs')
+    const grokScript = join(grokRoot, '.builddog', 'hooks', 'agent-state.mjs')
     assert.ok(!existsSync(grokScript), 'grok install must not copy the reporter into the workspace')
     assert.ok(grokEntry?.command.includes(localLauncherRef(grokHome).path), grokEntry?.command ?? 'no hook entry')
     assert.ok(!grokEntry?.command.startsWith('node '), 'must not run a bare node')
@@ -1474,7 +1474,7 @@ test('agent-state', async () => {
     // hooks only fire beside a user or project file naming the same event, and
     // the project file is the repository's.
     assert.equal(cursorSpec.registration.scope, 'user', 'cursor hooks live in the home, never the repository')
-    const cursorRoot = await mkdtemp(join(tmpdir(), 'sprintengine-agent-state-cursor-'))
+    const cursorRoot = await mkdtemp(join(tmpdir(), 'builddog-agent-state-cursor-'))
     const cursorHome = join(cursorRoot, 'home')
     const cursorReporter = join(cursorRoot, 'reporter-src.mjs')
     await writeFile(cursorReporter, '// reporter\n', 'utf8')
@@ -1482,7 +1482,7 @@ test('agent-state', async () => {
     await mkdir(join(cursorHome, '.cursor'), { recursive: true })
     // A user's own hook and a stale reporter entry from a moved workspace root:
     // the user's survives install untouched; the stale one is
-    // reclaimed by command shape (no _sprintengine tag exists in this format).
+    // reclaimed by command shape (no _builddog tag exists in this format).
     await writeFile(
       cursorHooksPath,
       JSON.stringify(
@@ -1491,7 +1491,7 @@ test('agent-state', async () => {
           hooks: {
             stop: [
               { command: 'notify-send done' },
-              { command: 'node "/old/root/.sprintengine/hooks/agent-state.mjs" --socket "/old/agent.sock"' },
+              { command: 'node "/old/root/.builddog/hooks/agent-state.mjs" --socket "/old/agent.sock"' },
             ],
           },
         },
@@ -1524,7 +1524,7 @@ test('agent-state', async () => {
       'user stop hook survived install',
     )
     assert.ok(!JSON.stringify(cursorFile).includes('/old/root/'), 'stale reporter entry reclaimed by command shape')
-    assert.ok(!JSON.stringify(cursorFile).includes('_sprintengine'), 'no vendor-foreign tag key may be written')
+    assert.ok(!JSON.stringify(cursorFile).includes('_builddog'), 'no vendor-foreign tag key may be written')
 
     // Idempotent re-install: no duplicates.
     const cursorReinstall = await installAgentStateReporter(cursorRoot, cursorSpec, {
@@ -1569,7 +1569,7 @@ test('agent-state', async () => {
       'node "/abs/agent-state.mjs" --socket "/s.sock"',
       kimiRegistered,
     )
-    assert.ok(kimiBlock.startsWith('# >>> sprintengine agent-state hooks managed'))
+    assert.ok(kimiBlock.startsWith('# >>> builddog agent-state hooks managed'))
     assert.ok(kimiBlock.includes('[[hooks]]\nevent = "PermissionRequest"'), kimiBlock)
     assert.ok(!kimiBlock.includes('[[hooks.'), 'array-of-tables shape, never the Codex nesting')
     assert.equal((kimiBlock.match(/^\[\[hooks\]\]$/gmu) ?? []).length, kimiRegistered.length)
@@ -1588,14 +1588,14 @@ test('agent-state', async () => {
       kimiRegistered,
     )
     assert.equal(
-      (kimiMergedTwice.match(/# >>> sprintengine agent-state hooks managed/gu) ?? []).length,
+      (kimiMergedTwice.match(/# >>> builddog agent-state hooks managed/gu) ?? []).length,
       1,
       'kimi block duplicated on re-merge',
     )
 
     // --- user-scoped install resolves against homeDir, not the workspace -----
-    const kimiWorkspace = await mkdtemp(join(tmpdir(), 'sprintengine-agent-state-kimi-ws-'))
-    const kimiHome = await mkdtemp(join(tmpdir(), 'sprintengine-agent-state-kimi-home-'))
+    const kimiWorkspace = await mkdtemp(join(tmpdir(), 'builddog-agent-state-kimi-ws-'))
+    const kimiHome = await mkdtemp(join(tmpdir(), 'builddog-agent-state-kimi-home-'))
     const kimiReporter = join(kimiWorkspace, 'reporter-src.mjs')
     await writeFile(kimiReporter, '// reporter\n', 'utf8')
 
@@ -1635,7 +1635,7 @@ test('agent-state', async () => {
     // The forwarder is installed alongside the hooks for a Claude-family
     // settings-json spec that opts in, and it must never cost a person the status
     // line they already had.
-    const statusLineScript = join(process.cwd(), 'resources', 'hooks', 'sprintengine-status-line.mjs')
+    const statusLineScript = join(process.cwd(), 'resources', 'hooks', 'builddog-status-line.mjs')
     assert.ok(existsSync(statusLineScript), `status-line forwarder not found at ${statusLineScript}`)
     assert.equal(claudeSpec.statusLine, true, 'claude-code must opt into the status line')
     assert.equal((await loadBundledSpec('zai')).statusLine, true, 'zai must opt into the status line')
@@ -1693,9 +1693,9 @@ test('agent-state', async () => {
       assert.deepEqual(settings.permissions, { allow: ['Bash(ls:*)'] }, 'unrelated keys must survive install')
       assert.ok(settings.hooks, 'the hooks merge must still have happened')
       assert.equal(settings.statusLine.type, 'command')
-      assert.equal(settings.statusLine._sprintengine, true)
-      assert.equal(settings.statusLine._sprintengineWrapped, null)
-      assert.equal(settings.statusLine._sprintengineWrappedFrom, undefined)
+      assert.equal(settings.statusLine._builddog, true)
+      assert.equal(settings.statusLine._builddogWrapped, null)
+      assert.equal(settings.statusLine._builddogWrappedFrom, undefined)
       assert.ok(!('padding' in settings.statusLine), 'no padding to carry, so none is written')
       assert.ok(!settings.statusLine.command.includes('--wrap'), settings.statusLine.command)
       // The launcher's status-line target by absolute path, exactly like the
@@ -1707,7 +1707,7 @@ test('agent-state', async () => {
           ),
         settings.statusLine.command,
       )
-      assert.ok(!existsSync(join(world.root, '.sprintengine', 'hooks', 'status-line.mjs')), 'forwarder copied')
+      assert.ok(!existsSync(join(world.root, '.builddog', 'hooks', 'status-line.mjs')), 'forwarder copied')
     }
 
     // 2. A user-level status line is wrapped, its padding carried, and it is NOT
@@ -1719,8 +1719,8 @@ test('agent-state', async () => {
       const world = await seedStatusLineWorld({ user: { statusLine: theirs } })
       assert.equal((await installStatusLine(world)).ok, true)
       let settings = await readStatusLine(world)
-      assert.deepEqual(settings.statusLine._sprintengineWrapped, theirs, 'the original must be kept verbatim')
-      assert.equal(settings.statusLine._sprintengineWrappedFrom, 'user')
+      assert.deepEqual(settings.statusLine._builddogWrapped, theirs, 'the original must be kept verbatim')
+      assert.equal(settings.statusLine._builddogWrappedFrom, 'user')
       assert.equal(settings.statusLine.padding, 2, 'padding must be carried so the layout does not move')
       assert.equal(settings.statusLine.refreshInterval, 5, 'refreshInterval must be carried: their script still prints')
       assert.deepEqual(wrapArgOf(settings.statusLine.command), { command: 'my-line.sh --pretty' })
@@ -1748,15 +1748,15 @@ test('agent-state', async () => {
       })
       assert.equal((await installStatusLine(world)).ok, true)
       const settings = await readStatusLine(world)
-      assert.deepEqual(settings.statusLine._sprintengineWrapped, project, 'project settings outrank user settings')
-      assert.equal(settings.statusLine._sprintengineWrappedFrom, 'project')
+      assert.deepEqual(settings.statusLine._builddogWrapped, project, 'project settings outrank user settings')
+      assert.equal(settings.statusLine._builddogWrappedFrom, 'project')
     }
     {
       const mine = { type: 'command', command: 'local-line.sh', padding: 1 }
       const world = await seedStatusLineWorld({ local: { statusLine: mine, env: { FOO: 'bar' } } })
       assert.equal((await installStatusLine(world)).ok, true)
       let settings = await readStatusLine(world)
-      assert.equal(settings.statusLine._sprintengineWrappedFrom, 'local')
+      assert.equal(settings.statusLine._builddogWrappedFrom, 'local')
       assert.deepEqual(wrapArgOf(settings.statusLine.command), { command: 'local-line.sh' })
     }
 
@@ -1851,7 +1851,7 @@ test('agent-state', async () => {
     }
 
     // 7. A writer that round-trips settings.local.json through a schema dropping
-    //    unknown keys takes `_sprintengine` and the wrap bookkeeping with it. The
+    //    unknown keys takes `_builddog` and the wrap bookkeeping with it. The
     //    command it leaves behind still carries the person's own command, base64'd
     //    in --wrap, and that is then the only copy of it left anywhere.
     {
@@ -1866,14 +1866,14 @@ test('agent-state', async () => {
       assert.equal((await installStatusLine(world)).ok, true)
       const healed = await readStatusLine(world)
       assert.deepEqual(
-        healed.statusLine._sprintengineWrapped,
+        healed.statusLine._builddogWrapped,
         theirs,
         'the wrapped command is recovered from our own argv when the bookkeeping is gone',
       )
       assert.deepEqual(wrapArgOf(healed.statusLine.command), { command: 'stripped-original.sh' })
       // Origin is genuinely unrecoverable, so it is treated as local — the
       // direction that keeps a command running.
-      assert.equal(healed.statusLine._sprintengineWrappedFrom, 'local')
+      assert.equal(healed.statusLine._builddogWrappedFrom, 'local')
     }
     {
       // A stripped entry outranks every file below it, so what it carries is what
@@ -1904,7 +1904,7 @@ test('agent-state', async () => {
       )
     }
     {
-      // A `_sprintengineWrapped` that is no longer something we could wrap (a
+      // A `_builddogWrapped` that is no longer something we could wrap (a
       // hand-edit, a type from a later Claude) is still the record uninstall
       // restores from: leave the whole setting alone rather than overwrite it
       // with null.
@@ -1912,11 +1912,11 @@ test('agent-state', async () => {
       const world = await seedStatusLineWorld({ local: { statusLine: { type: 'command', command: 'mine.sh' } } })
       assert.equal((await installStatusLine(world)).ok, true)
       const installed = await readStatusLine(world)
-      const tampered = { ...installed.statusLine, _sprintengineWrapped: odd }
+      const tampered = { ...installed.statusLine, _builddogWrapped: odd }
       await writeFile(world.settingsPath, JSON.stringify({ ...installed, statusLine: tampered }, null, 2), 'utf8')
       assert.equal((await installStatusLine(world)).ok, true)
       assert.deepEqual(
-        (await readStatusLine(world)).statusLine._sprintengineWrapped,
+        (await readStatusLine(world)).statusLine._builddogWrapped,
         odd,
         'a restore record we cannot re-wrap is never overwritten',
       )
@@ -1927,7 +1927,7 @@ test('agent-state', async () => {
       // it silently and forever, so ours comes out.
       const world = await seedStatusLineWorld({ user: { statusLine: { type: 'command', command: 'user-line.sh' } } })
       assert.equal((await installStatusLine(world)).ok, true)
-      assert.equal((await readStatusLine(world)).statusLine._sprintengine, true)
+      assert.equal((await readStatusLine(world)).statusLine._builddog, true)
       await writeFile(
         join(world.root, '.claude', 'settings.json'),
         JSON.stringify({ statusLine: { type: 'from-a-later-claude' } }),
@@ -1978,7 +1978,7 @@ test('agent-state', async () => {
       await writeFile(join(world.root, '.claude', 'settings.json'), JSON.stringify({}), 'utf8')
       assert.equal((await installStatusLine(world)).ok, true)
       const after = await readStatusLine(world)
-      assert.equal(after.statusLine._sprintengineWrapped, null)
+      assert.equal(after.statusLine._builddogWrapped, null)
       assert.ok(!after.statusLine.command.includes('--wrap'))
     }
 
@@ -2001,7 +2001,7 @@ test('agent-state', async () => {
     }
 
     // 10. Only numbers are carried across; the rest of the person's object stays
-    //     in `_sprintengineWrapped` and comes back on uninstall.
+    //     in `_builddogWrapped` and comes back on uninstall.
     {
       const theirs = { type: 'command', command: 'l.sh', padding: 'two', refreshInterval: null, colour: 'red' }
       const world = await seedStatusLineWorld({ local: { statusLine: theirs } })
@@ -2009,7 +2009,7 @@ test('agent-state', async () => {
       const settings = await readStatusLine(world)
       assert.ok(!('padding' in settings.statusLine), 'a non-numeric padding is not carried')
       assert.ok(!('refreshInterval' in settings.statusLine), 'nor a null refreshInterval')
-      assert.deepEqual(settings.statusLine._sprintengineWrapped, theirs, 'but the whole object is kept for the restore')
+      assert.deepEqual(settings.statusLine._builddogWrapped, theirs, 'but the whole object is kept for the restore')
     }
 
     // 10b. The command we WRITE is executed by Claude through a shell. Take it
@@ -2041,8 +2041,8 @@ test('agent-state', async () => {
         const child = spawn('/bin/sh', ['-c', written], {
           env: {
             ...process.env,
-            ...studioEnvEntry('SPRINTENGINE_AGENT_ID', ''),
-            ...studioEnvEntry('SPRINTENGINE_AGENT_STATE_SOCKET', ''),
+            ...studioEnvEntry('BUILDDOG_AGENT_ID', ''),
+            ...studioEnvEntry('BUILDDOG_AGENT_STATE_SOCKET', ''),
             SHELL: '/bin/sh',
           },
           stdio: ['pipe', 'pipe', 'ignore'],
@@ -2069,7 +2069,7 @@ test('agent-state', async () => {
       const world = await seedStatusLineWorld({})
       await writeFile(join(world.home, '.builddog', 'agents', 'claude', 'settings.json'), '{ "statusLine": ', 'utf8')
       assert.equal((await installStatusLine(world)).ok, true, 'unreadable user settings must not fail the install')
-      assert.equal((await readStatusLine(world)).statusLine._sprintengineWrapped, null)
+      assert.equal((await readStatusLine(world)).statusLine._builddogWrapped, null)
     }
 
     // 13. The launch-time status line. A CLI handed its plugins on the command
@@ -2079,7 +2079,7 @@ test('agent-state', async () => {
     //     install asks about the person's own status line, because `--settings`
     //     outranks every settings FILE.
     {
-      const launchRoot = await mkdtemp(join(tmpdir(), 'sprintengine-launch-status-'))
+      const launchRoot = await mkdtemp(join(tmpdir(), 'builddog-launch-status-'))
       const launchHome = join(launchRoot, 'home')
       await mkdir(join(launchHome, '.claude'), { recursive: true })
       await mkdir(join(launchRoot, '.claude'), { recursive: true })
@@ -2261,7 +2261,7 @@ test('a forwarded tool call is bounded, and a bad one drops the field, never the
 })
 
 test("a reporter or status-line command from before the launcher is ours in the home's folder or a checkout's", () => {
-  for (const folder of ['.builddog', '.sprintengine']) {
+  for (const folder of ['.builddog', '.builddog']) {
     assert.equal(
       isAgentStateReporterCommand(`node "/Users/dev/${folder}/hooks/agent-state.mjs" --socket "/s"`),
       true,
@@ -2302,8 +2302,8 @@ test("Antigravity's hook is one named entry in its global hooks file, and the pe
   assert.deepEqual(Object.keys(ours), ['SessionStart', 'PreInvocation', 'PostToolUse', 'Stop'])
   assert.equal(ours.Stop[0].hooks[0].command, 'node "/x.mjs" --socket "/s.sock"')
 
-  const workspace = await mkdtemp(join(tmpdir(), 'sprintengine-agent-state-agy-ws-'))
-  const home = await mkdtemp(join(tmpdir(), 'sprintengine-agent-state-agy-home-'))
+  const workspace = await mkdtemp(join(tmpdir(), 'builddog-agent-state-agy-ws-'))
+  const home = await mkdtemp(join(tmpdir(), 'builddog-agent-state-agy-home-'))
   const reporter = join(workspace, 'reporter-src.mjs')
   await writeFile(reporter, '// reporter\n', 'utf8')
   const hooksPath = join(home, '.gemini', 'config', 'hooks.json')
@@ -2356,8 +2356,8 @@ test("Antigravity's hook is only replaced when every command under the app's nam
     await readFile(join(process.cwd(), 'resources', 'plugins', 'antigravity', 'plugin.json'), 'utf8'),
   ) as { agentStateSpec: PluginAgentStateSpec }
   const spec = manifest.agentStateSpec
-  const workspace = await mkdtemp(join(tmpdir(), 'sprintengine-agent-state-agy-own-ws-'))
-  const home = await mkdtemp(join(tmpdir(), 'sprintengine-agent-state-agy-own-home-'))
+  const workspace = await mkdtemp(join(tmpdir(), 'builddog-agent-state-agy-own-ws-'))
+  const home = await mkdtemp(join(tmpdir(), 'builddog-agent-state-agy-own-home-'))
   const reporter = join(workspace, 'reporter-src.mjs')
   await writeFile(reporter, '// reporter\n', 'utf8')
   const hooksPath = join(home, '.gemini', 'config', 'hooks.json')
@@ -2441,7 +2441,7 @@ test("Antigravity's hook is only replaced when every command under the app's nam
 // The bundled reporter, run for real on one Antigravity payload: the frame it
 // writes to the agent-state socket.
 async function antigravityReporterFrame(payload: Record<string, unknown>): Promise<Record<string, unknown>> {
-  const reporterPath = join(process.cwd(), 'resources', 'hooks', 'sprintengine-agent-state.mjs')
+  const reporterPath = join(process.cwd(), 'resources', 'hooks', 'builddog-agent-state.mjs')
   const dir = await mkdtemp(join(tmpdir(), 'agent-state-reporter-agy-'))
   const socketPath = join(dir, 'sock')
   const received: string[] = []
@@ -2451,9 +2451,9 @@ async function antigravityReporterFrame(payload: Record<string, unknown>): Promi
     const child = spawn(process.execPath, [reporterPath, '--socket', socketPath], {
       env: {
         ...process.env,
-        ...studioEnvEntry('SPRINTENGINE_AGENT_STATE_SOCKET', socketPath),
-        ...studioEnvEntry('SPRINTENGINE_AGENT_ID', 'agent-1'),
-        ...studioEnvEntry('SPRINTENGINE_WORKSPACE_ID', 'ws-1'),
+        ...studioEnvEntry('BUILDDOG_AGENT_STATE_SOCKET', socketPath),
+        ...studioEnvEntry('BUILDDOG_AGENT_ID', 'agent-1'),
+        ...studioEnvEntry('BUILDDOG_WORKSPACE_ID', 'ws-1'),
       },
       stdio: ['pipe', 'ignore', 'ignore'],
     })

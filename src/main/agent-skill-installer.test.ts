@@ -47,7 +47,7 @@ test('agent-skill-installer', async () => {
   async function main(): Promise<void> {
     const registry = bundledRegistry()
     const plugins = registry.list()
-    const temp = await mkdtemp(join(tmpdir(), 'sprintengine-agent-skill-installer-'))
+    const temp = await mkdtemp(join(tmpdir(), 'builddog-agent-skill-installer-'))
     const builtinRoot = join(temp, 'builtin-skills')
     await writeSkillSource(
       join(builtinRoot, 'sample-skill'),
@@ -106,9 +106,9 @@ test('agent-skill-installer', async () => {
     )
     assert.equal(installedEntry, 'notes\n')
     const marker = JSON.parse(
-      await readFile(join(fullRoot, '.claude', 'skills', 'sample-skill', '.sprintengine-skill.json'), 'utf-8'),
+      await readFile(join(fullRoot, '.claude', 'skills', 'sample-skill', '.builddog-skill.json'), 'utf-8'),
     ) as { source?: string; id?: string; sourceHash?: string }
-    assert.equal(marker.source, 'sprintengine-builtin')
+    assert.equal(marker.source, 'builddog-builtin')
     assert.equal(marker.id, 'sample-skill')
     // The interop that makes this one install path rather than two: the marker an
     // attach writes is the one the built-in status reader verifies, so a copy
@@ -216,11 +216,11 @@ test('agent-skill-installer', async () => {
     assert.equal(byPath(handAttach.targets).get('.claude/skills/mine')?.status, 'unchanged')
     assert.equal(byPath(handAttach.targets).get('.codex/skills/mine')?.status, 'written')
     assert.equal(
-      JSON.parse(await readFile(join(handRoot, '.codex', 'skills', 'mine', '.sprintengine-skill.json'), 'utf-8'))
+      JSON.parse(await readFile(join(handRoot, '.codex', 'skills', 'mine', '.builddog-skill.json'), 'utf-8'))
         .copiedFrom,
       '.claude/skills/mine',
     )
-    await assert.rejects(readFile(join(handWritten, '.sprintengine-skill.json'), 'utf-8'))
+    await assert.rejects(readFile(join(handWritten, '.builddog-skill.json'), 'utf-8'))
 
     const handRemove = await installer().remove({ workspaceRoot: handRoot, skillId: 'mine' })
     assert.ok(handRemove.ok)

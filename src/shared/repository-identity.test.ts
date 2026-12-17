@@ -86,14 +86,14 @@ test('repository-identity', async () => {
   function main(): void {
     // Transport and spelling collapse to host/owner/name.
     const forms = [
-      'git@github.com:Acme/SprintEngine.git',
-      'https://github.com/acme/sprintengine/',
-      'ssh://git@github.com/acme/sprintengine',
-      'HTTPS://GitHub.com/Acme/SprintEngine.git',
-      'git@github.com:acme/sprintengine',
+      'git@github.com:Acme/BuildDog.git',
+      'https://github.com/acme/builddog/',
+      'ssh://git@github.com/acme/builddog',
+      'HTTPS://GitHub.com/Acme/BuildDog.git',
+      'git@github.com:acme/builddog',
     ]
     for (const form of forms) {
-      assert.equal(canonicalRepositoryKey(form), 'github.com/acme/sprintengine', form)
+      assert.equal(canonicalRepositoryKey(form), 'github.com/acme/builddog', form)
     }
     assert.equal(
       canonicalRepositoryKey('ssh://git@gitlab.example.com:2222/team/sub/repo.git'),
@@ -105,30 +105,30 @@ test('repository-identity', async () => {
     assert.equal(canonicalRepositoryKey('/srv/git/repo.git'), '/srv/git/repo')
     assert.equal(canonicalRepositoryKey('   '), '')
 
-    const identity = repositoryIdentityFromRemote('git@github.com:Acme/SprintEngine.git')
+    const identity = repositoryIdentityFromRemote('git@github.com:Acme/BuildDog.git')
     assert.deepEqual(identity, {
-      canonicalKey: 'github.com/acme/sprintengine',
-      remoteUrl: 'git@github.com:Acme/SprintEngine.git',
-      name: 'SprintEngine',
+      canonicalKey: 'github.com/acme/builddog',
+      remoteUrl: 'git@github.com:Acme/BuildDog.git',
+      name: 'BuildDog',
     })
     assert.equal(repositoryIdentityFromRemote(''), null)
     // A token in the URL never leaves the reader; the key was never carrying it.
-    const tokened = repositoryIdentityFromRemote('https://me:ghp_secret@github.com/acme/sprintengine.git')
-    assert.equal(tokened?.remoteUrl, 'https://github.com/acme/sprintengine.git')
-    assert.equal(tokened?.canonicalKey, 'github.com/acme/sprintengine')
+    const tokened = repositoryIdentityFromRemote('https://me:ghp_secret@github.com/acme/builddog.git')
+    assert.equal(tokened?.remoteUrl, 'https://github.com/acme/builddog.git')
+    assert.equal(tokened?.canonicalKey, 'github.com/acme/builddog')
     assert.equal(
-      stripRemoteCredentials('git@github.com:acme/sprintengine.git'),
-      'git@github.com:acme/sprintengine.git',
+      stripRemoteCredentials('git@github.com:acme/builddog.git'),
+      'git@github.com:acme/builddog.git',
       'scp-style user is the ssh login, not a secret',
     )
 
     // `git remote -v` parsing: fetch URLs only, one per remote.
     const remotes = parseRemoteFetchUrls(
       [
-        'origin\tgit@github.com:me/sprintengine.git (fetch)',
-        'origin\tgit@github.com:me/sprintengine.git (push)',
-        'upstream\thttps://github.com/acme/sprintengine.git (fetch)',
-        'upstream\thttps://github.com/acme/sprintengine.git (push)',
+        'origin\tgit@github.com:me/builddog.git (fetch)',
+        'origin\tgit@github.com:me/builddog.git (push)',
+        'upstream\thttps://github.com/acme/builddog.git (fetch)',
+        'upstream\thttps://github.com/acme/builddog.git (push)',
         '',
       ].join('\n'),
     )
@@ -136,7 +136,7 @@ test('repository-identity', async () => {
     // upstream beats origin: a fork's identity is the repository it forked.
     assert.deepEqual(pickPrimaryRemote(remotes), {
       remoteName: 'upstream',
-      remoteUrl: 'https://github.com/acme/sprintengine.git',
+      remoteUrl: 'https://github.com/acme/builddog.git',
     })
     assert.deepEqual(
       pickPrimaryRemote(

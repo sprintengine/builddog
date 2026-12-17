@@ -151,11 +151,11 @@ test('startup-timeline', async () => {
   // The gate both processes read.
   {
     assert.equal(startupTimelineEnabledFor({}), false)
-    assert.equal(startupTimelineEnabledFor({ SPRINTENGINE_STARTUP_TIMELINE: '1' }), true)
-    assert.equal(startupTimelineEnabledFor({ SPRINTENGINE_DIAGNOSTICS: '1' }), true)
-    assert.equal(startupTimelineEnabledFor({ SPRINTENGINE_STARTUP_TIMELINE: 'yes' }), false)
+    assert.equal(startupTimelineEnabledFor({ BUILDDOG_STARTUP_TIMELINE: '1' }), true)
+    assert.equal(startupTimelineEnabledFor({ BUILDDOG_DIAGNOSTICS: '1' }), true)
+    assert.equal(startupTimelineEnabledFor({ BUILDDOG_STARTUP_TIMELINE: 'yes' }), false)
     // A shell that still exports the pre-rename name measures boot as before.
-    assert.equal(startupTimelineEnabledFor({ SPRINTENGINE_STARTUP_TIMELINE: '1' }), true)
+    assert.equal(startupTimelineEnabledFor({ BUILDDOG_STARTUP_TIMELINE: '1' }), true)
   }
 
   console.log('startup-timeline tests passed')

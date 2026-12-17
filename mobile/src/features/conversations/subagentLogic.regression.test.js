@@ -75,7 +75,7 @@ test("the list puts what works first, oldest first, and what finished newest fir
 });
 
 test("subagent.start reads as who it started, and finds the chat it made", () => {
-  assert.equal(isSubagentStart({ name: "mcp__sprintengine-studio__subagent_start", serverName: "sprintengine-studio" }), true);
+  assert.equal(isSubagentStart({ name: "mcp__builddog__subagent_start", serverName: "builddog" }), true);
   assert.equal(isSubagentStart({ name: "subagent.start" }), true);
   assert.equal(isSubagentStart({ name: "mcp__other__subagent_start", serverName: "other" }), false);
   const facts = subagentStartFacts(
@@ -104,7 +104,7 @@ test("a subagent the turn started stays in view, where it came, out of the runs 
     event(1, "turn_started", { turnId: "t" }),
     event(2, "tool_started", { turnId: "t", toolUseId: "r", name: "Read", input: { path: "a.ts" } }),
     event(3, "tool_output", { turnId: "t", toolUseId: "r", status: "ok" }),
-    event(4, "tool_started", { turnId: "t", toolUseId: "s", name: "mcp__sprintengine-studio__subagent_start", serverName: "sprintengine-studio", input: {} }),
+    event(4, "tool_started", { turnId: "t", toolUseId: "s", name: "mcp__builddog__subagent_start", serverName: "builddog", input: {} }),
     event(5, "tool_output", { turnId: "t", toolUseId: "s", status: "ok" }),
     event(6, "tool_started", { turnId: "t", toolUseId: "g", name: "Grep", input: { pattern: "x" } }),
     event(7, "tool_output", { turnId: "t", toolUseId: "g", status: "ok" }),

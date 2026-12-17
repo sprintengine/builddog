@@ -1,5 +1,5 @@
 // The update badges Settings wears (owner ruling 2026-09-25): an agent CLI with
-// a newer release, and a newer SprintEngine Studio, each point the person at the
+// a newer release, and a newer BuildDog, each point the person at the
 // place that installs it — and they point there from wherever the person is.
 //
 //   Settings rail glyph   the CLI updates (the app's own has the rail's

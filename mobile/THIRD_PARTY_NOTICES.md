@@ -90,7 +90,7 @@ this stuff is worth it, you can buy me a beer in return.           Jitae Kim
 ## Bundled font: Young Serif
 
 `android/app/src/main/assets/fonts/YoungSerif-Regular.ttf` and
-`ios/SprintEngine/YoungSerif-Regular.ttf` are Young Serif 3.003, unmodified
+`ios/BuildDog/YoungSerif-Regular.ttf` are Young Serif 3.003, unmodified
 (decompressed from the `@fontsource/young-serif` 5.3.0 Latin file), used for
 the wordmark.
 

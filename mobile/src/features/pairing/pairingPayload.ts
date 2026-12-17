@@ -11,7 +11,7 @@ export type PairingParseResult =
     };
 
 /**
- * The desktop's tailnet pairing link: `sprintengine-tailnet://pair?endpoint=…&token=…`
+ * The desktop's tailnet pairing link: `builddog-tailnet://pair?endpoint=…&token=…`
  * (minted by tailnet-service.ts, exactly two params). The endpoint is the
  * gateway's host:port on the tailnet; the token is the one-time pairing code
  * that POST /tailnet/v1/pair exchanges for a device token. There is no
@@ -30,7 +30,7 @@ export interface TailnetPairingPayload {
   pairingToken: string;
 }
 
-const TAILNET_PAIRING_SCHEME = "sprintengine-tailnet:";
+const TAILNET_PAIRING_SCHEME = "builddog-tailnet:";
 
 export function parsePairingPayload(payload: string): PairingParseResult {
   const normalizedPayload = payload.trim();
@@ -69,7 +69,7 @@ const NOT_A_PAIRING_LINK =
  * screen and say so, instead of being dropped in silence and looking like the
  * OS lost it.
  *
- * `sprintengine-tailnet:` is a pairing link by scheme alone — the desktop mints
+ * `builddog-tailnet:` is a pairing link by scheme alone — the desktop mints
  * it for nothing else, and no other scheme carries a pairing.
  */
 export function isPairingDeepLink(url: string): boolean {

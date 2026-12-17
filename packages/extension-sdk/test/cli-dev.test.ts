@@ -169,7 +169,7 @@ function run(
 ): Promise<{ status: number | null; lines: Array<Record<string, unknown>> }> {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [cli, ...args, '--json', '--data-dir', dataDir], {
-      env: { ...process.env, SPRINTENGINE_MCP_CHANNEL_TOKEN: '', SPRINTENGINE_AGENT_ID: '' },
+      env: { ...process.env, BUILDDOG_MCP_CHANNEL_TOKEN: '', BUILDDOG_AGENT_ID: '' },
     })
     let out = ''
     child.stdout.setEncoding('utf8')

@@ -1397,7 +1397,7 @@ export const EXTENSION_MANIFEST_FIELDS: ObjectNode = {
     id: {
       node: idNode(),
       required: true,
-      doc: 'Extension id, kebab-case. BuildDog installs it under `<publisher>.<id>`, the publisher derived from where it came from (`local` for a folder). Ids starting `studio-` or `sprintengine-` install only from BuildDog’s own catalogue.',
+      doc: 'Extension id, kebab-case. BuildDog installs it under `<publisher>.<id>`, the publisher derived from where it came from (`local` for a folder). Ids starting `studio-` or `builddog-` install only from BuildDog’s own catalogue.',
       since: V1,
       example: 'notes',
     },
@@ -2067,7 +2067,7 @@ export function studioReadsManifest(
 /** The publisher of an extension installed from a folder. */
 export const LOCAL_EXTENSION_PUBLISHER = 'local'
 
-const RESERVED_PUBLISHERS = new Set(['sprintengine', 'official', 'local'])
+const RESERVED_PUBLISHERS = new Set(['sprintengine', 'builddog', 'official', 'local'])
 const PUBLISHER_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 /** Publishers only Studio itself may assign: its own, the official catalogue’s and a folder’s. */
@@ -2077,7 +2077,7 @@ export function isReservedExtensionPublisher(publisher: string): boolean {
 
 /** Ids that install only from Studio’s own catalogue. */
 export function isReservedExtensionId(id: string): boolean {
-  return id.startsWith('studio-') || id.startsWith('sprintengine-')
+  return id.startsWith('studio-') || id.startsWith('builddog-')
 }
 
 /** The install key `<publisher>.<id>`: the folder it lives in and the id the Studio protocol names it by. */

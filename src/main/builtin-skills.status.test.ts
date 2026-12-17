@@ -35,7 +35,7 @@ let unship: () => void = () => undefined
 
 beforeEach(async () => {
   unship = shipFixtureSkill()
-  temp = await mkdtemp(join(tmpdir(), 'sprintengine-skill-status-'))
+  temp = await mkdtemp(join(tmpdir(), 'builddog-skill-status-'))
   workspaceRoot = join(temp, 'workspace')
   await mkdir(workspaceRoot, { recursive: true })
   bundledRoot = join(temp, 'bundled')

@@ -39,7 +39,7 @@ test('a message Studio sends is recorded with its origin and is not the person w
     assert.equal((await runtime.sendTurn({ sessionId, message: 'Start the scout' })).ok, true)
     const personAt = clock
     clock += 60_000
-    const notice = '[SprintEngine Studio] Agent Scout, which you launched, finished its turn.'
+    const notice = '[BuildDog] Agent Scout, which you launched, finished its turn.'
     const sent = await runtime.sendTurn({
       sessionId,
       message: notice,

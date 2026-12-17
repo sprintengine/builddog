@@ -77,10 +77,10 @@ test('WorkspaceSidebar.projectColour', async () => {
   // The reader, under this suite's control: which folders answer, when, and
   // whether the answer SETTLED.
   type IdentityRead = { identity: { canonicalKey: string; remoteUrl: string; name: string } | null; settled: boolean }
-  const SPRINTENGINE = {
-    canonicalKey: 'github.com/acme/sprintengine',
-    remoteUrl: 'git@github.com:acme/sprintengine.git',
-    name: 'sprintengine',
+  const BUILDDOG = {
+    canonicalKey: 'github.com/acme/builddog',
+    remoteUrl: 'git@github.com:acme/builddog.git',
+    name: 'builddog',
   }
   const asks: string[] = []
   const unsettledFolders = new Set<string>()
@@ -97,7 +97,7 @@ test('WorkspaceSidebar.projectColour', async () => {
   domWindow.api = {
     platform: 'darwin',
     detectProjectLogo: async () => null,
-    // /projA is a clone of acme/sprintengine. /projB is a folder with no remote at
+    // /projA is a clone of acme/builddog. /projB is a folder with no remote at
     // all — a real project, keyed by path, and the case a "was it answered?"
     // gate must not swallow. Anything in `unsettledFolders` answers "could not
     // ask", which is not an answer and must never be treated as one.
@@ -105,13 +105,13 @@ test('WorkspaceSidebar.projectColour', async () => {
       asks.push(folderPath)
       await identityGate
       if (unsettledFolders.has(folderPath)) return { identity: null, settled: false }
-      return { identity: folderPath === '/projA' ? SPRINTENGINE : null, settled: true }
+      return { identity: folderPath === '/projA' ? BUILDDOG : null, settled: true }
     },
   }
 
   // A paired machine's Studio, as this window's own client of it reaches it,
   // and the window following it (`useFollowWindowEnvironments`): one chat,
-  // in that machine's clone of acme/sprintengine.
+  // in that machine's clone of acme/builddog.
   const { fakePairedStudios, PAIRED_STUDIO_CAPABILITIES } = await import('../../studio/environmentStudio.double')
   fakePairedStudios(
     domWindow.api as object,
@@ -122,8 +122,8 @@ test('WorkspaceSidebar.projectColour', async () => {
             id: 'rw1',
             name: 'Foxtrot',
             mode: 'standard',
-            folderPath: '/Users/dev/sprintengine',
-            repository: SPRINTENGINE,
+            folderPath: '/Users/dev/builddog',
+            repository: BUILDDOG,
             createdAt: Date.now() - 60 * 60_000,
             recencyAt: Date.now() - 60 * 60_000,
           },
@@ -164,7 +164,7 @@ test('WorkspaceSidebar.projectColour', async () => {
 
     resetProjectLogos()
 
-    const HUE_A = projectHue('repo:github.com/acme/sprintengine')
+    const HUE_A = projectHue('repo:github.com/acme/builddog')
     const HUE_B = projectHue('folder:/projb')
     const PICKED_HUE = PROJECT_COLOR_PRESETS.find((preset) => preset.label === 'Violet')!.hue
 
@@ -182,7 +182,7 @@ test('WorkspaceSidebar.projectColour', async () => {
       ...localWorkspaces,
       // No folder is not a project (decision 6).
       workspace('w4', 'Echo', null),
-      // The paired machine's chat in its clone of acme/sprintengine (above) is
+      // The paired machine's chat in its clone of acme/builddog (above) is
       // a row of projA like Alpha and Bravo,
       // wearing that project's hue plus the green machine glyph.
     ] as SidebarProps['workspaces']
@@ -409,7 +409,7 @@ test('WorkspaceSidebar.projectColour', async () => {
     assert.equal(
       hueOf(glyphOf(stream.container, 'Foxtrot')),
       HUE_A,
-      'the Air’s clone of acme/sprintengine is acme/sprintengine',
+      'the Air’s clone of acme/builddog is acme/builddog',
     )
     const marks = [...foxtrot.firstElementChild!.children]
     const machineMark =
@@ -471,7 +471,7 @@ test('WorkspaceSidebar.projectColour', async () => {
     )
     assert.deepEqual(
       projectColorsNow(),
-      { 'repo:github.com/acme/sprintengine': PICKED_HUE },
+      { 'repo:github.com/acme/builddog': PICKED_HUE },
       'and the choice is stored under the repository key, as the only entry',
     )
 

@@ -26,7 +26,7 @@ let home = ''
 
 beforeEach(() => {
   work = mkdtempSync(join(tmpdir(), 'extension-tools-'))
-  home = join(work, 'Documents', 'SprintEngine', 'Extensions')
+  home = join(work, 'Documents', 'BuildDog', 'Extensions')
 })
 
 afterEach(() => {

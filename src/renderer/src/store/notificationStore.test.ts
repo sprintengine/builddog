@@ -7,7 +7,7 @@ test('notificationStore', async () => {
   // Notifications persist to localStorage. The storage is seeded before the
   // store module is imported, so this exercises the real rehydrate.
 
-  const STORAGE_KEY = 'sprintengine-notifications'
+  const STORAGE_KEY = 'builddog-notifications'
 
   function notification(id: string, source: string, level = 'warning'): AppNotification {
     return {

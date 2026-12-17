@@ -156,7 +156,7 @@ the public key from it.
 
 pack validates <extension-dir>/extension.json, checks that every file it names
 is there, and copies the extension into --out (default packed/<id>) as an
-installable folder. node_modules, .git, .sprintengine (the dev loop's shots),
+installable folder. node_modules, .git, .builddog (the dev loop's shots),
 key files (*.key, *.pem) and symbolic links are never copied.
 
 sign validates extension.json, records the sha256 of every file the extension
@@ -334,7 +334,7 @@ function pack(args: string[]): void {
     filter: (src) => {
       const name = basename(src)
       // The dev loop's own folder (its shots) never ships, as node_modules and .git never do.
-      if (name === 'node_modules' || name === '.git' || name === '.sprintengine') return false
+      if (name === 'node_modules' || name === '.git' || name === '.builddog') return false
       if (lstatSync(src).isSymbolicLink()) {
         skipped.push(`${relative(sourceDir, src)} (a symbolic link)`)
         return false

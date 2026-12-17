@@ -31,7 +31,7 @@ import {
 let root = ''
 
 beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), 'sprintengine-attached-files-'))
+  root = await mkdtemp(join(tmpdir(), 'builddog-attached-files-'))
   statCalls.length = 0
 })
 

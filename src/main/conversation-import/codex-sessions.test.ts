@@ -80,7 +80,7 @@ function rollout(id: string, prompts: 'events' | 'model'): Array<Record<string, 
 }
 
 async function fixture(): Promise<{ home: string; file: string }> {
-  const home = await mkdtemp(join(tmpdir(), 'sprintengine-codex-import-'))
+  const home = await mkdtemp(join(tmpdir(), 'builddog-codex-import-'))
   roots.add(home)
   const day = join(home, 'sessions', '2026', '09', '02')
   await mkdir(day, { recursive: true })
@@ -90,7 +90,7 @@ async function fixture(): Promise<{ home: string; file: string }> {
   await write('rollout-2026-09-02T09-00-00-thread-a.jsonl', rollout('thread-a', 'events'))
   // Not a person's session: this app's own chat, a subagent Codex spawned, a `codex exec`.
   await write('rollout-2026-09-02T09-01-00-thread-b.jsonl', [
-    meta('thread-b', { originator: 'sprintengine_studio' }),
+    meta('thread-b', { originator: 'builddog' }),
     item('response_item', userText('hi')),
   ])
   await write('rollout-2026-09-02T09-02-00-thread-c.jsonl', [

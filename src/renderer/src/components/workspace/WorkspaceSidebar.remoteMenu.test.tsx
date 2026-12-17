@@ -342,7 +342,7 @@ test('WorkspaceSidebar.remoteMenu', async () => {
             marks: false,
             canMarkUnread: false,
             isDetachedWindow: true,
-            chatLink: 'sprintengine://chat/env-box/rw9',
+            chatLink: 'builddog://chat/env-box/rw9',
             starred: false,
             color: null,
             snoozedUntil: null,

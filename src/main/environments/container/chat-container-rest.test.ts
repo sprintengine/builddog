@@ -44,7 +44,7 @@ test('the check stops only connected chats’ containers that rest, and counts a
   const saved = (id: string, container: Partial<NonNullable<SavedSshEnvironment['container']>>) =>
     ({
       id,
-      container: { name: `sprintengine-${id}`, chat: { workspaceId: 'chat-1' }, ...container },
+      container: { name: `builddog-${id}`, chat: { workspaceId: 'chat-1' }, ...container },
     }) as SavedSshEnvironment
   const machines = [
     saved('a000000000000000', {}),
@@ -90,12 +90,12 @@ test('a kept message or a resume after a usage limit counts as work, and a windo
   const machine = {
     id: 'a000000000000000',
     label: 'Container on this Mac',
-    destination: 'sprintengine-a000000000000000',
+    destination: 'builddog-a000000000000000',
     addedAt: 0,
     container: {
       host: { kind: 'local' },
-      name: 'sprintengine-a000000000000000',
-      image: 'sprintengine-studio-agent:0123456789ab',
+      name: 'builddog-a000000000000000',
+      image: 'builddog-agent:0123456789ab',
       createdAt: 0,
       chat: { workspaceId: 'chat-1' },
     },
@@ -148,7 +148,7 @@ test('a chat that its own server no longer lists leaves its container with no ow
     ({
       id,
       container: {
-        name: `sprintengine-${id}`,
+        name: `builddog-${id}`,
         chat: { workspaceId: 'chat-1', environmentId: 'env-in-container' },
         ...container,
       },

@@ -26,7 +26,7 @@ import { writeDiagnosticLog } from './diagnostics-service'
 import { createMainThreadStallMonitor } from './main-thread-stall-monitor'
 import { bindPollerToActivity, gateStallMonitorOnActivity, powerActivity } from './power-activity'
 import { sendWindowHidden } from './ipc/window-ipc'
-import type { SprintEngineUpdateService } from './update-service'
+import type { BuildDogUpdateService } from './update-service'
 import { registerUnaskedQuits, type QuitConfirmation } from './quit-confirmation'
 import type { ShutdownLegReport } from './update-install-progress'
 import type { AgentPhaseEvent } from '../shared/agent-runtime'
@@ -76,9 +76,9 @@ type RegisterAppLifecycleOptions = {
   // before the server drains, so the server's goodbye is not one it answers
   // by reconnecting.
   desktopShell: { stop(): void }
-  updateService: SprintEngineUpdateService
+  updateService: BuildDogUpdateService
   /**
-   * The registry's windows, for a `sprintengine://chat/…` link: the one that
+   * The registry's windows, for a `builddog://chat/…` link: the one that
    * holds the chat, and the primary. Absent, a link opens in the focused window.
    */
   chatWindows?: {
@@ -203,7 +203,7 @@ export function registerAppLifecycle({
     backgroundPresence.onWindowOpened()
   }
 
-  // A `sprintengine://chat/…` link (packages/studio-protocol/src/chat-link.ts),
+  // A `builddog://chat/…` link (packages/studio-protocol/src/chat-link.ts),
   // held until the window it is for is listening, then opened there
   // (chat-link-router.ts). It only ever selects a chat; the auth callback
   // keeps its own path below.
@@ -236,7 +236,7 @@ export function registerAppLifecycle({
     isWorkspaceWindow: isWorkspaceWindowWebContents,
   })
 
-  // An install link (`sprintengine://extensions/…`, extension-link-router.ts)
+  // An install link (`builddog://extensions/…`, extension-link-router.ts)
   // opens an extension's page in a workspace window's Settings, and never installs.
   const extensionLinks = createExtensionLinkRouter<BrowserWindow>({
     send: (win, link) => {

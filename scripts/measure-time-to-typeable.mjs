@@ -27,7 +27,7 @@
 // more than a few pixels of antialiasing.
 //
 // Launched through Playwright's Electron driver under an allowlisted
-// environment and its own SPRINTENGINE_USER_DATA_DIR, as measure-startup.mjs
+// environment and its own BUILDDOG_USER_DATA_DIR, as measure-startup.mjs
 // does, so it never touches a running Studio or its profile.
 
 import { createRequire } from 'node:module'
@@ -91,8 +91,8 @@ const PASSTHROUGH_ENV_KEYS = ['PATH', 'HOME', 'SHELL', 'USER', 'LOGNAME', 'LANG'
 async function launch(profileDir) {
   const env = {}
   for (const key of PASSTHROUGH_ENV_KEYS) if (process.env[key] !== undefined) env[key] = process.env[key]
-  env.SPRINTENGINE_USER_DATA_DIR = profileDir
-  env.SPRINTENGINE_ALLOW_MULTI_INSTANCE = '1'
+  env.BUILDDOG_USER_DATA_DIR = profileDir
+  env.BUILDDOG_ALLOW_MULTI_INSTANCE = '1'
   // A fresh profile on a machine with Claude Code or Codex sessions opens on
   // the import offer instead of New chat. Pointing both CLIs' state at empty
   // directories inside the profile keeps the scan from finding the machine's
@@ -101,7 +101,7 @@ async function launch(profileDir) {
   env.CODEX_HOME = join(profileDir, 'codex-home')
   // The boot timeline says when main revealed the window (the splash covers
   // it until then); see src/shared/startup-timeline.ts.
-  env.SPRINTENGINE_STARTUP_TIMELINE = '1'
+  env.BUILDDOG_STARTUP_TIMELINE = '1'
   const app = await electronDriver.launch({
     executablePath: electronBinary(),
     args: [MOCK_KEYCHAIN, appRoot],
@@ -170,7 +170,7 @@ async function prepare(profileDir) {
   const { app, page } = await launch(profileDir)
   try {
     await openComposer(page)
-    await page.waitForFunction(() => Boolean(localStorage.getItem('sprintengine-boot-composer')), null, {
+    await page.waitForFunction(() => Boolean(localStorage.getItem('builddog-boot-composer')), null, {
       timeout: 10_000,
     })
     // Local storage reaches the disk a moment after it is written; a profile
@@ -386,7 +386,7 @@ function writeMetrics(samples) {
   console.log(`[measure-time-to-typeable] wrote ${target}`)
 }
 
-const profileDir = mkdtempSync(join(tmpdir(), 'sprintengine-typeable-'))
+const profileDir = mkdtempSync(join(tmpdir(), 'builddog-typeable-'))
 try {
   markSetupDone(profileDir)
   await prepare(profileDir)

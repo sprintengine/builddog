@@ -44,9 +44,9 @@ export { normalizeMcpClients, normalizeMcpServerConfig }
 // file. If they ever do have to change, keep stripping the old pair on every
 // write and removal in the same change.
 // not-copy: the markers are bytes that code finds again in the config file, so they never change.
-export const MANAGED_START = '# >>> sprintengine mcp managed'
+export const MANAGED_START = '# >>> builddog mcp managed'
 // not-copy: the markers are bytes that code finds again in the config file, so they never change.
-export const MANAGED_END = '# <<< sprintengine mcp managed'
+export const MANAGED_END = '# <<< builddog mcp managed'
 const MANAGED_MARKERS: ManagedBlockMarkers = { start: MANAGED_START, end: MANAGED_END }
 
 export type PluginLookup = (id: string) => { manifest: PluginManifest } | undefined

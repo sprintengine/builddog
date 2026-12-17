@@ -5,7 +5,7 @@
  * A slot is named after the project it is a checkout of, `multicode-05` for
  * `multicode`, so a terminal title, a Files root or a `git worktree list`
  * says which project it is without the path around it. The container is
- * already named after the project (`.sprintengine-worktrees/<project>`), so the
+ * already named after the project (`.builddog-worktrees/<project>`), so the
  * stem is derived from the container's own name and both ends agree.
  *
  * Slots made before the rename are `pool-NN`, and keep that name for life: a
@@ -40,7 +40,7 @@ export function poolSlotStem(projectFolderName: string): string {
   return stem || LEGACY_POOL_SLOT_STEM
 }
 
-/** The stem of the slots in a container: `<parent>/.sprintengine-worktrees/<project>`. */
+/** The stem of the slots in a container: `<parent>/.builddog-worktrees/<project>`. */
 export function poolSlotStemForContainer(containerPath: string): string {
   return poolSlotStem(basename(containerPath))
 }

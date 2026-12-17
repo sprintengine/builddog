@@ -136,7 +136,7 @@ async function start(
   permissionPreset: ConversationPermissionPreset,
   hooks?: Parameters<typeof refusingProvider>[1],
 ) {
-  const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-permission-fallback-'))
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-permission-fallback-'))
   roots.add(workspaceRoot)
   const provider = refusingProvider(refuses, hooks)
   const runtime = new ConversationRuntime({
@@ -297,7 +297,7 @@ test('a session whose provider marks its refusal of the preset final is never st
 // plain words, and agy is never started under its own mode in its place.
 test('an Antigravity chat asked for Manual or Auto fails and says what to choose, rather than running on No flag', async () => {
   for (const permissionPreset of ['manual', 'auto'] as const) {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-permission-final-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-permission-final-'))
     roots.add(workspaceRoot)
     const launches: string[][] = []
     const adapter = createAcpConversationProvider(

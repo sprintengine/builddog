@@ -22,7 +22,7 @@ import { copy } from '../../../../../shared/copy'
 // arbitrarily and run the chat in whichever won.
 //
 // The one exception is a worktree the app made itself: a pool slot or a
-// `chat-…` folder under `.sprintengine-worktrees/<project>/` (owner, 2026-10-17:
+// `chat-…` folder under `.builddog-worktrees/<project>/` (owner, 2026-10-17:
 // "I only want to see the actual projects"). That folder is where one chat
 // runs, not a place anyone chose, and listing each one put a dozen rows named
 // `pool-01` and `chat-k_iq` beside the real projects. Such a chat files under

@@ -21,7 +21,7 @@
 //
 // And, by name and place:
 //
-// - anything outside the server tree and its Node (`/opt/sprintengine-studio`),
+// - anything outside the server tree and its Node (`/opt/builddog`),
 //   such as a file that the image's last step left in the home or in /tmp;
 // - a `.env`, `.git`, `.npmrc` or `.netrc`, a source map, a key file, or a
 //   file that a Mac or an editor leaves behind;
@@ -43,7 +43,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 
 /** Where the image keeps BuildDog's server and its Node (SERVER_BASE in container-image.ts). */
-export const SERVER_BASE = 'opt/sprintengine-studio'
+export const SERVER_BASE = 'opt/builddog'
 
 /**
  * Home folders that may be named: the container's own user, the repository's
@@ -201,7 +201,7 @@ export function checkTree(dir, { within = null, skipContent = () => false, machi
     if (NAMES_REFUSED.some((pattern) => pattern.test(name)))
       findings.push({ file: entry.path, rule: 'file that does not belong', match: name })
     const inside = (prefix) => entry.path === prefix || entry.path.startsWith(`${prefix}/`)
-    // A folder on the way to one of them (`opt`, `opt/sprintengine-studio`) is allowed, and nothing else is.
+    // A folder on the way to one of them (`opt`, `opt/builddog`) is allowed, and nothing else is.
     const above = (prefix) => entry.kind === 'dir' && prefix.startsWith(`${entry.path}/`)
     if (within && !within.some((prefix) => inside(prefix) || above(prefix)))
       findings.push({ file: entry.path, rule: 'outside the server and its Node', match: entry.path })

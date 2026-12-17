@@ -49,15 +49,15 @@ const api = {
 const chatContainer = (id: string, workspaceId: string | null, working = false): SshEnvironmentSummary => ({
   id,
   label: 'Container on this Mac',
-  destination: `sprintengine-${id}`,
+  destination: `builddog-${id}`,
   resolved: null,
   environmentId: null,
   settings: { keepRunning: true, paneTraffic: 'all', installDir: null, remoteDownload: false },
   addedAt: 0,
   container: {
     host: { kind: 'local' },
-    name: `sprintengine-${id}`,
-    image: 'sprintengine-studio-agent:0123456789ab',
+    name: `builddog-${id}`,
+    image: 'builddog-agent:0123456789ab',
     createdAt: 0,
     chat: { workspaceId },
   },

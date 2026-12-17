@@ -106,7 +106,7 @@ test('a revoked app’s tools lose every approval, in either spelling, saved or 
     const db = openTestDatabase(dir)
     const store = new ConversationApprovalRuleStore(db)
     const call = (tool: string) => ({
-      action: `mcp__sprintengine-studio__${tool}`,
+      action: `mcp__builddog__${tool}`,
       input: {},
       toolKind: 'mcp' as const,
     })

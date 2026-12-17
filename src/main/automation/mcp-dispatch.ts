@@ -148,7 +148,7 @@ export function createMcpDispatcher(options: {
       if (gatewayLaunchEnded(context) && method !== 'notifications/cancelled')
         return { kind: 'error', code: JSONRPC_INVALID_REQUEST, errorMessage: LAUNCH_ENDED_MESSAGE }
       switch (method) {
-        case 'sprintengine.studio/connect': {
+        case 'builddog/connect': {
           const declared = applyDeclaredConnectionMetadata(context.metadata, params)
           if (!declared.ok) return { kind: 'error', code: JSONRPC_INVALID_REQUEST, errorMessage: declared.message }
           const proven = provenLaunch(context, params)
@@ -358,7 +358,7 @@ function undeclaredArgumentsResult(name: string, schema: Record<string, unknown>
 }
 
 /**
- * Apply the advisory identity a client declares over `sprintengine.studio/connect`.
+ * Apply the advisory identity a client declares over `builddog/connect`.
  *
  * The advisory fields are REPLACED wholesale, not merged: a re-declaration that
  * omits a field means the client is no longer claiming it, and carrying the old

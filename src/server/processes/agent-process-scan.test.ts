@@ -24,7 +24,7 @@ import { parseProcNetListeners } from './agent-process-reader'
 const UID = 501
 const LSTART = 'Wed Nov 11 23:23:52 2026'
 const ENV_A =
-  'PATH=/usr/bin HOME=/Users/dev SPRINTENGINE_WORKSPACE_ID=ws-a SPRINTENGINE_MCP_CHANNEL_TOKEN=secret SPRINTENGINE_AGENT_ID=agent-a SPRINTENGINE_CONVERSATION_SESSION_ID=conv_a'
+  'PATH=/usr/bin HOME=/Users/dev BUILDDOG_WORKSPACE_ID=ws-a BUILDDOG_MCP_CHANNEL_TOKEN=secret BUILDDOG_AGENT_ID=agent-a BUILDDOG_CONVERSATION_SESSION_ID=conv_a'
 
 test('the identity is read off an environment block, and nothing else of it is kept', () => {
   assert.deepEqual(identityFromEnvironment(` ${ENV_A}`), {
@@ -32,11 +32,11 @@ test('the identity is read off an environment block, and nothing else of it is k
     agentId: 'agent-a',
     sessionId: 'conv_a',
   })
-  assert.deepEqual(identityFromEnvironment('A=1\0SPRINTENGINE_WORKSPACE_ID=ws-b\0'), { workspaceId: 'ws-b' })
-  assert.equal(identityFromEnvironment('SPRINTENGINE_AGENT_ID=agent-a'), null)
+  assert.deepEqual(identityFromEnvironment('A=1\0BUILDDOG_WORKSPACE_ID=ws-b\0'), { workspaceId: 'ws-b' })
+  assert.equal(identityFromEnvironment('BUILDDOG_AGENT_ID=agent-a'), null)
   // A key inside another value is not the key.
-  assert.equal(identityFromEnvironment('X=SPRINTENGINE_WORKSPACE_ID=ws-c'), null)
-  assert.equal(identityFromEnvironment('SPRINTENGINE_WORKSPACE_ID=$(rm -rf)'), null)
+  assert.equal(identityFromEnvironment('X=BUILDDOG_WORKSPACE_ID=ws-c'), null)
+  assert.equal(identityFromEnvironment('BUILDDOG_WORKSPACE_ID=$(rm -rf)'), null)
 })
 
 test('lstart reads as local time to the second', () => {
@@ -168,7 +168,7 @@ function proc(pid: number, ppid: number, command: string, extra: Partial<Scanned
 const A = { workspaceId: 'ws-a', agentId: 'agent-a', sessionId: 'conv_a' }
 const B = { workspaceId: 'ws-b', agentId: 'agent-b' }
 const C = { workspaceId: 'ws-b', agentId: 'agent-c' }
-const STUDIO_BIN = '/Applications/SprintEngine Studio.app/Contents/MacOS/SprintEngine Studio'
+const STUDIO_BIN = '/Applications/BuildDog.app/Contents/MacOS/BuildDog'
 
 function machine(): ProcessSnapshot {
   nextStart = NOW - 9 * DAY
@@ -178,14 +178,9 @@ function machine(): ProcessSnapshot {
     // Agent A's chat: its CLI, the CLI's watcher and bridge, an MCP server, a tool shell.
     proc(20, SELF, '/Users/dev/.local/bin/claude --output-format stream-json', { identity: A }),
     proc(21, 20, "/bin/sh -c { trap '' TERM; read -r _ <&3; kill -TERM 0; }", { identity: A }),
-    proc(
-      22,
-      20,
-      `${STUDIO_BIN} /Applications/SprintEngine Studio.app/Contents/Resources/automation/mcp-stdio-bridge.mjs`,
-      {
-        identity: A,
-      },
-    ),
+    proc(22, 20, `${STUDIO_BIN} /Applications/BuildDog.app/Contents/Resources/automation/mcp-stdio-bridge.mjs`, {
+      identity: A,
+    }),
     proc(23, 20, 'npm exec @acme/some-mcp', { startedAt: NOW - 2 * DAY }),
     proc(24, 23, 'node /Users/dev/.npm/_npx/acme/some-mcp.js', { identity: A, startedAt: NOW - 2 * DAY }),
     proc(30, 20, '/bin/zsh -c source /Users/dev/.claude/shell-snapshots/snapshot-zsh-1.sh && npm run dev', {
@@ -354,19 +349,17 @@ test('a terminal multiplexer and everything in its panes is neither listed nor f
 test('a look-alike inside another value does not tag a process, and two disagreeing ids are no identity', () => {
   // ps joins the environment with spaces, so a value holding spaces can carry a look-alike.
   assert.deepEqual(
-    identityFromEnvironment(
-      ' NOTE=see SPRINTENGINE_WORKSPACE_ID=fake here SPRINTENGINE_WORKSPACE_ID=ws-real HOME=/Users/dev',
-    ),
+    identityFromEnvironment(' NOTE=see BUILDDOG_WORKSPACE_ID=fake here BUILDDOG_WORKSPACE_ID=ws-real HOME=/Users/dev'),
     { workspaceId: 'ws-real' },
   )
   assert.equal(
-    identityFromEnvironment(' NOTE=x SPRINTENGINE_WORKSPACE_ID=fake PATH=/bin SPRINTENGINE_WORKSPACE_ID=ws-real'),
+    identityFromEnvironment(' NOTE=x BUILDDOG_WORKSPACE_ID=fake PATH=/bin BUILDDOG_WORKSPACE_ID=ws-real'),
     null,
   )
-  assert.equal(identityFromEnvironment(' NOTE=see SPRINTENGINE_WORKSPACE_ID=fake here'), null)
+  assert.equal(identityFromEnvironment(' NOTE=see BUILDDOG_WORKSPACE_ID=fake here'), null)
   // NUL-separated entries are read whole.
-  assert.equal(identityFromEnvironment('NOTE=a SPRINTENGINE_WORKSPACE_ID=fake\0PATH=/bin\0'), null)
-  assert.deepEqual(identityFromEnvironment('NOTE=a SPRINTENGINE_WORKSPACE_ID=fake\0SPRINTENGINE_WORKSPACE_ID=ws-1\0'), {
+  assert.equal(identityFromEnvironment('NOTE=a BUILDDOG_WORKSPACE_ID=fake\0PATH=/bin\0'), null)
+  assert.deepEqual(identityFromEnvironment('NOTE=a BUILDDOG_WORKSPACE_ID=fake\0BUILDDOG_WORKSPACE_ID=ws-1\0'), {
     workspaceId: 'ws-1',
   })
 })
@@ -375,11 +368,11 @@ test('the app is its own program under the name it has and the one an updated in
   for (const command of [
     '/Applications/BuildDog.app/Contents/MacOS/BuildDog',
     '/Applications/BuildDog.app/Contents/Frameworks/BuildDog Helper (Renderer).app/Contents/MacOS/BuildDog Helper (Renderer) --type=renderer',
-    '/Applications/SprintEngine Studio.app/Contents/MacOS/BuildDog',
+    '/Applications/BuildDog.app/Contents/MacOS/BuildDog',
     STUDIO_BIN,
-    'C:\\Users\\dev\\AppData\\Local\\Programs\\SprintEngine Studio\\BuildDog.exe',
+    'C:\\Users\\dev\\AppData\\Local\\Programs\\BuildDog\\BuildDog.exe',
     'C:\\Users\\dev\\AppData\\Local\\Programs\\BuildDog\\BuildDog.exe --type=gpu-process',
-    '/home/dev/Applications/build-dog/sprintengine-studio',
+    '/home/dev/Applications/build-dog/builddog',
   ]) {
     assert.equal(isStudioAppCommand(command), true, command)
   }

@@ -60,8 +60,8 @@ function stub() {
       uninstall: note('uninstall', failed),
     },
     scaffold: {
-      home: () => '/Users/dev/Documents/SprintEngine/Extensions',
-      target: () => ({ state: 'free', folder: '/Users/dev/Documents/SprintEngine/Extensions/pr-radar' }),
+      home: () => '/Users/dev/Documents/BuildDog/Extensions',
+      target: () => ({ state: 'free', folder: '/Users/dev/Documents/BuildDog/Extensions/pr-radar' }),
       create: note('create', { ok: true, folder: '/Users/dev/x', existing: false }),
     } as never,
     feeds: {

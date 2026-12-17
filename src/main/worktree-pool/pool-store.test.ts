@@ -100,7 +100,7 @@ test('a record keeps a slot parked for its chat and the paths kept for chats; a 
   const keeper = { branch: 'agent/chat', agentId: null, workspaceId: null, since: 1 }
   const slot = (id: string, state: string) => ({
     id,
-    path: `/Users/dev/.sprintengine-worktrees/app/${id}`,
+    path: `/Users/dev/.builddog-worktrees/app/${id}`,
     state,
     baseRef: 'origin/main',
     baseSha: null,
@@ -119,7 +119,7 @@ test('a record keeps a slot parked for its chat and the paths kept for chats; a 
   const reserved = Array.from({ length: RESERVED_PATHS_MAX + 2 }, (_, n) => ({
     ...keeper,
     branch: `agent/chat-${n}`,
-    path: `/Users/dev/.sprintengine-worktrees/app/app-${n + 10}`,
+    path: `/Users/dev/.builddog-worktrees/app/app-${n + 10}`,
   }))
   const record = parsePoolRecord(
     JSON.stringify({
@@ -137,7 +137,7 @@ test('a record keeps a slot parked for its chat and the paths kept for chats; a 
   assert.equal(record.reservedPaths.length, RESERVED_PATHS_MAX, 'the oldest past the cap are forgotten')
   assert.equal(record.reservedPaths.at(-1)?.branch, `agent/chat-${RESERVED_PATHS_MAX + 1}`)
   assert.ok(
-    record.reservedPaths.every((entry) => entry.path.startsWith('/Users/dev/.sprintengine-worktrees/')),
+    record.reservedPaths.every((entry) => entry.path.startsWith('/Users/dev/.builddog-worktrees/')),
     'one with no branch is dropped',
   )
 

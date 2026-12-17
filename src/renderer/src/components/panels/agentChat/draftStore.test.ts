@@ -173,7 +173,7 @@ test('after the quota evicts drafts the store forgets them, so the next write is
   expect(kept.length).toBeGreaterThan(1)
   expect(kept.length).toBeLessThan(count)
   expect(store.getState().drafts[JSON.stringify(['workspace', 'agent-0'])]?.text).toBe('edited')
-  expect(Object.keys(JSON.parse(memory.data.get('sprintengine-conversation-drafts')!).state.drafts).sort()).toEqual(
+  expect(Object.keys(JSON.parse(memory.data.get('builddog-conversation-drafts')!).state.drafts).sort()).toEqual(
     kept.sort(),
   )
   for (let edit = 0; edit < 3; edit++) {

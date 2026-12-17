@@ -57,7 +57,7 @@ test('gh', async () => {
           ? enoent()
           : call.file === '/bin/zsh'
             ? Promise.resolve({
-                stdout: 'Now using node v22\nSPRINTENGINE_LOGIN_PATH:/opt/homebrew/bin:/usr/bin\n',
+                stdout: 'Now using node v22\nBUILDDOG_LOGIN_PATH:/opt/homebrew/bin:/usr/bin\n',
                 stderr: '',
               })
             : Promise.resolve({ stdout: 'gh version 2.55.0', stderr: '' }),
@@ -136,7 +136,7 @@ test('gh', async () => {
       const offPath = spawnStub((call) =>
         call.file === 'gh'
           ? enoent()
-          : Promise.resolve({ stdout: 'SPRINTENGINE_LOGIN_PATH:/opt/homebrew/bin\n', stderr: '' }),
+          : Promise.resolve({ stdout: 'BUILDDOG_LOGIN_PATH:/opt/homebrew/bin\n', stderr: '' }),
       )
       const located = createDefaultGhRunner({
         spawn: offPath.spawn,
@@ -311,7 +311,7 @@ test('gh off the app PATH is looked up once: many calls start at most one shell,
   const spawn: GhSpawn = async (file) => {
     files.push(file)
     if (file === 'gh') throw Object.assign(new Error('spawn gh ENOENT'), { code: 'ENOENT' })
-    if (file === '/bin/zsh') return { stdout: 'SPRINTENGINE_LOGIN_PATH:/opt/homebrew/bin:/usr/bin\n', stderr: '' }
+    if (file === '/bin/zsh') return { stdout: 'BUILDDOG_LOGIN_PATH:/opt/homebrew/bin:/usr/bin\n', stderr: '' }
     return { stdout: '[]', stderr: '' }
   }
   const findExecutable = async (_binary: string, directories: string[]) =>
@@ -334,7 +334,7 @@ test('no gh on the login PATH either means gh is not installed, and starts no fu
   const spawn: GhSpawn = async (file) => {
     files.push(file)
     if (file === 'gh') throw Object.assign(new Error('spawn gh ENOENT'), { code: 'ENOENT' })
-    return { stdout: 'SPRINTENGINE_LOGIN_PATH:/usr/bin\n', stderr: '' }
+    return { stdout: 'BUILDDOG_LOGIN_PATH:/usr/bin\n', stderr: '' }
   }
   const gh = createDefaultGhRunner({ spawn, shell: '/bin/zsh', platform: 'darwin', findExecutable: async () => null })
   const result = await gh.run(['pr', 'list'])

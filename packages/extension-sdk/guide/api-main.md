@@ -257,7 +257,7 @@ studio.registerMcpTools([
   extension's tool is a registration error naming the conflict. Keep out of
   the core families too (`agent`, `cli`, `conversation`,
   `extension`, `local_server`, `marketplace`, `module`, `pull_request`,
-  `schedule`, `tailnet`, `workspace`, `worktree`, `studio`, `sprintengine`,
+  `schedule`, `tailnet`, `workspace`, `worktree`, `studio`, `builddog`,
   `app`): new core tools land there.
 - `context.metadata` says who is calling. `verified: true` means a launch token
   or the tailnet proved it; a chat BuildDog launched is always `studio-agent`,

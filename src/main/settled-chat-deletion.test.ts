@@ -52,7 +52,7 @@ let container = ''
 let stores = ''
 
 beforeAll(async () => {
-  scratch = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-settled-delete-')))
+  scratch = await realpath(await mkdtemp(join(tmpdir(), 'builddog-settled-delete-')))
   const seed = join(scratch, 'seed')
   await mkdir(seed, { recursive: true })
   await git(seed, 'init', '-q', '-b', 'main')
@@ -63,7 +63,7 @@ beforeAll(async () => {
   await git(scratch, 'clone', '-q', '--bare', seed, join(scratch, 'origin.git'))
   repo = join(scratch, 'app')
   await git(scratch, 'clone', '-q', join(scratch, 'origin.git'), repo)
-  container = join(scratch, '.sprintengine-worktrees', 'app')
+  container = join(scratch, '.builddog-worktrees', 'app')
   await mkdir(container, { recursive: true })
   stores = join(scratch, 'stores')
 })
@@ -369,7 +369,7 @@ test('a pool slot goes back to the pool, and one with changes is held there for 
       throw new Error('a slot is never removed outside the pool')
     },
   }
-  const slots = ['/Users/dev/.sprintengine-worktrees/app/pool-01', '/Users/dev/.sprintengine-worktrees/app/pool-02']
+  const slots = ['/Users/dev/.builddog-worktrees/app/pool-01', '/Users/dev/.builddog-worktrees/app/pool-02']
   const { deletion } = harness(
     slots.map((path, index) => settled(`slot-${index}`, { folderPath: path, worktree: { branch: 'agent/x' } })),
     { worktrees: pool },

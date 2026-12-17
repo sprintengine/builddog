@@ -155,8 +155,8 @@ export type RepositoryIdentity = {
   /** The remote URL as `git remote` reported it, for display and diagnosis. */
   remoteUrl: string
   /**
-   * The repository's last path segment as the remote spells it — `SprintEngine`
-   * for `git@github.com:Acme/SprintEngine.git` — for display. Compare keys, not names.
+   * The repository's last path segment as the remote spells it — `BuildDog`
+   * for `git@github.com:Acme/BuildDog.git` — for display. Compare keys, not names.
    */
   name: string
 }

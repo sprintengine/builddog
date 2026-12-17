@@ -417,8 +417,8 @@ const STATUS_WORKING_SHELF_ID = 'ws-status-working-chats'
 const NO_WORKING_IDS: ReadonlySet<string> = new Set()
 const NO_WORKING_REMOTE: readonly RemoteConversation[] = []
 
-const DRAG_MIME_WORKSPACE = 'application/x-sprintengine-workspace'
-const DRAG_MIME_FOLDER = 'application/x-sprintengine-folder'
+const DRAG_MIME_WORKSPACE = 'application/x-builddog-workspace'
+const DRAG_MIME_FOLDER = 'application/x-builddog-folder'
 
 /**
  * The address of the chat a row of this window's records is: its view's, where
@@ -624,7 +624,7 @@ function WorkspaceSidebar({
   // only while the row has an open terminal. The git poll is therefore asked
   // about live rows alone — a suspended chat never reads a branch, so it can
   // never wear the checkout's current numbers as if they were its own, which
-  // is exactly what every parked chat on `sprintengine` did after a restart. A
+  // is exactly what every parked chat on `builddog` did after a restart. A
   // row that leaves this list drops out of the poll's membership and its
   // facts are pruned with it; a row that joins is swept on the next tick the
   // membership change triggers.
@@ -2183,8 +2183,8 @@ function WorkspaceSidebar({
   // The same line for a conversation on a paired machine. It resolves through
   // the SAME group the tree files it under, so a remote chat of a project open
   // here reads with that project's name and that project's hue — which is the
-  // whole point of one project across machines: the Mini's copy of sprintengine
-  // is sprintengine, not "the Mini".
+  // whole point of one project across machines: the Mini's copy of builddog
+  // is builddog, not "the Mini".
   //
   // Never unfiled: a remote conversation has a folder, it is simply on another
   // disk. The dashed outline means "no folder at all", which is a different

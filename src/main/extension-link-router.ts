@@ -4,7 +4,7 @@ import {
   type ExtensionInstallLink,
 } from '../shared/extension-install-link'
 
-// Where an install link (`sprintengine://extensions/…`) lands: the workspace
+// Where an install link (`builddog://extensions/…`) lands: the workspace
 // window that last said it is listening opens the extension's page in
 // Settings → Extensions. A link that arrives with no window listening (it
 // launched the app) waits for the first one. The link only ever opens the

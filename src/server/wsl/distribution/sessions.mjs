@@ -8,7 +8,7 @@
 // every launch). They are written here instead, into a directory only this
 // user can enter:
 //
-//   ~/.local/share/sprintengine-studio/sessions/<profile>/     0700
+//   ~/.local/share/builddog/sessions/<profile>/     0700
 //     <key>.sh                                                  0600
 //     host-context-<key>.md                                     0600
 //
@@ -50,7 +50,7 @@ function ensureOwnDir(path, uid) {
 
 /** The profile's private launch-file directory under `home`, created as needed. */
 export function ensureSessionDir({ home, uid, profile }) {
-  const base = join(home, '.local', 'share', 'sprintengine-studio')
+  const base = join(home, '.local', 'share', 'builddog')
   mkdirSync(base, { recursive: true, mode: 0o700 })
   return ensureOwnDir(join(ensureOwnDir(join(base, 'sessions'), uid), profile), uid)
 }

@@ -216,13 +216,13 @@ export type ElectronApi = {
   onWindowPlacementChanged: (cb: (placement: WindowPlacement) => void) => () => void
   onWindowCloseRequested: (cb: () => void) => () => void
   /**
-   * A `sprintengine://chat/…` link for this window to open. Subscribing tells
+   * A `builddog://chat/…` link for this window to open. Subscribing tells
    * main the window is listening, so call it once the registry has loaded: a
    * link that launched the app waits in main until then (chat-link-router.ts).
    */
   onChatLinkOpen: (cb: (link: ChatLink) => void) => () => void
   /**
-   * An install link (`sprintengine://extensions/…`) for this window: it opens
+   * An install link (`builddog://extensions/…`) for this window: it opens
    * the extension's page in Settings → Extensions, never an install.
    * Subscribing tells main the window is listening.
    */

@@ -22,7 +22,7 @@ const STATUS_JSON = JSON.stringify({
 
 test('a share is listed with its ports, and stopping it from the app takes it off the list', async () => {
   const ledger = createIntegrationLedger({
-    path: join(await mkdtemp(join(tmpdir(), 'sprintengine-tailnet-ledger-')), 'integration-ledger.json'),
+    path: join(await mkdtemp(join(tmpdir(), 'builddog-tailnet-ledger-')), 'integration-ledger.json'),
   })
   installIntegrationLedger(ledger)
   const served = new Map<number, number>()

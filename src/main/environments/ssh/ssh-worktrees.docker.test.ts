@@ -189,7 +189,7 @@ test.skipIf(!DOCKER_TESTS)(
       const namedPath = onMachine(named.folderPath)
       assert.equal(fixture.exec(`git -C '${namedPath}' branch --show-current`, 'dev').trim(), 'agent/fix-login')
       assert.equal(fixture.exec(`cat '${namedPath}/README.md'`, 'dev').trim(), 'A project on build-box.')
-      assert.match(namedPath, /^\/home\/dev\/\.sprintengine-worktrees\/app\//u, 'beside the project, on the machine')
+      assert.match(namedPath, /^\/home\/dev\/\.builddog-worktrees\/app\//u, 'beside the project, on the machine')
       assert.ok(named.made?.leaseId, 'a slot of the machine’s own pool')
 
       const snapshot = await worktreesApi.getWorktreePoolSnapshot(root)

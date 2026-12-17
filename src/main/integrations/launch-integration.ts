@@ -98,7 +98,7 @@ export type LaunchIntegration = {
 
 // What the bridge's connect frame reads from its environment (the CLI is baked
 // into the entry itself).
-const GATEWAY_IDENTITY_ENV = ['SPRINTENGINE_WORKSPACE_ID', 'SPRINTENGINE_AGENT_ID', 'SPRINTENGINE_AGENT_NAME'] as const
+const GATEWAY_IDENTITY_ENV = ['BUILDDOG_WORKSPACE_ID', 'BUILDDOG_AGENT_ID', 'BUILDDOG_AGENT_NAME'] as const
 
 /** The app's gateway as a stdio server on this machine (see `studioGatewayFor`). */
 export type LaunchGateway = { command: string; args: string[]; env: Record<string, string> }
@@ -108,7 +108,7 @@ export type LaunchSkill = { id: string; sourceDir: string }
 
 /**
  * The gateway as a server entry for `cli`. Its identity rides in the entry
- * (`SPRINTENGINE_AGENT_CLI`), and for a CLI that passes a server only the
+ * (`BUILDDOG_AGENT_CLI`), and for a CLI that passes a server only the
  * variables it names (Codex), the agent's ids and its launch token are named
  * too, so the bridge can still prove which launch it belongs to.
  */
@@ -123,7 +123,7 @@ export function launchGatewayServer(
     transport: 'stdio',
     command: gateway.command,
     args: gateway.args,
-    env: { ...gateway.env, SPRINTENGINE_AGENT_CLI: cli },
+    env: { ...gateway.env, BUILDDOG_AGENT_CLI: cli },
     ...(options.passIdentityByName ? { envVarNames: [...GATEWAY_IDENTITY_ENV, MCP_CHANNEL_TOKEN_ENV] } : {}),
     enabled: true,
     required: false,
@@ -307,7 +307,7 @@ export type CursorLaunchInput = {
 }
 
 /** The plugin's directory name, which Cursor builds a server's name from (`plugin-<dir>-<server>`). */
-const CURSOR_PLUGIN_DIR_NAME = 'sprintengine-studio'
+const CURSOR_PLUGIN_DIR_NAME = 'builddog'
 
 /**
  * One more `--plugin-dir`, holding the gateway, the synced servers and the

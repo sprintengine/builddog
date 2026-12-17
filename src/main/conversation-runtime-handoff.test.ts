@@ -149,7 +149,7 @@ function handingProvider(record: Calls, script: { turn?: TurnScript; hold?: Prom
 }
 
 async function setup(script: { turn?: TurnScript; hold?: Promise<void> } = {}) {
-  const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-conversation-handoff-'))
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-conversation-handoff-'))
   roots.add(workspaceRoot)
   const record: Calls = { starts: [], handoffs: [], rewinds: [], sent: [], sessions: 0 }
   const key = { workspaceRoot, workspaceId: 'workspace', agentId: 'agent' }
@@ -414,7 +414,7 @@ test('a handoff is refused while a shell or monitor the chat started is still ru
 })
 
 test('a provider that cannot hand off is refused', async () => {
-  const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-conversation-handoff-'))
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-conversation-handoff-'))
   roots.add(workspaceRoot)
   const record: Calls = { starts: [], handoffs: [], rewinds: [], sent: [], sessions: 0 }
   const adapter = handingProvider(record)

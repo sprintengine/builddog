@@ -95,7 +95,7 @@ export function Pager({
    *  accessible name. */
   rangeLabel: string
   onPageChange: (page: number) => void
-  /** Names what is being paged ("Plugins in SprintEngine Studio"). */
+  /** Names what is being paged ("Plugins in BuildDog"). */
   ariaLabel: string
   /**
    * The pager as a STEPPER inside a band (design-system/components/pager,

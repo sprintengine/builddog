@@ -188,7 +188,7 @@ export function chatRefSchema(): Record<string, unknown> {
     chat: {
       type: 'string',
       description:
-        "The chat's address, `<environmentId>:<chatId>`, or its link, `sprintengine://chat/<environmentId>/<chatId>` " +
+        "The chat's address, `<environmentId>:<chatId>`, or its link, `builddog://chat/<environmentId>/<chatId>` " +
         '(what dragging a chat into the composer writes). It may be on this machine or on another machine that ' +
         'this computer reaches: a paired desktop, an SSH machine or a WSL distribution. machine.list gives the ' +
         'address of every chat on those machines. Give this or `workspaceId`.',
@@ -480,7 +480,7 @@ export function createConversationChatTools(deps: ConversationChatToolsDeps): Mc
         'earlier ones while `hasMore` is true. Inside `maxChars`, the newest messages are kept whole, one that ' +
         'does not fit is cut to its end (`cut`), and older ones are counted in `omitted`; ask for fewer turns ' +
         'to see them. `state` says whether the chat is working or waiting on a person. A chat link in a message ' +
-        '(`sprintengine://chat/<environmentId>/<id>`, what dragging a chat into the composer writes) is passed ' +
+        '(`builddog://chat/<environmentId>/<id>`, what dragging a chat into the composer writes) is passed ' +
         'as `chat` as it is. A chat whose container rests has its container started for the read; nothing ' +
         'else changes.',
       inputSchema: {

@@ -5,7 +5,7 @@
 // quote travels inside the message's own text, as a Markdown link with a
 // scheme of its own:
 //
-//   [Quote 1](sprintengine-quote:?v=1&turn=t-42&n=1&quote=…&exact=…&prefix=…&suffix=…&comment=…)
+//   [Quote 1](builddog-quote:?v=1&turn=t-42&n=1&quote=…&exact=…&prefix=…&suffix=…&comment=…)
 //
 // so a draft, a queued or scheduled message, a retry, an edit from here and a
 // recalled prompt all carry it without knowing it is there, and the stored
@@ -43,7 +43,7 @@
 import { copy } from './copy'
 
 /** The scheme a quote's address is written in. */
-export const QUOTE_SCHEME = 'sprintengine-quote:'
+export const QUOTE_SCHEME = 'builddog-quote:'
 
 /** The token format's version, written as `v`. A reader takes any token whose fields it can read. */
 const QUOTE_TOKEN_VERSION = 1
@@ -119,7 +119,7 @@ export const QUOTE_CONTEXT_CHARS = 32
 
 // A link whose address is a quote's. The label is ours (`Quote N`) and holds no
 // brackets; the address holds no `)` and no whitespace once encoded.
-const TOKEN = /\[[^[\]\n]*\]\(sprintengine-quote:\?([^)\s]*)\)/gu
+const TOKEN = /\[[^[\]\n]*\]\(builddog-quote:\?([^)\s]*)\)/gu
 
 /**
  * The token for `quote`: a Markdown link labelled with its number. `exact` is
@@ -196,9 +196,7 @@ export function normaliseLineBreaks(text: string): string {
  * twice changes nothing more.
  */
 export function defangQuoteSyntax(text: string): string {
-  return text
-    .replace(/sprintengine-quote:/giu, 'sprintengine-quote :')
-    .replace(/\[(\s*quote\s+\d+[a-z]?\s*)\]/giu, '($1)')
+  return text.replace(/builddog-quote:/giu, 'builddog-quote :').replace(/\[(\s*quote\s+\d+[a-z]?\s*)\]/giu, '($1)')
 }
 
 /** A page, with every field it wrote taken apart as `defangQuoteSyntax` does. */

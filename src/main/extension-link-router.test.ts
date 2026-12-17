@@ -17,7 +17,7 @@ function router() {
 
 test('a link only opens a page in the window listening; a launch link waits for one', () => {
   const { links, sent, opened } = router()
-  links.open('sprintengine://extensions/acme.notes?catalog=community')
+  links.open('builddog://extensions/acme.notes?catalog=community')
   expect(opened).toEqual(['window'])
   expect(sent).toEqual([])
   links.ready('main')
@@ -27,12 +27,12 @@ test('a link only opens a page in the window listening; a launch link waits for 
 test('the same link twice within a few seconds opens once, and a malformed one is said', () => {
   const { links, sent, advance } = router()
   links.ready('main')
-  links.open('sprintengine://extensions/acme.notes')
-  links.open('sprintengine://extensions/acme.notes')
+  links.open('builddog://extensions/acme.notes')
+  links.open('builddog://extensions/acme.notes')
   expect(sent).toHaveLength(1)
   advance(5_000)
-  links.open('sprintengine://extensions/acme.notes')
+  links.open('builddog://extensions/acme.notes')
   expect(sent).toHaveLength(2)
-  links.open('sprintengine://extensions/not-a-key')
+  links.open('builddog://extensions/not-a-key')
   expect(sent.at(-1)?.[1]).toMatchObject({ ok: false })
 })

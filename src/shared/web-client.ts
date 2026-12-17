@@ -16,7 +16,7 @@ export type {
 // id of the bundle it serves now in `/api/session`. A tab whose own id differs
 // was loaded from a bundle the server no longer has: its next lazy chunk may
 // be gone, so it offers a reload.
-export const WEB_BUILD_META = 'sprintengine-web-build'
+export const WEB_BUILD_META = 'builddog-web-build'
 
 /** The build id a page carries, read from its HTML; null when it carries none. */
 export function webBuildIdOf(html: string): string | null {

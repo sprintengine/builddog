@@ -14,7 +14,7 @@ type AppIdentity = Pick<App, 'isPackaged' | 'setPath' | 'setAppLogsPath'>
 
 /**
  * A from-source build can be pinned to its own userData directory
- * (`SPRINTENGINE_USER_DATA_DIR`), which is how several dev builds run side by
+ * (`BUILDDOG_USER_DATA_DIR`), which is how several dev builds run side by
  * side. A packaged build always uses its own.
  */
 export function configureDevUserData(app: AppIdentity, userDataDir: string | null = pinnedUserDataDir(app)): void {
@@ -28,7 +28,7 @@ export function configureDevUserData(app: AppIdentity, userDataDir: string | nul
 
 /** The profile a from-source build was pinned to, or null for the default one. */
 export function pinnedUserDataDir(app: Pick<App, 'isPackaged'>): string | null {
-  const userDataDir = readStudioEnv('SPRINTENGINE_USER_DATA_DIR')?.trim()
+  const userDataDir = readStudioEnv('BUILDDOG_USER_DATA_DIR')?.trim()
   return userDataDir && !app.isPackaged ? userDataDir : null
 }
 
@@ -40,8 +40,8 @@ export function pinnedUserDataDir(app: Pick<App, 'isPackaged'>): string | null {
 export function allowsMultipleInstances(app: Pick<App, 'isPackaged'>): boolean {
   return (
     !app.isPackaged &&
-    readStudioEnv('SPRINTENGINE_ALLOW_MULTI_INSTANCE') === '1' &&
-    Boolean(readStudioEnv('SPRINTENGINE_USER_DATA_DIR')?.trim())
+    readStudioEnv('BUILDDOG_ALLOW_MULTI_INSTANCE') === '1' &&
+    Boolean(readStudioEnv('BUILDDOG_USER_DATA_DIR')?.trim())
   )
 }
 

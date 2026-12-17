@@ -101,14 +101,14 @@ test('tailnet', async () => {
       resolvePeer?: () => Promise<string | null>
     } = {},
   ): Promise<Harness> {
-    const userDataDir = mkdtempSync(join(tmpdir(), 'sprintengine-tailnet-'))
+    const userDataDir = mkdtempSync(join(tmpdir(), 'builddog-tailnet-'))
     const calls: string[] = []
     const devices = createTailnetDeviceStore({ database: testDatabaseAt(userDataDir) })
     const audit = createGatewayAuditStore({ resolveUserDataDir: () => userDataDir })
     const server = createTailnetGatewayServer({
       bindAddress: '127.0.0.1',
       port: 0,
-      serverName: 'sprintengine-studio',
+      serverName: 'builddog',
       serverVersion: '9.9.9',
       resolveTools: () => options.tools ?? testTools(calls),
       isMutation,
@@ -409,7 +409,7 @@ test('tailnet', async () => {
       const refused = createTailnetGatewayServer({
         bindAddress,
         port: 0,
-        serverName: 'sprintengine-studio',
+        serverName: 'builddog',
         serverVersion: '9.9.9',
         resolveTools: () => [],
         isMutation: () => false,
@@ -433,7 +433,7 @@ test('tailnet', async () => {
   }
 
   async function testDisabledMeansNoListeningTcpSocket(): Promise<void> {
-    const userDataDir = mkdtempSync(join(tmpdir(), 'sprintengine-tailnet-off-'))
+    const userDataDir = mkdtempSync(join(tmpdir(), 'builddog-tailnet-off-'))
     try {
       // Default-off in every build: a profile that has never been configured.
       assert.deepEqual(readTailnetSettings(userDataDir).settings, {
@@ -446,7 +446,7 @@ test('tailnet', async () => {
       const service = createTailnetRemoteService({
         resolveUserDataDir: () => userDataDir,
         database: testDatabaseAt(userDataDir),
-        serverName: 'sprintengine-studio',
+        serverName: 'builddog',
         serverVersion: '9.9.9',
         resolveTools: () => testTools(),
         isMutation,
@@ -476,12 +476,12 @@ test('tailnet', async () => {
   }
 
   async function testEnabledWithoutATailnetRefusesInsteadOfBindingAnythingElse(): Promise<void> {
-    const userDataDir = mkdtempSync(join(tmpdir(), 'sprintengine-tailnet-none-'))
+    const userDataDir = mkdtempSync(join(tmpdir(), 'builddog-tailnet-none-'))
     try {
       const service = createTailnetRemoteService({
         resolveUserDataDir: () => userDataDir,
         database: testDatabaseAt(userDataDir),
-        serverName: 'sprintengine-studio',
+        serverName: 'builddog',
         serverVersion: '9.9.9',
         resolveTools: () => [],
         isMutation: () => false,
@@ -505,7 +505,7 @@ test('tailnet', async () => {
     // ever looked again — the setting read `enabled: true` for hours while the
     // phone got "the desktop did not answer" from a machine that was running
     // fine. The refusal must be a "not yet", not a verdict.
-    const userDataDir = mkdtempSync(join(tmpdir(), 'sprintengine-tailnet-late-'))
+    const userDataDir = mkdtempSync(join(tmpdir(), 'builddog-tailnet-late-'))
     try {
       // A port nothing else holds, and loopback as the "interface": the bind
       // guard allows loopback, and a real 100.64/10 address cannot be bound on a
@@ -522,7 +522,7 @@ test('tailnet', async () => {
       const service = createTailnetRemoteService({
         resolveUserDataDir: () => userDataDir,
         database: testDatabaseAt(userDataDir),
-        serverName: 'sprintengine-studio',
+        serverName: 'builddog',
         serverVersion: '9.9.9',
         resolveTools: () => [],
         isMutation: () => false,
@@ -554,7 +554,7 @@ test('tailnet', async () => {
     // said "Serving" against a machine nothing could reach. Reported by the
     // owner on 2026-09-05, having disconnected Tailscale and watched the glyph
     // stay green.
-    const userDataDir = mkdtempSync(join(tmpdir(), 'sprintengine-tailnet-away-'))
+    const userDataDir = mkdtempSync(join(tmpdir(), 'builddog-tailnet-away-'))
     try {
       const port = await freePort()
       writeFileSync(
@@ -566,7 +566,7 @@ test('tailnet', async () => {
       const service = createTailnetRemoteService({
         resolveUserDataDir: () => userDataDir,
         database: testDatabaseAt(userDataDir),
-        serverName: 'sprintengine-studio',
+        serverName: 'builddog',
         serverVersion: '9.9.9',
         resolveTools: () => [],
         isMutation: () => false,
@@ -621,13 +621,13 @@ test('tailnet', async () => {
   async function testTheInterfaceWatchStopsWhenTheListenerIsTurnedOff(): Promise<void> {
     // The watch must not outlive the setting: a machine that never runs
     // Tailscale, with remote turned back off, should be enumerating nothing.
-    const userDataDir = mkdtempSync(join(tmpdir(), 'sprintengine-tailnet-watch-'))
+    const userDataDir = mkdtempSync(join(tmpdir(), 'builddog-tailnet-watch-'))
     try {
       let looks = 0
       const service = createTailnetRemoteService({
         resolveUserDataDir: () => userDataDir,
         database: testDatabaseAt(userDataDir),
-        serverName: 'sprintengine-studio',
+        serverName: 'builddog',
         serverVersion: '9.9.9',
         resolveTools: () => [],
         isMutation: () => false,
@@ -1079,7 +1079,7 @@ test('tailnet', async () => {
           token: 'mcpair_test',
           scopes: [...TAILNET_SCOPES],
           expiresAt: '2026-09-09T00:00:00.000Z',
-          pairingUrl: 'sprintengine-tailnet://pair?endpoint=100.64.0.1%3A8787&token=mcpair_test',
+          pairingUrl: 'builddog-tailnet://pair?endpoint=100.64.0.1%3A8787&token=mcpair_test',
         }
       },
       // This test is about refusing to mint a code that points at nothing, not
@@ -1161,7 +1161,7 @@ test('tailnet', async () => {
     assert.deepEqual(minted, [{ scopes: ['conversation:read'], origin: { kind: 'agent', by: null } }])
     const pairing = (ok.structuredContent as { pairing: { token: string; pairingUrl: string } }).pairing
     assert.equal(pairing.token, 'mcpair_test')
-    assert.match(pairing.pairingUrl, /^sprintengine-tailnet:\/\/pair\?/)
+    assert.match(pairing.pairingUrl, /^builddog-tailnet:\/\/pair\?/)
 
     // Revoking an id nobody is paired under is reported, not absorbed: the store
     // is idempotent, so a silent success would read as "that device is gone".
@@ -1213,7 +1213,7 @@ test('tailnet', async () => {
       // believe it had declared an identity the audit would never carry.
       const declared = await call(harness.port, 'POST', TAILNET_MCP_PATH, {
         token: device.deviceToken,
-        body: { jsonrpc: '2.0', method: 'sprintengine.studio/connect', params: { agentId: 'developer-1' } },
+        body: { jsonrpc: '2.0', method: 'builddog/connect', params: { agentId: 'developer-1' } },
       })
       assert.equal(declared.status, 400)
       assert.equal((declared.body as { error: { code: string } }).error.code, 'stateless_transport')
@@ -1235,7 +1235,7 @@ test('tailnet', async () => {
       // The WebSocket DOES hold connection state, so the declaration is accepted
       // — and this is where the spoof guard has to hold.
       stream.send(
-        rpc(1, 'sprintengine.studio/connect', {
+        rpc(1, 'builddog/connect', {
           agentId: 'developer-1',
           agentName: 'Trusted Local Agent',
           workspaceId: 'w9',
@@ -1441,7 +1441,7 @@ test('tailnet', async () => {
     assert.equal(formatEndpoint('100.101.102.103', 8471), '100.101.102.103:8471')
     assert.equal(formatEndpoint('fd7a:115c:a1e0::1', 8471), '[fd7a:115c:a1e0::1]:8471')
     const url = pairingUrl('100.101.102.103', 8471, 'mcpair_abc')
-    assert.equal(url, 'sprintengine-tailnet://pair?endpoint=100.101.102.103%3A8471&token=mcpair_abc')
+    assert.equal(url, 'builddog-tailnet://pair?endpoint=100.101.102.103%3A8471&token=mcpair_abc')
   }
 
   // ── The stdio bridge in remote mode ────────────────────────────────
@@ -1539,7 +1539,7 @@ test('tailnet', async () => {
 
   async function testTheBridgePairsThenDrivesTheGatewayFromAnotherMachine(): Promise<void> {
     const harness = await startHarness({ peerNode: 'laptop.tailnet.ts.net' })
-    const clientDir = mkdtempSync(join(tmpdir(), 'sprintengine-bridge-client-'))
+    const clientDir = mkdtempSync(join(tmpdir(), 'builddog-bridge-client-'))
     const tokenFilePath = join(clientDir, 'nested', 'mac-mini.json')
     try {
       const { run, deviceToken } = await pairViaBridge(harness, tokenFilePath)
@@ -1567,7 +1567,7 @@ test('tailnet', async () => {
 
         const byId = new Map(session.responses.map((response) => [response.id, response]))
         const init = byId.get(1) as { result: { serverInfo: { name: string; version: string } } }
-        assert.equal(init.result.serverInfo.name, 'sprintengine-studio')
+        assert.equal(init.result.serverInfo.name, 'builddog')
         assert.equal(init.result.serverInfo.version, '9.9.9')
         const listed = byId.get(2) as { result: { tools: Array<{ name: string }> } }
         assert.deepEqual(
@@ -1611,7 +1611,7 @@ test('tailnet', async () => {
 
   async function testTheBridgeFailsCleanlyWhenTheDeviceIsRevoked(): Promise<void> {
     const harness = await startHarness()
-    const clientDir = mkdtempSync(join(tmpdir(), 'sprintengine-bridge-revoke-'))
+    const clientDir = mkdtempSync(join(tmpdir(), 'builddog-bridge-revoke-'))
     const tokenFilePath = join(clientDir, 'mac-mini.json')
     try {
       const { deviceToken } = await pairViaBridge(harness, tokenFilePath)
@@ -1641,7 +1641,7 @@ test('tailnet', async () => {
 
   async function testTheBridgeRefusesIncompleteOrConflictingRemoteInvocations(): Promise<void> {
     const harness = await startHarness()
-    const clientDir = mkdtempSync(join(tmpdir(), 'sprintengine-bridge-args-'))
+    const clientDir = mkdtempSync(join(tmpdir(), 'builddog-bridge-args-'))
     const tokenFilePath = join(clientDir, 'device.json')
     try {
       // An endpoint with no credential: an explicit refusal naming both ways to
@@ -1676,7 +1676,7 @@ test('tailnet', async () => {
         tokenFilePath,
       ])
       assert.equal(badUrl.code, 1)
-      assert.match(badUrl.stderr, /sprintengine-tailnet:/)
+      assert.match(badUrl.stderr, /builddog-tailnet:/)
     } finally {
       rmSync(clientDir, { recursive: true, force: true })
       await harness.close()
@@ -1694,7 +1694,7 @@ test('tailnet', async () => {
    * quiet no-op, because a surface acting on a row that is gone has to know.
    */
   async function testWideningADevicesScopesPersistsAndAnUnknownIdThrows(): Promise<void> {
-    const dir = mkdtempSync(join(tmpdir(), 'sprintengine-tailnet-scopes-'))
+    const dir = mkdtempSync(join(tmpdir(), 'builddog-tailnet-scopes-'))
     try {
       const store = createTailnetDeviceStore({ database: testDatabaseAt(dir) })
       const minted = store.mintDevice({
@@ -1743,7 +1743,7 @@ test('tailnet', async () => {
    * something and nothing else.
    */
   async function testAStoredDeviceLoadsWithoutItsRetiredTerminalScopes(): Promise<void> {
-    const dir = mkdtempSync(join(tmpdir(), 'sprintengine-tailnet-retired-'))
+    const dir = mkdtempSync(join(tmpdir(), 'builddog-tailnet-retired-'))
     try {
       const deviceToken = 'mctn_retired-scopes-fixture'
       const device = {

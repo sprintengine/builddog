@@ -37,7 +37,7 @@ function handlers() {
   return createExtensionScaffoldHandlers({
     roots: () => ({ templatesRoot: join(SDK, 'templates'), guideRoot: join(SDK, 'guide'), sdkTarball }),
     moduleRoot: () => join(parent, 'installed-modules'),
-    home: () => join(parent, 'Documents', 'SprintEngine', 'Extensions'),
+    home: () => join(parent, 'Documents', 'BuildDog', 'Extensions'),
   })
 }
 
@@ -94,7 +94,7 @@ describe('extensionScaffold.target', () => {
 describe('where the extension goes', () => {
   test('with no folder named, a new one in the extensions home, which is made when first needed', async () => {
     const h = handlers()
-    const home = join(parent, 'Documents', 'SprintEngine', 'Extensions')
+    const home = join(parent, 'Documents', 'BuildDog', 'Extensions')
     assert.equal(h.home(), home)
     assert.deepEqual(h.target({ id: 'pr-radar' }), { state: 'free', folder: join(home, 'pr-radar') })
     assert.equal(existsSync(home), false, 'asking makes nothing')

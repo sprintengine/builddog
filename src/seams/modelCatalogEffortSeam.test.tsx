@@ -62,7 +62,7 @@ test('modelCatalogEffortSeam', async () => {
 
   const seedStorage = (version: number): void => {
     dom.window.localStorage.setItem(
-      'sprintengine-workspaces',
+      'builddog-workspaces',
       JSON.stringify({
         state: {
           workspaces: [
@@ -82,7 +82,7 @@ test('modelCatalogEffortSeam', async () => {
       }),
     )
     dom.window.localStorage.setItem(
-      'sprintengine-app-settings',
+      'builddog-app-settings',
       JSON.stringify({
         state: {
           appSettings: {

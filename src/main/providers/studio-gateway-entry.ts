@@ -60,9 +60,9 @@ export function studioGatewayForChat(
     id: STUDIO_MCP_SERVER_ID,
     env: {
       ...gateway.env,
-      ...(identity.workspaceId ? { SPRINTENGINE_WORKSPACE_ID: identity.workspaceId } : {}),
-      ...(identity.agentId ? { SPRINTENGINE_AGENT_ID: identity.agentId } : {}),
-      SPRINTENGINE_AGENT_CLI: identity.cli,
+      ...(identity.workspaceId ? { BUILDDOG_WORKSPACE_ID: identity.workspaceId } : {}),
+      ...(identity.agentId ? { BUILDDOG_AGENT_ID: identity.agentId } : {}),
+      BUILDDOG_AGENT_CLI: identity.cli,
       ...(launchToken && 'value' in launchToken ? { [MCP_CHANNEL_TOKEN_ENV]: launchToken.value } : {}),
     },
     ...(envVarNames.length > 0 ? { envVarNames } : {}),

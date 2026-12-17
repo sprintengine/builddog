@@ -26,7 +26,7 @@ function boot(dir: string, now: number) {
 
 function withDir(run: (dir: string) => Promise<void> | void) {
   return async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'sprintengine-visit-seed-'))
+    const dir = mkdtempSync(join(tmpdir(), 'builddog-visit-seed-'))
     try {
       await run(dir)
     } finally {

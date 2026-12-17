@@ -33,6 +33,6 @@ window.EXCALIDRAW_ASSET_PATH = new URL('.', window.location.href).href
 // Stamped into the `source` field of every scene and clipboard payload the
 // editor writes. Left unset it would be `location.origin`, i.e. "null" in a
 // packaged build — this says which app produced the file instead.
-window.EXCALIDRAW_EXPORT_SOURCE = 'sprintengine-studio'
+window.EXCALIDRAW_EXPORT_SOURCE = 'builddog'
 
 export {}

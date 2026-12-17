@@ -831,7 +831,7 @@ Phase changes reach a client while its socket is open, and every client hears
 a `conversations.changed` push when the conversation list moved — a conversation
 started, finished, or began waiting on a person — so a list re-reads on the
 change rather than on a timer. Background push notifications are not provided. A conversation deep link is
-`sprintengine://conversation/<deviceId>/<workspaceId>/<agentId>` (each component
+`builddog://conversation/<deviceId>/<workspaceId>/<agentId>` (each component
 URL-encoded); it resolves only against an already paired desktop.
 
 ### Machines and pull requests in the list
@@ -1051,7 +1051,7 @@ moves the list. All three need `conversation:operate` and are audited. The
 paired desktop draws the chat as that machine does: starred in its Starred
 section, tinted with its colour, asleep in its project's Snoozed shelf until
 it wakes. Mark unread is `conversation.markUnread` above. Copy link to chat links the chat by its
-address on that machine (`sprintengine://chat/<environmentId>/<chatId>`), which
+address on that machine (`builddog://chat/<environmentId>/<chatId>`), which
 opens it there and on any device that follows it, and is offered once that
 machine has said its environment id;
 Move to New Window opens it in a window of its own. New chat in project, on

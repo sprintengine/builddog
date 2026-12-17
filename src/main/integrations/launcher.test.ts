@@ -29,7 +29,7 @@ const POSIX = process.platform !== 'win32'
 const SHELLS = ['/bin/sh', '/bin/dash', '/bin/bash'].filter((shell) => existsSync(shell))
 
 async function home(label: string): Promise<string> {
-  return mkdtemp(join(tmpdir(), `sprintengine-launcher-${label}-`))
+  return mkdtemp(join(tmpdir(), `builddog-launcher-${label}-`))
 }
 
 function run(
@@ -80,7 +80,7 @@ test('commands name the launcher, quote for the shell that runs them, and are re
 
   const windows = launcherRefForHome('C:\\Users\\dev', 'windows')
   assert.equal(windows.path, 'C:/Users/dev/.builddog/bin/studio-run.cmd')
-  const pipe = '\\\\.\\pipe\\sprintengine-agent-state-abc'
+  const pipe = '\\\\.\\pipe\\builddog-agent-state-abc'
   const windowsHook = buildLauncherCommand(windows, 'agent-state', ['--socket', pipe])
   // Unquoted: a line that starts with a quote is one `cmd /c` strips and PowerShell reads as a string.
   assert.equal(windowsHook, `C:/Users/dev/.builddog/bin/studio-run.cmd agent-state --socket "${pipe}"`)
@@ -123,7 +123,7 @@ test('the Windows launcher passes the arguments after the target on, and falls b
     'no `continue` inside the switch: it only leaves the switch',
   )
   assert.ok(ps.includes('$result = $null'), 'each message starts without the last one’s reply')
-  assert.ok(script.includes('if /i "%SE_TARGET%"=="agent-state" set "SE_SCRIPT=hooks\\sprintengine-agent-state.mjs"'))
+  assert.ok(script.includes('if /i "%SE_TARGET%"=="agent-state" set "SE_SCRIPT=hooks\\builddog-agent-state.mjs"'))
 })
 
 test('writing the launcher is idempotent, and a development build leaves a live packaged pointer alone', async () => {
@@ -212,7 +212,7 @@ test(
     const payload = join(dir, 'payload')
     await mkdir(join(payload, 'hooks'), { recursive: true })
     await writeFile(
-      join(payload, 'hooks', 'sprintengine-agent-state.mjs'),
+      join(payload, 'hooks', 'builddog-agent-state.mjs'),
       'process.stdout.write(JSON.stringify({ argv: process.argv.slice(2), electron: process.env.ELECTRON_RUN_AS_NODE ?? null }))\n',
     )
     const { dir: bin } = await ensureStudioLauncher({
@@ -232,7 +232,7 @@ test('the MCP target runs the real bridge when the app is present', { skip: !POS
   // The bridge with no app to reach still speaks MCP on stdio; what matters
   // here is that the launcher found and started it rather than the fallback.
   const out = await run('/bin/sh', [join(bin, 'studio-run'), 'mcp'], `${MCP_SESSION.split('\n')[0]}\n`, {
-    env: { SPRINTENGINE_USER_DATA_DIR: join(dir, 'no-app') },
+    env: { BUILDDOG_USER_DATA_DIR: join(dir, 'no-app') },
   })
   assert.ok(!out.stdout.includes('is not installed on this machine'), out.stdout)
 })

@@ -137,7 +137,7 @@ function probe(options: {
 
 const ask = (from: WindowsDockerProbe, more: { timeoutMs?: number; lastAnswered?: string } = {}) =>
   windowsDockerStatus(from, {
-    image: 'sprintengine-studio-agent:abc123',
+    image: 'builddog-agent:abc123',
     context: null,
     where: 'this PC',
     timeoutMs: 10_000,

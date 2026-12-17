@@ -49,7 +49,7 @@ function draft(overrides: Partial<ScheduledAgentDraft> = {}): ScheduledAgentDraf
 }
 
 function tempFile(): { path: string; cleanup: () => void } {
-  const dir = mkdtempSync(join(tmpdir(), 'sprintengine-scheduled-agent-runs-'))
+  const dir = mkdtempSync(join(tmpdir(), 'builddog-scheduled-agent-runs-'))
   return { path: join(dir, 'scheduled-agents.json'), cleanup: () => rmSync(dir, { recursive: true, force: true }) }
 }
 

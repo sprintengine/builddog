@@ -123,7 +123,7 @@ export async function syncStudioMcpConfig(
       transport: 'stdio',
       command: studioGateway.command,
       args: studioGateway.args,
-      env: { ...studioGateway.env, ...studioEnvEntry('SPRINTENGINE_AGENT_CLI', cliId) },
+      env: { ...studioGateway.env, ...studioEnvEntry('BUILDDOG_AGENT_CLI', cliId) },
       ...(studioGateway.envVarNames?.length ? { envVarNames: studioGateway.envVarNames } : {}),
       enabled: true,
       required: false,

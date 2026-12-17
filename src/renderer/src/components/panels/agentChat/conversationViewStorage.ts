@@ -5,7 +5,7 @@
 // by keeping the most recently used conversations, and a parse that keeps what
 // it can validate rather than all or nothing.
 
-export const CONVERSATION_VIEW_STORAGE_KEY = 'sprintengine-conversation-view'
+export const CONVERSATION_VIEW_STORAGE_KEY = 'builddog-conversation-view'
 // 2: filed by the chat's address (`chatMemoryKey`). A version 1 blob, filed by
 // `<recordId>:<agentId>`, reads as it is; its keys are moved once the window's
 // records and the environments' ids are known (`rekeyConversationViews`).

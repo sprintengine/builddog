@@ -225,7 +225,7 @@ test('a browser tab in a window of its own says when the hand-off failed, rather
     assert.equal(useToastStore.getState().toasts.at(-1)?.description, says)
     for (const cleanup of cleanups.splice(0)) cleanup()
   }
-  assert.ok(sent.every((text) => text.startsWith('[Quote 1](sprintengine-quote:')))
+  assert.ok(sent.every((text) => text.startsWith('[Quote 1](builddog-quote:')))
   delete api.sendDiffToChat
 })
 

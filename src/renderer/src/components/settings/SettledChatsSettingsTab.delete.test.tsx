@@ -50,7 +50,7 @@ beforeEach(() => {
       id: 'w2',
       name: 'Fix the login banner',
       mode: 'standard',
-      folderPath: '/code/.sprintengine-worktrees/apples/fix-login',
+      folderPath: '/code/.builddog-worktrees/apples/fix-login',
       createdAt: now - 10 * DAY,
       settledAt: now - 5 * DAY,
     },
@@ -70,7 +70,7 @@ beforeEach(() => {
         workspaceId === 'w2'
           ? [
               {
-                path: '/code/.sprintengine-worktrees/apples/fix-login',
+                path: '/code/.builddog-worktrees/apples/fix-login',
                 name: 'fix-login',
                 branch: 'agent/fix-login',
                 pooled: false,

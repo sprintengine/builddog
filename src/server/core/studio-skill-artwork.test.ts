@@ -58,11 +58,11 @@ async function skill(root: string, dirName: string, marker?: { sourceId: string;
   const dir = join(root, '.claude', 'skills', dirName)
   await mkdir(dir, { recursive: true })
   await writeFile(join(dir, 'SKILL.md'), `---\nname: ${dirName}\ndescription: ${dirName}\n---\n`)
-  if (marker) await writeFile(join(dir, '.sprintengine-skill.json'), JSON.stringify({ ...marker, commitSha: '' }))
+  if (marker) await writeFile(join(dir, '.builddog-skill.json'), JSON.stringify({ ...marker, commitSha: '' }))
 }
 
 test("a plugin's skill carries its plugin's artwork, as an installed skill and as a CLI's command", async () => {
-  const base = await mkdtemp(join(tmpdir(), 'sprintengine-skill-artwork-'))
+  const base = await mkdtemp(join(tmpdir(), 'builddog-skill-artwork-'))
   try {
     const home = join(base, 'home')
     const project = join(base, 'project')

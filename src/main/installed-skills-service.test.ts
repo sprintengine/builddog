@@ -204,7 +204,7 @@ test("a plugin's skill and a copy installed from a plugin carry the plugin's art
   )
   const ship = await f.skill(join(f.home, '.builddog/agents/claude/skills/ship'), 'ship')
   await writeFile(
-    join(ship, '.sprintengine-skill.json'),
+    join(ship, '.builddog-skill.json'),
     JSON.stringify({ sourceId: 'github:acme/plugins', skillId: 'plugins/deploy/skills/ship', commitSha: '' }),
   )
   await f.skill(join(f.home, '.builddog/agents/claude/skills/notes'), 'notes')

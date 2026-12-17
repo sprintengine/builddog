@@ -50,8 +50,8 @@ function launch(profileDir) {
   for (const key of ['PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'TMPDIR', 'LANG', 'DISPLAY', 'XDG_RUNTIME_DIR']) {
     if (process.env[key] !== undefined) env[key] = process.env[key]
   }
-  env.SPRINTENGINE_USER_DATA_DIR = profileDir
-  env.SPRINTENGINE_ALLOW_MULTI_INSTANCE = '1'
+  env.BUILDDOG_USER_DATA_DIR = profileDir
+  env.BUILDDOG_ALLOW_MULTI_INSTANCE = '1'
   const args = process.platform === 'darwin' ? ['--use-mock-keychain', ROOT] : [ROOT]
   const child = spawn(require('electron'), args, { env, stdio: ['ignore', 'pipe', 'pipe'] })
   let output = ''
@@ -129,7 +129,7 @@ function gatewaySession(profileDir, call = null) {
     let buffered = ''
     const send = (message) => socket.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`)
     socket.on('connect', () => {
-      send({ method: 'sprintengine.studio/connect', params: {} })
+      send({ method: 'builddog/connect', params: {} })
       send({ id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {} } })
     })
     socket.on('data', (chunk) => {

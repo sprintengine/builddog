@@ -10,9 +10,9 @@ export const STUDIO_HOME_DIR_PATTERN = '\\.builddog'
 /**
  * The folder that holds the agent-state reporter's script: the home folder's
  * `hooks`, or, where a launch cannot carry the app's plugin and the reporter is
- * copied into a checkout instead, that checkout's `.sprintengine/hooks`.
+ * copied into a checkout instead, that checkout's `.builddog/hooks`.
  */
-export const HOOK_SCRIPT_DIR_PATTERN = '\\.(?:builddog|sprintengine)'
+export const HOOK_SCRIPT_DIR_PATTERN = '\\.builddog'
 
 /**
  * The folder in a checkout that the app writes into when a launch cannot carry
@@ -21,7 +21,7 @@ export const HOOK_SCRIPT_DIR_PATTERN = '\\.(?:builddog|sprintengine)'
  * worktree cleanup, the pull request's change count and the file watcher leave
  * it out.
  */
-export const CHECKOUT_APP_DIR = '.sprintengine'
+export const CHECKOUT_APP_DIR = '.builddog'
 
 /**
  * Electron's `userData` folder, inside the platform's application data folder.

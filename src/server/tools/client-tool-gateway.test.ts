@@ -141,7 +141,7 @@ async function agent(socketPath: string, declared: Record<string, unknown> = {})
     }
   }
   const send = (message: Record<string, unknown>) => socket.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`)
-  send({ method: 'sprintengine.studio/connect', params: declared })
+  send({ method: 'builddog/connect', params: declared })
   return {
     socket,
     messages,

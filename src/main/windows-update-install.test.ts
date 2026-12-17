@@ -27,13 +27,13 @@ import { windowsPowerShellPath } from './command-on-path'
 import { powerShellSingleQuoted } from '../shared/powershell-quote'
 
 // The three installations an update has to find, as the running app sees them.
-const PER_USER_DEFAULT = 'C:\\Users\\dev\\AppData\\Local\\Programs\\sprintengine-studio'
+const PER_USER_DEFAULT = 'C:\\Users\\dev\\AppData\\Local\\Programs\\builddog'
 // The assisted installer of 0.4.0 to 0.6.0 named its per-user default folder
 // after the product, with a space in it.
-const PER_USER_ASSISTED_DEFAULT = 'C:\\Users\\dev\\AppData\\Local\\Programs\\SprintEngine Studio'
-const CUSTOM_FOLDER = 'D:\\Tools\\SprintEngine Studio'
-const PROGRAM_FILES = 'C:\\Program Files\\SprintEngine Studio'
-const EXE = 'SprintEngine Studio.exe'
+const PER_USER_ASSISTED_DEFAULT = 'C:\\Users\\dev\\AppData\\Local\\Programs\\BuildDog'
+const CUSTOM_FOLDER = 'D:\\Tools\\BuildDog'
+const PROGRAM_FILES = 'C:\\Program Files\\BuildDog'
+const EXE = 'BuildDog.exe'
 
 /**
  * UUID v5 (RFC 4122 §4.3), the way electron-builder derives an app's registry
@@ -78,8 +78,8 @@ test('the installation folder is the folder of the running executable', () => {
 })
 
 test('Windows paths compare without case or a trailing separator', () => {
-  assert.equal(sameWindowsPath(PROGRAM_FILES, 'c:\\program files\\sprintengine studio\\'), true)
-  assert.equal(sameWindowsPath(PROGRAM_FILES, 'C:/Program Files/SprintEngine Studio'), true)
+  assert.equal(sameWindowsPath(PROGRAM_FILES, 'c:\\program files\\builddog\\'), true)
+  assert.equal(sameWindowsPath(PROGRAM_FILES, 'C:/Program Files/BuildDog'), true)
   assert.equal(sameWindowsPath(PROGRAM_FILES, `${PROGRAM_FILES} (x86)`), false)
 })
 
@@ -121,7 +121,7 @@ test('a per-user installation in a folder of the person’s choosing updates in 
 test('an all-users installation needs an administrator, wherever it is', async () => {
   // Program Files, as HKLM records it (any case, trailing separator or not).
   assert.deepEqual(
-    await targetFor({ installDir: PROGRAM_FILES, hklm: 'c:\\program files\\sprintengine studio\\', writable: false }),
+    await targetFor({ installDir: PROGRAM_FILES, hklm: 'c:\\program files\\builddog\\', writable: false }),
     { installDir: PROGRAM_FILES, perMachine: true, writable: false, requiresAdmin: true },
   )
   // A custom all-users folder the user can write: its registry entry and its
@@ -188,7 +188,7 @@ test('a folder NSIS could not take as /D= is refused before anything starts', ()
     assert.throws(() => nsisUpdateArgs({ installDir: dir, silent: false, forceRun: true }))
   }
   assert.equal(isValidNsisInstallDir(PROGRAM_FILES), true)
-  assert.equal(isValidNsisInstallDir('\\\\build-box\\apps\\SprintEngine Studio'), true)
+  assert.equal(isValidNsisInstallDir('\\\\build-box\\apps\\BuildDog'), true)
 })
 
 test('reg query output yields the InstallLocation value', () => {
@@ -205,12 +205,12 @@ test('reg query output yields the InstallLocation value', () => {
 })
 
 test('the elevation script starts the installer through runas, owned by the app window', () => {
-  const installerPath = "C:\\Users\\dev\\AppData\\Local\\sprintengine-studio-updater\\pending\\O'Neil Setup.exe"
+  const installerPath = "C:\\Users\\dev\\AppData\\Local\\builddog-updater\\pending\\O'Neil Setup.exe"
   const args = nsisUpdateArgs({ installDir: PROGRAM_FILES, silent: false, forceRun: true, waitForPid: 77 })
   const script = elevatedLaunchScript({ installerPath, args, parentWindowHandle: '132456' })
   assert.match(
     script,
-    /\$psi\.FileName = 'C:\\Users\\dev\\AppData\\Local\\sprintengine-studio-updater\\pending\\O''Neil Setup\.exe'/,
+    /\$psi\.FileName = 'C:\\Users\\dev\\AppData\\Local\\builddog-updater\\pending\\O''Neil Setup\.exe'/,
   )
   assert.ok(script.includes(`$psi.Arguments = '--updated --force-run --wait-for-pid=77 /D=${PROGRAM_FILES}'`))
   assert.ok(script.includes("$psi.Verb = 'runas'"))

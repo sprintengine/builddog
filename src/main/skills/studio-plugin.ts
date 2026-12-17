@@ -1,11 +1,11 @@
-// SprintEngine Studio's own plugin: the bundle the app installs into every
+// BuildDog's own plugin: the bundle the app installs into every
 // workspace it opens.
 //
 // The bundled bytes under `resources/studio-plugin` are a TEMPLATE, not the
 // thing that gets loaded. Three values in it can only be known on this machine
 // at this moment — the node binary, the absolute path of the stdio bridge in
 // this app bundle, and the live agent-state socket — so install materialises a
-// copy of the whole marketplace into `<workspace>/.sprintengine/studio-plugin`
+// copy of the whole marketplace into `<workspace>/.builddog/studio-plugin`
 // with those tokens replaced. That mirrors what the agent-state hook installer
 // already does with its own absolute script path, and it is why the bridge is
 // NOT copied into the plugin: the bridge must be the one belonging to the
@@ -14,7 +14,7 @@
 //
 // What install writes, and why each lands where it does:
 //
-//   - The materialised plugin under `.sprintengine/`, which is the app-owned
+//   - The materialised plugin under `.builddog/`, which is the app-owned
 //     per-workspace directory the agent-state reporter already lives in.
 //   - Nothing in any harness's skill directory. The plugin ships no skills
 //     since 2026-12-06 (owner ruling): what an agent needs to know about
@@ -81,7 +81,7 @@ export const STUDIO_MARKETPLACE_RESOURCE_DIR = 'studio-plugin'
 // invokes it (builtin-skills.ts).
 
 /** The marketplace that lists it. */
-export const STUDIO_PLUGIN_MARKETPLACE_NAME = 'sprintengine-studio'
+export const STUDIO_PLUGIN_MARKETPLACE_NAME = 'builddog'
 
 /**
  * The provenance `sourceId` every installed copy of a studio skill carries.
@@ -89,10 +89,10 @@ export const STUDIO_PLUGIN_MARKETPLACE_NAME = 'sprintengine-studio'
  * and no sync claims it, whereas these copies ARE claimed — the app replaces
  * them whenever the version it ships moves past the version on disk.
  */
-export const STUDIO_PLUGIN_SOURCE_ID = 'sprintengine-studio'
+export const STUDIO_PLUGIN_SOURCE_ID = 'builddog'
 
 /** Where the materialised copy lives inside a workspace. */
-export const STUDIO_PLUGIN_WORKSPACE_DIR = join('.sprintengine', 'studio-plugin')
+export const STUDIO_PLUGIN_WORKSPACE_DIR = join('.builddog', 'studio-plugin')
 
 // Re-exported rather than respelled: two constants naming the same file is how
 // one of them ends up pointing somewhere else.
@@ -136,8 +136,8 @@ export const CLAUDE_LOCAL_SETTINGS_RELATIVE_PATH = '.claude/settings.local.json'
  *      second one.
  *   3. With both done, the five skills loaded — and the plugin loaded from the
  *      PUBLISHED copy, whose `.mcp.json` and `hooks/hooks.json` still carry the
- *      `__SPRINTENGINE_*` tokens. The MCP server failed to connect, and the
- *      SessionEnd hook ran `node "__SPRINTENGINE_AGENT_STATE_REPORTER__"` and
+ *      `__BUILDDOG_*` tokens. The MCP server failed to connect, and the
+ *      SessionEnd hook ran `node "__BUILDDOG_AGENT_STATE_REPORTER__"` and
  *      died with MODULE_NOT_FOUND. That is the deeper reason this flag stays
  *      off: what we publish is a TEMPLATE, and the three values it cannot
  *      carry (this machine's node, this build's bridge, this session's socket)
@@ -180,7 +180,7 @@ export const CLAUDE_LOCAL_SETTINGS_RELATIVE_PATH = '.claude/settings.local.json'
  *     template's declaration stays the authority for WHAT to merge; it is read
  *     from the template, not from the neutered copy.
  *   - MCP: still double-registered, and deliberately left alone here. The
- *     plugin's own `.mcp.json` declares a server named `sprintengine-studio`,
+ *     plugin's own `.mcp.json` declares a server named `builddog`,
  *     and `mcp-config-service.ts` independently writes the same id into the
  *     workspace `.mcp.json` and into `enabledMcpjsonServers`. Two loads of one
  *     stdio bridge is a wasted process, not a wrong number, so it is filed
@@ -207,11 +207,11 @@ export type StudioPluginTokens = {
 }
 
 const TOKEN_NAMES = {
-  nodeCommand: '__SPRINTENGINE_NODE__',
-  bridgeScriptPath: '__SPRINTENGINE_BRIDGE__',
-  userDataDir: '__SPRINTENGINE_USER_DATA_DIR__',
-  agentStateReporterPath: '__SPRINTENGINE_AGENT_STATE_REPORTER__',
-  agentStateSocketPath: '__SPRINTENGINE_AGENT_STATE_SOCKET__',
+  nodeCommand: '__BUILDDOG_NODE__',
+  bridgeScriptPath: '__BUILDDOG_BRIDGE__',
+  userDataDir: '__BUILDDOG_USER_DATA_DIR__',
+  agentStateReporterPath: '__BUILDDOG_AGENT_STATE_REPORTER__',
+  agentStateSocketPath: '__BUILDDOG_AGENT_STATE_SOCKET__',
 } as const satisfies Record<keyof StudioPluginTokens, string>
 
 /**
@@ -621,7 +621,7 @@ export async function installStudioPlugin(options: StudioPluginInstallOptions): 
     }
   }
 
-  // The materialised copy under `.sprintengine/studio-plugin` exists for one
+  // The materialised copy under `.builddog/studio-plugin` exists for one
   // reader: Claude Code, pointed at it by the two settings keys below. Once the
   // launch carries the app's own copy instead, nothing reads this one, so it
   // is not written.
@@ -748,7 +748,7 @@ export function studioClaudePluginKey(): string {
  *
  * Every workspace opened before the launch carried these plugins still holds
  * the older arrangement: the reporter merged into `.claude/settings.local.json`
- * pointing at a script under `.sprintengine/hooks`, and the two settings keys.
+ * pointing at a script under `.builddog/hooks`, and the two settings keys.
  *
  * Left alone, the stale hook and the one the launch now registers would BOTH
  * fire for every event — the doubling
@@ -769,7 +769,7 @@ export async function removeStudioPluginClaudeRegistration(
   options: {
     /**
      * Every loaded CLI's agent-state spec. The reporter script under
-     * `.sprintengine/hooks` is shared with Codex, Cursor and Grok registrations
+     * `.builddog/hooks` is shared with Codex, Cursor and Grok registrations
      * in the same workspace, and is only deleted once none of them names it —
      * deleting it under a live Codex hook would break that CLI's agent state.
      */
@@ -924,7 +924,7 @@ async function pointMaterialisedGatewayAtLauncher(
   if (!isRecord(servers[STUDIO_MCP_SERVER_ID])) return
   servers[STUDIO_MCP_SERVER_ID] = {
     ...buildLauncherMcpServer(launcher),
-    env: { SPRINTENGINE_USER_DATA_DIR: userDataDir.split('\\').join('/') },
+    env: { BUILDDOG_USER_DATA_DIR: userDataDir.split('\\').join('/') },
   }
   await writeJsonObject(path, read.value, read.raw)
 }

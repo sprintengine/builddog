@@ -54,7 +54,7 @@ import { wslServerBundledPackages } from './build-server.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const NOTICES_FILE = join(ROOT, 'resources', 'third-party-notices.txt')
-const RECORDS_DIR = join(ROOT, 'node_modules', '.cache', 'sprintengine', 'bundled-packages')
+const RECORDS_DIR = join(ROOT, 'node_modules', '.cache', 'builddog', 'bundled-packages')
 
 // Permissive and weak-copyleft licences, by SPDX identifier.
 const ALLOWED_LICENCES = new Set([

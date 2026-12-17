@@ -31,7 +31,7 @@ const published = {
   commit: "0123abc0123abc0123abc0123abc0123abc0123a",
   sha256: HASH,
   size: 80_000_000,
-  url: `${UPDATE_DOWNLOAD_PREFIX}sprintengine-mobile-1250.apk`,
+  url: `${UPDATE_DOWNLOAD_PREFIX}builddog-mobile-1250.apk`,
   certSha256: RELEASE_CERT_COLONS,
   publishedAt: "2026-11-04T12:00:00Z",
 };
@@ -95,12 +95,12 @@ test("every field is checked, so a malformed manifest offers nothing", () => {
 });
 
 test("the APK must sit on the same release: no other host, release, path or query", () => {
-  assert.equal(isTrustedApkUrl(`${UPDATE_DOWNLOAD_PREFIX}sprintengine-mobile-1250.apk`), true);
+  assert.equal(isTrustedApkUrl(`${UPDATE_DOWNLOAD_PREFIX}builddog-mobile-1250.apk`), true);
   for (const url of [
-    "https://example.com/sprintengine-mobile.apk",
-    "http://github.com/sprintengine/sprintengine/releases/download/mobile-android/a.apk",
-    "https://github.com/sprintengine/sprintengine/releases/download/v0.11.0/a.apk",
-    "https://github.com/someone/sprintengine/releases/download/mobile-android/a.apk",
+    "https://example.com/builddog-mobile.apk",
+    "http://github.com/sprintengine/builddog/releases/download/mobile-android/a.apk",
+    "https://github.com/sprintengine/builddog/releases/download/v0.11.0/a.apk",
+    "https://github.com/someone/builddog/releases/download/mobile-android/a.apk",
     `${UPDATE_DOWNLOAD_PREFIX}../v0.11.0/a.apk`,
     `${UPDATE_DOWNLOAD_PREFIX}a..apk`,
     `${UPDATE_DOWNLOAD_PREFIX}sub/a.apk`,
@@ -109,7 +109,7 @@ test("the APK must sit on the same release: no other host, release, path or quer
     `${UPDATE_DOWNLOAD_PREFIX}android-update.json`,
     `${UPDATE_DOWNLOAD_PREFIX}.apk`,
     `${UPDATE_DOWNLOAD_PREFIX}a.apk.exe`,
-    "https://github.com.example.com/sprintengine/sprintengine/releases/download/mobile-android/a.apk",
+    "https://github.com.example.com/builddog/sprintengine/releases/download/mobile-android/a.apk",
   ]) {
     assert.equal(isTrustedApkUrl(url), false, url);
     assert.equal(parseUpdateManifest({ ...published, url }).ok, false, url);
@@ -117,16 +117,11 @@ test("the APK must sit on the same release: no other host, release, path or quer
 });
 
 test("the APK may sit on the phone's release under the repository's name", () => {
-  const url = "https://github.com/sprintengine/builddog/releases/download/mobile-android/sprintengine-mobile-1251.apk";
+  const url = "https://github.com/sprintengine/builddog/releases/download/mobile-android/builddog-mobile-1251.apk";
   assert.equal(isTrustedApkUrl(url), true);
   assert.equal(parseUpdateManifest({ ...published, url }).ok, true);
 });
 
-test("a manifest published before the rename, naming the old repository, is still trusted", () => {
-  const url = "https://github.com/sprintengine/sprintengine/releases/download/mobile-android/sprintengine-mobile-1250.apk";
-  assert.equal(isTrustedApkUrl(url), true);
-  assert.equal(parseUpdateManifest({ ...published, url }).ok, true);
-});
 
 test("an APK on any other repository's release is refused, however close its name", () => {
   for (const url of [

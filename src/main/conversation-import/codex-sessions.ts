@@ -110,7 +110,7 @@ async function scanRollout(path: string): Promise<ScannedSession | null> {
  * its work), or a non-interactive `codex exec`.
  */
 function isPersonsSession(meta: Record<string, unknown>): boolean {
-  if (meta.originator === 'sprintengine_studio') return false
+  if (meta.originator === 'builddog') return false
   if (meta.source === 'exec' || asRecord(meta.source)?.subagent) return false
   return true
 }

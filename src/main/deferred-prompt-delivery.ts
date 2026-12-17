@@ -46,7 +46,7 @@ const BRACKETED_PASTE_ON = '\x1b[?2004h'
  * the shell the startup script ends in. An OSC with a private number: a
  * terminal that does not know it (xterm.js among them) shows nothing.
  */
-export const CLI_EXITED_OSC = '6973;sprintengine-cli-exited'
+export const CLI_EXITED_OSC = '6973;builddog-cli-exited'
 export const CLI_EXITED_SENTINEL = `\x1b]${CLI_EXITED_OSC}\x07`
 /**
  * The message as it is typed. A paste marker inside it would end the bracketed

@@ -129,13 +129,13 @@ export function visualThemeFor(theme: Pick<Theme, "colors" | "isDark">): VisualT
  * synchronous digest; the regression suite recomputes it from the mirrored
  * builder, so a change there fails the build instead of a visual's frame.
  */
-export const VISUAL_REPORTER_HASH = "'sha256-0bA9cZ4mk0WzncfraLMnlnelhPQPfyxYWrFv6w+27Sk='";
+export const VISUAL_REPORTER_HASH = "'sha256-xlOdYQcmhVKChp7JK/aoCsaEN7yJsvARCeEGOSJzwZA='";
 
 // Where the visual's head and body go in the desktop's sealed document. The
 // document is ours up to them (a theme value cannot hold a `<`), so each
 // occurs once.
-const HEAD_MARK = "<!--sprintengine-visual-head-->";
-const BODY_MARK = "<!--sprintengine-visual-body-->";
+const HEAD_MARK = "<!--builddog-visual-head-->";
+const BODY_MARK = "<!--builddog-visual-body-->";
 
 // The desktop's `REMOVED_ELEMENTS`: elements that only load, frame, refresh
 // or re-base a document. The regression suite holds the two lists together.

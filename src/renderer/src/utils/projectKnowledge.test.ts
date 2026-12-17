@@ -17,12 +17,12 @@ test('projectKnowledge', async () => {
   type TestWorkspace = { folderPath: string | null }
 
   run('relativePathBetween resolves a sibling folder', () => {
-    assert.equal(relativePathBetween('/Users/x/workspace/sprintengine', '/Users/x/workspace/knowledge'), '../knowledge')
+    assert.equal(relativePathBetween('/Users/x/workspace/builddog', '/Users/x/workspace/knowledge'), '../knowledge')
   })
 
   run('relativePathBetween resolves a nested folder', () => {
     assert.equal(
-      relativePathBetween('/Users/x/workspace/sprintengine', '/Users/x/workspace/sprintengine/knowledge'),
+      relativePathBetween('/Users/x/workspace/builddog', '/Users/x/workspace/builddog/knowledge'),
       'knowledge',
     )
   })
@@ -37,25 +37,25 @@ test('projectKnowledge', async () => {
 
   run('listOpenProjectKnowledge dedupes workspaces sharing a configured project root', () => {
     const workspaces: TestWorkspace[] = [
-      { folderPath: '/Users/x/workspace/sprintengine' },
-      { folderPath: '/Users/x/workspace/sprintengine' },
+      { folderPath: '/Users/x/workspace/builddog' },
+      { folderPath: '/Users/x/workspace/builddog' },
     ]
-    const entries = listOpenProjectKnowledge(workspaces, { '/Users/x/workspace/sprintengine': 'knowledge' })
+    const entries = listOpenProjectKnowledge(workspaces, { '/Users/x/workspace/builddog': 'knowledge' })
     assert.equal(entries.length, 1)
-    assert.equal(entries[0].name, 'sprintengine')
-    assert.deepEqual(entries[0].knowledgeBase, { kind: 'folder', path: '/Users/x/workspace/sprintengine/knowledge' })
+    assert.equal(entries[0].name, 'builddog')
+    assert.deepEqual(entries[0].knowledgeBase, { kind: 'folder', path: '/Users/x/workspace/builddog/knowledge' })
     assert.equal(entries[0].workspaceCount, 2)
-    assert.equal(entries[0].key, '/users/x/workspace/sprintengine')
+    assert.equal(entries[0].key, '/users/x/workspace/builddog')
   })
 
   run('listOpenProjectKnowledge collapses an inheriting worktree onto its configured ancestor', () => {
     const workspaces: TestWorkspace[] = [
-      { folderPath: '/Users/x/workspace/sprintengine' },
-      { folderPath: '/Users/x/workspace/sprintengine/worktrees/run-1' },
+      { folderPath: '/Users/x/workspace/builddog' },
+      { folderPath: '/Users/x/workspace/builddog/worktrees/run-1' },
     ]
-    const entries = listOpenProjectKnowledge(workspaces, { '/Users/x/workspace/sprintengine': 'knowledge' })
+    const entries = listOpenProjectKnowledge(workspaces, { '/Users/x/workspace/builddog': 'knowledge' })
     assert.equal(entries.length, 1)
-    assert.equal(entries[0].projectRoot, '/Users/x/workspace/sprintengine')
+    assert.equal(entries[0].projectRoot, '/Users/x/workspace/builddog')
     assert.equal(entries[0].workspaceCount, 2)
   })
 
@@ -86,11 +86,11 @@ test('projectKnowledge', async () => {
 
   // Guards the resolver contract the list relies on for shared-folder math.
   run('resolveProjectKnowledgeConfig prefers the deepest configured ancestor', () => {
-    const config = resolveProjectKnowledgeConfig('/Users/x/workspace/sprintengine/packages/app', {
+    const config = resolveProjectKnowledgeConfig('/Users/x/workspace/builddog/packages/app', {
       '/Users/x/workspace': 'shared',
-      '/Users/x/workspace/sprintengine': 'knowledge',
+      '/Users/x/workspace/builddog': 'knowledge',
     })
-    assert.equal(config?.projectRoot, '/Users/x/workspace/sprintengine')
+    assert.equal(config?.projectRoot, '/Users/x/workspace/builddog')
     assert.equal(config?.relativeRoot, 'knowledge')
     assert.equal(config?.inherited, true)
   })

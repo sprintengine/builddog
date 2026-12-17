@@ -7,7 +7,7 @@ import { test } from 'vitest'
 import { ensureExtensionFolders, MODULE_FOLDER_README } from './extension-folders'
 
 function tmpRoot(): string {
-  return mkdtempSync(join(tmpdir(), 'sprintengine-ext-folders-'))
+  return mkdtempSync(join(tmpdir(), 'builddog-ext-folders-'))
 }
 
 test('creates the extensions folder and seeds its README', () => {

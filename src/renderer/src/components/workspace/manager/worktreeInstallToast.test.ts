@@ -14,7 +14,7 @@ const { showWorktreeInstallToast } = await import('./worktreeInstallToast')
 const RUNNING: WorktreeDependencyInstallView = {
   id: 'install-1',
   repoRoot: '/Users/dev/app',
-  path: '/Users/dev/.sprintengine-worktrees/app/pool-03',
+  path: '/Users/dev/.builddog-worktrees/app/pool-03',
   branch: 'agent/fix-login',
   command: 'npm ci',
   reason: 'changed',

@@ -355,7 +355,7 @@ test('read-path', async () => {
   }
 
   async function main(): Promise<void> {
-    const temp = await mkdtemp(join(tmpdir(), 'sprintengine-mcp-read-path-'))
+    const temp = await mkdtemp(join(tmpdir(), 'builddog-mcp-read-path-'))
     const manifests = bundledManifests()
 
     testParsers()

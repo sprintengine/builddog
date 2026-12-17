@@ -50,8 +50,8 @@ source of truth; it is published to `studio-releases`, not read back from it.
 - **Allowlisted sources, not a single-repo pin**: a row's `source` must be
   HTTPS on an allowlisted host (`github.com`, `api.github.com`,
   `raw.githubusercontent.com`, plus an optional
-  `SPRINTENGINE_MARKETPLACE_EXTRA_HOSTS` list).
-- **Registry read is config-swappable**: `SPRINTENGINE_MARKETPLACE_REGISTRY_URL`
+  `BUILDDOG_MARKETPLACE_EXTRA_HOSTS` list).
+- **Registry read is config-swappable**: `BUILDDOG_MARKETPLACE_REGISTRY_URL`
   can point the read at a hosted catalogue's `GET /v1/registry`; this seed
   stays the offline/packaged fallback either way.
 

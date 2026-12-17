@@ -157,7 +157,7 @@ async function rig(options: RigOptions = {}) {
   const gateway = createTailnetGatewayServer({
     bindAddress: '127.0.0.1',
     port: 0,
-    serverName: 'sprintengine-studio',
+    serverName: 'builddog',
     serverVersion: '9.9.9',
     resolveTools: () => [],
     isMutation: () => false,

@@ -5,8 +5,8 @@ import { test } from 'vitest'
 
 import { describeRipgrepSpawnFailure, locateRipgrep, unpackedAsarPath } from './ripgrep-binary'
 
-const WINDOWS_INSTALL = 'C:\\Users\\dev\\AppData\\Local\\Programs\\SprintEngine Studio\\resources'
-const MAC_INSTALL = '/Applications/SprintEngine Studio.app/Contents/Resources'
+const WINDOWS_INSTALL = 'C:\\Users\\dev\\AppData\\Local\\Programs\\BuildDog\\resources'
+const MAC_INSTALL = '/Applications/BuildDog.app/Contents/Resources'
 
 test('a packaged Windows path is moved out of app.asar and keeps its .exe', () => {
   assert.equal(

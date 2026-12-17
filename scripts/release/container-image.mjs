@@ -51,7 +51,7 @@ const ARCHES = { amd64: 'linux-x64', arm64: 'linux-arm64' }
 
 /** The app's own code for the image, bundled once into this script's cache. */
 async function appCode() {
-  const outfile = join(ROOT, 'node_modules', '.cache', 'sprintengine', 'container-image.bundle.mjs')
+  const outfile = join(ROOT, 'node_modules', '.cache', 'builddog', 'container-image.bundle.mjs')
   await build({
     stdin: {
       contents: [

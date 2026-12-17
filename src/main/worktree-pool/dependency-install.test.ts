@@ -23,7 +23,7 @@ let adminDir = ''
 
 beforeEach(async () => {
   node = 'v22.12.0'
-  scratch = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-dependency-install-')))
+  scratch = await realpath(await mkdtemp(join(tmpdir(), 'builddog-dependency-install-')))
   slot = join(scratch, 'pool-01')
   adminDir = join(scratch, 'repo', '.git', 'worktrees', 'pool-01')
   await mkdir(slot, { recursive: true })

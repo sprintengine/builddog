@@ -718,7 +718,7 @@ type AcpClientHandlers = {
 function acpConnection(sdk: AcpSdk, handlers: AcpClientHandlers, stream: Stream) {
   const { agent: methods } = sdk.methods
   const { agent } = sdk
-    .client({ name: 'sprintengine-studio' })
+    .client({ name: 'builddog' })
     .onRequest(sdk.methods.client.session.requestPermission, ({ params }) => handlers.requestPermission(params))
     .onNotification(sdk.methods.client.session.update, ({ params }) => handlers.sessionUpdate(params))
     .onRequest(sdk.methods.client.fs.readTextFile, ({ params }) => handlers.readTextFile(params))
@@ -924,7 +924,7 @@ async function acpEnvironment(): Promise<NodeJS.ProcessEnv> {
   const { getTerminalEnv } = await import('../terminal-launch')
   return Object.fromEntries(
     Object.entries(getTerminalEnv()).filter(
-      ([key]) => !/^(SPRINTENGINE_|MULTICODE_|CODEX_|CLAUDECODE$|ELECTRON_)/.test(key),
+      ([key]) => !/^(BUILDDOG_|MULTICODE_|CODEX_|CLAUDECODE$|ELECTRON_)/.test(key),
     ),
   )
 }
@@ -981,7 +981,7 @@ export async function probeAcpConversationCommands(
     const hello = await Promise.race([
       connection.initialize({
         protocolVersion: sdk.PROTOCOL_VERSION,
-        clientInfo: { name: 'sprintengine-studio', version: '1' },
+        clientInfo: { name: 'builddog', version: '1' },
         clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
       }),
       failed,
@@ -1080,7 +1080,7 @@ export async function probeAcpModels(
     const hello = await answer(
       connection.initialize({
         protocolVersion: sdk.PROTOCOL_VERSION,
-        clientInfo: { name: 'sprintengine-studio', version: '1' },
+        clientInfo: { name: 'builddog', version: '1' },
         clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
       }),
     )
@@ -1699,7 +1699,7 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
       const initialize = async () => {
         const hello = await connection.initialize({
           protocolVersion: sdk.PROTOCOL_VERSION,
-          clientInfo: { name: 'sprintengine-studio', version: '1' },
+          clientInfo: { name: 'builddog', version: '1' },
           clientCapabilities: {
             fs: { readTextFile: true, writeTextFile: profile.clientWrites !== false },
             terminal: false,

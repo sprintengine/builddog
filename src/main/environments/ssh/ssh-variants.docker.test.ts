@@ -122,11 +122,8 @@ test.skipIf(!DOCKER_TESTS)(
       )
       assert.ok((await connection.owner.request('conversation.list', {})).conversations)
       // The server runs on the target, not on the bastion.
-      assert.match(target.exec('cat /home/dev/.local/share/sprintengine-studio/data/run/server.json'), /"pid":/u)
-      assert.equal(
-        spawnSync('docker', ['exec', bastion.id, 'test', '-e', '/home/dev/.local/share/sprintengine-studio']).status,
-        1,
-      )
+      assert.match(target.exec('cat /home/dev/.local/share/builddog/data/run/server.json'), /"pid":/u)
+      assert.equal(spawnSync('docker', ['exec', bastion.id, 'test', '-e', '/home/dev/.local/share/builddog']).status, 1)
       env.disconnect()
       broker.close()
     } finally {

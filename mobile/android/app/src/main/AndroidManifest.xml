@@ -46,15 +46,15 @@
         <action android:name="android.intent.action.VIEW"/>
         <category android:name="android.intent.category.DEFAULT"/>
         <category android:name="android.intent.category.BROWSABLE"/>
-        <!-- `sprintengine` is this app's own (auth callbacks and conversation
-             links); `sprintengine-tailnet` is the tailnet pairing link the
+        <!-- `builddog` is this app's own (auth callbacks and conversation
+             links); `builddog-tailnet` is the tailnet pairing link the
              desktop mints (tailnet-tools.ts), the only pairing link there is.
              A scheme missing here is dropped by the OS before the app is
              launched, which is exactly how tailnet pairing links came to be
              un-openable. Mirrors CFBundleURLSchemes in
              ios/SprintEngine/Info.plist. -->
-        <data android:scheme="sprintengine"/>
-        <data android:scheme="sprintengine-tailnet"/>
+        <data android:scheme="builddog"/>
+        <data android:scheme="builddog-tailnet"/>
       </intent-filter>
     </activity>
   </application>

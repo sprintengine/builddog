@@ -523,7 +523,7 @@ test('CliModelPicker', async () => {
       first.unmount()
 
       // The restart: a fresh module cache reading the same localStorage.
-      const stored = dom.window.localStorage.getItem('sprintengine.model-favourites')
+      const stored = dom.window.localStorage.getItem('builddog.model-favourites')
       assert.equal(stored, JSON.stringify([modelFavouriteKey('claude-code', 'claude-fable-5')]))
       __resetModelFavouritesForTest()
       const second = mountElement(

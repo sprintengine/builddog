@@ -18,7 +18,7 @@ const askButton = document.getElementById('pair-ask-button') as HTMLButtonElemen
 const nameField = document.getElementById('pair-name') as HTMLInputElement | null
 const codeSection = document.getElementById('pair-code')
 const digits = document.getElementById('pair-digits')
-const WAITING_KEY = 'sprintengine-pair-request'
+const WAITING_KEY = 'builddog-pair-request'
 const POLL_MS = 2_000
 
 function say(text: string, showHelp: boolean): void {

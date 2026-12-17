@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "name": "sprintengine-studio",
+  "name": "builddog",
   "version": "0.2.0",
   "summary": "BuildDog design system: neutral two-tier selection, one accent reserved for the primary action, a 2px-grid spacing scale, and progressive disclosure of row actions.",
   "modes": ["light", "dark"],
@@ -296,7 +296,7 @@
     "catalog/index.html": "scripts/build-catalog.mjs"
   },
   "provenance": {
-    "authoredBy": "sprintengine-design-wizard",
+    "authoredBy": "builddog-design-wizard",
     "sourceLibraryId": null,
     "sourceLibraryVersion": null,
     "releasedAt": null,

@@ -122,7 +122,7 @@ test('module-notifications', async () => {
         source: 'third-party',
       },
       registerMain: () => {
-        throw new Error('exploded reading /Users/someone/.sprintengine/modules/broken-module/main.cjs')
+        throw new Error('exploded reading /Users/someone/.builddog/modules/broken-module/main.cjs')
       },
     }
     const failingBundled: CapabilityModule = {

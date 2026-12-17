@@ -102,11 +102,11 @@ async function reportStartup() {
   )
   console.log(`[measure-startup] ${serverCacheCase(args.profile, args.runs)}`)
 
-  const sharedProfile = args.profile === 'reuse' ? mkdtempSync(join(tmpdir(), 'sprintengine-startup-')) : null
+  const sharedProfile = args.profile === 'reuse' ? mkdtempSync(join(tmpdir(), 'builddog-startup-')) : null
   const runs = []
   try {
     for (let index = 0; index < args.runs; index += 1) {
-      const profileDir = sharedProfile ?? mkdtempSync(join(tmpdir(), 'sprintengine-startup-'))
+      const profileDir = sharedProfile ?? mkdtempSync(join(tmpdir(), 'builddog-startup-'))
       try {
         const report = await launchOnce(profileDir)
         runs.push(report)

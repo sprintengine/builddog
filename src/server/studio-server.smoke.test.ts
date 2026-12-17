@@ -29,7 +29,7 @@ beforeAll(() => {
   // Beside the checkout's node_modules, so its dependencies resolve the way
   // they do for out/server/server.cjs; one copy per run, so parallel runs never
   // share it.
-  bundle = join(ROOT, 'node_modules', '.cache', 'sprintengine', `studio-server-smoke-${process.pid}.cjs`)
+  bundle = join(ROOT, 'node_modules', '.cache', 'builddog', `studio-server-smoke-${process.pid}.cjs`)
   execFileSync(process.execPath, [join(ROOT, 'scripts', 'build-server.mjs'), '--outfile', bundle], {
     cwd: ROOT,
     stdio: 'pipe',
@@ -48,7 +48,7 @@ function isolatedEnv(name: string): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, USERPROFILE: home }
   env.XDG_DATA_HOME = join(home, '.local', 'share')
   env.XDG_STATE_HOME = join(home, '.local', 'state')
-  for (const key of Object.keys(env)) if (key.startsWith('SPRINTENGINE_')) delete env[key]
+  for (const key of Object.keys(env)) if (key.startsWith('BUILDDOG_')) delete env[key]
   return env
 }
 
@@ -136,7 +136,7 @@ test('the bundle carries nothing of Electron and serves the gateway under plain 
   // core's launch service and registry.
   const mcp = await mcpSession(ready.gatewaySocket)
   const initialized = await mcp.call('initialize', { protocolVersion: '2025-06-18', capabilities: {} })
-  assert.equal(initialized.result?.serverInfo?.name, 'sprintengine-studio')
+  assert.equal(initialized.result?.serverInfo?.name, 'builddog')
   const listed = await mcp.call('tools/list')
   const names = (listed.result?.tools as Array<{ name: string }>).map((tool) => tool.name)
   assert.ok(names.includes('conversation.create'), names.join(', '))
@@ -272,7 +272,7 @@ test('a chat runs on the mock provider, with a checkpoint and a revert, in the b
   git('config', 'user.name', 'Developer')
   git('config', 'user.email', 'dev@example.com')
   writeFileSync(join(repository, 'existing.txt'), 'original\n')
-  writeFileSync(join(repository, '.gitignore'), '.sprintengine/\n')
+  writeFileSync(join(repository, '.gitignore'), '.builddog/\n')
   git('add', '.')
   git('commit', '-qm', 'Initial files')
 

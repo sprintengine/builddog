@@ -42,7 +42,7 @@ export async function openedByLink(who: string, studios: readonly ListReach[], l
     if (read.page.events.length === 0) throw new Error(`${who}: the chat opened with nothing in it`)
   })
   // A link to an environment it reaches no Studio of is not opened anywhere.
-  const elsewhere = `sprintengine://chat/env-nowhere/${parsed.chatId}`
+  const elsewhere = `builddog://chat/env-nowhere/${parsed.chatId}`
   if (await studioOf(studios, parseChatLink(elsewhere)!.environmentId!))
     throw new Error(`${who}: a link to an environment it does not reach opened a chat`)
 }

@@ -246,13 +246,13 @@ test('a record that cannot be written puts the history back, and only then is th
 let home: string
 let previousHome: string | undefined
 beforeEach(() => {
-  previousHome = process.env.SPRINTENGINE_STORE_HOME
+  previousHome = process.env.BUILDDOG_STORE_HOME
   home = mkdtempSync(join(tmpdir(), 'conversation-move-'))
-  process.env.SPRINTENGINE_STORE_HOME = home
+  process.env.BUILDDOG_STORE_HOME = home
 })
 afterEach(() => {
-  if (previousHome === undefined) delete process.env.SPRINTENGINE_STORE_HOME
-  else process.env.SPRINTENGINE_STORE_HOME = previousHome
+  if (previousHome === undefined) delete process.env.BUILDDOG_STORE_HOME
+  else process.env.BUILDDOG_STORE_HOME = previousHome
   rmSync(home, { recursive: true, force: true })
 })
 

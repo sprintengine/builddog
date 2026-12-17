@@ -1124,7 +1124,7 @@ Open:
   client opens it.
 - **The CLI's dev loop on a server that is not the desktop's.** `npm run dev`
   in a project finds BuildDog by `--data-dir`, by
-  `SPRINTENGINE_USER_DATA_DIR`, or by the desktop app's own data folder, so on
+  `BUILDDOG_USER_DATA_DIR`, or by the desktop app's own data folder, so on
   another server it needs the server's data directory named. The agent's own
   `extension.dev.*` tools need nothing: a save in a registered folder is read
   again by the server that watches it.

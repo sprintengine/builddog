@@ -300,7 +300,7 @@ test("an agent's own git on This PC is told a distribution's folder is safe, aft
 
 test("a Claude chat on This PC in a distribution's folder starts with that folder safe for its git", () => {
   const env = claudeLocalChildEnv(
-    { PATH: 'C:\\Windows', SPRINTENGINE_MCP_CHANNEL_TOKEN: 'inherited' },
+    { PATH: 'C:\\Windows', BUILDDOG_MCP_CHANNEL_TOKEN: 'inherited' },
     'tok_child',
     '\\\\wsl.localhost\\Ubuntu\\home\\dev\\app',
     'win32',

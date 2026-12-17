@@ -45,9 +45,9 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals())
 
 test('a season can be previewed without changing the clock', () => {
-  localStorage.setItem('sprintengine.agentSeason', 'christmas')
+  localStorage.setItem('builddog.agentSeason', 'christmas')
   assert.ok(AGENT_SEASON_POOLS.christmas.includes(pickAgentCharacter('toolu_01abc', localDate(3, 3))))
-  localStorage.setItem('sprintengine.agentSeason', 'spring')
+  localStorage.setItem('builddog.agentSeason', 'spring')
   assert.ok(
     AGENT_SEASON_POOLS.everyday.includes(pickAgentCharacter('toolu_01abc', localDate(3, 3))),
     'unknown is ignored',

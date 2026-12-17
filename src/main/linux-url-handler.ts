@@ -8,14 +8,14 @@ import { writeFileAtomically } from './config-file-write'
 
 // The Linux build is an AppImage, and an AppImage installs nothing: the
 // `protocols` the build declares only reach a desktop entry when a separate
-// integration tool unpacks one, so on most machines a `sprintengine://` link
+// integration tool unpacks one, so on most machines a `builddog://` link
 // had no app to open it. The app writes that entry itself instead, a hidden one
 // that does nothing but answer for the scheme, pointing at the AppImage file
 // that is running, and makes it the scheme's default when nothing else is.
 //
 // At every start, after `ready` and without anyone waiting on it. Nothing is
 // written when the entry on disk is already this one, and a file of that name
-// the app did not write (no `X-SprintEngine-Handler` line) is left alone. The
+// the app did not write (no `X-BuildDog-Handler` line) is left alone. The
 // scheme's default is the person's: it is claimed only when there is none, or
 // it names a desktop entry that no longer exists (an app since removed), never
 // taken back from one they or another app chose. A machine without the tools,
@@ -27,7 +27,7 @@ import { writeFileAtomically } from './config-file-write'
 // drives it with a stand-in file system and stand-in commands.
 
 /** The key that marks a desktop entry as this app's link handler, so removal never deletes another. */
-export const URL_HANDLER_MARKER = 'X-SprintEngine-Handler=true'
+export const URL_HANDLER_MARKER = 'X-BuildDog-Handler=true'
 
 /** The entry's file name for a scheme, in the applications directory. */
 export function urlHandlerFileName(scheme: string): string {

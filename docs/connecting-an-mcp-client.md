@@ -190,7 +190,7 @@ with `tailnet.offer_pairing`.
 ## For client authors
 
 - Discovery: the `401` from `POST /tailnet/v1/mcp` carries
-  `WWW-Authenticate: Bearer realm="sprintengine-studio-tailnet", resource_metadata="<origin>/.well-known/oauth-protected-resource/tailnet/v1/mcp"`.
+  `WWW-Authenticate: Bearer realm="builddog-tailnet", resource_metadata="<origin>/.well-known/oauth-protected-resource/tailnet/v1/mcp"`.
   The protected resource metadata (RFC 9728) is served there and at
   `/.well-known/oauth-protected-resource`. The authorization server metadata
   (RFC 8414) is at `/.well-known/oauth-authorization-server`. Every URL in

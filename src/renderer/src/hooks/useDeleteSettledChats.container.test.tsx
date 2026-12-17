@@ -52,7 +52,7 @@ function api(work: ContainerUnpushed) {
         environmentId: null,
         displayName: 'Container on this Mac',
         routes: [{ kind: 'ssh', machine: 'abcdef0123456789' }],
-        machine: { kind: 'ssh', host: 'sprintengine-abcdef0123456789' },
+        machine: { kind: 'ssh', host: 'builddog-abcdef0123456789' },
         descriptor: null,
         connection: { state: 'unknown', detail: null, lastReachedAt: null },
         compatibility: 'unknown',

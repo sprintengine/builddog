@@ -12,7 +12,7 @@ import { join } from 'node:path'
 export const DOCKER_TESTS = process.env.STUDIO_TEST_DOCKER === '1' && spawnSync('docker', ['info']).status === 0
 
 // The CI job builds this tag in a step of its own (.github/workflows/ci.yml); keep the two in step.
-const IMAGE = 'sprintengine-test-sshd:1'
+const IMAGE = 'builddog-test-sshd:1'
 /** What one of the fixture's own docker calls may take: they are all quick, and a stuck one should say so. */
 const DOCKER_CALL_MS = 60_000
 /** A first build pulls Ubuntu and runs apt-get, which a slow mirror can stretch to minutes. */

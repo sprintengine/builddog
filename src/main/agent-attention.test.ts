@@ -157,17 +157,14 @@ test("two chats' agents that share an id are two waiting agents, and each stops 
 })
 
 test('a hook that reached the binary as a second launch is told apart from a person', () => {
-  const exe = 'C:\\Program Files\\SprintEngine Studio\\SprintEngine Studio.exe'
+  const exe = 'C:\\Program Files\\BuildDog\\BuildDog.exe'
   assert.equal(
-    isScriptSecondLaunch([exe, 'C:/work/app/.sprintengine/hooks/agent-state.mjs', '--socket', '\\\\.\\pipe\\se-agent']),
+    isScriptSecondLaunch([exe, 'C:/work/app/.builddog/hooks/agent-state.mjs', '--socket', '\\\\.\\pipe\\se-agent']),
     true,
   )
-  assert.equal(
-    isScriptSecondLaunch([exe, 'C:\\Program Files\\SprintEngine Studio\\resources\\mcp-stdio-bridge.mjs']),
-    true,
-  )
+  assert.equal(isScriptSecondLaunch([exe, 'C:\\Program Files\\BuildDog\\resources\\mcp-stdio-bridge.mjs']), true)
   assert.equal(isScriptSecondLaunch([exe]), false, 'a plain relaunch still brings the app forward')
-  assert.equal(isScriptSecondLaunch([exe, 'sprintengine://auth/callback?code=abc']), false, 'a deep link still does')
+  assert.equal(isScriptSecondLaunch([exe, 'builddog://auth/callback?code=abc']), false, 'a deep link still does')
   assert.equal(isScriptSecondLaunch(['/usr/bin/electron', '/Users/dev/studio/out/main/index.js']), false)
 })
 

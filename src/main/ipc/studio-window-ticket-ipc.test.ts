@@ -12,7 +12,7 @@ vi.mock('electron', () => ({
   BrowserWindow: { fromWebContents: (sender: { window?: object }) => sender.window ?? null },
 }))
 
-const appUrl = 'file:///Applications/SprintEngine%20Studio.app/Contents/Resources/app.asar/out/renderer/index.html'
+const appUrl = 'file:///Applications/BuildDog%20Studio.app/Contents/Resources/app.asar/out/renderer/index.html'
 
 function windowEvent(id: number, options: { url?: string; parent?: object | null } = {}) {
   const sender = Object.assign(new EventEmitter(), { id, window: {} })

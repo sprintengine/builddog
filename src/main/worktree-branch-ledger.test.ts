@@ -31,7 +31,7 @@ let other = ''
 let caseNumber = 0
 
 beforeAll(async () => {
-  scratch = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-branch-ledger-')))
+  scratch = await realpath(await mkdtemp(join(tmpdir(), 'builddog-branch-ledger-')))
   for (const name of ['app', 'other']) {
     const dir = join(scratch, name)
     await mkdir(dir, { recursive: true })

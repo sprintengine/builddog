@@ -59,7 +59,7 @@ test("a machine's tabs get its partition, its proxy set to its forward, loopback
 
   // The credential: only for that partition, only for its own port, only for a proxy.
   assert.ok(panes.answerLogin('persist:env-env-1234', { isProxy: true, host: '127.0.0.1', port }))
-  assert.equal(panes.answerLogin('persist:sprintengine-browser', { isProxy: true, host: '127.0.0.1', port }), null)
+  assert.equal(panes.answerLogin('persist:builddog-browser', { isProxy: true, host: '127.0.0.1', port }), null)
   assert.equal(panes.answerLogin('persist:env-env-1234', { isProxy: true, host: '127.0.0.1', port: port + 1 }), null)
   assert.equal(panes.answerLogin('persist:env-env-1234', { isProxy: false, host: '127.0.0.1', port }), null)
 

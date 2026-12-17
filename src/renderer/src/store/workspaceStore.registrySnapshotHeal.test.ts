@@ -12,7 +12,7 @@ test('workspaceStore.registrySnapshotHeal', async () => {
   // and this window keeps showing its own active chat.
 
   const stored: Record<string, string> = {}
-  stored['sprintengine.workspaceStorageLiveSync'] = '1'
+  stored['builddog.workspaceStorageLiveSync'] = '1'
   const localStorageMock = {
     getItem: (key: string) => stored[key] ?? null,
     setItem: (key: string, value: string) => {

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SprintEngine Studio status-line forwarder — the stdin filter Claude Code's
+// BuildDog status-line forwarder — the stdin filter Claude Code's
 // `statusLine` setting runs, and the only way the app learns how much of a
 // session's context window is gone.
 //
@@ -14,7 +14,7 @@
 // nothing changed; from the app's side every refresh is a reading.
 //
 //   --socket <path>   Agent-state socket, baked in at install time. The env
-//                     `SPRINTENGINE_AGENT_STATE_SOCKET` WINS over it, for the same
+//                     `BUILDDOG_AGENT_STATE_SOCKET` WINS over it, for the same
 //                     reason it does in the agent-state reporter: the arg lives
 //                     in the repo's shared settings.local.json, which is
 //                     last-writer-wins across app instances, while the env is
@@ -26,7 +26,7 @@
 //                     the person had none, so there is nothing to print.
 //
 // Rules this script never breaks:
-//   * A session launched outside the app (no SPRINTENGINE_AGENT_ID, no socket) is
+//   * A session launched outside the app (no BUILDDOG_AGENT_ID, no socket) is
 //     none of our business: report nothing, but STILL run the wrapped command,
 //     so a person whose status line we wrapped keeps their status line whether
 //     or not the app started the session.
@@ -74,8 +74,8 @@ const MAX_NAME_LENGTH = 256
 
 // --- socket write ----------------------------------------------------------
 // Deliberately a MINIMAL DUPLICATE of writeFrameOnce in
-// sprintengine-agent-state.mjs rather than an import: these are bundled scripts
-// COPIED one-by-one into a workspace's .sprintengine/hooks/ (see
+// builddog-agent-state.mjs rather than an import: these are bundled scripts
+// COPIED one-by-one into a workspace's .builddog/hooks/ (see
 // AGENT_STATE_HOOK_SCRIPT_REL / STATUS_LINE_HOOK_SCRIPT_REL), so an import
 // between them would resolve only when both copies happen to be present and
 // current — a coupling neither the installer nor the packaging filter
@@ -366,7 +366,7 @@ function buildFrame(data, agentId) {
   return {
     type: 'agent_state',
     agentId,
-    workspaceId: studioEnv('SPRINTENGINE_WORKSPACE_ID') ?? null,
+    workspaceId: studioEnv('BUILDDOG_WORKSPACE_ID') ?? null,
     sessionId: typeof payload.session_id === 'string' ? payload.session_id : null,
     event: 'StatusLine',
     ts: Date.now(),
@@ -384,8 +384,8 @@ async function main() {
   // the same bytes are its input.)
   const wrappedRun = wrapped ? runWrapped(wrapped, data) : Promise.resolve(0)
 
-  const socketPath = studioEnv('SPRINTENGINE_AGENT_STATE_SOCKET') || args.socket
-  const agentId = studioEnv('SPRINTENGINE_AGENT_ID')
+  const socketPath = studioEnv('BUILDDOG_AGENT_STATE_SOCKET') || args.socket
+  const agentId = studioEnv('BUILDDOG_AGENT_ID')
   let sent = Promise.resolve()
   if (socketPath && agentId && !overParseCap) {
     const frame = buildFrame(data, agentId)

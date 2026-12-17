@@ -43,7 +43,7 @@ const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/u
 // themselves. A server value under one of these names stays in its table: in
 // the CLI's own environment it would change the CLI, not just the server.
 const STEERING_ENV =
-  /^(?:PATH|HOME|USER|LOGNAME|SHELL|PWD|TERM|COLORTERM|FORCE_HYPERLINK|TMPDIR|TMP|TEMP|LANG|WSLENV|COMSPEC|PATHEXT|SYSTEMROOT|WINDIR|USERPROFILE|APPDATA|LOCALAPPDATA)$|^(?:LC_|NODE_|NPM_|LD_|DYLD_|ELECTRON_|SPRINTENGINE_|CODEX_|OPENAI_|RUST_|GIT_|SSL_|XDG_)|_PROXY$/iu
+  /^(?:PATH|HOME|USER|LOGNAME|SHELL|PWD|TERM|COLORTERM|FORCE_HYPERLINK|TMPDIR|TMP|TEMP|LANG|WSLENV|COMSPEC|PATHEXT|SYSTEMROOT|WINDIR|USERPROFILE|APPDATA|LOCALAPPDATA)$|^(?:LC_|NODE_|NPM_|LD_|DYLD_|ELECTRON_|BUILDDOG_|CODEX_|OPENAI_|RUST_|GIT_|SSL_|XDG_)|_PROXY$/iu
 
 /** A value the environment can carry: one line (a WSL child reads each from stdin) with no NUL. */
 function carriable(value: string): boolean {

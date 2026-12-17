@@ -95,7 +95,7 @@ run them only on code you trust.
 - **`test [dir]`**: every `*.test.ts` (`.tsx`, `.mts`, `.js`, `.jsx`,
   `.mjs`) under the folder, leaving out `node_modules`, `dist` and dotted
   folders. With the project's own Vitest when it has one installed (with a
-  config `test` writes to `.sprintengine/test/`), else with `node --test`;
+  config `test` writes to `.builddog/test/`), else with `node --test`;
   either way TypeScript and JSX load as BuildDog loads them. A file that
   imports `@builddog/extension-sdk/surfaces` compiles its JSX for that
   module's builders, so a surface panel's layout may be written in JSX. Any
@@ -124,7 +124,7 @@ run them only on code you trust.
 `dev` and `shot` reach the BuildDog running on this machine through its
 gateway's local socket, the one BuildDog's own agents use, found from the
 discovery file in BuildDog's data folder. `--data-dir <folder>` names another
-profile's data folder; `SPRINTENGINE_USER_DATA_DIR` does the same. With no
+profile's data folder; `BUILDDOG_USER_DATA_DIR` does the same. With no
 BuildDog running they fail `studio_unavailable`.
 
 A development folder needs nobody's approval: it loads as soon as it is
@@ -153,7 +153,7 @@ A development folder:
 - stands in for an installed extension with the same key as soon as it is
   registered, under its own approval, until it is removed;
 - leaves out `node_modules`, `.git`, dotted files and folders (such as
-  `.sprintengine/`) and symbolic links, none of which a save there reloads;
+  `.builddog/`) and symbolic links, none of which a save there reloads;
 - holds at most 2000 files and 50 MiB, so a folder named by mistake (a home
   folder) is refused rather than read;
 - may not be inside BuildDog's extensions folder or its data folder;
@@ -200,7 +200,7 @@ Every event from BuildDog also carries `seq` (rising) and `at`.
   frame at its file, line and column, and logs it.
 
 A project's `npm run dev` is
-`builddog-extension dev watch extension --check --shot extension/.sprintengine/shots`.
+`builddog-extension dev watch extension --check --shot extension/.builddog/shots`.
 
 ## The other `dev` commands
 
@@ -320,7 +320,7 @@ settings section. A surface panel has no frame, so it is not pictured: its
 `check` and its tests show what it draws. `--theme light|dark`
 (default `dark`), `--width` and `--height` in pixels (default 420 × 640;
 200–2000 wide, 120–2000 high), `--out <file.png>` (default
-`<dir>/.sprintengine/shots/<key>-<id>.png`). It waits for `studio.ready()` and
+`<dir>/.builddog/shots/<key>-<id>.png`). It waits for `studio.ready()` and
 for the surface's calls to be answered, at most eight seconds. Answers `path`,
 `width`, `height`, `theme`, `settled` (false: it may show the surface still
 loading), `pendingRequests` and `errors` (what it threw or logged, at

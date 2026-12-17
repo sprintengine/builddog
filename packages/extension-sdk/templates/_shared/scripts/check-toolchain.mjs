@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Is this machine, and this project, ready to work on a SprintEngine Studio
+// Is this machine, and this project, ready to work on a BuildDog
 // extension? Run it before anything else:
 //
 //   node scripts/check-toolchain.mjs [--project <dir>]
@@ -98,7 +98,7 @@ if (!existsSync(packagePath)) {
 // BuildDog's folder in the home is `~/.builddog`.
 const studioHome = join(homedir(), '.builddog')
 
-const extensionsRoot = process.env.SPRINTENGINE_USER_EXTENSION_ROOT || join(studioHome, 'extensions')
+const extensionsRoot = process.env.BUILDDOG_USER_EXTENSION_ROOT || join(studioHome, 'extensions')
 if (existsSync(extensionsRoot)) ok(`BuildDog's extensions folder: ${extensionsRoot}`)
 else note(`${extensionsRoot} does not exist yet; BuildDog creates it on first launch.`)
 

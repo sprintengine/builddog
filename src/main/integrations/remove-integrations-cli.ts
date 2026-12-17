@@ -1,4 +1,4 @@
-// `SprintEngine Studio --remove-integrations`: every integration the ledger
+// `BuildDog --remove-integrations`: every integration the ledger
 // lists, taken out with no window, for the Windows uninstaller (and anyone
 // scripting an uninstall elsewhere). Prints one line per entry and a summary, appends the
 // same to `integration-removal.log` in the profile, and exits:

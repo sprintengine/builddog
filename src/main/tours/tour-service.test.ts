@@ -78,7 +78,7 @@ function session(partial: Partial<TerminalSessionSnapshot>): TerminalSessionSnap
 function harness(
   options: { focused?: boolean; files?: TourFileSnapshot[]; hookPrompt?: TourServiceDeps['hookPrompt'] } = {},
 ) {
-  const dir = mkdtempSync(join(tmpdir(), 'sprintengine-tours-'))
+  const dir = mkdtempSync(join(tmpdir(), 'builddog-tours-'))
   temps.push(dir)
   const files = options.files ?? [RETRY]
   const fileByPath = new Map(files.map((file) => [file.path, file]))

@@ -22,7 +22,7 @@ import { REPOS_ROOT } from './container-repos'
 // already. The agent CLIs are installed when a chat needs one, into a cache
 // at each place (container-agents.ts), not into the image.
 
-export const IMAGE_REPOSITORY = 'sprintengine-studio-agent'
+export const IMAGE_REPOSITORY = 'builddog-agent'
 
 /**
  * Where the release workflow publishes each release's and each nightly's
@@ -40,14 +40,14 @@ export const PUBLISHED_IMAGE_REPOSITORY = 'ghcr.io/sprintengine/builddog-contain
  * recipe it was built from. A place checks it after a pull, so an image
  * pushed under the wrong tag is never used as this build's.
  */
-export const RECIPE_LABEL = 'sprintengine.studio.recipe'
+export const RECIPE_LABEL = 'builddog.recipe'
 
 /**
  * Where the image keeps BuildDog's server and its Node: the install directory
  * a container's connect uses, outside the home volume (which would hide it)
  * and owned by the agent's user, as an SSH machine's install directory is.
  */
-export const SERVER_BASE = '/opt/sprintengine-studio'
+export const SERVER_BASE = '/opt/builddog'
 
 /** The server a container's image carries: this app's version and its tree's payload digest. */
 export type ImageServer = { version: string; digest: string }

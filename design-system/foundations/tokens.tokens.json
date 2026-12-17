@@ -240,7 +240,7 @@
         "$value": "{sem.color.text.default}",
         "$description": "Code syntax foreground ink.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "syntax",
             "use": "foreground tokens inside source code.",
             "components": ["code-block"]
@@ -252,7 +252,7 @@
         "$value": "{sem.color.text.muted}",
         "$description": "Code syntax comment ink.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "syntax",
             "use": "comment tokens inside source code.",
             "components": ["code-block"]
@@ -264,7 +264,7 @@
         "$value": "{sem.color.mark.violet}",
         "$description": "Code syntax keyword ink.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "syntax",
             "use": "keyword tokens inside source code.",
             "components": ["code-block"]
@@ -276,7 +276,7 @@
         "$value": "{sem.color.mark.teal}",
         "$description": "Code syntax string ink.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "syntax",
             "use": "string tokens inside source code.",
             "components": ["code-block"]
@@ -288,7 +288,7 @@
         "$value": "{sem.color.mark.orange}",
         "$description": "Code syntax number ink.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "syntax",
             "use": "number tokens inside source code.",
             "components": ["code-block"]
@@ -300,7 +300,7 @@
         "$value": "{sem.color.mark.blue}",
         "$description": "Code syntax function ink.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "syntax",
             "use": "function tokens inside source code.",
             "components": ["code-block"]
@@ -312,7 +312,7 @@
         "$value": "{sem.color.mark.cyan}",
         "$description": "Code syntax type ink.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "syntax",
             "use": "type tokens inside source code.",
             "components": ["code-block"]
@@ -327,7 +327,7 @@
           "$value": "{ref.color.mist-100}",
           "$description": "Root/page background \u2014 the canvas every panel sits on.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "surface",
               "use": "Root and page background, the base layer of every view.",
@@ -344,7 +344,7 @@
           "$value": "{ref.color.white}",
           "$description": "Panel, section, and default card surface \u2014 one step above the app canvas.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "surface",
               "use": "Panels, sections, cards \u2014 the default working surface.",
@@ -360,7 +360,7 @@
           "$value": "{ref.color.white}",
           "$description": "Raised chrome: tab strips, inputs, popovers, drawers.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "surface",
               "use": "Inputs, popovers, drawers, and other chrome raised above the panel surface.",
@@ -376,7 +376,7 @@
           "$value": "rgba(32, 36, 40, 0.04)",
           "$description": "An item the person has not seen yet, in a list they open to catch up: a translucent tint of the ink, so it shows on a white light-mode popover as well as on a dark raised one.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "surface",
               "use": "The unread rows of an inbox-like list inside an overlay — the notification popover. Paired with stronger title ink; the tint is the second channel, never the only one.",
               "doNotUse": "Hover or selection (bg.hover / bg.selected), and a status: unread is not a tone. Never on bg.surface-raised in light mode as a solid — that is the same white, which is why this is a tint.",
@@ -393,7 +393,7 @@
           "$value": "rgba(32, 36, 40, 0.05)",
           "$description": "A content well set into a reading surface: a translucent tint of the ink over whatever surface is behind it, so it separates from the conversation canvas, a panel, and a card alike.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "surface",
               "use": "Code blocks and other preformatted source shown inside prose \u2014 content the reader is meant to see as a separate object in the flow, not as chrome. Pair with a border.subtle hairline. Also the groove of a segmented control (owner ruling 2026-10-01): a track is set INTO the surface the same way, and a tint rather than a solid is what lets one strip sit on a panel, a card or a popover alike.",
               "doNotUse": "A control's own face, rows, hover or selection (those are bg.hover / bg.selected), and chrome raised above the panel (bg.surface-raised). Never stack a well inside a well: the tints add.",
@@ -410,7 +410,7 @@
           "$value": "{ref.color.mist-150}",
           "$description": "Hover fill on rows, buttons, and list items \u2014 the only hover treatment (no shadow, scale, or glow).",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "interaction",
               "use": "Hover background on any interactive row, button, or list item.",
@@ -426,7 +426,7 @@
           "$value": "{ref.color.mist-200}",
           "$description": "Pressed / active background.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "interaction",
               "use": "Pressed state background on interactive surfaces.",
@@ -442,7 +442,7 @@
           "$value": "{ref.color.mist-250}",
           "$description": "Selection in the pane that currently has focus.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "interaction",
               "use": "The selected row of the focused pane or list. Pair with text.primary.",
               "doNotUse": "A second simultaneous strong selection elsewhere on screen \u2014 every other pane drops to bg.selected-resting.",
@@ -458,7 +458,7 @@
           "$value": "{ref.color.mist-225}",
           "$description": "Selection in a pane that does not have focus \u2014 it remembers, quietly.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "interaction",
               "use": "The selected row of every pane except the focused one, so a three-pane surface has exactly one strong selection.",
               "doNotUse": "The focused pane \u2014 that is bg.selected.",
@@ -476,7 +476,7 @@
           "$value": "{ref.color.slate-900}",
           "$description": "Primary content ink: titles, selected-row foreground, headings.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "text",
               "use": "Panel titles, primary content, selected-row foreground.",
@@ -492,7 +492,7 @@
           "$value": "{ref.color.slate-700}",
           "$description": "Body text and default row labels.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "text",
               "use": "Body copy, row labels, field labels.",
@@ -508,7 +508,7 @@
           "$value": "{ref.color.slate-500}",
           "$description": "Secondary and supporting copy, meta text.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "text",
               "use": "Secondary copy, counts, meta rows, ghost-button labels.",
@@ -524,7 +524,7 @@
           "$value": "{ref.color.slate-450}",
           "$description": "Tertiary ink: identifiers, de-emphasized meta.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "text",
               "use": "Identifiers, placeholders, tertiary meta.",
@@ -541,7 +541,7 @@
           "$value": "{ref.color.slate-400}",
           "$description": "Disabled controls and empty-state copy.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "text",
               "use": "Disabled control labels, empty-state hints.",
@@ -558,7 +558,7 @@
           "$value": "{ref.color.white}",
           "$description": "Label ink on the accent fill. Flips by mode: white on the deep light-mode green, near-black on the brighter dark-mode green.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "text",
               "use": "Text and icons sitting on accent.primary fills (primary buttons).",
@@ -576,7 +576,7 @@
           "$value": "rgba(32, 36, 40, 0.10)",
           "$description": "Default panel/section divider hairline.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "border",
               "use": "Section dividers and quiet card edges \u2014 borders carry the structure, not shadows.",
@@ -592,7 +592,7 @@
           "$value": "rgba(32, 36, 40, 0.20)",
           "$description": "Raised-surface divider, popover and input edge.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "border",
               "use": "Input borders, popover edges, clear hairlines.",
@@ -608,7 +608,7 @@
           "$value": "rgba(32, 36, 40, 0.30)",
           "$description": "Hover emphasis and structural separators.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "border",
               "use": "Hover-emphasized edges, structural separators, ghost-button borders.",
@@ -624,7 +624,7 @@
           "$value": "{ref.color.green-700}",
           "$description": "Focus ring color on every focusable primitive (green family, tracks the accent). Opaque: at the 0.55/0.6 alphas it shipped with, the 2px ring composited to 2.31:1 on light and 2.58:1 on dark against bg.app \u2014 below the 3:1 non-text floor a focus indicator has to clear.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "border",
               "use": "The 2px focus-visible ring on every focusable primitive.",
@@ -643,7 +643,7 @@
           "$value": "{ref.color.green-700}",
           "$description": "The single product accent \u2014 signature green. Selection and primary action share it.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "accent",
               "use": "Primary CTA fill, active selection chrome, active-tab underline.",
@@ -660,7 +660,7 @@
           "$value": "{ref.color.green-800}",
           "$description": "Accent hover step: deepens on light, brightens on dark.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "accent",
               "use": "Hover state of accent.primary fills.",
@@ -676,7 +676,7 @@
           "$value": "rgba(47, 106, 74, 0.10)",
           "$description": "Soft accent fill for selected rows.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "accent",
               "use": "Selected-row fill, paired with a 2px left bar of accent.primary.",
@@ -692,7 +692,7 @@
           "$value": "rgba(47, 106, 74, 0.18)",
           "$description": "Stronger soft accent fill for selected-card emphasis.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "accent",
               "use": "Selected-card border fill where soft is too faint.",
@@ -710,7 +710,7 @@
           "$value": "{ref.color.gray-500}",
           "$description": "Idle / neutral status mark.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "status",
               "use": "Idle or unknown status marks (the ring with a bar) and inline status copy.",
@@ -727,7 +727,7 @@
           "$value": "{ref.color.sage-700}",
           "$description": "Done / ready / healthy, and the working mark's ink. A soft sage, kept apart from the forest accent by brightness and hue.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "status",
               "use": "Completion and health marks: the done disc with its knocked-out check, in rows and status marks alike.",
@@ -744,7 +744,7 @@
           "$value": "{ref.color.amber-800}",
           "$description": "Warning / needs-input.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "status",
               "use": "Needs-input and warning marks.",
@@ -761,7 +761,7 @@
           "$value": "{ref.color.clay-700}",
           "$description": "Error / blocked / failed; destructive-action fill.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "status",
               "use": "Error marks, failed states, destructive-button fills, invalid-field borders.",
@@ -777,7 +777,7 @@
           "$value": "{ref.color.violet-500}",
           "$description": "Merged-and-complete purple, constant across modes so 'merged' stays recognisable (GitHub-family semantic).",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "status",
               "use": "Completed-and-merged marks, distinct from the plain green done."
@@ -789,7 +789,7 @@
           "$value": "{ref.color.blue-600}",
           "$description": "Informational blue: something will happen by itself, so nothing needs doing. The calm counterpart of warn.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "status",
               "use": "A mark that would otherwise wear warn but is already taken care of, such as the prompt cache mark on a chat that compacts by itself before its cache expires.",
               "doNotUse": "Identity (that is mark.blue), the accent, selection, links, button fills or chrome tints. Status only.",
@@ -805,7 +805,7 @@
           "$value": "rgba(100, 108, 120, 0.14)",
           "$description": "Soft neutral fill for banners and chips.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "status",
               "use": "Neutral banner and chip fills in inspectors and drawers.",
@@ -822,7 +822,7 @@
           "$value": "rgba(70, 124, 88, 0.20)",
           "$description": "Soft success fill for banners and chips.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "status",
               "use": "Success banner and chip fills in inspectors and drawers.",
@@ -839,7 +839,7 @@
           "$value": "rgba(204, 132, 0, 0.20)",
           "$description": "Soft warning fill for banners and chips.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "status",
               "use": "Warning banner and chip fills in inspectors and drawers.",
@@ -856,7 +856,7 @@
           "$value": "rgba(161, 64, 54, 0.16)",
           "$description": "Soft error fill for banners and chips.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "status",
               "use": "Error banner and chip fills in inspectors and drawers.",
@@ -873,7 +873,7 @@
           "$value": "rgba(70, 124, 88, 0.10)",
           "$description": "The quietest success fill: a wash for a whole row that has finished while the person was elsewhere.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "status",
               "use": "list-row --finished: the row-wide wash a finished row wears. One step under good-soft, because a finished row asks for a look, not an answer, and sits beside rows that must stay readable.",
               "doNotUse": "Chips, banners, or anything smaller than a row \u2014 those take good-soft. Never as a hover or selection fill.",
@@ -892,7 +892,7 @@
           "$value": "{ref.color.sage-700}",
           "$description": "Added material in a diff \u2014 the same value as status.good, spent on a diff channel rather than on health (ruled 2026-09-09). The app has drawn added lines and added-file marks in this colour since before the system existed; the token is where that value now lives.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "diff",
               "use": "The ink of an added line, an added-file mark, or the A status letter, and the hue a renderer derives its added-line wash from. One set of four so Monaco's theme, a gutter and any future unified renderer read the same values.",
               "doNotUse": "Health or success (that is status.good), a button fill, or chrome. Added-ness is a property of a line, not a state of the app.",
@@ -908,7 +908,7 @@
           "$value": "{ref.color.clay-700}",
           "$description": "Removed material in a diff \u2014 the same value as status.danger, spent on a diff channel rather than on failure (ruled 2026-09-09). A deletion is not an error, and the shared value is a legibility inheritance, not a claim that it is.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "diff",
               "use": "The ink of a removed line, a deleted-file name, or the D status letter, and the hue a renderer derives its removed-line wash from.",
               "doNotUse": "Errors or destructive actions (that is status.danger). A removed line is not a failure and must never be read as one.",
@@ -924,7 +924,7 @@
           "$value": "rgba(43, 108, 212, 0.14)",
           "$description": "The wash under a CHANGED line in a diff: identity blue at 14%. Neither added nor removed \u2014 the line exists on both sides and reads differently \u2014 so it takes the one neutral-of-the-two hue rather than borrowing green or red.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "diff",
               "use": "The row wash on a changed line in a side-by-side or unified diff. Derived from mark.blue so the two modes track the same hue the file glyphs use.",
               "doNotUse": "A changed WORD inside that line (that is diff.changed-strong), and never as a hover, selection or status fill \u2014 a wash that also means 'selected' makes both unreadable.",
@@ -940,7 +940,7 @@
           "$value": "rgba(43, 108, 212, 0.34)",
           "$description": "The wash under the CHANGED WORDS inside a changed line: identity blue at 34%. One step of the same hue, so word-level detail reads inside the line wash without a second colour.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "diff",
               "use": "The inline word-diff mark inside a line already wearing diff.changed.",
               "doNotUse": "A whole line (that is diff.changed), and never on its own \u2014 the strong step only ever appears inside the soft one, or it reads as a selection.",
@@ -958,7 +958,7 @@
           "$value": "rgba(20, 24, 28, 0.42)",
           "$description": "Modal/dialog backdrop above panel chrome. A plain translucent layer \u2014 never add backdrop-filter to a full-viewport scrim.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "overlay",
               "use": "The backdrop layer behind modals, dialogs, and drawers.",
@@ -977,7 +977,7 @@
           "$value": "{ref.color.blue-600}",
           "$description": "Identity blue. The mark colour of TypeScript, Python and Markdown file glyphs (ruled 2026-09-06).",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "identity",
               "use": "Ink of a file-type glyph whose language wears blue, and of a machine's glyph when the machine wears blue (owner ruling 2026-10-04); nothing else.",
               "doNotUse": "Status (that is status.*), the accent, selection, text, borders, or any background. Never a category code on a control, a row, or a section; never on a glyph that answers an action, lifecycle or status question.",
@@ -994,7 +994,7 @@
           "$value": "{ref.color.amber-800}",
           "$description": "Identity yellow \u2014 the same value as status.warn, spent on identity rather than warning. JavaScript, JSON and lockfile glyphs.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "identity",
               "use": "Ink of a file-type glyph whose kind wears yellow, and of a machine's glyph when the machine wears yellow (owner ruling 2026-10-04); nothing else.",
               "doNotUse": "Status (that is status.*), the accent, selection, text, borders, or any background. Never a category code on a control, a row, or a section; never on a glyph that answers an action, lifecycle or status question.",
@@ -1011,7 +1011,7 @@
           "$value": "{ref.color.orange-700}",
           "$description": "Identity orange. HTML and Rust file glyphs.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "identity",
               "use": "Ink of a file-type glyph whose kind wears orange, and of a machine's glyph when the machine wears orange (owner ruling 2026-10-04); nothing else.",
               "doNotUse": "Status (that is status.*), the accent, selection, text, borders, or any background. Never a category code on a control, a row, or a section; never on a glyph that answers an action, lifecycle or status question.",
@@ -1028,7 +1028,7 @@
           "$value": "{ref.color.red-600}",
           "$description": "Identity red \u2014 the same value as status.danger, spent on identity rather than danger. YAML and Java file glyphs.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "identity",
               "use": "Ink of a file-type glyph whose kind wears red, and of a machine's glyph when the machine wears red (owner ruling 2026-10-04); nothing else.",
               "doNotUse": "Status (that is status.*), the accent, selection, text, borders, or any background. Never a category code on a control, a row, or a section; never on a glyph that answers an action, lifecycle or status question.",
@@ -1045,7 +1045,7 @@
           "$value": "{ref.color.teal-700}",
           "$description": "Identity teal. Shell-script glyphs. A hue of its own so a coloured glyph never borrows the success green.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "identity",
               "use": "Ink of a file-type glyph whose kind wears teal, and of a machine's glyph when the machine wears teal (owner ruling 2026-10-04); nothing else.",
               "doNotUse": "Status (that is status.*), the accent, selection, text, borders, or any background. Never a category code on a control, a row, or a section; never on a glyph that answers an action, lifecycle or status question.",
@@ -1062,7 +1062,7 @@
           "$value": "{ref.color.cyan-700}",
           "$description": "Identity cyan. React and Go file glyphs.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "identity",
               "use": "Ink of a file-type glyph whose kind wears cyan, and of a machine's glyph when the machine wears cyan (owner ruling 2026-10-04); nothing else.",
               "doNotUse": "Status (that is status.*), the accent, selection, text, borders, or any background. Never a category code on a control, a row, or a section; never on a glyph that answers an action, lifecycle or status question.",
@@ -1079,7 +1079,7 @@
           "$value": "{ref.color.violet-500}",
           "$description": "Identity violet \u2014 the same value as status.merged, spent on identity rather than a merge. Stylesheet and image file glyphs.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "identity",
               "use": "Ink of a file-type glyph whose kind wears violet, and of a machine's glyph when the machine wears violet (owner ruling 2026-10-04); nothing else.",
               "doNotUse": "Status (that is status.*), the accent, selection, text, borders, or any background. Never a category code on a control, a row, or a section; never on a glyph that answers an action, lifecycle or status question.",
@@ -1097,7 +1097,7 @@
             "$value": 0.54,
             "$description": "OKLCH lightness every project identity hue is drawn at (owner, 2026-09-11). The hue angle is hashed from the project's name at runtime, so it is the same on every machine; this and project.chroma are the parts that follow the theme. Measured over all 360 hues against every theme surface: 4.12:1 worst on the light tier, 5.83:1 on the dark.",
             "$extensions": {
-              "com.sprintengine": {
+              "com.builddog": {
                 "role": "identity",
                 "use": "The L channel of the oklch() a project's folder glyph and its picker swatch are drawn in; nothing else.",
                 "doNotUse": "Any colour that is not a project's identity hue. Never text, status, the accent, selection, borders, or a background.",
@@ -1114,7 +1114,7 @@
             "$value": 0.09,
             "$description": "OKLCH chroma every project identity hue is drawn at (owner, 2026-09-11): the highest at which every hue on the wheel stays inside sRGB at project.lightness, so no project is more saturated than another. Never zero, so a project is never black, white or grey.",
             "$extensions": {
-              "com.sprintengine": {
+              "com.builddog": {
                 "role": "identity",
                 "use": "The C channel of the oklch() a project's folder glyph and its picker swatch are drawn in; nothing else.",
                 "doNotUse": "Any colour that is not a project's identity hue. Never text, status, the accent, selection, borders, or a background.",
@@ -1134,7 +1134,7 @@
           "$value": "#077ef0",
           "$description": "Categorical chart series 1 (blue). The eight slots are one ordered set: the order is what keeps neighbouring series apart under protanopia and deuteranopia, so series N always takes slot N. Validated per mode: >= 3:1 against bg.surface on every theme of that mode, adjacent CVD separation >= 12 and normal-vision separation >= 18 (OKLab x100).",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "data",
               "use": "A categorical chart series: the fill or stroke of the Nth series in a bar, line, area or pie chart, assigned in slot order and never cycled.",
               "doNotUse": "Status (that is status.*), the accent, selection, text, borders, or any background. Never a series that MEANS good/warn/error (that series wears status.*), never re-assigned by rank, and never a ninth generated hue: a ninth series folds into chart.other.",
@@ -1150,7 +1150,7 @@
           "$value": "#883601",
           "$description": "Categorical chart series 2 (rust orange). The eight slots are one ordered set: the order is what keeps neighbouring series apart under protanopia and deuteranopia, so series N always takes slot N. Validated per mode: >= 3:1 against bg.surface on every theme of that mode, adjacent CVD separation >= 12 and normal-vision separation >= 18 (OKLab x100).",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "data",
               "use": "A categorical chart series: the fill or stroke of the Nth series in a bar, line, area or pie chart, assigned in slot order and never cycled.",
               "doNotUse": "Status (that is status.*), the accent, selection, text, borders, or any background. Never a series that MEANS good/warn/error (that series wears status.*), never re-assigned by rank, and never a ninth generated hue: a ninth series folds into chart.other.",
@@ -1166,7 +1166,7 @@
           "$value": "#149483",
           "$description": "Categorical chart series 3 (teal). The eight slots are one ordered set: the order is what keeps neighbouring series apart under protanopia and deuteranopia, so series N always takes slot N. Validated per mode: >= 3:1 against bg.surface on every theme of that mode, adjacent CVD separation >= 12 and normal-vision separation >= 18 (OKLab x100).",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "data",
               "use": "A categorical chart series: the fill or stroke of the Nth series in a bar, line, area or pie chart, assigned in slot order and never cycled.",
               "doNotUse": "Status (that is status.*), the accent, selection, text, borders, or any background. Never a series that MEANS good/warn/error (that series wears status.*), never re-assigned by rank, and never a ninth generated hue: a ninth series folds into chart.other.",
@@ -1182,7 +1182,7 @@
           "$value": "#9f43c3",
           "$description": "Categorical chart series 4 (purple). The eight slots are one ordered set: the order is what keeps neighbouring series apart under protanopia and deuteranopia, so series N always takes slot N. Validated per mode: >= 3:1 against bg.surface on every theme of that mode, adjacent CVD separation >= 12 and normal-vision separation >= 18 (OKLab x100).",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "data",
               "use": "A categorical chart series: the fill or stroke of the Nth series in a bar, line, area or pie chart, assigned in slot order and never cycled.",
               "doNotUse": "Status (that is status.*), the accent, selection, text, borders, or any background. Never a series that MEANS good/warn/error (that series wears status.*), never re-assigned by rank, and never a ninth generated hue: a ninth series folds into chart.other.",
@@ -1198,7 +1198,7 @@
           "$value": "#768b09",
           "$description": "Categorical chart series 5 (olive). The eight slots are one ordered set: the order is what keeps neighbouring series apart under protanopia and deuteranopia, so series N always takes slot N. Validated per mode: >= 3:1 against bg.surface on every theme of that mode, adjacent CVD separation >= 12 and normal-vision separation >= 18 (OKLab x100).",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "data",
               "use": "A categorical chart series: the fill or stroke of the Nth series in a bar, line, area or pie chart, assigned in slot order and never cycled.",
               "doNotUse": "Status (that is status.*), the accent, selection, text, borders, or any background. Never a series that MEANS good/warn/error (that series wears status.*), never re-assigned by rank, and never a ninth generated hue: a ninth series folds into chart.other.",
@@ -1214,7 +1214,7 @@
           "$value": "#bf308f",
           "$description": "Categorical chart series 6 (magenta). The eight slots are one ordered set: the order is what keeps neighbouring series apart under protanopia and deuteranopia, so series N always takes slot N. Validated per mode: >= 3:1 against bg.surface on every theme of that mode, adjacent CVD separation >= 12 and normal-vision separation >= 18 (OKLab x100).",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "data",
               "use": "A categorical chart series: the fill or stroke of the Nth series in a bar, line, area or pie chart, assigned in slot order and never cycled.",
               "doNotUse": "Status (that is status.*), the accent, selection, text, borders, or any background. Never a series that MEANS good/warn/error (that series wears status.*), never re-assigned by rank, and never a ninth generated hue: a ninth series folds into chart.other.",
@@ -1230,7 +1230,7 @@
           "$value": "#7e6cf7",
           "$description": "Categorical chart series 7 (periwinkle). The eight slots are one ordered set: the order is what keeps neighbouring series apart under protanopia and deuteranopia, so series N always takes slot N. Validated per mode: >= 3:1 against bg.surface on every theme of that mode, adjacent CVD separation >= 12 and normal-vision separation >= 18 (OKLab x100).",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "data",
               "use": "A categorical chart series: the fill or stroke of the Nth series in a bar, line, area or pie chart, assigned in slot order and never cycled.",
               "doNotUse": "Status (that is status.*), the accent, selection, text, borders, or any background. Never a series that MEANS good/warn/error (that series wears status.*), never re-assigned by rank, and never a ninth generated hue: a ninth series folds into chart.other.",
@@ -1246,7 +1246,7 @@
           "$value": "#0581a3",
           "$description": "Categorical chart series 8 (ocean blue). The eight slots are one ordered set: the order is what keeps neighbouring series apart under protanopia and deuteranopia, so series N always takes slot N. Validated per mode: >= 3:1 against bg.surface on every theme of that mode, adjacent CVD separation >= 12 and normal-vision separation >= 18 (OKLab x100).",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "data",
               "use": "A categorical chart series: the fill or stroke of the Nth series in a bar, line, area or pie chart, assigned in slot order and never cycled.",
               "doNotUse": "Status (that is status.*), the accent, selection, text, borders, or any background. Never a series that MEANS good/warn/error (that series wears status.*), never re-assigned by rank, and never a ninth generated hue: a ninth series folds into chart.other.",
@@ -1262,7 +1262,7 @@
           "$value": "#808088",
           "$description": "The neutral for a chart's \"Other\" bucket: everything past the eighth series, folded into one. Grey on purpose, so the bucket never reads as a ninth identity.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "data",
               "use": "The fill or stroke of the folded \"Other\" series of a categorical chart, and of a series that is deliberately de-emphasised beside the ones being compared.",
               "doNotUse": "A real series of its own, text, borders, backgrounds, or a status.",
@@ -1280,7 +1280,7 @@
           "$value": "{ref.color.violet-500}",
           "$description": "Ink of the chip that names something a chat is about to make, such as the extension-name chip on the New chat door (owner, 2026-09-30). Violet so it cannot read as the worktree chip beside it, which several themes draw in a blue accent.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "scaffold",
               "use": "Glyph ink and the dashed empty edge of a name chip for something being made.",
               "doNotUse": "A second accent on buttons or selection, status of any kind, or file-type glyphs (mark.violet)."
@@ -1292,7 +1292,7 @@
           "$value": "rgba(137, 87, 229, 0.16)",
           "$description": "Soft fill of a named scaffold chip: scaffold.ink at 16%.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "scaffold",
               "use": "Fill of a name chip for something being made, once it holds a name.",
               "doNotUse": "Row selection, banners, or any fill that is not a scaffold chip."
@@ -1306,7 +1306,7 @@
           "$value": "#ffe9a8",
           "$description": "The wash behind every match of a find in text the app draws itself, such as Find in chat. Highlighter amber, the same pair the terminal's find decorations paint, so a match looks like a match in a chat and a pane alike; amber because no syntax ink, status mark or selection in the app is a background of that hue.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "find",
               "use": "Background of a find match painted over rendered text (a ::highlight pseudo-element).",
               "doNotUse": "Warning or needs-input (that is status.warn), selection, row backgrounds, or any fill that is not a find match.",
@@ -1322,7 +1322,7 @@
           "$value": "#ffc93c",
           "$description": "The wash behind the match a find is on: find.match one step stronger, so the current match stands out from the rest without a second hue.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "find",
               "use": "Background of the one current match of a find, painted over rendered text.",
               "doNotUse": "Anything but the current find match; never a selection or focus indicator.",
@@ -1340,7 +1340,7 @@
           "$value": "{ref.color.amber-800}",
           "$description": "Ink of a quote chip: its glyph and label. The warning amber's two ends taken as gold, deep on light and luminous on dark, so it clears AA as small text on the app's grounds.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "quote",
               "use": "Text and glyph ink of a quote chip, in the composer and in a sent message.",
               "doNotUse": "Warnings (status.warn), find matches (find.*), links, or any text that is not a quote's.",
@@ -1357,7 +1357,7 @@
           "$value": "{ref.color.amber-400}",
           "$description": "The fill of a quote's number pill — on its chip and after its passage in the reply: the luminous amber, in both modes, so the number reads as one gold mark wherever it appears.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "quote",
               "use": "Background of a quote's number pill while the quote is in the draft, and on every chip.",
               "doNotUse": "Warnings (status.warn), counts of anything that is not a quote, or any fill that is not a quote's number.",
@@ -1374,7 +1374,7 @@
           "$value": "rgba(252, 192, 48, 0.55)",
           "$description": "quote.badge thinned, for the number after a passage a sent message quoted: history rather than work in hand.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "quote",
               "use": "Background of the number pill after a passage quoted by a message already sent.",
               "doNotUse": "A draft quote's pill or a chip's (quote.badge).",
@@ -1391,7 +1391,7 @@
           "$value": "#2e1f00",
           "$description": "The number on a quote's pill: a near-black brown that clears AA on quote.badge in both modes.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "quote",
               "use": "Text of a quote's number pill.",
               "doNotUse": "Text on any other ground.",
@@ -1408,7 +1408,7 @@
           "$value": "rgba(252, 192, 48, 0.3)",
           "$description": "The wash behind a passage quoted in the draft: the luminous amber thinned to a gold tint that reads apart from a find match's opaque highlighter. The tint alone marks the passage — no underline — so the reply's own links and emphasis keep their lines.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "quote",
               "use": "Background of a quoted passage in a reply (a ::highlight pseudo-element) while the quote is in the draft.",
               "doNotUse": "Find matches (find.match), selection, row backgrounds, or a fill that is not a quote's.",
@@ -1425,7 +1425,7 @@
           "$value": "rgba(252, 192, 48, 0.14)",
           "$description": "quote.tint at half the strength, for a passage quoted by a message already sent.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "quote",
               "use": "Background of a passage quoted by a message already sent.",
               "doNotUse": "A draft quote's passage (quote.tint), or any fill that is not a quote's.",
@@ -1444,7 +1444,7 @@
           "$value": "{ref.color.violet-600}",
           "$description": "Ink of the agent trail in the Files tree: the verb, the count and the agent's mark on a row an agent is at work on (file-tree component.md, Agent trail). Deep violet on light, light violet on dark, so it clears AA as 11px text on its own wash.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "agent-trail",
               "use": "The trailing group of a file-tree row an agent is reading or editing; the outline and pill of a tab whose page, board or file an agent is using, and the edge round that surface (AgentPresence.tsx).",
               "doNotUse": "Status, selection, the accent, a file's name (that is its git tint), or a file-type glyph (mark.violet).",
@@ -1461,7 +1461,7 @@
           "$value": "rgba(137, 87, 229, 0.12)",
           "$description": "Wash of a file-tree row an agent is reading, and of a closed folder leading to one: violet at 12%.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "agent-trail",
               "use": "The row wash of the agent trail's reading state, and the wash of a tab an agent is using.",
               "doNotUse": "Selection, banners, or any fill that is not the agent trail.",
@@ -1474,7 +1474,7 @@
           "$value": "rgba(137, 87, 229, 0.22)",
           "$description": "Wash of a file-tree row an agent is editing, and the fill of the trail's verb: violet at 22%.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "agent-trail",
               "use": "The row wash of the agent trail's editing state, and the pill behind its verb or a tab's Agent pill.",
               "doNotUse": "Selection, banners, or any fill that is not the agent trail.",
@@ -1489,7 +1489,7 @@
           "$value": "#2f8a5b",
           "$description": "Pill hue, green: the live sub-agents the chat started. Each pill above the composer wears a hue of its own so the row reads at a glance (owner ruling 2026-12-03: every pill a different colour). At least 3:1 against bg.surface in each mode, so the glyph and count stay legible on the pill's own wash.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "identity",
               "use": "The agents pill above a chat's composer and its card: the glyph and count ink, and, mixed toward transparent, the pill's wash and hairline. Nothing else.",
               "doNotUse": "Status (that is status.*), the accent, selection, body text, or any surface outside a chat's pills and their cards. Never a category code on a row or section elsewhere, and never on a glyph that answers a lifecycle or status question.",
@@ -1506,7 +1506,7 @@
           "$value": "#2b6cd4",
           "$description": "Pill hue, blue: the agent's own task list. Each pill above the composer wears a hue of its own so the row reads at a glance (owner ruling 2026-12-03: every pill a different colour). At least 3:1 against bg.surface in each mode, so the glyph and count stay legible on the pill's own wash.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "identity",
               "use": "The tasks pill above a chat's composer and its card: the glyph and count ink, and, mixed toward transparent, the pill's wash and hairline. Nothing else.",
               "doNotUse": "Status (that is status.*), the accent, selection, body text, or any surface outside a chat's pills and their cards. Never a category code on a row or section elsewhere, and never on a glyph that answers a lifecycle or status question.",
@@ -1523,7 +1523,7 @@
           "$value": "#b5571f",
           "$description": "Pill hue, copper: the chat's pull request; copper, not amber, because amber means a warning. Each pill above the composer wears a hue of its own so the row reads at a glance (owner ruling 2026-12-03: every pill a different colour). At least 3:1 against bg.surface in each mode, so the glyph and count stay legible on the pill's own wash.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "identity",
               "use": "The pr pill above a chat's composer and its card: the glyph and count ink, and, mixed toward transparent, the pill's wash and hairline. Nothing else.",
               "doNotUse": "Status (that is status.*), the accent, selection, body text, or any surface outside a chat's pills and their cards. Never a category code on a row or section elsewhere, and never on a glyph that answers a lifecycle or status question.",
@@ -1540,7 +1540,7 @@
           "$value": "#0f7c78",
           "$description": "Pill hue, teal: the servers and monitors the chat left running. Each pill above the composer wears a hue of its own so the row reads at a glance (owner ruling 2026-12-03: every pill a different colour). At least 3:1 against bg.surface in each mode, so the glyph and count stay legible on the pill's own wash.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "identity",
               "use": "The running pill above a chat's composer and its card: the glyph and count ink, and, mixed toward transparent, the pill's wash and hairline. Nothing else.",
               "doNotUse": "Status (that is status.*), the accent, selection, body text, or any surface outside a chat's pills and their cards. Never a category code on a row or section elsewhere, and never on a glyph that answers a lifecycle or status question.",
@@ -1557,7 +1557,7 @@
           "$value": "#5c7a0e",
           "$description": "Pill hue, lime: messages scheduled into the chat; lime, not amber, because amber means a warning. Each pill above the composer wears a hue of its own so the row reads at a glance (owner ruling 2026-12-03: every pill a different colour). At least 3:1 against bg.surface in each mode, so the glyph and count stay legible on the pill's own wash.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "identity",
               "use": "The scheduled pill above a chat's composer and its card: the glyph and count ink, and, mixed toward transparent, the pill's wash and hairline. Also the clock on the schedule tag beside the composer's \"+\" (a message sent later, a New chat started later), so the tag and the pill read as one thing. Nothing else.",
               "doNotUse": "Status (that is status.*), the accent, selection, body text, or any surface outside a chat's pills, their cards and the schedule tag's clock. Never a category code on a row or section elsewhere, and never on a glyph that answers a lifecycle or status question.",
@@ -1574,7 +1574,7 @@
           "$value": "#4c5fd5",
           "$description": "Pill hue, indigo: the chat's MCP servers. Each pill above the composer wears a hue of its own so the row reads at a glance (owner ruling 2026-12-03: every pill a different colour). At least 3:1 against bg.surface in each mode, so the glyph and count stay legible on the pill's own wash.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "identity",
               "use": "The mcp pill above a chat's composer and its card: the glyph and count ink, and, mixed toward transparent, the pill's wash and hairline. Nothing else.",
               "doNotUse": "Status (that is status.*), the accent, selection, body text, or any surface outside a chat's pills and their cards. Never a category code on a row or section elsewhere, and never on a glyph that answers a lifecycle or status question.",
@@ -1591,7 +1591,7 @@
           "$value": "#c23b7e",
           "$description": "Pill hue, pink: the skills the chat can use. Each pill above the composer wears a hue of its own so the row reads at a glance (owner ruling 2026-12-03: every pill a different colour). At least 3:1 against bg.surface in each mode, so the glyph and count stay legible on the pill's own wash.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "identity",
               "use": "The skills pill above a chat's composer and its card: the glyph and count ink, and, mixed toward transparent, the pill's wash and hairline. And every skill's mark (skill-mark): the glyph's ink and, mixed toward transparent, its tile. Nothing else.",
               "doNotUse": "Status (that is status.*), the accent, selection, body text, or any surface outside a chat's pills, their cards and a skill's mark. Never a category code on a row or section elsewhere, and never on a glyph that answers a lifecycle or status question.",
@@ -1608,7 +1608,7 @@
           "$value": "#8957e5",
           "$description": "Pill hue, purple: the chat's knowledge base. Each pill above the composer wears a hue of its own so the row reads at a glance (owner ruling 2026-12-03: every pill a different colour). At least 3:1 against bg.surface in each mode, so the glyph and count stay legible on the pill's own wash.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "identity",
               "use": "The knowledge pill above a chat's composer and its card: the glyph and count ink, and, mixed toward transparent, the pill's wash and hairline. Nothing else.",
               "doNotUse": "Status (that is status.*), the accent, selection, body text, or any surface outside a chat's pills and their cards. Never a category code on a row or section elsewhere, and never on a glyph that answers a lifecycle or status question.",
@@ -1625,7 +1625,7 @@
           "$value": "#8a6417",
           "$description": "Pill hue, sand: a workflow the chat's agent runs; sand, not amber, because amber means a warning (owner, 2026-12-03: the sand colouring stays). Each pill above the composer wears a hue of its own so the row reads at a glance (owner ruling 2026-12-03: every pill a different colour). At least 3:1 against bg.surface in each mode, so the glyph and count stay legible on the pill's own wash.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "identity",
               "use": "The workflow pill above a chat's composer, and the workflow's board it opens: the glyph and count ink, the phase in hand, a selected card's edge and the progress bar's segments, and, mixed toward transparent, the pill's wash and hairline. Nothing else.",
               "doNotUse": "Status (that is status.*), the accent, selection, body text, or any surface outside a chat's pills, their cards and the workflow board. Never a category code on a row or section elsewhere, and never on a glyph that answers a lifecycle or status question.",
@@ -1645,7 +1645,7 @@
         "$value": "0 1px 3px rgba(16, 20, 24, 0.06), 0 8px 24px -6px rgba(16, 20, 24, 0.10)",
         "$description": "The one canonical elevation shadow, shared by drawers and overlay panels.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "seeded": true,
             "role": "elevation",
             "use": "Drawer and overlay-panel elevation \u2014 the only drop shadow in the system.",
@@ -1662,7 +1662,7 @@
         "$value": "0 1px 2px rgba(16, 20, 24, 0.08), 0 12px 32px -8px rgba(16, 20, 24, 0.22)",
         "$description": "Elevation for trigger-anchored surfaces: popovers, menus, tooltips, and the cards a chat's pills open. Deepened 2026-12-03 (owner): the old drop read as a flat card over the transcript.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "elevation",
             "use": "Popover, ContextMenu, Select listbox, and Tooltip shells.",
             "doNotUse": "Cards, rows, or hover states \u2014 structure comes from hairline borders.",
@@ -1678,7 +1678,7 @@
         "$value": "0 2px 6px rgba(16, 20, 24, 0.08), 0 16px 48px -12px rgba(16, 20, 24, 0.18)",
         "$description": "Elevation for centred modal shells sitting over a scrim.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "elevation",
             "use": "Modal and ConfirmDialog shells only. In dark mode the value leads with an inset top highlight \u2014 the lit edge \u2014 because a black drop shadow over a scrimmed near-black ground separates nothing; light mode needs no such line.",
             "doNotUse": "Anchored surfaces \u2014 those use shadow.popover.",
@@ -1694,7 +1694,7 @@
         "$value": "inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 1px 2px rgba(16, 20, 24, 0.08), 0 20px 50px -6px rgba(16, 20, 24, 0.28)",
         "$description": "Elevation for the toast card: a 1px lit top edge over a deep, wide drop, so the corner report reads as floating above the page and not as a flat card on it. Deepened 2026-12-03 (owner): the old drop read as a flat strip.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "elevation",
             "use": "The toast card only. The inset highlight is the control-raised light source (lit from above); the drop sits between popover and modal because a toast floats over live content with no scrim and no anchor to lean on.",
             "doNotUse": "Anchored surfaces (shadow.popover) or scrimmed shells (shadow.modal).",
@@ -1711,7 +1711,7 @@
         "$value": "inset 0 1px 0 rgba(255, 255, 255, 0.16)",
         "$description": "The one highlight a control carries: a faint 1px lit top edge across the primary filled action, with nothing under it (owner ruling 2026-10-04).",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "elevation",
             "use": "Tier 1 only \u2014 the filled primary and destructive buttons at rest. The inset highlight is the light source and the whole treatment: no drop, no sheen. The control presses by scale(0.97), not by swapping shadows, and a disabled one drops the highlight.",
             "doNotUse": "Tier 2 standalone secondaries (flat, on a border.strong hairline) and tier 3 controls inside a surface (ghost, a hover fill only). Not overlays either \u2014 those take shadow.popover / shadow.modal / shadow.drawer.",
@@ -1728,7 +1728,7 @@
         "$value": "0 1px 2px rgba(16, 20, 24, 0.1)",
         "$description": "The small lift under a segmented control\u2019s selected thumb: a drop only, so the chosen segment reads as a piece set on the track (owner ruling 2026-10-04).",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "elevation",
             "use": "A segmented control\u2019s selected segment, over its bg.selected fill. No lit lip and no sheen. Reached through the app\u2019s .control-thumb class, never spelled at a call site.",
             "doNotUse": "A control a person presses to act \u2014 those are flat, or carry shadow.control-raised on the primary \u2014 the track under the thumb, or any surface that is not a thumb.",
@@ -1748,7 +1748,7 @@
           "$value": ["Inter", "SF Pro Text", "Segoe UI", "Roboto", "Helvetica", "Arial", "sans-serif"],
           "$description": "Default UI face for prose, labels, and chrome. Load Inter with font-feature-settings 'cv11', 'ss01', 'ss03'.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "typography",
               "use": "All UI text: labels, body, headings, chrome."
@@ -1769,7 +1769,7 @@
           ],
           "$description": "Monospace face for identifiers, code, kbd, and terminals. Load with font-feature-settings 'tnum', 'zero'.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "typography",
               "use": "Identifiers, code, keyboard shortcuts, numeric IDs."
@@ -1783,7 +1783,7 @@
           "$value": "11px",
           "$description": "Micro labels: kbd shortcuts in dense chrome.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "typography",
               "use": "Micro labels only \u2014 kbd shortcuts, dense chrome.",
@@ -1801,7 +1801,7 @@
           "$value": "12px",
           "$description": "IDs, meta, and supporting copy.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "typography",
               "use": "Identifiers, meta rows, help and error text.",
@@ -1819,7 +1819,7 @@
           "$value": "13px",
           "$description": "Default body, card titles, row labels, buttons.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "typography",
               "use": "The default text size for body copy, labels, and controls.",
@@ -1838,7 +1838,7 @@
           "$value": "14px",
           "$description": "Section headings and drawer body.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "typography",
               "use": "Section headings inside panels and drawers.",
@@ -1856,7 +1856,7 @@
           "$value": "16px",
           "$description": "Panel and inspector titles.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "typography",
               "use": "Panel titles (H2) and inspector titles \u2014 keep at most 3 sizes per view.",
@@ -1874,7 +1874,7 @@
           "$value": "32px",
           "$description": "The one headline figure of a data view: the total a usage dashboard leads with.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "typography",
               "use": "A single figure that is the answer the view exists to give (a period's cost or token total), at line.tight with proportional figures. Exactly one per view.",
               "doNotUse": "A heading, a title, a label or prose of any kind, a second figure in the same view, or a row of stat figures. Never in an operational panel's chrome."
@@ -1888,7 +1888,7 @@
           "$value": 400,
           "$description": "Regular body weight.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "typography",
               "use": "Body copy and meta text."
@@ -1900,7 +1900,7 @@
           "$value": 500,
           "$description": "Medium weight for labels, buttons, and card titles.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "typography",
               "use": "Button labels, field labels, row titles."
@@ -1912,7 +1912,7 @@
           "$value": 600,
           "$description": "Semibold for headings and selected emphasis.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "typography",
               "use": "Headings and selected-state emphasis where weight must move with color."
@@ -1926,7 +1926,7 @@
           "$value": 1.25,
           "$description": "Display and panel-title line height.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "typography",
               "use": "Titles and single-line labels."
@@ -1938,7 +1938,7 @@
           "$value": 1.4,
           "$description": "Body and row-label line height.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "typography",
               "use": "Body copy and row labels."
@@ -1950,7 +1950,7 @@
           "$value": 1.5,
           "$description": "Long-form prose line height.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "typography",
               "use": "Long-form prose in inspectors and docs."
@@ -1962,7 +1962,7 @@
           "$value": 1.6,
           "$description": "Line height for blocks of source code.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "typography",
               "use": "Multi-line monospace source read line by line \u2014 code blocks. The extra leading over relaxed keeps a line's brackets and operators from touching the line above, which prose at the same size does not need.",
               "doNotUse": "Prose, labels and single-line code (inline code takes the line height of the sentence it sits in).",
@@ -1975,7 +1975,7 @@
           "$value": 1.6,
           "$description": "Line height for an agent's reply, read in a narrow conversation pane.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "typography",
               "use": "Body prose of rendered Markdown at the conversation scale (font.size.heading). A reply is read a paragraph or a short list at a time between tool rows, in a column narrower than a document's, and the extra leading over relaxed keeps its short lines from packing into a block.",
               "doNotUse": "UI labels, rows, tables and headings, and documents read at full width, which take relaxed.",
@@ -1988,7 +1988,7 @@
           "$value": 1.55,
           "$description": "Line height for rendered Markdown one step down, inside a card.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "typography",
               "use": "Body prose of rendered Markdown at the compact conversation scale (font.size.body): a plan, a pending question, a panel's Markdown block. Half a step under reply, because the text is a step smaller.",
               "doNotUse": "Anything that is not rendered Markdown prose.",
@@ -2003,7 +2003,7 @@
           "$value": "-0.01em",
           "$description": "Optical tightening for titles at 14px and up.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "typography",
               "use": "font.size.heading and font.size.title, which read loose at their default metrics.",
               "doNotUse": "Body or meta text \u2014 tightening small text costs legibility."
@@ -2015,7 +2015,7 @@
           "$value": "0",
           "$description": "Default tracking: body, labels, and every row title.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "typography",
               "use": "All UI text that is not a title or a micro label."
             }
@@ -2026,7 +2026,7 @@
           "$value": "0.02em",
           "$description": "Optical opening for mono identifiers and micro labels.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "typography",
               "use": "font.family.mono identifiers and font.size.micro labels, which jam at their default metrics.",
               "doNotUse": "Uppercase-tracked section headings \u2014 the system has none."
@@ -2040,7 +2040,7 @@
           "$value": "0.9em",
           "$description": "The size of a pill set inside running text, as a share of that text's size.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "typography",
               "use": "Inline code in rendered Markdown and in the composer's live preview, and the chip that names an image in rendered Markdown. Relative, so the pill follows whichever rung of the type ladder it sits in (a heading, a paragraph, a table cell); the mono face runs wide, so code steps under the words around it.",
               "doNotUse": "Code in a block (it takes the block's own size) and any standalone control, which sizes from font.size.*.",
@@ -2057,7 +2057,7 @@
           "$value": "13px",
           "$description": "Inline glyphs next to body/meta copy.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "iconography",
               "use": "Inline glyphs beside meta copy and inside chips.",
@@ -2075,7 +2075,7 @@
           "$value": "16px",
           "$description": "Default list-row and toolbar icons.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "iconography",
               "use": "The default icon size for rows, toolbars, and close glyphs."
@@ -2087,7 +2087,7 @@
           "$value": "18px",
           "$description": "Button-pair icons and panel-header chrome.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "iconography",
               "use": "Icons paired with button labels and panel-header affordances."
@@ -2099,7 +2099,7 @@
           "$value": "22px",
           "$description": "Prominent affordances and empty-state glyphs.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "iconography",
               "use": "Empty-state glyphs and large overlay close buttons."
@@ -2114,7 +2114,7 @@
         "$value": "4px",
         "$description": "Inner chips (rarely needed).",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "seeded": true,
             "role": "shape",
             "use": "Small inner chips nested inside a rounded parent."
@@ -2126,7 +2126,7 @@
         "$value": "6px",
         "$description": "Cards, rows, buttons, and inputs in panel chrome.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "seeded": true,
             "role": "shape",
             "use": "The default control radius: buttons, inputs, cards, rows \u2014 keep at most 2 radii per view. One step under radius.overlay on the 4/6/8/12/16 ramp (2026-11-04): the popover a control opens is the larger shape, so it reads as holding the control's choices rather than as a second control."
@@ -2138,7 +2138,7 @@
         "$value": "8px",
         "$description": "Popovers and drawers.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "seeded": true,
             "role": "shape",
             "use": "Popovers, drawers, and floating surfaces."
@@ -2150,7 +2150,7 @@
         "$value": "12px",
         "$description": "Large overlay and modal shells.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "seeded": true,
             "role": "shape",
             "use": "Modal shells and the largest overlay surfaces.",
@@ -2163,7 +2163,7 @@
         "$value": "12px",
         "$description": "The window shell's own inset cards.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "seeded": false,
             "role": "shape",
             "use": "The window shell's inset cards only \u2014 the conversations sidebar, the workspace card, the side pane, and each terminal tabset inside the workspace card. One step above `shell` because these are the largest surfaces the product has and they read as objects floating on the window material rather than as overlays over a page.",
@@ -2176,7 +2176,7 @@
         "$value": "16px",
         "$description": "The New chat composer's box (owner ruling 2026-10-04; softened from 22px to the ramp's top step 2026-11-04).",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "shape",
             "offRamp": true,
             "use": "The composer box alone: the prompt field and its control row, as one rounded surface, in New chat and in an open conversation. A named exception to the radius ceiling (owner ruling 2026-10-04): the composer is the one surface a person types into all day, and a soft corner is what sets it apart from the chrome around it.",
@@ -2189,7 +2189,7 @@
         "$value": "16px",
         "$description": "The bottom corners of the context strip tucked under the composer (owner ruling 2026-10-04).",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "shape",
             "offRamp": true,
             "use": "The bottom-left and bottom-right corners of the context strip under the New chat composer (machine, project, worktree, branch), which reads as one piece with the composer above it. Its top corners are hidden under the composer and take no radius.",
@@ -2202,7 +2202,7 @@
         "$value": "16px",
         "$description": "The cards that sit against the composer and read as a set with it (owner ruling 2026-10-05).",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "shape",
             "offRamp": true,
             "use": "The tiles under the New chat composer (the suggestion and extension-idea cards) and the top corners of the tray docked on an open conversation's composer, where a question, permission or plan waits. Beside the composer a ramp corner reads as a different family; this is the composer's own 16px, so the set reads as one.",
@@ -2215,7 +2215,7 @@
         "$value": "999px",
         "$description": "Fully-rounded ends. An idiom, not a step of the shape ramp.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "shape",
             "use": "Badges, status chips, switch tracks and progress rails \u2014 anything whose shape says \"this is a marker, not a control\". Referenced by liveness, which spelled var(--sem-radius-pill) before this token existed and therefore rendered square.",
             "doNotUse": "Buttons, inputs, cards and rows \u2014 those take radius.control. A pill-shaped button wears the badge shape, and the two stop being tellable apart; the one exception is the composer's round send (owner ruling 2026-10-04). Nor is this a ramp step: it sits outside the 3/7/9 scale on purpose, so a tool reading sem.radius.* as a ramp must exclude it.",
@@ -2231,7 +2231,7 @@
           "$value": "120ms",
           "$description": "Hover, focus, and small state flips.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "motion",
               "use": "Hover and focus transitions, small state flips."
@@ -2243,7 +2243,7 @@
           "$value": "180ms",
           "$description": "Reorder and popover enter.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "motion",
               "use": "Popover enters and list reorders."
@@ -2255,7 +2255,7 @@
           "$value": "260ms",
           "$description": "Drawer enter/exit.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "motion",
               "use": "Drawer and large-surface enter/exit."
@@ -2267,7 +2267,7 @@
           "$value": "620ms",
           "$description": "A one-shot attention pulse. Not a transition step.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "motion",
               "use": "The single play of a change pulse \u2014 a count that just moved, a status icon that just flipped. Long enough to be noticed after the eye arrives, where a transition only has to keep up with a pointer already there. Value taken from the shipped .status-icon-pulse, which hard-coded 620ms.",
               "doNotUse": "Transitions and state changes \u2014 those take fast / normal / deliberate. A 620ms hover is a control that feels broken. Never loop it either: the pulse means \"this just changed\", and a loop means \"this is still happening\".",
@@ -2280,7 +2280,7 @@
           "$value": "1400ms",
           "$description": "One breath of a progress segment whose work still runs. The one looping motion.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "motion",
               "use": "One full breath of a running segment in a workflow's progress bar, on its board and its pill's card (owner, 2026-12-03: the pulsing progress segments stay). The loop says \"this is still happening\", which is what a running agent is. Under reduced motion it stops, and the running segments hold steady at half strength.",
               "doNotUse": "Anything that changed once (that is pulse), transitions, or any surface but a progress segment whose work runs. Never on a control.",
@@ -2295,7 +2295,7 @@
           "$value": "cubic-bezier(0.2, 0.8, 0.2, 1)",
           "$description": "The single easing curve for all UI motion.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "seeded": true,
               "role": "motion",
               "use": "Every transition and animation \u2014 one ease, no exceptions.",
@@ -2311,7 +2311,7 @@
         "$value": 0.42,
         "$description": "How much of itself content keeps when it is set back so one region can lead \u2014 the code around a diff tour step.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "emphasis",
             "use": "Ink opacity of content that stays readable but steps back while a guided walkthrough points at one region (a diff tour: every line outside the step). Reached as the resting value of an animated custom property, so the dim eases in rather than snapping.",
             "doNotUse": "Disabled controls (they take text.disabled), placeholder text, or hiding anything: dimmed content is still content and must stay legible. Never on the region being pointed at.",
@@ -2330,7 +2330,7 @@
         "$value": "2px",
         "$description": "Hairline gap: a glyph from its label, stacked meta lines.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "spacing",
             "use": "Padding, gap, and margin. Every spacing value in a component comes from this scale.",
             "doNotUse": "Control heights or icon sizes \u2014 those have their own scales (sem.size.control.*, sem.icon.size.*)."
@@ -2342,7 +2342,7 @@
         "$value": "4px",
         "$description": "Tight inset: chip padding, icon-button breathing room.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "spacing",
             "use": "Padding, gap, and margin. Every spacing value in a component comes from this scale.",
             "doNotUse": "Control heights or icon sizes \u2014 those have their own scales (sem.size.control.*, sem.icon.size.*)."
@@ -2354,7 +2354,7 @@
         "$value": "6px",
         "$description": "Dense row gap \u2014 the most common gap in list chrome.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "spacing",
             "use": "Padding, gap, and margin. Every spacing value in a component comes from this scale.",
             "doNotUse": "Control heights or icon sizes \u2014 those have their own scales (sem.size.control.*, sem.icon.size.*)."
@@ -2366,7 +2366,7 @@
         "$value": "8px",
         "$description": "Default gap between siblings in a row or toolbar.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "spacing",
             "use": "Padding, gap, and margin. Every spacing value in a component comes from this scale.",
             "doNotUse": "Control heights or icon sizes \u2014 those have their own scales (sem.size.control.*, sem.icon.size.*)."
@@ -2378,7 +2378,7 @@
         "$value": "10px",
         "$description": "Row inset: horizontal padding on list rows and cards.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "spacing",
             "use": "Padding, gap, and margin. Every spacing value in a component comes from this scale.",
             "doNotUse": "Control heights or icon sizes \u2014 those have their own scales (sem.size.control.*, sem.icon.size.*)."
@@ -2390,7 +2390,7 @@
         "$value": "12px",
         "$description": "Panel inset: the standard horizontal padding of panel chrome.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "spacing",
             "use": "Padding, gap, and margin. Every spacing value in a component comes from this scale.",
             "doNotUse": "Control heights or icon sizes \u2014 those have their own scales (sem.size.control.*, sem.icon.size.*)."
@@ -2402,7 +2402,7 @@
         "$value": "16px",
         "$description": "Group separation between related blocks in a panel.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "spacing",
             "use": "Padding, gap, and margin. Every spacing value in a component comes from this scale.",
             "doNotUse": "Control heights or icon sizes \u2014 those have their own scales (sem.size.control.*, sem.icon.size.*)."
@@ -2414,7 +2414,7 @@
         "$value": "20px",
         "$description": "Section separation inside a scrolling surface.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "spacing",
             "use": "Padding, gap, and margin. Every spacing value in a component comes from this scale.",
             "doNotUse": "Control heights or icon sizes \u2014 those have their own scales (sem.size.control.*, sem.icon.size.*)."
@@ -2426,7 +2426,7 @@
         "$value": "24px",
         "$description": "Overlay inset: modal and drawer body padding.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "spacing",
             "use": "Padding, gap, and margin. Every spacing value in a component comes from this scale.",
             "doNotUse": "Control heights or icon sizes \u2014 those have their own scales (sem.size.control.*, sem.icon.size.*)."
@@ -2438,7 +2438,7 @@
         "$value": "32px",
         "$description": "Page-level gutter on wide door surfaces.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "spacing",
             "use": "Padding, gap, and margin. Every spacing value in a component comes from this scale.",
             "doNotUse": "Control heights or icon sizes \u2014 those have their own scales (sem.size.control.*, sem.icon.size.*)."
@@ -2451,7 +2451,7 @@
           "$value": "0.3em",
           "$description": "The side inset of a pill set inside running text, as a share of that text's size.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "spacing",
               "use": "Inline code and the image chip in rendered Markdown, and the composer's live-preview code span. Relative rather than a step of the pixel ramp, so the inset grows and shrinks with the text the pill sits in.",
               "doNotUse": "Any box that is not inside a line of text: those take the pixel steps of sem.space.*.",
@@ -2464,7 +2464,7 @@
           "$value": "0.05em",
           "$description": "The top and bottom inset of a pill set inside running text, as a share of that text's size.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "spacing",
               "use": "Inline code in rendered Markdown and in the composer's live preview. Just enough to keep the fill off the letters without pushing the line apart.",
               "doNotUse": "Any box that is not inside a line of text.",
@@ -2481,7 +2481,7 @@
           "$value": "26px",
           "$description": "Dense control height: icon buttons and in-row triggers.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "sizing",
               "use": "Height of icon buttons, controls inside a list row, and dense labelled chrome \u2014 toolbar and row actions carrying a font.size.meta label.",
               "doNotUse": "Ordinary labelled controls, which start at sm. This step is for dense chrome only: a form field, or a button that is the point of its section, is not dense chrome.",
@@ -2499,7 +2499,7 @@
           "$value": "30px",
           "$description": "Default control height: buttons, inputs, selects.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "sizing",
               "use": "The default height for every labelled control. An input and a select side by side must share it.",
               "platforms": {
@@ -2516,7 +2516,7 @@
           "$value": "34px",
           "$description": "Comfortable control height for primary actions in overlays.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "sizing",
               "use": "Modal and drawer primary actions, where density relaxes.",
               "platforms": {
@@ -2534,7 +2534,7 @@
           "$value": "40px",
           "$description": "The app rail's glyph square: the one control drawn to be found from across the window rather than read in a row.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "sizing",
               "use": "The app rail's section and tool glyphs, and the account + Settings cluster at its foot (owner ruling 2026-09-07: Slack's rail squares are a step above the product's largest control, and that step is what makes them findable). Pairs with icon.size.lg.",
               "doNotUse": "Anything inside a panel, a row, a toolbar or an overlay \u2014 those stop at md. This step exists for one column of window chrome, and a second consumer is a ruling, not a styling choice.",
@@ -2553,7 +2553,7 @@
         "$value": "28px",
         "$description": "The height of a pill in the row above a chat's composer, and the diameter of the round minimise button that hides that row, minimises the tray and closes a pill's card (owner, 2026-12-03, round 11: one minimise control everywhere). Between control.xs and control.sm: a pill carries a logo stack and a count, which 26px crowds.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "sizing",
             "use": "The chat pill and the round minimise button only.",
             "doNotUse": "Any other control: buttons, chips and fields take size.control.*.",
@@ -2566,7 +2566,7 @@
         "$value": "24px",
         "$description": "The smallest permitted pointer target. A floor, not a size: every step of size.control.* clears it.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "sizing",
             "use": "Minimum interactive area. A control drawn smaller than this pads out to it with a transparent hit area.",
             "doNotUse": "Shrinking a target below this because the glyph inside is small.",
@@ -2586,7 +2586,7 @@
           "$value": "768px",
           "$description": "The comfortable conversation column: a reading measure for chat prose at the conversation type scale.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "sizing",
               "use": "max-width of the conversation column (the transcript and the composer together) when the chat width setting is Comfortable.",
               "doNotUse": "A cap on anything outside the conversation column, or on the scroller itself: the scroller stays pane-wide so its scrollbar sits at the pane edge."
@@ -2598,7 +2598,7 @@
           "$value": "1152px",
           "$description": "The wide conversation column: room for tables and diffs, while a very wide pane still keeps a centred column.",
           "$extensions": {
-            "com.sprintengine": {
+            "com.builddog": {
               "role": "sizing",
               "use": "max-width of the conversation column (the transcript and the composer together) when the chat width setting is Wide.",
               "doNotUse": "A cap on anything outside the conversation column, or on the scroller itself."
@@ -2613,7 +2613,7 @@
         "$value": "2px",
         "$description": "The transparent gap between a focused control and its focus outline.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "focus",
             "use": "outline-offset, wherever focus.ring is applied. The gap is what keeps focus readable on a control whose own fill is the accent: color.border-focus and accent.primary resolve to the same hue, so a zero-offset ring on an accent fill has nothing to contrast against.",
             "doNotUse": "A wider offset to make focus louder \u2014 the gap is spatial separation, not emphasis."
@@ -2625,7 +2625,7 @@
         "$value": "2px solid var(--sem-color-border-focus)",
         "$description": "The single focus treatment: an outline drawn on :focus-visible at focus.ring-offset.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "focus",
             "use": "Keyboard focus on every interactive element. Apply as `outline` on :focus-visible together with focus.ring-offset, never on :focus. An outline rather than a box-shadow ring: the offset gap is transparent and shows whatever surface is actually behind the control, where a ring offset has to be told that background and gets it wrong the moment the control changes surface.",
             "doNotUse": "Hover, selection, or validation \u2014 focus is its own signal and never shares a treatment. Never at a zero offset, and never suppressed without a replacement."
@@ -2639,7 +2639,7 @@
         "$value": "12px",
         "$description": "Backdrop blur radius of the glass surfaces \u2014 the toast card, the popover family's glass material, and the command palette's shell.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "elevation",
             "use": "Four kit shells and nothing else: the toast card (owner ruling 2026-09-04, a corner-sized area), the popover family's opt-in glass material (2026-09-07/08), and the command palette's shell (2026-09-10), which holds the terminal repaint pause while it is up so the blur beneath it is computed once rather than on every PTY chunk. Dark mode blurs a little more because the lighter glass over near-black needs it to read as a pane.",
             "doNotUse": "Any scrim, drawer, menu, or full-width surface, and any modal other than the palette \u2014 blur over terminal panes re-samples every frame and was measured at ~10fps on a full-window scrim; the palette escapes that only by pausing the panes. The conformance lint pins glass to the four shells.",
@@ -2656,7 +2656,7 @@
         "$value": 0.8,
         "$description": "How much of bg.surface-raised the glass keeps; the rest is the page showing through.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "elevation",
             "use": "The glass shells' ground: color-mix(bg.surface-raised, glass.opacity) over the blur. Where backdrop-filter is unsupported each falls back to solid bg.surface-raised.",
             "doNotUse": "Tinting any other surface translucent.",
@@ -2669,7 +2669,7 @@
         "$value": 1.14,
         "$description": "Saturation boost applied with the blur so what shows through stays lively rather than grey.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "elevation",
             "use": "Paired with glass.blur in the glass shells' backdrop-filter. Dark mode boosts less: near-black grounds have little to saturate and over-boosting shows as colour fringing.",
             "doNotUse": "Anywhere glass.blur is not.",
@@ -2688,7 +2688,7 @@
         "$value": 0.02,
         "$description": "How much of the foreground ink the tinted window material's ambient wash carries at its heart, in the top-left corner where the rail and the title band meet; it feathers to plain bg.app over a large part of the window.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "surface",
             "use": "The tinted window material's ground only (owner rulings 2026-09-24): one static, heavily feathered radial wash of text.primary over bg.app, painted once on the window ground under the chrome (rail, sidebar strip, title band). Its colour is the ink of what sits on it \u2014 the rail's glyphs and the chrome's text \u2014 so it reads as a hint of that colour rather than a glow, and it falls off on a smooth curve with no visible edge. At its heart it stays below the step between bg.app and the cards, so a card still reads as raised above the chrome rather than sunk into it.",
             "doNotUse": "Any card, panel, row or control ground, a wash worn by a single control, and any surface that says something \u2014 the wash is ground, not signal. Never the accent. Never animated.",
@@ -2706,7 +2706,7 @@
         "$value": -1,
         "$description": "A live surface kept out of sight behind the app's content because it must go on painting: a browser tab being recorded while another tab or workspace is in front.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "layering",
             "use": "A hidden layer that has to stay inside the window, because Chromium stops compositing a page placed outside it and a recording of that page gets no frames. It sinks under every ancestor's background on purpose, so nothing of it shows; pair it with `pointer-events: none` and `inert`.",
             "doNotUse": "Hiding anything that need not keep painting: that is `visibility: hidden`, or a browser layer parked outside the window. Decoration behind its own element's content is `z.behind`."
@@ -2718,7 +2718,7 @@
         "$value": 10,
         "$description": "Sticky panel headers and column headers.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "layering",
             "use": "The stacking order of overlay surfaces. Pick the layer by what the surface is, never by trial and error.",
             "doNotUse": "Arbitrary z-index values. A surface that needs to sit between two layers is a sign the surface is the wrong kind."
@@ -2730,7 +2730,7 @@
         "$value": 20,
         "$description": "In-flow depth: docked panes and in-canvas floating chrome (a side pane, a canvas toolbar, an agent bubble) \u2014 above sticky headers, below every overlay.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "layering",
             "use": "The in-flow depth step for chrome that floats within a pane or canvas without leaving the document flow: docked side panes, canvas toolbars and rails, in-canvas bubbles. Sits above `z.sticky` so a docked pane covers the headers behind it; sits below `z.drawer`, so every overlay still wins.",
             "doNotUse": "Anything that scrims, traps focus or portals to the body \u2014 that is an overlay and takes `z.drawer`, `z.modal`, `z.popover`, `z.menu` or `z.toast`. Never a raw `z-20` utility: consume the token so the ladder stays one ladder."
@@ -2742,7 +2742,7 @@
         "$value": 30,
         "$description": "In-flow depth: panel-internal popovers and HUDs that float over a pane's own content \u2014 above docked panes, below every overlay.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "layering",
             "use": "The top in-flow depth step: a panel-internal popover, HUD or tray that floats over its own pane's content and must clear a docked `z.pane` sibling, but stays inside the pane and portals nowhere. Sits directly below `z.drawer`.",
             "doNotUse": "Surfaces that leave their pane (portalled popovers, menus, dialogs) \u2014 they take the overlay layers. Never a raw `z-30` utility, and never a value between this and `z.drawer`: a surface that needs one is the wrong kind of surface."
@@ -2754,7 +2754,7 @@
         "$value": 40,
         "$description": "Drawers and their scrim.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "layering",
             "use": "The stacking order of overlay surfaces. Pick the layer by what the surface is, never by trial and error.",
             "doNotUse": "Arbitrary z-index values. A surface that needs to sit between two layers is a sign the surface is the wrong kind."
@@ -2766,7 +2766,7 @@
         "$value": 80,
         "$description": "Popover, Select listbox, and Tooltip. Above modal, so a dialog-hosted picker paints over its host's scrim.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "layering",
             "use": "The stacking order of overlay surfaces. Pick the layer by what the surface is, never by trial and error.",
             "doNotUse": "Arbitrary z-index values. A surface that needs to sit between two layers is a sign the surface is the wrong kind."
@@ -2778,7 +2778,7 @@
         "$value": 90,
         "$description": "ContextMenu and PointerPopover \u2014 above an open popover.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "layering",
             "use": "The stacking order of overlay surfaces. Pick the layer by what the surface is, never by trial and error.",
             "doNotUse": "Arbitrary z-index values. A surface that needs to sit between two layers is a sign the surface is the wrong kind."
@@ -2790,7 +2790,7 @@
         "$value": 70,
         "$description": "Modal dialogs and their scrim.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "layering",
             "use": "The stacking order of overlay surfaces. Pick the layer by what the surface is, never by trial and error.",
             "doNotUse": "Arbitrary z-index values. A surface that needs to sit between two layers is a sign the surface is the wrong kind."
@@ -2802,7 +2802,7 @@
         "$value": 100,
         "$description": "Transient notifications \u2014 above everything.",
         "$extensions": {
-          "com.sprintengine": {
+          "com.builddog": {
             "role": "layering",
             "use": "The stacking order of overlay surfaces. Pick the layer by what the surface is, never by trial and error.",
             "doNotUse": "Arbitrary z-index values. A surface that needs to sit between two layers is a sign the surface is the wrong kind."

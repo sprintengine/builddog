@@ -991,7 +991,7 @@ export default function WorkspaceManager() {
     // What needs this computer's record of the chat (not another machine's chat held by address).
     if (workspaceActionsEnabled && activeWorkspace) context.activeRecord = true
     // The performance diagnostics panel is an engineering tool, offered only in
-    // dev or when SPRINTENGINE_DIAGNOSTICS=1 (matching the View-menu gate).
+    // dev or when BUILDDOG_DIAGNOSTICS=1 (matching the View-menu gate).
     if (window.api.isDevelopment || window.api.isDiagnosticsEnabled) context.diagnosticsEnabled = true
     // The Canvas tab is a pane tab the canvas module gates; with it off the
     // pane renders the unavailable surface, so the toggle is not offered.
@@ -4800,7 +4800,7 @@ export default function WorkspaceManager() {
     setActiveWorkspaceForWindow(workspaceWindowId, id)
     setNarrowSidebarShown(false)
   })
-  // An install link (`sprintengine://extensions/…`) main handed this window:
+  // An install link (`builddog://extensions/…`) main handed this window:
   // it opens the extension's page in Settings → Extensions, and never installs.
   // Only where the operating system hands links over: a browser tab has none.
   useEffect(() => {
@@ -4818,7 +4818,7 @@ export default function WorkspaceManager() {
       openSettingsOverlay({ initialTab: MODULES_SETTINGS_TAB })
     })
   }, [openSettingsOverlay])
-  // A `sprintengine://chat/…` link main handed this window (chatLinkOpener.ts).
+  // A `builddog://chat/…` link main handed this window (chatLinkOpener.ts).
   // Listening only once the registry has loaded: main holds a link that
   // launched the app until then, and a store that has not loaded yet would
   // answer that every chat is missing.

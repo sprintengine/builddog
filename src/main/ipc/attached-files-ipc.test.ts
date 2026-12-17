@@ -10,7 +10,7 @@ vi.mock('electron', () => ({
 
 const { registerAttachedFilesIpc } = await import('./attached-files-ipc')
 
-const APP_URL = 'file:///Applications/SprintEngine%20Studio.app/Contents/Resources/app.asar/out/renderer/index.html'
+const APP_URL = 'file:///Applications/BuildDog%20Studio.app/Contents/Resources/app.asar/out/renderer/index.html'
 
 function harness() {
   const handlers = new Map<string, (event: unknown, ...args: unknown[]) => unknown>()

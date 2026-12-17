@@ -331,7 +331,7 @@ export function createAgentStateService(options: AgentStateServiceOptions) {
 
 export function resolveAgentStateSocketPath(userDataDir: string): string {
   if (process.platform === 'win32') {
-    return `\\\\.\\pipe\\sprintengine-agent-state-${profileHash(userDataDir)}`
+    return `\\\\.\\pipe\\builddog-agent-state-${profileHash(userDataDir)}`
   }
   const direct = join(userDataDir, 'agent-state.sock')
   if (direct.length <= MAX_POSIX_SOCKET_PATH) return direct

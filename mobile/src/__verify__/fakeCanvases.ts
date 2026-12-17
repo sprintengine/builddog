@@ -14,10 +14,10 @@ import { verifyConversation } from "./fakeConversations";
 // photograph the words for one. A board's picture is a small drawn diagram in
 // each theme.
 //
-//   sprintengine://verify/canvases
-//   sprintengine://verify/canvas/dev_verify/export-flow?path=export-flow.excalidraw&project=mobile&id=canvas%3A%2F%2Fws_aaaaaaaaaaaaaaaaaaaaaaaa%2Fexport-flow.excalidraw&workspaceId=ws-mobile
-//   sprintengine://verify/canvas/dev_verify/old-sketch?path=old-sketch.excalidraw&id=canvas%3A%2F%2Fws_cccccccccccccccccccccccc%2Fold-sketch.excalidraw
-//   sprintengine://verify/canvas/dev_verify/missing?path=missing.excalidraw&workspaceId=ws-mobile   (refused)
+//   builddog://verify/canvases
+//   builddog://verify/canvas/dev_verify/export-flow?path=export-flow.excalidraw&project=mobile&id=canvas%3A%2F%2Fws_aaaaaaaaaaaaaaaaaaaaaaaa%2Fexport-flow.excalidraw&workspaceId=ws-mobile
+//   builddog://verify/canvas/dev_verify/old-sketch?path=old-sketch.excalidraw&id=canvas%3A%2F%2Fws_cccccccccccccccccccccccc%2Fold-sketch.excalidraw
+//   builddog://verify/canvas/dev_verify/missing?path=missing.excalidraw&workspaceId=ws-mobile   (refused)
 
 const minutesAgo = (minutes: number) => Date.now() - minutes * 60_000;
 const STORE_MOBILE = "ws_aaaaaaaaaaaaaaaaaaaaaaaa";

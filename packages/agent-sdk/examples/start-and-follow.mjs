@@ -21,7 +21,7 @@ if (!workspaceId) {
 
 const studio = await connectToStudio({
   name: 'start-and-follow',
-  tokenFile: join(homedir(), '.config', 'sprintengine-agent-sdk', 'start-and-follow.token'),
+  tokenFile: join(homedir(), '.config', 'builddog-agent-sdk', 'start-and-follow.token'),
   pairingCode: process.env.STUDIO_PAIRING_CODE,
 })
 

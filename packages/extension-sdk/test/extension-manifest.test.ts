@@ -570,10 +570,10 @@ test('an install key is <publisher>.<id>, and only a well-formed one parses', ()
 
 test('reserved ids and publishers are BuildDog’s own', () => {
   assert.equal(isReservedExtensionId('studio-notes'), true)
-  assert.equal(isReservedExtensionId('sprintengine-notes'), true)
+  assert.equal(isReservedExtensionId('builddog-notes'), true)
   assert.equal(isReservedExtensionId('notes'), false)
   assert.equal(isReservedExtensionId('my-studio-notes'), false)
-  for (const publisher of ['sprintengine', 'official', 'local', 'studio', 'studio-labs']) {
+  for (const publisher of ['sprintengine', 'builddog', 'official', 'local', 'studio', 'studio-labs']) {
     assert.equal(isReservedExtensionPublisher(publisher), true, publisher)
   }
   assert.equal(isReservedExtensionPublisher('acme'), false)

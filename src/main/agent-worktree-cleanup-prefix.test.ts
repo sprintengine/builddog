@@ -51,7 +51,7 @@ let scratch = ''
 let caseNumber = 0
 
 beforeAll(async () => {
-  scratch = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-worktree-prefix-')))
+  scratch = await realpath(await mkdtemp(join(tmpdir(), 'builddog-worktree-prefix-')))
 })
 
 afterEach(() => {
@@ -79,7 +79,7 @@ async function makeRepo(): Promise<{ repo: string; container: string; profile: s
   await git(dir, 'clone', '-q', '--bare', seed, join(dir, 'origin.git'))
   const repo = join(dir, 'app')
   await git(dir, 'clone', '-q', join(dir, 'origin.git'), repo)
-  const container = join(dir, '.sprintengine-worktrees', 'app')
+  const container = join(dir, '.builddog-worktrees', 'app')
   await mkdir(container, { recursive: true })
   return { repo, container, profile }
 }

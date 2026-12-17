@@ -25,11 +25,11 @@ import {
 // exchanged for.
 
 /**
- * Studio's data directory for the current user: `SPRINTENGINE_USER_DATA_DIR`
+ * Studio's data directory for the current user: `BUILDDOG_USER_DATA_DIR`
  * when set (a pinned development profile), else the platform's application
  * data directory, `BuildDog` on macOS and Windows and `builddog` on Linux. A
  * machine whose BuildDog has not yet moved its folder from the name it had
- * before, `sprintengine-studio`, is answered with that one.
+ * before, `builddog`, is answered with that one.
  */
 export function studioDataDir(
   input: {
@@ -43,7 +43,7 @@ export function studioDataDir(
   const platform = input.platform ?? process.platform
   const home = input.home ?? homedir()
   const exists = input.exists ?? existsSync
-  const pinned = env.SPRINTENGINE_USER_DATA_DIR?.trim()
+  const pinned = env.BUILDDOG_USER_DATA_DIR?.trim()
   if (pinned) return pinned
   const base =
     platform === 'darwin'
@@ -52,7 +52,7 @@ export function studioDataDir(
         ? (env.APPDATA ?? join(home, 'AppData', 'Roaming'))
         : env.XDG_CONFIG_HOME?.trim() || join(home, '.config')
   const current = join(base, platform === 'darwin' || platform === 'win32' ? 'BuildDog' : 'builddog')
-  const legacy = join(base, 'sprintengine-studio')
+  const legacy = join(base, 'builddog')
   return !exists(current) && exists(legacy) ? legacy : current
 }
 

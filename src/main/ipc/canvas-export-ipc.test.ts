@@ -38,7 +38,7 @@ function setup(options: CanvasIpcOptions = {}): {
     },
     dropSubscriber: () => {},
     boardLocation: (boardRef: { path: string }) =>
-      canvasOk(`/Users/dev/Library/Application Support/SprintEngine Studio/canvas/ws_abc/${boardRef.path}`),
+      canvasOk(`/Users/dev/Library/Application Support/BuildDog/canvas/ws_abc/${boardRef.path}`),
   } as unknown as CanvasServiceInternal
   const subscribers = { add: () => 42, onGone: () => () => {} } as unknown as CanvasSubscriberRegistry
   const pickerCalls: unknown[][] = []
@@ -110,9 +110,7 @@ test('reveal shows the file main located, never a path the renderer built', asyn
   const revealed: string[] = []
   const { revealBoard } = setup({ revealFile: (path) => revealed.push(path) })
   assert.deepEqual(await revealBoard(event, { ...ref, path: 'architecture' }), { ok: true, value: undefined })
-  assert.deepEqual(revealed, [
-    '/Users/dev/Library/Application Support/SprintEngine Studio/canvas/ws_abc/architecture.excalidraw',
-  ])
+  assert.deepEqual(revealed, ['/Users/dev/Library/Application Support/BuildDog/canvas/ws_abc/architecture.excalidraw'])
 
   const refused = (await revealBoard(event, { ...ref, path: '../escape' })) as CanvasResult<never>
   assert.equal(!refused.ok && refused.error.code, 'invalid_path')

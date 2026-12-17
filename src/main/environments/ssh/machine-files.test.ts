@@ -118,9 +118,7 @@ test('a workspace on an SSH machine: the explorer, search, git status, diffs, st
   const connection = await machine.connect({ interactive: false })
   pids.push(
     (
-      JSON.parse(
-        readFileSync(join(home, '.local', 'share', 'sprintengine-studio', 'data', 'run', 'server.json'), 'utf8'),
-      ) as {
+      JSON.parse(readFileSync(join(home, '.local', 'share', 'builddog', 'data', 'run', 'server.json'), 'utf8')) as {
         pid: number
       }
     ).pid,

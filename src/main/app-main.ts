@@ -1,7 +1,7 @@
 import { app, ipcMain, protocol, shell } from 'electron'
 import { windowOfRecord } from '../shared/workspace-sync'
 import { shellTrash } from './cards/shell-trash'
-import { buildStamp as mainBuildStamp } from 'virtual:sprintengine-build-stamp'
+import { buildStamp as mainBuildStamp } from 'virtual:builddog-build-stamp'
 import { withoutDeepLinks } from '../shared/deep-link-scheme'
 import { registerAppLifecycle } from './app-lifecycle'
 import { createAppServices } from './app-services'
@@ -50,7 +50,7 @@ const extensionFolders = ensureExtensionFolders()
 raiseConnectAttemptTimeout()
 ignoreMacosTypeOfServiceEinval()
 
-const DIAGNOSTICS_ENABLED = readStudioEnv('SPRINTENGINE_DIAGNOSTICS') === '1'
+const DIAGNOSTICS_ENABLED = readStudioEnv('BUILDDOG_DIAGNOSTICS') === '1'
 
 // The Studio server, in a process of its own: it holds the core, the chats,
 // the stores and the extensions, one writer for each. This process is the

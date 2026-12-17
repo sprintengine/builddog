@@ -103,8 +103,8 @@ A container is made for a chat (`ContainerMachines.create`, asked by
    making that is cut short is still listed and can be deleted;
 4. starts it: `docker run -d --init --cap-drop ALL --security-opt
 no-new-privileges`, as the image's unprivileged `node` user, on Docker's
-   default network (full network), labelled `sprintengine.studio.container=1`,
-   with the container's own home on a volume (`sprintengine-<id>-home` at
+   default network (full network), labelled `builddog.container=1`,
+   with the container's own home on a volume (`builddog-<id>-home` at
    `/home/node`), the machine's logins (below), and the machine's repository
    cache and agent cache, both read-only (below);
 5. connects BuildDog's server in it, which the image already carries (an
@@ -157,8 +157,8 @@ sessions.
 
 ## Logins
 
-One Docker volume per Docker host, `sprintengine-logins` (labelled
-`sprintengine.studio.logins=1`), is mounted at `/studio-logins` in every
+One Docker volume per Docker host, `builddog-logins` (labelled
+`builddog.logins=1`), is mounted at `/studio-logins` in every
 container BuildDog makes on that host. It holds every agent's login and the git
 and GitHub credentials, so signing in once on a host serves every container
 there, and a container that is deleted keeps them. Each CLI is
@@ -214,7 +214,7 @@ with six agents was about 3.8 GB and took four minutes to build.
 
 **BuildDog's server is the image's last layers.** After the base come the
 pinned Node, then this version's server tree, each copied into
-`/opt/sprintengine-studio` (owned by the agent's user, as an SSH machine's
+`/opt/builddog` (owned by the agent's user, as an SSH machine's
 install directory is; outside the home volume, which would hide it), and then
 one step that runs the server once to check that it loads. They are copied
 from a build context that is sent with the build on stdin: the same archive
@@ -267,14 +267,14 @@ context that the app itself sends a place, by
 `scripts/release/container-image.mjs`, so there is one recipe. The recipe's
 last step runs the server's `--version` and fails the build unless it says the
 version that the Dockerfile names. The image carries a label with the full
-digest of its recipe (`sprintengine.studio.recipe`), and a place uses a pulled
+digest of its recipe (`builddog.recipe`), and a place uses a pulled
 image only when that label is the digest that its build works out. One pushed
 under the wrong tag is removed again and never used.
 
 **Pull first, build as the fallback.** When the image is not at a place, the
 shell pulls `<published repository>:<tag>` there (`pullImageScript` in
 `container/container-scripts.ts`), keeps it under the image's own local tag
-(`sprintengine-studio-agent:<tag>`), and removes the published name, so that
+(`builddog-agent:<tag>`), and removes the published name, so that
 everything after treats it as an image built there. When the pull does not
 give this build's image, for whatever reason, the image is built there as
 before, and the log says why:
@@ -335,7 +335,7 @@ makes one again now.
 ## The agent cache
 
 The image holds no agent CLI (owner ruling 2026-12-11). One Docker volume for
-each Docker host, `sprintengine-agents` (labelled `sprintengine.studio.agents=1`),
+each Docker host, `builddog-agents` (labelled `builddog.agents=1`),
 holds the agent CLIs that chats there have needed
 (`container/container-agents.ts`). It is never removed with a container.
 
@@ -405,8 +405,8 @@ removes the volume with Docker once no chat container there runs.
 
 ## The repository cache
 
-One Docker volume for each Docker host, `sprintengine-repos` (labelled
-`sprintengine.studio.repos=1`), holds a bare mirror of each repository that a
+One Docker volume for each Docker host, `builddog-repos` (labelled
+`builddog.repos=1`), holds a bare mirror of each repository that a
 container there has cloned, at `<name>-<digest of the address>.git`
 (`container/container-repos.ts`). Only the repository's name and a digest of
 its address are kept in the cache's folder names, and no remote is saved in a
@@ -885,7 +885,7 @@ on (`desktop-server.ts`). When they are off, the tool says so.
   run a command in it. Only the GitHub CLI reads its own folder there, to
   answer git with its login (`gh auth git-credential`, which runs nothing that
   its configuration names).
-- **BuildDog's server** sits in the image's `/opt/sprintengine-studio`, owned
+- **BuildDog's server** sits in the image's `/opt/builddog`, owned
   by the agent's user, as it was in the home before. This is no change: the
   agent could already change its own container's server (the known gap below).
 - **The published image:** a place trusts the GitHub container registry of

@@ -110,7 +110,7 @@ function askingProvider() {
 }
 
 async function setup(permissionPreset: ConversationPermissionPreset, options: { hostId?: 'wsl:Ubuntu' } = {}) {
-  const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-conversation-modes-'))
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-conversation-modes-'))
   roots.add(workspaceRoot)
   const provider = askingProvider()
   const runtime = new ConversationRuntime({

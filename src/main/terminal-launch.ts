@@ -189,7 +189,7 @@ export function getTerminalEnv(): Record<string, string> {
 //
 // And the CLI, for the MCP gateway's connect frame. The gateway entry the
 // launch used to pin into the workspace's `.mcp.json` baked
-// `SPRINTENGINE_AGENT_CLI` into that file; a launch that carries the app's
+// `BUILDDOG_AGENT_CLI` into that file; a launch that carries the app's
 // plugin directory gets the gateway from a plugin copy shared by every
 // Claude-family CLI, which cannot bake one. The bridge inherits the session's
 // env either way, so the CLI travels here, the same road the workspace and
@@ -206,11 +206,11 @@ export function agentIdentityEnv(input: {
   const cli = input.cli?.trim()
   const agentStateSocketPath = agentId ? agentStateSocketPathForLaunch() : null
   return {
-    ...studioEnvEntry('SPRINTENGINE_WORKSPACE_ID', workspaceId),
-    ...studioEnvEntry('SPRINTENGINE_AGENT_ID', agentId),
-    ...studioEnvEntry('SPRINTENGINE_AGENT_NAME', agentName),
-    ...studioEnvEntry('SPRINTENGINE_AGENT_STATE_SOCKET', agentStateSocketPath),
-    ...studioEnvEntry('SPRINTENGINE_AGENT_CLI', cli || undefined),
+    ...studioEnvEntry('BUILDDOG_WORKSPACE_ID', workspaceId),
+    ...studioEnvEntry('BUILDDOG_AGENT_ID', agentId),
+    ...studioEnvEntry('BUILDDOG_AGENT_NAME', agentName),
+    ...studioEnvEntry('BUILDDOG_AGENT_STATE_SOCKET', agentStateSocketPath),
+    ...studioEnvEntry('BUILDDOG_AGENT_CLI', cli || undefined),
   }
 }
 
@@ -578,15 +578,15 @@ export function buildNativeWindowsInvocation(args: string[]): string[] {
   if (args.length === 0) return ['& $command']
   // not-copy: PowerShell lines that the shell runs, not words that a person reads.
   return [
-    `$env:SPRINTENGINE_LAUNCH_ARGS = ${powerShellBase64Literal(args.map(quoteWindowsCommandLineArg).join(' '))}`,
+    `$env:BUILDDOG_LAUNCH_ARGS = ${powerShellBase64Literal(args.map(quoteWindowsCommandLineArg).join(' '))}`,
     `$resolvedCommand = Get-Command $command -ErrorAction SilentlyContinue | Select-Object -First 1`,
     `if ($resolvedCommand -and $resolvedCommand.CommandType -eq 'Application' -and $resolvedCommand.Source -match '\\.(exe|com)$') {`,
     // Nothing may follow --% on this line: it would be passed to the exe too.
-    `  & $resolvedCommand.Source --% %SPRINTENGINE_LAUNCH_ARGS%`,
+    `  & $resolvedCommand.Source --% %BUILDDOG_LAUNCH_ARGS%`,
     `} else {`,
     `  & $command @arguments`,
     `}`,
-    `Remove-Item Env:SPRINTENGINE_LAUNCH_ARGS -ErrorAction SilentlyContinue`,
+    `Remove-Item Env:BUILDDOG_LAUNCH_ARGS -ErrorAction SilentlyContinue`,
   ]
 }
 
@@ -633,7 +633,7 @@ function buildUserShellStartup(): string {
 //   `$ZDOTDIR` while they run, and the shell is left holding it afterwards.
 //
 // A user who has already set `PROMPT_COMMAND` or `ZDOTDIR` keeps it: both are
-// captured into a `SPRINTENGINE_USER_…` variable before they are replaced, and
+// captured into a `BUILDDOG_USER_…` variable before they are replaced, and
 // theirs is run behind ours (`PROMPT_COMMAND`) or handed back to them
 // (`ZDOTDIR`). Both captures are guarded against a relaunch inside one of our
 // own terminals, where the inherited value is already ours. A rc file that
@@ -710,9 +710,9 @@ function oscSequenceLiteral(payload: string): string {
  * through an `exec` — there is no function definition on the far side to call.
  */
 export const OSC7_BASH_PROMPT_COMMAND: string = [
-  '__sprintengine_osc7=${PWD}',
-  ...OSC7_PATH_ESCAPES.map(([from, to]) => `__sprintengine_osc7=\${__sprintengine_osc7//\\${from}/${to}}`),
-  `printf '\\033]7;file://%s\\033\\\\' "$__sprintengine_osc7"`,
+  '__builddog_osc7=${PWD}',
+  ...OSC7_PATH_ESCAPES.map(([from, to]) => `__builddog_osc7=\${__builddog_osc7//\\${from}/${to}}`),
+  `printf '\\033]7;file://%s\\033\\\\' "$__builddog_osc7"`,
 ].join('; ')
 
 /**
@@ -722,14 +722,14 @@ export const OSC7_BASH_PROMPT_COMMAND: string = [
  * it — a plain assignment included, which is exactly what the OSC 7 emitter
  * opens with.
  */
-export const OSC133_BASH_STATUS_CAPTURE: string = '__sprintengine_status=$?'
+export const OSC133_BASH_STATUS_CAPTURE: string = '__builddog_status=$?'
 
 /**
  * The variable name above, on its own: `buildShellIntegrationSetup` matches on
  * it to tell an inherited `PROMPT_COMMAND` that is ALREADY ours from a user's.
  * Named here so the two cannot drift.
  */
-export const OSC133_BASH_STATUS_CAPTURE_VARIABLE: string = '__sprintengine_status'
+export const OSC133_BASH_STATUS_CAPTURE_VARIABLE: string = '__builddog_status'
 
 /**
  * bash's OSC 133 marks, appended to the same exported `PROMPT_COMMAND`.
@@ -754,10 +754,10 @@ export const OSC133_BASH_STATUS_CAPTURE_VARIABLE: string = '__sprintengine_statu
  *    The subshell is skipped on success, which is the common case.
  */
 export const OSC133_BASH_PROMPT_COMMAND: string = [
-  `printf '${oscSequenceLiteral('133;D;%s')}${oscSequenceLiteral('133;A')}' "$__sprintengine_status"`,
+  `printf '${oscSequenceLiteral('133;D;%s')}${oscSequenceLiteral('133;A')}' "$__builddog_status"`,
   `case \${PS1-} in *'${oscSequenceLiteral('133;B')}'*) ;; *) PS1=\${PS1-}'\\[${oscSequenceLiteral('133;B')}\\]' ;; esac`,
   `case \${PS0-} in *'${oscSequenceLiteral('133;C')}'*) ;; *) PS0=\${PS0-}'${oscSequenceLiteral('133;C')}' ;; esac`,
-  'case $__sprintengine_status in 0) ;; *) ( exit $__sprintengine_status ) ;; esac',
+  'case $__builddog_status in 0) ;; *) ( exit $__builddog_status ) ;; esac',
 ].join('; ')
 
 /**
@@ -773,7 +773,7 @@ export const SHELL_INTEGRATION_BASH_PROMPT_COMMAND: string = [
 /** zsh's emitter plus the `precmd` hook that runs it, appended to our `.zshrc`. */
 // not-copy-block: zsh lines that the shell runs, not words that a person reads.
 const OSC7_ZSH_HOOK: string = [
-  '__sprintengine_osc7_cwd() {',
+  '__builddog_osc7_cwd() {',
   // The user's option set is theirs; this function should not depend on it.
   '  emulate -L zsh',
   '  local d=$PWD',
@@ -782,11 +782,11 @@ const OSC7_ZSH_HOOK: string = [
   '}',
   'typeset -ag precmd_functions',
   // Idempotent: a nested zsh reads this file again and must not stack the hook.
-  'if (( ! ${precmd_functions[(I)__sprintengine_osc7_cwd]} )); then',
-  '  precmd_functions+=(__sprintengine_osc7_cwd)',
+  'if (( ! ${precmd_functions[(I)__builddog_osc7_cwd]} )); then',
+  '  precmd_functions+=(__builddog_osc7_cwd)',
   'fi',
   // The first prompt has no `cd` before it, so report the launch directory too.
-  '__sprintengine_osc7_cwd',
+  '__builddog_osc7_cwd',
 ].join('\n')
 
 /**
@@ -800,20 +800,20 @@ const OSC7_ZSH_HOOK: string = [
  * `return`s it, so the hooks behind it — the user's prompt theme included —
  * still see what they saw before we were here.
  *
- * `__sprintengine_osc133_active` is what keeps a bare Enter from being reported as
+ * `__builddog_osc133_active` is what keeps a bare Enter from being reported as
  * a command: D is emitted only when a C opened one. (The renderer applies the
  * same rule independently — see `terminalShellMarks.ts` — because the marks are
  * attacker-controlled and this hook is not the only thing that can print them.)
  */
 // not-copy-block: zsh lines that the shell runs, not words that a person reads.
 const OSC133_ZSH_HOOK: string = [
-  '__sprintengine_osc133_precmd() {',
+  '__builddog_osc133_precmd() {',
   // Before `emulate`, before anything: any command at all replaces `$?`.
-  '  local __sprintengine_ret=$?',
+  '  local __builddog_ret=$?',
   '  emulate -L zsh',
-  '  if (( __sprintengine_osc133_active )); then',
-  `    printf '${oscSequenceLiteral('133;D;%s')}' "$__sprintengine_ret"`,
-  '    __sprintengine_osc133_active=0',
+  '  if (( __builddog_osc133_active )); then',
+  `    printf '${oscSequenceLiteral('133;D;%s')}' "$__builddog_ret"`,
+  '    __builddog_osc133_active=0',
   '  fi',
   `  printf '${oscSequenceLiteral('133;A')}'`,
   // Prompt end. `%{`…`%}` is zsh's "these bytes occupy no columns"; without it
@@ -821,32 +821,32 @@ const OSC133_ZSH_HOOK: string = [
   // Re-checked every prompt so a theme that rebuilds PS1 costs one mark rather
   // than losing it for the session, and guarded so one that does not rebuild it
   // does not collect a copy per prompt.
-  `  if (( __sprintengine_osc133_prompt_percent )) && [[ $PS1 != *$'\\e]133;B'* ]]; then`,
+  `  if (( __builddog_osc133_prompt_percent )) && [[ $PS1 != *$'\\e]133;B'* ]]; then`,
   `    PS1=$PS1$'%{\\e]133;B\\e\\\\%}'`,
   '  fi',
   // The status the rest of the prompt machinery expects to find.
-  '  return $__sprintengine_ret',
+  '  return $__builddog_ret',
   '}',
-  '__sprintengine_osc133_preexec() {',
+  '__builddog_osc133_preexec() {',
   '  emulate -L zsh',
-  '  __sprintengine_osc133_active=1',
+  '  __builddog_osc133_active=1',
   `  printf '${oscSequenceLiteral('133;C')}'`,
   '}',
-  'typeset -g __sprintengine_osc133_active=0',
+  'typeset -g __builddog_osc133_active=0',
   // Whether `%{`…`%}` means anything in this shell, read HERE rather than in the
   // hook: `emulate -L zsh` inside a function reports zsh's default option set,
   // not the user's, and a user who turned PROMPT_PERCENT off would otherwise
   // get a literal `%{` printed into their prompt. Read after their own .zshrc
   // has run, which is the state the prompt will actually be rendered under.
-  'typeset -g __sprintengine_osc133_prompt_percent=0',
-  'if [[ -o promptpercent ]]; then __sprintengine_osc133_prompt_percent=1; fi',
+  'typeset -g __builddog_osc133_prompt_percent=0',
+  'if [[ -o promptpercent ]]; then __builddog_osc133_prompt_percent=1; fi',
   'typeset -ag precmd_functions',
   // Idempotent prepend: the filter drops any copy a nested zsh already added,
   // then puts exactly one back at the front.
-  'precmd_functions=(__sprintengine_osc133_precmd "${(@)precmd_functions:#__sprintengine_osc133_precmd}")',
+  'precmd_functions=(__builddog_osc133_precmd "${(@)precmd_functions:#__builddog_osc133_precmd}")',
   'typeset -ag preexec_functions',
-  'if (( ! ${preexec_functions[(I)__sprintengine_osc133_preexec]} )); then',
-  '  preexec_functions+=(__sprintengine_osc133_preexec)',
+  'if (( ! ${preexec_functions[(I)__builddog_osc133_preexec]} )); then',
+  '  preexec_functions+=(__builddog_osc133_preexec)',
   'fi',
 ].join('\n')
 
@@ -865,37 +865,30 @@ export function buildShellIntegrationZshShim(fileName: '.zshenv' | '.zprofile' |
     '#',
     "# This directory stands in front of the user's $ZDOTDIR and hands each stage",
     '# straight back to it, so their own files run with their own $ZDOTDIR set.',
-    'SPRINTENGINE_ZDOTDIR_SELF=${ZDOTDIR}',
-    'ZDOTDIR=${SPRINTENGINE_USER_ZDOTDIR:-$HOME}',
+    'BUILDDOG_ZDOTDIR_SELF=${ZDOTDIR}',
+    'ZDOTDIR=${BUILDDOG_USER_ZDOTDIR:-$HOME}',
     "# A nested launch could point us at ourselves; $HOME is the shell's own default.",
     // The right side of `==` inside `[[ ]]` is a GLOB PATTERN unless it is
     // quoted, and this path is `~/Library/Application Support/<productName>/…`
     // — one `[`, `*`, `?` or `(` in the product name or the user's home and the
     // self-reference guard either stops firing or fires against a directory
     // that merely matched, throwing away a real `~/.config/zsh`.
-    'if [[ $ZDOTDIR == "$SPRINTENGINE_ZDOTDIR_SELF" ]]; then ZDOTDIR=$HOME; fi',
+    'if [[ $ZDOTDIR == "$BUILDDOG_ZDOTDIR_SELF" ]]; then ZDOTDIR=$HOME; fi',
     // Quoted for the same reason one layer down: these run with the USER'S
     // options in effect (their .zshenv has already been sourced by the shim
     // above), so `SH_WORD_SPLIT` or `GLOB_SUBST` would otherwise reach an
     // unquoted expansion of a path we do not control.
     `if [[ -f "$ZDOTDIR/${fileName}" ]]; then source "$ZDOTDIR/${fileName}"; fi`,
     '# Their file may have moved $ZDOTDIR itself; that is the value to keep.',
-    'export SPRINTENGINE_USER_ZDOTDIR="$ZDOTDIR"',
+    'export BUILDDOG_USER_ZDOTDIR="$ZDOTDIR"',
   ]
 
   if (fileName === '.zshrc') {
     // Interactive shells end here, so this is where the shell gets its own
     // $ZDOTDIR back for good and where the hook goes.
-    lines.push(
-      'ZDOTDIR=$SPRINTENGINE_USER_ZDOTDIR',
-      'unset SPRINTENGINE_ZDOTDIR_SELF',
-      '',
-      OSC7_ZSH_HOOK,
-      '',
-      OSC133_ZSH_HOOK,
-    )
+    lines.push('ZDOTDIR=$BUILDDOG_USER_ZDOTDIR', 'unset BUILDDOG_ZDOTDIR_SELF', '', OSC7_ZSH_HOOK, '', OSC133_ZSH_HOOK)
   } else {
-    lines.push('ZDOTDIR=$SPRINTENGINE_ZDOTDIR_SELF', 'unset SPRINTENGINE_ZDOTDIR_SELF')
+    lines.push('ZDOTDIR=$BUILDDOG_ZDOTDIR_SELF', 'unset BUILDDOG_ZDOTDIR_SELF')
   }
 
   return `${lines.join('\n')}\n`
@@ -993,15 +986,15 @@ export function buildShellIntegrationSetup(shellName: string | undefined, zdotdi
       //
       // The `case` is the self-reference guard: relaunching inside one of our
       // own terminals inherits `<ours>; <theirs>`, and re-capturing THAT would
-      // append our emitter to itself once per nesting level. `__sprintengine_status`
-      // appears only in our string, and `SPRINTENGINE_USER_PROMPT_COMMAND` is
+      // append our emitter to itself once per nesting level. `__builddog_status`
+      // appears only in our string, and `BUILDDOG_USER_PROMPT_COMMAND` is
       // exported, so the nested shell keeps the value the outer one captured.
-      `case "\${PROMPT_COMMAND:-}" in *${OSC133_BASH_STATUS_CAPTURE_VARIABLE}*) ;; *) SPRINTENGINE_USER_PROMPT_COMMAND=\${PROMPT_COMMAND:-}; export SPRINTENGINE_USER_PROMPT_COMMAND ;; esac`,
+      `case "\${PROMPT_COMMAND:-}" in *${OSC133_BASH_STATUS_CAPTURE_VARIABLE}*) ;; *) BUILDDOG_USER_PROMPT_COMMAND=\${PROMPT_COMMAND:-}; export BUILDDOG_USER_PROMPT_COMMAND ;; esac`,
       // Theirs runs AFTER ours, which is the order the emitter is built for:
       // its last act is to put `$?` back, so a command appended behind it still
       // reads the real exit status. A plain assignment rather than
       // `export NAME=…` so no shell can field-split the joined value.
-      `PROMPT_COMMAND=${quotePosix(SHELL_INTEGRATION_BASH_PROMPT_COMMAND)}\${SPRINTENGINE_USER_PROMPT_COMMAND:+"; $SPRINTENGINE_USER_PROMPT_COMMAND"}`,
+      `PROMPT_COMMAND=${quotePosix(SHELL_INTEGRATION_BASH_PROMPT_COMMAND)}\${BUILDDOG_USER_PROMPT_COMMAND:+"; $BUILDDOG_USER_PROMPT_COMMAND"}`,
       'export PROMPT_COMMAND',
     ].join('; ')
   }
@@ -1009,7 +1002,7 @@ export function buildShellIntegrationSetup(shellName: string | undefined, zdotdi
     return [
       // Captured before it is replaced, and guarded so a relaunch inside one of
       // our own terminals does not record the shim directory as "the user's".
-      `if [ "\${ZDOTDIR:-}" != ${quotePosix(zdotdir)} ]; then export SPRINTENGINE_USER_ZDOTDIR="\${ZDOTDIR:-$HOME}"; fi`,
+      `if [ "\${ZDOTDIR:-}" != ${quotePosix(zdotdir)} ]; then export BUILDDOG_USER_ZDOTDIR="\${ZDOTDIR:-$HOME}"; fi`,
       `export ZDOTDIR=${quotePosix(zdotdir)}`,
     ].join('; ')
   }
@@ -1517,9 +1510,9 @@ function wslHostEnvExports(host: WslLaunchTarget): string {
  */
 function wslIdentityExports(host: WslLaunchTarget): string {
   const identity: Record<string, string> = { ...host.identity }
-  delete identity.SPRINTENGINE_AGENT_STATE_SOCKET
-  if (identity.SPRINTENGINE_AGENT_ID && host.integration) {
-    identity.SPRINTENGINE_AGENT_STATE_SOCKET = host.integration.agentStateSocketPath
+  delete identity.BUILDDOG_AGENT_STATE_SOCKET
+  if (identity.BUILDDOG_AGENT_ID && host.integration) {
+    identity.BUILDDOG_AGENT_STATE_SOCKET = host.integration.agentStateSocketPath
   }
   const lines = Object.entries(identity)
     .filter(([key, value]) => (AGENT_IDENTITY_ENV_KEYS as readonly string[]).includes(key) && value !== '')
@@ -2050,7 +2043,7 @@ export function buildCodexLegacyNativeAgentLaunchPowerShellScript(
     `  $arguments = @($codexJs) + $arguments`,
     // A Windows filename cannot contain a double quote; this file path ends
     // in .js, so quoting it needs no trailing-backslash escaping either.
-    `  $env:SPRINTENGINE_LAUNCH_ARGS = '"' + $codexJs + '" ' + $env:SPRINTENGINE_LAUNCH_ARGS`,
+    `  $env:BUILDDOG_LAUNCH_ARGS = '"' + $codexJs + '" ' + $env:BUILDDOG_LAUNCH_ARGS`,
     `}`,
     ...powerShellTypedPromptEnvLines(typedPromptEnv),
     ...invoke,

@@ -226,7 +226,7 @@ export function harnessName(cli: string): string {
 
 /** Whether a step is Studio's `subagent.start`, which the transcript draws as the subagent it started. */
 export function isSubagentStart(tool: { name: string; serverName?: string }): boolean {
-  const own = tool.serverName === "sprintengine-studio" || tool.name.includes("sprintengine-studio");
+  const own = tool.serverName === "builddog" || tool.name.includes("builddog");
   return (own && tool.name.split(/__|[./]/u).at(-1) === "subagent_start") || tool.name.endsWith("subagent.start");
 }
 

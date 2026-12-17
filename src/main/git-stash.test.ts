@@ -14,7 +14,7 @@ test('git-stash', async () => {
   }
 
   async function assertStashLifecycle(): Promise<void> {
-    const root = mkdtempSync(join(tmpdir(), 'sprintengine-git-stash-'))
+    const root = mkdtempSync(join(tmpdir(), 'builddog-git-stash-'))
     const repo = join(root, 'repo')
 
     try {
@@ -92,8 +92,8 @@ test('git-stash', async () => {
   }
 
   function configureRepo(cwd: string): void {
-    git(cwd, ['config', 'user.email', 'sprintengine@example.invalid'])
-    git(cwd, ['config', 'user.name', 'SprintEngine Test'])
+    git(cwd, ['config', 'user.email', 'builddog@example.invalid'])
+    git(cwd, ['config', 'user.name', 'BuildDog Test'])
   }
 
   function git(cwd: string, args: string[]): string {

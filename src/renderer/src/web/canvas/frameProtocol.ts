@@ -11,7 +11,7 @@ import { isRecord } from '../../../../shared/records'
 // Each end accepts a message only from the other's window and only from its
 // own origin, and reads it as input: a shape it does not expect is dropped.
 
-export const CANVAS_FRAME_CHANNEL = 'sprintengine-canvas-worker'
+export const CANVAS_FRAME_CHANNEL = 'builddog-canvas-worker'
 
 export type CanvasFrameMessage =
   | { channel: typeof CANVAS_FRAME_CHANNEL; type: 'ready'; report: CanvasWorkerReport }

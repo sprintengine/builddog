@@ -31,7 +31,7 @@ yarn-error.log*
 # OS/editor
 .DS_Store
 
-# Local agent and SprintEngine Studio state. Studio and the agent CLIs write
+# Local agent and BuildDog state. Studio and the agent CLIs write
 # these into any folder they open; they are per-machine and never committed.
 .multi-code/
 .multicode/

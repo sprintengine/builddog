@@ -10,13 +10,13 @@ Claude marketplace format.
 ```
 resources/studio-plugin/
   .claude-plugin/marketplace.json     the marketplace manifest
-  sprintengine-studio/
+  builddog/
     .claude-plugin/plugin.json        name, description, version
     .mcp.json                         the stdio bridge to the running app
     hooks/hooks.json                  the agent-state reporter
 ```
 
-`sprintengine-studio` is the built-in: its bridge and agent-state hook are
+`builddog` is the built-in: its bridge and agent-state hook are
 installed into every workspace the app opens, because they are how an agent
 reaches the running app at all. It ships no skills — see
 [No skills](#no-skills).
@@ -41,10 +41,10 @@ Installer: `src/main/skills/studio-plugin.ts` (what it writes) and
 Three things in this tree cannot be known until the app is running on a
 particular machine: the binary that will run the bridge, the absolute path of
 that bridge inside this app bundle, and the live agent-state socket. They appear
-here as tokens — `__SPRINTENGINE_NODE__`, `__SPRINTENGINE_BRIDGE__`,
-`__SPRINTENGINE_USER_DATA_DIR__`, `__SPRINTENGINE_AGENT_STATE_REPORTER__`,
-`__SPRINTENGINE_AGENT_STATE_SOCKET__` — and install materialises the whole
-marketplace into `<workspace>/.sprintengine/studio-plugin` with each one replaced.
+here as tokens — `__BUILDDOG_NODE__`, `__BUILDDOG_BRIDGE__`,
+`__BUILDDOG_USER_DATA_DIR__`, `__BUILDDOG_AGENT_STATE_REPORTER__`,
+`__BUILDDOG_AGENT_STATE_SOCKET__` — and install materialises the whole
+marketplace into `<workspace>/.builddog/studio-plugin` with each one replaced.
 A test walks every materialised file and fails if a token survives.
 
 The JSON files here explain themselves under a `$comment` key, and that key
@@ -140,8 +140,8 @@ builds.
 Copies an earlier build wrote are removed:
 
 - **In a workspace**, every skill directory in a harness's skill folder whose
-  provenance marker names this plugin (`.sprintengine-skill.json`, source
-  `sprintengine-studio`, and the directory's own name or none) is removed on
+  provenance marker names this plugin (`.builddog-skill.json`, source
+  `builddog`, and the directory's own name or none) is removed on
   the next workspace pass, which runs over every known workspace at start
   (`pruneStudioPluginSkillCopies` in `src/main/skills/studio-plugin.ts`). A
   skill a person wrote, or one another source installed under the same name,

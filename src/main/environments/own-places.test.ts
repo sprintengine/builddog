@@ -46,7 +46,7 @@ const environments: EnvironmentEntry[] = [
 
 const container = (host: { kind: 'local' } | { kind: 'ssh'; machine: string }, chat?: boolean) => ({
   host,
-  name: 'sprintengine-x',
+  name: 'builddog-x',
   image: 'image',
   createdAt: 1,
   ...(chat ? { chat: { workspaceId: 'chat-1' } } : {}),
@@ -87,19 +87,19 @@ test('it shares its distributions, its own paired machines, its SSH machines and
       {
         id: 'saved-hand-made',
         label: 'Sandbox',
-        destination: 'sprintengine-a',
+        destination: 'builddog-a',
         container: container({ kind: 'local' }),
       },
       {
         id: 'saved-on-box',
         label: 'On the box',
-        destination: 'sprintengine-b',
+        destination: 'builddog-b',
         container: container({ kind: 'ssh', machine: 'saved-box' }),
       },
       {
         id: 'saved-chat-container',
         label: 'Chat',
-        destination: 'sprintengine-c',
+        destination: 'builddog-c',
         container: container({ kind: 'local' }, true),
       },
     ],

@@ -78,7 +78,7 @@ bring them back later (section 14).
    (`studio-mcp-sync.ts:104-150`). A Codex or ACP chat can still start the
    gateway from such a pinned entry, left by an earlier terminal launch in
    the same folder, if its CLI reads that file. BuildDog does not arrange it,
-   and an ACP chat's environment has every `SPRINTENGINE_*` variable removed
+   and an ACP chat's environment has every `BUILDDOG_*` variable removed
    (`acp-conversation-provider.ts:451-458`), so that connection declares no
    agent and the gateway files it as `external-local`
    (`mcp-dispatch.ts:189-191`). In practice a Codex or ACP chat has no
@@ -121,7 +121,7 @@ bring them back later (section 14).
      preset change each start a new child with a new token.
 3. **The gateway does not know conversations, only agents.** (Since R87, a
    launch token proves the agent and its conversation; section 7.6.) A connection is
-   identified by the `sprintengine.studio/connect` call the stdio bridge sends
+   identified by the `builddog/connect` call the stdio bridge sends
    with `workspaceId` and `agentId` (`mcp-stdio-bridge.mjs:182-193`,
    `mcp-dispatch.ts:181-219`). `{ workspaceId, agentId }` is exactly the BuildDog
    conversation key (`packages/studio-protocol/src/key.ts`), so per-conversation
@@ -157,7 +157,7 @@ bring them back later (section 14).
 
 - A hand-written JSON-RPC server, newline-delimited over the automation socket
   or named pipe (`mcp-socket-server.ts:24-29`). Its methods are `initialize`,
-  `ping`, `tools/list`, `tools/call` and `sprintengine.studio/connect`
+  `ping`, `tools/list`, `tools/call` and `builddog/connect`
   (`mcp-dispatch.ts:89-152`). The tailnet listener reuses the same dispatcher.
 - Tools are `McpToolRegistration { name, description, inputSchema, mutates?,
   handler(args, context) }` returning `McpToolResult` (text and `image`
@@ -173,7 +173,7 @@ bring them back later (section 14).
 - Mutations are a fixed set (`studio-gateway-tools.ts:13-63`). A third-party
   module's tool counts as a mutation unless it says `mutates: false`
   (`mcp-tools.ts:31-33`, `main-host.ts:619`).
-- Audit: `sprintengine-studio-mcp-audit.jsonl` (`gateway-audit.ts:7`), with
+- Audit: `builddog-mcp-audit.jsonl` (`gateway-audit.ts:7`), with
   mutations only on the local socket and refusals as well on the tailnet.
 - There is no per-call deadline in the gateway. Each tool keeps its own:
   browser open 8 s plus load 15 s, `wait_for` up to 30 s, `evaluate` 30 s;
@@ -263,7 +263,7 @@ every gateway tool (`approvalRules.ts:624-626` matches both spellings).
 toolset name, every family prefix a core tool uses (`agent`, `cli`,
 `conversation`, `editor`, `marketplace`, `module`, `schedule`, `tailnet`,
 `terminal`, `tour`, `workspace`, …, computed from the core registrations at
-start), every module id, and `studio`, `sprintengine` and `app`.
+start), every module id, and `studio`, `builddog` and `app`.
 
 **Name binding.** An app's toolset name is bound to its pairing the first time
 the app offers it. The binding is kept in `<dataDir>/client-toolsets.json`
@@ -824,7 +824,7 @@ the token, never from what the connection declares.
   Revoked when the session or child ends. An ACP chat's environment carries no
   identity, so since R86 its provider issues the token from the session and
   hands it to the child and, on the gateway's entry, to the agent (finding 2).
-- The bridge sends it as `launchToken` on `sprintengine.studio/connect`, on
+- The bridge sends it as `launchToken` on `builddog/connect`, on
   the local socket only. A valid token sets the connection's agent and binds
   its conversation; once bound, a second launch's token is refused. A token no
   live launch holds proves nothing, and the declared identity stays the claim
@@ -1304,7 +1304,7 @@ Each commit leaves `npm run verify:app` green. Sizes are relative.
 
 Commits 2–6 are the general mechanism and change nothing an agent sees. 7 and
 10 are the two moves, each behind a one-release fallback flag,
-`SPRINTENGINE_CLIENT_TOOLS=0`, which keeps today's in-process registration.
+`BUILDDOG_CLIENT_TOOLS=0`, which keeps today's in-process registration.
 The flag is deleted in the release after.
 
 ### 11.2 Parity tests
@@ -1351,7 +1351,7 @@ built.
 - **The render host**: `RenderHost`, `RenderBackend`, `RenderLease`,
   `RenderPage`, the CDP-over-pipe client (`src/server/render/cdp.ts`), the
   `devtools-protocol` dev dependency, and the `electron-child` backend with its
-  `--sprintengine-render-host` mode in `app-main.ts` and its stdin control
+  `--builddog-render-host` mode in `app-main.ts` and its stdin control
   channel.
 - **The Chromium download**: the source chain (owner path, system browsers,
   the pinned Chrome for Testing archive), the pin manifest and
@@ -1499,7 +1499,7 @@ These are rows R80–R86 of `decisions.md`, in this order (spec IDs `P5c-1` to
 
 - (a) Where they are: the server's data directory, `canvas/ws_<hash>/`, plus
   the legacy `diagrams/` folder.
-- (b) In the workspace, for example `.sprintengine/boards/`, so they are
+- (b) In the workspace, for example `.builddog/boards/`, so they are
   versioned and shared with the repository.
 
 *Recommendation:* (a) for this phase. It moves nobody's files, keeps
@@ -1561,7 +1561,7 @@ conversation-scoped toolset.
 in `codexMcpServerArgs` (`codex-conversation-provider.ts:1369`) and in ACP's
 `newSession`/`loadSession` `mcpServers` (`acp-conversation-provider.ts:907-921`),
 with the chat's identity on the entry itself (as `withAgentIdentity` does for
-Claude), since the ACP child's environment drops `SPRINTENGINE_*`. Keep one
+Claude), since the ACP child's environment drops `BUILDDOG_*`. Keep one
 copy: a pinned workspace entry the CLI would also load is the same server
 twice, which the terminal path already avoids for Claude
 (`studioGatewayDeliveredAtLaunch`). The stable list (5.3) already makes it

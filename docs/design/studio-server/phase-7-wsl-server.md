@@ -45,7 +45,7 @@ checklist the phase must pass before its default changes.
 - On Windows, each WSL distribution that has a workspace in use gets its own
   BuildDog server. It runs the server bundle on the pinned Linux Node that BuildDog
   already installs, from the same install pipeline as the helper, under
-  `~/.local/share/sprintengine-studio/`.
+  `~/.local/share/builddog/`.
 - **Agents, git and files for that workspace are native Linux.** Agents are
   plain children of the server. Git is the distribution's git, run locally. Paths
   are Linux paths from end to end. The per-spawn `wsl.exe` launch
@@ -82,7 +82,7 @@ checklist the phase must pass before its default changes.
 | Piece         | File                                                                                                 | What it does now                                                                                                                                                                                                                                       | In phase 7                                                                                                                                                                           |
 | ------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Pinned Node   | `hosts/wsl-node-runtime.ts`                                                                          | `v24.21.0`, four SHA-256 sums (x64/arm64 × xz/gz), downloaded and verified on Windows, glibc floor 2.28                                                                                                                                                | Reused unchanged as the server's runtime                                                                                                                                             |
-| Install       | `hosts/wsl-install.ts`, `wsl-helper-runtime.ts`                                                      | Launch script reports `@@SPRINTENGINE_NEED`. Archives are streamed over `wsl.exe` stdin into `tar` in a private stage, then committed under `flock` with a digest marker and `mv -T`. Pruning skips any tree a live process names in `/proc/*/cmdline` | Gains a `server` tree and a launch-script `entry` (3.2)                                                                                                                              |
+| Install       | `hosts/wsl-install.ts`, `wsl-helper-runtime.ts`                                                      | Launch script reports `@@BUILDDOG_NEED`. Archives are streamed over `wsl.exe` stdin into `tar` in a private stage, then committed under `flock` with a digest marker and `mv -T`. Pruning skips any tree a live process names in `/proc/*/cmdline` | Gains a `server` tree and a launch-script `entry` (3.2)                                                                                                                              |
 | Helper        | `resources/wsl-helper/*`, `hosts/wsl-helper-client.ts`                                               | NDJSON over one `wsl.exe` stdio: `boot` then `hello`, CLI detection, `run`, `git`, watches. Idles out 120 s after its last request. Restarts with backoff and a fatal hold | Being retired: a WSL terminal agent's hooks report to the distribution's BuildDog server, which relays them on its front door's `agent-state` purpose, and its MCP bridge reaches that server's own gateway, proven by a launch token the desktop tells it by digest (`environment.launchTokens`); a WSL terminal's startup files are written, and its processes read and ended, by that server (`environment.launchFiles`, `environment.terminalProcesses`), which also builds its agent's plugin copy (`environment.pluginCopy`); git on a WSL folder, the home and git-directory watches are that server's too (`environment.git`, `environment.home`, `files.watchPath`) |
 | Distro access | `hosts/wsl-distro.ts`                                                                                | `-d <distro>` always. Scripts go on stdin (`--exec sh -s`), runs start with `--cd ~`, output is decoded as UTF-16LE or UTF-8, the list and default are cached                                                                                          | Reused for every `wsl.exe` the server path starts                                                                                                                                    |
 | Host          | `hosts/wsl-host.ts`, `host-registry.ts`                                                              | One `ExecutionHost` per distro, `toHostPath`/`toNativePath`, `runGit` through the helper, `nativeGitOutput` respelling                                                                                                                                 | Unchanged for the shell's own uses                                                                                                                                                   |
@@ -95,7 +95,7 @@ Three facts from that reading shape this phase:
 
 1. **Chat state for a WSL workspace already lives in two places.**
    Transcripts, tool details and the thread index sit in the workspace's
-   `.sprintengine/` sidecar, which Windows main writes today through
+   `.builddog/` sidecar, which Windows main writes today through
    `\\wsl.localhost\…` (or natively under `C:\…`). Attachments
    (`conversation-attachments/`), plans (`conversation-plans/`) and approval
    rules (`conversation-approval-rules.json`) sit in the Windows userData, keyed
@@ -124,14 +124,14 @@ Three facts from that reading shape this phase:
 ### 3.1 Inside the distribution
 
 ```
-~/.local/share/sprintengine-studio/
+~/.local/share/builddog/
   runtime/node-v24.21.0/bin/node          pinned Node (existing)
   <appVersion>/wsl-helper/ hooks/ automation/ plugin/   helper payload (existing)
   <appVersion>/server/                    NEW: server.mjs, bridge.mjs, resources/, rg
   data/                                   NEW: the server's data dir (default profile)
   data-<profileId>/                       NEW: any other Windows profile's data dir (D3)
     run/  studio.lock  server.json  owner-token  data.key  studio.sock  automation.sock
-~/.local/state/sprintengine-studio/logs/  server-*.log
+~/.local/state/builddog/logs/  server-*.log
 ```
 
 - The prune glob in `buildCommitScript` is `"$base"/[0-9]*` for app trees and
@@ -141,8 +141,8 @@ Three facts from that reading shape this phase:
   which is held for the process's lifetime.
 - **Socket paths must stay under about 100 bytes.** With a long `$HOME` or an
   `XDG_DATA_HOME` override, the owner socket and `automation.sock` move to
-  `$XDG_RUNTIME_DIR/sprintengine/<profile>/`, or to
-  `/tmp/sprintengine-<uid>/<profile>/`. The checks are those already in
+  `$XDG_RUNTIME_DIR/builddog/<profile>/`, or to
+  `/tmp/builddog-<uid>/<profile>/`. The checks are those already in
   `resources/wsl-helper/lib/sockets.mjs` (`ownedPrivateDir`: a real directory,
   owned by this user, mode `& 077 == 0`, and the bind-to-temp-then-rename
   dance). `server.json` names where they ended up. That code is shared, not
@@ -162,7 +162,7 @@ none of them matches `data` or `data-<profile>`. The tree holds `server.cjs`
 `bridge.mjs`, and `resources/` laid out as an installed build's (automation,
 hooks, plugins, studio-plugin, builtin-skills). It carries no ripgrep: file
 search for a WSL workspace stays on the Windows side in this phase (5.3). Logs
-go to `~/.local/state/sprintengine-studio/logs/<data name>/`.
+go to `~/.local/state/builddog/logs/<data name>/`.
 
 ### 3.2 Install
 
@@ -446,7 +446,7 @@ Unix socket, `MessagePort`, arbitrary duplex), not a URL only (12.3).
   from `wslCliLaunchArgs` into the provider's own spawn env.
 - **Gateway.** Chat agents get an MCP entry naming the server's own bridge
   (`<app>/server/resources/automation/mcp-stdio-bridge.mjs` on the pinned
-  Node). The entry sets `SPRINTENGINE_USER_DATA_DIR=<dataDir>`, so the bridge
+  Node). The entry sets `BUILDDOG_USER_DATA_DIR=<dataDir>`, so the bridge
   finds the server's `automation.sock` (0600, in an 0700 directory) through
   its discovery file. No channel token is needed: the file mode is the boundary,
   as it is on macOS.
@@ -481,7 +481,7 @@ Unix socket, `MessagePort`, arbitrary duplex), not a URL only (12.3).
     start, and laid over the server's environment before `ready`.
   - The gateway entry is the headless server's own (`studio-server.ts`): its
     Node and `resources/automation/mcp-stdio-bridge.mjs` from the server
-    tree, with `SPRINTENGINE_USER_DATA_DIR` naming its data directory. Each
+    tree, with `BUILDDOG_USER_DATA_DIR` naming its data directory. Each
     launch's gateway token (R87) is the core's, as on any server, and never
     crosses Windows: no channel token, no `WSLENV`, nothing in argv.
   - The relay (`src/server/wsl/wsl-tool-relay.ts`) opens a `studio` door to
@@ -522,7 +522,7 @@ Unix socket, `MessagePort`, arbitrary duplex), not a URL only (12.3).
 - **Terminal agents in WSL do not change in phase 7.** They keep the helper's
   relay to the Windows gateway, and the Windows gateway's conversation tools
   reach WSL chats through the router (5.3). The distro's
-  `~/.sprintengine/bin/current` pointer keeps its one writer, the Windows side
+  `~/.builddog/bin/current` pointer keeps its one writer, the Windows side
   (`wsl-host.ts` `ensureLauncher`). The WSL server never writes it in phase 7.
   Two writers of one pointer would flap it on every start.
 
@@ -861,7 +861,7 @@ words, and how Windows reaches it (loopback else the bridge, or always the
 bridge). Out of process the shell's machine list has no view of the
 server's WSL servers, so these rows are not shown there (section 14).
 
-The sidecar of a `C:\` workspace stays at `C:\…\.sprintengine\`. From now on
+The sidecar of a `C:\` workspace stays at `C:\…\.builddog\`. From now on
 the WSL server writes it over `/mnt/c`. The writes are appends and
 rename-into-place, both of which the drive mount supports **(unverified:
 `rename` atomicity over the WSL2 drive mount under concurrent readers, V5)**.
@@ -983,9 +983,9 @@ untouched for the change that gives Codex and ACP chats the gateway (R86).
 | 8.7  | **Distro renamed, exported or imported**                                                         | The host id is the name (ruling 2026-09-24), so this is a new host. The data dir moved with the vhdx, so `environment.id` is unchanged, and the front door offers to rebind the workspaces of the old name                                                                                                                                                                                                  | Logic tested                                              |
 | 8.8  | **Distro unregistered**                                                                          | `distro-missing` (fatal). Workspaces show the machine unavailable and nothing retries                                                                                                                                                                                                                                                                                                                       | Classified by existing `classifyWslFailure`               |
 | 8.9  | **Multiple distros**                                                                             | One server each, started lazily. They share the one WSL2 VM's memory (`.wslconfig memory=`). A failure in one is contained                                                                                                                                                                                                                                                                                  | —                                                         |
-| 8.10 | **Two Windows profiles** (packaged and dev build, or `SPRINTENGINE_USER_DATA_DIR`) on one distro | Separate data dirs (`data/` and `data-<profileId>/`, D3), so separate servers, as the helper already separates sockets per profile                                                                                                                                                                                                                                                                          | —                                                         |
+| 8.10 | **Two Windows profiles** (packaged and dev build, or `BUILDDOG_USER_DATA_DIR`) on one distro | Separate data dirs (`data/` and `data-<profileId>/`, D3), so separate servers, as the helper already separates sockets per profile                                                                                                                                                                                                                                                                          | —                                                         |
 | 8.11 | **Two app versions** (stable and nightly) wanting one data dir                                   | The lock admits one server. The second app attaches if inside the protocol window, otherwise it shows the version message and uses the per-process path for that distro until the versions converge. Never two servers on one data dir                                                                                                                                                                      | Skew tests                                                |
-| 8.12 | **systemd off**                                                                                  | No `XDG_RUNTIME_DIR`, so sockets stay in `run/` or fall back to `/tmp/sprintengine-<uid>` with ownership checks. No user units in phase 7                                                                                                                                                                                                                                                                   | Helper already covers this; server reuses the code        |
+| 8.12 | **systemd off**                                                                                  | No `XDG_RUNTIME_DIR`, so sockets stay in `run/` or fall back to `/tmp/builddog-<uid>` with ownership checks. No user units in phase 7                                                                                                                                                                                                                                                                   | Helper already covers this; server reuses the code        |
 | 8.13 | **systemd on**                                                                                   | Works the same. Whether a systemd user service would hold the instance alive is not relied on (V2). A unit is a later option                                                                                                                                                                                                                                                                                | V2                                                        |
 | 8.14 | **glibc below 2.28 or musl** (Ubuntu 18.04, Alpine)                                              | `node-run` fatal at the server tree's commit check, so the per-process path is used, which also needs the helper. Neither works today for these distros, so this is no regression                                                                                                                                                                                                                           | Classified today                                          |
 | 8.15 | **Slow or hung login profile**                                                                   | 8 s capture deadline, fallback env, a note in the chat surface. Paid once per server start, not per chat                                                                                                                                                                                                                                                                                                    | Helper tests cover the capture                            |
@@ -1020,7 +1020,7 @@ untouched for the change that gives Codex and ACP chats the gateway (R86).
   - All server-path tests run on it.
 - **Install.** `wsl-install.test.ts` gains the server tree: staging, marker,
   `--version` check, pruning with a live server (a fake `/proc` via the
-  existing `SPRINTENGINE_HELPER_PROC_ROOT` seam), and a pin that `data*/` is
+  existing `BUILDDOG_HELPER_PROC_ROOT` seam), and a pin that `data*/` is
   never pruned.
 - **Bootstrap.** Covers `boot` before envelope, envelope parsing, `ready`,
   lease heartbeats and EOF, the fatal hold, and a crash restart with
@@ -1153,7 +1153,7 @@ the results recorded in the release notes for release N:
    desktop's own PC** (through the front door, 3.7), because the desktop can
    open terminals there. The parent's rule says "only to a server on its own
    machine".
-9. **Section 6.2: `~/.sprintengine/bin/current` in a distro keeps one writer**
+9. **Section 6.2: `~/.builddog/bin/current` in a distro keeps one writer**
    (the Windows side) until terminals move. The parent says the WSL server
    rewrites it at start, which would make two writers.
 10. **Sections 8.1 / 8.4: superseded (2026-10-02).** This asked for the

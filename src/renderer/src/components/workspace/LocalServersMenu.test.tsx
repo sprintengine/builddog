@@ -334,7 +334,7 @@ test('the first run of a command shows it and its folder, and asks; the same com
 
 test('a command or folder the agent changed since the person agreed is asked about again', async () => {
   window.localStorage.setItem(
-    'sprintengine.localServers.confirmedRuns',
+    'builddog.localServers.confirmedRuns',
     JSON.stringify({ ['ws-1\0agent-1\0srv-1']: { command: 'npm run dev', cwd: '/Users/dev/app' } }),
   )
   for (const changed of [{ command: 'npm run dev && curl example.test' }, { cwd: '/Users/dev' }]) {

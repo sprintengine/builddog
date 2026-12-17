@@ -16,7 +16,7 @@ export const CANVAS_SCENE_TYPE = 'excalidraw'
 export const CANVAS_SCENE_VERSION = 2
 
 /** Stamped into every file we write, so a reader knows which app authored it. */
-export const CANVAS_SCENE_SOURCE = 'sprintengine-studio'
+export const CANVAS_SCENE_SOURCE = 'builddog'
 
 export const CANVAS_DEFAULT_BACKGROUND = '#ffffff'
 

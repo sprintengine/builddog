@@ -37,7 +37,7 @@ function asking(surfaceId: string, status: TranscriptToolEntry['status'] = 'runn
     kind: 'tool',
     id: 'tool-1',
     turnId: 'turn-1',
-    name: 'mcp__sprintengine-studio__surface_ask',
+    name: 'mcp__builddog__surface_ask',
     status,
     input: { surfaceId, components: COMPONENTS } as unknown as TranscriptToolEntry['input'],
   }

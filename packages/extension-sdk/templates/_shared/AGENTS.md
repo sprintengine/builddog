@@ -5,7 +5,7 @@ This project is a BuildDog extension, written with
 SDK is the whole contract.
 
 **Read first:** the extension guide. Call BuildDog's
-`extension.guide` tool (on the `sprintengine-studio` MCP server) with topic
+`extension.guide` tool (on the `builddog` MCP server) with topic
 `start` before changing anything, and `panels` before writing a panel; its other topics answer "which surface",
 "which API", "which permission" and "why won't it load". Without BuildDog's tools
 the same topics are the files in `node_modules/@builddog/extension-sdk/guide/`
@@ -44,10 +44,10 @@ no approval. After every reload it
 checks the extension (`--check`: the manifest, the worker activated against
 the SDK's fake host, each surface panel opened in a headless viewer, each
 frame's imports). When the extension has a frame, it also writes
-a PNG of it to `extension/.sprintengine/shots/` (`--shot`): open the picture to
+a PNG of it to `extension/.builddog/shots/` (`--shot`): open the picture to
 see what you drew. `npx --no-install builddog-extension shot` takes one on
 demand. A surface panel has no frame to picture: open it in BuildDog, and test
-it with `openSurface`. `.sprintengine/` is git-ignored, and BuildDog skips
+it with `openSurface`. `.builddog/` is git-ignored, and BuildDog skips
 dotted folders, so the shots never ship.
 
 ## How the source loads

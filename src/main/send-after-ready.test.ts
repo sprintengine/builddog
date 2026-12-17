@@ -133,7 +133,7 @@ function launch(cli: AgentCli, prompt: string | undefined, target?: Parameters<t
   )
 }
 
-const CLI_EXITED = 'sprintengine-cli-exited'
+const CLI_EXITED = 'builddog-cli-exited'
 
 test('a POSIX Kimi Code launch hands its first message back to be typed, and says when the CLI exits', () => {
   const config = launch('kimi-code', PROMPT)
@@ -164,8 +164,8 @@ test('a WSL Kimi Code launch does the same inside the distribution', () => {
       kind: 'wsl',
       distro: 'Ubuntu',
       env: {},
-      sessionDir: '/home/dev/.local/share/sprintengine-studio/sessions/abc123def456',
-      pidDir: '/run/user/1000/sprintengine/abc123def456/sessions',
+      sessionDir: '/home/dev/.local/share/builddog/sessions/abc123def456',
+      pidDir: '/run/user/1000/builddog/abc123def456/sessions',
     })
   } finally {
     if (platform) Object.defineProperty(process, 'platform', platform)

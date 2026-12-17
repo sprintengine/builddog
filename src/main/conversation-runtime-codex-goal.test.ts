@@ -71,7 +71,7 @@ async function codexChat() {
     },
   })
   runtimes.add(runtime)
-  const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-codex-goal-'))
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-codex-goal-'))
   roots.add(workspaceRoot)
   const events: ConversationEvent[] = []
   runtime.onEvent((event) => events.push(event))

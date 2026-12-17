@@ -19,7 +19,7 @@ One call lists every board there, each with its project, its `id` and the
 workspace in its folder. From a chat, the call names the chat's workspace, so
 that project's boards read as `here`, as a paired desktop asks. A desktop
 whose Studio serves no boards (a server with no desktop open) answers that it
-does not, and the list says to open SprintEngine Studio there; a desktop from
+does not, and the list says to open BuildDog there; a desktop from
 before the Studio protocol is one to update. Any other refusal is said in the
 desktop's own words.
 
@@ -55,9 +55,9 @@ A harness build (`EXPO_PUBLIC_VERIFY_HARNESS=1`) answers with a fixture
 boards and a removed project's in one answer, and the Mac mini refuses, to
 show the words for one. Reached by deep link:
 
-- `sprintengine://verify/canvases`
-- `sprintengine://verify/canvas/dev_verify/export-flow?path=export-flow.excalidraw&workspaceId=ws-mobile`
-- `sprintengine://verify/canvas/dev_verify/missing?path=missing.excalidraw&workspaceId=ws-mobile`
+- `builddog://verify/canvases`
+- `builddog://verify/canvas/dev_verify/export-flow?path=export-flow.excalidraw&workspaceId=ws-mobile`
+- `builddog://verify/canvas/dev_verify/missing?path=missing.excalidraw&workspaceId=ws-mobile`
   (a board that is not there)
 
 The rules are pinned by `src/api/canvasBoards.regression.test.js` and

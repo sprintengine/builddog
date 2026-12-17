@@ -1,4 +1,4 @@
-# SprintEngine Studio built from source for Linux, the base of the test
+# BuildDog built from source for Linux, the base of the test
 # harness's desktop image (harness.Dockerfile adds the harness's own files).
 # tests/docker/studio-docker.mjs builds it from the checkout's files; see
 # tests/docker/README.md.

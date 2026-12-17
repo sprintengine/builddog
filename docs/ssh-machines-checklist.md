@@ -25,7 +25,7 @@ examples call it `build-box`, with a user `dev`.
    Expect: your passphrase asked once if your key has one and is not in
    ssh-agent; "Installing BuildDog server <version> on build-box (N MB)…";
    "Starting the BuildDog server on build-box…"; then "Connected".
-4. On build-box: `ls -la ~/.local/share/sprintengine-studio/data/run`.
+4. On build-box: `ls -la ~/.local/share/builddog/data/run`.
    Expect: the directory `drwx------`, `owner-token` and `server.json`
    `-rw-------`. `ps -ef | grep -c "$(cat .../owner-token)"` finds only the
    grep itself. `ss -ltn` lists nothing new.
@@ -45,7 +45,7 @@ examples call it `build-box`, with a user `dev`.
    on). Expect: "build-box needs you to sign in." and no dialog until you click
    Connect.
 4. Mid-turn, kill the server on build-box: `kill -9 <pid>`, with the pid from
-   `~/.local/share/sprintengine-studio/data/run/server.json`.
+   `~/.local/share/builddog/data/run/server.json`.
    Expect: within a few seconds the machine leaves "Connected" ("Reconnecting
    to build-box…"), the server is started again without a dialog (the key in
    ssh-agent), and the chat shows its whole history and takes a new message.
@@ -89,7 +89,7 @@ examples call it `build-box`, with a user `dev`.
 1. Add a Mac you can SSH into. Expect: "Connected", and Settings notes that a
    CLI keeping its sign-in in the keychain cannot read it over SSH.
 2. On that Mac: `ps -axo command | grep server.cjs` shows the server running
-   from `~/.local/share/sprintengine-studio/server-<version>/`.
+   from `~/.local/share/builddog/server-<version>/`.
 
 ## 6. Upgrades and other versions
 

@@ -24,7 +24,7 @@ function note(overrides: Partial<UpdateInstallNote> = {}): UpdateInstallNote {
     toVersion: '0.7.0',
     startedAt: new Date(NOW - 60_000).toISOString(),
     platform: 'win32',
-    installDir: 'C:\\Program Files\\SprintEngine Studio',
+    installDir: 'C:\\Program Files\\BuildDog',
     requiresAdmin: false,
     ...overrides,
   }
@@ -53,7 +53,7 @@ test('a failure says why when the app knew, and names the permission an all-user
   )
   assert.equal(reason?.message, 'The installer could not be started: EACCES. BuildDog is still on 0.6.0.')
   const admin = installOutcomeFromNote(note({ requiresAdmin: true }), '0.6.0', NOW)
-  assert.match(admin?.message ?? '', /C:\\Program Files\\SprintEngine Studio needs administrator permission/)
+  assert.match(admin?.message ?? '', /C:\\Program Files\\BuildDog needs administrator permission/)
 })
 
 test('a note from long ago, or from a skewed clock, says nothing', () => {

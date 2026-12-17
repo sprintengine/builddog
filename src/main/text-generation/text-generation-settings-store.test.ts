@@ -16,7 +16,7 @@ const MATCH_REPOSITORY = { mode: 'repository', instructions: '' }
 const DEFAULT = { enabled: true, engine: null, writingStyle: MATCH_REPOSITORY }
 
 async function withUserData(body: (dir: string) => Promise<void>): Promise<void> {
-  const dir = await mkdtemp(join(tmpdir(), 'sprintengine-text-generation-'))
+  const dir = await mkdtemp(join(tmpdir(), 'builddog-text-generation-'))
   try {
     await body(dir)
   } finally {

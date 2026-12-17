@@ -157,7 +157,7 @@ export function chatSkillEntries(
 // Kept in the window's storage, best-effort like the recent schedules: blocked
 // storage or a corrupt entry reads as nothing used yet, never as an error.
 
-const USES_KEY = 'sprintengine.chatSkills.recentUses'
+const USES_KEY = 'builddog.chatSkills.recentUses'
 const usesListeners = new Set<() => void>()
 let usesCache: ChatSkillUse[] | null = null
 

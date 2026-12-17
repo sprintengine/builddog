@@ -63,7 +63,7 @@ let outside = ''
 let worktree = ''
 
 beforeEach(async () => {
-  scratch = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-worktree-removal-')))
+  scratch = await realpath(await mkdtemp(join(tmpdir(), 'builddog-worktree-removal-')))
   repo = join(scratch, 'repo')
   await mkdir(repo)
   await git(repo, 'init', '-q', '-b', 'main')

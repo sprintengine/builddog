@@ -245,7 +245,7 @@ async function blobToBase64(blob: Blob): Promise<string> {
 
 // The one collaborator slot an agent occupies. A stable id, so a second push
 // replaces the first rather than stacking two ghosts on the board.
-const AGENT_COLLABORATOR_ID = 'sprintengine-agent' as SocketId
+const AGENT_COLLABORATOR_ID = 'builddog-agent' as SocketId
 
 // The editor's chrome we keep. Everything omitted is either a link out of the
 // app, a network feature, or a second copy of something the pane already owns:

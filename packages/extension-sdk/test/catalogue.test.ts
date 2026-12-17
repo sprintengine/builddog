@@ -285,7 +285,7 @@ describe('publishers and git URLs', () => {
     expect(gitUrlPublisher(`https://${'h'.repeat(30)}.example/alice/notes`)).toBeNull()
     // A host that spells a reserved publisher is marked, so it never takes one.
     expect(gitUrlPublisher('https://studio.example/alice/notes')).toBe('from-studio-example-alice')
-    expect(gitUrlPublisher('https://sprintengine.example/official/notes')).toBe('from-sprintengine-example-official')
+    expect(gitUrlPublisher('https://builddog.example/official/notes')).toBe('from-builddog-example-official')
   })
 
   test('only HTTPS without credentials and SSH are fetched', () => {
@@ -297,7 +297,7 @@ describe('publishers and git URLs', () => {
   })
 
   test('reserved publishers and ids', () => {
-    expect(isReservedInstallKey('sprintengine.notes')).toBe(true)
+    expect(isReservedInstallKey('builddog.notes')).toBe(true)
     expect(isReservedInstallKey('studio-labs.notes')).toBe(true)
     expect(isReservedInstallKey('acme.studio-notes')).toBe(true)
     expect(isReservedInstallKey('acme.notes')).toBe(false)
@@ -317,7 +317,7 @@ describe('git sources and release-entry', () => {
     execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
 
   beforeAll(() => {
-    work = mkdtempSync(join(tmpdir(), 'sprintengine-catalogue-'))
+    work = mkdtempSync(join(tmpdir(), 'builddog-catalogue-'))
     const bin = join(work, 'bin')
     buildSync({
       entryPoints: [join(process.cwd(), 'packages/extension-sdk/src/cli.ts')],
@@ -417,7 +417,7 @@ describe('git sources and release-entry', () => {
   })
 
   test('release-entry outside a repository has no entry', () => {
-    const outside = mkdtempSync(join(tmpdir(), 'sprintengine-no-repo-'))
+    const outside = mkdtempSync(join(tmpdir(), 'builddog-no-repo-'))
     try {
       const { status, answer } = run(['release-entry', outside])
       expect(status).toBe(2)

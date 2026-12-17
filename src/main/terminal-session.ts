@@ -225,7 +225,7 @@ export type TerminalSession = {
   hostLease?: string
   workspaceId?: string
   // The workspace this pty's process was launched with — the
-  // SPRINTENGINE_WORKSPACE_ID its hooks report. `workspaceId` follows an agent
+  // BUILDDOG_WORKSPACE_ID its hooks report. `workspaceId` follows an agent
   // moved to another chat (its pane reattaches from there); the process env
   // does not, so its hook frames go on naming this one.
   launchWorkspaceId?: string

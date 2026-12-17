@@ -181,9 +181,9 @@ are generated from the validator's field table.
 
 **Install keys.** BuildDog installs an extension under `<publisher>.<id>`; a
 folder install is `local.<id>`, in `~/.builddog/extensions/local.<id>/`
-(`SPRINTENGINE_USER_EXTENSION_ROOT` moves the root). The key is
+(`BUILDDOG_USER_EXTENSION_ROOT` moves the root). The key is
 `studio.moduleId`, and what approval and storage are keyed by. Ids starting
-`studio-` or `sprintengine-` install only from BuildDog's own catalogue.
+`studio-` or `builddog-` install only from BuildDog's own catalogue.
 
 **Approval.** Anything beyond content runs only once the person approves it in
 Settings → Extensions. The approval names a fingerprint over its permissions,
@@ -655,7 +655,7 @@ on any server: the shell's (`browser`, `canvas`, `editor`, `tour`, `terminal`)
 and the core's (`agent`, `artifacts`, `cli`, `conversation`,
 `extension`, `file`, `marketplace`, `module`, `plugin`, `schedule`,
 `subagent`, `tailnet`, `visual`, `workspace`, `worktree`, `studio`,
-`sprintengine` and `app`). Name yours in a family of your own
+`builddog` and `app`). Name yours in a family of your own
 (`decisions_record`). The gateway does not rename or prefix
 extension tools. A tool's handler receives `context.metadata.verified`: true
 when a launch token or the tailnet proved who is calling

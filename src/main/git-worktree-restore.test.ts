@@ -59,7 +59,7 @@ async function chatWorktree(slug: string): Promise<string> {
 }
 
 beforeAll(async () => {
-  scratch = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-worktree-restore-')))
+  scratch = await realpath(await mkdtemp(join(tmpdir(), 'builddog-worktree-restore-')))
   repo = join(scratch, 'app')
   await mkdir(repo, { recursive: true })
   await git(repo, 'init', '-q', '-b', 'main')
@@ -69,7 +69,7 @@ beforeAll(async () => {
   await git(repo, 'add', '.')
   await git(repo, 'commit', '-q', '-m', 'init')
   await writeFile(join(repo, '.env'), 'TOKEN=source\n')
-  container = join(scratch, '.sprintengine-worktrees', 'app')
+  container = join(scratch, '.builddog-worktrees', 'app')
 })
 
 afterEach(() => setAgentWorktreeLockProfile(null))
@@ -182,10 +182,10 @@ test("only a path in this project's own container, named without climbing out of
     // out: `join` would resolve the climb away).
     `${container}/../../app/escaped`,
     // Another project's container, next door.
-    join(scratch, '.sprintengine-worktrees', 'other', 'confined'),
+    join(scratch, '.builddog-worktrees', 'other', 'confined'),
     // A container named after a folder inside this project: git answers for
     // it, but it is not the project's top level.
-    join(repo, '.sprintengine-worktrees', 'src', 'confined'),
+    join(repo, '.builddog-worktrees', 'src', 'confined'),
   ]
   await mkdir(join(repo, 'src'), { recursive: true })
   for (const candidate of refusals) {
@@ -195,8 +195,8 @@ test("only a path in this project's own container, named without climbing out of
     assert.equal('definitive' in refused && refused.definitive, true)
   }
   assert.equal(await exists(join(repo, 'escaped')), false)
-  assert.equal(await exists(join(scratch, '.sprintengine-worktrees', 'other')), false)
-  assert.equal(await exists(join(repo, '.sprintengine-worktrees')), false)
+  assert.equal(await exists(join(scratch, '.builddog-worktrees', 'other')), false)
+  assert.equal(await exists(join(repo, '.builddog-worktrees')), false)
 
   const restored = await restoreGitWorktree({ repoRoot: repo, path, branchName: 'agent/confined' })
   assert.ok(restored.ok, restored.ok ? '' : restored.message)

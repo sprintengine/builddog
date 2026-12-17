@@ -29,7 +29,7 @@ export function BuildDogMark() {
       // One accessible name, and the screen's heading, as the wordmark it
       // replaced was.
       accessible
-      accessibilityLabel={copy.phone.components.sprintEngineMonogram.sprintEngine}
+      accessibilityLabel={copy.phone.components.buildDogMonogram.buildDog}
       accessibilityRole="header"
       style={{ minHeight: controlSize.sm, justifyContent: "center", alignSelf: "flex-start" }}
     >

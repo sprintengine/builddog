@@ -104,7 +104,7 @@ export function memoryEnvironmentChatsCache(lists: Map<string, unknown> = new Ma
   }
 }
 
-const CACHE_DB = 'sprintengine-environment-chats'
+const CACHE_DB = 'builddog-environment-chats'
 const CACHE_STORE = 'lists'
 
 /** The window's cache: one IndexedDB object store of each environment's list, by its id. */

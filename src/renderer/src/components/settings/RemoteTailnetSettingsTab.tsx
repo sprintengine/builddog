@@ -461,7 +461,7 @@ export function RemoteTailnetSettingsTab() {
             <Input
               value={pairingLink}
               onChange={(event) => setPairingLink(event.target.value)}
-              placeholder={appCopy.settings.remoteTailnetSettingsTab.sprintengineTailnetPair}
+              placeholder={appCopy.settings.remoteTailnetSettingsTab.builddogTailnetPair}
               aria-label={appCopy.settings.remoteTailnetSettingsTab.pairingLink}
               autoFocus
               onKeyDown={(event) => {

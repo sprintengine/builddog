@@ -233,7 +233,7 @@ type StoredEntry = {
 }
 
 /** The database the snapshots live in, beside the last-known lists' own. */
-export const CHAT_SNAPSHOTS_DB = 'sprintengine-chat-snapshots'
+export const CHAT_SNAPSHOTS_DB = 'builddog-chat-snapshots'
 /** The snapshots, by chat address and agent. */
 export const CHAT_SNAPSHOT_STORE = 'chats'
 /** The snapshots by when each was saved and what it weighs: what the caps walk. */

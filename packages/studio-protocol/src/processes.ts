@@ -11,7 +11,7 @@ import { STUDIO_BROWSER_TABS_CAPABILITY, STUDIO_PROCESSES_CAPABILITY } from './h
 // running: a dev server an agent ran in the background, a headless browser a
 // script opened, anything a tool call left going. Every process an agent
 // starts inherits the agent's identity in its environment
-// (`SPRINTENGINE_WORKSPACE_ID`, `SPRINTENGINE_AGENT_ID` and the chat's session
+// (`BUILDDOG_WORKSPACE_ID`, `BUILDDOG_AGENT_ID` and the chat's session
 // id), and keeps it when its parent dies and it is handed to the system. So
 // the Studio reads its own user's processes where its agents run, keeps the
 // ones carrying that identity, and lists one row per program: the process at

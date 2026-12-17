@@ -86,17 +86,17 @@ def jscFlavor = 'io.github.react-native-community:jsc-android:2026004.+'
  * offered the build main published. CI on a push to main passes an always
  * increasing code (an offset plus the run number, mobile-android.yml) and a
  * name that carries the commit, through
- * SPRINTENGINE_VERSION_CODE / SPRINTENGINE_VERSION_NAME (or the Gradle
+ * BUILDDOG_VERSION_CODE / BUILDDOG_VERSION_NAME (or the Gradle
  * properties of the same name in lower camel case).
  */
 def envOrProperty = { String env, String property ->
     def value = System.getenv(env) ?: findProperty(property)
     value == null || value.toString().trim().isEmpty() ? null : value.toString().trim()
 }
-def sprintengineVersionCode = (envOrProperty('SPRINTENGINE_VERSION_CODE', 'sprintengineVersionCode') ?: '1').toInteger()
-def sprintengineVersionName = envOrProperty('SPRINTENGINE_VERSION_NAME', 'sprintengineVersionName') ?: '0.1.0'
-if (sprintengineVersionCode < 1 || sprintengineVersionCode > 2100000000) {
-    throw new GradleException("versionCode must be 1..2100000000, got ${sprintengineVersionCode}")
+def builddogVersionCode = (envOrProperty('BUILDDOG_VERSION_CODE', 'builddogVersionCode') ?: '1').toInteger()
+def builddogVersionName = envOrProperty('BUILDDOG_VERSION_NAME', 'builddogVersionName') ?: '0.1.0'
+if (builddogVersionCode < 1 || builddogVersionCode > 2100000000) {
+    throw new GradleException("versionCode must be 1..2100000000, got ${builddogVersionCode}")
 }
 
 /**
@@ -108,20 +108,20 @@ if (sprintengineVersionCode < 1 || sprintengineVersionCode > 2100000000) {
  * They are for signing a local build with the release key. A partial set fails
  * the build rather than quietly shipping a debug-signed "release".
  *
- *   SPRINTENGINE_RELEASE_STORE_FILE      path to the PKCS12 keystore
- *   SPRINTENGINE_RELEASE_STORE_PASSWORD
- *   SPRINTENGINE_RELEASE_KEY_ALIAS
- *   SPRINTENGINE_RELEASE_KEY_PASSWORD
+ *   BUILDDOG_RELEASE_STORE_FILE      path to the PKCS12 keystore
+ *   BUILDDOG_RELEASE_STORE_PASSWORD
+ *   BUILDDOG_RELEASE_KEY_ALIAS
+ *   BUILDDOG_RELEASE_KEY_PASSWORD
  *
- * Or SPRINTENGINE_RELEASE_SIGNING=/path/to/release.properties, a file holding
+ * Or BUILDDOG_RELEASE_SIGNING=/path/to/release.properties, a file holding
  * storePassword, keyAlias and keyPassword (and optionally storeFile; default
  * release.keystore beside it). Keep both out of the repository.
  */
 def releaseSigning = null
-def signingPropertiesPath = envOrProperty('SPRINTENGINE_RELEASE_SIGNING', 'sprintengineReleaseSigning')
+def signingPropertiesPath = envOrProperty('BUILDDOG_RELEASE_SIGNING', 'builddogReleaseSigning')
 if (signingPropertiesPath != null) {
     def propertiesFile = file(signingPropertiesPath)
-    if (!propertiesFile.isFile()) throw new GradleException("SPRINTENGINE_RELEASE_SIGNING names no file: ${signingPropertiesPath}")
+    if (!propertiesFile.isFile()) throw new GradleException("BUILDDOG_RELEASE_SIGNING names no file: ${signingPropertiesPath}")
     def loaded = new Properties()
     propertiesFile.withInputStream { loaded.load(it) }
     def storeFile = loaded.getProperty('storeFile') ?: 'release.keystore'
@@ -134,10 +134,10 @@ if (signingPropertiesPath != null) {
     ]
 } else {
     releaseSigning = [
-        storeFile: envOrProperty('SPRINTENGINE_RELEASE_STORE_FILE', 'sprintengineReleaseStoreFile'),
-        storePassword: System.getenv('SPRINTENGINE_RELEASE_STORE_PASSWORD'),
-        keyAlias: System.getenv('SPRINTENGINE_RELEASE_KEY_ALIAS'),
-        keyPassword: System.getenv('SPRINTENGINE_RELEASE_KEY_PASSWORD'),
+        storeFile: envOrProperty('BUILDDOG_RELEASE_STORE_FILE', 'builddogReleaseStoreFile'),
+        storePassword: System.getenv('BUILDDOG_RELEASE_STORE_PASSWORD'),
+        keyAlias: System.getenv('BUILDDOG_RELEASE_KEY_ALIAS'),
+        keyPassword: System.getenv('BUILDDOG_RELEASE_KEY_PASSWORD'),
     ]
 }
 def releaseSigningSet = releaseSigning.values().count { it != null && !it.toString().isEmpty() }
@@ -145,17 +145,17 @@ if (releaseSigningSet != 0 && releaseSigningSet != releaseSigning.size()) {
     throw new GradleException("Release signing is half-configured (${releaseSigningSet} of ${releaseSigning.size()} values set). Set all of them, or none for a debug-signed build.")
 }
 def useReleaseKey = releaseSigningSet == releaseSigning.size()
-// SPRINTENGINE_UNSIGNED_RELEASE=1 leaves the release APK unsigned
+// BUILDDOG_UNSIGNED_RELEASE=1 leaves the release APK unsigned
 // (app-release-unsigned.apk): CI's main build does this, and a separate job
 // that holds the key and runs none of this build signs it.
-def unsignedRelease = envOrProperty('SPRINTENGINE_UNSIGNED_RELEASE', 'sprintengineUnsignedRelease') == '1'
+def unsignedRelease = envOrProperty('BUILDDOG_UNSIGNED_RELEASE', 'builddogUnsignedRelease') == '1'
 if (unsignedRelease && useReleaseKey) {
-    throw new GradleException("SPRINTENGINE_UNSIGNED_RELEASE and release signing are both set; pick one.")
+    throw new GradleException("BUILDDOG_UNSIGNED_RELEASE and release signing are both set; pick one.")
 }
 if (useReleaseKey && !file(releaseSigning.storeFile).isFile()) {
     throw new GradleException("The release keystore is missing: ${releaseSigning.storeFile}")
 }
-logger.lifecycle("Sprint Engine ${sprintengineVersionName} (${sprintengineVersionCode}); release builds " +
+logger.lifecycle("BuildDog ${builddogVersionName} (${builddogVersionCode}); release builds " +
     (unsignedRelease ? "left unsigned" : "signed with the ${useReleaseKey ? 'release' : 'debug'} key"))
 
 android {
@@ -169,8 +169,8 @@ android {
         applicationId 'ai.sprintengine.mobile'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode sprintengineVersionCode
-        versionName sprintengineVersionName
+        versionCode builddogVersionCode
+        versionName builddogVersionName
 
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
     }

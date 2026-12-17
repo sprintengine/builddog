@@ -71,8 +71,8 @@ const EMPTY: ChatActivity = {
 
 /**
  * The tool's own name with any server prefix taken off, and whether it is one
- * of this app's: `mcp__sprintengine-studio__browser_open` (Claude Code),
- * `sprintengine-studio.browser_open` and `sprintengine-studio/browser_open`
+ * of this app's: `mcp__builddog__browser_open` (Claude Code),
+ * `builddog.browser_open` and `builddog/browser_open`
  * (other runtimes) all read as `browser_open` from the studio server. A
  * browser tool another MCP server offers drives no tab of ours, so it is not
  * the Browser row.

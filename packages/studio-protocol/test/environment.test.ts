@@ -31,7 +31,7 @@ test('a descriptor is the welcome under the name the client gives it', () => {
   const welcome = {
     protocolVersion: 1,
     minProtocolVersion: 1,
-    server: { name: 'SprintEngine Studio', version: '0.40.0' },
+    server: { name: 'BuildDog', version: '0.40.0' },
     environment: { id: ENV, hostKind: 'wsl' as const, os: 'linux', arch: 'x64' },
     capabilities: ['conversations', 'conversation-create'],
   }

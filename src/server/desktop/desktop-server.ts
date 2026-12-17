@@ -363,7 +363,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
           packaged: envelope.paths.isPackaged,
           resourcesDir: envelope.paths.resourcesDir,
           appRoot: envelope.paths.appPath,
-          isDefaultProfile: envelope.paths.isPackaged && !readStudioEnv('SPRINTENGINE_USER_DATA_DIR')?.trim(),
+          isDefaultProfile: envelope.paths.isPackaged && !readStudioEnv('BUILDDOG_USER_DATA_DIR')?.trim(),
           log: (message) => {
             void writeDiagnosticLog({ level: 'info', source: 'workspace', title: 'WSL server', message })
           },
@@ -376,11 +376,11 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
         await whenAgentLaunchReady()
         const launcher = usableLocalLauncherRef(homedir())
         const entry: { command: string; args: string[]; env: Record<string, string> } = launcher
-          ? { ...buildLauncherMcpServer(launcher), env: { SPRINTENGINE_USER_DATA_DIR: envelope.dataDir } }
+          ? { ...buildLauncherMcpServer(launcher), env: { BUILDDOG_USER_DATA_DIR: envelope.dataDir } }
           : {
               command: envelope.paths.appExecPath,
               args: [studioBridgeScriptPath(platform.paths)],
-              env: { ELECTRON_RUN_AS_NODE: '1', SPRINTENGINE_USER_DATA_DIR: envelope.dataDir },
+              env: { ELECTRON_RUN_AS_NODE: '1', BUILDDOG_USER_DATA_DIR: envelope.dataDir },
             }
         return { id: STUDIO_MCP_SERVER_ID, name: STUDIO_MCP_SERVER_NAME, transport: 'stdio', ...entry }
       },

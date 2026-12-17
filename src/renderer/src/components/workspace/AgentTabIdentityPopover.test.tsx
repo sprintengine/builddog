@@ -66,9 +66,9 @@ test('AgentTabIdentityPopover', async () => {
         ...SELF,
         pullRequests: [
           {
-            url: 'https://github.com/acme/sprintengine/pull/418',
-            repoKey: 'github.com/acme/sprintengine',
-            repoName: 'sprintengine',
+            url: 'https://github.com/acme/builddog/pull/418',
+            repoKey: 'github.com/acme/builddog',
+            repoName: 'builddog',
             number: 418,
             title: 'Extensions icon carries its unread count',
             state: 'open',

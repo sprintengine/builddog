@@ -8,7 +8,7 @@ import { TOOL_DETAIL_WRITE_WINDOW_MS, ToolDetailWriteQueue } from './conversatio
 // tool, reads its file or shuts the app down waits out the window.
 
 const ROOT = '/Users/dev/project'
-const PATH = '/Users/dev/project/.sprintengine/conversations/ws/agent.tools/run.json'
+const PATH = '/Users/dev/project/.builddog/conversations/ws/agent.tools/run.json'
 
 beforeEach(() => {
   vi.useFakeTimers()

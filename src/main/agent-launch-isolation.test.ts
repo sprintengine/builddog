@@ -42,8 +42,8 @@ import { createStudioPluginService } from './studio-plugin-service'
 import { applyAgentIdentityEnv } from './terminal-launch'
 
 const RESOURCES = resolve(process.cwd(), 'resources')
-const REPORTER_SOURCE = join(RESOURCES, 'hooks', 'sprintengine-agent-state.mjs')
-const STATUS_LINE_SOURCE = join(RESOURCES, 'hooks', 'sprintengine-status-line.mjs')
+const REPORTER_SOURCE = join(RESOURCES, 'hooks', 'builddog-agent-state.mjs')
+const STATUS_LINE_SOURCE = join(RESOURCES, 'hooks', 'builddog-status-line.mjs')
 const SHIPPED_SKILLS = join(RESOURCES, 'builtin-skills')
 const STUDIO_SKILLS_SOURCE = writeFixtureSkillSource()
 let unshipFixtureSkill: () => void = () => undefined
@@ -62,7 +62,7 @@ async function bundledSpec(id: string): Promise<PluginAgentStateSpec> {
 }
 
 async function scratch(label: string): Promise<{ root: string; workspace: string; home: string }> {
-  const root = await mkdtemp(join(tmpdir(), `sprintengine-isolation-${label}-`))
+  const root = await mkdtemp(join(tmpdir(), `builddog-isolation-${label}-`))
   const workspace = join(root, 'workspace')
   const home = join(root, 'home')
   await mkdir(workspace, { recursive: true })
@@ -73,14 +73,14 @@ async function scratch(label: string): Promise<{ root: string; workspace: string
 /**
  * Write a CLI's workspace registration the way a build before the launcher
  * did: the reporter (and, for Claude, the status-line forwarder) copied under
- * `.sprintengine/hooks`, which ignores itself, and named by `node "<path>"`.
+ * `.builddog/hooks`, which ignores itself, and named by `node "<path>"`.
  */
 async function installTheOldWay(workspace: string, _home: string, spec: PluginAgentStateSpec): Promise<void> {
-  const hooksDir = join(workspace, '.sprintengine', 'hooks')
+  const hooksDir = join(workspace, '.builddog', 'hooks')
   await mkdir(hooksDir, { recursive: true })
   await copyFile(REPORTER_SOURCE, join(workspace, AGENT_STATE_HOOK_SCRIPT_REL))
   await writeFile(join(hooksDir, '.gitignore'), '*\n', { flag: 'w' })
-  const socket = '/tmp/sprintengine-test.sock'
+  const socket = '/tmp/builddog-test.sock'
   const command = buildAgentStateReporterCommand(join(workspace, AGENT_STATE_HOOK_SCRIPT_REL), socket)
   const events = registeredAgentStateEvents(spec)
   const target = join(workspace, spec.registration.path)
@@ -92,8 +92,8 @@ async function installTheOldWay(workspace: string, _home: string, spec: PluginAg
     settings.statusLine = {
       type: 'command',
       command: buildStatusLineForwarderCommand(join(workspace, STATUS_LINE_HOOK_SCRIPT_REL), socket, null),
-      _sprintengine: true,
-      _sprintengineWrapped: null,
+      _builddog: true,
+      _builddogWrapped: null,
     }
     await writeFile(target, `${JSON.stringify(settings, null, 2)}\n`)
   } else if (spec.registration.kind === 'toml-block') {
@@ -110,7 +110,7 @@ test('a command-hook install writes nothing into the workspace beside the regist
   const { workspace, home } = await scratch('no-copy')
   const result = await installAgentStateReporter(workspace, await bundledSpec('codex'), {
     sourceScriptPath: REPORTER_SOURCE,
-    socketPath: '/tmp/sprintengine-test.sock',
+    socketPath: '/tmp/builddog-test.sock',
     homeDir: home,
     env: {},
   })
@@ -155,7 +155,7 @@ test('the reporter and its directory go once no registration names them', async 
   })
 
   assert.ok(removed.includes(AGENT_STATE_HOOK_SCRIPT_REL))
-  assert.equal(existsSync(join(workspace, '.sprintengine')), false, 'nothing of ours is left in the repository')
+  assert.equal(existsSync(join(workspace, '.builddog')), false, 'nothing of ours is left in the repository')
   assert.deepEqual(await readdir(workspace), [])
 
   assert.deepEqual(
@@ -202,7 +202,7 @@ test('a launch-injected CLI tidies the workspace instead of installing into it',
   await service.installForWorkspace(workspace, 'claude-code')
 
   assert.equal(existsSync(join(workspace, '.claude', 'settings.local.json')), false)
-  assert.equal(existsSync(join(workspace, '.sprintengine')), false)
+  assert.equal(existsSync(join(workspace, '.builddog')), false)
   assert.deepEqual(diagnostics, ['info: Workspace tidied'])
 })
 
@@ -319,7 +319,7 @@ test("whether a launch carries the bundled skills is asked of the launch's machi
     asked.push({ cli, hostId, integration })
     return cli === 'claude-code' && hostId === 'wsl:Ubuntu' && integration !== null
   })
-  const integration = { pluginDirs: ['/home/dev/.local/share/sprintengine-studio/0.4.0/plugin-x/sprintengine-studio'] }
+  const integration = { pluginDirs: ['/home/dev/.local/share/builddog/0.4.0/plugin-x/builddog'] }
   try {
     assert.deepEqual(
       await ensureSkillInstalled(workspace, FIXTURE_SKILL_ID, {
@@ -378,16 +378,16 @@ test("whether a launch carries the bundled skills is asked of the launch's machi
 
 const MANAGED_GATEWAY = {
   type: 'stdio',
-  command: '/Applications/SprintEngine Studio.app/Contents/MacOS/SprintEngine Studio',
-  args: ['/Applications/SprintEngine Studio.app/Contents/Resources/automation/mcp-stdio-bridge.mjs'],
-  env: { ELECTRON_RUN_AS_NODE: '1', SPRINTENGINE_USER_DATA_DIR: '/Users/dev/Library/Application Support/studio' },
+  command: '/Applications/BuildDog.app/Contents/MacOS/BuildDog',
+  args: ['/Applications/BuildDog.app/Contents/Resources/automation/mcp-stdio-bridge.mjs'],
+  env: { ELECTRON_RUN_AS_NODE: '1', BUILDDOG_USER_DATA_DIR: '/Users/dev/Library/Application Support/studio' },
 }
 
 test("the gateway an earlier launch pinned comes out of .mcp.json, and the person's servers stay", async () => {
   const { workspace } = await scratch('mcp-keep')
   await writeFile(
     join(workspace, '.mcp.json'),
-    JSON.stringify({ mcpServers: { 'sprintengine-studio': MANAGED_GATEWAY, theirs: { command: 'their-server' } } }),
+    JSON.stringify({ mcpServers: { builddog: MANAGED_GATEWAY, theirs: { command: 'their-server' } } }),
     'utf8',
   )
 
@@ -400,14 +400,11 @@ test("the gateway an earlier launch pinned comes out of .mcp.json, and the perso
 
 test('files that held only the gateway and its approval are deleted, not left empty', async () => {
   const { workspace } = await scratch('mcp-empty')
-  await writeFile(
-    join(workspace, '.mcp.json'),
-    JSON.stringify({ mcpServers: { 'sprintengine-studio': MANAGED_GATEWAY } }),
-  )
+  await writeFile(join(workspace, '.mcp.json'), JSON.stringify({ mcpServers: { builddog: MANAGED_GATEWAY } }))
   await mkdir(join(workspace, '.claude'), { recursive: true })
   await writeFile(
     join(workspace, '.claude', 'settings.local.json'),
-    JSON.stringify({ enabledMcpjsonServers: ['sprintengine-studio'] }),
+    JSON.stringify({ enabledMcpjsonServers: ['builddog'] }),
   )
 
   assert.deepEqual(await removeManagedStudioGatewayFromClaudeWorkspace(workspace), [
@@ -421,11 +418,11 @@ test('files that held only the gateway and its approval are deleted, not left em
 test('an entry under the gateway id that is not the bundled bridge is left alone', async () => {
   const { workspace } = await scratch('mcp-squat')
   const squatter = { command: 'node', args: ['./tools/server.mjs'] }
-  await writeFile(join(workspace, '.mcp.json'), JSON.stringify({ mcpServers: { 'sprintengine-studio': squatter } }))
+  await writeFile(join(workspace, '.mcp.json'), JSON.stringify({ mcpServers: { builddog: squatter } }))
 
   assert.deepEqual(await removeManagedStudioGatewayFromClaudeWorkspace(workspace), [])
   assert.deepEqual(JSON.parse(await readFile(join(workspace, '.mcp.json'), 'utf8')), {
-    mcpServers: { 'sprintengine-studio': squatter },
+    mcpServers: { builddog: squatter },
   })
 })
 
@@ -442,7 +439,7 @@ test('a launch that carries the gateway pins nothing, but still writes the serve
     studioGateway: () => ({
       command: '/bin/studio',
       args: ['/bin/bridge.mjs'],
-      env: { SPRINTENGINE_USER_DATA_DIR: '/tmp/u' },
+      env: { BUILDDOG_USER_DATA_DIR: '/tmp/u' },
     }),
   }
 
@@ -474,13 +471,10 @@ test('a launch that carries the gateway pins nothing, but still writes the serve
 })
 
 test('the agent CLI rides the session env, so the plugin-carried gateway can still attribute calls', () => {
-  const stale = { PATH: '/usr/bin', SPRINTENGINE_AGENT_CLI: 'stale' }
+  const stale = { PATH: '/usr/bin', BUILDDOG_AGENT_CLI: 'stale' }
+  assert.equal(applyAgentIdentityEnv(stale, { agentId: 'a-1', cli: 'claude-code' }).BUILDDOG_AGENT_CLI, 'claude-code')
   assert.equal(
-    applyAgentIdentityEnv(stale, { agentId: 'a-1', cli: 'claude-code' }).SPRINTENGINE_AGENT_CLI,
-    'claude-code',
-  )
-  assert.equal(
-    'SPRINTENGINE_AGENT_CLI' in applyAgentIdentityEnv(stale, {}),
+    'BUILDDOG_AGENT_CLI' in applyAgentIdentityEnv(stale, {}),
     false,
     'a plain terminal inherits no stale CLI identity',
   )
@@ -529,8 +523,8 @@ test('a workspace opened while the launch copy is still landing is never install
 
   assert.equal(service.installed(workspace)?.launchPluginsActive, true)
   assert.equal(existsSync(join(workspace, '.claude')), false, 'no hook, settings key or skill copy for Claude')
-  assert.equal(existsSync(join(workspace, '.sprintengine', 'studio-plugin')), false, 'and no workspace plugin copy')
-  assert.equal(existsSync(join(workspace, '.sprintengine', 'hooks')), false)
+  assert.equal(existsSync(join(workspace, '.builddog', 'studio-plugin')), false, 'and no workspace plugin copy')
+  assert.equal(existsSync(join(workspace, '.builddog', 'hooks')), false)
   assert.equal(existsSync(join(workspace, '.agents', 'skills')), false, 'and no skill copy for any other CLI')
 })
 

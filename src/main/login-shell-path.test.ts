@@ -209,17 +209,14 @@ test('the shell is handed the caller environment', async () => {
 
 // What a Mac app opened from Finder or the Dock inherits from launchd, with the
 // managed runtime's bin in front, as an agent's shell reported it.
-const FINDER_PATH = '/Users/dev/.sprintengine/node/bin:/usr/bin:/bin:/usr/sbin:/sbin'
+const FINDER_PATH = '/Users/dev/.builddog/node/bin:/usr/bin:/bin:/usr/sbin:/sbin'
 
 test('a Finder launch gets the login shell PATH in front of its own, keeping what only the app had', () => {
   const env = withUserShellPath(
     { PATH: FINDER_PATH, HOME: '/Users/dev' },
     { platform: 'darwin', loginPath: '/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin', exists: () => false },
   )
-  assert.equal(
-    env.PATH,
-    '/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/Users/dev/.sprintengine/node/bin:/usr/sbin:/sbin',
-  )
+  assert.equal(env.PATH, '/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/Users/dev/.builddog/node/bin:/usr/sbin:/sbin')
   assert.equal(env.HOME, '/Users/dev', 'the rest of the environment is untouched')
 })
 

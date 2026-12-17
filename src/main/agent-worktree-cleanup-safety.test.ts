@@ -62,7 +62,7 @@ async function verdictOf(path: string, deps: AgentWorktreeCleanupDeps = quiet, p
 }
 
 beforeAll(async () => {
-  unresolvedScratch = await mkdtemp(join(tmpdir(), 'sprintengine-worktree-safety-'))
+  unresolvedScratch = await mkdtemp(join(tmpdir(), 'builddog-worktree-safety-'))
   scratch = await realpath(unresolvedScratch)
   const seed = join(scratch, 'seed')
   await mkdir(seed, { recursive: true })
@@ -77,7 +77,7 @@ beforeAll(async () => {
   repo = join(scratch, 'app')
   await git(scratch, 'clone', '-q', join(scratch, 'origin.git'), repo)
   await writeFile(join(repo, '.env'), 'TOKEN=source\n')
-  container = join(scratch, '.sprintengine-worktrees', 'app')
+  container = join(scratch, '.builddog-worktrees', 'app')
   await mkdir(container, { recursive: true })
 })
 
@@ -306,11 +306,11 @@ test('a sparse checkout leaving files out is not a hidden edit', async () => {
 test('a protected path spelled through a symlink, or in another case, still protects', async () => {
   const linked = await addWorktree('linked')
   const alias = join(scratch, 'code-alias')
-  await symlink(join(scratch, '.sprintengine-worktrees'), alias)
+  await symlink(join(scratch, '.builddog-worktrees'), alias)
   const throughLink = join(alias, 'app', 'linked', 'src')
   assert.equal((await verdictOf(linked, quiet, [throughLink]))?.verdict, 'in-use')
   // The temp directory's own unresolved spelling (/var → /private/var on macOS).
-  const unresolved = join(unresolvedScratch, '.sprintengine-worktrees', 'app', 'linked')
+  const unresolved = join(unresolvedScratch, '.builddog-worktrees', 'app', 'linked')
   assert.equal((await verdictOf(linked, quiet, [unresolved]))?.verdict, 'in-use')
   // A live terminal's path goes through the same comparison.
   assert.equal((await verdictOf(linked, { ...quiet, livePaths: () => [throughLink] }))?.verdict, 'in-use')

@@ -537,7 +537,7 @@ export function resolveSocketPath(
   temporaryDir?: string,
 ): string {
   if (platform === 'win32') {
-    return `\\\\.\\pipe\\sprintengine-automation-${profileHash(userDataDir)}`
+    return `\\\\.\\pipe\\builddog-automation-${profileHash(userDataDir)}`
   }
   const direct = join(userDataDir, 'automation.sock')
   if (direct.length <= MAX_POSIX_SOCKET_PATH) return direct

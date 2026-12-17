@@ -60,12 +60,12 @@ import { copy } from '../shared/copy'
  * then attached to the rest. Its own copies are the studio's to remove; the
  * hand-authored original is not, and stays unmarked.
  *
- * Third shape of `.sprintengine-skill.json`, alongside the built-in manifest
+ * Third shape of `.builddog-skill.json`, alongside the built-in manifest
  * (src/main/builtin-skills.ts) and the source-install marker
  * (src/main/skills/install.ts). One filename for "the studio put this here";
  * each reader recognises only its own shape.
  */
-const ATTACHED_MARKER_SOURCE = 'sprintengine-attach'
+const ATTACHED_MARKER_SOURCE = 'builddog-attach'
 
 const NO_TARGET_MESSAGE = copy.main.agentSkillInstaller.noAgentCLIOnThis
 
@@ -462,7 +462,7 @@ async function isManagedCopy(dir: string): Promise<boolean> {
   if (typeof parsed !== 'object' || parsed === null) return false
   const marker = parsed as { source?: unknown; sourceId?: unknown }
   return (
-    marker.source === 'sprintengine-builtin' ||
+    marker.source === 'builddog-builtin' ||
     marker.source === ATTACHED_MARKER_SOURCE ||
     (typeof marker.sourceId === 'string' && marker.sourceId !== '')
   )

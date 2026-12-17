@@ -1,6 +1,6 @@
 // Putting the Studio server and its Node into a distribution, and starting it.
 //
-// Everything lands under `~/.local/share/sprintengine-studio/`:
+// Everything lands under `~/.local/share/builddog/`:
 //
 //   runtime/node-<version>/bin/node    the pinned Node (`wsl-node-runtime.ts`)
 //   server-<appVersion>/…              the Studio server the distribution runs
@@ -64,8 +64,8 @@ export type WslLaunchScriptInput = {
   appDigest: string
 }
 
-export const NEED_MARKER = '@@SPRINTENGINE_NEED'
-export const STAGED_MARKER = '@@SPRINTENGINE_STAGED'
+export const NEED_MARKER = '@@BUILDDOG_NEED'
+export const STAGED_MARKER = '@@BUILDDOG_STAGED'
 /** The launch script's exit code when something has to be installed first. */
 export const NEEDS_INSTALL_EXIT = 3
 
@@ -117,7 +117,7 @@ export function buildBridgeScript(appVersion: string): string {
 
 export type NeedReport = { node: boolean; app: boolean; arch: string; xz: boolean }
 
-/** The launch script's `@@SPRINTENGINE_NEED` line, or null when it printed none. */
+/** The launch script's `@@BUILDDOG_NEED` line, or null when it printed none. */
 export function parseNeedReport(stdout: string): NeedReport | null {
   const line = stdout.split(/\r?\n/u).find((candidate) => candidate.startsWith(NEED_MARKER))
   if (!line) return null
@@ -178,7 +178,7 @@ export type CommitInput =
  * Checks the staged tree, marks it, moves it into place under the install
  * lock, and prunes older versions nothing is running from (the steps are
  * `remote-install.ts`'s, shared with SSH machines). Prints
- * `@@SPRINTENGINE_FAIL <reason>` and exits 4 when anything is wrong, leaving
+ * `@@BUILDDOG_FAIL <reason>` and exits 4 when anything is wrong, leaving
  * what was installed before untouched.
  */
 export function buildCommitScript(input: CommitInput): string {

@@ -106,7 +106,7 @@ test('agent-launch-render', async () => {
   // for that session only — nothing is written into the person's repository, and
   // a CLI started outside this app gets none of it.
   function testLaunchPluginDirsReachLaunchAndResume(): void {
-    const dirs = ['/data/agent-integration/1.2.3/sprintengine-studio', '/data/agent-integration/1.2.3/studio-skills']
+    const dirs = ['/data/agent-integration/1.2.3/builddog', '/data/agent-integration/1.2.3/studio-skills']
 
     const launch = renderAgentLaunchArgv({ cli: 'claude-code', sessionId: 's1', pluginDirs: dirs })
     assert.deepEqual(pluginDirFlags(launch.argv), dirs, 'one flag per directory, in order')

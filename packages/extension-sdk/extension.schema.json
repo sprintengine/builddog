@@ -21,7 +21,7 @@
       "minLength": 1,
       "maxLength": 63,
       "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-      "description": "Extension id, kebab-case. BuildDog installs it under `<publisher>.<id>`, the publisher derived from where it came from (`local` for a folder). Ids starting `studio-` or `sprintengine-` install only from BuildDog’s own catalogue.",
+      "description": "Extension id, kebab-case. BuildDog installs it under `<publisher>.<id>`, the publisher derived from where it came from (`local` for a folder). Ids starting `studio-` or `builddog-` install only from BuildDog’s own catalogue.",
       "x-since": "0.13.0",
       "examples": [
         "notes"

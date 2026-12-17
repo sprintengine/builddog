@@ -371,13 +371,13 @@
       ; The step above removes it too; this covers an app that could not run.
       ; Only when it still opens THIS installation: another copy (a second
       ; install, a development build) may have claimed it since.
-      ReadRegStr $R3 HKCU "Software\Classes\sprintengine\shell\open\command" ""
+      ReadRegStr $R3 HKCU "Software\Classes\builddog\shell\open\command" ""
       StrLen $R5 "$INSTDIR"
       StrCpy $R4 $R3 $R5 1
       StrCpy $R6 $R3 $R5
       ${If} $R4 == "$INSTDIR"
       ${OrIf} $R6 == "$INSTDIR"
-        DeleteRegKey HKCU "Software\Classes\sprintengine"
+        DeleteRegKey HKCU "Software\Classes\builddog"
       ${EndIf}
 
       ${If} $R8 == "1"
@@ -397,8 +397,8 @@
         ; junction at the old name, which is removed once it leads nowhere.
         RMDir /r "$LOCALAPPDATA\BuildDog\runtime-bin"
         RMDir "$LOCALAPPDATA\BuildDog"
-        RMDir /r "$LOCALAPPDATA\SprintEngine\runtime-bin"
-        RMDir "$LOCALAPPDATA\SprintEngine"
+        RMDir /r "$LOCALAPPDATA\BuildDog\runtime-bin"
+        RMDir "$LOCALAPPDATA\BuildDog"
         ${If} $installMode == "all"
           SetShellVarContext all
         ${EndIf}

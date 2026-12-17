@@ -224,9 +224,9 @@ test("the bridge socket is its owner's alone, and moves to a private temp direct
   assert.equal(statSync(doors.socketPath).mode & 0o777, 0o600)
   const long = `/home/dev/${'x'.repeat(100)}/run`
   const moved = frontDoorSocketPath(long, '/tmp')
-  assert.match(moved, /^\/tmp\/sprintengine-[0-9a-f]{12}\/front-door\.sock$/u)
+  assert.match(moved, /^\/tmp\/builddog-[0-9a-f]{12}\/front-door\.sock$/u)
   assert.equal(
-    frontDoorSocketPath('/home/dev/.local/share/sprintengine-studio/data/run', '/tmp').endsWith('run/front-door.sock'),
+    frontDoorSocketPath('/home/dev/.local/share/builddog/data/run', '/tmp').endsWith('run/front-door.sock'),
     true,
   )
 })

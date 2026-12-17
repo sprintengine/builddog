@@ -29,14 +29,14 @@ test('studio-plugin-service', async () => {
   }
 
   async function harness(overrides: Partial<StudioPluginServiceOptions> = {}): Promise<Harness> {
-    const root = await mkdtemp(join(tmpdir(), 'sprintengine-studio-service-'))
+    const root = await mkdtemp(join(tmpdir(), 'builddog-service-'))
     const workspace = join(root, 'workspace')
     const userData = join(root, 'userData')
     await rm(workspace, { recursive: true, force: true })
     const { mkdir } = await import('node:fs/promises')
     await mkdir(workspace, { recursive: true })
     await mkdir(userData, { recursive: true })
-    const reporter = join(root, 'sprintengine-agent-state.mjs')
+    const reporter = join(root, 'builddog-agent-state.mjs')
     await writeFile(reporter, '// reporter\n', 'utf8')
     const warnings: string[] = []
     const options: StudioPluginServiceOptions = {
@@ -66,14 +66,14 @@ test('studio-plugin-service', async () => {
     // The version the bundled plugin declares, read rather than restated, so a
     // bump does not fail here.
     const manifest = JSON.parse(
-      await readFile(join(TEMPLATE_ROOT, 'sprintengine-studio', '.claude-plugin', 'plugin.json'), 'utf8'),
+      await readFile(join(TEMPLATE_ROOT, 'builddog', '.claude-plugin', 'plugin.json'), 'utf8'),
     ) as { version: string }
     assert.equal(record?.version, manifest.version)
-    assert.equal(record?.claudePluginKey, 'sprintengine-studio@sprintengine-studio')
+    assert.equal(record?.claudePluginKey, 'builddog@builddog')
     assert.equal(existsSync(join(workspace, '.agents', 'skills')), false, 'the plugin copies no skill')
-    assert.equal(existsSync(join(workspace, '.sprintengine', 'studio-plugin')), true)
+    assert.equal(existsSync(join(workspace, '.builddog', 'studio-plugin')), true)
     assert.equal(
-      existsSync(join(workspace, '.sprintengine', 'hooks', 'agent-state.mjs')),
+      existsSync(join(workspace, '.builddog', 'hooks', 'agent-state.mjs')),
       false,
       'the launcher runs the shipped reporter',
     )
@@ -87,7 +87,7 @@ test('studio-plugin-service', async () => {
       plugin: string
       hooksAcknowledgedAt: string
     }
-    assert.equal(stored.plugin, 'sprintengine-studio')
+    assert.equal(stored.plugin, 'builddog')
     assert.equal(stored.hooksAcknowledgedAt, at)
 
     await rm(workspace, { recursive: true, force: true })
@@ -210,7 +210,7 @@ test('studio-plugin-service', async () => {
     await service.ensureInstalled(built.workspace)
     const record = service.installed(built.workspace)
     assert.ok(record, 'the bridge is what an agent reads; it still lands')
-    assert.equal(existsSync(join(built.workspace, '.sprintengine', 'studio-plugin')), true)
+    assert.equal(existsSync(join(built.workspace, '.builddog', 'studio-plugin')), true)
     assert.equal(record?.hookSettingsPath, '', 'no hook is registered with nothing to report to')
     // And the question was never answered, because it was never asked.
     assert.equal(existsSync(join(built.userData, 'studio-plugin.json')), false)
@@ -233,8 +233,8 @@ test('studio-plugin-service', async () => {
     // in both files, which must survive untouched.
     await mkdir(join(built.workspace, '.claude', 'skills', 'their-own-skill'), { recursive: true })
     await writeFile(join(built.workspace, '.claude', 'skills', 'their-own-skill', 'SKILL.md'), '# theirs\n', 'utf8')
-    await mkdir(join(built.workspace, '.sprintengine', 'hooks'), { recursive: true })
-    await writeFile(join(built.workspace, '.sprintengine', 'hooks', 'agent-state.mjs'), '// old reporter\n', 'utf8')
+    await mkdir(join(built.workspace, '.builddog', 'hooks'), { recursive: true })
+    await writeFile(join(built.workspace, '.builddog', 'hooks', 'agent-state.mjs'), '// old reporter\n', 'utf8')
     await writeFile(
       join(built.workspace, '.claude', 'settings.local.json'),
       `${JSON.stringify(
@@ -245,14 +245,14 @@ test('studio-plugin-service', async () => {
                 hooks: [
                   {
                     type: 'command',
-                    command: 'node "/ws/.sprintengine/hooks/agent-state.mjs" --socket "/tmp/old.sock"',
-                    _sprintengine: 'sprintengine-agent-state',
+                    command: 'node "/ws/.builddog/hooks/agent-state.mjs" --socket "/tmp/old.sock"',
+                    _builddog: 'builddog-agent-state',
                   },
                 ],
               },
             ],
           },
-          extraKnownMarketplaces: { 'sprintengine-studio': { source: { source: 'directory', path: '/old/path' } } },
+          extraKnownMarketplaces: { builddog: { source: { source: 'directory', path: '/old/path' } } },
           theirLocalSetting: true,
         },
         null,
@@ -262,7 +262,7 @@ test('studio-plugin-service', async () => {
     )
     await writeFile(
       join(built.workspace, '.claude', 'settings.json'),
-      `${JSON.stringify({ enabledPlugins: { 'sprintengine-studio@sprintengine-studio': true }, theirSetting: 'kept' }, null, 2)}\n`,
+      `${JSON.stringify({ enabledPlugins: { 'builddog@builddog': true }, theirSetting: 'kept' }, null, 2)}\n`,
       'utf8',
     )
 
@@ -283,7 +283,7 @@ test('studio-plugin-service', async () => {
     assert.equal(local.extraKnownMarketplaces, undefined, 'and the machine path with it')
     assert.equal(local.theirLocalSetting, true, 'their own settings are untouched')
     assert.equal(
-      existsSync(join(built.workspace, '.sprintengine', 'hooks', 'agent-state.mjs')),
+      existsSync(join(built.workspace, '.builddog', 'hooks', 'agent-state.mjs')),
       false,
       'the reporter script the old hook named is removed, and never written back',
     )
@@ -339,12 +339,12 @@ test('studio-plugin-service', async () => {
       'and takes the hook the earlier open wrote back out, with the file it created',
     )
     assert.equal(
-      existsSync(join(built.workspace, '.sprintengine', 'studio-plugin')),
+      existsSync(join(built.workspace, '.builddog', 'studio-plugin')),
       false,
       'the workspace copy of the plugin is gone too: nothing reads it once the launch carries its own',
     )
     assert.equal(
-      existsSync(join(built.workspace, '.sprintengine', 'hooks', 'agent-state.mjs')),
+      existsSync(join(built.workspace, '.builddog', 'hooks', 'agent-state.mjs')),
       false,
       'along with the script it named',
     )
@@ -383,7 +383,7 @@ test('studio-plugin-service', async () => {
 test("a workspace pass leaves the workspace's git clean: no change for a turn to show, nothing to keep a worktree for", async () => {
   const { runGitCommand } = await import('./git-utils')
   const { mkdir, realpath } = await import('node:fs/promises')
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-studio-skills-git-')))
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'builddog-skills-git-')))
   try {
     const git = async (cwd: string, ...args: string[]) => {
       const result = await runGitCommand(cwd, args)
@@ -411,7 +411,7 @@ test("a workspace pass leaves the workspace's git clean: no change for a turn to
     await git(repo, 'worktree', 'add', '-q', '-b', 'demo-01', worktree)
     const userData = join(root, 'userData')
     await mkdir(userData)
-    const reporter = join(root, 'sprintengine-agent-state.mjs')
+    const reporter = join(root, 'builddog-agent-state.mjs')
     await writeFile(reporter, '// reporter\n', 'utf8')
     const service = createStudioPluginService({
       resolveTemplateRoot: () => resolve(process.cwd(), 'resources', 'studio-plugin'),

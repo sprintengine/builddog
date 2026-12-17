@@ -238,7 +238,7 @@ test('capability-watcher', async () => {
     await settle()
     const beforeCreate = seen.events.length
 
-    const skillDir = join(workspaceRoot, '.claude', 'skills', 'outside-sprintengine')
+    const skillDir = join(workspaceRoot, '.claude', 'skills', 'outside-builddog')
     await mkdir(skillDir, { recursive: true })
     await writeFile(join(skillDir, 'SKILL.md'), '---\nname: outside\n---\n', 'utf-8')
 
@@ -536,7 +536,7 @@ test('capability-watcher', async () => {
     const seen = collector()
     const release = watcher.subscribe(workspaceRoot, seen.notify)
 
-    const skillDir = join(workspaceRoot, '.claude', 'skills', 'attached-by-sprintengine')
+    const skillDir = join(workspaceRoot, '.claude', 'skills', 'attached-by-builddog')
     await mkdir(skillDir, { recursive: true })
     await writeFile(join(skillDir, 'SKILL.md'), '---\nname: attached\n---\n', 'utf-8')
     watcher.invalidate(workspaceRoot, 'claude')
@@ -657,7 +657,7 @@ test('capability-watcher', async () => {
   }
 
   async function main(): Promise<void> {
-    const temp = await mkdtemp(join(tmpdir(), 'sprintengine-capability-watcher-'))
+    const temp = await mkdtemp(join(tmpdir(), 'builddog-capability-watcher-'))
     try {
       testWatchedPathsAreDerived(temp)
       await testSkillCreationInvalidatesOnce(temp)

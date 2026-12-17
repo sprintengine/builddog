@@ -129,9 +129,9 @@ test('a chat’s worktree on an SSH machine is cut, listed, given back and swept
   const connection = await machine.connect({ interactive: false })
   pids.push(
     (
-      JSON.parse(
-        readFileSync(join(home, '.local', 'share', 'sprintengine-studio', 'data', 'run', 'server.json'), 'utf8'),
-      ) as { pid: number }
+      JSON.parse(readFileSync(join(home, '.local', 'share', 'builddog', 'data', 'run', 'server.json'), 'utf8')) as {
+        pid: number
+      }
     ).pid,
   )
 
@@ -178,7 +178,7 @@ test('a chat’s worktree on an SSH machine is cut, listed, given back and swept
     const snapshot = await worktreesApi.getWorktreePoolSnapshot(root)
     assert.ok(snapshot, 'the machine keeps a pool for the project')
     assert.equal(snapshot.repoRoot, root)
-    assert.equal(snapshot.containerPath, machinePath('e1', join(home, '.sprintengine-worktrees', 'repo')))
+    assert.equal(snapshot.containerPath, machinePath('e1', join(home, '.builddog-worktrees', 'repo')))
     const slot = snapshot.slots.find((entry) => entry.path === named.folderPath)
     assert.ok(slot, JSON.stringify(snapshot.slots.map((entry) => entry.path)))
     assert.equal(slot.state, 'leased')

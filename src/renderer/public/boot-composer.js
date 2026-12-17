@@ -27,7 +27,7 @@
 // A browser tab never shows it (no preload put a `window.api` here): the web
 // client opens on whatever its server says, and this capture is per machine.
 ;(function () {
-  var STORAGE_KEY = 'sprintengine-boot-composer'
+  var STORAGE_KEY = 'builddog-boot-composer'
   var VERSION = 1
 
   // The theme as the person set it, not as it resolved: under System the
@@ -37,7 +37,7 @@
   // A theme the person changes is still a new look.
   function themeSetting() {
     try {
-      var raw = window.localStorage.getItem('sprintengine-app-settings')
+      var raw = window.localStorage.getItem('builddog-app-settings')
       var persisted = raw ? JSON.parse(raw) : null
       var appearance =
         persisted && persisted.state && persisted.state.appSettings && persisted.state.appSettings.appearance
@@ -59,7 +59,7 @@
   }
 
   function buildId() {
-    var meta = document.querySelector('meta[name="sprintengine-build"]')
+    var meta = document.querySelector('meta[name="builddog-build"]')
     return meta ? meta.getAttribute('content') || '' : ''
   }
 
@@ -83,7 +83,7 @@
     // Why this launch drew no box, for diagnostics: the first check that failed.
     skipped: null,
   }
-  window.sprintengineBootComposer = bridge
+  window.builddogBootComposer = bridge
 
   try {
     var skip = function (reason) {

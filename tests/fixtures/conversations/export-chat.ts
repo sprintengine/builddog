@@ -146,7 +146,7 @@ export function exportChatEvents(): ConversationEvent[] {
     // Studio telling the chat something of its own: drawn as a notice, not the person.
     event('user_message', 30, {
       turnId: 'notice-1',
-      text: '[SprintEngine Studio] STUDIO-NOTICE: an agent this chat started has finished.',
+      text: '[BuildDog] STUDIO-NOTICE: an agent this chat started has finished.',
       origin: { kind: 'studio', reason: 'agent-notice' },
     }),
     event('turn_started', 31, { turnId: 'notice-1' }),

@@ -16,7 +16,7 @@ const require = createRequire(import.meta.url)
 const REPLY_MS = 60_000
 // The product a health answer names: the current name, and the ones an image
 // built under an earlier name still answers with.
-const PRODUCT_NAMES = ['BuildDog', 'Build Dog', 'Code Dog', 'SprintEngine Studio']
+const PRODUCT_NAMES = ['BuildDog', 'Build Dog', 'Code Dog']
 
 function exec(container, command) {
   const run = spawnSync('docker', ['exec', '-u', 'tester', container, 'sh', '-c', command], { encoding: 'utf8' })
@@ -65,7 +65,7 @@ async function chatOnce(page, message, { web = false } = {}) {
   const chooseProject = page.getByRole('button', { name: 'Choose a project' })
   if (await chooseProject.isVisible().catch(() => false)) {
     await chooseProject.click()
-    // Open Folder answers /data/projects/demo (SPRINTENGINE_TEST_OPEN_DIR, set by the harness).
+    // Open Folder answers /data/projects/demo (BUILDDOG_TEST_OPEN_DIR, set by the harness).
     await page.getByText('Browse…').first().click()
     if (web) {
       const path = page.getByRole('dialog').getByRole('textbox').first()

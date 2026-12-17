@@ -3,9 +3,7 @@ import { test } from 'vitest'
 
 import { allowAppWindowPermissionCheck, allowAppWindowPermissionRequest } from './app-window-permissions'
 
-const APP = new URL(
-  'file:///Applications/SprintEngine%20Studio.app/Contents/Resources/app.asar/out/renderer/index.html',
-)
+const APP = new URL('file:///Applications/BuildDog%20Studio.app/Contents/Resources/app.asar/out/renderer/index.html')
 const DEV_APP = new URL('http://localhost:5173/')
 const APP_PAGE = { requestingUrl: `${APP.href}?windowId=primary`, isMainFrame: true }
 

@@ -25,26 +25,26 @@ const SHA = 'a'.repeat(40)
 
 const armManifest = `version: 0.4.0
 files:
-  - url: SprintEngine-Studio-0.4.0-mac-arm64.zip
+  - url: BuildDog-Studio-0.4.0-mac-arm64.zip
     sha512: arm-zip
     size: 10
-  - url: SprintEngine-Studio-0.4.0-mac-arm64.dmg
+  - url: BuildDog-Studio-0.4.0-mac-arm64.dmg
     sha512: arm-dmg
     size: 11
-path: SprintEngine-Studio-0.4.0-mac-arm64.zip
+path: BuildDog-Studio-0.4.0-mac-arm64.zip
 sha512: arm-zip
 releaseDate: '2026-09-11T00:00:00.000Z'
 `
 
 const x64Manifest = `version: 0.4.0
 files:
-  - url: SprintEngine-Studio-0.4.0-mac-x64.zip
+  - url: BuildDog-Studio-0.4.0-mac-x64.zip
     sha512: x64-zip
     size: 12
-  - url: SprintEngine-Studio-0.4.0-mac-x64.dmg
+  - url: BuildDog-Studio-0.4.0-mac-x64.dmg
     sha512: x64-dmg
     size: 13
-path: SprintEngine-Studio-0.4.0-mac-x64.zip
+path: BuildDog-Studio-0.4.0-mac-x64.zip
 sha512: x64-zip
 releaseDate: '2026-09-11T00:00:00.000Z'
 `
@@ -96,17 +96,17 @@ test('release notes list commit subjects only when the source is public', () => 
 test('mergeMacManifests keeps both arches, and the merged manifest passes the updater check', () => {
   const merged = mergeMacManifests(armManifest, x64Manifest)
   const assetNames = [
-    'SprintEngine-Studio-0.4.0-mac-arm64.zip',
-    'SprintEngine-Studio-0.4.0-mac-arm64.dmg',
-    'SprintEngine-Studio-0.4.0-mac-x64.zip',
-    'SprintEngine-Studio-0.4.0-mac-x64.dmg',
+    'BuildDog-Studio-0.4.0-mac-arm64.zip',
+    'BuildDog-Studio-0.4.0-mac-arm64.dmg',
+    'BuildDog-Studio-0.4.0-mac-x64.zip',
+    'BuildDog-Studio-0.4.0-mac-x64.dmg',
   ]
   assert.deepEqual(checkManifest(merged, 'mac', { version: '0.4.0', assetNames }), [])
   assert.throws(() => mergeMacManifests(armManifest, x64Manifest.replace('0.4.0', '0.4.1')), /disagree/)
 })
 
 test('checkManifest names what a single-arch or dmg-only manifest lacks', () => {
-  const assetNames = ['SprintEngine-Studio-0.4.0-mac-arm64.zip', 'SprintEngine-Studio-0.4.0-mac-arm64.dmg']
+  const assetNames = ['BuildDog-Studio-0.4.0-mac-arm64.zip', 'BuildDog-Studio-0.4.0-mac-arm64.dmg']
   assert.deepEqual(checkManifest(armManifest, 'mac', { version: '0.4.0', assetNames }), ['has no Intel (x64) .zip'])
 
   const dmgOnly = `version: 0.4.0\nfiles:\n  - url: A-mac-arm64.dmg\n    sha512: x\n    size: 1\n`
@@ -116,7 +116,7 @@ test('checkManifest names what a single-arch or dmg-only manifest lacks', () => 
 
   assert.deepEqual(
     checkManifest(armManifest, 'mac', { version: '0.4.1', assetNames: [] }).slice(0, 2),
-    ['names version 0.4.0, expected 0.4.1', 'lists SprintEngine-Studio-0.4.0-mac-arm64.zip, which is not on the release'],
+    ['names version 0.4.0, expected 0.4.1', 'lists BuildDog-Studio-0.4.0-mac-arm64.zip, which is not on the release'],
   )
 })
 
@@ -136,31 +136,31 @@ const REPO = 'acme/studio-releases'
 
 const winManifest = `version: 0.4.0
 files:
-  - url: SprintEngine-Studio-0.4.0-win-x64.exe
+  - url: BuildDog-Studio-0.4.0-win-x64.exe
     sha512: exe
     size: 20
-path: SprintEngine-Studio-0.4.0-win-x64.exe
+path: BuildDog-Studio-0.4.0-win-x64.exe
 sha512: exe
 releaseDate: '2026-09-11T00:00:00.000Z'
 `
 
 const linuxManifest = `version: 0.4.0
 files:
-  - url: SprintEngine-Studio-0.4.0-linux-x86_64.AppImage
+  - url: BuildDog-Studio-0.4.0-linux-x86_64.AppImage
     sha512: appimage
     size: 21
-path: SprintEngine-Studio-0.4.0-linux-x86_64.AppImage
+path: BuildDog-Studio-0.4.0-linux-x86_64.AppImage
 sha512: appimage
 releaseDate: '2026-09-11T00:00:00.000Z'
 `
 
 const RELEASE_ASSETS = [
-  'SprintEngine-Studio-0.4.0-mac-arm64.zip',
-  'SprintEngine-Studio-0.4.0-mac-arm64.dmg',
-  'SprintEngine-Studio-0.4.0-mac-x64.zip',
-  'SprintEngine-Studio-0.4.0-mac-x64.dmg',
-  'SprintEngine-Studio-0.4.0-win-x64.exe',
-  'SprintEngine-Studio-0.4.0-linux-x86_64.AppImage',
+  'BuildDog-Studio-0.4.0-mac-arm64.zip',
+  'BuildDog-Studio-0.4.0-mac-arm64.dmg',
+  'BuildDog-Studio-0.4.0-mac-x64.zip',
+  'BuildDog-Studio-0.4.0-mac-x64.dmg',
+  'BuildDog-Studio-0.4.0-win-x64.exe',
+  'BuildDog-Studio-0.4.0-linux-x86_64.AppImage',
 ]
 
 const ok = (text) => ({ ok: true, status: 200, text })

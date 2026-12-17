@@ -328,7 +328,7 @@ export function isSubagentRecord(agent: { subagentOf?: unknown } | null | undefi
  * 2026-12-09). That name is a person's name that the app made up, and it stays
  * on the record only because it is an address: agents and tools reach an agent
  * by it (`agent:<name>` in main's agent-control-plane.ts, and the
- * SPRINTENGINE_AGENT_NAME that its terminal is started with). A sub-agent's
+ * BUILDDOG_AGENT_NAME that its terminal is started with). A sub-agent's
  * name is the title that its parent gave it for its task, so a sub-agent keeps it.
  */
 export function agentDisplayTitle(

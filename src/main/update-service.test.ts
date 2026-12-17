@@ -69,9 +69,8 @@ const hoisted = vi.hoisted(() => {
       this.installs.push({ isSilent, isForceRunAfter })
     },
     // BaseUpdater's getter for the downloaded file.
-    installerPath:
-      'C:\\Users\\dev\\AppData\\Local\\sprintengine-studio-updater\\pending\\SprintEngine-Studio-0.7.0-win-x64.exe' as
-        string | null,
+    installerPath: 'C:\\Users\\dev\\AppData\\Local\\builddog-updater\\pending\\BuildDog-Studio-0.7.0-win-x64.exe' as
+      string | null,
   }
   return { app, updater, CancellationToken, loads }
 })
@@ -98,9 +97,9 @@ standIn({
   },
 })
 
-const { SprintEngineUpdateService, describeUpdateError, UPDATE_AGENTS_LOOK_MS, UPDATE_WAIT_FOR_AGENTS_MS } =
+const { BuildDogUpdateService, describeUpdateError, UPDATE_AGENTS_LOOK_MS, UPDATE_WAIT_FOR_AGENTS_MS } =
   await import('./update-service')
-type ServiceOptions = ConstructorParameters<typeof SprintEngineUpdateService>[0]
+type ServiceOptions = ConstructorParameters<typeof BuildDogUpdateService>[0]
 type UpdateInstallPlatform = import('./update-service').UpdateInstallPlatform
 
 function memoryStore(initial: AppUpdateTrack | null = null, autoDownload = false) {
@@ -137,7 +136,7 @@ function fakePlatform(overrides: Partial<UpdateInstallPlatform> = {}): Partial<U
     platform: 'darwin',
     pid: 4242,
     resolveWindowsTarget: async () => ({
-      installDir: 'C:\\Users\\dev\\AppData\\Local\\Programs\\sprintengine-studio',
+      installDir: 'C:\\Users\\dev\\AppData\\Local\\Programs\\builddog',
       perMachine: false,
       writable: true,
       requiresAdmin: false,
@@ -162,7 +161,7 @@ function fakePlatform(overrides: Partial<UpdateInstallPlatform> = {}): Partial<U
 }
 
 function service(store: ReturnType<typeof memoryStore> = memoryStore(), extra: Partial<ServiceOptions> = {}) {
-  return new SprintEngineUpdateService({
+  return new BuildDogUpdateService({
     writeDiagnosticLog: async (input) => {
       diagnostics.push({ level: input.level, title: input.title, details: input.details })
       return {} as never
@@ -213,8 +212,7 @@ beforeEach(() => {
     checkError: null,
     installs: [],
     autoInstallOnAppQuit: false,
-    installerPath:
-      'C:\\Users\\dev\\AppData\\Local\\sprintengine-studio-updater\\pending\\SprintEngine-Studio-0.7.0-win-x64.exe',
+    installerPath: 'C:\\Users\\dev\\AppData\\Local\\builddog-updater\\pending\\BuildDog-Studio-0.7.0-win-x64.exe',
   })
   hoisted.updater.listeners.clear()
 })
@@ -648,10 +646,9 @@ test('without automatic download, a check offers the update and downloads nothin
   assert.equal(hoisted.updater.downloads.length, 1)
 })
 
-const WIN_PER_USER = 'C:\\Users\\dev\\AppData\\Local\\Programs\\sprintengine-studio'
-const WIN_PROGRAM_FILES = 'C:\\Program Files\\SprintEngine Studio'
-const INSTALLER =
-  'C:\\Users\\dev\\AppData\\Local\\sprintengine-studio-updater\\pending\\SprintEngine-Studio-0.7.0-win-x64.exe'
+const WIN_PER_USER = 'C:\\Users\\dev\\AppData\\Local\\Programs\\builddog'
+const WIN_PROGRAM_FILES = 'C:\\Program Files\\BuildDog'
+const INSTALLER = 'C:\\Users\\dev\\AppData\\Local\\builddog-updater\\pending\\BuildDog-Studio-0.7.0-win-x64.exe'
 
 function notes() {
   const written: Array<Record<string, unknown>> = []

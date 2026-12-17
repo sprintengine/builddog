@@ -15,8 +15,8 @@ test('a lock names the app by its current name and reads back as this profile’
 test('a lock written before the rename is still an agent lock, this profile’s or another’s', () => {
   setAgentWorktreeLockProfile('/Users/dev/profiles/one')
   const tag = /profile ([0-9a-f]+)\)$/.exec(agentWorktreeLockReason('agent-x'))![1]
-  assert.equal(agentWorktreeLockOwner(`agent agent-x (SprintEngine Studio profile ${tag})`), 'this-profile')
-  assert.equal(agentWorktreeLockOwner('agent agent-y (SprintEngine Studio profile abcdef123456)'), 'other-profile')
+  assert.equal(agentWorktreeLockOwner(`agent agent-x (BuildDog profile ${tag})`), 'this-profile')
+  assert.equal(agentWorktreeLockOwner('agent agent-y (BuildDog profile abcdef123456)'), 'other-profile')
   assert.equal(agentWorktreeLockOwner('agent agent-y (BuildDog profile abcdef123456)'), 'other-profile')
   assert.equal(agentWorktreeLockOwner(`agent agent-x (Code Dog profile ${tag})`), 'this-profile')
   assert.equal(agentWorktreeLockOwner(`agent agent-x (Build Dog profile ${tag})`), 'this-profile')

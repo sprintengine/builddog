@@ -1,4 +1,4 @@
-// SprintEngine Studio app-automation surface. The automation server
+// BuildDog app-automation surface. The automation server
 // (src/main/automation/) is a local-only MCP endpoint every Studio-launched
 // agent is given. Reads answer from the server's authoritative stores (the
 // workspace registry and the terminal runtime), and so do mutations: there is

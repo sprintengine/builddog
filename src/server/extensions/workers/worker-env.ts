@@ -1,6 +1,6 @@
 // The environment an extension's worker process starts with: an allow-list,
 // so nothing the person's shell or Studio itself exported reaches third-party
-// code. Studio's own variables (`SPRINTENGINE_*`: its tokens, its sockets, its
+// code. Studio's own variables (`BUILDDOG_*`: its tokens, its sockets, its
 // data folder), the agents' variables and every credential a shell exports
 // (`GITHUB_TOKEN`, cloud keys, `NODE_OPTIONS`) are left out by not being on it.
 

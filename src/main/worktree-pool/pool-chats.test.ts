@@ -6,7 +6,7 @@ import { ownChatKey, ownChatView } from '../../shared/chat-views.test-helper'
 
 type Records = Parameters<typeof poolChatsOf>[0]['workspaces']
 
-const CONTAINER = '/Users/dev/.sprintengine-worktrees/app'
+const CONTAINER = '/Users/dev/.builddog-worktrees/app'
 
 function chat(id: string, patch: Partial<Records[number]> = {}): Records[number] {
   const base: Records[number] = {

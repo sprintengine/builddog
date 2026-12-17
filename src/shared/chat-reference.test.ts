@@ -7,7 +7,7 @@ const at = (chatId: string) => ({ environmentId: ENV, chatId })
 
 test("a chat's reference is a link named by its title to the chat's own address", () => {
   expect(chatReferenceMarkdown('Fix the login redirect', at('ws-123'))).toBe(
-    `[Fix the login redirect](sprintengine://chat/${ENV}/ws-123)`,
+    `[Fix the login redirect](builddog://chat/${ENV}/ws-123)`,
   )
 })
 

@@ -673,21 +673,21 @@ test('the installed list names a folder Studio could not read by its place only 
   const hub = createStudioModuleHub()
   const rejected = [
     {
-      path: '/Users/dev/.sprintengine/extensions/local.broken/extension.json',
+      path: '/Users/dev/.builddog/extensions/local.broken/extension.json',
       issues: [{ path: 'id', message: 'missing' }],
     },
     {
-      path: 'C:\\Users\\dev\\.sprintengine\\extensions\\local.windows\\extension.json',
+      path: 'C:\\Users\\dev\\.builddog\\extensions\\local.windows\\extension.json',
       issues: [
         {
           path: '',
           message:
-            "ENOENT: no such file or directory, open 'C:\\Users\\dev\\.sprintengine\\extensions\\local.windows\\extension.json'",
+            "ENOENT: no such file or directory, open 'C:\\Users\\dev\\.builddog\\extensions\\local.windows\\extension.json'",
         },
       ],
     },
     {
-      path: '/Users/dev/.sprintengine/extensions/acme-folder/',
+      path: '/Users/dev/.builddog/extensions/acme-folder/',
       issues: [{ path: '', message: 'see /Users/dev/elsewhere/notes.txt' }],
     },
   ]

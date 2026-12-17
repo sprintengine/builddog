@@ -88,7 +88,7 @@ export function codexStartupStderrLine(line: string): string | null {
   return plain.length > STARTUP_STDERR_CHARS ? `${plain.slice(0, STARTUP_STDERR_CHARS - 1)}…` : plain
 }
 
-/** `SPRINTENGINE_CODEX_APP_SERVER_ARGS` split as a shell would, quotes and all. */
+/** `BUILDDOG_CODEX_APP_SERVER_ARGS` split as a shell would, quotes and all. */
 export function codexAppServerArgs(value: string | undefined): string[] {
   const args: string[] = []
   let current = ''

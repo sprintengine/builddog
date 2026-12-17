@@ -1,5 +1,5 @@
 // @builddog/extension-sdk — the published contract surface external authors
-// compile against when building SprintEngine Studio capability modules.
+// compile against when building BuildDog capability modules.
 //
 // The repository is the consumer-of-record: a drift guard inside the studio
 // repo (packages/extension-sdk/drift/sdk-drift-guard.ts) type-checks that these
@@ -305,7 +305,7 @@ export type McpConnectionContext = {
  * or matches another module's tool is a registration error that names the
  * conflict. The core families (`agent`, `conversation`, `schedule`,
  * `workspace`, `worktree`, `module`, `marketplace`, `tailnet`, `studio`,
- * `sprintengine`, `app`, …) are reserved: new core tools land in them, so keep
+ * `builddog`, `app`, …) are reserved: new core tools land in them, so keep
  * out of them even where no tool collides today.
  */
 export type McpToolRegistration = {
@@ -1152,7 +1152,7 @@ export type ModuleStorageResult<T> = ({ ok: true } & T) | { ok: false; code: Mod
  * Workspace-scoped keys are not in the project's folder, so they never show
  * in its `git status` and do not travel with a clone; data that belongs to
  * the project is a file the module writes where the person asks. (Builds
- * before the store kept them in `<project>/.sprintengine/modules/<moduleId>/`;
+ * before the store kept them in `<project>/.builddog/modules/<moduleId>/`;
  * the host moves them out once, leaving each file git tracks where it is.)
  * Data past the 1 MB value limit — caches, blobs, indexes — belongs
  * in `MainHost.getModuleDataDir()` instead.

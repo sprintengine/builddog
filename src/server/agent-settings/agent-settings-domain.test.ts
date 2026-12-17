@@ -37,7 +37,7 @@ async function withLaunchSettings(
     dataDir: string
   }) => Promise<void>,
 ): Promise<void> {
-  const dataDir = await mkdtemp(join(tmpdir(), 'sprintengine-launch-settings-'))
+  const dataDir = await mkdtemp(join(tmpdir(), 'builddog-launch-settings-'))
   const store = createAgentLaunchSettingsStore({ resolveUserDataDir: () => dataDir })
   const domain = createStudioAgentSettings({ ...NO_TEXT, launchSettings: store })
   const heard: AgentLaunchSettingsRecord[] = []

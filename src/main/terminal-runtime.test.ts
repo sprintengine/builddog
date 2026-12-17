@@ -104,7 +104,7 @@ test('terminal-runtime', async () => {
   const mockElectron = {
     app: {
       getAppPath: () => process.cwd(),
-      getPath: () => join(tmpdir(), 'sprintengine-terminal-runtime-test-user-data'),
+      getPath: () => join(tmpdir(), 'builddog-terminal-runtime-test-user-data'),
     },
     BrowserWindow: {
       getAllWindows: () => mockWindows,
@@ -246,7 +246,7 @@ test('terminal-runtime', async () => {
   // (no probe), so even the unguarded sync sweep respects it; a stop frame
   // disarms it and the session reaps normally.
   async function assertPendingWakeupFrameHoldsIdleReaper(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-wakeup-hold-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-wakeup-hold-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
 
@@ -317,11 +317,11 @@ test('terminal-runtime', async () => {
   // session IS, resolved through git into the checkout containing it, and it is
   // what the snapshot reports — not the launch cwd the agent may have left.
   async function assertObservedCheckoutFollowsHookCwd(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-observed-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-observed-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
 
-    const worktreeRoot = join(workspaceRoot, '.sprintengine-worktrees', 'ws', 'feature')
+    const worktreeRoot = join(workspaceRoot, '.builddog-worktrees', 'ws', 'feature')
     const resolveCalls: string[] = []
     let blockResolution: Promise<void> | null = null
     let gone = true
@@ -603,7 +603,7 @@ test('terminal-runtime', async () => {
   // the SESSION — the turn-end frame that a consumer acts on never carries one, so
   // a passthrough of frame.wakeup would read "no wakeup" for every self-paced agent.
   async function assertAgentPhaseListenerFiresOnlyForAcceptedFrames(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-phase-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-phase-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
 
@@ -838,7 +838,7 @@ test('terminal-runtime', async () => {
   // spawnTerminal existing-session branch, adopting its viewer and replaying
   // the buffered output.
   async function assertHeadlessSpawnAttachesToLaterWindow(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-headless-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-headless-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
 
@@ -925,7 +925,7 @@ test('terminal-runtime', async () => {
   // actual pty with every window closed — and that a window opened afterwards
   // adopts that same session with its scrollback rather than starting a second one.
   async function assertAgentLaunchServiceLaunchesWithNoWindows(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-agent-launch-headless-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-agent-launch-headless-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
 
@@ -1050,7 +1050,7 @@ test('terminal-runtime', async () => {
   // background shell command". Once the subtree probes clean, the same session
   // reaps normally on the next sweep.
   async function assertGuardedSweepHoldsSessionsWithLiveSubtreeWork(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-guarded-sweep-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-guarded-sweep-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
 
@@ -1133,7 +1133,7 @@ test('terminal-runtime', async () => {
   // whose authoritative hook phase is non-idle (here: awaiting_input) is never
   // reaped regardless of how long it has been idle by keystroke.
   async function assertIdleSweepSuspendsRatherThanDisposes(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-idle-suspend-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-idle-suspend-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
 
@@ -1247,7 +1247,7 @@ test('terminal-runtime', async () => {
   // bright (observed 2026-09-10: an agent paused a second after launch sat at
   // `starting`/`working` for 70 minutes).
   async function assertSuspendSettlesAWorkingAgentToRest(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-suspend-rest-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-suspend-rest-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
 
@@ -1312,7 +1312,7 @@ test('terminal-runtime', async () => {
   // set, an idle sweep reaps only down to that many live agent terminals, sparing
   // the most recently used — so a user's active set can never be paused wholesale.
   async function assertIdleSweepRecencyFloorSparesMostRecent(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-recency-floor-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-recency-floor-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
 
@@ -1405,7 +1405,7 @@ test('terminal-runtime', async () => {
   //    fresh xterm blank under "Paused"). A repeat reveal of the pane that
   //    already holds it sends nothing: the frozen screen can be megabytes.
   async function assertUserLockHoldsReaperAndSuspendedRevealIsIdempotent(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-lock-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-lock-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
 
@@ -1507,7 +1507,7 @@ test('terminal-runtime', async () => {
   async function assertAgentSessionExitListenerFiresSystemTaggedForAnySystem(
     runtimeModule: RuntimeModule,
   ): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-agent-exit-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-agent-exit-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
 
@@ -1629,7 +1629,7 @@ test('terminal-runtime', async () => {
   }
 
   async function assertResolveAgentExecutionIdMatchesLiveSession(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-resolve-exec-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-resolve-exec-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
 
@@ -1698,7 +1698,7 @@ test('terminal-runtime', async () => {
   }
 
   async function assertStaleSweepReapsOnlyUnseenHiddenTerminals(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-stale-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-stale-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
 
@@ -1765,8 +1765,8 @@ test('terminal-runtime', async () => {
   // painted screen), and resume/dispose consume the sidecar so nothing stale
   // lingers.
   async function assertSuspendSnapshotSidecarsSurviveRestart(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-sidecar-ws-'))
-    const userDataDir = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-sidecar-data-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-sidecar-ws-'))
+    const userDataDir = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-sidecar-data-'))
     const sidecarStore = createTerminalSnapshotSidecarStore({
       resolveUserDataDir: () => userDataDir,
     })
@@ -1973,8 +1973,8 @@ test('terminal-runtime', async () => {
   // behind that screen (up to 2.5 MB per agent), once the screen has been
   // rendered from it.
   async function assertSuspendReleasesRawStreamButKeepsFrozenScreen(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-release-ws-'))
-    const userDataDir = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-release-data-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-release-ws-'))
+    const userDataDir = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-release-data-'))
     const sidecarStore = createTerminalSnapshotSidecarStore({ resolveUserDataDir: () => userDataDir })
     const runtimeOptions = {
       diagnosticsEnabled: false,
@@ -2079,7 +2079,7 @@ test('terminal-runtime', async () => {
   async function assertSelfExitedAgentReleasesRawStreamButKeepsFinalScreen(
     runtimeModule: RuntimeModule,
   ): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-exit-release-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-exit-release-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
     const sender = mockSender
@@ -2193,7 +2193,7 @@ test('terminal-runtime', async () => {
   // them. It now carries the sessions that changed, their lists only when those
   // moved, and the ids that went away.
   async function assertSessionsBroadcastCarriesOnlyWhatChanged(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-delta-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-delta-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
     const sender = mockSender
@@ -2294,7 +2294,7 @@ test('terminal-runtime', async () => {
 
   // Revealing a hidden live pane sends what it missed, not the whole window.
   async function assertRevealSendsOnlyWhatThePaneMissed(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-reveal-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-reveal-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
     const sender = mockSender
@@ -2363,7 +2363,7 @@ test('terminal-runtime', async () => {
   // terminal in the window it had moved to. Only the window the session is
   // routed to speaks for its visibility.
   async function assertOnlyTheRoutedWindowSpeaksForVisibility(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-visibility-sender-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-visibility-sender-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
     const workspaceWindow = mockSender
@@ -2442,7 +2442,7 @@ test('terminal-runtime', async () => {
   async function assertSettledAgentKeepsItsHistoryAndIsNotRepaintedOnReveal(
     runtimeModule: RuntimeModule,
   ): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-settled-history-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-settled-history-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
     const sender = mockSender
@@ -2514,7 +2514,7 @@ test('terminal-runtime', async () => {
   // cancel units main did count, and backpressure is off while the pane parses
   // what can be megabytes.
   async function assertRevealCatchUpCountsTowardFlowControl(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-catch-up-flow-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-catch-up-flow-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
     const sender = mockSender
@@ -2562,7 +2562,7 @@ test('terminal-runtime', async () => {
   // earlier, must not open work nothing will close — or the next Stop is held
   // as working until the stall watch gives up on it.
   async function assertSubagentStartOvertakenByItsStopIsNotCounted(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-overtaken-start-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-overtaken-start-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
     const runtime = runtimeModule.createTerminalRuntime({
@@ -2628,7 +2628,7 @@ test('terminal-runtime', async () => {
   // main's pending bound: the pty is paused while the pane has too much it has
   // not yet parsed, and resumed as it catches up.
   async function assertFlowControlPausesThePtyWhileThePaneFallsBehind(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-flow-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-flow-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
     const sender = mockSender
@@ -2684,8 +2684,8 @@ test('terminal-runtime', async () => {
   // the third write site. A deliberate dispose still means gone: dispose deletes
   // the sidecar and then kills the pty, so the exit handler must not resurrect it.
   async function assertSelfExitedAgentWritesSidecarButDisposeDoesNot(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-selfexit-ws-'))
-    const userDataDir = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-selfexit-data-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-selfexit-ws-'))
+    const userDataDir = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-selfexit-data-'))
     const sidecarStore = createTerminalSnapshotSidecarStore({
       resolveUserDataDir: () => userDataDir,
     })
@@ -2759,7 +2759,7 @@ test('terminal-runtime', async () => {
   }
 
   async function assertTerminalReattachUsesReplayChannel(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-replay-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-replay-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
 
@@ -2815,7 +2815,7 @@ test('terminal-runtime', async () => {
   }
 
   async function assertHiddenTerminalOutputSkipsLiveIpcAndReplaysOnAttach(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-hidden-replay-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-hidden-replay-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
 
@@ -2868,17 +2868,17 @@ test('terminal-runtime', async () => {
   }
 
   // A launched agent terminal carries its durable identity (workspaceId +
-  // agentId) and name as SPRINTENGINE_* env vars, so what runs in it can tell
+  // agentId) and name as BUILDDOG_* env vars, so what runs in it can tell
   // which agent it belongs to. Only the values actually present are emitted.
   async function assertAgentSpawnExposesAgentIdentityEnv(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-identity-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-identity-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
 
     // Simulate the app's own process inheriting a stale identity (e.g. launched
     // from inside an agent shell): it must never leak into spawned terminals.
-    const priorAgentId = process.env.SPRINTENGINE_AGENT_ID
-    process.env.SPRINTENGINE_AGENT_ID = 'stale-leak-from-app-process'
+    const priorAgentId = process.env.BUILDDOG_AGENT_ID
+    process.env.BUILDDOG_AGENT_ID = 'stale-leak-from-app-process'
 
     const runtime = runtimeModule.createTerminalRuntime({
       diagnosticsEnabled: false,
@@ -2902,9 +2902,9 @@ test('terminal-runtime', async () => {
       assert.equal(result.ok, true, JSON.stringify(result))
       assert.equal(mockPty.spawnCalls.length, 1)
       const env = (mockPty.spawnCalls[0]?.options.env ?? {}) as Record<string, string>
-      assert.equal(env.SPRINTENGINE_WORKSPACE_ID, 'ws-42')
-      assert.equal(env.SPRINTENGINE_AGENT_ID, 'agent-7', 'agent identity overrides any stale inherited id')
-      assert.equal(env.SPRINTENGINE_AGENT_NAME, 'Fred Walsh')
+      assert.equal(env.BUILDDOG_WORKSPACE_ID, 'ws-42')
+      assert.equal(env.BUILDDOG_AGENT_ID, 'agent-7', 'agent identity overrides any stale inherited id')
+      assert.equal(env.BUILDDOG_AGENT_NAME, 'Fred Walsh')
 
       // No agent identity passed → identity vars are stripped, including the stale
       // value inherited from the app process, so a plain terminal claims none.
@@ -2920,15 +2920,11 @@ test('terminal-runtime', async () => {
       })
       assert.equal(plain.ok, true, JSON.stringify(plain))
       const plainEnv = (mockPty.spawnCalls[0]?.options.env ?? {}) as Record<string, string>
-      assert.equal(
-        plainEnv.SPRINTENGINE_AGENT_ID,
-        undefined,
-        'stale inherited identity must not leak into plain terminals',
-      )
-      assert.equal(plainEnv.SPRINTENGINE_WORKSPACE_ID, undefined)
+      assert.equal(plainEnv.BUILDDOG_AGENT_ID, undefined, 'stale inherited identity must not leak into plain terminals')
+      assert.equal(plainEnv.BUILDDOG_WORKSPACE_ID, undefined)
     } finally {
-      if (priorAgentId === undefined) delete process.env.SPRINTENGINE_AGENT_ID
-      else process.env.SPRINTENGINE_AGENT_ID = priorAgentId
+      if (priorAgentId === undefined) delete process.env.BUILDDOG_AGENT_ID
+      else process.env.BUILDDOG_AGENT_ID = priorAgentId
       await runtime.shutdown()
     }
   }
@@ -2940,7 +2936,7 @@ test('terminal-runtime', async () => {
   // mid-work (owner, 2026-09-04). The manifest's `background` events keep a
   // per-session count, and the runtime holds the turn end while it is open.
   async function assertTurnEndIsHeldWhileBackgroundWorkIsOpen(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-background-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-background-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
 
@@ -3042,7 +3038,7 @@ test('terminal-runtime', async () => {
   // same frame delivered twice by a doubled registration, must not reopen it
   // either; a real new prompt must.
   async function assertTurnEndSurvivesLateFrames(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-turn-end-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-turn-end-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
 
@@ -3131,8 +3127,8 @@ test('terminal-runtime', async () => {
   // last known reading, and only a change in the whole percent is worth a
   // broadcast.
   async function assertContextUsageFollowsStatusLineFrames(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-context-'))
-    const userDataDir = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-context-data-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-context-'))
+    const userDataDir = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-context-data-'))
     const sidecarStore = createTerminalSnapshotSidecarStore({ resolveUserDataDir: () => userDataDir })
     mockPty.spawnCalls = []
     mockSender.sent = []
@@ -3312,7 +3308,7 @@ test('terminal-runtime', async () => {
   // reading even when it is the same).
   async function assertStatusLineUsageWindowsReachTheStoreOnlyWhenNews(runtimeModule: RuntimeModule): Promise<void> {
     const { forwardStatusLineRateLimits } = await import('./usage-limits/store')
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-usage-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-usage-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
     const runtime = runtimeModule.createTerminalRuntime({
@@ -3375,8 +3371,8 @@ test('terminal-runtime', async () => {
   // the list reads newest-edited first, and a change is broadcast-worthy on its
   // own, because nothing else about the session need have moved.
   async function assertFileLedgerFollowsHookReportedEdits(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-ledger-'))
-    const userDataDir = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-ledger-data-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-ledger-'))
+    const userDataDir = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-ledger-data-'))
     const sidecarStore = createTerminalSnapshotSidecarStore({ resolveUserDataDir: () => userDataDir })
     mockPty.spawnCalls = []
     mockSender.sent = []
@@ -3673,7 +3669,7 @@ test('terminal-runtime', async () => {
   // guards drop, a launch only for an AGENT, an exit exactly once — and that a
   // seam that throws cannot take a terminal down with it.
   async function assertAgentChangelistSeamsFire(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-changelists-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-changelists-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
 
@@ -3947,7 +3943,7 @@ test('terminal-runtime', async () => {
   }
 
   async function assertIngestAgentStateFrameUpdatesSession(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-ingest-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-ingest-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
 
@@ -4109,7 +4105,7 @@ test('terminal-runtime', async () => {
   }
 
   async function assertStandardAgentSpawnKeepsEnabledOptionalMcpSettings(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-standard-mcp-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-standard-mcp-'))
     const syncInputs: SyncInput[] = []
     const mcpSettings = createOptionalMcpSettings()
     mockPty.spawnCalls = []
@@ -4150,7 +4146,7 @@ test('terminal-runtime', async () => {
   // until the session is attached (worktree-leases.ts): the pool's return of a
   // slot waits for it, and it waits for a return already under way.
   async function assertSpawnHoldsItsFolderUntilAttached(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-folder-hold-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-folder-hold-'))
     const leases = createWorktreeLeases()
     const heldWhileSyncing: string[][] = []
     let syncFails = false
@@ -4223,7 +4219,7 @@ test('terminal-runtime', async () => {
   // wait and right before the process is spawned: withdrawn at either, no
   // process starts at all, so no shell startup script runs.
   async function assertWithdrawnLaunchStartsNoProcess(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-withdrawn-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-withdrawn-'))
     const leases = createWorktreeLeases()
     let syncGate: Promise<void> | null = null
     let syncEntered!: () => void
@@ -4321,7 +4317,7 @@ test('terminal-runtime', async () => {
   }
 
   async function assertAgentSpawnReportsSyncFailureWithoutPtySpawn(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-failure-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-failure-'))
     const failureMessage = 'MCP sync writer for format "generic" is not implemented yet; cannot launch an agent.'
     mockPty.spawnCalls = []
     mockSender.sent = []
@@ -4481,7 +4477,7 @@ test('terminal-runtime', async () => {
   // and the two are orthogonal. A skill-only spawn must NOT exclude, a connector
   // launch excludes with or without a skill, and an ordinary spawn does neither.
   async function assertSpawnSkillInstallIsOrthogonalToMcpIsolation(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-connector-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-connector-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
     const ensureCalls: Array<{ workspaceRoot: string; skillId: string }> = []
@@ -4565,7 +4561,7 @@ test('terminal-runtime', async () => {
   // agents launch in a shell that never sources it, and the in-script guard echoed
   // and fell through. Both halves are asserted at the IPC the renderer calls.
   async function assertSpawnLaunchesProbedPathAndFailsHonestlyWhenAbsent(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-preflight-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-preflight-'))
     const runtime = runtimeModule.createTerminalRuntime({
       diagnosticsEnabled: false,
       logMainPerfEvent: () => undefined,
@@ -4642,7 +4638,7 @@ test('terminal-runtime', async () => {
   // a different one and reported success. Shell-only terminals legitimately carry
   // no CLI and must still spawn.
   async function assertSpawnWithoutCliRefusesInsteadOfDefaultingToCodex(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-nocli-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-nocli-'))
     const runtime = runtimeModule.createTerminalRuntime({
       diagnosticsEnabled: false,
       logMainPerfEvent: () => undefined,
@@ -4690,7 +4686,7 @@ test('terminal-runtime', async () => {
   // request the turn opened can be found. A `pullRequest` an older reporter
   // still puts on a frame reaches nothing.
   async function assertObservedCheckoutReachesThePullRequestSeam(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-pr-seam-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-pr-seam-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
     const resolutions: Array<{ sessionId: string; branch: string | null; fresh: boolean }> = []
@@ -4770,7 +4766,7 @@ test('terminal-runtime', async () => {
   // missed. An id the registry does not know at all still falls through to the
   // launch render's own unknown-plugin error.
   async function assertSpawnRefusesAgentCliWithoutAgentStateSpec(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-nohooks-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-nohooks-'))
     const runtime = runtimeModule.createTerminalRuntime({
       diagnosticsEnabled: false,
       logMainPerfEvent: () => undefined,
@@ -4812,7 +4808,7 @@ test('terminal-runtime', async () => {
   // turns on for the trust dialog first, whose selected choice is Trust, so that
   // signal alone must type nothing.
   async function assertSendAfterReadyTypesTheFirstMessageOnce(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-send-after-ready-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-send-after-ready-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
     const runtime = runtimeModule.createTerminalRuntime({
@@ -4840,7 +4836,7 @@ test('terminal-runtime', async () => {
       const script = await readFile(String(mockPty.spawnCalls[0]?.args.at(-1)), 'utf8')
       assert.ok(!script.includes('Summarise the README'), 'the message is not on the command line')
       assert.ok(script.includes("KIMI_CODE_NO_AUTO_UPDATE='1' kimi"), script.slice(-400))
-      assert.ok(script.includes('sprintengine-cli-exited'), 'the launch says when its CLI exits')
+      assert.ok(script.includes('builddog-cli-exited'), 'the launch says when its CLI exits')
 
       pty.emitData('\x1b[?2004h Trust this folder?')
       await settle(800)
@@ -4877,7 +4873,7 @@ test('terminal-runtime', async () => {
   // it leaves behind would run the text), and a composer that never appeared
   // gets nothing typed into whatever is there instead.
   async function assertUndeliveredFirstMessageIsHandedBack(runtimeModule: RuntimeModule): Promise<void> {
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-terminal-runtime-undelivered-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-terminal-runtime-undelivered-'))
     mockPty.spawnCalls = []
     mockSender.sent = []
     const logged: string[] = []
@@ -4909,7 +4905,7 @@ test('terminal-runtime', async () => {
       // The person chose "Don't trust": Kimi exits and the startup script says
       // so before the interactive shell draws its own prompt.
       pty.emitData('\x1b[?2004h Trust this folder?')
-      pty.emitData('\x1b]6973;sprintengine-cli-exited\x07')
+      pty.emitData('\x1b]6973;builddog-cli-exited\x07')
       pty.emitData('\x1b[?2004h% ')
       pty.emitData('context: 0%')
       await settle(1_000)
@@ -4954,7 +4950,7 @@ test('terminal-runtime', async () => {
         assert.equal(headless.ok, true, JSON.stringify(headless))
         const headlessPty = mockPty.spawnCalls[0]?.process
         assert.ok(headlessPty)
-        headlessPty.emitData('\x1b]6973;sprintengine-cli-exited\x07')
+        headlessPty.emitData('\x1b]6973;builddog-cli-exited\x07')
       })
       assert.equal(mockSender.sent.filter((event) => event.channel === 'prompt-undelivered').length, 0)
       const queued = runtime.sessions.takeUndeliveredPrompts()

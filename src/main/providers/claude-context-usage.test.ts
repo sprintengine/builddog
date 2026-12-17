@@ -37,11 +37,11 @@ function answer(overrides: Record<string, unknown> = {}): Record<string, unknown
     mcpTools: [
       { name: 'mcp__linear__create_issue', serverName: 'linear', tokens: 1_200, isLoaded: true },
       { name: 'mcp__linear__list_issues', serverName: 'linear', tokens: 900, isLoaded: true },
-      { name: 'mcp__sprintengine-studio__browser_open', serverName: 'sprintengine-studio', tokens: 7_000 },
-      { name: 'mcp__sprintengine-studio__canvas_edit', serverName: 'sprintengine-studio', tokens: 5_100 },
+      { name: 'mcp__builddog__browser_open', serverName: 'builddog', tokens: 7_000 },
+      { name: 'mcp__builddog__canvas_edit', serverName: 'builddog', tokens: 5_100 },
       {
-        name: 'mcp__sprintengine-studio__tour_create',
-        serverName: 'sprintengine-studio',
+        name: 'mcp__builddog__tour_create',
+        serverName: 'builddog',
         tokens: 9_000,
         isLoaded: false,
       },
@@ -120,7 +120,7 @@ test('MCP tools group under their server, heaviest first, counting only what is 
   assert.deepEqual(
     mcpServers.map((server) => [server.name, server.tokens]),
     [
-      ['sprintengine-studio', 12_100],
+      ['builddog', 12_100],
       ['linear', 2_100],
     ],
   )

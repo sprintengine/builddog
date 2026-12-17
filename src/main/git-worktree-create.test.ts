@@ -35,7 +35,7 @@ let scratch = ''
 let repo = ''
 
 beforeAll(async () => {
-  scratch = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-worktree-create-')))
+  scratch = await realpath(await mkdtemp(join(tmpdir(), 'builddog-worktree-create-')))
   repo = join(scratch, 'repo')
   await mkdir(repo, { recursive: true })
   await git(repo, 'init', '-q', '-b', 'main')

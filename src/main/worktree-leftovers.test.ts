@@ -24,7 +24,7 @@ async function exists(path: string): Promise<boolean> {
 }
 
 beforeEach(async () => {
-  scratch = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-worktree-leftovers-')))
+  scratch = await realpath(await mkdtemp(join(tmpdir(), 'builddog-worktree-leftovers-')))
   outside = join(scratch, 'outside')
   await mkdir(join(outside, 'pkg'), { recursive: true })
   await writeFile(join(outside, 'keep.txt'), 'external target\n')

@@ -48,7 +48,7 @@ export type HomeStackParamList = {
   };
   ConversationLink: import("../features/conversations/conversationLogic").ConversationLink;
   /**
-   * A chat link (`sprintengine://chat/<environmentId>/<workspaceId>?agent=<agentId>`):
+   * A chat link (`builddog://chat/<environmentId>/<workspaceId>?agent=<agentId>`):
    * the chat on the paired desktop that is that environment, or, for an old
    * link that names none, on whichever paired desktops list it. `agent` keeps
    * the link's own name for it.

@@ -18,7 +18,7 @@
 // the tarball (a checkout that never ran sdk:bundle) depends on the npm release.
 //
 // Where it goes: by default a NEW folder, `<extensions home>/<id>`, in a home
-// for extensions made the first time one is (Documents/SprintEngine/Extensions).
+// for extensions made the first time one is (Documents/BuildDog/Extensions).
 // The person may pick the folder instead, and then the folder is the
 // extension's and its name is the id. The id is held to the module-id rule
 // (no separators, no dots), so a new folder cannot land anywhere but directly
@@ -120,13 +120,13 @@ function defaultDeps(): ExtensionScaffoldDeps {
 }
 
 /**
- * Documents/SprintEngine/Extensions: beside the person's other projects, where
+ * Documents/BuildDog/Extensions: beside the person's other projects, where
  * a Finder or an editor finds it, and not in the hidden folder installed
  * extensions are copied into.
  */
 export function defaultExtensionsHome(): string {
   // not-copy: These are the names of folders on disk, which make a path.
-  return join(homedir(), 'Documents', 'SprintEngine', 'Extensions')
+  return join(homedir(), 'Documents', 'BuildDog', 'Extensions')
 }
 
 function isString(value: unknown): value is string {

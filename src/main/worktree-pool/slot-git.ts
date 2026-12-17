@@ -109,7 +109,7 @@ export async function readSlotGitDir(run: SlotGitRunner, slotPath: string): Prom
  * a person or an agent can name a worktree `pool-01` too, and only a marked
  * one is ever adopted back into a pool whose record was lost.
  */
-const SLOT_MARKER = 'sprintengine-pool-slot'
+const SLOT_MARKER = 'builddog-pool-slot'
 
 export async function writeSlotMarker(run: SlotGitRunner, slotPath: string): Promise<void> {
   const gitDir = await readSlotGitDir(run, slotPath)

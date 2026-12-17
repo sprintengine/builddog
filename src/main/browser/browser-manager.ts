@@ -270,8 +270,8 @@ export function descendantPids(rootPid: number, procs: readonly ProcRow[]): Set<
 /**
  * The guest's user agent without the tokens that say "this is an Electron
  * app". Electron builds its default from `app.getName()` with the spaces taken
- * out, so a packaged build carries `SprintEngineStudio/<version>` (the
- * productName) and a dev build `sprintengine-studio/<version>` (the package
+ * out, so a packaged build carries `BuildDog/<version>` (the
+ * productName) and a dev build `builddog/<version>` (the package
  * name). The product is called BuildDog now, and Electron's name stays the one
  * an install had (app-instance.ts), so either product token may be the one a
  * build carries. What is left is product tokens and comments separated by single
@@ -281,7 +281,7 @@ export function stripUserAgent(userAgent: string): string {
   // A dev server that sniffs `Electron/` serves a different page than the
   // one the person will ship; so does one that sees the app's own token.
   return userAgent
-    .replace(/(^|\s)(?:Electron|sprintengine(?:-?studio)?|code-?dog|build-?dog)\/\S+/gi, '$1')
+    .replace(/(^|\s)(?:Electron|builddog(?:-?studio)?|code-?dog|build-?dog)\/\S+/gi, '$1')
     .replace(/\s+/g, ' ')
     .trim()
 }

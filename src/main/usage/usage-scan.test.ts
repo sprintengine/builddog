@@ -189,7 +189,7 @@ test('Codex: an older rollout is read from its running totals, differenced', asy
 
 test('Studio chats: usage, reported cost and the CLI session each turn ran, from the database', async () => {
   const root = join(home, 'project')
-  const dir = join(root, '.sprintengine', 'conversations', 'ws-1')
+  const dir = join(root, '.builddog', 'conversations', 'ws-1')
   const dataDir = join(home, 'data')
   roots.studioDirs = [{ dir, workspaceId: 'ws-1', root, chatKey: 'store-1/ws-1' }]
   roots.studioDatabase = join(dataDir, STUDIO_DATABASE_FILENAME)

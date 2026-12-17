@@ -70,9 +70,9 @@ test('globalDoorsIntegration', async () => {
   anyGlobal.ResizeObserver = NoopResizeObserver
   dom.window.ResizeObserver = NoopResizeObserver as unknown as typeof dom.window.ResizeObserver
 
-  const sprintengine = '/work/sprintengine'
+  const builddog = '/work/builddog'
   const multiauth = '/work/multiauth'
-  const mobile = '/work/sprintengine-mobile'
+  const mobile = '/work/builddog-mobile'
 
   const api: Record<string, unknown> = {
     platform: 'darwin',
@@ -80,7 +80,7 @@ test('globalDoorsIntegration', async () => {
     // too.
     watchPath: async () => async () => {},
     readfile: async (path: string) => {
-      if (path.startsWith(sprintengine)) return JSON.stringify({ key: 'MC' })
+      if (path.startsWith(builddog)) return JSON.stringify({ key: 'MC' })
       if (path.startsWith(multiauth)) return JSON.stringify({ key: 'MA' })
       if (path.startsWith(mobile)) return JSON.stringify({ key: 'MM' })
       throw new Error('no config')
@@ -177,9 +177,9 @@ test('globalDoorsIntegration', async () => {
       ...windowViewsOf([
         {
           id: 'w-mc',
-          name: 'sprintengine',
+          name: 'builddog',
           mode: 'standard',
-          folderPath: sprintengine,
+          folderPath: builddog,
           agents: {},
           createdAt: 1,
         },
@@ -289,7 +289,7 @@ test('globalDoorsIntegration', async () => {
             {
               id: 'roadmap-module',
               name: 'Roadmap',
-              publisher: { name: 'SprintEngine', verified: true },
+              publisher: { name: 'BuildDog', verified: true },
               summary: 'Plan quarterly arcs.',
               category: 'Planning',
               icon: 'roadmap.svg',
@@ -313,14 +313,14 @@ test('globalDoorsIntegration', async () => {
       // one repository. A tab each, the app's leading.
       //
       // That catalogue used to be a `builtin`-kind source whose id was literally
-      // `builtin` and whose record called itself "SprintEngine"; `catalogueTabLabel`
+      // `builtin` and whose record called itself "BuildDog"; `catalogueTabLabel`
       // recognised that id and drew the product's name over it. The
       // studio-marketplace ruling (2026-09-06, commit 34f5f67ac) replaced it with
       // the repository we publish — a `github` source at
       // `sprintengine/studio-releases`, read by the same scanner as any other —
       // and this fixture kept the retired record. The label rule now keys on
       // STUDIO_SKILL_SOURCE_ID, so an id of `builtin` fell through to the
-      // record's own name and the tab read "SprintEngine": the assertion below was
+      // record's own name and the tab read "BuildDog": the assertion below was
       // right and the fixture beneath it was two days stale. The constants are
       // imported rather than typed out so the next rename moves this fixture with
       // the product instead of leaving it behind again.

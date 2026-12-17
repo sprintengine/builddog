@@ -38,7 +38,7 @@ import {
  *   source tree and still match once packed.
  * - `development`: a development folder, the author's working copy, which
  *   Studio loads where it is. node_modules, .git, key files, every dotted
- *   folder (an editor's or a tool's, such as `.sprintengine/`) and symbolic
+ *   folder (an editor's or a tool's, such as `.builddog/`) and symbolic
  *   links are left out rather than refused, at any depth: none of them is
  *   ever served or run from the folder, and their churn is not an edit. It
  *   holds at most `DEVELOPMENT_FOLDER_MAX_FILES` files and

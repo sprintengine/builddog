@@ -7,9 +7,9 @@ const tool = (id, name, extra = {}) => ({ id, name, status: "ok", ...extra });
 const lane = (id, status) => ({ id, turn: "t1", task: "Map the router", status, startedAt: 1 });
 
 test("a studio tool is read by its own name on every runtime, and no other server's is", () => {
-  assert.equal(studioToolName({ name: "mcp__sprintengine-studio__browser_open" }), "browser_open");
-  assert.equal(studioToolName({ name: "sprintengine-studio.canvas_edit" }), "canvas_edit");
-  assert.equal(studioToolName({ name: "browser_open", serverName: "sprintengine-studio" }), "browser_open");
+  assert.equal(studioToolName({ name: "mcp__builddog__browser_open" }), "browser_open");
+  assert.equal(studioToolName({ name: "builddog.canvas_edit" }), "canvas_edit");
+  assert.equal(studioToolName({ name: "browser_open", serverName: "builddog" }), "browser_open");
   assert.equal(studioToolName({ name: "mcp__playwright__browser_navigate" }), null);
 });
 
@@ -24,9 +24,9 @@ test("rows come in the order the agent first touched each thing, the Library las
     [
       { kind: "message", id: "m1", role: "user", text: "fix it", at: 1, images: [{ id: "u1", ref: "c/u1.png" }] },
       tools("r1", [tool("e1", "Edit", { kind: "file_edit", input: { file_path: "src/a.ts" } })]),
-      tools("r2", [tool("b1", "mcp__sprintengine-studio__browser_open", { status: "running", input: { url: "http://localhost:5173/export" } })]),
+      tools("r2", [tool("b1", "mcp__builddog__browser_open", { status: "running", input: { url: "http://localhost:5173/export" } })]),
       { kind: "agent", id: "a1", lane: lane("l1", "running") },
-      tools("r3", [tool("c1", "mcp__sprintengine-studio__canvas_edit", { input: { board: "export-flow" } })]),
+      tools("r3", [tool("c1", "mcp__builddog__canvas_edit", { input: { board: "export-flow" } })]),
       tools("r4", [tool("g1", "GenerateImage", { input: { path: "out/flow.png", prompt: "the export flow" } })]),
     ],
     [lane("l1", "running"), lane("l2", "done")],
@@ -49,13 +49,13 @@ test("a board named by its id reads as its name, and keeps the id its picture is
   const id = "canvas://ws_aaaaaaaaaaaaaaaaaaaaaaaa/arch.excalidraw";
   const activity = phoneChatActivity(
     [
-      tools("r1", [tool("c1", "mcp__sprintengine-studio__canvas_describe", { input: { board: id } })]),
-      tools("r2", [tool("c2", "mcp__sprintengine-studio__canvas_screenshot", { input: {} })]),
+      tools("r1", [tool("c1", "mcp__builddog__canvas_describe", { input: { board: id } })]),
+      tools("r2", [tool("c2", "mcp__builddog__canvas_screenshot", { input: {} })]),
     ],
     [],
   );
   assert.deepEqual(activity.canvas, { live: false, board: "arch", ref: id });
-  const unnamed = phoneChatActivity([tools("r1", [tool("c1", "mcp__sprintengine-studio__canvas_list", { input: {} })])], []);
+  const unnamed = phoneChatActivity([tools("r1", [tool("c1", "mcp__builddog__canvas_list", { input: {} })])], []);
   assert.deepEqual(unnamed.canvas, { live: false, board: null, ref: null });
 });
 

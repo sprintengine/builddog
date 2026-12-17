@@ -1,4 +1,4 @@
-import { buildStamp } from 'virtual:sprintengine-build-stamp'
+import { buildStamp } from 'virtual:builddog-build-stamp'
 
 import { ignoreMacosTypeOfServiceEinval, raiseConnectAttemptTimeout } from '../main/network-defaults'
 import { installFatalHandlers } from './bootstrap/fatal'

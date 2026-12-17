@@ -118,9 +118,9 @@ jobs:
       - name: Build the release APK, unsigned
         working-directory: mobile/android
         env:
-          SPRINTENGINE_UNSIGNED_RELEASE: '1'
-          SPRINTENGINE_VERSION_CODE: ${{ steps.version.outputs.code }}
-          SPRINTENGINE_VERSION_NAME: ${{ steps.version.outputs.name }}
+          BUILDDOG_UNSIGNED_RELEASE: '1'
+          BUILDDOG_VERSION_CODE: ${{ steps.version.outputs.code }}
+          BUILDDOG_VERSION_NAME: ${{ steps.version.outputs.name }}
         run: ./gradlew assembleRelease --console=plain
 
       - name: Upload the unsigned APK
@@ -239,7 +239,7 @@ jobs:
             exit 1
           fi
           mkdir dist
-          apk_name="sprintengine-mobile-${VERSION_CODE}.apk"
+          apk_name="builddog-mobile-${VERSION_CODE}.apk"
           cp apk/app-release.apk "dist/${apk_name}"
           jq -n \
             --argjson versionCode "$VERSION_CODE" \
@@ -300,9 +300,9 @@ jobs:
           # Keep this APK and the one before it (a phone may be mid-download of
           # it); older APKs and stray versioned manifests are deleted.
           assets="$(gh api --paginate "repos/${REPO}/releases/${release_id}/assets?per_page=100" --jq '.[] | [.id, .name] | @tsv')"
-          keep="$(awk -F'\t' '$2 ~ /^sprintengine-mobile-[0-9]+\.apk$/ {print $2}' <<<"$assets" \
-            | sed -E 's/^sprintengine-mobile-([0-9]+)\.apk$/\1/' | sort -n | tail -n 2 | tr '\n' ' ')"
-          awk -F'\t' '$2 ~ /^sprintengine-mobile-[0-9]+\.apk$/ || $2 ~ /^android-update-[0-9]+\.json$/ {print $1 "\t" $2}' <<<"$assets" \
+          keep="$(awk -F'\t' '$2 ~ /^builddog-mobile-[0-9]+\.apk$/ {print $2}' <<<"$assets" \
+            | sed -E 's/^builddog-mobile-([0-9]+)\.apk$/\1/' | sort -n | tail -n 2 | tr '\n' ' ')"
+          awk -F'\t' '$2 ~ /^builddog-mobile-[0-9]+\.apk$/ || $2 ~ /^android-update-[0-9]+\.json$/ {print $1 "\t" $2}' <<<"$assets" \
             | while IFS=$'\t' read -r id name; do
                 number="$(sed -E 's/^[a-z-]+-([0-9]+)\.(apk|json)$/\1/' <<<"$name")"
                 if [[ "$name" == *.apk && " $keep " == *" $number "* ]]; then continue; fi

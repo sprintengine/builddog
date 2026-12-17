@@ -34,7 +34,7 @@ function fixture() {
   const outside = join(base, 'elsewhere')
   mkdirSync(workspace, { recursive: true })
   mkdirSync(outside, { recursive: true })
-  const projectStore = join(base, 'home', '.sprintengine', 'workspaces', 'project-0123456789abcdef')
+  const projectStore = join(base, 'home', '.builddog', 'workspaces', 'project-0123456789abcdef')
   const files = createStudioFiles({
     resolveRoot: (root) =>
       root.workspaceId !== 'ws-1'

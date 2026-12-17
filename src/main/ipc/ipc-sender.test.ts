@@ -11,8 +11,7 @@ vi.mock('electron', () => ({
 const { assertAppSender, isAppDocumentUrl, isAppRendererUrl, isAppSender, isAppWindowSender } =
   await import('./ipc-sender')
 
-const PACKAGED_URL =
-  'file:///Applications/SprintEngine%20Studio.app/Contents/Resources/app.asar/out/renderer/index.html'
+const PACKAGED_URL = 'file:///Applications/BuildDog%20Studio.app/Contents/Resources/app.asar/out/renderer/index.html'
 
 function event(url: string, options: { parent?: object | null; inWindow?: boolean; frame?: boolean } = {}) {
   return {
@@ -58,10 +57,7 @@ test("every one of the app's own windows passes the floor every handler stands o
   for (const document of ['index.html?windowId=primary', 'splash.html?channel=nightly', 'canvas-worker.html']) {
     assert.equal(isAppWindowSender(event(PACKAGED_URL.replace('index.html', document))), true, document)
   }
-  assert.equal(
-    isAppDocumentUrl('file:///C:/Program%20Files/SprintEngine/resources/app.asar/out/renderer/index.html'),
-    true,
-  )
+  assert.equal(isAppDocumentUrl('file:///C:/Program%20Files/BuildDog/resources/app.asar/out/renderer/index.html'), true)
 })
 
 test('a webview guest, a subframe or a page on the web is below the floor', () => {

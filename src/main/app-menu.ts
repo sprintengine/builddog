@@ -204,9 +204,9 @@ export function createAppMenu(platform: NodeJS.Platform = process.platform): Men
         },
         { type: 'separator' },
         // Performance diagnostics is an engineering tool; only surface it when
-        // diagnostics are on (dev build or SPRINTENGINE_DIAGNOSTICS=1), matching
+        // diagnostics are on (dev build or BUILDDOG_DIAGNOSTICS=1), matching
         // the diagnostics.open command's availability gate.
-        ...(process.env.NODE_ENV === 'development' || readStudioEnv('SPRINTENGINE_DIAGNOSTICS') === '1'
+        ...(process.env.NODE_ENV === 'development' || readStudioEnv('BUILDDOG_DIAGNOSTICS') === '1'
           ? [
               {
                 label: copy.main.appMenu.performanceDiagnostics,

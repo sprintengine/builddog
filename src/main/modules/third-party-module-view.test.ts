@@ -174,7 +174,7 @@ test('third-party-module-view', async () => {
   // either Windows separator, or a UNC share. Words without one pass as written.
   function testLaunchErrorsAreSanitized(): void {
     const leaking = [
-      "Cannot find module '/Users/example/.sprintengine/modules/broken-main/main.cjs'",
+      "Cannot find module '/Users/example/.builddog/modules/broken-main/main.cjs'",
       'boom\n    at registerMain (/Users/example/modules/broken-main/main.cjs:3:9)',
       'config missing at:/Users/example/.config/broken.json',
       'Failed to load file:///Users/example/modules/broken-main/main.mjs',

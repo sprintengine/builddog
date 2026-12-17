@@ -11,7 +11,7 @@ import { createMcpSocketServer } from './mcp-socket-server'
 import { issueGatewayLaunchToken, revokeGatewayLaunchToken } from '../../server/core/gateway-launch-tokens'
 import { gatewayConversation } from '../../server/tools/client-tool-gateway'
 
-const CONNECT = 'sprintengine.studio/connect'
+const CONNECT = 'builddog/connect'
 
 function dispatcher() {
   return createMcpDispatcher({ serverName: 'test', serverVersion: '0.0.0-test', resolveTools: () => [] })
@@ -134,7 +134,7 @@ test('over the local socket, a refused re-declaration leaves every later call at
     }
     assert.deepEqual(attributed, ['agent-a', 'agent-a'])
     assert.equal(logged.length, 1)
-    assert.match(logged[0], /refused sprintengine\.studio\/connect/u)
+    assert.match(logged[0], /refused builddog\/connect/u)
   } finally {
     socket.destroy()
     await server.stop()

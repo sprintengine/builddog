@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { buildStamp as mainBuildStamp } from 'virtual:sprintengine-build-stamp'
+import { buildStamp as mainBuildStamp } from 'virtual:builddog-build-stamp'
 
 import {
   app,

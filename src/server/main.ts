@@ -213,7 +213,7 @@ export function parseServerArgs(argv: string[], env = process.env): Command {
   if (values.packaged && !values['resources-dir']) throw new Error(copy.server.main.packagedNeedsResourcesDir)
 
   const defaults = defaultServerLocations({ env })
-  const profile = readStudioEnv('SPRINTENGINE_USER_DATA_DIR', env)?.trim()
+  const profile = readStudioEnv('BUILDDOG_USER_DATA_DIR', env)?.trim()
   const appRoot = values['app-root'] ? resolve(values['app-root']) : defaultAppRoot()
   const chosenDataDir = values['data-dir'] ?? (profile || null)
   // A server pointed at a directory keeps everything in it; one on the default
@@ -491,7 +491,7 @@ function parseDetachedStart(values: Record<string, string | boolean | string[] |
   const logsDir =
     typeof values['logs-dir'] === 'string'
       ? resolve(values['logs-dir'])
-      : join(homedir(), '.local', 'state', 'sprintengine-studio', 'logs', basename(resolved))
+      : join(homedir(), '.local', 'state', 'builddog', 'logs', basename(resolved))
   return {
     kind: 'start-detached',
     dataDir: resolved,
@@ -675,7 +675,7 @@ function serveOverStdio(): Promise<number> {
     buildStamp: bundledBuild()?.commit ?? null,
     log: say,
     // A WSL distribution's server keeps its own log, in the logs directory
-    // its envelope names (`~/.local/state/sprintengine-studio/logs/<data
+    // its envelope names (`~/.local/state/builddog/logs/<data
     // name>/server-YYYY-MM-DD.log`), rotated as the desktop's server log is.
     // A detached server's stderr is that file already (detached-start.ts).
     onEnvelope: (envelope) => {

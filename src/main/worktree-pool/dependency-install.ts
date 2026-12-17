@@ -48,7 +48,7 @@ const JS_LOCKFILES = ['pnpm-lock.yaml', 'bun.lock', 'bun.lockb', 'yarn.lock', 'p
 const OTHER_LOCKFILES = ['Cargo.lock', 'uv.lock', 'poetry.lock', 'Gemfile.lock', 'composer.lock', 'go.sum'] as const
 
 /** Where a slot's install record lives, in its git admin directory. */
-export const DEPENDENCY_INSTALL_RECORD = 'sprintengine-dependencies.json'
+export const DEPENDENCY_INSTALL_RECORD = 'builddog-dependencies.json'
 
 /** Long enough for a cold native rebuild; a hung script is still let go of. */
 export const DEPENDENCY_INSTALL_TIMEOUT_MS = 20 * 60_000

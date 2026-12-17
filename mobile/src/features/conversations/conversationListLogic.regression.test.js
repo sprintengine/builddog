@@ -377,7 +377,7 @@ test("Move to project offers the desktop's projects as New lists them, the chat'
   const workspaces = [
     { workspaceId: "w1", projectName: "site", folderPath: "/Users/dev/site" },
     { workspaceId: "w2", projectName: "app", folderPath: "/Users/dev/app" },
-    { workspaceId: "w3", projectName: "app", folderPath: "/Users/dev/.sprintengine-worktrees/app/chat-3", projectFolder: "/Users/dev/app", worktree: "chat-3" },
+    { workspaceId: "w3", projectName: "app", folderPath: "/Users/dev/.builddog-worktrees/app/chat-3", projectFolder: "/Users/dev/app", worktree: "chat-3" },
     { workspaceId: "w4", projectName: "No project", folderPath: "/Users/dev/.chats/w4", projectless: true },
   ];
   const fromSite = moveTargets(workspaces, "w1");
@@ -495,17 +495,17 @@ test("a chat in one of a project's worktrees is the project's in New's picker, a
   });
   const ROOT = "/Users/dev/code/multicode";
   const projects = pickableProjects([
-    workspace("ws-1", "/Users/dev/code/.sprintengine-worktrees/multicode/pool-02", ROOT, "pool-02"),
+    workspace("ws-1", "/Users/dev/code/.builddog-worktrees/multicode/pool-02", ROOT, "pool-02"),
     workspace("ws-8", ROOT, ROOT, null),
-    workspace("ws-0", "/Users/dev/code/.sprintengine-worktrees/multicode/pool-01", ROOT, "pool-01"),
+    workspace("ws-0", "/Users/dev/code/.builddog-worktrees/multicode/pool-01", ROOT, "pool-01"),
   ]);
   // One project, not three, and asked about through its own folder even
   // though a worktree's workspace has a lower id.
   assert.deepEqual(projects, [{ key: ROOT.toLowerCase(), projectName: "multicode", folderPath: ROOT, workspaceId: "ws-8", worktree: null }]);
   // With no workspace in the project's folder, the lowest worktree's, named.
   const onlyWorktrees = pickableProjects([
-    workspace("ws-1", "/Users/dev/code/.sprintengine-worktrees/multicode/pool-02", ROOT, "pool-02"),
-    workspace("ws-0", "/Users/dev/code/.sprintengine-worktrees/multicode/pool-01", ROOT, "pool-01"),
+    workspace("ws-1", "/Users/dev/code/.builddog-worktrees/multicode/pool-02", ROOT, "pool-02"),
+    workspace("ws-0", "/Users/dev/code/.builddog-worktrees/multicode/pool-01", ROOT, "pool-01"),
   ]);
   assert.deepEqual(onlyWorktrees.map((project) => [project.projectName, project.workspaceId, project.worktree]), [["multicode", "ws-0", "pool-01"]]);
 });
@@ -518,7 +518,7 @@ test("a worktree chat's row and its project group wear the project's name, and t
       workspaceId: "ws-pool",
       name: "Pool",
       projectName: "multicode",
-      folderPath: "/Users/dev/code/.sprintengine-worktrees/multicode/pool-02",
+      folderPath: "/Users/dev/code/.builddog-worktrees/multicode/pool-02",
       projectFolder: ROOT,
       worktree: "pool-02",
       projectKey: "repo:github.com/acme/multicode",

@@ -28,8 +28,8 @@ import {
 
 const GATEWAY = {
   command: '/bin/sh',
-  args: ['/Users/dev/.sprintengine/bin/studio-run', 'mcp'],
-  env: { SPRINTENGINE_USER_DATA_DIR: '/Users/dev/Library/Application Support/SprintEngine Studio' },
+  args: ['/Users/dev/.builddog/bin/studio-run', 'mcp'],
+  env: { BUILDDOG_USER_DATA_DIR: '/Users/dev/Library/Application Support/BuildDog' },
 }
 
 function server(overrides: Partial<McpServerConfig> & { id: string }): McpServerConfig {
@@ -97,7 +97,7 @@ test('a Claude launch with nothing synced passes no flag and no settings', async
 
 test('a Codex launch takes the gateway, the synced servers and the hook as -c overrides', async () => {
   const spec = await loadSpec('codex')
-  const command = "/bin/sh '/Users/dev/.sprintengine/bin/studio-run' agent-state --socket '/tmp/agent.sock'"
+  const command = "/bin/sh '/Users/dev/.builddog/bin/studio-run' agent-state --socket '/tmp/agent.sock'"
   const integration = buildCodexLaunchIntegration({
     gateway: launchGatewayServer(GATEWAY, 'codex', { passIdentityByName: true }),
     servers: [server({ id: 'docs', required: true }), server({ id: 'bad.id' })],
@@ -105,14 +105,14 @@ test('a Codex launch takes the gateway, the synced servers and the hook as -c ov
   })
   const overrides = integration.args.filter((_, index) => index % 2 === 1)
   assert.ok(integration.args.filter((_, index) => index % 2 === 0).every((flag) => flag === '-c'))
-  const gateway = overrides.find((value) => value.startsWith('mcp_servers.sprintengine-studio='))
+  const gateway = overrides.find((value) => value.startsWith('mcp_servers.builddog='))
   assert.ok(gateway, 'the gateway rides the launch')
-  assert.match(gateway, /"SPRINTENGINE_AGENT_CLI" = "codex"/u)
+  assert.match(gateway, /"BUILDDOG_AGENT_CLI" = "codex"/u)
   // Codex hands a server only the variables it names: the agent's ids and the
   // launch token, so the bridge can still say which launch it belongs to.
   assert.match(
     gateway,
-    /"env_vars" = \["SPRINTENGINE_WORKSPACE_ID", "SPRINTENGINE_AGENT_ID", "SPRINTENGINE_AGENT_NAME", "SPRINTENGINE_MCP_CHANNEL_TOKEN"\]/u,
+    /"env_vars" = \["BUILDDOG_WORKSPACE_ID", "BUILDDOG_AGENT_ID", "BUILDDOG_AGENT_NAME", "BUILDDOG_MCP_CHANNEL_TOKEN"\]/u,
   )
   assert.ok(
     overrides.includes(
@@ -134,7 +134,7 @@ test('an OpenCode launch takes its plugin, servers and skills in one config docu
   const template = join(dir, 'template.mjs')
   await writeFile(
     template,
-    "const BAKED_SOCKET = '__SPRINTENGINE_AGENT_STATE_SOCKET__'\nexport const X = async () => ({})\n",
+    "const BAKED_SOCKET = '__BUILDDOG_AGENT_STATE_SOCKET__'\nexport const X = async () => ({})\n",
   )
   const skillDir = join(dir, 'skills-src', 'changelog')
   await mkdir(skillDir, { recursive: true })
@@ -150,8 +150,8 @@ test('an OpenCode launch takes its plugin, servers and skills in one config docu
   const pluginPath = fileURLToPath(content.plugin[0])
   assert.ok(pluginPath.endsWith('.js'), 'OpenCode does not load .mjs plugins')
   assert.match(await readFile(pluginPath, 'utf8'), /const BAKED_SOCKET = "\/tmp\/agent.sock"/u)
-  assert.deepEqual(Object.keys(content.mcp).sort(), ['docs', 'sprintengine-studio'])
-  assert.deepEqual(content.mcp['sprintengine-studio'].environment.SPRINTENGINE_AGENT_CLI, 'opencode')
+  assert.deepEqual(Object.keys(content.mcp).sort(), ['builddog', 'docs'])
+  assert.deepEqual(content.mcp['builddog'].environment.BUILDDOG_AGENT_CLI, 'opencode')
   assert.deepEqual(content.skills, { paths: [skillDir] })
   assert.deepEqual(integration.skippedServers, ['stream'])
   assert.deepEqual(integration.carries, { mcp: true, agentState: true, skills: ['changelog'] })
@@ -172,13 +172,10 @@ test('a Cursor launch takes one more plugin directory, named for the app whateve
   const root = integration.args[1]!
   // Cursor names a plugin's servers after its folder, so the folder never
   // changes with what the plugin holds.
-  assert.ok(root.endsWith(join('', 'sprintengine-studio')))
-  assert.equal(
-    JSON.parse(await readFile(join(root, '.cursor-plugin', 'plugin.json'), 'utf8')).name,
-    'sprintengine-studio',
-  )
+  assert.ok(root.endsWith(join('', 'builddog')))
+  assert.equal(JSON.parse(await readFile(join(root, '.cursor-plugin', 'plugin.json'), 'utf8')).name, 'builddog')
   const mcp = JSON.parse(await readFile(join(root, '.mcp.json'), 'utf8'))
-  assert.deepEqual(Object.keys(mcp.mcpServers).sort(), ['docs', 'sprintengine-studio'])
+  assert.deepEqual(Object.keys(mcp.mcpServers).sort(), ['builddog', 'docs'])
   assert.ok(existsSync(join(root, 'skills', 'changelog', 'SKILL.md')))
   assert.equal(integration.carries.agentState, false, 'the hook stays user-level: plugin stop hooks do not fire alone')
 
@@ -200,7 +197,7 @@ function deps(overrides: Partial<PrepareLaunchIntegrationDeps> & { launchDir: st
     launchFilesDir: () => launchDir,
     gateway: () => GATEWAY,
     agentStateSpec: () => null,
-    agentStateHookCommand: () => "/bin/sh '/Users/dev/.sprintengine/bin/studio-run' agent-state --socket '/tmp/s'",
+    agentStateHookCommand: () => "/bin/sh '/Users/dev/.builddog/bin/studio-run' agent-state --socket '/tmp/s'",
     agentStateTemplatePath: () => null,
     socketPath: () => '/tmp/s',
     bundledSkillPluginDir: () => null,
@@ -268,7 +265,7 @@ test('a required synced server that cannot start stops the launch, as the sync d
   const launchDir = await tempDir('required')
   const settings: McpSettings = {
     syncEnabled: true,
-    servers: { gone: server({ id: 'gone', command: 'sprintengine-no-such-command', required: true }) },
+    servers: { gone: server({ id: 'gone', command: 'builddog-no-such-command', required: true }) },
   }
   const prepared = await prepareLaunchIntegration(
     input(launchDir, 'codex', { settings }),
@@ -284,7 +281,7 @@ test('a Codex launch takes the managed block an earlier sync wrote back out of t
   await mkdir(join(workspace, '.codex'), { recursive: true })
   await writeFile(
     configPath,
-    `model = "gpt-5"\n\n${MANAGED_START}\n# generated\n\n[mcp_servers.sprintengine-studio]\ncommand = "/bin/sh"\nenabled = true\n${MANAGED_END}\n`,
+    `model = "gpt-5"\n\n${MANAGED_START}\n# generated\n\n[mcp_servers.builddog]\ncommand = "/bin/sh"\nenabled = true\n${MANAGED_END}\n`,
   )
   const prepared = await prepareLaunchIntegration(
     input(workspace, 'codex'),
@@ -318,7 +315,7 @@ test('a CLI with no launch-time skill folder gets the skill in its user folder, 
   const copy = join(launchDir, 'home', '.builddog', 'agents', 'grok', 'skills', 'changelog')
   assert.ok(existsSync(join(copy, 'SKILL.md')))
   const manifest = JSON.parse(await readFile(join(copy, MANAGED_SKILL_MANIFEST_FILE), 'utf8'))
-  assert.equal(manifest.source, 'sprintengine-builtin')
+  assert.equal(manifest.source, 'builddog-builtin')
 })
 
 test('a skill of the same name the person keeps is theirs, and is never written over', async () => {
@@ -398,9 +395,9 @@ test("a Codex launch hands the synced servers' env values and headers to the ter
     ],
   })
   assert.equal(integration.args.join(' ').includes(secret), false)
-  assert.deepEqual(integration.env, { STRIPE_TEST_SECRET_KEY: secret, SPRINTENGINE_MCP_SECRET_1: secret })
+  assert.deepEqual(integration.env, { STRIPE_TEST_SECRET_KEY: secret, BUILDDOG_MCP_SECRET_1: secret })
   assert.match(integration.args[1], /"env_vars" = \["STRIPE_TEST_SECRET_KEY"\]/u)
-  assert.match(integration.args[3], /"env_http_headers" = \{ "X-Api-Key" = "SPRINTENGINE_MCP_SECRET_1" \}/u)
+  assert.match(integration.args[3], /"env_http_headers" = \{ "X-Api-Key" = "BUILDDOG_MCP_SECRET_1" \}/u)
 })
 
 // ── What installed extensions hand every launch ─────────────────────────────

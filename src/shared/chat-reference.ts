@@ -11,7 +11,7 @@ import { copy } from './copy'
 // protocol, and a client that has never heard of it shows a link.
 
 /** The MIME type a sidebar chat's drag carries its reference under, beside `text/plain`. */
-export const CHAT_REFERENCE_MIME = 'application/x-sprintengine-chat-reference'
+export const CHAT_REFERENCE_MIME = 'application/x-builddog-chat-reference'
 
 const MAX_TITLE = 80
 

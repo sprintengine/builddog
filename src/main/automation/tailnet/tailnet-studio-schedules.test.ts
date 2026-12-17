@@ -60,7 +60,7 @@ async function domain() {
           ? { folderPath: '/Users/dev/app-trees/fix', worktree: { repoRoot: '/Users/dev/app' }, hostId: null }
           : workspaceId === 'ws-slot'
             ? // A chat started in a pool slot by its folder: no worktree recorded, its container names the project.
-              { folderPath: '/Users/dev/.sprintengine-worktrees/app/app-01', hostId: null }
+              { folderPath: '/Users/dev/.builddog-worktrees/app/app-01', hostId: null }
             : workspaceId === 'ws-loose'
               ? { folderPath: LOOSE_CHAT, hostId: null }
               : null,

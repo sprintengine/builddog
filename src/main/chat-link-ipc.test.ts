@@ -96,7 +96,7 @@ test('a page that is not a workspace window is ignored on every channel', () => 
 test('a second launch carrying a chat link goes to the router alone', () => {
   const opened: ChatLink[] = []
   let windowsRaised = 0
-  routeSecondLaunch(['/opt/SprintEngine Studio/sprintengine-studio', 'sprintengine://chat/env-here/ws1?agent=a1'], {
+  routeSecondLaunch(['/opt/BuildDog/builddog', 'builddog://chat/env-here/ws1?agent=a1'], {
     openChatLink: (link) => void opened.push(link),
     openWindow: () => void (windowsRaised += 1),
   })
@@ -107,10 +107,7 @@ test('a second launch carrying a chat link goes to the router alone', () => {
 test('a second launch without a chat link brings a window forward', () => {
   const opened: ChatLink[] = []
   let windowsRaised = 0
-  for (const argv of [
-    ['/opt/SprintEngine Studio/sprintengine-studio'],
-    ['app', 'sprintengine://auth/callback?code=x'],
-  ]) {
+  for (const argv of [['/opt/BuildDog/builddog'], ['app', 'builddog://auth/callback?code=x']]) {
     routeSecondLaunch(argv, {
       openChatLink: (link) => void opened.push(link),
       openWindow: () => void (windowsRaised += 1),

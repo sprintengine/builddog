@@ -602,7 +602,7 @@ test('plugin-lifecycle', async () => {
       // The registry override env var is the fixture seam: the client reads the
       // configured URL, which serves an index whose latest is 2.
       const registryUrl = configuredMarketplaceRegistryUrl({
-        SPRINTENGINE_MARKETPLACE_REGISTRY_URL: 'https://registry.test/marketplace.json',
+        BUILDDOG_MARKETPLACE_REGISTRY_URL: 'https://registry.test/marketplace.json',
       } as unknown as NodeJS.ProcessEnv)
       assert.equal(registryUrl, 'https://registry.test/marketplace.json')
       const registryReader = new MarketplaceRegistryClient({

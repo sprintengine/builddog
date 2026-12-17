@@ -36,8 +36,8 @@ if [ "$(id -u)" = 0 ]; then
 fi
 
 export DISPLAY=:99 SHELL=/bin/bash LANG=C.UTF-8
-export SPRINTENGINE_USER_DATA_DIR=/data/profile
-profile=$SPRINTENGINE_USER_DATA_DIR
+export BUILDDOG_USER_DATA_DIR=/data/profile
+profile=$BUILDDOG_USER_DATA_DIR
 mkdir -p "$profile" /data/projects
 
 # Profile switches, written once, as the Settings switches write them.

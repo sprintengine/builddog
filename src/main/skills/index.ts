@@ -352,7 +352,7 @@ export function createSkillsService(
       const id = `github:${repoName}`
       // Pasting one of the always-present repositories is not an add: the store
       // keeps a single record per id, so the paste lands in the Anthropic or
-      // SprintEngine Studio tab and no row appears in the list. It used to
+      // BuildDog tab and no row appears in the list. It used to
       // report a plain success and leave the person hunting for a source that
       // was never going to be there.
       const mergedIntoBuiltin = !isRemovableSkillSource(id)

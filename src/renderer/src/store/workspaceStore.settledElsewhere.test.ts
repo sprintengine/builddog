@@ -49,7 +49,7 @@ async function arrive(workspaceId: string, patch: WorkspaceFieldsPatch): Promise
 }
 
 beforeAll(async () => {
-  const stored: Record<string, string> = { 'sprintengine.workspaceStorageLiveSync': '1' }
+  const stored: Record<string, string> = { 'builddog.workspaceStorageLiveSync': '1' }
   const localStorageMock = {
     getItem: (key: string) => stored[key] ?? null,
     setItem: (key: string, value: string) => {

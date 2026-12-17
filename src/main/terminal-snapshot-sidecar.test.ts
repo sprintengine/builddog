@@ -16,7 +16,7 @@ test('terminal-snapshot-sidecar', async () => {
     store: ReturnType<typeof createTerminalSnapshotSidecarStore>
     dir: string
   } {
-    const userDataDir = mkdtempSync(join(tmpdir(), 'sprintengine-terminal-sidecar-'))
+    const userDataDir = mkdtempSync(join(tmpdir(), 'builddog-terminal-sidecar-'))
     return {
       store: createTerminalSnapshotSidecarStore({ resolveUserDataDir: () => userDataDir, ttlMs }),
       dir: join(userDataDir, TERMINAL_SNAPSHOT_SIDECAR_DIR_NAME),
@@ -200,7 +200,7 @@ test('terminal-snapshot-sidecar', async () => {
 // sidecar queued in memory for the life of the app — a later read goes to
 // the disk (which has nothing) rather than being answered from the queue.
 test('a failed write lets go of the sidecar it queued', async () => {
-  const userDataDir = mkdtempSync(join(tmpdir(), 'sprintengine-terminal-sidecar-failed-'))
+  const userDataDir = mkdtempSync(join(tmpdir(), 'builddog-terminal-sidecar-failed-'))
   // Where the sidecar directory should be is a file, so every write fails.
   writeFileSync(join(userDataDir, TERMINAL_SNAPSHOT_SIDECAR_DIR_NAME), 'not a directory')
   const store = createTerminalSnapshotSidecarStore({ resolveUserDataDir: () => userDataDir })

@@ -97,7 +97,7 @@ async function storedRows(dataDir: string): Promise<unknown[]> {
 }
 
 async function setUp(extra: Partial<PullRequestRecordOptions> = {}) {
-  const userDataDir = await mkdtemp(join(tmpdir(), 'sprintengine-pr-watch-'))
+  const userDataDir = await mkdtemp(join(tmpdir(), 'builddog-pr-watch-'))
   const clock = clockOf()
   const stateReads: string[] = []
   const watchReads: string[] = []

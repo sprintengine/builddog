@@ -12,7 +12,7 @@ import { copy } from '../../shared/copy'
 //
 // Every process an agent starts inherits the agent's identity in its
 // environment, and keeps it after its parent dies and the system adopts it.
-// That is the whole signal: a process carrying `SPRINTENGINE_WORKSPACE_ID` was
+// That is the whole signal: a process carrying `BUILDDOG_WORKSPACE_ID` was
 // started, at some remove, by one of Studio's agents. What it is relative to
 // the rest is read off the tree:
 //
@@ -97,9 +97,9 @@ const WRAPPERS = new Set(['npm', 'npx', 'pnpm', 'pnpx', 'yarn', 'bunx', 'env', '
 const INTERPRETERS = /^(node|nodejs|bun|deno|python\d*(?:\.\d+)?|ruby|php|perl)$/iu
 
 const ENV_IDENTITY_KEYS = {
-  workspaceId: 'SPRINTENGINE_WORKSPACE_ID',
-  agentId: 'SPRINTENGINE_AGENT_ID',
-  sessionId: 'SPRINTENGINE_CONVERSATION_SESSION_ID',
+  workspaceId: 'BUILDDOG_WORKSPACE_ID',
+  agentId: 'BUILDDOG_AGENT_ID',
+  sessionId: 'BUILDDOG_CONVERSATION_SESSION_ID',
 } as const
 const IDENTITY_VALUE = /^[A-Za-z0-9._:-]{1,200}$/u
 
@@ -110,7 +110,7 @@ const IDENTITY_VALUE = /^[A-Za-z0-9._:-]{1,200}$/u
  * environment (a token among it) is kept.
  *
  * NUL-separated, each entry is read whole. Space-separated, another
- * variable's value may itself hold ` SPRINTENGINE_WORKSPACE_ID=…` (a value
+ * variable's value may itself hold ` BUILDDOG_WORKSPACE_ID=…` (a value
  * with spaces in it), so a match counts only where what follows it is the
  * end or the next `KEY=`, and two such matches that disagree are no identity
  * at all: a process Studio cannot place is one it neither lists nor stops.
@@ -431,8 +431,8 @@ function isShell(command: string): boolean {
 export function isStudioAppCommand(command: string): boolean {
   return (
     command.includes(STUDIO_MCP_BRIDGE_SIGNATURE) ||
-    /(?:SprintEngine Studio|BuildDog)(?: Helper[^/]*)?(?:\.app\/|\.exe|$|\s)/u.test(command) ||
-    /(?:^|\/)sprintengine-studio(?:\s|$)/u.test(command)
+    /BuildDog(?: Helper[^/]*)?(?:\.app\/|\.exe|$|\s)/u.test(command) ||
+    /(?:^|\/)builddog(?:\s|$)/u.test(command)
   )
 }
 

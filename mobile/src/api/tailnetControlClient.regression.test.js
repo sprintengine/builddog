@@ -31,7 +31,7 @@ function jsonResponse(status, body) {
 test("the desktop's tailnet pairing link parses to its endpoint and one-time code", () => {
   // Exactly what tailnet-service.ts mints: two params, endpoint + token.
   const parsed = parsePairingPayload(
-    "sprintengine-tailnet://pair?endpoint=100.101.102.103%3A8471&token=mcpair_abc123",
+    "builddog-tailnet://pair?endpoint=100.101.102.103%3A8471&token=mcpair_abc123",
   );
   assert.equal(parsed.ok, true);
   assert.equal(parsed.tailnet.endpoint, "100.101.102.103:8471");
@@ -40,14 +40,14 @@ test("the desktop's tailnet pairing link parses to its endpoint and one-time cod
 
   // Bracketed IPv6 survives the round trip.
   const v6 = parsePairingPayload(
-    "sprintengine-tailnet://pair?endpoint=%5Bfd7a%3A115c%3Aa1e0%3A%3A1%5D%3A8471&token=mcpair_v6",
+    "builddog-tailnet://pair?endpoint=%5Bfd7a%3A115c%3Aa1e0%3A%3A1%5D%3A8471&token=mcpair_v6",
   );
   assert.equal(v6.ok, true);
   assert.equal(v6.tailnet.baseUrl, "http://[fd7a:115c:a1e0::1]:8471");
 
   // Missing halves are named, not guessed.
-  assert.equal(parsePairingPayload("sprintengine-tailnet://pair?token=mcpair_x").ok, false);
-  assert.equal(parsePairingPayload("sprintengine-tailnet://pair?endpoint=host%3A1").ok, false);
+  assert.equal(parsePairingPayload("builddog-tailnet://pair?token=mcpair_x").ok, false);
+  assert.equal(parsePairingPayload("builddog-tailnet://pair?endpoint=host%3A1").ok, false);
 });
 
 test("tailnet endpoints are host:port only — smuggled paths, credentials, and queries are refused", () => {

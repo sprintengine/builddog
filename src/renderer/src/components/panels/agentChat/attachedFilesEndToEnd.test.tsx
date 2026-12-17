@@ -109,7 +109,7 @@ afterEach(async () => {
 })
 
 async function chat(sessions: 'stateful' | 'stateless', workspaceRoot?: string) {
-  const folder = workspaceRoot ?? (await mkdtemp(join(tmpdir(), 'sprintengine-attached-files-e2e-')))
+  const folder = workspaceRoot ?? (await mkdtemp(join(tmpdir(), 'builddog-attached-files-e2e-')))
   if (!workspaceRoot) folders.push(folder)
   const provider = recordingProvider(sessions)
   const runtime = new ConversationRuntime({

@@ -139,18 +139,13 @@ test.skipIf(!DOCKER_TESTS)(
       )
       assert.match(env.summary().diagnostics.noise, /Welcome to build-box/u)
       const serverPid = Number(
-        fixture.exec(
-          'sed -n \'s/.*"pid":\\([0-9]*\\).*/\\1/p\' /home/dev/.local/share/sprintengine-studio/data/run/server.json',
-        ),
+        fixture.exec('sed -n \'s/.*"pid":\\([0-9]*\\).*/\\1/p\' /home/dev/.local/share/builddog/data/run/server.json'),
       )
       assert.ok(serverPid > 0)
       // Private on the remote, and the token in no command line.
-      assert.equal(fixture.exec('stat -c %a /home/dev/.local/share/sprintengine-studio/data/run').trim(), '700')
-      assert.equal(
-        fixture.exec('stat -c %a /home/dev/.local/share/sprintengine-studio/data/run/owner-token').trim(),
-        '600',
-      )
-      const token = fixture.exec('cat /home/dev/.local/share/sprintengine-studio/data/run/owner-token').trim()
+      assert.equal(fixture.exec('stat -c %a /home/dev/.local/share/builddog/data/run').trim(), '700')
+      assert.equal(fixture.exec('stat -c %a /home/dev/.local/share/builddog/data/run/owner-token').trim(), '600')
+      const token = fixture.exec('cat /home/dev/.local/share/builddog/data/run/owner-token').trim()
       assert.ok(!fixture.exec('ps -eo args').includes(token))
       assert.ok(
         !fixture.exec('ss -ltn 2>/dev/null || netstat -ltn 2>/dev/null || true').includes(':0 '),
@@ -294,9 +289,7 @@ test.skipIf(!DOCKER_TESTS)(
     })
     const serverPid = () =>
       Number(
-        machine.exec(
-          'sed -n \'s/.*"pid":\\([0-9]*\\).*/\\1/p\' /home/dev/.local/share/sprintengine-studio/data/run/server.json',
-        ),
+        machine.exec('sed -n \'s/.*"pid":\\([0-9]*\\).*/\\1/p\' /home/dev/.local/share/builddog/data/run/server.json'),
       )
     const words =
       'The BuildDog server on build-box is running but not answering. Stop it there, or restart build-box. BuildDog keeps trying.'

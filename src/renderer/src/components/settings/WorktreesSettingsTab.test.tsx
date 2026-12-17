@@ -8,7 +8,7 @@ import type { WorktreeInventory, WorktreeInventoryInput } from '../../../../shar
 const GB = 1024 ** 3
 const now = Date.now()
 const REPO = '/code/app'
-const POOL = '/code/.sprintengine-worktrees/app'
+const POOL = '/code/.builddog-worktrees/app'
 
 const fixtures = vi.hoisted(() => ({
   state: {

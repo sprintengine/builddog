@@ -48,7 +48,7 @@ async function addWorktree(slug: string, branch = `agent/${slug}`): Promise<stri
 }
 
 beforeAll(async () => {
-  scratch = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-worktree-cleanup-')))
+  scratch = await realpath(await mkdtemp(join(tmpdir(), 'builddog-worktree-cleanup-')))
   const origin = join(scratch, 'origin.git')
   const seed = join(scratch, 'seed')
   await mkdir(seed, { recursive: true })
@@ -59,7 +59,7 @@ beforeAll(async () => {
   await git(scratch, 'clone', '-q', '--bare', seed, origin)
   repo = join(scratch, 'app')
   await git(scratch, 'clone', '-q', origin, repo)
-  container = join(scratch, '.sprintengine-worktrees', 'app')
+  container = join(scratch, '.builddog-worktrees', 'app')
   await mkdir(container, { recursive: true })
 })
 
@@ -106,7 +106,7 @@ test('clean agent worktrees nothing uses are removed; merged branches go with th
   await git(repo, 'worktree', 'lock', '--reason', 'kept for review', locked)
 
   // Not an agent worktree: made by hand in the Worktree manager.
-  const manual = await addWorktree('manual', 'sprintengine/manual')
+  const manual = await addWorktree('manual', 'builddog/manual')
 
   const logs: string[] = []
   const dry = await cleanupAgentWorktrees(
@@ -342,7 +342,7 @@ test('with no default branch to compare against, nothing is removed', async () =
   await writeFile(join(lonely, 'a.txt'), 'a\n')
   await git(lonely, 'add', '.')
   await git(lonely, 'commit', '-q', '-m', 'a')
-  const lonelyContainer = join(scratch, '.sprintengine-worktrees', 'lonely')
+  const lonelyContainer = join(scratch, '.builddog-worktrees', 'lonely')
   await mkdir(lonelyContainer, { recursive: true })
   const path = join(lonelyContainer, 'x')
   await git(lonely, 'worktree', 'add', '-q', '-b', 'agent/x', path)
@@ -426,7 +426,7 @@ test('a chat bringing back a worktree whose folder is gone keeps git’s note of
 
 test('an agent worktree whose folder was deleted is forgotten by git, so its merged branch can go', async () => {
   const gone = await addWorktree('folder-deleted')
-  const handMade = await addWorktree('hand-made-deleted', 'sprintengine/hand-made-deleted')
+  const handMade = await addWorktree('hand-made-deleted', 'builddog/hand-made-deleted')
   await rm(gone, { recursive: true, force: true })
   await rm(handMade, { recursive: true, force: true })
 

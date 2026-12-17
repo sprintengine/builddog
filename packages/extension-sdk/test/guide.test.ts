@@ -107,9 +107,7 @@ test('every npx command that is served to agents runs the project’s own CLI an
   let commands = 0
   for (const file of served) {
     const text = readFileSync(file, 'utf8')
-    for (const [command] of text.matchAll(
-      /npx (?:(?:-p|--package) \S+ |-[-\w]+ )*(?:builddog|sprintengine)-extension(?: init\b)?/gu,
-    )) {
+    for (const [command] of text.matchAll(/npx (?:(?:-p|--package) \S+ |-[-\w]+ )*builddog-extension(?: init\b)?/gu)) {
       commands += 1
       if (command.endsWith(' init'))
         assert.match(command, /^npx -p @builddog\/extension-sdk builddog-extension init$/u, `${file}: ${command}`)

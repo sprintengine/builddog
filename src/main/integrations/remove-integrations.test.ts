@@ -27,7 +27,7 @@ afterEach(() => {
 })
 
 const RESOURCES = join(process.cwd(), 'resources')
-const SOCKET = '/Users/dev/Library/Application Support/SprintEngine Studio/agent-state.sock'
+const SOCKET = '/Users/dev/Library/Application Support/BuildDog/agent-state.sock'
 
 async function spec(id: string): Promise<PluginAgentStateSpec> {
   return (
@@ -57,7 +57,7 @@ const PERSONS_KIMI = 'default_model = "k2"\n'
  * Studio wrote.
  */
 async function world() {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-remove-')))
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'builddog-remove-')))
   const home = join(root, 'home')
   const repo = join(root, 'repo')
   const userData = join(root, 'userData')
@@ -94,8 +94,8 @@ async function world() {
     ['kimi-code', repo],
   ] as const) {
     const result = await installAgentStateReporter(workspace, await spec(id), {
-      sourceScriptPath: join(RESOURCES, 'hooks', 'sprintengine-agent-state.mjs'),
-      statusLineScriptPath: join(RESOURCES, 'hooks', 'sprintengine-status-line.mjs'),
+      sourceScriptPath: join(RESOURCES, 'hooks', 'builddog-agent-state.mjs'),
+      statusLineScriptPath: join(RESOURCES, 'hooks', 'builddog-status-line.mjs'),
       socketPath: SOCKET,
       homeDir: home,
       env: {},
@@ -106,13 +106,13 @@ async function world() {
   // The gateway, as the MCP writer leaves it.
   const gateway = { type: 'stdio', command: '/bin/sh', args: [launcherRefForHome(home, 'posix').path, 'mcp'] }
   const mcp = JSON.parse(await readFile(join(repo, '.mcp.json'), 'utf8')) as { mcpServers: Record<string, unknown> }
-  mcp.mcpServers['sprintengine-studio'] = gateway
+  mcp.mcpServers['builddog'] = gateway
   await write(join(repo, '.mcp.json'), mcp)
   await ledger.record([
     {
       kind: 'mcp-gateway',
       path: join(repo, '.mcp.json'),
-      marker: 'mcpServers.sprintengine-studio',
+      marker: 'mcpServers.builddog',
       hostId: 'local',
       repo,
       createdFile: false,
@@ -151,7 +151,7 @@ test("removal takes out only what Studio wrote, leaving the person's content byt
   assert.equal(existsSync(join(repo, '.grok')), false)
   // The launcher, and Grok's hook file in its folder in BuildDog's setup.
   assert.equal(existsSync(join(home, '.builddog', 'bin')), false)
-  assert.equal(existsSync(join(home, '.builddog', 'agents', 'grok', 'hooks', 'sprintengine-agent-state.json')), false)
+  assert.equal(existsSync(join(home, '.builddog', 'agents', 'grok', 'hooks', 'builddog-agent-state.json')), false)
   assert.deepEqual(await ledger.list(), [], 'everything removed is off the list')
 
   // Idempotent: a second run finds nothing, and fails nothing.
@@ -164,7 +164,7 @@ test('a file Studio created is deleted when emptied, unless git tracks it', asyn
   const { repo, ledger } = await world()
   const tracked = join(repo, 'opencode.json')
   const gateway = { type: 'local', command: ['/bin/sh', '/Users/dev/.builddog/bin/studio-run', 'mcp'] }
-  await write(tracked, { mcp: { 'sprintengine-studio': gateway } })
+  await write(tracked, { mcp: { builddog: gateway } })
   await git(repo, 'add', 'opencode.json')
   await git(
     repo,
@@ -179,12 +179,12 @@ test('a file Studio created is deleted when emptied, unless git tracks it', asyn
   )
   const untracked = join(repo, '.cursor', 'mcp.json')
   await write(untracked, {
-    mcpServers: { 'sprintengine-studio': { command: '/bin/sh', args: gateway.command.slice(1) } },
+    mcpServers: { builddog: { command: '/bin/sh', args: gateway.command.slice(1) } },
   })
   const base = { hostId: 'local', repo, createdFile: true } as const
   await ledger.record([
-    { kind: 'mcp-gateway', path: tracked, marker: 'mcp.sprintengine-studio', ...base },
-    { kind: 'mcp-gateway', path: untracked, marker: 'mcpServers.sprintengine-studio', ...base },
+    { kind: 'mcp-gateway', path: tracked, marker: 'mcp.builddog', ...base },
+    { kind: 'mcp-gateway', path: untracked, marker: 'mcpServers.builddog', ...base },
   ] satisfies IntegrationWrite[])
 
   await removeIntegrations(deps(ledger))
@@ -268,7 +268,7 @@ test('the per-worktree excludes come out, and worktreeConfig goes back off when 
 test('one distribution is cleaned on its own', async () => {
   const { root, ledger } = await world()
   const distroHome = join(root, 'distro-home')
-  const data = join(distroHome, '.local', 'share', 'sprintengine-studio')
+  const data = join(distroHome, '.local', 'share', 'builddog')
   await write(join(data, '0.4.0', 'hooks', 'x.mjs'), '')
   await ledger.record([{ kind: 'wsl-data', path: data, marker: 'owned', hostId: 'wsl:Ubuntu', createdFile: true }])
   const report = await removeIntegrations(deps(ledger), { hostId: 'wsl:Ubuntu' })
@@ -369,12 +369,10 @@ test('a copy the repository committed is left for the project', async () => {
   const { repo, ledger } = await world()
   const skill = join(repo, '.agents', 'skills', 'studio-backlog')
   await write(join(skill, 'SKILL.md'), '# skill\n')
-  await write(join(skill, '.sprintengine-skill.json'), { sourceId: 'sprintengine-studio', skillId: 'studio-backlog' })
+  await write(join(skill, '.builddog-skill.json'), { sourceId: 'builddog', skillId: 'studio-backlog' })
   await git(repo, 'add', '.agents')
   await git(repo, '-c', 'user.email=dev@example.com', '-c', 'user.name=dev', 'commit', '-q', '-m', 'vendored')
-  await ledger.record([
-    { kind: 'skill-copy', path: skill, marker: 'provenance:sprintengine-studio', hostId: 'local', repo },
-  ])
+  await ledger.record([{ kind: 'skill-copy', path: skill, marker: 'provenance:builddog', hostId: 'local', repo }])
   const report = await removeIntegrations(deps(ledger))
   assert.ok(existsSync(join(skill, 'SKILL.md')))
   assert.match(report.outcomes.find((outcome) => outcome.path === skill)?.reason ?? '', /committed/u)
@@ -484,24 +482,24 @@ test('a removal told to stop leaves the kinds it has not reached listed', async 
   assert.ok(!left.has('agent-state-hooks'), 'the first kind went')
   assert.ok(left.has('mcp-gateway') && left.has('launcher'))
   assert.ok(existsSync(join(home, '.builddog', 'bin', 'studio-run')))
-  assert.match(await readFile(join(repo, '.mcp.json'), 'utf8'), /sprintengine-studio/u)
+  assert.match(await readFile(join(repo, '.mcp.json'), 'utf8'), /builddog/u)
 })
 
 test("an AppImage's link-handler entry is deleted only while it is still Studio's", async () => {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-remove-')))
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'builddog-remove-')))
   const ledger = createIntegrationLedger({ path: join(root, 'userData', 'integration-ledger.json') })
   const apps = join(root, 'home', '.local', 'share', 'applications')
-  const ours = join(apps, 'sprintengine-url-handler.desktop')
+  const ours = join(apps, 'builddog-url-handler.desktop')
   const rewritten = join(apps, 'legacy-url-handler.desktop')
-  await write(ours, renderUrlHandlerEntry('sprintengine', '/home/dev/Applications/SprintEngine-Studio.AppImage'))
+  await write(ours, renderUrlHandlerEntry('builddog', '/home/dev/Applications/BuildDog-Studio.AppImage'))
   // One Studio wrote once, which the person has since replaced with their own.
   const theirs = '[Desktop Entry]\nType=Application\nName=Mine\nExec=mine %U\nMimeType=x-scheme-handler/legacy;\n'
   await write(rewritten, theirs)
   const entry = { kind: 'protocol-handler', hostId: 'local', createdFile: true } as const
   await ledger.record([
-    { ...entry, path: ours, marker: 'sprintengine' },
+    { ...entry, path: ours, marker: 'builddog' },
     { ...entry, path: rewritten, marker: 'legacy' },
-    { ...entry, path: 'sprintengine-url-handler.desktop', marker: 'sprintengine' },
+    { ...entry, path: 'builddog-url-handler.desktop', marker: 'builddog' },
   ])
   const report = await removeIntegrations(deps(ledger, { scan: false }))
   const outcome = (path: string) => report.outcomes.find((one) => one.path === path)
@@ -509,7 +507,7 @@ test("an AppImage's link-handler entry is deleted only while it is still Studio'
   assert.equal(existsSync(ours), false)
   assert.equal(outcome(rewritten)?.status, 'skipped')
   assert.equal(await readFile(rewritten, 'utf8'), theirs)
-  assert.equal(outcome('sprintengine-url-handler.desktop')?.status, 'skipped', 'a path that is not absolute is refused')
+  assert.equal(outcome('builddog-url-handler.desktop')?.status, 'skipped', 'a path that is not absolute is refused')
   assert.equal(report.failed, 0)
 })
 

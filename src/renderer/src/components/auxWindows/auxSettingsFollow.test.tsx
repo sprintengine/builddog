@@ -13,7 +13,7 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { beforeAll, test } from 'vitest'
 
-const SETTINGS_KEY = 'sprintengine-app-settings'
+const SETTINGS_KEY = 'builddog-app-settings'
 
 let dom: JSDOM
 const settingsWrites: string[] = []

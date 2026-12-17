@@ -23,13 +23,13 @@ function getBundledHookReporterPath(filename: string): string | null {
 // registrations name their own bundled template (e.g. OpenCode's in-process
 // plugin, rewritten to .js on install).
 export function getBundledAgentStateReporterPath(): string | null {
-  return getBundledHookReporterPath('sprintengine-agent-state.mjs')
+  return getBundledHookReporterPath('builddog-agent-state.mjs')
 }
 
 // The status-line forwarder, shipped by the same `resources/hooks` entry. Only
 // the Claude-family specs that declare `statusLine: true` install it.
 export function getBundledStatusLineForwarderPath(): string | null {
-  return getBundledHookReporterPath('sprintengine-status-line.mjs')
+  return getBundledHookReporterPath('builddog-status-line.mjs')
 }
 
 // The app's own plugin marketplace, shipped by the `resources/studio-plugin`

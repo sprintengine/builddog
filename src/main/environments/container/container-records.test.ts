@@ -43,7 +43,7 @@ for (const tool of ['sed', 'cat', 'sleep']) {
 
 let made = 0
 const STAND_IN_IMAGE = {
-  tag: 'sprintengine-studio-agent:0123456789ab',
+  tag: 'builddog-agent:0123456789ab',
   dockerfile: 'FROM scratch\n',
   agents: [],
   refused: [],
@@ -74,7 +74,7 @@ const container = (id: string, host: SavedSshEnvironment['container'] extends in
   ({
     id,
     label: `${id} (container)`,
-    destination: `sprintengine-${id}`,
+    destination: `builddog-${id}`,
     resolved: null,
     environmentId: null,
     settings: { ...DEFAULT_SSH_ENVIRONMENT_SETTINGS, keepRunning: true },
@@ -85,8 +85,8 @@ const container = (id: string, host: SavedSshEnvironment['container'] extends in
 const localContainer = (id: string) =>
   container(id, {
     host: { kind: 'local' },
-    name: `sprintengine-${id}`,
-    image: 'sprintengine-studio-agent:0123456789ab',
+    name: `builddog-${id}`,
+    image: 'builddog-agent:0123456789ab',
     createdAt: 0,
   })
 
@@ -99,7 +99,7 @@ test('a container is not forgotten while Docker cannot say it is gone: its recor
   assert.equal(forgotten.ok, false)
   assert.match(
     forgotten.ok ? '' : forgotten.message,
-    /Docker is not running on this computer, so sprintengine-0123456789abcdef is still there/u,
+    /Docker is not running on this computer, so builddog-0123456789abcdef is still there/u,
   )
   assert.ok(machines.get('0123456789abcdef'), 'the record is kept')
   assert.match(
@@ -131,8 +131,8 @@ test('an SSH machine with containers on it is not forgotten silently; its record
   }
   const onIt = container('0123456789abcdef', {
     host: { kind: 'ssh', machine: 'aaaaaaaaaaaaaaaa' },
-    name: 'sprintengine-0123456789abcdef',
-    image: 'sprintengine-studio-agent:0123456789ab',
+    name: 'builddog-0123456789abcdef',
+    image: 'builddog-agent:0123456789ab',
     createdAt: 0,
   })
   const removed: string[] = []
@@ -168,8 +168,8 @@ test('every saved record is listed and reached: an SSH machine, a container on i
   }
   const onIt = container('0123456789abcdef', {
     host: { kind: 'ssh', machine: 'aaaaaaaaaaaaaaaa' },
-    name: 'sprintengine-0123456789abcdef',
-    image: 'sprintengine-studio-agent:0123456789ab',
+    name: 'builddog-0123456789abcdef',
+    image: 'builddog-agent:0123456789ab',
     createdAt: 0,
   })
   const here = localContainer('fedcba9876543210')
@@ -279,7 +279,7 @@ test('a container whose server cannot be reached is removed again, its home volu
   assert.equal(created.ok, false)
   assert.equal(machines.list().filter((entry) => entry.container).length, 0, 'no record')
   const calls = readFileSync(join(dir, 'calls'), 'utf8')
-  const name = /--name (sprintengine-[a-f0-9]{16})/u.exec(calls)?.[1]
+  const name = /--name (builddog-[a-f0-9]{16})/u.exec(calls)?.[1]
   assert.ok(name, 'it was started')
   assert.match(calls, new RegExp(`--context colima rm -f ${name}`, 'u'))
   assert.match(calls, new RegExp(`--context colima volume rm ${name}-home`, 'u'))
@@ -319,7 +319,7 @@ test('a container whose logins cannot be readied is removed again, and says why'
     /The logins could not be readied in the container: read-only file system/u,
   )
   assert.equal(machines.list().filter((entry) => entry.container).length, 0, 'no record')
-  assert.match(readFileSync(join(dir, 'calls'), 'utf8'), /--context colima rm -f sprintengine-/u)
+  assert.match(readFileSync(join(dir, 'calls'), 'utf8'), /--context colima rm -f builddog-/u)
   machines.shutdown()
 })
 
@@ -349,10 +349,7 @@ test("a chat's agent is installed in the place's cache before its container star
     'Codex could not be installed for the containers on this Mac: npm error getaddrinfo EAI_AGAIN registry.npmjs.org. It will be tried again the next time that a chat starts it.',
   )
   const calls = readFileSync(join(failing.dir, 'calls'), 'utf8')
-  assert.match(
-    calls,
-    /run --rm .* -v sprintengine-agents:\/studio-agents sprintengine-studio-agent:0123456789ab sh -c/u,
-  )
+  assert.match(calls, /run --rm .* -v builddog-agents:\/studio-agents builddog-agent:0123456789ab sh -c/u)
   assert.doesNotMatch(calls, / run -d /u, 'no container was started')
   assert.equal(failing.machines.list().filter((entry) => entry.container).length, 0, 'no record')
   failing.machines.shutdown()
@@ -390,7 +387,7 @@ test("a chat's agent is installed in the place's cache before its container star
   )
   const made = readFileSync(join(working.dir, 'calls'), 'utf8')
   assert.ok(made.indexOf(' run --rm ') < made.indexOf(' run -d '), 'installed before the container starts')
-  assert.match(made, / run -d .* -v sprintengine-agents:\/studio-agents:ro /u)
+  assert.match(made, / run -d .* -v builddog-agents:\/studio-agents:ro /u)
   // Each step is said as it starts; the image is there already, so it is not one.
   assert.deepEqual(steps.slice(0, 3), [
     'Checking Docker on this Mac…',
@@ -439,14 +436,14 @@ test("a container whose image carries the server is connected from the image's f
       'case "$1" in',
       '  start) exit 0 ;;',
       // The session's script arrives on stdin: kept, by the container's name, and the session ends.
-      '  exec) cat > "$HOME/script-$(printf "%s" "$*" | sed -n "s/.* \\(sprintengine-[a-f0-9]*\\) sh -s$/\\1/p")" ;;',
+      '  exec) cat > "$HOME/script-$(printf "%s" "$*" | sed -n "s/.* \\(builddog-[a-f0-9]*\\) sh -s$/\\1/p")" ;;',
       'esac',
     ].join('\n'),
     [
       container('0123456789abcdef', {
         host: { kind: 'local' },
-        name: 'sprintengine-0123456789abcdef',
-        image: 'sprintengine-studio-agent:0123456789ab',
+        name: 'builddog-0123456789abcdef',
+        image: 'builddog-agent:0123456789ab',
         createdAt: 0,
         serverInImage: true,
       }),
@@ -459,15 +456,12 @@ test("a container whose image carries the server is connected from the image's f
   const sent = (name: string) => join(dir, `script-${name}`)
   const arrived = (name: string) => existsSync(sent(name)) && readFileSync(sent(name), 'utf8').includes('probe end 1')
   for (let waited = 0; waited < 100; waited++) {
-    if (arrived('sprintengine-0123456789abcdef') && arrived('sprintengine-fedcba9876543210')) break
+    if (arrived('builddog-0123456789abcdef') && arrived('builddog-fedcba9876543210')) break
     await new Promise((resolve) => setTimeout(resolve, 100))
   }
   // With the image's install directory, the probe finds the server's markers there and nothing is installed.
-  assert.match(readFileSync(sent('sprintengine-0123456789abcdef'), 'utf8'), /^base='\/opt\/sprintengine-studio'$/mu)
-  assert.match(
-    readFileSync(sent('sprintengine-fedcba9876543210'), 'utf8'),
-    /^base="\$HOME\/\.local\/share\/sprintengine-studio"$/mu,
-  )
+  assert.match(readFileSync(sent('builddog-0123456789abcdef'), 'utf8'), /^base='\/opt\/builddog'$/mu)
+  assert.match(readFileSync(sent('builddog-fedcba9876543210'), 'utf8'), /^base="\$HOME\/\.local\/share\/builddog"$/mu)
   machines.shutdown()
 })
 
@@ -500,8 +494,8 @@ test('an address that carries a credential is cloned directly, never through the
   const { machines, dir } = setup(['echo "$*" >> "$HOME/calls"', 'case "$1" in exec) exit 1 ;; esac'].join('\n'), [
     container('0123456789abcdef', {
       host: { kind: 'local' },
-      name: 'sprintengine-0123456789abcdef',
-      image: 'sprintengine-studio-agent:0123456789ab',
+      name: 'builddog-0123456789abcdef',
+      image: 'builddog-agent:0123456789ab',
       createdAt: 0,
     }),
   ])
@@ -536,7 +530,7 @@ test('a chat’s container is stopped while its chat rests, and nothing in the b
     environments: SavedSshEnvironment[]
   }
   assert.equal(saved.environments[0]?.container?.stopped, true, 'kept across a restart of the app')
-  assert.match(readFileSync(join(scratch, 'chat-calls'), 'utf8'), /^stop -t 10 sprintengine-abcdef0123456789$/mu)
+  assert.match(readFileSync(join(scratch, 'chat-calls'), 'utf8'), /^stop -t 10 builddog-abcdef0123456789$/mu)
 
   // A window's reconnect, the pane and the server's streams are all background asks: refused, never a start.
   assert.equal(await machines.connectQuietly(id, 1_000), false)
@@ -550,7 +544,7 @@ test('a chat’s container is stopped while its chat rests, and nothing in the b
   const started = await machines.startChatContainer(id, 5_000)
   assert.equal(machines.get(id)?.container?.stopped, false)
   assert.equal(started.ok, false, 'the stand-in Docker does not start it')
-  assert.match(readFileSync(join(scratch, 'chat-calls'), 'utf8'), /^start sprintengine-abcdef0123456789$/mu)
+  assert.match(readFileSync(join(scratch, 'chat-calls'), 'utf8'), /^start builddog-abcdef0123456789$/mu)
   machines.shutdown()
 })
 

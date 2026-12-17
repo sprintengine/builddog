@@ -11,7 +11,7 @@ import { confirmNewChatWith, type NewChatConfirmHost } from './newChatConfirm'
 const PROJECT = '/Users/dev/app'
 const NO_PROJECT = '/Users/dev/.builddog/chats'
 const CHAT_FOLDER = `${NO_PROJECT}/2026-10-10-hello-ab12cd34`
-const WORKTREE = '/Users/dev/.sprintengine-worktrees/app/chat-ab12'
+const WORKTREE = '/Users/dev/.builddog-worktrees/app/chat-ab12'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -43,7 +43,7 @@ function harness(
     refuseElsewhere: (folder) => {
       elsewhere.push(folder)
     },
-    makeExtension: async ({ id, folder }) => folder ?? `/Users/dev/Documents/SprintEngine/Extensions/${id}`,
+    makeExtension: async ({ id, folder }) => folder ?? `/Users/dev/Documents/BuildDog/Extensions/${id}`,
     makeWorktree: async () => {
       worktreesMade += 1
       return worktree
@@ -310,9 +310,9 @@ test('an extension starts in its own folder, needs no project, and counts that f
   const made = harness()
   await confirmNewChatWith(made.host, { confirm, scopedFolder: null, extension: { id: 'pr-radar' } })
   assert.deepEqual(made.started, [
-    { kind: 'conversation', folderPath: '/Users/dev/Documents/SprintEngine/Extensions/pr-radar' },
+    { kind: 'conversation', folderPath: '/Users/dev/Documents/BuildDog/Extensions/pr-radar' },
   ])
-  assert.deepEqual(made.projectUses(), ['/Users/dev/Documents/SprintEngine/Extensions/pr-radar'])
+  assert.deepEqual(made.projectUses(), ['/Users/dev/Documents/BuildDog/Extensions/pr-radar'])
 
   const picked = harness()
   await confirmNewChatWith(picked.host, {

@@ -306,7 +306,7 @@ test('a paired app starts a chat, follows it and drives it, held to its ceiling'
     stream.close()
 
     // The audit names the app by the identity its token proved, and never a message.
-    const auditText = await readFile(join(userData, 'sprintengine-studio-mcp-audit.jsonl'), 'utf8')
+    const auditText = await readFile(join(userData, 'builddog-mcp-audit.jsonl'), 'utf8')
     const lines = auditText
       .trim()
       .split('\n')

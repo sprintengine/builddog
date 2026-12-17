@@ -80,7 +80,7 @@ export async function createClientToolLoop(input: {
     ...gateway.apps(context),
   ]
   const dispatcher = createMcpDispatcher({
-    serverName: 'sprintengine-studio',
+    serverName: 'builddog',
     serverVersion: '0.0.0-test',
     resolveTools,
     clientTools: {

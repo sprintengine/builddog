@@ -77,7 +77,7 @@ function run(args: string[]): { status: number | null; stdout: string; stderr: s
   return spawnSync(process.execPath, [cli, ...args, '--json'], {
     cwd: workDir,
     encoding: 'utf8',
-    env: { ...process.env, SPRINTENGINE_USER_DATA_DIR: join(workDir, 'no-studio') },
+    env: { ...process.env, BUILDDOG_USER_DATA_DIR: join(workDir, 'no-studio') },
   })
 }
 

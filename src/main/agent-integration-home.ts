@@ -3,7 +3,7 @@
 // agent-state hook into the user's repository.
 //
 // Why it exists. Everything this app shipped a workspace used to live in that
-// workspace — `.sprintengine/studio-plugin`, `.sprintengine/hooks/agent-state.mjs`,
+// workspace — `.builddog/studio-plugin`, `.builddog/hooks/agent-state.mjs`,
 // hook entries in `.claude/settings.local.json`, the MCP gateway in `.mcp.json`,
 // skill copies under `.claude/skills`. docs/agent-launch-isolation.md lists every
 // one of them, which CLI reads it, and which have moved here. That has three costs a person
@@ -24,7 +24,7 @@
 // collision the shared workspace file had.
 //
 // The socket is substituted too, but the reporter prefers
-// `SPRINTENGINE_AGENT_STATE_SOCKET` from the launch env over the baked value, so a
+// `BUILDDOG_AGENT_STATE_SOCKET` from the launch env over the baked value, so a
 // copy written by one app instance still reports to the instance that actually
 // launched the agent.
 
@@ -125,7 +125,7 @@ export function launchSkillPluginDir(root: string, skillId: string): string {
 
 /** The plugin's name in its manifest: unique beside ours, and never the skill's own name. */
 function launchSkillPluginName(skillId: string): string {
-  return `sprintengine-${skillId}`
+  return `builddog-${skillId}`
 }
 
 /**

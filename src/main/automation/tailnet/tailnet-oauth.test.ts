@@ -88,7 +88,7 @@ async function withGateway(run: (gateway: Gateway) => Promise<void>): Promise<vo
   const server = createTailnetGatewayServer({
     bindAddress: '127.0.0.1',
     port: 0,
-    serverName: 'sprintengine-studio',
+    serverName: 'builddog',
     serverVersion: '9.9.9',
     resolveTools: () => tools(),
     isMutation: (name) => name === 'workspace.create',
@@ -292,7 +292,7 @@ test('an unauthenticated MCP request is told where to sign in', async () => {
     const answer = await mcp(gateway.port, '', initialize, { Authorization: '' })
     assert.equal(answer.status, 401)
     const challenge = String(answer.headers['www-authenticate'])
-    assert.match(challenge, /^Bearer realm="sprintengine-studio-tailnet"/u)
+    assert.match(challenge, /^Bearer realm="builddog-tailnet"/u)
     assert.ok(
       challenge.includes(
         `resource_metadata="${gateway.origin}/.well-known/oauth-protected-resource${TAILNET_MCP_PATH}"`,
@@ -930,7 +930,7 @@ test('Streamable HTTP: GET and DELETE are 405, mirrored headers must match the b
 test('a pairing code sent as a bearer token is told what to do with it', async () => {
   await withGateway(async (gateway) => {
     const offer = gateway.devices.offerPairing({ scopes: [...TAILNET_SCOPES] })
-    for (const bearer of [offer.token, `sprintengine-tailnet://pair?endpoint=127.0.0.1:1&token=${offer.token}`]) {
+    for (const bearer of [offer.token, `builddog-tailnet://pair?endpoint=127.0.0.1:1&token=${offer.token}`]) {
       const answer = await mcp(gateway.port, bearer, initialize)
       assert.equal(answer.status, 401)
       assert.equal(answer.json.error.code, 'pairing_code_not_a_token')
@@ -991,7 +991,7 @@ test('behind Tailscale Serve, only OAuth sign-in and OAuth MCP calls are served,
   const server = createTailnetGatewayServer({
     bindAddress: '127.0.0.1',
     port: 0,
-    serverName: 'sprintengine-studio',
+    serverName: 'builddog',
     serverVersion: '9.9.9',
     resolveTools: () => tools(),
     isMutation: () => false,
@@ -1103,7 +1103,7 @@ test('the service publishes HTTPS when asked, names it in the MCP URL, and takes
   const service = createTailnetRemoteService({
     resolveUserDataDir: () => dir,
     database: testDatabaseAt(dir),
-    serverName: 'sprintengine-studio',
+    serverName: 'builddog',
     serverVersion: '9.9.9',
     resolveTools: () => tools(),
     isMutation: () => false,
@@ -1262,7 +1262,7 @@ test('behind Tailscale Serve, a caller with no tailnet address, or one that came
   const server = createTailnetGatewayServer({
     bindAddress: '127.0.0.1',
     port: 0,
-    serverName: 'sprintengine-studio',
+    serverName: 'builddog',
     serverVersion: '9.9.9',
     resolveTools: () => tools(),
     isMutation: () => false,
@@ -1331,7 +1331,7 @@ test('a serve mapping an earlier run left behind is withdrawn at startup while H
   const service = createTailnetRemoteService({
     resolveUserDataDir: () => serviceDir,
     database: testDatabaseAt(serviceDir),
-    serverName: 'sprintengine-studio',
+    serverName: 'builddog',
     serverVersion: '9.9.9',
     resolveTools: () => tools(),
     isMutation: () => false,

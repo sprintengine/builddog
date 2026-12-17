@@ -137,4 +137,4 @@ export function isInsideWsl(
 }
 
 /** The owner's explicit leave for a tailnet listener inside WSL, which is otherwise refused. */
-export const TAILNET_IN_WSL_ENV = 'SPRINTENGINE_TAILNET_IN_WSL'
+export const TAILNET_IN_WSL_ENV = 'BUILDDOG_TAILNET_IN_WSL'

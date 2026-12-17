@@ -30,7 +30,7 @@ function gitIn(cwd: string, ...args: string[]): void {
 }
 
 test('the intent-to-add on the index copy runs without preloading the index', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'sprintengine-steps-preload-'))
+  const dir = mkdtempSync(join(tmpdir(), 'builddog-steps-preload-'))
   try {
     gitIn(dir, 'init', '-b', 'main')
     mkdirSync(join(dir, 'src'))

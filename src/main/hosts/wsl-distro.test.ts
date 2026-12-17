@@ -126,12 +126,10 @@ test('a login script reaches bash unexpanded by the sh that starts it', () => {
 
 test('the pid file is keyed by the startup script and written by the shell it names', () => {
   assert.equal(
-    wslSessionPidKey(
-      'C:\\Users\\dev\\AppData\\Roaming\\SprintEngine Studio\\terminal-startup\\sess-1-1700000000000.sh',
-    ),
+    wslSessionPidKey('C:\\Users\\dev\\AppData\\Roaming\\BuildDog\\terminal-startup\\sess-1-1700000000000.sh'),
     'sess-1-1700000000000',
   )
-  assert.equal(wslSessionPidKey('/home/dev/.local/share/sprintengine-studio/sessions/p1/sess-2-17.sh'), 'sess-2-17')
+  assert.equal(wslSessionPidKey('/home/dev/.local/share/builddog/sessions/p1/sess-2-17.sh'), 'sess-2-17')
   assert.equal(wslSessionPidKey(undefined), null)
   const tmp = mkdtempSync(join(tmpdir(), 'se-wsl-pid-'))
   try {

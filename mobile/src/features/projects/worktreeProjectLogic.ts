@@ -8,7 +8,7 @@
 // The desktop files them under the checkout they were cut from: by the
 // workspace's recorded `worktree.repoRoot` where it has one, else by the path
 // convention its worktrees are cut under,
-// `<parent>/.sprintengine-worktrees/<repo>/<slug>`, whose project is
+// `<parent>/.builddog-worktrees/<repo>/<slug>`, whose project is
 // `<parent>/<repo>` (`workspaceProjectRootOf` there). Its `workspace.list`
 // does not send the recorded root today, so the phone reads the convention,
 // which holds for every worktree the desktop cuts itself, and takes the
@@ -17,7 +17,7 @@
 import { copy } from '../../../../src/shared/copy'
 
 /** The directory every worktree container sits under, as the desktop names it. */
-export const WORKTREE_CONTAINER_DIR = '.sprintengine-worktrees'
+export const WORKTREE_CONTAINER_DIR = '.builddog-worktrees'
 
 /**
  * The checkout a path inside a worktree container was cut from, or null for

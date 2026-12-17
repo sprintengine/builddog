@@ -52,7 +52,7 @@ test('an idle WSL agent is suspended once its distribution says it is at rest, a
     electron: {
       app: {
         getAppPath: () => process.cwd(),
-        getPath: () => join(tmpdir(), 'sprintengine-reap-guard-wsl-user-data'),
+        getPath: () => join(tmpdir(), 'builddog-reap-guard-wsl-user-data'),
       },
       BrowserWindow: { getAllWindows: () => [{ isDestroyed: () => false, webContents: sender }] },
     },
@@ -87,7 +87,7 @@ test('an idle WSL agent is suspended once its distribution says it is at rest, a
       diagnosticsEnabled: false,
       logMainPerfEvent: () => undefined,
     })
-    const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-reap-guard-wsl-'))
+    const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-reap-guard-wsl-'))
 
     const spawnWslAgent = async (sessionId: string): Promise<{ key: string; pty: MockPty }> => {
       const platform = Object.getOwnPropertyDescriptor(process, 'platform')

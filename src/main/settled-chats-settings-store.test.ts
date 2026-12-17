@@ -13,7 +13,7 @@ import { createSettledChatsSettingsStore } from './settled-chats-settings-store'
 const DEFAULT = { settleOnPullRequestMerge: true, keepChatsWithOpenPullRequest: true, autoSettleAfterDays: 3 }
 
 async function withUserData(body: (dir: string) => Promise<void>): Promise<void> {
-  const dir = await mkdtemp(join(tmpdir(), 'sprintengine-settled-chats-'))
+  const dir = await mkdtemp(join(tmpdir(), 'builddog-settled-chats-'))
   try {
     await body(dir)
   } finally {

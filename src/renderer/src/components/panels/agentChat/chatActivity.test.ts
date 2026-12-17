@@ -27,9 +27,9 @@ const tool = (id: string, name: string, extra: Partial<TranscriptToolEntry> = {}
 
 describe('studioToolName', () => {
   it('reads every runtime spelling of a studio tool, and nothing else', () => {
-    expect(studioToolName({ name: 'mcp__sprintengine-studio__browser_open' })).toBe('browser_open')
-    expect(studioToolName({ name: 'sprintengine-studio.canvas_edit' })).toBe('canvas_edit')
-    expect(studioToolName({ name: 'browser_open', serverName: 'sprintengine-studio' })).toBe('browser_open')
+    expect(studioToolName({ name: 'mcp__builddog__browser_open' })).toBe('browser_open')
+    expect(studioToolName({ name: 'builddog.canvas_edit' })).toBe('canvas_edit')
+    expect(studioToolName({ name: 'browser_open', serverName: 'builddog' })).toBe('browser_open')
     expect(studioToolName({ name: 'mcp__playwright__browser_navigate' })).toBeNull()
   })
 })
@@ -49,8 +49,8 @@ describe('deriveChatActivity', () => {
         input: { file_path: '/Users/dev/atlas/src/export/ExportDialog.tsx' },
       }),
       tool('s1', 'Task', { subagentLane: true, agent: { state: 'completed' } }),
-      tool('b1', 'mcp__sprintengine-studio__browser_open', { input: { url: 'localhost:5173/export' } }),
-      tool('b2', 'mcp__sprintengine-studio__browser_screenshot', {
+      tool('b1', 'mcp__builddog__browser_open', { input: { url: 'localhost:5173/export' } }),
+      tool('b2', 'mcp__builddog__browser_screenshot', {
         images: ['/tmp/shot-1.png'],
         summary: 'Footer at 1280×720',
       }),
@@ -58,7 +58,7 @@ describe('deriveChatActivity', () => {
         toolKind: 'file_write',
         input: { file_path: '/Users/dev/atlas/src/export/ExportFooter.tsx' },
       }),
-      tool('c1', 'mcp__sprintengine-studio__canvas_edit', { status: 'running', input: { board: 'export-flow' } }),
+      tool('c1', 'mcp__builddog__canvas_edit', { status: 'running', input: { board: 'export-flow' } }),
     ])
     expect(activity.order).toEqual(['changes', 'files', 'agents', 'browser', 'canvas', 'library'])
     expect(activity.edits.paths).toEqual([
@@ -127,7 +127,7 @@ describe('chatActivityRows', () => {
       user('u1', 1),
       tool('e1', 'Edit', { toolKind: 'file_edit', input: { file_path: '/Users/dev/atlas/src/a.ts' } }),
       tool('s1', 'Task', { subagentLane: true, status: 'running', agent: { state: 'running' } }),
-      tool('b1', 'mcp__sprintengine-studio__browser_open', {
+      tool('b1', 'mcp__builddog__browser_open', {
         status: 'running',
         input: { url: 'http://localhost:5173/x' },
       }),

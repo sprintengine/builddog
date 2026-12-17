@@ -35,12 +35,12 @@ export type ChatActivity = {
 };
 
 /** The app's own MCP server: only its browser and canvas tools drive the desktop's tabs. */
-export const STUDIO_SERVER = "sprintengine-studio";
+export const STUDIO_SERVER = "builddog";
 
 /**
  * The tool's name with its server prefix taken off, for one of the app's own
- * tools: `mcp__sprintengine-studio__browser_open` and
- * `sprintengine-studio.browser_open` both read `browser_open`. Null for any
+ * tools: `mcp__builddog__browser_open` and
+ * `builddog.browser_open` both read `browser_open`. Null for any
  * other server's.
  */
 export function studioToolName(tool: Pick<RowTool, "name" | "serverName">): string | null {

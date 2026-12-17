@@ -494,7 +494,7 @@ test('a chat whose provider reads no images is given the launcher’s image path
 // (utils/newChatWorktree.ts): no folder, its project in the marker, and its
 // agent waiting on the worktree.
 const PENDING_PROJECT = '/Users/dev/project'
-const PENDING_WORKTREE = '/Users/dev/.sprintengine-worktrees/project/chat-ab12'
+const PENDING_WORKTREE = '/Users/dev/.builddog-worktrees/project/chat-ab12'
 
 function deferredWorktree() {
   let settle: (result: unknown) => void = () => undefined
@@ -2754,7 +2754,7 @@ test('a replay plays the conversation back a reply at a time, stopping on each m
     composer.focus()
     await chat.act(async () => {
       chat.dom.window.dispatchEvent(
-        new chat.dom.window.CustomEvent('sprintengine:panel-command', { detail: { id: 'chat.replay.start' } }),
+        new chat.dom.window.CustomEvent('builddog:panel-command', { detail: { id: 'chat.replay.start' } }),
       )
     })
     // It opens on the first message, its reply not yet begun, with the keys in hand.
@@ -3415,7 +3415,7 @@ test('Primary+Alt+Enter sends the draft and then opens New chat', async () => {
 function restartSessionCommand(chat: { dom: JSDOM; field: () => HTMLElement }) {
   chat.field().focus()
   chat.dom.window.dispatchEvent(
-    new chat.dom.window.CustomEvent('sprintengine:panel-command', { detail: { id: 'chat.restartSession' } }),
+    new chat.dom.window.CustomEvent('builddog:panel-command', { detail: { id: 'chat.restartSession' } }),
   )
 }
 

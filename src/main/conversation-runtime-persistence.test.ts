@@ -72,7 +72,7 @@ async function withRuntime(
     start: () => Promise<string>
   }) => Promise<void>,
 ): Promise<void> {
-  const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-conversation-persistence-'))
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-conversation-persistence-'))
   const provider = streamingProvider(tokens)
   const runtime = new ConversationRuntime({
     database: testChatDatabase(),
@@ -161,7 +161,7 @@ test('streamed deltas reach listeners only once written, and a batch of them is 
 })
 
 test('a crash with a batch still unwritten never leaves a published sequence number off disk', async () => {
-  const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-conversation-crash-'))
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-conversation-crash-'))
   const base = streamingProvider([])
   // Tokens a few milliseconds apart, so they span several write batches.
   const provider = {
@@ -313,7 +313,7 @@ test('held text is handed out before the event published after it, and only a ru
 })
 
 test('text streamed around a step reaches listeners in order, and the log reads back what was published', async () => {
-  const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-conversation-persistence-'))
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-conversation-persistence-'))
   const adapter: ConversationProviderAdapter = {
     ...streamingProvider([]).adapter,
     sendTurn: (input) =>
@@ -371,7 +371,7 @@ test('text streamed around a step reaches listeners in order, and the log reads 
 })
 
 test('a delta published live never carries text from two stored records', async () => {
-  const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-conversation-persistence-'))
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-conversation-persistence-'))
   const tokens = Array.from({ length: 40 }, (_, index) => `t${index} `)
   const adapter: ConversationProviderAdapter = {
     ...streamingProvider([]).adapter,
@@ -429,7 +429,7 @@ test('a delta published live never carries text from two stored records', async 
 })
 
 test('after a write the disk refused, a restart numbers above every event a client was given', async () => {
-  const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-conversation-persistence-'))
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-conversation-persistence-'))
   const key = { workspaceRoot, workspaceId: 'workspace', agentId: 'agent' }
   const provider = streamingProvider(['lost ', 'to ', 'the ', 'disk'])
   provider.release()
@@ -496,7 +496,7 @@ test('after a write the disk refused, a restart numbers above every event a clie
 })
 
 test('a turn whose events the log refuses stops its session, publishes nothing unwritten, and ends once', async () => {
-  const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-conversation-persistence-'))
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-conversation-persistence-'))
   const key = { workspaceRoot, workspaceId: 'workspace', agentId: 'agent' }
   const provider = streamingProvider(['lost ', 'to ', 'the ', 'disk'])
   provider.release()
@@ -558,7 +558,7 @@ test('a turn whose events the log refuses stops its session, publishes nothing u
 })
 
 test('ending a session writes its answer to the log, as its receipt', async () => {
-  const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-conversation-persistence-'))
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-conversation-persistence-'))
   const provider = streamingProvider([])
   provider.release()
   const runtime = new ConversationRuntime({

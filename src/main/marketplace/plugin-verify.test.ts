@@ -75,7 +75,7 @@ test('plugin-verify', async () => {
     const result = await verifier.verify({
       id: 'claude-code',
       name: 'Claude Code',
-      publisher: { name: 'SprintEngine Labs', verified: true },
+      publisher: { name: 'BuildDog Labs', verified: true },
       summary: 'A terminal coding agent.',
       category: 'Agent CLI',
       icon: 'icons/claude-code.svg',

@@ -75,7 +75,7 @@ function openAttachmentBytes(input: { mediaType: string; dataBase64: string; nam
 
 /** The server's OS, which the server writes into the page it serves (web-listener.ts). */
 function servedHostPlatform(): string {
-  const value = document.querySelector('meta[name="sprintengine-host-platform"]')?.getAttribute('content')
+  const value = document.querySelector('meta[name="builddog-host-platform"]')?.getAttribute('content')
   return value && /^[a-z0-9]{2,16}$/u.test(value) ? value : browserPlatform()
 }
 

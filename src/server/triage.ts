@@ -61,7 +61,7 @@ export function triageLogDirectories(input: {
   // not-copy: The names that the desktop app has had, which name the folders that its logs were written to.
   return [
     ...new Set([
-      desktop('SprintEngine Studio'),
+      desktop('BuildDog'),
       desktop('Code Dog'),
       desktop('Build Dog'),
       desktop(STUDIO_PRODUCT_NAME),

@@ -58,14 +58,14 @@ React Native is built from source here (`ios.buildReactNativeFromSource` in
 The Xcode project carries **no development team**, so a simulator build needs
 nothing, but a device build needs your own signing set up:
 
-1. Open `ios/SprintEngine.xcworkspace` in Xcode.
-2. Select the **SprintEngine** target, then **Signing & Capabilities**.
+1. Open `ios/BuildDog.xcworkspace` in Xcode.
+2. Select the **BuildDog** target, then **Signing & Capabilities**.
 3. Choose your **Team**. With a free personal team you will also need to change
    the **Bundle Identifier** (`ai.sprintengine.mobile`) to one of your own, since
    a bundle id can only belong to one team.
 
 Expo may offer to pick a team for you on `run:ios --device`; either way the
-choice is written into `ios/SprintEngine.xcodeproj/project.pbxproj`. Keep your
+choice is written into `ios/BuildDog.xcodeproj/project.pbxproj`. Keep your
 `DEVELOPMENT_TEAM` line and any bundle-id change out of commits.
 
 ### Android
@@ -106,17 +106,17 @@ To sign a local release build with the release key, point the build at it
 (never commit the keystore, its passwords, or this file):
 
 ```bash
-SPRINTENGINE_RELEASE_SIGNING=/Users/dev/.builddog/mobile-signing/release.properties \
+BUILDDOG_RELEASE_SIGNING=/Users/dev/.builddog/mobile-signing/release.properties \
   ./gradlew assembleRelease
 ```
 
 `release.properties` holds `storePassword`, `keyAlias` and `keyPassword`, and
 the keystore sits beside it as `release.keystore` (or name it with `storeFile`).
-The same four values can be given as `SPRINTENGINE_RELEASE_STORE_FILE`,
-`SPRINTENGINE_RELEASE_STORE_PASSWORD`, `SPRINTENGINE_RELEASE_KEY_ALIAS` and
-`SPRINTENGINE_RELEASE_KEY_PASSWORD`; half a set fails the build.
-`SPRINTENGINE_VERSION_CODE` and `SPRINTENGINE_VERSION_NAME` set the version,
-and `SPRINTENGINE_UNSIGNED_RELEASE=1` leaves the APK unsigned.
+The same four values can be given as `BUILDDOG_RELEASE_STORE_FILE`,
+`BUILDDOG_RELEASE_STORE_PASSWORD`, `BUILDDOG_RELEASE_KEY_ALIAS` and
+`BUILDDOG_RELEASE_KEY_PASSWORD`; half a set fails the build.
+`BUILDDOG_VERSION_CODE` and `BUILDDOG_VERSION_NAME` set the version,
+and `BUILDDOG_UNSIGNED_RELEASE=1` leaves the APK unsigned.
 
 CI never hands the key to Gradle. `mobile-android.yml` builds main unsigned
 with no secrets, then a separate job in the `android-release` environment
@@ -165,7 +165,7 @@ keep the pairing.
 2. Click **Pair a device**. If BuildDog offers a **Pair with** choice, pick
    **A phone or another device — make a link**, choose what the phone may do,
    and click **Create link**. BuildDog shows a QR code and a
-   `sprintengine-tailnet://pair?…` link.
+   `builddog-tailnet://pair?…` link.
 3. On the phone, tap **Pair with a desktop**, then **Scan BuildDog's code** and
    point the camera at the QR code, or paste the link into the box and tap
    **Pair phone**. Opening the link on the phone works too. The phone shows the
@@ -215,7 +215,7 @@ Other scripts:
 A build made with `EXPO_PUBLIC_VERIFY_HARNESS=1` replaces the pairing gate
 with a fixture desktop (`src/__verify__/`), so every screen can be opened and
 photographed without BuildDog. Screens are reached by deep link, for example
-`sprintengine://verify/notices`; on an iOS simulator also set
+`builddog://verify/notices`; on an iOS simulator also set
 `EXPO_PUBLIC_VERIFY_URL` to the link to open at launch. A normal build never
 bundles the harness.
 
@@ -262,9 +262,9 @@ and shows one.
 
 ## Notes
 
-- The URL schemes are `sprintengine://` (chat and conversation links) and
-  `sprintengine-tailnet://` (pairing links BuildDog mints). They are declared in
-  `ios/SprintEngine/Info.plist`, `android/app/src/main/AndroidManifest.xml` and
+- The URL schemes are `builddog://` (chat and conversation links) and
+  `builddog-tailnet://` (pairing links BuildDog mints). They are declared in
+  `ios/BuildDog/Info.plist`, `android/app/src/main/AndroidManifest.xml` and
   `app.json`, and must stay in step in all three.
 - Stored keys use a `multicode.mobile.*` prefix, kept from an earlier name so
   existing installs keep their pairings; `src/storage/sessionStore.ts` explains

@@ -261,7 +261,7 @@ test('the fallback reads each checkout once and marks only the ones whose readin
 
 test('a real commit is reported through the real watchers', async () => {
   const execFileAsync = promisify(execFile)
-  const scratch = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-repo-watch-')))
+  const scratch = await realpath(await mkdtemp(join(tmpdir(), 'builddog-repo-watch-')))
   const env = {
     ...process.env,
     GIT_AUTHOR_NAME: 'test',
@@ -307,7 +307,7 @@ test('a real commit is reported through the real watchers', async () => {
 /** A real repository, watched for real, and a way to wait for what it reports. */
 async function realRepo(initArgs: string[] = []) {
   const execFileAsync = promisify(execFile)
-  const scratch = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-repo-watch-')))
+  const scratch = await realpath(await mkdtemp(join(tmpdir(), 'builddog-repo-watch-')))
   const env = {
     ...process.env,
     GIT_AUTHOR_NAME: 'test',

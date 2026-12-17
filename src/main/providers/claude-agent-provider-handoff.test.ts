@@ -12,7 +12,7 @@ import type { MockAdapterTurnInput } from './conversation-provider-adapter'
 
 type Child = { options: Record<string, unknown>; prompts: unknown[]; emit: (message: Record<string, unknown>) => void }
 
-const FILE = '/Users/dev/.sprintengine/workspaces/app/conversations/workspace/handoffs/agent-20261021-0942.md'
+const FILE = '/Users/dev/.builddog/workspaces/app/conversations/workspace/handoffs/agent-20261021-0942.md'
 
 const SEED = `You're picking up a conversation from an earlier session, which was handed off to save cost. The text of that conversation (messages only, no tool calls) is at \`${FILE}\`. Read it to see where things stood.`
 
@@ -159,10 +159,10 @@ test('a handed-off session may read its file unasked, in every child it spawns',
 
 test('a handoff path that would read as a pattern gets no allow rule, so its read asks', async () => {
   for (const path of [
-    '/Users/dev/.sprintengine/workspaces/app/conversations/a*b/handoffs/agent-20261021-0942.md',
-    '/Users/dev (work)/.sprintengine/workspaces/app/conversations/c/handoffs/agent-20261021-0942.md',
-    '/Users/dev/.sprintengine/workspaces/app/conversations/[x]/handoffs/agent-20261021-0942.md',
-    '/Users/dev/.sprintengine/workspaces/app/conversations/{a,b}/handoffs/agent?.md',
+    '/Users/dev/.builddog/workspaces/app/conversations/a*b/handoffs/agent-20261021-0942.md',
+    '/Users/dev (work)/.builddog/workspaces/app/conversations/c/handoffs/agent-20261021-0942.md',
+    '/Users/dev/.builddog/workspaces/app/conversations/[x]/handoffs/agent-20261021-0942.md',
+    '/Users/dev/.builddog/workspaces/app/conversations/{a,b}/handoffs/agent?.md',
   ]) {
     const h = harness()
     try {
@@ -213,7 +213,7 @@ test('a handoff is refused while a turn runs', async () => {
 
 test('a folder the session is handed files in may be read unasked, with everything in it', async () => {
   const h = harness()
-  const folder = '/Users/dev/Library/Application Support/SprintEngine/conversation-attachments/0123abcd'
+  const folder = '/Users/dev/Library/Application Support/BuildDog/conversation-attachments/0123abcd'
   try {
     await h.adapter.startSession({ ...h.turn('turn_1'), allowedTools: ['Grep'], readableDirectories: [folder] })
     await h.run('turn_1', 'hello', 'native-2')

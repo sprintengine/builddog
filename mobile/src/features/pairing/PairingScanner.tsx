@@ -15,7 +15,7 @@ import { copy } from "../../../../src/shared/copy";
  * the tailnet listener shipped — `shared/qr-code.ts`, a hand-written encoder,
  * on the Remote settings tab — and the phone has never been able to read one.
  * The only way a link got here was a person copying a 200-character
- * `sprintengine-tailnet://` URL out of a desktop and into a phone by hand, or
+ * `builddog-tailnet://` URL out of a desktop and into a phone by hand, or
  * mailing it to themselves. The square was aimed at a camera this app did not
  * have.
  *

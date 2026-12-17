@@ -30,7 +30,7 @@ async function harness() {
   const file = join(dir, MCP_HTTP_FILE)
   const store = createMcpHttpTokenStore({ file })
   const server = createMcpHttpServer({
-    serverName: 'sprintengine-studio',
+    serverName: 'builddog',
     serverVersion: '0.0.0-test',
     resolveTools: () => [echo],
     authenticate: (token) => store.authenticate(token),
@@ -179,7 +179,7 @@ test('a notification is accepted with no body, and an agent identity cannot be d
   const note = await send(port, { body: rpc('notifications/initialized', {}, null), headers: bearer(token) })
   assert.equal(note.status, 202)
   const connect = await send(port, {
-    body: rpc('sprintengine.studio/connect', { workspaceId: 'w1', agentId: 'agent-1' }),
+    body: rpc('builddog/connect', { workspaceId: 'w1', agentId: 'agent-1' }),
     headers: bearer(token),
   })
   assert.equal(connect.status, 400)

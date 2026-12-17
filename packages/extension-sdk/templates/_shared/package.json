@@ -12,7 +12,7 @@
     "test": "builddog-extension test",
     "validate": "builddog-extension validate extension",
     "check": "npm run typecheck && npm test && builddog-extension check extension",
-    "dev": "builddog-extension dev watch extension --check --shot extension/.sprintengine/shots",
+    "dev": "builddog-extension dev watch extension --check --shot extension/.builddog/shots",
     "pack": "builddog-extension pack extension",
     "keygen": "builddog-extension keygen --out \"~/.builddog/keys/{{id}}.key\""
   },

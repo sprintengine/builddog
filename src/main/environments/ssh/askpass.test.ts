@@ -75,7 +75,7 @@ test('the shim carries one question and one answer, and only for a token this ap
   try {
     const issued = broker.issue('build-box')
     const run = (env: Record<string, string>, prompt: string) => runShim(issued.env.program, env, prompt)
-    const env = { SPRINTENGINE_ASKPASS_SOCKET: issued.env.socket, SPRINTENGINE_ASKPASS_TOKEN: issued.env.token }
+    const env = { BUILDDOG_ASKPASS_SOCKET: issued.env.socket, BUILDDOG_ASKPASS_TOKEN: issued.env.token }
     const answered = await run(env, "dev@build-box's password: ")
     assert.equal(answered.status, 0)
     assert.equal(answered.stdout, 'pa ss\n')
@@ -83,10 +83,7 @@ test('the shim carries one question and one answer, and only for a token this ap
     // Cancel is a non-zero exit, which ssh reads as no answer.
     assert.notEqual((await run(env, 'Verification code: ')).status, 0)
     // A token nobody issued: refused before anything is asked.
-    assert.notEqual(
-      (await run({ ...env, SPRINTENGINE_ASKPASS_TOKEN: 'forged' }, "dev@build-box's password: ")).status,
-      0,
-    )
+    assert.notEqual((await run({ ...env, BUILDDOG_ASKPASS_TOKEN: 'forged' }, "dev@build-box's password: ")).status, 0)
     issued.revoke()
     assert.notEqual((await run(env, "dev@build-box's password: ")).status, 0, 'revoked with its spawn')
     assert.equal(asked.length, 2)
@@ -108,7 +105,7 @@ test('a question nobody answers is given up after the deadline', async () => {
     const started = Date.now()
     const result = await runShim(
       issued.env.program,
-      { SPRINTENGINE_ASKPASS_SOCKET: issued.env.socket, SPRINTENGINE_ASKPASS_TOKEN: issued.env.token },
+      { BUILDDOG_ASKPASS_SOCKET: issued.env.socket, BUILDDOG_ASKPASS_TOKEN: issued.env.token },
       "dev@build-box's password: ",
     )
     assert.notEqual(result.status, 0)
@@ -178,7 +175,7 @@ test.skipIf(!DOCKER_TESTS)(
           issued.revoke()
           resolve({ code, stdout, stderr })
         })
-        child.stdin.end('{ echo "@@SPRINTENGINE_HELLO $(uname -s)"; exit 0; }\n')
+        child.stdin.end('{ echo "@@BUILDDOG_HELLO $(uname -s)"; exit 0; }\n')
       })
     try {
       const refused = await session()
@@ -198,7 +195,7 @@ test.skipIf(!DOCKER_TESTS)(
       trust = true
       const accepted = await session()
       assert.equal(accepted.code, 0, accepted.stderr)
-      assert.match(accepted.stdout, /@@SPRINTENGINE_HELLO Linux/u)
+      assert.match(accepted.stdout, /@@BUILDDOG_HELLO Linux/u)
       assert.match(accepted.stdout, /Welcome to build-box/u, 'the profile noise arrives before the marker')
       assert.deepEqual(
         asked.map((request) => request.kind),

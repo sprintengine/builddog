@@ -17,7 +17,7 @@ import { parseAgentStateFrame } from '../../main/agent-state'
 import { createAgentStateListener, type AgentStateListener } from '../terminals/agent-state-listener'
 import { createAgentStateRelay, followRelayedAgentState, readRelayedAgentState } from './agent-state-relay'
 
-const REPORTER = join(process.cwd(), 'resources', 'hooks', 'sprintengine-agent-state.mjs')
+const REPORTER = join(process.cwd(), 'resources', 'hooks', 'builddog-agent-state.mjs')
 
 let temp = ''
 let socketPath = ''
@@ -72,10 +72,10 @@ test("the app's own hook reporter reaches the desktop through the distribution's
   void readRelayedAgentState(desktop, (line) => lines.push(line))
   await runReporter(
     {
-      SPRINTENGINE_AGENT_ID: 'agent-1',
-      SPRINTENGINE_WORKSPACE_ID: 'ws-1',
+      BUILDDOG_AGENT_ID: 'agent-1',
+      BUILDDOG_WORKSPACE_ID: 'ws-1',
       // The env wins over the baked argument, as the WSL startup script exports it.
-      SPRINTENGINE_AGENT_STATE_SOCKET: socketPath,
+      BUILDDOG_AGENT_STATE_SOCKET: socketPath,
     },
     JSON.stringify({ hook_event_name: 'Stop', session_id: 'cli-1' }),
   )

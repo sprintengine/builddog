@@ -137,7 +137,7 @@ export type WorktreePoolSlotView = {
 export type WorktreePoolSnapshot = {
   poolId: string
   repoRoot: string
-  /** Where the slots live: `<repo-parent>/.sprintengine-worktrees/<repo>`. */
+  /** Where the slots live: `<repo-parent>/.builddog-worktrees/<repo>`. */
   containerPath: string
   /** Another Studio holds this pool; this one creates worktrees fresh. */
   heldByOtherInstance: boolean

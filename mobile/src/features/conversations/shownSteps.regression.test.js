@@ -24,7 +24,7 @@ function event(type, payload) {
   return { id: `event-${seq}`, seq, sessionId: "session", workspaceId: "ws", agentId: "agent", createdAt: seq * 1_000, type, payload };
 }
 
-const STUDIO = { serverName: "sprintengine-studio" };
+const STUDIO = { serverName: "builddog" };
 const SHOWN = {
   ok: true,
   files: [
@@ -42,14 +42,14 @@ function shownTurn({ viewStatus = "ok", offerStatus = "ok" } = {}) {
     event("turn_started", { turnId }),
     event("tool_started", { turnId, toolUseId: "read", name: "Read", input: { path: "docs/pairing.md" } }),
     event("tool_output", { turnId, toolUseId: "read", output: "…" }),
-    event("tool_started", { turnId, toolUseId: "view", name: "mcp__sprintengine-studio__file_view", ...STUDIO, input: { files: [] } }),
+    event("tool_started", { turnId, toolUseId: "view", name: "mcp__builddog__file_view", ...STUDIO, input: { files: [] } }),
     event("tool_output", {
       turnId,
       toolUseId: "view",
       output: viewStatus === "error" ? "No file could be shown." : JSON.stringify(SHOWN),
       ...(viewStatus === "error" ? { isError: true, status: "error" } : {}),
     }),
-    event("tool_started", { turnId, toolUseId: "offer", name: "mcp__sprintengine-studio__plugin_offer", ...STUDIO, input: { sourceId: "acme", pluginId: "sheets" } }),
+    event("tool_started", { turnId, toolUseId: "offer", name: "mcp__builddog__plugin_offer", ...STUDIO, input: { sourceId: "acme", pluginId: "sheets" } }),
     event("tool_output", {
       turnId,
       toolUseId: "offer",
@@ -102,14 +102,14 @@ test("a turn whose only steps showed the person something counts no steps", () =
 
 test("a card is Studio's call alone, under any runtime's spelling, and never a failed one", () => {
   const cards = { fileViews: true };
-  for (const name of ["mcp__sprintengine-studio__file_view", "sprintengine-studio.file_view"])
+  for (const name of ["mcp__builddog__file_view", "builddog.file_view"])
     assert.equal(shownCard({ name, status: "ok" }, cards), "file-view", name);
-  assert.equal(shownCard({ name: "file_view", serverName: "sprintengine-studio", status: "ok" }, cards), "file-view");
+  assert.equal(shownCard({ name: "file_view", serverName: "builddog", status: "ok" }, cards), "file-view");
   assert.equal(shownCard({ name: "mcp__other__file_view", status: "ok" }, cards), null, "another server's tool of the name");
-  assert.equal(shownCard({ name: "mcp__sprintengine-studio__plugin_offer", status: "ok" }, { fileViews: false }), "plugin-offer");
-  assert.equal(shownCard({ name: "mcp__sprintengine-studio__plugin_offer_tool", status: "ok" }, { fileViews: false }), "plugin-offer");
-  assert.equal(shownCard({ name: "mcp__sprintengine-studio__file_view", status: "ok" }, { fileViews: false }), null);
-  assert.equal(shownCard({ name: "mcp__sprintengine-studio__plugin_offer", status: "error" }, cards), null);
+  assert.equal(shownCard({ name: "mcp__builddog__plugin_offer", status: "ok" }, { fileViews: false }), "plugin-offer");
+  assert.equal(shownCard({ name: "mcp__builddog__plugin_offer_tool", status: "ok" }, { fileViews: false }), "plugin-offer");
+  assert.equal(shownCard({ name: "mcp__builddog__file_view", status: "ok" }, { fileViews: false }), null);
+  assert.equal(shownCard({ name: "mcp__builddog__plugin_offer", status: "error" }, cards), null);
   assert.equal(phoneShownToUser({ name: "GenerateImage", status: "ok" }, { fileViews: false }), true, "a picture, as before");
   assert.equal(phoneShownToUser({ name: "Read", status: "ok" }, cards), false);
 });

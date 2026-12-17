@@ -19,7 +19,7 @@ import { bindScrollbarReveal } from '../../utils/scrollbarReveal'
 // origins, which the server writes into the page.
 
 const embedId = /\/embed\/conversation\/([\w-]+)/u.exec(window.location.pathname)?.[1] ?? ''
-const origins = (document.querySelector('meta[name="sprintengine-embed-origins"]')?.getAttribute('content') ?? '')
+const origins = (document.querySelector('meta[name="builddog-embed-origins"]')?.getAttribute('content') ?? '')
   .split(' ')
   .filter(Boolean)
 const framed = window.parent !== window

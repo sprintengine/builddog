@@ -46,7 +46,7 @@ test('git-branch-actions', async () => {
   }
 
   async function assertMergeConflictLifecycle(): Promise<void> {
-    const root = mkdtempSync(join(tmpdir(), 'sprintengine-git-merge-conflict-'))
+    const root = mkdtempSync(join(tmpdir(), 'builddog-git-merge-conflict-'))
     const repo = join(root, 'repo')
 
     try {
@@ -106,7 +106,7 @@ test('git-branch-actions', async () => {
   }
 
   async function assertRebaseAction(): Promise<void> {
-    const root = mkdtempSync(join(tmpdir(), 'sprintengine-git-rebase-'))
+    const root = mkdtempSync(join(tmpdir(), 'builddog-git-rebase-'))
     const repo = join(root, 'repo')
 
     try {
@@ -186,7 +186,7 @@ test('git-branch-actions', async () => {
   }
 
   async function assertCherryPickAndRevert(): Promise<void> {
-    const root = mkdtempSync(join(tmpdir(), 'sprintengine-git-cherry-pick-'))
+    const root = mkdtempSync(join(tmpdir(), 'builddog-git-cherry-pick-'))
     const repo = join(root, 'repo')
 
     try {
@@ -259,7 +259,7 @@ test('git-branch-actions', async () => {
   }
 
   async function assertResetAction(): Promise<void> {
-    const root = mkdtempSync(join(tmpdir(), 'sprintengine-git-reset-'))
+    const root = mkdtempSync(join(tmpdir(), 'builddog-git-reset-'))
     const repo = join(root, 'repo')
 
     try {
@@ -309,7 +309,7 @@ test('git-branch-actions', async () => {
   }
 
   async function assertBranchManagement(): Promise<void> {
-    const root = mkdtempSync(join(tmpdir(), 'sprintengine-git-branch-management-'))
+    const root = mkdtempSync(join(tmpdir(), 'builddog-git-branch-management-'))
     const repo = join(root, 'repo')
 
     try {
@@ -356,7 +356,7 @@ test('git-branch-actions', async () => {
   }
 
   async function assertMergeAction(): Promise<void> {
-    const root = mkdtempSync(join(tmpdir(), 'sprintengine-git-merge-action-'))
+    const root = mkdtempSync(join(tmpdir(), 'builddog-git-merge-action-'))
     const repo = join(root, 'repo')
 
     try {
@@ -430,7 +430,7 @@ test('git-branch-actions', async () => {
   }
 
   async function assertCommitActions(): Promise<void> {
-    const root = mkdtempSync(join(tmpdir(), 'sprintengine-git-commit-actions-'))
+    const root = mkdtempSync(join(tmpdir(), 'builddog-git-commit-actions-'))
     const repo = join(root, 'repo')
 
     try {
@@ -481,7 +481,7 @@ test('git-branch-actions', async () => {
   }
 
   async function assertPullMergesDivergentBranches(): Promise<void> {
-    const root = mkdtempSync(join(tmpdir(), 'sprintengine-git-pull-'))
+    const root = mkdtempSync(join(tmpdir(), 'builddog-git-pull-'))
 
     try {
       const remote = join(root, 'remote.git')
@@ -520,8 +520,8 @@ test('git-branch-actions', async () => {
   }
 
   function configureRepo(cwd: string): void {
-    git(cwd, ['config', 'user.email', 'sprintengine@example.invalid'])
-    git(cwd, ['config', 'user.name', 'SprintEngine Test'])
+    git(cwd, ['config', 'user.email', 'builddog@example.invalid'])
+    git(cwd, ['config', 'user.name', 'BuildDog Test'])
   }
 
   function git(cwd: string, args: string[]): string {
@@ -537,7 +537,7 @@ test('git-branch-actions', async () => {
 
 /** A bare origin with `main` and `develop`, and a clone of it. */
 function pushFixture(): { root: string; origin: string; clone: string; run: (cwd: string, args: string[]) => string } {
-  const root = mkdtempSync(join(tmpdir(), 'sprintengine-git-push-'))
+  const root = mkdtempSync(join(tmpdir(), 'builddog-git-push-'))
   const origin = join(root, 'origin.git')
   const clone = join(root, 'clone')
   const run = (cwd: string, args: string[]) =>

@@ -64,7 +64,7 @@ function harness(
       workspaces: [
         toWorkspaceRegistryRecord(workspace('ws-app', '/Users/dev/app'), 1),
         toWorkspaceRegistryRecord(
-          workspace('ws-wt', '/Users/dev/.sprintengine-worktrees/app/login-fix', {
+          workspace('ws-wt', '/Users/dev/.builddog-worktrees/app/login-fix', {
             worktree: { branch: 'agent/login-fix', repoRoot: '/Users/dev/app' },
           }),
           1,
@@ -138,7 +138,7 @@ function harness(
             return options.worktrees === undefined
               ? [
                   { path: '/Users/dev/app', branch: 'main' },
-                  { path: '/Users/dev/.sprintengine-worktrees/app/login-fix', branch: 'agent/login-fix' },
+                  { path: '/Users/dev/.builddog-worktrees/app/login-fix', branch: 'agent/login-fix' },
                 ]
               : options.worktrees
           },
@@ -158,8 +158,8 @@ test('a new chat with a worktree is born in one cut from the project, on an agen
   assert.deepEqual(h.worktreeAsks, [
     {
       repoRoot: '/Users/dev/app',
-      containerPath: '/Users/dev/.sprintengine-worktrees/app',
-      destinationPath: '/Users/dev/.sprintengine-worktrees/app/chat-k7qz',
+      containerPath: '/Users/dev/.builddog-worktrees/app',
+      destinationPath: '/Users/dev/.builddog-worktrees/app/chat-k7qz',
       branchName: 'agent/chat-k7qz',
       hostId: null,
     },
@@ -171,7 +171,7 @@ test("the worktree chat's workspace is the worktree, marked with the project it 
   const result = await h.service.launch({ workspaceId: 'ws-app', newChat: true, newWorktree: true, cli: 'codex' })
   assert.ok(result.ok)
   const created = h.registry.getRecord(result.workspaceId)!
-  assert.equal(created.folderPath, '/Users/dev/.sprintengine-worktrees/app/chat-k7qz')
+  assert.equal(created.folderPath, '/Users/dev/.builddog-worktrees/app/chat-k7qz')
   assert.deepEqual(created.worktree, { branch: 'agent/chat-k7qz', baseRef: 'origin/main', repoRoot: '/Users/dev/app' })
   assert.equal(created.hostId ?? null, null)
 })
@@ -180,7 +180,7 @@ test("the worktree chat's session starts in the worktree", async () => {
   const h = harness()
   const result = await h.service.launch({ workspaceId: 'ws-app', newChat: true, newWorktree: true, cli: 'codex' })
   assert.ok(result.ok)
-  assert.equal(h.starts[0]?.workspaceRoot, '/Users/dev/.sprintengine-worktrees/app/chat-k7qz')
+  assert.equal(h.starts[0]?.workspaceRoot, '/Users/dev/.builddog-worktrees/app/chat-k7qz')
   assert.equal(h.starts[0]?.workspaceId, result.workspaceId)
 })
 
@@ -189,7 +189,7 @@ test('a worktree chat started from a worktree chat gets a sibling worktree of th
   const result = await h.service.launch({ workspaceId: 'ws-wt', newChat: true, newWorktree: true, cli: 'codex' })
   assert.ok(result.ok)
   assert.equal(h.repoRootAsks[0]?.folderPath, '/Users/dev/app')
-  assert.equal(h.worktreeAsks[0]?.containerPath, '/Users/dev/.sprintengine-worktrees/app')
+  assert.equal(h.worktreeAsks[0]?.containerPath, '/Users/dev/.builddog-worktrees/app')
   assert.equal(h.registry.getRecord(result.workspaceId)?.worktree?.repoRoot, '/Users/dev/app')
 })
 
@@ -326,7 +326,7 @@ test('a new chat counts as a use of the folder it was asked for, not the worktre
   // Named by a worktree chat: the phone lists that folder as its own entry.
   const fromWorktree = await h.service.launch({ workspaceId: 'ws-wt', newChat: true, cli: 'codex' })
   assert.equal(fromWorktree.ok, true, fromWorktree.ok ? '' : fromWorktree.message)
-  assert.deepEqual(h.uses, ['/Users/dev/app', '/Users/dev/app', '/Users/dev/.sprintengine-worktrees/app/login-fix'])
+  assert.deepEqual(h.uses, ['/Users/dev/app', '/Users/dev/app', '/Users/dev/.builddog-worktrees/app/login-fix'])
 })
 
 test('a chat joining a workspace, or a scheduled run, is not a use of the project', async () => {
@@ -379,7 +379,7 @@ function installView(state: 'running' | 'succeeded' | 'failed'): WorktreeDepende
   return {
     id: 'install-1',
     repoRoot: '/Users/dev/app',
-    path: '/Users/dev/.sprintengine-worktrees/app/chat-k7qz',
+    path: '/Users/dev/.builddog-worktrees/app/chat-k7qz',
     branch: 'agent/chat-k7qz',
     command: 'pnpm install --frozen-lockfile',
     reason: 'first',
@@ -395,7 +395,7 @@ function installView(state: 'running' | 'succeeded' | 'failed'): WorktreeDepende
 function installingWorktree(settled: Promise<WorktreeDependencyInstallView | null>) {
   return {
     ok: true as const,
-    path: '/Users/dev/.sprintengine-worktrees/app/chat-k7qz',
+    path: '/Users/dev/.builddog-worktrees/app/chat-k7qz',
     branch: 'agent/chat-k7qz',
     baseRef: 'origin/main',
     dependencyInstall: { view: installView('running'), current: () => installView('running'), settled },
@@ -458,10 +458,10 @@ test('a paired machine’s named worktree is cut under that name, and the answer
     cli: 'codex',
   })
   assert.ok(result.ok)
-  assert.equal(h.worktreeAsks[0]?.destinationPath, '/Users/dev/.sprintengine-worktrees/app/login-fix-k7qz')
+  assert.equal(h.worktreeAsks[0]?.destinationPath, '/Users/dev/.builddog-worktrees/app/login-fix-k7qz')
   assert.equal(h.worktreeAsks[0]?.branchName, 'agent/login-fix-k7qz')
   assert.deepEqual(result.worktree, {
-    path: '/Users/dev/.sprintengine-worktrees/app/login-fix-k7qz',
+    path: '/Users/dev/.builddog-worktrees/app/login-fix-k7qz',
     branch: 'agent/login-fix-k7qz',
   })
 })
@@ -484,18 +484,18 @@ test('a new chat in an existing worktree is born in it, marked with its project,
   const result = await h.service.launch({
     workspaceId: 'ws-app',
     newChat: true,
-    existingWorktreePath: '/Users/dev/.sprintengine-worktrees/app/login-fix/',
+    existingWorktreePath: '/Users/dev/.builddog-worktrees/app/login-fix/',
     cli: 'claude-code',
   })
   assert.ok(result.ok, result.ok ? '' : result.message)
   assert.equal(h.worktreeAsks.length, 0)
   assert.deepEqual(h.listAsks, [{ repoRoot: '/Users/dev/app', hostId: null }])
   const created = h.registry.getRecord(result.workspaceId)!
-  assert.equal(created.folderPath, '/Users/dev/.sprintengine-worktrees/app/login-fix')
+  assert.equal(created.folderPath, '/Users/dev/.builddog-worktrees/app/login-fix')
   assert.deepEqual(created.worktree, { branch: 'agent/login-fix', repoRoot: '/Users/dev/app' })
-  assert.equal(h.starts[0]?.workspaceRoot, '/Users/dev/.sprintengine-worktrees/app/login-fix')
+  assert.equal(h.starts[0]?.workspaceRoot, '/Users/dev/.builddog-worktrees/app/login-fix')
   assert.deepEqual(result.worktree, {
-    path: '/Users/dev/.sprintengine-worktrees/app/login-fix',
+    path: '/Users/dev/.builddog-worktrees/app/login-fix',
     branch: 'agent/login-fix',
   })
 })
@@ -538,7 +538,7 @@ test('an existing worktree is refused where the worktrees cannot be read, or the
     const result = await h.service.launch({
       workspaceId: 'ws-app',
       newChat: true,
-      existingWorktreePath: '/Users/dev/.sprintengine-worktrees/app/login-fix',
+      existingWorktreePath: '/Users/dev/.builddog-worktrees/app/login-fix',
       cli: 'codex',
     })
     assert.equal(result.ok, false)
@@ -552,7 +552,7 @@ test('an existing worktree is only for a new chat, and never beside a new one', 
   const h = harness()
   const joining = await h.service.launch({
     workspaceId: 'ws-app',
-    existingWorktreePath: '/Users/dev/.sprintengine-worktrees/app/login-fix',
+    existingWorktreePath: '/Users/dev/.builddog-worktrees/app/login-fix',
     cli: 'codex',
   })
   assert.equal(joining.ok, false)
@@ -561,7 +561,7 @@ test('an existing worktree is only for a new chat, and never beside a new one', 
     workspaceId: 'ws-app',
     newChat: true,
     newWorktree: true,
-    existingWorktreePath: '/Users/dev/.sprintengine-worktrees/app/login-fix',
+    existingWorktreePath: '/Users/dev/.builddog-worktrees/app/login-fix',
     cli: 'codex',
   })
   assert.equal(both.ok, false)
@@ -616,7 +616,7 @@ test('a hook sees a new worktree chat’s project and branch before the cut, and
     for: 'chat',
     workspaceId: 'ws-new-1',
     name: 'Chat',
-    folderPath: '/Users/dev/.sprintengine-worktrees/app/chat-k7qz',
+    folderPath: '/Users/dev/.builddog-worktrees/app/chat-k7qz',
     project: '/Users/dev/app',
     worktree: true,
     branch: 'feature/login',
@@ -642,12 +642,12 @@ test('a branch or base a hook names for a worktree that already exists is not ta
   const result = await h.service.launch({
     workspaceId: 'ws-app',
     newChat: true,
-    existingWorktreePath: '/Users/dev/.sprintengine-worktrees/app/login-fix',
+    existingWorktreePath: '/Users/dev/.builddog-worktrees/app/login-fix',
     cli: 'codex',
   })
   assert.equal(result.ok, true, result.ok ? '' : result.message)
   assert.equal(w.before[0]?.branch, 'agent/login-fix')
-  assert.equal(w.before[0]?.folderPath, '/Users/dev/.sprintengine-worktrees/app/login-fix')
+  assert.equal(w.before[0]?.folderPath, '/Users/dev/.builddog-worktrees/app/login-fix')
   assert.deepEqual(h.worktreeAsks, [])
   assert.equal(w.after[0]?.branch, 'agent/login-fix')
 })

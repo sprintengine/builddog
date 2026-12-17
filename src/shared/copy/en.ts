@@ -6,7 +6,7 @@
 // How the words are written:
 //
 // - A tooltip names the thing or says its state, in a few words: "Up to date",
-//   not "SprintEngine Studio is up to date. Click to check again."
+//   not "BuildDog is up to date. Click to check again."
 // - No "Click to", "Press to", "This will". The control is already a button.
 // - No product name where the person is already inside the product.
 // - A sentence only when a fragment would mislead. A paragraph never: a
@@ -538,7 +538,7 @@ export const en = {
       eventsS: 'Events/s',
       inS: 'In/s',
       totalCalls: 'Total calls',
-      iPCAccountingNeedsDiagnosticsOn: 'IPC accounting needs diagnostics on (dev or SPRINTENGINE_DIAGNOSTICS=1).',
+      iPCAccountingNeedsDiagnosticsOn: 'IPC accounting needs diagnostics on (dev or BUILDDOG_DIAGNOSTICS=1).',
       recentReplayProfiles: (count: unknown) => `Recent replay profiles (${count})`,
       when: 'When',
       session: 'Session',
@@ -9157,12 +9157,12 @@ export const en = {
         close: (title: unknown) => `Close ${title}`,
       },
       // mobile/src/components/BuildDogMark.tsx
-      sprintEngineMonogram: {
-        sprintEngine: 'BuildDog',
+      buildDogMonogram: {
+        buildDog: 'BuildDog',
       },
       // mobile/src/components/BuildDogWordmark.tsx
-      sprintEngineWordmark: {
-        sprintEngine: 'BuildDog',
+      buildDogWordmark: {
+        buildDog: 'BuildDog',
       },
       // mobile/src/components/StaleSnapshotBanner.tsx
       staleSnapshotBanner: {
@@ -10336,7 +10336,7 @@ export const en = {
         thePairingLinkHasNo2: 'The pairing link has no pairing code.',
         thePairingLinkSEndpoint: "The pairing link's endpoint isn't a valid host and port.",
         thatIsNotABuildDog:
-          'That is not a BuildDog pairing link. Scan the square in BuildDog → Settings → Remote access, or paste its sprintengine-tailnet:// link.',
+          'That is not a BuildDog pairing link. Scan the square in BuildDog → Settings → Remote access, or paste its builddog-tailnet:// link.',
       },
       // mobile/src/features/pairing/PairingScanner.tsx
       pairingScanner: {
@@ -10353,7 +10353,7 @@ export const en = {
         scanTheSquareInStudio:
           'Scan the QR code in BuildDog → Settings → Remote access, or tap or paste a pairing link. Both devices need Tailscale.',
         pairingLink: 'Pairing link',
-        sprintengineTailnetPair: 'sprintengine-tailnet://pair?…',
+        builddogTailnetPair: 'builddog-tailnet://pair?…',
         scanStudioSCode: 'Scan the desktop’s code',
         pairing: 'Pairing…',
         pairPhone: 'Pair phone',
@@ -10368,7 +10368,7 @@ export const en = {
       },
       // mobile/src/features/pairing/WelcomeScreen.tsx
       welcomeScreen: {
-        sprintEngine: 'BuildDog',
+        buildDog: 'BuildDog',
         pairWithStudioOnA: 'Pair with BuildDog on a desktop in your tailnet.',
         pairWithADesktop: 'Pair with a desktop',
       },
@@ -11113,15 +11113,15 @@ export const en = {
     },
     // src/renderer/src/components/settings/AppVersionRow.tsx
     appVersionRow: {
-      sprintEngineStudio: 'BuildDog ',
+      buildDog: 'BuildDog ',
       releaseNotes: 'Release notes',
-      downloadSprintEngineStudio: (next: unknown) => `Download BuildDog ${next}`,
+      downloadBuildDog: (next: unknown) => `Download BuildDog ${next}`,
       downloadTheUpdate: 'Download the update',
       download: 'Download',
       retryCheck: 'Retry check',
       checkForUpdates: 'Check for updates',
       retryTheUpdateCheck: 'Retry the update check',
-      downloadingSprintEngineStudio: (next: unknown) => `Downloading BuildDog ${next}`,
+      downloadingBuildDog: (next: unknown) => `Downloading BuildDog ${next}`,
       downloadingTheUpdate: 'Downloading the update',
       restarting: 'Restarting…',
       restartToUpdate: 'Restart to update',
@@ -11900,7 +11900,7 @@ export const en = {
       moreWaysToPair: 'More ways to pair',
       pasteAPairingLink: 'Paste a pairing link',
       machines: 'Machines',
-      sprintengineTailnetPair: 'sprintengine-tailnet://pair?…',
+      builddogTailnetPair: 'builddog-tailnet://pair?…',
       pairingLink: 'Pairing link',
       pair: 'Pair',
       waitingToBeAnswered: 'Waiting to be answered',
@@ -12117,7 +12117,7 @@ export const en = {
       installDirectory: 'Install directory',
       setThisOnlyWhenNoexec:
         'Set this only when the machine’s home folder is mounted noexec. BuildDog then installs its runtime and server here.',
-      localShareSprintengineStudio: '~/.local/share/sprintengine-studio',
+      localShareBuilddogStudio: '~/.local/share/builddog',
       stopTheStudioServerOn: (label: unknown) => `Stop the BuildDog server on ${label}?`,
       runningChatsGetAMinute: 'Running chats get a minute to finish.',
       stopIt: 'Stop it',
@@ -12583,7 +12583,7 @@ export const en = {
       workLeftInAPooled: 'Work left in a pooled worktree',
       poolOverItsGBLimit: (diskLimitGb: unknown) => `Pool over its ${diskLimitGb} GB limit`,
       underThePoolLimit: (size: unknown) => `${size} under the pool limit`,
-      projectSprintengineWorktreesProject: '<project>/../.sprintengine-worktrees/<project>/',
+      projectBuilddogWorktreesProject: '<project>/../.builddog-worktrees/<project>/',
       noBranch: 'no branch',
       installingDependencies: (progress: unknown) => `installing dependencies · ${progress}`,
       theChatWasDoneWith:
@@ -13996,7 +13996,7 @@ export const en = {
     extensionScaffold: {
       nameTheExtension: 'Name the extension.',
       useLowercaseLettersDigitsAnd: 'Use lowercase letters, digits and hyphens, starting with a letter or digit.',
-      idsStartingStudioOrSprintengine: `Ids starting "studio-" or "sprintengine-" are BuildDog’s own; choose another name.`,
+      idsStartingStudioOrBuilddog: `Ids starting "studio-" or "builddog-" are BuildDog’s own; choose another name.`,
     },
     // src/shared/host-gh.ts
     hostGh: {
@@ -14811,7 +14811,7 @@ export const en = {
         `Chat "${workspaceId}" has no chat agent "${agentId}".`,
       nameTheChatByChat: 'Name the chat by "chat" or by "workspaceId", not both.',
       chatMustBeAChats:
-        '"chat" must be a chat\'s address (<environmentId>:<chatId>) or its link (sprintengine://chat/<environmentId>/<chatId>).',
+        '"chat" must be a chat\'s address (<environmentId>:<chatId>) or its link (builddog://chat/<environmentId>/<chatId>).',
       chatOrWorkspaceIdIsRequired: '"chat" or "workspaceId" is required.',
       thisProcessHasNoChats: 'This process has no chats to reach.',
       messageMustBe1To: (max: unknown) => `"message" must be 1 to ${max} characters.`,
@@ -16122,7 +16122,7 @@ export const en = {
         buildDogsDatabaseAtIsDamaged: (path: unknown) =>
           `BuildDog's database at ${path} is damaged or is not a SQLite database, so BuildDog cannot start. To recover, quit BuildDog and move that file, with any -wal and -shm files beside it, out of the folder. BuildDog makes a new, empty database at the next start.`,
         buildDogCannotKeepItsDatabase: (path: unknown, detail: unknown) =>
-          `BuildDog cannot keep its database in ${path}: ${detail}. That usually means the folder is on a network drive or a share. Start BuildDog with a data folder on a local disk: for the desktop app, set SPRINTENGINE_USER_DATA_DIR before it starts; for a BuildDog server, pass --data-dir.`,
+          `BuildDog cannot keep its database in ${path}: ${detail}. That usually means the folder is on a network drive or a share. Start BuildDog with a data folder on a local disk: for the desktop app, set BUILDDOG_USER_DATA_DIR before it starts; for a BuildDog server, pass --data-dir.`,
         buildDogsDatabaseAtWasChanged: (path: unknown, detail: unknown) =>
           `BuildDog's database at ${path} was changed by a newer BuildDog (${detail}). Update this BuildDog, or move the database aside to go back to the records as they were before it.`,
       },
@@ -16350,9 +16350,9 @@ export const en = {
       usage: `Usage: studio-server [serve] [options]
       
         --data-dir <dir>           Where the server keeps its data (default: the XDG data directory,
-                                   or SPRINTENGINE_USER_DATA_DIR)
+                                   or BUILDDOG_USER_DATA_DIR)
         --logs-dir <dir>           Where it writes diagnostics (default: logs/ in a data directory given
-                                   by flag or SPRINTENGINE_USER_DATA_DIR, else the XDG state directory)
+                                   by flag or BUILDDOG_USER_DATA_DIR, else the XDG state directory)
         --app-root <dir>           The checkout or install the server runs from (default: beside the bundle)
         --resources-dir <dir>      An installed build's resources directory
         --packaged                 This is an installed build, not a source checkout

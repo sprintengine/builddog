@@ -22,7 +22,7 @@ import type { CanvasElement } from '../../shared/canvas/types'
 
 const ROOT = '/Users/dev/project'
 const WORKSPACE = 'workspace-1'
-const USER_DATA = '/Users/dev/Library/Application Support/SprintEngine Studio'
+const USER_DATA = '/Users/dev/Library/Application Support/BuildDog'
 const STORE = canvasBoardStoreDir(USER_DATA, ROOT)
 const EXPORT_DIR = '/Users/dev/project/docs/diagrams'
 

@@ -5,7 +5,7 @@ import { copy as appCopy } from '../../../shared/copy'
 
 /** The drag type that a file-drop payload is written and read under. */
 export const FILE_DROP_MIME = 'application/x-builddog-file-drop'
-const SPRINTENGINE_COMMIT_DROP_MIME = 'application/x-sprintengine-commit-drop'
+const BUILDDOG_COMMIT_DROP_MIME = 'application/x-builddog-commit-drop'
 
 export type FileDropPayload = {
   version: 1
@@ -34,12 +34,12 @@ export function hasFileDropData(dataTransfer: DataTransfer): boolean {
 
 export function setCommitDropData(dataTransfer: DataTransfer, hash: string): void {
   dataTransfer.effectAllowed = 'copy'
-  dataTransfer.setData(SPRINTENGINE_COMMIT_DROP_MIME, hash)
+  dataTransfer.setData(BUILDDOG_COMMIT_DROP_MIME, hash)
   dataTransfer.setData('text/plain', hash)
 }
 
 export function hasCommitDropData(dataTransfer: DataTransfer): boolean {
-  return Array.from(dataTransfer.types).includes(SPRINTENGINE_COMMIT_DROP_MIME)
+  return Array.from(dataTransfer.types).includes(BUILDDOG_COMMIT_DROP_MIME)
 }
 
 export async function pasteDroppedCommitIntoTerminal(input: {
@@ -58,7 +58,7 @@ export async function pasteDroppedCommitIntoTerminal(input: {
 }
 
 function parseCommitDropHash(dataTransfer: DataTransfer): string | null {
-  const raw = dataTransfer.getData(SPRINTENGINE_COMMIT_DROP_MIME).trim()
+  const raw = dataTransfer.getData(BUILDDOG_COMMIT_DROP_MIME).trim()
   return /^[0-9a-fA-F]{4,64}$/.test(raw) ? raw : null
 }
 

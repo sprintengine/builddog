@@ -283,7 +283,7 @@ test('NewAgentPanel launch paths', async () => {
           {
             ...useWorkspaceStore.getState().workspaces[0],
             id: 'ws-1',
-            name: 'sprintengine',
+            name: 'builddog',
             folderPath: '/proj',
             mode: 'standard',
             agents: {},
@@ -697,9 +697,9 @@ test('NewAgentPanel launch paths', async () => {
       input.value = text
       input.setSelectionRange(text.length, text.length)
       input.focus()
-      ;(dom.window as unknown as Record<string, unknown>).sprintengineBootComposer = {
+      ;(dom.window as unknown as Record<string, unknown>).builddogBootComposer = {
         version: 1,
-        storageKey: 'sprintengine-boot-composer',
+        storageKey: 'builddog-boot-composer',
         lookSignature: () => '',
         buildId: () => '',
         windowId: 'primary',
@@ -741,7 +741,7 @@ test('NewAgentPanel launch paths', async () => {
       assert.equal(view.launches.length, 0)
       view.unmount()
       box.remove()
-      delete (dom.window as unknown as Record<string, unknown>).sprintengineBootComposer
+      delete (dom.window as unknown as Record<string, unknown>).builddogBootComposer
     })
 
     // ⌘⏎ (`chat.new.launchInBackground`): the launch ⏎ makes, marked to stay,
@@ -1217,7 +1217,7 @@ test('NewAgentPanel launch paths', async () => {
           {
             id: '0123456789abcdef',
             label: 'sandbox',
-            destination: 'sprintengine-0123456789abcdef',
+            destination: 'builddog-0123456789abcdef',
             resolved: null,
             environmentId: null,
             settings: {},
@@ -1230,8 +1230,8 @@ test('NewAgentPanel launch paths', async () => {
             notes: [],
             container: {
               host: { kind: 'local' },
-              name: 'sprintengine-0123456789abcdef',
-              image: 'sprintengine-studio-agent:0123456789ab',
+              name: 'builddog-0123456789abcdef',
+              image: 'builddog-agent:0123456789ab',
               createdAt: 0,
             },
           },
@@ -1290,11 +1290,11 @@ test('NewAgentPanel launch paths', async () => {
         })
         const container = (id: string, label: string, host: Record<string, unknown>) =>
           machine(id, label, {
-            destination: `sprintengine-${id}`,
+            destination: `builddog-${id}`,
             container: {
               host,
-              name: `sprintengine-${id}`,
-              image: 'sprintengine-studio-agent:0123456789ab',
+              name: `builddog-${id}`,
+              image: 'builddog-agent:0123456789ab',
               createdAt: 0,
             },
           })

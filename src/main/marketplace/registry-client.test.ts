@@ -455,12 +455,12 @@ test('registry-client', async () => {
     )
     assert.equal(configuredMarketplaceRegistryUrl({}), DEFAULT_MARKETPLACE_REGISTRY_URL)
     assert.equal(
-      configuredMarketplaceRegistryUrl({ SPRINTENGINE_MARKETPLACE_REGISTRY_URL: '   ' }),
+      configuredMarketplaceRegistryUrl({ BUILDDOG_MARKETPLACE_REGISTRY_URL: '   ' }),
       DEFAULT_MARKETPLACE_REGISTRY_URL,
     )
     assert.equal(
       configuredMarketplaceRegistryUrl({
-        SPRINTENGINE_MARKETPLACE_REGISTRY_URL: ' https://catalogue.example.com/v1/registry ',
+        BUILDDOG_MARKETPLACE_REGISTRY_URL: ' https://catalogue.example.com/v1/registry ',
       }),
       'https://catalogue.example.com/v1/registry',
     )
@@ -481,7 +481,7 @@ test('registry-client', async () => {
         return response
       }
       const client = new MarketplaceRegistryClient({
-        registryUrl: configuredMarketplaceRegistryUrl({ SPRINTENGINE_MARKETPLACE_REGISTRY_URL: catalogueUrl }),
+        registryUrl: configuredMarketplaceRegistryUrl({ BUILDDOG_MARKETPLACE_REGISTRY_URL: catalogueUrl }),
         cachePath: join(dir, 'cache.json'),
         fetcher,
         now: () => new Date('2026-06-16T00:00:00.000Z'),
@@ -519,7 +519,7 @@ test('registry-client', async () => {
       validPlugin({
         id: 'codex',
         name: 'Codex',
-        publisher: { name: 'SprintEngine Labs', verified: true },
+        publisher: { name: 'BuildDog Labs', verified: true },
         category: 'Agent CLI',
         tags: undefined,
         source: undefined,
@@ -563,7 +563,7 @@ test('registry-client', async () => {
     }
 
     const catalogueUrl = configuredMarketplaceRegistryUrl({
-      SPRINTENGINE_MARKETPLACE_REGISTRY_URL: 'https://catalogue.example.com/v1/registry',
+      BUILDDOG_MARKETPLACE_REGISTRY_URL: 'https://catalogue.example.com/v1/registry',
     })
     const githubRawUrl = configuredMarketplaceRegistryUrl({})
     assert.notEqual(catalogueUrl, githubRawUrl, 'the two transports must be distinct URLs')

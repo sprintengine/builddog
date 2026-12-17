@@ -14,7 +14,7 @@ export type ShellRevealDeps = {
   isCanvasWorker: (window: BrowserWindow) => boolean
   revealMainWindow: (window: BrowserWindow) => void
   /**
-   * Open a chat as its `sprintengine://chat/…` link would: the link router
+   * Open a chat as its `builddog://chat/…` link would: the link router
    * picks the window that holds it and brings it forward. Late-bound, since the
    * router is built with the app's lifecycle; null until then.
    */

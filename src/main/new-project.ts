@@ -46,7 +46,7 @@ function githubHeaders(token: string): Record<string, string> {
     Accept: 'application/vnd.github+json',
     // not-copy: This is the HTTP Authorization header that the server reads, not words for a person.
     Authorization: `Bearer ${token}`,
-    'User-Agent': 'sprintengine-new-project',
+    'User-Agent': 'builddog-new-project',
     'X-GitHub-Api-Version': '2022-11-28',
   }
 }

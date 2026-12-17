@@ -103,7 +103,7 @@ function sessionRecords(): Array<Record<string, unknown>> {
 }
 
 async function fixture(): Promise<{ projects: string; file: string }> {
-  const root = await mkdtemp(join(tmpdir(), 'sprintengine-claude-import-'))
+  const root = await mkdtemp(join(tmpdir(), 'builddog-claude-import-'))
   roots.add(root)
   const projects = join(root, 'projects')
   const folder = join(projects, '-Users-dev-acme-app')
@@ -254,7 +254,7 @@ test('the person’s message is unwrapped from the tags the CLI puts around it',
 })
 
 test('a session that kept its plan with the task tools reads back with the plan on its todo rows', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'sprintengine-claude-import-'))
+  const root = await mkdtemp(join(tmpdir(), 'builddog-claude-import-'))
   roots.add(root)
   const file = join(root, `${SESSION}.jsonl`)
   const call = (id: string, name: string, input: Record<string, unknown>, at: string) =>

@@ -266,7 +266,7 @@ test('a message Studio sent keeps its origin on the user entry, the full and the
     event('turn_completed', 5, { turnId: 't1' }),
     event('user_message', 10, {
       turnId: 't2',
-      text: '[SprintEngine Studio] Agent Scout, which you launched, finished its turn.',
+      text: '[BuildDog] Agent Scout, which you launched, finished its turn.',
       origin: { kind: 'studio', reason: 'agent-notice' },
     }),
   ]

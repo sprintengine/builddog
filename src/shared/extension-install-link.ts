@@ -2,7 +2,7 @@ import { isAllowedGitUrl, isReservedInstallKey } from '../../packages/extension-
 import { isExtensionInstallKey } from '../../packages/extension-sdk/src/extension-manifest'
 import { copy } from './copy'
 
-// An install link: `sprintengine://extensions/<publisher>.<id>?catalog=…`. It
+// An install link: `builddog://extensions/<publisher>.<id>?catalog=…`. It
 // opens the extension's page in Settings → Extensions and never installs: the
 // person reads the page and presses Install, and the usual review applies.
 //
@@ -15,7 +15,7 @@ import { copy } from './copy'
 
 export const EXTENSION_LINK_MAX_LENGTH = 2048
 const CATALOGUE_URL_MAX_LENGTH = 512
-const PREFIX = 'sprintengine://extensions'
+const PREFIX = 'builddog://extensions'
 
 /** Main to a workspace window: open this extension's page. */
 export const EXTENSION_LINK_OPEN_CHANNEL = 'extension-link:open'

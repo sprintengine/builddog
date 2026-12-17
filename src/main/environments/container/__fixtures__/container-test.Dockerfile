@@ -9,8 +9,8 @@ RUN apt-get -o Acquire::Retries=3 update \
  && apt-get -o Acquire::Retries=3 install -y --no-install-recommends ca-certificates git procps \
  && rm -rf /var/lib/apt/lists/* \
  && useradd -m -u 1000 -s /bin/sh node \
- && mkdir -p /studio-logins/claude /studio-logins/config/git /studio-repos /opt/sprintengine-studio \
- && chown -R node:node /studio-logins /studio-repos /opt/sprintengine-studio
+ && mkdir -p /studio-logins/claude /studio-logins/config/git /studio-repos /opt/builddog \
+ && chown -R node:node /studio-logins /studio-repos /opt/builddog
 USER node
 WORKDIR /home/node
 RUN mkdir -p /home/node/work

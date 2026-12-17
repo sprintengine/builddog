@@ -241,7 +241,7 @@ export default function WorktreeManager({
       setBranchName('')
       return
     }
-    setBranchName(`sprintengine/${slug}`)
+    setBranchName(`builddog/${slug}`)
   }, [worktreeName])
 
   const refreshWorktrees = useCallback(async () => {
@@ -751,7 +751,7 @@ export default function WorktreeManager({
                   value={branchName}
                   onChange={(event) => setBranchName(event.target.value)}
                   disabled={formDisabled}
-                  placeholder="sprintengine/feature-login"
+                  placeholder="builddog/feature-login"
                   className="min-w-0 font-mono"
                 />
               </Field>

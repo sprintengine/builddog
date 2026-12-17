@@ -21,9 +21,9 @@
 //   git           XDG_CONFIG_HOME/git        config (gh as the credential helper for GitHub)
 
 /** The volume's name on every host. */
-export const LOGINS_VOLUME = 'sprintengine-logins'
+export const LOGINS_VOLUME = 'builddog-logins'
 /** The label it carries: Studio's, and never removed with a container. */
-export const LOGINS_LABEL = 'sprintengine.studio.logins'
+export const LOGINS_LABEL = 'builddog.logins'
 /** Where it is mounted inside every container. */
 export const LOGINS_ROOT = '/studio-logins'
 

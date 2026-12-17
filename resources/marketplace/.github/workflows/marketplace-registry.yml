@@ -32,28 +32,28 @@ jobs:
         with:
           path: registry
 
-      - name: Checkout SprintEngine validation tooling
+      - name: Checkout BuildDog validation tooling
         uses: actions/checkout@v4
         with:
-          repository: ${{ vars.SPRINTENGINE_APP_REPOSITORY || 'sprintengine/builddog' }}
-          ref: ${{ vars.SPRINTENGINE_APP_REF || 'main' }}
-          path: sprintengine
+          repository: ${{ vars.BUILDDOG_APP_REPOSITORY || 'sprintengine/builddog' }}
+          ref: ${{ vars.BUILDDOG_APP_REF || 'main' }}
+          path: builddog
 
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: sprintengine/package-lock.json
+          cache-dependency-path: builddog/package-lock.json
 
       - name: Install validation dependencies
-        working-directory: sprintengine
+        working-directory: builddog
         run: npm ci
 
       - name: Validate registry root
-        working-directory: sprintengine
+        working-directory: builddog
         run: npm run verify:marketplace-registry -- --root "$GITHUB_WORKSPACE/registry"
 
       - name: Exercise valid and tampered submissions
-        working-directory: sprintengine
+        working-directory: builddog
         run: npx vitest run verify-marketplace.test

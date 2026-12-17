@@ -40,11 +40,11 @@ import { copy } from '../../shared/copy'
 // it is) is decided over the folder's files every time, from the bytes on
 // disk, not carried over from the install.
 
-// SPRINTENGINE_USER_EXTENSION_ROOT redirects discovery for hermetic end-to-end
-// testing (paired with SPRINTENGINE_USER_DATA_DIR temp profiles). It moves the
+// BUILDDOG_USER_EXTENSION_ROOT redirects discovery for hermetic end-to-end
+// testing (paired with BUILDDOG_USER_DATA_DIR temp profiles). It moves the
 // install root only; approval applies to that root exactly as to the default one.
 export function defaultUserModuleRoot(): string {
-  const override = readStudioEnv('SPRINTENGINE_USER_EXTENSION_ROOT')?.trim()
+  const override = readStudioEnv('BUILDDOG_USER_EXTENSION_ROOT')?.trim()
   if (override) return override
   return join(studioHomeDir(), 'extensions')
 }

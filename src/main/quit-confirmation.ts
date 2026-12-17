@@ -1,5 +1,5 @@
 /**
- * "Quit SprintEngine Studio? 3 agents are still working." — the question a
+ * "Quit BuildDog? 3 agents are still working." — the question a
  * person's own quit is asked while agent turns are running, or while this
  * computer's schedules and pull request watches would stop with it (owner
  * ruling: stopping them is never silent, so the question names them), and the

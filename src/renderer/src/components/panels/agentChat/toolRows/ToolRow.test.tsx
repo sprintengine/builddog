@@ -1113,7 +1113,7 @@ test("a step's returned pictures are drawn in its body, one preview each", async
     renderToStaticMarkup(
       <ToolBody
         tool={tool({
-          name: 'mcp__sprintengine-studio__browser_screenshot',
+          name: 'mcp__builddog__browser_screenshot',
           output: 'Captured 1280×800.',
           images: [
             '/Users/dev/Studio/conversation-images/s/shot-1.png',
@@ -1136,7 +1136,7 @@ test('a step called with nothing that answered only with a picture draws the pic
     renderToStaticMarkup(
       <ToolBody
         tool={tool({
-          name: 'mcp__sprintengine-studio__browser_screenshot',
+          name: 'mcp__builddog__browser_screenshot',
           input: {},
           output: '',
           images: ['/Users/dev/Studio/conversation-images/c1/shot-1.png'],

@@ -1,4 +1,4 @@
-// `@builddog/conversation-view`: a SprintEngine Studio conversation,
+// `@builddog/conversation-view`: a BuildDog conversation,
 // read-only, as a React component another app renders over its own Studio
 // connection (phase 9 spec, 5.1 to 5.3). Its rows come from
 // `@builddog/conversation-timeline`.

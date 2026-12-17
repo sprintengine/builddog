@@ -126,7 +126,7 @@ test('the utility launcher forks the bundle by name, pipes its output, and kills
   const signals: Array<[number, string]> = []
   const child = forkUtilityServer({
     utilityProcess,
-    modulePath: '/Applications/SprintEngine Studio.app/Contents/Resources/app.asar/out/main/studio-server.js',
+    modulePath: '/Applications/BuildDog.app/Contents/Resources/app.asar/out/main/studio-server.js',
     log,
     killProcess: (pid, signal) => signals.push([pid, signal]),
     platform: 'darwin',
@@ -170,7 +170,7 @@ test('on Windows the launcher ends a hung server the one way there is', () => {
   })
   const child = forkUtilityServer({
     utilityProcess: { fork: () => process } as unknown as UtilityForker,
-    modulePath: 'C:\\Program Files\\SprintEngine Studio\\resources\\app.asar\\out\\main\\studio-server.js',
+    modulePath: 'C:\\Program Files\\BuildDog\\resources\\app.asar\\out\\main\\studio-server.js',
     log,
     killProcess: () => {
       throw new Error('not used on Windows')

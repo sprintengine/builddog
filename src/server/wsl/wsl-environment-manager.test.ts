@@ -310,11 +310,11 @@ test("a WSL terminal agent reaches the distribution's own gateway, proven by the
     const child = spawn(process.execPath, [BRIDGE], {
       env: {
         PATH: process.env.PATH,
-        SPRINTENGINE_USER_DATA_DIR: connection.dataDir,
-        SPRINTENGINE_WORKSPACE_ID: agent.workspaceId,
-        SPRINTENGINE_AGENT_ID: agent.agentId,
-        SPRINTENGINE_AGENT_CLI: agent.cliId,
-        SPRINTENGINE_MCP_CHANNEL_TOKEN: issued.token,
+        BUILDDOG_USER_DATA_DIR: connection.dataDir,
+        BUILDDOG_WORKSPACE_ID: agent.workspaceId,
+        BUILDDOG_AGENT_ID: agent.agentId,
+        BUILDDOG_AGENT_CLI: agent.cliId,
+        BUILDDOG_MCP_CHANNEL_TOKEN: issued.token,
       },
     })
     let text = ''
@@ -337,9 +337,9 @@ test("a WSL terminal agent reaches the distribution's own gateway, proven by the
   const other = tokens.issue('Ubuntu', { workspaceId: 'ws-2', agentId: 'agent-2' })
   await other.sent
   const proven = await agentSession(socketPath)
-  void proven.call('sprintengine.studio/connect', { ...agent, launchToken: issued.token })
+  void proven.call('builddog/connect', { ...agent, launchToken: issued.token })
   // Said again as the same agent, with another launch's token.
-  const second = await replyWithin(proven.call('sprintengine.studio/connect', { ...agent, launchToken: other.token }))
+  const second = await replyWithin(proven.call('builddog/connect', { ...agent, launchToken: other.token }))
   assert.match(String(second?.error?.message), /already belongs to another agent/u)
 
   // Revoked with its terminal: the connection it proved is ended there, and
@@ -351,10 +351,8 @@ test("a WSL terminal agent reaches the distribution's own gateway, proven by the
   ])
   assert.equal(ended, true, 'the distribution ended the connection the revoked token proved')
   const unproven = await agentSession(socketPath)
-  void unproven.call('sprintengine.studio/connect', { ...agent, launchToken: issued.token })
-  const unbound = await replyWithin(
-    unproven.call('sprintengine.studio/connect', { ...agent, launchToken: other.token }),
-  )
+  void unproven.call('builddog/connect', { ...agent, launchToken: issued.token })
+  const unbound = await replyWithin(unproven.call('builddog/connect', { ...agent, launchToken: other.token }))
   assert.equal(unbound?.error, undefined, 'nothing bound the connection, so another token is not refused')
   unproven.close()
 
@@ -369,12 +367,12 @@ test("a WSL terminal agent reaches the distribution's own gateway, proven by the
   }
   const after = await agentSession(next)
   const agent2 = { workspaceId: 'ws-2', agentId: 'agent-2' }
-  void after.call('sprintengine.studio/connect', { ...agent2, launchToken: other.token })
-  const refused = await replyWithin(after.call('sprintengine.studio/connect', { ...agent2, launchToken: issued.token }))
+  void after.call('builddog/connect', { ...agent2, launchToken: other.token })
+  const refused = await replyWithin(after.call('builddog/connect', { ...agent2, launchToken: issued.token }))
   assert.equal(refused?.error, undefined, 'the revoked token is not live there, so it is not a second launch')
   const third = tokens.issue('Ubuntu', { workspaceId: 'ws-3', agentId: 'agent-3' })
   await third.sent
-  const taken = await replyWithin(after.call('sprintengine.studio/connect', { ...agent2, launchToken: third.token }))
+  const taken = await replyWithin(after.call('builddog/connect', { ...agent2, launchToken: third.token }))
   assert.match(String(taken?.error?.message), /already belongs to another agent/u, 'the live one was told again')
   after.close()
 }, 60_000)
@@ -1216,7 +1214,7 @@ test('a killed server is not taken for a loopback that failed, says it was kille
   assert.ok(first.ok, first.ok ? '' : first.message)
   assert.equal(wsl.status('Ubuntu').transport, 'loopback')
   // The server keeps its own log in the distribution, where the checklist reads it.
-  const logsDir = join(home, '.local', 'state', 'sprintengine-studio', 'logs', 'data-0123456789ab')
+  const logsDir = join(home, '.local', 'state', 'builddog', 'logs', 'data-0123456789ab')
   const logFile = readdirSync(logsDir).find((name) => /^server-\d{4}-\d{2}-\d{2}\.log$/u.test(name))
   assert.ok(logFile, 'a server log is written')
   assert.match(readFileSync(join(logsDir, logFile), 'utf8'), /\[studio-server\] ready in \d+ ms/u)

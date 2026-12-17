@@ -130,7 +130,7 @@ test('paths', async () => {
     assert.equal(canvasBoardIsInStore(accepted('arch')), true)
     assert.equal(canvasBoardIsInStore(accepted('./arch.excalidraw')), true, 'a leading ./ is still a bare name')
     assert.equal(canvasBoardIsInStore('diagrams/arch.excalidraw'), false)
-    assert.equal(canvasBoardIsInStore('.sprintengine/canvas/arch.excalidraw'), false, 'no project folder is the store')
+    assert.equal(canvasBoardIsInStore('.builddog/canvas/arch.excalidraw'), false, 'no project folder is the store')
     assert.equal(canvasBoardIsInStore('docs\\arch.excalidraw'), false)
   })
 

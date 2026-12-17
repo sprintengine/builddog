@@ -86,7 +86,7 @@ test('a replace whose new server fails starts the previous tree again and record
   assert.deepEqual(result.launched, ['1.5.0:/server-1.5.0', '1.4.0:/server-1.4.0'])
   assert.match(
     result.lines.at(-1) ?? '',
-    /^@@SPRINTENGINE_FAIL update-failed BuildDog server 1\.5\.0 did not start, so 1\.4\.0 runs again\. .*EADDRINUSE/u,
+    /^@@BUILDDOG_FAIL update-failed BuildDog server 1\.5\.0 did not start, so 1\.4\.0 runs again\. .*EADDRINUSE/u,
   )
   const record = failedRecord(at.runDir)
   assert.deepEqual(
@@ -116,10 +116,10 @@ test('a start that succeeds removes the record; a first start that fails has not
   )
   const failed = await upgrade(at, '1.5.0', () => ({ ok: false, message: 'still no' }), false)
   assert.deepEqual(failed.launched, ['1.5.0:/server-1.5.0'])
-  assert.match(failed.lines.at(-1) ?? '', /^@@SPRINTENGINE_FAIL start still no/u)
+  assert.match(failed.lines.at(-1) ?? '', /^@@BUILDDOG_FAIL start still no/u)
   assert.ok(existsSync(join(at.runDir, FAILED_UPDATE_FILENAME)), 'kept until a start succeeds')
   const started = await upgrade(at, '1.5.0', () => ({ ok: true }), false)
   assert.equal(started.code, 0)
-  assert.ok(started.lines.at(-1)?.startsWith('@@SPRINTENGINE_READY '))
+  assert.ok(started.lines.at(-1)?.startsWith('@@BUILDDOG_READY '))
   assert.ok(!existsSync(join(at.runDir, FAILED_UPDATE_FILENAME)))
 })

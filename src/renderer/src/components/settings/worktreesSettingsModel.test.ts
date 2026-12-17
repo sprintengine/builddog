@@ -19,7 +19,7 @@ const GB = 1024 ** 3
 const NOW = 1_000_000_000_000
 const MIN = 60_000
 const REPO = '/code/app'
-const POOL = '/code/.sprintengine-worktrees/app'
+const POOL = '/code/.builddog-worktrees/app'
 
 function slot(id: string, patch: Partial<WorktreePoolSlotView>): WorktreePoolSlotView {
   return {
@@ -217,7 +217,7 @@ test('a chat on an SSH machine lists its project, which that machine’s own Stu
   const onMachine: WorktreeChatSource = {
     id: 'w9',
     name: 'On build-box',
-    folderPath: 'ssh://build-box/home/dev/.sprintengine-worktrees/app/app-01',
+    folderPath: 'ssh://build-box/home/dev/.builddog-worktrees/app/app-01',
     worktree: { repoRoot: 'ssh://build-box/home/dev/app' },
     agents: {},
   }
@@ -253,9 +253,9 @@ test('a worktree an agent of an open chat was spawned into is in use, not free t
         defaultRef: 'origin/main',
         pool: null,
         worktrees: [
-          entry('/code/.sprintengine-worktrees/app/agent-tab', { branch: 'agent/tab' }),
-          entry('/code/.sprintengine-worktrees/app/agent-cwd', { branch: 'agent/cwd' }),
-          entry('/code/.sprintengine-worktrees/app/orphan', { branch: 'agent/orphan' }),
+          entry('/code/.builddog-worktrees/app/agent-tab', { branch: 'agent/tab' }),
+          entry('/code/.builddog-worktrees/app/agent-cwd', { branch: 'agent/cwd' }),
+          entry('/code/.builddog-worktrees/app/orphan', { branch: 'agent/orphan' }),
         ],
         error: null,
       },
@@ -267,12 +267,12 @@ test('a worktree an agent of an open chat was spawned into is in use, not free t
       name: 'Main chat',
       folderPath: REPO,
       agents: {
-        'agent-a': { execution: { cwd: '/code/.sprintengine-worktrees/app/agent-cwd/src', worktreeId: null } },
+        'agent-a': { execution: { cwd: '/code/.builddog-worktrees/app/agent-cwd/src', worktreeId: null } },
       },
       worktreeState: {
         entries: {
-          tab: { path: '/code/.sprintengine-worktrees/app/agent-tab', status: 'assigned', ownerAgentId: null },
-          orphan: { path: '/code/.sprintengine-worktrees/app/orphan', status: 'assigned', ownerAgentId: 'gone' },
+          tab: { path: '/code/.builddog-worktrees/app/agent-tab', status: 'assigned', ownerAgentId: null },
+          orphan: { path: '/code/.builddog-worktrees/app/orphan', status: 'assigned', ownerAgentId: 'gone' },
         },
       },
     },

@@ -15,7 +15,7 @@ import { ownChatKey, testChatViewAddressing } from '../shared/chat-views.test-he
 type Harness = ReturnType<typeof harness>
 
 function harness() {
-  const dir = mkdtempSync(join(tmpdir(), 'sprintengine-workspace-registry-'))
+  const dir = mkdtempSync(join(tmpdir(), 'builddog-workspace-registry-'))
   const diagnostics: WorkspaceRegistryDiagnostic[] = []
   let clock = 1_000
   const store = createWorkspaceRegistryStore({
@@ -187,7 +187,7 @@ test('a restart reloads a complete registry — no placeholders, every layout re
 
 test('a failed write warns and leaves in-memory state usable', async () => {
   const diagnostics: WorkspaceRegistryDiagnostic[] = []
-  const dir = mkdtempSync(join(tmpdir(), 'sprintengine-workspace-registry-failing-'))
+  const dir = mkdtempSync(join(tmpdir(), 'builddog-workspace-registry-failing-'))
   const database = testDatabaseAt(dir)
   // A database that refuses every write: the app keeps working.
   const store = createWorkspaceRegistryStore({

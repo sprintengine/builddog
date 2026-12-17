@@ -56,10 +56,7 @@ export function createEmbedRoutes(options: {
       const body = html
         .replaceAll('"./assets/', '"../../assets/')
         .replaceAll('"./fonts/', '"../../fonts/')
-        .replace(
-          '<head>',
-          `<head>\n    <meta name="sprintengine-embed-origins" content="${embed.origins.join(' ')}" />`,
-        )
+        .replace('<head>', `<head>\n    <meta name="builddog-embed-origins" content="${embed.origins.join(' ')}" />`)
       response.writeHead(200, {
         ...options.pageHeaders(origin, embed.origins),
         'Content-Type': 'text/html; charset=utf-8',

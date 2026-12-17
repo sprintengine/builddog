@@ -75,24 +75,18 @@ test('a chat’s CLI is the agent for the command it runs; a shell needs none, a
 test('the install runs in a helper with the cache writable, made like every other container', () => {
   const script = installAgentScript({
     agent: codex,
-    image: 'sprintengine-studio-agent:0123456789ab',
+    image: 'builddog-agent:0123456789ab',
     context: 'colima',
   })
+  assert.match(script, /^docker --context colima volume create --label builddog\.agents=1 builddog-agents /u)
   assert.match(
     script,
-    /^docker --context colima volume create --label sprintengine\.studio\.agents=1 sprintengine-agents /u,
+    /\ndocker --context colima run --rm --label builddog\.container=1 --cap-drop ALL --security-opt no-new-privileges -u node /u,
   )
-  assert.match(
-    script,
-    /\ndocker --context colima run --rm --label sprintengine\.studio\.container=1 --cap-drop ALL --security-opt no-new-privileges -u node /u,
-  )
-  assert.match(script, / -v sprintengine-agents:\/studio-agents sprintengine-studio-agent:0123456789ab sh -c /u)
+  assert.match(script, / -v builddog-agents:\/studio-agents builddog-agent:0123456789ab sh -c /u)
   assert.doesNotMatch(script, /studio-logins|studio-repos|--network/u)
-  assert.match(
-    installAgentScript({ agent: codex, image: 'sprintengine-studio-agent:x', network: 'none' }),
-    / --network none /u,
-  )
-  assert.throws(() => installAgentScript({ agent: codex, image: 'sprintengine-studio-agent:x', volume: 'other; id' }))
+  assert.match(installAgentScript({ agent: codex, image: 'builddog-agent:x', network: 'none' }), / --network none /u)
+  assert.throws(() => installAgentScript({ agent: codex, image: 'builddog-agent:x', volume: 'other; id' }))
 })
 
 /** Stand-ins for the helper's tools: its architecture, a flock that writes down what it was asked, and npm. */

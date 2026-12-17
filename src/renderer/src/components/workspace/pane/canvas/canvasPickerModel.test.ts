@@ -120,7 +120,7 @@ test('canvasPickerModel', async () => {
 
   run('a board in the app store is said to be in app storage, and a project board names its folder', () => {
     assert.equal(canvasBoardFolder('Arch.EXCALIDRAW'), CANVAS_STORE_LOCATION_LABEL)
-    assert.equal(canvasBoardFolder('.sprintengine/other/arch.excalidraw'), '.sprintengine/other')
+    assert.equal(canvasBoardFolder('.builddog/other/arch.excalidraw'), '.builddog/other')
   })
 
   run('a unique name is the base until the base is taken', () => {

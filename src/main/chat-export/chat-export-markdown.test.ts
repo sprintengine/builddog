@@ -21,7 +21,7 @@ function exported(attachments = true): ChatExportDocument {
       ),
     },
     {
-      title: 'Release SprintEngine Studio',
+      title: 'Release BuildDog',
       project: 'acme-app',
       engine: 'Claude Code',
       model: null,
@@ -33,14 +33,14 @@ function exported(attachments = true): ChatExportDocument {
   )
 }
 
-const FOLDER = 'Release SprintEngine Studio – 2026-10-20-files'
+const FOLDER = 'Release BuildDog – 2026-10-20-files'
 
 test('the document opens with its title, the facts and where it came from', () => {
   const { markdown } = writeChatExportMarkdown(exported(), FOLDER)
   assert.ok(
     markdown.startsWith(
       [
-        '# Release SprintEngine Studio',
+        '# Release BuildDog',
         '',
         '**Project:** acme-app  ',
         '**Agent:** Claude Code · claude-sonnet-4-5  ',
@@ -94,9 +94,7 @@ test('steps, agents and decisions are one quiet line each, and the hidden parts 
 test('an attached picture is written beside the document and linked by its relative path', () => {
   const { markdown, files } = writeChatExportMarkdown(exported(), FOLDER)
   assert.deepEqual(files, [{ path: `${FOLDER}/image-1.png`, data: EXPORT_CHAT_PNG }])
-  assert.ok(
-    markdown.includes('![screenshot.png](Release%20SprintEngine%20Studio%20%E2%80%93%202026-10-20-files/image-1.png)'),
-  )
+  assert.ok(markdown.includes('![screenshot.png](Release%20BuildDog%20%E2%80%93%202026-10-20-files/image-1.png)'))
   assert.ok(markdown.includes('Attached files: `/Users/dev/acme-app/scripts/release.mjs`'))
 })
 

@@ -36,7 +36,7 @@ test('workspace-skills-service', async () => {
   }
 
   async function main(): Promise<void> {
-    const temp = await mkdtemp(join(tmpdir(), 'sprintengine-workspace-skills-'))
+    const temp = await mkdtemp(join(tmpdir(), 'builddog-workspace-skills-'))
     const workspaceRoot = join(temp, 'workspace')
     await mkdir(workspaceRoot, { recursive: true })
 
@@ -73,8 +73,8 @@ test('workspace-skills-service', async () => {
     assert.ok(fixtureBuiltin)
     // Installed builtin with a stale manifest version → update-available.
     await writeFile(
-      join(skillDir, '.sprintengine-skill.json'),
-      JSON.stringify({ id: 'sample-skill', source: 'sprintengine-builtin', version: '0.0.1' }),
+      join(skillDir, '.builddog-skill.json'),
+      JSON.stringify({ id: 'sample-skill', source: 'builddog-builtin', version: '0.0.1' }),
       'utf-8',
     )
 
@@ -154,7 +154,7 @@ test('workspace-skills-service', async () => {
     const registry = bundledRegistry()
     const plugins = registry.list()
     const lookupManifest = (pluginId: string): PluginManifest | undefined => registry.get(pluginId)?.manifest
-    const temp = await mkdtemp(join(tmpdir(), 'sprintengine-agent-capabilities-'))
+    const temp = await mkdtemp(join(tmpdir(), 'builddog-agent-capabilities-'))
     const workspaceRoot = join(temp, 'workspace')
     await mkdir(workspaceRoot, { recursive: true })
 
@@ -168,13 +168,13 @@ test('workspace-skills-service', async () => {
       'utf-8',
     )
     await writeFile(
-      join(claudeSkills, 'sample-skill', '.sprintengine-skill.json'),
-      JSON.stringify({ id: 'sample-skill', source: 'sprintengine-builtin', version: '1.0.0' }),
+      join(claudeSkills, 'sample-skill', '.builddog-skill.json'),
+      JSON.stringify({ id: 'sample-skill', source: 'builddog-builtin', version: '1.0.0' }),
       'utf-8',
     )
     await mkdir(join(claudeSkills, 'from-github'), { recursive: true })
     await writeFile(
-      join(claudeSkills, 'from-github', '.sprintengine-skill.json'),
+      join(claudeSkills, 'from-github', '.builddog-skill.json'),
       JSON.stringify({ sourceId: 'gh-1', skillId: 'from-github', commitSha: 'abc' }),
       'utf-8',
     )
@@ -433,7 +433,7 @@ test('workspace-skills-service', async () => {
   }
 
   async function testThirteenthCli(): Promise<void> {
-    const temp = await mkdtemp(join(tmpdir(), 'sprintengine-thirteenth-cli-'))
+    const temp = await mkdtemp(join(tmpdir(), 'builddog-thirteenth-cli-'))
     // Agent CLIs ship with the app — the user plugin root holds conversation
     // providers only — so the fixture joins a copy of the bundled root.
     const bundledPluginRoot = join(temp, 'bundled-plugins')

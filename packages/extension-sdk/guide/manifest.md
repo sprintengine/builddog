@@ -266,7 +266,7 @@ a folder install is `local`, so a packed copy installed from a folder lands
 in `~/.builddog/extensions/local.<id>/`. A development folder loads under
 the same key, `local.<id>`, from where it is. The install key is what
 `studio.moduleId` answers and what storage and approval are keyed by, so never
-change `id` after you release. Ids starting `studio-` or `sprintengine-` install
+change `id` after you release. Ids starting `studio-` or `builddog-` install
 only from BuildDog's own catalogue.
 
 ## Versions
@@ -312,7 +312,7 @@ markers.
 |---|---|---|---|---|---|
 | `$schema` | string |  | 0.13.0 |  | JSON Schema URL for editor completion. BuildDog ignores it. |
 | `manifestVersion` | `1` | yes | 0.13.0 |  | The manifest format. Always `1`. |
-| `id` | string | yes | 0.13.0 |  | Extension id, kebab-case. BuildDog installs it under `<publisher>.<id>`, the publisher derived from where it came from (`local` for a folder). Ids starting `studio-` or `sprintengine-` install only from BuildDog’s own catalogue. |
+| `id` | string | yes | 0.13.0 |  | Extension id, kebab-case. BuildDog installs it under `<publisher>.<id>`, the publisher derived from where it came from (`local` for a folder). Ids starting `studio-` or `builddog-` install only from BuildDog’s own catalogue. |
 | `version` | string | yes | 0.13.0 |  | The extension’s version, semver. |
 | `engines` | object | yes | 0.13.0 |  | The BuildDog versions it runs on. |
 | `engines.studio` | string | yes | 0.13.0 |  | The oldest BuildDog it runs on, as `>=x.y.z`: at least the newest “since” of any field it uses. |

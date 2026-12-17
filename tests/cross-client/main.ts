@@ -146,7 +146,7 @@ function makeRepository(path: string): void {
   git('config', 'user.name', 'Developer')
   git('config', 'user.email', 'dev@example.com')
   writeFileSync(join(path, 'README.md'), 'The cross-client gate’s project.\n')
-  writeFileSync(join(path, '.gitignore'), '.sprintengine/\n')
+  writeFileSync(join(path, '.gitignore'), '.builddog/\n')
   git('add', '.')
   git('commit', '-qm', 'Initial files')
 }
@@ -175,7 +175,7 @@ async function main(): Promise<number> {
       TMPDIR: temp,
       TMP: temp,
       TEMP: temp,
-    }).filter(([key]) => !key.startsWith('SPRINTENGINE_')),
+    }).filter(([key]) => !key.startsWith('BUILDDOG_')),
   )
   const clients: GateClient[] = []
   const cutters: Cutter[] = []

@@ -10,17 +10,17 @@ import {
   runStapler,
 } from './notarize-mac.mjs'
 
-const APP = '/Users/dev/build/dist/mac-arm64/SprintEngine Studio.app'
+const APP = '/Users/dev/build/dist/mac-arm64/BuildDog.app'
 
 // What stapler printed on the release runs that failed, trimmed.
 const CONNECTION_LOST = {
   code: 68,
   output:
-    'Processing: SprintEngine Studio.app\nCloudKit query for SprintEngine Studio.app failed due to ' +
+    'Processing: BuildDog.app\nCloudKit query for BuildDog.app failed due to ' +
     '"Error Domain=NSURLErrorDomain Code=-1005 "The network connection was lost."".\n' +
     'Could not establish secure connection to api.apple-cloudkit.com\nThe staple and validate action failed! Error 68.',
 }
-const NOT_SIGNED = { code: 65, output: 'SprintEngine Studio.app does not have a ticket stapled to it.' }
+const NOT_SIGNED = { code: 65, output: 'BuildDog.app does not have a ticket stapled to it.' }
 const OK = { code: 0, output: 'The staple and validate action worked!' }
 
 // A stand-in for xcrun that answers each call from a script and records it.
@@ -53,7 +53,7 @@ test('a staple that succeeds first time neither waits nor retries', async () => 
   const clock = recorder()
   assert.equal(await runStapler('staple', APP, { run: xcrun.run, ...clock }), 1)
   assert.deepEqual(xcrun.calls, [
-    { args: ['stapler', 'staple', '-v', 'SprintEngine Studio.app'], cwd: '/Users/dev/build/dist/mac-arm64' },
+    { args: ['stapler', 'staple', '-v', 'BuildDog.app'], cwd: '/Users/dev/build/dist/mac-arm64' },
   ])
   assert.deepEqual(clock.waits, [])
 })

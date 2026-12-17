@@ -432,12 +432,12 @@ const AUX_WINDOW_TITLES: Record<AuxWindowKind, string> = {
 
 // The renderer shell's own `<title>`. One index.html serves every window, so
 // loading it announces this name to the OS and overwrites whatever the window
-// was constructed with — which is how a diff window came to read "SprintEngine"
+// was constructed with — which is how a diff window came to read "BuildDog"
 // until its React tree got around to naming itself. This is the one title an
 // aux window refuses; every other one is the page naming itself. The shell's
 // title has been the product's name under both of its names, so either is
 // refused.
-const RENDERER_SHELL_TITLES: ReadonlySet<string> = new Set(['SprintEngine', STUDIO_PRODUCT_NAME])
+const RENDERER_SHELL_TITLES: ReadonlySet<string> = new Set(['BuildDog', STUDIO_PRODUCT_NAME])
 
 export function isRendererShellTitle(title: string): boolean {
   return RENDERER_SHELL_TITLES.has(title.trim())

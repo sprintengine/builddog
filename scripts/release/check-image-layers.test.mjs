@@ -123,8 +123,8 @@ test("an image's own steps are the ones after its CMD, and an image without the 
     { created_by: 'CMD ["node"]', empty_layer: true },
     { created_by: 'RUN /bin/sh -c apt-get update # buildkit' },
     { created_by: 'CMD ["sleep" "infinity"]', empty_layer: true },
-    { created_by: 'COPY runtime/node-v22.15.0/ /opt/sprintengine-studio/runtime/node-v22.15.0/ # buildkit' },
-    { created_by: 'COPY server-0.4.0/ /opt/sprintengine-studio/server-0.4.0/ # buildkit' },
+    { created_by: 'COPY runtime/node-v22.15.0/ /opt/builddog/runtime/node-v22.15.0/ # buildkit' },
+    { created_by: 'COPY server-0.4.0/ /opt/builddog/server-0.4.0/ # buildkit' },
     { created_by: 'RUN /bin/sh -c out="$(… --version)" # buildkit' },
   ]
   assert.equal(ownSteps(history).length, 3)

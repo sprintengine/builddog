@@ -36,7 +36,7 @@ test("a launch's files go into a private directory under the home, by relative n
   const terminals = host('files')
   assert.equal(
     terminals.sessionDir,
-    join(temp, 'files', 'home', '.local', 'share', 'sprintengine-studio', 'sessions', 'abc123def456'),
+    join(temp, 'files', 'home', '.local', 'share', 'builddog', 'sessions', 'abc123def456'),
   )
   assert.equal(statSync(terminals.sessionDir).mode & 0o777, 0o700)
   assert.equal(statSync(terminals.pidDir).mode & 0o777, 0o700)
@@ -108,7 +108,7 @@ test("the plugin copy is built from this server's resources and written under it
     plugin: { resourcesDir: join(process.cwd(), 'resources'), dataDir, agentStateSocketPath: '/tmp/agent.sock' },
   })
   const copy = await terminals.pluginCopy()
-  assert.deepEqual(copy.pluginDirs, [`${dataDir}/terminal-plugin/sprintengine-studio`])
-  assert.ok(existsSync(join(dataDir, 'terminal-plugin', 'sprintengine-studio', '.mcp.json')))
-  assert.equal(existsSync(join(dataDir, 'terminal-plugin', 'sprintengine-studio', 'skills')), false)
+  assert.deepEqual(copy.pluginDirs, [`${dataDir}/terminal-plugin/builddog`])
+  assert.ok(existsSync(join(dataDir, 'terminal-plugin', 'builddog', '.mcp.json')))
+  assert.equal(existsSync(join(dataDir, 'terminal-plugin', 'builddog', 'skills')), false)
 })

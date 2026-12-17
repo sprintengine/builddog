@@ -38,7 +38,7 @@ let keyPath = ''
 let fixtureCount = 0
 
 beforeAll(() => {
-  workDir = mkdtempSync(join(tmpdir(), 'sprintengine-cli-roundtrip-'))
+  workDir = mkdtempSync(join(tmpdir(), 'builddog-cli-roundtrip-'))
   cliBundle = join(workDir, 'builddog-extension.cjs')
   buildSync({
     entryPoints: [join(process.cwd(), 'packages/extension-sdk/src/cli.ts')],

@@ -38,7 +38,7 @@ async function commit(cwd: string, file: string, text: string, message: string):
 
 /** A clone of a bare origin, `main` pushed, `origin/HEAD` recorded, on a feature branch with one commit. */
 async function checkout(): Promise<{ clone: string; origin: string }> {
-  const root = await mkdtemp(path.join(tmpdir(), 'sprintengine-pr-create-'))
+  const root = await mkdtemp(path.join(tmpdir(), 'builddog-pr-create-'))
   const origin = path.join(root, 'origin.git')
   const clone = path.join(root, 'app')
   await exec('git', ['init', '-q', '--bare', '-b', 'main', origin])
@@ -81,12 +81,12 @@ test('a branch with committed, unproposed work is ready, uncommitted work or not
 
   await writeFile(path.join(clone, 'scratch.txt'), 'wip\n')
   await writeFile(path.join(clone, 'marks.ts'), 'export const marks = 2\n')
-  await mkdir(path.join(clone, '.sprintengine', 'studio-plugin'), { recursive: true })
-  await writeFile(path.join(clone, '.sprintengine', 'studio-plugin', 'plugin.json'), '{}\n')
+  await mkdir(path.join(clone, '.builddog', 'studio-plugin'), { recursive: true })
+  await writeFile(path.join(clone, '.builddog', 'studio-plugin', 'plugin.json'), '{}\n')
   const dirty = await creator.state(clone)
   assert.deepEqual(dirty.readiness, { ready: true }, 'uncommitted work does not hide the button')
   assert.equal(dirty.uncommittedChanges, 2, "an edit and an untracked file, never the app's own folder")
-  await exec('rm', ['-r', path.join(clone, 'scratch.txt'), path.join(clone, '.sprintengine')])
+  await exec('rm', ['-r', path.join(clone, 'scratch.txt'), path.join(clone, '.builddog')])
   await git(clone, 'checkout', '--', 'marks.ts')
 
   const open = createPullRequestCreator({

@@ -21,7 +21,7 @@ test('an entry keeps its words and loses the home folder, its log path and its s
     message: 'spawn /Users/dev/.local/bin/codex ENOENT',
     details: 'Authorization: Bearer sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789',
     timestamp: '2026-10-30T00:49:54.904Z',
-    logPath: '/Users/dev/Library/Logs/SprintEngine Studio/diagnostics-2026-10-30.jsonl',
+    logPath: '/Users/dev/Library/Logs/BuildDog/diagnostics-2026-10-30.jsonl',
   })
   const entry = triageEntry(line, HOME)!
   assert.match(entry, /2026-10-30T00:49:54.904Z error cli Codex could not start — spawn ~\/.local\/bin\/codex ENOENT/u)
@@ -64,17 +64,16 @@ test('the prompt says what to do and carries the facts', () => {
 })
 
 test('the desktop app’s log folders, under its old names and its new, are looked in first, on each platform', () => {
-  const serverLogsDir = '/Users/dev/.local/state/sprintengine-studio/logs'
+  const serverLogsDir = '/Users/dev/.local/state/builddog/logs'
   assert.deepEqual(triageLogDirectories({ platform: 'darwin', home: HOME, env: {}, serverLogsDir }), [
-    '/Users/dev/Library/Logs/SprintEngine Studio',
+    '/Users/dev/Library/Logs/BuildDog',
     '/Users/dev/Library/Logs/Code Dog',
     '/Users/dev/Library/Logs/Build Dog',
-    '/Users/dev/Library/Logs/BuildDog',
     serverLogsDir,
   ])
   assert.equal(
     triageLogDirectories({ platform: 'linux', home: '/home/dev', env: {}, serverLogsDir })[0],
-    '/home/dev/.config/SprintEngine Studio/logs',
+    '/home/dev/.config/BuildDog/logs',
   )
   assert.equal(
     triageLogDirectories({ platform: 'linux', home: '/home/dev', env: {}, serverLogsDir })[1],
@@ -83,10 +82,6 @@ test('the desktop app’s log folders, under its old names and its new, are look
   assert.equal(
     triageLogDirectories({ platform: 'linux', home: '/home/dev', env: {}, serverLogsDir })[2],
     '/home/dev/.config/Build Dog/logs',
-  )
-  assert.equal(
-    triageLogDirectories({ platform: 'linux', home: '/home/dev', env: {}, serverLogsDir })[3],
-    '/home/dev/.config/BuildDog/logs',
   )
 })
 

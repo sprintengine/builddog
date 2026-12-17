@@ -50,7 +50,7 @@ const tool = (
 })
 
 const surfaceShow = (id: string, turnId: string) =>
-  tool(id, turnId, 'mcp__sprintengine-studio__surface_show', { input: { surfaceId: 'srf_1', components: [] } })
+  tool(id, turnId, 'mcp__builddog__surface_show', { input: { surfaceId: 'srf_1', components: [] } })
 
 describe('dogThreadRows', () => {
   test('keeps the two people talking and leaves out his work', () => {
@@ -60,7 +60,7 @@ describe('dogThreadRows', () => {
         reasoning: 'Let me look.',
         intermediateText: [{ text: 'Checking.', beforeToolUseId: 'a' }],
       }),
-      tool('a', 't1', 'mcp__sprintengine-studio__agent_status'),
+      tool('a', 't1', 'mcp__builddog__agent_status'),
       tool('b', 't1', 'Read'),
       user('n1', 'An agent finished.', true),
       user(
@@ -148,10 +148,10 @@ describe('dogStepActivity', () => {
     ['WebSearch', 'searchingTheWeb'],
     ['Task', 'checkingAgents'],
     ['TodoWrite', 'planning'],
-    ['mcp__sprintengine-studio__agent_launch', 'checkingAgents'],
-    ['mcp__sprintengine-studio__conversation_read', 'checkingAgents'],
-    ['sprintengine-studio.subagent_status', 'checkingAgents'],
-    ['mcp__sprintengine-studio__schedule_list', 'checkingBuildDog'],
+    ['mcp__builddog__agent_launch', 'checkingAgents'],
+    ['mcp__builddog__conversation_read', 'checkingAgents'],
+    ['builddog.subagent_status', 'checkingAgents'],
+    ['mcp__builddog__schedule_list', 'checkingBuildDog'],
     ['mcp__other-server__lookup', 'working'],
     ['SomethingNew', 'working'],
   ] as const)('%s reads as %s', (name, activity) => {
@@ -159,13 +159,11 @@ describe('dogStepActivity', () => {
   })
 
   test('a BuildDog tool named beside its server reads as one', () => {
-    expect(dogStepActivity(tool('x', 't1', 'agent_status', { serverName: 'sprintengine-studio' }))).toBe(
-      'checkingAgents',
-    )
+    expect(dogStepActivity(tool('x', 't1', 'agent_status', { serverName: 'builddog' }))).toBe('checkingAgents')
   })
 
   test('a question that he drew waits on the person', () => {
-    const ask = tool('x', 't1', 'mcp__sprintengine-studio__surface_ask', {
+    const ask = tool('x', 't1', 'mcp__builddog__surface_ask', {
       status: 'running',
       input: { surfaceId: 'srf_1', components: [] },
     })
@@ -208,7 +206,7 @@ describe('dogStatusLine', () => {
   })
 
   test('waiting on the person, typing, and a step with no start never run long', () => {
-    const ask = tool('x', 't1', 'mcp__sprintengine-studio__surface_ask', {
+    const ask = tool('x', 't1', 'mcp__builddog__surface_ask', {
       status: 'running',
       startedAt: 5_000,
       input: { surfaceId: 'srf_1', components: [] },

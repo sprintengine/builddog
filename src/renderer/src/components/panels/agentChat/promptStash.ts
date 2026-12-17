@@ -24,7 +24,7 @@ export const MAX_STASH_TEXT_CHARS = 400_000
 export const MAX_STASH_IMAGE_BYTES = 200 * 1024 * 1024
 const MAX_STASH_FILES = 50
 const MAX_STASH_IMAGES = 16
-export const PROMPT_STASH_STORAGE_KEY = 'sprintengine-prompt-stash'
+export const PROMPT_STASH_STORAGE_KEY = 'builddog-prompt-stash'
 
 export type StashedImage = { id: string; mediaType: string; byteLength: number; name?: string }
 
@@ -334,7 +334,7 @@ export function memoryImageVault(): PromptStashImageVault {
   }
 }
 
-const VAULT_DB = 'sprintengine-prompt-stash'
+const VAULT_DB = 'builddog-prompt-stash'
 const VAULT_STORE = 'images'
 
 /**

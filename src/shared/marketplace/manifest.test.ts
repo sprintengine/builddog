@@ -33,7 +33,7 @@ test('manifest', async () => {
   const VALID_INLINE_CLI_ENTRY = {
     id: 'claude-code',
     name: 'Claude Code',
-    publisher: { name: 'SprintEngine Labs', verified: true },
+    publisher: { name: 'BuildDog Labs', verified: true },
     summary: "Anthropic's terminal coding agent.",
     category: 'Agent CLI',
     icon: 'icons/claude-code.svg',
@@ -387,7 +387,7 @@ test('manifest', async () => {
     assertRejectsAt(
       {
         ...VALID_MARKETPLACE,
-        plugins: [{ ...VALID_MARKETPLACE.plugins[0], publisher: { name: 'SprintEngine Labs' } }],
+        plugins: [{ ...VALID_MARKETPLACE.plugins[0], publisher: { name: 'BuildDog Labs' } }],
       },
       'plugins[0].publisher.verified',
       validateMarketplaceIndex,

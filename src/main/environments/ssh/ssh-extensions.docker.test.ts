@@ -49,7 +49,7 @@ import { noteTool, writeNotesExtension } from '../../../../tests/extension-folde
 const ROOT = join(__dirname, '..', '..', '..', '..')
 const VERSION = (JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string }).version
 const CACHE = process.env.STUDIO_TEST_CACHE || join(tmpdir(), 'se-ssh-node-cache')
-const DATA = '/home/dev/.local/share/sprintengine-studio/data'
+const DATA = '/home/dev/.local/share/builddog/data'
 const NOTE_TOOL = noteTool('notes')
 
 let scratch = ''

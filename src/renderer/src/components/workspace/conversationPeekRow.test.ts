@@ -289,9 +289,9 @@ test('conversationPeekRow', async () => {
 
   run('a live session hands over its pull requests; a parked record claims none', () => {
     const opened = {
-      url: 'https://github.com/acme/sprintengine/pull/418',
-      repoKey: 'github.com/acme/sprintengine',
-      repoName: 'sprintengine',
+      url: 'https://github.com/acme/builddog/pull/418',
+      repoKey: 'github.com/acme/builddog',
+      repoName: 'builddog',
       number: 418,
       title: 'Extensions icon carries its unread count',
       state: 'open' as const,
@@ -363,9 +363,9 @@ test('conversationPeekRow', async () => {
 
   // --- What the chat holds rides each card -------------------------------------
   const pullRequest = (number: number, state: BranchPullRequest['state'] = 'open'): BranchPullRequest => ({
-    url: `https://github.com/acme/sprintengine/pull/${number}`,
-    repoKey: 'github.com/acme/sprintengine',
-    repoName: 'sprintengine',
+    url: `https://github.com/acme/builddog/pull/${number}`,
+    repoKey: 'github.com/acme/builddog',
+    repoName: 'builddog',
     number,
     title: `Change ${number}`,
     state,

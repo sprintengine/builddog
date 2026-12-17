@@ -548,7 +548,7 @@ async function isOwnSkill(path: string): Promise<boolean> {
     await readFile(onDisk(path, MANAGED_SKILL_MANIFEST_FILE, process.platform), 'utf8').catch(() => null),
   )
   if (!marker) return false
-  return marker.source === 'sprintengine-builtin' || marker.sourceId === STUDIO_PLUGIN_SOURCE_ID
+  return marker.source === 'builddog-builtin' || marker.sourceId === STUDIO_PLUGIN_SOURCE_ID
 }
 
 /** A skill folder's name for a path in a setup's skills folder, or null for a file at its top. */

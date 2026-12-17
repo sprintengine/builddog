@@ -294,9 +294,9 @@ test('useTerminalSessions', async () => {
     const mark = (
       over: Partial<NonNullable<TerminalSessionSnapshot['pullRequests']>[number]> & { number: number },
     ): NonNullable<TerminalSessionSnapshot['pullRequests']>[number] => ({
-      url: `https://github.com/acme/sprintengine/pull/${over.number}`,
-      repoKey: 'github.com/acme/sprintengine',
-      repoName: 'sprintengine',
+      url: `https://github.com/acme/builddog/pull/${over.number}`,
+      repoKey: 'github.com/acme/builddog',
+      repoName: 'builddog',
       number: over.number,
       title: over.title ?? '',
       state: over.state ?? 'open',
@@ -509,7 +509,7 @@ test('useTerminalSessions', async () => {
       agentState: { phase: 'awaiting_input', since: 60, source: 'hook' },
     })
     assert.equal(workspaceTerminalAwaitingInput('workspace_1', [awaiting]), true)
-    // Wins over the idle activity, with the SprintEngine flag off.
+    // Wins over the idle activity, with the BuildDog flag off.
     assert.equal(deriveWorkspaceDisplayActivity('workspace_1', [awaiting]), 'needs-input')
     // Scoped to the workspace: another workspace's awaiting agent does not leak in.
     assert.equal(workspaceTerminalAwaitingInput('workspace_2', [awaiting]), false)
@@ -965,9 +965,9 @@ test('useTerminalSessions', async () => {
           lastOutputAt: 1000,
           pullRequests: [
             {
-              url: 'https://github.com/acme/sprintengine/pull/418',
-              repoKey: 'github.com/acme/sprintengine',
-              repoName: 'sprintengine',
+              url: 'https://github.com/acme/builddog/pull/418',
+              repoKey: 'github.com/acme/builddog',
+              repoName: 'builddog',
               number: 418,
               title: '',
               state: 'open',

@@ -57,7 +57,7 @@ async function withRuntime(
     outbox?: (database: ReturnType<typeof testChatDatabase>) => ConversationOutbox
   } = {},
 ): Promise<void> {
-  const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-conversation-lifecycle-'))
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-conversation-lifecycle-'))
   const database = testChatDatabase()
   const runtime = new ConversationRuntime({
     database,
@@ -157,16 +157,16 @@ test("a chat's folder is in use while its provider child lives or a turn runs, a
         ...echoProvider(),
         id: 'claude-agent',
         listLiveSessions: () => [
-          live('child', '/Users/dev/.sprintengine-worktrees/app/child', true, false),
-          live('turn', '/Users/dev/.sprintengine-worktrees/app/turn', false, true),
-          live('resting', '/Users/dev/.sprintengine-worktrees/app/resting', false, false),
+          live('child', '/Users/dev/.builddog-worktrees/app/child', true, false),
+          live('turn', '/Users/dev/.builddog-worktrees/app/turn', false, true),
+          live('resting', '/Users/dev/.builddog-worktrees/app/resting', false, false),
         ],
       },
     ],
   })
   assert.deepEqual((await runtime.liveConversationWorkspaceRoots()).sort(), [
-    '/Users/dev/.sprintengine-worktrees/app/child',
-    '/Users/dev/.sprintengine-worktrees/app/turn',
+    '/Users/dev/.builddog-worktrees/app/child',
+    '/Users/dev/.builddog-worktrees/app/turn',
   ])
 })
 
@@ -577,7 +577,7 @@ function agentLaneProvider() {
 }
 
 test('a chat started again after a restart hands its provider the lane each agent started in', async () => {
-  const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-conversation-lifecycle-'))
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-conversation-lifecycle-'))
   const key = {
     workspaceRoot,
     workspaceId: 'workspace',

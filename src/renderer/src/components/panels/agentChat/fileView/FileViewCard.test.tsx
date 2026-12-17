@@ -33,7 +33,7 @@ function toolShowing(files: Array<{ path: string; name: string; highlights?: unk
     kind: 'tool',
     id: 'tool-1',
     turnId: 'turn-1',
-    name: 'mcp__sprintengine-studio__file_view',
+    name: 'mcp__builddog__file_view',
     status: 'done',
     outputStatus: 'success' as TranscriptToolEntry['outputStatus'],
     output: JSON.stringify({ ok: true, files: files.map((file) => ({ lines: 3, highlights: [], ...file })) }),

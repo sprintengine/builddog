@@ -31,7 +31,7 @@ function breakdown(overrides: Partial<ConversationContextBreakdown> = {}): Conve
       { name: 'Autocompact buffer', tokens: 33_000, kind: 'buffer' },
     ],
     mcpServers: [
-      { name: 'sprintengine-studio', tokens: 12_000, tools: [] },
+      { name: 'builddog', tokens: 12_000, tools: [] },
       { name: 'linear', tokens: 2_000, tools: [] },
     ],
     skills: [{ name: 'deploy', tokens: 1_200 }],

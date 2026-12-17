@@ -353,7 +353,7 @@ type PluginAgentStateEventSpec = {
 // for CLIs whose only hook config is user-global. `user` is for a CLI that
 // reads its hooks from the home whatever its variable says (Cursor), and it
 // fires for every session of that CLI on the machine; the reporter exits
-// silently when the SPRINTENGINE_* launch env is absent, so outside-app
+// silently when the BUILDDOG_* launch env is absent, so outside-app
 // sessions cost one short-lived no-op process per event and report nothing.
 type PluginAgentStateRegistrationScope = 'workspace' | 'user' | 'agent-config'
 

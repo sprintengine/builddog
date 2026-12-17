@@ -49,7 +49,7 @@ const NODE_STAND_INS: Readonly<Record<string, string>> = {
 /** Electron's modules, as a browser tab has them. */
 function browserShellModules(): Plugin {
   return {
-    name: 'sprintengine-web-shell-modules',
+    name: 'builddog-web-shell-modules',
     enforce: 'pre',
     resolveId(source, importer) {
       if (source === 'electron') return join(WEB_DIR, 'electronShim.ts')
@@ -74,7 +74,7 @@ const WEB_API_ENTRY = 'web-api'
  */
 function installWebApiFirst(): Plugin {
   return {
-    name: 'sprintengine-web-install-api',
+    name: 'builddog-web-install-api',
     apply: 'build',
     transformIndexHtml: {
       order: 'post',
@@ -108,7 +108,7 @@ function markBuild(): Plugin {
   }
   const id = `${commit}.${randomBytes(6).toString('hex')}`
   return {
-    name: 'sprintengine-web-build-id',
+    name: 'builddog-web-build-id',
     apply: 'build',
     transformIndexHtml: () => [{ tag: 'meta', attrs: { name: WEB_BUILD_META, content: id }, injectTo: 'head-prepend' }],
   }
@@ -128,7 +128,7 @@ function* filesUnder(directory: string): Generator<string> {
 /** Write `.br` and `.gz` beside each text file the bundle holds. */
 function precompress(): Plugin {
   return {
-    name: 'sprintengine-web-precompress',
+    name: 'builddog-web-precompress',
     apply: 'build',
     closeBundle() {
       for (const file of filesUnder(OUT_DIR)) {

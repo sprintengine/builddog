@@ -14,7 +14,7 @@ import { readStudioEnv } from './src/shared/studio-env'
 // `import.meta.env.STUDIO_CLIENT`, which says which `window.api` a document
 // installs at boot (phase 9 spec, 3.1).
 
-const BUILD_STAMP_ID = 'virtual:sprintengine-build-stamp'
+const BUILD_STAMP_ID = 'virtual:builddog-build-stamp'
 const RESOLVED_BUILD_STAMP_ID = `\0${BUILD_STAMP_ID}`
 
 // One stamp per production build, shared by main/preload/renderer — they are
@@ -46,7 +46,7 @@ function mintBuildStamp(isDevBuild: boolean): BuildStamp {
   }
 }
 
-// Mints `virtual:sprintengine-build-stamp`. Rollup re-runs `load` on every
+// Mints `virtual:builddog-build-stamp`. Rollup re-runs `load` on every
 // watch rebuild, so main's stamp follows the bundle it is about to boot; the dev
 // server caches its transform instead, so the module is invalidated on any hot
 // update and re-minted the next time a document loads it. That makes a window's
@@ -54,7 +54,7 @@ function mintBuildStamp(isDevBuild: boolean): BuildStamp {
 // See src/shared/build-stamp.ts.
 export function buildStampPlugin(isDevBuild: boolean): Plugin {
   return {
-    name: 'sprintengine-build-stamp',
+    name: 'builddog-build-stamp',
     resolveId(id) {
       return id === BUILD_STAMP_ID ? RESOLVED_BUILD_STAMP_ID : null
     },
@@ -83,7 +83,7 @@ export function buildStampPlugin(isDevBuild: boolean): Plugin {
 // styled before the bundle there anyway.
 function buildIdMetaPlugin(): Plugin {
   return {
-    name: 'sprintengine-build-id-meta',
+    name: 'builddog-build-id-meta',
     apply: 'build',
     transformIndexHtml(_html, context) {
       if (!context.filename.endsWith('index.html')) return undefined
@@ -91,7 +91,7 @@ function buildIdMetaPlugin(): Plugin {
       return [
         {
           tag: 'meta',
-          attrs: { name: 'sprintengine-build', content: `${stamp.commit ?? 'nogit'}:${stamp.builtAt}` },
+          attrs: { name: 'builddog-build', content: `${stamp.commit ?? 'nogit'}:${stamp.builtAt}` },
           injectTo: 'head-prepend',
         },
       ]
@@ -177,7 +177,7 @@ function canvasSceneFontFiles(options: { cjk: boolean }): Array<{ urlPath: strin
 
 function canvasSceneFontsPlugin(options: { cjk: boolean }): Plugin {
   return {
-    name: 'sprintengine-canvas-scene-fonts',
+    name: 'builddog-canvas-scene-fonts',
     // Dev: the renderer root is src/renderer, which has no fonts directory, so
     // the requests are answered from node_modules. The table doubles as the
     // allowlist — a request that is not one of the files the build emits falls
@@ -214,7 +214,7 @@ function canvasSceneFontsPlugin(options: { cjk: boolean }): Plugin {
 // chunks hold to node_modules/.cache, under the production build's stamp,
 // and the notices script reads every record of the newest build. The records
 // sit outside `out/`, so they never ship.
-export const BUNDLED_PACKAGES_DIR = resolve('node_modules/.cache/sprintengine/bundled-packages')
+export const BUNDLED_PACKAGES_DIR = resolve('node_modules/.cache/builddog/bundled-packages')
 
 const FONT_FILE = /\.(woff2?|ttf|otf|eot)$/iu
 
@@ -234,7 +234,7 @@ export function bundledPackagesPlugin(target: 'main' | 'preload' | 'renderer'): 
   // the renderer is src/renderer rather than the checkout.
   let root = resolve('.')
   return {
-    name: 'sprintengine-bundled-packages',
+    name: 'builddog-bundled-packages',
     apply: 'build',
     configResolved(config) {
       root = config.root
@@ -293,7 +293,7 @@ export function bundledPackagesPlugin(target: 'main' | 'preload' | 'renderer'): 
 }
 
 function rendererDevPort(): number {
-  const value = readStudioEnv('SPRINTENGINE_RENDERER_PORT')?.trim()
+  const value = readStudioEnv('BUILDDOG_RENDERER_PORT')?.trim()
   if (!value) return 5173
 
   const port = Number(value)
@@ -333,7 +333,7 @@ export function rendererViteConfig(options: { client: StudioClient; devBuild: bo
   return {
     server: {
       port: rendererDevPort(),
-      strictPort: readStudioEnv('SPRINTENGINE_RENDERER_STRICT_PORT') === '1',
+      strictPort: readStudioEnv('BUILDDOG_RENDERER_STRICT_PORT') === '1',
     },
     build: {
       // React 19 publishes unminified production builds and leaves minifying to

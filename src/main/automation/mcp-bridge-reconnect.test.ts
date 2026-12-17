@@ -73,10 +73,10 @@ test.skipIf(process.platform === 'win32')(
     const first = await startGateway(socketPath)
 
     const env = { ...process.env }
-    for (const key of Object.keys(env)) if (key.startsWith('SPRINTENGINE_')) delete env[key]
+    for (const key of Object.keys(env)) if (key.startsWith('BUILDDOG_')) delete env[key]
     // The launch's gateway token (R87): the restarted server is told it again
     // by the shell, so the bridge proves itself with the same one.
-    env.SPRINTENGINE_MCP_CHANNEL_TOKEN = 'launch-token-for-the-test'
+    env.BUILDDOG_MCP_CHANNEL_TOKEN = 'launch-token-for-the-test'
     const bridge = spawn(process.execPath, [BRIDGE, '--info-path', infoPath], { env, stdio: 'pipe' })
     const out: Array<Record<string, any>> = []
     createInterface({ input: bridge.stdout }).on('line', (line) => out.push(JSON.parse(line)))
@@ -88,7 +88,7 @@ test.skipIf(process.platform === 'win32')(
     send({ jsonrpc: '2.0', id: 2, method: 'slow' })
     await waitFor(() => first.lines.some((line) => line.includes('"slow"')), 'the slow request to arrive')
     // The connect frame went first, before anything the client said.
-    assert.match(first.lines[0], /sprintengine\.studio\/connect/)
+    assert.match(first.lines[0], /builddog\/connect/)
     const launchTokenOf = (line: string) =>
       (JSON.parse(line) as { params?: { launchToken?: string } }).params?.launchToken
     assert.equal(launchTokenOf(first.lines[0]), 'launch-token-for-the-test')
@@ -106,7 +106,7 @@ test.skipIf(process.platform === 'win32')(
       'tools/list_changed after the reconnect',
     )
     await waitFor(() => second.lines.length >= 3, 'the replay to arrive')
-    assert.match(second.lines[0], /sprintengine\.studio\/connect/)
+    assert.match(second.lines[0], /builddog\/connect/)
     assert.equal(launchTokenOf(second.lines[0]), 'launch-token-for-the-test')
     const replayed = JSON.parse(second.lines[1]) as { id: string; method: string; params: unknown }
     assert.equal(replayed.method, 'initialize')
@@ -138,7 +138,7 @@ test.skipIf(process.platform === 'win32')(
     const first = await startGateway(socketPath)
 
     const env = { ...process.env }
-    for (const key of Object.keys(env)) if (key.startsWith('SPRINTENGINE_')) delete env[key]
+    for (const key of Object.keys(env)) if (key.startsWith('BUILDDOG_')) delete env[key]
     const bridge = spawn(process.execPath, [BRIDGE, '--info-path', infoPath], { env, stdio: 'pipe' })
     const out: Array<Record<string, any>> = []
     let stderr = ''
@@ -183,7 +183,7 @@ test.skipIf(process.platform === 'win32')(
     const first = await startGateway(socketPath)
 
     const env = { ...process.env }
-    for (const key of Object.keys(env)) if (key.startsWith('SPRINTENGINE_')) delete env[key]
+    for (const key of Object.keys(env)) if (key.startsWith('BUILDDOG_')) delete env[key]
     const bridge = spawn(process.execPath, [BRIDGE, '--info-path', infoPath], { env, stdio: 'pipe' })
     let exited: number | null | undefined
     bridge.on('exit', (code) => (exited = code))
@@ -244,7 +244,7 @@ test.skipIf(process.platform === 'win32')(
     const first = await startGateway(socketPath)
 
     const env = { ...process.env }
-    for (const key of Object.keys(env)) if (key.startsWith('SPRINTENGINE_')) delete env[key]
+    for (const key of Object.keys(env)) if (key.startsWith('BUILDDOG_')) delete env[key]
     const bridge = spawn(process.execPath, [BRIDGE, '--info-path', infoPath], { env, stdio: 'pipe' })
     const out: Array<Record<string, any>> = []
     createInterface({ input: bridge.stdout }).on('line', (line) => out.push(JSON.parse(line)))

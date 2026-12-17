@@ -72,7 +72,7 @@ const SDK_WARNINGS = [
   "(node:6993) [SDK_TOOL_HOOK_SHADOWED] Warning: the tool hook will not be invoked: permissionMode 'bypassPermissions' auto-approves every tool call",
   '(Use `node --trace-warnings ...` to show where the warning was created)',
   "(node:6993) [SDK_TOOL_HOOK_SHADOWED] Warning: the tool hook will not be invoked: permissionMode 'bypassPermissions' auto-approves every tool call",
-  '[studio-server] ready in 812 ms: gateway /home/dev/.local/share/sprintengine-studio/data/run/gateway.sock',
+  '[studio-server] ready in 812 ms: gateway /home/dev/.local/share/builddog/data/run/gateway.sock',
 ].join('\n')
 
 test('a killed server is said to be killed, whichever way the kill arrives, and never by its warnings', () => {

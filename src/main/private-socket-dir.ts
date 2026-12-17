@@ -25,7 +25,7 @@ function defaultBase(env: NodeJS.ProcessEnv): string {
 
 /** A folder only this user can enter, under `base`, for sockets whose usual path is too long. */
 export function privateSocketDirectory(base: string = defaultBase(process.env)): string {
-  return privateDirectory(base, `sprintengine-${process.getuid?.() ?? 0}`)
+  return privateDirectory(base, `builddog-${process.getuid?.() ?? 0}`)
 }
 
 /**

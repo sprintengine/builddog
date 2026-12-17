@@ -63,9 +63,9 @@ and the kill list are read over HTTPS from BuildDog's catalogue repository.
   owner whose name begins `from-` cannot publish under it, so no GitHub
   account can take another host's publisher either. A git URL
   install takes the URL's owner, and every catalogue, an added one included,
-  must list an extension under its repository's owner; a folder is `local`. `sprintengine`, `official`, `local` and any publisher
+  must list an extension under its repository's owner; a folder is `local`. `sprintengine`, `builddog`, `official`, `local` and any publisher
   starting `studio` are reserved, as are ids starting `studio-` or
-  `sprintengine-`: they install only from the official catalogue, and any other
+  `builddog-`: they install only from the official catalogue, and any other
   catalogue that lists one is refused whole.
 - **A listed version never moves.** The first time BuildDog sees a version in
   the catalogue an extension was installed from, it records its commit and
@@ -139,7 +139,7 @@ An install link opens an extension's page in Settings → Extensions. It never
 installs: the person reads the page and presses Install.
 
 ```text
-sprintengine://extensions/<publisher>.<id>?catalog=<official | community | git URL>
+builddog://extensions/<publisher>.<id>?catalog=<official | community | git URL>
 ```
 
 `catalog` defaults to `official`. A git URL of a catalogue the person has not

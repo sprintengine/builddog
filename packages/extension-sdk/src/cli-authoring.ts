@@ -390,7 +390,7 @@ export default {
   resolve: { alias: OWN.map((each) => ({ find: new RegExp(each.find), replacement: each.replacement })) },
   plugins: [
     {
-      name: 'sprintengine-extension-sources',
+      name: 'builddog-extension-sources',
       enforce: 'pre',
       transform(code, id) {
         const file = id.split('?')[0]
@@ -426,8 +426,8 @@ export async function runExtensionTests(
   const vitest = projectVitest(root)
   let args: string[]
   if (vitest) {
-    // `.sprintengine/` is the CLI's own folder in a project, as its shots are.
-    const configDir = join(root, '.sprintengine', 'test')
+    // `.builddog/` is the CLI's own folder in a project, as its shots are.
+    const configDir = join(root, '.builddog', 'test')
     mkdirSync(configDir, { recursive: true })
     const config = join(configDir, 'vitest.config.mjs')
     writeFileSync(config, vitestConfig())
@@ -441,7 +441,7 @@ export async function runExtensionTests(
       cwd: root,
       env: {
         ...process.env,
-        SPRINTENGINE_EXTENSION_TEST_ROOT: root,
+        BUILDDOG_EXTENSION_TEST_ROOT: root,
       },
       // With --json the answer alone is on stdout; what the runner prints goes to stderr.
       stdio: json ? ['ignore', process.stderr, 'inherit'] : 'inherit',

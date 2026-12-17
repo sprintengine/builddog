@@ -14,7 +14,7 @@ function view(overrides: Partial<WorktreeDependencyInstallView> = {}): WorktreeD
   return {
     id: 'install-1',
     repoRoot: '/Users/dev/app',
-    path: '/Users/dev/.sprintengine-worktrees/app/chat-k7qz',
+    path: '/Users/dev/.builddog-worktrees/app/chat-k7qz',
     branch: 'agent/chat-k7qz',
     command: 'npm ci',
     reason: 'first',
@@ -79,13 +79,13 @@ test('the running installs track a change: added, moved on, and dropped once it 
 
 test('an install is the chat’s when it runs in the folder the chat works in, however the path is spelled', () => {
   const installs = [view()]
-  expect(installIn(installs, '/Users/dev/.sprintengine-worktrees/app/chat-k7qz/')).not.toBeNull()
+  expect(installIn(installs, '/Users/dev/.builddog-worktrees/app/chat-k7qz/')).not.toBeNull()
   expect(installIn(installs, '/Users/dev/app')).toBeNull()
   expect(installIn(installs, null)).toBeNull()
 })
 
 test('the tray says the worktree is installing while it runs, with its last line, and stops once it ends', async () => {
-  const shown = await render(<WorktreeInstallTrayRow folder="/Users/dev/.sprintengine-worktrees/app/chat-k7qz" />)
+  const shown = await render(<WorktreeInstallTrayRow folder="/Users/dev/.builddog-worktrees/app/chat-k7qz" />)
   expect(shown.textContent).toBe('')
 
   await emit(view({ lastLine: 'added 12 packages' }))
@@ -97,8 +97,8 @@ test('the tray says the worktree is installing while it runs, with its last line
 })
 
 test('an install already running when the chat opens is shown, and one in another folder is not', async () => {
-  running = [view(), view({ id: 'install-2', path: '/Users/dev/.sprintengine-worktrees/app/other' })]
-  const shown = await render(<WorktreeInstallTrayRow folder="/Users/dev/.sprintengine-worktrees/app/other" />)
+  running = [view(), view({ id: 'install-2', path: '/Users/dev/.builddog-worktrees/app/other' })]
+  const shown = await render(<WorktreeInstallTrayRow folder="/Users/dev/.builddog-worktrees/app/other" />)
   expect(shown.querySelectorAll('[role="status"]')).toHaveLength(1)
   const elsewhere = await render(<WorktreeInstallTrayRow folder="/Users/dev/app" />)
   expect(elsewhere.textContent).toBe('')

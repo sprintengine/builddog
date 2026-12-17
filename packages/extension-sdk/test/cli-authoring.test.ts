@@ -19,7 +19,7 @@ let workDir = ''
 let cli = ''
 
 beforeAll(async () => {
-  workDir = mkdtempSync(join(tmpdir(), 'sprintengine-cli-authoring-'))
+  workDir = mkdtempSync(join(tmpdir(), 'builddog-cli-authoring-'))
   const bin = join(workDir, 'bin')
   // As the package ships them: the CLI with its two helpers beside it.
   for (const [entry, out] of [
@@ -85,7 +85,7 @@ function run(args: string[], cwd = workDir): { status: number | null; answer: An
   const { status, stdout, stderr } = spawnSync(process.execPath, [cli, ...args, '--json'], {
     cwd,
     encoding: 'utf8',
-    env: { ...process.env, SPRINTENGINE_USER_DATA_DIR: join(workDir, 'no-studio') },
+    env: { ...process.env, BUILDDOG_USER_DATA_DIR: join(workDir, 'no-studio') },
   })
   const line = stdout.trim().split('\n').at(-1) ?? ''
   return { status, answer: JSON.parse(line) as Answer, stderr }
@@ -131,7 +131,7 @@ test('the CLI is builddog-extension, and it is the only command', () => {
   const help = spawnSync(process.execPath, [cli, '--help'], { encoding: 'utf8' })
   assert.equal(help.status, 0, help.stderr)
   assert.match(help.stdout, /^builddog-extension /u)
-  assert.doesNotMatch(help.stdout, /sprintengine-extension/u)
+  assert.doesNotMatch(help.stdout, /sprintengine/iu)
 })
 
 test('every code is one of the kept codes, and each has its exit code', () => {

@@ -848,7 +848,7 @@ function TerminalViewOnThisComputer({
       // already drawing, and the resize made it clear and repaint its screen.
       // Success needs no counterpart event; failure rolls the footer back.
       window.dispatchEvent(
-        new CustomEvent('sprintengine:terminal-resume-state', {
+        new CustomEvent('builddog:terminal-resume-state', {
           detail: { sessionId, resuming: true },
         }),
       )
@@ -893,7 +893,7 @@ function TerminalViewOnThisComputer({
         replayGate.releaseResumeHoldForExit()
         setIsResuming(false)
         window.dispatchEvent(
-          new CustomEvent('sprintengine:terminal-resume-state', {
+          new CustomEvent('builddog:terminal-resume-state', {
             detail: { sessionId, resuming: false },
           }),
         )
@@ -987,7 +987,7 @@ function TerminalViewOnThisComputer({
       focusTerminal()
       void resumeFromSuspend()
     }
-    window.addEventListener('sprintengine:resume-terminal', onResumeRequest)
+    window.addEventListener('builddog:resume-terminal', onResumeRequest)
 
     // Opening a workspace hands the keyboard to its visible terminal
     // (WorkspaceManager). Answered here rather than by the mount-time
@@ -1510,7 +1510,7 @@ function TerminalViewOnThisComputer({
       disposeReplay()
       disposeExit()
       disposeError()
-      window.removeEventListener('sprintengine:resume-terminal', onResumeRequest)
+      window.removeEventListener('builddog:resume-terminal', onResumeRequest)
       disposeFocusRequest()
       onDataDisposable.dispose()
       onResizeDisposable.dispose()

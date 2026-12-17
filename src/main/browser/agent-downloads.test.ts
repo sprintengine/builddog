@@ -4,7 +4,7 @@ import { expect, test } from 'vitest'
 
 import { createAgentDownloads, reportedDownloadUrl, safeDownloadName, type AgentDownloadItem } from './agent-downloads'
 
-const DIRECTORY = '/Users/dev/app/.sprintengine/browser/downloads'
+const DIRECTORY = '/Users/dev/app/.builddog/browser/downloads'
 
 function item(filename: string) {
   const done = new EventEmitter()

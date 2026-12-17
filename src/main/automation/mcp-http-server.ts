@@ -50,7 +50,7 @@ const SESSION_HEADER = 'mcp-session-id'
 const MAX_SESSIONS = 64
 const SESSION_IDLE_MS = 60 * 60_000
 const LOOPBACK_HOSTNAMES = new Set(['127.0.0.1', 'localhost', '[::1]'])
-const CONNECT_METHOD = 'sprintengine.studio/connect'
+const CONNECT_METHOD = 'builddog/connect'
 
 export type McpHttpServerOptions = {
   serverName: string

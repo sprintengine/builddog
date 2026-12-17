@@ -60,21 +60,21 @@ function devProfileDir(port) {
 // This launcher runs as plain node ahead of any build step, so the rule is
 // spelled out inline rather than imported.
 async function configureParallelDevInstance() {
-  const requestedPort = parsePort(env.SPRINTENGINE_RENDERER_PORT ?? env.SPRINTENGINE_RENDERER_PORT)
+  const requestedPort = parsePort(env.BUILDDOG_RENDERER_PORT ?? env.BUILDDOG_RENDERER_PORT)
   let rendererPort = requestedPort ?? defaultRendererPort
 
   if (!requestedPort && !(await isPortAvailable(defaultRendererPort))) {
     const availablePort = await findAvailablePort(defaultRendererPort + 1)
     if (!availablePort) throw new Error('No available renderer port found for BuildDog dev.')
     rendererPort = availablePort
-    env.SPRINTENGINE_RENDERER_PORT = String(rendererPort)
+    env.BUILDDOG_RENDERER_PORT = String(rendererPort)
   }
 
-  if (rendererPort !== defaultRendererPort && !(env.SPRINTENGINE_USER_DATA_DIR ?? env.SPRINTENGINE_USER_DATA_DIR)) {
-    env.SPRINTENGINE_USER_DATA_DIR = devProfileDir(rendererPort)
-    env.SPRINTENGINE_ALLOW_MULTI_INSTANCE = '1'
+  if (rendererPort !== defaultRendererPort && !(env.BUILDDOG_USER_DATA_DIR ?? env.BUILDDOG_USER_DATA_DIR)) {
+    env.BUILDDOG_USER_DATA_DIR = devProfileDir(rendererPort)
+    env.BUILDDOG_ALLOW_MULTI_INSTANCE = '1'
     console.info(
-      `Starting parallel BuildDog dev instance on port ${rendererPort} with userData ${env.SPRINTENGINE_USER_DATA_DIR}`,
+      `Starting parallel BuildDog dev instance on port ${rendererPort} with userData ${env.BUILDDOG_USER_DATA_DIR}`,
     )
   }
 }

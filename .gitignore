@@ -49,14 +49,14 @@ electron.vite.config.*.mjs
 .agents/
 .mcp.json
 # ...except the one the app SHIPS. `.mcp.json` above is unanchored, so it matches
-# at every depth, and the SprintEngine Studio plugin's own server declaration is
+# at every depth, and the BuildDog plugin's own server declaration is
 # a source file, not a generated workspace config.
 !resources/studio-plugin/**/.mcp.json
 
 # Legacy: the sidecar directory older builds of the app wrote into every
 # workspace, this checkout's included, because the app is developed in the
 # app. This build keeps that state in the project's store in the person's home
-# (`~/.sprintengine/workspaces/<project>/`, src/main/workspace-store.ts) and
+# (`~/.builddog/workspaces/<project>/`, src/main/workspace-store.ts) and
 # moves an existing sidecar there once, so that state no longer lands here. The
 # line stays because an older build run against this checkout still writes it.
 #
@@ -66,7 +66,7 @@ electron.vite.config.*.mjs
 # its own on first run), browser captures, conversation transcripts, review and
 # automation state. No exceptions: a re-include here only holds a door open
 # for a workspace's live runtime state to be committed.
-.sprintengine/
+.builddog/
 
 # Editor directories and files
 .idea

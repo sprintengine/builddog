@@ -101,7 +101,7 @@ test('a quote is counted as its chip draws it, so the page can paint every match
     renderToStaticMarkup(createElement(UserTimelineRow, { entry: { kind: 'user', id: 'u1', seq: 1, text } })),
   )
   const elements = renderedSegments(root).get('user:u1')!
-  for (const query of ['cache', 'why (warm)', 'deploy', 'sprintengine']) {
+  for (const query of ['cache', 'why (warm)', 'deploy', 'builddog']) {
     const folded = chatFindQuery(query)
     expect(segmentRanges(elements, folded), query).toHaveLength(findInChat([row], folded).matches.length)
   }

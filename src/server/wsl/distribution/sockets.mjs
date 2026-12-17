@@ -1,10 +1,10 @@
 // The private runtime directory where each WSL terminal's shell records
 // its pid:
 //
-//   <runtime>/sprintengine/<profile>/sessions/    each session shell's pid file
+//   <runtime>/builddog/<profile>/sessions/    each session shell's pid file
 //
 // <runtime> is `$XDG_RUNTIME_DIR` when it is a directory this user owns and no
-// one else can enter, else `/tmp/sprintengine-<uid>`. Every directory the
+// one else can enter, else `/tmp/builddog-<uid>`. Every directory the
 // server creates is 0700: only this user can enter it.
 //
 // A directory someone else created first (a shared `/tmp`) is refused rather
@@ -46,8 +46,8 @@ export function ensurePrivateDir(path, uid) {
 /** The base under which the per-profile directory goes. */
 export function runtimeBase({ env, uid }) {
   const xdg = env.XDG_RUNTIME_DIR
-  if (xdg && xdg.startsWith('/') && ownedPrivateDir(xdg, uid)) return join(xdg, 'sprintengine')
-  return `/tmp/sprintengine-${uid}`
+  if (xdg && xdg.startsWith('/') && ownedPrivateDir(xdg, uid)) return join(xdg, 'builddog')
+  return `/tmp/builddog-${uid}`
 }
 
 /** Creates (or checks) the per-profile socket directory, every level private. */

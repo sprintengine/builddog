@@ -40,7 +40,7 @@ import { searchDirectories } from '../login-shell-path'
 export function isAppOwnVariable(name: string): boolean {
   const upper = name.toUpperCase()
   return (
-    upper.startsWith('SPRINTENGINE_') ||
+    upper.startsWith('BUILDDOG_') ||
     upper === 'ELECTRON_RUN_AS_NODE' ||
     // The directory the probing shell started in, not the worktree.
     upper === 'PWD' ||

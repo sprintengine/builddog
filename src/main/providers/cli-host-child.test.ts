@@ -81,15 +81,15 @@ describe('launch tokens for chat children', () => {
     return { spawn: stand, calls, children }
   }
   const identity = {
-    SPRINTENGINE_WORKSPACE_ID: 'ws-1',
-    SPRINTENGINE_AGENT_ID: 'chat-1',
-    SPRINTENGINE_AGENT_CLI: 'codex',
+    BUILDDOG_WORKSPACE_ID: 'ws-1',
+    BUILDDOG_AGENT_ID: 'chat-1',
+    BUILDDOG_AGENT_CLI: 'codex',
   }
 
   it('gives a conversation’s child on this machine a token bound to that conversation, until it ends', () => {
     const recorder = spawnRecorder()
     spawnCliHostChild({ command: 'codex', args: [], cwd: '/Users/dev/app', env: identity }, { spawn: recorder.spawn })
-    const token = recorder.calls[0].env?.SPRINTENGINE_MCP_CHANNEL_TOKEN ?? ''
+    const token = recorder.calls[0].env?.BUILDDOG_MCP_CHANNEL_TOKEN ?? ''
     expect(token).toMatch(/^selaunch_/)
     expect(resolveGatewayLaunchToken(token)).toEqual({ workspaceId: 'ws-1', agentId: 'chat-1', cliId: 'codex' })
     recorder.children[0].emit('close', 0)
@@ -99,10 +99,10 @@ describe('launch tokens for chat children', () => {
   it('hands a child that is no conversation’s no token, not even one the app inherited', () => {
     const recorder = spawnRecorder()
     spawnCliHostChild(
-      { command: 'codex', args: [], cwd: '/Users/dev/app', env: { SPRINTENGINE_MCP_CHANNEL_TOKEN: TOKEN } },
+      { command: 'codex', args: [], cwd: '/Users/dev/app', env: { BUILDDOG_MCP_CHANNEL_TOKEN: TOKEN } },
       { spawn: recorder.spawn },
     )
-    expect(recorder.calls[0].env?.SPRINTENGINE_MCP_CHANNEL_TOKEN).toBeUndefined()
+    expect(recorder.calls[0].env?.BUILDDOG_MCP_CHANNEL_TOKEN).toBeUndefined()
   })
 
   it('takes a conversation’s token back when its child never started', () => {
@@ -111,13 +111,13 @@ describe('launch tokens for chat children', () => {
       { command: 'codex', args: [], cwd: '/Users/dev/app', env: identity },
       { spawn: notStarted.spawn },
     )
-    const token = notStarted.calls[0].env?.SPRINTENGINE_MCP_CHANNEL_TOKEN ?? ''
+    const token = notStarted.calls[0].env?.BUILDDOG_MCP_CHANNEL_TOKEN ?? ''
     Object.assign(child, { pid: undefined })
     child.emit('error', new Error('ENOENT'))
     expect(resolveGatewayLaunchToken(token)).toBeNull()
     let thrownWith = ''
     const throwing = ((_file: string, _args: string[], options: { env?: NodeJS.ProcessEnv }) => {
-      thrownWith = options.env?.SPRINTENGINE_MCP_CHANNEL_TOKEN ?? ''
+      thrownWith = options.env?.BUILDDOG_MCP_CHANNEL_TOKEN ?? ''
       throw new Error('EACCES')
     }) as unknown as typeof spawn
     expect(() =>
@@ -141,7 +141,7 @@ describe('launch tokens for chat children', () => {
       },
       { spawn: recorder.spawn },
     )
-    expect(recorder.calls[0].env?.SPRINTENGINE_MCP_CHANNEL_TOKEN).toBe(TOKEN)
+    expect(recorder.calls[0].env?.BUILDDOG_MCP_CHANNEL_TOKEN).toBe(TOKEN)
     recorder.children[0].emit('close', 0)
     expect(revoked).toEqual([TOKEN])
 
@@ -170,6 +170,6 @@ describe('launch tokens for chat children', () => {
       { command: 'codex', args: [], cwd: '/Users/dev/app', env: identity, launch: null },
       { spawn: recorder.spawn },
     )
-    expect(recorder.calls[1].env?.SPRINTENGINE_MCP_CHANNEL_TOKEN).toBeUndefined()
+    expect(recorder.calls[1].env?.BUILDDOG_MCP_CHANNEL_TOKEN).toBeUndefined()
   })
 })

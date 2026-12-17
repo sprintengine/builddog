@@ -15,7 +15,7 @@ test('app-lifecycle', async () => {
   const appEvents = new Map<string, Handler[]>()
   let exitCalls: number[] = []
   // The app's paths, logs among them: a quit that gives up on a leg says so there.
-  const appPath = mkdtempSync(join(tmpdir(), 'sprintengine-lifecycle-test-'))
+  const appPath = mkdtempSync(join(tmpdir(), 'builddog-lifecycle-test-'))
 
   const mockApp = {
     isPackaged: false,

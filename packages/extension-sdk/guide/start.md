@@ -90,7 +90,7 @@ IDEA.md                       what the person wants: read it first
 ## The loop
 
 ```sh
-npm run dev     # builddog-extension dev watch extension --check --shot extension/.sprintengine/shots
+npm run dev     # builddog-extension dev watch extension --check --shot extension/.builddog/shots
 ```
 
 `npm run dev` registers `extension/` with the BuildDog running on this machine as
@@ -114,7 +114,7 @@ JSON object per line. The `dev-loop` topic is the full reference.
    prints arrive as `[worker]`, at the file and line: `[worker]
    src/main.ts:28:17 Cannot read properties of undefined`. Fix it at that
    place and save again. `--shot` writes a PNG of a frame of the frame
-   kind to `extension/.sprintengine/shots/`. A surface panel has no frame:
+   kind to `extension/.builddog/shots/`. A surface panel has no frame:
    BuildDog's tool `extension.dev.panel` opens it in a headless viewer on the
    server that runs its worker, acts on it as the person would, and answers
    an outline of what it drew (the `panels` topic). A frame's

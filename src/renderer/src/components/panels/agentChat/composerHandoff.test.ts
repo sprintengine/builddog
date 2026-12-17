@@ -354,7 +354,7 @@ test('a paired chat that is not drawn gets a page quote as words unless its mach
       if (drawn !== null) drawnOnce(agentId, drawn)
       expect(deliverPageQuoteToWorkspaceChat('ws', PAGE_CITATION, null)).toBe(agentId)
       const text = fixtures.drafts.get(`env-paired:far-workspace/${agentId}`)!.text
-      expect(text.includes('sprintengine-quote:')).toBe(chip)
+      expect(text.includes('builddog-quote:')).toBe(chip)
       if (!chip) expect(text).toContain('> From a web page:')
     } finally {
       take()

@@ -1685,8 +1685,8 @@ export default function GitPanel({ workspaceId }: { workspaceId: string }) {
     const onCommand = (event: Event) => {
       gitCommandHandlerRef.current((event as CustomEvent).detail)
     }
-    window.addEventListener('sprintengine:panel-command', onCommand)
-    return () => window.removeEventListener('sprintengine:panel-command', onCommand)
+    window.addEventListener('builddog:panel-command', onCommand)
+    return () => window.removeEventListener('builddog:panel-command', onCommand)
   }, [])
 
   const handleSwitchBranch = async (branchName: string) => {

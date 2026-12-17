@@ -451,9 +451,9 @@ test('designSystemConformance', async () => {
               // of the card.
               pullRequests: [
                 {
-                  url: 'https://github.com/acme/sprintengine/pull/418',
-                  repoKey: 'github.com/acme/sprintengine',
-                  repoName: 'sprintengine',
+                  url: 'https://github.com/acme/builddog/pull/418',
+                  repoKey: 'github.com/acme/builddog',
+                  repoName: 'builddog',
                   number: 418,
                   title: 'Extensions icon carries its unread count',
                   state: 'open' as const,
@@ -462,9 +462,9 @@ test('designSystemConformance', async () => {
                   stateAt: peekNow,
                 },
                 {
-                  url: 'https://github.com/acme/sprintengine/pull/411',
-                  repoKey: 'github.com/acme/sprintengine',
-                  repoName: 'sprintengine',
+                  url: 'https://github.com/acme/builddog/pull/411',
+                  repoKey: 'github.com/acme/builddog',
+                  repoName: 'builddog',
                   number: 411,
                   title: 'Split the review provider',
                   state: 'merged' as const,

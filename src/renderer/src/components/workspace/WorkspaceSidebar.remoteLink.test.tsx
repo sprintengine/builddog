@@ -75,7 +75,7 @@ test('WorkspaceSidebar.remoteLink', async () => {
     highlight: { starred: true },
     workspaceId: 'rw1',
     agentId: 'agent-1',
-    title: 'sprintengine',
+    title: 'builddog',
     phase: 'running',
     updatedAt: 1_000,
     createdAt: 500,
@@ -117,9 +117,9 @@ test('WorkspaceSidebar.remoteLink', async () => {
       workspaces: [
         {
           id: 'rw1',
-          name: 'sprintengine',
+          name: 'builddog',
           mode: 'standard',
-          folderPath: '/Users/mini/sprintengine',
+          folderPath: '/Users/mini/builddog',
           repository: null,
           ...workspaceRowFactsOf(remoteChat),
         },
@@ -237,14 +237,14 @@ test('WorkspaceSidebar.remoteLink', async () => {
         !(remoteRow.textContent ?? '').includes('Tara Boyle'),
         `the agent's name is not the row's title: ${remoteRow.textContent}`,
       )
-      assert.ok((remoteRow.textContent ?? '').includes('sprintengine'), 'the chat over there is what the row is called')
+      assert.ok((remoteRow.textContent ?? '').includes('builddog'), 'the chat over there is what the row is called')
 
       // …and it draws its agent's line, read from the machine's conversation
       // list, the way a local chat draws its terminal.
       const agentMarks = remoteRow.querySelectorAll('[aria-label*="Claude Code"]')
       assert.equal(agentMarks.length, 1, 'the chat’s agent gets a line')
       const markLabel = agentMarks[0]!.getAttribute('aria-label') ?? ''
-      assert.ok(markLabel.startsWith('sprintengine ·'), `the line names the chat: ${markLabel}`)
+      assert.ok(markLabel.startsWith('builddog ·'), `the line names the chat: ${markLabel}`)
 
       // ── Off the tailnet ────────────────────────────────────────────────────
       tailnetAddress = null

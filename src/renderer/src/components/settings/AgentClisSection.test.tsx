@@ -560,7 +560,7 @@ test('a star is the model picker’s own, and a starred model leads under Favour
   withModels({ models: ['mine'] })
   const section = await openModels()
   await act(async () => section.querySelector<HTMLElement>('button[aria-label="Add mine to favourites"]')!.click())
-  expect(JSON.parse(window.localStorage.getItem('sprintengine.model-favourites') ?? '[]')).toEqual(['codex:mine'])
+  expect(JSON.parse(window.localStorage.getItem('builddog.model-favourites') ?? '[]')).toEqual(['codex:mine'])
   expect(section.querySelector('ul[aria-label="Favourites"]')?.textContent).toContain('mine')
   expect(section.textContent).toContain('2 models · 1 favourite')
   window.localStorage.clear()

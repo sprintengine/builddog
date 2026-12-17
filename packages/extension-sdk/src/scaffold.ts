@@ -48,7 +48,7 @@ export type ScaffoldModuleOptions = {
   /** The project folder. Created when missing; must be empty unless `force`. */
   dir: string
   templateId: string
-  /** The extension id: kebab-case, and not one Studio keeps for its own (`studio-…`, `sprintengine-…`). */
+  /** The extension id: kebab-case, and not one Studio keeps for its own (`studio-…`, `builddog-…`). */
   id: string
   /**
    * The name people see. Quotes, backslashes, braces, angle brackets, `$` and
@@ -265,7 +265,7 @@ function extensionIdProblem(id: string): string | null {
     return `"${id}" is not an extension id: use lowercase letters and digits, in words joined by single hyphens (1–63 characters).`
   }
   if (isReservedExtensionId(id)) {
-    return `"${id}" is kept for BuildDog’s own extensions (ids starting studio- or sprintengine-); choose another id.`
+    return `"${id}" is kept for BuildDog’s own extensions (ids starting studio- or builddog-); choose another id.`
   }
   return null
 }

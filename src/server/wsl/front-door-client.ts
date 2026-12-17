@@ -16,7 +16,7 @@ import { copy } from '../../shared/copy'
 //   whatever `.wslconfig` says about networking.
 
 /** What the relay prints before it reads a byte; must equal `BRIDGE_READY` in `resources/wsl-server/bridge.mjs`. */
-export const BRIDGE_READY = '@@SPRINTENGINE_BRIDGE_READY'
+export const BRIDGE_READY = '@@BUILDDOG_BRIDGE_READY'
 
 const LOOPBACK_DEADLINE_MS = 3_000
 const LOOPBACK_RETRY_MS = 150

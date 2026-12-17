@@ -22,7 +22,7 @@ test('filesystem-read', async () => {
   }
 
   async function assertTextReadLimits(): Promise<void> {
-    const root = mkdtempSync(join(tmpdir(), 'sprintengine-fs-read-text-'))
+    const root = mkdtempSync(join(tmpdir(), 'builddog-fs-read-text-'))
     const handlers = createFilesystemReadHandlers()
 
     try {
@@ -43,7 +43,7 @@ test('filesystem-read', async () => {
   }
 
   async function assertImageReadLimits(): Promise<void> {
-    const root = mkdtempSync(join(tmpdir(), 'sprintengine-fs-read-image-'))
+    const root = mkdtempSync(join(tmpdir(), 'builddog-fs-read-image-'))
     const handlers = createFilesystemReadHandlers()
 
     try {
@@ -61,7 +61,7 @@ test('filesystem-read', async () => {
   }
 
   async function assertFileStats(): Promise<void> {
-    const root = mkdtempSync(join(tmpdir(), 'sprintengine-fs-stat-'))
+    const root = mkdtempSync(join(tmpdir(), 'builddog-fs-stat-'))
     const handlers = createFilesystemReadHandlers()
 
     try {
@@ -87,7 +87,7 @@ test('filesystem-read', async () => {
 })
 
 test('a ~/ picture is stat’d and read from the home folder', async () => {
-  const home = mkdtempSync(join(tmpdir(), 'sprintengine-fs-home-'))
+  const home = mkdtempSync(join(tmpdir(), 'builddog-fs-home-'))
   const saved = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE }
   process.env.HOME = home
   process.env.USERPROFILE = home
@@ -107,7 +107,7 @@ test('a ~/ picture is stat’d and read from the home folder', async () => {
 })
 
 test('a 12 MB screenshot is read to be attached, though it is too large to preview', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'sprintengine-fs-attach-'))
+  const root = mkdtempSync(join(tmpdir(), 'builddog-fs-attach-'))
   const handlers = createFilesystemReadHandlers()
   try {
     const screenshot = join(root, 'Screenshot 2026-12-04 at 10.00.00.png')
@@ -122,7 +122,7 @@ test('a 12 MB screenshot is read to be attached, though it is too large to previ
 })
 
 test('a picture over the attachment ceiling is refused in words that say how large it is', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'sprintengine-fs-attach-'))
+  const root = mkdtempSync(join(tmpdir(), 'builddog-fs-attach-'))
   const handlers = createFilesystemReadHandlers()
   try {
     const huge = join(root, 'huge.png')

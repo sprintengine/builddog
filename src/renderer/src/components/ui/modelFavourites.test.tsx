@@ -10,7 +10,7 @@ import {
   useModelFavourites,
 } from './modelFavourites'
 
-const STORAGE_KEY = 'sprintengine.model-favourites'
+const STORAGE_KEY = 'builddog.model-favourites'
 const OPUS = modelFavouriteKey('claude-code', 'claude-opus-5-5')
 const CODEX = modelFavouriteKey('codex', 'gpt-5.5')
 
@@ -63,7 +63,7 @@ test('a write under another key leaves the list as it was', () => {
   const before = seen
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify([OPUS]))
   act(() => {
-    window.dispatchEvent(new StorageEvent('storage', { key: 'sprintengine.something-else', newValue: '1' }))
+    window.dispatchEvent(new StorageEvent('storage', { key: 'builddog.something-else', newValue: '1' }))
   })
   expect(seen).toBe(before)
 })

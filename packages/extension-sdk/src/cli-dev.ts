@@ -354,7 +354,7 @@ export async function takeShot(studio: BuildDogTools, target: string, options: S
   const surface = surfaceOf(folder, options)
   const moduleId = await moduleIdOf(studio, target)
   const base =
-    options.outDir ?? (folder ? join(folder, '.sprintengine', 'shots') : join(process.cwd(), '.sprintengine', 'shots'))
+    options.outDir ?? (folder ? join(folder, '.builddog', 'shots') : join(process.cwd(), '.builddog', 'shots'))
   const name = `${moduleId}-${surface.id}`
   const out = options.out ? resolve(options.out) : join(base, `${name}.png`)
   if (!isAbsolute(out) || !out.toLowerCase().endsWith('.png'))

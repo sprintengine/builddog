@@ -107,6 +107,6 @@ test('a measured launch inherits only the allowlisted environment', () => {
   assert.equal(env.PATH, '/bin')
   assert.equal(env.ELECTRON_RENDERER_URL, undefined)
   assert.equal(env.NODE_ENV, undefined)
-  assert.equal(env.SPRINTENGINE_STARTUP_TIMELINE, '1')
-  assert.equal(env.SPRINTENGINE_USER_DATA_DIR, '/tmp/profile')
+  assert.equal(env.BUILDDOG_STARTUP_TIMELINE, '1')
+  assert.equal(env.BUILDDOG_USER_DATA_DIR, '/tmp/profile')
 })

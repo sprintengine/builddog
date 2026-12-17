@@ -31,7 +31,7 @@ export const PROJECT_COMMANDS_PLUGIN = 'project'
  * uses. Attached skills and project commands share it.
  */
 export function stagedPluginsDirectory(tempDir: string): string {
-  return privateDirectory(tempDir, `sprintengine-claude-plugins-${process.getuid?.() ?? 0}`)
+  return privateDirectory(tempDir, `builddog-claude-plugins-${process.getuid?.() ?? 0}`)
 }
 
 /** A new, empty folder for one staged plugin, named for this process. */

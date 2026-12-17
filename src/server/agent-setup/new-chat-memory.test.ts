@@ -42,7 +42,7 @@ test('a turn of the switch is kept for the project, under its root, in the launc
 })
 
 test("a worktree's folder is remembered as its project, as the workspace records file it", () => {
-  const worktree = '/Users/dev/.sprintengine-worktrees/app/fix-login'
+  const worktree = '/Users/dev/.builddog-worktrees/app/fix-login'
   const { domain } = memory({ [worktree]: '/Users/dev/app' })
   assert.deepEqual(domain.set(worktree, false), { projectRoot: '/Users/dev/app', worktree: false })
   assert.equal(domain.get('/Users/dev/app').worktree, false, 'and the project itself reads it')

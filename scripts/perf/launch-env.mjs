@@ -52,9 +52,9 @@ export function launchEnv(profileDir, source = process.env) {
   for (const key of PASSTHROUGH_ENV_KEYS) {
     if (source[key] !== undefined) env[key] = source[key]
   }
-  env.SPRINTENGINE_STARTUP_TIMELINE = '1'
-  env.SPRINTENGINE_USER_DATA_DIR = profileDir
-  env.SPRINTENGINE_ALLOW_MULTI_INSTANCE = '1'
+  env.BUILDDOG_STARTUP_TIMELINE = '1'
+  env.BUILDDOG_USER_DATA_DIR = profileDir
+  env.BUILDDOG_ALLOW_MULTI_INSTANCE = '1'
   // A fresh profile scans Claude Code's and Codex's saved sessions for the
   // import offer; on a machine with thousands of them that scan is part of the
   // boot being timed. Empty directories inside the profile keep the numbers

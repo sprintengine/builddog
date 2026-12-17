@@ -98,7 +98,7 @@ function rewindingProvider(record: Calls, options: { rewind?: boolean; cursors?:
 }
 
 async function setup(options: { rewind?: boolean; cursors?: boolean } = {}) {
-  const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-conversation-handoff-'))
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-conversation-handoff-'))
   roots.add(workspaceRoot)
   const record: Calls = { starts: [], rewinds: [] }
   const key = { workspaceRoot, workspaceId: 'workspace', agentId: 'agent' }
@@ -161,7 +161,7 @@ test('a chat hands a terminal its CLI session, its folder and its mode', async (
 })
 
 test('a terminal is never handed a CLI session another provider wrote', async () => {
-  const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-conversation-handoff-'))
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-conversation-handoff-'))
   roots.add(workspaceRoot)
   // The chat ran on another provider before this one: its thread id is the
   // newest cursor in the transcript, and means nothing to this provider's CLI.
@@ -275,7 +275,7 @@ function workingProvider(record: { interrupts: number; denied: string[]; dispose
 }
 
 async function workingChat() {
-  const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-conversation-handoff-'))
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-conversation-handoff-'))
   roots.add(workspaceRoot)
   const record = { interrupts: 0, denied: [] as string[], disposed: 0 }
   const runtime = new ConversationRuntime({
@@ -428,7 +428,7 @@ test('once a terminal has the session, Studio’s own sends are refused until th
     { kind: 'studio', reason: 'agent-notice' },
     { kind: 'studio', reason: 'usage-resume' },
   ] as const) {
-    const refused = await chat.runtime.sendTurn({ sessionId, message: '[SprintEngine Studio] news', origin })
+    const refused = await chat.runtime.sendTurn({ sessionId, message: '[BuildDog] news', origin })
     assert.equal(refused.ok, false)
     assert.match(!refused.ok ? refused.message : '', /continues in a terminal/u)
   }
@@ -437,7 +437,7 @@ test('once a terminal has the session, Studio’s own sends are refused until th
   await chat.send('back here')
   const after = await chat.runtime.sendTurn({
     sessionId,
-    message: '[SprintEngine Studio] news',
+    message: '[BuildDog] news',
     origin: { kind: 'studio', reason: 'agent-notice' },
   })
   assert.equal(after.ok, true)

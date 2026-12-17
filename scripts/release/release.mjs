@@ -64,7 +64,7 @@ function setOutputs(outputs) {
 }
 
 async function github(apiPath, token, { accept = 'application/vnd.github+json', allow404 = false } = {}) {
-  const headers = { accept, 'user-agent': 'sprintengine-release', 'x-github-api-version': '2022-11-28' }
+  const headers = { accept, 'user-agent': 'builddog-release', 'x-github-api-version': '2022-11-28' }
   if (token) headers.authorization = `Bearer ${token}`
   const response = await fetch(`https://api.github.com${apiPath}`, { headers })
   if (allow404 && response.status === 404) return null
@@ -363,7 +363,7 @@ async function pruneNightlies() {
       headers: {
         accept: 'application/vnd.github+json',
         authorization: `Bearer ${token}`,
-        'user-agent': 'sprintengine-release',
+        'user-agent': 'builddog-release',
         'x-github-api-version': '2022-11-28',
       },
     })

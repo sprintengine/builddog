@@ -33,10 +33,10 @@ import { WSL_NODE_VERSION } from './wsl-node-runtime'
 import { copy } from '../../shared/copy'
 
 /** The data root, relative to the remote home. One layout for WSL and SSH. */
-export const REMOTE_DATA_REL = '.local/share/sprintengine-studio'
+export const REMOTE_DATA_REL = '.local/share/builddog'
 
-export const FAIL_MARKER = '@@SPRINTENGINE_FAIL'
-export const COMMITTED_MARKER = '@@SPRINTENGINE_COMMITTED'
+export const FAIL_MARKER = '@@BUILDDOG_FAIL'
+export const COMMITTED_MARKER = '@@BUILDDOG_COMMITTED'
 
 /** How long a waiter waits for the install lock, in seconds. */
 export const INSTALL_LOCK_WAIT_S = 120
@@ -225,7 +225,7 @@ export function commitFailure(stdout: string, stderr: string): string {
 // costs an authentication, so an install is one `sh -s` session (spec E2):
 // the script is one `{ …; exit; }` compound command, which the shell parses
 // whole before it runs a line of it, so it never reads its stdin as script
-// again. The script says `@@SPRINTENGINE_SEND`; only then does the client
+// again. The script says `@@BUILDDOG_SEND`; only then does the client
 // write the decision line and, after it, the archive, which is the last
 // thing on the session's stdin (spec E6). `tar` reads it to the end.
 //
@@ -234,7 +234,7 @@ export function commitFailure(stdout: string, stderr: string): string {
 // (spec E4.3a, E5). That is a security rule, not an optimisation.
 
 /** What a script says when it is ready for the client's next line; nothing may be written before it. */
-export const SEND_MARKER = '@@SPRINTENGINE_SEND'
+export const SEND_MARKER = '@@BUILDDOG_SEND'
 
 /** Wrap a script's lines in one compound command that ends the shell, so nothing after it is read as script. */
 export function compoundScript(lines: readonly string[]): string {
@@ -339,7 +339,7 @@ export function streamInstallLines(input: StreamInstallInput & { beforeUnpack?: 
 
 /**
  * A whole install session on its own: wait for the client's `install` line
- * after `@@SPRINTENGINE_SEND`, then the archive. Any other line ends it
+ * after `@@BUILDDOG_SEND`, then the archive. Any other line ends it
  * having changed nothing. An SSH connect embeds the same lines as one branch
  * of its decision (`ssh-connect-script.ts`).
  */

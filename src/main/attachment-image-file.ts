@@ -68,8 +68,8 @@ const WINDOWS_DEVICE_NAME = /^(?:con|prn|aux|nul|com[0-9\u00b9\u00b2\u00b3]|lpt[
 export function attachmentImagesRoot(platform: NodeJS.Platform = process.platform): string {
   const uid = process.getuid?.()
   return platform === 'linux' && uid !== undefined
-    ? join(tmpdir(), `sprintengine-images-${uid}`)
-    : join(tmpdir(), 'sprintengine-images')
+    ? join(tmpdir(), `builddog-images-${uid}`)
+    : join(tmpdir(), 'builddog-images')
 }
 
 // Only this user may list or write into the folder. One someone else made

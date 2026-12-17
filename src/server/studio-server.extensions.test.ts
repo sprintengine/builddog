@@ -68,7 +68,7 @@ beforeAll(() => {
   // Beside the checkout's node_modules, so its dependencies resolve the way
   // they do for out/server/server.cjs, in a folder of its own so that the
   // worker entry built beside it is this run's.
-  bundle = join(ROOT, 'node_modules', '.cache', 'sprintengine', `studio-server-extensions-${process.pid}`, 'server.cjs')
+  bundle = join(ROOT, 'node_modules', '.cache', 'builddog', `studio-server-extensions-${process.pid}`, 'server.cjs')
   execFileSync(process.execPath, [join(ROOT, 'scripts', 'build-server.mjs'), '--outfile', bundle], {
     cwd: ROOT,
     stdio: 'pipe',
@@ -86,7 +86,7 @@ function isolatedEnv(home: string): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env, HOME: home, USERPROFILE: home }
   env.XDG_DATA_HOME = join(home, '.local', 'share')
   env.XDG_STATE_HOME = join(home, '.local', 'state')
-  for (const key of Object.keys(env)) if (key.startsWith('SPRINTENGINE_')) delete env[key]
+  for (const key of Object.keys(env)) if (key.startsWith('BUILDDOG_')) delete env[key]
   return env
 }
 
@@ -351,7 +351,7 @@ test('a standalone server installs, approves and runs an extension of its own, w
     assert.equal(moduleId, 'local.notes')
     // Installed into the server's own data directory, not where the desktop keeps its extensions.
     assert.ok(existsSync(join(dataDir, 'installed-extensions', moduleId, 'extension.json')))
-    assert.equal(existsSync(join(home, '.sprintengine', 'extensions', moduleId)), false)
+    assert.equal(existsSync(join(home, '.builddog', 'extensions', moduleId)), false)
 
     // What a person is asked from: the extension, waiting, and the machine it would run on.
     const listed = await studio.request('extension.installed', {})
@@ -982,8 +982,8 @@ test('an agent on a standalone server builds, checks and installs an extension t
   )
   const env = {
     ...isolatedEnv(home),
-    SPRINTENGINE_EXTENSION_CATALOGUE_BASE: `file://${catalogue}`,
-    SPRINTENGINE_EXTENSION_GIT_FILE_URLS: '1',
+    BUILDDOG_EXTENSION_CATALOGUE_BASE: `file://${catalogue}`,
+    BUILDDOG_EXTENSION_GIT_FILE_URLS: '1',
   }
   const served = serve(dataDir, env)
   let owner: StudioClient | null = null

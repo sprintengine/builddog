@@ -82,7 +82,7 @@ default, so without this each chat founded a project named after its slug
 ("pool-02", "chat-ab12"). The desktop's `workspaces.list` sends each
 workspace's folder but not the project a worktree was cut from, so the phone
 reads the desktop's own path convention for that
-(`<parent>/.sprintengine-worktrees/<repo>/<slug>` is `<parent>/<repo>`'s,
+(`<parent>/.builddog-worktrees/<repo>/<slug>` is `<parent>/<repo>`'s,
 `worktreeProjectLogic.ts`), which holds for every worktree the desktop cuts.
 A worktree made elsewhere by hand lists as a project of its own until the
 desktop sends the workspace's recorded `worktree.repoRoot`, which the phone
@@ -91,7 +91,7 @@ named after its project (`demo-app-04` reads `demo-app`), a worktree cut from
 a worktree, a Windows path and an SSH machine's `ssh://` path.
 
 A chat started without a project, in a folder of its own under the desktop's
-`.sprintengine/chats`, lists as "No project" with that mark, in no colour, and
+`.builddog/chats`, lists as "No project" with that mark, in no colour, and
 all such chats of a desktop group together; New does not offer such a folder
 as a project. Before, each one was a project named after its folder.
 
@@ -286,7 +286,7 @@ opens with:
   ("Context compacted · automatically, before the cache expired", "… at the
   agent's request"), not as a row of its own.
 - Anything else, such as a resume once a usage limit that stopped the chat
-  has reset, is Studio's quiet line: "SprintEngine Studio · …" in the note's
+  has reset, is Studio's quiet line: "BuildDog · …" in the note's
   ink, with nothing to act on.
 
 It is never you writing: the list orders by the desktop's
@@ -870,10 +870,10 @@ ago as `stale`, recording nothing, and the phone draws that refusal the same
 way.
 
 Conversation links use
-`sprintengine://conversation/<deviceId>/<workspaceId>/<agentId>`, with each
+`builddog://conversation/<deviceId>/<workspaceId>/<agentId>`, with each
 component URL-encoded. They resolve against an existing paired desktop, never a
 server address supplied by the link. Studio's chat links,
-`sprintengine://chat/<environmentId>/<workspaceId>`, optionally with
+`builddog://chat/<environmentId>/<workspaceId>`, optionally with
 `?agent=<agentId>` (a desktop row menu's "Copy link to chat"), open on the
 phone too. The phone reads every paired desktop's chats afresh and looks for
 the workspace on the desktop that is that environment: the id each desktop's
@@ -881,7 +881,7 @@ identity says (`environmentId`, kept on the pairing and re-read on
 foreground), so two pairings with one desktop are one desktop. Until some
 paired desktop has said it is that environment, a desktop that has said none
 may be it. A link from a desktop before links named an environment,
-`sprintengine://chat/<workspaceId>`, is looked for on every paired desktop.
+`builddog://chat/<workspaceId>`, is looked for on every paired desktop.
 Where one desktop has the chat it opens, on that agent's chat when the link
 names one the workspace has, else the one last written in; where several do,
 the person picks the desktop; where none does it says "That chat isn't on a
@@ -901,23 +901,23 @@ For isolated native screen checks, build with both
 fixture renders the real chat screen against a mock API, with tool, question and
 plan requests, and two messages queued behind the running turn, held by the
 fixture desktop as one entry of two lines (`EXPO_PUBLIC_VERIFY_CONVERSATION=queued-failed`
-adds a held message the chat refused, with Remove); `sprintengine://verify/conversation/model` opens it with the
+adds a held message the chat refused, with Remove); `builddog://verify/conversation/model` opens it with the
 model picker up. Built with `EXPO_PUBLIC_VERIFY_HARNESS=1` alone, the harness
 runs the whole app against a fake desktop that advertises the worktree,
-effort and catalog capabilities: `sprintengine://verify/new/dev_verify/ws-studio/multicode/MBP-M3`
+effort and catalog capabilities: `builddog://verify/new/dev_verify/ws-studio/multicode/MBP-M3`
 opens New on a project, and the same link ending `/model` opens it with the
 picker up. There, the green row ("Docs: the list's own rules") opens on its
 "New" divider the first time it is opened after launch. A desktop's chat link reaches
-the harness as `sprintengine://verify/chat/ws-docs` (that same chat, opened
+the harness as `builddog://verify/chat/ws-docs` (that same chat, opened
 from the link), `…/chat/ws-nowhere` (on no desktop) and
-`sprintengine://verify/chat-twins/ws-docs` (on two, to pick from). A reply's
-diagrams and math are `sprintengine://verify/chat/ws-rich`: a flowchart, a
+`builddog://verify/chat-twins/ws-docs` (on two, to pick from). A reply's
+diagrams and math are `builddog://verify/chat/ws-rich`: a flowchart, a
 sequence diagram, display math in `$$`, `\[ \]` and a `math` fence, inline
 `\( \)` as a pill, a `latex` fence and prices and citations that stay as
 written, then a broken diagram, one refused for asking for a picture from the
 web, and a formula that does not parse, each as source with its note; the
 person's message above holds `$$` and a `mermaid` fence of its own, as
-typed. `sprintengine://verify/chat/ws-rich-live` replays a reply the first
+typed. `builddog://verify/chat/ws-rich-live` replays a reply the first
 time it is opened after launch, so its diagram and its sum show as source
 until each block's closing line and the line break after it are in, then
 draw while the reply is still arriving. Both rest under Earlier.
@@ -925,11 +925,11 @@ The main fixture chat ("Remote conversation launch") also has two subagents
 Studio started (one Codex, read-only and working; one Cursor, finished), an
 agent spawned by another agent, a `subagent.start` step, a sent message that
 quotes the reply before it, a linked local server and a plan's usage; in the
-conversation fixture they open at `sprintengine://verify/subagent/sub-review`
-and `sprintengine://verify/agent/agent-gateway`.
-`sprintengine://verify/chat/ws-notices` holds Studio's two kinds of message,
+conversation fixture they open at `builddog://verify/subagent/sub-review`
+and `builddog://verify/agent/agent-gateway`.
+`builddog://verify/chat/ws-notices` holds Studio's two kinds of message,
 an agent's news and a usage-limit resume, between the person's, and opens on
-"New" above the agent's news; `sprintengine://verify/chat/ws-files` holds a
+"New" above the agent's news; `builddog://verify/chat/ws-files` holds a
 message with a PDF, a DOCX on a Windows drive, a spreadsheet on a
 Windows share and a file of no kind the phone names, each a card under the
 bubble, then a turn that showed two files (one with lines pointed at) and

@@ -40,7 +40,7 @@ function rootsInDatabase(userDataDir: string): string[] {
 
 /**
  * Each distribution's home, as this process opens it, from the app-data entry
- * its preparation recorded (`<home>/.local/share/sprintengine-studio`).
+ * its preparation recorded (`<home>/.local/share/builddog`).
  */
 export function wslHomesFromLedger(entries: readonly IntegrationLedgerEntry[]): ScanHome[] {
   const homes = new Map<string, ScanHome>()

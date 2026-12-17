@@ -254,9 +254,7 @@ const probes = [
       // 2026-10-04) are left out for the same reason: the guard skips them.
       const steps = Object.keys(parsed?.sem?.radius ?? {}).filter(
         (k) =>
-          !k.startsWith('$') &&
-          k !== 'pill' &&
-          parsed.sem.radius[k]?.$extensions?.['com.sprintengine']?.offRamp !== true,
+          !k.startsWith('$') && k !== 'pill' && parsed.sem.radius[k]?.$extensions?.['com.builddog']?.offRamp !== true,
       )
       if (!steps.length) throw new Error('the bundle declares no sem.radius.* ramp steps')
       // The ramp step the guard's `largestRadiusPx` actually reads: the biggest
@@ -285,7 +283,7 @@ const probes = [
       const parsed = JSON.parse(json)
       const shell = parsed.sem.radius.shell
       shell.$value = '20px'
-      shell.$extensions = { 'com.sprintengine': { ...shell.$extensions?.['com.sprintengine'], offRamp: true } }
+      shell.$extensions = { 'com.builddog': { ...shell.$extensions?.['com.builddog'], offRamp: true } }
       return `${JSON.stringify(parsed, null, 2)}\n`
     },
     expectExit: 2,
@@ -301,7 +299,7 @@ const probes = [
       parsed.sem.radius.card = {
         $type: 'dimension',
         $value: '24px',
-        $extensions: { 'com.sprintengine': { role: 'shape', offRamp: true } },
+        $extensions: { 'com.builddog': { role: 'shape', offRamp: true } },
       }
       return `${JSON.stringify(parsed, null, 2)}\n`
     },

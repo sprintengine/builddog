@@ -125,7 +125,7 @@ export type ServerBootstrapEnvelope = {
     /** The client that started it, as "Studio on dev-macbook-air", for Settings. */
     startedBy: string
   }
-  /** `SPRINTENGINE_*` switches the server would otherwise read from its own environment. */
+  /** `BUILDDOG_*` switches the server would otherwise read from its own environment. */
   flags: Record<string, boolean>
 }
 

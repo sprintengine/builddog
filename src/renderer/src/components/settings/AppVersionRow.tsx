@@ -8,11 +8,11 @@ import { IconButton, PrimaryButton, RefreshIcon, Spinner, Tooltip } from '../ui'
 import { OpenSourceLicencesLink } from './OpenSourceLicences'
 import { copy } from '../../../../shared/copy'
 
-// Settings ▸ General's version row: which SprintEngine Studio this is, and —
+// Settings ▸ General's version row: which BuildDog this is, and —
 // when there is a newer one — that version, what it takes to get it, and how
 // far along getting it is (owner ruling 2026-09-25):
 //
-//   up to date     SprintEngine Studio 0.6.0 · Stable · up to date        ⟳
+//   up to date     BuildDog 0.6.0 · Stable · up to date        ⟳
 //   available      … · Stable · 0.7.0 available                    Download
 //   downloading    … · Stable · downloading 0.7.0 · 42%  [progress bar]
 //   downloaded     … · Stable · 0.7.0 ready to install      Restart to update
@@ -132,7 +132,7 @@ export function AppVersionRow({
           <BuildDogMark className="icon-md shrink-0" />
           <div className="min-w-0">
             <div className="text-body font-medium text-[color:var(--text-strong)]">
-              {copy.settings.appVersionRow.sprintEngineStudio}
+              {copy.settings.appVersionRow.buildDog}
               <span className="tabular-nums">{state?.version ?? '…'}</span>
             </div>
             <div
@@ -178,7 +178,7 @@ export function AppVersionRow({
               disabled={pending}
               aria-label={
                 next
-                  ? copy.settings.appVersionRow.downloadSprintEngineStudio(next)
+                  ? copy.settings.appVersionRow.downloadBuildDog(next)
                   : copy.settings.appVersionRow.downloadTheUpdate
               }
             >
@@ -212,7 +212,7 @@ export function AppVersionRow({
           role="progressbar"
           aria-label={
             next
-              ? copy.settings.appVersionRow.downloadingSprintEngineStudio(next)
+              ? copy.settings.appVersionRow.downloadingBuildDog(next)
               : copy.settings.appVersionRow.downloadingTheUpdate
           }
           aria-valuemin={0}

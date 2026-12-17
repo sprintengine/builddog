@@ -131,8 +131,8 @@ is not themed: the hound keeps its orange in both modes. A nightly build's
 (`channel="nightly"`) is white with a soft gradient on a dark theme, and the
 same hound in ink on a light theme, where white would not show. It is not a
 workspace type, so the dispatcher never
-resolves to it. The brand accent tokens `--tool-sprintengine` and
-`--tool-sprintengine-ink` stay defined for brand ink on themed chrome; the mark
+resolves to it. The brand accent tokens `--tool-builddog` and
+`--tool-builddog-ink` stay defined for brand ink on themed chrome; the mark
 does not read them.
 
 ### Device identity (16-grid — `AppIcons.tsx`)

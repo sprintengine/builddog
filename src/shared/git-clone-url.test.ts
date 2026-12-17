@@ -10,20 +10,20 @@ function parsed(raw: string) {
 }
 
 test('a github.com repository URL is cloned as it is, with its host surfaced for the token', () => {
-  const source = parsed('https://github.com/octocat/sprintengine')
-  assert.equal(source.url, 'https://github.com/octocat/sprintengine')
+  const source = parsed('https://github.com/octocat/builddog')
+  assert.equal(source.url, 'https://github.com/octocat/builddog')
   assert.equal(source.httpsHost, 'github.com')
   assert.equal(source.provider, 'github')
-  assert.equal(source.path, 'octocat/sprintengine')
-  assert.equal(source.repoName, 'sprintengine')
+  assert.equal(source.path, 'octocat/builddog')
+  assert.equal(source.repoName, 'builddog')
   assert.equal(source.branch, null)
   assert.equal(source.insecure, false)
 })
 
 test('a .git suffix and a trailing slash are accepted and dropped from the name', () => {
-  const source = parsed('https://github.com/octocat/sprintengine.git/')
-  assert.equal(source.repoName, 'sprintengine')
-  assert.equal(source.path, 'octocat/sprintengine')
+  const source = parsed('https://github.com/octocat/builddog.git/')
+  assert.equal(source.repoName, 'builddog')
+  assert.equal(source.path, 'octocat/builddog')
 })
 
 test('owner/repo is GitHub shorthand', () => {
@@ -39,11 +39,11 @@ test('a host typed without a scheme is https', () => {
 })
 
 test('a GitHub page URL is cut back to the repository and keeps the branch it was on', () => {
-  const tree = parsed('https://github.com/octocat/sprintengine/tree/main/src')
-  assert.equal(tree.url, 'https://github.com/octocat/sprintengine')
+  const tree = parsed('https://github.com/octocat/builddog/tree/main/src')
+  assert.equal(tree.url, 'https://github.com/octocat/builddog')
   assert.equal(tree.branch, 'main')
-  const pulls = parsed('https://github.com/octocat/sprintengine/pulls?q=is%3Aopen#top')
-  assert.equal(pulls.url, 'https://github.com/octocat/sprintengine', 'query and fragment are dropped')
+  const pulls = parsed('https://github.com/octocat/builddog/pulls?q=is%3Aopen#top')
+  assert.equal(pulls.url, 'https://github.com/octocat/builddog', 'query and fragment are dropped')
   assert.equal(pulls.branch, null)
 })
 
@@ -121,10 +121,10 @@ test('plain http and git:// are accepted for servers on a private network, and m
 })
 
 test('ssh, scp-style and ssh:// alike, never carry a token', () => {
-  const scp = parsed('git@github.com:octocat/sprintengine.git')
+  const scp = parsed('git@github.com:octocat/builddog.git')
   assert.equal(scp.httpsHost, null)
-  assert.equal(scp.repoName, 'sprintengine')
-  assert.equal(scp.path, 'octocat/sprintengine')
+  assert.equal(scp.repoName, 'builddog')
+  assert.equal(scp.path, 'octocat/builddog')
   const url = parsed('ssh://git@git.acme.dev:2222/platform/api.git')
   assert.equal(url.httpsHost, null)
   assert.equal(url.host, 'git.acme.dev')

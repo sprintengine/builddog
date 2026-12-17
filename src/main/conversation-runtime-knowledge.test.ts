@@ -50,7 +50,7 @@ async function start(
     agentContext?: (workspaceRoot: string) => Promise<readonly string[]>
   } = {},
 ) {
-  const workspaceRoot = await mkdtemp(join(tmpdir(), 'sprintengine-knowledge-'))
+  const workspaceRoot = await mkdtemp(join(tmpdir(), 'builddog-knowledge-'))
   roots.add(workspaceRoot)
   const starts: MockAdapterSessionInput[] = []
   const asked: Array<{ workspaceId: string; workspaceRoot: string }> = []

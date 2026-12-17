@@ -125,7 +125,7 @@ Sign the folder you pack, after its last change. A development folder's
 **Keys never live in the project.** `~/.builddog/keys/<id>.key`, mode 600.
 The validators fail on key files in the project.
 
-**Reserved ids.** Ids starting `studio-` or `sprintengine-` install only from
+**Reserved ids.** Ids starting `studio-` or `builddog-` install only from
 BuildDog's own catalogue; `init` and `validate` refuse them.
 
 ## Data

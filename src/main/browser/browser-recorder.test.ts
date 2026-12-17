@@ -55,7 +55,7 @@ function fakeOutputs(refuse?: RecordingFailure) {
       const file = { stem, bytes: 0, finished: null as number | null, discarded: false }
       files.push(file)
       const output: RecordingOutput = {
-        path: `/Users/dev/.sprintengine/workspaces/app-0123456789abcdef/browser/recordings/${stem}.webm`,
+        path: `/Users/dev/.builddog/workspaces/app-0123456789abcdef/browser/recordings/${stem}.webm`,
         append: async (bytes) => void (file.bytes += bytes.length),
         finish: async (durationMs) => {
           file.finished = durationMs
@@ -126,7 +126,7 @@ test('start → chunks → stop: the person is shown it, and the file is finishe
   assert.equal(begun.recording.recordingId, 'rec-1')
   assert.equal(
     begun.recording.path,
-    `/Users/dev/.sprintengine/workspaces/app-0123456789abcdef/browser/recordings/${out.files[0]!.stem}.webm`,
+    `/Users/dev/.builddog/workspaces/app-0123456789abcdef/browser/recordings/${out.files[0]!.stem}.webm`,
   )
   assert.deepEqual(enc.starts[0], {
     recordingId: 'rec-1',

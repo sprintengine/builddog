@@ -4,10 +4,10 @@
 // prefix, so main can tell the frame apart from every other frame in a window
 // and refuse to let it navigate anywhere (`privileged-window-navigation.ts`).
 // A page that forges the prefix only seals itself.
-export const SEALED_VISUAL_URL_PREFIX = 'data:text/html;charset=utf-8;sprintengine-visual=sealed,'
+export const SEALED_VISUAL_URL_PREFIX = 'data:text/html;charset=utf-8;builddog-visual=sealed,'
 
 /** The `channel` every message between a sealed visual and the app carries. */
-export const SEALED_VISUAL_CHANNEL = 'sprintengine-visual'
+export const SEALED_VISUAL_CHANNEL = 'builddog-visual'
 
 /** Whether a frame's address is a sealed visual's. */
 export function isSealedVisualUrl(url: string | undefined | null): boolean {

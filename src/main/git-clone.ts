@@ -37,8 +37,8 @@ const STDERR_TAIL_LINES = 40
 // host git is asking about from stdin and answers ONLY for the host the token
 // belongs to, so a cross-host redirect mid-clone gets nothing rather than the
 // token.
-const TOKEN_ENV_VAR = 'SPRINTENGINE_CLONE_TOKEN'
-const TOKEN_HOST_ENV_VAR = 'SPRINTENGINE_CLONE_TOKEN_HOST'
+const TOKEN_ENV_VAR = 'BUILDDOG_CLONE_TOKEN'
+const TOKEN_HOST_ENV_VAR = 'BUILDDOG_CLONE_TOKEN_HOST'
 const TOKEN_CREDENTIAL_HELPER =
   `!f() { h=; while IFS= read -r l; do [ "$l" = "host=$${TOKEN_HOST_ENV_VAR}" ] && h=1; [ -z "$l" ] && break; done; ` +
   `[ "$h" = "1" ] && printf "username=x-access-token\\npassword=%s\\n" "$${TOKEN_ENV_VAR}"; :; }; f`

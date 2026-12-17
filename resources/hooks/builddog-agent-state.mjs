@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SprintEngine Studio authoritative-agent-state reporter — the shared stdin
+// BuildDog authoritative-agent-state reporter — the shared stdin
 // filter for every command-hook CLI (Claude Code, Codex, Grok Build, and any
 // CLI whose plugin manifest declares a command-hook agentStateSpec registration).
 //
@@ -15,11 +15,11 @@
 // `agentStateSpec.events` table — no CLI vocabulary lives in this script, so
 // it never needs to change when a CLI's mapping does. Which events fire at all
 // is decided by the hook REGISTRATION the app writes from that same manifest
-// data. The agent's identity comes from the SPRINTENGINE_* env the app injects at
+// data. The agent's identity comes from the BUILDDOG_* env the app injects at
 // launch.
 //
 // Socket address resolution — env FIRST, arg as fallback:
-//   SPRINTENGINE_AGENT_STATE_SOCKET  Injected into the launch env by the app
+//   BUILDDOG_AGENT_STATE_SOCKET  Injected into the launch env by the app
 //                     instance that spawned this agent. Wins because it is
 //                     per-process and cannot be clobbered: the --socket arg
 //                     below lives in the repo's shared settings.local.json,
@@ -27,7 +27,7 @@
 //                     may point at another (possibly dead) instance's socket.
 //   --socket <path>   Agent-state socket (unix domain socket / named pipe)
 //                     baked in at install time. Fallback for sessions launched
-//                     outside the app (no SPRINTENGINE_* env).
+//                     outside the app (no BUILDDOG_* env).
 //
 // The script ALWAYS exits 0 and never blocks meaningfully: a reporter failure
 // must never break or stall the agent.
@@ -918,10 +918,10 @@ async function writeFrame(socketPath, frames) {
 
 async function main() {
   const args = parseArgs(process.argv.slice(2))
-  const socketPath = studioEnv('SPRINTENGINE_AGENT_STATE_SOCKET') || args.socket
+  const socketPath = studioEnv('BUILDDOG_AGENT_STATE_SOCKET') || args.socket
   if (!socketPath) return
 
-  const agentId = studioEnv('SPRINTENGINE_AGENT_ID')
+  const agentId = studioEnv('BUILDDOG_AGENT_ID')
   if (!agentId) return
 
   const stdinRaw = await readStdin()
@@ -949,7 +949,7 @@ async function main() {
   const frame = {
     type: 'agent_state',
     agentId,
-    workspaceId: studioEnv('SPRINTENGINE_WORKSPACE_ID') ?? null,
+    workspaceId: studioEnv('BUILDDOG_WORKSPACE_ID') ?? null,
     // The CLI's own session identity, under its known spellings: session_id
     // (Claude/Codex/Kimi), sessionId (Grok), conversation_id (Cursor — its
     // chat id, which is what `--resume <chatId>` takes), conversationId

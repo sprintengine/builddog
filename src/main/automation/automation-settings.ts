@@ -3,7 +3,7 @@ import { join } from 'path'
 import { copy } from '../../shared/copy'
 
 // Compatibility store for releases that exposed an opt-in automation toggle.
-// The SprintEngine Studio MCP gateway is infrastructure and defaults on; the
+// The BuildDog MCP gateway is infrastructure and defaults on; the
 // service also treats a legacy false value as advisory and remains enabled.
 
 const AUTOMATION_SETTINGS_FILENAME = 'automation-settings.json'

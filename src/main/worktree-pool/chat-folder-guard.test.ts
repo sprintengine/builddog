@@ -4,7 +4,7 @@ import { test } from 'vitest'
 import type { GitWorktreeRestoreInput, GitWorktreeRestoreResult } from '../../shared/ipc/git'
 import { createChatFolderGuard, type GuardedChat } from './chat-folder-guard'
 
-const SLOT = '/Users/dev/.sprintengine-worktrees/app/app-01'
+const SLOT = '/Users/dev/.builddog-worktrees/app/app-01'
 
 function harness(options: { awaits?: boolean; chat?: GuardedChat | null; restore?: GitWorktreeRestoreResult } = {}) {
   const restores: GitWorktreeRestoreInput[] = []

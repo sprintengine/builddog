@@ -11,7 +11,7 @@ import { containerImage, imageContextFiles, publishedImageName, recipeDigest, wi
 test('the image holds no agent CLI, and the same build always names the same image', () => {
   const image = containerImage()
   assert.equal(image.tag, containerImage().tag)
-  assert.match(image.tag, /^sprintengine-studio-agent:[a-f0-9]{12}$/u)
+  assert.match(image.tag, /^builddog-agent:[a-f0-9]{12}$/u)
   assert.match(image.dockerfile, /^FROM node:22-bookworm-slim@sha256:[a-f0-9]{64}$/mu)
   assert.doesNotMatch(image.dockerfile, /npm install|curl -fsSL? https:\/\/(?!github\.com)/u)
   assert.deepEqual(image.refused, [])
@@ -45,7 +45,7 @@ test('the GitHub CLI is checked against its published digest, and nothing secret
   // So do the repository cache's mount point and the server's folder.
   assert.match(
     dockerfile,
-    /^RUN mkdir -p \/studio-logins \/studio-repos \/studio-agents \/opt\/sprintengine-studio && chown node:node \/studio-logins \/studio-repos \/studio-agents \/opt\/sprintengine-studio$/mu,
+    /^RUN mkdir -p \/studio-logins \/studio-repos \/studio-agents \/opt\/builddog && chown node:node \/studio-logins \/studio-repos \/studio-agents \/opt\/builddog$/mu,
   )
 })
 
@@ -60,9 +60,9 @@ test("BuildDog's server is the image's last layers, Node before the server, and 
   const at = (pattern: RegExp) => steps.findIndex((line) => pattern.test(line))
   assert.ok(at(/^COPY .*runtime\/node-/u) < at(/^COPY .*server-0\.4\.0\//u))
   assert.deepEqual(steps.slice(-3), [
-    'COPY --chown=node:node runtime/node-v24.21.0/ /opt/sprintengine-studio/runtime/node-v24.21.0/',
-    'COPY --chown=node:node server-0.4.0/ /opt/sprintengine-studio/server-0.4.0/',
-    `RUN out="$(/opt/sprintengine-studio/runtime/node-v24.21.0/bin/node /opt/sprintengine-studio/server-0.4.0/server.cjs --version)" && [ "$out" = '0.4.0' ]`,
+    'COPY --chown=node:node runtime/node-v24.21.0/ /opt/builddog/runtime/node-v24.21.0/',
+    'COPY --chown=node:node server-0.4.0/ /opt/builddog/server-0.4.0/',
+    `RUN out="$(/opt/builddog/runtime/node-v24.21.0/bin/node /opt/builddog/server-0.4.0/server.cjs --version)" && [ "$out" = '0.4.0' ]`,
   ])
   // Everything before the server's layers is the image without it.
   const without = containerImage()

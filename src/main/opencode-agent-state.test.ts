@@ -94,20 +94,17 @@ test('opencode-agent-state', async () => {
   })
 
   async function run(): Promise<void> {
-    const workDir = await mkdtemp(join(tmpdir(), 'sprintengine-opencode-plugin-'))
+    const workDir = await mkdtemp(join(tmpdir(), 'builddog-opencode-plugin-'))
     const socketPath = join(workDir, 'agent-state.sock')
 
     // Rendered exactly the way installAgentStateReporter renders a plugin-file
     // registration. `.mjs` rather than the installed `.js` only because the temp
     // dir has no package.json to declare the module type.
     const template = await readFile(join(process.cwd(), 'resources', 'hooks', 'opencode-agent-state.mjs'), 'utf8')
-    const pluginPath = join(workDir, 'sprintengine-agent-state.mjs')
+    const pluginPath = join(workDir, 'builddog-agent-state.mjs')
     const rendered = renderAgentStatePluginTemplate(template, socketPath)
     assert.ok(rendered.includes(JSON.stringify(socketPath)), 'the socket path must be baked into the rendered plugin')
-    assert.ok(
-      !rendered.includes("'__SPRINTENGINE_AGENT_STATE_SOCKET__'"),
-      'the socket token must not survive rendering',
-    )
+    assert.ok(!rendered.includes("'__BUILDDOG_AGENT_STATE_SOCKET__'"), 'the socket token must not survive rendering')
     await writeFile(pluginPath, rendered, 'utf8')
     console.log('ok - the bundled OpenCode template renders with the live socket path baked in')
 
@@ -116,9 +113,9 @@ test('opencode-agent-state', async () => {
       driverPath,
       [
         "import { readFile } from 'node:fs/promises'",
-        `import { SprintEngineAgentState } from ${JSON.stringify(pluginPath)}`,
+        `import { BuildDogAgentState } from ${JSON.stringify(pluginPath)}`,
         'const spec = JSON.parse(await readFile(process.argv[2], "utf8"))',
-        'const hooks = await SprintEngineAgentState({ directory: spec.directory })',
+        'const hooks = await BuildDogAgentState({ directory: spec.directory })',
         'for (const call of spec.calls) await hooks["tool.execute.after"](call.input, call.output)',
         '',
       ].join('\n'),
@@ -146,10 +143,10 @@ test('opencode-agent-state', async () => {
                 // Always overridden: when this test runs inside a studio agent
                 // session the launch env carries the LIVE app's socket, and
                 // inheriting it would send these frames to the real app. Both
-                // spellings: the plugin reads SPRINTENGINE_* first.
-                ...studioEnvEntry('SPRINTENGINE_AGENT_STATE_SOCKET', socketPath),
-                ...studioEnvEntry('SPRINTENGINE_AGENT_ID', 'oc-agent'),
-                ...studioEnvEntry('SPRINTENGINE_WORKSPACE_ID', 'oc-ws'),
+                // spellings: the plugin reads BUILDDOG_* first.
+                ...studioEnvEntry('BUILDDOG_AGENT_STATE_SOCKET', socketPath),
+                ...studioEnvEntry('BUILDDOG_AGENT_ID', 'oc-agent'),
+                ...studioEnvEntry('BUILDDOG_WORKSPACE_ID', 'oc-ws'),
               },
               stdio: ['ignore', 'inherit', 'inherit'],
             })

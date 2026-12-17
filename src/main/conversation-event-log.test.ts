@@ -222,7 +222,7 @@ test('a write that has not settled is reported slow and waited for, and nothing 
 })
 
 test('the chat logs keep what the log writes: a merged run is one row, read back as its deltas', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'sprintengine-conversation-event-log-'))
+  const root = await mkdtemp(join(tmpdir(), 'builddog-conversation-event-log-'))
   try {
     const filePath = join(root, 'conversations', 'chat', 'agent.jsonl')
     const history = createChatLogs({ database: testChatDatabase() })
@@ -369,7 +369,7 @@ test('partial tool output waits longer than deltas, but a delta behind it takes 
 })
 
 test('findLast with a byte budget stops looking past it', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'sprintengine-conversation-event-log-'))
+  const root = await mkdtemp(join(tmpdir(), 'builddog-conversation-event-log-'))
   try {
     const filePath = join(root, 'conversations', 'chat', 'agent.jsonl')
     await mkdir(dirname(filePath), { recursive: true })
@@ -393,7 +393,7 @@ test('findLast with a byte budget stops looking past it', async () => {
 })
 
 test('a reconnect behind by more bytes than a snapshot costs is sent a snapshot, however few events it missed', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'sprintengine-conversation-event-log-'))
+  const root = await mkdtemp(join(tmpdir(), 'builddog-conversation-event-log-'))
   try {
     const filePath = join(root, 'conversations', 'chat', 'agent.jsonl')
     await mkdir(dirname(filePath), { recursive: true })

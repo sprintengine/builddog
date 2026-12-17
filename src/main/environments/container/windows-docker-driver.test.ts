@@ -24,8 +24,8 @@ import { dockerEnv } from './windows-docker-driver'
 
 afterAll(removeStandIns)
 
-const NAME = 'sprintengine-0123456789abcdef'
-const IMAGE = 'sprintengine-studio-agent:abc123'
+const NAME = 'builddog-0123456789abcdef'
+const IMAGE = 'builddog-agent:abc123'
 const T = { timeoutMs: 10_000 }
 
 test('Docker on Windows that answers with Linux containers is ready, on its own context, and says so', async () => {
@@ -130,7 +130,7 @@ test('the image is built from a context sent on stdin, whole', async () => {
   const { driver, calls } = standInDocker([{ when: 'build', stdout: 'sha256:abc\n' }])
   expect(await driver.buildFromContext({ image: IMAGE, archive, context: null }, T)).toEqual({ ok: true })
   expect(calls().map(({ args, stdin }) => ({ args, stdin }))).toEqual([
-    { args: ['build', '-q', '-t', IMAGE, '--label', 'sprintengine.studio.image=agent', '-'], stdin: archive },
+    { args: ['build', '-q', '-t', IMAGE, '--label', 'builddog.image=agent', '-'], stdin: archive },
   ])
 })
 
@@ -213,7 +213,7 @@ test('a clone goes through the cache: a helper fetches the address into its mirr
   const address = "https://example.com/acme/it's-a-repo.git"
   const { driver, args } = standInDocker([
     { when: 'start' },
-    { when: 'exec -u node -e HOME=/home/node -w /home/node sprintengine-0123456789abcdef test', code: 1 },
+    { when: 'exec -u node -e HOME=/home/node -w /home/node builddog-0123456789abcdef test', code: 1 },
     { when: 'volume create' },
     { when: 'run --rm' },
     { when: 'exec', stdout: `@@cache used\n@@clone ok ${path}\n` },
@@ -228,7 +228,7 @@ test('a clone goes through the cache: a helper fetches the address into its mirr
 
   const direct = standInDocker([
     { when: 'start' },
-    { when: 'exec -u node -e HOME=/home/node -w /home/node sprintengine-0123456789abcdef test', code: 1 },
+    { when: 'exec -u node -e HOME=/home/node -w /home/node builddog-0123456789abcdef test', code: 1 },
     { when: 'volume create' },
     { when: 'run --rm', stderr: 'fatal: could not read Username\n', code: 3 },
     { when: 'exec', stderr: 'fatal: repository not found\n', code: 128 },
@@ -259,7 +259,7 @@ test('the repository cache and the GitHub sign-in are read in a helper from an i
     failed: false,
     said: '',
   })
-  expect(cache.args()[2]).toContain(`sprintengine-repos:${REPOS_ROOT}:ro`)
+  expect(cache.args()[2]).toContain(`builddog-repos:${REPOS_ROOT}:ro`)
   expect(cache.args()[2]).toContain('0123456789ab')
 
   const none = standInDocker([{ when: 'volume inspect', code: 1 }])

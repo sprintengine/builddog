@@ -18,28 +18,28 @@ const {
 } = require(path.join(buildRoot, 'src/features/projects/worktreeProjectLogic.js'))
 
 test('a path in a worktree container names the checkout it was cut from', () => {
-  assert.equal(WORKTREE_CONTAINER_DIR, '.sprintengine-worktrees')
+  assert.equal(WORKTREE_CONTAINER_DIR, '.builddog-worktrees')
   assert.equal(
-    repoRootFromWorktreePath('/Users/dev/code/.sprintengine-worktrees/multicode/pool-02'),
+    repoRootFromWorktreePath('/Users/dev/code/.builddog-worktrees/multicode/pool-02'),
     '/Users/dev/code/multicode',
   )
   assert.equal(
-    repoRootFromWorktreePath('/Users/dev/code/.sprintengine-worktrees/multicode/chat-ab12/'),
+    repoRootFromWorktreePath('/Users/dev/code/.builddog-worktrees/multicode/chat-ab12/'),
     '/Users/dev/code/multicode',
   )
   // A slug may hold a "/": everything past the repo is the slug.
-  assert.equal(repoRootFromWorktreePath('/u/.sprintengine-worktrees/app/agent/fix-1'), '/u/app')
+  assert.equal(repoRootFromWorktreePath('/u/.builddog-worktrees/app/agent/fix-1'), '/u/app')
   // A Windows path keeps its separators.
-  assert.equal(repoRootFromWorktreePath('C:\\work\\.sprintengine-worktrees\\app\\pool-01'), 'C:\\work\\app')
+  assert.equal(repoRootFromWorktreePath('C:\\work\\.builddog-worktrees\\app\\pool-01'), 'C:\\work\\app')
   // Not in a container, or no slug under the repo: not a worktree of anything.
   assert.equal(repoRootFromWorktreePath('/Users/dev/code/multicode'), null)
-  assert.equal(repoRootFromWorktreePath('/u/.sprintengine-worktrees/app'), null)
-  assert.equal(repoRootFromWorktreePath('.sprintengine-worktrees/app/x'), null)
+  assert.equal(repoRootFromWorktreePath('/u/.builddog-worktrees/app'), null)
+  assert.equal(repoRootFromWorktreePath('.builddog-worktrees/app/x'), null)
 })
 
 test("a worktree cut from a worktree files under the real project, and the desktop's record wins", () => {
-  // pool-01's own container sits beside it: <parent>/.sprintengine-worktrees/pool-01.
-  assert.equal(projectFolderOf('/u/.sprintengine-worktrees/app/.sprintengine-worktrees/pool-01/chat-1'), '/u/app')
+  // pool-01's own container sits beside it: <parent>/.builddog-worktrees/pool-01.
+  assert.equal(projectFolderOf('/u/.builddog-worktrees/app/.builddog-worktrees/pool-01/chat-1'), '/u/app')
   assert.equal(projectFolderOf('/elsewhere/feature-x', '/u/app'), '/u/app')
   assert.equal(projectFolderOf('/u/app'), '/u/app')
   assert.equal(projectFolderOf(null), null)
@@ -47,7 +47,7 @@ test("a worktree cut from a worktree files under the real project, and the deskt
 })
 
 test("a workspace says its project's folder and name, and its worktree's name when it is one", () => {
-  assert.deepEqual(workspaceProject({ folderPath: '/Users/dev/code/.sprintengine-worktrees/multicode/pool-02' }), {
+  assert.deepEqual(workspaceProject({ folderPath: '/Users/dev/code/.builddog-worktrees/multicode/pool-02' }), {
     projectFolder: '/Users/dev/code/multicode',
     projectName: 'multicode',
     worktree: 'pool-02',
@@ -77,25 +77,25 @@ test("a workspace says its project's folder and name, and its worktree's name wh
 // A pool slot is named after its project (`demo-app-04`), so it reads as one.
 // Every way a desktop spells a worktree's path files it under its project, as
 // the desktop's sidebar does for a paired machine's chats.
-const SLOT = '/Users/dev/.sprintengine-worktrees/demo-app/demo-app-04'
+const SLOT = '/Users/dev/.builddog-worktrees/demo-app/demo-app-04'
 
 test('a chat in a pool slot is named for its project, however the path is spelled', () => {
   const name = (folderPath) => workspaceProject({ folderPath }).projectName
   assert.equal(name(SLOT), 'demo-app')
   assert.equal(name(`${SLOT}/`), 'demo-app', 'a trailing separator changes nothing')
-  assert.equal(name('C:\\dev\\.sprintengine-worktrees\\demo-app\\chat-k_iq'), 'demo-app', "a Windows machine's path")
+  assert.equal(name('C:\\dev\\.builddog-worktrees\\demo-app\\chat-k_iq'), 'demo-app', "a Windows machine's path")
   assert.equal(workspaceProject({ folderPath: SLOT }).worktree, 'demo-app-04')
   assert.equal(projectFolderOf(SLOT), '/Users/dev/demo-app')
 })
 
 test('a nested worktree is named for the project, not the worktree it was cut from', () => {
-  const nested = '/Users/dev/.sprintengine-worktrees/demo-app/.sprintengine-worktrees/demo-app-04/chat-1'
+  const nested = '/Users/dev/.builddog-worktrees/demo-app/.builddog-worktrees/demo-app-04/chat-1'
   assert.equal(workspaceProject({ folderPath: nested }).projectName, 'demo-app')
   assert.equal(projectFolderOf(nested), '/Users/dev/demo-app')
 })
 
 test("a worktree on an SSH machine files under that machine's checkout", () => {
-  const slot = 'ssh://build-box/home/dev/.sprintengine-worktrees/demo-app/demo-app-04'
+  const slot = 'ssh://build-box/home/dev/.builddog-worktrees/demo-app/demo-app-04'
   assert.deepEqual(workspaceProject({ folderPath: slot }), {
     projectFolder: 'ssh://build-box/home/dev/demo-app',
     projectName: 'demo-app',
@@ -122,7 +122,7 @@ test('a chat started without a project files under No project, not under its own
   assert.equal(projectlessScopeOf(`${chat}/web`), null)
   assert.equal(projectlessScopeOf('.builddog/chats/x'), null, 'a relative path only looks like the root')
   assert.equal(
-    projectlessScopeOf('/Users/dev/.sprintengine/chats/2026-10-10-hi-1a2b'),
+    projectlessScopeOf('/Users/dev/.otherapp/chats/2026-10-10-hi-1a2b'),
     null,
     "only the desktop's own folder name is the root",
   )

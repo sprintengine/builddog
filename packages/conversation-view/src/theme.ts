@@ -84,7 +84,7 @@ export function themeStyle(
 /**
  * The view's stylesheet, scoped to `.se-conversation`. In a shadow root it is
  * the only CSS the view sees; with `isolation="none"` it sits in
- * `@layer sprintengine`, so a page's own rules win where it wants them to.
+ * `@layer builddog`, so a page's own rules win where it wants them to.
  */
 export const CONVERSATION_VIEW_CSS = `
 .se-conversation { box-sizing: border-box; background: var(--se-bg); color: var(--se-text); font-family: var(--se-font-body); font-size: var(--se-font-size); line-height: 1.55; padding: 16px; }

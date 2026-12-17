@@ -70,7 +70,7 @@ function claudeHome() {
             hooks: [
               { type: 'command', command: '~/.claude/hooks/notify.sh' },
               { type: 'command', command: `${global}/hooks/notify.sh --full` },
-              { type: 'command', command: 'old-reporter', _sprintengine: AGENT_STATE_HOOK_TAG },
+              { type: 'command', command: 'old-reporter', _builddog: AGENT_STATE_HOOK_TAG },
             ],
           },
         ],

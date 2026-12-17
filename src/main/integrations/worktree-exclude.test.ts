@@ -22,7 +22,7 @@ async function git(cwd: string, ...args: string[]): Promise<string> {
 }
 
 async function repoWithWorktrees(count: number): Promise<{ root: string; repo: string; worktrees: string[] }> {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'sprintengine-exclude-')))
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'builddog-exclude-')))
   const repo = join(root, 'repo')
   await mkdir(repo)
   await git(repo, 'init', '-q')

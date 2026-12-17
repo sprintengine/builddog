@@ -51,8 +51,8 @@ export function extensionIdProblem(id: string): string | null {
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) || id.length > 63) {
     return copy.shared.extensionScaffold.useLowercaseLettersDigitsAnd
   }
-  if (id.startsWith('studio-') || id.startsWith('sprintengine-')) {
-    return copy.shared.extensionScaffold.idsStartingStudioOrSprintengine
+  if (id.startsWith('studio-') || id.startsWith('builddog-')) {
+    return copy.shared.extensionScaffold.idsStartingStudioOrBuilddog
   }
   return null
 }

@@ -23,7 +23,7 @@ let workDir = ''
 let cliBundle = ''
 
 beforeAll(() => {
-  workDir = mkdtempSync(join(tmpdir(), 'sprintengine-cli-init-'))
+  workDir = mkdtempSync(join(tmpdir(), 'builddog-cli-init-'))
   cliBundle = join(workDir, 'builddog-extension.cjs')
   buildSync({
     entryPoints: [join(SDK, 'src/cli.ts')],
@@ -158,7 +158,7 @@ describe('builddog-extension init', () => {
     // Studio loads the worker from source: a part brings no build.
     const pkg = readJson(join(dir, 'package.json')) as { scripts: Record<string, string> }
     assert.equal(pkg.scripts['build:main'], undefined)
-    assert.equal(pkg.scripts.dev, 'builddog-extension dev watch extension --check --shot extension/.sprintengine/shots')
+    assert.equal(pkg.scripts.dev, 'builddog-extension dev watch extension --check --shot extension/.builddog/shots')
     const main = readFileSync(join(dir, 'extension', 'src', 'main.ts'), 'utf8')
     assert.match(main, /import \{ registerTools \} from '\.\/mcp-tools'/)
     assert.match(main, /export function activate\(studio: MainHost\): void \{\n {2}registerTools\(studio\)\n/)

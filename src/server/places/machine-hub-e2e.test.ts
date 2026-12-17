@@ -63,7 +63,7 @@ const test = anywhere.skipIf(process.platform === 'win32')
 // opened it, which an AsyncLocalStorage carries through each machine's own
 // work. `tailscale whois` is then answered from the same table by the
 // repository's stand-in CLI (tests/docker/bin/tailscale), through the switch
-// that a build which is not packaged reads (`SPRINTENGINE_TEST_TAILSCALE_CLI`).
+// that a build which is not packaged reads (`BUILDDOG_TEST_TAILSCALE_CLI`).
 // Everything above that runs as it does in the app: the binding of each device
 // to its node, the check of that binding on every call, the shared list, the
 // introductions, the records and the mesh.

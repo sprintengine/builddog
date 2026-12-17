@@ -28,7 +28,7 @@ type MayRegister = (channel: string) => boolean
 type Listener = (event: IpcMainEvent, ...args: any[]) => void
 type Handler = (event: IpcMainInvokeEvent, ...args: any[]) => unknown
 
-const GUARDED = Symbol.for('sprintengine.ipcSenderGuard')
+const GUARDED = Symbol.for('builddog.ipcSenderGuard')
 
 /** A registration on a channel the inventory does not list. */
 export class UnlistedIpcChannelError extends Error {

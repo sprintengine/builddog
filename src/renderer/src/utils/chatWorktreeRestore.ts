@@ -59,7 +59,7 @@ function restoreCandidate(workspace: Workspace | undefined): workspace is Restor
   if (!workspace?.folderPath || !workspace.worktree?.branch) return false
   if (workspace.worktree.reclaimedAt !== undefined) return true
   // The branches the agent worktree cleanup may remove a worktree of
-  // (agent-worktree-cleanup.ts): a `sprintengine/<slug>` worktree opened as a
+  // (agent-worktree-cleanup.ts): a `builddog/<slug>` worktree opened as a
   // workspace, or one named by hand, never went that way.
   const prefix = useWorkspaceStore.getState().appSettings.worktreeBranchPrefix
   return isSettledWorkspace(workspace) && isStudioBranch(workspace.worktree.branch, prefix)

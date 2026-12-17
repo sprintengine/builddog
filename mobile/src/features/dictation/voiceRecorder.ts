@@ -28,7 +28,7 @@ interface VoiceRecorderNative {
   level(): number;
 }
 
-const native = requireOptionalNativeModule<VoiceRecorderNative>("SprintEngineVoiceRecorder");
+const native = requireOptionalNativeModule<VoiceRecorderNative>("BuildDogVoiceRecorder");
 
 /** Whether this build has the recorder: one built before it does not, and says so rather than dictating on the phone. */
 export const voiceRecorderPresent = native !== null;

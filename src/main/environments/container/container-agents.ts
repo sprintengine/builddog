@@ -25,9 +25,9 @@ import { copy } from '../../../shared/copy'
 // BuildDog's server, an agent and a terminal all find the same commands.
 
 /** The volume's name on every host. */
-export const AGENTS_VOLUME = 'sprintengine-agents'
+export const AGENTS_VOLUME = 'builddog-agents'
 /** The label it carries: Studio's, and never removed with a container. */
-export const AGENTS_LABEL = 'sprintengine.studio.agents'
+export const AGENTS_LABEL = 'builddog.agents'
 /** Where it is mounted, read-only in a container and writable only in the helper. */
 export const AGENTS_ROOT = '/studio-agents'
 /**

@@ -62,10 +62,7 @@ test('auto answers reads and edits inside the workspace', () => {
 
 test('auto answers MCP tools, but never the gateway tools that start an agent', () => {
   assert.equal(permissionModeAllows('auto', { action: 'mcp__github__create_pr', toolKind: 'mcp' }, root), true)
-  assert.equal(
-    permissionModeAllows('auto', { action: 'mcp__sprintengine-studio__agent_launch', toolKind: 'mcp' }, root),
-    false,
-  )
+  assert.equal(permissionModeAllows('auto', { action: 'mcp__builddog__agent_launch', toolKind: 'mcp' }, root), false)
   assert.equal(
     permissionModeAllows('auto', { action: 'github create_pr', toolKind: 'mcp' }, root),
     false,
@@ -201,13 +198,10 @@ test('auto asks, every time, before a gateway tool that changes which machines c
     'tailnet_approve_pair_request',
     'tailnet_revoke_device',
   ]) {
-    const request = { action: `mcp__sprintengine-studio__${tool}`, toolKind: 'mcp' as const }
+    const request = { action: `mcp__builddog__${tool}`, toolKind: 'mcp' as const }
     assert.equal(permissionModeAllows('auto', request, root), false, tool)
     assert.equal(approvalRuleCandidate(request, root), null, `${tool}: no rule remembers it`)
   }
   // Reading the status is still answered.
-  assert.equal(
-    permissionModeAllows('auto', { action: 'mcp__sprintengine-studio__tailnet_status', toolKind: 'mcp' }, root),
-    true,
-  )
+  assert.equal(permissionModeAllows('auto', { action: 'mcp__builddog__tailnet_status', toolKind: 'mcp' }, root), true)
 })

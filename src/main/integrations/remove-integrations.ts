@@ -267,8 +267,8 @@ const COMMITTED = copy.main.integrations.removeIntegrations.repositoryHasThisEnt
 // What a file's committed version holds when the project committed an entry of
 // this kind: the launcher command, a reporter's name, the server id.
 const COMMITTED_TEXT: Partial<Record<LedgerKind, readonly string[]>> = {
-  'agent-state-hooks': ['studio-run', 'sprintengine-agent-state'],
-  'status-line': ['studio-run', 'sprintengine-status-line'],
+  'agent-state-hooks': ['studio-run', 'builddog-agent-state'],
+  'status-line': ['studio-run', 'builddog-status-line'],
   'mcp-gateway': [STUDIO_MCP_SERVER_ID],
   'mcp-approval': [STUDIO_MCP_SERVER_ID],
 }
@@ -416,11 +416,11 @@ export function isHookScriptPath(path: string): boolean {
 }
 
 export function isStudioPluginCopyPath(path: string): boolean {
-  return slashes(path).endsWith('/.sprintengine/studio-plugin')
+  return slashes(path).endsWith('/.builddog/studio-plugin')
 }
 
 export function isWslDataPath(path: string): boolean {
-  return slashes(path).endsWith('/.local/share/sprintengine-studio')
+  return slashes(path).endsWith('/.local/share/builddog')
 }
 
 const LAUNCHER_FILES = [POSIX_LAUNCHER_NAME, WINDOWS_LAUNCHER_NAME, WINDOWS_EMPTY_MCP_NAME, LAUNCHER_POINTER_NAME]
@@ -544,7 +544,7 @@ async function removeKnownMarketplace(entry: IntegrationLedgerEntry): Promise<Re
       dropKey({ root: value }, 'root', entry.marker, (known) => {
         if (!isRecord(known) || !isRecord(known.source)) return false
         const path = typeof known.source.path === 'string' ? known.source.path.split('\\').join('/') : ''
-        return path.includes('/.sprintengine/studio-plugin')
+        return path.includes('/.builddog/studio-plugin')
       }) || false,
     async () => false,
   )

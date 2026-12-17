@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// SprintEngine Studio MCP stdio bridge.
+// BuildDog MCP stdio bridge.
 //
-// SprintEngine Studio listens on a Unix domain socket / Windows named pipe speaking MCP's stdio
+// BuildDog listens on a Unix domain socket / Windows named pipe speaking MCP's stdio
 // framing (newline-delimited JSON-RPC 2.0). Stock MCP clients speak stdio, so
 // this script is the adapter: it finds the running server and carries
 // stdin/stdout to it line for line. The one piece of protocol it knows is
@@ -13,34 +13,34 @@
 //
 //   LOCAL (default) — the Unix socket / named pipe on this machine.
 //
-//     claude mcp add sprintengine-studio -- node /path/to/mcp-stdio-bridge.mjs
+//     claude mcp add builddog -- node /path/to/mcp-stdio-bridge.mjs
 //
 //   REMOTE — a Studio on another tailnet machine, over the opt-in tailnet
 //   listener. Frames are the same; the transport underneath is a
 //   WebSocket, because that is the channel that holds connection state (the
-//   `sprintengine.studio/connect` declaration) and carries server-initiated
+//   `builddog/connect` declaration) and carries server-initiated
 //   notifications such as `notifications/tools/list_changed`.
 //
 //     # once, on this machine, with the pairing URL from the other machine's
 //     # Settings → Remote (QR or "copy pairing link"):
 //     node mcp-stdio-bridge.mjs pair \
-//       --pairing-url 'sprintengine-tailnet://pair?endpoint=100.x.y.z:8471&token=mcpair_...' \
+//       --pairing-url 'builddog-tailnet://pair?endpoint=100.x.y.z:8471&token=mcpair_...' \
 //       --token-file ~/.builddog/mac-mini.json
 //
 //     # then register the remote Studio like any other MCP server:
-//     claude mcp add sprintengine-studio-mac-mini -- \
+//     claude mcp add builddog-mac-mini -- \
 //       node /path/to/mcp-stdio-bridge.mjs --token-file ~/.builddog/mac-mini.json
 //
-// The device token is read from a file (or `SPRINTENGINE_TAILNET_TOKEN`) and never
+// The device token is read from a file (or `BUILDDOG_TAILNET_TOKEN`) and never
 // from argv: process arguments are visible to every user on the machine via
 // `ps`, and MCP clients echo the command they launched into their own logs.
 //
 // Resolution order for the discovery file in LOCAL mode:
 //   1. --info-path <file>          explicit override (tests, extra profiles)
-//   2. $SPRINTENGINE_USER_DATA_DIR the same override the dev app honors
+//   2. $BUILDDOG_USER_DATA_DIR the same override the dev app honors
 //   3. the default studio userData dir for this platform
 //
-// Dev instances launched with SPRINTENGINE_USER_DATA_DIR must pass the same env
+// Dev instances launched with BUILDDOG_USER_DATA_DIR must pass the same env
 // var (or --info-path) to the bridge; the default dir is the packaged app's.
 //
 // Standalone by design: only node: builtins, runs on any recent Node.
@@ -79,17 +79,17 @@ const WEBSOCKET_CLOSE_REVOKED = 4401
  * at all, which is the worst failure this script can produce.
  */
 const CONNECT_TIMEOUT_MS = 15_000
-const PAIRING_URL_SCHEME = 'sprintengine-tailnet:'
+const PAIRING_URL_SCHEME = 'builddog-tailnet:'
 
 const USAGE = [
   'Usage:',
   '  mcp-stdio-bridge.mjs [--info-path <builddog-mcp-info.json>]',
   '  mcp-stdio-bridge.mjs [--remote <host:port>] --token-file <path>',
-  "  mcp-stdio-bridge.mjs pair --pairing-url '<sprintengine-tailnet://pair?...>' --token-file <path> [--device-name <name>]",
+  "  mcp-stdio-bridge.mjs pair --pairing-url '<builddog-tailnet://pair?...>' --token-file <path> [--device-name <name>]",
 ].join('\n')
 
 function fail(message) {
-  process.stderr.write(`sprintengine-studio-mcp-bridge: ${message}\n`)
+  process.stderr.write(`builddog-mcp-bridge: ${message}\n`)
   process.exit(1)
 }
 
@@ -135,7 +135,7 @@ function defaultUserDataDir() {
 
 function resolveInfoPath(explicit) {
   if (explicit) return explicit
-  const envDir = studioEnv('SPRINTENGINE_USER_DATA_DIR')?.trim()
+  const envDir = studioEnv('BUILDDOG_USER_DATA_DIR')?.trim()
   const dir = envDir || defaultUserDataDir()
   if (!dir) fail('Could not resolve the BuildDog data directory; pass --info-path.')
   return join(dir, INFO_FILENAME)
@@ -181,12 +181,12 @@ function connectFrameBody({ withLaunchToken = false } = {}) {
   const launchToken = withLaunchToken ? studioEnv(CHANNEL_TOKEN_ENV).trim() : ''
   return JSON.stringify({
     jsonrpc: '2.0',
-    method: 'sprintengine.studio/connect',
+    method: 'builddog/connect',
     params: {
-      workspaceId: studioEnv('SPRINTENGINE_WORKSPACE_ID'),
-      agentId: studioEnv('SPRINTENGINE_AGENT_ID'),
-      agentName: studioEnv('SPRINTENGINE_AGENT_NAME'),
-      cliId: studioEnv('SPRINTENGINE_AGENT_CLI'),
+      workspaceId: studioEnv('BUILDDOG_WORKSPACE_ID'),
+      agentId: studioEnv('BUILDDOG_AGENT_ID'),
+      agentName: studioEnv('BUILDDOG_AGENT_NAME'),
+      cliId: studioEnv('BUILDDOG_AGENT_CLI'),
       ...(launchToken ? { launchToken } : {}),
     },
   })
@@ -195,7 +195,7 @@ function connectFrameBody({ withLaunchToken = false } = {}) {
 // The launch's token, which the gateway takes the agent's identity from. A WSL
 // terminal agent's is exported by its startup script, and its bridge presents
 // it to the gateway of the distribution's own Studio.
-const CHANNEL_TOKEN_ENV = 'SPRINTENGINE_MCP_CHANNEL_TOKEN'
+const CHANNEL_TOKEN_ENV = 'BUILDDOG_MCP_CHANNEL_TOKEN'
 
 // How often a bridge looks for Studio again after its gateway goes: soon at
 // first (the Studio server is supervised, and usually back within seconds),
@@ -373,7 +373,7 @@ function runLocal(infoPathArg) {
         if (!retry) return
         // Said once per reconnect: an MCP client keeps a server's stderr in its log.
         if (!saidNotBack)
-          process.stderr.write('sprintengine-studio-mcp-bridge: BuildDog is not answering yet; still waiting.\n')
+          process.stderr.write('builddog-mcp-bridge: BuildDog is not answering yet; still waiting.\n')
         saidNotBack = true
         void reconnect(retry.previous, retry.attempt)
         return
@@ -499,8 +499,8 @@ function readTokenFile(path) {
 }
 
 function resolveRemoteCredential(values) {
-  const envToken = studioEnv('SPRINTENGINE_TAILNET_TOKEN')?.trim()
-  const tokenFileValue = values['--token-file'] ?? studioEnv('SPRINTENGINE_TAILNET_TOKEN_FILE')?.trim()
+  const envToken = studioEnv('BUILDDOG_TAILNET_TOKEN')?.trim()
+  const tokenFileValue = values['--token-file'] ?? studioEnv('BUILDDOG_TAILNET_TOKEN_FILE')?.trim()
   const tokenFilePath = tokenFileValue ? resolve(tokenFileValue) : tokenFileValue
   let token = null
   let storedEndpoint = null
@@ -514,7 +514,7 @@ function resolveRemoteCredential(values) {
   if (!token) {
     fail(
       'Remote mode needs a device token. Pass --token-file <path> (written by "mcp-stdio-bridge.mjs pair") ' +
-        'or set SPRINTENGINE_TAILNET_TOKEN. The token is never accepted as a command-line argument.',
+        'or set BUILDDOG_TAILNET_TOKEN. The token is never accepted as a command-line argument.',
     )
   }
   const endpointValue = values['--remote'] ?? storedEndpoint
@@ -808,7 +808,7 @@ async function runRemote(values) {
   const finish = (code, message) => {
     if (closing) return
     closing = true
-    if (message) process.stderr.write(`sprintengine-studio-mcp-bridge: ${message}\n`)
+    if (message) process.stderr.write(`builddog-mcp-bridge: ${message}\n`)
     socket.destroy()
     // A response frame decoded in the same tick as the close must still reach
     // the client: exiting on a pipe with bytes still queued would drop it. The
@@ -899,9 +899,9 @@ function parsePairingUrl(value) {
 }
 
 async function runPair(values) {
-  const urlValue = values['--pairing-url'] ?? studioEnv('SPRINTENGINE_TAILNET_PAIRING_URL')?.trim()
-  if (!urlValue) fail(`pair needs --pairing-url (or SPRINTENGINE_TAILNET_PAIRING_URL).\n${USAGE}`)
-  const tokenFileValue = values['--token-file'] ?? studioEnv('SPRINTENGINE_TAILNET_TOKEN_FILE')?.trim()
+  const urlValue = values['--pairing-url'] ?? studioEnv('BUILDDOG_TAILNET_PAIRING_URL')?.trim()
+  if (!urlValue) fail(`pair needs --pairing-url (or BUILDDOG_TAILNET_PAIRING_URL).\n${USAGE}`)
+  const tokenFileValue = values['--token-file'] ?? studioEnv('BUILDDOG_TAILNET_TOKEN_FILE')?.trim()
   if (!tokenFileValue)
     fail(`pair needs --token-file <path>: the device token it receives is written there and nowhere else.\n${USAGE}`)
   const tokenFilePath = resolve(tokenFileValue)
@@ -954,7 +954,7 @@ async function runPair(values) {
       `Device token written to ${tokenFilePath} (mode 0600).`,
       '',
       'Register the remote BuildDog with an MCP client:',
-      `  claude mcp add sprintengine-studio-remote -- node ${process.argv[1]} --token-file ${tokenFilePath}`,
+      `  claude mcp add builddog-remote -- node ${process.argv[1]} --token-file ${tokenFilePath}`,
       '',
     ].join('\n'),
   )
@@ -977,8 +977,8 @@ if (command === 'pair') {
 } else if (
   values['--remote'] ||
   values['--token-file'] ||
-  studioEnv('SPRINTENGINE_TAILNET_TOKEN') ||
-  studioEnv('SPRINTENGINE_TAILNET_TOKEN_FILE')
+  studioEnv('BUILDDOG_TAILNET_TOKEN') ||
+  studioEnv('BUILDDOG_TAILNET_TOKEN_FILE')
 ) {
   if (values['--info-path'])
     fail(`--info-path is local-socket mode and --remote/--token-file is tailnet mode; pass one.\n${USAGE}`)

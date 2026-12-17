@@ -1046,7 +1046,7 @@ test('OpenAI API keys never reach the Codex child, so a chat cannot bill API usa
       },
       { sessionId: 'session' },
     ),
-  ).toEqual({ PATH: '/usr/bin', SPRINTENGINE_CONVERSATION_SESSION_ID: 'session' })
+  ).toEqual({ PATH: '/usr/bin', BUILDDOG_CONVERSATION_SESSION_ID: 'session' })
   // A key alone is not a Codex login: the person is sent to codex login.
   const signedOut = fixture({
     env: { OPENAI_API_KEY: 'sk-test' },
@@ -2010,7 +2010,7 @@ test('what Codex reports beside the reply is said in the turn, once', async () =
 const GRACE = ['-c', 'mcp_optional_startup_grace_ms=10000']
 
 test('the handshake asks for the experimental API, and extra app-server arguments come from the environment', async () => {
-  const f = fixture({ env: { SPRINTENGINE_CODEX_APP_SERVER_ARGS: `-c 'features.code_mode_host=false'` } })
+  const f = fixture({ env: { BUILDDOG_CODEX_APP_SERVER_ARGS: `-c 'features.code_mode_host=false'` } })
   await runTurn(f, [])
   expect(f.calls.find((call) => call.method === 'initialize')?.params).toMatchObject({
     capabilities: { experimentalApi: true },
@@ -2033,7 +2033,7 @@ test("Codex waits 10 s, not its own 1 s, for a new thread's MCP servers, so a co
 })
 
 test("a chat's own MCP servers reach Codex as config overrides for its app-server alone", async () => {
-  const f = fixture({ env: { SPRINTENGINE_CODEX_APP_SERVER_ARGS: `-c 'features.code_mode_host=false'` } })
+  const f = fixture({ env: { BUILDDOG_CODEX_APP_SERVER_ARGS: `-c 'features.code_mode_host=false'` } })
   expect(f.adapter.acceptsMcpServers).toBe(true)
   Object.assign(f.input, {
     mcpServers: [
@@ -2078,9 +2078,9 @@ test("a chat's own MCP servers reach Codex as config overrides for its app-serve
   ).toEqual({
     args: [
       '-c',
-      'mcp_servers.linear={ "url" = "https://mcp.linear.app/mcp", "bearer_token_env_var" = "LINEAR_TOKEN", "env_http_headers" = { "X-Team" = "SPRINTENGINE_MCP_SECRET_1" } }',
+      'mcp_servers.linear={ "url" = "https://mcp.linear.app/mcp", "bearer_token_env_var" = "LINEAR_TOKEN", "env_http_headers" = { "X-Team" = "BUILDDOG_MCP_SECRET_1" } }',
     ],
-    env: { SPRINTENGINE_MCP_SECRET_1: 'acme' },
+    env: { BUILDDOG_MCP_SECRET_1: 'acme' },
   })
   // A dotted id would be read as a deeper config path: refused, never mis-set.
   expect(() => codexMcpServerArgs([{ id: 'acme.tools', name: 'Acme', transport: 'stdio', command: 'x' }], {})).toThrow(
@@ -2127,12 +2127,12 @@ test("no MCP server's env value or header value is on the Codex app-server's com
   expect(rendered.args.join(' ')).not.toContain(secret)
   expect(rendered.env).toEqual({
     STRIPE_SECRET_KEY: secret,
-    SPRINTENGINE_MCP_SECRET_1: `Bearer ${secret}`,
-    SPRINTENGINE_MCP_SECRET_2: secret,
+    BUILDDOG_MCP_SECRET_1: `Bearer ${secret}`,
+    BUILDDOG_MCP_SECRET_2: secret,
   })
   expect(rendered.args[1]).toContain('"env_vars" = ["STRIPE_SECRET_KEY"]')
   expect(rendered.args[3]).toContain(
-    '"env_http_headers" = { "Authorization" = "SPRINTENGINE_MCP_SECRET_1", "X-Api-Key" = "SPRINTENGINE_MCP_SECRET_2" }',
+    '"env_http_headers" = { "Authorization" = "BUILDDOG_MCP_SECRET_1", "X-Api-Key" = "BUILDDOG_MCP_SECRET_2" }',
   )
 })
 
@@ -2156,12 +2156,12 @@ test('a server value that would change a variable the app-server already has sta
 })
 
 const GATEWAY: ConversationMcpServer = {
-  id: 'sprintengine-studio',
-  name: 'SprintEngine Studio MCP',
+  id: 'builddog',
+  name: 'BuildDog MCP',
   transport: 'stdio',
-  command: '/Users/dev/.sprintengine/bin/studio',
+  command: '/Users/dev/.builddog/bin/studio',
   args: ['mcp'],
-  env: { SPRINTENGINE_USER_DATA_DIR: '/Users/dev/Library/Application Support/SprintEngine Studio' },
+  env: { BUILDDOG_USER_DATA_DIR: '/Users/dev/Library/Application Support/BuildDog' },
 }
 
 test("a Codex chat is handed the app's gateway once, with its identity, and its token only by name", async () => {
@@ -2176,7 +2176,7 @@ test("a Codex chat is handed the app's gateway once, with its identity, and its 
     mcpServers: [
       { id: 'railway', name: 'Railway', transport: 'stdio', command: 'npx', args: ['-y', '@railway/mcp'] },
       // A server of the session's own under the gateway's id would be a second gateway.
-      { id: 'sprintengine-studio', name: 'Stale', transport: 'stdio', command: '/stale/studio' },
+      { id: 'builddog', name: 'Stale', transport: 'stdio', command: '/stale/studio' },
     ],
   })
   await runTurn(f, [])
@@ -2186,7 +2186,7 @@ test("a Codex chat is handed the app's gateway once, with its identity, and its 
   // `.codex/config.toml` with: Codex merges it into that entry rather than
   // starting a second server. The person's own servers stay as they were.
   expect(overrides).toEqual([
-    'mcp_servers.sprintengine-studio={ "command" = "/Users/dev/.sprintengine/bin/studio", "args" = ["mcp"], "env_vars" = ["SPRINTENGINE_MCP_CHANNEL_TOKEN"], "env" = { "SPRINTENGINE_USER_DATA_DIR" = "/Users/dev/Library/Application Support/SprintEngine Studio", "SPRINTENGINE_WORKSPACE_ID" = "workspace", "SPRINTENGINE_AGENT_ID" = "agent", "SPRINTENGINE_AGENT_CLI" = "codex" } }',
+    'mcp_servers.builddog={ "command" = "/Users/dev/.builddog/bin/studio", "args" = ["mcp"], "env_vars" = ["BUILDDOG_MCP_CHANNEL_TOKEN"], "env" = { "BUILDDOG_USER_DATA_DIR" = "/Users/dev/Library/Application Support/BuildDog", "BUILDDOG_WORKSPACE_ID" = "workspace", "BUILDDOG_AGENT_ID" = "agent", "BUILDDOG_AGENT_CLI" = "codex" } }',
     'mcp_servers.railway={ "command" = "npx", "args" = ["-y", "@railway/mcp"] }',
   ])
 })
@@ -2210,7 +2210,7 @@ async function gitCheckout() {
 }
 const LEASE_LINE =
   'To work in a separate git worktree, call the BuildDog tool `worktree.lease` from its ' +
-  '`sprintengine-studio` MCP server (and `worktree.release` when done) instead of running `git worktree add`: it ' +
+  '`builddog` MCP server (and `worktree.release` when done) instead of running `git worktree add`: it ' +
   'gives you a pooled worktree on a fresh branch off the default branch, with dependencies installed when the ' +
   'project has turned that on.'
 
@@ -2311,10 +2311,10 @@ test('each Codex app-server holds its own gateway token for its chat, off its co
       command: '/usr/local/bin/codex',
       cwd: '/Users/dev/repo',
       env: codexChildEnv(
-        { PATH: '/usr/bin', SPRINTENGINE_WORKSPACE_ID: 'workspace', SPRINTENGINE_AGENT_ID: 'agent' },
+        { PATH: '/usr/bin', BUILDDOG_WORKSPACE_ID: 'workspace', BUILDDOG_AGENT_ID: 'agent' },
         { sessionId: 'session' },
       ),
-      args: codexMcpServerArgs([{ ...GATEWAY, envVarNames: ['SPRINTENGINE_MCP_CHANNEL_TOKEN'] }], {}).args,
+      args: codexMcpServerArgs([{ ...GATEWAY, envVarNames: ['BUILDDOG_MCP_CHANNEL_TOKEN'] }], {}).args,
       spawnChild: ((_file: string, args: string[], options: { env: NodeJS.ProcessEnv }) => {
         spawned.push({ args, env: options.env })
         return child
@@ -2322,7 +2322,7 @@ test('each Codex app-server holds its own gateway token for its chat, off its co
       onMessage: () => undefined,
       onClose: () => undefined,
     })
-    const token = spawned[0]!.env.SPRINTENGINE_MCP_CHANNEL_TOKEN!
+    const token = spawned[0]!.env.BUILDDOG_MCP_CHANNEL_TOKEN!
     expect(spawned[0]!.args.join(' ')).not.toContain(token)
     return {
       token,
@@ -2789,7 +2789,7 @@ test('an app-server started with a revoked extension’s server is replaced befo
     id: 'acme_notes_search',
     name: 'Search',
     transport: 'stdio',
-    command: '/Users/dev/.sprintengine/extensions/acme.notes/bin/search',
+    command: '/Users/dev/.builddog/extensions/acme.notes/bin/search',
   }
   const tasks: ConversationMcpServer = {
     id: 'acme_tasks_hosted',

@@ -218,7 +218,7 @@ test('the desktop server composes, serves a window over its listener and the she
   await waitFor(() => resolveGatewayLaunchToken('lease-agent-token') ?? undefined)
   const mcp = await mcpSession(ready.gateway.socketPath)
   await mcp.call('initialize', { protocolVersion: '2025-06-18', capabilities: {} })
-  const connected = await mcp.call('sprintengine.studio/connect', {
+  const connected = await mcp.call('builddog/connect', {
     workspaceId: 'lease-ws',
     agentId: 'agent-lease',
     launchToken: 'lease-agent-token',

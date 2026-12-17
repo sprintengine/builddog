@@ -15,7 +15,7 @@ kept of them.
 | `dev` fails `studio_unavailable` | Start BuildDog on this machine; for another profile, pass `--data-dir <its data folder>` |
 | `dev` fails `extension_invalid` | `data.issues` names each problem; `validate` prints the same |
 | `dev list` shows the folder with an `error` | Its extension.json does not load; or another development folder already holds that id: remove one of them |
-| Does its id start `studio-` or `sprintengine-`? | Those install only from BuildDog's own catalogue; choose another id |
+| Does its id start `studio-` or `builddog-`? | Those install only from BuildDog's own catalogue; choose another id |
 | A development folder is refused for its size | It holds more than 2000 files or 50 MiB, leaving out `node_modules`, `.git` and dotted folders: point it at `extension/`, not the project or a home folder |
 | An installed copy (`~/.builddog/extensions/local.<id>/`) is not listed | Close and reopen Settings; the list rescans the folder |
 

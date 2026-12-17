@@ -77,7 +77,7 @@ export const STUDIO_RESERVED_TOOLSET_NAMES: readonly string[] = [
   'plugin',
   'visual',
   'studio',
-  'sprintengine',
+  'builddog',
   'app',
 ]
 

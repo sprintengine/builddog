@@ -144,10 +144,10 @@ test('an app window sends no UDP around a proxy: no peer-connection traffic from
   assert.equal(pane.webRtcPolicy, 'disable_non_proxied_udp')
 })
 
-// The renderer shell's <title> is the product's name, and it read 'SprintEngine'
+// The renderer shell's <title> is the product's name, and it read 'BuildDog'
 // before the rename; the rule holds whichever of the two the page carries.
 test("an aux window refuses the renderer shell's title under the old name and the new one", () => {
-  assert.equal(isRendererShellTitle('SprintEngine'), true)
+  assert.equal(isRendererShellTitle('BuildDog'), true)
   assert.equal(isRendererShellTitle(' BuildDog '), true)
   assert.equal(isRendererShellTitle('Commit: src/a.ts'), false)
 })

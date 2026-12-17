@@ -42,12 +42,12 @@ export function isWorkflowCall(tool: TranscriptToolEntry): boolean {
 // The Studio MCP server's id (`STUDIO_MCP_SERVER_ID` in the app's
 // product-identity.ts), spelled out because this package imports nothing of
 // the app's.
-const STUDIO_SERVER_ID = 'sprintengine-studio'
+const STUDIO_SERVER_ID = 'builddog'
 
 /**
  * Studio's `plugin.offer`, under any runtime's spelling of it:
- * `mcp__sprintengine-studio__plugin_offer`, `sprintengine-studio.plugin_offer`,
- * OpenCode's `sprintengine-studio_plugin_offer` (one underscore, and no server
+ * `mcp__builddog__plugin_offer`, `builddog.plugin_offer`,
+ * OpenCode's `builddog_plugin_offer` (one underscore, and no server
  * named beside it), or `plugin_offer` with the server named beside it. Another
  * server's tool of the same name draws no card of ours.
  */

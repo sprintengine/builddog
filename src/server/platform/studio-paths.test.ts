@@ -7,8 +7,8 @@ import { createNodeStudioPaths, defaultServerLocations } from './studio-paths'
 test('a server with no data directory uses the XDG directories, on Linux and over SSH to a Mac alike', () => {
   for (const platform of ['linux', 'darwin'] as const) {
     assert.deepEqual(defaultServerLocations({ platform, env: {}, home: '/home/dev' }), {
-      dataDir: '/home/dev/.local/share/sprintengine-studio/data',
-      logsDir: '/home/dev/.local/state/sprintengine-studio/logs',
+      dataDir: '/home/dev/.local/share/builddog/data',
+      logsDir: '/home/dev/.local/state/builddog/logs',
     })
   }
   assert.deepEqual(
@@ -17,7 +17,7 @@ test('a server with no data directory uses the XDG directories, on Linux and ove
       env: { XDG_DATA_HOME: '/data/xdg', XDG_STATE_HOME: '/state/xdg' },
       home: '/home/dev',
     }),
-    { dataDir: '/data/xdg/sprintengine-studio/data', logsDir: '/state/xdg/sprintengine-studio/logs' },
+    { dataDir: '/data/xdg/builddog/data', logsDir: '/state/xdg/builddog/logs' },
   )
 })
 
@@ -29,8 +29,8 @@ test('a relative or empty XDG variable is ignored, as the spec says', () => {
       home: '/home/dev',
     }),
     {
-      dataDir: '/home/dev/.local/share/sprintengine-studio/data',
-      logsDir: '/home/dev/.local/state/sprintengine-studio/logs',
+      dataDir: '/home/dev/.local/share/builddog/data',
+      logsDir: '/home/dev/.local/state/builddog/logs',
     },
   )
 })
@@ -43,13 +43,13 @@ test('Windows paths are spelled the Windows way whatever the host running the te
       home: 'C:\\Users\\dev',
     }),
     {
-      dataDir: 'C:\\Users\\dev\\AppData\\Roaming\\sprintengine-studio\\data',
-      logsDir: 'C:\\Users\\dev\\AppData\\Roaming\\sprintengine-studio\\logs',
+      dataDir: 'C:\\Users\\dev\\AppData\\Roaming\\builddog\\data',
+      logsDir: 'C:\\Users\\dev\\AppData\\Roaming\\builddog\\logs',
     },
   )
   assert.equal(
     defaultServerLocations({ platform: 'win32', env: {}, home: 'C:\\Users\\dev' }).dataDir,
-    'C:\\Users\\dev\\AppData\\Roaming\\sprintengine-studio\\data',
+    'C:\\Users\\dev\\AppData\\Roaming\\builddog\\data',
   )
 })
 

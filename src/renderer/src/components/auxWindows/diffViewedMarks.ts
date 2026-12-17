@@ -13,7 +13,7 @@ import type { DiffFileItem } from './diffFileList'
 /** What a mark is stored under: the file and which of its diffs it is. */
 export type ViewedMarks = Readonly<Record<string, string>>
 
-const STORAGE_PREFIX = 'sprintengine.diffViewed.v1:'
+const STORAGE_PREFIX = 'builddog.diffViewed.v1:'
 /**
  * Enough for any review; a repository's marks never grow past it. Past it the
  * oldest mark goes, in memory and in storage alike, since storage is written

@@ -20,4 +20,4 @@ interface ApkUpdaterNative {
 }
 
 export const apkUpdater: ApkUpdaterNative | null =
-  Platform.OS === "android" ? requireOptionalNativeModule<ApkUpdaterNative>("SprintEngineApkUpdater") : null;
+  Platform.OS === "android" ? requireOptionalNativeModule<ApkUpdaterNative>("BuildDogApkUpdater") : null;

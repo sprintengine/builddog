@@ -40,7 +40,7 @@ checks the server's protocol and draws the view.
 By default the view draws inside a shadow root it makes, so your page's
 styles and its own do not meet. `isolation="none"` draws it in your page
 instead, with its rules scoped to `.se-conversation` under
-`@layer sprintengine`, for a page that wants to restyle it.
+`@layer builddog`, for a page that wants to restyle it.
 
 The public styling contract is a small set of custom properties, set through
 `theme.tokens` (or on the host element):

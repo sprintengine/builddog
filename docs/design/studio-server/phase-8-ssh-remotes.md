@@ -262,8 +262,8 @@ ssh -T
   `ForwardAgent=no` (a long-lived server would hold a forwarded agent socket
   that dies with the session anyway), `ForwardX11=no`.
 - **Environment for ssh:** `SSH_ASKPASS=<shim>`, `SSH_ASKPASS_REQUIRE=force`,
-  `DISPLAY` left alone; `SPRINTENGINE_ASKPASS_SOCKET` and a per-spawn
-  `SPRINTENGINE_ASKPASS_TOKEN` (section 5.5). `LC_ALL=C` so messages are
+  `DISPLAY` left alone; `BUILDDOG_ASKPASS_SOCKET` and a per-spawn
+  `BUILDDOG_ASKPASS_TOKEN` (section 5.5). `LC_ALL=C` so messages are
   classifiable. Nothing from the remote is put into the local environment.
 
 ### 5.2 One stage, one compound script, marker-framed
@@ -271,14 +271,14 @@ ssh -T
 Every remote script is one `{ … ; exit N; }` compound command followed by a
 newline (E2: the whole script is parsed before the first command runs, so the
 shell never reads stdin again), run by `sh -s`. Every line the client parses
-starts with `@@SPRINTENGINE_`; anything before the first marker (motd, a
+starts with `@@BUILDDOG_`; anything before the first marker (motd, a
 chatty `.bashrc`, E4.1) is discarded and kept for diagnostics only. When the
 client has something to send — a decision, an envelope, an archive — the
-script prints `@@SPRINTENGINE_SEND` and the client writes only after reading
+script prints `@@BUILDDOG_SEND` and the client writes only after reading
 it (E4.3a/E5). An archive is always the **last** thing on a session's stdin
 (E6).
 
-The probe prints, as `@@SPRINTENGINE_PROBE key=value` lines (E3):
+The probe prints, as `@@BUILDDOG_PROBE key=value` lines (E3):
 
 | Key                                             | From                                                                                                                             | Used for                                                                     |
 | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
@@ -302,7 +302,7 @@ last thing on a session's stdin). The decisions are `install`,
 <label>` and `stop`; anything else ends the session having changed nothing.
 `start` and `upgrade` check their two words against fixed character sets with
 globbing off before using them. `RemoteSession.send` throws before
-`@@SPRINTENGINE_SEND`, so the marker rule is enforced in one place.
+`@@BUILDDOG_SEND`, so the marker rule is enforced in one place.
 
 The probe as built drops the `cli` line: a login shell's `PATH` is slow and
 noisy to read in the probe, and the server's own CLI detection answers as soon
@@ -317,7 +317,7 @@ Two sources, the same commit:
   for the target (downloaded and SHA-256-checked on the desktop, as
   `wsl-node-runtime.ts` does, but with Electron's `net.fetch` so the system
   proxy and PAC apply) and the server bundle for the target (carried in the
-  app package, parent 10.4). One session: probe → `@@SPRINTENGINE_SEND` →
+  app package, parent 10.4). One session: probe → `@@BUILDDOG_SEND` →
   the client writes `install\n` and then **one** combined archive (runtime if
   needed + bundle) → `tar -x` into a private staging dir → verify → commit.
   The remote needs no network.
@@ -341,9 +341,9 @@ WSL and SSH):
 - **Prune**: versions no running process names — `/proc/*/cmdline` on Linux,
   `ps -axo command` on macOS — and never the version `server.json` names.
 - **Layout** as the parent's 7.1:
-  `~/.local/share/sprintengine-studio/runtime/node-<v>/`,
-  `~/.local/share/sprintengine-studio/<version>/server/`, data under `data/`,
-  logs under `~/.local/state/sprintengine-studio/logs/`. `installDir`
+  `~/.local/share/builddog/runtime/node-<v>/`,
+  `~/.local/share/builddog/<version>/server/`, data under `data/`,
+  logs under `~/.local/state/builddog/logs/`. `installDir`
   overrides the first two for a home mounted `noexec` (the probe's `exec=0`
   says which directory failed and suggests one on another mount).
 - **Space**: refused before streaming when `free_kb` is under the archive's
@@ -379,7 +379,7 @@ As built (2026-10-03), `src/main/hosts/remote-install.ts`:
   Liveness reads `/proc` where there is one and `ps` otherwise; when neither
   answers, a tree counts as in use and is never pruned on a guess.
 - The SSH install is one session: `buildStreamInstallScript` stages, says
-  `@@SPRINTENGINE_SEND`, reads the decision line and then the archive to its
+  `@@BUILDDOG_SEND`, reads the decision line and then the archive to its
   end, and commits the runtime and the server tree it holds under one lock.
   The runtime in that archive is the pinned binary alone
   (`runtime/node-<v>/bin/node`, 0700), repacked on the desktop; its marker
@@ -398,7 +398,7 @@ connect session `exec`s
 <node> <bundle>/server.mjs relay --data-dir <dir>
 ```
 
-which prints `@@SPRINTENGINE_RELAY <server version> <protocol window>` and
+which prints `@@BUILDDOG_RELAY <server version> <protocol window>` and
 then carries bytes between its stdio and the server's owner socket. Why, from
 the experiments:
 
@@ -436,7 +436,7 @@ not a `server.mjs relay` entry: `bridge.mjs --mux <runDir>` from the
 installed tree, with its multiplexer in `relay-mux.mjs` beside it, plain Node
 with no dependencies. The desktop imports the same file for its end, so the
 two ends share one codec. The ready line is
-`@@SPRINTENGINE_RELAY {mux, pid, server}`, where `server` is what the server's
+`@@BUILDDOG_RELAY {mux, pid, server}`, where `server` is what the server's
 record (`run/server.json`) says about it, or null when none runs.
 
 - Frames are a 9-byte header (u32 length, u8 type, u32 stream id) and a
@@ -459,9 +459,9 @@ record (`run/server.json`) says about it, or null when none runs.
 
 `SSH_ASKPASS` points at a tiny shim shipped with the app
 (`resources/ssh-askpass/askpass` for macOS/Linux, `askpass.cmd` + a Node script
-on Windows). It connects to `SPRINTENGINE_ASKPASS_SOCKET` (a socket in a
+on Windows). It connects to `BUILDDOG_ASKPASS_SOCKET` (a socket in a
 short, 0700 directory under main's run dir; a named pipe with an owner-only ACL
-on Windows), presents `SPRINTENGINE_ASKPASS_TOKEN` (random per spawn), sends
+on Windows), presents `BUILDDOG_ASKPASS_TOKEN` (random per spawn), sends
 argv[1] — the prompt ssh wrote — and prints the answer main sends back. The
 answer never sits in an environment variable or a file.
 
@@ -541,12 +541,12 @@ never run two bootstraps at once.
 | -------------- | --------------------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Resolving      | `ssh -G` output                                           | 5 s                                                                      | "build-box isn't in your SSH config and isn't a host name"                                                                                                            |
 | Authenticating | first marker                                              | `ConnectTimeout` 20 s + time in dialogs                                  | classified from stderr: unknown host refused, host key changed, permission denied (which methods), name not resolved, connection refused/timed out, jump host failure |
-| Probing        | `@@SPRINTENGINE_PROBE end`                                | 30 s                                                                     | "BuildDog couldn't read build-box's setup" + the discarded pre-marker output                                                                                          |
-| Installing     | `@@SPRINTENGINE_COMMITTED`                                | 15 min overall, 60 s without progress                                    | space, quota, noexec, digest mismatch, node won't run (glibc) — each its own sentence                                                                                 |
+| Probing        | `@@BUILDDOG_PROBE end`                                | 30 s                                                                     | "BuildDog couldn't read build-box's setup" + the discarded pre-marker output                                                                                          |
+| Installing     | `@@BUILDDOG_COMMITTED`                                | 15 min overall, 60 s without progress                                    | space, quota, noexec, digest mismatch, node won't run (glibc) — each its own sentence                                                                                 |
 | Locating       | `server.json` + lock + `relay --probe`                    | 10 s                                                                     | —                                                                                                                                                                     |
-| Starting       | `@@SPRINTENGINE_READY` from the new server                | 30 s                                                                     | the server log's last 40 lines, shown in diagnostics                                                                                                                  |
+| Starting       | `@@BUILDDOG_READY` from the new server                | 30 s                                                                     | the server log's last 40 lines, shown in diagnostics                                                                                                                  |
 | Upgrading      | old server exited after `server.shutdown { drain: true }` | drain budget 60 s (turns finish or suspend), then SIGTERM, 10 s, SIGKILL | "The old server on build-box didn't stop"                                                                                                                             |
-| Relaying       | `@@SPRINTENGINE_RELAY`                                    | 10 s                                                                     | —                                                                                                                                                                     |
+| Relaying       | `@@BUILDDOG_RELAY`                                    | 10 s                                                                     | —                                                                                                                                                                     |
 | Handshaking    | `welcome`                                                 | 10 s                                                                     | window mismatch → VersionBlocked                                                                                                                                      |
 | Reconnecting   | Connected                                                 | jittered backoff 1, 2, 4 … 30 s, reset on wake or network change         | after 10 min of trying (time asleep does not count): shown Disconnected with "last reached …", still tried every 5 min and at once on a wake or network change        |
 
@@ -612,7 +612,7 @@ server in turn.
 
 ### 5.7 Starting and the envelope
 
-The connect session's script, after `@@SPRINTENGINE_SEND`, reads one line —
+The connect session's script, after `@@BUILDDOG_SEND`, reads one line —
 the envelope — with `read -r` (which reads byte by byte, so nothing after the
 line is consumed), and starts the server:
 
@@ -623,14 +623,14 @@ node server.mjs start --detach --data-dir <dir>
 `start --detach` is a Node entry, not shell: it forks the server with
 `detached: true` (its own session; no `setsid` binary needed, which macOS
 lacks — E3), stdio to the log, hands it the envelope over a pipe, waits for
-ready, and prints `@@SPRINTENGINE_READY {…}`. The envelope for an SSH start
+ready, and prints `@@BUILDDOG_READY {…}`. The envelope for an SSH start
 holds the data dir, `origin: 'bootstrap'`, the listeners wanted (owner socket
 only) and the client's version; **no token** — the server mints its own owner
 token into `<runDir>/owner-token`, because the relay, not the desktop, is what
 presents it.
 
 When the systemd user manager is available **and** lingering is on, the start
-uses `systemd-run --user --unit=sprintengine-studio --collect` around the same
+uses `systemd-run --user --unit=builddog --collect` around the same
 command, so the server is supervised, its logs go to the journal too, and it
 survives the session. Otherwise the detached fork, with the honest caveat in
 6.4.
@@ -650,7 +650,7 @@ detached-start.ts`), run by the connect script with stdin on `/dev/null`.
   unchanged.
 - The server is the ordinary `--bootstrap stdio` server, forked with Node's
   `detached` (its own session, no `setsid` needed), its stderr appended to
-  `~/.local/state/sprintengine-studio/logs/<data>/server-<date>.log`. The
+  `~/.local/state/builddog/logs/<data>/server-<date>.log`. The
   envelope gains `detached: { idleMs, origin, startedBy }`: stdin ending is
   then not the parent gone, SIGHUP is ignored, and SIGTERM or SIGINT drain
   with a 60 s budget. The front door opens its bridge socket only
@@ -675,14 +675,14 @@ detached-start.ts`), run by the connect script with stdin on `/dev/null`.
 
 ### 6.1 Paths and the run directory
 
-- Data `~/.local/share/sprintengine-studio/data`, logs
-  `~/.local/state/sprintengine-studio/logs` (parent 7.1).
+- Data `~/.local/share/builddog/data`, logs
+  `~/.local/state/builddog/logs` (parent 7.1).
 - **Run directory**: `<dataDir>/run` (0700) as the parent says — **not**
   `$XDG_RUNTIME_DIR`, because logind removes `/run/user/<uid>` at the last
   logout when lingering is off, which would take the socket of a server meant
   to outlive the session with it. When `<dataDir>/run/studio.sock` would pass
   Linux's 108-byte socket path limit (a long home path), the socket goes to
-  `/tmp/sprintengine-studio-<uid>/` instead, created 0700 and refused if it
+  `/tmp/builddog-<uid>/` instead, created 0700 and refused if it
   exists and is not a directory owned by this uid with mode 0700 (checked with
   `lstat`, so a planted symlink is refused).
 - `server.json` gains `hostId` (`/etc/machine-id` or `hostname` + boot id),
@@ -710,7 +710,7 @@ already in use" cannot happen for the SSH route; the only shared resource is
   this home on build-box-2" instead of failing to connect to a socket that
   lives on another kernel. Whether to give each host its own data directory
   automatically is decision D5.
-- Per-workspace data in each repository's `.sprintengine/` is shared by
+- Per-workspace data in each repository's `.builddog/` is shared by
   whoever opens the repository, exactly as it is for two desktops on one
   network drive today.
 
@@ -744,7 +744,7 @@ servers only.
 - **Detecting**: the server's own `detectClis` on its host (parent 6.1), with
   the login-shell `PATH` resolver; the probe's `cli` lines give a first answer
   before the server is up.
-- **Installing**: the server's managed npm prefix (`~/.sprintengine/node`) on
+- **Installing**: the server's managed npm prefix (`~/.builddog/node`) on
   the pinned Node with npm (5.3). The remote needs network for this and for the
   agents themselves; a corporate proxy is honoured through the environment
   variables the server inherits and the per-machine `env` setting
@@ -1120,7 +1120,7 @@ install, re-install no-op, a digest mismatch, a concurrent install (two at
 once, one waits on the `mkdir` lock), a stale lock from a dead pid, a `noexec`
 install dir, a full disk (a small tmpfs), pruning with a live process on Linux
 and on macOS, and the E2/E5 regressions (archive before the marker is refused;
-the envelope is never written before `@@SPRINTENGINE_SEND`).
+the envelope is never written before `@@BUILDDOG_SEND`).
 
 ### 9.3 Integration: a dockerized `sshd` in CI (Linux job)
 
@@ -1213,7 +1213,7 @@ features, VersionBlocked with both numbers named.
 | Payload size on slow uplinks (Node ~30–45 MB, bundle tens of MB)                                                      | Medium / low                                       | Node installed once per version; upgrades send only the bundle; the remote-download option; progress and size shown. No Chromium is ever sent (2026-10-02)                                                                                                                                           |
 | A long-lived server on a machine nobody watches (disk, memory)                                                        | Medium / medium                                    | Idle-out by default; logs rotate; `keepRunning` is explicit per machine                                                                                                                                                                                                                              |
 | Two clients on different versions fighting over one remote                                                            | Low / high                                         | Never downgrade, never stop an external or newer server (5.6)                                                                                                                                                                                                                                        |
-| Login-shell noise or a broken profile                                                                                 | Medium / low                                       | Markers: nothing before the first `@@SPRINTENGINE_` line is parsed (E4.1), and it is kept for diagnostics                                                                                                                                                                                            |
+| Login-shell noise or a broken profile                                                                                 | Medium / low                                       | Markers: nothing before the first `@@BUILDDOG_` line is parsed (E4.1), and it is kept for diagnostics                                                                                                                                                                                            |
 | Agents on the remote that need a terminal (`agent.launch`)                                                            | Certain / medium                                   | Not offered on SSH servers (parent 6.3), and the UI says why                                                                                                                                                                                                                                         |
 | A public site open in an SSH machine's tabs can send blind requests to that machine's loopback services (V-P3)        | Low / medium                                       | Blocked by a rule on the machine's partition (6.8, as built): a request to a loopback host from a non-loopback web origin is cancelled; a top-level GET link still goes. The machine's private network (other than loopback) is not covered, as Chromium's private-network checks would for a laptop |
 | The pane's SOCKS listener on the laptop is reachable by other local users while it is open                            | Low on single-user laptops / high where it applies | Loopback only, open only while a tab of that environment exists, a uid check on Linux; decision D13 offers an authenticated local end                                                                                                                                                                |
@@ -1334,7 +1334,7 @@ stderr classification`** — pure modules with golden tests; `ssh -G`
 owner's decision, and what follows about the preview is history.)
 
 Built behind a preview switch, off by default (Settings › Agents › BuildDog
-server › "SSH machines (preview)", or `SPRINTENGINE_SSH_MACHINES=on|off`),
+server › "SSH machines (preview)", or `BUILDDOG_SSH_MACHINES=on|off`),
 read once at launch like the server's own process switch. With it off no SSH
 code runs: main builds no machines, no askpass broker, no pane partitions
 and no IPC for them, and the core gets no SSH servers. (The Machines tab

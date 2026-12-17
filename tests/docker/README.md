@@ -59,7 +59,7 @@ user:
 ```sh
 docker volume create --label studio-harness.data=upg upg-desk-a
 docker run --rm -u tester -v upg-desk-a:/data -v "$PWD/seed:/seed:ro" --entrypoint sh \
-  sprintengine-studio-desktop:latest -c 'mkdir -p /data/profile && cp -R /seed/. /data/profile/'
+  builddog-desktop:latest -c 'mkdir -p /data/profile && cp -R /seed/. /data/profile/'
 ```
 
 ## Topologies
@@ -105,7 +105,7 @@ example of a chat. Things that are easy to trip on:
   (options).
 
 Each desktop has a repository with one commit at `/data/projects/demo`, and every Open Folder
-answers that folder without a dialog (the app's own `SPRINTENGINE_TEST_OPEN_DIR` hook, which only
+answers that folder without a dialog (the app's own `BUILDDOG_TEST_OPEN_DIR` hook, which only
 an unpackaged build reads). To answer another folder:
 
 ```sh

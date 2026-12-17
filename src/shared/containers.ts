@@ -160,7 +160,7 @@ export type ContainerUnpushed = ({ ok: true } & ContainerWork) | { ok: false; me
 /** A container Studio made, as the desktop keeps it with its saved machines. */
 export type SavedContainer = {
   host: ContainerHost
-  /** Docker's name for it: `sprintengine-<saved id>`. */
+  /** Docker's name for it: `builddog-<saved id>`. */
   name: string
   /**
    * The Docker context it was made under on its host (`docker context show`),
@@ -330,14 +330,14 @@ export function parseChatContainerEntries(value: unknown): ChatContainerEntry[] 
   })
 }
 
-/** Docker's names for what Studio makes: `sprintengine-` and sixteen hex digits. */
-export const CONTAINER_NAME = /^sprintengine-[a-f0-9]{16}$/u
+/** Docker's names for what Studio makes: `builddog-` and sixteen hex digits. */
+export const CONTAINER_NAME = /^builddog-[a-f0-9]{16}$/u
 
 /** The label every container, volume and image Studio makes carries; nothing without it is ever removed. */
-export const CONTAINER_LABEL = 'sprintengine.studio.container'
+export const CONTAINER_LABEL = 'builddog.container'
 /** The label that names the saved machine a container belongs to. */
-export const CONTAINER_MACHINE_LABEL = 'sprintengine.studio.machine'
-export const IMAGE_LABEL = 'sprintengine.studio.image'
+export const CONTAINER_MACHINE_LABEL = 'builddog.machine'
+export const IMAGE_LABEL = 'builddog.image'
 
 /** A host as a window sends it, checked: this computer, or a saved SSH machine's id. */
 export function parseContainerHost(value: unknown): ContainerHost | null {

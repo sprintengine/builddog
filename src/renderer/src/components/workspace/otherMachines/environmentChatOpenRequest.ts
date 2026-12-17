@@ -6,7 +6,7 @@ import type { RemoteSessionOpenSpec } from './remoteSessionsModel'
 // nothing in the eager module graph, and the manager, which is always mounted
 // while Settings is, is the one listener.
 
-const ENVIRONMENT_CHAT_OPEN_REQUEST_EVENT = 'sprintengine:environment-chat-open-request'
+const ENVIRONMENT_CHAT_OPEN_REQUEST_EVENT = 'builddog:environment-chat-open-request'
 
 export function requestEnvironmentChatOpen(spec: RemoteSessionOpenSpec): void {
   if (typeof window === 'undefined') return

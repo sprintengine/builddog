@@ -32,7 +32,7 @@ export function shipFixtureSkill(): () => void {
  * Write the fixture skill's folder under `root`, the way `resources/builtin-skills`
  * holds a skill, and return `root`. Without a root, a new temporary folder.
  */
-export function writeFixtureSkillSource(root = mkdtempSync(join(tmpdir(), 'sprintengine-fixture-skill-'))): string {
+export function writeFixtureSkillSource(root = mkdtempSync(join(tmpdir(), 'builddog-fixture-skill-'))): string {
   const dir = join(root, FIXTURE_SKILL_ID)
   mkdirSync(join(dir, 'agents'), { recursive: true })
   writeFileSync(

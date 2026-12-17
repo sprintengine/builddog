@@ -664,7 +664,7 @@ export class SshEnvironment {
   ): Promise<Probe> {
     try {
       await session.waitFor(
-        (line) => line === '@@SPRINTENGINE_PROBE end=1',
+        (line) => line === '@@BUILDDOG_PROBE end=1',
         interactive ? this.timing.probeInteractiveMs : this.timing.probeBackgroundMs,
         copy.main.environments.ssh.sshEnvironment.theProbe,
       )
@@ -733,7 +733,7 @@ export class SshEnvironment {
     session.send(fetchHere ? 'install-fetch' : 'install', { body: archive.tarGz, end: true })
     try {
       await session.waitFor(
-        (line) => line === '@@SPRINTENGINE_COMMITTED' || line.startsWith('@@SPRINTENGINE_FAIL'),
+        (line) => line === '@@BUILDDOG_COMMITTED' || line.startsWith('@@BUILDDOG_FAIL'),
         this.timing.installMs,
         copy.main.environments.ssh.sshEnvironment.theInstall,
       )
@@ -741,7 +741,7 @@ export class SshEnvironment {
       // Its end says why, below.
     }
     await session.closed()
-    if (session.lines.includes('@@SPRINTENGINE_COMMITTED')) return
+    if (session.lines.includes('@@BUILDDOG_COMMITTED')) return
     const reason = commitFailure(session.lines.join('\n'), session.stderr)
     diagnostics.stderr = session.stderr
     throw new StepError('failed', installFailureWords(reason, label))
@@ -754,7 +754,7 @@ export class SshEnvironment {
     diagnostics: SshEnvironmentView['diagnostics'],
   ): StepError {
     diagnostics.stderr = session.stderr
-    const fail = session.lines.find((line) => line.startsWith('@@SPRINTENGINE_FAIL '))
+    const fail = session.lines.find((line) => line.startsWith('@@BUILDDOG_FAIL '))
     if (fail) {
       const [, code = '', ...words] = fail.split(' ')
       const message =
@@ -1015,7 +1015,7 @@ export class SshEnvironment {
       await session.waitForSend(10_000)
       session.send('stop', { end: true })
       await session.waitFor(
-        (line) => line === '@@SPRINTENGINE_STOPPED',
+        (line) => line === '@@BUILDDOG_STOPPED',
         90_000,
         copy.main.environments.ssh.sshEnvironment.theStop,
       )

@@ -135,7 +135,7 @@ import { copy as appCopy } from '../../../shared/copy'
 export { TAILNET_HEALTH_PATH } from './tailnet-routes'
 
 /** The advisory connection-metadata declaration; only the stateful WebSocket can hold it. */
-const CONNECT_METHOD = 'sprintengine.studio/connect'
+const CONNECT_METHOD = 'builddog/connect'
 
 const MAX_MCP_BODY_BYTES = 1024 * 1024
 const MAX_CONTROL_BODY_BYTES = 64 * 1024
@@ -2020,7 +2020,7 @@ const UNAUTHORIZED_MESSAGE = appCopy.main.automation.tailnet.tailnetGatewayServe
 const PAIRING_CODE_AS_BEARER_MESSAGE = appCopy.main.automation.tailnet.tailnetGatewayServer.thatIsAPairingCode
 
 function looksLikePairingSecret(token: string): boolean {
-  return token.startsWith('mcpair_') || token.startsWith('sprintengine-tailnet:') || token.includes('pairingToken=')
+  return token.startsWith('mcpair_') || token.startsWith('builddog-tailnet:') || token.includes('pairingToken=')
 }
 
 /**
@@ -2031,7 +2031,7 @@ function looksLikePairingSecret(token: string): boolean {
  */
 function challengeFor(origin: string | null, refusal?: { presented: boolean; message?: string }): string {
   // not-copy: the scheme and realm of an HTTP challenge, which the client's code parses.
-  const parts = ['Bearer realm="sprintengine-studio-tailnet"']
+  const parts = ['Bearer realm="builddog-tailnet"']
   if (origin) parts.push(`resource_metadata="${origin}/.well-known/oauth-protected-resource${TAILNET_MCP_PATH}"`)
   if (refusal?.presented) {
     parts.push('error="invalid_token"')

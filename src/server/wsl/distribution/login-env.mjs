@@ -101,7 +101,7 @@ export function keepVariable(name) {
   return EXACT.has(name) || PREFIXES.some((prefix) => name.startsWith(prefix))
 }
 
-const SENTINEL = '__SPRINTENGINE_ENV__'
+const SENTINEL = '__BUILDDOG_ENV__'
 
 /**
  * `env -0` output after the sentinel, as the kept variables: the fixed list

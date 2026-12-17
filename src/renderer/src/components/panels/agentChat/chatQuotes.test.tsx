@@ -184,7 +184,7 @@ test('a cited passage goes in at the caret as one chip, with the next number, an
       // Drawn as a chip: the number and the start of the passage, never the address.
       const chip = chat.host.querySelector('[data-quote-chip="5"]')!
       expect(chip.textContent).toContain('Keep the cache warm.')
-      expect(chat.host.querySelector('.cm-content')!.textContent).not.toContain('sprintengine-quote')
+      expect(chat.host.querySelector('.cm-content')!.textContent).not.toContain('builddog-quote')
       expect(chat.editor()?.getAttribute('placeholder')).toBe('Add an optional comment…')
     } finally {
       await chat.unmount()
@@ -287,7 +287,7 @@ test('a sent message draws its quote as a chip and copies it as the passage and 
     const chip = document.querySelector('[data-quote-chip="2"]')!
     expect(chip.textContent).toContain('Is this still true?')
     expect(chip.querySelector('button[aria-label^="Edit comment"]')).toBeNull()
-    expect(document.body.textContent).not.toContain('sprintengine-quote')
+    expect(document.body.textContent).not.toContain('builddog-quote')
     const range = document.createRange()
     range.selectNodeContents(document.getElementById('log')!)
     const selection = dom.window.getSelection()!

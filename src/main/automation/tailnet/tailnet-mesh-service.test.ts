@@ -178,7 +178,7 @@ const pairings: Array<[string, (mesh: TailnetMeshService) => Promise<MeshConnect
     async (mesh) => {
       wire.pairWithMachine.mockResolvedValue({ ok: true, value: approved })
       const paired = await mesh.pair({
-        pairingUrl: `sprintengine-tailnet://pair?endpoint=${BUILD_BOX}&token=pairing-token`,
+        pairingUrl: `builddog-tailnet://pair?endpoint=${BUILD_BOX}&token=pairing-token`,
       })
       return paired.ok ? paired.connection : null
     },
@@ -245,7 +245,7 @@ test('a machine that is paired by a link and says who it is is identified to eve
   const h = startMesh([])
   h.activity.noteScreenLocked(true)
   const paired = await h.mesh.pair({
-    pairingUrl: `sprintengine-tailnet://pair?endpoint=${BUILD_BOX}&token=pairing-token`,
+    pairingUrl: `builddog-tailnet://pair?endpoint=${BUILD_BOX}&token=pairing-token`,
   })
   assert.ok(paired.ok)
   await vi.advanceTimersByTimeAsync(0)
@@ -266,7 +266,7 @@ test('the five-minute check still waits for someone to look, after a new pairing
   h.activity.noteScreenLocked(true)
   h.mesh.start()
   const paired = await h.mesh.pair({
-    pairingUrl: `sprintengine-tailnet://pair?endpoint=${BUILD_BOX}&token=pairing-token`,
+    pairingUrl: `builddog-tailnet://pair?endpoint=${BUILD_BOX}&token=pairing-token`,
   })
   assert.ok(paired.ok)
   await vi.advanceTimersByTimeAsync(0)
@@ -290,7 +290,7 @@ test('a new pairing that does not answer at once is recorded as not answering, a
   const reached: string[] = []
   h.mesh.onMachineReached((connectionId) => reached.push(connectionId))
   const paired = await h.mesh.pair({
-    pairingUrl: `sprintengine-tailnet://pair?endpoint=${BUILD_BOX}&token=pairing-token`,
+    pairingUrl: `builddog-tailnet://pair?endpoint=${BUILD_BOX}&token=pairing-token`,
   })
   assert.ok(paired.ok)
   await vi.advanceTimersByTimeAsync(0)

@@ -36,24 +36,24 @@ test("multiple pending requests retain their order and resolve independently", (
   assert.equal(projectPhoneConversation(events).busy, false);
 });
 test("deep links contain only paired desktop and conversation identifiers", () => {
-  assert.deepEqual(parseConversationLink("sprintengine://conversation/device/workspace/agent"), { deviceId: "device", workspaceId: "workspace", agentId: "agent" });
-  for (const url of ["https://example.com/conversation/a/b/c", "sprintengine://conversation/a/b", "sprintengine://conversation/a/b/%00", "sprintengine://user:secret@conversation/a/b/c"]) assert.equal(parseConversationLink(url), null);
+  assert.deepEqual(parseConversationLink("builddog://conversation/device/workspace/agent"), { deviceId: "device", workspaceId: "workspace", agentId: "agent" });
+  for (const url of ["https://example.com/conversation/a/b/c", "builddog://conversation/a/b", "builddog://conversation/a/b/%00", "builddog://user:secret@conversation/a/b/c"]) assert.equal(parseConversationLink(url), null);
 });
 
 // A Studio chat link is read by the protocol package's grammar, whose own
 // suite has its cases (packages/studio-protocol/test/chat-link.test.ts).
 const chatLink = (environmentId, chatId, agentId = null) => ({ kind: "chat", environmentId, chatId, agentId });
 test("an app link is a conversation on a named desktop, or a Studio chat link", () => {
-  assert.deepEqual(parseAppLink("sprintengine://conversation/device/workspace/agent"), {
+  assert.deepEqual(parseAppLink("builddog://conversation/device/workspace/agent"), {
     kind: "conversation",
     link: { deviceId: "device", workspaceId: "workspace", agentId: "agent" },
   });
-  assert.deepEqual(parseAppLink("sprintengine://chat/env-mini/ws-1?agent=a1"), { kind: "chat", link: chatLink("env-mini", "ws-1", "a1") });
+  assert.deepEqual(parseAppLink("builddog://chat/env-mini/ws-1?agent=a1"), { kind: "chat", link: chatLink("env-mini", "ws-1", "a1") });
   // A link from a desktop before links named an environment still opens.
-  assert.deepEqual(parseAppLink("sprintengine://chat/ws-1?agent=a1"), { kind: "chat", link: chatLink(null, "ws-1", "a1") });
-  assert.equal(parseAppLink("sprintengine://chat/env-mini/ws-1/agent-1"), null);
-  assert.equal(parseAppLink("sprintengine://verify/notices"), null);
-  assert.equal(parseAppLink("sprintengine-tailnet://pair?code=x"), null);
+  assert.deepEqual(parseAppLink("builddog://chat/ws-1?agent=a1"), { kind: "chat", link: chatLink(null, "ws-1", "a1") });
+  assert.equal(parseAppLink("builddog://chat/env-mini/ws-1/agent-1"), null);
+  assert.equal(parseAppLink("builddog://verify/notices"), null);
+  assert.equal(parseAppLink("builddog-tailnet://pair?code=x"), null);
 });
 
 test("canonical tool kinds and final statuses survive wire projection", () => {

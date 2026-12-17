@@ -18,7 +18,7 @@ import { copy } from '../../../shared/copy'
 const gzipAsync = promisify(gzip)
 
 // What an SSH machine is sent to install (phase 8 spec, 5.3): one archive,
-// streamed over the session after `@@SPRINTENGINE_SEND`, holding the pinned
+// streamed over the session after `@@BUILDDOG_SEND`, holding the pinned
 // Node binary when the remote has none, and this app's server tree when it
 // has another version or none.
 //

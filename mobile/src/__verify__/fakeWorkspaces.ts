@@ -116,7 +116,7 @@ function listed(entry: Omit<DesktopWorkspace, "projectName" | "projectFolder" | 
   };
 }
 
-const POOLED_DOCS = "/Users/dev/code/.sprintengine-worktrees/mobile/pool-02";
+const POOLED_DOCS = "/Users/dev/code/.builddog-worktrees/mobile/pool-02";
 
 export const fakeWorkspacesApi: WorkspacesApi = {
   async listCliRuntimes() {
@@ -138,7 +138,7 @@ export const fakeWorkspacesApi: WorkspacesApi = {
         {
           workspaceId: "ws-pool",
           name: "Chat",
-          folderPath: "/Users/dev/code/.sprintengine-worktrees/multicode/pool-01",
+          folderPath: "/Users/dev/code/.builddog-worktrees/multicode/pool-01",
           projectKey: "repo:github.com/acme/multicode",
           projectHue: 262,
         },

@@ -26,7 +26,7 @@ let scratch = ''
 let sender = 1000
 
 beforeAll(async () => {
-  scratch = await mkdtemp(join(tmpdir(), 'sprintengine-search-'))
+  scratch = await mkdtemp(join(tmpdir(), 'builddog-search-'))
 })
 
 afterAll(async () => {

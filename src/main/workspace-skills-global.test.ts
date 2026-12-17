@@ -35,7 +35,7 @@ function bundledPlugins() {
 }
 
 async function roots(): Promise<{ home: string; workspace: string }> {
-  const temp = await mkdtemp(join(tmpdir(), 'sprintengine-global-skills-'))
+  const temp = await mkdtemp(join(tmpdir(), 'builddog-global-skills-'))
   const home = join(temp, 'home')
   const workspace = join(temp, 'workspace')
   await mkdir(home, { recursive: true })
