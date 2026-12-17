@@ -725,10 +725,11 @@ test('ProviderRow', async () => {
       'the explanatory lede is gone — the list explains itself',
     )
     assert.match(settings, /Agent CLIs/, 'the section band is titled Agent CLIs')
-    // The freshness fact now composes into the header's meta line alongside the
-    // installed count ("3 installed · checked 2m ago"), so match the fact rather
-    // than the sentence it used to be.
-    assert.match(settings, /checked \$\{freshness\}/i, 'the band carries the freshness meta')
+    // The freshness fact sits on the Agent CLIs band beside the re-check, in
+    // the page rather than the window's bar, so match the fact rather than the
+    // sentence it used to be.
+    assert.match(settings, /checkedAgo\(freshness\)/, 'the band carries the freshness meta')
+    assert.match(settings, /action=\{\s*<AgentCliRecheck/, 'the freshness and re-check ride the Agent CLIs band')
     // Re-check has main detect every CLI on every machine again, not only read
     // the answer startup found.
     assert.match(settings, /refreshCliVersionAdvisories\(\{ detect: true/, 'the band re-checks for real')

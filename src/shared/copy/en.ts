@@ -11545,6 +11545,7 @@ export const en = {
     },
     // src/renderer/src/components/settings/KeyboardShortcutsTab.tsx
     keyboardShortcutsTab: {
+      bindingCount: (count: number) => `${count} ${count === 1 ? 'binding' : 'bindings'}`,
       resetAllShortcuts: 'Reset all shortcuts?',
       allShortcutsReturnToTheir: 'All shortcuts return to their defaults. This can’t be undone.',
       resetAll: 'Reset all',
@@ -11982,6 +11983,7 @@ export const en = {
       remoteAccess: 'Remote access',
       advanced: 'Advanced',
       reCheckEveryCLIAnd: 'Re-check every CLI and its models now',
+      checkedAgo: (ago: string) => `checked ${ago}`,
       reCheckingEveryCLI: 'Re-checking every CLI',
       reCheckEveryCLINow: 'Re-check every CLI now',
       checking: 'Checking…',
