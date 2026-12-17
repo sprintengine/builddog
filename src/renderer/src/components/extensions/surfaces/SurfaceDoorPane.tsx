@@ -138,11 +138,14 @@ export function SurfaceDoorPane({
  * attaches once the door is drawn, so that a row pressed while it loads waits
  * in the store, as it does for a frame that has not loaded yet.
  */
-function useSurfaceDoorNav(surfaceId: string, session: SurfacePanelSession | null): void {
+export function useSurfaceDoorNav(surfaceId: string, session: SurfacePanelSession | null): void {
   useEffect(() => {
     if (!session) return
     let shown = ''
     let detach: (() => void) | null = null
+    // Set before attaching: attaching replays a press that waited, which redraws the door and runs this
+    // again before attachDoorNavFrame has returned, and a second attachment would outlive the session.
+    let attached = false
     const follow = () => {
       const state = session.state()
       if (state.nav) {
@@ -152,8 +155,10 @@ function useSurfaceDoorNav(surfaceId: string, session: SurfacePanelSession | nul
           setDoorNav(surfaceId, state.nav)
         }
       }
-      if (!detach && state.view?.ok)
+      if (!attached && state.view?.ok) {
+        attached = true
         detach = attachDoorNavFrame(surfaceId, (event, payload) => session.navigate(event, payload))
+      }
     }
     follow()
     const stop = session.subscribe(follow)

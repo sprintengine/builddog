@@ -13,7 +13,8 @@ import { Button, call, definePanel, Stack, Text } from '../../../../../../packag
 import { copy } from '../../../../../shared/copy'
 import type { SurfaceDown } from '../../../../../../packages/extension-sdk/src/surfaces/envelope'
 import { getDoorNav, pressDoorNavCreate, pressDoorNavRow, resetDoorNavs } from '../../../modules/door-nav'
-import { SurfaceDoorPane } from './SurfaceDoorPane'
+import { SurfaceDoorPane, useSurfaceDoorNav } from './SurfaceDoorPane'
+import type { SurfacePanelSession } from '../../../../../../packages/surface-reader/src/session'
 
 const world = vi.hoisted(() => ({
   subscriptions: [] as unknown[],
@@ -150,4 +151,52 @@ test('a door opens a chat or a file in the workspace that its press names, and s
   expect(element.textContent).toContain(copy.extensions.surfaceDoor.chatNotHere)
   await press('Gone')
   expect(element.textContent).toContain(copy.extensions.surfaceDoor.fileNotHere)
+})
+
+test('a press that waited for a reopened door reaches it once, and one after the door closed waits for the next', () => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  const surfaceId = 'local.tasks:tasks'
+  /** A session whose press redraws the door at once, as the reader does when it selects a row. */
+  const fakeSession = () => {
+    const listeners = new Set<() => void>()
+    let ok = false
+    const sent: unknown[] = []
+    const session = {
+      state: () => ({ view: ok ? { ok: true } : null, nav: null }),
+      subscribe: (listener: () => void) => {
+        listeners.add(listener)
+        return () => listeners.delete(listener)
+      },
+      navigate: (event: string, payload: unknown) => {
+        sent.push({ event, payload })
+        for (const listener of [...listeners]) listener()
+      },
+    }
+    const draw = () => {
+      ok = true
+      for (const listener of [...listeners]) listener()
+    }
+    return { session: session as unknown as SurfacePanelSession, sent, draw }
+  }
+  function Door({ session }: { session: SurfacePanelSession }) {
+    useSurfaceDoorNav(surfaceId, session)
+    return null
+  }
+  const element = document.createElement('div')
+  const root = createRoot(element)
+  cleanup = () => act(() => root.unmount())
+
+  pressDoorNavRow(surfaceId, 'home')
+  const first = fakeSession()
+  act(() => root.render(<Door session={first.session} />))
+  act(() => first.draw())
+  expect(first.sent).toEqual([{ event: 'nav.select', payload: { id: 'home' } }])
+  act(() => root.render(<></>))
+
+  pressDoorNavRow(surfaceId, 'work')
+  expect(first.sent).toHaveLength(1)
+  const next = fakeSession()
+  act(() => root.render(<Door session={next.session} />))
+  act(() => next.draw())
+  expect(next.sent).toEqual([{ event: 'nav.select', payload: { id: 'work' } }])
 })
