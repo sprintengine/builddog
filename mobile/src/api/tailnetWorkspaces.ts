@@ -212,9 +212,14 @@ export function readDesktopWorkspaces(rows: readonly unknown[]): DesktopWorkspac
       typeof repository?.canonicalKey === "string" && repository.canonicalKey.trim()
         ? repository.canonicalKey.trim().toLowerCase()
         : null;
-    // A worktree's folder files under the project it was cut from. The
-    // desktop's own record wins where it sends one.
-    const recorded = isRecord(entry.worktree) && typeof entry.worktree.repoRoot === "string" ? entry.worktree.repoRoot : null;
+    // A worktree's folder files under the project it was cut from, which the
+    // desktop records when it cuts the worktree and sends as the row's
+    // `worktree.projectFolder` (`StudioWorkspace.worktree`). Without it the
+    // phone can only guess from the folder's path, and a worktree under a
+    // container named anything but `.builddog-worktrees` (one cut before the
+    // container was renamed) became a project of its own.
+    const recorded =
+      isRecord(entry.worktree) && typeof entry.worktree.projectFolder === "string" ? entry.worktree.projectFolder : null;
     const project = workspaceProject({ folderPath, recordedRoot: recorded });
     // "No project" is one group per desktop, and not a project: no hue.
     const projectKey = project.projectless

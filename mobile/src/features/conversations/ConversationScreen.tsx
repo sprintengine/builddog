@@ -38,6 +38,7 @@ import { PrimaryButton } from "../../components/PrimaryButton";
 import { useSheetHandoff } from "../../components/useSheetHandoff";
 import { ScreenFrame, useScreenBottomInset } from "../../components/Screen";
 import { WorkingMark } from "../../components/WorkingMark";
+import { ChatDog } from "../dog/ChatDog";
 import { SkeletonBlock } from "../../components/Skeleton";
 import { useReducedMotion } from "../../components/motion";
 import { useNow, useSecondsClock } from "../../components/useNow";
@@ -627,6 +628,8 @@ export function ConversationScreen({
   // folder's name, from the desktop's workspace list, read once) and the
   // machine. A pairing that cannot list workspaces shows the machine alone.
   const [project, setProject] = useState<string | null>(null);
+  // Dog's own chat, by the mark on the desktop's listing: Dog sits at its foot.
+  const [dogChat, setDogChat] = useState(false);
   // The chat's title summary: its workspace's name, which is what the list
   // leads with. The thread's own title is the agent's name when it has one.
   const [workspaceTitle, setWorkspaceTitle] = useState<string | null>(null);
@@ -654,6 +657,7 @@ export function ConversationScreen({
         const workspace = result.data?.find((entry) => entry.workspaceId === thread.workspaceId);
         // Dog's chat has no project: its folder is only where his CLI runs,
         // so neither its name nor a knowledge base of it is shown.
+        setDogChat(workspace?.dog === true);
         setProject(workspace?.dog ? null : (workspace?.projectName ?? null));
         setChatFolder(workspace?.dog ? null : (workspace?.folderPath ?? null));
         setWorkspaceTitle(workspace?.name?.trim() || null);
@@ -1702,6 +1706,34 @@ export function ConversationScreen({
     },
     [activeThread, replyText, source, now, onOpenAgent, onOpenPlan, onOpenChanges, unreadRowId, styles.unreadCell, liveTurn, chat.turnBusy, chat.subagents, openSubagent, onOpenAgents, openSentQuote, quoteReply, canOperate, marksByTurn, signInRowId, chatSignIn],
   );
+  // The turn's working line at the transcript's foot; in Dog's chat it stands
+  // to his right.
+  const workingLine = chat.busy ? (
+    <View style={styles.working} accessibilityLiveRegion="polite">
+      <WorkingMark label={appCopy.phone.conversations.conversationScreen.working} />
+      <Text style={styles.workingText}>
+        {chat.retrying
+          ? retryLabel(chat.retrying)
+          : chat.inBackground
+            ? backgroundWorkLabel(chat.lanes, activeThread.backgroundWork?.agents)
+            : workingLabel(chat.lanes)}
+      </Text>
+      {chat.workingSince !== undefined ? (
+        <WorkingElapsed since={chat.workingSince} style={styles.workingTime} />
+      ) : null}
+      {onOpenAgents && hasSubagents ? (
+        <Pressable
+          accessibilityRole="link"
+          hitSlop={space.md}
+          onPress={onOpenAgents}
+          style={styles.workingLink}
+        >
+          <Text style={styles.link}>{appCopy.phone.conversations.conversationScreen.seeSubagents}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  ) : null;
+
   return (
     <ScreenFrame ground="agent">
       <View style={styles.stage}>
@@ -1922,31 +1954,20 @@ export function ConversationScreen({
                     </View>
                   );
                 })}
-              {chat.busy ? (
-                <View style={styles.working} accessibilityLiveRegion="polite">
-                  <WorkingMark label={appCopy.phone.conversations.conversationScreen.working} />
-                  <Text style={styles.workingText}>
-                    {chat.retrying
-                      ? retryLabel(chat.retrying)
-                      : chat.inBackground
-                        ? backgroundWorkLabel(chat.lanes, activeThread.backgroundWork?.agents)
-                        : workingLabel(chat.lanes)}
-                  </Text>
-                  {chat.workingSince !== undefined ? (
-                    <WorkingElapsed since={chat.workingSince} style={styles.workingTime} />
-                  ) : null}
-                  {onOpenAgents && hasSubagents ? (
-                    <Pressable
-                      accessibilityRole="link"
-                      hitSlop={space.md}
-                      onPress={onOpenAgents}
-                      style={styles.workingLink}
-                    >
-                      <Text style={styles.link}>{appCopy.phone.conversations.conversationScreen.seeSubagents}</Text>
-                    </Pressable>
-                  ) : null}
+              {dogChat ? (
+                // Dog sits at the bottom left, after the last message, with the
+                // turn's working line to his right, as the desktop seats him.
+                <View style={styles.dogFoot}>
+                  <ChatDog
+                    activeTurn={chat.pills.activeTurn}
+                    awaitingApproval={chat.pills.awaitingApproval}
+                    entries={chat.pills.entries}
+                  />
+                  <View style={styles.dogStatus}>{workingLine}</View>
                 </View>
-              ) : null}
+              ) : (
+                workingLine
+              )}
             </>
           }
         />
@@ -3343,6 +3364,10 @@ const createStyles = ({ colors, cardShadowOpacity }: Theme) =>
     workingText: { ...typography.body, fontSize: 14, color: colors.accentPrimary },
     workingTime: { ...typography.body, fontSize: 14, color: colors.textSubtle, fontVariant: ["tabular-nums"] },
     workingLink: { marginLeft: "auto" },
+    // Dog's row keeps his height whether or not a turn is running, so
+    // nothing moves when one starts or ends.
+    dogFoot: { flexDirection: "row", alignItems: "flex-end", gap: space.sm, paddingTop: space.sm },
+    dogStatus: { flex: 1 },
     changes: {
       alignSelf: "flex-start",
       flexDirection: "row",

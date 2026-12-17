@@ -1,5 +1,5 @@
 // Dog sitting at the foot of a chat's transcript, when the person has turned him on
-// (Settings ▸ Appearance). He does what the agent does (dogMood.ts), falls
+// (Settings ▸ Appearance). He does what the agent does (`dogMoodOf` in the timeline package), falls
 // asleep when the chat has been quiet for a while, and smiles when he is
 // petted. Petting him is the only thing that clicking does: he is company, not
 // a control, so he has no menu and opens nothing.
@@ -8,11 +8,8 @@ import { useCallback, useEffect, useState, type JSX } from 'react'
 import { GhostButton } from '../ui/Buttons'
 import { copy } from '../../../../shared/copy'
 import { DogSprite } from './DogSprite'
-import { dogMoodOf } from './dogMood'
+import { DOG_SLEEP_AFTER_MS, dogMoodOf } from '../../../../../packages/conversation-timeline/src/public'
 import type { TranscriptEntry } from '../panels/agentChat/conversationProjection'
-
-/** How long a quiet chat waits before Dog curls up and sleeps. */
-export const DOG_SLEEP_AFTER_MS = 3 * 60_000
 
 export function ChatDog({
   activeTurn,

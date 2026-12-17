@@ -21,6 +21,12 @@ const CHECKPOINT_FAILED = copy.main.conversationCheckpoints.checkpointOperationF
 export type ConversationCheckpointResult = { ok: true; ref: string } | { ok: false; message: string; skipped?: boolean }
 
 const PREFIX = 'refs/builddog/checkpoints/'
+// Where checkpoints were kept before the app was renamed BuildDog. A turn from
+// then is looked up under PREFIX like any other, so its refs are moved there
+// the first time a repository is used (`adoptRenamedRefs`). Without the move,
+// every such turn's change card showed git's own "unknown revision" error, and
+// the turn could no longer be reverted.
+const RENAMED_FROM = 'refs/sprintengine/checkpoints/'
 // Refs removed by one `update-ref --stdin`, and untracked files measured at once.
 const REF_BATCH = 1000
 const LSTAT_BATCH = 64
@@ -96,6 +102,9 @@ type CaptureTrouble = { failures: number; pauses: number; pausedUntil: number }
 export class ConversationCheckpoints {
   // Per repository root, in memory: a restart tries every repository afresh.
   private readonly trouble = new Map<string, CaptureTrouble>()
+  // Per repository root, the move of its checkpoints from before the rename,
+  // started once and awaited by every operation that reads or writes refs.
+  private readonly adopted = new Map<string, Promise<void>>()
 
   constructor(private readonly limits = { bytes: 200 * 1024 * 1024, files: 50_000 }) {}
 
@@ -110,7 +119,7 @@ export class ConversationCheckpoints {
   async capture(key: ConversationKey, turnSeq: number, point: 'pre' | 'post'): Promise<ConversationCheckpointResult> {
     let root: string
     try {
-      root = await this.root(key.workspaceRoot)
+      root = await this.repository(key.workspaceRoot)
     } catch (error) {
       return { ok: false, message: errorMessage(error, CHECKPOINT_FAILED) }
     }
@@ -175,7 +184,7 @@ export class ConversationCheckpoints {
 
   async getTurnDiff(input: ConversationTurnDiffInput): Promise<ConversationTurnDiffResult> {
     try {
-      const root = await this.root(input.key.workspaceRoot)
+      const root = await this.repository(input.key.workspaceRoot)
       const before = this.ref(input.key, input.turnSeq, 'pre')
       const after = this.ref(input.key, input.turnSeq, 'post')
       const diff = await this.diff(root, before, after, (await this.authoredPaths(root, before, after)) ?? undefined)
@@ -221,7 +230,7 @@ export class ConversationCheckpoints {
 
   async revert(input: ConversationRevertInput): Promise<ConversationRevertResult> {
     try {
-      const root = await this.root(input.key.workspaceRoot)
+      const root = await this.repository(input.key.workspaceRoot)
       const guard = await this.checkSize(root)
       if (guard) return { ok: false, message: guard }
       const target = input.undo
@@ -275,6 +284,7 @@ export class ConversationCheckpoints {
 
   async deleteConversation(key: ConversationKey): Promise<void> {
     if (!(await this.available(key.workspaceRoot))) return
+    await this.repository(key.workspaceRoot)
     const prefix = `${PREFIX}${this.identity(key)}/`
     const refs = await this.git(key.workspaceRoot, ['for-each-ref', '--format=%(refname)', prefix])
     await this.deleteRefs(key.workspaceRoot, refs.trim().split('\n').filter(Boolean))
@@ -294,6 +304,7 @@ export class ConversationCheckpoints {
     live: Array<{ key: ConversationKey; updatedAt: number }> = [],
   ): Promise<void> {
     if (!(await this.available(cwd))) return
+    await this.repository(cwd)
     const refs = await this.git(cwd, ['for-each-ref', '--format=%(refname) %(committerdate:unix)', PREFIX])
     const groups = new Map<string, { refs: string[]; activity: number }>()
     for (const line of refs.trim().split('\n')) {
@@ -444,6 +455,48 @@ export class ConversationCheckpoints {
   }
   private async root(cwd: string): Promise<string> {
     return (await this.git(cwd, ['rev-parse', '--show-toplevel'])).trim()
+  }
+  /** The repository's root, once its checkpoints from before the rename are where they are looked for. */
+  private async repository(cwd: string): Promise<string> {
+    const root = await this.root(cwd)
+    let adopted = this.adopted.get(root)
+    if (!adopted) {
+      adopted = this.adoptRenamedRefs(root).catch((error: unknown) => {
+        // Tried again on the next use: a failed move leaves every ref where it was.
+        this.adopted.delete(root)
+        console.warn(
+          `[conversation-checkpoints] could not move older checkpoints in ${root}: ${errorMessage(error, '')}`,
+        )
+      })
+      this.adopted.set(root, adopted)
+    }
+    await adopted
+    return root
+  }
+  /**
+   * Move the repository's checkpoints from RENAMED_FROM to PREFIX under the
+   * same names, a batch at a time. Each batch is one `update-ref --stdin`,
+   * which git applies whole or not at all, and each line names the commit
+   * that the ref held, so a ref that changed meanwhile fails the batch rather
+   * than being lost. A checkpoint already kept under the new name stays, and
+   * its old copy is dropped. Linked worktrees share the repository's refs, so
+   * the first of them to be used moves them for all.
+   */
+  private async adoptRenamedRefs(root: string): Promise<void> {
+    const listed = (await this.git(root, ['for-each-ref', '--format=%(objectname) %(refname)', RENAMED_FROM])).trim()
+    if (!listed) return
+    const existing = new Set(
+      (await this.git(root, ['for-each-ref', '--format=%(refname)', PREFIX])).trim().split('\n').filter(Boolean),
+    )
+    const lines = listed.split('\n').flatMap((line) => {
+      const [commit, ref] = line.split(' ')
+      if (!commit || !ref?.startsWith(RENAMED_FROM)) return []
+      const moved = `${PREFIX}${ref.slice(RENAMED_FROM.length)}`
+      return [...(existing.has(moved) ? [] : [`create ${moved} ${commit}\n`]), `delete ${ref} ${commit}\n`]
+    })
+    for (let start = 0; start < lines.length; start += REF_BATCH * 2) {
+      await this.git(root, ['update-ref', '--stdin'], undefined, lines.slice(start, start + REF_BATCH * 2).join(''))
+    }
   }
   private async readText(root: string, ref: string, path: string): Promise<string> {
     const object = `${ref}:${path}`

@@ -2,6 +2,14 @@
 
 ## 0.1.0 (unreleased)
 
+### Added (what Dog is doing in a chat)
+
+- `dogMoodOf`: which of the brand kit's clips Dog plays at the foot of a chat,
+  read off its transcript. Reading is studying, writing a file is typing,
+  searching is searching, other work is working, and between turns he waits.
+  `DOG_SLEEP_AFTER_MS` is how long a quiet chat waits before he sleeps. The
+  desktop and the phone both draw him by it.
+
 ### Added (the lines that a run of edits changed)
 
 - `countEditLines`, `countChangedLines` and `countPatchLines`: the lines that a

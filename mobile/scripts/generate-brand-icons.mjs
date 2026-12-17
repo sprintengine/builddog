@@ -48,6 +48,10 @@
 //        kit's still portrait (resources/brand/mascot/portrait.png) at 20pt,
 //        each of its pixels a whole square of device pixels, which the chat
 //        list's top bar draws as the way into his chat.
+//        src/assets/brand/dog-sprites{,@2x,@3x}.png — the brand kit's sprite
+//        sheet (resources/brand/mascot/sprites.png) with each of its pixels
+//        2pt square, as the desktop draws him in a chat, which the chat
+//        screen plays at the foot of Dog's own chat (features/dog/ChatDog.tsx).
 //   Expo mirrors (inert while ios/ and android/ are checked in, kept honest):
 //        src/assets/brand/app-icon.png, android-adaptive-foreground.png,
 //        android-adaptive-background.png.
@@ -69,6 +73,9 @@ const RES = join(repoRoot, 'android/app/src/main/res')
 const IOS_ICON = join(repoRoot, 'ios/BuildDog/Images.xcassets/AppIcon.appiconset/App-Icon-1024x1024@1x.png')
 const BRAND = join(repoRoot, 'src/assets/brand')
 const DOG_PORTRAIT = join(repoRoot, '../resources/brand/mascot/portrait.png')
+const DOG_SPRITES = join(repoRoot, '../resources/brand/mascot/sprites.png')
+/** Points per pixel of the sprite sheet: the desktop's `TRANSCRIPT_DOG_SCALE`. */
+const DOG_SPRITE_SCALE = 2
 
 const RADIUS_RATIO = 236 / 1024 // the desktop icon's corner
 const SS = 4 // coverage supersampling
@@ -300,6 +307,9 @@ function main() {
 
   for (const [suffix, factor] of [['', 1], ['@2x', 2], ['@3x', 3]]) {
     writePixelArt(join(BRAND, `dog-portrait${suffix}.png`), DOG_PORTRAIT, factor)
+  }
+  for (const [suffix, factor] of [['', 1], ['@2x', 2], ['@3x', 3]]) {
+    writePixelArt(join(BRAND, `dog-sprites${suffix}.png`), DOG_SPRITES, factor * DOG_SPRITE_SCALE)
   }
 
   write(join(BRAND, 'app-icon.png'), square, 1024, { opaque: true })

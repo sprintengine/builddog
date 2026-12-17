@@ -1235,8 +1235,10 @@ function ConversationChatBodyAt({
   // Dog, when he is turned on, sits at the transcript's foot, and the turn's
   // status line stands to his right there (`TranscriptDogRow`). So the status
   // line is not a row of the list while he is shown: the foot is as tall with
-  // it as without it, and nothing moves when a turn starts or ends.
-  const dogShown = useWorkspaceStore((s) => s.appSettings.appearance.dog)
+  // it as without it, and nothing moves when a turn starts or ends. His own
+  // chat always has him, as it does on the phone: it is his, and it is open
+  // only while he is turned on.
+  const dogShown = useWorkspaceStore((s) => s.appSettings.appearance.dog) || dogThread
   const { rows: timelineRows, status: statusBesideDog } = useMemo(
     () => rowsBesideDog(rowsWithStatus, dogShown),
     [rowsWithStatus, dogShown],

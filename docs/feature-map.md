@@ -1211,12 +1211,17 @@ of the transcript, after the last message, with the turn's status line to his ri
 with the transcript as the list's foot (`src/renderer/src/components/dog/ChatDog.tsx`, placed by `TranscriptDogRow` in
 `src/renderer/src/components/panels/agentChat/transcriptEnds.tsx` and mounted by
 `src/renderer/src/components/panels/AgentChatView.tsx`). What he does is read off the chat's transcript, so a chat on a
-paired machine shows the same (`src/renderer/src/components/dog/dogMood.ts`): reading is studying, writing a file is
-typing, searching is searching, other work is working, and between turns he waits, then sleeps after three quiet
-minutes. Clicking him pets him. He is drawn from the brand kit's sprite sheet in `resources/brand/mascot/`
+paired machine and the phone show the same (`dogMoodOf` in `packages/conversation-timeline/src/dogMood.ts`): reading
+is studying, writing a file is typing, searching is searching, other work is working, and between turns he waits, then
+sleeps after three quiet minutes. Clicking him pets him. Dog's own chat always has him, whatever the setting, since it
+is his. He is drawn from the brand kit's sprite sheet in `resources/brand/mascot/`
 (`src/renderer/src/components/dog/dogSprites.ts`, played by `src/renderer/src/components/dog/DogSprite.tsx`), and a
-still picture stands in when the person asks for less motion. The phone does not show him: its New chat has no greeting.
-Tests: `src/renderer/src/components/dog/dogMood.test.ts`,
+still picture stands in when the person asks for less motion. On the phone he sits at the foot of Dog's own chat, with
+the working line to his right (`mobile/src/features/dog/ChatDog.tsx`, mounted by
+`mobile/src/features/conversations/ConversationScreen.tsx`), drawn from the same sheet, which
+`mobile/scripts/generate-brand-icons.mjs` scales into `mobile/src/assets/brand/dog-sprites.png` and its `@2x` and `@3x` copies. The phone has no
+setting for him in other chats, and its New chat has no greeting.
+Tests: `packages/conversation-timeline/test/dogMood.test.ts`,
 `src/renderer/src/components/panels/agentChat/transcriptEnds.test.tsx`,
 `src/renderer/src/components/workspace/agentComposer/NewAgentPanel.test.tsx`.
 

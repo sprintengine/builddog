@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 
-import type { TranscriptEntry, TranscriptToolEntry } from '../panels/agentChat/conversationProjection'
-import { dogMoodOf } from './dogMood'
+import { dogMoodOf } from '../src/dogMood.js'
+import type { TranscriptEntry, TranscriptToolEntry } from '../src/conversationProjection.js'
 
 const tool = (
   id: string,

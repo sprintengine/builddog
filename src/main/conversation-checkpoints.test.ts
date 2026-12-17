@@ -256,6 +256,40 @@ test('revert restores modified/deleted files, removes later files, and can undo 
   }
 })
 
+test('a turn checkpointed before the rename still shows its changes and can be reverted', async () => {
+  const f = await repository()
+  try {
+    // The turn as an older build left it: both checkpoints under the old name.
+    const before = new ConversationCheckpoints()
+    assert.ok((await before.capture(f.key, 562, 'pre')).ok)
+    await writeFile(join(f.root, 'existing.txt'), 'after\n')
+    assert.ok((await before.capture(f.key, 562, 'post')).ok)
+    const refs = (
+      await git(f.root, ['for-each-ref', '--format=%(objectname) %(refname)', 'refs/builddog/checkpoints/'])
+    )
+      .trim()
+      .split('\n')
+    const moves = refs.map((line) => {
+      const [commit, ref] = line.split(' ')
+      const old = ref!.replace('refs/builddog/', 'refs/sprintengine/')
+      return `create ${old} ${commit}\ndelete ${ref} ${commit}\n`
+    })
+    const moved = await runGitCommand(f.root, ['update-ref', '--stdin'], undefined, { stdin: moves.join('') })
+    assert.ok(moved.ok, moved.stderr)
+
+    const checkpoints = new ConversationCheckpoints()
+    const diff = await checkpoints.getTurnDiff({ key: f.key, turnSeq: 562, path: 'existing.txt' })
+    assert.ok(diff.ok, diff.ok ? '' : diff.message)
+    assert.ok(diff.patch?.includes('+after'))
+    assert.equal((await git(f.root, ['for-each-ref', '--format=%(refname)', 'refs/sprintengine/'])).trim(), '')
+    const reverted = await previewThenRevert((input) => checkpoints.revert(input), { key: f.key, turnSeq: 562 })
+    assert.ok(reverted.ok && reverted.reverted)
+    assert.equal(await readFile(join(f.root, 'existing.txt'), 'utf8'), 'original\n')
+  } finally {
+    await rm(f.directory, { recursive: true, force: true })
+  }
+})
+
 test('checkpoint capture supports linked worktrees and refuses oversized untracked payloads', async () => {
   const f = await repository()
   try {

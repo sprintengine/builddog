@@ -380,6 +380,7 @@ export function usePhoneConversation(
     const pills = {
       entries: state.projection.entries,
       activeTurn: state.projection.activeTurn,
+      awaitingApproval: state.projection.awaitingApproval,
       goal: state.projection.goal,
       backgroundTasks: state.projection.backgroundTasks,
       workflows: state.projection.workflows,
