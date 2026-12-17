@@ -1,6 +1,6 @@
 # Changelog
 
-## 4.0.0-beta.1
+## 4.0.0-beta.2
 
 ### A door's list in the sidebar
 
@@ -92,6 +92,15 @@
   32 KiB or is not an SVG image, and BuildDog refuses the same when it
   installs the extension. `railIconProblem`, `DOOR_RAIL_ICON_MAX_BYTES` and
   the `ExtensionDoorContribution` type are exported.
+
+### Canvas is an extension
+
+- BuildDog no longer has a built-in Canvas, so its `canvas` tools are gone
+  from BuildDog's MCP server, and an extension may name its own tools
+  `canvas_*`. The `panel.canvas.toggle` action is gone from the actions that a
+  command may run.
+
+## 4.0.0-beta.1
 
 ### Speech providers
 
