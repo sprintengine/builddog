@@ -6,13 +6,12 @@
 // from a pool (`pool-02`) or named for the chat (`chat-ab12`). Grouped by
 // folder, every such chat founded a project of its own named after the slug.
 // The desktop files them under the checkout they were cut from: by the
-// workspace's recorded `worktree.repoRoot` where it has one, else by the path
-// convention its worktrees are cut under,
-// `<parent>/.builddog-worktrees/<repo>/<slug>`, whose project is
-// `<parent>/<repo>` (`workspaceProjectRootOf` there). Its `workspace.list`
-// does not send the recorded root today, so the phone reads the convention,
-// which holds for every worktree the desktop cuts itself, and takes the
-// recorded root too should a desktop send it.
+// workspace's recorded root where it has one, which its `workspace.list`
+// sends as `worktree.projectFolder`, else by the path convention its
+// worktrees are cut under, `<parent>/.builddog-worktrees/<repo>/<slug>`,
+// whose project is `<parent>/<repo>` (`workspaceProjectRootOf` there). The
+// phone does the same: the recorded root first, and the convention for a
+// worktree that the desktop has no record of.
 
 import { copy } from '../../../../src/shared/copy'
 

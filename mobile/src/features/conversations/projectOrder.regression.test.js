@@ -130,3 +130,33 @@ test("Dog's own chat, as the desktop marks it, is no row in the chat list and no
   assert.deepEqual(rows.map((item) => item.thread.workspaceId), ["ws-app"]);
   assert.deepEqual(pickableProjects(workspaces).map((project) => project.folderPath), ["/Users/dev/app"]);
 });
+
+test("worktree chats file under the project that the desktop records, whatever their container is called", () => {
+  // The rows as a desktop sends them for chats in its pooled worktrees, cut
+  // under a container from before `.builddog-worktrees`, whose path the
+  // phone cannot read a project from. Each was listed as a project of its own.
+  const worktreeRow = (id, slot, branch) => ({
+    id,
+    name: id,
+    folderPath: `/Users/dev/.old-worktrees/builddog/${slot}`,
+    worktree: { branch, projectFolder: "/Users/dev/builddog" },
+  });
+  const workspaces = readDesktopWorkspaces([
+    worktreeRow("w1", "builddog-01", "agent/chat-a"),
+    worktreeRow("w3", "builddog-03", "agent/chat-b"),
+    worktreeRow("w4", "builddog-04", "agent/chat-c"),
+    { id: "w9", name: "w9", folderPath: "/Users/dev/memoria" },
+  ]);
+  assert.deepEqual(
+    workspaces.map((workspace) => [workspace.projectName, workspace.worktree]),
+    [
+      ["builddog", "builddog-01"],
+      ["builddog", "builddog-03"],
+      ["builddog", "builddog-04"],
+      ["memoria", null],
+    ],
+  );
+  const projects = pickableProjects(workspaces);
+  assert.deepEqual(names(projects), ["builddog", "memoria"]);
+  assert.equal(projects[0].folderPath, "/Users/dev/builddog");
+});
