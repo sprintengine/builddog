@@ -154,6 +154,17 @@ function panelChannel(client: SurfacePanelClient, ref: StudioSurfacePanelRef): S
   }
 }
 
+/**
+ * The row of a door's list to choose again when the door opens anew: the one
+ * that the person chose last time, while the fresh viewer has chosen none and
+ * the list still has that row. A viewer starts with fresh data each time the
+ * door opens, so the client remembers the row and the door is told again.
+ */
+export function doorRowToRestore(nav: ExtensionDoorNav | null, remembered: string | null | undefined): string | null {
+  if (!remembered || !nav || nav.selected) return null
+  return nav.items.some((item) => item.id === remembered) ? remembered : null
+}
+
 export function createSurfacePanelSession(options: SurfacePanelSessionOptions): SurfacePanelSession {
   const { client, panel, ...common } = options
   return createSurfaceSession({

@@ -12,7 +12,7 @@ import { useSessionData } from "../../navigation/SessionDataProvider";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { space, typography, type Theme } from "../../theme/tokens";
 import { copy } from "../../../../src/shared/copy";
-import type { SurfacePanelSession } from "../../../../packages/surface-reader/src/session";
+import { doorRowToRestore, type SurfacePanelSession } from "../../../../packages/surface-reader/src/session";
 import type { ExtensionDoorNavEventName, ExtensionDoorNavEvents } from "../../../../packages/extension-sdk/src/door-nav";
 import { askToOpenLink } from "../panels/askToOpenLink";
 import { SurfacePanelBody } from "../panels/SurfacePanelScreen";
@@ -133,7 +133,17 @@ export function DoorScreen({ deviceId, extensionId, doorId, title, onBack, onOpe
   useEffect(() => {
     if (!surfaceSession) return;
     let shown = "";
+    // The row that the person chose when the door was open before. The phone keeps the list while it runs, and
+    // the door is told the row again once it is drawn, since a viewer starts with fresh data each time.
+    let remembered = lastNav.get(navKey)?.selected ?? null;
     const follow = () => {
+      if (surfaceSession.state().view?.ok) {
+        const restore = doorRowToRestore(surfaceSession.state().nav, remembered);
+        remembered = null;
+        if (restore !== null) surfaceSession.navigate("nav.select", { id: restore });
+        for (const held of heldPresses.current.splice(0)) surfaceSession.navigate(held.event, held.payload as never);
+      }
+      // Read after sending: what was sent has changed the list's selection.
       const state = surfaceSession.state();
       if (state.nav) {
         const next: DoorNav = { ...state.nav, selected: state.nav.selected ?? null, create: state.nav.create ?? null };
@@ -144,8 +154,6 @@ export function DoorScreen({ deviceId, extensionId, doorId, title, onBack, onOpe
           setNav(next);
         }
       }
-      if (state.view?.ok)
-        for (const held of heldPresses.current.splice(0)) surfaceSession.navigate(held.event, held.payload as never);
     };
     follow();
     return surfaceSession.subscribe(follow);

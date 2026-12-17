@@ -200,3 +200,49 @@ test('a press that waited for a reopened door reaches it once, and one after the
   act(() => next.draw())
   expect(next.sent).toEqual([{ event: 'nav.select', payload: { id: 'work' } }])
 })
+
+test('a door that opens again chooses the row that the person chose before, and the worker draws it', async () => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  world.door = definePanel({
+    id: 'tasks',
+    layout: Text({ text: call('formatString', { value: 'Showing ${/view/showing}' }) }),
+    load: () => ({
+      nav: {
+        items: [
+          { id: 'today', label: 'Today' },
+          { id: 'home', label: 'Home' },
+        ],
+      },
+    }),
+    view: () => ({ showing: 'nothing' }),
+    viewActions: {
+      'nav.select': ({ name, context, view }) => {
+        world.heard.push({ name, context })
+        view.write('/view/showing', String(context.id))
+      },
+    },
+  }) as never
+  const surfaceId = 'local.tasks:tasks'
+  const element = document.createElement('div')
+  document.body.appendChild(element)
+  const root = createRoot(element)
+  cleanup = () => {
+    act(() => root.unmount())
+    element.remove()
+  }
+  act(() => root.render(<SurfaceDoorPane extensionKey="local.tasks" doorId="tasks" />))
+  await settle()
+  act(() => pressDoorNavRow(surfaceId, 'home'))
+  await settle()
+  expect(element.textContent).toContain('Showing home')
+
+  // The person leaves the door and comes back: the door is drawn afresh, with a viewer of its own.
+  act(() => root.render(<></>))
+  act(() => root.render(<SurfaceDoorPane extensionKey="local.tasks" doorId="tasks" />))
+  await settle()
+  // The worker sends what changed at most every so often: wait for its next envelope.
+  await settle()
+  expect(getDoorNav(surfaceId).nav?.selected).toBe('home')
+  expect(world.heard.at(-1)).toEqual({ name: 'nav.select', context: { id: 'home' } })
+  expect(element.textContent).toContain('Showing home')
+})

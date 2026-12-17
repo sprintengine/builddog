@@ -3,12 +3,13 @@ import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { STUDIO_SURFACE_PANELS_CAPABILITY } from '../../../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../../../shared/copy'
 import { extensionSurfaceId } from '../../../../../shared/modules/extension-ids'
-import { attachDoorNavFrame, setDoorNav } from '../../../modules/door-nav'
+import { attachDoorNavFrame, getDoorNav, setDoorNav } from '../../../modules/door-nav'
 import { openWindowChat, openWindowFile } from '../../../modules/window-tab-focus'
 import type { InternalRendererHost } from '../../../modules/renderer-host'
 import { windowStudioClient } from '../../../studio/windowStudioClient'
 import { useOptionalConfirmDialog } from '../../ui/ConfirmDialog'
 import { createExtensionOpener, type ExtensionOpener } from '../extensionOpener'
+import { doorRowToRestore } from '../../../../../../packages/surface-reader/src/session'
 import { createSurfacePanelSession, type SurfacePanelSession } from './surfacePanelSession'
 import { SurfacePanelView } from './SurfacePanelView'
 
@@ -146,7 +147,17 @@ export function useSurfaceDoorNav(surfaceId: string, session: SurfacePanelSessio
     // Set before attaching: attaching replays a press that waited, which redraws the door and runs this
     // again before attachDoorNavFrame has returned, and a second attachment would outlive the session.
     let attached = false
+    // The row that the person chose when the door was open before. The window keeps the list while it lives, and
+    // the door is told the row again once it is drawn, since a viewer starts with fresh data each time.
+    const remembered = getDoorNav(surfaceId).nav?.selected
     const follow = () => {
+      if (!attached && session.state().view?.ok) {
+        attached = true
+        const restore = doorRowToRestore(session.state().nav, remembered)
+        if (restore !== null) session.navigate('nav.select', { id: restore })
+        detach = attachDoorNavFrame(surfaceId, (event, payload) => session.navigate(event, payload))
+      }
+      // Read after attaching: what attaching sent has changed the list's selection.
       const state = session.state()
       if (state.nav) {
         const text = JSON.stringify(state.nav)
@@ -154,10 +165,6 @@ export function useSurfaceDoorNav(surfaceId: string, session: SurfacePanelSessio
           shown = text
           setDoorNav(surfaceId, state.nav)
         }
-      }
-      if (!attached && state.view?.ok) {
-        attached = true
-        detach = attachDoorNavFrame(surfaceId, (event, payload) => session.navigate(event, payload))
       }
     }
     follow()
