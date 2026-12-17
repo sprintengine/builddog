@@ -2,6 +2,35 @@
 
 ## 4.0.0-beta.1
 
+### Hidden pages
+
+- `contributes.hiddenPages` lets a worker extension run code that needs a
+  browser's DOM, such as a canvas, text measurement or layout, in a page that
+  nobody sees. Each entry has an `id` and an `entry`, which is loaded as a
+  frame's entry is. It needs the worker tier, and an extension may declare
+  four.
+- The entry's `mount(root, studio)` registers its methods with
+  `studio.serve({ [method]: async (params) => result })`. The worker calls
+  them with `studio.hiddenPage(id).call(method, params, { timeoutMs })`.
+- BuildDog starts a page on the worker's first call, keeps it while the
+  worker runs, starts it again after a crash, and stops it when the worker
+  stops or the extension is switched off or removed. A call and its answer
+  may each carry 16 MiB. A call waits 30 s by default and at most 10 minutes.
+  A failed call rejects with a `code`: `unavailable`, `not_declared`,
+  `unknown_method`, `invalid_params`, `too_large`, `timeout` or `failed`.
+- The page is sandboxed as a frame is: an opaque origin, no network, no
+  storage and no access to BuildDog's windows. It runs only where the desktop
+  app runs the worker's server, and `studio.supports('hiddenPages')` is false
+  everywhere else.
+- `validate` and `check` refuse a hidden page whose entry is missing or does
+  not export `mount`. `mountHiddenPage` in `@builddog/extension-sdk/testing`
+  mounts an entry in a test, and `createFakeMainHost({ hiddenPages })` hands
+  it to the worker under test. The types (`HiddenPageHandle`,
+  `HiddenPageStudio`, `HiddenPageError` and the rest), the limits and
+  `ExtensionHiddenPageContribution` are exported.
+- An MCP tool's answer may hold an `image` item (base64 `data` and its
+  `mimeType`), and it reaches the agent as it is. The guide now says so.
+
 ### A door's glyph on the app rail
 
 - A door may name a `railIcon`: the path of an SVG image in the extension,

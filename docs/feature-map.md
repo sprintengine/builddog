@@ -922,6 +922,24 @@ Tests: `src/server/extensions/agent-contributions/projection.test.ts`, `packages
 `worker-env.ts`; its TypeScript loaded as written by `packages/extension-sdk/src/source-hooks.ts`). Tests: `src/server/extensions/workers/worker-lifecycle.test.ts`,
 `src/server/extensions/workers/worker-invocations.test.ts`.
 
+**Hidden pages for extensions** (`contributes.hiddenPages`: a page with a DOM that nobody sees, which a worker calls
+with `studio.hiddenPage(id).call`): the contract, its limits and its error codes in
+`packages/extension-sdk/src/hidden-pages.ts`, the manifest field in `packages/extension-sdk/src/extension-manifest.ts`,
+and the test helper `mountHiddenPage` in `packages/extension-sdk/src/testing-hidden-pages.ts`. On the server: the
+worker's call through `worker-entry.ts`, `worker-session.ts` and the kernel's `src/main/module-host/main-host.ts`, the
+checks and the document's staging in `src/server/extensions/hidden-pages/hidden-pages.ts`, the page's document built
+from the extension's verified files by `hidden-page-documents.ts` and `hidden-page-document.ts`, and the control
+channel to the shell in `hidden-page-bridge.ts`, wired in `src/server/extensions/server-modules.ts` and
+`src/server/desktop/desktop-server.ts` (a server with no shell has no pages). In the shell: the registry of pages in
+`src/main/hidden-pages/hidden-pages-shell.ts`, each page's start, calls, crash and stop in `hidden-page-host.ts`, and
+its sandboxed window, session and message port in `hidden-page-window.ts` with the preload
+`src/preload/hidden-page.ts`, served from `src/main/server-supervisor/desktop-server-host.ts` and
+`src/main/app-main.ts`. Guide `packages/extension-sdk/guide/api-main.md` ("Hidden pages"). Tests:
+`src/main/hidden-pages/hidden-page-host.test.ts`, `src/server/extensions/hidden-pages/hidden-pages.test.ts`,
+`src/server/extensions/hidden-pages/hidden-page-document.test.ts`,
+`src/server/extensions/workers/worker-hidden-pages.test.ts` (a real worker, and a tool that answers with an image),
+`packages/extension-sdk/test/testing.test.ts`, `packages/extension-sdk/test/extension-manifest.test.ts`.
+
 **BuildDog's events for extensions** (a worker's `contributes.events` and `studio.events.on`, a surface's `studio.on`):
 the events, their permissions and payloads in `packages/extension-sdk/src/events.ts` (the manifest field in
 `packages/extension-sdk/src/extension-manifest.ts`); read off BuildDog's workspaces, terminals and agents by
