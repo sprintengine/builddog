@@ -317,6 +317,8 @@ const DESKTOP_STUDIO_ENTRIES = new Set([
   'provider-secrets',
   'pull-requests',
   'repositories',
+  // The pictures and files that each schedule keeps (scheduled-agents/attachments.ts).
+  'scheduled-agents',
   'scheduled-images',
   'skill-repos',
   'tailnet-remote-conversations',

@@ -718,7 +718,10 @@ by `src/main/browser/browser-tab-auto-close.ts`. Tests: `src/main/browser/browse
 **Scheduled agents**: `src/main/scheduled-agents/` (`scheduler.ts`, `service.ts`), `src/server/schedules/schedules-domain.ts`,
 run by every server (`src/server/core/studio-scheduled-agents.ts`). One for another machine, a WSL distribution on this
 computer included, is made on that machine's server from New chat (`src/renderer/src/studio/pairedSchedules.ts`).
-Wire: `schedules.*`. Tests: `src/main/scheduled-agents/scheduled-agents.test.ts`,
+The pictures and files a schedule keeps are sent up to the server that owns it with `uploads.*` and kept in its data
+folder (`src/main/scheduled-agents/attachments.ts`); each run's first message carries them, and they go when the
+schedule is deleted. Wire: `schedules.*`, whose `attachments` name the uploads (`src/server/rpc/studio-schedules.ts`).
+Tests: `src/main/scheduled-agents/scheduled-agents.test.ts`, `src/main/scheduled-agents/schedule-attachments.test.ts`,
 `src/server/core/studio-scheduled-agents.test.ts`.
 
 ## Extending BuildDog

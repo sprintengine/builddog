@@ -36,6 +36,7 @@ import { copy } from './copy'
 export type {
   ScheduledAgent,
   ScheduledAgentAttachment,
+  ScheduledAgentFile,
   ScheduledAgentLastRun,
   ScheduledAgentSchedule,
   ScheduledAgentsPause,

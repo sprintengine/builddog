@@ -1805,6 +1805,9 @@ export const en = {
           `It runs in ${distribution}: make the schedule there, on that distribution's own BuildDog.`,
         itsFolderIsOnMake: (id: unknown) =>
           `Its folder is on ${id}: make the schedule there, on that machine's own BuildDog.`,
+        thisMachineCannotKeepPictures: 'This machine cannot keep pictures and files with a schedule.',
+        thePicturesAndFilesCould: (message: string) =>
+          `The schedule's pictures and files could not be kept, so it was not saved: ${message}`,
       },
       // src/main/scheduled-agents/runner.ts
       runner: {
@@ -1813,6 +1816,8 @@ export const en = {
         doesNotMakeAUsable: (base: unknown) => `"${base}" does not make a usable worktree name.`,
         theRunsWorktreeCouldNot: (message: unknown) => `The run's worktree could not be made: ${message}`,
         theRunWasCalledOff: 'The run was called off: BuildDog was quitting.',
+        aPictureOrFileThis: (name: string) =>
+          `"${name}" is missing from this schedule's pictures and files, so the run did not start. Edit the schedule and attach it again.`,
       },
       // src/main/scheduled-agents/store.ts
       store: {
@@ -15132,6 +15137,8 @@ export const en = {
         thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
         runsInAFolderThis: (agent: unknown) =>
           `${agent} runs in a folder this connection cannot name, so it is started from the machine it runs on.`,
+        aNewScheduleKeepsNo: 'A new schedule keeps no pictures or files yet: send each one up as an upload.',
+        thisBuildDogCannotTake: 'This BuildDog cannot take pictures or files with a schedule.',
       },
       // src/server/rpc/studio-tailnet.ts
       studioTailnet: {

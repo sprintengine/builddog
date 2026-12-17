@@ -16,7 +16,8 @@ import {
   type ScheduleRequestDeps,
   type ScheduleRequestRefusal,
 } from '../../main/scheduled-agents/schedule-requests'
-import type { ScheduledAgentsService } from '../../main/scheduled-agents/service'
+import type { ScheduledAgentFilesChange, ScheduledAgentsService } from '../../main/scheduled-agents/service'
+import type { ScheduledAttachmentBytes } from '../../main/scheduled-agents/attachments'
 import { refuseScheduledAgentRun } from '../../main/automation/launch-permission-cap'
 import { copy } from '../../shared/copy'
 
@@ -53,8 +54,18 @@ type OnOne = 'not_found' | 'invalid_params'
 
 export type StudioSchedulesDomain = {
   list(): StudioSchedules
-  create(draft: StudioScheduleDraft, ceiling: CliPermissionPreset): Promise<Answer<StudioSchedule, Writing>>
-  update(change: StudioScheduleChange, ceiling: CliPermissionPreset): Promise<Answer<StudioSchedule, Writing>>
+  /** `files`: the pictures and files it keeps, sent up with it. */
+  create(
+    draft: StudioScheduleDraft,
+    ceiling: CliPermissionPreset,
+    files?: readonly ScheduledAttachmentBytes[],
+  ): Promise<Answer<StudioSchedule, Writing>>
+  /** `files`: what the edit keeps of its pictures and files, and the new ones; absent, they stay as they are. */
+  update(
+    change: StudioScheduleChange,
+    ceiling: CliPermissionPreset,
+    files?: ScheduledAgentFilesChange,
+  ): Promise<Answer<StudioSchedule, Writing>>
   pause(id: string): Promise<Answer<StudioSchedule, OnOne>>
   resume(id: string, ceiling: CliPermissionPreset): Promise<Answer<StudioSchedule, OnOne>>
   runNow(
@@ -116,17 +127,17 @@ export function createStudioSchedulesDomain(
 
   return {
     list: () => state(service.list()),
-    async create(draft, ceiling) {
+    async create(draft, ceiling, files) {
       const read = scheduleDraftOf(draft, deps, ceiling)
       if (!read.ok) return requestRefusal(read)
-      return written(await service.create(read.value))
+      return written(await service.create(read.value, files?.length ? { files } : {}))
     },
-    async update(change, ceiling) {
+    async update(change, ceiling, files) {
       const existing = service.get(change.id)
       if (!existing) return missing(change.id)
       const read = scheduleChangeOf(existing, change, deps, ceiling)
       if (!read.ok) return requestRefusal(read)
-      return written(await service.update(change.id, read.value))
+      return written(await service.update(change.id, read.value, files ? { files } : {}))
     },
     async pause(id) {
       if (!service.get(id)) return missing(id)

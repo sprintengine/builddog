@@ -18,7 +18,7 @@
 // The record names everything the run needs, so a run is finished even when
 // its schedule has closed or been deleted since.
 
-import type { ScheduledAgentLastRun } from '../../shared/scheduled-agents'
+import type { ScheduledAgentFile, ScheduledAgentLastRun } from '../../shared/scheduled-agents'
 import type { ScheduledRunOutcomes } from './run-outcomes'
 import type { ScheduledAgentsStore, ScheduledRunRecord } from './store'
 import { copy } from '../../shared/copy'
@@ -41,7 +41,7 @@ export type ScheduledRunRecoveryDeps = {
   send: (
     chat: ScheduledRunChat,
     commandId: string,
-    message: { prompt: string; skills: string[] },
+    message: { prompt: string; skills: string[]; scheduledAgentId: string; attachments: ScheduledAgentFile[] },
   ) => Promise<{ ok: true } | { ok: false; message: string }>
   warn: (message: string) => void
 }
@@ -100,7 +100,12 @@ async function finish(
     if (agent) deps.outcomes.onRan(agent, run)
   }
   const answered = deps
-    .send(chat, commandId, { prompt: record.prompt, skills: record.skills ?? [] })
+    .send(chat, commandId, {
+      prompt: record.prompt,
+      skills: record.skills ?? [],
+      scheduledAgentId: record.scheduledAgentId,
+      attachments: record.attachments ?? [],
+    })
     .catch((error: unknown) => ({ ok: false as const, message: describe(error) }))
     .then(async (sent) => {
       if (!sent.ok)

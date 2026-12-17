@@ -6,6 +6,7 @@ import { writeDiagnosticLog } from '../../main/diagnostics-service'
 import type { ConversationLaunchRequest, ConversationLaunchResult } from '../../main/conversation-launch-service'
 import type { ConversationGatewayHost } from './conversation-host'
 import { createScheduledPromptImages } from '../../main/scheduled-agents/prompt-images'
+import { createScheduledAttachments } from '../../main/scheduled-agents/attachments'
 import { isRunChatWorking, runScheduledAgent } from '../../main/scheduled-agents/runner'
 import { createScheduledRunOutcomes } from '../../main/scheduled-agents/run-outcomes'
 import { recoverScheduledRuns } from '../../main/scheduled-agents/run-recovery'
@@ -57,7 +58,7 @@ export type StudioScheduledAgentsDeps = {
     }): { ok: true; sessions: ConversationSessionSummary[] } | { ok: false; message?: string }
   }
   launch: (request: ConversationLaunchRequest) => Promise<ConversationLaunchResult>
-  createConversationHost: () => Pick<ConversationGatewayHost, 'resolveKey' | 'command'>
+  createConversationHost: () => Pick<ConversationGatewayHost, 'resolveKey' | 'command' | 'registerUpload'>
   workspaceRecords: () => ReadonlyArray<{
     id: string
     agents: Record<string, { launchCommandId?: string } | undefined>
@@ -97,6 +98,8 @@ export function createStudioScheduledAgents(deps: StudioScheduledAgentsDeps): St
   const dataDir = deps.platform.paths.dataDir()
   let getModulePermissions: (moduleId: string) => readonly string[] | undefined = () => undefined
   const store = createScheduledAgentsStore({ storage: createSnapshotStorage(deps.database, 'schedules'), warn })
+  // The pictures and files each schedule keeps, in this server's own data folder.
+  const attachments = createScheduledAttachments({ dataDir })
   // Late-bound: the scheduler reports a finished run to the service, which
   // is built around the scheduler.
   let service: ScheduledAgentsService | null = null
@@ -194,6 +197,7 @@ export function createStudioScheduledAgents(deps: StudioScheduledAgentsDeps): St
             }
             await withGitHost(deps.gitHost(hostId), () => removeGitWorktree({ repoRoot, path, force: true }))
           },
+          readAttachments: (ran) => attachments.forRun(ran.id, ran.attachments ?? []),
           onFirstSendFailed: (workspaceId, message) => outcomes.firstSendFailed(agent.id, workspaceId, message),
           // The run is done: its record goes.
           onFirstSendDone: () => {
@@ -210,6 +214,7 @@ export function createStudioScheduledAgents(deps: StudioScheduledAgentsDeps): St
     store,
     scheduler,
     promptImages: createScheduledPromptImages({ dataDir }),
+    attachments,
   })
   // Every change, a pause ending at its time included, reaches the windows
   // and every other client on the protocol's `schedules.changed`.
@@ -223,6 +228,16 @@ export function createStudioScheduledAgents(deps: StudioScheduledAgentsDeps): St
   const prepare = () =>
     (prepared ??= (async () => {
       await store.load()
+      // Folders that no schedule or run names any more, left by a stop or by
+      // a one-time schedule that ran a week ago.
+      void attachments
+        .prune(
+          new Set([
+            ...store.list().map((agent) => agent.id),
+            ...Object.values(store.runs()).map((run) => run.scheduledAgentId),
+          ]),
+        )
+        .catch(() => undefined)
       await recoverScheduledRuns({
         store,
         outcomes,
@@ -232,15 +247,34 @@ export function createStudioScheduledAgents(deps: StudioScheduledAgentsDeps): St
               if (agent?.launchCommandId === commandId) return { workspaceId: record.id, agentId }
           return null
         },
-        // The chat's ordinary send, which resumes a chat at rest.
+        // The chat's ordinary send, which resumes a chat at rest. The run's
+        // pictures and files are handed to the host by the paths of the
+        // copies that the schedule keeps, which the host leaves where they are.
         send: async (chat, commandId, message) => {
           const conversationHost = deps.createConversationHost()
           const key = conversationHost.resolveKey(chat.workspaceId, chat.agentId)
           if (!key) return { ok: false, message: copy.server.core.studioScheduledAgents.theChatIsNoLonger }
+          const uploadIds = message.attachments.flatMap((file) => {
+            const path = attachments.pathOf(message.scheduledAgentId, file)
+            if (!path || !conversationHost.registerUpload) return []
+            return [
+              conversationHost.registerUpload({
+                deviceId: SCHEDULED_RUN_CLIENT_ID,
+                workspaceId: chat.workspaceId,
+                agentId: chat.agentId,
+                path,
+                name: file.name,
+                mediaType: file.mediaType,
+                bytes: file.byteLength,
+                ...(file.kind === 'file' ? { kind: 'file' as const } : {}),
+              }),
+            ]
+          })
           const sent = await conversationHost.command(key, SCHEDULED_RUN_CLIENT_ID, commandId, {
             kind: 'send',
             message: message.prompt,
             ...(message.skills.length > 0 ? { skills: message.skills } : {}),
+            ...(uploadIds.length > 0 ? { uploadIds } : {}),
           })
           return sent.ok
             ? { ok: true }
