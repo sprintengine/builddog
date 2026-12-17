@@ -1329,10 +1329,14 @@ const createStyles = ({ colors }: Theme) =>
     list: {
       flex: 1,
     },
+    // Up to six round buttons (Dog, search, scheduled, the bell, an update
+    // and Settings) beside the mark on a 360 pt phone: 4 pt between the
+    // 44 pt targets puts the 40 pt discs 8 pt apart, and fits all six in the
+    // bar's 320 pt with the mark. At 8 pt they ran 20 pt over and covered it.
     trailing: {
       flexDirection: "row",
       alignItems: "center",
-      gap: space.sm,
+      gap: space["2xs"],
     },
     row: {
       gap: space["2xs"],
