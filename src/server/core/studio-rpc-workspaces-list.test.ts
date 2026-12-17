@@ -181,6 +181,11 @@ test('a Studio without the desktop shell answers what a client reads before it s
     assert.ok(!skillIds(extensions).includes('worktree-only'), JSON.stringify(skillIds(extensions)))
     const chats = await client.request('workspaces.extensions', { workspaceId: 'ws-repo', agentId: 'agent-wt' })
     assert.ok(skillIds(chats).includes('worktree-only'), JSON.stringify(skillIds(chats)))
+    // An owner may name a folder that no workspace names, as New chat does for
+    // a folder picked in a WSL distribution: its skills are read there.
+    const byFolder = await client.request('workspaces.extensions', { workspaceRoot: worktree, cli: 'claude-code' })
+    assert.ok(skillIds(byFolder).includes('worktree-only'), JSON.stringify(skillIds(byFolder)))
+    assert.equal(byFolder.workspaceId, undefined, 'it names no workspace')
   } finally {
     client.close()
     await rpc.stop().catch(() => undefined)

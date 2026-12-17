@@ -1805,6 +1805,9 @@ export const en = {
           `It runs in ${distribution}: make the schedule there, on that distribution's own BuildDog.`,
         itsFolderIsOnMake: (id: unknown) =>
           `Its folder is on ${id}: make the schedule there, on that machine's own BuildDog.`,
+        thisMachineCannotKeepPictures: 'This machine cannot keep pictures and files with a schedule.',
+        thePicturesAndFilesCould: (message: string) =>
+          `The schedule's pictures and files could not be kept, so it was not saved: ${message}`,
       },
       // src/main/scheduled-agents/runner.ts
       runner: {
@@ -1813,6 +1816,8 @@ export const en = {
         doesNotMakeAUsable: (base: unknown) => `"${base}" does not make a usable worktree name.`,
         theRunsWorktreeCouldNot: (message: unknown) => `The run's worktree could not be made: ${message}`,
         theRunWasCalledOff: 'The run was called off: BuildDog was quitting.',
+        aPictureOrFileThis: (name: string) =>
+          `"${name}" is missing from this schedule's pictures and files, so the run did not start. Edit the schedule and attach it again.`,
       },
       // src/main/scheduled-agents/store.ts
       store: {
@@ -13950,6 +13955,14 @@ export const en = {
     schedules: {
       thisCopyOfBuildDogDoes: 'This copy of BuildDog does not serve its scheduled agents to this window.',
     },
+    // src/renderer/src/studio/scheduleUploads.ts
+    scheduleUploads: {
+      isTooBigToKeep: (name: string, megabytes: number) =>
+        `${name} is too big to keep with a schedule. A picture can be up to ${megabytes} MB.`,
+      isTooBigToKeepFile: (name: string, megabytes: number) =>
+        `${name} is too big to keep with a schedule. A file can be up to ${megabytes} MB.`,
+      aPicture: 'A picture',
+    },
     // src/renderer/src/studio/windowStudioClient.ts
     windowStudioClient: {
       buildDogWindow: 'BuildDog window',
@@ -15132,6 +15145,8 @@ export const en = {
         thisBuildDogDoesNotServe: (method: unknown) => `This BuildDog does not serve ${method}.`,
         runsInAFolderThis: (agent: unknown) =>
           `${agent} runs in a folder this connection cannot name, so it is started from the machine it runs on.`,
+        aNewScheduleKeepsNo: 'A new schedule keeps no pictures or files yet: send each one up as an upload.',
+        thisBuildDogCannotTake: 'This BuildDog cannot take pictures or files with a schedule.',
       },
       // src/server/rpc/studio-tailnet.ts
       studioTailnet: {
@@ -17299,10 +17314,6 @@ export const en = {
         chooseAProject: 'Choose a project',
         schedulesOnRunInA: (machineName: unknown) => `Schedules on ${machineName} run in a project.`,
         notScheduled: 'Not scheduled',
-        schedulesOnCanTTake: (machineName: unknown) =>
-          `Schedules on ${machineName} can’t take attachments. Remove them.`,
-        schedulesOnCanTTakeSkills: (machineName: unknown) =>
-          `Schedules on ${machineName} can’t take this computer’s skills. Remove them.`,
         sayWhatItShouldDo: 'Say what it should do',
         eachRunStartsFromThis: 'Each run starts from this prompt.',
         pickATimeAhead: 'Pick a time ahead',
@@ -17322,7 +17333,6 @@ export const en = {
         chatNotStartedIn: (machineName: unknown) => `No chat started in ${machineName}`,
         aChatThereStartsOnItsServer:
           "Can't reach that distribution's BuildDog server from this window. Start it from the main window, or pick a terminal agent.",
-        removeTheAttachedSkillsOr: 'Remove the attached skills, or start it on This PC.',
         runsInAFolderOf: (renderKeybinding: unknown) => `Runs in a folder of its own · ${renderKeybinding}`,
         runsInAFolderOf2: 'Runs in a folder of its own',
         orStartWithoutAProject: 'or start without a project',

@@ -157,6 +157,11 @@ Its field walks that machine's folders as a path is typed in it
 (`src/renderer/src/components/workspace/agentComposer/machineFolderBrowse.ts`), by the machine's own
 `files.listFolders` (`src/server/rpc/studio-file-system.ts`, `listFoldersIn` in
 `src/server/files/studio-file-system.ts`); a machine that lacks the capability takes a typed path and lists nothing.
+For a chat on another machine or in a WSL distribution, its skills and MCP servers are that machine's own, read by
+`workspaces.extensions` for a project or for a typed folder (`extensionsAt` in
+`src/server/workspaces/studio-workspace-reads.ts`, `useRemoteExtensions` in
+`src/renderer/src/components/workspace/agentComposer/SkillsAndMcpsPicker.tsx`), and a launch or a schedule there
+sends their ids. Tests: `NewAgentPanel.test.tsx`, `src/server/core/studio-rpc-workspaces-list.test.ts`.
 The phone's New chat picks among a desktop's projects and has no folder field, so it has no walk.
 Tests: `src/renderer/src/components/workspace/agentComposer/MachineFolders.test.tsx`,
 `src/renderer/src/components/workspace/agentComposer/machineFolderBrowse.test.ts`,
@@ -718,7 +723,10 @@ by `src/main/browser/browser-tab-auto-close.ts`. Tests: `src/main/browser/browse
 **Scheduled agents**: `src/main/scheduled-agents/` (`scheduler.ts`, `service.ts`), `src/server/schedules/schedules-domain.ts`,
 run by every server (`src/server/core/studio-scheduled-agents.ts`). One for another machine, a WSL distribution on this
 computer included, is made on that machine's server from New chat (`src/renderer/src/studio/pairedSchedules.ts`).
-Wire: `schedules.*`. Tests: `src/main/scheduled-agents/scheduled-agents.test.ts`,
+The pictures and files a schedule keeps are sent up to the server that owns it with `uploads.*` and kept in its data
+folder (`src/main/scheduled-agents/attachments.ts`); each run's first message carries them, and they go when the
+schedule is deleted. Wire: `schedules.*`, whose `attachments` name the uploads (`src/server/rpc/studio-schedules.ts`).
+Tests: `src/main/scheduled-agents/scheduled-agents.test.ts`, `src/main/scheduled-agents/schedule-attachments.test.ts`,
 `src/server/core/studio-scheduled-agents.test.ts`.
 
 ## Extending BuildDog

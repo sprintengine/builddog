@@ -48,6 +48,21 @@ export type ScheduledAgentSchedule = {
 export type ScheduledAgentAttachment = { id: string; name: string }
 
 /**
+ * A picture or a file that a schedule keeps with it, on the machine that runs
+ * it, in that machine's own data folder. Each run's first message carries the
+ * picture as an image, and the file by the path of the copy that is kept.
+ */
+export type ScheduledAgentFile = {
+  /** The schedule's own id for it, which an edit names to keep it. */
+  id: string
+  /** The file's name, as it was attached. */
+  name: string
+  kind: 'picture' | 'file'
+  mediaType: string
+  byteLength: number
+}
+
+/**
  * Whether the last run started its chat, and where. `agentId` is the run's
  * chat agent in `workspaceId`.
  */
@@ -81,6 +96,8 @@ export type ScheduledAgent = {
   permissionPreset: CliPermissionPreset | null
   skills: ScheduledAgentAttachment[]
   mcpServers: ScheduledAgentAttachment[]
+  /** The pictures and files it keeps, which each run's first message carries. Absent, it keeps none. */
+  attachments?: ScheduledAgentFile[]
   /** A fresh worktree per run, named from this; null runs in the project's checkout. */
   worktree: { name: string } | null
   /** The extension that created it, when one did. */
@@ -134,6 +151,13 @@ export type StudioSchedules = {
 export type StudioScheduleAttachment = string | ScheduledAgentAttachment
 
 /**
+ * A picture or a file that a schedule keeps: a new one by the upload that holds
+ * its bytes (`uploads.begin`, as a `picture` or an `attachment`), or, in an
+ * edit, one that the schedule already keeps, by its id.
+ */
+export type StudioScheduleFile = { uploadId: string } | { id: string }
+
+/**
  * Where each run starts: a workspace's project and machine (`workspaces.list`),
  * or, for an owner, a project by its folder (`workspaceRoot`) and the machine
  * on this computer it is on (`hostId`: `local` or `wsl:<distro>`; absent, the
@@ -170,6 +194,11 @@ export type StudioScheduleDraftMembers = {
   /** The skills and installed MCP servers attached to each run, by id (a name beside it is kept for its chip). */
   skills?: StudioScheduleAttachment[]
   mcpServers?: StudioScheduleAttachment[]
+  /**
+   * The pictures and files it keeps. In an edit this is the whole list: a
+   * kept one left out is deleted. Left out of an edit, they stay as they were.
+   */
+  attachments?: StudioScheduleFile[]
 }
 
 /**
@@ -245,6 +274,8 @@ const refuse = (message: string): StudioParamsRefusal => studioParamsRefused(mes
 export const STUDIO_SCHEDULE_MAX_PROMPT = 100_000
 /** The most skills or MCP servers one schedule attaches. */
 export const STUDIO_SCHEDULE_MAX_ATTACHMENTS = 100
+/** The most pictures and files one schedule keeps: as many as one message may carry. */
+export const STUDIO_SCHEDULE_MAX_FILES = 16
 
 const PRESETS: readonly CliPermissionPreset[] = ['none', 'manual', 'auto', 'bypass']
 
@@ -266,6 +297,19 @@ function attachments(value: unknown): StudioScheduleAttachment[] | null {
       short((entry as Record<string, unknown>).name, 500)
     )
       read.push({ id: (entry as { id: string }).id, name: (entry as { name: string }).name })
+    else return null
+  }
+  return read
+}
+
+function files(value: unknown): StudioScheduleFile[] | null {
+  if (!Array.isArray(value) || value.length > STUDIO_SCHEDULE_MAX_FILES) return null
+  const read: StudioScheduleFile[] = []
+  for (const entry of value) {
+    if (typeof entry !== 'object' || entry === null) return null
+    const member = entry as Record<string, unknown>
+    if (id(member.uploadId) && member.id === undefined) read.push({ uploadId: member.uploadId })
+    else if (id(member.id) && member.uploadId === undefined) read.push({ id: member.id })
     else return null
   }
   return read
@@ -353,6 +397,14 @@ function draftMembers(value: Record<string, unknown>): StudioParsed<Partial<Stud
     const read = attachments(value.mcpServers)
     if (!read) return refuse('"mcpServers" is a list of MCP server ids, each alone or as { id, name }.')
     draft.mcpServers = read
+  }
+  if (value.attachments !== undefined) {
+    const read = files(value.attachments)
+    if (!read)
+      return refuse(
+        `"attachments" lists at most ${STUDIO_SCHEDULE_MAX_FILES} pictures and files, each as { uploadId } or, kept, { id }.`,
+      )
+    draft.attachments = read
   }
   return studioParams(draft)
 }

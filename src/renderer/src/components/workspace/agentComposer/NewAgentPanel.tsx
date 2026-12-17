@@ -185,6 +185,7 @@ import { selectModuleEnabled } from '../../../modules'
 import {
   DEFAULT_SCHEDULED_AGENT_CRON,
   type ScheduledAgentDraft,
+  type ScheduledAgentFile,
   type ScheduledAgentView,
   type ScheduledAgentsPause,
 } from '../../../../../shared/scheduled-agents'
@@ -212,6 +213,10 @@ import { filesApi } from '../../../studio/files'
 import { gitApi } from '../../../studio/git'
 import { extensionsApi, windowHasStudio } from '../../../studio/extensions'
 import { schedulesApi } from '../../../studio/schedules'
+import type { ScheduleFileSource, ScheduleFilesEdit } from '../../../studio/scheduleUploads'
+import type { RemoteExtensionsPlace } from './SkillsAndMcpsPicker'
+import { RemoteInlineSkillPicker } from '../../panels/agentChat/composerContextPicker'
+import { FileTypeGlyph } from '../../ui/FileTypeGlyph'
 import { copy as appCopy } from '../../../../../shared/copy'
 import { newChatWorktreeName } from '../../../../../shared/new-chat-memory'
 
@@ -853,13 +858,16 @@ export default function NewAgentPanel({
   const driveAdvisory = driveHint && closedDriveHint !== driveHintKey ? driveHint : null
   // Picks were installed and synced into ONE project; a change of project
   // after picking would launch the agent somewhere they are not.
-  const pickedForRoot = React.useRef(workspaceRoot)
+  // Nor would picks from this computer's lists mean anything in a WSL
+  // distribution, whose lists are its own: a change of machine clears them too.
+  const pickedPlace = `${isWslHostId(hostId) ? hostId : LOCAL_HOST_ID}\u0000${workspaceRoot ?? ''}`
+  const pickedForRoot = React.useRef(pickedPlace)
   React.useEffect(() => {
-    if (pickedForRoot.current === workspaceRoot) return
-    pickedForRoot.current = workspaceRoot
+    if (pickedForRoot.current === pickedPlace) return
+    pickedForRoot.current = pickedPlace
     composer.setSkills([])
     composer.setMcpServers([])
-  }, [composer, workspaceRoot])
+  }, [composer, pickedPlace])
   // The PROJECT, not the workspace: a solo-chat workspace is called things like
   // "new chat panel", which says nothing about where the agent will run. The
   // folder it opens in is the fact worth showing, so a wrong-project spawn is
@@ -1350,6 +1358,10 @@ export default function NewAgentPanel({
   // them as its first message's `files`, beside the words; anywhere else they
   // are typed after the words as their paths when it starts (`typedFiles`).
   const [files, setFiles] = React.useState<string[]>(() => draft?.files ?? [])
+  // The pictures and files a schedule being edited already keeps, on the
+  // machine that runs it: chips that can be taken off. New ones join
+  // `images` and `files`, and are sent up when the edit is saved.
+  const [keptFiles, setKeptFiles] = React.useState<ScheduledAgentFile[]>(() => editing?.attachments ?? [])
   // Where a drop makes a card at all: a chat or agent starting on this
   // computer, in a window that reads a file's path. One starting on an SSH
   // machine, a paired machine or a WSL distribution — or from the tab strip
@@ -1359,8 +1371,12 @@ export default function NewAgentPanel({
   const tabChat = usePaneChat(workspaceId)
   const tabHostId = useWorkspaceStore((s) => s.workspaces.find((w) => w.id === workspaceId)?.hostId ?? null) // chat-locality-allow: a file dropped on a chat whose terminals run in WSL is typed as its path
   const tabWorkspaceRunsHere = chatRunsHere(tabChat.environment, tabHostId)
+  // A schedule keeps its files wherever it runs: they are sent up to the
+  // machine that keeps it, so there a file is a card too.
   const filesAsCards =
-    clientSupports('drag-paths') && !remoteTarget && hostId === LOCAL_HOST_ID && (hostChoosable || tabWorkspaceRunsHere)
+    clientSupports('drag-paths') &&
+    (hostChoosable || tabWorkspaceRunsHere) &&
+    ((!remoteTarget && hostId === LOCAL_HOST_ID) || scheduled)
   const [attachingCount, setAttachingCount] = React.useState(0)
 
   // Write-through to the parked draft: every change the person makes is safe
@@ -1908,6 +1924,25 @@ export default function NewAgentPanel({
     remoteCommandRef.current = null
   }
 
+  // The pictures and files a schedule keeps, as this composer holds them: the
+  // new ones it sends up, and (for an edit) the ones it still keeps.
+  const scheduleFileSources = (): ScheduleFileSource[] => [
+    ...images.map((image) => ({
+      kind: 'picture' as const,
+      mediaType: image.mediaType,
+      dataBase64: image.dataBase64,
+      byteLength: image.byteLength,
+      ...(image.name ? { name: image.name } : {}),
+    })),
+    ...files.map((path) => ({ kind: 'file' as const, path })),
+  ]
+  const scheduleFilesEditOf = (): ScheduleFilesEdit => ({
+    keep: keptFiles.map((file) => file.id),
+    add: scheduleFileSources(),
+  })
+  // What tells one try of a schedule's pictures and files from another, for its command id.
+  const scheduleFilesKey = () => [...images.map((image) => image.id), ...files, ...keptFiles.map((file) => file.id)]
+
   // A scheduled agent on another machine: its project there (or a folder
   // there, as that machine spells it), and its scheduler, which starts each
   // run whether or not this computer is awake. Saved there, it is that
@@ -1922,16 +1957,6 @@ export default function NewAgentPanel({
         tone: 'warn',
         title: appCopy.workspace.agentComposer.newAgentPanel.chooseAProject,
         description: folderProblem ?? appCopy.workspace.agentComposer.newAgentPanel.schedulesOnRunInA(machineName),
-      })
-      return
-    }
-    // Pictures and files staged here are files on this computer, which a run
-    // over there could not open.
-    if (images.length > 0 || files.length > 0) {
-      showToast({
-        tone: 'warn',
-        title: appCopy.workspace.agentComposer.newAgentPanel.notScheduled,
-        description: appCopy.workspace.agentComposer.newAgentPanel.schedulesOnCanTTake(machineName),
       })
       return
     }
@@ -1970,7 +1995,13 @@ export default function NewAgentPanel({
         skills: (confirm.skills ?? []).map((skill) => skill.id),
         mcpServers: composer.mcpServers.map((server) => server.id),
       }
-      const result = await createPairedScheduledAgent(on.target, draft, remoteCommandId(on.target.route, draft))
+      // Its pictures and files are sent up to that machine, which keeps them.
+      const result = await createPairedScheduledAgent(
+        on.target,
+        draft,
+        remoteCommandId(on.target.route, { ...draft, files: scheduleFilesKey() }),
+        scheduleFileSources(),
+      )
       if (!result.ok) {
         showToast({
           tone: 'error',
@@ -1998,14 +2029,6 @@ export default function NewAgentPanel({
   // the machine it runs on. Its project there stays unless another is picked.
   const saveRemoteEdit = async (text: string, agent: ScheduledAgentView, on: NonNullable<typeof editingRemote>) => {
     const machineName = on.machineName
-    if (images.length > 0 || files.length > 0) {
-      showToast({
-        tone: 'warn',
-        title: appCopy.workspace.agentComposer.newAgentPanel.notSaved,
-        description: appCopy.workspace.agentComposer.newAgentPanel.schedulesOnCanTTake(machineName),
-      })
-      return
-    }
     const body = text.trim()
     if (!body) {
       showToast({
@@ -2046,7 +2069,8 @@ export default function NewAgentPanel({
       const result = await updatePairedScheduledAgent(
         on.connectionId ? { id: on.connectionId, machineName } : { route: on.route, name: machineName },
         change,
-        remoteCommandId(on.route, change),
+        remoteCommandId(on.route, { ...change, files: scheduleFilesKey() }),
+        scheduleFilesEditOf(),
       )
       if (!result.ok) {
         showToast({
@@ -2093,32 +2117,11 @@ export default function NewAgentPanel({
       })
       return
     }
-    // Attachments are refused here, as they are for an SSH machine's
-    // schedule. A picture waits in this computer's temp folder, which is
-    // cleared long before a later run would read it, and the distribution's
-    // server keeps copies only of pictures in its own temp folder.
-    if (images.length > 0 || files.length > 0) {
-      showToast({
-        tone: 'warn',
-        title: appCopy.workspace.agentComposer.newAgentPanel.notScheduled,
-        description: appCopy.workspace.agentComposer.newAgentPanel.schedulesOnCanTTake(machineName),
-      })
-      return
-    }
-    // This computer's skills are picked from this computer's list; the
-    // distribution installs its own, by its own ids.
-    if (confirm.skills?.length) {
-      showToast({
-        tone: 'warn',
-        title: appCopy.workspace.agentComposer.newAgentPanel.notScheduled,
-        description: appCopy.workspace.agentComposer.newAgentPanel.schedulesOnCanTTakeSkills(machineName),
-      })
-      return
-    }
     setScheduleBusy(true)
     try {
       const target = { route, name: machineName }
-      // As a launch there now is: no MCP server of this computer's goes with it.
+      // Its skills and MCP servers are the distribution's own, picked from its
+      // lists, and its pictures and files are sent up to it, which keeps them.
       const draft = {
         workspaceRoot: folder,
         prompt: text.trim(),
@@ -2129,8 +2132,15 @@ export default function NewAgentPanel({
         model: confirm.model ?? null,
         permissionPreset: effectivePreset,
         worktreeName: confirm.worktree ? confirm.worktree.name : null,
+        skills: (confirm.skills ?? []).map((skill) => skill.id),
+        mcpServers: composer.mcpServers.map((server) => server.id),
       }
-      const result = await createPairedScheduledAgent(target, draft, remoteCommandId(route, draft))
+      const result = await createPairedScheduledAgent(
+        target,
+        draft,
+        remoteCommandId(route, { ...draft, files: scheduleFilesKey() }),
+        scheduleFileSources(),
+      )
       if (!result.ok) {
         showToast({
           tone: 'error',
@@ -2172,8 +2182,8 @@ export default function NewAgentPanel({
       })
       return
     }
-    // Each run starts from this text alone, so the files are typed into it.
-    const body = typedFiles([text.trim(), ...images.map((image) => quotePath(image.path))].filter(Boolean).join(' '))
+    // The pictures and files go with it as attachments, never typed into its words.
+    const body = text.trim()
     if (!body) {
       showToast({
         tone: 'warn',
@@ -2218,8 +2228,8 @@ export default function NewAgentPanel({
     setScheduleBusy(true)
     try {
       const result = editing
-        ? await schedulesApi.updateScheduledAgent(editing.id, draftRecord)
-        : await schedulesApi.createScheduledAgent(draftRecord)
+        ? await schedulesApi.updateScheduledAgent(editing.id, draftRecord, scheduleFilesEditOf())
+        : await schedulesApi.createScheduledAgent(draftRecord, scheduleFileSources())
       if (!result.ok) {
         showToast({
           tone: 'error',
@@ -2501,12 +2511,6 @@ export default function NewAgentPanel({
         refuse(appCopy.workspace.agentComposer.newAgentPanel.removeTheAttachedFilesOr)
         return
       }
-      // This computer's skills are picked from this computer's list; the
-      // distribution installs its own, by its own ids.
-      if (confirm.skills?.length) {
-        refuse(appCopy.workspace.agentComposer.newAgentPanel.removeTheAttachedSkillsOr)
-        return
-      }
       if (remoteLaunching) return
       const folder = workspaceRoot && !projectless ? workspaceRoot : null
       setRemoteLaunching(true)
@@ -2526,6 +2530,8 @@ export default function NewAgentPanel({
         ...(confirm.worktree ? { worktree: { kind: 'new' as const, name: confirm.worktree.name.trim() } } : {}),
         remoteRepository: null,
         ...(images.length > 0 ? { images: images.map(remoteImage) } : {}),
+        // The distribution's own skills, picked from its list: it installs and runs them.
+        ...(confirm.skills?.length ? { skills: confirm.skills.map((skill) => skill.id) } : {}),
       })
         .finally(() => setRemoteLaunching(false))
         .catch(() => {})
@@ -2932,12 +2938,28 @@ export default function NewAgentPanel({
   const { skills: pickedSkills, setSkills, mcpServers: pickedMcpServers, setMcpServers } = composer
   const remotePickedRoute = remoteTarget?.picked ? remoteTarget.target.route : null
   const remotePickedWorkspace = remoteTarget?.picked?.workspaceId || null
-  const remoteSkillsSource = React.useMemo(
+  // A chat agent in a WSL distribution is that distribution's own chat, as
+  // another machine's is: its skills and MCP servers are the distribution's,
+  // read by its server for the folder picked, never this computer's.
+  const wslSkillsRoute =
+    hostChoosable && isWslHostId(hostId) && selection.kind === 'conversation' && !extensionMode ? hostId : null
+  const wslSkillsFolder = wslSkillsRoute && workspaceRoot && !projectless ? workspaceRoot : null
+  const wslMachineName = wslSkillsRoute
+    ? (hereEnvironments.find((entry) => environmentRouteOf(entry) === wslSkillsRoute)?.displayName ??
+      executionHostLabel(wslSkillsRoute, 'win32'))
+    : null
+  const remoteSkillsSource = React.useMemo<RemoteExtensionsPlace | null>(
     () =>
       remotePickedRoute && remotePickedWorkspace
         ? { route: remotePickedRoute, workspaceId: remotePickedWorkspace, machineName: remoteMachineName }
-        : null,
-    [remotePickedRoute, remotePickedWorkspace, remoteMachineName],
+        : wslSkillsRoute
+          ? {
+              route: wslSkillsRoute,
+              folder: wslSkillsFolder,
+              ...(wslMachineName ? { machineName: wslMachineName } : {}),
+            }
+          : null,
+    [remotePickedRoute, remotePickedWorkspace, remoteMachineName, wslSkillsRoute, wslSkillsFolder, wslMachineName],
   )
   // The project's knowledge base on the machine the chat will run on: its
   // chip shows it once set, and the "+" menu sets it there. Picking one here
@@ -3441,7 +3463,17 @@ export default function NewAgentPanel({
               onDismiss={() => setSlashDismissed(true)}
             />
           ) : null}
-          {mentionQuery !== null ? (
+          {mentionQuery !== null && remoteSkillsSource ? (
+            // A chat on another machine or in a WSL distribution is offered
+            // that machine's skills, as its "+" offers them.
+            <RemoteInlineSkillPicker
+              ref={mentionRef}
+              remote={remoteSkillsSource}
+              query={mentionQuery}
+              onPick={applySkillMention}
+              onDismiss={dismissMention}
+            />
+          ) : mentionQuery !== null ? (
             <InlineSkillPicker
               ref={mentionRef}
               workspaceRoot={workspaceRoot}
@@ -3465,6 +3497,22 @@ export default function NewAgentPanel({
             onRemoveFile={removeFile}
             className="px-5 pt-4"
           />
+          {/* What a schedule being edited already keeps, on the machine that
+              runs it: named, and taken off with its cross. */}
+          {keptFiles.length > 0 ? (
+            <ul className="flex flex-wrap items-center gap-2 px-5 pt-4">
+              {keptFiles.map((file) => (
+                <li key={`kept-${file.id}`}>
+                  <AttachmentChip
+                    glyph={<FileTypeGlyph name={file.name} tone="kind" className="icon-xs shrink-0" />}
+                    label={file.name}
+                    removeLabel={appCopy.panels.agentChat.composerFileChip.remove(file.name)}
+                    onRemove={() => setKeptFiles((current) => current.filter((entry) => entry.id !== file.id))}
+                  />
+                </li>
+              ))}
+            </ul>
+          ) : null}
 
           {isTerminalLaunch ? (
             // A plain shell takes no prompt, so the box is not a text field

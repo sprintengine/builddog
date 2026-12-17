@@ -9,6 +9,8 @@ import type {
   StudioSchedulesDomain,
   StudioSchedulesRefusal,
 } from '../schedules/schedules-domain'
+import type { StudioScheduleFile } from '../../../packages/studio-protocol/src/schedules'
+import type { ScheduledAttachmentBytes } from '../../main/scheduled-agents/attachments'
 import type { StudioPathPurpose, StudioRequestContext } from './studio-rpc-types'
 import { copy } from '../../shared/copy'
 
@@ -43,6 +45,20 @@ export type StudioSchedulesHandlerOptions<A extends Asking = Asking> = {
   ): Promise<Answer<R, C | 'unavailable'>>
   /** Whether the asker may name this folder to read or write there: any, for an owner's own connection; otherwise one Studio knows for it. */
   mayName(folder: string, asking: A, purpose: StudioPathPurpose): Promise<boolean>
+  /**
+   * The asker's finished uploads (`uploads.*`) that a schedule keeps, spent
+   * under its command id, and settled once the schedule is saved or not.
+   * Absent, a schedule takes none.
+   */
+  uploads?: {
+    spend(
+      asking: A,
+      uploadIds: string[],
+      commandId: string,
+    ): { ok: true; files: ScheduledAttachmentBytes[] } | { ok: false; message: string }
+    settle(asking: A, commandId: string, kept: boolean): void
+    discard(asking: A, uploadIds: string[]): void
+  }
 }
 
 const unserved = (method: StudioSchedulesMethod) =>
@@ -50,6 +66,9 @@ const unserved = (method: StudioSchedulesMethod) =>
     ok: false,
     error: { code: 'unavailable', message: copy.server.rpc.studioSchedules.thisBuildDogDoesNotServe(method) },
   }) as const
+
+const uploadIdsOf = (files: readonly StudioScheduleFile[] | undefined) =>
+  (files ?? []).flatMap((file) => ('uploadId' in file ? [file.uploadId] : []))
 
 function answer<T, R, C extends Code>(outcome: StudioSchedulesAnswer<T, C>, shape: (value: T) => R): Answer<R, C> {
   return outcome.ok
@@ -62,6 +81,37 @@ export function createStudioSchedulesHandlers<A extends Asking>(
 ): StudioSchedulesHandlers<A> {
   const { schedules } = options
   const schedule = <T>(value: T) => ({ schedule: value })
+  const refusal = (message: string) => ({ ok: false as const, error: { code: 'invalid_params' as const, message } })
+  // A write that carries pictures or files: its uploads are spent as the work
+  // runs, and settled by how it went. A retry answered from the first try's
+  // answer never runs the work, and the uploads it carried are given back.
+  const withUploads = async <R, C extends Code>(
+    method: 'schedules.create' | 'schedules.update',
+    asking: A,
+    commandId: string,
+    uploadIds: string[],
+    work: (files: ScheduledAttachmentBytes[]) => Promise<Answer<R, C>>,
+  ): Promise<Answer<R, C | 'invalid_params' | 'unavailable'>> => {
+    let ran = false
+    const answered = await options.kept<R, C | 'invalid_params'>(method, asking, commandId, async () => {
+      ran = true
+      if (uploadIds.length === 0) return work([])
+      const uploads = options.uploads
+      if (!uploads) return refusal(copy.server.rpc.studioSchedules.thisBuildDogCannotTake)
+      const spent = uploads.spend(asking, uploadIds, commandId)
+      if (!spent.ok) return refusal(spent.message)
+      let kept = false
+      try {
+        const done = await work(spent.files)
+        kept = done.ok
+        return done
+      } finally {
+        uploads.settle(asking, commandId, kept)
+      }
+    })
+    if (!ran && uploadIds.length > 0) options.uploads?.discard(asking, uploadIds)
+    return answered
+  }
   // The first of these schedules in a folder the asker may not name, as a refusal; null when there is none.
   const beyondReach = async (ids: readonly string[] | 'running', asking: A) => {
     const all = schedules?.list().schedules ?? []
@@ -82,18 +132,28 @@ export function createStudioSchedulesHandlers<A extends Asking>(
   }
   return {
     'schedules.list': () => (schedules ? { ok: true, result: schedules.list() } : unserved('schedules.list')),
-    'schedules.create': ({ commandId, ...draft }, asking) =>
-      schedules
-        ? options.kept('schedules.create', asking, commandId, async () =>
-            answer(await schedules.create(draft, asking.grant.ceiling), schedule),
-          )
-        : unserved('schedules.create'),
-    'schedules.update': ({ commandId, ...change }, asking) =>
-      schedules
-        ? options.kept('schedules.update', asking, commandId, async () =>
-            answer(await schedules.update(change, asking.grant.ceiling), schedule),
-          )
-        : unserved('schedules.update'),
+    'schedules.create': ({ commandId, attachments, ...draft }, asking) => {
+      if (!schedules) return unserved('schedules.create')
+      // A new schedule has nothing kept yet to name by id.
+      if (attachments?.some((file) => 'id' in file)) return refusal(copy.server.rpc.studioSchedules.aNewScheduleKeepsNo)
+      return withUploads('schedules.create', asking, commandId, uploadIdsOf(attachments), async (files) =>
+        answer(await schedules.create(draft, asking.grant.ceiling, files), schedule),
+      )
+    },
+    'schedules.update': ({ commandId, attachments, ...change }, asking) => {
+      if (!schedules) return unserved('schedules.update')
+      const keep = (attachments ?? []).flatMap((file) => ('id' in file ? [file.id] : []))
+      return withUploads('schedules.update', asking, commandId, uploadIdsOf(attachments), async (files) =>
+        answer(
+          await schedules.update(
+            change,
+            asking.grant.ceiling,
+            attachments === undefined ? undefined : { keep, add: files },
+          ),
+          schedule,
+        ),
+      )
+    },
     'schedules.pause': ({ commandId, id }, asking) =>
       schedules
         ? options.kept('schedules.pause', asking, commandId, async () => answer(await schedules.pause(id), schedule))

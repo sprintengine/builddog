@@ -446,6 +446,8 @@ export type StudioDiscovery = {
     cli?: string,
     agentId?: string,
   ): Promise<StudioDiscoveryAnswer<StudioWorkspaceExtensions>>
+  /** The same, for a folder on this machine that no workspace may name yet; only an owner names one. */
+  extensionsAt(folder: string, cli?: string): Promise<StudioDiscoveryAnswer<StudioWorkspaceExtensions>>
 }
 
 /**

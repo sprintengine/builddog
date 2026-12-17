@@ -2102,9 +2102,16 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       options.discovery
         ? discovered(await options.discovery.checkout(workspaceId), voice)
         : unserved('workspaces.checkout'),
-    'workspaces.extensions': async ({ workspaceId, cli, agentId }, { voice }) =>
+    // By a folder only for an owner (`namesFolder`): New chat reads a WSL
+    // distribution's or an SSH machine's skills for the folder picked there.
+    'workspaces.extensions': async (params, { voice }) =>
       options.discovery
-        ? discovered(await options.discovery.extensions(workspaceId, cli, agentId), voice)
+        ? discovered(
+            'workspaceRoot' in params
+              ? await options.discovery.extensionsAt(params.workspaceRoot, params.cli)
+              : await options.discovery.extensions(params.workspaceId, params.cli, params.agentId),
+            voice,
+          )
         : unserved('workspaces.extensions'),
     'hosts.list': async (asked) =>
       options.hosts ? { ok: true, result: await options.hosts.list(asked) } : unserved('hosts.list'),
@@ -2628,6 +2635,25 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       ...(options.schedules ? { schedules: options.schedules } : {}),
       kept: (method, { grant, voice }, commandId, work) => once(keptId(method, grant, commandId), work, voice, method),
       mayName: (folder, asking, purpose) => mayName(folder, asking, purpose),
+      // The pictures and files a schedule keeps come up as a send's do, and
+      // are spent under the schedule's command id.
+      uploads: {
+        spend: ({ grant }, uploadIds, commandId) => {
+          const spent = uploads.spend(grant.clientId, uploadIds, `schedules:${commandId}`, ['picture', 'attachment'])
+          if (!spent.ok) return spent
+          return {
+            ok: true,
+            files: spent.pictures.map((upload) => {
+              const kind = upload.purpose === 'attachment' ? ('file' as const) : ('picture' as const)
+              const name =
+                upload.name ?? (kind === 'file' ? 'file' : `picture.${upload.mediaType.split('/')[1] ?? 'png'}`)
+              return { kind, name, mediaType: upload.mediaType, bytes: upload.bytes }
+            }),
+          }
+        },
+        settle: ({ grant }, commandId, kept) => uploads.settle(grant.clientId, `schedules:${commandId}`, kept),
+        discard: ({ grant }, uploadIds) => void uploads.discard(grant.clientId, uploadIds),
+      },
     }),
 
     // ── Shares, pull request reads ─────────────────────────────────────────
