@@ -20,6 +20,7 @@ import { registerStudioServerIpc } from './ipc/studio-server-ipc'
 import { broadcastToAllWindows } from './window-broadcast'
 import { STUDIO_SERVER_CHANNELS } from '../shared/studio-server-status'
 import { createDesktopServerHost } from './server-supervisor/desktop-server-host'
+import { createDesktopHiddenPages } from './hidden-pages/hidden-page-window'
 import { channelForVersion } from './update-channel-store'
 
 /** How long the boot's workspace pass waits for the Studio server. */
@@ -109,13 +110,17 @@ registerStudioServerIpc(ipcMain, {
 // launches, the integrations gate, a removed skill's Trash, Studio's own
 // plugin in a workspace, which the shell installs, the windows
 // `extension.open` shows an extension in, the built-in browser's tabs, and
-// the machine's boards for other devices (`canvas.*`).
+// the machine's boards for other devices (`canvas.*`), and the extensions'
+// hidden pages, which their workers call.
 serverHost.serveShell(services.shellBridge, {
   trash: (path) => shellTrash(path),
   studioPluginStatus: (workspaceRoot) => services.studioPluginStatus(workspaceRoot),
   extensionOpener: services.extensionOpener,
   browserTabs: services.browserTabs,
   canvas: services.canvasHost,
+  hiddenPages: createDesktopHiddenPages((message, details) =>
+    serverHost.log.note(details ? `${message} ${JSON.stringify(details)}` : message),
+  ),
 })
 
 registerAppLifecycle({

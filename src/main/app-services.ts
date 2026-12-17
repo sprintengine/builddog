@@ -118,6 +118,7 @@ import { createCanvasSubscriberRegistry } from './canvas/canvas-subscribers'
 import { createCanvasRemoteSubscribers, isRemoteCanvasSubscriber } from './canvas/canvas-remote-subscribers'
 import { createCanvasWorkerHost } from './canvas/canvas-worker-host'
 import { createCanvasWorkerTransport, isCanvasWorkerWindow } from './canvas/canvas-worker-window'
+import { isHiddenPageWindow } from './hidden-pages/hidden-page-window'
 import { broadcastToWorkspaceWindows, isBrowserHostWebContents, listWorkspaceWindows } from './window-factory'
 import { BuildDogUpdateService } from './update-service'
 import { channelForVersion, createUpdateChannelStore } from './update-channel-store'
@@ -207,8 +208,8 @@ export function createAppServices(
     reveal: createShellReveal({
       windows: () => BrowserWindow.getAllWindows(),
       // Never the hidden canvas worker: with the pane closed and an agent
-      // drawing it can be the only window open.
-      isCanvasWorker: isCanvasWorkerWindow,
+      // drawing it can be the only window open. Nor an extension's hidden page.
+      isCanvasWorker: (window) => isCanvasWorkerWindow(window) || isHiddenPageWindow(window),
       revealMainWindow,
       openChat: () => chatLinkOpener,
     }),
@@ -752,7 +753,8 @@ export function createAppServices(
     mode: () => agentNotificationsStore.mode(),
     isAnyWindowFocused: () =>
       BrowserWindow.getAllWindows().some(
-        (window) => !window.isDestroyed() && !isCanvasWorkerWindow(window) && window.isFocused(),
+        (window) =>
+          !window.isDestroyed() && !isCanvasWorkerWindow(window) && !isHiddenPageWindow(window) && window.isFocused(),
       ),
     chatLabel: (workspaceId) => {
       const workspace = workspaceSyncService

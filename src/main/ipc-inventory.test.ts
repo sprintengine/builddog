@@ -202,6 +202,7 @@ const NO_CHANNEL: Readonly<Record<string, string>> = {
 /** Push rows the api modules do not listen on, and the file that does. */
 const PUSHES_ELSEWHERE: Readonly<Record<string, string>> = {
   'splash:progress': 'src/preload/splash.ts',
+  'hidden-page:port': 'src/preload/hidden-page.ts',
 }
 
 const scratch = mkdtempSync(join(tmpdir(), 'se-ipc-inventory-'))
@@ -471,11 +472,12 @@ test('what main and the server register, and what the preload uses, is the inven
   assert.deepEqual(preloadUnreached, [], 'preload calls no window.api member reached')
 
   // Only the router speaks Electron's IPC in an app window's preload; the
-  // splash and a browser pane's guest have their own preloads, on their own
-  // channels.
+  // splash, a browser pane's guest and an extension's hidden page have their
+  // own preloads, on their own channels.
   const electronIpc = linesMatching(sources('src/preload'), /\bipcRenderer\b.*from 'electron'/u)
   assert.deepEqual([...electronIpc.keys()].map((at) => at.slice(0, at.lastIndexOf(':'))).sort(), [
     'src/preload/browser-guest.ts',
+    'src/preload/hidden-page.ts',
     'src/preload/ipc-router.ts',
     'src/preload/splash.ts',
   ])

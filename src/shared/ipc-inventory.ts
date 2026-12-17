@@ -41,6 +41,8 @@ const BROWSER_PANE = shell('The browser pane, a page this app shows (the browser
 // not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
 const CANVAS = shell('The canvas this window draws (the canvas tool agents are offered).')
 // not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
+const HIDDEN_PAGE = shell("An extension's hidden page, which this app runs in a window that nobody sees.")
+// not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
 const EDITOR = shell("This window's editor and tours (the editor and tour tools agents are offered).")
 // not-copy: a channel's reason documents the inventory for the people who change it, and no window shows it
 const ATTACHED = shell('A file the person attached or opens on this computer.')
@@ -156,6 +158,7 @@ export const IPC_INVENTORY: Readonly<Record<string, IpcInventoryRow>> = {
   'app:build-stamp': BOOT('send'),
   'app:startup-mark': BOOT('send'),
   'splash:progress': BOOT('push'),
+  'hidden-page:port': HIDDEN_PAGE('push'),
   'browser:back': BROWSER_PANE('invoke'),
   'browser:local-servers': BROWSER_PANE('invoke'),
   'browser:capture': BROWSER_PANE('invoke'),

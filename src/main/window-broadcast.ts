@@ -1,6 +1,7 @@
 import { BrowserWindow } from 'electron'
 
 import { isCanvasWorkerWindow } from './canvas/canvas-worker-window'
+import { isHiddenPageWindow } from './hidden-pages/hidden-page-window'
 
 // Main → every window, and "is any window focused": the two questions a dozen
 // services asked `BrowserWindow.getAllWindows()` themselves. Kept apart from
@@ -9,6 +10,9 @@ import { isCanvasWorkerWindow } from './canvas/canvas-worker-window'
 //
 // For the workspace windows alone (not Diagnostics, an aux view or the canvas
 // worker) use `broadcastToWorkspaceWindows` in window-factory instead.
+//
+// An extension's hidden page is never one of "every window": it listens to
+// nothing the app pushes, and it is no window that a person could focus.
 
 export type AllWindowsOptions = {
   /**
@@ -23,6 +27,7 @@ function liveWindows(options: AllWindowsOptions): BrowserWindow[] {
     (window) =>
       !window.isDestroyed() &&
       !window.webContents.isDestroyed() &&
+      !isHiddenPageWindow(window) &&
       !(options.skipCanvasWorker && isCanvasWorkerWindow(window)),
   )
 }
