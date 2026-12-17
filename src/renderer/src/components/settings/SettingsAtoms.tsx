@@ -1,75 +1,41 @@
 import React from 'react'
-import { createPortal } from 'react-dom'
 import { SettingRow, Switch } from '../ui'
 
 export { SettingCard } from '../ui'
 
 /**
- * Where a Settings page's name and chrome go when the surface bar carries
- * them. Inside the modal (and the door), the bar reads "Settings › <page>",
- * so the page's own heading would be a second big title stacked under the
- * first. The bar provides a slot in its trailing cluster; the page header
- * portals its meta and actions into it and keeps its heading for assistive
- * technology only. Null where Settings renders without a bar (a bare panel,
- * the tests), and the header draws itself in place as it always did.
+ * Whether the page renders under a surface bar that already names it. Inside
+ * the door, the bar reads "Settings › <page>", so the page's own heading would
+ * be a second big title stacked under the first. Null where Settings renders
+ * without a bar (a bare panel, the tests), and the header draws itself.
  */
-export const SettingsBarSlotContext = React.createContext<{ el: HTMLElement | null } | null>(null)
+export const SettingsBarNamesPageContext = React.createContext(false)
 
 /**
  * The page header every Settings tab opens with (2026-09-06): the tab's name
- * as the one heading, and a trailing cluster for
- * the page's chrome — a count, a freshness note, glyph buttons. It is the
- * page saying its own name, so the rail can stay a rail; it carries no
- * sentence under it. What a setting does is said once, on its row.
+ * as the one heading. It carries no sentence under it, and no controls: what a
+ * setting does is said once, on its row, and a page's controls sit in the page
+ * beside the thing they act on (owner, 2026-12-17). The bar above a page is its
+ * name and the window's own controls, never the page's buttons.
  *
- * Under a surface bar that already names the page (`SettingsBarSlotContext`),
- * the name is said once, in the bar: the heading stays in the document for
- * a screen reader's outline, and the meta and actions ride the bar beside the
- * close. One band of chrome per page, not a bar and then a title row.
+ * Under a surface bar that already names the page (`SettingsBarNamesPageContext`),
+ * the name is said once, in the bar, and the heading stays in the document for
+ * a screen reader's outline.
  */
-export function SettingsPageHeader({
-  title,
-  id,
-  meta,
-  actions,
-}: {
-  title: React.ReactNode
-  id?: string
-  /** A fact about the page — "12 bindings", "Checked 2 minutes ago". */
-  meta?: React.ReactNode
-  /** The page's chrome: glyph buttons and at most one text button. */
-  actions?: React.ReactNode
-}) {
-  const barSlot = React.useContext(SettingsBarSlotContext)
-  if (barSlot) {
+export function SettingsPageHeader({ title, id }: { title: React.ReactNode; id?: string }) {
+  const barNamesPage = React.useContext(SettingsBarNamesPageContext)
+  if (barNamesPage) {
     return (
-      <>
-        <h3 id={id} className="sr-only">
-          {title}
-        </h3>
-        {barSlot.el && (meta || actions)
-          ? createPortal(
-              <>
-                {meta ? <span className="mr-1 text-meta text-[color:var(--text-subtle)]">{meta}</span> : null}
-                {actions}
-              </>,
-              barSlot.el,
-            )
-          : null}
-      </>
+      <h3 id={id} className="sr-only">
+        {title}
+      </h3>
     )
   }
   return (
-    <div className="mb-5 flex min-h-control-md items-center justify-between gap-3">
+    <div className="mb-5 flex min-h-control-md items-center">
       <h3 id={id} className="min-w-0 truncate text-title font-semibold text-[color:var(--text-strong)]">
         {title}
       </h3>
-      {meta || actions ? (
-        <div className="flex shrink-0 items-center gap-1.5">
-          {meta ? <span className="mr-1 text-meta text-[color:var(--text-subtle)]">{meta}</span> : null}
-          {actions}
-        </div>
-      ) : null}
     </div>
   )
 }

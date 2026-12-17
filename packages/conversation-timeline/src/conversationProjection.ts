@@ -84,7 +84,9 @@ export type TranscriptToolEntry = {
   summary?: string
   startedAt?: number
   completedAt?: number
-  // Line-count chips for edit-shaped tools (shipped by the adapter).
+  // The lines that an edit-shaped step added and removed, where its event
+  // carried them: from its adapter, or from the server when it cut the
+  // input's text short for the wire (`stepLineCounts` reads them then).
   addedLines?: number
   removedLines?: number
   // Set by the provider on the spawning call; true means this row is a lane

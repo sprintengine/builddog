@@ -31,6 +31,17 @@ A reply that the connection cut off part way wears the mark that a stopped turn 
 assistant message becomes `cutOff` on `turn_completed` (`claude-agent-provider.ts`), which the projection keeps on
 the turn and the phone's rows draw as a line under the reply (`conversationRows.ts`). Tests:
 `packages/conversation-timeline/test/cutOffReply.test.ts`, `src/main/providers/claude-agent-provider-turn-end.test.ts`.
+A run of settled steps folds into one summary row ("Edited a file, ran a command"), and a run that edited or wrote
+files ends its words with a pill of the lines that those edits added and removed. The counts are read from each
+step's own input by `packages/conversation-timeline/src/editLineCounts.ts`; an input that the server cut short
+for the wire carries the counts that it made from the whole input (`toolStartedForWire` in
+`src/server/conversation-stream-shaping.ts`). The desktop's row is `WorkTimelineGroup` in `timelineRows.tsx`, with
+`DiffStatPill` (`src/renderer/src/components/ui/DiffStatPill.tsx`), and the phone's is `StepFold` in
+`mobile/src/features/conversations/conversationParts.tsx`. Tests:
+`packages/conversation-timeline/test/editLineCounts.test.ts`,
+`src/renderer/src/components/panels/agentChat/workTimelineGroups.test.tsx`,
+`src/server/conversation-stream-shaping.test.ts`,
+`mobile/src/features/conversations/conversationLogic.regression.test.js`.
 
 **Composer** (the box a message is typed in): `src/renderer/src/components/panels/agentChat/ComposerField.tsx`,
 `composerControls.tsx`, `composerContextPicker.tsx`; the slash commands in `src/main/conversation-commands/`.

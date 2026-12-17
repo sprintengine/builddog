@@ -13,7 +13,10 @@ import { formatDiffCount } from '../../utils/diffCount'
 // colours moves this pill with its diffs rather than with its status tones.
 //
 // A half with nothing to say is not drawn: no "+0", no "−0". Nothing to say at
-// all draws nothing — a clean checkout is not a zero worth a pill.
+// all draws nothing — a clean checkout is not a zero worth a pill. A chat's
+// runs of steps are the exception (`bothHalves`): each run that edited a file
+// wears the pill, and one that only added lines still says "−0", so the pills
+// down a chat keep one shape and the added half never stands for the whole.
 
 const SHELL =
   'inline-flex h-control-xs shrink-0 items-stretch overflow-hidden whitespace-nowrap ' +
@@ -25,6 +28,7 @@ export function DiffStatPill({
   removed,
   onClick,
   ariaLabel,
+  bothHalves = false,
   className = '',
 }: {
   /** What the added half counts (the caller's unit: files or lines). */
@@ -39,17 +43,19 @@ export function DiffStatPill({
    * the pill as an image.
    */
   ariaLabel: string
+  /** Draw both halves, a zero included. The caller has already decided that there is a change to show. */
+  bothHalves?: boolean
   className?: string
 }): React.JSX.Element | null {
-  if (added <= 0 && removed <= 0) return null
+  if (!bothHalves && added <= 0 && removed <= 0) return null
   const halves = (
     <>
-      {added > 0 ? (
+      {bothHalves || added > 0 ? (
         <span className={`${HALF} bg-[color:var(--tone-good-soft)] text-[color:var(--diff-added)]`}>
           +{formatDiffCount(added)}
         </span>
       ) : null}
-      {removed > 0 ? (
+      {bothHalves || removed > 0 ? (
         <span className={`${HALF} bg-[color:var(--tone-error-soft)] text-[color:var(--diff-removed)]`}>
           −{formatDiffCount(removed)}
         </span>

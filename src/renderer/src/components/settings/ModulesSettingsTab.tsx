@@ -466,51 +466,52 @@ export function ModulesSettingsTab(): JSX.Element {
 
   const reviewAccess = reviewing ? accessItems(reviewing.manifest.permissions) : { care: [], standard: [] }
 
+  // The page's controls, in the page (owner, 2026-12-17: never in the bar
+  // above it). The machine scopes everything on the page, so it leads the
+  // toolbar; the way to the catalogues and Install close it.
+  const machinePicker =
+    machines.length > 1 ? (
+      <MachineScopePicker
+        environments={machines}
+        selectedRoute={machineListed ? machineTarget.route : WINDOW_STUDIO_ROUTE}
+        onSelect={(entry) => {
+          const route = environmentRouteOf(entry)
+          setDetailsFor(null)
+          setReviewing(null)
+          setMachineTarget(route === WINDOW_STUDIO_ROUTE ? null : { route, name: entry.displayName })
+        }}
+        reasonOf={extensionsMachineReason}
+        ariaLabel={appCopy.settings.modulesSettingsTab.machineExtensionsRunOn}
+      />
+    ) : null
+  const pageButtons = (
+    <div className="ml-auto flex shrink-0 items-center gap-1.5">
+      <GhostButton
+        onClick={() => {
+          setPage(null)
+          setView(view === 'browse' ? 'installed' : 'browse')
+        }}
+      >
+        {view === 'browse' ? appCopy.settings.modulesSettingsTab.installed : appCopy.settings.modulesSettingsTab.browse}
+      </GhostButton>
+      <InstallMenu
+        installing={extensions.installing}
+        onFromFolder={extensions.installFromFolder ? () => void extensions.installFromFolder?.() : null}
+        onDevelopmentFolder={
+          extensions.installFromFolder ? () => void extensions.installFromFolder?.('development') : null
+        }
+        onFromGit={installFromGit ? () => void installFromGit() : null}
+        onBrowse={() => {
+          setPage(null)
+          setView('browse')
+        }}
+      />
+    </div>
+  )
+
   return (
     <div role="tabpanel" id="settings-panel-modules" aria-labelledby="settings-tab-modules" className="space-y-5">
-      <SettingsPageHeader
-        title={appCopy.settings.modulesSettingsTab.extensions}
-        actions={
-          <>
-            {machines.length > 1 ? (
-              <MachineScopePicker
-                environments={machines}
-                selectedRoute={machineListed ? machineTarget.route : WINDOW_STUDIO_ROUTE}
-                onSelect={(entry) => {
-                  const route = environmentRouteOf(entry)
-                  setDetailsFor(null)
-                  setReviewing(null)
-                  setMachineTarget(route === WINDOW_STUDIO_ROUTE ? null : { route, name: entry.displayName })
-                }}
-                reasonOf={extensionsMachineReason}
-                ariaLabel={appCopy.settings.modulesSettingsTab.machineExtensionsRunOn}
-              />
-            ) : null}
-            <GhostButton
-              onClick={() => {
-                setPage(null)
-                setView(view === 'browse' ? 'installed' : 'browse')
-              }}
-            >
-              {view === 'browse'
-                ? appCopy.settings.modulesSettingsTab.installed
-                : appCopy.settings.modulesSettingsTab.browse}
-            </GhostButton>
-            <InstallMenu
-              installing={extensions.installing}
-              onFromFolder={extensions.installFromFolder ? () => void extensions.installFromFolder?.() : null}
-              onDevelopmentFolder={
-                extensions.installFromFolder ? () => void extensions.installFromFolder?.('development') : null
-              }
-              onFromGit={installFromGit ? () => void installFromGit() : null}
-              onBrowse={() => {
-                setPage(null)
-                setView('browse')
-              }}
-            />
-          </>
-        }
-      />
+      <SettingsPageHeader title={appCopy.settings.modulesSettingsTab.extensions} />
 
       <RestartBanner
         title={restartTitle}
@@ -529,6 +530,10 @@ export function ModulesSettingsTab(): JSX.Element {
 
       {view === 'browse' ? (
         <ExtensionCatalogueApiContext.Provider value={catalogueApi}>
+          <div className="flex flex-wrap items-center gap-2">
+            {machinePicker}
+            {pageButtons}
+          </div>
           <ActionResultMessage message={extensions.message} />
           {page ? (
             <ExtensionCataloguePage
@@ -605,6 +610,7 @@ export function ModulesSettingsTab(): JSX.Element {
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">
+            {machinePicker}
             <InboxSearchInput
               value={query}
               onChange={setQuery}
@@ -633,6 +639,7 @@ export function ModulesSettingsTab(): JSX.Element {
                 { value: 'off', label: appCopy.settings.modulesSettingsTab.off },
               ]}
             />
+            {pageButtons}
           </div>
 
           <ActionResultMessage message={extensions.message} />
