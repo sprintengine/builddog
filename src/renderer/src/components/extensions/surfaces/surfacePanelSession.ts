@@ -22,12 +22,19 @@ export type { SurfacePanelSession } from '../../../../../../packages/surface-rea
 /** The sentences that a session says itself, when the surface cannot be drawn or an action cannot be sent. */
 export type SurfaceSessionWords = SurfacePanelWords
 
-export type SurfacePanelSessionOptions = Omit<SharedPanelOptions, 'words' | 'commandId'>
+export type SurfacePanelSessionOptions = Omit<SharedPanelOptions, 'words' | 'commandId'> & {
+  /** A door's sentences, in place of a panel's. */
+  words?: SurfaceSessionWords
+}
 
 export type SurfaceSessionOptions = Omit<SharedOptions, 'words' | 'commandId'> & { words?: SurfaceSessionWords }
 
 export function createSurfacePanelSession(options: SurfacePanelSessionOptions): SurfacePanelSession {
-  return createSharedPanelSession({ ...options, words: copy.extensions.surfacePanel, commandId: () => randomId() })
+  return createSharedPanelSession({
+    ...options,
+    words: options.words ?? copy.extensions.surfacePanel,
+    commandId: () => randomId(),
+  })
 }
 
 export function createSurfaceSession(options: SurfaceSessionOptions): SurfacePanelSession {

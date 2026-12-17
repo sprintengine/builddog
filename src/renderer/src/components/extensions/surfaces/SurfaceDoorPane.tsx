@@ -1,0 +1,140 @@
+import { useEffect, useRef, useState, type ReactElement } from 'react'
+
+import { STUDIO_SURFACE_PANELS_CAPABILITY } from '../../../../../../packages/studio-protocol/src/public'
+import { copy } from '../../../../../shared/copy'
+import { extensionSurfaceId } from '../../../../../shared/modules/extension-ids'
+import { attachDoorNavFrame, setDoorNav } from '../../../modules/door-nav'
+import type { InternalRendererHost } from '../../../modules/renderer-host'
+import { windowStudioClient } from '../../../studio/windowStudioClient'
+import { useOptionalConfirmDialog } from '../../ui/ConfirmDialog'
+import { createExtensionOpener, type ExtensionOpener } from '../extensionOpener'
+import { createSurfacePanelSession, type SurfacePanelSession } from './surfacePanelSession'
+import { SurfacePanelView } from './SurfacePanelView'
+
+// A door with `"ui": "surface"`: BuildDog draws it full window from the layout
+// and data that the extension's worker sends, with the renderer that draws a
+// surface panel. A door belongs to the window's own machine, as a frame door
+// does, and to no workspace, so its worker keeps one model for it.
+//
+// A door with a sidebar keeps its list in its model at `/nav`. The session
+// reads it, and this pane hands it to the window's store of door lists
+// (door-nav.ts), which the sidebar draws as it draws a frame door's list. The
+// pane takes the frame's place there too: what the person does with the list
+// comes here, and goes to the worker as the actions `nav.select`, `nav.create`
+// and `nav.menu`. A web address that the door opens is asked of the person
+// first (extensionOpener.ts).
+
+export function SurfaceDoorPane({
+  extensionKey,
+  doorId,
+  host,
+  extensionName,
+}: {
+  extensionKey: string
+  doorId: string
+  /** The extension's host in this window: where a press opens a link. */
+  host?: InternalRendererHost
+  /** The extension's name, as the question before opening a link gives it; absent, its key. */
+  extensionName?: string
+}): ReactElement {
+  const [session, setSession] = useState<SurfacePanelSession | null>(null)
+  const [failure, setFailure] = useState<string | null>(null)
+  const dialogs = useOptionalConfirmDialog()
+  const dialogsRef = useRef(dialogs)
+  dialogsRef.current = dialogs
+  const opener = useRef<ExtensionOpener>(async () => false)
+
+  useEffect(() => {
+    let ended = false
+    let made: SurfacePanelSession | null = null
+    setSession(null)
+    setFailure(null)
+    // Closing the door withdraws a question about a link that is still open.
+    const closing = new AbortController()
+    opener.current = createExtensionOpener({
+      extensionKey,
+      extensionName: extensionName ?? extensionKey,
+      dialog: () => dialogsRef.current,
+      openWeb: async (url) =>
+        host ? (await host.openExternal(url)).ok : ((await window.api?.openExternal?.(url))?.ok ?? false),
+      openMail: (url) => void window.open(url, '_blank', 'noopener,noreferrer'),
+      signal: closing.signal,
+    })
+    void windowStudioClient().then(
+      (studio) => {
+        if (ended) return
+        if (!studio.supports(STUDIO_SURFACE_PANELS_CAPABILITY)) {
+          setFailure(copy.extensions.surfaceDoor.noStudio)
+          return
+        }
+        made = createSurfacePanelSession({
+          client: studio,
+          // A door is in no workspace: every window that shows it shares one model.
+          panel: { extensionId: extensionKey, panelId: doorId, workspaceId: null },
+          words: copy.extensions.surfaceDoor,
+          openUrl: (url) => void opener.current(url),
+          // A door has no workspace whose chats or files it could bring to the front.
+          openChat: () => false,
+          openFile: () => undefined,
+          locale: navigator.language,
+          warn: (message) => console.warn(`[extensions] ${extensionKey} door ${doorId}: ${message}`),
+        })
+        setSession(made)
+      },
+      () => {
+        if (!ended) setFailure(copy.extensions.surfaceDoor.noStudio)
+      },
+    )
+    return () => {
+      ended = true
+      closing.abort()
+      made?.close()
+    }
+  }, [extensionKey, extensionName, doorId, host])
+
+  useSurfaceDoorNav(extensionSurfaceId(extensionKey, doorId), session)
+
+  if (failure) {
+    return (
+      <div className="flex h-full items-center justify-center p-[var(--sem-space-lg)]">
+        <p className="max-w-[40ch] text-center text-muted">{failure}</p>
+      </div>
+    )
+  }
+  if (!session) return <div className="h-full" aria-busy="true" />
+  return (
+    <SurfacePanelView session={session} openLink={(href) => void opener.current(href)} locale={navigator.language} />
+  )
+}
+
+/**
+ * The door's list, from its session to the window's store of door lists, and
+ * the person's use of the list, from the store to the session. The pane
+ * attaches once the door is drawn, so that a row pressed while it loads waits
+ * in the store, as it does for a frame that has not loaded yet.
+ */
+function useSurfaceDoorNav(surfaceId: string, session: SurfacePanelSession | null): void {
+  useEffect(() => {
+    if (!session) return
+    let shown = ''
+    let detach: (() => void) | null = null
+    const follow = () => {
+      const state = session.state()
+      if (state.nav) {
+        const text = JSON.stringify(state.nav)
+        if (text !== shown) {
+          shown = text
+          setDoorNav(surfaceId, state.nav)
+        }
+      }
+      if (!detach && state.view?.ok)
+        detach = attachDoorNavFrame(surfaceId, (event, payload) => session.navigate(event, payload))
+    }
+    follow()
+    const stop = session.subscribe(follow)
+    return () => {
+      stop()
+      detach?.()
+    }
+  }, [surfaceId, session])
+}

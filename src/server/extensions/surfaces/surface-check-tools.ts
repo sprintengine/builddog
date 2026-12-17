@@ -369,7 +369,11 @@ export function createExtensionDevPanelTool(deps: ExtensionDevPanelToolDeps): Mc
 
       const openable = await openableExtension(lifecycle, moduleId)
       if (!openable.ok) return toolError(openable.code, openable.message)
-      const surfacePanels = openable.contributes.panels.filter((panel) => panel.ui === 'surface')
+      // A surface door is opened as a surface panel is, in no workspace, as BuildDog opens it.
+      const doorIds = new Set(openable.contributes.doors.map((door) => door.id))
+      const surfacePanels = [...openable.contributes.panels, ...openable.contributes.doors].filter(
+        (surface) => surface.ui === 'surface',
+      )
       const panelId = typeof args.panel === 'string' ? args.panel : undefined
       const panel = panelId ? surfacePanels.find((candidate) => candidate.id === panelId) : surfacePanels[0]
       if (!panel)
@@ -509,7 +513,7 @@ export function createExtensionDevPanelTool(deps: ExtensionDevPanelToolDeps): Mc
         params: {
           extensionId: moduleId,
           panelId: panel.id,
-          workspaceId,
+          workspaceId: doorIds.has(panel.id) ? null : workspaceId,
           ...(args.args !== undefined ? { args: args.args as JsonValue } : {}),
         },
         invokers: () => invokers,
@@ -561,7 +565,7 @@ export function createExtensionDevPanelTool(deps: ExtensionDevPanelToolDeps): Mc
         return toolSuccess({
           moduleId,
           panel: panel.id,
-          workspaceId,
+          workspaceId: doorIds.has(panel.id) ? null : workspaceId,
           ...(steps.length > 0 ? { stepsDone: done.length } : {}),
           outline: outlinePanel(window.controls.tree()),
           refusals: lists.refusals,

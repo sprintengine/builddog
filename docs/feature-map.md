@@ -815,6 +815,19 @@ shape and checks in `packages/extension-sdk/src/door-nav.ts`. Tests:
 `src/renderer/src/components/extensions/ExtensionDoorPage.test.tsx`, `src/renderer/src/modules/door-nav.test.ts`,
 `src/server/extensions/frames/frame-door-nav.test.ts`, `packages/extension-sdk/test/door-nav.test.ts`.
 
+**A surface door** (a door whose extension.json says `"ui": "surface"`, which the worker defines with `definePanel`
+and BuildDog draws full window with its own controls, in no workspace): the desktop window's door in
+`src/renderer/src/components/extensions/surfaces/SurfaceDoorPane.tsx`, chosen for it by
+`src/renderer/src/components/extensions/ExtensionSurfaceMount.tsx`, which hands the list in its model to the window's
+store of door lists in `src/renderer/src/modules/door-nav.ts` and takes the frame's place there; the list read from the
+door's data, and a press on it sent as an action, in `packages/surface-reader/src/session.ts` and `reader.ts`, with the
+reading and its checks in `packages/extension-sdk/src/door-nav.ts`; the phone's door, with its list first, in
+`mobile/src/features/doors/DoorScreen.tsx`, drawn with `mobile/src/features/panels/SurfacePanelScreen.tsx`; the
+worker's door declared as one of its surface panels in `src/server/extensions/extension-plan.ts`. Tests:
+`packages/extension-sdk/test/surface-door.test.ts`,
+`src/renderer/src/components/extensions/surfaces/SurfaceDoorPane.test.tsx`,
+`mobile/src/features/doors/doorLogic.regression.test.js`.
+
 **The window's controls for a surface panel** (the catalogue's components, drawn with the app's own controls from
 the tree that the surface reader makes): `src/renderer/src/components/extensions/components/` (`ComponentsView.tsx`,
 the edit protocol in `componentValue.ts`, the stationary rule for presses in `componentGestures.ts`, the menus and

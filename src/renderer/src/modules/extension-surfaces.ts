@@ -7,7 +7,10 @@
 // (extension-contributions.tsx); the pane, the door shell and Settings read
 // them from here.
 
-import type { ExtensionPanelContribution } from '../../../../packages/extension-sdk/src/extension-manifest'
+import type {
+  ExtensionDoorContribution,
+  ExtensionPanelContribution,
+} from '../../../../packages/extension-sdk/src/extension-manifest'
 import type { ExtensionSurfaceContribution, ExtensionSurfacePoint } from '../../../shared/modules/third-party-manifest'
 import type { InternalRendererHost } from './renderer-host'
 
@@ -15,8 +18,8 @@ export type LoadedExtensionSurface = {
   /** The extension's install key. */
   key: string
   point: ExtensionSurfacePoint
-  /** What extension.json declares: a surface panel has no `entry`. */
-  contribution: ExtensionSurfaceContribution | ExtensionPanelContribution
+  /** What extension.json declares: a surface panel or door has no `entry`. */
+  contribution: ExtensionSurfaceContribution | ExtensionPanelContribution | ExtensionDoorContribution
   /** The extension's scoped host, for what a frame's admitted client calls do in this window. */
   host: InternalRendererHost
   /** Whether it may be offered now: the extension is switched on and still served. Absent: always. */

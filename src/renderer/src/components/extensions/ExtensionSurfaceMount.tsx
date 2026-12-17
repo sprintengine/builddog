@@ -39,6 +39,7 @@ import { attachDoorNavFrame, selectDoorNavRow, setDoorNav } from '../../modules/
 import { EmptyState } from '../ui/EmptyState'
 import { useOptionalConfirmDialog } from '../ui/ConfirmDialog'
 import { createExtensionOpener } from './extensionOpener'
+import { SurfaceDoorPane } from './surfaces/SurfaceDoorPane'
 import { SurfacePanelPane } from './surfaces/SurfacePanelPane'
 
 // One extension surface (a pane tab, a door, a settings section, a custom editor), drawn in a
@@ -116,6 +117,17 @@ export function ExtensionSurfaceMount(props: ExtensionSurfaceMountProps): ReactE
   // A panel that draws its own page, in a window that does not draw frames.
   if (loaded?.desktopOnly) return <EmptyState title={copy.extensions.extensionSurfaceMount.desktopOnly} />
   if (panel && loaded?.contribution.ui === 'surface') return <SurfacePanelMount {...props} loaded={loaded} />
+  if (props.point === 'doors' && loaded?.contribution.ui === 'surface')
+    return (
+      <div className={['relative h-full min-h-0 w-full', props.className ?? ''].join(' ')}>
+        <SurfaceDoorPane
+          extensionKey={props.extensionKey}
+          doorId={props.id}
+          host={loaded.host}
+          {...(loaded.extension ? { extensionName: loaded.extension.name } : {})}
+        />
+      </div>
+    )
   return <FrameSurfaceMount {...props} />
 }
 
