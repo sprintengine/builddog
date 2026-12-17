@@ -12,6 +12,7 @@ import { useSessionData } from "../../navigation/SessionDataProvider";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { space, typography, type Theme } from "../../theme/tokens";
 import { copy } from "../../../../src/shared/copy";
+import { askToOpenLink } from "../panels/askToOpenLink";
 import { createDoorHost, type DoorHost } from "./doorHost";
 import {
   DOOR_PAGE_BRIDGE,
@@ -154,6 +155,15 @@ export function DoorScreen({ deviceId, extensionId, doorId, title, onBack, onOpe
                   if (moduleId === null || moduleId === extensionId) deliver({});
                 })
               : studio.onStudioEvents(extensionId, event, deliver),
+        openLink: (url) =>
+          askToOpenLink(
+            {
+              deviceId,
+              extensionId,
+              extensionName: latest.current.doors?.find((each) => each.extensionId === extensionId)?.extensionName ?? extensionId,
+            },
+            url,
+          ),
         nav(next) {
           lastNav.set(navKey, next);
           setNav(next);

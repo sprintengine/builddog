@@ -11,11 +11,15 @@
 //   own connection there. The desktop checks it as the extension (its
 //   approval) and as this phone's pairing (its grant), exactly as it checks a
 //   paired window's. A client method that the desktop admitted (a toast,
-//   opening another door, following one of the desktop's events) is then
-//   carried out here.
+//   opening another door, following one of the desktop's events, opening a
+//   link) is then carried out here.
 // - The door's navigation (`nav.set`, `nav.select`) is drawn by the phone as
 //   a list, and a press on that list goes back to the frame as `nav.select`,
 //   `nav.create` or `nav.menu`.
+// - A link (`links.open`) must be a web address, which is checked before the
+//   desktop is asked. The phone cannot see a press inside the frame, as a
+//   desktop window can, so it asks the person before the link leaves the app
+//   (askToOpenLink.ts).
 //
 // No react-native import, so `node --test` can pin it.
 
@@ -34,6 +38,7 @@ import {
   EXTENSION_FRAME_PROTOCOL,
   createExtensionFrameBudget,
   extensionFrameMessageBytes,
+  isExtensionFrameWebLink,
   type ExtensionFrameTheme,
 } from "../../../../src/shared/extension-frames";
 import { readDoorNav, type DoorNav } from "./doorLogic";
@@ -68,6 +73,8 @@ export type DoorHostClient = {
   nav(next: DoorNav): void;
   /** The frame marked a row of its navigation as selected, or none. */
   navSelected(id: string | null): void;
+  /** Open a web address in the system's browser, once the person agreed. Answers whether it opened. */
+  openLink(url: string): Promise<boolean>;
 };
 
 export type DoorHostOptions = {
@@ -130,13 +137,15 @@ export function createDoorHost(options: DoorHostOptions): DoorHost {
   const event = (name: string, payload: unknown) => post({ kind: "evt", event: name, payload });
 
   /** A client method that the desktop admitted, carried out here. */
-  function carryOut(method: string, params: unknown): unknown {
+  async function carryOut(method: string, params: unknown): Promise<unknown> {
     const given = (params ?? {}) as Record<string, unknown>;
     if (method === "toast") {
       options.client.toast(given);
       return { ok: true };
     }
     if (method === "doors.open") return { opened: typeof given.id === "string" && options.client.openDoor(given.id) };
+    // The address was checked before the desktop was asked (`request`).
+    if (method === "links.open") return { opened: await options.client.openLink(given.url as string) };
     if (method === "events.subscribe") {
       const name = given.event;
       if (typeof name !== "string") throw new Error(words.eventsSubscribeTakesAnEvent);
@@ -167,19 +176,15 @@ export function createDoorHost(options: DoorHostOptions): DoorHost {
   }
 
   async function request(id: number, method: string, params: unknown): Promise<void> {
-    const known = extensionFrameMethod(method);
-    // The navigation is the phone's own list. Where the desktop's table
-    // names its methods, the desktop admits them first, as it does every
-    // other client method; a desktop from before the door navigation
-    // contract does not, and the list is drawn without asking it.
-    const nav = method === DOOR_NAV.set || method === DOOR_NAV.select;
-    if (!nav || known) {
-      const answered = await options.call(method, params);
-      if (!answered.ok) return answer(id, { code: answered.code, message: answered.message });
-      if (!nav && known?.runs !== "client") return answer(id, { result: answered.result });
+    if (method === "links.open") {
+      const url = params !== null && typeof params === "object" ? (params as { url?: unknown }).url : undefined;
+      if (!isExtensionFrameWebLink(url)) return answer(id, { code: "invalid_params", message: words.linksOpenTakesAWebAddress });
     }
+    const answered = await options.call(method, params);
+    if (!answered.ok) return answer(id, { code: answered.code, message: answered.message });
+    if (extensionFrameMethod(method)?.runs !== "client") return answer(id, { result: answered.result });
     try {
-      answer(id, { result: carryOut(method, params) });
+      answer(id, { result: await carryOut(method, params) });
     } catch (error) {
       answer(id, { code: "invalid_params", message: error instanceof Error ? error.message : String(error) });
     }

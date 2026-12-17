@@ -1,6 +1,6 @@
 import * as Crypto from "expo-crypto";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ActivityIndicator, Alert, Linking, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
 import type { SurfacePanelSession, SurfacePanelState } from "../../../../packages/surface-reader/src/session";
 import { desktopStudio, studioFailure, studioTargetOf } from "../../api/desktopStudio";
@@ -13,6 +13,7 @@ import { radius, space, typography, type Theme } from "../../theme/tokens";
 import { copy } from "../../../../src/shared/copy";
 import { useChats } from "../conversations/ChatsContext";
 import type { CliRuntime } from "../conversations/launchLogic";
+import { askToOpenLink } from "./askToOpenLink";
 import { SurfaceTree } from "./surface/SurfaceView";
 
 // One surface panel of an extension on a paired desktop, drawn in the phone's
@@ -24,9 +25,6 @@ import { SurfaceTree } from "./surface/SurfaceView";
 
 /** A panel quicker than this shows no spinner at all. */
 const LOADING_GRACE_MS = 300;
-
-/** The hosts that a person allowed an extension to open without asking, for as long as the app runs. */
-const allowedHosts = new Map<string, Set<string>>();
 
 const NO_STATE: SurfacePanelState = { view: null, revision: 0, run: "", unavailable: null, refused: null, pendingEdits: [] };
 const noSubscribe = () => () => undefined;
@@ -68,37 +66,7 @@ export function SurfacePanelScreen({ deviceId, workspaceId, extensionId, panelId
 
   /** Open `url`, after asking the person when it is a web address. A mail address opens without a question. */
   const openUrl = useCallback(
-    (url: string) => {
-      if (/^mailto:/iu.test(url)) {
-        void Linking.openURL(url).catch(() => undefined);
-        return;
-      }
-      let host: string;
-      try {
-        const target = new URL(url);
-        if (target.protocol !== "https:" && target.protocol !== "http:") return;
-        host = target.host;
-      } catch {
-        return;
-      }
-      const key = `${deviceId}\u0000${extensionId}`;
-      const open = () => void Linking.openURL(url).catch(() => undefined);
-      if (allowedHosts.get(key)?.has(host)) return open();
-      const words = copy.extensions.extensionOpener;
-      Alert.alert(words.wantsToOpen(title, host), url.length > 300 ? `${url.slice(0, 300)}…` : url, [
-        { text: words.cancel, style: "cancel" },
-        {
-          text: words.alwaysAllow(host),
-          onPress: () => {
-            let hosts = allowedHosts.get(key);
-            if (!hosts) allowedHosts.set(key, (hosts = new Set()));
-            hosts.add(host);
-            open();
-          },
-        },
-        { text: words.open, onPress: open },
-      ]);
-    },
+    (url: string) => void askToOpenLink({ deviceId, extensionId, extensionName: title }, url),
     [deviceId, extensionId, title],
   );
 

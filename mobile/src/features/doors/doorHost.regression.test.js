@@ -16,7 +16,7 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 function harness(overrides = {}) {
   const posted = [];
   const calls = [];
-  const done = { toasts: [], doors: [], navs: [], selected: [], followed: [], left: 0, failed: [] };
+  const done = { toasts: [], doors: [], navs: [], selected: [], followed: [], links: [], left: 0, failed: [] };
   const host = createDoorHost({
     post: (message) => posted.push(message),
     call: async (method, params) => {
@@ -36,6 +36,10 @@ function harness(overrides = {}) {
       },
       nav: (next) => done.navs.push(next),
       navSelected: (id) => done.selected.push(id),
+      openLink: async (url) => {
+        done.links.push(url);
+        return overrides.agree ?? true;
+      },
     },
     theme: () => ({ colorScheme: "dark", tokens: { "--bg-surface": "#111" } }),
     locale: "en-GB",
@@ -123,6 +127,41 @@ test("the navigation is the phone's list: set and selected by the frame, pressed
     { se: 1, kind: "evt", event: "nav.create", payload: {} },
     { se: 1, kind: "evt", event: "nav.menu", payload: { id: "a", action: "delete" } },
   ]);
+});
+
+test("the navigation is the desktop's to admit first, as every client method is", async () => {
+  const { posted, calls, done, send } = harness({ answer: () => ({ ok: false, code: "not_permitted", message: "No." }) });
+  send({ kind: "req", id: 15, method: DOOR_NAV.set, params: { items: [{ id: "a", label: "Export flow" }] } });
+  await settle();
+  assert.deepEqual(calls.map((call) => call.method), [DOOR_NAV.set]);
+  assert.deepEqual(done.navs, []);
+  assert.equal(posted[0].error.code, "not_permitted");
+});
+
+test("links.open opens a web address once the desktop admitted it, and refuses any other address", async () => {
+  const { posted, calls, done, send } = harness();
+  send({ kind: "req", id: 16, method: "links.open", params: { url: "https://github.com/acme/app/pull/12" } });
+  send({ kind: "req", id: 17, method: "links.open", params: { url: "javascript:alert(1)" } });
+  send({ kind: "req", id: 18, method: "links.open", params: { url: "file:///Users/dev/notes.txt" } });
+  send({ kind: "req", id: 19, method: "links.open", params: {} });
+  await settle();
+  assert.deepEqual(calls.map((call) => call.method), ["links.open"], "only the web address reaches the desktop");
+  assert.deepEqual(done.links, ["https://github.com/acme/app/pull/12"]);
+  const byId = Object.fromEntries(posted.map((message) => [message.id, message]));
+  assert.deepEqual(byId[16].result, { opened: true });
+  for (const id of [17, 18, 19]) assert.equal(byId[id].error.code, "invalid_params");
+
+  // The person said no: nothing opened.
+  const declined = harness({ agree: false });
+  declined.send({ kind: "req", id: 20, method: "links.open", params: { url: "http://example.com/" } });
+  await settle();
+  assert.deepEqual(declined.posted[0].result, { opened: false });
+
+  // The desktop refused it: the person is never asked.
+  const refused = harness({ answer: () => ({ ok: false, code: "not_permitted", message: "No." }) });
+  refused.send({ kind: "req", id: 21, method: "links.open", params: { url: "https://example.com/" } });
+  await settle();
+  assert.deepEqual(refused.done.links, []);
 });
 
 test("a message past the frame's budget is refused, and one that is not the envelope is ignored", async () => {
