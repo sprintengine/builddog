@@ -152,8 +152,9 @@ data folder and the distribution's are both in an older format.
 ## D. Files, git and `C:\` (spec V4, V5)
 
 1. Open New chat on a workspace in `C:\` bound to WSL: Ubuntu-24.04.
-   **Expect:** "On C: — slow from Ubuntu-24.04. Run on This PC for full
-   speed." under the scope line. The chat still starts.
+   **Expect:** a warning in the tray above the box: "This project is on the
+   Windows file system. Open projects on the WSL file system for faster file
+   operations.", with a "Run on This PC" button. The chat still starts.
    **distro:** `ps -ef | grep -E 'claude|codex'`.
    **Expect:** its working directory is under `/mnt/c/...`.
 2. V4: in a repository of about 50,000 files, time `git status` and a
@@ -172,8 +173,9 @@ data folder and the distribution's are both in an older format.
 4. Open New chat, pick a project inside the distribution
    (`\\wsl.localhost\Ubuntu-24.04\home\dev\repo`), and pick "This PC
    (Windows)" in the machine list.
-   **Expect:** the machine can be picked, with "In Ubuntu-24.04 — slow from
-   Windows. Run on WSL: Ubuntu-24.04 for full speed." under the scope line.
+   **Expect:** the machine can be picked, and the tray above the box warns
+   "This project is on the WSL file system. Run it in WSL for faster file
+   operations.", with a "Run in WSL: Ubuntu-24.04" button.
    Send a message.
    **PowerShell:** `Get-CimInstance Win32_Process -Filter "Name like 'claude%' or Name like 'node%'" | Select ProcessId, CommandLine`.
    **Expect:** the agent runs on Windows, and asked for its working
