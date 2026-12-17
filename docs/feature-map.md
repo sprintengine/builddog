@@ -591,6 +591,16 @@ call has to reach its chat, and `workspace.list` lists container chats (`src/ser
 **The phone app**: its own package in `mobile/` (`mobile/README.md`), chats in
 `mobile/src/features/conversations/`, the protocol client in `mobile/src/api/`. Gate: `npm run ci` inside `mobile/`.
 
+**The phone's doors** (the paired desktops' extension doors, listed in Settings where Canvas used to be, each with
+its rail glyph, and opened full screen in a WebView): the list in `mobile/src/features/doors/useDesktopDoors.ts` and
+`mobile/src/features/settings/SettingsScreen.tsx`, the door in `mobile/src/features/doors/DoorScreen.tsx`, its
+navigation list in `DoorNavList.tsx`, the page around the frame and its rules in `doorLogic.ts`, the bridge in
+`doorHost.ts`, and the calls in `mobile/src/api/extensionDoors.ts`. The phone is one more client of the desktop's
+extension frames: it asks for the door's document (`extension.frame`) and passes each host call (`extension.call`)
+over its own connection, so the desktop checks the extension's approval and the pairing's grant. Doc:
+`mobile/docs/doors.md`. Tests: `mobile/src/features/doors/doorLogic.regression.test.js`,
+`mobile/src/features/doors/doorHost.regression.test.js`, `mobile/src/api/extensionDoors.regression.test.js`.
+
 **Web client** (a browser tab on a BuildDog): served by `src/server/web/` (`web-front-door.ts`, `web-listener.ts`),
 the browser build's shims in `src/renderer/src/web/`; embedded chats in `src/renderer/src/web/embed/`
 (doc `docs/embedding-a-conversation.md`).
@@ -772,9 +782,10 @@ its folder and access), the review `src/renderer/src/components/settings/Approva
 `src/main/modules/extension-approvals.test.ts`.
 
 **Extension frames** (a panel with `"ui": "html"`, a door, a settings section or a custom editor, drawn in a sandboxed
-frame in a desktop window, local or paired, and in a browser tab, which loads it inside the web listener's wrapper
-document; the phone does not draw one, and `drawsExtensionFrames` in `src/renderer/src/studio/extensions.ts` says
-which windows do): the
+frame in a desktop window, local or paired, in a browser tab, which loads it inside the web listener's wrapper
+document, and on the phone, which draws a door in a WebView inside a wrapper of its own
+(`mobile/src/features/doors/`); `drawsExtensionFrames` in `src/renderer/src/studio/extensions.ts` says which windows
+do): the
 document in `src/server/extensions/frames/` (`frame-document.ts`, `frame-bootstrap.ts`, and the web listener's
 `frame-route.ts` with its `frame-cache.ts`), the desktop shell's `src/main/extension-frames/extension-frame-shell.ts`, the window's bridge
 `src/renderer/src/modules/extension-frame-host.ts` and mount

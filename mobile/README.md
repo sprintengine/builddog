@@ -257,7 +257,8 @@ way, from `packages/studio-protocol`. The policy for wire
 changes is `docs/compatibility.md` at the repository root.
 
 `docs/conversations.md` describes how the chat list and a chat behave in
-detail.
+detail, and `docs/doors.md` how the phone lists a desktop's extension doors
+and draws one.
 
 ## Notes
 
