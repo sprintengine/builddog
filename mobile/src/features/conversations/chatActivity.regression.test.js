@@ -8,7 +8,7 @@ const lane = (id, status) => ({ id, turn: "t1", task: "Map the router", status, 
 
 test("a studio tool is read by its own name on every runtime, and no other server's is", () => {
   assert.equal(studioToolName({ name: "mcp__builddog__browser_open" }), "browser_open");
-  assert.equal(studioToolName({ name: "builddog.canvas_edit" }), "canvas_edit");
+  assert.equal(studioToolName({ name: "builddog.browser_close" }), "browser_close");
   assert.equal(studioToolName({ name: "browser_open", serverName: "builddog" }), "browser_open");
   assert.equal(studioToolName({ name: "mcp__playwright__browser_navigate" }), null);
 });
@@ -26,14 +26,12 @@ test("rows come in the order the agent first touched each thing, the Library las
       tools("r1", [tool("e1", "Edit", { kind: "file_edit", input: { file_path: "src/a.ts" } })]),
       tools("r2", [tool("b1", "mcp__builddog__browser_open", { status: "running", input: { url: "http://localhost:5173/export" } })]),
       { kind: "agent", id: "a1", lane: lane("l1", "running") },
-      tools("r3", [tool("c1", "mcp__builddog__canvas_edit", { input: { board: "export-flow" } })]),
       tools("r4", [tool("g1", "GenerateImage", { input: { path: "out/flow.png", prompt: "the export flow" } })]),
     ],
     [lane("l1", "running"), lane("l2", "done")],
   );
-  assert.deepEqual(activity.order, ["changes", "browser", "agents", "canvas", "library"]);
+  assert.deepEqual(activity.order, ["changes", "browser", "agents", "library"]);
   assert.deepEqual(activity.browser, { live: true, url: "http://localhost:5173/export" });
-  assert.deepEqual(activity.canvas, { live: false, board: "export-flow", ref: "export-flow" });
   assert.deepEqual(activity.agents, { total: 2, working: 1 });
   assert.equal(activity.sent.length, 1);
   assert.deepEqual(activity.steps.map((step) => step.tool.id), ["g1"]);
@@ -45,18 +43,9 @@ test("an edit still running is live", () => {
   assert.equal(activity.editing, true);
 });
 
-test("a board named by its id reads as its name, and keeps the id its picture is asked for by", () => {
-  const id = "canvas://ws_aaaaaaaaaaaaaaaaaaaaaaaa/arch.excalidraw";
-  const activity = phoneChatActivity(
-    [
-      tools("r1", [tool("c1", "mcp__builddog__canvas_describe", { input: { board: id } })]),
-      tools("r2", [tool("c2", "mcp__builddog__canvas_screenshot", { input: {} })]),
-    ],
-    [],
-  );
-  assert.deepEqual(activity.canvas, { live: false, board: "arch", ref: id });
-  const unnamed = phoneChatActivity([tools("r1", [tool("c1", "mcp__builddog__canvas_list", { input: {} })])], []);
-  assert.deepEqual(unnamed.canvas, { live: false, board: null, ref: null });
+test("a canvas tool of an extension is not one of the app's own rows", () => {
+  const activity = phoneChatActivity([tools("r1", [tool("c1", "mcp__builddog__canvas_describe", { input: { board: "arch" } })])], []);
+  assert.deepEqual(activity.order, []);
 });
 
 test("the Browser row names the page's host", () => {

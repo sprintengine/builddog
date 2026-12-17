@@ -1071,7 +1071,7 @@ The title pill opens the chat's page, the phone's form of the desktop's
 right-hand panel. It heads the chat with its harness's logo, its title, its
 project, its machine, and the harness and model in words ("Claude Code · Opus
 5.5"); a subagent's page has a card up to its parent first. Then what the
-agent touched (Changes, Subagents, Browser, Canvas, Library), then the facts
+agent touched (Changes, Subagents, Browser, Library), then the facts
 that are controls of their own, as the desktop's panel carries them off the
 strip under its composer: Branch (with its worktree, opening the changed
 files), Pull request (opening it), Server (the local servers its agents

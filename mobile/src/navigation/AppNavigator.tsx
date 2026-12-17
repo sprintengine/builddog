@@ -42,10 +42,8 @@ import { NewChatScreen } from "../features/conversations/NewChatScreen";
 import { routesAfterNewChat, routesAfterSchedule } from "../features/conversations/launchLogic";
 import { openWebTarget, WebTargetsScreen } from "../features/web/WebTargetsScreen";
 import { ScheduledAgentsScreen } from "../features/scheduled/ScheduledAgentsScreen";
-import { CanvasesScreen } from "../features/canvas/CanvasesScreen";
-import { CanvasBoardRoute } from "../features/canvas/CanvasBoardRoute";
-import { canvasTargetParams, chatCanvasBoard } from "../features/canvas/canvasLogic";
 import { SurfacePanelScreen } from "../features/panels/SurfacePanelScreen";
+import { DoorScreen } from "../features/doors/DoorScreen";
 import { readWebTargets } from "../features/web/webTargetsLogic";
 import { stackScreenOptions } from "./navigationTheme";
 import { ChatGroupingRoute, PairingRoute, SettingsRoute } from "./routes";
@@ -205,18 +203,6 @@ export function AppNavigator() {
                 viewsPullRequests(chat.deviceId)
                   ? (url) => navigation.push("PullRequest", { deviceId: chat.deviceId, url })
                   : undefined
-              }
-              onOpenCanvas={(board) => {
-                const target = chatCanvasBoard(board, chat);
-                if (target) navigation.push("CanvasBoard", canvasTargetParams(target));
-              }}
-              onOpenCanvases={(projectName) =>
-                // not-copy: this is a route name that the navigator matches, and no person reads it.
-                navigation.push("Canvases", {
-                  deviceId: chat.deviceId,
-                  workspaceId: chat.workspaceId,
-                  ...(projectName ? { projectName } : {}),
-                })
               }
               onOpenPanel={(panel) =>
                 navigation.push("SurfacePanel", {
@@ -457,8 +443,15 @@ export function AppNavigator() {
             onOpenWeb={() => navigation.navigate("Web")}
             // not-copy: this is a route name that the navigator matches, and no person reads it.
             onOpenScheduled={() => navigation.navigate("Scheduled")}
-            // not-copy: this is a route name that the navigator matches, and no person reads it.
-            onOpenCanvases={() => navigation.navigate("Canvases")}
+            onOpenDoor={({ session, door }) =>
+              // not-copy: this is a route name that the navigator matches, and no person reads it.
+              navigation.navigate("Door", {
+                deviceId: session.deviceId,
+                extensionId: door.extensionId,
+                doorId: door.doorId,
+                title: door.title,
+              })
+            }
           />
         )}
       </HomeStack.Screen>
@@ -473,32 +466,13 @@ export function AppNavigator() {
           />
         )}
       </HomeStack.Screen>
-      <HomeStack.Screen name="Canvases" options={{ headerShown: false }}>
+      <HomeStack.Screen name="Door" options={{ headerShown: false }}>
         {({ navigation, route }) => (
-          <CanvasesScreen
-            chat={
-              route.params?.deviceId && route.params.workspaceId
-                ? {
-                    deviceId: route.params.deviceId,
-                    workspaceId: route.params.workspaceId,
-                    projectName: route.params.projectName ?? null,
-                  }
-                : null
-            }
-            onBack={() => navigation.goBack()}
-            onOpenBoard={(target) => navigation.push("CanvasBoard", canvasTargetParams(target))}
-            sessions={sessions}
-          />
-        )}
-      </HomeStack.Screen>
-      <HomeStack.Screen name="CanvasBoard" options={{ headerShown: false }}>
-        {({ navigation, route }) => (
-          <CanvasBoardRoute
+          <DoorScreen
+            {...route.params}
             onBack={() => navigation.goBack()}
             // not-copy: this is a route name that the navigator matches, and no person reads it.
-            onStarted={(deviceId, thread) => navigation.push("Conversation", { deviceId, thread })}
-            params={route.params}
-            sessions={sessions}
+            onOpenDoor={(door) => navigation.push("Door", door)}
           />
         )}
       </HomeStack.Screen>

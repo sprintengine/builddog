@@ -21,8 +21,8 @@ import { NoticesProvider } from "../features/notices/NoticesContext";
 import { ThemeProvider, useTheme } from "../theme/ThemeProvider";
 import type { DeviceNotesStore } from "../storage/sessionStore";
 import { fakeWorkspacesApi } from "./fakeWorkspaces";
-import { fakeCanvasSource } from "./fakeCanvases";
-import { CanvasSourceContext } from "../features/canvas/CanvasSourceContext";
+import { fakeDoorSource } from "./fakeDoors";
+import { DoorSourceContext } from "../features/doors/DoorSourceContext";
 import { ConversationScreen } from "../features/conversations/ConversationScreen";
 import { ConversationAgentsScreen } from "../features/conversations/ConversationAgentsScreen";
 import { ConversationAgentScreen } from "../features/conversations/ConversationAgentScreen";
@@ -114,11 +114,10 @@ const linking: LinkingOptions<VerifyRootParamList> = {
           ChatLink: "chat/:workspaceId",
           Notices: "notices",
           SettingsHome: "settings",
-          // Every board, and one board's picture (see fakeCanvases.ts):
-          //   builddog://verify/canvases
-          //   builddog://verify/canvas/dev_verify/export-flow?path=export-flow.excalidraw&workspaceId=ws-mobile
-          Canvases: "canvases",
-          CanvasBoard: "canvas/:deviceId/:name",
+          // A door, full screen (see fakeDoors.ts); Canvas opens on its list of boards:
+          //   builddog://verify/door/dev_verify/sprintengine.canvas/boards
+          //   builddog://verify/door/dev_verify/sprintengine.notes/notes
+          Door: "door/:deviceId/:extensionId/:doorId",
           Desktop: "desktop/:deviceId",
           Appearance: "appearance",
           ChatGrouping: "grouping",
@@ -395,7 +394,7 @@ function VerifyShell() {
       <StatusBar barStyle={theme.isDark ? "light-content" : "dark-content"} />
       <ToastProvider>
         <SessionDataContext.Provider value={sessionData}>
-          <CanvasSourceContext.Provider value={fakeCanvasSource}>
+          <DoorSourceContext.Provider value={fakeDoorSource}>
             <ChatsProvider
               activeDeviceId={verifySession.deviceId}
               conversationsApiOverride={fakeConversationsApi}
@@ -428,7 +427,7 @@ function VerifyShell() {
                 )}
               </NoticesProvider>
             </ChatsProvider>
-          </CanvasSourceContext.Provider>
+          </DoorSourceContext.Provider>
         </SessionDataContext.Provider>
       </ToastProvider>
     </PairingLinkProvider>

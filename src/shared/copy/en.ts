@@ -8953,53 +8953,6 @@ export const en = {
           'The desktop paired this phone as a different Tailscale device, so it no longer accepts it from this one. Pair again to continue.',
       },
     },
-    canvas: {
-      // mobile/src/features/canvas/CanvasBoardScreen.tsx
-      canvasBoardScreen: {
-        thisPhoneIsNoLonger: 'This phone is no longer paired with that desktop.',
-        couldNotBeReached: (machine: unknown) => `${machine} could not be reached.`,
-        back: 'Back',
-        thisBoardCouldNotBe: 'This board could not be shown',
-        opensThePictureFullScreen: 'Opens the picture full screen.',
-        theBoard: (name: unknown) => `The board ${name}`,
-        askingForThisBoard: (machine: unknown) => `Asking ${machine} for this board`,
-        starting: 'Starting…',
-        continueInANewChat: 'Continue in a new chat',
-        refreshing: 'Refreshing…',
-        tryAgain: 'Try again',
-        refresh: 'Refresh',
-        theDesktop: 'The desktop',
-      },
-      // mobile/src/features/canvas/canvasLogic.ts
-      canvasLogic: {
-        thisBoardSProjectIs: (machine: unknown) =>
-          `This board's project is gone from ${machine}. Update BuildDog there, or continue from a chat on ${machine}.`,
-        didNotAnswer: (machine: unknown) => `${machine} did not answer.`,
-        deletedProject: 'Deleted project',
-        isntSharingBoardsRightNow: (machine: unknown) =>
-          `${machine} isn't sharing boards right now. Open BuildDog there and try again.`,
-        thisPhoneMayNotRead: (machine: unknown) =>
-          `This phone may not read ${machine}'s projects, so not its boards. Pair again with project access.`,
-        sentNoPictureOfThis: (machine: unknown) => `${machine} sent no picture of this board.`,
-        didNotListItsBoards: (machine: unknown) => `${machine} did not list its boards.`,
-        couldNotDrawThisBoard: (machine: unknown) => `${machine} could not draw this board.`,
-        empty: 'Empty',
-        elements: (count: number) => `${count} ${count === 1 ? 'element' : 'elements'}`,
-      },
-      // mobile/src/features/canvas/CanvasesScreen.tsx
-      canvasesScreen: {
-        back: 'Back',
-        canvases: 'Canvases',
-        readingTheDesktopsBoards: "Reading the desktops' boards",
-        noBoardsYetWhenAn: "No boards yet. When an agent draws on a desktop's Canvas, it shows here.",
-        opensAPictureOfThe: 'Opens a picture of the board.',
-        noBoardsOn: (desktop: string) => `No boards on ${desktop} yet.`,
-        changed: (when: string) => `changed ${when}`,
-        pairADesktopToSee: 'Pair a desktop to see its Canvas boards here.',
-        noPairedDesktopLetsThis:
-          'No paired desktop lets this phone read its projects, so none can show its boards. Pair again with project access.',
-      },
-    },
     components: {
       // mobile/src/components/BottomSheet.tsx
       bottomSheet: {
@@ -9243,24 +9196,19 @@ export const en = {
         changes: 'Changes',
         subagents: 'Subagents',
         browser: 'Browser',
-        canvas: 'Canvas',
         library: 'Library',
         whatTheAgentTouchesShows:
-          'When the agent changes files, starts subagents or opens a page or board, they will be listed here.',
+          'When the agent changes files, starts subagents or opens a page, they will be listed here.',
         fromYou: 'From you',
         fromTheAgent: 'From the agent',
         thisDesktopDoesnTSend: "This desktop doesn't send pictures yet.",
         usage: 'Usage',
         aPageInTheDesktop: "A page in the desktop's browser",
-        aBoardOnTheDesktop: 'A board on the desktop',
-        theDesktopSBoards: "The desktop's boards",
-        drawnOnADesktopBoard: 'To see this board, open Canvas on the desktop.',
         backToTheChat: 'Back to the chat',
         back: 'Back',
         working: (count: number) => `${count} working`,
         allDone: 'All done',
         agentHere: 'Agent here',
-        drawing: 'Drawing',
       },
       // mobile/src/features/conversations/ChatsContext.tsx
       chatsContext: {
@@ -10385,6 +10333,17 @@ export const en = {
         desktopOn: (host: unknown) => `Desktop on ${host}`,
       },
     },
+    // mobile/src/features/doors: an extension's door, drawn on the phone in a WebView from the paired desktop.
+    doors: {
+      back: 'Back',
+      opening: (title: unknown) => `Opening ${title}`,
+      couldNotOpen: 'This door could not be opened',
+      tryAgain: 'Try again',
+      gone: 'This door is no longer on the desktop.',
+      noChatDraft: 'A door cannot start a chat from the phone.',
+      navSetTakesItems: 'nav.set takes a list of rows, each with an id and a label.',
+      navSelectTakesAnId: 'nav.select takes the id of a row, or null.',
+    },
     // mobile/src/features/panels: an extension's surface panel, drawn on the phone from what its worker sends.
     panels: {
       actionTooLarge: 'That was too much to send to the panel at once.',
@@ -10708,8 +10667,6 @@ export const en = {
         web: 'Web',
         agentsDesktopsRunOnA: 'Agents desktops run on a schedule',
         scheduledAgents: 'Scheduled agents',
-        boardsAgentsDrewOnDesktop: 'Boards agents drew on desktop Canvases',
-        canvases: 'Canvases',
         general: 'General',
         appearance: 'Appearance',
         newestFirstByProjectOr: 'How chats are grouped, and whether each takes two lines or one.',

@@ -11,6 +11,8 @@ import { useThemedStyles } from "../theme/ThemeProvider";
 import type { Theme } from "../theme/tokens";
 import { useChats } from "../features/conversations/ChatsContext";
 import { readWebTargets } from "../features/web/webTargetsLogic";
+import { useDesktopDoors, type DesktopDoor } from "../features/doors/useDesktopDoors";
+import type { MobileSession } from "../api/types";
 import { usePairingLink } from "./PairingLinkContext";
 import { useSessionData, useSnapshot } from "./SessionDataProvider";
 
@@ -81,6 +83,8 @@ export function PairingRoute() {
   );
 }
 
+const NO_SESSIONS: MobileSession[] = [];
+
 /**
  * Settings is mounted in two places — the chat list's top bar and the offline
  * gate — so the wiring lives here once. `onBack` is passed only where a stack
@@ -93,7 +97,7 @@ export function SettingsRoute({
   onOpenChatGrouping,
   onOpenWeb,
   onOpenScheduled,
-  onOpenCanvases,
+  onOpenDoor,
 }: {
   onBack?: () => void;
   onOpenDesktops: () => void;
@@ -101,11 +105,13 @@ export function SettingsRoute({
   onOpenChatGrouping: () => void;
   onOpenWeb?: () => void;
   onOpenScheduled?: () => void;
-  onOpenCanvases?: () => void;
+  onOpenDoor?: (entry: DesktopDoor) => void;
 }) {
   // The web count is read from the snapshot, so it is read while this is open.
   const { sessions, snapshot, isFleetRefreshing, refreshFleet } = useSnapshot();
   const { chatGrouping, chatRowStyle, followUpBehavior, setFollowUpBehavior } = useChats();
+  // The doors are read only where the stack can open one.
+  const doors = useDesktopDoors(onOpenDoor ? sessions : NO_SESSIONS);
 
   // Fleet summaries are one gateway read per online desktop, so they are fetched
   // when this screen comes into view rather than kept warm behind the tabs.
@@ -127,7 +133,8 @@ export function SettingsRoute({
       onOpenDesktops={onOpenDesktops}
       onOpenWeb={onOpenWeb}
       onOpenScheduled={onOpenScheduled}
-      onOpenCanvases={onOpenCanvases}
+      doors={doors}
+      onOpenDoor={onOpenDoor}
       onRefreshFleet={refreshFleet}
       sessions={sessions}
       steerFollowUps={followUpBehavior === "steer"}

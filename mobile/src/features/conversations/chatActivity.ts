@@ -11,7 +11,7 @@ import type { SentImage } from "./sentPhotos";
 // came out of the run, last. No react-native import, so `node --test` can pin
 // it.
 
-export type ChatActivityKind = "changes" | "agents" | "browser" | "canvas" | "library";
+export type ChatActivityKind = "changes" | "agents" | "browser" | "library";
 
 /** A picture a step made or read, as the transcript draws it. */
 export type StepPicture = { tool: RowTool; picture: ToolPicture };
@@ -22,19 +22,13 @@ export type ChatActivity = {
   editing: boolean;
   agents: { total: number; working: number } | null;
   browser: { live: boolean; url: string | null } | null;
-  /**
-   * `board` is the board's name; `ref` is the board as the agent named it, an
-   * id (`canvas://ws_…/arch.excalidraw`) or a bare name, which its picture is
-   * asked for by. Both null when the agent named none.
-   */
-  canvas: { live: boolean; board: string | null; ref: string | null } | null;
   /** The pictures the person sent, oldest first. */
   sent: SentImage[];
   /** The pictures the agent's steps made or read, newest first. */
   steps: StepPicture[];
 };
 
-/** The app's own MCP server: only its browser and canvas tools drive the desktop's tabs. */
+/** The app's own MCP server: only its browser tools drive the desktop's tabs. */
 export const STUDIO_SERVER = "builddog";
 
 /**
@@ -61,7 +55,6 @@ export function phoneChatActivity(rows: readonly ConversationRow[], lanes: reado
   };
   let editing = false;
   let browser: ChatActivity["browser"] = null;
-  let canvas: ChatActivity["canvas"] = null;
   const sent: SentImage[] = [];
   const steps: StepPicture[] = [];
 
@@ -80,17 +73,6 @@ export function phoneChatActivity(rows: readonly ConversationRow[], lanes: reado
         touch("browser");
         const seen = browser as ChatActivity["browser"];
         browser = { live: running || Boolean(seen?.live), url: stringValue(input.url).trim() || seen?.url || null };
-      } else if (studio?.startsWith("canvas_")) {
-        touch("canvas");
-        const seen = canvas as ChatActivity["canvas"];
-        // A board named by its id (`canvas://ws_…/arch.excalidraw`) reads as its name.
-        const named = stringValue(input.board).trim();
-        const board = named.includes("://") ? named.slice(named.lastIndexOf("/") + 1).replace(/\.excalidraw$/iu, "") : named;
-        canvas = {
-          live: running || Boolean(seen?.live),
-          board: board || seen?.board || null,
-          ref: named || seen?.ref || null,
-        };
       }
       const picture = toolPicture(tool);
       if (picture) steps.push({ tool, picture });
@@ -107,7 +89,6 @@ export function phoneChatActivity(rows: readonly ConversationRow[], lanes: reado
     editing,
     agents: lanes.length ? { total: lanes.length, working } : null,
     browser,
-    canvas,
     sent,
     steps: steps.reverse(),
   };
