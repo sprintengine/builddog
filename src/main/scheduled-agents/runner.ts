@@ -21,6 +21,7 @@ import { worktreeBranchPrefix } from '../worktree-branch-prefix'
 import type { ExecutionHostId } from '../../shared/execution-host'
 import type { ScheduledAgent, ScheduledAgentLastRun } from '../../shared/scheduled-agents'
 import type { WorkspaceWorktree } from '../../shared/workspace'
+import type { ScheduledRunAttachments } from './attachments'
 import { copy } from '../../shared/copy'
 
 export type ScheduledAgentRunnerDeps = {
@@ -52,6 +53,11 @@ export type ScheduledAgentRunnerDeps = {
   onFirstSendFailed?: (workspaceId: string, message: string) => void
   /** The run's chat answered its first message, however it went: the run is done. */
   onFirstSendDone?: () => void
+  /**
+   * The pictures and files the schedule keeps, read for this run. Absent, a
+   * schedule that keeps some cannot run here.
+   */
+  readAttachments?: (agent: ScheduledAgent) => Promise<ScheduledRunAttachments>
   now?: () => number
 }
 
@@ -70,6 +76,21 @@ export async function runScheduledAgent(
   let worktree: WorkspaceWorktree | null = null
   let made: { repoRoot: string; path: string; leaseId: string | null } | null = null
   if (signal?.aborted) return { at, ok: false, message: RUN_CALLED_OFF }
+  // Read before anything is made: a run without the picture or file it was
+  // given would do some other job, so a missing one fails the run and says which.
+  let pictures: ConversationLaunchRequest['attachments'] = []
+  let files: string[] = []
+  if (agent.attachments?.length) {
+    const read = deps.readAttachments
+      ? await deps.readAttachments(agent).catch((): ScheduledRunAttachments => ({
+          ok: false,
+          missing: agent.attachments![0]!.name,
+        }))
+      : { ok: false as const, missing: agent.attachments[0]!.name }
+    if (!read.ok) return { at, ok: false, message: copy.main.scheduledAgents.runner.aPictureOrFileThis(read.missing) }
+    pictures = read.pictures
+    files = read.files
+  }
   if (agent.worktree) {
     const created = await makeRunWorktree(agent, at, deps)
     if (!created.ok) return { at, ok: false, message: created.message }
@@ -99,6 +120,9 @@ export async function runScheduledAgent(
       ...(agent.cliModel ? { cliModel: agent.cliModel } : {}),
       ...(agent.permissionPreset ? { permissionPreset: agent.permissionPreset } : {}),
       prompt: agent.prompt,
+      // As a chat started now sends them: the pictures as images, the files by their paths here.
+      ...(pictures?.length ? { attachments: pictures } : {}),
+      ...(files.length > 0 ? { files } : {}),
       ...(agent.skills.length > 0 ? { skills: agent.skills.map((skill) => skill.id) } : {}),
       ...(agent.mcpServers.length > 0 ? { connectorIds: agent.mcpServers.map((server) => server.id) } : {}),
       // The extension that made the schedule owns each run's chat, so its

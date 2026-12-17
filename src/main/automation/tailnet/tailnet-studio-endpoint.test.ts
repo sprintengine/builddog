@@ -69,6 +69,7 @@ const DISCOVERY: StudioDiscovery = {
     ok: true,
     value: { workspaceId, skills: [{ id: 'review' }], ...(cli ? { servers: [] } : {}) },
   }),
+  extensionsAt: async () => ({ ok: true, value: { skills: [] } }),
 }
 
 async function rig(clock: { now: number } | null = null, tools: McpToolRegistration[] = []): Promise<Rig> {

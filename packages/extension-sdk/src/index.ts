@@ -781,6 +781,20 @@ export type ScheduledAgentSchedule = {
 export type ScheduledAgentAttachment = { id: string; name: string }
 
 /**
+ * A picture or a file that a scheduled agent keeps, on the machine that runs
+ * it. Each run's first message carries the picture as an image, and the file
+ * by the path of the copy that is kept. The person adds these in the app; a
+ * module reads them but cannot add them.
+ */
+export type ScheduledAgentFile = {
+  id: string
+  name: string
+  kind: 'picture' | 'file'
+  mediaType: string
+  byteLength: number
+}
+
+/**
  * Whether the last run started its chat. `workspaceId` and `agentId` name that
  * chat (a conversation ref your conversation service reaches); `agentId` is
  * absent on a run recorded by a host from before it was kept.
@@ -848,6 +862,11 @@ export type ScheduledAgent = {
   permissionPreset: 'none' | 'manual' | 'auto' | 'bypass' | null
   skills: ScheduledAgentAttachment[]
   mcpServers: ScheduledAgentAttachment[]
+  /**
+   * The pictures and files it keeps, which each run's first message carries.
+   * Absent, it keeps none. An `update` leaves them as they are.
+   */
+  attachments?: ScheduledAgentFile[]
   /** A fresh worktree per run, named from this; null runs in the project's checkout. */
   worktree: { name: string } | null
   /** The module that created it; the SDK service stamps it and only that module reaches it. */

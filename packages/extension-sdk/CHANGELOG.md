@@ -154,6 +154,13 @@ The `4.0.0-beta` numbers below were the SDK's own.
   recording to a speech server whose address the person sets in Settings.
 - `inspect` lists each provider with its methods.
 
+### A scheduled agent's pictures and files
+
+- `ScheduledAgent.attachments` lists the pictures and files that a scheduled
+  agent keeps, each as a `ScheduledAgentFile` with its name, kind, media type
+  and size. The person adds them in the app. A module can read them but
+  cannot add them, and an `update` from a module leaves them as they are.
+
 ### Agent context
 
 - `contributes.agentContext` adds a section to the standing instructions of

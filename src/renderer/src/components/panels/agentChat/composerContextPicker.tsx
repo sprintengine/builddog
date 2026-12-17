@@ -151,8 +151,10 @@ export function useFileMentionSearch(workspaceRoot: string | null, query: string
 /**
  * The `$` type-ahead for a chat on a paired machine: that machine's skills for
  * the chat's project, read as its "+" reads them, picked as they are listed.
+ * New chat uses it too, for a chat that it starts on another machine or in a
+ * WSL distribution.
  */
-const RemoteInlineSkillPicker = forwardRef<
+export const RemoteInlineSkillPicker = forwardRef<
   InlineSkillPickerHandle,
   {
     remote: RemoteExtensionsPlace
@@ -166,7 +168,9 @@ const RemoteInlineSkillPicker = forwardRef<
   // before the read has even begun is not "nothing matches".
   const asked = useRef(false)
   if (listed.loading) asked.current = true
-  const loading = listed.loading || !asked.current
+  // A place with no project and no folder there is never read: nothing is coming.
+  const placed = Boolean(remote.workspaceId || remote.folder)
+  const loading = placed && (listed.loading || !asked.current)
   const inventory = useMemo(
     () => ({ skills: listed.skills, loading, error: listed.error }),
     [listed.skills, loading, listed.error],

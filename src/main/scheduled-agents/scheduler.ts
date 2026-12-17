@@ -234,6 +234,7 @@ export function createScheduledAgentsScheduler(deps: ScheduledAgentsSchedulerDep
         startedAt: now(),
         prompt: agent.prompt,
         ...(skills.length > 0 ? { skills } : {}),
+        ...(agent.attachments?.length ? { attachments: agent.attachments } : {}),
       })
       .catch((error: unknown) => {
         deps.log?.(`A scheduled agent's run could not be written down as started: ${describe(error)}`)

@@ -217,6 +217,12 @@ export type ConversationLaunchRequest = {
   skills?: string[]
   /** Pictures sent with the first message. */
   attachments?: ConversationImageAttachment[]
+  /**
+   * Files on this machine that the first message attaches by their paths. A
+   * scheduled run sends them, and its own record sends them again after a
+   * stop, so they are not part of the first message kept for that.
+   */
+  files?: string[]
   /** The module that started the chat; only that module reaches it through the module service. */
   ownerModuleId?: string
   /** The caller's namespaced id for this create, kept on the chat so a retry can find it. */
@@ -355,6 +361,7 @@ export type ConversationLaunchServiceDeps = {
       | 'message'
       | 'skills'
       | 'attachments'
+      | 'files'
       | 'reasoningEffort'
       | 'mode'
       | 'origin'
@@ -1077,6 +1084,7 @@ export function createConversationLaunchService(deps: ConversationLaunchServiceD
             ...(subagentOf ? { origin: SUBAGENT_TASK_ORIGIN } : {}),
             ...(skills.length > 0 ? { skills: skills.map((id) => ({ id })) } : {}),
             ...(request.attachments?.length ? { attachments: request.attachments } : {}),
+            ...(request.files?.length ? { files: request.files.map((path) => ({ path })) } : {}),
             ...(request.promptHookAs ? { hookAs: { ...request.promptHookAs, starter: startedBy } } : {}),
           })
           const settled = await settle(sent)

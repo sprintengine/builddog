@@ -33,9 +33,11 @@ import {
   withoutEmptyLabels,
   type ScheduledAgent,
   type ScheduledAgentDraft,
+  type ScheduledAgentFile,
   type ScheduledAgentLastRun,
   type ScheduledAgentsPause,
 } from '../../shared/scheduled-agents'
+import { readScheduledAgentFiles } from './attachments'
 import { copy } from '../../shared/copy'
 import { isRecord } from '../../shared/records'
 
@@ -61,6 +63,8 @@ export type ScheduledRunRecord = {
   /** The first message, as the run sends it. */
   prompt: string
   skills?: string[]
+  /** The pictures and files it sends, kept in its schedule's folder until the run ends. */
+  attachments?: ScheduledAgentFile[]
   /** The chat the run made, once its launch answered; until then the run is still starting. */
   chat?: { workspaceId: string; agentId: string }
 }
@@ -73,13 +77,19 @@ export type ScheduledAgentsStoreOptions = {
   warn?: (message: string) => void
 }
 
+/**
+ * What the store writes: a draft, and the pictures and files that the service
+ * has kept for it. A draft that names none leaves a schedule's own as they are.
+ */
+export type ScheduledAgentStoreDraft = ScheduledAgentDraft & Pick<ScheduledAgent, 'attachments'>
+
 export type ScheduledAgentsStore = {
   /** Read the file, once; every other call waits for it, and starts it when nothing has. */
   load(): Promise<void>
   list(): ScheduledAgent[]
   get(id: string): ScheduledAgent | null
-  create(draft: ScheduledAgentDraft, ownerModuleId?: string | null): Promise<ScheduledAgent>
-  update(id: string, draft: ScheduledAgentDraft): Promise<ScheduledAgent | null>
+  create(draft: ScheduledAgentStoreDraft, ownerModuleId?: string | null): Promise<ScheduledAgent>
+  update(id: string, draft: ScheduledAgentStoreDraft): Promise<ScheduledAgent | null>
   remove(id: string): Promise<boolean>
   /** The runs on their way, by command id. */
   runs(): Readonly<Record<string, ScheduledRunRecord>>
@@ -191,6 +201,13 @@ export function createScheduledAgentsStore(options: ScheduledAgentsStoreOptions)
     return writing
   }
 
+  // A record keeps `attachments` only while it has some.
+  const withoutNoFiles = (agent: ScheduledAgent): ScheduledAgent => {
+    if (agent.attachments === undefined || agent.attachments.length > 0) return agent
+    const { attachments: _none, ...rest } = agent
+    return rest
+  }
+
   const replace = (id: string, next: ScheduledAgent): void => {
     agents = agents.map((agent) => (agent.id === id ? next : agent))
   }
@@ -202,7 +219,7 @@ export function createScheduledAgentsStore(options: ScheduledAgentsStoreOptions)
     async create(draft, ownerModuleId = null) {
       await writable()
       const at = now()
-      const agent: ScheduledAgent = {
+      const agent: ScheduledAgent = withoutNoFiles({
         ...withoutEmptyLabels(draft),
         id: newId(),
         ownerModuleId: ownerModuleId?.trim() || null,
@@ -210,7 +227,7 @@ export function createScheduledAgentsStore(options: ScheduledAgentsStoreOptions)
         updatedAt: at,
         lastRun: null,
         lastFailureSeenAt: null,
-      }
+      })
       agents = [...agents, agent]
       await persist()
       return agent
@@ -220,7 +237,8 @@ export function createScheduledAgentsStore(options: ScheduledAgentsStoreOptions)
       const current = agents.find((agent) => agent.id === id)
       if (!current) return null
       // A draft that does not name a name or tag keeps the record's; an empty one clears it.
-      const next: ScheduledAgent = withoutEmptyLabels({ ...current, ...draft, updatedAt: now() })
+      // So does one without `attachments`: an edit that does not name them keeps them.
+      const next: ScheduledAgent = withoutNoFiles(withoutEmptyLabels({ ...current, ...draft, updatedAt: now() }))
       replace(id, next)
       await persist()
       return next
@@ -334,10 +352,12 @@ function readStoredScheduledAgent(
     return { ok: false, message: 'A scheduled agent names its id.' }
   const validated = validateScheduledAgentDraft(entry, now, { stored: true })
   if (!validated.ok) return { ok: false, message: validated.message }
+  const attachments = readScheduledAgentFiles(entry.attachments)
   return {
     ok: true,
     agent: {
       ...withoutEmptyLabels(validated.draft),
+      ...(attachments.length > 0 ? { attachments } : {}),
       id: entry.id,
       ownerModuleId: typeof entry.ownerModuleId === 'string' && entry.ownerModuleId ? entry.ownerModuleId : null,
       createdAt: typeof entry.createdAt === 'number' ? entry.createdAt : now,
@@ -399,6 +419,7 @@ function parseRun(input: unknown): ScheduledRunRecord | null {
   if (!isRecord(input) || typeof input.scheduledAgentId !== 'string' || !input.scheduledAgentId) return null
   if (!isInstant(input.startedAt) || typeof input.prompt !== 'string') return null
   const skills = Array.isArray(input.skills) ? input.skills.filter((id): id is string => typeof id === 'string') : []
+  const attachments = readScheduledAgentFiles(input.attachments)
   const chat = input.chat
   const parsedChat =
     isRecord(chat) && typeof chat.workspaceId === 'string' && chat.workspaceId && typeof chat.agentId === 'string'
@@ -409,6 +430,7 @@ function parseRun(input: unknown): ScheduledRunRecord | null {
     startedAt: input.startedAt,
     prompt: input.prompt,
     ...(skills.length > 0 ? { skills } : {}),
+    ...(attachments.length > 0 ? { attachments } : {}),
     ...(parsedChat ? { chat: parsedChat } : {}),
   }
 }

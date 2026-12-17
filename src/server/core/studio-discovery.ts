@@ -47,5 +47,8 @@ export function createStudioDiscovery(core: {
       const answer = await core.workspaceReads.extensions(workspaceId, cli ?? null, agentId ? { ...own, agentId } : own)
       return answer.ok ? { ok: true, value: answer.extensions } : refusalOf(answer)
     },
+    async extensionsAt(folder, cli) {
+      return { ok: true, value: await core.workspaceReads.extensionsAt(folder, cli ?? null) }
+    },
   }
 }

@@ -307,11 +307,14 @@ export async function environmentWorkspaceCheckout(
  */
 export async function environmentWorkspaceExtensions(
   target: EnvironmentTarget,
-  workspaceId: string,
+  /** One of its projects, or a folder there that no project names yet (as this computer spells it). */
+  workspace: string | { folder: string },
   cli?: string,
   agentId?: string,
 ): Promise<MeshWorkspaceExtensionsResult> {
-  if (!workspaceId)
+  const workspaceId = typeof workspace === 'string' ? workspace : ''
+  const folder = typeof workspace === 'string' ? '' : workspace.folder
+  if (!workspaceId && !folder)
     return {
       ok: false,
       code: 'invalid_arguments',
@@ -325,7 +328,13 @@ export async function environmentWorkspaceExtensions(
       message: copy.studio.environmentDiscovery.canTTakeSkillsFrom(machineName),
     }),
     (client) =>
-      client.rpc['workspaces.extensions']({ workspaceId, ...(cli ? { cli } : {}), ...(agentId ? { agentId } : {}) }),
+      folder
+        ? client.rpc['workspaces.extensions']({ workspaceRoot: folder, ...(cli ? { cli } : {}) })
+        : client.rpc['workspaces.extensions']({
+            workspaceId,
+            ...(cli ? { cli } : {}),
+            ...(agentId ? { agentId } : {}),
+          }),
   )
   if (!answer.ok) return answer
   return { ok: true, extensions: readWorkspaceExtensions(answer.value as Record<string, unknown>) }

@@ -55,6 +55,12 @@ export type StudioWorkspaceReads = {
     cli: string | null,
     options: { ownOnly: boolean; agentId?: string | null },
   ): Promise<{ ok: true; extensions: { workspaceId: string } & WorkspaceExtensions } | StudioWorkspaceReadRefusal>
+  /**
+   * What a chat in a folder on this machine can use, by the folder alone: a
+   * folder that New chat picked on this machine and that no workspace names
+   * yet. Only an owner's connection may name one.
+   */
+  extensionsAt(folder: string, cli: string | null): Promise<{ workspaceRoot: string } & WorkspaceExtensions>
 }
 
 export type StudioWorkspaceReadsDeps = {
@@ -134,6 +140,9 @@ export function createStudioWorkspaceReads(deps: StudioWorkspaceReadsDeps): Stud
       const found = folderOf(workspaceId, ownOnly, agentId)
       if (!('folder' in found)) return found
       return { ok: true, extensions: { workspaceId, ...(await deps.readExtensions(found.folder, cli)) } }
+    },
+    async extensionsAt(folder, cli) {
+      return { workspaceRoot: folder, ...(await deps.readExtensions(folder, cli)) }
     },
   }
 }

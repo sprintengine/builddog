@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -10,6 +10,7 @@ import { scheduledAgentsSwitchModule } from '../../main/modules/scheduled-agents
 import type { ConversationLaunchRequest } from '../../main/conversation-launch-service'
 import type { StudioPlatform } from '../platform/platform'
 import { createStudioSchedulesDomain } from '../schedules/schedules-domain'
+import { createStudioSchedulesHandlers } from '../rpc/studio-schedules'
 import { createStudioScheduledAgents, type StudioScheduledAgentsDeps } from './studio-scheduled-agents'
 
 // The desktop starts the scheduler through the Scheduled agents switch, with
@@ -23,10 +24,13 @@ afterEach(async () => {
   for (const folder of folders.splice(0)) await removeTestFolder(folder)
 })
 
+const dataDirs = new WeakMap<object, string>()
+const agentsDataDir = (agents: object) => dataDirs.get(agents)!
+
 function scheduledAgents(launch: StudioScheduledAgentsDeps['launch'] = notLaunched) {
   const dataDir = mkdtempSync(join(tmpdir(), 'scheduled-agents-'))
   folders.push(dataDir)
-  return createStudioScheduledAgents({
+  const agents = createStudioScheduledAgents({
     platform: { paths: { dataDir: () => dataDir } } as unknown as Pick<StudioPlatform, 'paths'>,
     database: testDatabaseAt(dataDir),
     conversations: { listSessions: () => ({ ok: true, sessions: [] }) },
@@ -35,6 +39,8 @@ function scheduledAgents(launch: StudioScheduledAgentsDeps['launch'] = notLaunch
     workspaceRecords: () => [],
     gitHost: () => null as never,
   })
+  dataDirs.set(agents, dataDir)
+  return agents
 }
 
 /** Start it as the desktop's module kernel does: the switch's sidecar, with no arguments. */
@@ -106,4 +112,104 @@ test('a schedule made on a server by its folder runs there, in that folder', asy
   assert.equal(launched[0]!.cli, 'claude-code')
   assert.equal(launched[0]!.prompt, 'Triage the new issues.')
   await agents.stop()
+})
+
+// A schedule's pictures and files are sent up to the server that owns it
+// (`uploads.*`) and kept in its data folder. Each run's first message carries
+// the picture as an image and the file by the path of the kept copy, and
+// deleting the schedule deletes them.
+test('a schedule keeps the pictures and files sent up with it, and each run carries them', async () => {
+  const launched: ConversationLaunchRequest[] = []
+  const agents = scheduledAgents(async (request) => {
+    launched.push(request)
+    return {
+      ok: true,
+      workspaceId: 'ws-run',
+      agentId: 'agent-run',
+      name: 'Review',
+      cli: 'claude-code',
+      providerId: 'claude-code',
+      modelId: 'default',
+      sessionId: 'session-run',
+    }
+  })
+  const domain = createStudioSchedulesDomain({
+    service: agents.service,
+    findWorkspace: () => null,
+    defaultCli: () => null,
+  })
+  // The router's part: uploads spent under the command id, then settled.
+  const settled: Array<{ commandId: string; kept: boolean }> = []
+  const handlers = createStudioSchedulesHandlers({
+    schedules: domain,
+    kept: (_method, _asking, _commandId, work) => work(),
+    mayName: async () => true,
+    uploads: {
+      spend: (_asking, uploadIds) => ({
+        ok: true,
+        files: uploadIds.map((id) =>
+          id === 'up-picture'
+            ? { kind: 'picture' as const, name: 'screen.png', mediaType: 'image/png', bytes: Buffer.from('png') }
+            : { kind: 'file' as const, name: 'spec.md', mediaType: 'text/markdown', bytes: Buffer.from('# Spec') },
+        ),
+      }),
+      settle: (_asking, commandId, kept) => settled.push({ commandId, kept }),
+      discard: () => undefined,
+    },
+  })
+  await agents.start()
+  const asking = { grant: { ceiling: 'bypass', clientId: 'window' }, context: {} } as never
+  const made = (await handlers['schedules.create'](
+    {
+      commandId: 'make-1',
+      workspaceRoot: '/home/dev/repo',
+      prompt: 'Check the page against the spec.',
+      cron: '0 9 * * *',
+      timezone: 'UTC',
+      once: Date.now() + 100,
+      cli: 'claude-code',
+      attachments: [{ uploadId: 'up-picture' }, { uploadId: 'up-file' }],
+    },
+    asking,
+  )) as { ok: true; result: { schedule: { id: string; attachments?: Array<{ name: string; kind: string }> } } }
+  assert.ok(made.ok)
+  assert.deepEqual(
+    made.result.schedule.attachments?.map(({ name, kind }) => ({ name, kind })),
+    [
+      { name: 'screen.png', kind: 'picture' },
+      { name: 'spec.md', kind: 'file' },
+    ],
+  )
+  assert.deepEqual(settled, [{ commandId: 'make-1', kept: true }])
+
+  for (let i = 0; i < 100 && launched.length === 0; i++) await new Promise((resolve) => setTimeout(resolve, 10))
+  assert.equal(launched.length, 1, 'its scheduler runs it at its time')
+  assert.equal(launched[0]!.prompt, 'Check the page against the spec.', 'no path is typed into the words')
+  assert.deepEqual(
+    launched[0]!.attachments?.map(({ name, dataBase64 }) => ({ name, dataBase64 })),
+    [{ name: 'screen.png', dataBase64: Buffer.from('png').toString('base64') }],
+  )
+  const [filePath] = launched[0]!.files ?? []
+  assert.ok(filePath && existsSync(filePath))
+  assert.equal(readFileSync(filePath, 'utf8'), '# Spec')
+  await agents.stop()
+})
+
+test('deleting a schedule on a server deletes the pictures and files it kept', async () => {
+  const agents = scheduledAgents()
+  const domain = createStudioSchedulesDomain({
+    service: agents.service,
+    findWorkspace: () => null,
+    defaultCli: () => null,
+  })
+  const made = await domain.create(
+    { workspaceRoot: '/home/dev/repo', prompt: 'Review it.', cron: '0 9 * * *', timezone: 'UTC', cli: 'claude-code' },
+    'bypass',
+    [{ kind: 'file', name: 'spec.md', mediaType: 'text/markdown', bytes: Buffer.from('# Spec') }],
+  )
+  assert.ok(made.ok)
+  const folder = join(agentsDataDir(agents), 'scheduled-agents', made.value.id)
+  assert.ok(existsSync(folder))
+  assert.ok((await domain.remove(made.value.id)).ok)
+  assert.equal(existsSync(folder), false)
 })

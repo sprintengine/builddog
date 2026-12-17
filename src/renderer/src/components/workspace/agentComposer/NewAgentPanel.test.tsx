@@ -2095,6 +2095,11 @@ test('NewAgentPanel', async () => {
           permissionPreset: null,
           skills: [],
           mcpServers: [],
+          // What it keeps there: chips that can be taken off, sent back by id.
+          attachments: [
+            { id: 'f-shot', name: 'shot.png', kind: 'picture' as const, mediaType: 'image/png', byteLength: 3 },
+            { id: 'f-spec', name: 'spec.md', kind: 'file' as const, mediaType: 'text/markdown', byteLength: 6 },
+          ],
           worktree: null,
           ownerModuleId: null,
           createdAt: 0,
@@ -2123,6 +2128,10 @@ test('NewAgentPanel', async () => {
         const field = composerField(view.container)
         assert.equal(composerText(field), 'Look over the open pull requests.', 'and on its prompt')
 
+        const removeSpec = view.find((el) => el.getAttribute('aria-label') === 'Remove spec.md')
+        assert.ok(removeSpec, 'what it keeps shows as chips')
+        assert.ok(view.find((el) => el.getAttribute('aria-label') === 'Remove shot.png'))
+        await click(removeSpec)
         await act(async () => {
           typeIntoComposer(field, 'Look over the open pull requests, and label them.')
         })
@@ -2146,10 +2155,11 @@ test('NewAgentPanel', async () => {
             worktree: false,
             skills: [],
             mcpServers: [],
+            attachments: [{ id: 'f-shot' }],
             commandId: undefined,
             permissionPreset: undefined,
           },
-          'saved there, whole, in the project it runs in',
+          'saved there, whole, in the project it runs in, keeping the picture and not the file taken off',
         )
         assert.equal(pairedStudio.calls.find((call) => call.method === 'schedules.update')?.connectionId, 'm2')
         assert.equal(saved.length, 1, 'the host is told it saved')
@@ -4307,6 +4317,10 @@ test('NewAgentPanel', async () => {
       return { view, drafts, scheduled, type, enter }
     }
 
+    const settlePicker = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+    const skillRow = (id: string) =>
+      dom.window.document.querySelector<HTMLElement>(`[data-skill-row="${id}"]`) ?? undefined
+
     // The Schedule row of the "+" menu, and whether it can be picked.
     const scheduleRow = async (view: Harness): Promise<HTMLElement | null> => {
       const menu = await openOptions(view)
@@ -4385,6 +4399,144 @@ test('NewAgentPanel', async () => {
           delete pairedStudio.answers['schedules.create']
           hostsAnswer = { hosts: [], wsl: null }
           resetRememberedMachineForTests()
+        }
+      },
+    )
+
+    // A schedule keeps its pictures and files: they go with it as
+    // attachments, sent up to the machine that keeps it, never typed into
+    // its words as paths on this computer.
+    await check('a schedule here sends its picture and file with it, and types no path into its words', async () => {
+      seedStore()
+      const { writeNewChatDraft, resetNewChatDraftsForTests } = await import('./newChatDraft')
+      resetNewChatDraftsForTests()
+      writeNewChatDraft('sched-files', {
+        prompt: '',
+        files: ['/Users/dev/spec.md'],
+        images: [
+          {
+            id: 'i',
+            mediaType: 'image/png',
+            dataBase64: 'AAAA',
+            byteLength: 3,
+            path: '/tmp/image-Ab12Cd/shot.png',
+            name: 'shot.png',
+          },
+        ],
+      })
+      const door = await scheduleDoor({ draftKey: 'sched-files' })
+      const api = (dom.window as unknown as { api: Record<string, unknown> }).api
+      const sent: unknown[] = []
+      api.createScheduledAgent = async (draft: Record<string, unknown>, files: unknown) => {
+        door.drafts.push(draft)
+        sent.push(files)
+        return { ok: true, agent: { ...draft, id: 'sa-1', nextRunAt: null } }
+      }
+      try {
+        await scheduleOnce(door.view)
+        const field = await door.type('Compare the page with the spec.')
+        await door.enter(field)
+        assert.equal(door.drafts.length, 1)
+        assert.equal(door.drafts[0]!.prompt, 'Compare the page with the spec.', 'no path is typed into it')
+        assert.deepEqual(sent[0], [
+          { kind: 'picture', mediaType: 'image/png', dataBase64: 'AAAA', byteLength: 3, name: 'shot.png' },
+          { kind: 'file', path: '/Users/dev/spec.md' },
+        ])
+      } finally {
+        door.view.unmount()
+        resetNewChatDraftsForTests()
+      }
+    })
+
+    await check(
+      'a schedule in a WSL distribution sends its pictures and files up to it, with the distribution’s own skills',
+      async () => {
+        seedStore()
+        resetRememberedMachineForTests()
+        meshConnections = []
+        const { writeNewChatDraft, resetNewChatDraftsForTests } = await import('./newChatDraft')
+        resetNewChatDraftsForTests()
+        writeNewChatDraft('wsl-files', {
+          prompt: '',
+          files: ['C:\\Users\\dev\\spec.md'],
+          images: [{ id: 'i', mediaType: 'image/png', dataBase64: 'AAAA', byteLength: 3, path: 'C:\\Temp\\shot.png' }],
+        })
+        hostsAnswer = {
+          hosts: [
+            { id: 'local', kind: 'windows', label: 'This PC (Windows)', pathStyle: 'windows', state: 'ready' },
+            { id: 'wsl:Ubuntu', kind: 'wsl', label: 'WSL: Ubuntu', pathStyle: 'wsl', state: 'ready', enabled: true },
+          ],
+          wsl: { available: true },
+        }
+        const api = (dom.window as unknown as { api: Record<string, unknown> }).api
+        api.readAttachedFile = async (path: string) => ({
+          ok: true,
+          name: path.split('\\').pop(),
+          dataBase64: 'IyBTcGVj',
+        })
+        let uploads = 0
+        const begun: Array<Record<string, unknown>> = []
+        pairedStudio.answers['uploads.begin'] = (params) => {
+          begun.push(params)
+          return { uploadId: `up-${++uploads}`, chunkBytes: 512 * 1024 }
+        }
+        pairedStudio.answers['uploads.append'] = () => ({ received: 3 })
+        pairedStudio.answers['workspaces.extensions'] = () => ({
+          skills: [{ id: 'triage', name: 'triage', source: 'custom' }],
+          servers: [],
+        })
+        const made: Array<{ connectionId: string; params: Record<string, unknown> }> = []
+        pairedStudio.answers['schedules.create'] = (params, connectionId) => {
+          made.push({ connectionId, params })
+          return {
+            schedule: {
+              id: 'sa-ubuntu',
+              prompt: params.prompt,
+              schedule: { cron: params.cron, timezone: params.timezone, once: params.once },
+              folderPath: '/home/dev/repo',
+              cli: params.cli,
+            },
+          }
+        }
+        try {
+          const door = await scheduleDoor({
+            draftKey: 'wsl-files',
+            folderPath: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo',
+          })
+          await settle()
+          await scheduleOnce(door.view)
+          const field = await door.type('/')
+          await settlePicker()
+          assert.ok(skillRow('triage'), 'the distribution’s own skill is offered')
+          await act(async () => {
+            skillRow('triage')!.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+          })
+          await settlePicker()
+          await act(async () => typeIntoComposer(field, 'Compare the page with the spec.'))
+          await door.enter(field)
+          await settle()
+          assert.equal(made.length, 1, 'made on the distribution')
+          const params = made[0]!.params
+          assert.equal(made[0]!.connectionId, 'wsl:Ubuntu')
+          assert.equal(params.prompt, 'Compare the page with the spec.', 'no path of this computer’s is typed into it')
+          assert.deepEqual(params.attachments, [{ uploadId: 'up-1' }, { uploadId: 'up-2' }])
+          assert.deepEqual(
+            begun.map((entry) => entry.purpose ?? 'picture'),
+            ['picture', 'attachment'],
+            'the picture goes as a picture, the file as a file',
+          )
+          assert.deepEqual(params.skills, ['triage'], 'with the skill picked from its list')
+          const extensions = pairedStudio.calls.find((call) => call.method === 'workspaces.extensions')
+          assert.equal(extensions?.connectionId, 'wsl:Ubuntu', 'its skills are asked of its own server')
+          assert.equal(extensions?.params.workspaceRoot, '/home/dev/repo', 'for the folder picked, as it spells it')
+          door.view.unmount()
+        } finally {
+          for (const method of ['schedules.create', 'uploads.begin', 'uploads.append', 'workspaces.extensions'])
+            delete pairedStudio.answers[method]
+          delete api.readAttachedFile
+          hostsAnswer = { hosts: [], wsl: null }
+          resetRememberedMachineForTests()
+          resetNewChatDraftsForTests()
         }
       },
     )
@@ -5088,9 +5240,6 @@ test('NewAgentPanel', async () => {
     // `/` opens the skill picker wherever a token starts — the draft's start, a
     // later line, after a space — and never inside a word, a path or a URL. A
     // chat takes the pick as a chip, the "+" menu's, and loses only the token.
-    const settlePicker = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
-    const skillRow = (id: string) =>
-      dom.window.document.querySelector<HTMLElement>(`[data-skill-row="${id}"]`) ?? undefined
     await check('a chat: / after text opens the skill picker, and a pick becomes a chip', async () => {
       seedStore()
       // A chat's picker lists the workspace-wide inventory, as its "+" does.

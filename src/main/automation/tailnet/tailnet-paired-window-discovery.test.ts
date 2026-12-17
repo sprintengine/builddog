@@ -67,6 +67,7 @@ const discovery: StudioDiscovery = {
       servers: [{ id: 'linear', name: 'linear', transport: 'http', scope: 'user', status: 'connected' }],
     },
   }),
+  extensionsAt: async () => ({ ok: true, value: { skills: [], servers: [] } }),
 }
 
 /** A chat surface that takes a session's sends, pictures and all. */

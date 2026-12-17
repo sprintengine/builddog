@@ -2,6 +2,8 @@
 // chat panel over IPC, an extension through the SDK, an agent through the MCP
 // tools — so each write is validated the same way and the scheduler hears of it.
 
+import { randomUUID } from 'node:crypto'
+
 import type { CliPermissionPreset } from '../../shared/cli-permission-preset'
 import { isLooserCliPermissionPreset } from '../../shared/cli-permission-preset'
 import {
@@ -9,6 +11,7 @@ import {
   validateScheduledAgentDraft,
   type ScheduledAgent,
   type ScheduledAgentDraft,
+  type ScheduledAgentFile,
   type ScheduledAgentLastRun,
   type ScheduledAgentRun,
   type ScheduledAgentView,
@@ -20,7 +23,8 @@ import { moduleConversationCeiling } from '../module-host/module-conversation-se
 import { clampToInvoker, invokerCeiling } from '../module-host/extension-invocation'
 import type { ScheduledAgentsScheduler } from './scheduler'
 import type { ScheduledPromptImages } from './prompt-images'
-import type { ScheduledAgentsStore } from './store'
+import type { ScheduledAttachmentBytes, ScheduledAttachments } from './attachments'
+import type { ScheduledAgentStoreDraft, ScheduledAgentsStore } from './store'
 import { parseMachinePath } from '../../shared/machine-paths'
 import { wslRouteOfMachine } from '../../shared/environment-clients'
 import { copy } from '../../shared/copy'
@@ -28,19 +32,29 @@ import { copy } from '../../shared/copy'
 /** Lowers a validated draft's preset before it is stored; the identity when absent. */
 type CapPreset = (preset: CliPermissionPreset | null) => CliPermissionPreset | null
 
+/** What an edit does with the pictures and files that a schedule keeps. */
+export type ScheduledAgentFilesChange = {
+  /** The ones it still keeps, by id; the rest are deleted. */
+  keep: readonly string[]
+  /** New ones, with their bytes. */
+  add: readonly ScheduledAttachmentBytes[]
+}
+
 export type ScheduledAgentsService = {
   /** Settles once the schedule file has been read: a list asked before then would be empty. */
   loaded(): Promise<void>
   list(options?: { ownerModuleId?: string }): ScheduledAgentView[]
   get(id: string): ScheduledAgentView | null
+  /** With `files`, the pictures and files it keeps, written to its folder before the write answers. */
   create(
     input: unknown,
-    options?: { ownerModuleId?: string; capPreset?: CapPreset },
+    options?: { ownerModuleId?: string; capPreset?: CapPreset; files?: readonly ScheduledAttachmentBytes[] },
   ): Promise<ScheduledAgentWriteResult>
+  /** Without `files`, the pictures and files it keeps stay as they are. */
   update(
     id: string,
     input: unknown,
-    options?: { ownerModuleId?: string; capPreset?: CapPreset },
+    options?: { ownerModuleId?: string; capPreset?: CapPreset; files?: ScheduledAgentFilesChange },
   ): Promise<ScheduledAgentWriteResult>
   remove(id: string, options?: { ownerModuleId?: string }): Promise<{ ok: true } | { ok: false; message: string }>
   runNow(
@@ -91,6 +105,8 @@ export type ScheduledAgentsServiceDeps = {
   now?: () => number
   /** Keeps the images a prompt names past the temp folder's clearing (`prompt-images.ts`). Absent, prompts are stored as written. */
   promptImages?: ScheduledPromptImages
+  /** Where the pictures and files a schedule keeps are written (`attachments.ts`). Absent, a schedule keeps none. */
+  attachments?: ScheduledAttachments
   /** Why this machine cannot run a schedule now (the scheduler's `waitingFor`); absent, every one can. */
   waitingFor?: (agent: ScheduledAgent) => string | null
   /** The platform a `wsl:` machine is read on; this process's own unless a test says. */
@@ -127,16 +143,37 @@ export function createScheduledAgentsService(deps: ScheduledAgentsServiceDeps): 
   // A prompt's temp images, copied where a later run can still read them.
   const withKeptImages = async (draft: ScheduledAgentDraft): Promise<ScheduledAgentDraft> =>
     deps.promptImages ? { ...draft, prompt: await deps.promptImages.keep(draft.prompt) } : draft
+  const runningIds = () => new Set(Object.values(deps.store.runs()).map((run) => run.scheduledAgentId))
   const pruneImages = (): void => {
+    // A run on its way still sends its prompt and its attachments (after a
+    // restart, too), even once its schedule has closed or gone.
+    const keep = new Set([...deps.store.list().map((agent) => agent.id), ...runningIds()])
+    void deps.attachments?.prune(keep).catch(() => undefined)
     if (!deps.promptImages) return
-    // A run on its way still sends its prompt (after a restart, too), even
-    // once its schedule has closed or gone.
     const prompts = [
       ...deps.store.list().map((agent) => agent.prompt),
       ...Object.values(deps.store.runs()).map((run) => run.prompt),
     ]
     void deps.promptImages.prune(prompts).catch(() => undefined)
   }
+  // Each new picture or file as the record names it, under an id of its own.
+  const filesOf = (entries: readonly ScheduledAttachmentBytes[]) =>
+    entries.map((entry) => ({
+      record: {
+        id: `f-${randomUUID().replace(/-/g, '').slice(0, 16)}`,
+        name: entry.name,
+        kind: entry.kind,
+        mediaType: entry.mediaType,
+        byteLength: entry.bytes.length,
+      } satisfies ScheduledAgentFile,
+      bytes: entry.bytes,
+    }))
+  const notKept = (error: unknown) => ({
+    ok: false as const,
+    message: copy.main.scheduledAgents.service.thePicturesAndFilesCould(
+      error instanceof Error ? error.message : String(error),
+    ),
+  })
   const changed = (): void => {
     deps.scheduler.refresh()
     const views = listViews()
@@ -177,12 +214,33 @@ export function createScheduledAgentsService(deps: ScheduledAgentsServiceDeps): 
       if (!validated.ok) return validated
       const elsewhere = scheduleOfAnotherMachine(validated.draft, deps.platform)
       if (elsewhere) return { ok: false, message: elsewhere }
+      const adding = filesOf(options?.files ?? [])
+      if (adding.length > 0 && !deps.attachments)
+        return { ok: false, message: copy.main.scheduledAgents.service.thisMachineCannotKeepPictures }
       const draft = await withKeptImages(capped(validated.draft, options?.capPreset))
       let created: ScheduledAgent
       try {
-        created = await deps.store.create(draft, options?.ownerModuleId ?? null)
+        created = await deps.store.create(
+          adding.length > 0 ? { ...draft, attachments: adding.map((entry) => entry.record) } : draft,
+          options?.ownerModuleId ?? null,
+        )
       } catch (error) {
         return refused(error)
+      }
+      // Written under the schedule's id once it has one. The scheduler hears
+      // of it only after, so no run starts without them; one that cannot be
+      // written takes the schedule back with it.
+      if (adding.length > 0 && deps.attachments) {
+        try {
+          await deps.attachments.write(
+            created.id,
+            adding.map((entry) => ({ ...entry.record, bytes: entry.bytes })),
+          )
+        } catch (error) {
+          await deps.store.remove(created.id).catch(() => false)
+          await deps.attachments.removeSchedule(created.id)
+          return notKept(error)
+        }
       }
       changed()
       pruneImages()
@@ -195,13 +253,47 @@ export function createScheduledAgentsService(deps: ScheduledAgentsServiceDeps): 
       if (!validated.ok) return validated
       const elsewhere = scheduleOfAnotherMachine(validated.draft, deps.platform)
       if (elsewhere) return { ok: false, message: elsewhere }
+      let draft: ScheduledAgentStoreDraft = await withKeptImages(capped(validated.draft, options?.capPreset))
+      // The edit's pictures and files: those it keeps, then the new ones,
+      // written before the record names them. Those it dropped go once it is saved.
+      const before = deps.store.get(id)?.attachments ?? []
+      const adding = filesOf(options?.files?.add ?? [])
+      let dropped: string[] = []
+      if (options?.files) {
+        if (adding.length > 0 && !deps.attachments)
+          return { ok: false, message: copy.main.scheduledAgents.service.thisMachineCannotKeepPictures }
+        const keep = new Set(options.files.keep)
+        const kept = before.filter((file) => keep.has(file.id))
+        dropped = before.filter((file) => !keep.has(file.id)).map((file) => file.id)
+        if (adding.length > 0) {
+          try {
+            await deps.attachments!.write(
+              id,
+              adding.map((entry) => ({ ...entry.record, bytes: entry.bytes })),
+            )
+          } catch (error) {
+            return notKept(error)
+          }
+        }
+        draft = { ...draft, attachments: [...kept, ...adding.map((entry) => entry.record)] }
+      }
+      const unwrite = () =>
+        deps.attachments?.remove(
+          id,
+          adding.map((entry) => entry.record.id),
+        )
       let updated: ScheduledAgent | null
       try {
-        updated = await deps.store.update(id, await withKeptImages(capped(validated.draft, options?.capPreset)))
+        updated = await deps.store.update(id, draft)
       } catch (error) {
+        await unwrite()
         return refused(error)
       }
-      if (!updated) return notFound(id)
+      if (!updated) {
+        await unwrite()
+        return notFound(id)
+      }
+      if (dropped.length > 0) await deps.attachments?.remove(id, dropped)
       changed()
       pruneImages()
       return { ok: true, agent: view(updated) }
@@ -214,6 +306,8 @@ export function createScheduledAgentsService(deps: ScheduledAgentsServiceDeps): 
       } catch (error) {
         return refused(error)
       }
+      // Its pictures and files go with it, unless a run on its way still sends them.
+      if (!runningIds().has(id)) await deps.attachments?.removeSchedule(id)
       changed()
       pruneImages()
       return { ok: true }
