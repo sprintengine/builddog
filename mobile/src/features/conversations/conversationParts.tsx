@@ -30,7 +30,7 @@ import {
   type ConversationAgentNotice,
   type ConversationSubagent,
 } from "../../../../packages/conversation-protocol/src/public";
-import { agentNoticeTitle } from "../../../../packages/conversation-timeline/src/public";
+import { agentNoticeTitle, stepsLineCounts } from "../../../../packages/conversation-timeline/src/public";
 import {
   chatSubagentName,
   chatSubagentStatus,
@@ -125,6 +125,12 @@ export const ToolStepRow = memo(function ToolStepRow({
   }, [search, detail]);
   const aside = search && sources.length ? `· ${knowledgeSourceCount(sources.length)}` : "";
   const step = search ? { ...plain, label: search.label, detail: aside } : plain;
+  // A step that edited a file wears the lines that it added and removed, as a
+  // run of steps does on its summary line, so every edit says how big it was.
+  const lineCounts = useMemo(() => (search ? undefined : stepsLineCounts([tool])), [search, tool]);
+  const linesWords = lineCounts
+    ? copy.phone.conversations.conversationParts.linesAddedRemoved(lineCounts.added, lineCounts.removed)
+    : "";
   const picture = source.images ? toolPicture(tool) : null;
   const expandsToPicture = picture?.placement === "expanded";
   const running = tool.status === "running";
@@ -163,7 +169,11 @@ export const ToolStepRow = memo(function ToolStepRow({
     <View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={[step.label, step.detail].filter(Boolean).join(" ") + (step.end ? `, ${step.end}` : "")}
+        accessibilityLabel={
+          [step.label, step.detail].filter(Boolean).join(" ") +
+          (linesWords ? `, ${linesWords}` : "") +
+          (step.end ? `, ${step.end}` : "")
+        }
         accessibilityState={{ expanded: open }}
         hitSlop={space.xs}
         onPress={() => setOpen(!open)}
@@ -180,6 +190,7 @@ export const ToolStepRow = memo(function ToolStepRow({
         <Text numberOfLines={1} style={styles.stepPath}>
           {step.detail}
         </Text>
+        {lineCounts ? <LineCountPill counts={lineCounts} label={linesWords} /> : null}
         {step.end ? (
           <Text style={[styles.stepEnd, step.failed ? styles.errorInk : null]}>{step.end}</Text>
         ) : null}

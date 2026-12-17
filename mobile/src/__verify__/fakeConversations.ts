@@ -459,9 +459,32 @@ function settledTurn(): ConversationEvent[] {
     event("user_message", { ...turn, text: "Make warn and error toasts clear themselves too." }, 60 * minutes),
     event("turn_started", turn, 60 * minutes),
     event("context_compacted", { ...turn, trigger: "auto", preTokens: 182_000, postTokens: 24_000 }, 59 * minutes),
-    tool("edit-toast", "Edit", { path: "src/components/Toast.tsx" }, 59 * minutes, turn),
+    // Each edit carries its text before and after, as a real one does, so the
+    // folded row's line counts have something to count.
+    tool(
+      "edit-toast",
+      "Edit",
+      {
+        path: "src/components/Toast.tsx",
+        old_string: "export const AUTO_DISMISS_MS = {\n  neutral: 5_000, success: 5_000,\n} as const;",
+        new_string:
+          "export const AUTO_DISMISS_MS = {\n  neutral: 5_000, success: 5_000,\n  warn: 10_000, error: 10_000,\n} as const;",
+      },
+      59 * minutes,
+      turn,
+    ),
     done("edit-toast", "Updated", 59 * minutes, turn),
-    tool("edit-store", "Edit", { path: "src/components/toastStore.ts" }, 58 * minutes, turn),
+    tool(
+      "edit-store",
+      "Edit",
+      {
+        path: "src/components/toastStore.ts",
+        old_string: "  if (toast.tone === \"warn\" || toast.tone === \"error\") return;\n  schedule(toast);",
+        new_string: "  schedule(toast);",
+      },
+      58 * minutes,
+      turn,
+    ),
     done("edit-store", "Updated", 58 * minutes, turn),
     tool("test", "Bash", { command: "npm run test:mobile" }, 58 * minutes, turn),
     done("test", "Exit code 1\n1 failing", 58 * minutes, { ...turn, status: "error", isError: true, exitCode: 1 }),
@@ -645,7 +668,20 @@ function docsTurns(): ConversationEvent[] {
     said("turn-rules", "turn_completed", { durationMs: 3 * minutes }, 30 * minutes),
     said("turn-earlier", "user_message", { text: "Say why a waiting chat never goes under Earlier." }, 20 * minutes),
     said("turn-earlier", "turn_started", {}, 20 * minutes),
-    ...step("turn-earlier", "earlier-edit", "Edit", { path: "docs/conversations.md" }, 15 * minutes),
+    ...step(
+      "turn-earlier",
+      "earlier-edit",
+      "Edit",
+      {
+        path: "docs/conversations.md",
+        old_string: "Earlier holds the chats at rest last written in more than a day ago.",
+        new_string:
+          "Earlier holds the chats at rest last written in more than a day ago.\n" +
+          "A chat waiting on you never goes there: it cannot move on until you answer.\n" +
+          "A working chat stays out of it too, since it is not at rest.",
+      },
+      15 * minutes,
+    ),
     said(
       "turn-earlier",
       "content_delta",
