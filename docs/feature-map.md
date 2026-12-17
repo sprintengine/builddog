@@ -1100,6 +1100,24 @@ Spec: `design-system/components/skill-mark/component.md`, assets `design-system/
 
 ## The app around it
 
+**Right-click and dragging files out** (what a right-click offers where nothing in the page draws its own menu, and
+the Files tree's rows dragged out to Finder or a web page): the app windows' fallback menu (Copy, Copy Link, Copy Image,
+the edit commands in a field, and spelling suggestions, shown only where one of them applies) is
+`src/main/app-window-context-menu.ts`, sharing its sections with the browser pane's
+`src/main/browser/guest-context-menu.ts`, and is put on each window by `src/main/window-factory.ts`. A message's own menu
+leads with Open link and Copy link over a link (`src/renderer/src/components/panels/agentChat/messageCopyMenu.tsx`).
+The Files tree's menu copies a row's path and its path from the root, and reveals a folder as well as a file
+(`src/renderer/src/components/panels/FileExplorer.tsx`); the editor's menu copies the open file's path
+(`src/renderer/src/components/panels/EditorPanel.tsx`); the composer's offers Select all
+(`src/renderer/src/components/panels/agentChat/composerControls.tsx`). A row dragged from the tree goes out through the
+system's own drag, which carries the files themselves (`src/main/file-drag.ts`, `fs:start-drag` in
+`src/main/ipc/filesystem-shell-ipc.ts`), and a drop back in the window still reads as the tree's rows
+(`src/renderer/src/utils/outgoingFileDrag.ts`). A browser tab keeps the page's own drag, and a phone has no files to drag
+out. Tests: `src/main/app-window-context-menu.test.ts`, `src/main/browser/guest-context-menu.test.ts`,
+`src/main/file-drag.test.ts`, `src/renderer/src/utils/outgoingFileDrag.test.ts`,
+`src/renderer/src/components/panels/agentChat/timelineRows.test.tsx`,
+`src/renderer/src/components/panels/FileExplorerSharedTree.test.tsx`.
+
 **Dog, the app's pet** (Settings ▸ Dog, off until turned on; the setting is `appearance.dog`, kept with the
 window's other appearance settings): he waits on New chat in the hound's place
 (`src/renderer/src/components/workspace/agentComposer/NewChatGreeting.tsx`), and in a chat he sits at the bottom left
