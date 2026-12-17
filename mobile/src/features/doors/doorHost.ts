@@ -183,6 +183,9 @@ export function createDoorHost(options: DoorHostOptions): DoorHost {
     const answered = await options.call(method, params);
     if (!answered.ok) return answer(id, { code: answered.code, message: answered.message });
     if (extensionFrameMethod(method)?.runs !== "client") return answer(id, { result: answered.result });
+    // The door may have closed while the desktop was asked: a link or a toast
+    // must not appear for a door that is gone.
+    if (!alive) return;
     try {
       answer(id, { result: await carryOut(method, params) });
     } catch (error) {

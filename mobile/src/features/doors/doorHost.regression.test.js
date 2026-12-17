@@ -164,6 +164,17 @@ test("links.open opens a web address once the desktop admitted it, and refuses a
   assert.deepEqual(refused.done.links, []);
 });
 
+test("a link that the desktop admits after the door closed does not open", async () => {
+  let release;
+  const { done, host, send } = harness({ answer: () => new Promise((resolve) => (release = () => resolve({ ok: true, result: null }))) });
+  send({ kind: "req", id: 22, method: "links.open", params: { url: "https://example.com/" } });
+  await settle();
+  host.dispose();
+  release();
+  await settle();
+  assert.deepEqual(done.links, []);
+});
+
 test("a message past the frame's budget is refused, and one that is not the envelope is ignored", async () => {
   const { posted, calls, host, send } = harness();
   send({ kind: "req", id: 12, method: "storage.set", params: { value: "x".repeat(70 * 1024) } });

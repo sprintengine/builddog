@@ -18,17 +18,21 @@ export type LinkAsker = {
 };
 
 /** Open `url` in the system's browser once the person agreed. Answers whether it opened. */
-export function askToOpenLink(asker: LinkAsker, url: string): Promise<boolean> {
-  const open = () => Linking.openURL(url).then(() => true, () => false);
-  if (/^mailto:/iu.test(url)) return open();
+export function askToOpenLink(asker: LinkAsker, given: string): Promise<boolean> {
+  if (/^mailto:/iu.test(given)) return Linking.openURL(given).then(() => true, () => false);
   let host: string;
+  let url: string;
   try {
-    const target = new URL(url);
+    const target = new URL(given);
     if (target.protocol !== "https:" && target.protocol !== "http:") return Promise.resolve(false);
     host = target.host;
+    // The address as this parser read it is what is shown and opened, so the
+    // system's own parser cannot find another host in the given text.
+    url = target.href;
   } catch {
     return Promise.resolve(false);
   }
+  const open = () => Linking.openURL(url).then(() => true, () => false);
   const key = `${asker.deviceId}\u0000${asker.extensionId}`;
   if (allowedHosts.get(key)?.has(host)) return open();
   const words = copy.extensions.extensionOpener;
