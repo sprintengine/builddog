@@ -31,7 +31,13 @@ function Shell({ enabled, edge = true, dismissKey }: Props) {
         {...reveal.homePeek?.triggerProps}
       />
       <SidebarRevealZones reveal={reveal} />
-      <SidebarRevealFrame reveal={reveal}>
+      <button
+        type="button"
+        aria-label="Tasks door"
+        aria-expanded={reveal.doorPeek?.('door:tasks').open}
+        {...reveal.doorPeek?.('door:tasks').triggerProps}
+      />
+      <SidebarRevealFrame reveal={reveal} door={(id) => <ul aria-label={`List of ${id}`} />}>
         <aside aria-label="Workspaces">
           <input aria-label="Rename" />
           <button type="button" aria-haspopup="menu" aria-expanded="false">
@@ -282,4 +288,37 @@ test('the keyboard reaches it from Home: the right arrow goes into it, and tabbi
   await advance(SIDEBAR_REVEAL_CLOSE_DELAY_MS)
   expect(reveal.phase).toBe('closing')
   expect(input).toBeDefined()
+})
+
+test("resting on a door's glyph shows that door's list in the pop-out, and the sidebar stays put", async () => {
+  await render({ enabled: true, edge: false, dismissKey: 'a' })
+  act(() => reveal.doorPeek!('door:tasks').triggerProps.onPointerEnter!(mouse() as never))
+  await advance(SIDEBAR_REVEAL_OPEN_DELAY_MS + 40)
+  expect(reveal.phase).toBe('open')
+  expect(reveal.doorId).toBe('door:tasks')
+  expect(reveal.chatsShown).toBe(false)
+  expect(reveal.doorPeek!('door:tasks').open).toBe(true)
+  expect(reveal.homePeek?.open).toBe(false)
+  const card = host.querySelector('[data-reveal="open"]')
+  expect(card?.querySelector('[aria-label="List of door:tasks"]')).not.toBeNull()
+  expect(card?.querySelector('aside'), 'the chats are not in the card').toBeNull()
+})
+
+test("moving from a door's glyph to Home turns the pop-out to the chats after the delay", async () => {
+  await render({ enabled: true, edge: false, dismissKey: 'a' })
+  act(() => reveal.doorPeek!('door:tasks').triggerProps.onPointerEnter!(mouse() as never))
+  await advance(SIDEBAR_REVEAL_OPEN_DELAY_MS + 40)
+  act(() => reveal.homePeek!.triggerProps.onPointerEnter!(mouse() as never))
+  expect(reveal.doorId, 'a pointer passing over Home does not turn it').toBe('door:tasks')
+  await advance(SIDEBAR_REVEAL_OPEN_DELAY_MS)
+  expect(reveal.phase).toBe('open')
+  expect(reveal.chatsShown).toBe(true)
+  const card = host.querySelector('[data-reveal="open"]')
+  expect(card?.querySelector('aside')).not.toBeNull()
+  expect(host.querySelector('[aria-label="List of door:tasks"]')).toBeNull()
+})
+
+test("with the sidebar pinned open, a door's glyph brings nothing out", async () => {
+  await render({ enabled: false, dismissKey: 'a' })
+  expect(reveal.doorPeek).toBeUndefined()
 })

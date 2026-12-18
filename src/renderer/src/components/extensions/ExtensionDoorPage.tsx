@@ -71,22 +71,45 @@ export function doorNavSections(items: readonly ExtensionDoorNavItem[]): Section
   return sections
 }
 
-export function DoorNavRail({ surfaceId, title }: { surfaceId: string; title: string }): JSX.Element {
+export function DoorNavRail({
+  surfaceId,
+  title,
+  onUse,
+}: {
+  surfaceId: string
+  title: string
+  /**
+   * The list in the rail's pop-out (sidebarHoverReveal.tsx), not in the open
+   * door: there is no row back to the chats, and using the list opens the door,
+   * which hears what was pressed once its page has loaded (door-nav.ts).
+   */
+  onUse?: () => void
+}): JSX.Element {
   const { nav } = useDoorNav(surfaceId)
   const back = useSurfaceBackNav()
   const [menu, setMenu] = useState<{ item: ExtensionDoorNavItem; x: number; y: number } | null>(null)
   const sections = doorNavSections(nav?.items ?? [])
+  const use = (press: () => void) => {
+    press()
+    onUse?.()
+  }
   return (
     <>
-      <div className="shrink-0 px-1 pt-2">
-        <RowButton density="nav" onClick={back.onBack} className="text-body leading-5">
-          <ChevronLeftIcon className="icon-sm shrink-0 text-[color:var(--text-muted)]" />
-          <span className="min-w-0 truncate">{copy.extensions.extensionDoorPage.chats}</span>
-        </RowButton>
-      </div>
+      {onUse ? null : (
+        <div className="shrink-0 px-1 pt-2">
+          <RowButton density="nav" onClick={back.onBack} className="text-body leading-5">
+            <ChevronLeftIcon className="icon-sm shrink-0 text-[color:var(--text-muted)]" />
+            <span className="min-w-0 truncate">{copy.extensions.extensionDoorPage.chats}</span>
+          </RowButton>
+        </div>
+      )}
       {nav?.create ? (
-        <div className="shrink-0 px-1 pt-1">
-          <RowButton density="nav" onClick={() => pressDoorNavCreate(surfaceId)} className="text-body leading-5">
+        <div className={`shrink-0 px-1 ${onUse ? 'pt-2' : 'pt-1'}`}>
+          <RowButton
+            density="nav"
+            onClick={() => use(() => pressDoorNavCreate(surfaceId))}
+            className="text-body leading-5"
+          >
             <NewChatIcon className="icon-sm shrink-0 text-[color:var(--text-muted)]" />
             <span className="min-w-0 truncate">{nav.create.label}</span>
           </RowButton>
@@ -106,7 +129,7 @@ export function DoorNavRail({ surfaceId, title }: { surfaceId: string; title: st
                   <RowButton
                     density="nav"
                     selected={nav?.selected === item.id}
-                    onClick={() => pressDoorNavRow(surfaceId, item.id)}
+                    onClick={() => use(() => pressDoorNavRow(surfaceId, item.id))}
                     onContextMenu={
                       item.menu && item.menu.length > 0
                         ? (event: React.MouseEvent) => {
@@ -142,7 +165,7 @@ export function DoorNavRail({ surfaceId, title }: { surfaceId: string; title: st
               {...(action.danger ? { variant: 'danger' as const } : {})}
               onClick={() => {
                 setMenu(null)
-                chooseDoorNavMenu(surfaceId, menu.item.id, action.id)
+                use(() => chooseDoorNavMenu(surfaceId, menu.item.id, action.id))
               }}
             >
               {action.label}
@@ -151,5 +174,28 @@ export function DoorNavRail({ surfaceId, title }: { surfaceId: string; title: st
         </ContextMenu>
       ) : null}
     </>
+  )
+}
+
+/**
+ * A door's list in the rail's pop-out, for a door that has set one: the rows
+ * that the door shows in the sidebar while it is open, on the sidebar card's
+ * ground and at the sidebar's width. `onUse` opens the door.
+ */
+export function DoorNavPeek({
+  surfaceId,
+  title,
+  width,
+  onUse,
+}: {
+  surfaceId: string
+  title: string
+  width: number
+  onUse: () => void
+}): JSX.Element {
+  return (
+    <div aria-label={title} role="region" className="flex min-h-0 flex-col" style={{ width }}>
+      <DoorNavRail surfaceId={surfaceId} title={title} onUse={onUse} />
+    </div>
   )
 }
