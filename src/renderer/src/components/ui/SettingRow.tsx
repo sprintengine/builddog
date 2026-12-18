@@ -96,6 +96,12 @@ export function SettingCard({
   )
 }
 
+// The label's share of a narrow row: 8rem, or the label's own width when it
+// is shorter, so a one-word label such as Location keeps its control beside
+// it. A browser that cannot size by content keeps the plain 8rem.
+const TEXT_BASIS =
+  'basis-32 supports-[flex-basis:calc-size(max-content,size)]:basis-[calc-size(max-content,min(size,8rem))]'
+
 export type SettingRowProps = {
   label: React.ReactNode
   /** One or two lines saying what the setting does — not what the control is. */
@@ -146,20 +152,29 @@ export function SettingRow({
   const labelBody = (
     <>
       {label}
+      {/* One piece that never breaks inside itself: when the label line runs
+          out of room, the whole suffix moves to the next line rather than
+          leaving its last word there alone. */}
       {requirement ? (
-        <span className="ml-1.5 text-meta font-normal text-[color:var(--text-subtle)]">· {requirement}</span>
+        <span className="ml-1.5 inline-block whitespace-nowrap text-meta font-normal text-[color:var(--text-subtle)]">
+          · {requirement}
+        </span>
       ) : null}
     </>
   )
   return (
     <div
       className={[
-        'flex min-h-control-lg gap-5 px-3 py-2.5',
-        stacked ? 'flex-col items-stretch gap-2.5' : 'items-center justify-between',
+        'flex min-h-control-lg px-3 py-2.5',
+        // In a narrow window the control drops under the label rather than
+        // squeezing it: the label keeps at least 8rem, about two words a line,
+        // or its own width when it is shorter, and a control that would leave
+        // it less wraps onto a line of its own.
+        stacked ? 'flex-col items-stretch gap-2.5' : 'flex-wrap items-center justify-between gap-x-5 gap-y-2.5',
         className ?? '',
       ].join(' ')}
     >
-      <div className="min-w-0">
+      <div className={stacked ? 'min-w-0' : `min-w-0 flex-1 ${TEXT_BASIS}`}>
         {htmlFor ? (
           <label id={labelId} htmlFor={htmlFor} className={labelClass}>
             {labelBody}
@@ -179,7 +194,12 @@ export function SettingRow({
       {/* The host never dims: every kit control brings its own disabled tone
           (Switch draws `disabled:opacity-45`), and a second opacity on the
           wrapper multiplies with it down to about a fifth. */}
-      <div className={['flex items-center gap-2', stacked ? '' : 'shrink-0'].join(' ')}>{children}</div>
+      {/* A control made of several pieces, such as a sentence with two
+          fields in it, wraps between its pieces when even a line of its own is
+          too narrow for it. */}
+      <div className={['flex flex-wrap items-center gap-2', stacked ? '' : 'min-w-0 max-w-full shrink-0'].join(' ')}>
+        {children}
+      </div>
     </div>
   )
 }

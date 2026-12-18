@@ -72,7 +72,13 @@ products. One card, and the rows conform to it.
 ## Variants
 
 - **Default** — label and help on the left, control on the right, vertically
-  centred.
+  centred. In a narrow window the control drops under the text rather than
+  squeezing it: the text keeps at least 8rem, about two words a line, or its
+  own width when it is shorter, and a control that would leave it less wraps
+  onto a line of its own. A control
+  made of several pieces, such as a sentence with two fields in it, wraps
+  between its pieces when even that line is too narrow. The requirement suffix
+  never breaks inside itself; it moves to the next line whole.
 - **`--stacked`** — the control drops under the text, for a control that needs
   the full width: a path field, a four-option segmented control, a text area.
   The row keeps its padding and its hairline; only the axis changes. Reach for
