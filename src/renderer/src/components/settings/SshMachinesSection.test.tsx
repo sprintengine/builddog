@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 
 import { DEFAULT_SSH_ENVIRONMENT_SETTINGS, type SshEnvironmentSummary } from '../../../../shared/ssh-environments'
 import { ConfirmDialogProvider } from '../ui'
-import { AddSshMachine, SshMachineActions } from './SshMachinesSection'
+import { AddSshMachine, sshMachineMenuItems } from './SshMachinesSection'
 
 let root: Root
 let host: HTMLDivElement
@@ -51,7 +51,7 @@ const api = {
   sshEnvironmentConnect: async (id: string) => (calls.push(['connect', id]), { ok: true as const }),
   sshEnvironmentDisconnect: async (id: string) => (calls.push(['disconnect', id]), { ok: true as const }),
   sshEnvironmentStopServer: async () => ({ ok: true as const }),
-  sshEnvironmentUpgradeServer: async () => ({ ok: true as const }),
+  sshEnvironmentUpgradeServer: async (id: string) => (calls.push(['upgrade', id]), { ok: true as const }),
   sshEnvironmentForget: async () => ({ ok: true as const }),
   sshEnvironmentDiagnostics: async () => ({ ok: true as const, text: 'Machine: build-box' }),
   onSshEnvironmentsChanged: () => () => undefined,
@@ -82,25 +82,26 @@ const render = async (node: React.ReactNode) => {
   await flush()
 }
 
-test('an SSH machine’s own row actions: Disconnect while connected, Update for a server it may replace, else none', async () => {
-  await render(
-    <>
-      <SshMachineActions
-        api={api as never}
-        machine={machine({ id: 'e1', state: 'connected', stateText: 'Connected', action: null })}
-      />
-      <SshMachineActions
-        api={api as never}
-        machine={machine({ id: 'e2', label: 'mac-mini', state: 'version-blocked', action: 'upgrade' })}
-      />
-      <SshMachineActions api={api as never} machine={machine({ id: 'e3', label: 'old-box' })} />
-    </>,
-  )
-  const names = [...document.querySelectorAll('button')].map((candidate) => candidate.getAttribute('aria-label'))
+test('an SSH machine’s own menu items: Disconnect while connected, Update for a server it may replace, else none', async () => {
+  const asked: string[] = []
+  const confirm = async ({ title }: { title: string }) => {
+    asked.push(title)
+    return true
+  }
+  const items = (overrides: Parameters<typeof machine>[0]) =>
+    sshMachineMenuItems(machine(overrides), api as never, confirm as never)
+  const connected = items({ id: 'e1', state: 'connected', stateText: 'Connected', action: null })
+  const blocked = items({ id: 'e2', label: 'mac-mini', state: 'version-blocked', action: 'upgrade' })
   // Connect is the machine list's own action, the same for every machine.
-  expect(names).toEqual(['Disconnect, build-box', 'Update the BuildDog server, mac-mini'])
-  act(() => button('Disconnect').click())
+  expect(items({ id: 'e3', label: 'old-box' })).toEqual([])
+  expect(connected.map((item) => ('label' in item ? item.label : null))).toEqual(['Disconnect'])
+  expect(blocked.map((item) => ('label' in item ? item.label : null))).toEqual(['Update the BuildDog server'])
+  ;(connected[0] as { onSelect: () => void }).onSelect()
   expect(calls).toContainEqual(['disconnect', 'e1'])
+  ;(blocked[0] as { onSelect: () => void }).onSelect()
+  await flush()
+  expect(asked).toEqual(['Update the BuildDog server on mac-mini?'])
+  expect(calls).toContainEqual(['upgrade', 'e2'])
 })
 
 test('adding: suggestions from the SSH config, the resolved route shown before it is saved', async () => {

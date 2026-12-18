@@ -426,7 +426,7 @@ keep them the same, and a phone shows the name that its desktop sends): the iden
 (`packages/studio-protocol/src/agent-settings.ts`); the window's hooks in
 `src/renderer/src/hooks/useMachineIdentity.ts`; the name field in
 `src/renderer/src/components/remote/MachineNameField.tsx`, drawn on a paired desktop's row in Settings ▸ Remote access
-(`src/renderer/src/components/remote/MachineRow.tsx`) and in the popover in Settings ▸ Machines
+(`src/renderer/src/components/remote/MachineRow.tsx`) and in the popover that a machine's mark opens in Settings ▸ Machines
 (`src/renderer/src/components/settings/MachineMarkPicker.tsx`); the label a phone is sent in
 `src/main/automation/tailnet/tailnet-conversation-machine.ts`. The sync between the owner's desktops, which keeps
 when each mark changed and trades it (`machineMarks.list`, `machineMarks.offer` under `machine-marks-sync` in

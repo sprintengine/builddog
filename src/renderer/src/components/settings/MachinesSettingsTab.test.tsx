@@ -119,7 +119,11 @@ afterEach(async () => {
 
 async function render(onShowAgentClis?: (id: string) => void, onOpenRemoteSettings?: () => void): Promise<void> {
   await act(async () =>
-    root.render(<MachinesSettingsTab onShowAgentClis={onShowAgentClis} onOpenRemoteSettings={onOpenRemoteSettings} />),
+    root.render(
+      <ConfirmDialogProvider>
+        <MachinesSettingsTab onShowAgentClis={onShowAgentClis} onOpenRemoteSettings={onOpenRemoteSettings} />
+      </ConfirmDialogProvider>,
+    ),
   )
   await act(async () => new Promise((resolve) => setTimeout(resolve, 0)))
 }
@@ -154,27 +158,35 @@ test("turning a distribution off and on again keeps its chats' views, as an unre
   expect(writes.at(-1)).toEqual(['wsl:Ubuntu', { enabled: true, cliCommands: {}, env: {} }])
 })
 
-test('each machine that is on opens its agent CLIs on the Agents tab', async () => {
+/** Opens a machine's More menu and returns the names of its items. */
+async function openMore(name: string): Promise<HTMLButtonElement[]> {
+  const trigger = host.querySelector<HTMLButtonElement>(`[aria-label="More for ${name}"]`)
+  expect(trigger).toBeTruthy()
+  await act(async () => trigger!.click())
+  return [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
+}
+
+test("each machine that is on opens its agent CLIs on the Agents tab, from the row's More menu", async () => {
   const shown: string[] = []
   fixtures.state.appSettings.hosts = { 'wsl:Ubuntu': { enabled: true, cliCommands: {}, env: {} } }
   await render((id) => shown.push(id))
-  const links = Array.from(host.querySelectorAll<HTMLButtonElement>('button')).filter(
-    (button) => button.textContent === 'Agent CLIs on this machine',
-  )
-  expect(links.map((link) => link.getAttribute('aria-label'))).toEqual([
-    'Agent CLIs on this machine, This PC (Windows)',
-    'Agent CLIs on this machine, WSL: Ubuntu',
-  ])
-  await act(async () => links[1].click())
-  await act(async () => links[0].click())
+  // The row keeps no button for it in view: in a narrow window it took the name's width.
+  expect(
+    [...host.querySelectorAll('button')].some((button) => button.textContent === 'Agent CLIs on this machine'),
+  ).toBe(false)
+  const ubuntu = await openMore('WSL: Ubuntu')
+  expect(ubuntu.map((item) => item.textContent)).toEqual(['Agent CLIs on this machine'])
+  await act(async () => ubuntu[0]!.click())
+  const thisPc = await openMore('This PC (Windows)')
+  await act(async () => thisPc[0]!.click())
   expect(shown).toEqual(['wsl:Ubuntu', 'local'])
 })
 
 test('a distribution that is off offers no link: the Agents tab does not list it', async () => {
   await render(() => {})
-  const labels = Array.from(host.querySelectorAll('button')).map((button) => button.getAttribute('aria-label'))
-  expect(labels).toContain('Agent CLIs on this machine, This PC (Windows)')
-  expect(labels).not.toContain('Agent CLIs on this machine, WSL: Ubuntu')
+  expect(host.querySelector('[aria-label="More for This PC (Windows)"]')).toBeTruthy()
+  // Its only other action would have been that link, so it has no More menu at all.
+  expect(host.querySelector('[aria-label="More for WSL: Ubuntu"]')).toBeNull()
 })
 
 test('the machine detail holds the machine, and no list of CLIs', async () => {
@@ -334,7 +346,7 @@ test('where containers can be made and adding an SSH machine both show in the de
   expect([...host.querySelectorAll('button')].some((button) => button.textContent === 'Start Colima')).toBe(true)
 })
 
-test('every machine but this one wears its mark, and Change sets its kind and colour', async () => {
+test('every machine but this one wears its mark, and the mark itself opens its name, kind and colour', async () => {
   const marks: Array<[string, unknown]> = []
   fixtures.state.appSettings.machineMarks = {}
   fixtures.state.setMachineMark = (id, mark) => {
@@ -347,10 +359,15 @@ test('every machine but this one wears its mark, and Change sets its kind and co
   const thisPc = rows.find((row) => (row.textContent ?? '').includes('This PC'))
   const ubuntu = rows.find((row) => (row.textContent ?? '').includes('WSL: Ubuntu'))
   expect(thisPc?.querySelector('[data-machine-mark]')).toBeNull()
-  expect(thisPc?.querySelector('[aria-label^="Change the mark"]')).toBeNull()
-  expect(ubuntu?.querySelector('[data-machine-mark]')?.getAttribute('data-machine-kind')).toBe('wsl')
-  const change = ubuntu!.querySelector<HTMLElement>('[aria-label="Change the mark for WSL: Ubuntu"]')
-  await act(async () => change!.click())
+  expect(thisPc?.querySelector('[aria-label^="Rename"]')).toBeNull()
+  // No Change button beside the name: the mark is the control, with a pencil on it.
+  expect([...host.querySelectorAll('button')].some((button) => button.textContent === 'Change')).toBe(false)
+  const edit = ubuntu!.querySelector<HTMLButtonElement>('button[aria-label="Rename WSL: Ubuntu, or change its mark"]')
+  expect(edit?.querySelector('[data-machine-mark]')?.getAttribute('data-machine-kind')).toBe('wsl')
+  expect(edit?.querySelector('[data-machine-mark-edit]')?.getAttribute('aria-hidden')).toBe('true')
+  await act(async () => edit!.click())
+  // The mark opens the pickers, and not the row's detail as well.
+  expect(host.querySelector('textarea[aria-label="WSL: Ubuntu environment"]')).toBeNull()
   const tower = document.querySelector<HTMLElement>('[data-machine-kind-choice="tower"]')
   expect(tower?.getAttribute('role')).toBe('radio')
   await act(async () => tower!.click())
@@ -360,6 +377,8 @@ test('every machine but this one wears its mark, and Change sets its kind and co
   // This fake store does not re-render on a write, so only the colour is checked here.
   expect(marks[1]?.[0]).toBe('wsl:Ubuntu')
   expect((marks[1]?.[1] as { colour?: string }).colour).toBe('neutral')
+  // A pick inside the pickers does not reach the row either.
+  expect(host.querySelector('textarea[aria-label="WSL: Ubuntu environment"]')).toBeNull()
 })
 
 test('every machine is one list: a paired desktop and an SSH machine sit beside this PC, each saying how it stands', async () => {
