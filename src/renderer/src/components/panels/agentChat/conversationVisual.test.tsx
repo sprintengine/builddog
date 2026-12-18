@@ -43,6 +43,9 @@ test('a reply draws its visual block only once the message has settled', async (
   act(() => root.render(<ConversationMarkdown text={source} streaming />))
   await settle()
   expect(frame()).toBeNull()
+  // A placeholder while it is written, not its HTML arriving line by line.
+  expect(container.querySelector('[data-drawing-pending]')).not.toBeNull()
+  expect(container.querySelector('.ds-code-block__body')?.hasAttribute('hidden')).toBe(true)
   expect(container.querySelector('pre')?.textContent).toContain('<h3>Streamed</h3>')
 
   act(() => root.render(<ConversationMarkdown text={source} />))
@@ -148,4 +151,53 @@ test('a sanitizer that did not load says so, and Retry asks for it again', async
   expect(frame()?.getAttribute('title')).toBe('Offline')
   expect(container.querySelector('.ds-code-block__note')).toBeNull()
   vi.doUnmock('dompurify')
+})
+
+test('Show source on a visual still being written shows the source as it arrives', async () => {
+  const source = visual('Watched')
+  act(() => root.render(<ConversationMarkdown text={source} streaming />))
+  await settle()
+  act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Show source"]')?.click())
+  expect(container.querySelector('[data-drawing-pending]')).toBeNull()
+  expect(container.querySelector('.ds-code-block__body')?.hasAttribute('hidden')).toBe(false)
+})
+
+test('Open visual shows the same visual larger, uncapped, and closes', async () => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  )
+  try {
+    act(() => root.render(<ConversationMarkdown text={visual('Enlarged')} />))
+    await settleUntil(() => frame() !== null)
+    const open = container.querySelector<HTMLButtonElement>('button[aria-label="Open visual"]')
+    expect(open).not.toBeNull()
+
+    act(() => open?.click())
+    const viewer = document.querySelector('[data-visual-viewer]')
+    // Over the window, not inside the transcript.
+    expect(viewer).not.toBeNull()
+    expect(container.contains(viewer)).toBe(false)
+    const copy = viewer?.querySelector('iframe')
+    expect(copy?.getAttribute('srcdoc')).toBe(frame()?.getAttribute('srcdoc'))
+    expect(document.querySelector('[role="dialog"] h2')?.textContent).toBe('Enlarged')
+
+    act(() => document.querySelector<HTMLButtonElement>('[role="dialog"] button[aria-label="Close"]')?.click())
+    expect(document.querySelector('[data-visual-viewer]')).toBeNull()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+test('a visual still being written, or shown as source, has nothing to open', async () => {
+  act(() => root.render(<ConversationMarkdown text={visual('Streaming')} streaming />))
+  await settle()
+  expect(container.querySelector('button[aria-label="Open visual"]')).toBeNull()
+
+  act(() => root.render(<ConversationMarkdown text={'```visual\n<iframe src="https://example.com/"></iframe>\n```'} />))
+  await settleUntil(() => container.querySelector('.ds-code-block__note') !== null)
+  expect(container.querySelector('button[aria-label="Open visual"]')).toBeNull()
 })

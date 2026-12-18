@@ -232,12 +232,27 @@ const HOST_SCRIPT = `(function () {
 /** The page a visual's WebView loads, or why its source is shown instead. */
 export type VisualPage = { html: string; scripted: boolean } | { error: string };
 
+// In the reply the page never zooms: a pinch there is the transcript's to
+// read. Opened full screen the visual is the whole screen, and a pinch is how
+// a person looks closer at a dense chart, so it may zoom in, but never out
+// past the screen's width.
+// not-copy: a viewport setting that the WebView reads, which no person sees.
+const VIEWPORT_IN_REPLY = "width=device-width, initial-scale=1, maximum-scale=1";
+// not-copy: a viewport setting that the WebView reads, which no person sees.
+const VIEWPORT_FULL_SCREEN = "width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=5";
+
 /**
  * The host page for a ```visual block's source, in the theme it is first
  * drawn in. A later change of theme reaches the running visual by message
- * (`visualThemeScript`), so a scripted visual keeps its state.
+ * (`visualThemeScript`), so a scripted visual keeps its state. `zoomable` is
+ * for the full-screen view, where a pinch zooms the page.
  */
-export function buildVisualPage(source: string, theme: VisualTheme, title: string): VisualPage {
+export function buildVisualPage(
+  source: string,
+  theme: VisualTheme,
+  title: string,
+  options: { zoomable?: boolean } = {},
+): VisualPage {
   if (source.length > MAX_VISUAL_SOURCE) return { error: VISUAL_TOO_LARGE };
   const scripted = hasVisualScript(source);
   const shell = visualDocumentShell(theme, scripted);
@@ -254,7 +269,7 @@ export function buildVisualPage(source: string, theme: VisualTheme, title: strin
   const html =
     `<!doctype html><html style="color-scheme: ${scheme}"><head><meta charset="utf-8">` +
     `<meta http-equiv="Content-Security-Policy" content="${SEALED_VISUAL_POLICY}">` +
-    `<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">` +
+    `<meta name="viewport" content="${options.zoomable ? VIEWPORT_FULL_SCREEN : VIEWPORT_IN_REPLY}">` +
     // The frame's scheme must match its host's, or the engine paints it opaque.
     `<style>html, body { margin: 0; padding: 0; background: transparent; } iframe { display: block; width: 100%; height: 0; border: 0; }</style>` +
     `</head><body><script>${HOST_SCRIPT.replace("__VISUAL_DATA__", () => scriptData(data))}</script></body></html>`;

@@ -4,8 +4,8 @@ import { SvgXml } from "react-native-svg";
 
 import { useTheme, useThemedStyles } from "../../../theme/ThemeProvider";
 import { radius, space, type Theme } from "../../../theme/tokens";
-import { SourceBlock, WellHeader } from "../SourceBlock";
-import { diagramNote, diagramRefusal, diagramTheme, mathNote } from "./diagramSource";
+import { SourceBlock, WellHeader, WellPlaceholder } from "../SourceBlock";
+import { diagramNote, diagramRefusal, diagramTheme, drawnFenceView, mathNote } from "./diagramSource";
 import { fenceKind, replyBlockReady } from "./replyMarkup";
 import { fitDrawing, renderKey, richRenderer, type RenderJob, type RenderResult } from "./richRenderer";
 import { VisualBlock } from "./VisualBlock";
@@ -77,10 +77,11 @@ function useColumnWidth(): [number, (event: LayoutChangeEvent) => void] {
 
 /**
  * A reply's ```mermaid fence. While the reply streams and the fence is not
- * yet closed it is its source: a diagram half-typed does not parse, and
- * redrawing it every token would flicker. Then the diagram, once drawn, with
- * Source to read (and select, and copy) what it was drawn from. One that is
- * refused or does not parse keeps its source, with a note saying why.
+ * yet closed, and while it is being drawn, it is a placeholder: a diagram
+ * half-typed does not parse, redrawing it every token would flicker, and its
+ * source growing line by line is noise (`drawnFenceView`). Then the diagram,
+ * with Source to read (and select, and copy) what it was drawn from. One that
+ * is refused or does not parse shows its source, with a note saying why.
  */
 function DiagramBlock({ source, language, ready }: { source: string; language: string; ready: boolean }) {
   const theme = useTheme();
@@ -104,9 +105,15 @@ function DiagramBlock({ source, language, ready }: { source: string; language: s
   );
   const drawn = useDrawing(job);
   const header = language || "mermaid";
-  if (ready && refusal) return <SourceBlock content={source} header={header} language="mermaid" note={refusal} />;
-  if (!ready || !drawn) return <SourceBlock content={source} copyable={ready} header={header} language="mermaid" />;
-  if ("error" in drawn) return <SourceBlock content={source} header={header} language="mermaid" note={diagramNote(drawn.error)} />;
+  const failure = refusal ?? (drawn && "error" in drawn ? diagramNote(drawn.error) : null);
+  const view = drawnFenceView({ ready, failed: failure !== null, drawn: drawn !== undefined });
+  if (view === "source") return <SourceBlock content={source} header={header} language="mermaid" note={failure ?? undefined} />;
+  // Copy waits for the fence to close: until then it would take half the
+  // diagram. The checks after the view's own only narrow `drawn` for the
+  // compiler; a drawing view always has an SVG.
+  if (view === "placeholder" || !drawn || "error" in drawn) {
+    return <WellPlaceholder copy={ready ? source : null} label={header} loadingLabel={appCopy.phone.components.document.rich.replyBlocks.drawingTheDiagram} />;
+  }
   if (showSource) {
     return (
       <SourceBlock

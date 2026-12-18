@@ -156,15 +156,25 @@ export function ConversationReplyCodeBlock(props: CodeBlockProps) {
   const diagram = useDiagramDrawing(props.code, props.language, props.streaming)
   // At most one of the two answers for a block; the other is empty.
   const visual = useVisualDrawing(props.code, props.language, props.streaming)
-  // The diagram's action joins the caller's rather than replacing them.
+  // The drawing's action joins the caller's rather than replacing them.
+  const drawingActions = diagram.actions ?? visual.actions
   const actions =
-    props.actions && diagram.actions ? (
+    props.actions && drawingActions ? (
       <>
         {props.actions}
-        {diagram.actions}
+        {drawingActions}
       </>
     ) : (
-      (props.actions ?? diagram.actions)
+      (props.actions ?? drawingActions)
     )
-  return <CodeBlock {...props} {...diagram} {...visual} actions={actions} onPasteInTerminal={usePasteInTerminal()} />
+  return (
+    <CodeBlock
+      {...props}
+      {...diagram}
+      {...visual}
+      actions={actions}
+      drawingPending={diagram.pending || visual.pending}
+      onPasteInTerminal={usePasteInTerminal()}
+    />
+  )
 }
