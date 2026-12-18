@@ -5,6 +5,7 @@ import {
   posixInstallFunctions,
   remoteBase,
   REMOTE_DATA_REL,
+  renamedFolderMoveLines,
   SEND_MARKER,
   serverTreeName,
   streamInstallLines,
@@ -124,6 +125,9 @@ export function buildConnectScript(input: ConnectScriptInput): string {
   return compoundScript([
     'set -u',
     `P='${MARK}'`,
+    // Before anything is looked for: a machine set up before the rename keeps
+    // its server, its Node and its data under the old names (remote-install.ts).
+    ...renamedFolderMoveLines(),
     `base=${remoteBase(input.installDir)}`,
     `data="$HOME/${REMOTE_DATA_REL}/${dataName}"`,
     `rt="$base/${NODE_RUNTIME_REL}"`,

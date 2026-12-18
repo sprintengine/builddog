@@ -46,6 +46,7 @@ import {
   pruneLines,
   PRUNE_GLOBS,
   REMOTE_DATA_REL,
+  renamedFolderMoveLines,
   serverTreeName,
 } from './remote-install'
 import { WSL_NODE_VERSION, type WslNodePackage } from './wsl-node-runtime'
@@ -83,6 +84,9 @@ export function buildLaunchScript(input: WslLaunchScriptInput): string {
   const nodeDigests = input.nodeDigests.map((digest) => hex(digest, 'A Node digest')).join('|')
   return [
     'set -u',
+    // Before anything is looked for: a distribution set up before the rename
+    // keeps its server and its Node under the old names (remote-install.ts).
+    ...renamedFolderMoveLines(),
     `base="$HOME/${WSL_DATA_REL}"`,
     `rt="$base/runtime/node-${WSL_NODE_VERSION}"`,
     `app="$base/${serverTreeName(version)}"`,
