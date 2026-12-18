@@ -123,9 +123,15 @@ run them only on code you trust.
 
 `dev` and `shot` reach the BuildDog running on this machine through its
 gateway's local socket, the one BuildDog's own agents use, found from the
-discovery file in BuildDog's data folder. `--data-dir <folder>` names another
-profile's data folder; `BUILDDOG_USER_DATA_DIR` does the same. With no
-BuildDog running they fail `studio_unavailable`.
+discovery file in BuildDog's data folder. On Linux they also search the data
+folders of a BuildDog server: the one that the Windows app starts in a WSL
+distribution, or one on a machine reached over SSH, keeps its data in
+`~/.local/share/builddog/data` for the app's own profile and in
+`~/.local/share/builddog/data-<profile>` for any other. When more than one
+folder names a running BuildDog, the newest one whose socket answers is used.
+`--data-dir <folder>` names one data folder, and then only that folder is
+tried; `BUILDDOG_USER_DATA_DIR` does the same. With no BuildDog running they
+fail `studio_unavailable`, and the message lists every folder that was tried.
 
 A development folder needs nobody's approval: it loads as soon as it is
 registered, with everything that its extension.json asks for, and so does

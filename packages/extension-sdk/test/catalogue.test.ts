@@ -61,7 +61,7 @@ const entry = (over: Record<string, unknown> = {}) => ({
 const catalogue = (extensions: unknown[], over: Record<string, unknown> = {}) => ({
   catalogueVersion: 1,
   name: 'Community extensions',
-  owner: 'sprintengine',
+  owner: 'acme',
   extensions,
   ...over,
 })

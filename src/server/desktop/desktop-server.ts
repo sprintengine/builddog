@@ -429,7 +429,7 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     // The desktop's extensions are in the person's BuildDog folder, where its
     // windows and the extension SDK's tools put them.
     moduleRoot: defaultUserModuleRoot,
-    machine: () => hostname().trim(),
+    place: () => ({ kind: 'desktop', machine: hostname().trim() }),
     hasWindows: true,
     extensionOpener,
     panelOpenBudgets,

@@ -561,9 +561,15 @@ export type PanelsCheck = {
  */
 export function checkPanels(validated: ValidatedExtension): Promise<PanelsCheck | null> {
   // A surface panel or door is opened in the headless viewer, on the worker that defines it.
-  const panels = [...validated.manifest.contributes.panels, ...validated.manifest.contributes.doors]
-    .filter((panel) => panel.ui === 'surface')
-    .map((panel) => ({ id: panel.id, entry: validated.manifest.main ?? '' }))
+  const entry = validated.manifest.main ?? ''
+  const panels = [
+    ...validated.manifest.contributes.panels
+      .filter((panel) => panel.ui === 'surface')
+      .map((panel) => ({ point: 'panels' as const, id: panel.id, entry })),
+    ...validated.manifest.contributes.doors
+      .filter((door) => door.ui === 'surface')
+      .map((door) => ({ point: 'doors' as const, id: door.id, entry })),
+  ]
   if (panels.length === 0) return Promise.resolve(null)
   return new Promise((settle) => {
     const child = spawn(
@@ -597,7 +603,7 @@ export function checkPanels(validated: ValidatedExtension): Promise<PanelsCheck 
           .join('\n')
         settle({
           ok: false,
-          panels: panels.map((panel) => ({ id: panel.id, entry: panel.entry, problem: message, results: [] })),
+          panels: panels.map((panel) => ({ ...panel, problem: message, results: [] })),
           logs: [],
         })
       }
@@ -605,18 +611,34 @@ export function checkPanels(validated: ValidatedExtension): Promise<PanelsCheck 
   })
 }
 
-/** The lines `check` prints for the surface panels. */
+const CONTRIBUTION_NOUNS: Record<string, string> = {
+  panels: 'panel',
+  doors: 'door',
+  settingsSections: 'settings section',
+  customEditors: 'custom editor',
+  hiddenPages: 'hidden page',
+}
+
+/**
+ * A contribution as a sentence names it, such as `door "tasks"`: the singular
+ * noun for its contribution point, then its id in quotes.
+ */
+export function contributionWords(point: string, id: string): string {
+  return `${CONTRIBUTION_NOUNS[point] ?? point} "${id}"`
+}
+
+/** The lines `check` prints for the surface panels and surface doors. */
 export function panelCheckWords(check: PanelsCheck): string[] {
   const lines: string[] = []
   for (const panel of check.panels) {
     if (panel.problem) {
-      lines.push(`panels ${panel.id}: ${panel.problem}`)
+      lines.push(`${contributionWords(panel.point, panel.id)}: ${panel.problem}`)
       continue
     }
     for (const result of panel.results) {
       const issues = result.errors.length
       lines.push(
-        `panels ${panel.id} [${result.name}]: ${issues === 0 ? 'renders' : `${issues} error${issues === 1 ? '' : 's'}`}`,
+        `${contributionWords(panel.point, panel.id)} [${result.name}]: ${issues === 0 ? 'renders' : `${issues} error${issues === 1 ? '' : 's'}`}`,
       )
       for (const error of result.errors) lines.push(`  error: ${error.message}`)
       for (const warning of result.warnings) lines.push(`  warning: ${warning}`)

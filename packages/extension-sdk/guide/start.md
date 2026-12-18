@@ -22,12 +22,19 @@ does. Its code is of two kinds:
   own controls, and no code of the extension runs in any of them. The
   `panels` topic teaches it from end to end.
 
-One kind of code does run in a window: a frame (`"ui": "html"` on a panel,
-and every door, settings section and custom editor), a module exporting
+- **A door**, as data too. A door is the extension's own full-window page,
+  which the person opens from the app rail or the Extensions page, and which
+  belongs to no chat. With `"ui": "surface"` the worker defines it with
+  `definePanel`, as it does a panel, and every client draws it, the phone
+  included.
+
+One kind of code does run in a window: a frame (`"ui": "html"` on a panel or
+a door, and every settings section and custom editor), a module exporting
 `mount(root, studio)` that draws its own page in a sandboxed frame. A desktop
 window and a browser tab draw frames, and the phone draws doors and no other
-frame. Use it only for what must own its pixels, such as a custom editor or a
-whiteboard (the end of the `panels` topic).
+frame. A frame has no network: it talks to its own worker and to nothing else.
+Use it only for what must own its pixels, such as a custom editor or a
+whiteboard (the end of the `panels` topic). Everything else is a surface.
 
 The contract is `@builddog/extension-sdk` and nothing else; an extension
 never imports BuildDog's source. The SDK's type declarations
@@ -42,6 +49,40 @@ In a project, run the CLI as `npx --no-install builddog-extension …`. With
 instead of being fetched from the registry. `init` runs before there is a
 project, so it names the package to fetch instead:
 `npx -p @builddog/extension-sdk builddog-extension init …`.
+
+## Where it runs, and who draws it
+
+BuildDog is a set of servers and the clients that draw them. Each server keeps
+its own chats and its own extensions. A client draws what a server sends, and
+runs none of the extension's logic.
+
+- **A desktop** runs a server of its own, in the app. The desktop's window
+  draws that server's panels, doors and settings.
+- **A WSL distribution or an SSH machine** gets a server of its own when the
+  desktop runs chats there. That server has its own extensions, kept apart
+  from the desktop's. The desktop's window draws their doors on its rail too,
+  named for their machine ("Tasks on Ubuntu"), and their panels in the chats
+  that run there.
+- **A paired desktop's window, a browser tab and the phone** are clients of
+  one desktop's server. They draw what that server has, and not what its WSL
+  or SSH servers have.
+- **A chat container** is given a copy of the desktop's extensions when it
+  starts. Its doors are not drawn, because the desktop's own are the same.
+
+So install an extension on the server where its worker has to run. An
+extension that reads files or runs commands in a WSL distribution belongs on
+the server in that distribution. An agent in a chat there that runs
+`extension.create`, `extension.dev.load` or `extension.install` puts it there,
+and the answer names the machine (`"machine": "WSL: Ubuntu"`).
+
+The same holds for reaching another machine. A frame cannot connect to an SSH
+machine, and neither should its worker reach across. Install the extension on
+that machine's server instead. Its worker then runs there, beside the files
+and the commands that it needs, and the desktop's window draws its door.
+
+The command-line tool finds the server on its own machine: on Linux and in
+WSL it looks for a running BuildDog under `~/.local/share/builddog/`. Pass
+`--data-dir` to name one.
 
 ## The project
 

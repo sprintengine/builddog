@@ -6,18 +6,18 @@
   "engines": {
     "studio": ">={{studioVersion}}"
   },
-  "tier": "ui",
+  "tier": "worker",
   "name": "{{displayName}}",
   "description": "{{displayName}}, an extension for BuildDog.",
-  "permissions": ["settings:own"],
+  "permissions": ["storage:own"],
+  "main": "src/main.ts",
   "contributes": {
     "panels": [
       {
         "id": "notes",
         "title": "Notes",
         "icon": "notes",
-        "entry": "src/notes.ts",
-        "ui": "html"
+        "ui": "surface"
       }
     ]
   }

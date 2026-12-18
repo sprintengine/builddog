@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 
+import type { ExtensionContent, StudioExtensionContentRequest } from '../../../../packages/studio-protocol/src/public'
 import { extensionsApi } from '../studio/extensions'
 import type { SurfaceIconComponent } from './renderer-host'
 
@@ -12,7 +13,9 @@ import type { SurfaceIconComponent } from './renderer-host'
 // (`extension.content`, kind `railIcon`). The window only ever puts that URL in
 // an `<img>`, which draws an SVG as a still picture and runs none of it. The
 // same request reaches whichever machine the window belongs to, so a paired
-// window and a browser tab draw the glyph as the desktop's own window does.
+// window and a browser tab draw the glyph as the desktop's own window does. A
+// door of a WSL distribution's or an SSH machine's server is read from that
+// server (machine-doors.tsx), which holds its glyph to its own bytes.
 
 const SVG_DATA_URL_PREFIX = 'data:image/svg+xml;base64,'
 
@@ -25,13 +28,27 @@ function sourceKey(moduleId: string, doorId: string, revision: string): string {
   return JSON.stringify([moduleId, doorId, revision])
 }
 
-/** The data URL of a door's rail glyph, or null when the Studio does not serve it. */
-export function railIconSource(moduleId: string, doorId: string, revision: string): Promise<string | null> {
-  const key = sourceKey(moduleId, doorId, revision)
+/** Where a glyph is read from: the window's own Studio, unless the door is another server's. */
+export type RailIconReader = (request: StudioExtensionContentRequest) => Promise<ExtensionContent>
+
+const readWindowContent: RailIconReader = (request) => extensionsApi.extensionContent(request)
+
+/**
+ * The data URL of a door's rail glyph, or null when the Studio does not serve
+ * it. `cacheKey` is the door's module in this window, which differs from the
+ * extension's id for another server's door; `moduleId` is the id there.
+ */
+export function railIconSource(
+  moduleId: string,
+  doorId: string,
+  revision: string,
+  read: RailIconReader = readWindowContent,
+  cacheKey: string = moduleId,
+): Promise<string | null> {
+  const key = sourceKey(cacheKey, doorId, revision)
   let source = sources.get(key)
   if (!source) {
-    source = extensionsApi
-      .extensionContent({ moduleId, kind: 'railIcon', id: doorId })
+    source = read({ moduleId, kind: 'railIcon', id: doorId })
       .then((content) =>
         // Anything but an SVG data URL is not put in the page at all.
         content.kind === 'railIcon' && content.src.startsWith(SVG_DATA_URL_PREFIX) ? content.src : null,
@@ -63,15 +80,18 @@ export function extensionRailIcon(options: {
   doorId: string
   revision: string
   Fallback: SurfaceIconComponent
+  /** Another server's door: where its glyph is read, and the door's module in this window. */
+  read?: RailIconReader
+  cacheKey?: string
 }): SurfaceIconComponent {
-  const { moduleId, doorId, revision, Fallback } = options
-  const key = sourceKey(moduleId, doorId, revision)
+  const { moduleId, doorId, revision, Fallback, read = readWindowContent, cacheKey = moduleId } = options
+  const key = sourceKey(cacheKey, doorId, revision)
   return function ExtensionRailIcon({ className }: { className?: string }) {
     const [src, setSrc] = useState<string | null>(() => settled.get(key) ?? null)
     useEffect(() => {
       if (src !== null) return
       let live = true
-      void railIconSource(moduleId, doorId, revision).then((next) => {
+      void railIconSource(moduleId, doorId, revision, read, cacheKey).then((next) => {
         if (live && next !== null) setSrc(next)
       })
       return () => {

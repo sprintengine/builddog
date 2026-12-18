@@ -29,9 +29,59 @@ export function surfacePanelRowsOf(result: ExtensionContributionsResult, frames 
 }
 
 /**
+ * Follow what the extensions of the machine that `environment` names
+ * contribute, less those switched off there. `deliver` hears it at once and
+ * again whenever what is installed or switched on there changes, and nothing
+ * while that machine cannot be reached. Returns what stops following it.
+ */
+export function followMachineContributions(
+  environment: { route: string; name: string },
+  deliver: (contributions: ExtensionContributionsResult) => void,
+  hold: typeof holdEnvironmentStudio = holdEnvironmentStudio,
+): () => void {
+  let ended = false
+  let stop: (() => void) | null = null
+  const held = hold(environment)
+  const read = (): void => {
+    held.client
+      .then((studio) =>
+        Promise.all([studio.request('extension.contributions', {}), studio.request('extension.list', {})]),
+      )
+      .then(
+        ([result, listed]) => {
+          // What an extension adds is listed while it is switched off there, but none of it runs.
+          const off = new Set(listed.modules.filter((module) => module.enabled === false).map((module) => module.id))
+          const on = result.extensions.filter((extension) => !off.has(extension.id))
+          if (!ended) deliver({ ...result, extensions: on })
+        },
+        () => undefined,
+      )
+  }
+  read()
+  // What is installed there changes while the window watches: a chat's
+  // container is given the desktop's extensions each time it starts, and an
+  // agent installs one on a WSL or SSH server. A change made while the
+  // connection was away is never pushed, so an opened connection reads again.
+  held.client.then(
+    (studio) => {
+      if (!ended) stop = studio.subscribe('extension.changed', {}, { onPayload: read })
+    },
+    () => undefined,
+  )
+  const unwatch = held.onState((state) => {
+    if (state === 'open') read()
+  })
+  return () => {
+    ended = true
+    stop?.()
+    unwatch()
+    held.release()
+  }
+}
+
+/**
  * What the extensions of the machine that `environment` names contribute,
- * less those switched off there, read again whenever what is installed or
- * switched on there changes; null for a chat that is this window's own.
+ * less those switched off there; null for a chat that is this window's own.
  * Nothing while it is read, and when that machine cannot be reached.
  */
 export function useMachineContributions(
@@ -43,43 +93,7 @@ export function useMachineContributions(
   useEffect(() => {
     setContributions(NOTHING)
     if (route === null || name === null) return
-    let ended = false
-    let stop: (() => void) | null = null
-    const hold = holdEnvironmentStudio({ route, name })
-    const read = (): void => {
-      hold.client
-        .then((studio) =>
-          Promise.all([studio.request('extension.contributions', {}), studio.request('extension.list', {})]),
-        )
-        .then(
-          ([result, listed]) => {
-            // What an extension adds is listed while it is switched off there, but none of it runs.
-            const off = new Set(listed.modules.filter((module) => module.enabled === false).map((module) => module.id))
-            const on = result.extensions.filter((extension) => !off.has(extension.id))
-            if (!ended) setContributions({ ...result, extensions: on })
-          },
-          () => undefined,
-        )
-    }
-    read()
-    // A chat's container is given the desktop's extensions each time it
-    // starts, so the menu follows what changes there. A change made while the
-    // connection was away is never pushed, so an opened connection reads again.
-    hold.client.then(
-      (studio) => {
-        if (!ended) stop = studio.subscribe('extension.changed', {}, { onPayload: read })
-      },
-      () => undefined,
-    )
-    const unwatch = hold.onState((state) => {
-      if (state === 'open') read()
-    })
-    return () => {
-      ended = true
-      stop?.()
-      unwatch()
-      hold.release()
-    }
+    return followMachineContributions({ route, name }, setContributions)
   }, [route, name])
   return route === null ? null : contributions
 }

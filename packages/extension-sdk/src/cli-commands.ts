@@ -5,6 +5,7 @@ import { parseArgs } from 'node:util'
 
 import {
   checkPanels,
+  contributionWords,
   panelCheckWords,
   checkSurfaces,
   checkWorker,
@@ -111,7 +112,7 @@ async function run(output: Output, command: string, args: string[]): Promise<voi
           ...(worker && !worker.ok ? [`worker (${validated.manifest.main}): ${worker.error}`] : []),
           ...surfaces
             .filter((surface) => !surface.ok)
-            .map((surface) => `${surface.point} ${surface.id}: ${surface.problem}`),
+            .map((surface) => `${contributionWords(surface.point, surface.id)}: ${surface.problem}`),
           ...panelWords,
         ].join('\n'),
         result,
@@ -120,7 +121,9 @@ async function run(output: Output, command: string, args: string[]): Promise<voi
       worker
         ? `worker: activated; methods ${worker.ok ? worker.methods.length : 0}, tools ${worker.ok ? worker.tools.length : 0}, hooks ${worker.ok ? worker.hooks.length : 0}`
         : 'worker: none',
-      ...surfaces.map((surface) => `${surface.point} ${surface.id}: loads (${surface.modules} module(s))`),
+      ...surfaces.map(
+        (surface) => `${contributionWords(surface.point, surface.id)}: loads (${surface.modules} module(s))`,
+      ),
       ...panelWords,
     ])
   }

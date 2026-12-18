@@ -12,7 +12,7 @@ kept of them.
 | Check | Fix |
 | --- | --- |
 | Is the folder registered? `npx --no-install builddog-extension dev list` | `npm run dev`, or `npx --no-install builddog-extension dev load extension` |
-| `dev` fails `studio_unavailable` | Start BuildDog on this machine; for another profile, pass `--data-dir <its data folder>` |
+| `dev` fails `studio_unavailable` | Its message lists the data folders that were tried. Start BuildDog on this machine; for another profile, pass `--data-dir <its data folder>` |
 | `dev` fails `extension_invalid` | `data.issues` names each problem; `validate` prints the same |
 | `dev list` shows the folder with an `error` | Its extension.json does not load; or another development folder already holds that id: remove one of them |
 | Does its id start `studio-` or `builddog-`? | Those install only from BuildDog's own catalogue; choose another id |

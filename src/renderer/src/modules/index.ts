@@ -521,6 +521,41 @@ let thirdPartyRendererManifests: ReadonlyArray<CapabilityManifest> = []
 let thirdPartyRendererModulesLoaded = false
 const thirdPartyLoadedListeners = new Set<() => void>()
 
+// The extensions of this desktop's WSL distributions and SSH machines whose
+// doors the window shows (machine-doors.tsx), under module ids of their own.
+let machineDoorManifests: ReadonlyArray<CapabilityManifest> = []
+
+function tellRegistryListeners(): void {
+  for (const listener of [...thirdPartyLoadedListeners]) {
+    try {
+      listener()
+    } catch (error) {
+      console.error('[modules] registry listener failed:', error)
+    }
+  }
+}
+
+/**
+ * Show the doors of this desktop's WSL distributions and SSH machines on the
+ * rail, for as long as the window lives. A window without the list of
+ * machines (a browser tab, the phone) has none to follow.
+ */
+export function startMachineDoorsInWindow(): void {
+  void import('./machine-doors').then(
+    ({ startMachineDoors }) =>
+      startMachineDoors({
+        kernel: rendererHost,
+        changed: (manifests) => {
+          machineDoorManifests = manifests
+          // The enablement universe changed, so every set resolved before it is stale.
+          enabledSetCache = new WeakMap()
+          tellRegistryListeners()
+        },
+      }),
+    (error) => console.error('[modules] could not follow the doors of other machines:', error),
+  )
+}
+
 export function onThirdPartyRendererModulesLoaded(listener: () => void): () => void {
   thirdPartyLoadedListeners.add(listener)
   if (thirdPartyRendererModulesLoaded) {
@@ -596,13 +631,7 @@ async function loadRendererModuleBatch(refresh: boolean): Promise<void> {
     )
   } finally {
     thirdPartyRendererModulesLoaded = true
-    for (const listener of [...thirdPartyLoadedListeners]) {
-      try {
-        listener()
-      } catch (error) {
-        console.error('[modules] registry listener failed:', error)
-      }
-    }
+    tellRegistryListeners()
   }
 }
 
@@ -617,7 +646,7 @@ let enabledSetCache = new WeakMap<object, Set<string>>()
 function enablementUniverse(): CapabilityManifest[] {
   // Active set only: a dev-only module excluded from this build channel must not
   // resolve as enabled, so it never surfaces a panel, command, or workspace mode.
-  return [...ACTIVE_RENDERER_MODULE_MANIFESTS, ...thirdPartyRendererManifests]
+  return [...ACTIVE_RENDERER_MODULE_MANIFESTS, ...thirdPartyRendererManifests, ...machineDoorManifests]
 }
 
 function enabledModuleSet(overrides: ModuleEnablementOverrides): Set<string> {

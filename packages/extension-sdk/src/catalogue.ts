@@ -302,7 +302,7 @@ export const CATALOGUE_FIELDS: ObjectNode = {
     owner: field(
       { kind: 'string', min: 1, max: 39, pattern: OWNER_RE, patternMessage: 'must be an account name.' },
       'The account that publishes the catalogue.',
-      { required: true, example: 'sprintengine' },
+      { required: true, example: 'acme' },
     ),
     extensions: field(
       { kind: 'array', max: CATALOGUE_ENTRY_LIMIT, items: ENTRY_NODE },

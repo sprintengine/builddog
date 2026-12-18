@@ -34,7 +34,7 @@
       "description": "The account that publishes the catalogue.",
       "x-since": "0.13.0",
       "examples": [
-        "sprintengine"
+        "acme"
       ]
     },
     "extensions": {

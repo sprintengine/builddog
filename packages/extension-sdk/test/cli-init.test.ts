@@ -135,9 +135,9 @@ describe('builddog-extension init', () => {
 
   test('--with adds parts on top of the template', () => {
     const dir = join(workDir, 'composed')
-    const run = runCli(['init', dir, '--template', 'door', '--with', 'main,mcp', '--with', 'settings'])
+    const run = runCli(['init', dir, '--template', 'editor', '--with', 'main,mcp', '--with', 'settings'])
     assert.equal(run.status, 0, run.stderr)
-    assert.match(run.stdout, /from the door template with main, mcp, settings/)
+    assert.match(run.stdout, /from the editor template with main, mcp, settings/)
     const manifest = readJson(join(dir, 'extension', 'extension.json')) as {
       tier: string
       main: string
@@ -146,7 +146,12 @@ describe('builddog-extension init', () => {
     }
     assert.equal(manifest.tier, 'worker')
     assert.equal(manifest.main, 'src/main.ts')
-    assert.deepEqual(manifest.permissions, ['workspace:read', 'tools:contribute', 'settings:own'])
+    assert.deepEqual(manifest.permissions, [
+      'workspace-files:read',
+      'workspace-files:write',
+      'tools:contribute',
+      'settings:own',
+    ])
     assert.deepEqual(
       manifest.contributes.settingsSections?.map((section) => section.id),
       ['settings'],

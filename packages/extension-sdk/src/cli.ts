@@ -111,8 +111,11 @@ its commit, the content hash BuildDog checks at install, its tier, the BuildDog 
 needs, its permissions and its contributions; and the folder's path in the
 repository when it is not the root. Uncommitted changes are not in it.
 
-dev and shot drive the BuildDog running on this machine (found in
-its data folder; --data-dir names another). dev load registers the folder as
+dev and shot drive the BuildDog running on this machine, found from the
+discovery file in its data folder. On Linux the data folders of a BuildDog
+server, such as the one that runs in a WSL distribution, are searched as well
+(~/.local/share/builddog/data and data-<profile>), and the newest one that
+answers is used. --data-dir names another folder. dev load registers the folder as
 a development folder: BuildDog loads it from where it is, with no build, and
 again on every save. It needs no approval: it loads at once, and so does
 every save, even one that asks for more. One whose key an installed extension

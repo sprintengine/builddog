@@ -24,7 +24,9 @@ fixes follow.
    or a custom editor runs in a desktop window or a browser tab, and an html
    door runs on the phone too, with no network and no Node: ship what it shows in the
    extension, inline images and fonts as `data:` URLs, and ask BuildDog for the
-   rest with `studio.host.call`.
+   rest with `studio.host.call`. To work with another machine, install the
+   extension on that machine's server (the `start` topic, "Where it runs, and
+   who draws it").
 6. **The person approves installs, once per access.** A development folder
    needs no approval, whatever its saves ask for. An installed extension waits
    for the person, and an update that asks for more waits again. Never approve

@@ -370,7 +370,9 @@ machines, WSL distributions, chat containers), whether each answers, and the cha
 A paired desktop is asked on the connection that the mesh already holds to it
 (`src/server/core/paired-desktop-clients.ts`, over `askStudio` in
 `src/main/automation/tailnet/tailnet-mesh-service.ts`). A guest device is refused it
-(`src/main/automation/tailnet/tailnet-scopes.ts`). Tests: `src/server/core/machine-tools.test.ts`.
+(`src/main/automation/tailnet/tailnet-scopes.ts`). A server with no shell (a WSL distribution's, an SSH machine's or a
+chat container's) lists no other machine and says where it runs instead, from what the desktop told it when it started
+it (`src/server/core/server-place.ts`). Tests: `src/server/core/machine-tools.test.ts`.
 The chat tools reach a chat on any of them by its address: `place` and the calls there in
 `src/server/core/environment-chat-calls.ts`, `studioChatControl` in `src/server/core/studio-gateway.ts`. A paired
 desktop's chat goes over the pairing, held there to the pairing's grant and to the caller's limit. Tests:
@@ -752,7 +754,10 @@ capability `extension-host`). Doc: `docs/extension-authors/`, `docs/compatibilit
 `src/server/studio-server.ts` (a standalone, WSL or SSH server, which keeps them in its data directory's
 `installed-extensions`). The app's own `extension.*` agent tools, which every such server offers its agents over its
 own extensions and disk: `src/server/extensions/extension-agent-tools.ts` (`extension.open` only where the server has
-a window). Wire: the owner-only `extension.install`, `extension.approve`, `extension.uninstall`, and
+a window). `extension.create`, `extension.dev.load`, `extension.install` and `extension.status` name the machine in
+their answer, and on a chat container's server they say that the desktop's rail does not show its doors. Where the
+server runs is read in `src/server/core/server-place.ts`. Tests: `src/server/extensions/extension-agent-tools.test.ts`.
+Wire: the owner-only `extension.install`, `extension.approve`, `extension.uninstall`, and
 `extension.installed`, which names the machine. An owner may also send an extension's folder over its connection as
 an archive (`uploads.begin` with `purpose: 'extension'`, then `extension.install { uploadId }`, capability
 `extension-upload`), which the server unpacks into a folder of its own and installs as a folder:
@@ -818,7 +823,8 @@ its folder and access), the review `src/renderer/src/components/settings/Approva
 `src/main/modules/extension-approvals.test.ts`.
 
 **Extension frames** (a panel with `"ui": "html"`, a door, a settings section or a custom editor, drawn in a sandboxed
-frame in a desktop window, which draws its own machine's extensions and the html panels of a paired machine's chat,
+frame in a desktop window, which draws its own machine's extensions, the html panels of a paired machine's chat
+and the doors of its WSL and SSH servers,
 in a browser tab, which loads it inside the web listener's wrapper document, and on the phone, which draws doors only,
 in a WebView inside a wrapper of its own (`mobile/src/features/doors/`); `drawsExtensionFrames` in
 `src/renderer/src/studio/extensions.ts` says which windows do): the
@@ -842,6 +848,17 @@ presses that wait for its frame, in `src/renderer/src/modules/door-nav.ts`; the 
 shape and checks in `packages/extension-sdk/src/door-nav.ts`. Tests:
 `src/renderer/src/components/extensions/ExtensionDoorPage.test.tsx`, `src/renderer/src/modules/door-nav.test.ts`,
 `src/server/extensions/frames/frame-door-nav.test.ts`, `packages/extension-sdk/test/door-nav.test.ts`.
+
+**The doors of a desktop's WSL and SSH servers** (each server hosts its own extensions, and a desktop window shows
+the doors of its WSL distributions' and SSH machines' servers beside its own, on the rail and the Extensions page,
+named for their machine and drawn from that server; chat containers and paired desktops are left out): the window's
+following of them, under module ids that name the machine, in `src/renderer/src/modules/machine-doors.tsx`, started
+by `startMachineDoorsInWindow` in `src/renderer/src/modules/index.ts`; the reading of a machine's contributions in
+`followMachineContributions` (`src/renderer/src/components/extensions/surfaces/machinePanelRows.ts`); a frame door
+drawn through `MachineSurface` in `src/renderer/src/components/extensions/ExtensionSurfaceMount.tsx`, and a surface
+door through the `client` of `src/renderer/src/components/extensions/surfaces/SurfaceDoorPane.tsx`; its rail glyph
+read from that server in `src/renderer/src/modules/extension-rail-icons.tsx`. Tests:
+`src/renderer/src/modules/machine-doors.test.ts`.
 
 **A surface door** (a door whose extension.json says `"ui": "surface"`, which the worker defines with `definePanel`
 and BuildDog draws full window with its own controls, in no workspace): the desktop window's door in

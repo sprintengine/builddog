@@ -20,6 +20,7 @@ import {
 } from '../../shared/modules/mcp-tools'
 import { copy } from '../../shared/copy'
 import { agentRouteOf, refusalOf, refusalThere } from './environment-chat-calls'
+import type { ServerPlace } from './server-place'
 
 // The agents' `machine.list`: the other machines this computer reaches (its
 // paired desktops, SSH machines, WSL distributions and chat containers), and
@@ -45,6 +46,12 @@ const MAX_CHATS_PER_MACHINE = 60
 export type MachineToolsDeps = {
   /** The machines this computer knows, from the shell's environment registry; absent on a server with no shell. */
   machines?: () => Promise<EnvironmentEntry[]>
+  /**
+   * Where this server runs, when it has no shell: a WSL distribution's, an
+   * SSH machine's or a chat container's server reaches no other machine, but
+   * the desktop reaches it, and its answer says so.
+   */
+  place?: () => ServerPlace
   /** This computer's clients of the other machines' Studios. */
   clients: EnvironmentClients | null
   /** The chats in the containers this desktop made, as it last read them. */
@@ -152,6 +159,19 @@ export function createMachineTools(deps: MachineToolsDeps): McpToolRegistration[
   const words = copy.server.core.machineTools
   const answerMs = deps.answerMs ?? MACHINE_ANSWER_MS
 
+  /**
+   * What an empty list says. A server that a desktop reaches says where it
+   * runs, so that an agent there does not read the empty list as there being
+   * no such server: it is talking to one.
+   */
+  function noOtherMachines(): string {
+    const place = deps.place?.()
+    if (place?.kind === 'wsl') return words.thisBuildDogRunsInWsl(place.distro)
+    if (place?.kind === 'ssh') return words.thisBuildDogRunsOnAnSshMachine(place.machine)
+    if (place?.kind === 'container') return words.thisBuildDogRunsInAChatContainer(place.machine)
+    return words.reachesNoOtherMachines
+  }
+
   /** One machine's chats, asked of its Studio; a refusal or a silence is said in words. */
   async function ask(
     route: string,
@@ -248,14 +268,16 @@ export function createMachineTools(deps: MachineToolsDeps): McpToolRegistration[
         'person" (stopped on an approval or a question), "idle", "failed" or "unknown". Settled chats are left ' +
         'out, and the newest 60 chats of a machine are listed, with the rest counted in `omittedChats`. Pass a ' +
         "machine's `environmentId` as conversation.create's `environment` to start a chat there. This only asks: " +
-        'it connects no SSH machine and starts no container.',
+        'it connects no SSH machine and starts no container. On the BuildDog server in a WSL distribution, on an ' +
+        "SSH machine or in a chat container, the list is empty, because that server does not reach the desktop's " +
+        'machines, and `words` says where this server runs and which desktop reaches it.',
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
       handler: async (_args, context) => {
         // A paired device reaches another machine itself, never through this computer.
         // Nor is an agent in a chat that a paired device or app started here, which would read through it.
         if (isGuestDevice(context) || deps.startedByAnother?.(context))
           return toolError('tailnet_local_only', words.aPairedDeviceIsNotRelayed)
-        if (!deps.machines) return toolSuccess({ machines: [], words: words.reachesNoOtherMachines })
+        if (!deps.machines) return toolSuccess({ machines: [], words: noOtherMachines() })
         let entries: EnvironmentEntry[]
         try {
           entries = await deps.machines()
@@ -269,7 +291,7 @@ export function createMachineTools(deps: MachineToolsDeps): McpToolRegistration[
         const machines = (await Promise.all(entries.map((entry) => view(entry)))).filter(
           (machine): machine is MachineView => machine !== null,
         )
-        return toolSuccess(machines.length > 0 ? { machines } : { machines, words: words.reachesNoOtherMachines })
+        return toolSuccess(machines.length > 0 ? { machines } : { machines, words: noOtherMachines() })
       },
     },
   ]

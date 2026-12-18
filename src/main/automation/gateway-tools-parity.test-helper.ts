@@ -55,6 +55,7 @@ export function desktopToolParts(): DesktopToolParts {
       guideRoot: stub,
       read: stub,
       openInWindow: stub,
+      place: stub,
     }),
     plugin: createPluginTools(stub),
     tailnet: createTailnetTools({ resolveTailnet: () => null }),

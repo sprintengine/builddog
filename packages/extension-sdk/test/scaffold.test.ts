@@ -207,13 +207,16 @@ function activateWorker(dir: string): void {
 }
 
 /**
- * Each surface panel opened in the headless viewer, once per scenario in its
- * `<id>.check.ts`, as `check` opens it: nothing thrown, nothing BuildDog
- * would drop or refuse.
+ * Each surface panel and surface door opened in the headless viewer, once per
+ * scenario in its `<id>.check.ts`, as `check` opens it: nothing thrown,
+ * nothing BuildDog would drop or refuse.
  */
 function checkSurfacePanels(dir: string, manifest: ExtensionManifest): void {
-  const panels = manifest.contributes.panels.flatMap((panel) =>
-    panel.ui === 'surface' ? [{ id: panel.id, entry: manifest.main ?? '' }] : [],
+  const panels = [
+    ...manifest.contributes.panels.map((panel) => ({ point: 'panels' as const, surface: panel })),
+    ...manifest.contributes.doors.map((door) => ({ point: 'doors' as const, surface: door })),
+  ].flatMap(({ point, surface }) =>
+    surface.ui === 'surface' ? [{ point, id: surface.id, entry: manifest.main ?? '' }] : [],
   )
   if (panels.length === 0) return
   const extensionDir = join(dir, 'extension')

@@ -2,8 +2,10 @@ import { createExtensionReadTools, type ExtensionReadBackends } from '../../main
 import { createExtensionDevTools, type ExtensionDevBackend } from '../../main/automation/extension-dev-tools'
 import { createExtensionInstallTools } from '../../main/automation/extension-install-tools'
 import { createExtensionTools, type ExtensionToolsDeps } from '../../main/automation/extension-tools'
+import { copy } from '../../shared/copy'
 import type { ExtensionOpener } from '../../shared/extension-open'
-import type { McpToolRegistration } from '../../shared/modules/mcp-tools'
+import { isRecord, type McpToolRegistration, type McpToolResult } from '../../shared/modules/mcp-tools'
+import type { ServerPlace } from '../core/server-place'
 import { createExtensionDevPanelTool } from './surfaces/surface-check-tools'
 
 // The app's own agent tools for extensions, as every server that hosts
@@ -30,6 +32,14 @@ import { createExtensionDevPanelTool } from './surfaces/surface-check-tools'
 // it does not offer the tool. `visual.extension_shot`, which draws a frame in
 // a hidden window, stays the desktop shell's; `extension.dev.panel` is how an
 // agent on any server sees a surface panel.
+//
+// The tools that put an extension on this server, or read one there, name the
+// machine in their answer (`machine`, as `extension.installed` names it), so
+// that an agent in a WSL or SSH chat knows which server the extension went
+// to. The desktop's window shows the doors of what is installed on it, on a
+// WSL distribution's server and on an SSH machine's. A chat container's server
+// carries a copy of the desktop's extensions, so its own doors are not shown,
+// and there the answer says so (`rail`).
 
 export type ExtensionAgentToolsDeps = {
   /** This server's extensions; null before its kernel loads. */
@@ -41,11 +51,56 @@ export type ExtensionAgentToolsDeps = {
   read: ExtensionReadBackends
   /** A window of this machine, which shows what `extension.open` names. Absent, the tool is not offered. */
   openInWindow?: ExtensionOpener
+  /** Where this server runs, which the answers below name. */
+  place: () => ServerPlace
+}
+
+/** The tools whose answer names the machine that the extension is on. */
+const NAMES_THE_MACHINE: ReadonlySet<string> = new Set([
+  'extension.create',
+  'extension.dev.load',
+  'extension.install',
+  'extension.status',
+])
+
+/** A successful answer, with the machine that the extension is on and, in a chat container, why its doors do not show. */
+function withMachine(result: McpToolResult, place: ServerPlace): McpToolResult {
+  if (result.isError || !isRecord(result.structuredContent)) return result
+  const said = {
+    machine: place.machine,
+    ...(place.kind === 'container' ? { rail: copy.server.extensions.doorsOfAChatContainer(place.machine) } : {}),
+  }
+  // The first part is the answer as JSON, which the agent reads; any other part (the guide) is left as it is.
+  const [first, ...rest] = result.content
+  let summary: unknown = null
+  try {
+    summary = first?.type === 'text' ? JSON.parse(first.text) : null
+  } catch {
+    summary = null
+  }
+  return {
+    ...result,
+    content: isRecord(summary)
+      ? [{ type: 'text', text: JSON.stringify({ ...summary, ...said }, null, 2) }, ...rest]
+      : result.content,
+    structuredContent: { ...result.structuredContent, ...said },
+  }
+}
+
+function namingTheMachine(tool: McpToolRegistration, place: () => ServerPlace): McpToolRegistration {
+  if (!NAMES_THE_MACHINE.has(tool.name)) return tool
+  return {
+    ...tool,
+    description:
+      `${tool.description} The answer names the machine that the extension is on (\`machine\`), which is ` +
+      'the server that this chat runs on.',
+    handler: async (args, context) => withMachine(await tool.handler(args, context), place()),
+  }
 }
 
 export function createExtensionAgentTools(deps: ExtensionAgentToolsDeps): McpToolRegistration[] {
   const backend = deps.backend
-  return [
+  const tools = [
     ...createExtensionReadTools(deps.read),
     ...createExtensionTools({ scaffold: deps.scaffold, guideRoot: deps.guideRoot }),
     ...createExtensionDevTools({ backend }),
@@ -55,4 +110,5 @@ export function createExtensionAgentTools(deps: ExtensionAgentToolsDeps): McpToo
       ...(deps.openInWindow ? { openInWindow: deps.openInWindow } : {}),
     }).filter((tool) => deps.openInWindow !== undefined || tool.name !== 'extension.open'),
   ]
+  return tools.map((tool) => namingTheMachine(tool, deps.place))
 }

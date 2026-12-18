@@ -86,6 +86,7 @@ import {
 import type { ContainerChatOutcome, ConversationEnvironments } from '../../main/automation/conversation-tools'
 import type { ChatContainerCreateInput } from '../desktop/chat-container-requests'
 import { copy } from '../../shared/copy'
+import type { ServerPlace } from './server-place'
 
 // The Studio MCP gateway over a core: the always-on socket agents reach the
 // app through, and the opt-in tailnet listener, where paired devices speak the
@@ -161,6 +162,11 @@ export type StudioGatewayOptions = Pick<
    * a server with no shell, which reaches no other machine.
    */
   environmentList?: () => Promise<EnvironmentEntry[]>
+  /**
+   * Where this server runs, when it is not the desktop's own: what
+   * `machine.list` says this server is, where it lists no other machine.
+   */
+  place?: () => ServerPlace
   /**
    * This computer's clients of its paired desktops' Studios, in place of the
    * mesh's own (`paired-desktop-clients.ts`). Stood in by tests, which pair
@@ -454,6 +460,7 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     // `machine.list`: the other machines this computer reaches, and the chats on each.
     ...createMachineTools({
       ...(options.environmentList ? { machines: options.environmentList } : {}),
+      ...(options.place ? { place: options.place } : {}),
       clients: reachedClients,
       ...(options.chatContainers ? { containerChats: () => options.chatContainers!.chats() } : {}),
       startedByAnother,

@@ -160,9 +160,10 @@ export function createExtensionTools(deps: ExtensionToolsDeps): McpToolRegistrat
             'What the project starts as. "surface-panel" (the default) is a panel that the worker owns as data ' +
             '(`definePanel`, `"ui": "surface"`) and that BuildDog draws with its own controls in the desktop ' +
             'window, a paired window, a browser tab and the phone. Start there for any panel. The others: blank ' +
-            '(a panel that says hello: the smallest project that draws its own page), panel (a panel that draws its own page ' +
-            'in a frame, `"ui": "html"`, shown in a desktop window and a browser tab but not on the phone: choose it only when the panel ' +
-            'must own its pixels), door (a page of its own in a frame, opened from the Extensions page), ' +
+            '(a panel that says hello: the smallest project that draws its own page in a frame, `"ui": "html"`, shown in a ' +
+            'desktop window and a browser tab but not on the phone: choose it only when the panel must own its pixels), ' +
+            'panel (a smaller surface panel: notes for each workspace), door (a page of its own that fills the window, ' +
+            'a surface that the worker owns like a surface panel, with its own list in the sidebar), ' +
             'editor (a custom editor for a file type, in a frame), chat-companion (an agent working in chats ' +
             'it starts), top-bar-item, settings-section, file-action, mcp-tools (tools agents ' +
             'call), hook-guard (agent hooks), speech-provider (dictation turned into text by a speech server that ' +

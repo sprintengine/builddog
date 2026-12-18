@@ -16,6 +16,7 @@ import {
 import { studioBridgeScriptPath } from './platform/studio-paths'
 import { createStudioGateway, type StudioGateway } from './core/studio-gateway'
 import { createStudioRpc } from './core/studio-rpc'
+import { serverPlaceOf, type ServerPlace } from './core/server-place'
 import { createStudioChatBackend } from '../main/studio-rpc/studio-chat-backend'
 import { createConversationService } from '../main/conversation-service'
 import { knownFolders, workspaceFolders } from './files/known-folders'
@@ -99,6 +100,11 @@ export type StudioServerOptions = {
    * computer's, which would name the wrong machine.
    */
   machineName?: string
+  /**
+   * The WSL distribution that this server runs in, as the desktop that
+   * started it named it: what the agents' tools say this server is.
+   */
+  wslDistro?: string
   /**
    * Bind the tailnet listener (when its settings turn it on) here rather than
    * on this machine's Tailscale interface: loopback, for a test that drives
@@ -314,6 +320,14 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
   let started: StudioGateway
   let rpc: StudioRpcService
   let status: Awaited<ReturnType<StudioGateway['initialize']>>
+  // Where this server runs, as the desktop that started it said.
+  const place = (): ServerPlace =>
+    serverPlaceOf({
+      ...(options.hostKind ? { hostKind: options.hostKind } : {}),
+      machine: options.machineName?.trim() || hostname().trim(),
+      ...(options.wslDistro ? { wslDistro: options.wslDistro } : {}),
+      env: process.env,
+    })
   try {
     const hosted = hostsExtensions
       ? createServerModules({
@@ -321,11 +335,12 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
           core,
           log: (message) => options.log?.(message),
           moduleRoot: () => join(options.dataDir, EXTENSIONS_FOLDER),
-          machine: () => options.machineName?.trim() || hostname().trim(),
+          place,
         })
       : null
     modules = hosted
     started = createStudioGateway(core, {
+      place,
       ...(options.tailnetBindAddress === undefined ? {} : { tailnetBindAddress: options.tailnetBindAddress }),
       ...(hosted
         ? {

@@ -48,6 +48,11 @@ test('a WSL server names its machine by its distribution, and any other server b
   assert.equal(machine({ wsl: { distro: 'Ubuntu-24.04', profile: '0123456789ab' } }), 'WSL: Ubuntu-24.04')
   assert.equal(machine({ detached: { idleMs: null, origin: 'bootstrap', startedBy: 'x' } }), undefined)
   assert.equal(machine({}), undefined)
+  // The distribution itself is handed on too, for what the agents' tools say this server is.
+  const distro = (overrides: Partial<ServerBootstrapEnvelope>) =>
+    headlessServerOptions({ ...headless, ...overrides }, () => undefined).wslDistro
+  assert.equal(distro({ wsl: { distro: 'Ubuntu-24.04', profile: '0123456789ab' } }), 'Ubuntu-24.04')
+  assert.equal(distro({ detached: { idleMs: null, origin: 'bootstrap', startedBy: 'x' } }), undefined)
 })
 
 test('a headless server says how it is updated: by the desktop that installed it, or by hand', () => {

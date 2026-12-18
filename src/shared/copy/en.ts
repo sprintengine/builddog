@@ -26,6 +26,21 @@
 // Text that is only formatting (`${name} · ${count}`) stays in its file. So do
 // prompts sent to an agent, log lines and anything code compares.
 
+/**
+ * An extension's contribution as a sentence names it, such as `door "tasks"`:
+ * the singular noun for its contribution point (`doors`), then its id.
+ */
+function contributionNamed(point: unknown, id: unknown): string {
+  const nouns: Record<string, string> = {
+    panels: 'panel',
+    doors: 'door',
+    settingsSections: 'settings section',
+    customEditors: 'custom editor',
+    hiddenPages: 'hidden page',
+  }
+  return `${nouns[String(point)] ?? String(point)} "${String(id)}"`
+}
+
 /** Names joined as a person says them: "a", "a and b", "a, b and c". */
 function andList(names: readonly string[]): string {
   if (names.length <= 1) return names.join('')
@@ -1633,7 +1648,8 @@ export const en = {
         itsSurfacesAreHeldBack: 'Its surfaces are held back until you approve the extension.',
         theSurfaceEntryIsMissing: (path: unknown) => `The surface entry ${path} is missing.`,
         theSurfaceEntryIsNot: (path: unknown) => `The surface entry ${path} is not among the verified files.`,
-        extensionHasNo: (key: unknown, point: unknown, id: unknown) => `Extension "${key}" has no ${point} "${id}".`,
+        extensionHasNo: (key: unknown, point: unknown, id: unknown) =>
+          `Extension "${key}" has no ${contributionNamed(point, id)}.`,
         extensionDrawsNothingNow: (key: unknown) => `Extension "${key}" draws nothing now.`,
         aSurfacesEntryCouldNot: 'A surface’s entry could not be read.',
         aSurfacesEntryChangedAfter: 'A surface’s entry changed after the extension was verified, so it was not drawn.',
@@ -6060,7 +6076,7 @@ export const en = {
     // src/main/modules/extension-surface-entries.ts
     extensionSurfaceEntries: {
       drawnByWorker: (point: unknown, id: unknown, key: unknown) =>
-        `The ${point} "${id}" of "${key}" is drawn by its worker, not in a frame.`,
+        `The ${contributionNamed(point, id)} of "${key}" is drawn by its worker, not in a frame.`,
     },
     // src/renderer/src/modules/extension-frame-host.ts
     extensionFrameHost: {
@@ -6105,6 +6121,11 @@ export const en = {
       didNotRun: (title: unknown) => `${title} did not run.`,
       theExtensionsContributionsCouldNot: 'The extension’s contributions could not be added.',
       theServedExtensionDoesNot: 'The served extension does not match its install key.',
+    },
+    // src/renderer/src/modules/machine-doors.tsx
+    machineDoors: {
+      /** A door of a WSL distribution's or an SSH machine's server, as the rail names it. */
+      onMachine: (door: unknown, machine: unknown) => `${door} on ${machine}`,
     },
     // src/renderer/src/modules/agent-runtime-module.ts
     agentRuntimeModule: {
@@ -14492,6 +14513,9 @@ export const en = {
       // src/main/automation/automation-tools.ts: why `extension.list` and `extension.status` cannot answer yet,
       // on any server: a window has not reported its registry, or the server has not loaded its extensions.
       registryNotResolved: 'This BuildDog has not resolved its extensions yet. Try again in a moment.',
+      // src/server/extensions/extension-agent-tools.ts: what the agents' `extension.*` tools say on a chat container's server.
+      doorsOfAChatContainer: (machine: string) =>
+        `This BuildDog runs in the chat container ${machine}, and the desktop's rail does not show the doors of the extensions that are installed here. Install the extension on the desktop to see its doors there.`,
       // src/server/extensions/surfaces/surface-check-tools.ts: what `extension.dev.panel` answers an agent.
       surfaceCheckTools: {
         folderPathForGuests:
@@ -15584,6 +15608,13 @@ export const en = {
         connected: 'Connected.',
         itsContainerRests: 'Its container rests. A message or a read starts it again.',
         reachesNoOtherMachines: 'This computer reaches no other machines.',
+        // What `machine.list` says on a server that a desktop reaches, so that an agent there knows it is on one.
+        thisBuildDogRunsInWsl: (distro: string) =>
+          `This BuildDog runs in the WSL distribution ${distro}, which the Windows desktop reaches. It reaches no other machines.`,
+        thisBuildDogRunsOnAnSshMachine: (machine: string) =>
+          `This BuildDog runs on the SSH machine ${machine}, which a desktop reaches over SSH. It reaches no other machines.`,
+        thisBuildDogRunsInAChatContainer: (machine: string) =>
+          `This BuildDog runs in the chat container ${machine}, which the desktop that made it reaches. It reaches no other machines.`,
         cannotBeReachedFromHere: (name: unknown) => `${name} cannot be reached from this computer.`,
         didNotAnswerInTime: (name: unknown) => `${name} did not answer in time.`,
         hasNotSaidWhichItIs: (name: unknown) =>

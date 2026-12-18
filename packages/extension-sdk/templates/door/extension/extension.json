@@ -6,19 +6,21 @@
   "engines": {
     "studio": ">={{studioVersion}}"
   },
-  "tier": "ui",
+  "tier": "worker",
   "name": "{{displayName}}",
   "description": "{{displayName}}, an extension for BuildDog.",
   "permissions": ["workspace:read"],
+  "main": "src/main.ts",
   "contributes": {
     "doors": [
       {
         "id": "workspaces",
         "title": "{{displayName}}",
         "icon": "folder",
-        "entry": "src/workspaces.ts",
+        "ui": "surface",
         "sidebar": true
       }
-    ]
+    ],
+    "events": [{ "on": "workspace.created" }, { "on": "workspace.removed" }, { "on": "workspace.changed" }]
   }
 }

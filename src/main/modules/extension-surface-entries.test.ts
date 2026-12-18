@@ -355,3 +355,17 @@ test('a development folder’s surface imports only files it holds: never throug
     for (const dir of [root, work, outside]) await rm(dir, { recursive: true, force: true })
   }
 })
+
+test('a surface that has no frame, or is not there, is named by its noun and its id', async () => {
+  const installed = {
+    key: 'local.my-tasks',
+    extension: { contributes: { doors: [{ id: 'tasks', title: 'Tasks', ui: 'surface' }], panels: [] } },
+  } as unknown as InstalledModule
+  const drawn = await readSurfaceModules(installed, 'doors', 'tasks')
+  assert.equal(
+    drawn.ok ? '' : drawn.message,
+    'The door "tasks" of "local.my-tasks" is drawn by its worker, not in a frame.',
+  )
+  const missing = await readSurfaceModules(installed, 'panels', 'notes')
+  assert.equal(missing.ok ? '' : missing.message, 'Extension "local.my-tasks" has no panel "notes".')
+})

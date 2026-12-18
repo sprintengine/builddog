@@ -7,7 +7,9 @@ import type { EnvironmentEntry } from '../../shared/environments'
 import type { McpConnectionContext } from '../../shared/modules/mcp-tools'
 import { localOnlyGatewayToolReason } from '../../main/automation/tailnet/tailnet-scopes'
 import { agentRouteOf } from './environment-chat-calls'
+import { LOGINS_ENV } from '../../main/environments/container/container-logins'
 import { createMachineTools } from './machine-tools'
+import { serverPlaceOf, type ServerPlace } from './server-place'
 import { createPairedDesktopClients, withPairedDesktops } from './paired-desktop-clients'
 
 // `machine.list`: every other machine this computer reaches is named, with
@@ -255,6 +257,46 @@ test('a guest device is not shown the machines; the owner’s own device and a s
   expect(await list({ clients: null })).toEqual({ machines: [], words: 'This computer reaches no other machines.' })
   const failed = await list({ machines: () => Promise.reject(new Error('timed out')), clients })
   expect(failed.error.message).toMatch(/timed out/u)
+})
+
+test('a server that a desktop reaches says where it runs, and lists no other machine', async () => {
+  const said = async (place: ServerPlace) => (await list({ clients: null, place: () => place })).words as string
+  expect(await said({ kind: 'wsl', machine: 'WSL: Ubuntu', distro: 'Ubuntu' })).toBe(
+    'This BuildDog runs in the WSL distribution Ubuntu, which the Windows desktop reaches. It reaches no other machines.',
+  )
+  expect(await said({ kind: 'ssh', machine: 'build-box' })).toBe(
+    'This BuildDog runs on the SSH machine build-box, which a desktop reaches over SSH. It reaches no other machines.',
+  )
+  expect(await said({ kind: 'container', machine: 'builddog-0123456789abcdef' })).toBe(
+    'This BuildDog runs in the chat container builddog-0123456789abcdef, which the desktop that made it reaches. ' +
+      'It reaches no other machines.',
+  )
+  // One started on its own says only that it reaches none.
+  expect(await said({ kind: 'standalone', machine: 'build-box' })).toBe('This computer reaches no other machines.')
+  expect((await list({ clients: null, place: () => ({ kind: 'ssh', machine: 'build-box' }) })).machines).toEqual([])
+})
+
+test('where a server runs is read from what the desktop told it', () => {
+  const env = { CLAUDE_CONFIG_DIR: LOGINS_ENV.CLAUDE_CONFIG_DIR, CODEX_HOME: LOGINS_ENV.CODEX_HOME }
+  expect(serverPlaceOf({ hostKind: 'wsl', machine: 'WSL: Ubuntu', wslDistro: 'Ubuntu', env: {} })).toEqual({
+    kind: 'wsl',
+    machine: 'WSL: Ubuntu',
+    distro: 'Ubuntu',
+  })
+  expect(serverPlaceOf({ hostKind: 'ssh', machine: 'build-box', env: {} })).toEqual({
+    kind: 'ssh',
+    machine: 'build-box',
+  })
+  // A chat's container is an SSH machine to the code that starts its server, told apart by its variables.
+  expect(serverPlaceOf({ hostKind: 'ssh', machine: 'builddog-0123456789abcdef', env })).toEqual({
+    kind: 'container',
+    machine: 'builddog-0123456789abcdef',
+  })
+  expect(serverPlaceOf({ hostKind: 'local', machine: 'build-box', env })).toEqual({
+    kind: 'standalone',
+    machine: 'build-box',
+  })
+  expect(serverPlaceOf({ machine: 'build-box', env: {} }).kind).toBe('standalone')
 })
 
 test('an owner connection is preferred to a pairing, and a route no agent call takes gives none', () => {

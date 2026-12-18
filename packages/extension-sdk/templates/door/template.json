@@ -1,11 +1,7 @@
 {
   "id": "door",
   "title": "Door",
-  "summary": "A full-window surface with its own row on the Extensions page, which lists the open workspaces in the sidebar and shows where the picked one lives.",
-  "permissions": [
-    "workspace:read"
-  ],
-  "capabilities": [
-    "door"
-  ]
+  "summary": "A page of its own that fills the window, which the worker owns and every BuildDog client draws with its own controls: it lists the open workspaces in the sidebar and shows where the picked one lives.",
+  "permissions": ["workspace:read"],
+  "capabilities": ["door", "worker", "surface"]
 }

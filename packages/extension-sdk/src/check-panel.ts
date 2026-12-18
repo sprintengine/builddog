@@ -7,7 +7,7 @@
 //
 //   node check-panel.js <extension-dir> <extension.json path> <panels JSON>
 //
-// `panels` is `[{ id, entry }]`, the entry being the worker, relative to the folder.
+// `panels` is `[{ point, id, entry }]`, the entry being the worker, relative to the folder.
 
 import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -22,11 +22,13 @@ import { runSurfaceScenario, type PanelScenarioResult, type SurfaceCheckScenario
 
 const [root = '', manifestPath = '', panelsJson = '[]'] = process.argv.slice(2)
 
-type PanelInput = { id: string; entry: string }
+type PanelInput = { point: 'panels' | 'doors'; id: string; entry: string }
 
 export type PanelCheckScenario = { name: string } & PanelScenarioResult
 
 export type PanelCheck = {
+  /** Whether it is a surface panel or a surface door. */
+  point: 'panels' | 'doors'
   id: string
   entry: string
   /** The scenarios file, when the panel has one. */
@@ -145,7 +147,7 @@ async function run(): Promise<void> {
 
   const answer: PanelCheckAnswer = { panels: [], logs }
   for (const panel of panels) {
-    const check: PanelCheck = { id: panel.id, entry: panel.entry, results: [] }
+    const check: PanelCheck = { point: panel.point, id: panel.id, entry: panel.entry, results: [] }
     answer.panels.push(check)
     if (manifest.main) await checkSurfacePanel(manifest, check)
     else check.problem = 'a surface panel needs the worker (main) that defines it.'

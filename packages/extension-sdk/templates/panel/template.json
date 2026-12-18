@@ -1,12 +1,7 @@
 {
   "id": "panel",
   "title": "Panel",
-  "summary": "A desktop-only notes panel in a workspace's pane, saved in the extension's app state.",
-  "permissions": [
-    "settings:own"
-  ],
-  "capabilities": [
-    "panel",
-    "storage"
-  ]
+  "summary": "A notes panel for each workspace, which the worker owns and every BuildDog client draws with its own controls: a box for the note that each viewer writes, and a list that every viewer shares.",
+  "permissions": ["storage:own"],
+  "capabilities": ["panel", "worker", "surface"]
 }
