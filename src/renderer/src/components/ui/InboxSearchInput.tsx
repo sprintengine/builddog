@@ -32,6 +32,12 @@ type InboxSearchInputProps = {
    * would scroll the sliding track as it moves.
    */
   slidingMenuAutofocus?: boolean
+  /**
+   * A control at the field's right end that narrows the same list, such as a
+   * FilterMenu's glyph. It sits inside the border, after the clear button, so
+   * the search and its filters read as one field.
+   */
+  trailing?: React.ReactNode
 }
 
 export function InboxSearchInput({
@@ -43,6 +49,7 @@ export function InboxSearchInput({
   autoFocus = false,
   controlsId,
   slidingMenuAutofocus = false,
+  trailing,
 }: InboxSearchInputProps) {
   return (
     <div
@@ -94,11 +101,12 @@ export function InboxSearchInput({
           // 24px hit target with the 10px glyph unchanged: the padding is
           // transparent and pulled back into the field's own right padding so
           // the drawn cross stays where it was.
-          className={`-mr-1.5 flex h-6 w-6 shrink-0 items-center justify-center rounded text-[color:var(--text-muted)] hover:text-[color:var(--text-strong)] ${FOCUS_RING_CLASS}`}
+          className={`${trailing ? '' : '-mr-1.5'} flex h-6 w-6 shrink-0 items-center justify-center rounded text-[color:var(--text-muted)] hover:text-[color:var(--text-strong)] ${FOCUS_RING_CLASS}`}
         >
           <CrossGlyph />
         </button>
       ) : null}
+      {trailing ? <span className="-mr-1.5 flex shrink-0 items-center">{trailing}</span> : null}
     </div>
   )
 }

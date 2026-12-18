@@ -92,6 +92,15 @@ column, spans it, and the surface's one divider sits directly under its row
 consumes the event — a hosting overlay must not also close on the same
 press; Escape empty passes through.
 
+**Its filters sit inside it, at the right end.** When the list also narrows
+by something other than its text, such as what is installed or which
+catalogue a row came from, the field carries a FilterMenu glyph after its
+clear button (`trailing` on `InboxSearchInput`), so the search keeps the
+column's width and the filters stay one press away. The glyph turns to the
+accent while any filter is off its default, so the field says the list is
+filtered without a row of chips under it. Settings › Extensions is the first
+surface that does this.
+
 ## Accessibility
 
 - Interactive rows are `<button type="button">`; display-only rows are

@@ -3,7 +3,7 @@ import React, { useCallback, useRef, useState, type JSX } from 'react'
 import { FilterGlyph } from './CommonGlyphs'
 import { Popover } from './Popover'
 import type { SelectItem } from './Select'
-import { MENU_GROUP_LABEL_CLASS, MENU_ITEM_CLASS, MENU_LIST_CLASS } from './menuClasses'
+import { MENU_DIVIDER_CLASS, MENU_GROUP_LABEL_CLASS, MENU_ITEM_CLASS, MENU_LIST_CLASS } from './menuClasses'
 import { FOCUS_RING_CLASS } from './tokens'
 import { copy } from '../../../../shared/copy'
 
@@ -13,14 +13,28 @@ import { copy } from '../../../../shared/copy'
 // applied, the trigger marks itself active — accent tint (no dot: the app draws none) and an
 // accessible name that says so — whenever any axis is off its default.
 //
-// The surface is a `menu` of `group`s of `menuitemradio` options; the checked
-// option in each group is that group's tab stop, with Arrow/Home/End roving
-// across the whole list — the same keyboard contract as OverflowMenu. Picking
-// an option does not close the menu, so several axes can be set in one visit;
-// Escape / outside-click close and restore focus to the glyph.
+// The surface is a `menu` of `group`s. A group is one value out of several
+// (`menuitemradio` options, the checked one the group's tab stop), or a set of
+// things that each show or hide on their own (`menuitemcheckbox` options, such
+// as the catalogues on Settings › Extensions). Arrow/Home/End rove across the
+// whole list — the same keyboard contract as OverflowMenu. Picking an option
+// does not close the menu, so several axes can be set in one visit; Escape /
+// outside-click close and restore focus to the glyph.
 
-export type FilterMenuGroup = {
+export type FilterMenuGroup = FilterMenuRadioGroup | FilterMenuCheckGroup
+
+type FilterMenuGroupBase = {
   label: string
+  /**
+   * The group's options say what they are without a heading over them (an
+   * "Installed" option, a list of catalogue names). The label still names the
+   * group to a screen reader, and a rule separates it from the group above.
+   */
+  labelHidden?: boolean
+}
+
+export type FilterMenuRadioGroup = FilterMenuGroupBase & {
+  kind?: 'radio'
   items: ReadonlyArray<SelectItem<string>>
   value: string
   // The "no filter applied" baseline the active marker is measured against.
@@ -29,6 +43,19 @@ export type FilterMenuGroup = {
   // never marks the glyph active.
   defaultValue?: string
   onChange: (value: string) => void
+}
+
+export type FilterMenuCheckGroup = FilterMenuGroupBase & {
+  kind: 'checks'
+  /** Each option, whether it is ticked, and whether it is ticked when nothing is filtered. */
+  items: ReadonlyArray<{ value: string; label: string; checked: boolean; defaultChecked: boolean }>
+  onToggle: (value: string) => void
+}
+
+/** Whether a group is off its baseline, so the glyph says that the list is filtered. */
+function groupActive(group: FilterMenuGroup): boolean {
+  if (group.kind === 'checks') return group.items.some((item) => item.checked !== item.defaultChecked)
+  return group.defaultValue !== undefined && group.value !== group.defaultValue
 }
 
 type FilterMenuProps = {
@@ -84,7 +111,7 @@ export function FilterMenu({ ariaLabel, groups, className, size = 'sm' }: Filter
     }
   }
 
-  const active = groups.some((group) => group.defaultValue !== undefined && group.value !== group.defaultValue)
+  const active = groups.some(groupActive)
 
   return (
     <Popover
@@ -119,23 +146,35 @@ export function FilterMenu({ ariaLabel, groups, className, size = 'sm' }: Filter
         </button>
       )}
     >
-      {groups.map((group, index) => (
-        <FilterGroup
-          key={group.label}
-          label={group.label}
-          items={group.items}
-          current={group.value}
-          onSelect={group.onChange}
-          onOptionKey={onOptionKey}
-          divider={index > 0}
-        />
-      ))}
+      {groups.map((group, index) =>
+        group.kind === 'checks' ? (
+          <FilterChecks key={group.label} group={group} onOptionKey={onOptionKey} divider={index > 0} />
+        ) : (
+          <FilterGroup
+            key={group.label}
+            label={group.label}
+            labelHidden={group.labelHidden === true}
+            items={group.items}
+            current={group.value}
+            onSelect={group.onChange}
+            onOptionKey={onOptionKey}
+            divider={index > 0}
+          />
+        ),
+      )}
     </Popover>
   )
 }
 
+/** Where a group starts: its heading, or a rule when it has none. */
+function GroupStart({ label, labelHidden, divider }: { label: string; labelHidden: boolean; divider: boolean }) {
+  if (labelHidden) return divider ? <div role="separator" className={MENU_DIVIDER_CLASS} /> : null
+  return <p className={`${MENU_GROUP_LABEL_CLASS} pb-0.5`}>{label}</p>
+}
+
 function FilterGroup({
   label,
+  labelHidden,
   items,
   current,
   onSelect,
@@ -143,6 +182,7 @@ function FilterGroup({
   divider,
 }: {
   label: string
+  labelHidden: boolean
   items: ReadonlyArray<SelectItem<string>>
   current: string
   onSelect: (value: string) => void
@@ -156,9 +196,9 @@ function FilterGroup({
       // Space between groups, not a rule: each group already opens on its own
       // heading, and the menu spec makes a heading the ALTERNATIVE to a
       // separator — a rule above a label says the same boundary twice.
-      className={`py-1 ${divider ? 'mt-1.5' : ''}`}
+      className={`py-1 ${divider && !labelHidden ? 'mt-1.5' : ''}`}
     >
-      <p className={`${MENU_GROUP_LABEL_CLASS} pb-0.5`}>{label}</p>
+      <GroupStart label={label} labelHidden={labelHidden} divider={divider === true} />
       {items.map((item) => {
         const selected = item.value === current
         return (
@@ -181,14 +221,61 @@ function FilterGroup({
                 : 'text-[color:var(--text-default)] hover:text-[color:var(--text-strong)]',
             ].join(' ')}
           >
-            <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center text-[color:var(--accent-primary)]">
-              {selected ? <CheckGlyph /> : null}
-            </span>
+            <OptionTick ticked={selected} />
             <span className="min-w-0 flex-1 truncate">{item.label}</span>
           </button>
         )
       })}
     </div>
+  )
+}
+
+function FilterChecks({
+  group,
+  onOptionKey,
+  divider,
+}: {
+  group: FilterMenuCheckGroup
+  onOptionKey: (event: React.KeyboardEvent<HTMLButtonElement>) => void
+  divider: boolean
+}): JSX.Element {
+  const labelHidden = group.labelHidden === true
+  return (
+    <div role="group" aria-label={group.label} className={`py-1 ${divider && !labelHidden ? 'mt-1.5' : ''}`}>
+      <GroupStart label={group.label} labelHidden={labelHidden} divider={divider} />
+      {group.items.map((item) => (
+        <button
+          key={item.value}
+          type="button"
+          role="menuitemcheckbox"
+          aria-checked={item.checked}
+          data-filter-option="true"
+          // Each box is its own choice, so none is the group's tab stop:
+          // Arrow/Home/End move within the surface, Enter/Space tick or untick.
+          tabIndex={-1}
+          onKeyDown={onOptionKey}
+          onClick={() => group.onToggle(item.value)}
+          className={[
+            MENU_ITEM_CLASS,
+            item.checked
+              ? 'text-[color:var(--text-strong)]'
+              : 'text-[color:var(--text-default)] hover:text-[color:var(--text-strong)]',
+          ].join(' ')}
+        >
+          <OptionTick ticked={item.checked} />
+          <span className="min-w-0 flex-1 truncate">{item.label}</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** The tick beside a chosen option, and the same space beside one that is not. */
+function OptionTick({ ticked }: { ticked: boolean }): JSX.Element {
+  return (
+    <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center text-[color:var(--accent-primary)]">
+      {ticked ? <CheckGlyph /> : null}
+    </span>
   )
 }
 

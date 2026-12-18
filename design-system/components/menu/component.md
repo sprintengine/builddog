@@ -376,6 +376,11 @@ recognise them coming back:
 `MenuSwatchRow` being the one row that is not a label, a line of colour swatches
 for picking a workspace accent without leaving the menu),
 `OverflowMenu.tsx` (the kebab), `FilterMenu.tsx` (the narrowing glyph).
+A FilterMenu group is either one value out of several (`menuitemradio`) or a
+set of boxes that each show or hide something on their own
+(`menuitemcheckbox`, such as the catalogues on Settings › Extensions). A
+group whose options say what they are takes no heading: it keeps its label as
+its accessible name, and a separator marks where it starts.
 
 **Reconciled 2026-08-05.** `ContextMenu` moved furthest: onto the popover shell
 (7px radius, `border.strong`, `bg.surface-raised`), vertical-only padding so its
