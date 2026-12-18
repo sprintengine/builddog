@@ -4,7 +4,11 @@
 //
 // ONE 36px row (owner, 2026-07-30: one chrome row per content region):
 //
-//   [traffic-light reserve | app-menu] collapse back forward ···
+//   [traffic-light reserve] collapse back forward ···
+//
+// On Windows and Linux the app menu is not in this row. It stands over the app
+// rail (AppRail's menuSlot), at the window's left edge, and the collapse
+// control stays here, just past the rail's divider, beside the panel it hides.
 //
 // The row is an `app-drag` region; every interactive control opts back out with
 // `app-no-drag`. On macOS its leftmost slice is reserved for the native traffic
@@ -53,12 +57,6 @@ type SidebarChromeProps = {
   onToggleSidebar: () => void
   onNavigateBack: () => void
   onNavigateForward: () => void
-  // Win/linux only: the app menu, rendered as a single hamburger at all widths
-  // (the inline File/Edit/… label bar is dropped here — the ~sidebar-width strip
-  // has no room for it). macOS passes an empty list; those menus are the native
-  // system menu bar.
-  menuItems: readonly AppMenuBarId[]
-  onShowMenu: (event: React.MouseEvent<HTMLButtonElement>, menuId: AppMenuBarId) => void
   // Collapsed, and shown at the window's edge over the workspace
   // (sidebarHoverReveal.tsx). The toggle then docks it rather than collapsing
   // something already collapsed, and says so.
@@ -117,9 +115,9 @@ function NavHistoryButton({ direction, onClick }: { direction: 'back' | 'forward
   )
 }
 
-// The win/linux app menu, always a single hamburger here (no inline label bar).
-// Exported so the collapsed-sidebar launcher (WorkspaceBand) can host the same
-// menu when the sidebar is hidden and this strip is gone.
+// The win/linux app menu, always a single hamburger (no inline label bar). It
+// stands over the app rail (AppRail's menuSlot), and in WorkspaceBand's
+// launcher when the narrow layout has hidden the rail.
 export function AppMenuButton({
   menuItems,
   onShowMenu,
@@ -188,8 +186,6 @@ export function SidebarChrome({
   onToggleSidebar,
   onNavigateBack,
   onNavigateForward,
-  menuItems,
-  onShowMenu,
   revealed = false,
 }: SidebarChromeProps) {
   // Only rendered while the sidebar is expanded (the whole sidebar is hidden when
@@ -212,12 +208,6 @@ export function SidebarChrome({
     <div className="chrome-bar app-drag flex h-[36px] shrink-0 items-center">
       {trafficLightInset > 0 ? (
         <div aria-hidden="true" className="shrink-0" style={{ width: trafficLightInset }} />
-      ) : null}
-      {/* The app menu where the shell has one to show (none in a browser tab). */}
-      {!isMac && menuItems.length > 0 ? (
-        <div className="flex shrink-0 items-center pl-1">
-          <AppMenuButton menuItems={menuItems} onShowMenu={onShowMenu} />
-        </div>
       ) : null}
       {/* Every control at the `control-xs` step, the system's icon-button
           step, from the row's leading edge. */}

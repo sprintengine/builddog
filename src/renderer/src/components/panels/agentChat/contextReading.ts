@@ -29,6 +29,9 @@ export function conversationContextReading({
   if (!usage) return null
   const total = usage.contextWindow ?? positive(catalogWindow) ?? positive(providerContextLength)
   if (total === undefined) return null
+  // An empty window is a reading only where it was said to be empty: a
+  // handoff or a cleared context leaves `contextUsed` at zero.
+  if (usage.contextUsed === 0) return { used: 0, total }
   const used = usage.contextUsed ?? usage.inputTokens + usage.outputTokens
   if (!(used > 0)) return null
   return { used, total }
