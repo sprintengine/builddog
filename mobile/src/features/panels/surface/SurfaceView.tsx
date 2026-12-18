@@ -5,7 +5,7 @@ import type { ComponentChild, ComponentNode, UnsupportedNode } from "../../../..
 import { COMPONENT_SETTLE_MS } from "../../../../../packages/surface-reader/src/stationary";
 import { space } from "../../../theme/tokens";
 import type { CliRuntime } from "../../conversations/launchLogic";
-import { phoneDraws, type PhoneDrawnComponent } from "../panelLogic";
+import { isAwayItem, phoneDraws, type PhoneDrawnComponent } from "../panelLogic";
 import { BoardView } from "./board";
 import {
   AgentIconView,
@@ -112,11 +112,21 @@ const VIEWS: Record<PhoneDrawnComponent, DrawnView> = {
   DateTimeInput: DateTimeInputView,
 };
 
-/** One node, by its type; a Tab outside its Tabs, or a component the phone does not draw, is a sentence. */
+/**
+ * One node, by its type; a Tab outside its Tabs, or a component the phone does
+ * not draw, is a sentence. A merged door's item from a server that is out of
+ * reach is drawn dimmed, and it takes no touch.
+ */
 function NodeView({ node, path }: { node: ComponentNode | UnsupportedNode; path: string }) {
   if (node.type === "Unsupported") return <UnsupportedView name={String(node.props.name)} />;
   if (!phoneDraws(node.type)) return <UnsupportedView name={node.type} />;
   const Drawn = VIEWS[node.type];
+  if (isAwayItem(node))
+    return (
+      <View pointerEvents="none" style={styles.away}>
+        <Drawn node={node} path={path} />
+      </View>
+    );
   return <Drawn node={node} path={path} />;
 }
 
@@ -210,4 +220,5 @@ export function SurfaceTree({ tree, revision, pendingEdits, run, inert, locale, 
 const styles = StyleSheet.create({
   content: { padding: space.xl, gap: space.lg, paddingBottom: space["4xl"] },
   inert: { opacity: 0.6 },
+  away: { opacity: 0.5 },
 });

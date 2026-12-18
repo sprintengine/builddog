@@ -67,6 +67,29 @@ test("a door that the desktop draws from what its worker sends is a surface door
   );
 });
 
+test("a surface door's merge declaration is read defensively, and a frame door has none", () => {
+  const doors = doorsOf({
+    extensions: [
+      extension("sprintengine.board", "Sprint Engine", [
+        { id: "tasks", title: "Tasks", ui: "surface", merge: { lists: ["/lanes/*", "lanes"], sum: ["/count"], extra: 1 } },
+        { id: "plain", title: "Plain", ui: "surface" },
+        { id: "broken", title: "Broken", ui: "surface", merge: "yes" },
+        { id: "frame", title: "Frame", entry: "f.js", merge: { lists: ["/lanes/*"] } },
+      ]),
+    ],
+    failures: {},
+  });
+  assert.deepEqual(
+    doors.map((door) => [door.doorId, door.merge]),
+    [
+      ["tasks", { lists: ["/lanes/*"], sum: ["/count"] }],
+      ["plain", null],
+      ["broken", null],
+      ["frame", null],
+    ],
+  );
+});
+
 test("a door without a usable id is left out, and one without a title reads as its id", () => {
   const doors = doorsOf({ extensions: [extension("x", "X", [{ id: "" }, { id: "plain", entry: "p.js" }])], failures: {} });
   assert.deepEqual(doors.map((door) => door.title), ["plain"]);
