@@ -49,8 +49,7 @@ export type PolicySourceKind = 'macos-profile' | 'windows-registry' | 'linux-fil
 export type PolicySource = { kind: PolicySourceKind; location: string }
 
 export type MachinePolicy =
-  | { state: 'unmanaged' }
-  | { state: 'managed'; policy: ManagedPolicy; source: PolicySource; fingerprint: string }
+  { state: 'unmanaged' } | { state: 'managed'; policy: ManagedPolicy; source: PolicySource; fingerprint: string }
 
 /** A policy exists but cannot be applied. The app stops rather than run without it. */
 export class ManagedPolicyError extends Error {
@@ -102,10 +101,15 @@ export function nodePolicySourceDeps(options: { packaged: boolean; env?: NodeJS.
     readText: (path) => readFile(path, 'utf8'),
     run: (file, args) =>
       new Promise((resolve) => {
-        execFile(file, [...args], { encoding: 'utf8', windowsHide: true, maxBuffer: 4 * 1024 * 1024 }, (error, stdout) => {
-          const code = error ? (typeof error.code === 'number' ? error.code : 1) : 0
-          resolve({ code, stdout: stdout ?? '' })
-        })
+        execFile(
+          file,
+          [...args],
+          { encoding: 'utf8', windowsHide: true, maxBuffer: 4 * 1024 * 1024 },
+          (error, stdout) => {
+            const code = error ? (typeof error.code === 'number' ? error.code : 1) : 0
+            resolve({ code, stdout: stdout ?? '' })
+          },
+        )
       }),
     userName: () => {
       try {
@@ -200,14 +204,16 @@ async function readMacProfile(deps: PolicySourceDeps): Promise<MachinePolicy> {
 }
 
 /**
- * The keys that macOS adds to every set of managed preferences, which are
- * not the policy's own.
+ * The policy's own keys from a set of managed preferences or a profile's
+ * payload. The keys whose names start with `Payload` describe the profile
+ * itself (its id, its type and its version), which macOS and the profile
+ * carry beside the settings, and no policy key starts that way.
  */
-function stripProfileKeys(document: unknown): unknown {
+export function stripProfileKeys(document: unknown): unknown {
   if (typeof document !== 'object' || document === null || Array.isArray(document)) return document
-  const { PayloadUUID: _uuid, PayloadIdentifier: _id, PayloadType: _type, PayloadVersion: _version, ...rest } =
-    document as Record<string, unknown>
-  return rest
+  return Object.fromEntries(
+    Object.entries(document as Record<string, unknown>).filter(([key]) => !key.startsWith('Payload')),
+  )
 }
 
 // --- Linux ---------------------------------------------------------------

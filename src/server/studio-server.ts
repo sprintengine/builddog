@@ -28,7 +28,7 @@ import { SERVER_EXIT } from './bootstrap/envelope'
 import { runShutdownLegs, type ShutdownLegProgress } from './bootstrap/serve'
 import { readStudioEnvironmentId } from './environment/environment-id'
 import { copy } from '../shared/copy'
-import { loadMachinePolicy } from './policy/machine-policy'
+import { loadMachinePolicy, recordLoadedPolicy } from './policy/machine-policy'
 import type { WebFrontDoor, WebFrontDoorOptions } from './web/web-front-door'
 import type { StudioUpdates } from './update/studio-updates'
 import type { SignIns } from './machine/machine-sign-in'
@@ -318,6 +318,9 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
     }
     throw error
   }
+  // The core holds the directory now: say which policy this server runs
+  // under, for `policy show`.
+  void recordLoadedPolicy(options.dataDir)
 
   // The extensions installed on this machine: their workers, their storage
   // and the tools that they hand this server's agents. No window of this

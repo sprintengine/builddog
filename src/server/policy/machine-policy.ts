@@ -1,3 +1,6 @@
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+
 import type { StudioManagedPolicy } from '../../../packages/studio-protocol/src/public'
 import type { ManagedPolicy } from '../../shared/policy/policy-schema'
 import { nodePolicySourceDeps, readMachinePolicy, type MachinePolicy, type PolicySourceDeps } from './policy-source'
@@ -32,6 +35,51 @@ export function machinePolicy(): ManagedPolicy | null {
 /** The policy in force with where it came from, for `policy show` and the welcome. */
 export function machinePolicyState(): MachinePolicy {
   return current
+}
+
+/**
+ * What a server records in its data directory about the policy that it
+ * loaded, so that `policy show` can tell whether the running server has the
+ * policy that is installed now. It is written once the server holds the
+ * directory's run lock.
+ */
+export const LOADED_POLICY_FILE = join('run', 'policy.json')
+
+export type LoadedPolicyRecord = {
+  pid: number
+  /** When the server wrote the record, as an ISO time. */
+  at: string
+  /** The fingerprint of the policy that it loaded, or null when it runs unmanaged. */
+  fingerprint: string | null
+}
+
+/** Record the policy in force in a data directory, for `policy show`. Never throws. */
+export async function recordLoadedPolicy(dataDir: string): Promise<void> {
+  const record: LoadedPolicyRecord = {
+    pid: process.pid,
+    at: new Date().toISOString(),
+    fingerprint: current.state === 'managed' ? current.fingerprint : null,
+  }
+  const target = join(dataDir, LOADED_POLICY_FILE)
+  try {
+    await mkdir(join(dataDir, 'run'), { recursive: true, mode: 0o700 })
+    await writeFile(`${target}.tmp`, `${JSON.stringify(record)}\n`, { mode: 0o600 })
+    await rename(`${target}.tmp`, target)
+  } catch {
+    // Only `policy show` reads it, and it says that it cannot tell.
+  }
+}
+
+/** The record that a server left in a data directory, or null when there is none that can be read. */
+export async function readLoadedPolicy(dataDir: string): Promise<LoadedPolicyRecord | null> {
+  try {
+    const parsed = JSON.parse(await readFile(join(dataDir, LOADED_POLICY_FILE), 'utf8')) as Partial<LoadedPolicyRecord>
+    if (typeof parsed.pid !== 'number' || typeof parsed.at !== 'string') return null
+    if (parsed.fingerprint !== null && typeof parsed.fingerprint !== 'string') return null
+    return { pid: parsed.pid, at: parsed.at, fingerprint: parsed.fingerprint }
+  } catch {
+    return null
+  }
 }
 
 /** Put a policy in force without reading one, for tests. */

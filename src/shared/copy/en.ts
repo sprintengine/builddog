@@ -14140,6 +14140,57 @@ export const en = {
   },
   // What the server and its agents' tools tell a caller held to a permission limit.
   server: {
+    // src/server/policy/policy-commands.ts and policy-templates.ts: the server CLI's `policy` commands, for IT.
+    policyCommands: {
+      profilesNeedMacos:
+        'A macOS profile or property list can only be checked on a Mac, because it is read with plutil. Check the JSON form of the policy instead.',
+      cannotRead: (file: string, detail: string) =>
+        detail ? `${file} could not be read: ${detail}` : `${file} could not be read.`,
+      notJson: (file: string, detail: string) => `${file} is not valid JSON: ${detail}`,
+      profileNeedsOnePayload: (bundleId: string, found: number) =>
+        found === 0
+          ? `The profile has no payload of the type ${bundleId}, which is where the policy goes.`
+          : `The profile has ${found} payloads of the type ${bundleId}, and it should have one.`,
+      invalid: (file: string, count: number) =>
+        `${file} is not a valid policy. ${count === 1 ? 'One thing is' : `${count} things are`} wrong with it:`,
+      valid: (file: string, organization: string, fingerprint: string) =>
+        `${file} is a valid policy for ${organization}. Its fingerprint is ${fingerprint}.`,
+      wouldNotStart: 'BuildDog will not start on this machine until the policy is fixed or removed.',
+      unmanaged: 'This machine has no managed policy, so BuildDog runs with every feature that it has.',
+      managedBy: (organization: string) => `${organization} manages BuildDog on this machine.`,
+      source: (kind: string, location: string) => `The policy comes from ${location}, which is ${kind}.`,
+      sourceKinds: {
+        'macos-profile': 'a configuration profile',
+        'windows-registry': 'a registry key',
+        'linux-file': 'a file',
+        'development-file': 'a file that BUILDDOG_POLICY_FILE names, which only a build from a checkout reads',
+      },
+      fingerprint: (fingerprint: string) => `Its fingerprint is ${fingerprint}.`,
+      notRunning: 'BuildDog is not running on this machine.',
+      runningUnknown: (dataDir: string, pid: number) =>
+        `BuildDog is running on ${dataDir} as process ${pid}, but it has not recorded which policy it loaded. It may still be starting, or it may be a build from before managed policies.`,
+      runningSame: (dataDir: string, pid: number) =>
+        `BuildDog is running on ${dataDir} as process ${pid}, and it loaded this policy.`,
+      runningUnmanaged: (dataDir: string, pid: number) =>
+        `BuildDog is running on ${dataDir} as process ${pid}, and it started without a policy. Restart it to apply this one.`,
+      runningRemoved: (dataDir: string, pid: number, fingerprint: string) =>
+        `BuildDog is running on ${dataDir} as process ${pid} under a policy with the fingerprint ${fingerprint}, which has since been removed. Restart it to run without one.`,
+      runningDifferent: (dataDir: string, pid: number, fingerprint: string) =>
+        `BuildDog is running on ${dataDir} as process ${pid} under a different policy, with the fingerprint ${fingerprint}. Restart it to apply this one.`,
+      appliesAtStart: 'BuildDog reads the policy when it starts, so a change applies the next time that it starts.',
+      templatesWritten: (dir: string) =>
+        `The templates are in ${dir}. Each one sets every key to an example value, so edit them before you deploy one, and check the result with policy check.`,
+      templates: {
+        productName: 'BuildDog',
+        profileName: 'BuildDog policy',
+        profileDescription: 'The features of BuildDog that your organisation manages.',
+        organizationLabel: 'Organisation',
+        versionLabel: 'Policy version',
+        supportedOn: 'BuildDog 0.4 or later',
+        admlDescription: 'The managed policy for BuildDog.',
+        forCli: (cli: string) => `This policy sets them for ${cli}.`,
+      },
+    },
     // src/server/policy/: reading this machine's managed policy, which stops the app when it cannot be applied.
     policy: {
       cannotApply: (location: string, problems: readonly string[]) =>
@@ -16222,7 +16273,19 @@ export const en = {
         --started-by-b64 <label>   Who started it, base64url, for Settings ("BuildDog on dev-macbook-air")
         --replace                  Drain and stop a running server first (an upgrade)
         --channel <latest|nightly> The release channel of the client that starts it
+      
+      Usage: studio-server policy check <file>
+             studio-server policy show [--data-dir <dir>]
+             studio-server policy templates <dir>
+      
+        Work with the managed policy that an organisation deploys to switch features
+        off (docs/managed-policy.md). check says whether a policy file is valid and what
+        is wrong with it. show prints this machine's policy, where it comes from, its
+        fingerprint, and whether the BuildDog that is running loaded it. templates
+        writes a macOS profile, an ADMX and ADML pair, a .reg file and a Linux JSON
+        file, each with an example of every key.
       `,
+      policyNeedsWhat: 'policy takes check <file>, show or templates <dir>.',
     },
     // src/server/triage.ts
     triage: {

@@ -1,4 +1,4 @@
-import { loadMachinePolicy } from '../policy/machine-policy'
+import { loadMachinePolicy, recordLoadedPolicy } from '../policy/machine-policy'
 import { createPanelOpenBudgets } from '../../../packages/extension-sdk/src/panels'
 import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
@@ -398,6 +398,9 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     }
     throw error
   }
+  // The core holds the directory now: say which policy this server runs
+  // under, for `policy show`.
+  void recordLoadedPolicy(envelope.dataDir)
   // The mesh store (the gateway's) opens its tokens as it is built; they are
   // opened ahead, from the database the core has just opened.
   await cipher.prime(meshSealedTokens(core.database))
