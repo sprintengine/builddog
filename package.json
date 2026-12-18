@@ -381,15 +381,9 @@
     "zustand": "^5.1.0"
   },
   "overrides": {
-    "@electron/rebuild": {
-      "node-gyp": {
-        "tar": "^8.0.2"
-      }
-    },
     "@xmldom/xmldom": "^0.8.15",
     "app-builder-lib": {
-      "semver": "^7.8.6",
-      "tar": "^8.0.2"
+      "semver": "^7.8.6"
     },
     "dompurify": "$dompurify",
     "electron-updater": {
