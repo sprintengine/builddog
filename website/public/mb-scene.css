@@ -1,31 +1,34 @@
-/* The laptop's section (mb-scene.js): a notched laptop that stands still on
-   a cream ground, with the BuildDog window on its screen, and a phone that
-   comes up in front of it. The section runs the full width of the page. Its
-   ground is the architecture section's cream, with the same faint diagonal
-   hairlines. A page styles the laptop with the custom properties at the top. */
+/* The laptop (mb-scene.js): a notched laptop that stands still, with the
+   BuildDog window on its screen, and a phone that comes up in front of it.
+   It stands at the foot of the hero's orange card, under the words, and has
+   no ground of its own. A page styles the laptop with the custom properties
+   at the top, and its shadows are a deep red-brown, to sit on the orange. */
 
 .mb-track {
   --mb-alu-hi: #e9eaec; --mb-alu: #b4b6bb; --mb-alu-lo: #6f7177;
-  --mb-shadow: rgba(60, 34, 12, 0.5);
+  --mb-shadow: rgba(70, 12, 0, 0.6); --mb-shadow-wide: rgba(90, 16, 0, 0.34);
   position: relative; overflow: clip;
-  padding: clamp(28px, 5.5vw, 84px) clamp(0px, 3vw - 12px, 40px) clamp(20px, 3.5vw, 52px);
-  background: repeating-linear-gradient(45deg, rgba(25, 13, 8, 0.04) 0 1px, transparent 1px 12px) var(--paper, #f5eddc);
+  padding: clamp(36px, 5.5vw, 76px) clamp(0px, 3vw - 12px, 40px) clamp(8px, 1.5vw, 20px);
 }
 .mb-stage { position: relative; max-width: 1280px; margin: 0 auto; }
 .mb-view { position: relative; }
 .mb-view.mb-crop { overflow: hidden; transition: opacity 0.6s ease; }
+/* On a phone the crop stands a little in from the card's sides, with round
+   top corners, so that it reads as a screen inside the card. */
+@media (max-width: 759px) { .mb-track { padding-left: 12px; padding-right: 12px; } }
+.mb-view.mb-crop { border-radius: 18px 18px 0 0; }
 .mb-view.mb-crop { -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent); mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
 .mb-cam { position: absolute; inset: 0; }
 .mb { position: absolute; left: 0; top: 0; width: 1682px; height: 1022px; transform-origin: 0 0; }
-/* The laptop's shadow on the cream: a dark, tight one where the base touches
-   the ground, and a wide, faint one that spreads out from under it. */
+/* The laptop's shadow on the orange: a dark, tight one where the base
+   touches the ground, and a wide, faint one that spreads out from under it. */
 .mb-shadow { position: absolute; left: 24px; right: 24px; top: 1013px; height: 22px; border-radius: 50%; background: radial-gradient(50% 100% at 50% 20%, var(--mb-shadow), transparent 100%); filter: blur(5px); }
-.mb-shadow::after { content: ''; position: absolute; left: -70px; right: -70px; top: -4px; height: 130px; background: radial-gradient(50% 62% at 50% 0%, rgba(70, 40, 16, 0.26), transparent 100%); filter: blur(16px); }
+.mb-shadow::after { content: ''; position: absolute; left: -70px; right: -70px; top: -4px; height: 130px; background: radial-gradient(50% 62% at 50% 0%, var(--mb-shadow-wide), transparent 100%); filter: blur(16px); }
 
 /* The lid: a thin black bezel with rounded corners, an aluminium edge round
    it, and the notch that hangs from the top bezel into the black strip at
    the top of the screen. */
-.mb-lid { position: absolute; left: 76px; top: 0; width: 1530px; height: 1000px; box-sizing: border-box; border-radius: 28px 28px 9px 9px; background: #060607; box-shadow: 0 0 0 2px #8d8f95, 0 0 0 3px rgba(255, 255, 255, 0.22), 0 40px 90px -36px rgba(70, 40, 16, 0.45); }
+.mb-lid { position: absolute; left: 76px; top: 0; width: 1530px; height: 1000px; box-sizing: border-box; border-radius: 28px 28px 9px 9px; background: #060607; box-shadow: 0 0 0 2px #8d8f95, 0 0 0 3px rgba(255, 255, 255, 0.22), 0 40px 90px -36px rgba(80, 14, 0, 0.5); }
 .mb-notch { position: absolute; left: 50%; top: 8px; width: 190px; height: 31px; margin-left: -95px; border-radius: 0 0 11px 11px; background: #060607; z-index: 3; }
 .mb-notch::after { content: ''; position: absolute; left: 50%; top: 9px; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: #15171d; box-shadow: inset 0 0 0 1.5px #23262f, inset 1px 1px 1px rgba(120, 140, 200, 0.5); }
 .mb-screen.ac { position: absolute; inset: 9px; overflow: hidden; border-radius: 19px 19px 3px 3px; background: #000; }
