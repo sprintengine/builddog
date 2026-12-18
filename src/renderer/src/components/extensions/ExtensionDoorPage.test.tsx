@@ -6,9 +6,9 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, test } from 'vitest'
 
 import { attachDoorNavFrame, getDoorNav, resetDoorNavs, setDoorNav } from '../../modules/door-nav'
-import { ContextRailSlotContext } from '../workspace/globalSurface/contextRail'
+import { ContextRailSlotContext, SidebarHiddenContext } from '../workspace/globalSurface/contextRail'
 import { SurfaceExitContext } from '../workspace/globalSurface/surfaceBackNav'
-import { DoorNavPeek, DoorNavRail, doorNavSections } from './ExtensionDoorPage'
+import { DoorNavPeek, DoorNavRail, doorNavSections, ExtensionDoorPage } from './ExtensionDoorPage'
 import { GlobalSurfaceShell } from '../workspace/globalSurface/GlobalSurfaceShell'
 
 // A door that lists its navigation in the sidebar (`"sidebar": true`): its
@@ -178,6 +178,28 @@ test('in the rail’s pop-out the list has no row back to the chats, and a press
   const heard: unknown[] = []
   attachDoorNavFrame(DOOR, (event, payload) => heard.push([event, payload]))
   assert.deepEqual(heard, [['nav.select', { id: 'b2' }]])
+})
+
+test('with the sidebar hidden the door draws no list beside its page, and shown again it does', async () => {
+  setDoorNav(DOOR, { items: [{ id: 'b1', label: 'Roadmap' }] })
+  const page = (hidden: boolean) => (
+    <SidebarHiddenContext.Provider value={hidden}>
+      <ExtensionDoorPage extensionKey="acme.canvas" doorId="boards" title="Canvas" surfaceId={DOOR}>
+        <p>board</p>
+      </ExtensionDoorPage>
+    </SidebarHiddenContext.Provider>
+  )
+  await render(page(true))
+  assert.equal(host!.querySelector('aside'), null)
+  assert.equal(rows().length, 0)
+  assert.match(host!.textContent ?? '', /board/)
+
+  await render(page(false))
+  assert.notEqual(host!.querySelector('aside'), null)
+  assert.deepEqual(
+    rows().map((row) => row.textContent),
+    ['Roadmap'],
+  )
 })
 
 test('in the rail’s pop-out the list stands on the sidebar card’s ground', async () => {

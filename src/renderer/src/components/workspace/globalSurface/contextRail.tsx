@@ -62,6 +62,21 @@ export function useContextRailSlot(): ContextRailSlot | null {
 }
 
 /**
+ * True while the person has hidden the sidebar in a window that is wide enough
+ * to show it beside the page. A hidden sidebar has no column to give, so a
+ * surface's rail would otherwise stand beside its page as a second column.
+ * Settings keeps its sections there, because nothing else reaches them. A door
+ * that sets a list draws none, because its rail glyph shows the same list in
+ * the pop-out (sidebarHoverReveal.tsx). Leaving it beside the page made hiding
+ * the sidebar look as if it did nothing.
+ */
+export const SidebarHiddenContext = React.createContext(false)
+
+export function useSidebarHidden(): boolean {
+  return useContext(SidebarHiddenContext)
+}
+
+/**
  * Whether an Escape keystroke belongs to the drilled-in surface — i.e. whether
  * it means "leave this surface" rather than "close the thing I have open on top
  * of it". Pure so the rule is provable, because getting it wrong is silent: an

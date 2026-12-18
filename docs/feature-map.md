@@ -863,9 +863,10 @@ the chats are listed while it is open, as Settings lists its pages): the door's 
 `src/renderer/src/components/extensions/ExtensionDoorPage.tsx`, registered for such a door by
 `src/renderer/src/modules/extension-contributions.tsx`; each door's last list, kept in the window and remembered in
 its local storage across restarts, and the presses that wait for its frame, in `src/renderer/src/modules/door-nav.ts`;
-with the chat list hidden, resting on a rail door's glyph shows its list in the rail's pop-out (`DoorNavPeek` in
-`ExtensionDoorPage.tsx`, `RailDoorGlyph` in `AppRail.tsx`, the pop-out in `sidebarHoverReveal.tsx`), and a row there
-opens the door on that row; the frame calls `nav.set` and
+with the chat list hidden, the open door draws no list beside its page (`SidebarHiddenContext` in
+`src/renderer/src/components/workspace/globalSurface/contextRail.tsx`), and resting on a rail door's glyph shows its
+list in the rail's pop-out on the sidebar card's ground (`DoorNavPeek` in `ExtensionDoorPage.tsx`, `RailDoorGlyph` in
+`AppRail.tsx`, the pop-out in `sidebarHoverReveal.tsx`), and a row there opens the door on that row; the frame calls `nav.set` and
 `nav.select`, carried out in `src/renderer/src/modules/extension-frame-host.ts`, and the frame's `studio.nav` and its
 `nav.select`, `nav.create` and `nav.menu` events in `src/server/extensions/frames/frame-bootstrap.ts`; the list's
 shape and checks in `packages/extension-sdk/src/door-nav.ts`. Tests:

@@ -7,6 +7,7 @@ import { ChevronLeftIcon, NewChatIcon } from '../AppIcons'
 import { ContextMenu, MenuItem } from '../ui/ContextMenu'
 import { RowButton } from '../ui/RowButton'
 import { GlobalSurfaceShell } from '../workspace/globalSurface/GlobalSurfaceShell'
+import { useSidebarHidden } from '../workspace/globalSurface/contextRail'
 import { useSurfaceBackNav } from '../workspace/globalSurface/surfaceBackNav'
 import { chooseDoorNavMenu, pressDoorNavCreate, pressDoorNavRow, useDoorNav } from '../../modules/door-nav'
 import { ExtensionSurfaceMount } from './ExtensionSurfaceMount'
@@ -40,11 +41,14 @@ export function ExtensionDoorPage({
 }): JSX.Element {
   const { nav } = useDoorNav(surfaceId)
   const selectedLabel = nav?.items.find((item) => item.id === nav.selected)?.label
+  // With the sidebar hidden the list goes with it, rather than standing beside
+  // the page. The door's rail glyph shows the list in its pop-out instead.
+  const sidebarHidden = useSidebarHidden()
   return (
     <GlobalSurfaceShell
       ariaLabel={title}
       bar={{ title, ...(selectedLabel ? { crumb: selectedLabel } : {}) }}
-      rail={<DoorNavRail surfaceId={surfaceId} title={title} />}
+      {...(sidebarHidden ? {} : { rail: <DoorNavRail surfaceId={surfaceId} title={title} /> })}
     >
       {children ?? <ExtensionSurfaceMount extensionKey={extensionKey} point="doors" id={doorId} />}
     </GlobalSurfaceShell>
