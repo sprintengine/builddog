@@ -1,4 +1,5 @@
-import { loadMachinePolicy, recordLoadedPolicy } from '../policy/machine-policy'
+import { loadMachinePolicy, machinePolicy, recordLoadedPolicy } from '../policy/machine-policy'
+import { policyFeedSource } from '../../shared/policy/policy-limits'
 import { createPanelOpenBudgets } from '../../../packages/extension-sdk/src/panels'
 import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
@@ -1015,7 +1016,13 @@ function serveShellAgentRequests(rpc: Parameters<ServerStart>[0]['rpc'], agents:
     return detectCliMachines({ which: which === 'wsl' ? 'wsl' : 'local' })
   })
   rpc.handle(SERVER_METHODS.cliVersionsRefresh, () => readCliVersionAdvisories())
-  rpc.handle(SERVER_METHODS.skillSourcesCheck, () => agents.skills.skills.checkSourceUpdates())
+  // The hourly check of the skill sources reads each source's repository on
+  // GitHub. A managed policy that switches the skill sources feed off stops
+  // it too, so that nothing about the sources is read in the background.
+  rpc.handle(SERVER_METHODS.skillSourcesCheck, async () => {
+    if (policyFeedSource(machinePolicy(), 'skillSources').kind === 'off') return
+    await agents.skills.skills.checkSourceUpdates()
+  })
 }
 
 /** How long main may take to open an SSH machine's stream: a first connect may install and start its server. */

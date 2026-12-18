@@ -12949,6 +12949,10 @@ export const en = {
         containersEnabled: 'Whether container chats may be used.',
         browser: 'The browser pane and the browser tools that agents use.',
         browserEnabled: 'Whether the browser pane and the agents’ browser tools may be used.',
+        catalogueImages:
+          'The pictures that catalogues name on the web, such as a plugin’s logo or the GitHub avatar of the account behind a skill source.',
+        catalogueImagesEnabled:
+          'Whether BuildDog downloads those pictures. When it is false, each entry wears its initials instead.',
         spellcheck:
           'The spellchecker in the windows. On Windows and Linux it downloads its dictionaries from a Google server the first time that it needs them. On macOS it uses the system’s own and downloads nothing.',
         spellcheckEnabled: 'Whether the windows check spelling as people type.',
@@ -15046,6 +15050,7 @@ export const en = {
           notAnImage: 'The address does not hold a picture.',
           tooLarge: 'The picture is larger than BuildDog shows.',
           couldNotRead: 'BuildDog could not read the picture.',
+          switchedOff: 'Your organisation has switched off downloading the pictures that catalogues name.',
         },
         // src/server/extensions/catalogue/claude-plugin-extension.ts
         claudePluginExtension: {

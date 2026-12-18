@@ -11,7 +11,14 @@ import { POLICY_PERMISSION_CAPS } from './policy-schema'
 
 /** The features that a policy switches on or off as a whole. */
 export type PolicyFeature =
-  'updates' | 'extensions' | 'remoteControl' | 'containers' | 'browser' | 'spellcheck' | 'agentTelemetry'
+  | 'updates'
+  | 'extensions'
+  | 'remoteControl'
+  | 'containers'
+  | 'browser'
+  | 'catalogueImages'
+  | 'spellcheck'
+  | 'agentTelemetry'
 
 /** Whether a feature may be used. Each is allowed unless the policy says `enabled: false`. */
 export function policyAllows(policy: ManagedPolicy | null, feature: PolicyFeature): boolean {

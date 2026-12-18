@@ -1,6 +1,8 @@
 import { isIP } from 'node:net'
 
 import { copy } from '../../../shared/copy'
+import { policyAllows } from '../../../shared/policy/policy-limits'
+import { machinePolicy } from '../../policy/machine-policy'
 
 // The pictures that catalogues name at an https address: a plugin's logo, a
 // marketplace entry's icon, and the GitHub avatar of the account that
@@ -122,6 +124,10 @@ export function createRemoteArtwork(deps: { fetch?: typeof fetch; now?: () => nu
 
   return {
     image(url) {
+      // The managed policy may switch these downloads off, and then each
+      // entry wears its initials (docs/managed-policy.md).
+      if (!policyAllows(machinePolicy(), 'catalogueImages'))
+        return Promise.resolve({ ok: false, message: copy.server.extensions.catalogue.remoteArtwork.switchedOff })
       const parsed = artworkAddressAllowed(url)
       if (!parsed)
         return Promise.resolve({ ok: false, message: copy.server.extensions.catalogue.remoteArtwork.notAnImageAddress })

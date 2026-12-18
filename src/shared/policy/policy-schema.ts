@@ -121,6 +121,7 @@ export const MANAGED_POLICY_SCHEMA: Extract<PolicyField, { kind: 'object' }> = {
         remoteControl: switchOnly(words.remoteControl, words.remoteControlEnabled),
         containers: switchOnly(words.containers, words.containersEnabled),
         browser: switchOnly(words.browser, words.browserEnabled),
+        catalogueImages: switchOnly(words.catalogueImages, words.catalogueImagesEnabled),
         spellcheck: {
           kind: 'object',
           doc: words.spellcheck,
@@ -174,6 +175,7 @@ export type ManagedPolicy = {
     remoteControl?: { enabled?: boolean }
     containers?: { enabled?: boolean }
     browser?: { enabled?: boolean }
+    catalogueImages?: { enabled?: boolean }
     spellcheck?: { enabled?: boolean; dictionaryUrl?: string }
     agents?: {
       allow?: string[]

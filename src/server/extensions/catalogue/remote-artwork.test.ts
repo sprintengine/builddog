@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import { artworkAddressAllowed, createRemoteArtwork } from './remote-artwork'
+import { setMachinePolicyForTests } from '../../policy/machine-policy'
 
 const PNG = Buffer.from('89504e470d0a1a0a', 'hex')
 
@@ -75,4 +76,27 @@ test('a redirect is followed only to an address that may be read', async () => {
   })
   assert.equal((await artwork.image('https://cdn.example.com/to-public')).ok, true)
   assert.equal((await artwork.image('https://cdn.example.com/to-local')).ok, false)
+})
+
+test('a managed policy that switches catalogue pictures off reads none', async () => {
+  let fetched = 0
+  const artwork = createRemoteArtwork({
+    fetch: async () => {
+      fetched += 1
+      return image(PNG)
+    },
+  })
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { catalogueImages: { enabled: false } } },
+    source: { kind: 'development-file', location: '/tmp/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  try {
+    const answer = await artwork.image('https://avatars.githubusercontent.com/acme?s=96')
+    assert.equal(answer.ok, false)
+    assert.equal(fetched, 0)
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+  }
 })
