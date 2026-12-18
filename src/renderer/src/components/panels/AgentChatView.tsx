@@ -137,7 +137,7 @@ import { StopGlyph } from './agentChat/stopGlyph'
 import { recalledConversationScroll, rememberConversationScroll } from './agentChat/conversationViewState'
 import { chatResumesInTerminal, resumeChatInTerminal } from './agentChat/resumeInTerminal'
 import { isClippedEvent, useConversationSession } from './agentChat/useConversationSession'
-import { useListedSession } from './agentChat/useListedSession'
+import { useListedBackgroundAgents, useListedSession } from './agentChat/useListedSession'
 import { useChatViewActive } from './agentChat/chatViewActivity'
 import { prefersReducedMotion } from './agentChat/reducedMotion'
 import {
@@ -4420,6 +4420,8 @@ function ConversationChatBodyAt({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [chrome, flashRowId, hydrated, replayThroughSeq, unreadRowId, pluginOfferChat, dogThread],
   )
+  // Background subagents keep Dog at his laptop after the turn ends.
+  const dogBackgroundAgents = useListedBackgroundAgents(workspaceId, agentId, dogShown && viewActive)
   // Dog, when he is turned on. A chat that nobody can see keeps no Dog, so a
   // hidden chat runs no animation; his place at the foot keeps its size.
   const chatDog = useMemo(
@@ -4429,10 +4431,11 @@ function ConversationChatBodyAt({
           activeTurn={projection.activeTurn}
           awaitingApproval={projection.awaitingApproval}
           entries={projection.entries}
+          backgroundAgents={dogBackgroundAgents}
           scale={TRANSCRIPT_DOG_SCALE}
         />
       ) : null,
-    [dogShown, viewActive, projection.activeTurn, projection.awaitingApproval, projection.entries],
+    [dogShown, viewActive, projection.activeTurn, projection.awaitingApproval, projection.entries, dogBackgroundAgents],
   )
   // The list's foot: with Dog shown, his row with the turn's status line to
   // his right, drawn as the list would have drawn that row (Dog's own chat

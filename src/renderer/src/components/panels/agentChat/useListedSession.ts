@@ -43,3 +43,32 @@ export function useListedSession(
   )
   return sessionId === null ? null : (find() ?? null)
 }
+
+/**
+ * How many background subagents a chat's listed session still runs, live, as
+ * the sidebar counts them. A view's own session is adopted once and does not
+ * follow this count, so Dog reads it here to stay at his laptop while they run.
+ */
+export function useListedBackgroundAgents(workspaceId: string, agentId: string, enabled: boolean): number {
+  const store = conversationSessionsStore()
+  const subscribe = useCallback(
+    (listener: () => void) => (enabled ? store.subscribe(listener) : () => undefined),
+    [store, enabled],
+  )
+  return useSyncExternalStore(
+    subscribe,
+    () =>
+      enabled
+        ? store
+            .getWorkspaceSnapshot(workspaceId)
+            .reduce(
+              (count, session) =>
+                session.agentId === agentId && session.status !== 'stopped' && session.status !== 'failed'
+                  ? count + (session.backgroundAgents ?? 0)
+                  : count,
+              0,
+            )
+        : 0,
+    () => 0,
+  )
+}

@@ -41,8 +41,25 @@ test('the newest running step says what Dog is doing', () => {
   expect(busy(user, tool('a', 'file_read'), tool('b', 'file_edit', 'done'))).toBe('studying')
 })
 
-test('a sub-agent’s running step counts, and a turn with nothing running is plain work', () => {
-  expect(busy(user, tool('agent', 'subagent', 'running', [tool('inner', 'search')]))).toBe('searching')
+test('while a subagent runs, Dog is at his laptop, whatever its own step is', () => {
+  expect(busy(user, tool('agent', 'subagent', 'running', [tool('inner', 'search')]))).toBe('typing')
+  expect(busy(user, tool('agent', 'subagent'))).toBe('typing')
+  // Newer than the subagent, a step of the agent's own does not take him off the laptop.
+  expect(busy(user, tool('agent', 'subagent'), tool('b', 'file_read'))).toBe('typing')
+  // A subagent that has finished is not running.
+  expect(busy(user, tool('agent', 'subagent', 'done'), tool('b', 'file_read'))).toBe('studying')
+})
+
+test('background subagents keep him at his laptop after the turn ends, but a question still comes first', () => {
+  const quiet = { activeTurn: false, awaitingApproval: false, entries: [] as TranscriptEntry[] }
+  expect(dogMoodOf({ ...quiet, backgroundAgents: 2 })).toBe('typing')
+  expect(dogMoodOf({ ...quiet, backgroundAgents: 0 })).toBe('waiting-for-input')
+  expect(dogMoodOf({ ...quiet, activeTurn: true, awaitingApproval: true, backgroundAgents: 1 })).toBe(
+    'waiting-for-input',
+  )
+})
+
+test('a turn with nothing running is plain work', () => {
   expect(busy(user, tool('a', 'file_read', 'done'))).toBe('working')
   // A step left running before the person's last message is not this turn's.
   expect(busy(tool('old', 'file_read'), user)).toBe('working')
