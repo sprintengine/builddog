@@ -1,4 +1,6 @@
 import { app, BrowserWindow, ipcMain, powerSaveBlocker, safeStorage } from 'electron'
+import { machinePolicy } from '../server/policy/machine-policy'
+import { policyAllows } from '../shared/policy/policy-limits'
 import { createHash } from 'crypto'
 import { homedir } from 'os'
 import { basename, dirname, join } from 'path'
@@ -969,7 +971,8 @@ export function createAppServices(
       void writeDiagnosticLog({ ...diagnostic, source: 'workspace' })
     },
   })
-  const browserToolsOffered = () => agentBrowserToolsStore.isEnabled()
+  // Not offered at all where the managed policy turns the browser off.
+  const browserToolsOffered = () => agentBrowserToolsStore.isEnabled() && policyAllows(machinePolicy(), 'browser')
   const browserTools = createBrowserTools({
     manager: browserManager,
     control: browserControl,

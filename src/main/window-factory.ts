@@ -1,4 +1,6 @@
 import { BrowserWindow, screen, shell, type WebContents } from 'electron'
+import { policyAllows } from '../shared/policy/policy-limits'
+import { machinePolicy } from '../server/policy/machine-policy'
 import { join } from 'path'
 import { guestPreloadPath } from './browser/browser-manager'
 import { applyGuestWebPreferences, isAllowedMachinePartition, type GuestWebPreferences } from './browser/guest-policy'
@@ -10,6 +12,7 @@ import { allowAppWindowPermissionCheck, allowAppWindowPermissionRequest } from '
 import { DEFAULT_WINDOW_ZOOM_FACTOR, zoomWithWheel } from './app-menu'
 import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
 import { copy } from '../shared/copy'
+import { spellcheckAllowed } from './spellcheck-policy'
 import { installAppWindowContextMenu } from './app-window-context-menu'
 import { isFittedToFirstRunSetup } from './first-run-setup-window'
 import {
@@ -123,6 +126,11 @@ export function isBrowserHostWebContents(contents: WebContents): boolean {
 // window it came from would have refused.
 function allowOnlyEmbeddedBrowserGuests(win: BrowserWindow): void {
   win.webContents.on('will-attach-webview', (event, webPreferences, params) => {
+    // A managed policy that turns the browser off attaches no guest at all.
+    if (!policyAllows(machinePolicy(), 'browser')) {
+      event.preventDefault()
+      return
+    }
     if (
       !applyGuestWebPreferences(
         webPreferences as GuestWebPreferences,
@@ -212,6 +220,8 @@ export function createMainWindow({
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: false,
+      // Off when the managed policy turns the spellchecker off (spellcheck-policy.ts).
+      spellcheck: spellcheckAllowed(),
       // Background throttling stays ON (Electron's default), deliberately.
       //
       // It was switched off when sprint auto-run was moved into main, because
@@ -396,6 +406,8 @@ export function createDiagnosticsWindow(): BrowserWindow {
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: false,
+      // Off when the managed policy turns the spellchecker off (spellcheck-policy.ts).
+      spellcheck: spellcheckAllowed(),
     },
   })
   diagnosticsWindow = win
@@ -520,6 +532,8 @@ export function openAuxWindow({ kind, singletonKey, params, bounds = null, focus
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: false,
+      // Off when the managed policy turns the spellchecker off (spellcheck-policy.ts).
+      spellcheck: spellcheckAllowed(),
       // A diff or editor window hosts no terminal and no background work, so it
       // has no reason to keep painting while hidden. See the workspace window
       // above for why throttling is on there too — and for why a pane window,

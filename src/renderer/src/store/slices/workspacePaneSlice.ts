@@ -1,4 +1,5 @@
 import { nanoid } from 'nanoid'
+import { windowPolicyAllows } from '../../studio/policyFeatures'
 import { parseEnvironmentRoute } from '../../../../../packages/studio-protocol/src/environment'
 import { rememberClosedPaneTab } from '../../utils/recentlyClosedTabs'
 import { BROWSER_MAX_RECENT_URLS } from '../../../../shared/browser'
@@ -605,6 +606,8 @@ export function createWorkspacePaneSlice(set: PaneSliceSet): WorkspacePaneSliceA
       }),
 
     openPaneTab: (id, input) => {
+      // A managed policy that turns the browser pane off opens no browser tab, from anywhere.
+      if (input.kind === 'browser' && !windowPolicyAllows('browser')) return null
       let opened: string | null = null
       set((state) => {
         const ws = chatViewOfWorkspace(state, id)

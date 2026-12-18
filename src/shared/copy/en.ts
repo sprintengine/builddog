@@ -2168,6 +2168,8 @@ export const en = {
         },
         // src/main/environments/container/container-machines.ts
         containerMachines: {
+          offByPolicy: (organization: string) =>
+            `${organization} manages BuildDog on this computer, and has turned container chats off.`,
           gitCloneDidNotWork: (said: string) => `git clone did not work: ${said || 'it said nothing.'}`,
           giveTheContainerAName: 'Give the container a name.',
           isAlreadyOneOfYour: (label: unknown) =>
@@ -4111,6 +4113,8 @@ export const en = {
       },
       // src/main/automation/browser-tools.ts
       browserTools: {
+        offByPolicy: (organization: string) =>
+          `${organization} manages BuildDog on this computer, and has turned the browser off.`,
         thisConnectionIsBoundTo: 'This connection is bound to its own workspace; drop `workspaceId`.',
         thisConnectionIsNotBound: 'This connection is not bound to a workspace; pass `workspaceId`.',
         workspaceIsNotKnownTo: (workspaceId: unknown) => `Workspace "${workspaceId}" is not known to the running app.`,
@@ -4969,6 +4973,11 @@ export const en = {
     },
     // src/main/update-service.ts
     updateService: {
+      // The managed policy (docs/managed-policy.md) can turn updates off, or the nightly channel.
+      updatesOffByPolicy: (organization: string) =>
+        `${organization} manages updates for BuildDog on this computer, and has turned them off.`,
+      nightlyOffByPolicy: (organization: string) =>
+        `${organization} manages updates for BuildDog on this computer, and allows only the stable channel.`,
       anUpdateIsBeingInstalled: 'An update is being installed.',
       updateChecksAreOnlyAvailable: 'Update checks are only available in packaged builds.',
       buildDogIsAvailable: (version: unknown) => `BuildDog ${version} is available.`,
@@ -12882,11 +12891,13 @@ export const en = {
         extensionsEnabled: 'Whether extensions may be installed and run at all.',
         extensionsAllow: 'The only extensions that may run, by id, or by publisher as publisher/*.',
         extensionsCatalogueOnly: 'Whether extensions may only be installed from the catalogue, and not from a folder.',
-        extensionsAllowDevelopment: 'Whether people may load an extension from a folder that they are developing it in.',
+        extensionsAllowDevelopment:
+          'Whether people may load an extension from a folder that they are developing it in.',
         extensionsAllowWorkers:
           'Whether extensions that run their own code in a worker may run. Such extensions have full network access.',
         extensionsAutoUpdate: 'Whether installed extensions update themselves from the catalogue.',
-        remoteControl: 'Remote control, which reaches this machine from paired desktops, phones and browsers over a tailnet.',
+        remoteControl:
+          'Remote control, which reaches this machine from paired desktops, phones and browsers over a tailnet.',
         remoteControlEnabled:
           'Whether the tailnet gateway, sharing over Tailscale Serve, sharing a dev server and pairing may be used. Turning it off also forgets the paired devices.',
         containers: 'Chats that run inside a container on this machine.',
@@ -14124,7 +14135,8 @@ export const en = {
         `BuildDog cannot start, because the policy that your organisation set for it cannot be applied. Ask your IT department to fix it.\n\nThe policy is at ${location}.\n\n${problems.join('\n')}`,
       dialogTitle: 'BuildDog cannot start',
       notJson: (detail: string) => `The policy is not valid JSON: ${detail}`,
-      unreadable: (detail: string) => (detail ? `The policy could not be read: ${detail}` : 'The policy could not be read.'),
+      unreadable: (detail: string) =>
+        detail ? `The policy could not be read: ${detail}` : 'The policy could not be read.',
       notAPlainFile: 'The policy is not a plain file. A link or a folder there is not read.',
       notOwnedByRoot: 'The policy does not belong to the administrator (root), so it was not put there by IT.',
       writableByOthers: 'Accounts other than the administrator (root) can change the policy.',

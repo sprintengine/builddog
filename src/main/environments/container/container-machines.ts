@@ -22,6 +22,7 @@ import {
 } from './container-image'
 import { agentRecipe, containerAgentOfCli, type AgentRecipe } from './container-agents'
 import { mirrorName } from './container-repos'
+import { containerPolicyRefusal } from './container-policy'
 import { cloneAddress, cloneFolderName, parseDockerStatus } from './container-scripts'
 import type { DockerDriver, DockerEngine, StepEnd } from './docker-driver'
 import { windowsDockerProbe, windowsDockerStatus, type WindowsDockerProbe } from './windows-docker'
@@ -578,6 +579,8 @@ export class ContainerMachines {
       onStep?: (words: string) => void
     } = {},
   ): Promise<ContainerCreateResult> {
+    const refused = containerPolicyRefusal()
+    if (refused) return { ok: false, message: refused }
     const where = this.deps.hostLabel(request.host)
     const label = request.label.trim().slice(0, 60)
     if (!label) return { ok: false, message: copy.main.environments.container.containerMachines.giveTheContainerAName }
