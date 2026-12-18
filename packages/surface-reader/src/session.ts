@@ -261,8 +261,11 @@ export function createSurfaceSession(options: SurfaceSessionOptions): SurfacePan
     ...(options.locale ? { locale: options.locale } : {}),
     ...(options.timeZone ? { timeZone: options.timeZone } : {}),
   })
+  // While an envelope is taken, the session says what changed once it is done, with the viewer that it names,
+  // so that a listener that acts at once acts under that viewer.
+  let receiving = false
   const stopReading = reader.subscribe(() => {
-    if (!closed) change({ view: reader.view(), pendingEdits: reader.pendingEdits })
+    if (!closed && !receiving) change({ view: reader.view(), pendingEdits: reader.pendingEdits })
   })
 
   function heard(payload: StudioSurfacePush): void {
@@ -294,7 +297,13 @@ export function createSurfaceSession(options: SurfaceSessionOptions): SurfacePan
       change({ unavailable: words.unreadable })
       return
     }
-    const received = reader.receive(down)
+    receiving = true
+    let received: ReturnType<SurfaceReader['receive']>
+    try {
+      received = reader.receive(down)
+    } finally {
+      receiving = false
+    }
     if (!received.ok) {
       // not-copy: A warning for the client's diagnostics log, which no person reads in the panel.
       options.warn?.(`an envelope was refused: ${received.error}`)
@@ -313,6 +322,7 @@ export function createSurfaceSession(options: SurfaceSessionOptions): SurfacePan
     }
     change({
       view: reader.view(),
+      pendingEdits: reader.pendingEdits,
       unavailable: null,
       run: payload.viewer,
       ...(fresh ? { refused: null } : {}),

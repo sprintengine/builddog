@@ -987,10 +987,18 @@ export function definePanel<M extends JsonObject = JsonObject, V extends JsonObj
         gone: false,
       }
       viewer.heldKeys = new Set(Object.keys(viewer.view))
-      // A viewer whose snapshot did not go out is not one: the error goes to the host, which never sees it subscribed.
-      for (const each of snapshot(room, viewer)) info.send(each)
+      // The viewer is one before its snapshot goes out, so that an action that its client sends while it takes
+      // the snapshot in is heard. A viewer whose snapshot did not go out is not one: it is let go, and the error
+      // goes to the host, which never sees it subscribed.
       viewers.set(info.id, viewer)
       room.viewers.set(info.id, viewer)
+      try {
+        for (const each of snapshot(room, viewer)) info.send(each)
+      } catch (error) {
+        viewers.delete(info.id)
+        room.viewers.delete(info.id)
+        throw error
+      }
     },
     async reopen(viewerId, args) {
       const viewer = viewers.get(viewerId)
