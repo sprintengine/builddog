@@ -15,6 +15,7 @@ import {
   type Session,
   type WebContents,
 } from 'electron'
+import { applySpellcheckPolicy } from '../spellcheck-policy'
 import { guestContextMenuTemplate } from './guest-context-menu'
 import {
   BROWSER_PARTITION,
@@ -582,6 +583,9 @@ export function createBrowserManager(deps: BrowserManagerDeps) {
     })
     created.setPermissionCheckHandler((_wc, permission) => ALLOWED_PERMISSIONS.has(permission))
     created.on('will-download', (_event, item, wc) => saveAgentDownload(item, wc))
+    // The pane's pages have a spellchecker of their own, which the managed
+    // policy holds as it holds the app's windows.
+    applySpellcheckPolicy(created)
     browserSessions.set(partition, created)
     return created
   }
