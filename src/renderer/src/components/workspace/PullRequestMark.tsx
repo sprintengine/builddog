@@ -1,6 +1,6 @@
 import React, { type JSX } from 'react'
 
-import { PullRequestGlyph, SplitButton, Tooltip, type SplitButtonItem } from '../ui'
+import { LinkButton, PullRequestGlyph, SplitButton, Tooltip, type SplitButtonItem } from '../ui'
 import { formatRelativeMs, relativeFromNow } from '../../utils/relativeTime'
 import {
   groupPullRequests,
@@ -351,6 +351,71 @@ export function PullRequestWatchWords({
       }`}
     >
       {pullRequestWatchWords(watched.watch)}
+    </span>
+  )
+}
+
+/**
+ * The word that follows the number on a sidebar line: "open", "draft",
+ * "merged" or "closed", and "opened" on a forge whose state is not read.
+ */
+export function rowPullRequestStateWord(pr: Pick<BranchPullRequest, 'state' | 'isDraft' | 'forge'>): string {
+  const words = appCopy.workspace.pullRequestMark.rowState
+  if (pr.forge) return words.opened
+  if (pr.state === 'merged') return words.merged
+  if (pr.state === 'closed') return words.closed
+  return pr.isDraft ? words.draft : words.open
+}
+
+/**
+ * The pull request on a sidebar line, such as "#1046 open" or "#1046 merged"
+ * (owner request 2026-12-18). It took the branch's place on the line, because
+ * whether the work is in a pull request, and whether that has landed, is what
+ * a person scans the list for. The branch is still on the card.
+ *
+ * It is the chat's primary pull request: the newest one still open, else the
+ * newest of all. Nothing is drawn when the chat has none. There is no tooltip,
+ * because the row's card already lists every pull request the chat holds.
+ * Pressing the mark opens the pull request in the browser, and the press does
+ * not open the chat as well.
+ */
+export function RowPullRequestMark({
+  pullRequests,
+  dim = false,
+}: {
+  pullRequests: readonly BranchPullRequest[]
+  dim?: boolean
+}): JSX.Element | null {
+  const pr = primaryPullRequest(pullRequests)
+  if (!pr) return null
+  const spans = pullRequestsSpanRepositories(pullRequests)
+  const number = writtenNumber(pr, spans)
+  const state = rowPullRequestStateWord(pr)
+  return (
+    // The wrapper keeps the row-shaped link to its own width, as the diff's
+    // link beside it is kept by its own wrapper.
+    <span className={`flex shrink-0 items-center ${dim ? 'opacity-60' : ''}`}>
+      <LinkButton
+        layout="row"
+        underline="never"
+        size="inherit"
+        ink="quiet"
+        data-row-pull-request={pr.url}
+        aria-label={`${spokenNumber(pr, spans)}, ${pullRequestStateLabel(pr)}. ${pullRequestOpenLabel(pr)}`}
+        className="shrink-0 whitespace-nowrap"
+        onClick={(event) => {
+          event.stopPropagation()
+          openPullRequest(pr.url)
+        }}
+      >
+        <span className="inline-flex items-center gap-1">
+          <span className="inline-flex" style={{ color: PULL_REQUEST_TONE_VAR[pullRequestTone(pr.state)] }}>
+            <PullRequestGlyph state={pr.state} className="icon-xs" />
+          </span>
+          <span className="tabular-nums">{number}</span>
+          <span>{state}</span>
+        </span>
+      </LinkButton>
     </span>
   )
 }

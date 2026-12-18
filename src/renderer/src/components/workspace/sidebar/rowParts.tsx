@@ -2,16 +2,7 @@
 // attention pulse, the machine and schedule marks, the project
 // line, the branch chip, the working timer and the number key's hint.
 
-import {
-  KbdChord,
-  LinkButton,
-  MachineGlyph,
-  MachineKindGlyph,
-  RowButton,
-  Tooltip,
-  TruncatedText,
-  WorkingMark,
-} from '../../ui'
+import { KbdChord, LinkButton, MachineGlyph, MachineKindGlyph, RowButton, Tooltip, WorkingMark } from '../../ui'
 import { platformKeybindingsFromApiPlatform } from '../../../commands/effectiveKeybindings'
 import { useChatJumpHint } from './chatJumpHints'
 import { machineNameOf, type MachineRef } from '../../../../../shared/machine-identity'
@@ -19,7 +10,7 @@ import { useMachineIdentity, useMachineName } from '../../../hooks/useMachineIde
 import { useChangePulse } from '../../../hooks/useChangePulse'
 import React, { useState } from 'react'
 import { shortMachineName } from '../../remote/machineRowModel'
-import { FolderTypeIcon, GitBranchGlyph, NoProjectGlyph, ScheduleGlyph } from '../../AppIcons'
+import { FolderTypeIcon, NoProjectGlyph, ScheduleGlyph } from '../../AppIcons'
 import { projectlessScopeOf } from '../../../../../shared/projectless-chats'
 import { PROJECT_MARK_CLASS, projectColorStyle, type ProjectColor } from '../../../utils/projectColor'
 import { formatElapsedMs } from '../../../utils/relativeTime'
@@ -520,62 +511,6 @@ function WorkingFor({ since }: { since: number }) {
       {copy.workspace.sidebar.rowParts.workingFor}
       {text}
     </>
-  )
-}
-
-/**
- * The branch a row or a line sits on: the glyph, the name, and the path on
- * hover. Shared by a terminal's line and by a parked worktree row, so the two
- * are the same chip and not two drawings of one idea that drift apart.
- *
- * A worktree reads at full strength — it is a checkout of its own, not one it
- * shares — and says so in words too, since weight alone carries no meaning.
- */
-export function BranchChip({
-  branch,
-  worktree,
-  cwd,
-  dim = false,
-  tooltip,
-}: {
-  branch: string
-  worktree: boolean
-  cwd: string | null
-  /** The row is background: nothing on its meta line may outshine its title. */
-  dim?: boolean
-  /** In place of the path, when the path is not where the checkout is (a worktree given back). */
-  tooltip?: string
-}) {
-  return (
-    <Tooltip
-      content={
-        tooltip ??
-        (cwd
-          ? worktree
-            ? copy.workspace.sidebar.rowParts.worktree(cwd)
-            : cwd
-          : worktree
-            ? copy.workspace.sidebar.rowParts.aWorktreeOfItsOwn
-            : copy.workspace.sidebar.rowParts.on2(branch))
-      }
-      wrapperClassName="flex min-w-[4ch] shrink-[3] items-center"
-    >
-      <span
-        className={`flex min-w-0 items-center gap-1 font-mono text-micro ${
-          // A worktree of the terminal's own reads at full strength: it is
-          // this terminal's checkout, not a checkout it shares. Not on a
-          // background row, though — full strength there is BRIGHTER than the
-          // dimmed title above it, which reads as the branch being the point
-          // of a chat nobody is using (owner, 2026-09-07). It inherits the
-          // line's ink instead.
-          worktree && !dim ? 'text-[color:var(--text-default)]' : ''
-        }`}
-      >
-        <GitBranchGlyph className="icon-xs shrink-0" />
-        <TruncatedText as="span" text={branch} className="min-w-0" />
-        {worktree ? <span className="sr-only">{copy.workspace.sidebar.rowParts.worktree2}</span> : null}
-      </span>
-    </Tooltip>
   )
 }
 
