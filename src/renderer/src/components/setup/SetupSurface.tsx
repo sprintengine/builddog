@@ -14,7 +14,9 @@ import { SETUP_CORE_STEPS, SETUP_ORDER, SETUP_STEPS } from './steps'
 // step's two-line headline, its one sentence and, at its foot, a slanted mark
 // for each of the short steps that shows. The right side is plain cream and holds the
 // step's choices over a footer of Back, Skip and a dark Continue. The welcome
-// and the last step fill the whole window with orange.
+// and the last step fill the whole window with orange. The last step is the
+// finale: a tick draws itself under the hound, the headline rises, and after
+// a couple of seconds setup fades away to the app on its own.
 //
 // The frame knows the order of the steps (steps/index.ts) and nothing about
 // what is in them. A step draws its own body, and talks to the frame through
@@ -25,6 +27,21 @@ import { SETUP_CORE_STEPS, SETUP_ORDER, SETUP_STEPS } from './steps'
 // unless the person is typing in a field or a control has used the key.
 
 const words = copy.setup.frame
+
+// How long the finale shows before it fades, and how long the fade takes. The
+// fade is the same length in setup.css (`.setup-surface[data-leaving]`).
+const FINALE_HOLD_MS = 2400
+const FINALE_FADE_MS = 350
+
+/** The ring and the tick that draw themselves in the finale. Only a picture: the headline says it. */
+function FinaleTick() {
+  return (
+    <svg className="setup-finale-tick" viewBox="0 0 56 56" aria-hidden="true">
+      <circle cx="28" cy="28" r="25" pathLength={1} />
+      <path d="M17 29.5l7.5 7.5L39.5 21" pathLength={1} />
+    </svg>
+  )
+}
 
 function isTypingIn(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
@@ -47,6 +64,7 @@ export default function SetupSurface() {
   const [current, setCurrent] = useState<SetupStepId>('welcome')
   const [finishedSubSteps, setFinishedSubSteps] = useState<ReadonlySet<SetupStepId>>(() => new Set())
   const [busy, setBusy] = useState(false)
+  const [leaving, setLeaving] = useState(false)
   const continueHandler = useRef<SetupContinueHandler | null>(null)
   const skipHandler = useRef<SetupSkipHandler | null>(null)
   const [hidden, setHidden] = useState<ReadonlySet<SetupStepId>>(() => new Set())
@@ -56,7 +74,8 @@ export default function SetupSurface() {
 
   const entry = SETUP_STEPS[current]
   const place = entry.place
-  const full = place.kind === 'full'
+  const finale = place.kind === 'finale'
+  const full = place.kind === 'full' || finale
   const parent = place.kind === 'sub' ? place.parent : null
 
   // Focus stays inside setup, so its keys reach the frame and no key reaches
@@ -64,6 +83,17 @@ export default function SetupSurface() {
   useEffect(() => {
     surface.current?.focus({ preventScroll: true })
   }, [current])
+
+  // The finale plays, fades, and hands the window back without being asked.
+  useEffect(() => {
+    if (!finale) return
+    const fade = window.setTimeout(() => setLeaving(true), FINALE_HOLD_MS)
+    const handBack = window.setTimeout(leaveFirstRunSetup, FINALE_HOLD_MS + FINALE_FADE_MS)
+    return () => {
+      window.clearTimeout(fade)
+      window.clearTimeout(handBack)
+    }
+  }, [finale])
 
   const go = useCallback((id: SetupStepId) => {
     continueHandler.current = null
@@ -123,8 +153,9 @@ export default function SetupSurface() {
   )
 
   const forward = useCallback(async () => {
-    if (current === 'done') {
-      if (!busy) leaveFirstRunSetup()
+    // Enter in the finale goes to the app at once, rather than waiting for it.
+    if (finale) {
+      leaveFirstRunSetup()
       return
     }
     await moving(async () => {
@@ -146,7 +177,7 @@ export default function SetupSurface() {
       }
       await walk(1)
     })
-  }, [busy, current, go, moving, parent, walk])
+  }, [current, finale, go, moving, parent, walk])
 
   const skip = useCallback(
     () =>
@@ -165,10 +196,11 @@ export default function SetupSurface() {
   )
 
   const back = useCallback(() => {
-    if (busy) return
+    // The finale is on its way to the app, so there is nothing to go back to.
+    if (busy || finale) return
     if (parent) go(parent)
     else void moving(() => walk(-1))
-  }, [busy, go, moving, parent, walk])
+  }, [busy, finale, go, moving, parent, walk])
 
   const frame = useMemo(
     () => ({
@@ -221,6 +253,8 @@ export default function SetupSurface() {
         tabIndex={-1}
         className="setup-surface"
         data-full={full ? '' : undefined}
+        data-finale={finale ? '' : undefined}
+        data-leaving={leaving ? '' : undefined}
         onKeyDown={onKeyDown}
       >
         <div className="setup-drag app-drag" aria-hidden="true" />
@@ -232,7 +266,8 @@ export default function SetupSurface() {
 
         <section className="setup-side">
           <span className="setup-hound" aria-hidden="true" />
-          {full ? <span className="setup-wordmark" aria-hidden="true" /> : null}
+          {full && !finale ? <span className="setup-wordmark" aria-hidden="true" /> : null}
+          {finale ? <FinaleTick /> : null}
           <div key={current} className="setup-head">
             <h1 className="setup-headline">
               {firstLine}

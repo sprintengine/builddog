@@ -47,7 +47,7 @@ export type SetupStepWords = {
   readonly name?: string
   /** A sub-step's line on its hub's tile. */
   readonly summary?: string
-  /** The big button of a step that fills the window (the welcome and the last step). */
+  /** The big button of the welcome, which fills the window. */
   readonly action?: string
 }
 

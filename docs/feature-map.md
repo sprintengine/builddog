@@ -1311,7 +1311,8 @@ contract (its words, its body, Continue, Skip, whether it shows, sub-steps and t
 `src/renderer/src/components/setup/parts.tsx`, in the brand's colours from `src/renderer/src/assets/setup.css`. Its words
 are `copy.setup`, one block for each step. Whether it shows is `shouldShowFirstRunSetup` in
 `src/renderer/src/store/onboardingState.ts`, over the `firstRunSetupDone` setting. When it ends, `WorkspaceManager`
-opens one new chat with the sidebar hidden until that chat's first message. Desktop only: setup is about this
+opens one new chat with the sidebar hidden until that chat's first message. Its last step is a finale with no button,
+which fades to the app by itself after a couple of seconds. Desktop only: setup is about this
 computer, so a browser tab, the phone and a second window never show it. Tests:
 `src/renderer/src/store/firstRunSetup.test.ts`, `src/renderer/src/components/setup/SetupSurface.test.tsx`. The setup step
 (`src/renderer/src/components/setup/steps/agentSetup.tsx`) chooses which setup the agents read and imports what the
