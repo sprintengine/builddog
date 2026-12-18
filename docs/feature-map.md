@@ -1295,6 +1295,10 @@ Tests: `src/shared/dog.test.ts`, `src/server/core/studio-dog.test.ts`, `src/main
 `src/renderer/src/components/panels/agentChat/dogThread.test.ts`,
 `src/renderer/src/components/panels/agentChat/dogThreadRow.test.tsx`, `mobile/src/api/dogChat.regression.test.js`.
 
+**The main window's size** (the size that it first opens at, its minimum, and the place and size that it reopens at
+after a restart): `src/main/main-window-placement.ts`, which keeps the placement in a small file in the profile because
+the window is created before the workspace's state is loaded. Tests: `src/main/main-window-placement.test.ts`.
+
 **First-run setup** (once, on a new profile with no chats and no projects; Settings ▸ Advanced runs it again): a layer
 over the main window, which main sets to a smaller size while it shows
 (`src/main/first-run-setup-window.ts`, the `window:fit-first-run-setup` channel). The frame is

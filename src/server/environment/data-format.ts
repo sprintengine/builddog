@@ -377,6 +377,7 @@ const DESKTOP_STUDIO_ENTRIES = new Set([
   'integration-removal.log',
   'keep-awake.json',
   'launch-notices.json',
+  'main-window-placement.json',
   'marketplace-plugin-installs.json',
   'marketplace-registry-cache.json',
   'mcp-http.json',

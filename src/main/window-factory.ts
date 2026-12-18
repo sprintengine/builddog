@@ -11,6 +11,13 @@ import { DEFAULT_WINDOW_ZOOM_FACTOR, zoomWithWheel } from './app-menu'
 import { STUDIO_PRODUCT_NAME } from '../shared/product-identity'
 import { copy } from '../shared/copy'
 import { installAppWindowContextMenu } from './app-window-context-menu'
+import { isFittedToFirstRunSetup } from './first-run-setup-window'
+import {
+  keepMainWindowPlacement,
+  MAIN_WINDOW_DEFAULT_SIZE,
+  MAIN_WINDOW_MIN_SIZE,
+  readMainWindowPlacement,
+} from './main-window-placement'
 
 /** The one document every window made here may show; see privileged-window-navigation.ts. */
 function appDocument(): URL {
@@ -176,13 +183,17 @@ export function createMainWindow({
   // script stamps the matching data-window-material attribute just as
   // synchronously.
   const materialOptions = materialWindowOptions(getWindowMaterial(), getWindowCanvasColor())
-  const safeBounds = normalizeWindowBounds(bounds)
+  // The primary window reopens where the person left it. A detached window is
+  // handed its placement by the workspace's state, which it is restored from.
+  const remembered = windowId === 'primary' && !bounds ? readMainWindowPlacement() : null
+  const maximized = remembered?.maximized ?? isMaximized
+  const safeBounds = normalizeWindowBounds(bounds ?? remembered?.bounds)
   const win = new BrowserWindow({
-    width: safeBounds?.width ?? 1400,
-    height: safeBounds?.height ?? 900,
+    width: safeBounds?.width ?? MAIN_WINDOW_DEFAULT_SIZE.width,
+    height: safeBounds?.height ?? MAIN_WINDOW_DEFAULT_SIZE.height,
     ...(safeBounds ? { x: safeBounds.x, y: safeBounds.y } : {}),
-    minWidth: 800,
-    minHeight: 600,
+    minWidth: MAIN_WINDOW_MIN_SIZE.width,
+    minHeight: MAIN_WINDOW_MIN_SIZE.height,
     show: false,
     ...(process.platform !== 'darwin'
       ? {
@@ -255,13 +266,14 @@ export function createMainWindow({
   win.on('closed', () => {
     workspaceWindows.delete(win)
   })
+  if (windowId === 'primary') keepMainWindowPlacement(win, () => isFittedToFirstRunSetup(win))
 
   allowOnlyEmbeddedBrowserGuests(win)
 
   win.on('ready-to-show', () => {
     // Maximize regardless: it applies to a hidden window, so a deferred reveal
     // still comes up in the placement the profile saved.
-    if (isMaximized) win.maximize()
+    if (maximized) win.maximize()
     // ready-to-show fires before hydration and boot discovery settle — the exact
     // stretch the splash is covering. Showing here would put the app frame and
     // the plate on screen together.
@@ -632,11 +644,15 @@ function normalizeWindowBounds(
   const next = {
     x: Math.round(x),
     y: Math.round(y),
-    width: Math.max(800, Math.round(width)),
-    height: Math.max(600, Math.round(height)),
+    width: Math.max(MAIN_WINDOW_MIN_SIZE.width, Math.round(width)),
+    height: Math.max(MAIN_WINDOW_MIN_SIZE.height, Math.round(height)),
   }
   const display = screen.getDisplayMatching(next)
   const area = display.workArea
+  // A window kept from a larger screen, or from one that is no longer
+  // attached, is made small enough to fit the screen that it opens on.
+  next.width = Math.max(MAIN_WINDOW_MIN_SIZE.width, Math.min(next.width, area.width))
+  next.height = Math.max(MAIN_WINDOW_MIN_SIZE.height, Math.min(next.height, area.height))
   return {
     ...next,
     x: Math.min(Math.max(next.x, area.x), area.x + Math.max(0, area.width - next.width)),
