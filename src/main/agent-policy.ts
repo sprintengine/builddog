@@ -11,6 +11,7 @@ import {
   policyAgentEnv,
   policyAllowsAgent,
   policyPermissionCap,
+  STRICTEST_PERMISSION_LEVEL,
 } from '../shared/policy/policy-limits'
 import { machinePolicy } from '../server/policy/machine-policy'
 import { POLICY_PERMISSION_CAPS, type PolicyPermissionCap } from '../shared/policy/policy-schema'
@@ -59,7 +60,7 @@ export function withPolicyAgentEnv<E extends Record<string, string | undefined>>
  * A terminal launch's permission setting, held to the policy's cap. The
  * setting is a preset or one of the CLI's own modes, and a mode is judged by
  * the level that the CLI's manifest gives it. A mode with no level that the
- * cap can compare is taken down to the cap.
+ * cap can compare starts at the strictest level, as `none` does.
  */
 export function capTerminalPermissionSetting(
   setting: CliPermissionSetting,
@@ -74,5 +75,6 @@ export function capTerminalPermissionSetting(
       ? manifest.permissionPresets[setting]?.level
       : undefined
   const rank = (value: string | undefined): number => POLICY_PERMISSION_CAPS.indexOf(value as PolicyPermissionCap)
-  return rank(level) === -1 || rank(level) > rank(cap) ? cap : setting
+  if (rank(level) === -1) return STRICTEST_PERMISSION_LEVEL
+  return rank(level) > rank(cap) ? cap : setting
 }

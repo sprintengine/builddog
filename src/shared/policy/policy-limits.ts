@@ -157,15 +157,21 @@ export const AGENT_TELEMETRY_OFF_ENV: Readonly<Record<string, string>> = {
   DO_NOT_TRACK: '1',
 }
 
+/** The level that asks before every change, which a launch falls back to when its own level cannot be trusted. */
+export const STRICTEST_PERMISSION_LEVEL: PolicyPermissionCap = POLICY_PERMISSION_CAPS[0]
+
 /** The highest permission level that the policy lets a launch use, or null with no cap. */
 export function policyPermissionCap(policy: ManagedPolicy | null): PolicyPermissionCap | null {
   return policy?.limits?.agents?.maxPermissionMode ?? null
 }
 
 /**
- * A launch's permission level, held to the policy's cap. `none` passes no
- * setting, which leaves the CLI to its own configuration, so under a cap it is
- * taken down to the cap like any level above it.
+ * A launch's permission level, held to the policy's cap. A level above the cap
+ * is taken down to the cap. `none` passes no setting, which leaves the CLI to
+ * its own configuration, and that configuration might be looser than the cap.
+ * So under a cap, `none` and any level that the cap cannot compare start at
+ * `manual`, the strictest level that BuildDog can set, and never at the cap,
+ * which could let the agent ask less than it did before.
  */
 export function capPermissionPreset<T extends string>(
   policy: ManagedPolicy | null,
@@ -174,9 +180,9 @@ export function capPermissionPreset<T extends string>(
   const cap = policyPermissionCap(policy)
   if (!cap) return preset
   const rank = (value: string): number => POLICY_PERMISSION_CAPS.indexOf(value as PolicyPermissionCap)
-  if (preset === 'none') return cap
   const level = rank(preset)
-  return level === -1 || level > rank(cap) ? cap : preset
+  if (level === -1) return STRICTEST_PERMISSION_LEVEL
+  return level > rank(cap) ? cap : preset
 }
 
 /**

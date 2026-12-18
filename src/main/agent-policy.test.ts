@@ -76,9 +76,12 @@ test('a terminal launch is held to the cap, and its own modes by the level that 
     permissionPresets: { plan: { level: 'manual' }, yolo: { level: 'bypass' }, odd: {} },
   } as unknown as PluginManifest
   assert.equal(capTerminalPermissionSetting('bypass', manifest), 'auto')
-  assert.equal(capTerminalPermissionSetting('none', manifest), 'auto')
+  // `none` and a mode with no level leave the CLI to rules that the cap
+  // cannot judge, so they start at the strictest level, never at the cap.
+  assert.equal(capTerminalPermissionSetting('none', manifest), 'manual')
   assert.equal(capTerminalPermissionSetting('manual', manifest), 'manual')
   assert.equal(capTerminalPermissionSetting('plan', manifest), 'plan')
   assert.equal(capTerminalPermissionSetting('yolo', manifest), 'auto')
-  assert.equal(capTerminalPermissionSetting('odd', manifest), 'auto')
+  assert.equal(capTerminalPermissionSetting('odd', manifest), 'manual')
+  assert.deepEqual(withPolicyPermissionCap({ permissionPreset: 'none' as const }), { permissionPreset: 'manual' })
 })

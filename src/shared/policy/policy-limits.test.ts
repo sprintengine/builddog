@@ -109,7 +109,11 @@ test('the permission cap takes a launch down to it, and never up', () => {
   assert.equal(capPermissionPreset(policy, 'bypass'), 'auto')
   assert.equal(capPermissionPreset(policy, 'auto'), 'auto')
   assert.equal(capPermissionPreset(policy, 'manual'), 'manual')
-  assert.equal(capPermissionPreset(policy, 'none'), 'auto')
+  // `none` leaves the CLI to its own configuration, which the cap cannot
+  // judge, so it starts at the strictest level rather than at the cap.
+  assert.equal(capPermissionPreset(policy, 'none'), 'manual')
+  assert.equal(capPermissionPreset(policy, 'plan'), 'manual')
+  assert.equal(capPermissionPreset(base, 'none'), 'none')
 })
 
 test('a locked setting wins over the person, and an unlocked one is only the default', () => {
