@@ -16,8 +16,13 @@ import { EXTENSION_FRAME_SCHEME } from './extension-frames'
 // - Pictures are the app's own, or `data:` and `blob:` URLs. A picture that a
 //   catalogue names on the web is read by the window's BuildDog and handed to
 //   the window as a `data:` URL (`useArtworkSrc`).
-// - The window talks to its BuildDog over a WebSocket on this machine's
-//   loopback address, and to nothing else.
+// - The window's only network connections are WebSockets to a BuildDog. Its
+//   own BuildDog is on this machine's loopback address, but a chat on a paired
+//   machine is a socket that the window opens to that machine's tailnet
+//   address, which is not known when the page is built. So any `ws:` or
+//   `wss:` address is allowed, and no `http:` or `https:` one is. A page whose
+//   scripts are all the app's own files is what keeps a socket from going
+//   anywhere else.
 // - Frames are an extension's document, which the shell serves from its own
 //   scheme, and a sealed visual, which is a `data:` document. Both are
 //   sandboxed and carry stricter policies of their own.
@@ -35,7 +40,6 @@ import { EXTENSION_FRAME_SCHEME } from './extension-frames'
  * inline, so no inline script is allowed outside the dev server.
  */
 export function desktopWindowCsp(options: { dev?: boolean } = {}): string {
-  const loopback = 'ws://127.0.0.1:* ws://localhost:*'
   return [
     "default-src 'self'",
     // The dev server injects an inline module that starts React's fast refresh.
@@ -45,7 +49,7 @@ export function desktopWindowCsp(options: { dev?: boolean } = {}): string {
     "font-src 'self' data:",
     "media-src 'self' data: blob:",
     // The dev server's own socket, for hot reloads, is on the page's origin.
-    `connect-src 'self' data: blob: ${loopback}${options.dev ? ' http://localhost:* http://127.0.0.1:*' : ''}`,
+    `connect-src 'self' data: blob: ws: wss:${options.dev ? ' http://localhost:* http://127.0.0.1:*' : ''}`,
     "worker-src 'self' blob:",
     `frame-src 'self' data: blob: ${EXTENSION_FRAME_SCHEME}:`,
     "object-src 'none'",

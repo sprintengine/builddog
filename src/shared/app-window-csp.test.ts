@@ -32,10 +32,12 @@ describe('desktopWindowCsp', () => {
     expect(policy.get('form-action')).toEqual(["'none'"])
   })
 
-  it('lets extension frames and the loopback studio socket through', () => {
+  it('lets extension frames through, and the sockets to this BuildDog and to a paired machine', () => {
     const policy = directives(desktopWindowCsp())
     expect(policy.get('frame-src')).toContain('studio-ext:')
-    expect(policy.get('connect-src')).toContain('ws://127.0.0.1:*')
+    // A paired machine's ticket is a socket to its tailnet address
+    // (tailnet-peer-studio.ts), which the page cannot name when it is built.
+    expect(policy.get('connect-src')).toEqual(expect.arrayContaining(['ws:', 'wss:']))
   })
 
   it('loosens only for the dev server', () => {

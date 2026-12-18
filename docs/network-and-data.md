@@ -27,7 +27,8 @@ added or changed.
 - **Every window is sandboxed.** The app's own windows, the windows that show
   outside content and the browser pane all run with Chromium's sandbox and
   context isolation. The app's own windows also carry a strict
-  Content-Security-Policy that allows no outside host. A window's request for
+  Content-Security-Policy that allows no outside host, except a WebSocket to
+  a BuildDog on a paired machine. A window's request for
   a permission is refused unless the app itself needs it, such as the
   microphone for dictation in the app's own page.
 - **Code goes to an AI vendor only through the agent CLIs.** BuildDog starts the
@@ -165,8 +166,12 @@ into the app (`allow-dyld-environment-variables`) has been removed.
 **The app's windows.** Every window runs with Chromium's sandbox and context
 isolation. The app's own windows load a preload that exposes a typed set of
 calls and nothing else, and their Content-Security-Policy allows scripts only
-from the app itself, no inline scripts, and no outside host for any kind of
-request. Pictures that a catalogue names are read by the BuildDog and handed to
+from the app itself, no inline scripts, and no outside host for any request
+but a WebSocket. A window talks to its own BuildDog over a socket on the
+loopback address, and to a paired machine's BuildDog over a socket to that
+machine's tailnet address. That address is not known when the page is built,
+so the policy allows any `ws:` or `wss:` address and no `http:` or `https:`
+one. Pictures that a catalogue names are read by the BuildDog and handed to
 the window as data, so the window never needs to reach an outside host.
 
 ## 6. The supply chain
