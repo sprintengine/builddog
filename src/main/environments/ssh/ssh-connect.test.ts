@@ -426,3 +426,7 @@ test.skipIf(spawnSync('shellcheck', ['--version']).status !== 0)(
     assert.equal(result.status, 0, result.stdout)
   },
 )
+
+test("the server starts with Node's proxy and system certificate flags, so it reaches the internet the way curl does", () => {
+  assert.match(script('s1'), /"\$rt\/bin\/node" --use-env-proxy --use-system-ca "\$app\/server\.cjs" start --detach/)
+})

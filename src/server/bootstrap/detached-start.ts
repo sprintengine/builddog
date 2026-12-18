@@ -20,6 +20,7 @@ import type { ServerBootstrapEnvelope } from './envelope'
 import { FAILED_UPDATE_FILENAME, readHostId, readServerRecordFile, type FailedUpdateRecord } from './server-record'
 import { writeFileAtomicSync } from '../platform/atomic-file'
 import { copy } from '../../shared/copy'
+import { inheritedNetworkFlags } from './node-network-flags'
 
 // `studio-server start --detach`: how an SSH session starts a managed server
 // that outlives it (phase 8 spec, 5.7; decision R32).
@@ -369,7 +370,7 @@ async function launchServer(options: DetachedStartOptions, tree: ServerTree): Pr
   // not-copy: The log file's name on disk, which no person reads as words.
   const logPath = join(options.logsDir, `server-${new Date().toISOString().slice(0, 10)}.log`)
   const logFd = openSync(logPath, 'a', 0o600)
-  const child = spawn(options.execPath, [tree.entry, '--bootstrap', 'stdio'], {
+  const child = spawn(options.execPath, [...inheritedNetworkFlags(), tree.entry, '--bootstrap', 'stdio'], {
     detached: true,
     cwd: options.dataDir,
     stdio: ['pipe', 'pipe', logFd],
