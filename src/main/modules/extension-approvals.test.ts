@@ -53,6 +53,7 @@ const NO_CONTRIBUTIONS: ExtensionManifest['contributes'] = {
   agentContext: [],
   mcpServers: [],
   speechProviders: [],
+  usageLimitsProviders: [],
 }
 
 function withDataDir(fn: (dir: string) => Promise<void>): Promise<void> {

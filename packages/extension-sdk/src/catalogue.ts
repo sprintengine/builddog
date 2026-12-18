@@ -122,6 +122,7 @@ export const CATALOGUE_CONTRIBUTION_KINDS = [
   'agentContext',
   'mcpServers',
   'speechProviders',
+  'usageLimitsProviders',
   'providers',
 ] as const
 export type CatalogueContributionKind = (typeof CATALOGUE_CONTRIBUTION_KINDS)[number]

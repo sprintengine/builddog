@@ -48,6 +48,14 @@ export type TestExtension = {
   events?: string[]
   /** The speech providers it contributes (`contributes.speechProviders`). */
   speechProviders?: Array<{ id: string; name: string; transcribe: string; polish?: string; languages?: string[] }>
+  /** The usage-limit providers it contributes (`contributes.usageLimitsProviders`). */
+  usageLimitsProviders?: Array<{
+    id: string
+    name: string
+    runtimes: Array<'claude-code' | 'codex'>
+    read: string
+    refreshSeconds?: number
+  }>
   /** The hidden pages it declares (`contributes.hiddenPages`); their entries go in `sources`. */
   hiddenPages?: Array<{ id: string; entry: string }>
   /** Its display name; the id when absent. */
@@ -122,6 +130,7 @@ export function startWorkerHarness(
         extension.hooks ||
         extension.events ||
         extension.speechProviders ||
+        extension.usageLimitsProviders ||
         extension.hiddenPages
           ? {
               contributes: {
@@ -129,6 +138,7 @@ export function startWorkerHarness(
                 ...(extension.hooks ? { hooks: extension.hooks } : {}),
                 ...(extension.events ? { events: extension.events.map((on) => ({ on })) } : {}),
                 ...(extension.speechProviders ? { speechProviders: extension.speechProviders } : {}),
+                ...(extension.usageLimitsProviders ? { usageLimitsProviders: extension.usageLimitsProviders } : {}),
                 ...(extension.hiddenPages ? { hiddenPages: extension.hiddenPages } : {}),
               },
             }

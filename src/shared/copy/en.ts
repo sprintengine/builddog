@@ -5986,6 +5986,7 @@ export const en = {
       seesPullRequests: 'Sees pull requests',
       seesPullRequestsWhy: 'Any pull request you can see',
       seesLimits: 'Sees your plans’ limits',
+      reportsYourLimits: 'Reports your usage limits',
       makesWorkspaces: 'Makes workspaces',
       readsAllYourChats: 'Reads all your chats',
       runsChatsWithYourAgents: 'Runs chats with your agents',
@@ -6020,12 +6021,15 @@ export const en = {
       readsYourTerminalsWhy: 'Sees what your commands print',
       changesYourProjectFilesWhy: 'Full access: project files run code',
       hearsWhatYouDictateWhy: 'Your recordings, sent where it chooses',
+      reportsYourLimitsWhy: 'Can hold back automatic messages',
       unrecognizedWhy: 'Not a permission this version knows',
       seeYourWorkspacesTheirFolders: 'See your workspaces, their folders, branches and remotes',
       makeWorkspacesAndPutBuildDogs: 'Make workspaces and put BuildDog’s skills in them',
       readEveryChatOnThis: 'Read every chat on this machine, including what you and the agents wrote (broad)',
       seeWhichAgentsAChat: 'See which agents a chat can run on',
       seeYourPlansLimitsAnd: 'See your plans’ limits and when they reset',
+      sayHowMuchOfYour:
+        'Say how much of your plan or budget your agents have used. BuildDog shows it as their usage limits, and while it says a limit is full, the messages that BuildDog sends to your chats by itself wait for the limit to reset',
       seeTokenUsageAndCost: 'See token usage and cost of every agent session on this machine',
       seeTheStateTitleAnd:
         'See the state, title and checks of any GitHub pull request that your GitHub sign-in on this machine can see, including private repositories, and have BuildDog keep reading the ones it names',
@@ -12499,6 +12503,7 @@ export const en = {
       agentContext: 'Instructions for agents',
       mCPServer: 'MCP server',
       speechProvider: 'Speech engine for dictation',
+      usageLimitsProvider: 'Usage limits for your agents',
       modelProvider: 'Model provider',
       contentOnlyNothingRuns: 'Content only: nothing runs.',
       declarativeItAddsWhatIts:
@@ -14177,6 +14182,10 @@ export const en = {
       notServed: 'This BuildDog has no dictation.',
       speechMethodIsBuildDogs: (extension: string, method: string) =>
         `${method} of ${extension} turns recordings into text for BuildDog's dictation, and only BuildDog calls it.`,
+    },
+    // src/server/usage-limits/extension-usage-limits.ts
+    usageLimits: {
+      buildDogReadingYourUsageLimits: 'BuildDog, reading your usage limits',
     },
     // src/server/agent-sync/agent-sync-service.ts: why sync of an agent's setup did not go ahead.
     agentSync: {

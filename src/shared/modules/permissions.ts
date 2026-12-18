@@ -26,6 +26,7 @@ const PERMISSION_DESCRIPTIONS: Record<string, string> = {
   'conversation:read': copy.modules.permissions.readEveryChatOnThis,
   'providers:read': copy.modules.permissions.seeWhichAgentsAChat,
   'limits:read': copy.modules.permissions.seeYourPlansLimitsAnd,
+  'limits:provide': copy.modules.permissions.sayHowMuchOfYour,
   'usage:read': copy.modules.permissions.seeTokenUsageAndCost,
   'pull-requests:read': copy.modules.permissions.seeTheStateTitleAnd,
   'workspace-files:read': copy.modules.permissions.readTheFilesInYour,
@@ -202,6 +203,12 @@ const CAPABILITY_ACCESS: Record<string, CapabilityAccess> = {
     title: copy.modules.permissions.hearsWhatYouDictate,
     care: true,
     why: copy.modules.permissions.hearsWhatYouDictateWhy,
+  },
+  // What it says is full holds back new turns until it says otherwise.
+  'limits:provide': {
+    title: copy.modules.permissions.reportsYourLimits,
+    care: true,
+    why: copy.modules.permissions.reportsYourLimitsWhy,
   },
   'workspace-files:write': {
     title: copy.modules.permissions.changesYourProjectFiles,

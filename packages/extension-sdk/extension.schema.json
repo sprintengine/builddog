@@ -178,6 +178,7 @@
           "github:api",
           "tools:contribute",
           "speech:provide",
+          "limits:provide",
           "terminals:send",
           "terminals:read"
         ]
@@ -1758,6 +1759,88 @@
             ]
           },
           "description": "Speech engines for BuildDog’s dictation. BuildDog records the person, on the desktop or the phone, and hands the worker the recording; the worker answers the text. Needs the `speech:provide` permission. The guide’s speech-providers topic describes the calls.",
+          "x-since": "0.13.0",
+          "x-tier": "worker"
+        },
+        "usageLimitsProviders": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "title": "UsageLimitsProviderContribution",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 63,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+                "description": "Id, unique among this extension’s usage-limit providers.",
+                "x-since": "0.13.0",
+                "examples": [
+                  "team-budget"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "What the person reads it as, in the extension’s listing.",
+                "x-since": "0.13.0",
+                "examples": [
+                  "Team budget"
+                ]
+              },
+              "runtimes": {
+                "type": "array",
+                "maxItems": 2,
+                "items": {
+                  "type": "string",
+                  "maxLength": 16,
+                  "enum": [
+                    "claude-code",
+                    "codex"
+                  ]
+                },
+                "description": "The agent runtimes whose limits it reports. Its reading for each replaces what that runtime’s CLI reports.",
+                "x-since": "0.13.0",
+                "examples": [
+                  [
+                    "claude-code",
+                    "codex"
+                  ]
+                ]
+              },
+              "read": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100,
+                "pattern": "^[a-z][a-zA-Z0-9.-]*$",
+                "description": "The worker method that answers the limits as they stand now, served with `registerMethods` (`access: 'read'`). It is handed nothing and answers `{ limits: [{ runtime, plan?, windows: [{ id, label, usedPercent, resetsAt?, durationMs?, scope?, model?, status? }] }] }`. BuildDog waits 30 s for it.",
+                "x-since": "0.13.0",
+                "examples": [
+                  "readUsageLimits"
+                ]
+              },
+              "refreshSeconds": {
+                "type": "integer",
+                "minimum": 60,
+                "maximum": 3600,
+                "description": "How often BuildDog calls `read`, in seconds. Absent, every 300 s.",
+                "x-since": "0.13.0",
+                "examples": [
+                  600
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "runtimes",
+              "read"
+            ]
+          },
+          "description": "Where BuildDog reads how much of the person’s plan or budget their agents have used, when the agent CLI cannot say (an agent on a key through an organisation’s gateway). BuildDog calls the worker’s `read` method on a timer and draws what it answers as the runtime’s usage limits. Needs the `limits:provide` permission. The guide’s usage-limits-providers topic describes the call.",
           "x-since": "0.13.0",
           "x-tier": "worker"
         },

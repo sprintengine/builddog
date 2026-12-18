@@ -78,6 +78,7 @@ const NEEDS_CARE = [
   'terminals:send',
   'terminals:read',
   'speech:provide',
+  'limits:provide',
 ]
 
 test('every permission has a short title, and exactly the sensitive ones need care', () => {

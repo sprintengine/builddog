@@ -989,6 +989,16 @@ usage limits and activity"), `packages/extension-sdk/guide/conversations.md` ("W
 chat"). Tests: `src/main/module-host/module-usage-limits.test.ts`,
 `src/main/module-host/module-conversation-service.test.ts`, `packages/extension-sdk/test/testing.test.ts`.
 
+**Usage-limit providers** (an extension that says how much of a plan or budget the agents have used, when their CLI
+cannot say; `contributes.usageLimitsProviders`, permission `limits:provide`): the contract in
+`packages/extension-sdk/src/usage-limits-provider.ts`, guide `packages/extension-sdk/guide/usage-limits-providers.md`;
+the timer that calls each provider's `read` and gives the store its reading in
+`src/server/usage-limits/extension-usage-limits.ts`, wired in `src/server/extensions/server-modules.ts`; the reading
+held beside what the CLIs report, and shown in its place, in `src/main/usage-limits/store.ts` (`noteProvided`). Tests:
+`src/server/usage-limits/extension-usage-limits.test.ts` (through a real worker, with the fixture in
+`tests/usage-limits-provider.ts`), `src/main/usage-limits/store.test.ts`,
+`packages/extension-sdk/test/usage-limits-provider.test.ts`, `packages/extension-sdk/test/extension-manifest.test.ts`.
+
 **Opening a chat from a surface** (the frame method `tabs.focus` with kind `chat`, which brings the workspace to the
 front): `src/renderer/src/modules/workspace-tabs.ts`, wired in `src/renderer/src/modules/index.ts`. Doc:
 `packages/extension-sdk/guide/conversations.md` ("Opening a chat for the person"). The press that it needs, and a

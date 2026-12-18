@@ -182,6 +182,14 @@ export type ExtensionSpeechProviderContributionView = {
   polish?: string
   languages?: string[]
 }
+/** Where BuildDog reads an agent runtime's usage limits: the worker method, and how often it is called. */
+export type ExtensionUsageLimitsProviderContributionView = {
+  id: string
+  name: string
+  runtimes: Array<'claude-code' | 'codex'>
+  read: string
+  refreshSeconds?: number
+}
 export type ExtensionContributionsView = {
   commands: ExtensionCommandContributionView[]
   menus: ExtensionMenuContributionView[]
@@ -205,6 +213,8 @@ export type ExtensionContributionsView = {
   agentContext?: ExtensionAgentContextContributionView[]
   mcpServers: ExtensionMcpServerContributionView[]
   speechProviders: ExtensionSpeechProviderContributionView[]
+  /** Absent from a server older than the point. */
+  usageLimitsProviders?: ExtensionUsageLimitsProviderContributionView[]
 }
 export type ExtensionManifestView = {
   manifestVersion: 1

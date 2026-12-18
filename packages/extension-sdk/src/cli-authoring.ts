@@ -357,6 +357,12 @@ export function inspectExtension(validated: ValidatedExtension): Record<string, 
         transcribe: provider.transcribe,
         ...(provider.polish === undefined ? {} : { polish: provider.polish }),
       })),
+      // The worker methods that BuildDog reads the person's usage limits from.
+      usageLimitsProviders: manifest.contributes.usageLimitsProviders.map((provider) => ({
+        id: provider.id,
+        runtimes: [...provider.runtimes],
+        read: provider.read,
+      })),
     },
     contributes,
     // When each agent context section is added: the file the agent's project must hold.

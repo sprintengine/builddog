@@ -65,6 +65,10 @@ export const EXTENSION_PERMISSIONS = [
   // Be a speech engine for BuildDog's dictation (`contributes.speechProviders`):
   // it is handed what the person says aloud, as a recording (worker tier only).
   'speech:provide',
+  // Say how much of the person's plan or budget their agents have used
+  // (`contributes.usageLimitsProviders`), which BuildDog then draws and
+  // holds turns back by (worker tier only).
+  'limits:provide',
   // ── The person's terminals (worker tier only) ──
   // Type into a terminal and press Enter, open a terminal in a workspace
   // (running a command in it), and close the terminals it opened.
