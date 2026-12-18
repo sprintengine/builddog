@@ -1,3 +1,4 @@
+import { loadMachinePolicy } from '../policy/machine-policy'
 import { createPanelOpenBudgets } from '../../../packages/extension-sdk/src/panels'
 import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
@@ -126,6 +127,11 @@ import { copy } from '../../shared/copy'
 export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requestExit }) => {
   // Its own diagnostics file, so two processes never append to one.
   setDiagnosticsLogName('diagnostics-server')
+  // This machine's managed policy, read again here from the same source as
+  // main read it, before anything that it governs starts. Main has already
+  // stopped the app if it cannot be applied, so this throws only if the
+  // policy changed in between, and then the server does not start either.
+  await loadMachinePolicy({ packaged: envelope.paths.isPackaged })
   const bridge = createRemoteShellBridge(rpc)
   const cipher = createShellSecretCipher(bridge, {
     available: envelope.secrets.kind === 'shell' ? envelope.secrets.available : false,

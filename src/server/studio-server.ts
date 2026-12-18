@@ -28,6 +28,7 @@ import { SERVER_EXIT } from './bootstrap/envelope'
 import { runShutdownLegs, type ShutdownLegProgress } from './bootstrap/serve'
 import { readStudioEnvironmentId } from './environment/environment-id'
 import { copy } from '../shared/copy'
+import { loadMachinePolicy } from './policy/machine-policy'
 import type { WebFrontDoor, WebFrontDoorOptions } from './web/web-front-door'
 import type { StudioUpdates } from './update/studio-updates'
 import type { SignIns } from './machine/machine-sign-in'
@@ -216,6 +217,13 @@ export function missingRuntimePackages(resolve: (name: string) => unknown = requ
 }
 
 export async function startStudioServer(options: StudioServerOptions): Promise<StudioServer> {
+  // This machine's managed policy comes first, so that nothing it governs
+  // starts before it is known. One that cannot be applied stops the server.
+  try {
+    await loadMachinePolicy({ packaged: options.packaged })
+  } catch (error) {
+    throw new StudioServerStartError(error instanceof Error ? error.message : String(error), EXIT_FAILED)
+  }
   const missing = missingRuntimePackages()
   if (missing.length > 0) {
     throw new StudioServerStartError(copy.server.studioServer.cannotBeFoundFrom(missing, __dirname), EXIT_FAILED)

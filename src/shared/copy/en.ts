@@ -12851,6 +12851,80 @@ export const en = {
     },
   },
   shared: {
+    // src/shared/policy/: the managed policy that IT deploys. The keys' words
+    // are what the MDM templates and docs/managed-policy.md say about each key.
+    policy: {
+      keys: {
+        policy: 'The BuildDog policy that your organisation manages.',
+        version: 'The version of the policy format. This build understands version 1.',
+        organization:
+          'The name of the organisation that manages BuildDog, which the app shows beside a setting that it manages.',
+        supportUrl: 'An https link where people can ask about the policy.',
+        settings:
+          'Settings that the policy sets. A locked setting cannot be changed, and an unlocked one is only the default.',
+        settingValue: 'The value of the setting.',
+        settingLocked: 'Whether people may change the setting. When it is false, the value is only the default.',
+        checkCliVersions: 'Whether BuildDog compares the installed agent CLIs with their newest releases.',
+        limits: 'Features that the policy switches off or points somewhere else.',
+        updates: 'How BuildDog updates itself.',
+        updatesEnabled: 'Whether BuildDog checks for and installs its own updates.',
+        updatesFeedUrl: 'An https address of an internal update feed to use in place of the public one.',
+        updatesAllowNightly: 'Whether people may choose the nightly update channel.',
+        feeds: 'The lists that BuildDog reads from its own hosted feeds.',
+        feedEnabled: 'Whether BuildDog reads this feed at all.',
+        feedUrl: 'An https address of an internal mirror of this feed to read in its place.',
+        feedSkillSources: 'The recommended skill sources.',
+        feedModelManifest: 'The list of models that each agent CLI offers.',
+        feedMarketplace: 'The marketplace of agent plugins.',
+        feedExtensionCatalogue:
+          'The extension catalogue, with the list of extensions that have been withdrawn and the updates of installed extensions.',
+        extensions: 'Which extensions may be installed and run.',
+        extensionsEnabled: 'Whether extensions may be installed and run at all.',
+        extensionsAllow: 'The only extensions that may run, by id, or by publisher as publisher/*.',
+        extensionsCatalogueOnly: 'Whether extensions may only be installed from the catalogue, and not from a folder.',
+        extensionsAllowDevelopment: 'Whether people may load an extension from a folder that they are developing it in.',
+        extensionsAllowWorkers:
+          'Whether extensions that run their own code in a worker may run. Such extensions have full network access.',
+        extensionsAutoUpdate: 'Whether installed extensions update themselves from the catalogue.',
+        remoteControl: 'Remote control, which reaches this machine from paired desktops, phones and browsers over a tailnet.',
+        remoteControlEnabled:
+          'Whether the tailnet gateway, sharing over Tailscale Serve, sharing a dev server and pairing may be used. Turning it off also forgets the paired devices.',
+        containers: 'Chats that run inside a container on this machine.',
+        containersEnabled: 'Whether container chats may be used.',
+        browser: 'The browser pane and the browser tools that agents use.',
+        browserEnabled: 'Whether the browser pane and the agents’ browser tools may be used.',
+        spellcheck:
+          'The spellchecker in the windows. On Windows and Linux it downloads its dictionaries from a Google server the first time that it needs them. On macOS it uses the system’s own and downloads nothing.',
+        spellcheckEnabled: 'Whether the windows check spelling as people type.',
+        spellcheckDictionaryUrl:
+          'An https address of an internal copy of the spelling dictionaries to download them from instead.',
+        agents: 'Which agent CLIs may run, and how.',
+        agentsAllow: 'The only agent CLIs that may run, by id, such as claude-code or codex.',
+        agentsEnv: 'Environment variables to set for each agent CLI, by the id of the CLI.',
+        agentsEnvVariables: 'The variables and their values.',
+        agentsMaxPermissionMode: 'The most that an agent may do without asking: manual, auto or bypass.',
+        agentTelemetry: 'The telemetry that the agent CLIs send to their vendors.',
+        agentTelemetryEnabled:
+          'Whether agent CLIs may send telemetry. When it is false, every agent CLI is started with the switches that turn its telemetry off.',
+      },
+      validate: {
+        expectedInteger: 'This should be a whole number.',
+        expectedBoolean: 'This should be true or false.',
+        expectedText: 'This should be some text.',
+        expectedHttpsUrl: 'This should be an https address.',
+        expectedOneOf: (values: readonly string[]) => `This should be one of ${values.join(', ')}.`,
+        expectedList: 'This should be a list of text.',
+        expectedMap: 'This should be a set of names and values.',
+        expectedObject: 'This should be a set of keys.',
+        badVariableName: 'This is not a name that an environment variable can have.',
+        badRecordKey: 'This is not an id that an agent CLI can have.',
+        required: 'This key is required.',
+        unknownKey: 'This build of BuildDog does not know this key. It may come from a newer version of the policy.',
+        newerVersion: (version: number, supported: number) =>
+          `This policy is version ${version}, and this build of BuildDog understands version ${supported}. Update BuildDog to apply it.`,
+        unsupportedVersion: (supported: number) => `The version should be ${supported}.`,
+      },
+    },
     // src/shared/cli-tools.ts: what each tool that an agent may offer is for.
     cliTools: {
       ghName: 'GitHub CLI',
@@ -14044,6 +14118,19 @@ export const en = {
   },
   // What the server and its agents' tools tell a caller held to a permission limit.
   server: {
+    // src/server/policy/: reading this machine's managed policy, which stops the app when it cannot be applied.
+    policy: {
+      cannotApply: (location: string, problems: readonly string[]) =>
+        `BuildDog cannot start, because the policy that your organisation set for it cannot be applied. Ask your IT department to fix it.\n\nThe policy is at ${location}.\n\n${problems.join('\n')}`,
+      dialogTitle: 'BuildDog cannot start',
+      notJson: (detail: string) => `The policy is not valid JSON: ${detail}`,
+      unreadable: (detail: string) => (detail ? `The policy could not be read: ${detail}` : 'The policy could not be read.'),
+      notAPlainFile: 'The policy is not a plain file. A link or a folder there is not read.',
+      notOwnedByRoot: 'The policy does not belong to the administrator (root), so it was not put there by IT.',
+      writableByOthers: 'Accounts other than the administrator (root) can change the policy.',
+      folderNotRoots: (folder: string) =>
+        `The folder ${folder} must belong to the administrator (root), and no other account may be able to change it.`,
+    },
     // src/server/agent-surfaces: the surfaces that a chat's agent draws in its chat. Its tools answer the agent;
     // the rest is what a window, a paired machine or a browser tab is told, and the message that a press sends.
     agentSurfaces: {

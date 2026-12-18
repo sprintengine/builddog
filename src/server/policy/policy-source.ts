@@ -1,0 +1,349 @@
+import { createHash } from 'node:crypto'
+import { execFile } from 'node:child_process'
+import { lstat, readFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
+import { userInfo } from 'node:os'
+
+import { copy } from '../../shared/copy'
+import {
+  canonicalPolicyJson,
+  describePolicyIssues,
+  validateManagedPolicy,
+  type PolicyIssue,
+} from '../../shared/policy/policy-validate'
+import { MANAGED_POLICY_SCHEMA, type ManagedPolicy, type PolicyField } from '../../shared/policy/policy-schema'
+
+// Where this machine's managed policy comes from, and reading it.
+//
+// There is one source on each platform, the one that its management tools
+// write to, and only an administrator can write to it:
+//
+// - macOS: a configuration profile, which the system installs as managed
+//   preferences under the app's bundle id. The profile for the whole device
+//   wins. A profile installed for the signed-in user is read only when there
+//   is none for the device.
+// - Windows: the registry key HKLM\SOFTWARE\Policies\BuildDog, which Group
+//   Policy and Intune write.
+// - Linux: /etc/builddog/policy.json, which must belong to root, must not be
+//   writable by anyone else, and must not be a symbolic link.
+//
+// A machine where none of these exists is unmanaged. A machine where one
+// exists but cannot be read, or holds a policy that is not valid, is not
+// treated as unmanaged: the app stops and says why (`ManagedPolicyError`),
+// because running without the policy that IT deployed is the one outcome
+// that the policy exists to prevent.
+
+/** The bundle id that the macOS profile is written for (`build.appId` in package.json). */
+export const POLICY_BUNDLE_ID = 'com.sprintengine.studio'
+/** The folder where macOS keeps the managed preferences that profiles install. */
+// not-copy: a folder on disk, which no person reads as a sentence
+export const MAC_MANAGED_PREFERENCES = '/Library/Managed Preferences'
+/** The registry key that Group Policy and Intune write. */
+export const POLICY_REGISTRY_KEY = 'HKLM\\SOFTWARE\\Policies\\BuildDog'
+/** The file that a Linux machine's administrator writes. */
+export const POLICY_LINUX_FILE = '/etc/builddog/policy.json'
+
+export type PolicySourceKind = 'macos-profile' | 'windows-registry' | 'linux-file' | 'development-file'
+
+/** Where a policy was read from. */
+export type PolicySource = { kind: PolicySourceKind; location: string }
+
+export type MachinePolicy =
+  | { state: 'unmanaged' }
+  | { state: 'managed'; policy: ManagedPolicy; source: PolicySource; fingerprint: string }
+
+/** A policy exists but cannot be applied. The app stops rather than run without it. */
+export class ManagedPolicyError extends Error {
+  readonly location: string
+  readonly issues: readonly PolicyIssue[]
+  constructor(location: string, issues: readonly PolicyIssue[]) {
+    super(copy.server.policy.cannotApply(location, describePolicyIssues(issues)))
+    this.name = 'ManagedPolicyError'
+    this.location = location
+    this.issues = issues
+  }
+}
+
+type FileFacts = { isFile: boolean; isSymbolicLink: boolean; uid: number; mode: number }
+
+/** What reading a policy needs from the machine, so that a test can stand in for it. */
+export type PolicySourceDeps = {
+  platform: NodeJS.Platform
+  /** The facts about a path without following a link, or null when there is nothing there. */
+  inspect: (path: string) => Promise<FileFacts | null>
+  readText: (path: string) => Promise<string>
+  /** Run a program and give back what it printed, or null when it exited with an error. */
+  run: (file: string, args: readonly string[]) => Promise<{ code: number; stdout: string }>
+  /** The signed-in user's short name, for a macOS profile installed for that user. */
+  userName: () => string
+  /**
+   * A policy file named by `BUILDDOG_POLICY_FILE`, honoured only by a build
+   * that is not installed, so that the policy can be tried out while the app
+   * is being developed. An installed build ignores the variable, because
+   * anyone can set one.
+   */
+  developmentFile?: string | null
+}
+
+export function nodePolicySourceDeps(options: { packaged: boolean; env?: NodeJS.ProcessEnv }): PolicySourceDeps {
+  const env = options.env ?? process.env
+  const developmentFile = options.packaged ? null : env['BUILDDOG_POLICY_FILE']?.trim() || null
+  return {
+    platform: process.platform,
+    inspect: async (path) => {
+      try {
+        const stats = await lstat(path)
+        return { isFile: stats.isFile(), isSymbolicLink: stats.isSymbolicLink(), uid: stats.uid, mode: stats.mode }
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+        throw error
+      }
+    },
+    readText: (path) => readFile(path, 'utf8'),
+    run: (file, args) =>
+      new Promise((resolve) => {
+        execFile(file, [...args], { encoding: 'utf8', windowsHide: true, maxBuffer: 4 * 1024 * 1024 }, (error, stdout) => {
+          const code = error ? (typeof error.code === 'number' ? error.code : 1) : 0
+          resolve({ code, stdout: stdout ?? '' })
+        })
+      }),
+    userName: () => {
+      try {
+        return userInfo().username
+      } catch {
+        return ''
+      }
+    },
+    developmentFile,
+  }
+}
+
+/** The fingerprint that `policy show` prints and the logs record: the first 16 hex digits of a SHA-256. */
+export function policyFingerprint(policy: ManagedPolicy): string {
+  return createHash('sha256').update(canonicalPolicyJson(policy)).digest('hex').slice(0, 16)
+}
+
+function refuse(location: string, message: string): never {
+  throw new ManagedPolicyError(location, [{ path: '', message }])
+}
+
+function managed(policyDocument: unknown, source: PolicySource): MachinePolicy {
+  const checked = validateManagedPolicy(policyDocument)
+  if (!checked.ok) throw new ManagedPolicyError(source.location, checked.issues)
+  return { state: 'managed', policy: checked.policy, source, fingerprint: policyFingerprint(checked.policy) }
+}
+
+function parseJson(text: string, location: string): unknown {
+  try {
+    return JSON.parse(text) as unknown
+  } catch (error) {
+    return refuse(location, copy.server.policy.notJson((error as Error).message))
+  }
+}
+
+/**
+ * Read this machine's policy. Answers `unmanaged` when the machine has none,
+ * and throws `ManagedPolicyError` when it has one that cannot be applied.
+ */
+export async function readMachinePolicy(deps: PolicySourceDeps): Promise<MachinePolicy> {
+  if (deps.developmentFile) {
+    const location = deps.developmentFile
+    let text: string
+    try {
+      text = await deps.readText(location)
+    } catch (error) {
+      return refuse(location, copy.server.policy.unreadable((error as Error).message))
+    }
+    return managed(parseJson(text, location), { kind: 'development-file', location })
+  }
+  const [read, location] =
+    deps.platform === 'darwin'
+      ? [readMacProfile, MAC_MANAGED_PREFERENCES]
+      : deps.platform === 'win32'
+        ? [readWindowsRegistry, POLICY_REGISTRY_KEY]
+        : deps.platform === 'linux'
+          ? [readLinuxFile, POLICY_LINUX_FILE]
+          : [null, '']
+  if (!read) return { state: 'unmanaged' }
+  try {
+    return await read(deps)
+  } catch (error) {
+    // Anything that goes wrong while the source is looked at, such as a file
+    // that cannot be inspected, stops the app as a bad policy does.
+    if (error instanceof ManagedPolicyError) throw error
+    return refuse(location, copy.server.policy.unreadable(error instanceof Error ? error.message : String(error)))
+  }
+}
+
+// --- macOS ---------------------------------------------------------------
+
+async function readMacProfile(deps: PolicySourceDeps): Promise<MachinePolicy> {
+  const root = MAC_MANAGED_PREFERENCES
+  const candidates = [`${root}/${POLICY_BUNDLE_ID}.plist`]
+  const user = deps.userName()
+  if (user && !user.includes('/')) candidates.push(`${root}/${user}/${POLICY_BUNDLE_ID}.plist`)
+  for (const location of candidates) {
+    const facts = await deps.inspect(location)
+    if (!facts) continue
+    // The system writes managed preferences as root. A file there that root
+    // did not write, or that someone else can change, was not put there by
+    // the device's management.
+    if (facts.isSymbolicLink || !facts.isFile) refuse(location, copy.server.policy.notAPlainFile)
+    if (facts.uid !== 0) refuse(location, copy.server.policy.notOwnedByRoot)
+    if ((facts.mode & 0o022) !== 0) refuse(location, copy.server.policy.writableByOthers)
+    const converted = await deps.run('/usr/bin/plutil', ['-convert', 'json', '-o', '-', '--', location])
+    if (converted.code !== 0) refuse(location, copy.server.policy.unreadable(converted.stdout.trim()))
+    const document = parseJson(converted.stdout, location)
+    return managed(stripProfileKeys(document), { kind: 'macos-profile', location })
+  }
+  return { state: 'unmanaged' }
+}
+
+/**
+ * The keys that macOS adds to every set of managed preferences, which are
+ * not the policy's own.
+ */
+function stripProfileKeys(document: unknown): unknown {
+  if (typeof document !== 'object' || document === null || Array.isArray(document)) return document
+  const { PayloadUUID: _uuid, PayloadIdentifier: _id, PayloadType: _type, PayloadVersion: _version, ...rest } =
+    document as Record<string, unknown>
+  return rest
+}
+
+// --- Linux ---------------------------------------------------------------
+
+async function readLinuxFile(deps: PolicySourceDeps): Promise<MachinePolicy> {
+  const location = POLICY_LINUX_FILE
+  const facts = await deps.inspect(location)
+  if (!facts) return { state: 'unmanaged' }
+  if (facts.isSymbolicLink || !facts.isFile) refuse(location, copy.server.policy.notAPlainFile)
+  if (facts.uid !== 0) refuse(location, copy.server.policy.notOwnedByRoot)
+  if ((facts.mode & 0o022) !== 0) refuse(location, copy.server.policy.writableByOthers)
+  // The folder must be root's too, or someone else could swap the file.
+  const folder = await deps.inspect(dirname(location))
+  if (!folder || folder.isSymbolicLink || folder.uid !== 0 || (folder.mode & 0o022) !== 0)
+    refuse(location, copy.server.policy.folderNotRoots(dirname(location)))
+  let text: string
+  try {
+    text = await deps.readText(location)
+  } catch (error) {
+    return refuse(location, copy.server.policy.unreadable((error as Error).message))
+  }
+  return managed(parseJson(text, location), { kind: 'linux-file', location })
+}
+
+// --- Windows -------------------------------------------------------------
+
+async function readWindowsRegistry(deps: PolicySourceDeps): Promise<MachinePolicy> {
+  const location = POLICY_REGISTRY_KEY
+  const queried = await deps.run('reg.exe', ['query', location, '/s', '/reg:64'])
+  // reg.exe exits with 1 when the key does not exist, and that is the one
+  // answer that means the machine is unmanaged. Anything else that it prints
+  // is read, and a key that is there but cannot be read is an error.
+  if (queried.code !== 0) {
+    const missing = await deps.run('reg.exe', ['query', 'HKLM\\SOFTWARE\\Policies', '/reg:64'])
+    if (missing.code === 0 && !/\\Policies\\BuildDog\s*$/imu.test(missing.stdout)) return { state: 'unmanaged' }
+    refuse(location, copy.server.policy.unreadable(queried.stdout.trim()))
+  }
+  const tree = parseRegQuery(queried.stdout, location)
+  return managed(registryToPolicy(tree, MANAGED_POLICY_SCHEMA, ''), { kind: 'windows-registry', location })
+}
+
+/** A registry key as `reg query /s` prints it: its values, and its subkeys by name. */
+export type RegistryKey = {
+  values: Map<string, { type: string; data: string }>
+  keys: Map<string, RegistryKey>
+}
+
+function emptyKey(): RegistryKey {
+  return { values: new Map(), keys: new Map() }
+}
+
+/**
+ * Parse what `reg query <key> /s` prints into a tree. Each key starts with
+ * its full path on a line of its own, and each value is a line of four
+ * spaces, its name, its type and its data, separated by four spaces.
+ */
+export function parseRegQuery(output: string, rootPath: string): RegistryKey {
+  const root = emptyKey()
+  const rootLower = rootPath.toLowerCase().replace(/^hklm\\/u, 'hkey_local_machine\\')
+  let current: RegistryKey | null = null
+  for (const raw of output.split(/\r?\n/u)) {
+    const line = raw.replace(/\s+$/u, '')
+    if (!line) continue
+    if (!line.startsWith(' ')) {
+      const path = line.toLowerCase()
+      if (!path.startsWith(rootLower)) {
+        current = null
+        continue
+      }
+      const rest = line.slice(rootLower.length).replace(/^\\/u, '')
+      let walked: RegistryKey = root
+      for (const part of rest ? rest.split('\\') : []) {
+        let next: RegistryKey | undefined = walked.keys.get(part)
+        if (!next) {
+          next = emptyKey()
+          walked.keys.set(part, next)
+        }
+        walked = next
+      }
+      current = walked
+      continue
+    }
+    const match = /^ {4}(.+?) {4}(REG_[A-Z_]+)(?: {4}(.*))?$/u.exec(line)
+    if (!match || !current) continue
+    current.values.set(match[1]!, { type: match[2]!, data: match[3] ?? '' })
+  }
+  return root
+}
+
+/**
+ * Turn a registry key into a policy document, by the schema. An object is a
+ * subkey and a leaf is a value. A number is a REG_DWORD, which also carries a
+ * true or false as 1 or 0. A list is a REG_MULTI_SZ, or a subkey whose values
+ * are named 1, 2 and so on (how an ADMX list writes one). A value of a type
+ * that the schema does not expect is passed on as text, so that the check
+ * that follows names it.
+ */
+export function registryToPolicy(key: RegistryKey, field: PolicyField, path: string): unknown {
+  if (field.kind === 'object' || field.kind === 'record' || field.kind === 'map') {
+    const document: Record<string, unknown> = {}
+    for (const [name, value] of key.values) {
+      const child = childField(field, name)
+      document[name] = child ? registryValue(value, child) : value.data
+    }
+    for (const [name, sub] of key.keys) {
+      const child = childField(field, name)
+      if (child?.kind === 'list') document[name] = listFromKey(sub)
+      else document[name] = registryToPolicy(sub, child ?? { kind: 'object', doc: '', fields: {} }, `${path}\\${name}`)
+    }
+    return document
+  }
+  return undefined
+}
+
+function childField(field: PolicyField, name: string): PolicyField | undefined {
+  if (field.kind === 'object') return field.fields[name]
+  if (field.kind === 'record') return field.of
+  if (field.kind === 'map') return { kind: 'string', doc: '' }
+  return undefined
+}
+
+function registryValue(value: { type: string; data: string }, field: PolicyField): unknown {
+  if (value.type === 'REG_DWORD' || value.type === 'REG_QWORD') {
+    const number = Number.parseInt(value.data, value.data.startsWith('0x') ? 16 : 10)
+    if (field.kind === 'boolean' && (number === 0 || number === 1)) return number === 1
+    return number
+  }
+  if (value.type === 'REG_MULTI_SZ') return value.data.split('\\0').filter((entry) => entry.length > 0)
+  if (field.kind === 'boolean' && (value.data === 'true' || value.data === 'false')) return value.data === 'true'
+  if (field.kind === 'integer' && /^\d+$/u.test(value.data)) return Number(value.data)
+  return value.data
+}
+
+function listFromKey(key: RegistryKey): string[] {
+  return [...key.values.entries()]
+    .filter(([name]) => /^\d+$/u.test(name))
+    .sort(([a], [b]) => Number(a) - Number(b))
+    .map(([, value]) => value.data)
+}
