@@ -632,6 +632,87 @@
                 "examples": [
                   true
                 ]
+              },
+              "merge": {
+                "type": "object",
+                "title": "DoorMerge",
+                "additionalProperties": false,
+                "properties": {
+                  "lists": {
+                    "type": "array",
+                    "maxItems": 32,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256,
+                      "pattern": "^(?:/(?:[^/*~]|~[01])+)*/(?:(?:[^/*~]|~[01])+|\\*)$"
+                    },
+                    "description": "The lists whose items the client joins from every server, such as `/lanes/*` or `/projects`. Each names a list that a template (`each(path, key, …)`) draws, outside the items of any other joined list. Every item is drawn against its own server’s data and `/view`, and a press inside it goes to its own server.",
+                    "x-since": "0.14.0",
+                    "examples": [
+                      [
+                        "/lanes/*",
+                        "/projects"
+                      ]
+                    ]
+                  },
+                  "sum": {
+                    "type": "array",
+                    "maxItems": 32,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256,
+                      "pattern": "^(?:/(?:[^/*~]|~[01])+)*/(?:(?:[^/*~]|~[01])+|\\*)$"
+                    },
+                    "description": "The numbers that the client adds up across servers, such as `/view/counts/*`. Each names a number that is bound directly to a prop, such as a Lane’s `count: bind('/view/counts/todo')`, or to a Text’s `text`.",
+                    "x-since": "0.14.0",
+                    "examples": [
+                      [
+                        "/view/counts/*"
+                      ]
+                    ]
+                  }
+                },
+                "allOf": [
+                  {
+                    "anyOf": [
+                      {
+                        "required": [
+                          "lists"
+                        ],
+                        "properties": {
+                          "lists": {
+                            "minItems": 1
+                          }
+                        }
+                      },
+                      {
+                        "required": [
+                          "sum"
+                        ],
+                        "properties": {
+                          "sum": {
+                            "minItems": 1
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "description": "For a door with `ui` `surface`: how a client merges the door when the extension is installed on several machines. A client shows one door for each extension, and it draws the layout that the lead server sends, which is the client’s own machine when it has the extension and otherwise the first one that answers. Each path is a JSON Pointer into the door’s data, and only its last segment may be `*`, which stands for any one key, as in `/lanes/*`. A path in `lists` names a list that a template (`each(path, key, …)`) draws, outside the items of any other joined list. The client joins its items from every server, draws each item against its own server’s data and `/view`, and sends a press inside an item to that item’s server. A path in `sum` names a number that is bound directly to a prop, such as a Lane’s `count`, or to a Text’s `text`, and the client adds it up across servers. A press outside every joined item belongs to the whole door and goes to every server. Give at least one path, and at most 32 in each list. Without `merge`, the door is still one door: its sidebar lists each machine’s rows under the machine’s name, and choosing a row draws that machine’s surface.",
+                "x-since": "0.14.0",
+                "examples": [
+                  {
+                    "lists": [
+                      "/lanes/*",
+                      "/projects"
+                    ],
+                    "sum": [
+                      "/view/counts/*"
+                    ]
+                  }
+                ]
               }
             },
             "required": [
@@ -660,6 +741,23 @@
                 "else": {
                   "required": [
                     "entry"
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "required": [
+                    "merge"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "ui": {
+                      "const": "surface"
+                    }
+                  },
+                  "required": [
+                    "ui"
                   ]
                 }
               }

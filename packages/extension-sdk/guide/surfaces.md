@@ -44,6 +44,143 @@ what the menu was opened on: `filePaths`
 draws the button from its `title` and `icon`, and it runs a command or opens a
 door. A cluster of controls belongs in a door.
 
+## One door across machines
+
+An extension is installed on a server, and the same extension may be on
+several of the person's machines: a desktop, another desktop that is paired
+with it, a WSL distribution or an SSH machine. Every client (the desktop
+window, a browser tab and the phone) shows one door for each extension, merged
+from every machine that the client reaches and that has the extension. The
+client keeps one surface session for each of those servers and draws one door
+from them. Your worker takes no part in this. It never reaches another
+machine, and it does not need to know that its door is merged.
+
+A surface door says what merges with `merge` in extension.json:
+
+```json
+"doors": [{
+  "id": "board",
+  "title": "Board",
+  "ui": "surface",
+  "sidebar": true,
+  "merge": { "lists": ["/lanes/*", "/projects"], "sum": ["/view/counts/*"] }
+}]
+```
+
+Each path is a JSON Pointer into the door's data. Only its last segment may be
+`*`, which stands for any one key, so `/lanes/*` names `/lanes/todo`,
+`/lanes/doing` and every other lane.
+
+- A path in `lists` names a list that a template draws with
+  `each(path, key, …)`, outside the items of any other joined list.
+- A path in `sum` names a number that is bound directly to a prop, such as a
+  Lane's `count`, or to a Text's `text`.
+
+The validator refuses `merge` on a frame door (`"ui": "html"`), because a
+client cannot merge a frame. It also refuses a `merge` that names no path,
+because that says nothing and is most likely a typo.
+
+BuildDog reads `merge` from 0.14.0, so an extension whose door declares it
+asks for `"engines": { "studio": ">=0.14.0" }`. An older BuildDog refuses the
+extension by name rather than drawing the door half-understood.
+
+### How a client draws a merged door
+
+- The layout comes from the lead server. That is the client's own machine when
+  it has the extension, and otherwise the first machine that answers.
+- A joined list holds the items of every server. Each item is drawn against
+  its own server's data and its own `/view`, and a press inside an item goes
+  to that item's server.
+- A press outside every joined item belongs to the whole door, such as a
+  button in a toolbar or a switch, and it goes to every server. Each server
+  acts on its own records only.
+- A Dialog or a Drawer is drawn from the server whose item was pressed last,
+  or whose sidebar row was chosen, and otherwise from the lead. A press inside
+  it goes to that server. Closing it closes it on every server.
+- A control outside every joined item, such as a text field or a switch, shows
+  the value of the server that changed it last. So when one server empties a
+  field after it made a record, the field shows empty.
+- A Board's move goes to the card's server, and the card stays on that
+  server. A card cannot move to another machine.
+- A value that is bound to a sum path is added up across the servers.
+- The door's sidebar list at `/nav` is joined. A row that every server lists
+  with the same id and the same label belongs to the whole door, such as "All
+  projects", and it is shown once. Every other row is grouped under its
+  machine's name, and choosing one machine's row shows that machine's surface
+  alone.
+- A server whose layout differs from the lead's is left out, for example while
+  the machines are part way through an update, and the client writes the
+  reason to its diagnostics log.
+- A server that is away keeps its last items, drawn dimmed, until it is back.
+
+A surface door that declares no `merge` is still one door. Its sidebar lists
+each machine's rows under the machine's name, and choosing a row draws that
+machine's surface. A frame door is the extension's own page, which a client
+cannot merge, so each machine's frame door is a door of its own.
+
+### What this asks of a door
+
+- Keep the layout the same on every machine. Put nothing that belongs to one
+  machine in it, such as a folder, a host name or a count. Put that in the
+  data instead, because a server whose layout differs is left out.
+- Keep each item's own actions inside the item, so that a press reaches the
+  machine that holds the record. A card's buttons and its menu belong inside
+  the card that `each` draws.
+- When the person chooses where something is made, draw the choices as a
+  joined list. A Button for each project, drawn by `each('/projects', 'value', …)`,
+  sends the press to the server that holds the chosen project, and that server
+  makes the new record. A Select or a field's Enter outside every joined item
+  would send the press to every server, and each of them would make one.
+- Do not rely on an item's id being unique across machines. Two machines may
+  each have a task `t1`. The client tags each item's key with its server, so
+  that the two never meet, and your worker only ever sees its own ids.
+- Write a value that is added up as a number on its own, bound directly to the
+  prop. A count inside a sentence, such as "3 tasks", cannot be added up.
+
+A board in the style of Sprint Engine puts these together. Each lane is a list
+of its own at `/lanes/<lane>`, each viewer's counts are at
+`/view/counts/<lane>`, the sidebar's list at `/nav` holds the projects, and a
+picker at `/projects` chooses the project for a new task:
+
+```ts
+const card = () => BoardCard({ cardId: bind('id'), title: bind('title'), draggable: true })
+
+const lane = (key: string, title: string) =>
+  Lane({ laneId: key, title, count: bind(`/view/counts/${key}`), children: each(`/lanes/${key}`, 'id', card()) })
+
+const layout = Stack({
+  children: [
+    Input({ label: 'Add a task', labelHidden: true, value: bind('/view/draft') }),
+    Row({
+      gap: 'sm',
+      wrap: true,
+      children: each(
+        '/projects',
+        'value',
+        Button({
+          text: bind('label'),
+          variant: 'outline',
+          onPress: action('task.create', { context: { project: bind('value'), title: bind('/view/draft') } }),
+        }),
+      ),
+    }),
+    Board({
+      label: 'Tasks',
+      onMove: action('task.move'),
+      children: [lane('todo', 'To do'), lane('doing', 'Doing'), lane('done', 'Done')],
+    }),
+  ],
+})
+```
+
+With `"merge": { "lists": ["/lanes/*", "/projects"], "sum": ["/view/counts/*"] }`,
+each lane shows the tasks of every machine, and its count is the sum of every
+machine's count. There is a button for the projects of every machine, and a
+new task is made on the machine that holds its project. A move stays on the machine
+that holds the card. Every machine lists "All projects" in `/nav` with the same
+id and label, so it is shown once, and each machine's own projects are listed
+under the machine's name.
+
 ## What the code reaches
 
 The worker reaches BuildDog's services; a surface panel reaches them through

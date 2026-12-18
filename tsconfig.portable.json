@@ -17,6 +17,7 @@
     "packages/extension-sdk/src/components/types.ts",
     "packages/extension-sdk/src/surfaces/envelope.ts",
     "packages/extension-sdk/src/door-nav.ts",
+    "packages/extension-sdk/src/door-merge.ts",
     "packages/conversation-timeline/src/**/*.ts",
     "packages/studio-protocol/src/**/*.ts",
     "packages/conversation-protocol/src/**/*.ts"

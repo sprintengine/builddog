@@ -57,7 +57,7 @@ its own chats and its own extensions. A client draws what a server sends, and
 runs none of the extension's logic.
 
 - **A desktop** runs a server of its own, in the app. The desktop's window
-  draws that server's panels, doors and settings.
+  draws that server's panels and settings.
 - **A WSL distribution or an SSH machine** gets a server of its own when the
   desktop runs chats there. That server has its own extensions, kept apart
   from the desktop's. Their panels show in the chats that run there.
@@ -77,7 +77,8 @@ and the answer names the machine (`"machine": "WSL: Ubuntu"`).
 The same holds for reaching another machine. A frame cannot connect to an SSH
 machine, and neither should its worker reach across. Install the extension on
 that machine's server instead. Its worker then runs there, beside the files
-and the commands that it needs, and the desktop's window draws its door.
+and the commands that it needs. Every client draws its door, merged with the
+door of the same extension on the client's other machines.
 
 The command-line tool finds the server on its own machine: on Linux and in
 WSL it looks for a running BuildDog under `~/.local/share/builddog/`. Pass

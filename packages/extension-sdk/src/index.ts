@@ -1691,6 +1691,20 @@ export {
   type ExtensionDoorNavSelect,
 } from './door-nav.js'
 
+// How a client merges a surface door across the machines that have the
+// extension (the door's `merge`): its shape, its limits, and the reading and
+// matching of its paths that every client shares.
+export {
+  DOOR_MERGE_ANY_KEY,
+  DOOR_MERGE_MAX_PATHS,
+  DOOR_MERGE_PATH_MAX_CHARS,
+  DOOR_MERGE_PATH_MAX_SEGMENTS,
+  doorMergePathMatches,
+  doorMergePathProblem,
+  readDoorMerge,
+  type ExtensionDoorMerge,
+} from './door-merge.js'
+
 // Which custom editor opens a file, and how large its document may be.
 export {
   EXTENSION_EDITOR_BYTES_MAX_BYTES,

@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.14.0
+
+### One door across machines
+
+- A surface door may say how a client merges it when the extension is
+  installed on several of the person's machines. Its `merge` field names the
+  lists whose items the client joins from every server (`lists`) and the
+  numbers that it adds up across them (`sum`), each as a JSON Pointer whose
+  last segment may be `*`. Every client shows one door for each extension: the
+  layout comes from the client's own machine when it has the extension, a
+  press inside a joined item goes to that item's server, and a press outside
+  every joined item goes to every server. The guide's `surfaces` topic,
+  section "One door across machines", describes it.
+- `merge` is read from BuildDog 0.14.0, so `BUILDDOG_EXTENSION_VERSION` is
+  now `0.14.0`, and an extension that declares it asks for
+  `engines.studio` `>=0.14.0`.
+- `readDoorMerge`, `doorMergePathProblem` and `doorMergePathMatches` read
+  and check a door's `merge`.
+
 ## 0.13.0
 
 ### Usage-limit providers
