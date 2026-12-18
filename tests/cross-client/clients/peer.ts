@@ -2,6 +2,7 @@ import { openStudioDatabase } from '../../../src/server/db/database'
 import { randomBytes } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 
+import { formatEnvironmentRoute } from '../../../packages/studio-protocol/src/environment'
 import {
   STUDIO_CONVERSATIONS_CAPABILITY,
   STUDIO_SURFACE_PANELS_CAPABILITY,
@@ -95,12 +96,29 @@ export async function peerClient(input: {
         holdMachineFrameStudio(pairedTarget(machine), (target) =>
           holdEnvironmentStudio(target, { api: pairedWindowApi }),
         ),
-      // The mesh buys a window's ticket for that machine's Studio; it has no
-      // way left to name an environment there.
-      async ticket() {
-        const bought = await mesh.windowTicket(connectionId, 'file://')
-        if (!bought.ok) throw new Error(`peer: no ticket: ${bought.message}`)
+      // The mesh buys a window's ticket for that machine's Studio, or for a
+      // server that it carries the window to, as a `relay:` route names one.
+      async ticket(environmentId) {
+        const bought = await mesh.windowTicket(connectionId, 'file://', environmentId)
+        if (!bought.ok) {
+          if (bought.code === 'not_found') return { refused: 404 }
+          throw new Error(`peer: no ticket: ${bought.message}`)
+        }
         return { url: bought.url, origin: 'file://' }
+      },
+      // A `relay:` route through the pairing, held by the window's own client as any machine's is.
+      async carried(environmentId) {
+        const route = formatEnvironmentRoute({ kind: 'relay', via: connectionId, environment: environmentId as never })
+        try {
+          return await withEnvironmentStudio(
+            { route, name: environmentId },
+            async (studio) => ({ environmentId: studio.welcome?.environment?.id ?? null, owner: studio.grant.owner }),
+            { api: pairedWindowApi },
+          )
+        } catch (error) {
+          const code = (error as { code?: unknown }).code
+          return { code: typeof code === 'string' ? code : '', message: error instanceof Error ? error.message : '' }
+        }
       },
     },
     panels: {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AppState, Text } from "react-native";
 import { createDesktopConversationsApi, type ConversationThread } from "../../api/desktopConversations";
-import { holdContainerWhileInFront } from "../../api/desktopStudio";
+import { holdCarriedWhileInFront } from "../../api/desktopStudio";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { Screen } from "../../components/Screen";
 import { useSessionData } from "../../navigation/SessionDataProvider";
@@ -56,7 +56,7 @@ export function ConversationLinkScreen({
       return;
     }
     const api = createDesktopConversationsApi({ baseUrl, deviceToken, container });
-    const release = container ? holdContainerWhileInFront(AppState, { baseUrl, deviceToken, container }) : undefined;
+    const release = container ? holdCarriedWhileInFront(AppState, { baseUrl, deviceToken, container }) : undefined;
     void api
       .list()
       .then((threads) => {

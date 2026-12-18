@@ -11,10 +11,10 @@ import type { TerminalLine } from './terminalLines'
 import type { BranchPullRequest } from '../../../../shared/git/pull-request'
 import { afterAll, beforeAll, test, vi } from 'vitest'
 
-// A row's terminal lines: one per live
-// terminal — mark · branch · ±lines · seat — in place of the head pile and
-// the single row-level branch of two-line-session-rows. The terminal's name
-// rides on the mark, not the line. Pure props in, markup out — the sidebar's
+// A row's terminal lines: one per live terminal. Each has the agent's mark,
+// its pull request, the files it changed and the seat. The branch is no
+// longer drawn on the line (owner request 2026-12-18); the card names it. The
+// terminal's name rides on the mark, not the line. Pure props in, markup out — the sidebar's
 // own suites cover the tree semantics.
 
 // The diff stat now hangs off the kit's Tooltip, whose useLayoutEffect is a
@@ -66,12 +66,12 @@ function view(
   return renderToStaticMarkup(<TerminalLineView line={line(over)} now={NOW} {...props} />)
 }
 
-test('a line is mark · branch · seat; the mark names the terminal and its runtime', () => {
-  const markup = view()
+test('a line is mark · seat with no branch; the mark names the terminal and its runtime', () => {
+  const markup = view({ branch: 'agent/chat-qh6y', worktree: true, cwd: '/repo/.wt/qh6y' })
   assert.match(markup, /role="img" aria-label="Conor Kirby · Claude Code"/, 'the mark says who, and which runtime')
   assert.doesNotMatch(markup, /Conor Kirby<\/span>/, 'the name is the mark’s, not line text')
-  assert.match(markup, />main</, 'the line says its branch')
-  assert.match(markup, /font-mono/, 'the branch reads in the mono voice')
+  assert.doesNotMatch(markup, /agent\/chat-qh6y/, 'the branch is the card’s, not the line’s')
+  assert.doesNotMatch(markup, /data-row-pull-request/, 'and a chat with no pull request draws none')
   assert.doesNotMatch(markup, /open terminal/, 'no head pile, no count: the lines are the count')
 })
 
@@ -87,29 +87,13 @@ test('a plain shell wears the prompt mark and is called Terminal; a remote pane 
   assert.doesNotMatch(local, /Remote:/, 'local is the unmarked default')
 })
 
-test('a worktree of its own reads at full strength, with the path on hover', () => {
-  const markup = view({ branch: 'agent/feature', worktree: true, cwd: '/repo/.claude/worktrees/feature/src' })
-  assert.match(
-    markup,
-    /text-\[color:var\(--text-default\)\]"[^>]*>[\s\S]*agent\/feature/,
-    'the branch lifts to default ink',
-  )
-  assert.match(markup, /sr-only"> \(worktree\)/, 'said in words too')
-  const shared = view({ branch: 'main', cwd: '/repo' })
-  assert.doesNotMatch(shared, /\(worktree\)/)
-})
-
 test("a background row's line recedes with its title — nothing on it outshines the name", () => {
-  // Contrast-for-quiet-chats, 2026-09-07: the worktree branch drew at
-  // `--text-default`, which on a dimmed row was BRIGHTER than the chat's own
-  // name above it — the branch reading as the point of a chat nobody is using.
-  const dim = view({ branch: 'agent/perf-review', worktree: true, cwd: '/repo/.wt/perf' }, { dim: true })
+  // Contrast-for-quiet-chats, 2026-09-07: nothing on a dimmed row's line may
+  // read brighter than the chat's own name above it.
+  const dim = view({ pullRequests: [pullRequest({ number: 418 })] }, { dim: true })
   assert.match(dim, /text-\[color:var\(--text-disabled\)\]/, 'the line drops a step below the dimmed title')
-  assert.doesNotMatch(dim, /--text-default/, 'and its worktree branch gives up full strength')
-  assert.match(dim, /agent\/perf-review/, 'the branch is still there — dimmer, not gone')
-
-  const lit = view({ branch: 'agent/perf-review', worktree: true, cwd: '/repo/.wt/perf' })
-  assert.match(lit, /--text-default/, 'a row in use keeps it')
+  assert.match(dim, /flex shrink-0 items-center opacity-60/, 'and its pull request steps back with it')
+  assert.match(dim, /#418/, 'the pull request is still there — dimmer, not gone') // design-tokens-allow: a pull request number, not a colour
 })
 
 test('when the row owns the status, the line stops saying it — once per row, not twice', () => {
@@ -137,14 +121,16 @@ test('a removed directory says so instead of a branch', () => {
   assert.doesNotMatch(markup, /font-mono/)
 })
 
-test('truncation is an ordered give-way: the branch yields, never mark / diff / seat', () => {
+test('truncation is an ordered give-way: the words yield, never mark / pull request / diff / seat', () => {
   // The diff draws from the line's file breakdown; line counts alone draw nothing.
   const markup = view({
-    branch: 'feat/a-very-long-branch-name',
     files: { added: 1, updated: 3, removed: 1 },
     diffScope: 'worktree',
+    pullRequests: [pullRequest({ number: 418 })],
+    text: 'I have confirmed the listing requirements and the remaining steps',
   })
-  assert.match(markup, /min-w-\[4ch\] shrink-\[3\]/, 'the branch shrinks (weight 3) to its floor')
+  assert.match(markup, /min-w-0 flex-1 truncate/, 'the words take what is left and truncate')
+  assert.match(markup, /flex shrink-0 items-center/, 'the pull request never shrinks')
   assert.match(markup, /size-icon-sm shrink-0/, 'the mark never shrinks')
   assert.match(markup, /inline-flex shrink-0/, 'the diff never shrinks')
   assert.match(markup, /ml-auto flex h-5 shrink-0/, 'nor the seat')
@@ -153,9 +139,9 @@ test('truncation is an ordered give-way: the branch yields, never mark / diff / 
   assert.match(markup, /overflow-hidden/, 'the line clips rather than spilling past the gutter')
 })
 
-// No pull request mark on the line (owner, 2026-12-10): the conversation
-// peek lists the chat's pull requests, and the line keeps to the branch and
-// what changed.
+// The pull request on the line, where the branch used to be (owner request
+// 2026-12-18): its number and its state in words, with no tooltip, because
+// the row's card is its one hover surface.
 const pullRequest = (over: Partial<BranchPullRequest> & { number: number }): BranchPullRequest => ({
   url: `https://github.com/acme/builddog/pull/${over.number}`,
   repoKey: 'github.com/acme/builddog',
@@ -169,11 +155,33 @@ const pullRequest = (over: Partial<BranchPullRequest> & { number: number }): Bra
   ...over,
 })
 
-test('a line draws no pull request, even when its agent opened one', () => {
-  const markup = view({ branch: 'agent/ext-icon-notification', pullRequests: [pullRequest({ number: 418 })] })
-  assert.match(markup, /agent\/ext-icon-notification/, 'the branch is still there')
-  assert.doesNotMatch(markup, /data-pull-request-mark/)
-  assert.doesNotMatch(markup, /Pull request/)
+test('a line wears its pull request: the number and whether it is open or merged', () => {
+  const open = view({ branch: 'agent/ext-icon-notification', pullRequests: [pullRequest({ number: 418 })] })
+  assert.match(open, /data-row-pull-request="https:\/\/github\.com\/acme\/builddog\/pull\/418"/)
+  assert.match(open, />#418<\/span><span>open</, 'the number, then the state in words') // design-tokens-allow: a pull request number, not a colour
+  assert.match(open, /aria-label="Pull request 418, open\. Open it on GitHub"/, 'said in full to a screen reader')
+  assert.doesNotMatch(open, /agent\/ext-icon-notification/, 'the branch is not drawn')
+
+  const merged = view({ pullRequests: [pullRequest({ number: 418, state: 'merged' })] })
+  assert.match(merged, />#418<\/span><span>merged</) // design-tokens-allow: a pull request number, not a colour
+  const draft = view({ pullRequests: [pullRequest({ number: 418, isDraft: true })] })
+  assert.match(draft, />#418<\/span><span>draft</) // design-tokens-allow: a pull request number, not a colour
+
+  // The newest one still open is the one the line wears.
+  const both = view({
+    pullRequests: [
+      pullRequest({ number: 418, state: 'merged', openedAt: NOW - 7_200_000 }),
+      pullRequest({ number: 420, openedAt: NOW - 3_600_000 }),
+    ],
+  })
+  assert.match(both, />#420<\/span><span>open</) // design-tokens-allow: a pull request number, not a colour
+  assert.doesNotMatch(both, /#418/) // design-tokens-allow: a pull request number, not a colour
+})
+
+test('a removed directory says so in place of the pull request', () => {
+  const markup = view({ removed: true, branch: null, pullRequests: [pullRequest({ number: 418 })] })
+  assert.match(markup, />Removed</)
+  assert.doesNotMatch(markup, /#418/) // design-tokens-allow: a pull request number, not a colour
 })
 
 test('each scope claims exactly what its checkout supports, in FILES', () => {

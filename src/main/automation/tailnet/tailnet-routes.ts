@@ -35,9 +35,11 @@ export const TAILNET_STREAM_PATH = `${TAILNET_ROUTE_PREFIX}/stream`
  */
 export const TAILNET_STUDIO_PATH = `${TAILNET_ROUTE_PREFIX}/studio`
 /**
- * The Studio protocol of a chat's own container that this desktop made, for a
- * paired device: `<prefix><environmentId>/studio`, by the environment id of
- * the server in the container. The device proves itself here as on
+ * The Studio protocol of a server that this desktop holds, for a paired
+ * device: `<prefix><environmentId>/studio`, by the environment id of that
+ * server. It is a container that this desktop made, or, for the owner's own
+ * device, one of its WSL distributions or SSH machines (owner ruling
+ * 2026-12-18). The device proves itself here as on
  * `TAILNET_STUDIO_PATH`, with a ticket from `ws-ticket` that names the
  * environment, and this desktop carries the socket to that server, which
  * admits it with the device's grant cut to what a carried device may hold.
@@ -53,7 +55,7 @@ const TAILNET_ENVIRONMENTS_PREFIX = `${TAILNET_ROUTE_PREFIX}/environments/`
  */
 export const CARRIED_TICKET_TIMEOUT_MS = 240_000
 
-/** The path a paired device opens to reach a chat container that this desktop carries it to. */
+/** The path a paired device opens to reach a server that this desktop carries it to. */
 export function tailnetEnvironmentStudioPath(environmentId: string): string {
   return `${TAILNET_ENVIRONMENTS_PREFIX}${environmentId}/studio`
 }

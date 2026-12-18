@@ -68,8 +68,13 @@ export type PhoneProtocol = {
     | { ok: false; title: string; message?: string }
   >
   createDesktopConversationsApi(target: { baseUrl: string; deviceToken: string }): PhoneApi
-  desktopStudio(target: { baseUrl: string; deviceToken: string; container?: string }): Promise<StudioClient>
-  holdContainerStudio(target: { baseUrl: string; deviceToken: string; container: string }): () => void
+  desktopStudio(target: {
+    baseUrl: string
+    deviceToken: string
+    container?: string
+    machine?: string
+  }): Promise<StudioClient>
+  holdCarriedStudio(target: { baseUrl: string; deviceToken: string; container?: string; machine?: string }): () => void
   servesSurfacePanels(client: StudioClient): boolean
   listSurfacePanels(target: {
     baseUrl: string
@@ -189,12 +194,29 @@ export async function phoneClient(input: {
           origin: '',
         }
       },
+      // A WSL distribution's or SSH machine's server that the desktop carries the phone to, opened as the phone
+      // opens such a server's doors (DoorScreen.tsx): the target names it as a machine, and the ticket names its id.
+      async carried(environmentId) {
+        const target = { baseUrl, deviceToken, machine: environmentId }
+        const release = input.protocol.holdCarriedStudio(target)
+        try {
+          const client = await input.protocol.desktopStudio(target)
+          const answer = { environmentId: client.welcome?.environment?.id ?? null, owner: client.grant.owner }
+          client.close()
+          return answer
+        } catch (error) {
+          const code = (error as { code?: unknown }).code
+          return { code: typeof code === 'string' ? code : '', message: error instanceof Error ? error.message : '' }
+        } finally {
+          release()
+        }
+      },
       // The chat list's read of the desktop's container chats (ChatsContext.tsx).
       containerChats: async () => (await api.containerChats?.()) ?? [],
       // A container chat's screen: it holds the container while it is open, and the ticket names the container.
       async openContainer(environmentId) {
         const target = { baseUrl, deviceToken, container: environmentId }
-        const release = input.protocol.holdContainerStudio(target)
+        const release = input.protocol.holdCarriedStudio(target)
         try {
           const client = await input.protocol.desktopStudio(target)
           client.close()

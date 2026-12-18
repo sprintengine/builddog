@@ -21,11 +21,19 @@ import type { MeshConnection } from './tailnet-mesh'
 // - a container is reached through the machine that added it, so it waits on
 //   a pairing with that machine. Once that pairing is there, the shell lists
 //   the container as a machine, so it is left to that row;
-// - a WSL distribution is opened only by the machine that runs it.
+// - a WSL distribution, and an SSH machine, is reached through the desktop
+//   that holds it, for the owner's own devices alone (owner ruling
+//   2026-12-18): the machine that runs the distribution (`via`), and the one
+//   that added the SSH machine. A desktop paired with that desktop as the
+//   owner's own lists it as a machine, so it is left to that row, as a
+//   container is. A phone paired with it so opens it through that desktop.
+//   Without such a pairing, a desktop opens an SSH machine with its own SSH,
+//   and a WSL distribution is opened only by the machine that runs it.
 // A browser tab reaches only the server that it is on, so every other place
 // is one that it cannot open. A phone has no SSH, and opens chats only on the
-// machines that it is paired with, so it opens the tailnet machines alone:
-// those that it is paired with, and those that it is introduced to.
+// machines that it is paired with: the tailnet machines that it is paired
+// with or introduced to, and the distributions and SSH machines that those
+// desktops carry it to.
 
 /** Why a device cannot open a place. */
 export type PlaceUnreachable =
@@ -44,6 +52,8 @@ export type PlaceHere =
   | { kind: 'known' }
   | { kind: 'introducing' }
   | { kind: 'needs-set-up' }
+  /** A WSL distribution or an SSH machine that a phone opens through the desktop that holds it. */
+  | { kind: 'carried' }
   | { kind: 'cannot-open'; why: PlaceUnreachable }
 
 export type PlaceView = {
@@ -86,6 +96,9 @@ export function placeViews(input: {
     listedAs.get(id) ??
     null
   const pairedWith = (id: EnvironmentId) => input.pairings.some((pairing) => pairing.environmentId === id)
+  // A desktop carries only the owner's own devices to its distributions and SSH machines.
+  const carriedBy = (id: EnvironmentId) =>
+    input.pairings.some((pairing) => pairing.environmentId === id && tailnetDeviceIsOwners(pairing.scopes))
   return places.flatMap((place): PlaceView[] => {
     if (place.id === input.self) return []
     // A kind that a newer version added is one that this version cannot draw or open.
@@ -93,6 +106,8 @@ export function placeViews(input: {
     const own = place.addedBy === input.self
     const addedBy = own ? null : name(place.addedBy)
     const view = (here: PlaceHere): PlaceView[] => [{ place, addedBy, addedByKnown: own || addedBy !== null, here }]
+    // A desktop's shell lists such a place as a machine, so it is left to that row; a phone opens it there.
+    const carried = (): PlaceView[] => (input.client === 'phone' ? view({ kind: 'carried' }) : [])
     if (input.client === 'browser') return view({ kind: 'cannot-open', why: place.kind === 'ssh' ? 'ssh' : 'browser' })
     if (input.known(place.id)) return view({ kind: 'known' })
     switch (place.kind) {
@@ -109,6 +124,7 @@ export function placeViews(input: {
         return view(introducers || reached ? { kind: 'introducing' } : { kind: 'cannot-open', why: 'pair' })
       }
       case 'ssh':
+        if (carriedBy(place.addedBy)) return carried()
         return view(input.client === 'phone' ? { kind: 'cannot-open', why: 'ssh' } : { kind: 'needs-set-up' })
       case 'container':
         if (input.client === 'phone') return view({ kind: 'cannot-open', why: 'elsewhere' })
@@ -116,7 +132,10 @@ export function placeViews(input: {
         // machines as soon as the shell hears of it, so it is left to that row.
         return pairedWith(place.addedBy) ? [] : view({ kind: 'cannot-open', why: 'through' })
       case 'wsl':
-        return view({ kind: 'cannot-open', why: 'elsewhere' })
+        if (carriedBy(place.via)) return carried()
+        return view(
+          pairedWith(place.via) ? { kind: 'cannot-open', why: 'elsewhere' } : { kind: 'cannot-open', why: 'through' },
+        )
     }
   })
 }
@@ -146,6 +165,8 @@ export function placeSentence(view: PlaceView): string {
       return words.introducing(named)
     case 'needs-set-up':
       return words.needsSetUp(named)
+    case 'carried':
+      return words.carried(named)
     case 'cannot-open':
       switch (view.here.why) {
         case 'pair':

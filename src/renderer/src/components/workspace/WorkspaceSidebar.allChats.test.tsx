@@ -431,11 +431,13 @@ test('WorkspaceSidebar.allChats', async () => {
         await new Promise((resolve) => setTimeout(resolve, 300))
       })
       await settle()
-      assert.equal(
-        rowFor('Alpha').querySelector('[data-pull-request-mark]'),
-        null,
-        'the row draws no pull request mark: its card lists them',
-      )
+      // The chat's line wears the pull request its agent opened, as its number
+      // and its state (owner request 2026-12-18). The one that an earlier agent
+      // opened, which no line wears, gets a line of its own.
+      const chatLine = rowFor('Alpha').querySelector('[data-peek-session="conversation-1"]')
+      assert.equal(chatLine?.querySelector('[data-row-pull-request]')?.textContent, '#144open')
+      const rowMarks = [...rowFor('Alpha').querySelectorAll('[data-row-pull-request]')].map((el) => el.textContent)
+      assert.deepEqual(rowMarks, ['#90open', '#144open'], 'each pull request once, the earlier agent’s first')
 
       // A chat babysitting its pull request: between turns its line says what
       // the pull request waits on, in words, and the row reads as working.

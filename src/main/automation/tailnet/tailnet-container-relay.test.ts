@@ -15,7 +15,7 @@ import {
   type StudioWebSocketConstructor,
 } from '../../../../packages/client-runtime/src/public'
 import { STUDIO_SCOPES } from '../../../../packages/studio-protocol/src/public'
-import { createContainerRelay } from '../../../server/desktop/container-relay'
+import { createContainerRelay, type CarriedMachine } from '../../../server/desktop/container-relay'
 import { createFakeAuthenticator, createFakeBackend } from '../../../server/rpc/studio-rpc.test-helper'
 import { createStudioRpcServer } from '../../../server/rpc/studio-rpc-server'
 import { createStudioWindowListener } from '../../../server/rpc/studio-window-listener'
@@ -27,11 +27,12 @@ import { peerStudioTicket } from './tailnet-peer-studio'
 import { TAILNET_STUDIO_PATH, TAILNET_WS_TICKET_PATH, tailnetEnvironmentStudioPath } from './tailnet-routes'
 
 // A paired device carried by this desktop to the server in one of its chat
-// containers: the real tailnet listener on loopback, the relay that the
-// desktop's server links to it, and a real Studio server with its window
-// listener standing in for the container. The device names only the
-// container's environment id. Everything else (which machine, the route to
-// it, the path and headers of the socket there) is this desktop's.
+// containers, or to one of its WSL distributions or SSH machines: the real
+// tailnet listener on loopback, the relay that the desktop's server links to
+// it, and a real Studio server with its window listener standing in for the
+// container or the machine. The device names only the server's environment
+// id. Everything else (which machine, the route to it, the path and headers of
+// the socket there) is this desktop's.
 
 const CONTAINER_ENV = '7d1e2f30-4a5b-4c6d-8e9f-0a1b2c3d4e5f'
 const REMADE_ENV = '0a1b2c3d-4e5f-4a6b-8c7d-8e9f0a1b2c3d'
@@ -53,7 +54,16 @@ async function until(check: () => boolean, what: string): Promise<void> {
   assert.fail(`timed out waiting for ${what}`)
 }
 
-type RigOptions = { stopped?: boolean; serverId?: string; deviceTickets?: boolean; handMade?: boolean }
+type RigOptions = {
+  stopped?: boolean
+  serverId?: string
+  deviceTickets?: boolean
+  handMade?: boolean
+  /** The server is a WSL distribution's or an SSH machine's of this desktop's, not a container's. */
+  machine?: CarriedMachine
+  /** Whether that machine's server runs now. */
+  running?: boolean
+}
 // What a test does while the container mints, or while the listener places the socket's peer.
 const hooks: { duringMint: (() => void) | null; duringPeerCheck: (() => void) | null } = {
   duringMint: null,
@@ -92,18 +102,22 @@ async function rig(options: RigOptions = {}) {
     asked: [] as Array<Record<string, unknown>>,
     requestHeads: [] as string[],
     containerIds: [] as string[],
+    machinesAsked: [] as CarriedMachine[],
+    machineStreams: [] as CarriedMachine[],
   }
   // This desktop's own record of its chat containers (main's, as told to the server).
-  const entries: ChatContainerEntry[] = [
-    {
-      machine: MACHINE,
-      environmentId: CONTAINER_ENV,
-      workspaceId: options.handMade ? null : 'chat-1',
-      stopped: options.stopped ?? false,
-      place: 'build-box',
-      ...(options.handMade ? { chat: false as const } : {}),
-    },
-  ]
+  const entries: ChatContainerEntry[] = options.machine
+    ? []
+    : [
+        {
+          machine: MACHINE,
+          environmentId: CONTAINER_ENV,
+          workspaceId: options.handMade ? null : 'chat-1',
+          stopped: options.stopped ?? false,
+          place: 'build-box',
+          ...(options.handMade ? { chat: false as const } : {}),
+        },
+      ]
   // The owner connection to the container's server, as the desktop holds it.
   // Its `environment.deviceTicket` is the router's: refused for any other id.
   const ownerClient = {
@@ -125,10 +139,36 @@ async function rig(options: RigOptions = {}) {
       return { token: minted.token, path: `${url.pathname}${url.search}` }
     },
   } as unknown as StudioClient
+  // A fresh stream to the server's window listener, as the front door's `ws` gives one.
+  const listenerStream = () => {
+    const [gatewaySide, serverSide] = duplexPair()
+    listener.accept(serverSide)
+    let head = ''
+    serverSide.on('data', (chunk: Buffer) => {
+      if (!head.includes('\r\n\r\n')) {
+        head += chunk.toString('latin1')
+        if (head.includes('\r\n\r\n')) seen.requestHeads.push(head.split('\r\n\r\n')[0]!)
+      }
+    })
+    return gatewaySide
+  }
   const relay = createContainerRelay({
     containerOf: (environmentId) => {
       seen.containerIds.push(environmentId)
       return entries.find((entry) => entry.environmentId === environmentId) ?? null
+    },
+    // This desktop's distribution or SSH machine is found by the id that main's registry holds for it.
+    machineOf: async (environmentId) => (options.machine && environmentId === CONTAINER_ENV ? options.machine : null),
+    running: async (machine) => {
+      seen.machinesAsked.push(machine)
+      if (options.running === false) return null
+      return {
+        owner: ownerClient,
+        open: async () => {
+          seen.machineStreams.push(machine)
+          return listenerStream()
+        },
+      }
     },
     start: async (machine) => {
       seen.started.push(machine)
@@ -141,16 +181,7 @@ async function rig(options: RigOptions = {}) {
     },
     openWindowStream: async (route) => {
       seen.windowRoutes.push(route)
-      const [gatewaySide, containerSide] = duplexPair()
-      listener.accept(containerSide)
-      let head = ''
-      containerSide.on('data', (chunk: Buffer) => {
-        if (!head.includes('\r\n\r\n')) {
-          head += chunk.toString('latin1')
-          if (head.includes('\r\n\r\n')) seen.requestHeads.push(head.split('\r\n\r\n')[0]!)
-        }
-      })
-      return gatewaySide
+      return listenerStream()
     },
     used: (machine) => seen.used.push(machine),
   })
@@ -365,14 +396,15 @@ test('a device names no machine, address or command: whatever else it sends, it 
   assert.ok(!lines.some((line) => /^origin:/iu.test(line)))
 })
 
-test('an id that is not a chat container that this desktop made is refused, and a ticket opens only the path that it was minted for', async () => {
+test('an id that this desktop does not know is refused, and a ticket opens only the path that it was minted for', async () => {
   const r = await rig()
-  const phone = r.pair(['conversation:operate'])
-  // An SSH machine's server, a container made by hand, or any id this desktop does not hold.
+  const phone = r.pair(['conversation:operate', 'machine:operate'])
+  // An id of no container, distribution or SSH machine of this desktop's, even to the owner's own device.
   const unknown = await ticketFor(r.port(), phone.token, { environmentId: SSH_MACHINE_ENV })
   assert.equal(unknown.status, 404)
   assert.equal(unknown.body.ticket, undefined)
   assert.deepEqual(r.seen.ownerRoutes, [])
+  assert.deepEqual(r.seen.machinesAsked, [])
   // A machine's own name is looked up as an id like any other, and is not one.
   assert.equal((await ticketFor(r.port(), phone.token, { environmentId: MACHINE })).status, 404)
   assert.deepEqual(r.seen.ownerRoutes, [])
@@ -474,7 +506,7 @@ test("a paired desktop's window buys a container's ticket by its id; an older de
   assert.ok(bought.url.includes(`${tailnetEnvironmentStudioPath(CONTAINER_ENV)}?ticket=`))
   const gone = await peerStudioTicket(target(r.port()), 'file://', SSH_MACHINE_ENV).catch((error: unknown) => error)
   assert.equal((gone as { code?: string }).code, 'not_found')
-  assert.match((gone as Error).message, /not on this computer any more/u)
+  assert.match((gone as Error).message, /not reached through this computer any more/u)
 
   // A desktop from before carried sockets answers with a ticket to its own Studio.
   const older = createServer((_request, response) => {
@@ -509,4 +541,76 @@ test('a grant narrowed while the container mints a ticket, or while the socket i
   }
   assert.match(await rawUpgrade(r.port(), `${minted.body.studioPath}?ticket=${minted.body.ticket}`), / 401 /u)
   assert.equal(r.seen.windowRoutes.length, 0)
+})
+
+test("the owner's own device is carried to a WSL distribution's server and to an SSH machine's, as the owner's own there, and nothing else is opened", async () => {
+  for (const machine of [
+    { kind: 'wsl', distro: 'Ubuntu' },
+    { kind: 'ssh', machine: 'build-box' },
+  ] as CarriedMachine[]) {
+    const r = await rig({ machine })
+    const desktop = r.pair(['conversation:operate', 'machine:operate'])
+    const client = await carriedClient(r, desktop.token)
+    assert.equal(client.state, 'open')
+    assert.equal(client.welcome?.environment?.id, CONTAINER_ENV)
+    assert.equal(client.grant.owner, true)
+    assert.equal(client.grant.clientId, `carried:${desktop.id}`)
+    assert.equal(await refusal(client, 'terminal.list'), null)
+    // The machine's own server is reached, by the route that this desktop holds, and no container is opened or told of use.
+    assert.deepEqual(r.seen.machineStreams, [machine])
+    assert.deepEqual(r.seen.windowRoutes, [])
+    assert.deepEqual(r.seen.ownerRoutes, [])
+    assert.deepEqual(r.seen.used, [])
+    assert.deepEqual(r.seen.started, [])
+    assert.equal(r.seen.asked[0]!.owner, true)
+    // The same device paired again as less than the owner's own loses the socket.
+    r.devices.updateDeviceScopes(desktop.id, ['conversation:operate'])
+    await until(
+      () => client.state !== 'open',
+      "the carried socket to close when the device stops being the owner's own",
+    )
+  }
+})
+
+test('a guest is not carried to a distribution or an SSH machine, and learns nothing more of it than of an unknown id', async () => {
+  for (const machine of [
+    { kind: 'wsl', distro: 'Ubuntu' },
+    { kind: 'ssh', machine: 'build-box' },
+  ] as CarriedMachine[]) {
+    const r = await rig({ machine })
+    const guest = r.pair(['workspace:operate', 'conversation:operate'])
+    const refused = await ticketFor(r.port(), guest.token, { environmentId: CONTAINER_ENV })
+    assert.equal(refused.status, 404)
+    assert.equal(refused.body.ticket, undefined)
+    const unknown = await ticketFor(r.port(), guest.token, { environmentId: SSH_MACHINE_ENV })
+    assert.equal(refused.body.error?.message, unknown.body.error?.message)
+    // Its server was not even asked whether it runs.
+    assert.deepEqual(r.seen.machinesAsked, [])
+    assert.deepEqual(r.seen.asked, [])
+  }
+})
+
+test('a distribution or an SSH machine whose server is not running is not started for a device, and says so in words', async () => {
+  for (const machine of [
+    { kind: 'wsl', distro: 'Ubuntu' },
+    { kind: 'ssh', machine: 'build-box' },
+  ] as CarriedMachine[]) {
+    const r = await rig({ machine, running: false })
+    const desktop = r.pair(['conversation:operate', 'machine:operate'])
+    const refused = await ticketFor(r.port(), desktop.token, { environmentId: CONTAINER_ENV })
+    assert.equal(refused.status, 503)
+    assert.equal(refused.body.error?.code, 'unavailable')
+    assert.match(refused.body.error?.message ?? '', /not running, and it is not started from another device/u)
+    assert.deepEqual(r.seen.machinesAsked, [machine])
+    assert.deepEqual(r.seen.started, [])
+    assert.deepEqual(r.seen.asked, [])
+  }
+})
+
+test('a distribution whose server answers with another id is refused, as a container made again is', async () => {
+  const r = await rig({ machine: { kind: 'wsl', distro: 'Ubuntu' }, serverId: REMADE_ENV })
+  const desktop = r.pair(['conversation:operate', 'machine:operate'])
+  const refused = await ticketFor(r.port(), desktop.token, { environmentId: CONTAINER_ENV })
+  assert.equal(refused.status, 404)
+  assert.deepEqual(r.seen.asked, [])
 })

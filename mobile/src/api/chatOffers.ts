@@ -69,6 +69,17 @@ export type PhoneChatOffers = ChatCapabilities & {
    * them with the schedule and sends them with each run.
    */
   scheduleAttachments: boolean;
+  /** New chat may start under no project, in a folder of its own on the desktop (`conversation.create`'s `noProject`). */
+  noProjectChats: boolean;
+  /**
+   * New chat may walk the desktop's folders and start in any of them
+   * (`files.listFolders` and `conversation.create`'s `folder`). Only for a
+   * pairing that holds the owner's grant there: any other is held to the
+   * folders the desktop already knows, which its projects already are.
+   */
+  folderChats: boolean;
+  /** New chat may make a new project on the desktop, a folder with a repository in it, and start there (`github.newProject`). */
+  newProjects: boolean;
 };
 
 /** The phone's chat flags from a desktop's welcome; everything off before there is one. */
@@ -96,6 +107,18 @@ export function phoneChatOffers(welcome: Pick<StudioWelcomeFrame, "capabilities"
       !!welcome &&
       welcome.capabilities.includes(STUDIO_CHAT_CONTAINERS_CAPABILITY) &&
       studioOffers(welcome, "conversation.create"),
+    noProjectChats: !!welcome && studioOffers(welcome, "conversation.create"),
+    folderChats:
+      !!welcome &&
+      welcome.grant.owner &&
+      studioOffers(welcome, "conversation.create") &&
+      studioOffers(welcome, "files.listFolders"),
+    newProjects:
+      !!welcome &&
+      welcome.grant.owner &&
+      studioOffers(welcome, "conversation.create") &&
+      studioOffers(welcome, "files.listFolders") &&
+      studioOffers(welcome, "github.newProject"),
     scheduleAttachments:
       !!welcome &&
       welcome.capabilities.includes(STUDIO_SCHEDULE_ATTACHMENTS_CAPABILITY) &&

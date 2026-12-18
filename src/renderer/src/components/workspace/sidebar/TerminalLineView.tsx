@@ -5,30 +5,28 @@ import React from 'react'
 import { labelForCliRuntime } from '../newWorkspace/cliRuntimeOptions'
 import type { AgentCli } from '../../../../../shared/electron-api'
 import { formatRelativeMs, formatRelativeMsAgo } from '../../../utils/relativeTime'
-import { shouldLookUpPullRequests, refreshPullRequestsForLine } from '../PullRequestMark'
+import { RowPullRequestMark, shouldLookUpPullRequests, refreshPullRequestsForLine } from '../PullRequestMark'
 import { Tooltip, LinkButton, StatusDot } from '../../ui'
 import CliIcon from '../../CliIcon'
 import { RemoteMachineGlyph } from '../../AppIcons'
-import { BranchChip, WorkingSeatMark } from './rowParts'
+import { WorkingSeatMark } from './rowParts'
 import { ROW_SEAT_CLASS } from './rowStyle'
 import { PromptCacheMark } from '../PromptCacheMark'
 import { formatDiffCount } from '../../../utils/diffCount'
 import { copy } from '../../../../../shared/copy'
 
 /**
- * One terminal's line under a row's title:
- * mark · branch · ±lines · seat. The row shows one per live terminal in
- * place of the head pile and the single row-level branch it used to carry:
- * the lines are the count, and each says where IT is — an agent in a
- * worktree of its own reads at full strength, with the path on hover.
+ * One terminal's line under a row's title: the agent's mark, its pull
+ * request, the files it has changed, the words, and the seat. The row shows
+ * one per live terminal, so the lines are the count.
  *
  * The terminal's NAME is not row text: it is the mark's tooltip and
  * accessible name, so the line spends its width on where the terminal is and
  * what it changed rather than on a name the row's title already implies.
  *
- * Truncation is an ordered give-way, not a fixed cap: the branch yields
- * (weight 3) down to its floor; the mark, the diff and the seat never
- * shrink. The line clips at the row's gutter rather than spilling past it.
+ * Truncation is an ordered give-way, not a fixed cap: the words yield; the
+ * mark, the pull request, the diff and the seat never shrink. The line clips
+ * at the row's gutter rather than spilling past it.
  *
  * `seatOverlay` is the row's hover-revealed actions, handed to the first
  * line only; the seat's own content steps aside for it on hover, as the
@@ -163,9 +161,11 @@ export function TerminalLineView({
           </span>
         </Tooltip>
       ) : null}
-      {line.branch ? (
-        <BranchChip branch={line.branch} worktree={line.worktree} cwd={line.cwd} dim={dim} />
-      ) : line.removed ? (
+      {/* The pull request, where the branch used to be (owner request
+          2026-12-18): whether the work is in a pull request, and whether it
+          has landed, is what the list is scanned for. The branch is on the
+          card. A directory that went missing still says so here. */}
+      {line.removed ? (
         <Tooltip
           content={
             line.cwd
@@ -178,15 +178,17 @@ export function TerminalLineView({
             {copy.workspace.sidebar.terminalLineView.removed}
           </span>
         </Tooltip>
-      ) : null}
+      ) : (
+        <RowPullRequestMark pullRequests={line.pullRequests} dim={dim} />
+      )}
       {hasDiff ? (
-        // Beside the branch, not at the far edge: the two are one fact —
-        // "this branch, this much changed" — and the trailing seat is spoken
-        // for by the status. Every reading here is the checkout's (owner
-        // ruling 2026-09-09): the branch's span, or what the checkout still
-        // carries once that branch has landed. The words on hover and the
-        // spoken label are what say which of those you are reading, and the
-        // kit's Tooltip, not a native title, carries them.
+        // Beside the pull request, not at the far edge, and the trailing seat
+        // is spoken for by the status. Every reading here is the checkout's
+        // (owner ruling 2026-09-09): the branch's span while there is no pull
+        // request, and what the checkout has not committed yet once one is
+        // open or merged. The words on hover and the spoken label are what
+        // say which of those you are reading, and the kit's Tooltip, not a
+        // native title, carries them.
         <Tooltip content={diffCopy.tooltip} wrapperClassName="inline-flex shrink-0">
           {/* Only a folder reading dims (see diffScopeCopy): a `branch` or
               `worktree` reading IS attributable work — to the branch rather

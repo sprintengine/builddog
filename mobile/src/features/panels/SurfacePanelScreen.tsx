@@ -3,7 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
 import type { SurfacePanelSession, SurfacePanelState, SurfacePanelWords } from "../../../../packages/surface-reader/src/session";
-import { desktopStudio, studioFailure, studioTargetOf } from "../../api/desktopStudio";
+import { desktopStudio, studioFailure, type DesktopTarget } from "../../api/desktopStudio";
+import { createTailnetWorkspacesApi } from "../../api/tailnetWorkspaces";
 import { openSurfacePanel, servesSurfacePanels, watchPanelDesktop } from "../../api/surfacePanels";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { ScreenFrame } from "../../components/Screen";
@@ -24,7 +25,9 @@ import { SurfaceTree } from "./surface/SurfaceView";
 // above the panel.
 //
 // A surface door is drawn by the same body (`SurfacePanelBody`) inside the
-// door's own screen, in no workspace, with the door's words.
+// door's own screen, in no workspace, with the door's words. A door of one of
+// the desktop's WSL distributions or SSH machines (`machine`) is drawn from
+// the server there, over the connection that the desktop carries to it.
 
 /** A panel quicker than this shows no spinner at all. */
 const LOADING_GRACE_MS = 300;
@@ -68,13 +71,20 @@ export type PhoneSurfaceWords = SurfacePanelWords & { away: string; loading: str
 
 export type SurfacePanelBodyProps = {
   deviceId: string;
+  /**
+   * The environment id of the desktop's WSL distribution or SSH machine whose
+   * server hosts the surface. Every call then goes over the connection that
+   * the desktop carries there. Absent, the desktop's own Studio.
+   */
+  machine?: string;
   /** The chat's workspace on the desktop; null for a door, which is in none. */
   workspaceId: string | null;
   extensionId: string;
   panelId: string;
   /** What the question before opening a link calls the extension. */
   extensionName: string;
-  onOpenChat: (target: { workspaceId: string; agentId: string }) => void;
+  /** Absent where the phone cannot open the surface's chats, and a press that names one then says so. */
+  onOpenChat?: (target: { workspaceId: string; agentId: string }) => void;
   /** A door's sentences; a panel's when absent. */
   words?: PhoneSurfaceWords;
   /** Hears the session each time that one is opened, and null when it goes: a door reads its list from it. */
@@ -86,6 +96,7 @@ export type SurfacePanelBodyProps = {
 /** A surface drawn in the phone's own controls, with its notices and its loading state. */
 export function SurfacePanelBody({
   deviceId,
+  machine,
   workspaceId,
   extensionId,
   panelId,
@@ -101,6 +112,12 @@ export function SurfacePanelBody({
   const session = sessions.find((entry) => entry.deviceId === deviceId);
   const baseUrl = session?.baseUrl;
   const deviceToken = session?.deviceToken;
+  // The Studio that draws the surface: the desktop's own, or a machine's that the desktop carries the phone to.
+  // Never a chat container's, which this body is not opened for.
+  const target = useMemo<DesktopTarget | null>(
+    () => (baseUrl && deviceToken ? { baseUrl, deviceToken, ...(machine ? { machine } : {}) } : null),
+    [baseUrl, deviceToken, machine],
+  );
   const [panel, setPanel] = useState<SurfacePanelSession | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -112,11 +129,13 @@ export function SurfacePanelBody({
   const locale = useMemo(() => Intl.DateTimeFormat().resolvedOptions().locale, []);
   const latestOpenChat = useRef(onOpenChat);
   latestOpenChat.current = onOpenChat;
+  const opensChats = onOpenChat !== undefined;
 
   /** Open `url`, after asking the person when it is a web address. A mail address opens without a question. */
   const openUrl = useCallback(
-    (url: string) => void askToOpenLink({ deviceId, extensionId, extensionName }, url),
-    [deviceId, extensionId, extensionName],
+    // The links that a person allowed are kept for this server's extension, not for one of the same id elsewhere.
+    (url: string) => void askToOpenLink({ deviceId: machine ? `${deviceId}\n${machine}` : deviceId, extensionId, extensionName }, url),
+    [deviceId, machine, extensionId, extensionName],
   );
   const latestOnSession = useRef(onSession);
   latestOnSession.current = onSession;
@@ -124,11 +143,11 @@ export function SurfacePanelBody({
   wordsRef.current = words;
 
   useEffect(() => {
-    if (!baseUrl || !deviceToken) return;
+    if (!target) return;
     let live = true;
     let opened: SurfacePanelSession | null = null;
     setFailure(null);
-    desktopStudio(studioTargetOf({ baseUrl, deviceToken })).then(
+    desktopStudio(target).then(
       (client) => {
         if (!live) return;
         if (!servesSurfacePanels(client)) {
@@ -143,7 +162,7 @@ export function SurfacePanelBody({
           words: wordsRef.current,
           commandId: () => Crypto.randomUUID(),
           openUrl,
-          openChat: (chat) => latestOpenChat.current(chat),
+          ...(opensChats ? { openChat: (chat: { workspaceId: string; agentId: string }) => latestOpenChat.current?.(chat) } : {}),
           locale,
         });
         setPanel(opened);
@@ -159,27 +178,27 @@ export function SurfacePanelBody({
       setPanel(null);
       latestOnSession.current?.(null);
     };
-  }, [baseUrl, deviceToken, extensionId, panelId, workspaceId, attempt, openUrl, locale]);
+  }, [target, extensionId, panelId, workspaceId, attempt, openUrl, locale, opensChats]);
 
   // While the desktop is out of reach, the panel says so and takes no presses, which would go nowhere.
   useEffect(() => {
-    if (!baseUrl || !deviceToken) return;
-    const stop = watchPanelDesktop({ baseUrl, deviceToken }, setAway, wordsRef.current.away);
+    if (!target) return;
+    const stop = watchPanelDesktop(target, setAway, wordsRef.current.away);
     return () => {
       stop();
       setAway(null);
     };
-  }, [baseUrl, deviceToken]);
+  }, [target]);
 
   useEffect(() => {
     const timer = setTimeout(() => setWaited(true), LOADING_GRACE_MS);
     return () => clearTimeout(timer);
   }, []);
 
-  // The runtimes that an AgentPicker offers: the desktop's own list.
+  // The runtimes that an AgentPicker offers: the list of the server that draws the surface.
   useEffect(() => {
     let live = true;
-    void apiFor(deviceId)
+    void (machine && target ? createTailnetWorkspacesApi(target) : apiFor(deviceId))
       ?.listCliRuntimes()
       .then((result) => {
         if (live && result.ok && result.data) setRuntimes(result.data);
@@ -187,7 +206,7 @@ export function SurfacePanelBody({
     return () => {
       live = false;
     };
-  }, [apiFor, deviceId]);
+  }, [apiFor, deviceId, machine, target]);
 
   const state = usePanelState(panel);
   const send = useCallback(

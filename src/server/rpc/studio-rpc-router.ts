@@ -2326,13 +2326,14 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
     },
     // The validator held the scopes to the carried ceiling, and the grant is an
     // owner's only where the desktop says that the device is the owner's own
-    // there. A ticket names the Studio the desktop paired the device with: a
-    // container made again has another id, and refuses it.
+    // there. A ticket names the Studio that the device asked the desktop for:
+    // a container made again, or another server on the same route, has
+    // another id, and refuses it.
     'environment.deviceTicket': async ({ deviceId, name, scopes, owner, environmentId }, { context }) => {
       const access = options.environmentAccess
       if (!access?.deviceTicket) return unserved('environment.deviceTicket')
       if (environmentId !== options.info().environment.id)
-        return refuse('not_found', copy.server.studioRpcRouter.notTheContainerPaired)
+        return refuse('not_found', copy.server.studioRpcRouter.notTheServerAsked)
       try {
         return {
           ok: true,

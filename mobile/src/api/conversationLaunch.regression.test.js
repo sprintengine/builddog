@@ -47,6 +47,18 @@ test("the arguments carry only what was chosen, trimmed", () => {
   assert.deepEqual(buildConversationCreateArgs({ workspaceId: "w", newChat: false }), { workspaceId: "w" });
 });
 
+test("a chat in a folder or under no project names no workspace, and is new by what it is", () => {
+  // A folder takes the workspace's place, and its worktree rides without `newChat`.
+  assert.deepEqual(
+    buildConversationCreateArgs({ workspaceId: "", folder: " /Users/dev/code/website ", newChat: true, worktree: true }),
+    { folder: "/Users/dev/code/website", worktree: true },
+  );
+  // Under no project there is no checkout, so no worktree either.
+  assert.deepEqual(buildConversationCreateArgs({ workspaceId: "", noProject: true, newChat: true, worktree: true }), {
+    noProject: true,
+  });
+});
+
 test("a worktree rides only with a new chat, and an effort only when one was picked", () => {
   assert.deepEqual(buildConversationCreateArgs({ workspaceId: "w", newChat: true, worktree: true }), {
     workspaceId: "w",

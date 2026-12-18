@@ -40,29 +40,50 @@ const TICKET_TIMEOUT_MS = 10_000;
  * the phone never gives up before the desktop does.
  */
 export const CONTAINER_TICKET_TIMEOUT_MS = 240_000;
+/**
+ * How long a ticket to a WSL distribution's or an SSH machine's server may
+ * take. The desktop does not start a stopped one, but it connects to the
+ * server there and gives it 30 seconds to mint the ticket, as it does for a
+ * container. This wait is a little longer than that.
+ */
+export const MACHINE_TICKET_TIMEOUT_MS = 45_000;
 
 /**
- * A paired desktop's Studio. The phone reaches only the desktop itself, and
- * the chat containers that it made (`container`): an SSH machine or a WSL
- * distribution that desktop holds is reached from that desktop alone.
+ * A paired desktop's Studio, or a server that the desktop carries the phone's
+ * connection to. The phone reaches only the desktop itself. The chat
+ * containers that the desktop made (`container`), and its WSL distributions
+ * and SSH machines (`machine`), are reached through that desktop alone, which
+ * carries the connection there (`/tailnet/v1/environments/<id>/studio`).
+ * A target names at most one of the two.
  */
 export type DesktopTarget = {
   baseUrl: string;
   deviceToken: string;
   /**
    * The environment id of the server in one of the desktop's chat containers.
-   * The desktop carries this connection there
-   * (`/tailnet/v1/environments/<id>/studio`). Absent, the desktop's own Studio.
+   * The desktop starts a stopped container when it is asked for one. Absent,
+   * the desktop's own Studio, unless `machine` names another server.
    */
   container?: string;
+  /**
+   * The environment id of the server in one of the desktop's WSL
+   * distributions or on one of its SSH machines. The desktop does not start
+   * one that is stopped, and it carries only an owner's own pairing there.
+   */
+  machine?: string;
 };
+
+/** The environment id of the server that the desktop carries this target to, or null for the desktop's own Studio. */
+export function carriedEnvironmentOf(target: DesktopTarget): string | null {
+  return target.container ?? target.machine ?? null;
+}
 
 /** The Studio a session names: its desktop's, or the chat container that a container chat's session names. */
 export function studioTargetOf(session: DesktopTarget): DesktopTarget {
   return {
     baseUrl: session.baseUrl,
     deviceToken: session.deviceToken,
-    ...(session.container ? { container: session.container } : {}),
+    ...(session.container ? { container: session.container } : session.machine ? { machine: session.machine } : {}),
   };
 }
 
@@ -93,17 +114,19 @@ export const DESKTOP_STUDIO_OUTDATED = copy.phone.api.desktopStudio.updateBuildD
  * for one that did not answer.
  */
 async function mintTicket(target: DesktopTarget, fetchImpl: typeof fetch): Promise<{ url: string; token: string }> {
-  const container = target.container;
+  const carried = carriedEnvironmentOf(target);
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), container ? CONTAINER_TICKET_TIMEOUT_MS : TICKET_TIMEOUT_MS);
+  const timeoutMs = target.container ? CONTAINER_TICKET_TIMEOUT_MS : carried ? MACHINE_TICKET_TIMEOUT_MS : TICKET_TIMEOUT_MS;
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   let response: Response;
   try {
     response = await fetchImpl(`${target.baseUrl}${TICKET_PATH}`, {
       method: "POST",
       // not-copy: an HTTP authorization header that the desktop parses, which no person reads.
       headers: { authorization: `Bearer ${target.deviceToken}`, "content-type": "application/json" },
-      // A chat container is named by its server's environment id, and the desktop starts it first if it is stopped.
-      body: JSON.stringify(container ? { environmentId: container } : {}),
+      // A carried server is named by its environment id. The desktop starts a stopped chat container
+      // first, and refuses a WSL distribution or an SSH machine whose server is not running.
+      body: JSON.stringify(carried ? { environmentId: carried } : {}),
       signal: controller.signal,
     });
   } catch {
@@ -120,9 +143,9 @@ async function mintTicket(target: DesktopTarget, fetchImpl: typeof fetch): Promi
     if (refusal) throw new StudioError("peer_mismatch", refusal.message);
     throw new StudioError("unauthorized", copy.phone.api.desktopStudio.thisPhoneIsNoLonger);
   }
-  // A container that is gone, or did not start, is said in the desktop's words.
+  // A carried server that is gone, did not start or is not running is said in the desktop's words.
   const refusal = body?.error as { message?: unknown } | undefined;
-  if (container && !response.ok && typeof refusal?.message === "string")
+  if (carried && !response.ok && typeof refusal?.message === "string")
     throw new StudioError(response.status === 404 ? "not_found" : "unavailable", refusal.message);
   if (!response.ok || !body || typeof body.ticket !== "string" || typeof body.studioPath !== "string")
     throw new StudioError("unavailable", copy.phone.api.desktopStudio.theDesktopAnswered(response.status));
@@ -144,32 +167,41 @@ function heard(key: string, welcome: StudioWelcomeFrame): void {
 }
 
 function clientKey(target: DesktopTarget): string {
-  return `${target.baseUrl}\n${target.deviceToken}${target.container ? `\n${target.container}` : ""}`;
+  const carried = carriedEnvironmentOf(target);
+  return `${target.baseUrl}\n${target.deviceToken}${carried ? `\n${carried}` : ""}`;
 }
 
 /**
- * How many screens hold each chat container's connection now, by client key,
- * and the asks waiting for one to hold it. Opening a container starts it, and
- * its socket keeps it from resting, so the phone connects to one only while
- * its chat is open on screen and the app is in front (`holdContainerStudio`).
+ * How many users hold each carried connection now, by client key, and the
+ * asks waiting for one to hold it. A carried connection is open only while
+ * something uses it (`holdCarriedStudio`). A chat container's socket keeps it
+ * from resting, so it is held only while its chat is open on screen and the
+ * app is in front. A WSL or SSH server's socket takes one of the pairing's
+ * sockets on the desktop, and keeps the desktop's own connection to that
+ * server busy, so it is held only while a door is open, or for a moment
+ * while its doors are read.
  */
 const holds = new Map<string, number>();
 const waitingForHold = new Map<string, (() => void)[]>();
+/** Moves each time every connection is closed, so that a release from before then lets go of nothing. */
+let holdGeneration = 0;
 
 /**
- * Hold a chat container's connection open until the returned release is
- * called. An ask for the container while nothing holds it waits for a hold.
- * The last release closes the connection, and the desktop then lets the
- * container rest. A target that names no container needs no hold.
+ * Hold a carried connection open until the returned release is called: to
+ * a chat container's server, or to a WSL or SSH server. An ask for it while
+ * nothing holds it waits for a hold. The last release closes the connection,
+ * and the desktop then lets a container rest. The desktop's own Studio needs
+ * no hold.
  */
-export function holdContainerStudio(target: DesktopTarget): () => void {
+export function holdCarriedStudio(target: DesktopTarget): () => void {
   const key = clientKey(target);
-  if (!target.container) return () => undefined;
+  if (!carriedEnvironmentOf(target)) return () => undefined;
   holds.set(key, (holds.get(key) ?? 0) + 1);
   for (const resume of waitingForHold.get(key)?.splice(0) ?? []) resume();
+  const generation = holdGeneration;
   let released = false;
   return () => {
-    if (released) return;
+    if (released || generation !== holdGeneration) return;
     released = true;
     const left = (holds.get(key) ?? 1) - 1;
     if (left > 0) {
@@ -183,19 +215,40 @@ export function holdContainerStudio(target: DesktopTarget): () => void {
   };
 }
 
+/** How long a carried connection that was held for one read stays open after it, by default. */
+export const CARRIED_LINGER_MS = 10_000;
+
 /**
- * Hold a chat container's connection while the app is in front, until the
- * returned stop is called: let go when the app goes to the background, and
- * held again when it comes back. What a container chat's screen calls while
- * it is open.
+ * Hold a carried connection for one read, until the returned release is
+ * called, and for `lingerMs` after that. Reads that follow at once, such as a
+ * list of doors and then their glyphs, share the one connection, and it
+ * closes once they stop.
  */
-export function holdContainerWhileInFront(appState: AppStateSource, target: DesktopTarget): () => void {
-  let release: (() => void) | null = appState.currentState === "background" ? null : holdContainerStudio(target);
+export function holdCarriedForRead(target: DesktopTarget, lingerMs: number = CARRIED_LINGER_MS): () => void {
+  const release = holdCarriedStudio(target);
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    if (lingerMs <= 0) return release();
+    const timer = setTimeout(release, lingerMs) as unknown as { unref?: () => void };
+    // Under Node, a read's linger does not keep a test run alive.
+    timer.unref?.();
+  };
+}
+
+/**
+ * Hold a carried connection while the app is in front, until the returned
+ * stop is called: let go when the app goes to the background, and held again
+ * when it comes back. What a container chat's screen calls while it is open.
+ */
+export function holdCarriedWhileInFront(appState: AppStateSource, target: DesktopTarget): () => void {
+  let release: (() => void) | null = appState.currentState === "background" ? null : holdCarriedStudio(target);
   const subscription = appState.addEventListener("change", (next) => {
     if (next === "background") {
       release?.();
       release = null;
-    } else if (next === "active" && !release) release = holdContainerStudio(target);
+    } else if (next === "active" && !release) release = holdCarriedStudio(target);
   });
   return () => {
     subscription.remove();
@@ -213,8 +266,8 @@ export function desktopStudio(target: DesktopTarget, options: DesktopStudioOptio
   const key = clientKey(target);
   const held = clients.get(key);
   if (held) return held;
-  // A chat container is connected to only while its chat holds it.
-  if (target.container && !holds.has(key))
+  // A carried connection is opened only while something holds it.
+  if (carriedEnvironmentOf(target) && !holds.has(key))
     return new Promise<void>((resume) => {
       const waiting = waitingForHold.get(key) ?? [];
       waiting.push(resume);
@@ -313,6 +366,7 @@ export function closeDesktopStudios(): void {
   clients.clear();
   welcomes.clear();
   holds.clear();
+  holdGeneration += 1;
   for (const opening of open) opening.then((client) => client.close(), () => undefined);
 }
 

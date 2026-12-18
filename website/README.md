@@ -5,13 +5,15 @@ on Cloudflare as the `builddog-site` Worker, and www.builddog.dev redirects to
 it.
 
 - `public/` holds the pages and images, served as static assets.
-  - `index.html` is the homepage, and the site's only page. Its sections
-    take turns on four grounds, so that no two neighbours share one: the
-    orange hero with the headline, the laptop on cream with fine diagonal
-    lines, the agents on charcoal, the architecture on cream again, and the
-    orange close. The page uses one type family, Inter. `base.css` holds its
-    reset.
-  - Under the hero, the laptop stands in its own section, with the app's
+  - `index.html` is the homepage, and the site's only page. The page is
+    white, and each section is a card with soft round corners that stands a
+    little in from the page's edges, with white between the cards. The nav
+    is on the white, above the first card. The cards take turns on three
+    grounds, so that no two neighbours share one: the orange hero with the
+    headline and the laptop, the agents on charcoal, the architecture on
+    cream with fine diagonal lines, and the orange close. The page uses one
+    type family, Inter. `base.css` holds its reset.
+  - In the hero's card, the laptop stands under the words, with the app's
     clone running full screen on it. `mb-scene.js` and `mb-scene.css` draw
     the laptop and play its scenes in a loop: agents on several models, an
     HTML visual in a reply, a forwarded port from a container, a terminal,
@@ -55,7 +57,7 @@ it.
   - `fonts/` holds Inter, and JetBrains Mono for code, served from the site
     itself, with their licences.
   - `404.html` is the page for anything that isn't found, in the homepage's
-    look.
+    look: an orange card on the white page.
   - `brand/` holds the brand kit's SVGs.
 - `worker.js` answers the download routes, and sends `/tour` to the homepage,
   which took that page's place. Every other request is served from the

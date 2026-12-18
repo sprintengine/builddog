@@ -59,7 +59,10 @@ export function cronForInstant(at: Date): string {
 }
 
 export interface ScheduleDraft {
+  /** The project each run starts in; empty with `folder`. */
   workspaceId: string;
+  /** A folder on the desktop each run starts in, by its full path there, in place of a project. */
+  folder?: string;
   prompt: string;
   cron: string;
   timezone: string;
@@ -107,7 +110,7 @@ export function scheduleActionMethod(
  */
 export function buildScheduleDraft(draft: ScheduleDraft): StudioScheduleDraft {
   return {
-    workspaceId: draft.workspaceId,
+    ...(draft.folder ? { workspaceRoot: draft.folder } : { workspaceId: draft.workspaceId }),
     prompt: draft.prompt.trim(),
     cron: draft.once != null ? cronForInstant(new Date(draft.once)) : draft.cron,
     timezone: draft.timezone,

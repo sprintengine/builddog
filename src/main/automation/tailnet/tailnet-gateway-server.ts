@@ -221,8 +221,9 @@ export type TailnetGatewayServerOptions = {
    */
   studio?: () => TailnetStudioHost | null
   /**
-   * The chat containers that this desktop made, for a paired device's socket
-   * on `/tailnet/v1/environments/<id>/studio`, read when one is asked for.
+   * The servers that this desktop carries a paired device's socket to (the
+   * containers that it made, and its WSL distributions and SSH machines), on
+   * `/tailnet/v1/environments/<id>/studio`, read when one is asked for.
    * Absent, those paths are not found.
    */
   containers?: () => TailnetContainerRelay | null
@@ -338,8 +339,9 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
   const streams = new Set<StreamSession>()
   // `origin`: the one a desktop window's Studio socket will say, named when
   // the ticket was asked for; null for every other socket, which says none.
-  // `environmentId` and `relayPath`: a ticket that a chat container's server
-  // minted, which opens that container's path and no other.
+  // `environmentId` and `relayPath`: a ticket that a carried server minted (a
+  // container's, a WSL distribution's or an SSH machine's), which opens that
+  // server's path and no other.
   const tickets = new Map<
     string,
     {
@@ -353,7 +355,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
     }
   >()
   const studioSockets = new Set<StudioSocket>()
-  // A device's sockets that this desktop carries to a chat container: closed
+  // A device's sockets that this desktop carries to another server: closed
   // when the device is removed or its grant changes, since the server there
   // holds the grant that its ticket named.
   const relaySockets = new Set<{ socket: Duplex; stream: Duplex | null; deviceId: string; opened: number }>()
@@ -423,7 +425,7 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
     })
     // A narrowed grant needs no push to the RPC stream or the Studio socket:
     // each re-reads the device on every message it answers. A carried socket
-    // is held by its container to the grant that its ticket named, so it is
+    // is held by the server there to the grant that its ticket named, so it is
     // closed, and the device's client connects again with a new ticket.
     const unsubscribeScopes = options.devices.onDeviceScopesChanged((device) => closeRelaysFor(device.id))
     unsubscribeRevocations = () => {
@@ -1280,8 +1282,8 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
     // and nothing else, and a socket says exactly the origin its ticket names.
     if (redeemed.origin !== origin || (redeemed.origin !== null && route !== 'studio' && route !== 'relay'))
       return rejectUpgrade(socket, 403, 'origin_not_allowed')
-    // A ticket that a chat container's server minted opens that container's
-    // path, and a ticket of this desktop's opens no container's.
+    // A ticket that a carried server minted opens that server's path, and a
+    // ticket of this desktop's opens no carried server's.
     const carried = route === 'relay' ? tailnetCarriedEnvironmentOf(path) : null
     if (redeemed.environmentId !== carried) return rejectUpgrade(socket, 401, 'unauthorized')
     // The ticket was minted behind `admitPeer`, but it rides in a URL; the
@@ -1564,11 +1566,13 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
   }
 
   /**
-   * `ws-ticket` naming a chat container: its server mints the ticket, with the
-   * device's grant cut to the carried ceiling, and this desktop keeps it, so
-   * the socket that presents it is the device's and opens that container's
-   * path alone. An id that is not one of this desktop's own chat containers
-   * is refused, whatever else it names.
+   * `ws-ticket` naming a server that this desktop holds (a container that it
+   * made, or for the owner's own device one of its WSL distributions or SSH
+   * machines): that server mints the ticket, with the device's grant cut to
+   * the carried ceiling, and this desktop keeps it, so the socket that
+   * presents it is the device's and opens that server's path alone. An id
+   * that is not one of this desktop's own places is refused, whatever else it
+   * names (`container-relay.ts`).
    */
   async function carriedTicket(
     response: ServerResponse,
@@ -1634,11 +1638,11 @@ export function createTailnetGatewayServer(options: TailnetGatewayServerOptions)
   }
 
   /**
-   * Carry an admitted device's socket to the chat container: a fresh
-   * front-door stream, the upgrade written again for the container's own
+   * Carry an admitted device's socket to the server that it named: a fresh
+   * front-door stream, the upgrade written again for that server's own
    * listener (its device path and ticket, its own host, the device's
-   * WebSocket key, no origin), then the bytes both ways. The container
-   * answers the handshake.
+   * WebSocket key, no origin), then the bytes both ways. That server answers
+   * the handshake.
    */
   async function carryToContainer(
     socket: Duplex,

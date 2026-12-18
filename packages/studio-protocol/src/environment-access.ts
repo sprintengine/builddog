@@ -32,15 +32,17 @@ import {
 // for each connection of each window. Only that connection may ask: a ticket
 // admits a window of Studio's own, which is shown what an owner is shown.
 //
-// A paired device (the phone, another desktop's window) does not reach an SSH
-// machine or a WSL distribution: those are reached only from the desktop that
-// holds their connection. The one exception is a chat's own container, which
-// the desktop made for one of its chats. The desktop lists those chats among
-// its own (`containerChats.list`), and when a device opens one, the desktop
-// asks the server in the container for a ticket for that device
-// (`environment.deviceTicket`) and carries the device's socket there. The
-// device never names the container, only the environment id of its server,
-// and the desktop finds the container by that id in its own records.
+// A paired device (the phone, another desktop's window) reaches a machine that
+// a desktop holds only through that desktop, which carries its socket there.
+// A chat's own container carries any device that may read chats: the desktop
+// lists those chats among its own (`containerChats.list`). A container made
+// by hand, a WSL distribution and an SSH machine carry only the owner's own
+// device (owner rulings 2026-12-13 and 2026-12-18), and none of them is
+// started for a device. When a device opens one, the desktop asks the server
+// there for a ticket for that device (`environment.deviceTicket`) and carries
+// the device's socket there. The device never names the machine, only the
+// environment id of its server, and the desktop finds the machine by that id
+// among its own places.
 //
 // Signing a chat's CLI in on the machine (decision R34) runs the CLI's own
 // login there as a plain child and reads its link, its one-time code and
@@ -167,8 +169,9 @@ export type StudioSignInStarted =
 export type StudioSignInDone = { ok: true } | { ok: false; message: string }
 
 /**
- * The most a paired device may do on a chat's own container that its desktop
- * carries it to: what that device may do on the desktop itself, and nothing
+ * The most a paired device may do on a server that its desktop carries it to
+ * (a container that the desktop made, or one of its WSL distributions or SSH
+ * machines): what that device may do on the desktop itself, and nothing
  * that it may not. A device that is the owner's own there (`machine:operate`)
  * is the owner's own here too, with every scope that it holds there. The one
  * scope that no device holds on its desktop, deciding who else reaches it, is
@@ -257,9 +260,10 @@ export type StudioEnvironmentAccessMethodMap = {
    * carries here, with exactly the scopes named, each one of
    * `STUDIO_CARRIED_DEVICE_SCOPES`, and as the owner's own only when `owner`
    * says that the device is the owner's own on that desktop (absent, it is
-   * not). `environmentId` is the id of the Studio the
-   * desktop paired the device with, and a Studio of any other id refuses, so a
-   * container made again never takes a ticket meant for the one before. The
+   * not). `environmentId` is the id of the Studio that
+   * the device asked the desktop for, and a Studio of any other id refuses, so
+   * a container made again, or another server on the same route, never takes
+   * a ticket meant for the one before. The
    * device's connections end with the shell connection that asked. The
    * desktop's shell alone asks.
    */

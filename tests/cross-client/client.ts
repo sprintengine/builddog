@@ -37,6 +37,15 @@ export type DeviceReach = {
    */
   openContainer?(environmentId: string): Promise<{ code: string; message: string } | null>
   /**
+   * Open a server that the desktop carries this device to (a WSL distribution
+   * or an SSH machine of its own) as this device's own code opens one, and say
+   * which server answered and whether it took the device for the owner's own;
+   * or the refusal's code and words.
+   */
+  carried?(
+    environmentId: string,
+  ): Promise<{ environmentId: string | null; owner: boolean } | { code: string; message: string }>
+  /**
    * Hold the desktop's extension frames as a pane of this device's window
    * holds another machine's: their documents, calls and pushes over the
    * window's own connection there. Release it when done.

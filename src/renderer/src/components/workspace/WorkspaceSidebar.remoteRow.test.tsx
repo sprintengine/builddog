@@ -268,8 +268,9 @@ test('WorkspaceSidebar.remoteRow', async () => {
         `the line previews the reply: ${idle.textContent}`,
       )
       assert.ok((asking.textContent ?? '').includes('Asked a question'), 'a waiting chat says what it waits on')
-      // …and the branch its machine names for it, where a local line draws one.
-      assert.ok((idle.textContent ?? '').includes('agent/project-review'), `the branch: ${idle.textContent}`)
+      // …and not the branch its machine names for it, which is the card's
+      // (owner request 2026-12-18).
+      assert.ok(!(idle.textContent ?? '').includes('agent/project-review'), `no branch: ${idle.textContent}`)
 
       // …and its clock: idle since the agent finished, three hours ago.
       assert.ok((idle.textContent ?? '').includes('3h'), `the idle clock: ${idle.textContent}`)

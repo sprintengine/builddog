@@ -565,6 +565,19 @@ test('terminalLines', async () => {
     // rather than claiming a number it does not have.
     const anonymous = diffScopeCopy({ diffScope: 'landed', branch: 'feat/y', files, pullRequests: [] })
     assert.match(anonymous.tooltip, /uncommitted here since its pull request was merged$/)
+
+    const reviewing = diffScopeCopy({
+      diffScope: 'reviewing',
+      branch: 'feat/y',
+      files: { added: 1, updated: 0, removed: 0 },
+      pullRequests: [pr({ number: 418, state: 'open' })],
+    })
+    assert.equal(
+      reviewing.tooltip,
+      // design-tokens-allow: the literal is a pull request NUMBER in the tooltip's own words, not a colour
+      '1 file added \u2014 uncommitted here, and not yet in pull request #418',
+    )
+    assert.equal(reviewing.dim, false, 'what has not reached the pull request is attributable work')
   }
 
   // The whole of decision 2, stated on the pure function: a merged PRIMARY pull
@@ -587,10 +600,24 @@ test('terminalLines', async () => {
       { additions: 202, deletions: 122, changedFiles: 9, files: { added: 5, updated: 3, removed: 1 }, scope: 'branch' },
       'a reading we could not take degrades to the span, never to a confident zero',
     )
+    // An open pull request holds the branch's work, and its mark says so on
+    // the line, so the numbers say only what has not reached it yet (owner
+    // request 2026-12-18).
     assert.deepEqual(
-      lineDiffOf(withUncommitted, [pr({ state: 'open' })]).scope,
+      lineDiffOf(withUncommitted, [pr({ state: 'open' })]),
+      {
+        additions: 3,
+        deletions: 1,
+        changedFiles: 2,
+        files: { added: 1, updated: 1, removed: 0 },
+        scope: 'reviewing',
+      },
+      'an open primary shows what is still uncommitted',
+    )
+    assert.deepEqual(
+      lineDiffOf(span, [pr({ state: 'open' })]).scope,
       'branch',
-      'an open primary keeps the span',
+      'an open primary with no uncommitted reading degrades to the span',
     )
     // A merged pull request the agent opened in ANOTHER repository (the union)
     // says nothing about this branch: main did
@@ -614,14 +641,14 @@ test('terminalLines', async () => {
     )
     assert.deepEqual(lineDiffOf(withUncommitted, []).scope, 'branch', 'no pull request at all keeps the span')
     // Decision 5's primary rule doing the work: a NEW open pull request on a
-    // branch whose earlier one merged is the primary, so the line goes back to
-    // the span — the branch has work outstanding again.
+    // branch whose earlier one merged is the primary, so the line reads as one
+    // in review rather than as landed.
     assert.deepEqual(
       lineDiffOf(withUncommitted, [
         pr({ number: 418, state: 'merged', openedAt: 1_000 }),
         pr({ number: 420, state: 'open', openedAt: 2_000, url: 'https://github.com/acme/builddog/pull/420' }),
       ]).scope,
-      'branch',
+      'reviewing',
       'a newer open pull request takes the mark back, and the number with it',
     )
     // An unresolved checkout has no summary to read: exactly what it drew before.
@@ -686,7 +713,14 @@ test('terminalLines', async () => {
       meshPanes: [],
       summaries,
     })
-    assert.deepEqual([open.lines[0].additions, open.lines[0].diffScope], [202, 'branch'])
+    assert.deepEqual([open.lines[0].additions, open.lines[0].diffScope], [3, 'reviewing'])
+    const none = terminalLinesOf({
+      workspace: workspace(),
+      sessions: [session({ sessionId: 's1', pullRequests: [] })],
+      meshPanes: [],
+      summaries,
+    })
+    assert.deepEqual([none.lines[0].additions, none.lines[0].diffScope], [202, 'branch'])
   }
 
   // The pull requests a line wears come straight off the session snapshot:

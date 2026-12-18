@@ -44,6 +44,12 @@ export type EnvironmentEntry = {
    * a machine, and `stopped` while its chat rests. Absent on every other.
    */
   chatContainer?: { stopped: boolean }
+  /**
+   * A paired desktop's WSL distribution or SSH machine, which that desktop
+   * carries this one to (`relay:`, which names no kind). Absent on every
+   * other, a container that a paired desktop made included.
+   */
+  carriedMachine?: 'wsl' | 'ssh'
 }
 
 export const UNKNOWN_CONNECTION: EnvironmentConnection = { state: 'unknown', detail: null, lastReachedAt: null }

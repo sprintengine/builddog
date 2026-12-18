@@ -6,7 +6,9 @@ const test = require("node:test");
 // The phone's side of the shared list: it merges what each owner's desktop
 // shares, asks an introduction for a tailnet machine that it has no pairing
 // with, keeps the pairing only when the machine answers as the one asked for,
-// and says of an SSH machine that it cannot open it.
+// and says of an SSH machine that it opens through the desktop that added it
+// when the phone is the owner's own there, and that it cannot open it
+// otherwise.
 
 const buildRoot = path.resolve(__dirname, "../../../.mobile-test-build/mobile");
 const { createPlacesRunner, forgottenSessions, phonePlaceViews, runPlacesPass } = require(path.join(buildRoot, "src/features/settings/phonePlaces.js"));
@@ -98,13 +100,19 @@ test("a machine that the phone holds a pairing with, a revoked one too, is not i
   }
 });
 
-test("the list says of an SSH machine that the phone cannot open it, and of a tailnet machine that it is being introduced", () => {
+test("the list says of an SSH machine that it opens through the desktop that added it, and of a tailnet machine that it is being introduced", () => {
   const views = phonePlaceViews(shared, [desk]);
   const sentences = Object.fromEntries(views.map((view) => [view.place.name, placeSentence(view)]));
   assert.deepEqual(sentences, {
-    "build-box": "mac-mini added it, and this device cannot open an SSH machine.",
+    "build-box": "mac-mini added it. It opens through mac-mini.",
     "linux-server": "mac-mini added it. This device is being introduced to it.",
   });
+  // A phone that is less than the owner's own on that desktop is not carried there, and has no SSH of its own.
+  const guest = phonePlaceViews(shared, [{ ...desk, tailnetScopes: ["conversation:read"] }]);
+  assert.equal(
+    placeSentence(guest.find((view) => view.place.id === "env-box")),
+    "mac-mini added it, and this device cannot open an SSH machine.",
+  );
   // Once introduced, the machine is one of the phone's desktops.
   const known = phonePlaceViews(shared, [desk, { ...desk, deviceId: "tnd_linux", environmentId: "env-linux" }]);
   assert.deepEqual(known.find((view) => view.place.id === "env-linux").here, { kind: "known" });

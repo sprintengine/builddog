@@ -9,8 +9,9 @@ import { placeViews } from './place-states'
 // How each shared place stands on the device that shows it: the ones that it
 // lists already, a tailnet machine that is being introduced or that nothing
 // can introduce, an SSH machine that needs this device's own access, a
-// container whose machine is not paired, and a browser tab that opens only
-// the machine that it is on.
+// container whose machine is not paired, a WSL distribution or an SSH machine
+// that the desktop holding it carries the owner's own devices to, and a
+// browser tab that opens only the machine that it is on.
 
 const LAPTOP = 'env-laptop' as EnvironmentId
 const DESK = 'env-desk' as EnvironmentId
@@ -54,15 +55,39 @@ function views(overrides: Partial<Parameters<typeof placeViews>[0]> = {}) {
   return Object.fromEntries(result.map((view) => [view.place.name, { here: view.here, addedBy: view.addedBy }]))
 }
 
-test('a desktop that is paired with the machine that added the places', () => {
+test('a desktop that is paired with the machine that added the places, as the owner’s own', () => {
   assert.deepEqual(views(), {
     // This device's own place: it lists it already, and it added it itself.
     'mac-mini': { here: { kind: 'known' }, addedBy: null },
     'linux-server': { here: { kind: 'introducing' }, addedBy: 'mac-mini' },
-    'build-box': { here: { kind: 'needs-set-up' }, addedBy: 'mac-mini' },
-    // The container is listed as a machine through the paired desk computer, so it is left to that row.
-    Ubuntu: { here: { kind: 'cannot-open', why: 'elsewhere' }, addedBy: 'mac-mini' },
+    // The container, the SSH machine and the distribution are listed as
+    // machines through the paired desk computer, so they are left to those rows.
   })
+})
+
+test('a desktop that is less than the owner’s own on the machine that holds them opens an SSH machine with its own SSH, and no distribution', () => {
+  const guest = views({ pairings: [{ ...deskPairing, scopes: ['conversation:read'] as TailnetScope[] }] })
+  assert.deepEqual(guest['build-box']?.here, { kind: 'needs-set-up' })
+  assert.deepEqual(guest.Ubuntu?.here, { kind: 'cannot-open', why: 'elsewhere' })
+  // Not paired with that machine at all, the distribution waits on the pairing.
+  assert.deepEqual(views({ pairings: [] }).Ubuntu?.here, { kind: 'cannot-open', why: 'through' })
+})
+
+test('a phone that is the owner’s own on the desktop that holds them opens its distribution and its SSH machine through that desktop', () => {
+  const phone = views({ client: 'phone', self: null, known: (id) => id === DESK })
+  assert.deepEqual(phone['build-box']?.here, { kind: 'carried' })
+  assert.deepEqual(phone.Ubuntu?.here, { kind: 'carried' })
+  // A container made by hand is still the desktop's window's to open.
+  assert.deepEqual(phone.Container?.here, { kind: 'cannot-open', why: 'elsewhere' })
+  // A guest there is carried to neither, and has no SSH of its own.
+  const guest = views({
+    client: 'phone',
+    self: null,
+    known: (id) => id === DESK,
+    pairings: [{ ...deskPairing, scopes: ['conversation:read'] as TailnetScope[] }],
+  })
+  assert.deepEqual(guest['build-box']?.here, { kind: 'cannot-open', why: 'ssh' })
+  assert.deepEqual(guest.Ubuntu?.here, { kind: 'cannot-open', why: 'elsewhere' })
 })
 
 test('nothing introduces a tailnet machine through a pairing that is not the owner’s, or that was itself an introduction', () => {

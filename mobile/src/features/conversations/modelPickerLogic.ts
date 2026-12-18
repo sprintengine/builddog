@@ -441,3 +441,64 @@ export function costliestEffort(levels: readonly EffortLevel[]): string | null {
 export function keptEffort(levels: readonly EffortLevel[], value: string | null): string | null {
   return value && levels.some((level) => level.id === value) ? value : null;
 }
+
+/**
+ * The CLI, model and effort last picked on New for one desktop, which New
+ * opens on the next time. The desktop keeps its own last pick in settings
+ * that a phone cannot read, so the phone remembers its own, one per desktop:
+ * each desktop runs its own CLIs.
+ */
+export type RememberedModelPick = { cli: string; model: string | null; effort: string | null };
+
+/** Each desktop's remembered pick, by its device id. */
+export type ModelPicks = Record<string, RememberedModelPick>;
+
+/** The picks as stored, with anything that is not one dropped. */
+export function normalizeModelPicks(raw: unknown): ModelPicks {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const picks: ModelPicks = {};
+  for (const [deviceId, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!value || typeof value !== "object") continue;
+    const { cli, model, effort } = value as Record<string, unknown>;
+    if (typeof cli !== "string" || !cli) continue;
+    picks[deviceId] = {
+      cli,
+      model: typeof model === "string" && model ? model : null,
+      effort: typeof effort === "string" && effort ? effort : null,
+    };
+  }
+  return picks;
+}
+
+/**
+ * The picks with this desktop's pick set; a pick of no CLI ("Desktop
+ * default") forgets it, so New opens on the desktop's default again.
+ */
+export function recordModelPick(
+  picks: ModelPicks,
+  deviceId: string,
+  selection: PickerSelection,
+  effort: string | null,
+): ModelPicks {
+  const next = { ...picks };
+  if (selection.cli) next[deviceId] = { cli: selection.cli, model: selection.model, effort };
+  else delete next[deviceId];
+  return next;
+}
+
+/**
+ * What New opens on from a remembered pick, kept to what the desktop still
+ * offers: no pick where its CLI is gone, the CLI's own default where the
+ * model is gone, and no effort where the CLI no longer declares it.
+ */
+export function restoredModelPick(
+  providers: readonly PickerProvider[],
+  pick: RememberedModelPick | undefined,
+): { selection: PickerSelection; effort: string | null } | null {
+  if (!pick) return null;
+  const provider = providers.find((entry) => entry.cli === pick.cli);
+  if (!provider) return null;
+  const families = provider.rows.flatMap((row) => (row.family ? [row.family] : []));
+  const model = pick.model && familyForModel(families, pick.model) ? pick.model : null;
+  return { selection: { cli: provider.cli, model }, effort: keptEffort(provider.levels, pick.effort) };
+}
