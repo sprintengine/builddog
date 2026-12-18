@@ -24,10 +24,33 @@ export type HomeStackParamList = {
    * New from the Scheduled list, which opens as a scheduled agent.
    */
   ChooseProject: { scheduled?: boolean } | undefined;
-  /** Step two: the first message of a chat on the chosen project. */
+  /**
+   * One folder on a desktop and the folders in it, walked from New's project
+   * screen: to start a chat in one (`start`), or to choose where a new
+   * project goes (`parent`). `repository` says whether the folder is one.
+   */
+  ChooseFolder: {
+    deviceId: string;
+    desktopName: string;
+    path: string;
+    purpose: "start" | "parent";
+    repository?: boolean;
+    scheduled?: boolean;
+  };
+  /** A new project on a desktop, made before New opens on it. `parentDir` is the folder chosen for it. */
+  NewProject: { deviceId: string; desktopName: string; parentDir?: string; scheduled?: boolean };
+  /**
+   * Step two: the first message of a chat on the chosen project. A chat in a
+   * folder no project names has `folder` (and an empty `workspaceId`), and
+   * one under no project has `noProject`.
+   */
   NewChat: {
     deviceId: string;
     workspaceId: string;
+    folder?: string;
+    /** The folder is a git repository, so Worktree may be offered there. */
+    repository?: boolean;
+    noProject?: boolean;
     projectName: string;
     desktopName: string;
     /** Opens with the model sheet up: a deep link's, so the picker can be reached in one step. */

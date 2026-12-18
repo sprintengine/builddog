@@ -61,6 +61,8 @@ export interface ChatDesktop {
   name: string;
   /** Whether New may start a chat here: it streams chats and this phone may operate them. */
   canStart: boolean;
+  /** Where else New may start a chat here than in one of its projects; see `PhoneChatOffers`. */
+  startsIn: { noProject: boolean; folder: boolean; newProject: boolean };
   /** How the desktop draws itself as a machine, when its identity says; see `desktopMachineMark`. */
   machineMark: { kind: string; color: string } | null;
 }
@@ -268,6 +270,11 @@ export function ChatsProvider({
         deviceId: session.deviceId,
         name: session.desktopName,
         canStart: canStartChats(session, offersOf(session)),
+        startsIn: {
+          noProject: offersOf(session).noProjectChats,
+          folder: offersOf(session).folderChats,
+          newProject: offersOf(session).newProjects,
+        },
         machineMark: session.machineMark ?? null,
       },
       api: workspacesApiOverride ?? createTailnetWorkspacesApi(studioTargetOf(session)),

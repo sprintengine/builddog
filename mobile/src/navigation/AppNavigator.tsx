@@ -19,7 +19,10 @@ import { AppearanceScreen } from "../features/settings/AppearanceScreen";
 import { DesktopDetailScreen } from "../features/settings/DesktopDetailScreen";
 import { DesktopsScreen } from "../features/settings/DesktopsScreen";
 import { useChats } from "../features/conversations/ChatsContext";
-import { ChooseProjectScreen } from "../features/conversations/ChooseProjectScreen";
+import { ChooseFolderScreen } from "../features/conversations/ChooseFolderScreen";
+import { ChooseProjectScreen, type ProjectChoice } from "../features/conversations/ChooseProjectScreen";
+import { NewProjectScreen } from "../features/conversations/NewProjectScreen";
+import { folderName } from "../features/conversations/folderPickLogic";
 import { ConversationsScreen } from "../features/conversations/ConversationsScreen";
 import { ConversationScreen } from "../features/conversations/ConversationScreen";
 import { ConversationLinkScreen } from "../features/conversations/ConversationLinkScreen";
@@ -101,6 +104,15 @@ function backToChat(
  * A chat in the top screen's place: a chat link's. Back from it is Back from
  * the screen it replaced.
  */
+/** New's route for a place chosen on the project screen, a folder screen or the new project form. */
+function newChatParams(choice: ProjectChoice): HomeStackParamList["NewChat"] {
+  const place = { deviceId: choice.deviceId, desktopName: choice.desktopName, projectName: choice.projectName };
+  if (choice.start.kind === "project") return { ...place, workspaceId: choice.start.workspaceId };
+  if (choice.start.kind === "folder")
+    return { ...place, workspaceId: "", folder: choice.start.folder, repository: choice.start.repository };
+  return { ...place, workspaceId: "", noProject: true };
+}
+
 const inPlaceOfTop = (target: HomeStackParamList["Conversation"]) => (state: NavigationState) => {
   // not-copy: this is a route name that the navigator matches, and no person reads it.
   const routes = routesInPlaceOfTop(state.routes, { name: "Conversation", params: target }, { name: "HomeOverview" });
@@ -377,8 +389,78 @@ export function AppNavigator() {
           <ChooseProjectScreen
             onBack={() => navigation.goBack()}
             onChoose={(choice) =>
-              navigation.navigate("NewChat", { ...choice, ...(route.params?.scheduled ? { scheduled: true } : {}) })
+              navigation.navigate("NewChat", { ...newChatParams(choice), ...(route.params?.scheduled ? { scheduled: true } : {}) })
             }
+            onNewProject={(desktop) =>
+              navigation.navigate("NewProject", { ...desktop, ...(route.params?.scheduled ? { scheduled: true } : {}) })
+            }
+            onOpenFolder={(desktop) =>
+              navigation.navigate("ChooseFolder", {
+                ...desktop,
+                path: "~",
+                purpose: "start",
+                ...(route.params?.scheduled ? { scheduled: true } : {}),
+              })
+            }
+          />
+        )}
+      </HomeStack.Screen>
+      <HomeStack.Screen name="ChooseFolder">
+        {({ navigation, route }) => (
+          <ChooseFolderScreen
+            deviceId={route.params.deviceId}
+            onBack={() => navigation.goBack()}
+            onChoose={(path) => {
+              const { deviceId, desktopName, scheduled } = route.params;
+              if (route.params.purpose === "parent") {
+                // Back to the form, with the folder it goes in; the folders walked to get here leave.
+                navigation.popTo("NewProject", { deviceId, desktopName, parentDir: path, ...(scheduled ? { scheduled } : {}) });
+                return;
+              }
+              navigation.navigate("NewChat", {
+                ...newChatParams({
+                  deviceId,
+                  desktopName,
+                  projectName: folderName(path),
+                  start: { kind: "folder", folder: path, repository: route.params.repository === true },
+                }),
+                ...(scheduled ? { scheduled } : {}),
+              });
+            }}
+            onOpen={(folder) =>
+              navigation.push("ChooseFolder", { ...route.params, path: folder.path, repository: folder.repository })
+            }
+            path={route.params.path}
+            purpose={route.params.purpose}
+          />
+        )}
+      </HomeStack.Screen>
+      <HomeStack.Screen name="NewProject">
+        {({ navigation, route }) => (
+          <NewProjectScreen
+            deviceId={route.params.deviceId}
+            onBack={() => navigation.goBack()}
+            onChooseParent={(from) =>
+              navigation.navigate("ChooseFolder", {
+                deviceId: route.params.deviceId,
+                desktopName: route.params.desktopName,
+                path: from,
+                purpose: "parent",
+              })
+            }
+            onCreated={(project) => {
+              // New takes the form's place: Back from it is Back to the projects, not to a form for one made already.
+              navigation.replace("NewChat", {
+                ...newChatParams({
+                  deviceId: route.params.deviceId,
+                  desktopName: route.params.desktopName,
+                  projectName: project.name,
+                  start: { kind: "folder", folder: project.path, repository: true },
+                }),
+                ...(route.params.scheduled ? { scheduled: true } : {}),
+              });
+            }}
+            {...(route.params.parentDir ? { parentDir: route.params.parentDir } : {})}
           />
         )}
       </HomeStack.Screen>
@@ -411,7 +493,13 @@ export function AppNavigator() {
               })
             }
             projectName={route.params.projectName}
-            workspaceId={route.params.workspaceId}
+            start={
+              route.params.noProject
+                ? { kind: "none" }
+                : route.params.folder
+                  ? { kind: "folder", folder: route.params.folder, repository: route.params.repository === true }
+                  : { kind: "project", workspaceId: route.params.workspaceId }
+            }
           />
         )}
       </HomeStack.Screen>

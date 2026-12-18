@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { Card, CardRow } from "../../components/Card";
-import { FolderGlyph, iconSize, RemoteMachineGlyph } from "../../components/glyphs";
+import { FolderGlyph, iconSize, NoProjectGlyph, PlusIcon, RemoteMachineGlyph } from "../../components/glyphs";
 import { ScreenFrame, useListContentStyle } from "../../components/Screen";
 import { SkeletonRows } from "../../components/Skeleton";
 import { useThemedStyles } from "../../theme/ThemeProvider";
@@ -11,18 +11,22 @@ import type { DesktopWorkspace } from "../../api/tailnetWorkspaces";
 import { loadProjectPicks, rememberProjectPick } from "../../storage/projectPicks";
 import { useChats } from "./ChatsContext";
 import { pickableProjects, type ProjectPicks } from "./conversationListLogic";
+import type { NewChatStart } from "./folderPickLogic";
 import { copy } from "../../../../src/shared/copy";
 
 export interface ProjectChoice {
   deviceId: string;
   desktopName: string;
-  workspaceId: string;
+  /** What the strip calls where the chat starts: the project's name, the folder's, or "No project". */
   projectName: string;
+  start: NewChatStart;
 }
 
 /**
  * Step one of a new chat: the projects each desktop that may start one has
- * open.
+ * open, and under them the other places a chat can start there, as the
+ * desktop's own picker offers them: a folder walked to on its disk, a new
+ * project, or no project (`OtherPlaces`).
  *
  * Grouped under the desktop they are on, with the machine glyph as the heading
  * — and no heading at all when one desktop is paired, because a heading that
@@ -36,7 +40,19 @@ export interface ProjectChoice {
  * (`pickableProjects`); a desktop that keeps none is ordered by this phone's
  * own picks, which are remembered here for that.
  */
-export function ChooseProjectScreen({ onBack, onChoose }: { onBack: () => void; onChoose: (choice: ProjectChoice) => void }) {
+export function ChooseProjectScreen({
+  onBack,
+  onChoose,
+  onOpenFolder,
+  onNewProject,
+}: {
+  onBack: () => void;
+  onChoose: (choice: ProjectChoice) => void;
+  /** Walk a desktop's folders for one to start the chat in. */
+  onOpenFolder: (desktop: { deviceId: string; desktopName: string }) => void;
+  /** Make a new project on a desktop and start the chat in it. */
+  onNewProject: (desktop: { deviceId: string; desktopName: string }) => void;
+}) {
   const styles = useThemedStyles(createStyles);
   const contentStyle = useListContentStyle();
   const { desktops, apiFor } = useChats();
@@ -80,7 +96,13 @@ export function ChooseProjectScreen({ onBack, onChoose }: { onBack: () => void; 
       desktop,
       projects: pickableProjects(byDesktop[desktop.deviceId] ?? [], picks[desktop.deviceId]),
     }))
-    .filter((group) => group.projects.length > 0);
+    .filter(
+      (group) =>
+        group.projects.length > 0 ||
+        group.desktop.startsIn.folder ||
+        group.desktop.startsIn.newProject ||
+        group.desktop.startsIn.noProject,
+    );
   const oneDesktop = groups.length <= 1;
 
   return (
@@ -103,6 +125,7 @@ export function ChooseProjectScreen({ onBack, onChoose }: { onBack: () => void; 
                   </Text>
                 </View>
               )}
+              {group.projects.length > 0 ? (
               <Card variant="list">
                 {group.projects.map((project, index) => (
                   <CardRow
@@ -116,19 +139,97 @@ export function ChooseProjectScreen({ onBack, onChoose }: { onBack: () => void; 
                       onChoose({
                         deviceId: group.desktop.deviceId,
                         desktopName: group.desktop.name,
-                        workspaceId: project.workspaceId,
                         projectName: project.projectName,
+                        start: { kind: "project", workspaceId: project.workspaceId },
                       });
                     }}
                     title={project.projectName}
                   />
                 ))}
               </Card>
+              ) : null}
+              <OtherPlaces
+                desktop={{ deviceId: group.desktop.deviceId, desktopName: group.desktop.name }}
+                onChoose={onChoose}
+                onNewProject={onNewProject}
+                onOpenFolder={onOpenFolder}
+                startsIn={group.desktop.startsIn}
+              />
             </View>
           ))
         )}
       </ScrollView>
     </ScreenFrame>
+  );
+}
+
+/**
+ * The places on a desktop that are not one of its open projects, after them,
+ * as the desktop's own picker has them: a folder found by walking its disk,
+ * a new project, and no project at all. Each is offered only where this
+ * pairing may start a chat there that way.
+ */
+function OtherPlaces({
+  desktop,
+  startsIn,
+  onChoose,
+  onOpenFolder,
+  onNewProject,
+}: {
+  desktop: { deviceId: string; desktopName: string };
+  startsIn: { noProject: boolean; folder: boolean; newProject: boolean };
+  onChoose: (choice: ProjectChoice) => void;
+  onOpenFolder: (desktop: { deviceId: string; desktopName: string }) => void;
+  onNewProject: (desktop: { deviceId: string; desktopName: string }) => void;
+}) {
+  const words = copy.phone.conversations.chooseProjectScreen;
+  const rows = [
+    startsIn.folder
+      ? {
+          key: "folder",
+          title: words.openAFolder,
+          label: words.openAFolderOn(desktop.desktopName),
+          leading: <FolderGlyph size={iconSize.sm} tone="textSubtle" />,
+          chevron: true,
+          onPress: () => onOpenFolder(desktop),
+        }
+      : null,
+    startsIn.newProject
+      ? {
+          key: "new",
+          title: words.newProject,
+          label: words.newProjectOn(desktop.desktopName),
+          leading: <PlusIcon size={iconSize.sm} tone="textSubtle" />,
+          chevron: true,
+          onPress: () => onNewProject(desktop),
+        }
+      : null,
+    startsIn.noProject
+      ? {
+          key: "none",
+          title: words.noProject,
+          label: words.noProjectOn(desktop.desktopName),
+          leading: <NoProjectGlyph size={iconSize.sm} />,
+          chevron: true,
+          onPress: () => onChoose({ ...desktop, projectName: words.noProject, start: { kind: "none" } }),
+        }
+      : null,
+  ].filter((row) => row !== null);
+  if (rows.length === 0) return null;
+  return (
+    <Card variant="list">
+      {rows.map((row, index) => (
+        <CardRow
+          accessibilityLabel={row.label}
+          chevron={row.chevron}
+          first={index === 0}
+          key={row.key}
+          leading={row.leading}
+          onPress={row.onPress}
+          title={row.title}
+        />
+      ))}
+    </Card>
   );
 }
 

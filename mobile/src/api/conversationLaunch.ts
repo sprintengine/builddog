@@ -34,14 +34,17 @@ export const CONVERSATION_CREATE_TIMEOUT_MS = 60_000;
 export const CONTAINER_CREATE_TIMEOUT_MS = 51 * 60_000;
 
 export interface CreateConversationInput {
-  /** The project to start in; ignored with `noProject`. */
+  /** The project to start in; ignored with `noProject` or `folder`. */
   workspaceId: string;
-  /**
-   * Start the chat under no project, in a folder of its own on the desktop,
-   * in place of `workspaceId`. Only to a desktop that advertises
-   * `new-chat-no-project`: an older one refuses a call with no workspace.
-   */
+  /** Start the chat under no project, in a folder of its own on the desktop, in place of `workspaceId`. */
   noProject?: boolean;
+  /**
+   * Start the chat in this folder on the desktop, by its full path there, in
+   * place of `workspaceId`: a folder that no project there names yet, as the
+   * desktop's own New chat starts one in a folder it browsed. The chat is new
+   * by what it is, so `newChat` is not sent with it.
+   */
+  folder?: string;
   /** The chat's first message. */
   prompt?: string;
   /** CLI plugin id from `cli.runtime.list`; omitted takes the desktop's last-selected CLI. */
@@ -125,7 +128,12 @@ export type ConversationCreateArgs = StudioConversationCreate;
  * be a choice of nothing, and the desktop reads a present field as a choice.
  */
 export function buildConversationCreateArgs(input: CreateConversationInput): ConversationCreateArgs {
-  const args: Record<string, unknown> = input.noProject ? { noProject: true } : { workspaceId: input.workspaceId.trim() };
+  const folder = input.folder?.trim() ?? "";
+  const args: Record<string, unknown> = input.noProject
+    ? { noProject: true }
+    : folder
+      ? { folder }
+      : { workspaceId: input.workspaceId.trim() };
   const prompt = input.prompt === undefined ? "" : plainLineBreaks(input.prompt).trim();
   if (prompt) args.prompt = prompt;
   if (input.cli?.trim()) args.cli = input.cli.trim();
@@ -133,12 +141,13 @@ export function buildConversationCreateArgs(input: CreateConversationInput): Con
   if (isConversationWirePermissionPreset(input.permissionPreset)) {
     args.permissionPreset = input.permissionPreset;
   }
-  if (input.newChat) args.newChat = true;
+  // A chat in a folder or under no project is new by what it is.
+  if (input.newChat && !input.noProject && !folder) args.newChat = true;
   // A worktree is where a new chat is born; the desktop refuses one asked
-  // for a chat joining a workspace, so it is never sent without `newChat`.
-  // "No project" takes the workspace's place, and no worktree: there is no
-  // checkout to cut one from.
-  if (input.newChat && input.worktree && !input.noProject && !input.container) args.worktree = true;
+  // for a chat joining a workspace, so it is never sent without `newChat`
+  // or a folder. "No project" takes the workspace's place, and no worktree:
+  // there is no checkout to cut one from.
+  if ((input.newChat || folder) && input.worktree && !input.noProject && !input.container) args.worktree = true;
   // The desktop's own computer is the one place the phone offers.
   if (input.container) args.container = { place: { kind: "local" } };
   const effort = input.effort?.trim();
