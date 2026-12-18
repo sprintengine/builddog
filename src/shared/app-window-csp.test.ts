@@ -19,13 +19,6 @@ describe('desktopWindowCsp', () => {
     expect(script).not.toContain("'unsafe-eval'")
   })
 
-  it('allows an inline script only by the hash that the build gives it', () => {
-    const hash = "'sha256-abc='"
-    const script = directives(desktopWindowCsp({ inlineScripts: [hash] })).get('script-src') ?? []
-    expect(script).toContain(hash)
-    expect(script).not.toContain("'unsafe-inline'")
-  })
-
   it('names no web host, so the window cannot reach one by itself', () => {
     const policy = directives(desktopWindowCsp())
     for (const [name, sources] of policy) {

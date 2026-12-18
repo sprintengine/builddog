@@ -1,5 +1,4 @@
 import { execFileSync } from 'node:child_process'
-import { createHash } from 'node:crypto'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
@@ -114,21 +113,15 @@ function desktopCspMetaPlugin(): Plugin {
       dev = config.command === 'serve'
     },
     transformIndexHtml: {
-      // After every other plugin, so that the inline scripts are hashed as they ship.
+      // After every other plugin, so that the policy is the first thing in <head>.
       order: 'post',
-      handler(html) {
-        // The splash is one standalone page whose script is inline, so that it
-        // paints before anything else loads. Its scripts are allowed by their
-        // hashes, and no other inline script is.
-        const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gu)].map(
-          (match) => `'sha256-${createHash('sha256').update(match[1]!).digest('base64')}'`,
-        )
+      handler() {
         return [
           {
             tag: 'meta',
             attrs: {
               'http-equiv': 'Content-Security-Policy',
-              content: desktopWindowCsp({ dev, inlineScripts: inline }),
+              content: desktopWindowCsp({ dev }),
             },
             injectTo: 'head-prepend',
           },

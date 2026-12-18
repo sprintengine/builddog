@@ -30,8 +30,14 @@ test('a stable build loads the splash exactly as before, with no query', () => {
 test('splash.html picks its plate before the first paint', () => {
   const html = readFileSync(join(process.cwd(), 'src/renderer/splash.html'), 'utf8')
   const bodyAt = html.lastIndexOf('<body>')
-  const channelScriptAt = html.indexOf("URLSearchParams(location.search).get('channel') === 'nightly'")
+  // The channel's script is a file of its own, so that the window's
+  // Content-Security-Policy allows no inline script, and it is loaded in
+  // <head>, ahead of the body.
+  const channelScriptAt = html.indexOf('<script src="./splash-channel.js"></script>')
   assert.ok(channelScriptAt > 0 && channelScriptAt < bodyAt, 'the channel is read in <head>, ahead of the body')
+  const channelScript = readFileSync(join(process.cwd(), 'src/renderer/public/splash-channel.js'), 'utf8')
+  assert.ok(channelScript.includes("URLSearchParams(location.search).get('channel') === 'nightly'"))
+  assert.doesNotMatch(html, /<script>/)
   assert.match(html, /--hero: radial-gradient\(120% 90% at 22% 0%, #ff8246, #f84924 46%, #dc3219\)/)
   assert.match(
     html,

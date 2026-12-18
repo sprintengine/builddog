@@ -219,7 +219,10 @@ export function createMainWindow({
     ...materialOptions,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false,
+      // Sandboxed, like every other window. The preload is one file that
+      // requires only electron (scripts/check-sandboxed-preloads.mjs checks
+      // it), so it needs nothing that the sandbox takes away.
+      sandbox: true,
       // Off when the managed policy turns the spellchecker off (spellcheck-policy.ts).
       spellcheck: spellcheckAllowed(),
       // Background throttling stays ON (Electron's default), deliberately.
@@ -405,7 +408,10 @@ export function createDiagnosticsWindow(): BrowserWindow {
     autoHideMenuBar: true,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false,
+      // Sandboxed, like every other window. The preload is one file that
+      // requires only electron (scripts/check-sandboxed-preloads.mjs checks
+      // it), so it needs nothing that the sandbox takes away.
+      sandbox: true,
       // Off when the managed policy turns the spellchecker off (spellcheck-policy.ts).
       spellcheck: spellcheckAllowed(),
     },
@@ -531,7 +537,10 @@ export function openAuxWindow({ kind, singletonKey, params, bounds = null, focus
     backgroundColor: getWindowCanvasColor(),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false,
+      // Sandboxed, like every other window. The preload is one file that
+      // requires only electron (scripts/check-sandboxed-preloads.mjs checks
+      // it), so it needs nothing that the sandbox takes away.
+      sandbox: true,
       // Off when the managed policy turns the spellchecker off (spellcheck-policy.ts).
       spellcheck: spellcheckAllowed(),
       // A diff or editor window hosts no terminal and no background work, so it

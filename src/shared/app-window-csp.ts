@@ -31,19 +31,15 @@ import { EXTENSION_FRAME_SCHEME } from './extension-frames'
 
 /**
  * The policy for the built app. `dev` adds what the Vite dev server needs, and
- * is never used in a build. `inlineScripts` are the hashes of a page's own
- * inline scripts (the splash's), as `'sha256-…'` sources.
+ * is never used in a build. A page's scripts are files of its own, never
+ * inline, so no inline script is allowed outside the dev server.
  */
-export function desktopWindowCsp(options: { dev?: boolean; inlineScripts?: readonly string[] } = {}): string {
+export function desktopWindowCsp(options: { dev?: boolean } = {}): string {
   const loopback = 'ws://127.0.0.1:* ws://localhost:*'
   return [
     "default-src 'self'",
     // The dev server injects an inline module that starts React's fast refresh.
-    [
-      "script-src 'self' 'wasm-unsafe-eval'",
-      ...(options.inlineScripts ?? []),
-      ...(options.dev ? ["'unsafe-inline'"] : []),
-    ].join(' '),
+    ["script-src 'self' 'wasm-unsafe-eval'", ...(options.dev ? ["'unsafe-inline'"] : [])].join(' '),
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
