@@ -4,20 +4,22 @@
 // environment list says it stands. The transcript stays drawn from what the
 // window holds, and this row in the composer tray says, in words, that the
 // connection is being made again and what becomes of a message sent
-// meanwhile, so a quiet chat never reads as a stuck one. A short blip says
-// nothing: the row waits a moment before it appears.
+// meanwhile, so a quiet chat never reads as a stuck one. A short drop says
+// nothing: the row waits until the client has tried a few times by itself
+// (`useLasting.ts`), since most drops are over well before then.
 
-import React, { useEffect, useState, useSyncExternalStore } from 'react'
+import React, { useSyncExternalStore } from 'react'
 
 import { Spinner } from '../../ui'
 import { watchWindowStudio, windowStudioState, type WindowStudioState } from '../../../studio/windowStudioClient'
 import { environmentReachWords, useEnvironmentAway, useEnvironmentReach } from '../../../hooks/useEnvironmentReach'
 import { useEnvironmentMachineName } from '../../../hooks/useMachineIdentity'
+import { CONNECTION_QUIET_MS, useLasting } from '../../../hooks/useLasting'
 import { ComposerTrayRow } from './composerTray'
 import { copy } from '../../../../../shared/copy'
 
-/** How long a dropped connection goes unmentioned, so a blip does not flicker a row. */
-export const STUDIO_RECONNECT_GRACE_MS = 1_500
+/** How long a dropped connection goes unmentioned, so a short drop does not flicker a row. */
+export const STUDIO_RECONNECT_GRACE_MS = CONNECTION_QUIET_MS
 
 const noWatch = () => () => undefined
 
@@ -73,17 +75,8 @@ export const StudioConnectionNotice = React.memo(function StudioConnectionNotice
   const reconnecting = route
     ? reach === null || reach.kind === 'up' || reach.kind === 'connecting' || reach.kind === 'container-starting'
     : state === 'reconnecting'
-  const down = words !== null
-  // Whether the connection has been down for longer than a blip.
-  const [lasting, setLasting] = useState(false)
-  useEffect(() => {
-    if (!down) {
-      setLasting(false)
-      return
-    }
-    const timer = window.setTimeout(() => setLasting(true), graceMs)
-    return () => window.clearTimeout(timer)
-  }, [down, graceMs])
+  // Whether the connection has been down for longer than a short drop.
+  const lasting = useLasting(words !== null, graceMs)
   if (!words || !lasting) return null
   return (
     <ComposerTrayRow tone="warn" glyph={reconnecting ? <Spinner /> : undefined}>

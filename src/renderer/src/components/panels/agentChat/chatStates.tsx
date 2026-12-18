@@ -13,7 +13,9 @@ export type ChatReadiness =
   | { kind: 'no-workspace-folder' }
   | { kind: 'provider-unavailable'; providerId: string }
   | { kind: 'model-unavailable'; providerId: string; modelId: string }
-  | { kind: 'error'; message: string }
+  // `waitsForMachine`: the machine the chat runs on is not answering. The
+  // composer stays open, and a message waits in the queue until it answers.
+  | { kind: 'error'; message: string; waitsForMachine?: true }
   // A New chat opened before its worktree (utils/newChatWorktree.ts): nothing
   // starts until the worktree is the chat's folder, or the attempt failed.
   | { kind: 'preparing-worktree' }

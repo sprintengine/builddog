@@ -484,6 +484,23 @@ that runs the chat runs, so no path is respelled between the CLI and its
 runtime. Paths are respelled once, between the window and the distribution's
 BuildDog (`shared/machine-spelling.ts`).
 
+### When the connection to a machine drops
+
+The window's connection to a WSL distribution, an SSH machine or a paired
+desktop sometimes drops for a second or two, and the client reconnects by
+itself. A chat says nothing about a drop for its first ten seconds
+(`CONNECTION_QUIET_MS` in `hooks/useLasting.ts`), which gives the client time
+for a few attempts, and nothing changes about what the person can do. A
+message sent in that time waits in the client and goes out on the next
+connection. Each drop and its return go to the window's log instead
+(`[connection]` lines from `studio/environmentStudio.ts`), with how long the
+machine took to come back.
+
+A drop that lasts longer is said once in the composer tray. The composer still
+takes what is typed. A message sent then waits as a queued message and goes
+once the machine answers again. A pairing that may only read the chat is the
+exception: nothing typed there could go.
+
 ## Remote connection over the tailnet
 
 Another machine follows and drives a conversation over Tailscale, and only over

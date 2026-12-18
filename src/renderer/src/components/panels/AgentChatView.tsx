@@ -347,6 +347,7 @@ import { ReadinessState, readinessLabel, type ChatReadiness } from './agentChat/
 import { PendingFirstMessage } from './agentChat/pendingFirstMessage'
 import { withRequestedTurn, type RequestedTurnRowCache } from './agentChat/requestedTurnRow'
 import { useEnvironmentAway } from '../../hooks/useEnvironmentReach'
+import { useLasting } from '../../hooks/useLasting'
 import { ComposerActionButton, ComposerContextMenu, type ComposerMenuState } from './agentChat/composerControls'
 import { DictationButton } from './agentChat/dictation/DictationButton'
 import { dictationUnsupportedReason } from './agentChat/dictation/dictationReach'
@@ -839,6 +840,9 @@ function ConversationChatBodyAt({
         : linkReadiness,
     [lastKnown, linkReadiness, serverName],
   )
+  // The machine the chat runs on is not answering, and a message typed
+  // meanwhile waits in the queue until it does (`remoteConversationReadiness`).
+  const waitsForMachine = readiness.kind === 'error' && readiness.waitsForMachine === true
   // Nor is anything else done to the chat from it, whatever asks (a button,
   // the palette, a shortcut, a slash command): from here on the view and
   // everything in it hold a transport that offers no change and refuses one.
@@ -1219,7 +1223,8 @@ function ConversationChatBodyAt({
   const previousRowsRef = useRef<ReturnType<typeof deriveConversationTimelineRows>>([])
   const requestedTurnRowRef = useRef<RequestedTurnRowCache>(null)
   // The machine the chat runs on is away: a message sent now waits for it.
-  const environmentAway = useEnvironmentAway(environment.route, environment.label)
+  // Said only once the drop has lasted: most are over before anyone could read it.
+  const environmentAway = useLasting(useEnvironmentAway(environment.route, environment.label))
   const waitingOn = environmentAway ? (environment.label ?? appCopy.panels.agentChatView.theMachine) : null
   const rowsWithStatus = useMemo(() => {
     const rows = deriveConversationTimelineRows(projection.entries, projection.activeTurn, previousRowsRef.current)
@@ -2190,10 +2195,13 @@ function ConversationChatBodyAt({
       if (dictationRef.current && !dictationRef.current.requestSend(forceQueue ? 'queue' : 'send')) return false
       const text = draft.trim()
       // Typed while a New chat is still setting up, before its first message
-      // has gone: queued behind it, as a reply typed while a turn runs is. Any
-      // other chat that cannot send yet keeps the words where they are.
+      // has gone, or while the machine the chat runs on is not answering:
+      // queued, as a reply typed while a turn runs is, and sent once the chat
+      // is ready. Any other chat that cannot send yet keeps the words where
+      // they are.
       if (readiness.kind !== 'ready') {
-        if (!startupHolding || (!text && attachments.length === 0 && !draftMetadata.files.length)) return false
+        if (!(startupHolding || waitsForMachine) || (!text && attachments.length === 0 && !draftMetadata.files.length))
+          return false
         const { turn, dropped } = queueComposerDraft(queuedTurn, text, attachments, draftMetadata)
         setQueuedTurn(turn)
         clearDraft()
@@ -2260,6 +2268,7 @@ function ConversationChatBodyAt({
     [
       readiness.kind,
       startupHolding,
+      waitsForMachine,
       attachments,
       draft,
       draftMetadata,
@@ -3266,8 +3275,14 @@ function ConversationChatBodyAt({
   // editable through a stream so type-ahead works (D6/1776). A New chat waiting
   // on its worktree takes type-ahead too, and one whose worktree failed holds
   // the message it gave back: neither can send (Send and Enter wait on ready).
+  // A chat whose machine is not answering takes type-ahead too, and queues
+  // what is sent until the machine answers.
   const composerInputDisabled =
-    !ready && !startupHolding && readiness.kind !== 'preparing-worktree' && readiness.kind !== 'worktree-failed'
+    !ready &&
+    !startupHolding &&
+    !waitsForMachine &&
+    readiness.kind !== 'preparing-worktree' &&
+    readiness.kind !== 'worktree-failed'
   // While the agent works the send queues or steers, by the person's choice,
   // and a Primary-click does the other: the button, Enter and the menu's
   // Send all read it from here.
@@ -3283,9 +3298,10 @@ function ConversationChatBodyAt({
   // menu's Send item (1793) — so they can never label or gate a commit
   // differently from each other or from Enter.
   // A New chat setting up reads as a chat at work: a message queues behind its first.
+  // So does a chat whose machine is not answering: a message queues until it does.
   const sendAction = composerSendAction({
-    ready: ready || startupHolding,
-    busy: composerBusy || startupHolding,
+    ready: ready || startupHolding || waitsForMachine,
+    busy: composerBusy || startupHolding || waitsForMachine,
     sending,
     hasText: draft.trim().length > 0 || draftMetadata.mentions.length > 0 || draftMetadata.skillIds.length > 0,
     attachmentCount: attachments.length + draftMetadata.files.length,
@@ -5786,7 +5802,9 @@ function ConversationChatBodyAt({
                 {/* Loading is not a warning — it is the state the screen is in,
                 so it reads as the quiet line it is; anything else here is a
                 degraded session. */}
-                {!ready && !lastKnown && rowsWithStatus.length > 0 ? (
+                {/* A machine that is not answering is told of by the
+                connection notice above, which says that a message waits. */}
+                {!ready && !lastKnown && !waitsForMachine && rowsWithStatus.length > 0 ? (
                   readiness.kind === 'loading' || readiness.kind === 'installing-agent' ? (
                     <ComposerTrayRow glyph={<Spinner />}>{readinessLabel(readiness)}</ComposerTrayRow>
                   ) : (
