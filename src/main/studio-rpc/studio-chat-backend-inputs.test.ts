@@ -78,12 +78,10 @@ test('the chat backend’s session calls', async () => {
     const onRuntimeEvent = (cb: (event: ConversationEvent) => void) => {
       runtimeListeners.push(cb)
       return () => {
-        unsubscribed += 1
         const index = runtimeListeners.indexOf(cb)
         if (index >= 0) runtimeListeners.splice(index, 1)
       }
     }
-    let unsubscribed = 0
     const startResult: ConversationStartSessionResult = {
       ok: true,
       session: {
