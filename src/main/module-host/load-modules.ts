@@ -1,3 +1,4 @@
+import { machinePolicy } from '../../server/policy/machine-policy'
 import type { ExtensionLoadedApproval } from '../../server/extensions/extension-plan'
 import type { ExtensionMcpToolContribution } from '../../../packages/extension-sdk/src/extension-manifest'
 import type { ModuleEventEnvelope } from '../../shared/modules/events'
@@ -120,6 +121,12 @@ async function settleRegistration(id: string, pending: PromiseLike<unknown>, tim
 // `provideServices` runs first (on a synthetic host) so the host's existing
 // services — terminal runtime, token stores — are available for modules to
 // requireService before any module registers.
+// The organisation whose managed policy blocks an extension, which the reason names.
+function policyOrganization(): { organization?: string } {
+  const organization = machinePolicy()?.organization
+  return organization ? { organization } : {}
+}
+
 export function loadMainModules(options: {
   modules: CapabilityModule[]
   overrides?: ModuleEnablementOverrides
@@ -189,7 +196,7 @@ export function loadMainModules(options: {
   const resolution = resolveModuleEnablement(
     modules.map((module) => module.manifest),
     overrides,
-    { ineligible },
+    { ineligible, ...policyOrganization() },
   )
 
   const kernel = createMainKernel({
@@ -319,7 +326,7 @@ export function loadMainModules(options: {
       const nextResolution = resolveModuleEnablement(
         modules.map((module) => module.manifest),
         nextOverrides,
-        { ineligible },
+        { ineligible, ...policyOrganization() },
       )
       const nextEnabled = new Set(nextResolution.order)
 
@@ -392,7 +399,7 @@ export function loadMainModules(options: {
       const nextResolution = resolveModuleEnablement(
         modules.map((module) => module.manifest),
         nextOverrides,
-        { ineligible },
+        { ineligible, ...policyOrganization() },
       )
       const liveErrors: MainModuleLoadError[] = []
       for (const id of nextResolution.order) {

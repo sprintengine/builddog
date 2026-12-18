@@ -167,3 +167,15 @@ test('resolve', async () => {
 
   main()
 })
+
+test('an extension that the managed policy blocks drops out, and its reason names the organisation', () => {
+  const blocked = resolveModuleEnablement(
+    [{ id: 'acme.board', displayName: 'Board', version: 1, defaultEnabled: true, source: 'third-party' }],
+    {},
+    { ineligible: { 'acme.board': 'policy_blocked' }, organization: 'Acme' },
+  )
+  assert.deepEqual(blocked.order, [])
+  const error = blocked.errors.find((entry) => entry.id === 'acme.board')
+  assert.equal(error?.code, 'policy_blocked')
+  assert.match(error?.message ?? '', /^Acme does not allow the extension "acme\.board"/u)
+})

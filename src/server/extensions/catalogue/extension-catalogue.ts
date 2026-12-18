@@ -88,6 +88,9 @@ import {
 import { createKillListService, type KillListService } from './kill-list'
 import { copy as appCopy } from '../../../shared/copy'
 import { managedFeedIsOff } from '../../policy/feed-policy'
+import { machinePolicy } from '../../policy/machine-policy'
+import { policyAllowsExtensionAutoUpdate } from '../../../shared/policy/policy-limits'
+import { policyInstallRefusal } from '../extension-policy'
 
 // The extension catalogue on one Studio: browsing the catalogues, installing
 // from a catalogue entry or a git URL, updating, and the kill list. Every
@@ -458,9 +461,13 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     // With the catalogue switched off by the managed policy, the kill list is
     // never fetched, and the copy kept on disk stays in force.
     const stopKillList = managedFeedIsOff('extensionCatalogue') ? () => undefined : killList.startPeriodic()
-    const run = () =>
+    const run = () => {
+      // Automatic updates are skipped while the managed policy does not
+      // allow them, and the policy is asked at each pass.
+      if (!policyAllowsExtensionAutoUpdate(machinePolicy())) return
       // not-copy: The catalogue warning goes only to the server log, so no person reads it.
       void runUpdates().catch((error: unknown) => deps.warn?.(`Automatic updates failed: ${String(error)}`))
+    }
     const first = setTimeout(run, 60_000)
     first.unref?.()
     const timer = setInterval(run, AUTO_UPDATE_INTERVAL_MS)
@@ -841,6 +848,19 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
     options: UnattendedInstall = {},
   ): Promise<InstallAnswer> {
     const previous = readInstallRecordsSync(deps.dataDir)[key] ?? null
+    // The managed policy is asked before anything is recorded or copied: an
+    // install that it does not allow is refused in its words, whoever asked.
+    const refusedByPolicy = policyInstallRefusal({
+      origin:
+        origin.kind === 'catalogue' &&
+        (origin.catalogue === OFFICIAL_CATALOGUE || origin.catalogue === COMMUNITY_CATALOGUE)
+          ? 'catalogue'
+          : 'folder',
+      id: key,
+      publisher: parseExtensionInstallKey(key)?.publisher ?? null,
+      worker: checkedOut.manifest.tier === 'worker',
+    })
+    if (refusedByPolicy) return { ok: false, message: refusedByPolicy }
     // Whether this install wrote the key's record, so a failure puts back what was there.
     let recorded = false
     try {

@@ -1697,6 +1697,7 @@ export const en = {
         aModuleItNeedsIs2: 'A module it needs is switched off.',
         itConflictsWithAModule: 'It conflicts with a module that is switched on.',
         itsDependenciesDependOnIt: 'Its dependencies depend on it.',
+        yourOrganisationDoesNotAllow: 'Your organisation does not allow it on this machine.',
         itWaitsForYourApproval: 'It waits for your approval.',
         itsSignatureOrItsFiles: 'Its signature or its files do not match, so it will not run.',
       },
@@ -13516,6 +13517,10 @@ export const en = {
           `Extension "${id}" requires "${dep}", which is not enabled.`,
         extensionHasAnInvalidSignature: (id: unknown) =>
           `Extension "${id}" has an invalid signature and will not load.`,
+        extensionBlockedByPolicy: (id: string, organization: string | null) =>
+          organization
+            ? `${organization} does not allow the extension "${id}" on this machine.`
+            : `Your organisation does not allow the extension "${id}" on this machine.`,
         extensionWaitsForYourApproval: (id: string) =>
           `Extension "${id}" waits for your approval; approve it in Settings → Extensions to enable.`,
       },
@@ -14627,6 +14632,17 @@ export const en = {
       theChatWasNotStopped: 'The chat was not stopped.',
     },
     extensions: {
+      // src/server/extensions/extension-policy.ts: an install or a load that the managed policy refuses.
+      policy: {
+        extensionsOff: (organization: string) => `${organization} has switched extensions off on this machine.`,
+        notAllowed: (organization: string) => `${organization} does not allow this extension on this machine.`,
+        catalogueOnly: (organization: string) =>
+          `${organization} allows extensions on this machine only from the BuildDog catalogue.`,
+        noDevelopment: (organization: string) =>
+          `${organization} does not allow loading an extension from a development folder on this machine.`,
+        noWorkers: (organization: string) =>
+          `${organization} does not allow extensions that run their own code on this machine.`,
+      },
       // src/server/extensions/workers/worker-log.ts: the line in a worker's log that stands for lines a slow disk made it drop.
       workerLogLinesDropped: (count: number) => `${count} lines were not written because the disk was slow`,
       // src/server/extensions/server-modules.ts: why a server with no window of its own refuses a module registry.

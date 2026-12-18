@@ -1,3 +1,4 @@
+import { policyBlocksInstalled } from './extension-policy'
 import { catalogueNotification } from './catalogue/extension-catalogue'
 import { GitHubTokenStore } from '../../main/github-token-store'
 import { readModuleOverridesSync } from '../../main/module-host/enablement-store'
@@ -444,7 +445,7 @@ export function createServerModules(deps: {
     load(nextGateway) {
       gateway = nextGateway
       const overrides = readOverrides()
-      const planned = planInstalledExtensions(discoverNow(), () => workers)
+      const planned = planInstalledExtensions(discoverNow(), () => workers, policyBlocksInstalled(dataDir))
       plan = planned
       ineligible = planned.ineligible
       moduleRootsById = planned.moduleRoots
@@ -535,6 +536,7 @@ export function createServerModules(deps: {
       // Changes while it runs load live: a development folder's save, an install, an approval.
       reloader = createExtensionReloader({
         plan: planned,
+        blockedByPolicy: policyBlocksInstalled(dataDir),
         discover: discoverNow,
         workers: () => workers,
         load: () => load,

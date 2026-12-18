@@ -335,6 +335,25 @@ describe('under a managed policy', () => {
     expect(answer.ok).toBe(false)
     expect(await env.installed()).toEqual([])
   })
+
+  test('an extension outside the allow list is refused before it is recorded', async () => {
+    const env = setup()
+    const repo = env.repository('acme', 'studio-extensions', notesFiles(), 'notes')
+    env.serveCatalogue('community', [
+      {
+        id: 'acme.notes',
+        source: { url: repo.url, ref: 'main', path: 'notes' },
+        ownerId: 7,
+        releases: [await env.release(repo.folder)],
+      },
+    ])
+    managed({ extensions: { allow: ['acme.board'] } })
+
+    const answer = await env.lifecycle.catalogue.installFrom({ catalogue: 'community', id: 'acme.notes' })
+    expect(answer).toMatchObject({ ok: false, message: expect.stringContaining('Acme') })
+    expect(readInstallRecordsSync(env.dataDir)['acme.notes']).toBeUndefined()
+    expect(existsSync(join(env.moduleRoot, 'acme.notes'))).toBe(false)
+  })
 })
 
 describe('installing from a git URL', () => {

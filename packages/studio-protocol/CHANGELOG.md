@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Added (extensions held back by a managed policy)
+
+- `policy_blocked`, a new `ModuleResolutionErrorCode`. An installed extension
+  carries it when the managed policy of the BuildDog's machine does not allow
+  it: extensions are switched off, it is not on the allow list, it was not
+  installed from the catalogue, or it is in development or runs a worker where
+  the policy forbids that. Its message names the organisation behind the
+  policy. A client that does not know the code should show the message as it
+  shows any other reason that an extension did not load.
+
 ### Added (catalogue pictures read by the BuildDog)
 
 - `extension.artwork` (`{ url }` → `{ ok: true, mime, base64 }` or

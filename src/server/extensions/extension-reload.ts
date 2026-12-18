@@ -1,3 +1,4 @@
+import type { InstalledModule } from '../../main/modules/user-module-registry'
 import { join } from 'node:path'
 
 import { EXTENSION_MANIFEST_FILENAME } from '../../../packages/extension-sdk/src/extension-manifest'
@@ -41,6 +42,8 @@ export type ExtensionReloaderDeps = {
   reloaded: (change: { changed: string[]; removed: string[] }) => void
   events?: ExtensionDevEvents
   log?: (message: string) => void
+  /** Whether this machine's managed policy blocks an extension (`policyBlocksInstalled`). */
+  blockedByPolicy?: (installed: InstalledModule) => boolean
 }
 
 function replaceContents<T>(target: Record<string, T>, next: Record<string, T>): void {
@@ -68,7 +71,7 @@ export function createExtensionReloader(deps: ExtensionReloaderDeps): ExtensionR
     const load = deps.load()
     if (!load) return
     const input = deps.discover()
-    const next = planInstalledExtensions(input, deps.workers)
+    const next = planInstalledExtensions(input, deps.workers, deps.blockedByPolicy)
     const current = deps.plan
     const changed = Object.keys(next.identities).filter((key) => current.identities[key] !== next.identities[key])
     const removed = Object.keys(current.identities).filter((key) => next.identities[key] === undefined)
