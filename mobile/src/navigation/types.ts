@@ -1,3 +1,5 @@
+import type { DoorMachine } from "../features/doors/machineDoors";
+
 // The gate carries Settings' whole stack too: a phone whose only desktop went
 // offline still needs the desktop screen's diagnostics and its Forget button,
 // which is the one place that gets it un-stuck.
@@ -104,9 +106,12 @@ export type HomeStackParamList = {
   SurfacePanel: { deviceId: string; workspaceId: string; extensionId: string; panelId: string; title: string };
   /**
    * One door of an extension on a paired desktop, full screen, opened from
-   * Settings or by another door. `title` is shown until the desktop says it.
+   * Settings or by another door. `machine` names the desktop's WSL
+   * distribution or SSH machine whose server hosts the door, which the
+   * desktop carries the phone there to; absent, the door is the desktop's
+   * own. `title` is shown until the server says it.
    */
-  Door: { deviceId: string; extensionId: string; doorId: string; title?: string };
+  Door: { deviceId: string; machine?: DoorMachine; extensionId: string; doorId: string; title?: string };
   Appearance: undefined;
   ChatGrouping: undefined;
   Pairing: undefined;

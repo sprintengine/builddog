@@ -857,8 +857,12 @@ by `startMachineDoorsInWindow` in `src/renderer/src/modules/index.ts`; the readi
 `followMachineContributions` (`src/renderer/src/components/extensions/surfaces/machinePanelRows.ts`); a frame door
 drawn through `MachineSurface` in `src/renderer/src/components/extensions/ExtensionSurfaceMount.tsx`, and a surface
 door through the `client` of `src/renderer/src/components/extensions/surfaces/SurfaceDoorPane.tsx`; its rail glyph
-read from that server in `src/renderer/src/modules/extension-rail-icons.tsx`. Tests:
-`src/renderer/src/modules/machine-doors.test.ts`.
+read from that server in `src/renderer/src/modules/extension-rail-icons.tsx`. The phone lists and draws the same
+doors through the desktop, which carries an owner's own device to each of those servers: the machines, read from the
+shared places, in `mobile/src/features/doors/machineDoors.ts`, and the carried connection (a target's `machine`) in
+`mobile/src/api/desktopStudio.ts` (doc: `mobile/docs/doors.md`). Tests:
+`src/renderer/src/modules/machine-doors.test.ts`, `mobile/src/features/doors/machineDoors.regression.test.js`,
+`mobile/src/api/extensionDoors.regression.test.js`.
 
 **A surface door** (a door whose extension.json says `"ui": "surface"`, which the worker defines with `definePanel`
 and BuildDog draws full window with its own controls, in no workspace): the desktop window's door in

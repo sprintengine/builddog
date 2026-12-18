@@ -7,7 +7,13 @@ import { copy } from "../../../src/shared/copy";
 import type { SanitizedSvg } from "../components/document/rich/svgSanitizer";
 import type { DoorStudio } from "../features/doors/doorHost";
 import { doorsOf, readRailIcon, type PhoneDoor } from "../features/doors/doorLogic";
-import { desktopStudio, studioFailure, type DesktopStudioOptions, type DesktopTarget } from "./desktopStudio";
+import {
+  carriedEnvironmentOf,
+  desktopStudio,
+  studioFailure,
+  type DesktopStudioOptions,
+  type DesktopTarget,
+} from "./desktopStudio";
 import type { ApiResult } from "./types";
 
 // The doors of a paired desktop's extensions, on the Studio protocol that
@@ -21,6 +27,13 @@ import type { ApiResult } from "./types";
 // connection. The desktop holds every call to the extension's approval and to
 // this phone's pairing. Nothing here is decided by the fact that this is a
 // phone.
+//
+// The same calls reach the doors of a desktop's WSL distributions and SSH
+// machines, when the target names one (`machine`): the desktop carries the
+// connection to the server there, which hosts its own extensions and answers
+// for them. An extension of the same id on the desktop and on one of its
+// machines is two extensions, so everything that is kept here is kept by the
+// server that it came from.
 
 const LIST_TIMEOUT_MS = 15_000;
 
@@ -55,14 +68,22 @@ export async function listDoors(target: DesktopTarget, options: DesktopStudioOpt
   }
 }
 
-// One read per glyph and revision of its extension. A failed read is
-// forgotten, so the next time the glyph is drawn it is asked for again.
+// One read per glyph and revision of its extension, on the server that hosts
+// it. A failed read is forgotten, so the next time the glyph is drawn it is
+// asked for again.
 const railIcons = new Map<string, Promise<SanitizedSvg | null>>();
 
 /** A door's rail glyph, ready to draw, or null when the desktop does not serve one. */
 export function doorRailIcon(target: DesktopTarget, door: PhoneDoor, options: DesktopStudioOptions = {}): Promise<SanitizedSvg | null> {
   if (!door.railIcon) return Promise.resolve(null);
-  const key = JSON.stringify([target.baseUrl, target.deviceToken, door.extensionId, door.doorId, door.revision]);
+  const key = JSON.stringify([
+    target.baseUrl,
+    target.deviceToken,
+    carriedEnvironmentOf(target),
+    door.extensionId,
+    door.doorId,
+    door.revision,
+  ]);
   let icon = railIcons.get(key);
   if (!icon) {
     icon = desktopStudio(target, options)

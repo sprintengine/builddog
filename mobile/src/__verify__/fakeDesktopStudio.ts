@@ -47,7 +47,12 @@ export type FakeDesktopStudio = {
 };
 
 export function fakeDesktopStudio(input: {
-  answer: (method: string, params: Record<string, unknown>) => Answer | Promise<Answer>;
+  /**
+   * What it answers to each request. `carried` is the environment id of the
+   * server that the request was carried to, which the socket's path names,
+   * or null for a request to the desktop's own Studio.
+   */
+  answer: (method: string, params: Record<string, unknown>, carried: string | null) => Answer | Promise<Answer>;
   scopes?: StudioScope[];
   /** Whether the grant is the owner's own, as a pairing with `machine:operate` is. */
   owner?: boolean;
@@ -56,8 +61,10 @@ export function fakeDesktopStudio(input: {
   /** The status the ticket route answers with; 200 unless given. */
   ticketStatus?: () => number;
   /**
-   * A ticket that names a chat container (`environmentId`): what the desktop
-   * answers. Absent, it answers as for its own Studio.
+   * A ticket that names a server that the desktop carries devices to
+   * (`environmentId`), in a chat container, a WSL distribution or on an SSH
+   * machine: what the desktop answers. Absent, it answers as for its own
+   * Studio.
    */
   container?: (environmentId: string) => { status: number; message?: string };
   /**
@@ -120,9 +127,13 @@ export function fakeDesktopStudio(input: {
     readyState = 0;
     private listeners: Record<string, Array<(event: never) => void>> = {};
     private ticket: string;
+    /** The carried server's environment id, from the socket's path, or null for the desktop's own Studio. */
+    private carried: string | null;
     constructor(url: string) {
       socketUrls.push(url);
-      this.ticket = new URL(url).searchParams.get("ticket") ?? "";
+      const opened = new URL(url);
+      this.ticket = opened.searchParams.get("ticket") ?? "";
+      this.carried = /^\/tailnet\/v1\/environments\/([^/]+)\/studio$/u.exec(opened.pathname)?.[1] ?? null;
       const handle: Open = {
         drop: () => this.close(1006, "cut"),
         push: (topic: string, payload: unknown) => {
@@ -181,7 +192,7 @@ export function fakeDesktopStudio(input: {
           t: "welcome",
           ...window,
           server: { name: "BuildDog", version: "9.9.9" },
-          environment: { id: input.environmentId ?? "env-mac-mini", hostKind: "local", os: "darwin", arch: "arm64" },
+          environment: { id: this.carried ?? input.environmentId ?? "env-mac-mini", hostKind: "local", os: "darwin", arch: "arm64" },
           capabilities: STUDIO_CAPABILITIES.filter((name) => !input.withoutCapabilities?.includes(name)),
           conversation: {
             protocolVersion: CONVERSATION_PROTOCOL_VERSION,
@@ -219,7 +230,7 @@ export function fakeDesktopStudio(input: {
         const method = frame.method as string;
         const params = (frame.params ?? {}) as Record<string, unknown>;
         requests.push({ method, params });
-        void Promise.resolve(input.answer(method, params)).then((answer) => {
+        void Promise.resolve(input.answer(method, params, this.carried)).then((answer) => {
           const refused = answer && typeof answer === "object" && "error" in (answer as object);
           this.reply(
             refused

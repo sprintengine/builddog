@@ -3,7 +3,6 @@ import { BackHandler, StyleSheet, Text, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { WebView } from "react-native-webview";
 
-import type { MobileSession } from "../../api/types";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { ScreenFrame } from "../../components/Screen";
 import { SkeletonRows } from "../../components/Skeleton";
@@ -29,6 +28,7 @@ import {
 } from "./doorLogic";
 import { DoorNavList } from "./DoorNavList";
 import { useDoorSource } from "./DoorSourceContext";
+import { doorOriginKey, doorTitleOf, type DoorMachine, type DoorOrigin } from "./machineDoors";
 
 // One door of an extension on a paired desktop, full screen, drawn from the
 // same document and through the same host calls as the desktop's own window
@@ -46,26 +46,40 @@ import { useDoorSource } from "./DoorSourceContext";
 // draws it in its own controls, with the body that draws a surface panel, in
 // no workspace. Its list is the door's model at `/nav`, which the session
 // reads, and a press on the list goes to its worker as an action.
+//
+// A door of one of the desktop's WSL distributions or SSH machines
+// (`machine`) is drawn from the server there, which hosts its extension: every
+// call for it goes over the connection that the desktop carries to that
+// server (machineDoors.ts), never over the desktop's own.
 
 /** The last navigation that each door set, so that the list shows at once when the door is opened again. */
 const lastNav = new Map<string, DoorNav>();
 
 const TOAST_TONES: Record<string, ToastTone> = { good: "success", warn: "warn", error: "error" };
 
+/** A door to open: of a paired desktop, and of one of its machines when `machine` names one. */
+export type DoorToOpen = { deviceId: string; machine?: DoorMachine; extensionId: string; doorId: string; title: string };
+
 export type DoorScreenProps = {
   deviceId: string;
+  /** The desktop's WSL distribution or SSH machine whose server hosts the door; absent for the desktop's own door. */
+  machine?: DoorMachine;
   extensionId: string;
   doorId: string;
   /** The door's title, shown until the desktop has said it. */
   title?: string;
   onBack: () => void;
-  /** Another door of the same desktop, which a door's frame asked to open. */
-  onOpenDoor: (door: { deviceId: string; extensionId: string; doorId: string; title: string }) => void;
-  /** A chat of the desktop, by its workspace and its agent's id, which a surface door asked to open. */
-  onOpenChat: (target: { workspaceId: string; agentId: string }) => void;
+  /** Another door of the same server, which a door's frame asked to open. */
+  onOpenDoor: (door: DoorToOpen) => void;
+  /**
+   * A chat of the desktop, by its workspace and its agent's id, which a surface
+   * door asked to open. Absent where the phone cannot open the door's chats,
+   * and the door then says that the chat could not be opened.
+   */
+  onOpenChat?: (target: { workspaceId: string; agentId: string }) => void;
 };
 
-export function DoorScreen({ deviceId, extensionId, doorId, title, onBack, onOpenDoor, onOpenChat }: DoorScreenProps) {
+export function DoorScreen({ deviceId, machine, extensionId, doorId, title, onBack, onOpenDoor, onOpenChat }: DoorScreenProps) {
   const styles = useThemedStyles(createStyles);
   const theme = useTheme();
   const toast = useToast();
@@ -73,13 +87,17 @@ export function DoorScreen({ deviceId, extensionId, doorId, title, onBack, onOpe
   const navigation = useNavigation();
   const { sessions } = useSessionData();
   const found = sessions.find((entry) => entry.deviceId === deviceId) ?? null;
-  // The same desktop from one session read to the next: a status or a
-  // last-seen stamp moving is no reason to draw the door again.
-  const reach = found ? [found.baseUrl, found.deviceToken].join("\u0000") : "";
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const session = useMemo<MobileSession | null>(() => found, [reach]);
+  // The same desktop and machine from one session read to the next: a status
+  // or a last-seen stamp moving is no reason to draw the door again.
+  const reach = found ? [found.baseUrl, found.deviceToken, machine?.environmentId ?? ""].join("\u0000") : "";
+  const origin = useMemo<DoorOrigin | null>(
+    () => (found ? { session: found, machine: machine ?? null } : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [reach],
+  );
+  const originKey = doorOriginKey({ session: { deviceId }, machine: machine ?? null });
 
-  const navKey = `${deviceId}\n${extensionId}\n${doorId}`;
+  const navKey = `${originKey}\n${extensionId}\n${doorId}`;
   const [doors, setDoors] = useState<PhoneDoor[] | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -112,10 +130,10 @@ export function DoorScreen({ deviceId, extensionId, doorId, title, onBack, onOpe
   // What the desktop's extensions offer now: whether the door is still there,
   // its title, and whether it keeps a navigation list.
   useEffect(() => {
-    if (!session) return;
+    if (!origin) return;
     let live = true;
     setFailure(null);
-    void source.list(session).then((listed) => {
+    void source.list(origin).then((listed) => {
       if (!live) return;
       if (!listed.ok) return setFailure(listed.message ?? copy.phone.doors.couldNotOpen);
       const doorsThere = listed.data ?? [];
@@ -127,7 +145,7 @@ export function DoorScreen({ deviceId, extensionId, doorId, title, onBack, onOpe
     return () => {
       live = false;
     };
-  }, [session, source, extensionId, doorId, attempt]);
+  }, [origin, source, extensionId, doorId, attempt]);
 
   // A surface door's list, from its session, and what was pressed while it loaded, to its worker.
   useEffect(() => {
@@ -176,8 +194,8 @@ export function DoorScreen({ deviceId, extensionId, doorId, title, onBack, onOpe
 
   const doorFound = door !== null && !surface;
   useEffect(() => {
-    if (!session || !doorFound) return;
-    const studio = source.studio(session);
+    if (!origin || !doorFound) return;
+    const studio = source.studio(origin);
     let closed = false;
     let hash = "";
     const fail = (error: unknown) => {
@@ -203,7 +221,13 @@ export function DoorScreen({ deviceId, extensionId, doorId, title, onBack, onOpe
         openDoor(id) {
           const other = latest.current.doors?.find((each) => each.extensionId === extensionId && each.doorId === id);
           if (!other) return false;
-          latest.current.onOpenDoor({ deviceId, extensionId, doorId: id, title: other.title });
+          latest.current.onOpenDoor({
+            deviceId,
+            ...(machine ? { machine } : {}),
+            extensionId,
+            doorId: id,
+            title: doorTitleOf(other.title, machine ?? null),
+          });
           return true;
         },
         // The editor's typography is a desktop window's own; the extension's
@@ -219,7 +243,8 @@ export function DoorScreen({ deviceId, extensionId, doorId, title, onBack, onOpe
         openLink: (url) =>
           askToOpenLink(
             {
-              deviceId,
+              // The links that a person allowed are kept for this server's extension, not for one of the same id elsewhere.
+              deviceId: originKey,
               extensionId,
               extensionName: latest.current.doors?.find((each) => each.extensionId === extensionId)?.extensionName ?? extensionId,
             },
@@ -257,7 +282,7 @@ export function DoorScreen({ deviceId, extensionId, doorId, title, onBack, onOpe
       hostRef.current = null;
       setPage(null);
     };
-  }, [session, source, doorFound, extensionId, doorId, deviceId, navKey, locale, attempt]);
+  }, [origin, source, doorFound, extensionId, doorId, deviceId, machine, originKey, navKey, locale, attempt]);
 
   // The phone's theme moved: the frame is told, as a window tells its frames.
   useEffect(() => {
@@ -277,7 +302,7 @@ export function DoorScreen({ deviceId, extensionId, doorId, title, onBack, onOpe
     return () => subscription.remove();
   }, [navigation, backToList]);
 
-  const doorTitle = door?.title ?? title ?? "";
+  const doorTitle = door ? doorTitleOf(door.title, machine ?? null) : (title ?? "");
   const selectedLabel = nav?.selected ? (nav.items.find((item) => item.id === nav.selected)?.label ?? null) : null;
   const opening = copy.phone.doors.opening(doorTitle);
   const showList = sidebar && !inDoor && !failure && !(surfaceDown && !nav);
@@ -297,6 +322,7 @@ export function DoorScreen({ deviceId, extensionId, doorId, title, onBack, onOpe
           >
             <SurfacePanelBody
               deviceId={deviceId}
+              {...(machine ? { machine: machine.environmentId } : {})}
               extensionId={extensionId}
               extensionName={door.extensionName}
               onOpenChat={onOpenChat}

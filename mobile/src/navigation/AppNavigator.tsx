@@ -44,6 +44,7 @@ import { openWebTarget, WebTargetsScreen } from "../features/web/WebTargetsScree
 import { ScheduledAgentsScreen } from "../features/scheduled/ScheduledAgentsScreen";
 import { SurfacePanelScreen } from "../features/panels/SurfacePanelScreen";
 import { DoorScreen } from "../features/doors/DoorScreen";
+import { doorTitleOf } from "../features/doors/machineDoors";
 import { readWebTargets } from "../features/web/webTargetsLogic";
 import { stackScreenOptions } from "./navigationTheme";
 import { ChatGroupingRoute, PairingRoute, SettingsRoute } from "./routes";
@@ -443,13 +444,14 @@ export function AppNavigator() {
             onOpenWeb={() => navigation.navigate("Web")}
             // not-copy: this is a route name that the navigator matches, and no person reads it.
             onOpenScheduled={() => navigation.navigate("Scheduled")}
-            onOpenDoor={({ session, door }) =>
+            onOpenDoor={({ session, machine, door }) =>
               // not-copy: this is a route name that the navigator matches, and no person reads it.
               navigation.navigate("Door", {
                 deviceId: session.deviceId,
+                ...(machine ? { machine } : {}),
                 extensionId: door.extensionId,
                 doorId: door.doorId,
-                title: door.title,
+                title: doorTitleOf(door.title, machine),
               })
             }
           />
@@ -473,8 +475,12 @@ export function AppNavigator() {
             onBack={() => navigation.goBack()}
             // not-copy: this is a route name that the navigator matches, and no person reads it.
             onOpenDoor={(door) => navigation.push("Door", door)}
-            onOpenChat={({ workspaceId, agentId }) =>
-              navigation.push("ConversationLink", { deviceId: route.params.deviceId, workspaceId, agentId })
+            // A chat on one of the desktop's machines is not among the desktop's chats, so a machine's door opens none.
+            onOpenChat={
+              route.params.machine
+                ? undefined
+                : ({ workspaceId, agentId }) =>
+                    navigation.push("ConversationLink", { deviceId: route.params.deviceId, workspaceId, agentId })
             }
           />
         )}

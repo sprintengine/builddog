@@ -40,29 +40,53 @@ const TICKET_TIMEOUT_MS = 10_000;
  * the phone never gives up before the desktop does.
  */
 export const CONTAINER_TICKET_TIMEOUT_MS = 240_000;
+/**
+ * How long a ticket to a WSL distribution's or an SSH machine's server may
+ * take. The desktop does not start a stopped one, but it connects to the
+ * server there and gives it 30 seconds to mint the ticket, as it does for a
+ * container. This wait is a little longer than that.
+ */
+export const MACHINE_TICKET_TIMEOUT_MS = 45_000;
 
 /**
- * A paired desktop's Studio. The phone reaches only the desktop itself, and
- * the chat containers that it made (`container`): an SSH machine or a WSL
- * distribution that desktop holds is reached from that desktop alone.
+ * A paired desktop's Studio, or a server that the desktop carries the phone's
+ * connection to. The phone reaches only the desktop itself. The chat
+ * containers that the desktop made (`container`), and its WSL distributions
+ * and SSH machines (`machine`), are reached through that desktop alone, which
+ * carries the connection there (`/tailnet/v1/environments/<id>/studio`).
+ * A target names at most one of the two.
  */
 export type DesktopTarget = {
   baseUrl: string;
   deviceToken: string;
   /**
    * The environment id of the server in one of the desktop's chat containers.
-   * The desktop carries this connection there
-   * (`/tailnet/v1/environments/<id>/studio`). Absent, the desktop's own Studio.
+   * A container rests while nothing uses it, so the phone connects to one
+   * only while a screen holds it (`holdContainerStudio`). Absent, the
+   * desktop's own Studio, unless `machine` names another server.
    */
   container?: string;
+  /**
+   * The environment id of the server in one of the desktop's WSL
+   * distributions or on one of its SSH machines. Such a server does not rest
+   * when it is unused, so it needs no hold, and the desktop does not start
+   * one that is stopped: the phone connects to it on the first ask, as it
+   * does to the desktop. Only an owner's own pairing is carried there.
+   */
+  machine?: string;
 };
+
+/** The environment id of the server that the desktop carries this target to, or null for the desktop's own Studio. */
+export function carriedEnvironmentOf(target: DesktopTarget): string | null {
+  return target.container ?? target.machine ?? null;
+}
 
 /** The Studio a session names: its desktop's, or the chat container that a container chat's session names. */
 export function studioTargetOf(session: DesktopTarget): DesktopTarget {
   return {
     baseUrl: session.baseUrl,
     deviceToken: session.deviceToken,
-    ...(session.container ? { container: session.container } : {}),
+    ...(session.container ? { container: session.container } : session.machine ? { machine: session.machine } : {}),
   };
 }
 
@@ -93,17 +117,19 @@ export const DESKTOP_STUDIO_OUTDATED = copy.phone.api.desktopStudio.updateBuildD
  * for one that did not answer.
  */
 async function mintTicket(target: DesktopTarget, fetchImpl: typeof fetch): Promise<{ url: string; token: string }> {
-  const container = target.container;
+  const carried = carriedEnvironmentOf(target);
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), container ? CONTAINER_TICKET_TIMEOUT_MS : TICKET_TIMEOUT_MS);
+  const timeoutMs = target.container ? CONTAINER_TICKET_TIMEOUT_MS : carried ? MACHINE_TICKET_TIMEOUT_MS : TICKET_TIMEOUT_MS;
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   let response: Response;
   try {
     response = await fetchImpl(`${target.baseUrl}${TICKET_PATH}`, {
       method: "POST",
       // not-copy: an HTTP authorization header that the desktop parses, which no person reads.
       headers: { authorization: `Bearer ${target.deviceToken}`, "content-type": "application/json" },
-      // A chat container is named by its server's environment id, and the desktop starts it first if it is stopped.
-      body: JSON.stringify(container ? { environmentId: container } : {}),
+      // A carried server is named by its environment id. The desktop starts a stopped chat container
+      // first, and refuses a WSL distribution or an SSH machine whose server is not running.
+      body: JSON.stringify(carried ? { environmentId: carried } : {}),
       signal: controller.signal,
     });
   } catch {
@@ -120,9 +146,9 @@ async function mintTicket(target: DesktopTarget, fetchImpl: typeof fetch): Promi
     if (refusal) throw new StudioError("peer_mismatch", refusal.message);
     throw new StudioError("unauthorized", copy.phone.api.desktopStudio.thisPhoneIsNoLonger);
   }
-  // A container that is gone, or did not start, is said in the desktop's words.
+  // A carried server that is gone, did not start or is not running is said in the desktop's words.
   const refusal = body?.error as { message?: unknown } | undefined;
-  if (container && !response.ok && typeof refusal?.message === "string")
+  if (carried && !response.ok && typeof refusal?.message === "string")
     throw new StudioError(response.status === 404 ? "not_found" : "unavailable", refusal.message);
   if (!response.ok || !body || typeof body.ticket !== "string" || typeof body.studioPath !== "string")
     throw new StudioError("unavailable", copy.phone.api.desktopStudio.theDesktopAnswered(response.status));
@@ -144,7 +170,8 @@ function heard(key: string, welcome: StudioWelcomeFrame): void {
 }
 
 function clientKey(target: DesktopTarget): string {
-  return `${target.baseUrl}\n${target.deviceToken}${target.container ? `\n${target.container}` : ""}`;
+  const carried = carriedEnvironmentOf(target);
+  return `${target.baseUrl}\n${target.deviceToken}${carried ? `\n${carried}` : ""}`;
 }
 
 /**
