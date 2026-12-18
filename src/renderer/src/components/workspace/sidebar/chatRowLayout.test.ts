@@ -1,7 +1,9 @@
 import { expect, test } from 'vitest'
 
 import {
+  CHAT_ROW_PRESET_ORDER,
   CHAT_ROW_PRESETS,
+  DEFAULT_CHAT_ROW_LAYOUT,
   chatRowPresetOf,
   chatRowSpares,
   normalizeChatRowLayout,
@@ -52,35 +54,37 @@ test('the validator refuses what is not a list of lines', () => {
 // In the project tree the folder header names the project, so a tree row has
 // always been its title, with the machine before it and the seat after it.
 test('in the tree the project line goes and gives its machine and status to the title line', () => {
-  expect(rowLinesFor(CHAT_ROW_PRESETS.twoLines, { tree: true, machine: true })).toEqual([
+  expect(rowLinesFor(CHAT_ROW_PRESETS.verbose, { tree: true, machine: true })).toEqual([
     ['machine', 'title', 'status'],
     ['agents'],
   ])
-  expect(rowLinesFor(CHAT_ROW_PRESETS.twoLines, { tree: true, machine: false })).toEqual([
+  expect(rowLinesFor(CHAT_ROW_PRESETS.verbose, { tree: true, machine: false })).toEqual([
     ['title', 'status'],
     ['agents'],
   ])
-  expect(rowLinesFor(CHAT_ROW_PRESETS.titleFirst, { tree: true, machine: true })).toEqual([
-    ['machine', 'title', 'status'],
-    ['agents'],
-  ])
+  expect(
+    rowLinesFor(
+      { lines: [['title', 'status'], ['machine', 'icon', 'project'], ['agents']] },
+      { tree: true, machine: true },
+    ),
+  ).toEqual([['machine', 'title', 'status'], ['agents']])
 })
 
 test('in the flat stream the project line stays, and a chat here wears no machine', () => {
-  expect(rowLinesFor(CHAT_ROW_PRESETS.twoLines, { tree: false, machine: false })).toEqual([
+  expect(rowLinesFor(CHAT_ROW_PRESETS.verbose, { tree: false, machine: false })).toEqual([
     ['icon', 'project', 'status'],
     ['title'],
     ['agents'],
   ])
-  const resolved = resolveChatRowLayout(CHAT_ROW_PRESETS.twoLines)
+  const resolved = resolveChatRowLayout(CHAT_ROW_PRESETS.verbose)
   expect(resolved.flatWithMachine[0]).toEqual(['machine', 'icon', 'project', 'status'])
 })
 
 test('the seat rides the first agent line only in the tree, and only with the status on the title', () => {
-  const tree = placeRowPieces(rowLinesFor(CHAT_ROW_PRESETS.twoLines, { tree: true, machine: false }), false)
+  const tree = placeRowPieces(rowLinesFor(CHAT_ROW_PRESETS.verbose, { tree: true, machine: false }), false)
   expect(tree).toMatchObject({ titleLine: 0, statusLine: 0, seatMayRideAgentLines: true })
 
-  const flat = placeRowPieces(rowLinesFor(CHAT_ROW_PRESETS.twoLines, { tree: false, machine: false }), true)
+  const flat = placeRowPieces(rowLinesFor(CHAT_ROW_PRESETS.verbose, { tree: false, machine: false }), true)
   expect(flat).toMatchObject({ titleLine: 1, statusLine: 0, seatMayRideAgentLines: false })
 
   // In the tree, a row whose status is taken out, or moved to a line of its
@@ -98,5 +102,21 @@ test('the seat rides the first agent line only in the tree, and only with the st
 test('the builder offers the agents only while a line is free for them', () => {
   expect(chatRowSpares({ lines: [['title'], ['icon'], ['project']] })).not.toContain('agents')
   expect(chatRowSpares({ lines: [['title'], ['icon', 'project']] })).toContain('agents')
-  expect(chatRowSpares(CHAT_ROW_PRESETS.twoLines)).toEqual([])
+  expect(chatRowSpares(CHAT_ROW_PRESETS.verbose)).toEqual([])
+})
+
+// The presets are named for how much a row says, so each one has to say
+// more than the one before it, in the tree as well as in the flat stream.
+test('each preset says more than the one before it, wherever the row sits', () => {
+  for (const place of [
+    { tree: false, machine: true },
+    { tree: true, machine: true },
+  ]) {
+    const [condensed, medium, verbose] = CHAT_ROW_PRESET_ORDER.map(
+      (preset) => rowLinesFor(CHAT_ROW_PRESETS[preset], place).flat().length,
+    )
+    expect(condensed).toBeLessThan(medium)
+    expect(medium).toBeLessThanOrEqual(verbose)
+  }
+  expect(DEFAULT_CHAT_ROW_LAYOUT).toBe(CHAT_ROW_PRESETS.verbose)
 })

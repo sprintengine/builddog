@@ -11084,9 +11084,17 @@ export const en = {
     // src/renderer/src/components/settings/ChatRowBuilder.tsx
     chatRowBuilder: {
       presets: {
-        oneLine: 'One line',
-        twoLines: 'Two lines',
-        titleFirst: 'Title first',
+        condensed: 'Condensed',
+        medium: 'Medium',
+        verbose: 'Verbose',
+      },
+      // The example row that the builder draws. It is made up, so it reads the
+      // same for everyone, whatever chats they have.
+      example: {
+        project: 'website',
+        title: 'Fix the sign-in redirect',
+        time: '4m',
+        branch: 'fix/sign-in-redirect',
       },
       icon: 'Project icon',
       project: 'Project name',
@@ -18957,9 +18965,9 @@ export const en = {
         allChats: 'All chats',
         groupChats: 'Group chats',
         rows: 'Rows',
-        oneLine: 'One line',
-        twoLines: 'Two lines',
-        titleFirst: 'Title first',
+        condensed: 'Condensed',
+        medium: 'Medium',
+        verbose: 'Verbose',
       },
       // src/renderer/src/components/workspace/sidebar/contextMenus.tsx
       contextMenus: {

@@ -146,7 +146,7 @@ async function makeHarness() {
   const reset = () =>
     useWorkspaceStore.setState({
       chatListView: 'all',
-      chatRowLayout: CHAT_ROW_PRESETS.twoLines,
+      chatRowLayout: CHAT_ROW_PRESETS.verbose,
       workspaces,
     } as never)
 
@@ -281,7 +281,7 @@ test('one line per chat: the pieces before the title as chosen, and no line unde
   assert.equal(row().querySelectorAll(':scope > div.h-5').length, 0, 'no project line above the title')
   assert.match(row().textContent ?? '', /projA/u, 'the project is said on the title line')
 
-  useWorkspaceStore.setState({ chatRowLayout: CHAT_ROW_PRESETS.oneLine } as never)
+  useWorkspaceStore.setState({ chatRowLayout: CHAT_ROW_PRESETS.condensed } as never)
   await settle()
   assert.doesNotMatch(row().textContent ?? '', /projA/u, 'the title alone, when that is the choice')
   assert.match(row().textContent ?? '', /Alpha/u)
@@ -289,7 +289,9 @@ test('one line per chat: the pieces before the title as chosen, and no line unde
 
 test('title first: the project line moves under the title', async () => {
   const { container, useWorkspaceStore, render } = harness
-  useWorkspaceStore.setState({ chatRowLayout: CHAT_ROW_PRESETS.titleFirst } as never)
+  useWorkspaceStore.setState({
+    chatRowLayout: { lines: [['title', 'status'], ['machine', 'icon', 'project'], ['agents']] },
+  } as never)
   await render()
   const row = container.querySelector<HTMLElement>('[role="treeitem"][data-workspace-id="w1"]')!
   const lines = [...row.querySelectorAll<HTMLElement>(':scope > div')]
