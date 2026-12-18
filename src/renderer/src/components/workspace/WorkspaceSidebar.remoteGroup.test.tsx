@@ -259,13 +259,11 @@ test('WorkspaceSidebar.remoteGroup', async () => {
     const relayRows = textOf('relay')
     assert.equal(relayRows.length, 2, 'both chats born in /Users/me/relay')
     assert.ok(relayRows.some((text) => text.includes('Charlie')) && relayRows.some((text) => text.includes('Delta')))
+    // A chat on a worktree there files under the project it was cut from, and
+    // its row does not name the branch (owner request 2026-12-18): the card does.
     assert.ok(
-      relayRows.find((text) => text.includes('Charlie'))!.includes('agent/fix'),
-      'a chat on a worktree there names its branch, under the project it was cut from',
-    )
-    assert.ok(
-      !relayRows.find((text) => text.includes('Delta'))!.includes('agent/fix'),
-      'a chat in the project folder itself carries no branch',
+      !relayRows.find((text) => text.includes('Charlie'))!.includes('agent/fix'),
+      'a chat on a worktree there does not name its branch on the row',
     )
 
     assert.ok(!detected.includes('/Users/me/relay'), 'the remote root is never looked up on the local disk')

@@ -18906,6 +18906,13 @@ export const en = {
       opened: (number: string) => `Opened ${number}`,
       mergedNumber: (number: string) => `Merged ${number}`,
       draft: (number: string) => `Draft ${number}`,
+      rowState: {
+        open: 'open',
+        draft: 'draft',
+        merged: 'merged',
+        closed: 'closed',
+        opened: 'opened',
+      },
     },
     otherMachines: {
       // src/renderer/src/components/workspace/otherMachines/remoteSessionsModel.ts
@@ -19053,10 +19060,6 @@ export const en = {
         on: (short: unknown) => `On ${short}`,
         startedByASchedule: 'Started by a schedule',
         workingFor: 'Working for ',
-        worktree: (cwd: unknown) => `Worktree · ${cwd}`,
-        aWorktreeOfItsOwn: 'Dedicated Git worktree',
-        on2: (branch: unknown) => `On ${branch}`,
-        worktree2: ' (worktree)',
         thisComputer: 'This computer',
       },
       // src/renderer/src/components/workspace/sidebar/ScheduledAgentRow.tsx
@@ -19229,6 +19232,8 @@ export const en = {
       idle: 'Idle',
       uncommittedHereSince: (pullRequest: number | null) =>
         `uncommitted here since ${pullRequest !== null ? `pull request #${pullRequest} was merged` : 'its pull request was merged'}`,
+      uncommittedOutside: (pullRequest: number | null) =>
+        `uncommitted here, and not yet in ${pullRequest !== null ? `pull request #${pullRequest}` : 'its pull request'}`,
       changedOnBranch: (branch: string | null) =>
         `changed on ${branch ?? 'this branch'}; this terminal shares the checkout, so a person or another terminal may have made some of it`,
       agentsWorktree: (name: string, runtime: string | null) => `${name}’s worktree${runtime ? ` (${runtime})` : ''}`,
@@ -19577,7 +19582,6 @@ export const en = {
       agentsResident: ' (agents resident)',
       anAgentOpenedSomethingFor: ' (agent opened a file or preview)',
       settled: ' (settled)',
-      worktreeFreedAfterMergeRestored: 'Worktree freed after merge · restored when you open the chat',
       agentWorking: 'Agent working',
       watchingPullRequest2: (watching: unknown) => `Watching pull request #${watching}`,
       wakesInWhen: (when: string) => `Wakes in ${when}`,

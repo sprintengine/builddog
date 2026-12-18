@@ -216,8 +216,8 @@ test('WorkspaceSidebar.liveRows', async () => {
         act(() => {})
       }
 
-      // The line's mark names its terminal and runtime in an aria-label and the
-      // branch is a span, so the row's markup — not its text — carries the line.
+      // The line's mark names its terminal and runtime in an aria-label, so the
+      // row's markup — not its text — carries the line.
       const rowMarkup = (name: string): string => {
         const row = [...container.querySelectorAll('[role="treeitem"]')].find((el) => el.textContent?.includes(name))
         assert.ok(row, `a row for ${name}`)
@@ -226,7 +226,7 @@ test('WorkspaceSidebar.liveRows', async () => {
 
       const alpha = rowMarkup('Alpha')
       assert.match(alpha, /aria-label="[^"]*Claude Code"/, 'the live row wears its terminal line')
-      assert.match(alpha, />main</, 'and its branch')
+      assert.doesNotMatch(alpha, />main</, 'but not its branch, which is the card’s (owner request 2026-12-18)')
       assert.match(alpha, /\+37/, 'and the ± files of the branch it is on — added and updated in one number')
 
       const bravo = rowMarkup('Bravo')

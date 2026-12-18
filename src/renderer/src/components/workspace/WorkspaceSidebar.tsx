@@ -36,6 +36,7 @@ import {
   openPullRequestCount,
   ProjectPullRequestMark,
   PullRequestWatchWords,
+  RowPullRequestMark,
   watchedPullRequest,
 } from './PullRequestMark'
 import { LocalServersRowMark } from './LocalServerMarks'
@@ -233,7 +234,6 @@ import {
 import { useWindowActive } from '../../utils/windowActivity'
 import {
   AttentionPulse,
-  BranchChip,
   ChatJumpHint,
   ProjectLine,
   ConnectionFoldRow,
@@ -5083,10 +5083,8 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
   // no folder on disk, and that is expected, not broken: opening it checks the
   // worktree out again (chatWorktreeRestore.ts). So it never wears the
   // strike-through and the warning triangle of a folder that went missing;
-  // its branch chip, which the parked line already draws, says the rest in
-  // its tooltip. No new mark: the branch is the durable fact, and the row
-  // reads like any other parked worktree chat. A restore that fails drops the
-  // mark, and the row then reads as missing, which it is.
+  // No new mark: the row reads like any other parked worktree chat. A restore
+  // that fails drops the mark, and the row then reads as missing, which it is.
   const worktreeReclaimed = workspace.worktree?.reclaimedAt !== undefined
   const folderMissing = workspace.folderMissing === true && !worktreeReclaimed
   const starred = isStarred(workspace.highlight)
@@ -5134,16 +5132,10 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
           summaries: gitSummaries,
         })
       : { lines: [], overflow: 0 }
-  // The one thing a parked row still gets to say (orchestrator ruling
-  // 2026-09-07). The gate above is about the checkout's live state, which a
-  // chat with nothing running has no claim on; a worktree workspace's branch
-  // is not that. The workspace IS the worktree, cut onto a branch the app
-  // minted for it, and it stays that whether or not a terminal is up — the
-  // same durable fact its header no longer says now that the row files under
-  // the project it came from. So: the branch chip, alone, and no ± diff,
-  // which would be live state again.
-  const parkedWorktreeBranch = rowIsLive ? null : workspace.worktree?.branch?.trim() || null
-  // What this chat holds once nothing is running in it. A row WITH lines
+  // What this chat holds once nothing is running in it. A parked row no longer
+  // shows its worktree's branch (owner request 2026-12-18): the app made the
+  // name up, and the pull request says what a person wants to know about the
+  // work. The branch is on the card. A row WITH lines
   // draws its marks on those lines, where they belong to the agent that
   // opened them; this is only ever the fallback for a row with none
   // (`pullRequestsForRow`), and it spans every agent the chat ever had —
@@ -5188,9 +5180,9 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
   )
   const rowOnlyPullRequests =
     onChatLines.size > 0 ? parkedPullRequests.filter((pr) => !onChatLines.has(pr.url)) : parkedPullRequests
-  // The second line is for the parked branch, or for what a watched pull
-  // request waits on. The pull request itself is the card's, not the row's.
-  const parkedLine = parkedWorktreeBranch !== null || watchedPullRequest(rowOnlyPullRequests)?.watch != null
+  // The second line is for a pull request that no agent's line wears, and for
+  // what it waits on when it is watched.
+  const parkedLine = rowOnlyPullRequests.length > 0
   const metaHasSubstance = rowLines.lines.length > 0 || visibleConversations.length > 0 || parkedLine
   const seatOnAgentLines = placed.seatMayRideAgentLines && metaHasSubstance
 
@@ -5660,34 +5652,22 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
       </div>
     </>
   )
-  // The agents' lines: the parked worktree's branch, a line per terminal and
-  // per chat, and the count of the terminals past the limit.
+  // The agents' lines: the pull request of a chat with nothing running, a line
+  // per terminal and per chat, and the count of the terminals past the limit.
   const agentLinesElement = (
     <>
       {parkedLine ? (
-        // The same line container a terminal's line uses, so a parked
-        // worktree row is exactly as tall as a live one and its seat sits
-        // where every other seat sits.
+        // The same line container a terminal's line uses, so a parked row is
+        // exactly as tall as a live one and its seat sits where every other
+        // seat sits.
         <div
           className={`flex h-5 min-w-0 items-center gap-2 overflow-hidden text-meta ${
             emphasis === 'quiet' ? 'text-[color:var(--text-subtle)]' : 'text-[color:var(--text-muted)]'
           }`}
         >
-          {parkedWorktreeBranch ? (
-            <BranchChip
-              branch={parkedWorktreeBranch}
-              worktree
-              cwd={workspace.folderPath ?? null}
-              dim={emphasis === 'quiet'}
-              tooltip={
-                worktreeReclaimed ? appCopy.workspace.workspaceSidebar.worktreeFreedAfterMergeRestored : undefined
-              }
-            />
-          ) : null}
-          {/* No pull request mark on the row (owner, 2026-12-10): the card
-              lists the chat's pull requests, and the row keeps to its title,
-              its branch and what the agent is doing. A watched one still
-              says what it waits on. */}
+          {/* The chat's pull request, where its branch used to be (owner
+              request 2026-12-18), and what a watched one waits on. */}
+          <RowPullRequestMark pullRequests={rowOnlyPullRequests} dim={emphasis === 'quiet'} />
           <PullRequestWatchWords pullRequests={rowOnlyPullRequests} dim={emphasis === 'quiet'} />
           {seatOnAgentLines ? statusSeat : null}
         </div>
@@ -5752,6 +5732,9 @@ const WorkspaceRow = React.memo(function WorkspaceRow({
                 )}
               </span>
             </Tooltip>
+            {/* The pull request that this chat's agent opened, after its
+                mark, as a terminal line wears its own. */}
+            <RowPullRequestMark pullRequests={chatLinePullRequestsOf(session.agentId)} dim={emphasis === 'quiet'} />
             {/* Between its turns, a chat babysitting its pull request says
                 what the pull request waits on; while its agent works, the
                 line says what the agent is doing, as any chat line does. */}

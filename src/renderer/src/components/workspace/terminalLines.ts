@@ -47,6 +47,13 @@ export const MAX_TERMINAL_LINES = 4
  *   merge does not, and a branch whose work has landed must not keep reading
  *   +2000. Merged is only ever GitHub's word through the pull request record
  *  — never inferred from ancestry.
+ * - `reviewing` — the same uncommitted changes alone, shown while the primary
+ *   pull request is open (owner request 2026-12-18). The line wears the pull
+ *   request's mark, and the work that the pull request holds is said by that
+ *   mark. The numbers then say only what has not reached it yet. Before any
+ *   pull request exists, the span is the right answer, because agents commit
+ *   as they go and an uncommitted count would read zero on a branch full of
+ *   work.
  *
  * There is deliberately no per-agent scope here any more. The 2026-09-09
  * ruling "no git for a session that has a ledger" is REVERSED: the hook
@@ -57,7 +64,19 @@ export const MAX_TERMINAL_LINES = 4
  * number is what the branch still carries. Two agents on one branch showing
  * the same number is now the correct answer, not the bug it was read as.
  */
-export type TerminalDiffScope = 'worktree' | 'branch' | 'folder' | 'landed'
+export type TerminalDiffScope = 'worktree' | 'branch' | 'folder' | 'landed' | 'reviewing'
+
+/**
+ * The scope that a line's numbers switch to because of its pull request: the
+ * uncommitted changes alone once the primary pull request is open or merged,
+ * and nothing (the span) when there is none or it was closed without merging.
+ */
+function pullRequestDiffScope(pullRequests: ReadonlyArray<BranchPullRequest>): 'landed' | 'reviewing' | null {
+  const primary = primaryPullRequest(pullRequests)
+  if (primary?.state === 'merged') return 'landed'
+  if (primary?.state === 'open') return 'reviewing'
+  return null
+}
 
 /**
  * The numbers a line shows and what they are allowed to claim, from the two
@@ -71,13 +90,12 @@ export type TerminalDiffScope = 'worktree' | 'branch' | 'folder' | 'landed'
  * - The primary pull request (`primaryPullRequest`, decision 5 — the most
  *   recent one still OPEN, else the newest of all) is `merged` AND the summary
  *   carries `uncommitted` → the uncommitted numbers, `landed` scope.
- * - Anything else — an open or closed primary, no pull request at all, or a
- *   merged one whose `uncommitted` reading could not be taken → the span, at
- *   the scope git gave it. Never a confident zero: an unreadable reading
- *   degrades to the previous scope, not to 0.
- *
- * The primary rule is what makes a merged pull request followed by a NEW open
- * one go back to the span on its own: the open one becomes the primary.
+ * - The primary pull request is open AND the summary carries `uncommitted` →
+ *   the uncommitted numbers, `reviewing` scope.
+ * - Anything else — a closed primary, no pull request at all, or one whose
+ *   `uncommitted` reading could not be taken → the span, at the scope git gave
+ *   it. Never a confident zero: an unreadable reading degrades to the previous
+ *   scope, not to 0.
  *
  * `files` rides beside the line counts and is what the line actually DRAWS
  * (owner decision 2026-09-09, decision 1): the summary numbers are files, and
@@ -105,19 +123,19 @@ export function lineDiffOf(
   // `onSessionBranch` on the ones that belong to this branch, and a merged one
   // elsewhere must not read this branch as landed.
   const ownBranch = pullRequests.filter((pr) => pr.onSessionBranch === true)
-  const landed = primaryPullRequest(ownBranch)?.state === 'merged'
+  const scope = pullRequestDiffScope(ownBranch)
   const uncommitted = summary.uncommitted
-  if (landed && uncommitted) {
+  if (scope && uncommitted) {
     return {
       additions: uncommitted.additions,
       deletions: uncommitted.deletions,
       changedFiles: uncommitted.changedFiles,
-      // The landed line reads the UNCOMMITTED breakdown, never the span's: the
-      // span is the whole feature a squash merge left behind, and pairing its
-      // file counts with the uncommitted line counts would invent a reading
-      // neither git call took.
+      // The line reads the UNCOMMITTED breakdown, never the span's: the span
+      // is the whole feature (which a squash merge leaves behind), and pairing
+      // its file counts with the uncommitted line counts would invent a
+      // reading neither git call took.
       files: uncommitted.files ?? null,
-      scope: 'landed',
+      scope,
     }
   }
   return {
@@ -211,6 +229,12 @@ export function diffScopeCopy(line: Pick<TerminalLine, 'diffScope' | 'branch' | 
     // Attributable work: it is what is still outstanding in this checkout, not
     // the repo's anonymous state, so it draws at full strength.
     return said(copy.workspace.terminalLines.uncommittedHereSince(primary ? primary.number : null), false)
+  }
+  if (line.diffScope === 'reviewing') {
+    // The pull request holds the rest of the branch's work, so the number is
+    // what is still outstanding here, and it draws at full strength.
+    const primary = primaryPullRequest(line.pullRequests.filter((pr) => pr.onSessionBranch === true))
+    return said(copy.workspace.terminalLines.uncommittedOutside(primary ? primary.number : null), false)
   }
   if (line.diffScope === 'worktree') {
     return said(copy.workspace.terminalLines.changedByThisTerminalWhich, false)
@@ -462,9 +486,9 @@ function lineOfMeshPane(pane: { tabId: string; machineName: string; cli?: string
  */
 /**
  * A paired machine's count of a chat's files, read as `lineDiffOf` reads a
- * summary here: once the chat's own pull request has merged, what is left
- * uncommitted, and otherwise the branch's span. Null draws nothing, as for a
- * summary that could not be read.
+ * summary here: once the chat's own pull request is open or merged, what is
+ * left uncommitted, and otherwise the branch's span. Null draws nothing, as
+ * for a summary that could not be read.
  */
 export function remoteFileCountsOf(
   changes: ConversationWireChanges | null,
@@ -472,8 +496,8 @@ export function remoteFileCountsOf(
 ): { files: ChangedFileCounts; scope: TerminalDiffScope } | null {
   if (!changes) return null
   const { scope, uncommitted, ...files } = changes
-  if (primaryPullRequest(pullRequests)?.state === 'merged' && uncommitted)
-    return { files: uncommitted, scope: 'landed' }
+  const pullRequestScope = pullRequestDiffScope(pullRequests)
+  if (pullRequestScope && uncommitted) return { files: uncommitted, scope: pullRequestScope }
   return { files, scope: scope ?? 'branch' }
 }
 

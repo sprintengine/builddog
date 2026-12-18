@@ -47,14 +47,14 @@ Rulings (a) to (d) were given on 2026-10-02 and 2026-10-03.
 A terminal agent's edits travel from the agent CLI's hooks to the Git panel's
 list named after that agent:
 
-| Step | Where                                                                    | What it does                                                                                                                                                                                                                                                            |
-| ---- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Step | Where                                                                | What it does                                                                                                                                                                                                                                                            |
+| ---- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1    | `resources/hooks/builddog-agent-state.mjs:726` (`deriveFileChanges`) | The hook reporter turns one tool call into the files it changed, with minimal changed regions in git's hunk convention. The table keys on the CLI's event spelling and tool name.                                                                                       |
-| 2    | `src/main/terminal-runtime.ts:2335`                                      | Each frame's `fileChange` goes to the session ledger and to `onAgentFileEdit`.                                                                                                                                                                                          |
-| 3    | `src/main/app-services.ts:763`                                           | Hands it to the editor's written-files list and to the changelist feed.                                                                                                                                                                                                 |
-| 4    | `src/main/agent-changelist-feed.ts:57`, `:164`                           | Keys the edit by the session's observed checkout (`gitRoot`, the worktree, not the primary repository), drops paths outside it, and coalesces a burst for 250 ms.                                                                                                       |
-| 5    | `src/main/git-changelists.ts:254` (`recordAgentEdits`)                   | The store: `<userData>/git-changelists/<basename>-<hash>.json`, one file per repository, pruned against `git status` on every read (`:15`).                                                                                                                             |
-| 6    | `src/shared/git/changelists.ts:637` (`recordEdit`)                       | The model: a list owns a file outright, or owns spans of new-side lines in a file another list owns. Each edit (`Edit`, `:87`: `oldStart`, `oldLines`, `newStart`, `newLines`) moves every span through its coordinate change, then claims its lines: last writer wins. |
+| 2    | `src/main/terminal-runtime.ts:2335`                                  | Each frame's `fileChange` goes to the session ledger and to `onAgentFileEdit`.                                                                                                                                                                                          |
+| 3    | `src/main/app-services.ts:763`                                       | Hands it to the editor's written-files list and to the changelist feed.                                                                                                                                                                                                 |
+| 4    | `src/main/agent-changelist-feed.ts:57`, `:164`                       | Keys the edit by the session's observed checkout (`gitRoot`, the worktree, not the primary repository), drops paths outside it, and coalesces a burst for 250 ms.                                                                                                       |
+| 5    | `src/main/git-changelists.ts:254` (`recordAgentEdits`)               | The store: `<userData>/git-changelists/<basename>-<hash>.json`, one file per repository, pruned against `git status` on every read (`:15`).                                                                                                                             |
+| 6    | `src/shared/git/changelists.ts:637` (`recordEdit`)                   | The model: a list owns a file outright, or owns spans of new-side lines in a file another list owns. Each edit (`Edit`, `:87`: `oldStart`, `oldLines`, `newStart`, `newLines`) moves every span through its coordinate change, then claims its lines: last writer wins. |
 
 How step 1 reads each CLI. The reporter reads what the tool call actually did,
 not what the agent asked for:
@@ -306,11 +306,20 @@ visible there, and the line says nothing rather than undercount.
 Built on `fix/pull-request-marks`. Recorded here as decisions already taken,
 because D8 changes where part of this lives.
 
-- **A chat's pull requests are on its card, not its row** (owner ruling
-  2026-12-10, replacing one mark per row). The sidebar row keeps to its
-  title, its branch and what its agent is doing; hovering it opens the
-  conversation peek, which lists every pull request the chat opened. A
-  watched one still says on the row what it waits on.
+- **Each agent's line wears its pull request in place of its branch**
+  (owner request 2026-12-18, replacing the ruling of 2026-12-10 that took the
+  mark off the row). The line shows the number and the state in words, such
+  as "#1046 open" or "#1046 merged", and pressing it opens the pull request.
+  It has no tooltip, because the row's card is the row's one hover surface.
+  The branch is named on the card only. A pull request that no line wears,
+  such as one an agent that has gone opened, gets a line of its own, and a
+  watched one still says there what it waits on.
+- **The numbers stop counting what a pull request holds.** Before a pull
+  request exists, a line's `+N −M` is the branch's span against the trunk.
+  Once its pull request is open or merged, the numbers are what is still
+  uncommitted in the checkout (`lineDiffOf`, scopes `reviewing` and
+  `landed`). A pull request that was closed without merging puts the span
+  back.
 - **A project's open count appears once.** It is on the tree's folder header
   only, and no longer on every row's project line in the flat list, where each
   chat wore it and read as having an open pull request of its own.

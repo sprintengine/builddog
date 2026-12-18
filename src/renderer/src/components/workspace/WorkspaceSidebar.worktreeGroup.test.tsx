@@ -322,33 +322,30 @@ test('WorkspaceSidebar.worktreeGroup', async () => {
     }
 
     {
-      // Orchestrator ruling 2026-09-07: a parked chat says nothing about the
-      // checkout's live state, but a worktree workspace's branch is a fact
-      // about the workspace itself and survives having nothing running.
+      // A parked chat says nothing about the checkout's live state, and since
+      // 2026-12-18 (owner request) it no longer names its worktree's branch
+      // either: the app made that name up, and the card says it.
       const view = await mount([
         workspace('w1', 'Alpha', PARENT),
         workspace('w2', 'Perf review', WORKTREE, {
           worktree: { branch: 'wt/perf-review-wholesale', repoRoot: PARENT },
         }),
       ])
-      check('a parked worktree row wears its branch chip', () => {
+      check('a parked worktree row does not name its branch', () => {
         const section = view.headers()[0]!.closest('section')!
         const rows = [...section.querySelectorAll('[role="treeitem"]')]
         const worktreeRow = rows.find((row) => (row.textContent ?? '').includes('Perf review'))!
         const text = worktreeRow.textContent ?? ''
-        assert.ok(text.includes('wt/perf-review-wholesale'), 'the branch the app minted for it')
-        assert.ok(text.includes('(worktree)'), 'and the sr-only word, since weight alone carries no meaning')
-        assert.ok(!/[+−]\d/u.test(text), 'but no ± diff — that is live state a parked chat has no claim on')
-        const plainRow = rows.find((row) => (row.textContent ?? '').includes('Alpha'))!
-        assert.ok(!(plainRow.textContent ?? '').includes('(worktree)'), 'a plain parked row still says nothing')
+        assert.ok(!text.includes('wt/perf-review-wholesale'), 'the branch the app minted for it is not drawn')
+        assert.ok(!/[+−]\d/u.test(text), 'and no ± diff — that is live state a parked chat has no claim on')
       })
       view.unmount()
     }
 
     {
-      // The row's status seat moved to line 2 when the branch chip gave a parked
-      // row one, and the seat draws the run glyph itself — so line 1 must stop
-      // drawing it, or a row whose module reports a run wears the glyph twice.
+      // The seat draws the run glyph itself, wherever the seat sits, so the
+      // title's line must not draw it again, or a row whose module reports a
+      // run wears the glyph twice.
       const view = await mount([
         workspace('w1', 'Perf review', WORKTREE, {
           mode: 'worktree-glyph-probe',
@@ -362,7 +359,7 @@ test('WorkspaceSidebar.worktreeGroup', async () => {
         assert.equal(
           row.querySelectorAll('[role="img"][aria-label^="Run in progress"]').length,
           1,
-          'one run glyph, on the seat that line 2 now carries',
+          'one run glyph, on the seat',
         )
       })
       view.unmount()
