@@ -45,7 +45,10 @@ the other.
   `ds-provider-row__id` marks identifiers inside it.
 - `ds-provider-row__trail` — actions, then the disclosure chevron, then the
   switch. It owns its own clicks: flipping the switch must not also toggle the
-  row.
+  row. In a narrow window it drops under the name, at the trailing edge,
+  rather than leaving the text less than 8rem: a state line squeezed beside it
+  broke one word to a line. Keep it short anyway: one action, and the rarer
+  ones in a ⋯ menu.
 - `ds-provider-row__detail` — the expansion, indented to the name's left edge.
 - The section band above the list is the one chrome row: title left, freshness
   meta and the controls that act on the whole list right. Not part of this

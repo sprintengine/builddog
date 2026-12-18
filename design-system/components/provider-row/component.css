@@ -13,6 +13,9 @@
  * radius exists only so the fill has a shape — it never draws a box at rest. */
 .ds-provider-row__face {
   display: flex;
+  /* In a narrow window the trail drops under the name, at the trailing edge,
+     rather than squeezing the name and the state line to a word a line. */
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--sem-space-lg);
   padding: var(--sem-space-lg) var(--sem-space-md);
@@ -160,7 +163,8 @@
 }
 
 .ds-provider-row__text {
-  flex: 1;
+  /* At least 8rem: a trail that would leave the text less wraps instead. */
+  flex: 1 1 8rem;
   min-width: 0;
 }
 
@@ -221,6 +225,7 @@
   display: flex;
   align-items: center;
   flex: none;
+  margin-left: auto;
   gap: var(--sem-space-md);
   margin-top: var(--sem-space-3xs);
 }

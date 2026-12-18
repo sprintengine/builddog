@@ -55,17 +55,26 @@
 
 .ds-setting-row {
   display: flex;
+  /* In a narrow window the control drops under the text rather than squeezing
+     it, so a label never breaks a word to a line. */
+  flex-wrap: wrap;
   min-height: var(--sem-size-control-lg);
   align-items: center;
   justify-content: space-between;
   /* Wide enough that a long help line breaks before it reaches the control,
      rather than the control being pushed off its right edge. */
-  gap: var(--sem-space-2xl);
+  column-gap: var(--sem-space-2xl);
+  row-gap: var(--sem-space-md);
   padding: var(--sem-space-md) var(--sem-space-lg);
 }
 
 .ds-setting-row-text {
-  /* Claims the width and is the part that gives it up. */
+  /* Claims the width and is the part that gives it up, down to about two
+     words a line, or its own width when it is shorter. A control that would
+     leave it less wraps onto a line of its own. A browser that cannot size by
+     content keeps the plain 8rem. */
+  flex: 1 1 8rem;
+  flex-basis: calc-size(max-content, min(size, 8rem));
   min-width: 0;
 }
 
@@ -81,6 +90,10 @@
  * sits on the label line because it is a fact about the control, not about the
  * setting, and the help line below is already spoken for. */
 .ds-setting-row-requirement {
+  /* One piece: when the label line runs out of room, the whole suffix moves to
+     the next line rather than leaving its last word there alone. */
+  display: inline-block;
+  white-space: nowrap;
   margin-left: var(--sem-space-xs);
   font-size: var(--sem-font-size-meta);
   font-weight: var(--sem-font-weight-regular);
@@ -105,6 +118,10 @@
 .ds-setting-row-control {
   display: flex;
   flex: none;
+  /* A control made of several pieces, such as a sentence with two fields in
+     it, wraps between its pieces when even a line of its own is too narrow. */
+  flex-wrap: wrap;
+  max-width: 100%;
   align-items: center;
   gap: var(--sem-space-sm);
 }

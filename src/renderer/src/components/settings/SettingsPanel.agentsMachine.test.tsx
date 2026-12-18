@@ -141,7 +141,12 @@ test('the Machines tab’s link opens Agents with that machine picked', async ()
   })
   await act(async () => root.render(<Panel initialTab="machines" />))
   await settle()
-  const link = host.querySelector<HTMLButtonElement>('button[aria-label="Agent CLIs on this machine, WSL: Ubuntu"]')
+  const more = host.querySelector<HTMLButtonElement>('button[aria-label="More for WSL: Ubuntu"]')
+  expect(more).toBeTruthy()
+  await act(async () => more!.click())
+  const link = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(
+    (item) => item.textContent === 'Agent CLIs on this machine',
+  )
   expect(link).toBeTruthy()
   await act(async () => link!.click())
   await settle()

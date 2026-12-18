@@ -15,6 +15,7 @@ import {
   ProviderStateId,
   Select,
   useConfirmDialog,
+  type OverflowMenuItem,
 } from '../ui'
 import { deleteContainer, type ContainerApi } from './ContainerMachinesSection'
 import { MachineGhRow } from './MachineGhRow'
@@ -74,58 +75,49 @@ export function useSshMachines(api: Api | null = window.api): {
 }
 
 /**
- * What only an SSH machine offers on its row: Disconnect while connected, and
- * Update for a server this app may replace, Retry update for one whose
- * update did not start. Connect, Retry and Sign in are the
- * machine list's own action, the same for every machine.
+ * What only an SSH machine offers in its row's More menu: Disconnect while
+ * connected, and Update for a server this app may replace, Retry update for
+ * one whose update did not start. Connect, Retry and Sign in are the machine
+ * list's own action, the same for every machine, and stay on the row.
  */
-export function SshMachineActions({
-  machine,
-  api,
-}: {
-  machine: SshEnvironmentSummary
-  api: Api
-}): React.JSX.Element | null {
-  const { confirm: confirmDialog } = useConfirmDialog()
+export function sshMachineMenuItems(
+  machine: SshEnvironmentSummary,
+  api: Api,
+  confirmDialog: ReturnType<typeof useConfirmDialog>['confirm'],
+): OverflowMenuItem[] {
+  const words = copy.settings.sshMachinesSection
   if (machine.state === 'connected')
-    return (
-      <OutlineButton
-        size="xs"
-        aria-label={copy.settings.sshMachinesSection.disconnect(machine.label)}
-        onClick={() => void api.sshEnvironmentDisconnect(machine.id)}
-      >
-        {copy.settings.sshMachinesSection.disconnect2}
-      </OutlineButton>
-    )
+    return [
+      {
+        id: 'disconnect',
+        label: words.disconnect2,
+        onSelect: () => void api.sshEnvironmentDisconnect(machine.id),
+      },
+    ]
   // This app's own update of its server did not start (the row says why):
   // trying it again is the person's call, and needs no warning about others.
   if (machine.action === 'retry-update')
-    return (
-      <OutlineButton
-        size="xs"
-        aria-label={copy.settings.sshMachinesSection.retryTheUpdate(machine.label)}
-        onClick={() => void api.sshEnvironmentUpgradeServer(machine.id)}
-      >
-        {copy.settings.sshMachinesSection.retryUpdate}
-      </OutlineButton>
-    )
+    return [
+      {
+        id: 'retry-update',
+        label: words.retryUpdate,
+        onSelect: () => void api.sshEnvironmentUpgradeServer(machine.id),
+      },
+    ]
   if (machine.action === 'upgrade')
-    return (
-      <OutlineButton
-        size="xs"
-        aria-label={copy.settings.sshMachinesSection.updateTheStudioServer(machine.label)}
-        onClick={() =>
+    return [
+      {
+        id: 'update-server',
+        label: words.updateTheServer,
+        onSelect: () =>
           void confirmDialog({
-            title: copy.settings.sshMachinesSection.updateTheStudioServerOn(machine.label),
-            body: copy.settings.sshMachinesSection.itWasStartedOutsideThis,
-            confirmLabel: copy.settings.sshMachinesSection.updateIt,
-          }).then((yes) => (yes ? api.sshEnvironmentUpgradeServer(machine.id) : undefined))
-        }
-      >
-        {copy.settings.sshMachinesSection.update}
-      </OutlineButton>
-    )
-  return null
+            title: words.updateTheStudioServerOn(machine.label),
+            body: words.itWasStartedOutsideThis,
+            confirmLabel: words.updateIt,
+          }).then((yes) => (yes ? api.sshEnvironmentUpgradeServer(machine.id) : undefined)),
+      },
+    ]
+  return []
 }
 
 export function SshMachineDetail({

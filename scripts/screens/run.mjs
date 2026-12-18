@@ -22,7 +22,8 @@
 //
 // Options:
 //   --only a,b      screens whose name starts with any of these
-//   --sizes s,l     window sizes: s 1024×700, m 1280×800, l 1440×900, xl 1920×1080
+//   --sizes s,l     window sizes: xs 800×600 (the window's minimum), s 1024×700,
+//                   m 1280×800, l 1440×900, xl 1920×1080
 //   --themes light,dark
 //   --no-setup      skip first-run setup
 //
@@ -42,7 +43,7 @@ import { seed } from './seed.mjs'
 import { captureWindow, makeUi, setTheme, setWindowSize } from './ui.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
-const SIZES = { s: [1024, 700], m: [1280, 800], l: [1440, 900], xl: [1920, 1080] }
+const SIZES = { xs: [800, 600], s: [1024, 700], m: [1280, 800], l: [1440, 900], xl: [1920, 1080] }
 
 function parseArgs(argv) {
   const options = { sizes: ['s', 'l'], themes: ['light', 'dark'], only: null, setup: true, out: null }

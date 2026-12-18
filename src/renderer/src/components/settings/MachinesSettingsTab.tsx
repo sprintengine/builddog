@@ -23,16 +23,19 @@ import {
   Input,
   MachineKindGlyph,
   OutlineButton,
+  OverflowMenu,
   ProviderRow,
   ProviderStateId,
   Select,
   Textarea,
+  useConfirmDialog,
   WorkingMark,
+  type OverflowMenuItem,
 } from '../ui'
 import { MachineMarkPicker, MachineRowMark } from './MachineMarkPicker'
 import { useMachineNamer } from '../../hooks/useMachineIdentity'
 import { SettingCard, SettingsPageHeader, SettingsRow, SettingsSectionTitle } from './SettingsAtoms'
-import { AddSshMachine, SshMachineActions, SshMachineDetail, useSshMachines } from './SshMachinesSection'
+import { AddSshMachine, SshMachineDetail, sshMachineMenuItems, useSshMachines } from './SshMachinesSection'
 import { ContainerMachineDetail, containerHostWords } from './ContainerMachinesSection'
 import { ContainerPlacesSection } from './ContainerPlacesSection'
 import { AgentSetupChoice } from './AgentSetupChoice'
@@ -127,6 +130,7 @@ export function MachinesSettingsTab({
   const setHostSettings = useWorkspaceStore((s) => s.setHostSettings)
   const [expanded, setExpanded] = useState<string | null>(null)
   const now = useRelativeNow(30_000)
+  const { confirm: confirmDialog } = useConfirmDialog()
 
   const settingsOf = (id: ExecutionHostId): ExecutionHostSettings => hostSettings?.[id] ?? emptyExecutionHostSettings()
   const write = (id: ExecutionHostId, patch: Partial<ExecutionHostSettings>): void => {
@@ -216,21 +220,45 @@ export function MachinesSettingsTab({
               else if (best.kind === 'tailnet') onOpenRemoteSettings?.()
               else setExpanded(key)
             }
+            const mark =
+              status.tone === 'working' ? (
+                <WorkingMark label={`${shownName}: ${status.words}`} className="size-icon-lg" />
+              ) : best.kind === 'local' ? (
+                // This machine has no colour of its own here, so its glyph is drawn in the muted ink.
+                <span aria-hidden="true" className="inline-flex text-[color:var(--text-muted)]">
+                  <MachineKindGlyph kind="desktop" className="size-icon-lg" />
+                </span>
+              ) : (
+                <MachineRowMark machine={entry.machine} />
+              )
+            // The row keeps one action in view, the one that its state asks
+            // for, beside the switch and the chevron. The rarer ones are in its
+            // More menu, so that a narrow window still has room for the name.
+            const more: OverflowMenuItem[] = [
+              ...(hostId && onShowAgentClis && (best.kind === 'local' || (host && settingsOf(hostId).enabled))
+                ? [
+                    {
+                      id: 'agent-clis',
+                      label: copy.settings.machinesSettingsTab.agentCLIsOnThisMachine2,
+                      onSelect: () => onShowAgentClis(hostId),
+                    },
+                  ]
+                : []),
+              ...(ssh ? sshMachineMenuItems(ssh, window.api, confirmDialog) : []),
+            ]
             return (
               <ProviderRow
                 key={key}
                 as="li"
                 surface="card"
                 icon={
-                  status.tone === 'working' ? (
-                    <WorkingMark label={`${shownName}: ${status.words}`} className="size-icon-lg" />
-                  ) : best.kind === 'local' ? (
-                    // This machine has no colour of its own here, so its glyph is drawn in the muted ink.
-                    <span aria-hidden="true" className="inline-flex text-[color:var(--text-muted)]">
-                      <MachineKindGlyph kind="desktop" className="size-icon-lg" />
-                    </span>
+                  // Every machine but this one is renamed, and its mark changed, from its mark.
+                  best.kind !== 'local' ? (
+                    <MachineMarkPicker machine={entry.machine} name={entry.displayName}>
+                      {mark}
+                    </MachineMarkPicker>
                   ) : (
-                    <MachineRowMark machine={entry.machine} />
+                    mark
                   )
                 }
                 recessed={status.kind === 'offline'}
@@ -251,20 +279,22 @@ export function MachinesSettingsTab({
                   ? { expanded: isOpen, onExpandedChange: (next: boolean) => setExpanded(next ? key : null) }
                   : {})}
                 actions={
-                  <>
-                    {best.kind !== 'local' ? (
-                      <MachineMarkPicker machine={entry.machine} name={entry.displayName} />
-                    ) : null}
-                    {status.action && status.actionLabel ? (
-                      <OutlineButton size="xs" aria-label={`${status.actionLabel}, ${shownName}`} onClick={act}>
-                        {status.actionLabel}
-                      </OutlineButton>
-                    ) : null}
-                    {ssh ? <SshMachineActions machine={ssh} api={window.api} /> : null}
-                    {hostId && (best.kind === 'local' || (host && settingsOf(hostId).enabled)) ? (
-                      <AgentClisLink hostId={hostId} label={shownName} onShow={onShowAgentClis} />
-                    ) : null}
-                  </>
+                  status.action || more.length > 0 ? (
+                    <>
+                      {status.action && status.actionLabel ? (
+                        <OutlineButton size="xs" aria-label={`${status.actionLabel}, ${shownName}`} onClick={act}>
+                          {status.actionLabel}
+                        </OutlineButton>
+                      ) : null}
+                      {more.length > 0 ? (
+                        <OverflowMenu
+                          ariaLabel={copy.settings.machinesSettingsTab.moreFor(shownName)}
+                          triggerTooltip={copy.settings.machinesSettingsTab.more}
+                          items={more}
+                        />
+                      ) : null}
+                    </>
+                  ) : undefined
                 }
               >
                 {details.length > 0 ? <div className="space-y-4">{details}</div> : null}
@@ -424,30 +454,6 @@ function RouteDetail({
 // How long the environment field waits after the last keystroke before it
 // writes: long enough not to send main a patch per character.
 const ENV_COMMIT_DELAY_MS = 600
-
-function AgentClisLink({
-  hostId,
-  label,
-  onShow,
-}: {
-  hostId: ExecutionHostId
-  label: string
-  onShow?: (id: ExecutionHostId) => void
-}): React.JSX.Element | null {
-  if (!onShow) return null
-  // The visible words lead the accessible name, so a person who says what they
-  // see reaches it by voice; the machine follows, so a list of these is not a
-  // list of identical buttons.
-  return (
-    <OutlineButton
-      size="xs"
-      aria-label={copy.settings.machinesSettingsTab.agentCLIsOnThisMachine(label)}
-      onClick={() => onShow(hostId)}
-    >
-      {copy.settings.machinesSettingsTab.agentCLIsOnThisMachine2}
-    </OutlineButton>
-  )
-}
 
 function MachineDetail({
   host,

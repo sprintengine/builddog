@@ -11482,8 +11482,8 @@ export const en = {
     // src/renderer/src/components/settings/MachineMarkPicker.tsx
     machineMarkPicker: {
       kindAndColourFor: (name: unknown) => `Kind and colour for ${name}`,
-      changeTheMarkFor: (name: unknown) => `Change the mark for ${name}`,
-      change: 'Change',
+      changeTheMarkFor: (name: unknown) => `Rename ${name}, or change its mark`,
+      renameOrChangeItsMark: 'Rename it, or change its mark',
       kind: 'Kind',
       kindFor: (name: unknown) => `Kind for ${name}`,
       colour: 'Colour',
@@ -11506,8 +11506,9 @@ export const en = {
       addAnSSHMachine: 'Add an SSH machine',
       pairedOverTheTailnetManage: 'This machine is paired over the tailnet.',
       remoteSettings: 'Remote settings',
-      agentCLIsOnThisMachine: (label: unknown) => `Agent CLIs on this machine, ${label}`,
       agentCLIsOnThisMachine2: 'Agent CLIs on this machine',
+      moreFor: (name: unknown) => `More for ${name}`,
+      more: 'More',
       shell: 'Shell',
       shell2: (label: unknown) => `${label} shell`,
       bashLi: 'bash -li',
@@ -11923,7 +11924,7 @@ export const en = {
       disconnect2: 'Disconnect',
       retryTheUpdate: (label: unknown) => `Retry the update, ${label}`,
       retryUpdate: 'Retry update',
-      updateTheStudioServer: (label: unknown) => `Update the BuildDog server, ${label}`,
+      updateTheServer: 'Update the BuildDog server',
       updateTheStudioServerOn: (label: unknown) => `Update the BuildDog server on ${label}?`,
       itWasStartedOutsideThis:
         'It was started outside this app and may serve other clients. Its chats get a minute to finish first.',
