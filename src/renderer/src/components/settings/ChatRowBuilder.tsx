@@ -1,9 +1,12 @@
 import React, { useState } from 'react'
 
-import { AttachmentChip } from '../ui/AttachmentChip'
-import { ChipButton, FOCUS_RING_CLASS, SegmentedControl } from '../ui'
+import { ChipButton, CloseGlyph, FOCUS_RING_CLASS, IconButton, SegmentedControl, Tooltip } from '../ui'
+import { MachineKindGlyph } from '../ui/MachineMark'
 import { ComposerPlusGlyph } from '../ui/ComposerGlyphs'
+import CliIcon from '../CliIcon'
+import { FolderTypeIcon, GitBranchGlyph } from '../AppIcons'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { PROJECT_MARK_CLASS, projectColorStyle } from '../../utils/projectColor'
 import {
   CHAT_ROW_MAX_LINES,
   CHAT_ROW_PRESET_ORDER,
@@ -31,16 +34,28 @@ const PRESET_ITEMS: Array<{ value: ChatRowPreset; label: string }> = CHAT_ROW_PR
   label: words.presets[preset],
 }))
 
+// The example project's hue: a blue, so the folder reads as a project's and
+// not as the row's own ink.
+const EXAMPLE_HUE = 250
+
 /**
- * The person's own chat rows (owner request 2026-12-13): a preset to start
- * from, and the row's lines as rows of chips under it. A chip is dragged to
- * another line or to another place on its own, taken off with its ×, and put
- * back from the spares underneath, where a click puts it on the first line.
- * The sidebar beside the page is the preview: it redraws as the chips move.
+ * The person's own chat rows (owner requests 2026-12-13 and 2026-12-18): a
+ * preset to start from, and an example row under it that is built from the
+ * same pieces a real row draws. The folder icon, the project's name, the
+ * machine's glyph, the title, the time and an agent's line with its branch
+ * and changes are each drawn as they look in the list, with made-up values,
+ * so a person moves the things they will see rather than words standing in
+ * for them. The sidebar beside the page redraws as the pieces move, too.
  *
- * The keyboard does what the pointer does. On a focused chip the left and
+ * A piece is dragged to another line or to another place on its own line,
+ * and dragged below the row's last line to start a new one. It is taken off
+ * with the × that shows while the pointer is on it, and put back from the
+ * spares underneath, where a click puts it on the first line. The title has
+ * no ×: every row has one.
+ *
+ * The keyboard does what the pointer does. On a focused piece the left and
  * right arrows move it along its line, up and down move it to the line above
- * or below, and Delete takes it off. The title has no ×: every row has one.
+ * or below, and Delete takes it off.
  *
  * Every change goes through the store's setter, which makes the layout one
  * the rows can draw (`normalizeChatRowLayout`): the status ends its line, and
@@ -51,9 +66,12 @@ export function ChatRowBuilder() {
   const setChatRowLayout = useWorkspaceStore((s) => s.setChatRowLayout)
   const [dragging, setDragging] = useState<ChatRowPiece | null>(null)
   const [dropLine, setDropLine] = useState<number | null>(null)
-  // Three places to drop a chip, whatever the layout holds now.
+  // Three places to drop a piece, whatever the layout holds now.
   const slots = Array.from({ length: CHAT_ROW_MAX_LINES }, (_, index) => layout.lines[index] ?? [])
   const spares = chatRowSpares(layout)
+  // The row draws only the lines it has. While a piece is being dragged, the
+  // empty lines under them show too, so that there is somewhere to drop it.
+  const shownLines = dragging ? CHAT_ROW_MAX_LINES : Math.max(1, layout.lines.length)
 
   const place = (piece: ChatRowPiece, line: number, at?: number) => {
     const next = slots.map((pieces) => pieces.filter((other) => other !== piece))
@@ -64,7 +82,7 @@ export function ChatRowBuilder() {
   const remove = (piece: ChatRowPiece) =>
     setChatRowLayout({ lines: slots.map((pieces) => pieces.filter((other) => other !== piece)) })
 
-  const onChipKeyDown = (event: React.KeyboardEvent, piece: ChatRowPiece, line: number, at: number) => {
+  const onPieceKeyDown = (event: React.KeyboardEvent, piece: ChatRowPiece, line: number, at: number) => {
     if (event.key === 'ArrowLeft' && at > 0) place(piece, line, at - 1)
     else if (event.key === 'ArrowRight') place(piece, line, at + 1)
     else if (event.key === 'ArrowUp' && line > 0) place(piece, line - 1)
@@ -72,23 +90,33 @@ export function ChatRowBuilder() {
     else if ((event.key === 'Delete' || event.key === 'Backspace') && piece !== 'title') remove(piece)
     else return
     event.preventDefault()
-    // The chip is drawn afresh in its new place: keep the focus on it.
-    const id = chipId(piece)
+    // The piece is drawn afresh in its new place: keep the focus on it.
+    const id = pieceId(piece)
     window.requestAnimationFrame(() => document.getElementById(id)?.focus())
+  }
+
+  const startDrag = (event: React.DragEvent, piece: ChatRowPiece) => {
+    event.dataTransfer.effectAllowed = 'move'
+    // not-copy: a drag needs some data to start in every browser; nobody reads it.
+    event.dataTransfer.setData('text/plain', piece)
+    setDragging(piece)
+  }
+  const endDrag = () => {
+    setDragging(null)
+    setDropLine(null)
   }
 
   const onLineDrop = (event: React.DragEvent<HTMLDivElement>, line: number) => {
     event.preventDefault()
-    setDropLine(null)
     const piece = dragging
-    setDragging(null)
+    endDrag()
     if (!piece) return
-    // Before the first chip whose middle is right of the pointer.
-    const chips = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[data-row-piece]')).filter(
-      (chip) => chip.dataset.rowPiece !== piece,
+    // Before the first piece whose middle is right of the pointer.
+    const placed = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[data-row-piece]')).filter(
+      (other) => other.dataset.rowPiece !== piece,
     )
-    const at = chips.findIndex((chip) => {
-      const bounds = chip.getBoundingClientRect()
+    const at = placed.findIndex((other) => {
+      const bounds = other.getBoundingClientRect()
       return event.clientX < bounds.left + bounds.width / 2
     })
     place(piece, line, at === -1 ? undefined : at)
@@ -103,8 +131,10 @@ export function ChatRowBuilder() {
         value={chatRowPresetOf(layout) ?? ('' as ChatRowPreset)}
         onChange={(preset) => setChatRowLayout(CHAT_ROW_PRESETS[preset])}
       />
-      <div className="flex flex-col gap-1.5">
-        {slots.map((pieces, line) => (
+      {/* The example row, at about the sidebar's width so that the title
+          gives way where it would in the list. */}
+      <div className="flex w-full max-w-xs flex-col gap-0.5 rounded-md border border-[color:var(--border-subtle)] bg-[color:var(--bg-surface)] px-2 py-1.5 text-body">
+        {slots.slice(0, shownLines).map((pieces, line) => (
           <div
             key={line}
             role="group"
@@ -118,42 +148,54 @@ export function ChatRowBuilder() {
               if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropLine(null)
             }}
             onDrop={(event) => onLineDrop(event, line)}
-            className={`flex min-h-control-sm flex-wrap items-center gap-1.5 rounded-sm border border-dashed p-1 ${
-              dropLine === line ? 'border-[color:var(--accent-primary)]' : 'border-[color:var(--border-default)]'
+            className={`flex min-h-5 min-w-0 items-center gap-1.5 rounded-sm ${
+              dropLine === line
+                ? 'outline-1 -outline-offset-1 outline-dashed outline-[color:var(--accent-primary)]'
+                : dragging
+                  ? 'outline-1 -outline-offset-1 outline-dashed outline-[color:var(--border-default)]'
+                  : ''
             }`}
           >
             {pieces.map((piece, at) => (
               <span
                 key={piece}
-                id={chipId(piece)}
+                id={pieceId(piece)}
                 data-row-piece={piece}
                 draggable
                 tabIndex={0}
                 aria-label={PIECE_LABEL[piece]}
                 // not-copy: key names, which assistive technology reads as keys and says in its own words.
                 aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Delete"
-                onDragStart={(event) => {
-                  event.dataTransfer.effectAllowed = 'move'
-                  // not-copy: a drag needs some data to start in every browser; nobody reads it.
-                  event.dataTransfer.setData('text/plain', piece)
-                  setDragging(piece)
-                }}
-                onDragEnd={() => {
-                  setDragging(null)
-                  setDropLine(null)
-                }}
+                onDragStart={(event) => startDrag(event, piece)}
+                onDragEnd={endDrag}
                 onKeyDown={(event) => {
-                  if (event.target === event.currentTarget) onChipKeyDown(event, piece, line, at)
+                  if (event.target === event.currentTarget) onPieceKeyDown(event, piece, line, at)
                 }}
-                className={`inline-flex cursor-grab rounded-sm active:cursor-grabbing ${FOCUS_RING_CLASS} ${
+                className={`group/piece relative flex h-5 min-w-0 cursor-grab items-center rounded-xs px-0.5 hover:bg-[color:var(--bg-hover)] active:cursor-grabbing ${FOCUS_RING_CLASS} ${
+                  piece === 'title' || piece === 'agents' ? 'flex-1' : 'shrink-0'
+                } ${piece === 'status' ? 'ml-auto' : ''} ${piece === 'project' ? 'shrink' : ''} ${
                   dragging === piece ? 'opacity-45' : ''
                 }`}
               >
-                <AttachmentChip
-                  label={PIECE_LABEL[piece]}
-                  removeLabel={piece === 'title' ? undefined : words.remove(PIECE_LABEL[piece])}
-                  onRemove={piece === 'title' ? undefined : () => remove(piece)}
-                />
+                <Tooltip
+                  content={PIECE_LABEL[piece]}
+                  placement="top"
+                  wrapperClassName="flex min-w-0 flex-1 items-center"
+                >
+                  <ExamplePiece piece={piece} before={pieces[at + 1]} />
+                </Tooltip>
+                {piece === 'title' ? null : (
+                  <span className="absolute -right-1.5 -top-1.5 hidden rounded-full bg-[color:var(--bg-surface-raised)] shadow-[var(--shadow-popover)] group-hover/piece:flex group-focus-visible/piece:flex">
+                    <IconButton
+                      size="3xs"
+                      aria-label={words.remove(PIECE_LABEL[piece])}
+                      draggable={false}
+                      onClick={() => remove(piece)}
+                    >
+                      <CloseGlyph className="icon-xs" />
+                    </IconButton>
+                  </span>
+                )}
               </span>
             ))}
           </div>
@@ -167,20 +209,12 @@ export function ChatRowBuilder() {
               variant="outline"
               draggable
               aria-label={words.add(PIECE_LABEL[piece])}
-              onDragStart={(event) => {
-                event.dataTransfer.effectAllowed = 'move'
-                // not-copy: a drag needs some data to start in every browser; nobody reads it.
-                event.dataTransfer.setData('text/plain', piece)
-                setDragging(piece)
-              }}
-              onDragEnd={() => {
-                setDragging(null)
-                setDropLine(null)
-              }}
+              onDragStart={(event) => startDrag(event, piece)}
+              onDragEnd={endDrag}
               onClick={() => place(piece, 0)}
             >
               <ComposerPlusGlyph className="icon-xs" />
-              {PIECE_LABEL[piece]}
+              <ExamplePiece piece={piece} />
             </ChipButton>
           ))}
         </div>
@@ -189,6 +223,52 @@ export function ChatRowBuilder() {
   )
 }
 
-function chipId(piece: ChatRowPiece): string {
+/**
+ * One piece of the example row, drawn as the list draws it: the same glyphs,
+ * the same type steps and the same inks (`sidebar/rowParts.tsx`,
+ * `sidebar/TerminalLineView.tsx` and the row's seat in `WorkspaceSidebar`).
+ * `before` is the piece after it on its line: the machine wears the folder's
+ * ink when the folder comes next, as it does in the list.
+ */
+function ExamplePiece({ piece, before }: { piece: ChatRowPiece; before?: ChatRowPiece }) {
+  const example = words.example
+  switch (piece) {
+    case 'icon':
+      return <FolderTypeIcon className="icon-xs shrink-0" color={EXAMPLE_HUE} />
+    case 'project':
+      return <span className="min-w-0 truncate text-meta text-[color:var(--text-muted)]">{example.project}</span>
+    case 'machine':
+      return (
+        <span
+          className={`flex shrink-0 items-center ${before === 'icon' ? PROJECT_MARK_CLASS : 'text-[color:var(--sem-color-mark-teal)]'}`}
+          style={before === 'icon' ? projectColorStyle(EXAMPLE_HUE) : undefined}
+        >
+          <MachineKindGlyph kind="server" className="icon-xs shrink-0" />
+        </span>
+      )
+    case 'title':
+      return <span className="min-w-0 truncate text-[color:var(--text-default)]">{example.title}</span>
+    case 'status':
+      return <span className="text-meta tabular-nums text-[color:var(--text-subtle)]">{example.time}</span>
+    case 'agents':
+      return (
+        <span className="flex min-w-0 items-center gap-2 text-meta text-[color:var(--text-subtle)]">
+          <span className="flex size-icon-sm shrink-0 items-center justify-center rounded-full border border-[color:var(--border-subtle)] bg-[color:var(--bg-surface-raised)]">
+            <CliIcon cli="claude-code" className="icon-xs" />
+          </span>
+          <span className="flex min-w-0 items-center gap-1 font-mono text-micro">
+            <GitBranchGlyph className="icon-xs shrink-0" />
+            <span className="min-w-0 truncate">{example.branch}</span>
+          </span>
+          <span className="shrink-0 font-mono text-micro tabular-nums">
+            <span className="text-[color:var(--tone-good)]">+3</span>
+            <span className="ml-1 text-[color:var(--tone-error)]">−1</span>
+          </span>
+        </span>
+      )
+  }
+}
+
+function pieceId(piece: ChatRowPiece): string {
   return `chat-row-piece-${piece}`
 }
