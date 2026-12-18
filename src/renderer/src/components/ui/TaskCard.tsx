@@ -56,6 +56,8 @@ export type TaskCardProps = {
    *  interactive elements; the card itself is the interactive surface. */
   trailing?: React.ReactNode
   selected?: boolean
+  /** The card's machine is away: it is drawn faded, as what was last seen there. */
+  dimmed?: boolean
   /** Variant of the card layout. Defaults to `row`. */
   variant?: TaskCardVariant
   /** `card` variant only: clamp the title to two lines. Defaults to `true`.
@@ -122,6 +124,7 @@ export function TaskCard({
   onDragEnd,
   flipKey,
   justMovedClassName,
+  dimmed = false,
   ariaLabel,
   data,
   style,
@@ -155,6 +158,7 @@ export function TaskCard({
     FOCUS_RING_CLASS,
     draggable ? (dragging ? 'cursor-grabbing opacity-60' : 'cursor-grab') : onSelect ? 'cursor-pointer' : '',
     justMovedClassName ?? '',
+    dimmed ? 'opacity-50' : '',
     // Selection is the neutral fill plus the ink lift — no left bar, no accent
     // (`design-system/components/task-card/component.md`). aria-pressed below
     // carries the state for assistive technology.

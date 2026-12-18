@@ -38,6 +38,7 @@ import {
   UnsupportedView,
 } from './componentsContent'
 import { ColumnContext, ComponentsContext, GesturesProvider, type ComponentsContextValue } from './componentsContext'
+import { MERGED_AWAY_PROP } from '../../../../../../packages/surface-reader/src/merge'
 import {
   ButtonView,
   CheckboxView,
@@ -142,6 +143,13 @@ function NodeView({
   if (node.type === 'Unsupported') return <UnsupportedView name={String(node.props.name)} />
   const View = VIEWS[node.type]
   if (!View) return <UnsupportedView name={node.type} />
+  // An item of a machine that is away, in a door merged from several machines, is what was last seen there.
+  if (node.props[MERGED_AWAY_PROP] === true)
+    return (
+      <div className="contents [&>*]:opacity-50" inert data-surface-away="">
+        <View node={node} path={path} />
+      </div>
+    )
   return <View node={node} path={path} />
 }
 

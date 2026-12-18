@@ -5,14 +5,17 @@ import type { CapabilityManifest, ExtensionContributionsResult } from '../../../
 import type { EnvironmentEntry } from '../../../shared/environments'
 import type { EnvironmentRoute } from '../../../../packages/studio-protocol/src/environment'
 import { loadExtensionContributions } from './extension-contributions'
-import { doorMachinesOf, machineDoorModuleId, startMachineDoors } from './machine-doors'
+import { getDoorServers } from './door-servers'
+import { retireExtensionSurfaces } from './extension-surfaces'
+import { doorMachinesOf, machineDoorModuleId, machineFrameModuleId, startMachineDoors } from './machine-doors'
 import { createRendererHost } from './renderer-host'
 
-// A desktop window shows the doors of its WSL distributions' and SSH
-// machines' servers beside its own, and those of a paired desktop's, which
-// that desktop carries it to: each machine's extension is registered under an
-// id that names the machine, so an extension of the same id on this desktop
-// keeps its own door, and the machine's door leaves with the machine.
+// A desktop window shows one door for each extension, merged from every server
+// that it reaches and that has it: paired desktops, its WSL distributions and
+// SSH machines, and a paired desktop's, which that desktop carries it to. An
+// extension that this desktop has keeps its own door, and the other servers
+// join it. One that only other servers have stands on the rail once. A frame
+// door cannot be merged, so each machine's frame door is a door of its own.
 
 function environment(
   name: string,
@@ -115,7 +118,7 @@ function harness(environments: EnvironmentEntry[]) {
   }
 }
 
-test('follows the WSL distributions and SSH machines that are up, and no container or paired desktop', () => {
+test('follows the paired desktops, WSL distributions and SSH machines that are up, and no container', () => {
   const targets = doorMachinesOf([
     environment('This Mac', { kind: 'local' }),
     environment('Ubuntu', { kind: 'wsl', distro: 'Ubuntu' }),
@@ -126,7 +129,7 @@ test('follows the WSL distributions and SSH machines that are up, and no contain
   ])
   assert.deepEqual(
     targets.map((target) => target.name),
-    ['Ubuntu', 'build-box'],
+    ['Ubuntu', 'build-box', 'mac-mini'],
   )
 })
 
@@ -154,40 +157,81 @@ test("a paired desktop's WSL distribution and SSH machine are followed through i
   ])
 })
 
-test("a paired desktop's distribution's door is named for its machine, under an id that names the route", () => {
+test('an extension that only other servers have stands on the rail once, with every server behind it', () => {
   const DISTRO = '1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e' as never
+  const relay = `relay:pair-1.${DISTRO}`
   const run = harness([
+    environment('mac-mini', { kind: 'tailnet', connection: 'pair-1' }),
     environment('Ubuntu', { kind: 'relay', via: 'pair-1', environment: DISTRO }, 'up', { carriedMachine: 'wsl' }),
   ])
-  const route = `relay:pair-1.${DISTRO}`
-  run.deliveries.get(route)!({ extensions: [tasksExtension()], failures: {} })
+  run.deliveries.get('tailnet:pair-1')!({ extensions: [tasksExtension()], failures: {} })
+  run.deliveries.get(relay)!({ extensions: [tasksExtension()], failures: {} })
+  const moduleId = machineDoorModuleId('local.my-tasks')
   assert.deepEqual(
     run.railDoors().map((surface) => [surface.id, surface.label]),
-    [[`${machineDoorModuleId(route, 'local.my-tasks')}:tasks`, 'Tasks on Ubuntu']],
+    [[`${moduleId}:tasks`, 'Tasks']],
   )
-  run.stop()
-})
-
-test("a WSL server's door stands on the rail beside a desktop door of the same extension", () => {
-  const ubuntu = environment('Ubuntu', { kind: 'wsl', distro: 'Ubuntu' })
-  const run = harness([ubuntu])
-  loadExtensionContributions(run.kernel, { extensions: [tasksExtension()], failures: {} }, true)
-  const route = 'wsl:Ubuntu'
-  run.deliveries.get(route)!({ extensions: [tasksExtension()], failures: {} })
-
-  const moduleId = machineDoorModuleId(route, 'local.my-tasks')
-  assert.deepEqual(
-    run.railDoors().map((surface) => [surface.id, surface.label]),
-    [
-      ['local.my-tasks:tasks', 'Tasks'],
-      [`${moduleId}:tasks`, 'Tasks on Ubuntu'],
-    ],
-  )
-  // It joins the window's enablement under its own id.
   assert.deepEqual(
     run.manifests().map((manifest) => manifest.id),
     [moduleId],
   )
+  assert.deepEqual(
+    getDoorServers('local.my-tasks', 'tasks').map((server) => [server.route, server.name]),
+    [
+      ['tailnet:pair-1', 'mac-mini'],
+      [relay, 'Ubuntu'],
+    ],
+  )
+  run.stop()
+  assert.deepEqual(getDoorServers('local.my-tasks', 'tasks'), [])
+})
+
+test("an extension that this desktop has keeps its own door, and a WSL server's copy joins it", () => {
+  const ubuntu = environment('Ubuntu', { kind: 'wsl', distro: 'Ubuntu' })
+  const run = harness([ubuntu])
+  loadExtensionContributions(run.kernel, { extensions: [tasksExtension()], failures: {} }, true)
+  run.deliveries.get('wsl:Ubuntu')!({ extensions: [tasksExtension()], failures: {} })
+  assert.deepEqual(
+    run.railDoors().map((surface) => [surface.id, surface.label]),
+    [['local.my-tasks:tasks', 'Tasks']],
+  )
+  assert.deepEqual(run.manifests(), [])
+  assert.deepEqual(
+    getDoorServers('local.my-tasks', 'tasks').map((server) => server.route),
+    ['wsl:Ubuntu'],
+  )
+  run.stop()
+  retireExtensionSurfaces('local.my-tasks')
+})
+
+test("each machine's frame door is a door of its own, named for its machine", () => {
+  const run = harness([
+    environment('Ubuntu', { kind: 'wsl', distro: 'Ubuntu' }),
+    environment('build-box', { kind: 'ssh', machine: 'build-box' }),
+  ])
+  const framed = () => {
+    const extension = tasksExtension()
+    ;(extension.extension.contributes.doors as Array<Record<string, unknown>>)[0] = {
+      id: 'tasks',
+      title: 'Tasks',
+      entry: 'door.html',
+      railIcon: 'rail.svg',
+    }
+    return extension
+  }
+  run.deliveries.get('wsl:Ubuntu')!({ extensions: [framed()], failures: {} })
+  run.deliveries.get('ssh:build-box')!({ extensions: [framed()], failures: {} })
+  assert.deepEqual(
+    run
+      .railDoors()
+      .map((surface) => [surface.id, surface.label])
+      .sort(),
+    [
+      [`${machineFrameModuleId('ssh:build-box', 'local.my-tasks')}:tasks`, 'Tasks on build-box'],
+      [`${machineFrameModuleId('wsl:Ubuntu', 'local.my-tasks')}:tasks`, 'Tasks on Ubuntu'],
+    ],
+  )
+  assert.deepEqual(getDoorServers('local.my-tasks', 'tasks'), [])
   run.stop()
 })
 

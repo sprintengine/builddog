@@ -521,8 +521,8 @@ let thirdPartyRendererManifests: ReadonlyArray<CapabilityManifest> = []
 let thirdPartyRendererModulesLoaded = false
 const thirdPartyLoadedListeners = new Set<() => void>()
 
-// The extensions of this desktop's WSL distributions and SSH machines whose
-// doors the window shows (machine-doors.tsx), under module ids of their own.
+// The extensions that only other servers have, whose doors the window shows
+// (machine-doors.tsx), under module ids of their own.
 let machineDoorManifests: ReadonlyArray<CapabilityManifest> = []
 
 function tellRegistryListeners(): void {
@@ -536,9 +536,10 @@ function tellRegistryListeners(): void {
 }
 
 /**
- * Show the doors of this desktop's WSL distributions and SSH machines on the
- * rail, for as long as the window lives. A window without the list of
- * machines (a browser tab, the phone) has none to follow.
+ * Follow the doors of every other server that the window reaches, for as long
+ * as the window lives, so that each extension's door is merged from all of
+ * them. A browser tab has no list of machines, so its doors are drawn from its
+ * own server alone.
  */
 export function startMachineDoorsInWindow(): void {
   void import('./machine-doors').then(
