@@ -64,6 +64,13 @@ does:
 | Corners | `--radius-xs`, `--radius-sm`, `--radius-md`, `--radius-lg` |
 | Elevation | `--shadow-popover` |
 
+Leave the page's own background to BuildDog. The frame already paints its
+page with `--bg-surface`, which is the colour of the sidebar beside a door and
+of the panes around a panel, so a page that sets no background matches them in
+every theme. Do not paint the page, or a container that fills it, with
+`--bg-app`. That colour is darker than the sidebar in the dark themes, and it
+is meant for a well such as a text field, not for the page.
+
 The corner radii run from small to large. `--radius-xs` is for a chip or a
 badge, `--radius-sm` for a control such as a button or a field, `--radius-md`
 for an overlay such as a menu or a tooltip, and `--radius-lg` for a card or a
