@@ -164,19 +164,24 @@ jobs:
     timeout-minutes: 5
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.ref }}
+      # Only the two manifests are read, through the API, and nothing is
+      # checked out. The job runs no code from the commit that it audits, so
+      # a release gate that audits a commit cannot be steered by that commit.
+      - name: Read the manifests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ inputs.ref || github.sha }}
+        run: |
+          mkdir audit
+          for file in package.json package-lock.json; do
+            gh api -H 'Accept: application/vnd.github.raw' \
+              "repos/${GITHUB_REPOSITORY}/contents/${file}?ref=${REF}" > "audit/${file}"
+          done
 
-      - name: Setup Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-
-      # The lockfile is enough. npm audit sends the names and versions that it
-      # lists to the registry, and nothing has to be installed first.
+      # npm audit sends the names and versions that the lockfile lists to the
+      # registry, and nothing has to be installed first.
       - name: npm audit
+        working-directory: audit
         run: npm audit --omit=dev --audit-level=high --package-lock-only
 
   # The web client in a real browser: the built server serving the built web
