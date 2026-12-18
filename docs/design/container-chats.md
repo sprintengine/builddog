@@ -347,12 +347,17 @@ a place, under its key:
   that the Agent SDK names. An app update that moves a pin installs the new
   version beside the old, the next time that a chat at the place needs it,
   and a container made before the update keeps its own;
-- a CLI that installs only with its own script (Cursor, Kimi Code, Muse) by a
-  digest of its script, `cursor-script-<digest>-arm64`. The script takes its
-  newest build when it is first installed at a place, and that build is kept
-  there: it is installed again only when this build changes the script. This
-  is what the image did before, whose script layers came from Docker's build
-  cache once built.
+- a CLI whose vendor publishes versioned builds with a SHA-256 for each
+  (Cursor, Kimi Code) by the version that this build pins,
+  `cursor-2026.12.15-99da7c2-arm64`. The helper downloads the build for its
+  architecture over HTTPS and checks it against the SHA-256 that this build
+  pins before it unpacks it. A download that does not match is removed, and
+  the install fails and says so;
+- a CLI that installs only with its own script (Muse, whose vendor publishes
+  no versioned build) by a digest of its script, `muse-script-<digest>-arm64`.
+  The script takes its newest build when it is first installed at a place,
+  and that build is kept there: it is installed again only when this build
+  changes the script.
 
 **Where a container finds them.** The image has a link in `/usr/local/bin` for
 each agent, at the key that this build pins for the image's own architecture
