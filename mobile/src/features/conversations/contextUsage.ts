@@ -54,10 +54,11 @@ export function applyContextEvent(
   }
   // A compaction gives context back: its own after-size where it says one,
   // else unknown until the next request reports.
+  // A cleared context holds nothing.
   if (event.type === "context_compacted" && previous)
-    return { window: previous.window, used: tokens(p.postTokens) ?? null };
-  // A handoff starts a new session, whose size its first request says.
-  if (event.type === "context_handed_off" && previous) return { window: previous.window, used: null };
+    return { window: previous.window, used: p.cleared === true ? 0 : (tokens(p.postTokens) ?? null) };
+  // A handoff starts a new session, which holds nothing until its first request says otherwise.
+  if (event.type === "context_handed_off" && previous) return { window: previous.window, used: 0 };
   return previous;
 }
 

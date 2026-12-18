@@ -63,7 +63,9 @@ test('a handoff resets the prompt cache and the context, as a compaction does', 
   expect(before.usage?.contextUsed).toBe(221_000)
   const after = projectConversation(handedOff.slice(0, 6))
   expect(after.promptCache).toEqual({ ttl: '5m', expiresAt: null, recacheTokens: null })
-  expect(after.usage?.contextUsed).toBeUndefined()
+  // Empty, not unread: an unread window falls back to the old session's last
+  // exchange, and the ring showed the new session as full as the old one.
+  expect(after.usage?.contextUsed).toBe(0)
   expect(after.usage?.contextWindow).toBe(1_000_000)
 })
 
@@ -122,4 +124,14 @@ test('the compaction a chat’s agent asked for draws its divider, saying so, an
   expect(compaction && 'beforeCacheExpiry' in compaction).toBe(false)
   const rows = deriveConversationTimelineRows(entries, false)
   expect(rows.filter((row) => row.kind === 'user')).toHaveLength(1)
+})
+
+test('a cleared context reads as empty', () => {
+  const before = projectConversation(handedOff.slice(0, 5))
+  const cleared = projectConversation([
+    ...handedOff.slice(0, 5),
+    { ...handedOff[5]!, type: 'context_compacted', payload: { cleared: true } },
+  ])
+  expect(before.usage?.contextUsed).toBe(221_000)
+  expect(cleared.usage?.contextUsed).toBe(0)
 })
