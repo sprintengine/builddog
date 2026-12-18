@@ -19,7 +19,7 @@ import { primeDefaultWslDistro } from './hosts/wsl-distro'
 import { createDesktopSsh, type DesktopSsh } from './environments/ssh/desktop-ssh'
 import { createDesktopEnvironments } from './environments/desktop-environments'
 import { ownSharedPlaces } from './environments/own-places'
-import { readLearnedContainers, type LearnedContainer } from '../shared/shared-places'
+import { readLearnedPlaces, type LearnedPlace } from '../shared/shared-places'
 import { createEnvironmentRemovals, type EnvironmentRemovals } from './environments/environment-removals'
 import { environmentRouteOfMeshConnection } from '../shared/environment-keys'
 import { registerEnvironmentsIpc } from './ipc/environments-ipc'
@@ -1007,10 +1007,10 @@ export function createAppServices(
   // each stands: this machine, its WSL distributions, its SSH machines and its
   // paired desktops (environments/environment-registry.ts). Every window draws
   // its machines from it.
-  // The containers made by hand on the owner's other desktops, as the server
-  // last said them from the shared list of places: each becomes a route
-  // through the desktop that made it.
-  let learned: LearnedContainer[] = []
+  // The containers made by hand, WSL distributions and SSH machines on the
+  // owner's other desktops, as the server last said them from the shared list
+  // of places: each becomes a route through the desktop that holds it.
+  let learned: LearnedPlace[] = []
   const learnedListeners = new Set<() => void>()
   // The person chose the agents' setup again (agent-setup-mode-service.ts).
   // Each CLI's hook is installed again at its next launch, into the folder of
@@ -1043,13 +1043,13 @@ export function createAppServices(
         })
       })
   })
-  server.rpc.on(SERVER_EVENTS.learnedContainers, (payload) => {
-    const next = readLearnedContainers(payload)
+  server.rpc.on(SERVER_EVENTS.learnedPlaces, (payload) => {
+    const next = readLearnedPlaces(payload)
     if (JSON.stringify(next) === JSON.stringify(learned)) return
     learned = next
     for (const listener of [...learnedListeners]) listener()
   })
-  const learnedContainers = {
+  const learnedPlaces = {
     list: () => [...learned],
     onChanged: (listener: () => void) => {
       learnedListeners.add(listener)
@@ -1076,7 +1076,7 @@ export function createAppServices(
       onChanged: (listener) => server.mirror.meshReachability.onChanged(listener),
       check: (connectionId) => server.rpc.call(SERVER_METHODS.meshCheckReachability, { connectionId }),
     },
-    learnedContainers,
+    learnedPlaces,
     log: (message) => {
       void writeDiagnosticLog({ level: 'info', title: 'Environments', message, source: 'workspace' })
     },

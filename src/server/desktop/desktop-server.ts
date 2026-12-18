@@ -40,7 +40,7 @@ import { discoverAndBroadcastCliModels } from '../../main/model-discovery/discov
 import { detectCliMachines, readCliVersionAdvisories } from '../../main/cli-version-advisory-service'
 import { powerActivity } from '../../main/power-activity'
 import { readStudioEnvironmentId } from '../environment/environment-id'
-import { learnedContainersOf } from '../../shared/shared-places'
+import { learnedPlacesOf } from '../../shared/shared-places'
 import { createTailnetNotifier } from '../../main/tailnet-notifications'
 import { agentBrowserToolGate, agentBrowserToolsEnabledOnDisk } from '../../main/agent-browser-tools-store'
 import { conversationSummaryPhase, conversationTurnInProgress } from '../../shared/conversation/phase'
@@ -703,9 +703,10 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       rpc.on(SERVER_EVENTS.ownPlaces, (payload) =>
         listener(Array.isArray(payload) ? (payload as OwnSharedPlace[]) : []),
       ),
-    // The containers made by hand on the owner's other machines, for main to reach through them.
+    // The containers made by hand, WSL distributions and SSH machines on the
+    // owner's other desktops, for main to reach through those desktops.
     learnedPlaces: (shared) =>
-      rpc.emit(SERVER_EVENTS.learnedContainers, learnedContainersOf(shared, readStudioEnvironmentId(envelope.dataDir))),
+      rpc.emit(SERVER_EVENTS.learnedPlaces, learnedPlacesOf(shared, readStudioEnvironmentId(envelope.dataDir))),
     forgottenPlace: (placeId) => rpc.emit(SERVER_EVENTS.forgottenPlace, placeId),
     // The agents' setup chosen again: main holds it too, and moves BuildDog's own entries.
     // A terminal chat that still runs in the global folders keeps them until quit.

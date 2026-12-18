@@ -412,8 +412,9 @@ the tailnet that a device learned (`places.introduce`, `places.admit`): both hal
 `src/server/places/introductions.ts`, the background asking in `src/server/places/introduction-driver.ts`, the device
 that is minted in `src/main/automation/tailnet/tailnet-service.ts` (`admitIntroduced`), and the pairing that is kept in
 `src/main/automation/tailnet/tailnet-mesh-service.ts` (`adoptIntroduction`). A container made by hand on another desktop
-becomes a `relay:` route through it (`learnedContainersOf`, `src/main/environments/desktop-environments.ts`). A learned
-SSH machine opens only with this computer's own ssh, by `src/main/environments/ssh/learned-ssh.ts`, which no screen calls
+becomes a `relay:` route through it, and so do its WSL distributions and SSH machines when this desktop is the owner's
+own there (`learnedPlacesOf` in `src/shared/shared-places.ts`, `src/main/environments/desktop-environments.ts`). A learned
+SSH machine can also be opened with this computer's own ssh, by `src/main/environments/ssh/learned-ssh.ts`, which no screen calls
 yet. Doc: `docs/compatibility.md`.
 Tests: `src/shared/shared-places.test.ts`, `src/server/places/shared-places-service.test.ts`,
 `src/server/rpc/studio-shared-places.test.ts`, `src/main/environments/own-places.test.ts`,
@@ -855,7 +856,9 @@ shape and checks in `packages/extension-sdk/src/door-nav.ts`. Tests:
 
 **The doors of a desktop's WSL and SSH servers** (each server hosts its own extensions, and a desktop window shows
 the doors of its WSL distributions' and SSH machines' servers beside its own, on the rail and the Extensions page,
-named for their machine and drawn from that server; chat containers and paired desktops are left out): the window's
+named for their machine and drawn from that server. A paired desktop's distributions and SSH machines, which that
+desktop carries the window to through `relay:` routes that say what the far server is (`carriedMachine`), are
+followed too. Containers and paired desktops themselves are left out): the window's
 following of them, under module ids that name the machine, in `src/renderer/src/modules/machine-doors.tsx`, started
 by `startMachineDoorsInWindow` in `src/renderer/src/modules/index.ts`; the reading of a machine's contributions in
 `followMachineContributions` (`src/renderer/src/components/extensions/surfaces/machinePanelRows.ts`); a frame door

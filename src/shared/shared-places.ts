@@ -89,30 +89,51 @@ function compare(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0
 }
 
-/** A container made by hand that a device learned, and the desktop that made it and carries devices to it. */
-export type LearnedContainer = { id: EnvironmentId; name: string; through: EnvironmentId }
+/** The kinds of place that a desktop reaches through the desktop that holds it. */
+export const CARRIED_PLACE_KINDS = ['container', 'wsl', 'ssh'] as const
+export type CarriedPlaceKind = (typeof CARRIED_PLACE_KINDS)[number]
 
 /**
- * The containers made by hand that a merged list names, for a desktop to
- * reach through the desktop that made each: the one that listed it, which
- * holds its record, whether it runs there or on an SSH machine of that
- * desktop's. The desktop's own are left out: it reaches those itself.
+ * A place that a device learned and reaches through another desktop: a
+ * container made by hand, a WSL distribution or an SSH machine, and the
+ * desktop that holds it and carries devices to it.
  */
-export function learnedContainersOf(shared: SharedPlaces, self: EnvironmentId): LearnedContainer[] {
-  return sharedPlacesOf(shared).flatMap((place) =>
-    place.kind === 'container' && place.addedBy !== self
-      ? [{ id: place.id, name: place.name, through: place.addedBy }]
-      : [],
-  )
+export type LearnedPlace = { id: EnvironmentId; name: string; kind: CarriedPlaceKind; through: EnvironmentId }
+
+/**
+ * The places that a merged list names for a desktop to reach through the
+ * desktop that holds each: a container made by hand through the desktop that
+ * listed it, which holds its record, whether it runs there or on an SSH
+ * machine of that desktop's; a WSL distribution through the desktop that runs
+ * it (`via`); and an SSH machine through the desktop that listed it (owner
+ * ruling 2026-12-18). The places that this desktop holds itself are left out:
+ * it reaches those itself.
+ */
+export function learnedPlacesOf(shared: SharedPlaces, self: EnvironmentId): LearnedPlace[] {
+  return sharedPlacesOf(shared).flatMap((place): LearnedPlace[] => {
+    if (place.kind === 'tailnet') return []
+    const through = place.kind === 'wsl' ? place.via : place.addedBy
+    return through === self || place.addedBy === self
+      ? []
+      : [{ id: place.id, name: place.name, kind: place.kind, through }]
+  })
 }
 
-/** The learned containers as the server sent them to the shell: entries in the shape above, anything else dropped. */
-export function readLearnedContainers(value: unknown): LearnedContainer[] {
+/** The learned places as the server sent them to the shell: entries in the shape above, anything else dropped. */
+export function readLearnedPlaces(value: unknown): LearnedPlace[] {
   if (!Array.isArray(value)) return []
   return value.flatMap((entry: unknown) => {
     const record = entry && typeof entry === 'object' ? (entry as Record<string, unknown>) : null
     if (!record || !isEnvironmentId(record.id) || !isEnvironmentId(record.through)) return []
     if (typeof record.name !== 'string' || !record.name.trim()) return []
-    return [{ id: record.id, name: record.name.slice(0, 200), through: record.through }]
+    if (!(CARRIED_PLACE_KINDS as readonly unknown[]).includes(record.kind)) return []
+    return [
+      {
+        id: record.id,
+        name: record.name.slice(0, 200),
+        kind: record.kind as CarriedPlaceKind,
+        through: record.through,
+      },
+    ]
   })
 }

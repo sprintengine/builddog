@@ -40,22 +40,33 @@ import type { RendererKernel } from './renderer-host'
 // its machine, so it never meets an extension of the same id on this desktop:
 // both doors stand on the rail, and the machine's is named "Tasks on Ubuntu".
 //
+// A paired desktop's own WSL distributions and SSH machines, which that
+// desktop carries this window to (`relay:` routes, owner ruling 2026-12-18),
+// are followed the same way: their servers host their own extensions, and
+// only a window that reaches them draws their doors. A relay route names no
+// kind, so the entry says what the far server is (`carriedMachine`).
+//
 // A chat container is left out, since it carries a copy of the desktop's own
-// extensions, and so is a paired desktop, which has windows of its own. A
-// machine is followed while it is up or reconnecting, so that a moment's
-// reconnect does not take its doors off the rail.
+// extensions, and so is a container made by hand on a paired desktop. A paired
+// desktop itself is left out too, since it has windows of its own. A machine
+// is followed while it is up or reconnecting, so that a moment's reconnect
+// does not take its doors off the rail.
 
 type DoorMachineState = EnvironmentEntry['connection']['state']
 
 const FOLLOWED_STATES: ReadonlySet<DoorMachineState> = new Set<DoorMachineState>(['up', 'connecting'])
 
-/** The WSL distributions and SSH machines whose doors this window shows, as the window reaches each. */
+/**
+ * The WSL distributions and SSH machines whose doors this window shows, as the
+ * window reaches each: this desktop's own, and a paired desktop's through it.
+ */
 export function doorMachinesOf(environments: readonly EnvironmentEntry[]): EnvironmentTarget[] {
   const targets: EnvironmentTarget[] = []
   for (const entry of environments) {
     const best = entry.routes[0]
     if (!best || entry.chatContainer) continue
-    if (best.kind !== 'wsl' && best.kind !== 'ssh') continue
+    const machine = best.kind === 'wsl' || best.kind === 'ssh' || (best.kind === 'relay' && entry.carriedMachine)
+    if (!machine) continue
     if (!FOLLOWED_STATES.has(entry.connection.state)) continue
     targets.push({ route: formatEnvironmentRoute(best), name: entry.displayName })
   }

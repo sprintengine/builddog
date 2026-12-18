@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
 import type { SharedPlaceList, SharedPlaces } from '../../packages/studio-protocol/src/places'
-import { learnedContainersOf, mergeSharedPlaces, readLearnedContainers, sharedPlacesOf } from './shared-places'
+import { learnedPlacesOf, mergeSharedPlaces, readLearnedPlaces, sharedPlacesOf } from './shared-places'
 
 // The merge of the shared list: one list for each owner, the newest copy
 // winning whole; every record kept, the newest for each id winning; and the
@@ -122,17 +122,33 @@ test('a forgotten place is hidden, and shows again once it is added again', () =
   )
 })
 
-test('the containers made by hand that other desktops list are reached through the desktop that listed each', () => {
+test('the containers made by hand, WSL distributions and SSH machines that other desktops list are reached through the desktop that holds each', () => {
   const sandbox = { id: CONTAINER, kind: 'container' as const, name: 'Sandbox', addedAt: 10, via: BUILD_BOX }
   const mine = { id: 'env-mine', kind: 'container' as const, name: 'Mine', addedAt: 10, via: SECOND }
+  const ubuntu = { id: 'env-ubuntu', kind: 'wsl' as const, name: 'Ubuntu', addedAt: 10, via: DESK }
+  const myDistro = { id: 'env-my-distro', kind: 'wsl' as const, name: 'Debian', addedAt: 10, via: SECOND }
+  const linux = { id: 'env-linux', kind: 'tailnet' as const, name: 'linux-server', addedAt: 10, tailnet: 'x:1' }
   const shared: SharedPlaces = {
     lists: [
-      { addedBy: DESK, at: 20, places: [sandbox, sshBox] },
-      { addedBy: SECOND, at: 20, places: [mine] },
+      { addedBy: DESK, at: 20, places: [sandbox, sshBox, ubuntu, linux] },
+      { addedBy: SECOND, at: 20, places: [mine, myDistro] },
     ],
     records: [],
   }
-  const learned = learnedContainersOf(shared, SECOND)
-  assert.deepEqual(learned, [{ id: CONTAINER, name: 'Sandbox', through: DESK }])
-  assert.deepEqual(readLearnedContainers([...learned, { id: 'not an id', name: 'x', through: DESK }, null]), learned)
+  const learned = learnedPlacesOf(shared, SECOND)
+  // A machine on the tailnet is introduced, not carried, and this desktop's own places are its own to reach.
+  assert.deepEqual(learned, [
+    { id: CONTAINER, name: 'Sandbox', kind: 'container', through: DESK },
+    { id: 'env-ubuntu', name: 'Ubuntu', kind: 'wsl', through: DESK },
+    { id: BUILD_BOX, name: 'build-box', kind: 'ssh', through: DESK },
+  ])
+  assert.deepEqual(
+    readLearnedPlaces([
+      ...learned,
+      { id: 'not an id', name: 'x', kind: 'wsl', through: DESK },
+      { id: 'env-other', name: 'x', kind: 'tailnet', through: DESK },
+      null,
+    ]),
+    learned,
+  )
 })

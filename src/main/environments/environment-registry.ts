@@ -230,6 +230,7 @@ export function createEnvironmentRegistry(options: {
       connection: connectionOf(routes),
       compatibility: compatibilityOf(id, routes),
       ...(best.chatContainer ? { chatContainer: { ...best.chatContainer } } : {}),
+      ...(best.carriedMachine ? { carriedMachine: best.carriedMachine } : {}),
     }
   }
 

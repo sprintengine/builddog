@@ -14,6 +14,8 @@ import {
 } from '../../shared/execution-host'
 import type { SshEnvironmentState } from '../../shared/ssh-environments'
 import type { MeshMachineReachability } from '../../shared/tailnet-mesh'
+import type { LearnedPlace } from '../../shared/shared-places'
+import type { TailnetScope } from '../../shared/tailnet'
 import { readStudioEnvironmentId } from '../../server/environment/environment-id'
 import { meshConnection, sshConnection, wslConnectionReport } from '../../shared/environment-connections'
 import { createDesktopEnvironments } from './desktop-environments'
@@ -334,7 +336,7 @@ test('a container made by hand on a paired desktop is reached through that deskt
       detail: null,
     },
   ])
-  const learned = owned<{ id: string; name: string; through: string }>([])
+  const learned = owned<LearnedPlace>([])
   const environments = createDesktopEnvironments({
     userDataDir: dir,
     platform: 'darwin',
@@ -342,20 +344,77 @@ test('a container made by hand on a paired desktop is reached through that deskt
     ssh: null,
     mesh,
     meshReachability: { ...reach, check: async () => undefined },
-    learnedContainers: learned,
+    learnedPlaces: learned,
   })
   await settle()
   assert.equal(environments.get(SANDBOX), null)
   learned.set([
-    { id: SANDBOX, name: 'Sandbox', through: MINI },
+    { id: SANDBOX, name: 'Sandbox', kind: 'container', through: MINI },
     // Made by a desktop that this one is not paired with: nothing reaches it.
-    { id: ELSEWHERE, name: 'Other', through: '3d4e5f6a-7b8c-4d9e-0f1a-2b3c4d5e6f7a' },
-  ])
+    { id: ELSEWHERE, name: 'Other', kind: 'container', through: '3d4e5f6a-7b8c-4d9e-0f1a-2b3c4d5e6f7a' },
+  ] as LearnedPlace[])
   await settle()
   const sandbox = environments.get(SANDBOX)
   assert.deepEqual(sandbox?.routes.map(formatEnvironmentRoute), [`relay:tnc_1.${SANDBOX}`])
   assert.equal(sandbox?.displayName, 'Sandbox')
   assert.equal(sandbox?.chatContainer, undefined)
+  assert.equal(sandbox?.carriedMachine, undefined)
   assert.equal(sandbox?.connection.state, 'up')
   assert.equal(environments.get(ELSEWHERE), null)
+})
+
+test("a paired desktop's WSL distribution and SSH machine are reached through it when this one is the owner's own there, and say what they are", async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'desktop-environments-'))
+  directories.push(dir)
+  const DISTRO = '1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e'
+  const BOX = '2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f'
+  const MINE = '4e5f6a7b-8c9d-4e0f-1a2b-3c4d5e6f7a8b'
+  const GUEST_DESK = '5f6a7b8c-9d0e-4f1a-2b3c-4d5e6f7a8b9c'
+  const GUEST_DISTRO = '6a7b8c9d-0e1f-4a2b-3c4d-5e6f7a8b9c0d'
+  const mesh = owned<{ id: string; machineName: string; environmentId?: string; scopes?: TailnetScope[] }>([
+    { id: 'tnc_1', machineName: 'mac-mini', environmentId: MINI, scopes: ['conversation:operate', 'machine:operate'] },
+    // A desktop that granted this one less than the owner's own: it carries this one to none of its machines.
+    { id: 'tnc_2', machineName: 'build-box', environmentId: GUEST_DESK, scopes: ['conversation:operate'] },
+  ])
+  const reach = owned<MeshMachineReachability>(
+    ['tnc_1', 'tnc_2'].map((connectionId) => ({
+      connectionId,
+      machineName: connectionId,
+      checking: false,
+      reachable: true,
+      unauthorized: false,
+      checkedAt: 20,
+      lastReachedAt: 20,
+      detail: null,
+    })),
+  )
+  // This desktop saved one SSH machine itself, and reaches it with its own SSH.
+  const ssh = owned([{ id: 'm_mine', label: 'Mine', destination: 'mine', resolved: null, environmentId: MINE }])
+  const learned = owned<LearnedPlace>([
+    { id: DISTRO, name: 'Ubuntu', kind: 'wsl', through: MINI },
+    { id: BOX, name: 'build-box', kind: 'ssh', through: MINI },
+    { id: MINE, name: 'Mine there', kind: 'ssh', through: MINI },
+    { id: GUEST_DISTRO, name: 'Debian', kind: 'wsl', through: GUEST_DESK },
+  ] as LearnedPlace[])
+  const environments = createDesktopEnvironments({
+    userDataDir: dir,
+    platform: 'darwin',
+    hosts: { get: () => ({}), onChanged: () => () => undefined },
+    ssh,
+    mesh,
+    meshReachability: { ...reach, check: async () => undefined },
+    learnedPlaces: learned,
+  })
+  await settle()
+  const distro = environments.get(DISTRO as never)
+  assert.deepEqual(distro?.routes.map(formatEnvironmentRoute), [`relay:tnc_1.${DISTRO}`])
+  assert.equal(distro?.displayName, 'Ubuntu')
+  assert.equal(distro?.carriedMachine, 'wsl')
+  assert.equal(distro?.chatContainer, undefined)
+  assert.equal(distro?.connection.state, 'up')
+  assert.equal(environments.get(BOX as never)?.carriedMachine, 'ssh')
+  // The SSH machine that this desktop reaches itself keeps its own route alone.
+  assert.deepEqual(environments.get(MINE as never)?.routes.map(formatEnvironmentRoute), ['ssh:m_mine'])
+  assert.equal(environments.get(MINE as never)?.carriedMachine, undefined)
+  assert.equal(environments.get(GUEST_DISTRO as never), null)
 })
