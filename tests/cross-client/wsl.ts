@@ -35,7 +35,7 @@ import {
 import { agentCreatesThere, desktopAgentReaching, type DesktopAgent } from './agent-by-address'
 import { linkTo, openedByLink } from './open'
 import { agentDiscoveredThere, discoveredThere } from './discover'
-import { gateExtensionFolder, hostedThere, switchedThere, type Hosted } from './extensions'
+import { gateExtensionFolder, hostedThere, mergedThere, switchedThere, type Hosted } from './extensions'
 
 // A WSL distribution, as far as a machine without WSL can show one: `sh`
 // stands in for `wsl.exe`, in a home of the distribution's own with the pinned
@@ -210,6 +210,8 @@ export async function runWslLeg(input: {
   guests: GateClient[]
   /** Link the desktop's relay to the distribution, as the desktop's server does to the distributions that it runs. */
   carry(place: { environmentId: string; distro: string; door: string }): Promise<void>
+  /** The window's own client of the desktop's server, which hosts the gate's extension too. */
+  own(): Promise<StudioClient>
 }): Promise<void> {
   const { matrix } = input
   matrix.client('wsl', WSL_TRANSPORT, [
@@ -602,6 +604,11 @@ export async function runWslLeg(input: {
     await matrix.run('wsl', 'switch', async () => {
       if (!hosted) throw new Error('wsl: the distribution does not host the extension, so there is nothing to switch')
       await switchedThere(hosted)
+    })
+    // merged: the desktop and the distribution both have the extension, and the window shows one door for it.
+    await matrix.run('wsl', 'merged', async () => {
+      if (!hosted) throw new Error('wsl: the distribution does not host the extension, so there is nothing to merge')
+      await mergedThere({ leg: 'wsl', name: `WSL: ${DISTRO}`, route: ROUTE, own: input.own, there: windowStudio })
     })
     ;(hosted as Hosted | null)?.close()
 

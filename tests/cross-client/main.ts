@@ -669,6 +669,7 @@ async function main(): Promise<number> {
       devices: [peer, phone],
       guests: [readingPhone],
       carry: async (place) => void (await host.request({ op: 'carry', ...place })),
+      own: () => desktop.studio(),
     })
 
     for (const client of clients) await client.close()
