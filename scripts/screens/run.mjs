@@ -192,7 +192,7 @@ async function captureScreens(options, outDir, shotsDir, results) {
   }
 }
 
-const SETUP_ADVANCE = ['Get started', 'Continue', 'Finish', 'Start your first chat', 'Done', 'Skip']
+const SETUP_ADVANCE = ['Get started', 'Continue', 'Finish', 'Done', 'Skip']
 
 /** First-run setup on a fresh profile: each step in each theme, then on to the next. */
 async function captureSetup(options, outDir, shotsDir, results) {
@@ -236,14 +236,15 @@ async function captureSetup(options, outDir, shotsDir, results) {
           break
         }
       }
-      if (!advanced) {
-        result.failures.push(`step ${step}: no button that moves setup on`)
-        break
-      }
-      await ui.wait(1200)
+      // The last step has no button: it hands the window back by itself.
+      await ui.wait(advanced ? 1200 : 3500)
       if (!(await page.locator('.setup-surface').count())) {
         // Every step was passed through, so every step is covered.
         result.covers = setupSteps(ROOT).map((id) => `setup:${id}`)
+        break
+      }
+      if (!advanced) {
+        result.failures.push(`step ${step}: no button that moves setup on`)
         break
       }
     }

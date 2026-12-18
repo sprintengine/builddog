@@ -341,18 +341,22 @@ export function AppRail({
           takes --bg-chrome-bar, which is see-through, so this square carries
           the rail's ground whichever that is. */}
       <div aria-hidden="true" className={`chrome-bar ${TITLE_BAR_HEIGHT} shrink-0`} />
-      {/* The divider between the rail and what stands beside it (owner ruling
+      {/* The divider between the rail and the sidebar (owner ruling
           2026-12-04). It is a positioned strip rather than a border, because it
           starts level with the top of New chat (RAIL_DIVIDER_TOP_PX): above
           it, the title strip with the window's buttons is one surface, and the
           traffic lights, which are wider than the rail, never have a line
-          drawn through them. */}
-      <div
-        aria-hidden="true"
-        data-rail-divider=""
-        className="pointer-events-none absolute bottom-0 right-0 w-px bg-[color:var(--border-subtle)]"
-        style={{ top: RAIL_DIVIDER_TOP_PX }}
-      />
+          drawn through them. With the sidebar hidden, the rail stands on the
+          chat's own ground, so there is nothing to divide and no line is drawn
+          (owner ruling 2026-12-18). */}
+      {besideChat ? null : (
+        <div
+          aria-hidden="true"
+          data-rail-divider=""
+          className="pointer-events-none absolute bottom-0 right-0 w-px bg-[color:var(--border-subtle)]"
+          style={{ top: RAIL_DIVIDER_TOP_PX }}
+        />
+      )}
       <div className="flex flex-col items-center gap-1.5 px-2 pt-1">
         <RailGlyph
           label={copy.workspace.appRail.home}

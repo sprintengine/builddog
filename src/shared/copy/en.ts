@@ -12807,9 +12807,8 @@ export const en = {
 
     // src/renderer/src/components/setup/steps/done.tsx
     done: {
-      headline: ['Good dog.', 'You’re all set.'],
-      sentence: 'Everything that you picked is ready. Your chat list appears once you send your first message.',
-      action: 'Start your first chat',
+      headline: ['Setup', 'complete.'],
+      sentence: '',
     },
   },
   shared: {

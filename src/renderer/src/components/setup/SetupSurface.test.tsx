@@ -2,12 +2,12 @@
 //
 // First-run setup's frame: a step that says it does not show is passed over,
 // going on and going back, and has no progress mark. Skip gives the step's
-// own answer before it moves on.
+// own answer before it moves on. The finale hands the window back by itself.
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-const fixtures = vi.hoisted(() => ({ offerOpen: false, skipped: 0 }))
+const fixtures = vi.hoisted(() => ({ offerOpen: false, skipped: 0, left: 0 }))
 
 vi.mock('./steps', async () => {
   const { useSetupSkip } = await import('./setupStep')
@@ -28,7 +28,7 @@ vi.mock('./steps', async () => {
     },
     agents: { words: words('agents'), Body: () => <p>agents body</p>, place: { kind: 'core' } },
     look: { words: words('look'), Body: () => <p>look body</p>, place: { kind: 'core' } },
-    done: { words: { ...words('done'), action: 'Done' }, place: { kind: 'full' } },
+    done: { words: words('done'), place: { kind: 'finale' } },
   }
   const order = ['welcome', 'agentSetup', 'agents', 'look', 'done']
   return {
@@ -38,7 +38,11 @@ vi.mock('./steps', async () => {
   }
 })
 
-vi.mock('./firstRunSetup', () => ({ leaveFirstRunSetup: () => undefined }))
+vi.mock('./firstRunSetup', () => ({
+  leaveFirstRunSetup: () => {
+    fixtures.left += 1
+  },
+}))
 
 const { default: SetupSurface } = await import('./SetupSurface')
 
@@ -49,6 +53,7 @@ beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   fixtures.offerOpen = false
   fixtures.skipped = 0
+  fixtures.left = 0
   host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
@@ -57,6 +62,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   host.remove()
+  vi.useRealTimers()
 })
 
 async function press(name: string): Promise<void> {
@@ -86,4 +92,42 @@ test('a step that shows is walked to, and Skip gives its answer before moving on
   await press('Skip')
   expect(fixtures.skipped).toBe(1)
   expect(host.textContent).toContain('agents body')
+})
+
+test('the finale has nothing to press, and fades to the app by itself after a moment', async () => {
+  vi.useFakeTimers()
+  await act(async () => root.render(<SetupSurface />))
+  await press('Go')
+  await press('Continue')
+  await press('Continue')
+  const surface = () => host.querySelector<HTMLElement>('.setup-surface')!
+  expect(surface().hasAttribute('data-finale')).toBe(true)
+  // The window's own caption buttons aside, there is nothing to press.
+  expect(host.querySelectorAll('.setup-side button')).toHaveLength(0)
+  expect(host.querySelector('.setup-main')).toBeNull()
+  expect(host.querySelector('.setup-finale-tick')).not.toBeNull()
+
+  await act(async () => vi.advanceTimersByTime(2000))
+  expect(fixtures.left).toBe(0)
+  expect(surface().hasAttribute('data-leaving')).toBe(false)
+
+  await act(async () => vi.advanceTimersByTime(500))
+  expect(surface().hasAttribute('data-leaving')).toBe(true)
+  expect(fixtures.left).toBe(0)
+
+  await act(async () => vi.advanceTimersByTime(400))
+  expect(fixtures.left).toBe(1)
+})
+
+test('in the finale, the left arrow does not go back', async () => {
+  vi.useFakeTimers()
+  await act(async () => root.render(<SetupSurface />))
+  await press('Go')
+  await press('Continue')
+  await press('Continue')
+  const surface = host.querySelector<HTMLElement>('.setup-surface')!
+  await act(async () => {
+    surface.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+  })
+  expect(surface.hasAttribute('data-finale')).toBe(true)
 })

@@ -8,7 +8,11 @@
  * The surface sets the app's colour variables to the brand's, inside itself
  * only, so the kit's primitives (CardButton, RowButton, the buttons, the
  * checkbox, the meter) draw in cream, ink and orange without a colour of
- * their own. `.setup-ink` turns a primary button dark, as Continue is. */
+ * their own. `.setup-ink` turns a primary button dark, as Continue is.
+ *
+ * Setup is laid out for a small window (FIRST_RUN_SETUP_WINDOW_SIZE in
+ * src/main/first-run-setup-window.ts, 700 × 470), so its type and its spacing
+ * are tighter than the app's own. */
 
 /* The heaviest cut of Inter, for setup's headlines alone. A face is fetched
  * only when text is set in it, so the rest of the app does not pay for it. */
@@ -104,12 +108,12 @@ body:has(> .setup-surface) {
   width: 36%;
   display: flex;
   flex-direction: column;
-  padding: calc(var(--sem-space-4xl) * 2 + var(--sem-space-lg)) var(--sem-space-4xl) var(--sem-space-4xl);
+  padding: calc(var(--sem-space-4xl) + var(--sem-space-lg)) var(--sem-space-3xl) var(--sem-space-3xl);
 }
 
 .setup-surface[data-full] .setup-side {
   width: 100%;
-  padding: var(--sem-space-4xl);
+  padding: var(--sem-space-3xl);
   align-items: center;
   justify-content: center;
   text-align: center;
@@ -122,9 +126,9 @@ body:has(> .setup-surface) {
 .setup-hound {
   position: relative;
   display: block;
-  width: 74px;
+  width: 56px;
   aspect-ratio: 1700 / 1098;
-  margin-bottom: var(--sem-space-3xl);
+  margin-bottom: var(--sem-space-xl);
   background: url('../../../../resources/brand/hound-pressed-on-orange.svg') center / contain no-repeat;
 }
 
@@ -137,16 +141,16 @@ body:has(> .setup-surface) {
 }
 
 .setup-surface[data-full] .setup-hound {
-  width: 260px;
-  margin-bottom: var(--sem-space-2xl);
+  width: 180px;
+  margin-bottom: var(--sem-space-xl);
   animation: setup-trot 900ms var(--motion-ease) both;
 }
 
 .setup-wordmark {
   display: block;
-  width: 250px;
+  width: 190px;
   aspect-ratio: 5719 / 728;
-  margin-bottom: calc(var(--sem-space-4xl) + var(--sem-space-2xs));
+  margin-bottom: var(--sem-space-3xl);
   background: var(--brand-ink);
   -webkit-mask: url('../../../../resources/brand/kit/wordmark-12deg.svg') center / contain no-repeat;
   mask: url('../../../../resources/brand/kit/wordmark-12deg.svg') center / contain no-repeat;
@@ -159,7 +163,7 @@ body:has(> .setup-surface) {
 
 .setup-headline {
   margin: 0;
-  font-size: calc(var(--sem-font-size-display) * 1.2);
+  font-size: calc(var(--sem-font-size-display) * 0.9);
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.035em;
@@ -167,7 +171,7 @@ body:has(> .setup-surface) {
 }
 
 .setup-surface[data-full] .setup-headline {
-  font-size: calc(var(--sem-font-size-display) * 1.45);
+  font-size: calc(var(--sem-font-size-display) * 1.1);
 }
 
 .setup-headline-second {
@@ -177,8 +181,8 @@ body:has(> .setup-surface) {
 
 .setup-sentence {
   max-width: 30ch;
-  margin: var(--sem-space-xl) 0 0;
-  font-size: var(--sem-font-size-title);
+  margin: var(--sem-space-lg) 0 0;
+  font-size: var(--sem-font-size-heading);
   line-height: var(--sem-font-line-relaxed);
   color: var(--setup-ink-soft);
 }
@@ -189,13 +193,13 @@ body:has(> .setup-surface) {
 }
 
 .setup-aside {
-  margin-top: var(--sem-space-3xl);
+  margin-top: var(--sem-space-xl);
 }
 
 .setup-big {
   height: auto;
-  margin-top: calc(var(--sem-space-4xl) - var(--sem-space-3xs));
-  padding: var(--sem-space-xl) var(--sem-space-4xl);
+  margin-top: var(--sem-space-3xl);
+  padding: var(--sem-space-lg) var(--sem-space-3xl);
   border-radius: var(--sem-radius-shell);
   font-size: var(--sem-font-size-title);
   font-weight: var(--sem-font-weight-emphasis);
@@ -214,12 +218,12 @@ body:has(> .setup-surface) {
   display: flex;
   gap: var(--sem-space-xs);
   margin-top: auto;
-  padding-top: var(--sem-space-3xl);
+  padding-top: var(--sem-space-xl);
 }
 
 .setup-marks i {
-  width: 30px;
-  height: 9px;
+  width: 24px;
+  height: 7px;
   border-radius: 1px;
   transform: skewX(-38deg);
   background: color-mix(in srgb, var(--brand-ink) 20%, transparent);
@@ -248,8 +252,7 @@ body:has(> .setup-surface) {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: calc(var(--sem-space-4xl) + var(--sem-space-lg)) calc(var(--sem-space-4xl) + var(--sem-space-sm))
-    var(--sem-space-sm);
+  padding: var(--sem-space-4xl) var(--sem-space-3xl) var(--sem-space-sm);
   animation: setup-slide 450ms var(--motion-ease) both;
 }
 
@@ -267,7 +270,7 @@ body:has(> .setup-surface) {
   display: flex;
   align-items: center;
   gap: var(--sem-space-xl);
-  padding: var(--sem-space-xl) calc(var(--sem-space-4xl) + var(--sem-space-sm)) var(--sem-space-3xl);
+  padding: var(--sem-space-md) var(--sem-space-3xl) var(--sem-space-xl);
   font-weight: var(--sem-font-weight-medium);
 }
 
@@ -286,7 +289,7 @@ body:has(> .setup-surface) {
   display: flex;
   align-items: center;
   gap: var(--sem-space-sm);
-  margin: calc(var(--sem-space-2xl) * -1) 0 var(--sem-space-sm);
+  margin: calc(var(--sem-space-lg) * -1) 0 var(--sem-space-sm);
   font-weight: var(--sem-font-weight-medium);
 }
 
@@ -310,8 +313,8 @@ body:has(> .setup-surface) {
   display: flex;
   align-items: center;
   gap: var(--sem-space-lg);
-  min-height: calc(var(--sem-size-control-lg) + var(--sem-space-xl));
-  padding: var(--sem-space-lg) var(--sem-space-xl);
+  min-height: calc(var(--sem-size-control-lg) + var(--sem-space-sm));
+  padding: var(--sem-space-md) var(--sem-space-lg);
 }
 
 .setup-row + .setup-row {
@@ -345,7 +348,7 @@ body:has(> .setup-surface) {
 .setup-pick {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--sem-space-lg);
+  gap: var(--sem-space-md);
 }
 
 .setup-pick[data-count='3'] {
@@ -354,7 +357,7 @@ body:has(> .setup-surface) {
 
 .setup-option {
   gap: var(--sem-space-3xs);
-  padding: var(--sem-space-lg) var(--sem-space-xl);
+  padding: var(--sem-space-md) var(--sem-space-lg);
   border-radius: var(--sem-radius-shell-lg);
 }
 
@@ -412,7 +415,7 @@ body:has(> .setup-surface) {
 
 .setup-question {
   margin: 0;
-  font-size: var(--sem-font-size-title);
+  font-size: var(--sem-font-size-heading);
   font-weight: var(--sem-font-weight-emphasis);
 }
 
@@ -424,14 +427,14 @@ body:has(> .setup-surface) {
 .setup-hub {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--sem-space-lg);
+  gap: var(--sem-space-md);
 }
 
 .setup-hub-tile {
   flex-direction: row;
   align-items: flex-start;
-  gap: var(--sem-space-lg);
-  padding: var(--sem-space-lg) var(--sem-space-xl);
+  gap: var(--sem-space-md);
+  padding: var(--sem-space-md) var(--sem-space-lg);
   border-radius: var(--sem-radius-shell-lg);
 }
 
@@ -442,6 +445,83 @@ body:has(> .setup-surface) {
 .setup-hub-summary {
   font-size: var(--sem-font-size-meta);
   color: var(--text-muted);
+}
+
+/* ── The finale: the last step, which hands the window back by itself ── */
+
+/* The hound trots in, the ring draws itself round and the tick through it,
+ * and the two lines of the headline rise one after the other. Then the whole
+ * surface fades, and the app is underneath. */
+.setup-surface[data-finale] .setup-hound {
+  width: 150px;
+  animation-duration: 700ms;
+}
+
+.setup-finale-tick {
+  width: 52px;
+  height: 52px;
+  margin-bottom: var(--sem-space-xl);
+  color: var(--brand-cream);
+  animation: setup-pop 520ms 250ms var(--motion-ease) both;
+}
+
+.setup-finale-tick circle,
+.setup-finale-tick path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.setup-finale-tick circle {
+  animation: setup-draw 560ms 250ms var(--motion-ease) forwards;
+}
+
+.setup-finale-tick path {
+  animation: setup-draw 340ms 720ms var(--motion-ease) forwards;
+}
+
+.setup-surface[data-finale] .setup-head {
+  animation: none;
+}
+
+.setup-surface[data-finale] .setup-headline {
+  animation: setup-rise 520ms 520ms var(--motion-ease) both;
+}
+
+.setup-surface[data-finale] .setup-headline-second {
+  animation: setup-rise 520ms 680ms var(--motion-ease) both;
+}
+
+/* The same length as FINALE_FADE_MS in SetupSurface.tsx. */
+.setup-surface[data-leaving] {
+  opacity: 0;
+  transition: opacity 350ms var(--motion-ease);
+}
+
+.setup-surface[data-leaving] .setup-side {
+  transform: scale(1.04);
+  transition: transform 350ms var(--motion-ease);
+}
+
+@keyframes setup-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes setup-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 
 @keyframes setup-rise {
@@ -469,7 +549,21 @@ body:has(> .setup-surface) {
   .setup-head,
   .setup-body,
   .setup-wordmark,
-  .setup-surface[data-full] .setup-hound {
+  .setup-surface[data-full] .setup-hound,
+  .setup-finale-tick,
+  .setup-finale-tick circle,
+  .setup-finale-tick path,
+  .setup-surface[data-finale] .setup-headline,
+  .setup-surface[data-finale] .setup-headline-second {
     animation: none;
+  }
+
+  .setup-finale-tick circle,
+  .setup-finale-tick path {
+    stroke-dashoffset: 0;
+  }
+
+  .setup-surface[data-leaving] .setup-side {
+    transform: none;
   }
 }

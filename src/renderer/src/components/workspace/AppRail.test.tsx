@@ -252,12 +252,13 @@ test('AppRail', async () => {
     dom.window.document.body.innerHTML = ''
     render('home', null, [], undefined, { homePeek: peek(true), besideChat: true })
     assert.equal(buttons()[0]?.getAttribute('aria-expanded'), 'true')
-    const divider = nav().querySelector<HTMLElement>(':scope > [data-rail-divider]')
-    assert.ok(
-      (divider?.getAttribute('class') ?? '').includes('right-0'),
-      'the divider is the rail’s outer edge, beside the chat, now that the rail paints its card gap',
+    // Owner ruling 2026-12-18: the rail and the chat stand on one ground, so
+    // the line is drawn only while the sidebar is open beside the rail.
+    assert.equal(
+      nav().querySelector(':scope > [data-rail-divider]'),
+      null,
+      'with the sidebar hidden, the rail draws no line beside the chat',
     )
-    assert.equal(divider?.style.top, `${RAIL_DIVIDER_TOP_PX}px`, 'from the same height')
   }
   dom.window.document.body.innerHTML = ''
   render('home', null, [])

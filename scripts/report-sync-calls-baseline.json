@@ -179,6 +179,9 @@
   "src/main/main-thread-stall-monitor.ts": {
     "setInterval": 2
   },
+  "src/main/main-window-placement.ts": {
+    "fs": 1
+  },
   "src/main/managed-runtime.ts": {
     "fs": 8
   },
