@@ -137,6 +137,36 @@ export interface WorkspacesApi {
    * desktop read them where that chat runs, its worktree when it has one.
    */
   readMcpServers(workspaceId: string, cli: string, agentId: string): Promise<ApiResult<ChatMcpServer[]>>;
+  /**
+   * The folders inside a folder on the desktop, each marked when it is a git
+   * repository, for New's folder picker (`files.listFolders`). `~` is the
+   * desktop's home folder, and the answer's `path` says where that is.
+   */
+  listFolders(path: string): Promise<ApiResult<DesktopFolders>>;
+  /** Where a new project's folder goes by default on the desktop: Documents, else home (`files.defaultWorkspaceParent`). */
+  readDefaultProjectParent(): Promise<ApiResult<string | null>>;
+  /**
+   * Make a new project on the desktop (`github.newProject`): a folder named
+   * `name` inside `parentDir`, with a git repository and a first commit in
+   * it. It is not published anywhere. Refused in the desktop's words when the
+   * name is taken or cannot be a folder's.
+   */
+  createProject(parentDir: string, name: string): Promise<ApiResult<{ path: string; warning: string | null }>>;
+}
+
+/** One folder inside another on the desktop. */
+export interface DesktopFolder {
+  name: string;
+  /** The folder is a git repository. */
+  repository: boolean;
+}
+
+/** A folder on the desktop, by its full path there, and the folders in it. */
+export interface DesktopFolders {
+  path: string;
+  folders: DesktopFolder[];
+  /** The folder holds more folders than the answer carries. */
+  truncated: boolean;
 }
 
 /**
@@ -289,6 +319,32 @@ export function createTailnetWorkspacesApi(
         options,
         async (client) =>
           readPhoneMcpServers(await client.rpc["workspaces.extensions"]({ workspaceId, cli, ...(agentId ? { agentId } : {}) })),
+        studio,
+      ),
+    listFolders: (path) =>
+      ask(
+        options,
+        async (client) => {
+          const answer = await client.rpc["files.listFolders"]({ path });
+          return {
+            path: answer.path,
+            folders: answer.folders.map((folder) => ({ name: folder.name, repository: folder.repository === true })),
+            truncated: answer.truncated === true,
+          };
+        },
+        studio,
+      ),
+    readDefaultProjectParent: () =>
+      ask(options, async (client) => (await client.rpc["files.defaultWorkspaceParent"]({})).path, studio),
+    createProject: (parentDir, name) =>
+      ask(
+        options,
+        async (client) => {
+          const made = await client.rpc["github.newProject"]({ commandId: commandId(), input: { parentDir, name } });
+          // The desktop's refusal is its own sentence, said where the name is typed.
+          if (!made.ok) throw new Error(made.message);
+          return { path: made.path, warning: made.warning };
+        },
         studio,
       ),
     rememberNewChatWorktree: (folder, worktree) =>

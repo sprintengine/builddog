@@ -17,7 +17,7 @@ import { createDesktopConversationsApi } from "../../api/desktopConversations";
 import type { WorkspaceCheckout } from "../../api/tailnetWorkspaces";
 import type { MobileSession } from "../../api/types";
 import { BottomSheet } from "../../components/BottomSheet";
-import { BoltIcon, ChevronIcon, FolderGlyph, iconSize, WorktreeGlyph } from "../../components/glyphs";
+import { BoltIcon, ChevronIcon, FolderGlyph, iconSize, NoProjectGlyph, WorktreeGlyph } from "../../components/glyphs";
 import { WorkingMark } from "../../components/WorkingMark";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { ScreenHeader } from "../../components/ScreenHeader";
@@ -51,6 +51,7 @@ import {
   type PickedImage,
 } from "./composerOptions";
 import { chatLaunchAvailability, chatOpenedKey } from "./conversationListLogic";
+import { newChatStartKey, type NewChatStart } from "./folderPickLogic";
 import { pickChatImages } from "./pickChatImage";
 import { pickChatFile } from "./pickChatFile";
 import { rememberSentFile } from "./chatFiles";
@@ -71,8 +72,10 @@ import {
   newChatProviders,
   pickedWindowLabel,
   pickerLabel,
+  restoredModelPick,
   type PickerSelection,
 } from "./modelPickerLogic";
+import { loadModelPicks, rememberModelPick } from "../../storage/modelPicks";
 import { dictatedDraft, joinDictation, messageWithDictation } from "../dictation/dictationLogic";
 import { useComposerDictation } from "../dictation/useComposerDictation";
 import { studioTargetOf } from "../../api/desktopStudio";
@@ -139,7 +142,7 @@ const TAG_BUTTON_HEIGHT = 32;
 export function NewChatScreen({
   deviceId,
   desktopName,
-  workspaceId,
+  start: initialStart,
   projectName,
   initialSheet,
   initialScheduled = false,
@@ -149,7 +152,9 @@ export function NewChatScreen({
 }: {
   deviceId: string;
   desktopName: string;
-  workspaceId: string;
+  /** Where the chat starts: one of the desktop's projects, a folder there, or no project. */
+  start: NewChatStart;
+  /** What the strip calls where it starts: the project's name, the folder's, or "No project". */
   projectName: string;
   /** Opens with the model sheet up, for a link that asks for it. */
   initialSheet?: "model";
@@ -165,15 +170,19 @@ export function NewChatScreen({
   const { sessions } = useSessionData();
   const { apiFor, desktops, markChatOpened } = useChats();
 
-  // Where it runs. Starts as the project the person chose; "Run on" may move
-  // it to the same project on another machine.
-  const [target, setTarget] = useState({ deviceId, desktopName, workspaceId, projectName });
+  // Where it runs. Starts as the place the person chose; "Run on" may move
+  // it to the same project on another machine, or under no project there.
+  const [target, setTarget] = useState({ deviceId, desktopName, start: initialStart, projectName });
+  const startIn = target.start;
+  const workspaceId = startIn.kind === "project" ? startIn.workspaceId : "";
   const api = apiFor(target.deviceId);
   const session = sessions.find((candidate) => candidate.deviceId === target.deviceId) ?? null;
   // What the desktop's Studio lets this pairing do there, from its welcome.
   const offers = useChatOffers(session);
   const availability = chatLaunchAvailability(offers, { machineName: target.desktopName });
-  const scheduleOffered = !!onScheduled && !!session && canOperateSchedules(session);
+  // A schedule runs in a project or a folder: under no project there is none to name.
+  const scheduleOffered =
+    !!onScheduled && !!session && canOperateSchedules(session) && target.start.kind !== "none";
   // A one-time run is `schedule.create`'s `once`: every desktop that takes a
   // schedule from the phone takes a one-time one.
   const onceOffered = scheduleOffered;
@@ -197,10 +206,15 @@ export function NewChatScreen({
   const [images, setImages] = useState<(PickedImage & { file?: true })[]>([]);
   const [picking, setPicking] = useState(false);
   const [runtimes, setRuntimes] = useState<CliRuntime[]>([]);
-  // The CLI and model; no CLI is the desktop's own last-used one.
+  // The CLI and model; no CLI is the desktop's own last-used one. New opens
+  // on the pick last made here for the desktop, once its CLIs are listed.
   const [selection, setSelection] = useState<PickerSelection>({ cli: null, model: null });
   // The effort picked on the CLI; null is Auto, the CLI's own default.
   const [effort, setEffort] = useState<string | null>(null);
+  // The desktop whose remembered pick New has opened on, and whether the
+  // person has picked here since: a pick made before the memory was read wins.
+  const restoredFor = useRef<string | null>(null);
+  const pickedHere = useRef(false);
   // Worktree opens where the project's New chat last left it on the desktop
   // (owner ruling 2026-12-03): on until the desktop says otherwise, as the
   // desktop's own New chat opens it. It is sent only where it is offered
@@ -212,7 +226,7 @@ export function NewChatScreen({
   const worktreeTurned = useRef(new Map<string, boolean>());
   // A turn made before the place's folder was read, written once it is.
   const pendingWorktreeTurn = useRef<{ place: string; on: boolean } | null>(null);
-  const placeKey = `${target.deviceId}\n${target.workspaceId}`;
+  const placeKey = `${target.deviceId}\n${newChatStartKey(startIn)}`;
   const [preset, setPreset] = useState<PermissionPreset | null>(null);
   const [sheet, setSheet] = useState<"model" | "access" | "machine" | "schedule" | null>(initialSheet ?? null);
   // The schedule while New is a scheduled agent; null while it starts a chat.
@@ -225,7 +239,8 @@ export function NewChatScreen({
   // the "+" (`chat-containers`). Only where the desktop offers it: behind
   // the same setting there, so a desktop that offers none offers none here.
   const [inContainer, setInContainer] = useState(false);
-  const containerOffered = offers.chatContainers;
+  // A container clones a project from its remote, so it is offered for a project only.
+  const containerOffered = offers.chatContainers && startIn.kind === "project";
   // Whether New is still the screen in front. A container can take many
   // minutes to make, and a person who has left New meanwhile is not pulled
   // into the chat when it is ready: it is in the list.
@@ -309,12 +324,26 @@ export function NewChatScreen({
     // A place opens the switch as the person left it here, else on until its
     // desktop says otherwise.
     setWorktreeOn(worktreeTurned.current.get(placeKey) ?? true);
+    // Under no project there is no folder until the chat is made, so no
+    // checkout and no worktree to read.
+    if (startIn.kind === "none") {
+      setPlace({ hue: null, folderPath: null, checkout: null, git: false });
+      return;
+    }
     void (async () => {
-      const listed = await api.listWorkspaces().catch(() => null);
-      const workspace = listed?.ok ? (listed.data ?? []).find((entry) => entry.workspaceId === target.workspaceId) : undefined;
+      // A folder that no project names is its own path, and a repository
+      // where the desktop's folder list marked it one. Its branch is not
+      // read: the checkout read names a project.
+      const listed = startIn.kind === "project" ? await api.listWorkspaces().catch(() => null) : null;
+      const workspace = listed?.ok ? (listed.data ?? []).find((entry) => entry.workspaceId === workspaceId) : undefined;
       if (cancelled) return;
-      setPlace((current) => ({ ...current, hue: workspace?.projectHue ?? null, folderPath: workspace?.folderPath ?? null }));
-      const folderPath = workspace?.folderPath ?? null;
+      const folderPath = startIn.kind === "folder" ? startIn.folder : (workspace?.folderPath ?? null);
+      setPlace((current) => ({
+        ...current,
+        hue: workspace?.projectHue ?? null,
+        folderPath,
+        ...(startIn.kind === "folder" ? { git: startIn.repository } : {}),
+      }));
       const pending = pendingWorktreeTurn.current;
       if (folderPath && pending?.place === placeKey) {
         // Turned while the folder was still being read: remember it now.
@@ -329,9 +358,8 @@ export function NewChatScreen({
             setWorktreeOn(rememberedWorktreeOn(memory));
           });
       }
-      const checkout = await api
-        .readCheckout({ workspaceId: target.workspaceId, folderPath: workspace?.folderPath ?? null })
-        .catch(() => null);
+      if (startIn.kind !== "project") return;
+      const checkout = await api.readCheckout({ workspaceId, folderPath }).catch(() => null);
       if (cancelled || !checkout?.ok) return;
       // An answer with no checkout is a folder that is no repository.
       setPlace((current) => ({ ...current, checkout: checkout.data ?? null, git: checkout.data != null }));
@@ -339,10 +367,31 @@ export function NewChatScreen({
     return () => {
       cancelled = true;
     };
-  }, [api, target.workspaceId, placeKey]);
+    // `placeKey` names the place, which is everything here that `startIn` holds.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, placeKey]);
 
   // The picker's rail, as the desktop's own: its catalog and the CLI's effort levels.
   const providers = useMemo(() => newChatProviders(runtimes), [runtimes]);
+  useEffect(() => {
+    const deviceId = target.deviceId;
+    if (providers.length === 0 || restoredFor.current === deviceId) return;
+    restoredFor.current = deviceId;
+    pickedHere.current = false;
+    void loadModelPicks().then((picks) => {
+      if (restoredFor.current !== deviceId || pickedHere.current) return;
+      const restored = restoredModelPick(providers, picks[deviceId]);
+      if (!restored) return;
+      setSelection(restored.selection);
+      setEffort(restored.effort);
+    });
+  }, [providers, target.deviceId]);
+  const pickModel = (next: PickerSelection, nextEffort: string | null) => {
+    pickedHere.current = true;
+    setSelection(next);
+    setEffort(nextEffort);
+    rememberModelPick(target.deviceId, next, nextEffort);
+  };
   const provider = providers.find((entry) => entry.cli === selection.cli) ?? null;
   // A level is the CLI's: one picked on another CLI is not sent.
   const pickedEffort = keptEffort(provider?.levels ?? [], effort);
@@ -455,7 +504,8 @@ export function NewChatScreen({
     }
     const api = createScheduledAgentsApi(studioTargetOf(paired));
     const result = await api.create({
-      workspaceId: target.workspaceId,
+      workspaceId,
+      ...(startIn.kind === "folder" ? { folder: startIn.folder } : {}),
       prompt: draft,
       cron: picked.cron,
       once: picked.once,
@@ -485,7 +535,9 @@ export function NewChatScreen({
     const carrying = images;
     const launchTarget = { ...studioTargetOf(paired), machineName: target.desktopName };
     const launchInput = {
-      workspaceId: target.workspaceId,
+      workspaceId,
+      ...(startIn.kind === "folder" ? { folder: startIn.folder } : {}),
+      ...(startIn.kind === "none" ? { noProject: true } : {}),
       newChat: true,
       cli: selection.cli ?? undefined,
       cliModel: selection.cli ? (selection.model ?? undefined) : undefined,
@@ -501,7 +553,7 @@ export function NewChatScreen({
     const resuming =
       photoLaunch.current?.conversation &&
       photoLaunch.current.target.deviceId === target.deviceId &&
-      photoLaunch.current.target.workspaceId === target.workspaceId;
+      photoLaunch.current.target.workspaceId === newChatStartKey(startIn);
     if (carrying.length || resuming) {
       // With pictures the chat starts bare, the pictures are uploaded for it
       // from here, and the chat sends them with these words as its first message.
@@ -509,7 +561,8 @@ export function NewChatScreen({
       const conversations = createDesktopConversationsApi(studioTargetOf(paired));
       const launched = await launchWithPhotos(
         {
-          target: { deviceId: target.deviceId, workspaceId: target.workspaceId, machineName: target.desktopName },
+          // The place's key, not a workspace: only a try at this same place is resumed.
+          target: { deviceId: target.deviceId, workspaceId: newChatStartKey(startIn), machineName: target.desktopName },
           images: carrying,
           progress: photoLaunch.current,
         },
@@ -569,7 +622,7 @@ export function NewChatScreen({
     const result = await createConversation(
       { ...studioTargetOf(paired), machineName: target.desktopName },
       {
-        workspaceId: target.workspaceId,
+        workspaceId,
         newChat: true,
         container: true,
         prompt: text,
@@ -674,10 +727,18 @@ export function NewChatScreen({
       setSheet(null);
       return;
     }
+    // No project is no project on any machine.
+    if (startIn.kind === "none") {
+      setTarget({ ...target, deviceId: next.deviceId, desktopName: next.name });
+      movedMachine();
+      return;
+    }
     setMachineState({ status: "finding" });
     // Same project, other machine: the workspace id is the desktop's own, so
     // the project's name is the only thing the two machines share. One in
-    // the project's own folder over one in a worktree of it.
+    // the project's own folder over one in a worktree of it. A folder's path
+    // is this machine's own, so a folder goes by its name the same way, to
+    // the project of that name there.
     const result = await apiFor(next.deviceId)?.listWorkspaces();
     // Dog's own chat is no project, whatever its folder is called.
     const named = result?.ok
@@ -693,7 +754,16 @@ export function NewChatScreen({
       });
       return;
     }
-    setTarget({ deviceId: next.deviceId, desktopName: next.name, workspaceId: match.workspaceId, projectName: match.projectName });
+    setTarget({
+      deviceId: next.deviceId,
+      desktopName: next.name,
+      start: { kind: "project", workspaceId: match.workspaceId },
+      projectName: match.projectName,
+    });
+    movedMachine();
+  };
+
+  const movedMachine = () => {
     // A fresh container is picked on one desktop: another is asked again.
     setInContainer(false);
     // Models, efforts and presets are the other machine's to offer.
@@ -776,10 +846,11 @@ export function NewChatScreen({
       id: "project",
       drop: STRIP_DROP_ORDER.diff,
       overflowLabel: appCopy.phone.conversations.newChatScreen.project(target.projectName),
-      overflowIcon: <FolderGlyph ink={projectInk} size={iconSize.sm} />,
+      overflowIcon:
+        startIn.kind === "none" ? <NoProjectGlyph size={iconSize.sm} /> : <FolderGlyph ink={projectInk} size={iconSize.sm} />,
       render: () => (
         <View accessible accessibilityLabel={appCopy.phone.conversations.newChatScreen.project(target.projectName)} style={styles.stripItem}>
-          <FolderGlyph ink={projectInk} size={iconSize.xs} />
+          {startIn.kind === "none" ? <NoProjectGlyph size={iconSize.xs} /> : <FolderGlyph ink={projectInk} size={iconSize.xs} />}
           <Text numberOfLines={1} style={styles.stripText}>
             {target.projectName}
           </Text>
@@ -1043,7 +1114,12 @@ export function NewChatScreen({
         }}
         effort={
           provider?.levels.length
-            ? { levels: provider.levels, value: pickedEffort, defaultLevel: provider.defaultLevel, onChange: setEffort }
+            ? {
+                levels: provider.levels,
+                value: pickedEffort,
+                defaultLevel: provider.defaultLevel,
+                onChange: (value: string | null) => pickModel(selection, value),
+              }
             : null
         }
         footer={
@@ -1056,20 +1132,14 @@ export function NewChatScreen({
           // CLI at all, which leaves it to the desktop's last-used one.
           <SheetOption
             label={DESKTOP_DEFAULT_LABEL}
-            onPress={() => {
-              setSelection({ cli: null, model: null });
-              setEffort(null);
-            }}
+            onPress={() => pickModel({ cli: null, model: null }, null)}
             selected={selection.cli === null}
             sub={appCopy.phone.conversations.newChatScreen.desktopDefaultModel}
           />
         }
         onClose={() => setSheet(null)}
         onDismiss={sheetHandoff.onDismiss}
-        onSelect={(next) => {
-          if (next.cli !== selection.cli) setEffort(null);
-          setSelection(next);
-        }}
+        onSelect={(next) => pickModel(next, next.cli === selection.cli ? pickedEffort : null)}
         providers={providers}
         selection={selection}
         title={appCopy.phone.conversations.newChatScreen.agentAndModel}

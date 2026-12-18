@@ -9111,6 +9111,34 @@ export const en = {
         readingTheDesktopsProjects: "Reading the desktops' projects",
         noProjectsOpenOnA: 'No projects open on a paired desktop. Open one in BuildDog to see it here.',
         on: (projectName: unknown, name: unknown) => `${projectName} on ${name}`,
+        openAFolder: 'Open a folder',
+        newProject: 'New project',
+        noProject: 'No project',
+        openAFolderOn: (name: string) => `Open a folder on ${name}`,
+        newProjectOn: (name: string) => `New project on ${name}`,
+        noProjectOn: (name: string) => `No project, on ${name}`,
+      },
+      // mobile/src/features/conversations/ChooseFolderScreen.tsx
+      chooseFolderScreen: {
+        back: 'Back',
+        home: 'Home',
+        readingTheFolders: 'Reading the folders',
+        noFoldersInHere: 'No folders in here.',
+        startAChatHere: 'Start a chat here',
+        makeTheProjectHere: 'Make the project here',
+        repository: (name: string) => `${name}, a repository`,
+      },
+      // mobile/src/features/conversations/NewProjectScreen.tsx
+      newProjectScreen: {
+        cancel: 'Cancel',
+        newProject: 'New project',
+        name: 'Name',
+        projectName: 'Project name',
+        where: (path: string) => `In ${path}`,
+        chooseWhereItGoes: 'Choose the folder that it goes in',
+        create: 'Create',
+        creating: 'Creating…',
+        theDesktopDidNotSay: 'The desktop did not say where to put new projects. Choose a folder for it.',
       },
       // mobile/src/features/conversations/composerOptions.ts
       composerOptions: {

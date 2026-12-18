@@ -176,3 +176,15 @@ test("a schedule's pictures and files go by the uploads that sent them to the de
   ]);
   assert.equal("attachments" in buildScheduleDraft({ ...base, uploadIds: [] }), false);
 });
+
+test("a schedule made for a folder names the folder in place of a project", () => {
+  const draft = buildScheduleDraft({
+    workspaceId: "",
+    folder: "/Users/dev/code/website",
+    prompt: "Check the build",
+    cron: "0 9 * * *",
+    timezone: "UTC",
+  });
+  assert.equal(draft.workspaceRoot, "/Users/dev/code/website");
+  assert.equal("workspaceId" in draft, false);
+});

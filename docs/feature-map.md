@@ -166,7 +166,16 @@ Pictures and files attached to a chat on another machine or in a WSL distributio
 `createEnvironmentChat` starts the chat without its prompt, then sends the prompt with them under its session. The
 files are read off this computer's disk and sent up with `uploads.*` (`session-file-uploads`), and that machine keeps
 them. Tests: `src/renderer/src/studio/environmentDiscovery.test.ts`, `NewAgentPanel.test.tsx`.
-The phone's New chat picks among a desktop's projects and has no folder field, so it has no walk.
+The phone's New chat offers the same places, one desktop at a time: its open projects, Open a folder, New project
+and No project (`mobile/src/features/conversations/ChooseProjectScreen.tsx`). A touch screen has no field to type a
+path in, so Open a folder walks the desktop's folders a screen at a time from its home folder, by the same
+`files.listFolders` (`mobile/src/features/conversations/ChooseFolderScreen.tsx`). New project makes the folder with
+`github.newProject`, never published, in the folder the desktop puts new projects in or one walked to
+(`mobile/src/features/conversations/NewProjectScreen.tsx`). A folder goes to `conversation.create` as `folder`, and to
+`schedules.create` as `workspaceRoot`. Open a folder and New project are offered only to a pairing that holds the
+owner's grant there (`folderChats` and `newProjects` in `mobile/src/api/chatOffers.ts`). Tests:
+`mobile/src/features/conversations/folderPickLogic.regression.test.js`,
+`mobile/src/api/conversationLaunch.regression.test.js`, `mobile/src/api/scheduledAgents.regression.test.js`.
 Tests: `src/renderer/src/components/workspace/agentComposer/MachineFolders.test.tsx`,
 `src/renderer/src/components/workspace/agentComposer/machineFolderBrowse.test.ts`,
 `src/renderer/src/studio/environmentFolders.test.ts`, `src/server/rpc/studio-file-system.test.ts`.
@@ -188,6 +197,11 @@ side is `src/server/agent-setup/new-chat-memory.ts`, the window's is
 over `mobile/src/api/tailnetWorkspaces.ts`. Wire: `newChatMemory.get` and `.set` (capability `new-chat-memory`).
 Tests: `src/shared/new-chat-memory.test.ts`, `src/server/agent-setup/new-chat-memory.test.ts`,
 `src/server/rpc/studio-agent-setup.test.ts`, `mobile/src/features/conversations/launchLogic.regression.test.js`.
+The phone's New chat opens on the CLI, model and effort that were last picked there for the desktop. The desktop
+keeps its own last pick in settings that a phone cannot read, so the phone keeps one pick for each desktop in
+`mobile/src/storage/modelPicks.ts`, cut to what the desktop still offers by `restoredModelPick` in
+`mobile/src/features/conversations/modelPickerLogic.ts`. Tests:
+`mobile/src/features/conversations/modelPickerLogic.regression.test.js`.
 
 **Chat list and a chat's rest** (sidebar, settle, snooze, mark unread, star): `src/renderer/src/components/workspace/WorkspaceSidebar.tsx`,
 `src/renderer/src/components/workspace/sidebar/`; the decisions in `src/main/automation/conversation-lifecycle.ts`

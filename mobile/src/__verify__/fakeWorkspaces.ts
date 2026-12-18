@@ -116,6 +116,28 @@ function listed(entry: Omit<DesktopWorkspace, "projectName" | "projectFolder" | 
   };
 }
 
+/** The folders the harness's desktop holds, by full path. */
+const VERIFY_FOLDERS: Record<string, { name: string; repository: boolean }[]> = {
+  "/Users/dev": [
+    { name: "code", repository: false },
+    { name: "Documents", repository: false },
+    { name: "notes", repository: false },
+  ],
+  "/Users/dev/code": [
+    { name: "mobile", repository: true },
+    { name: "multicode", repository: true },
+    { name: "scratch", repository: false },
+    { name: "website", repository: true },
+  ],
+  "/Users/dev/code/scratch": [],
+  "/Users/dev/code/website": [],
+  "/Users/dev/code/mobile": [],
+  "/Users/dev/code/multicode": [],
+  "/Users/dev/Documents": [{ name: "research", repository: false }],
+  "/Users/dev/Documents/research": [],
+  "/Users/dev/notes": [],
+};
+
 const POOLED_DOCS = "/Users/dev/code/.builddog-worktrees/mobile/pool-02";
 
 export const fakeWorkspacesApi: WorkspacesApi = {
@@ -181,6 +203,22 @@ export const fakeWorkspacesApi: WorkspacesApi = {
   },
   async readNewChatMemory(folder) {
     return { ok: true as const, data: { projectRoot: folder, worktree: newChatWorktree.get(folder) ?? true } };
+  },
+  // A small home folder to walk: the projects' code folder, and a few others.
+  async listFolders(path) {
+    const at = path === "~" ? "/Users/dev" : path.replace(/\/+$/u, "");
+    const inside = VERIFY_FOLDERS[at];
+    if (!inside) return { ok: false as const, message: "That folder cannot be read." };
+    return { ok: true as const, data: { path: at, folders: inside, truncated: false } };
+  },
+  async readDefaultProjectParent() {
+    return { ok: true as const, data: "/Users/dev/Documents" };
+  },
+  async createProject(parentDir, name) {
+    const path = `${parentDir.replace(/\/+$/u, "")}/${name}`;
+    VERIFY_FOLDERS[parentDir] = [...(VERIFY_FOLDERS[parentDir] ?? []), { name, repository: true }];
+    VERIFY_FOLDERS[path] = [];
+    return { ok: true as const, data: { path, warning: null } };
   },
   async rememberNewChatWorktree(folder, worktree) {
     newChatWorktree.set(folder, worktree);

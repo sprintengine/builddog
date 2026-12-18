@@ -24,6 +24,7 @@ const {
   meaningfulModelId,
   modelFamilies,
   newChatProviders,
+  normalizeModelPicks,
   parseModelWindow,
   pickedWindowLabel,
   pickerLabel,
@@ -32,6 +33,8 @@ const {
   pickerSearchOffered,
   providerRows,
   readOnlyProvider,
+  recordModelPick,
+  restoredModelPick,
   visiblePickerRows,
   windowChoices,
 } = require(path.join(buildRoot, "src/features/conversations/modelPickerLogic.js"));
@@ -348,4 +351,47 @@ test("a row's second line qualifies its name and never restates it, as the deskt
   const opusLatest = providers[0].rows.find((row) => row.model === "opus[1m]");
   assert.equal(pickerRowDetail(opusLatest, { spansProviders: false }), "opus[1m]");
   assert.equal(pickerRowDetail(opusLatest, { spansProviders: true }), "Claude Code · opus[1m]");
+});
+
+// New opens on the model that was last picked there for the desktop.
+const rememberedProviders = () =>
+  newChatProviders([
+    {
+      id: "claude-code",
+      displayName: "Claude Code",
+      supportsModelSelection: true,
+      models: [{ id: "opus" }, { id: "opus[1m]" }, { id: "sonnet" }],
+      reasoningLevels: [{ id: "low" }, { id: "high" }],
+    },
+  ]);
+
+test("a remembered pick opens New on its CLI, model and effort", () => {
+  const picks = recordModelPick({}, "desk-1", { cli: "claude-code", model: "opus[1m]" }, "high");
+  const restored = restoredModelPick(rememberedProviders(), normalizeModelPicks(JSON.parse(JSON.stringify(picks)))["desk-1"]);
+  assert.deepEqual(restored, { selection: { cli: "claude-code", model: "opus[1m]" }, effort: "high" });
+});
+
+test("a remembered pick is kept to what the desktop still offers", () => {
+  const providers = rememberedProviders();
+  assert.equal(restoredModelPick(providers, { cli: "codex", model: "gpt-5", effort: null }), null);
+  assert.deepEqual(restoredModelPick(providers, { cli: "claude-code", model: "haiku", effort: "max" }), {
+    selection: { cli: "claude-code", model: null },
+    effort: null,
+  });
+  assert.equal(restoredModelPick(providers, undefined), null);
+});
+
+test("picking Desktop default forgets the desktop's pick, and other desktops keep theirs", () => {
+  let picks = recordModelPick({}, "desk-1", { cli: "claude-code", model: "sonnet" }, null);
+  picks = recordModelPick(picks, "desk-2", { cli: "codex", model: null }, "low");
+  picks = recordModelPick(picks, "desk-1", { cli: null, model: null }, null);
+  assert.deepEqual(picks, { "desk-2": { cli: "codex", model: null, effort: "low" } });
+});
+
+test("a stored file that is not picks reads as none", () => {
+  assert.deepEqual(normalizeModelPicks(null), {});
+  assert.deepEqual(normalizeModelPicks([1]), {});
+  assert.deepEqual(normalizeModelPicks({ a: { cli: "" }, b: "x", c: { cli: "codex", model: 3 } }), {
+    c: { cli: "codex", model: null, effort: null },
+  });
 });
