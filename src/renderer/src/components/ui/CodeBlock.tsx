@@ -253,8 +253,7 @@ export function CodeBlock(props: CodeBlockProps) {
   const drawn = props.drawing != null && !streaming && !showSource
   const waiting = Boolean(props.drawingPending) && !drawn && !showSource
   const offersSource = (props.drawing != null && !streaming) || Boolean(props.drawingPending)
-  const foldable =
-    props.collapsible !== false && !streaming && !drawn && !waiting && lineCount > COLLAPSE_AFTER_LINES
+  const foldable = props.collapsible !== false && !streaming && !drawn && !waiting && lineCount > COLLAPSE_AFTER_LINES
   const folded = foldable && !expanded
   const bodyRef = useRef<HTMLDivElement | null>(null)
   // A find in the app's own text (Find in chat) that lands on a folded line
