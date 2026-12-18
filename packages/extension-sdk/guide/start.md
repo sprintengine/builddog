@@ -60,16 +60,11 @@ runs none of the extension's logic.
   draws that server's panels, doors and settings.
 - **A WSL distribution or an SSH machine** gets a server of its own when the
   desktop runs chats there. That server has its own extensions, kept apart
-  from the desktop's. The desktop's window draws their doors on its rail too,
-  named for their machine ("Tasks on Ubuntu"), and their panels in the chats
-  that run there.
-- **The phone** draws the doors of each desktop that it is paired with. A
-  **browser tab** draws the doors of the server that serves it. Neither draws
-  what that desktop's WSL or SSH servers have.
-- **Another desktop's window** that is paired with this desktop draws this
-  desktop's chats, but not its doors yet. BuildDog's own
-  `docs/architecture.md` describes the planned change, in which one door shows
-  every machine's data.
+  from the desktop's. Their panels show in the chats that run there.
+- **Every client**, whether a desktop window, the phone or a browser tab, shows
+  one door for each extension, merged from every machine that it reaches and
+  that has the extension. The `surfaces` topic says how a door declares what
+  merges.
 - **A chat container** is given a copy of the desktop's extensions when it
   starts. Its doors are not drawn, because the desktop's own are the same.
 
