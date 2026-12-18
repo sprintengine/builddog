@@ -206,6 +206,32 @@ function watchRoutes(api: EnvironmentApi, registry: Registry): void {
   })
 }
 
+/** When each route's connection last dropped, while it is being made again. */
+const droppedAt = new Map<string, number>()
+
+/**
+ * Put a drop and its return in the window's log. A chat says nothing of a
+ * short drop (`useLasting.ts`), so the log is where one is seen afterwards:
+ * how often a machine drops, and how long it takes to come back.
+ */
+function noteConnectionState(route: string, state: StudioClientState, error?: StudioError): void {
+  const since = droppedAt.get(route)
+  if (state === 'open') {
+    if (since === undefined) return
+    droppedAt.delete(route)
+    console.info(`[connection] ${route} is connected again after ${Date.now() - since} ms.`)
+    return
+  }
+  if (state === 'closed') {
+    droppedAt.delete(route)
+    return
+  }
+  if (since !== undefined) return
+  droppedAt.set(route, Date.now())
+  const why = error ? ` (${error.code}: ${error.message})` : ''
+  console.info(`[connection] ${route} dropped and is ${state === 'parked' ? 'parked' : 'reconnecting'}${why}.`)
+}
+
 /** A new client of another machine's Studio, made the way this api makes them, with `onState` told how it moves. */
 function dial(
   api: EnvironmentApi,
@@ -275,6 +301,7 @@ function open(api: EnvironmentApi, route: string): Held {
     !setup.connect && route === WINDOW_STUDIO_ROUTE
       ? ownStudio()
       : dial(api, route, (state, error) => {
+          noteConnectionState(route, state, error)
           tell(state)
           // Parked on its credential: the route is gone there. Nothing to wait for.
           if (state === 'parked' && error && error.code !== 'offline' && registry.held.get(route) === entry)

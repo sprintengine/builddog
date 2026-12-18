@@ -52,6 +52,7 @@ import { createPairedChatTransport, pairedCommandsKey } from './pairedChat'
 import { copy as appCopy } from '../../../../../shared/copy'
 import { chatContainerOfRoute } from '../../../studio/chatContainers'
 import { useEnvironments } from '../../../hooks/useEnvironments'
+import { useLasting } from '../../../hooks/useLasting'
 
 // A chat this window keeps no record of (a paired desktop's), as the one chat
 // pane reads it (`AgentChatView`): what its environment lists of it.
@@ -127,12 +128,17 @@ function remoteConversationReadiness(
           ? appCopy.panels.agentChat.listedChat.updateStudioOnToDrive(machineName)
           : refusal.message,
     }
+  // Not answering yet, or not for a while: what is typed meanwhile waits in
+  // the queue and goes once it answers, unless the pairing is known to be
+  // view only, where nothing typed could ever go.
+  const waits = access === null || access === 'operate' ? { waitsForMachine: true as const } : {}
   if (link === 'connecting')
-    return { kind: 'error', message: appCopy.panels.agentChat.listedChat.connectingTo(machineName) }
+    return { kind: 'error', message: appCopy.panels.agentChat.listedChat.connectingTo(machineName), ...waits }
   if (link === 'away')
     return {
       kind: 'error',
       message: appCopy.panels.agentChat.listedChat.isnTAnsweringShowingWhat(machineName),
+      ...waits,
     }
   if (access !== 'operate')
     return {
@@ -168,9 +174,12 @@ function usePairedSource(source: EnvironmentChatSource): {
     () => source.snapshot(),
     () => source.snapshot(),
   )
+  // A drop is not away until it has lasted: the client reconnects from most
+  // drops in a second or two, and holds anything sent meanwhile until it has.
+  const away = useLasting(snapshot.stale)
   return {
     welcome,
-    link: !welcome ? 'connecting' : snapshot.stale ? 'away' : 'live',
+    link: !welcome ? 'connecting' : away ? 'away' : 'live',
     refusal: snapshot.refusal,
   }
 }
@@ -492,7 +501,9 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
     () => source.snapshot(),
   )
   useEffect(() => {
-    if (link !== 'live') return
+    // A drop still inside its quiet time leaves the link live, but the list
+    // waits for the connection all the same; it is read again once it is back.
+    if (link !== 'live' || listedAt.stale) return
     let cancelled = false
     void listEnvironmentChats(target).then((result) => {
       if (cancelled || !result.ok) return
