@@ -36,6 +36,12 @@ BuildDog calls when the surface closes. Types: `ExtensionMount`,
 
 ## What the frame is
 
+A frame belongs to the server that its extension is installed on, and talks
+only to its own worker there. A desktop window draws the doors of its WSL and
+SSH servers too, each from its own server (the `start` topic, "Where it runs,
+and who draws it"), so a door that works with another machine is installed on
+that machine's server.
+
 The frame is its own document with an opaque origin: the extension's code
 cannot reach BuildDog's window, has no Node, and has no network (its policy
 refuses every connection, and it cannot open windows or submit forms). A
