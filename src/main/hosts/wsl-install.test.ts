@@ -307,7 +307,11 @@ test('the launch script starts the server tree, and reports it missing as the ap
   const script = buildLaunchScript({ appVersion: '0.4.0', nodeDigests: ['aa'], appDigest: 'bb' })
   assert.ok(script.includes('app="$base/server-0.4.0"'))
   assert.ok(script.includes('[ -f "$app/server.cjs" ]'))
-  assert.ok(script.trimEnd().endsWith('exec "$rt/bin/node" --use-env-proxy --use-system-ca "$app/server.cjs" --bootstrap stdio'))
+  assert.ok(
+    script
+      .trimEnd()
+      .endsWith('exec "$rt/bin/node" --use-env-proxy --use-system-ca "$app/server.cjs" --bootstrap stdio'),
+  )
   assert.ok(!script.includes('helper.mjs'))
   const needed = sh(script)
   assert.equal(needed.code, NEEDS_INSTALL_EXIT)
