@@ -49,6 +49,7 @@ test('claude-agent-provider', async () => {
     await testAskUserQuestionBecomesQuestionCardAndAnswersFlowBack()
     await testExitPlanModeBecomesPlanCard()
     await testPermissionPresetMapsToSdkPermissionMode()
+    await testRootGetsNoBypassOptIn()
     await testLivePermissionPresetReachesTheChildAndSurvivesRespawn()
     await testNoFlagWaitsForABackgroundAgentBeforeReplacingTheChild()
     await testNoFlagWaitsForAMonitorBeforeReplacingTheChild()
@@ -1194,6 +1195,44 @@ test('claude-agent-provider', async () => {
     )
     assert.equal(capturedOptions.length, 1, 'accepting the plan also exits the adapter mode without respawning')
     adapter.disposeAll()
+  }
+
+  // Claude Code exits as root while bypass is allowed at all, so a machine
+  // that runs it as root gets no opt-in, and a chat set to Bypass there fails
+  // with a reason instead of starting a child that would exit.
+  async function testRootGetsNoBypassOptIn(): Promise<void> {
+    if (process.platform === 'win32') return
+    const emitResult = (context: FakeQueryContext): void => {
+      context.emit({
+        type: 'result',
+        subtype: 'success',
+        is_error: false,
+        session_id: 's1',
+        usage: { input_tokens: 1, output_tokens: 1 },
+      })
+    }
+    const realGetuid = process.getuid
+    process.getuid = () => 0
+    try {
+      const none = createAdapter((_userMessage, context) => emitResult(context))
+      await collect(none.adapter.startSession({ ...SESSION_INPUT, permissionPreset: 'none' }) as ConversationEvent[])
+      await collect(none.adapter.sendTurn(turnInput()) as AsyncIterable<ConversationEvent>)
+      assert.equal(none.capturedOptions[0]?.allowDangerouslySkipPermissions, false)
+      none.adapter.disposeAll()
+
+      const bypass = createAdapter((_userMessage, context) => emitResult(context))
+      await collect(
+        bypass.adapter.startSession({ ...SESSION_INPUT, permissionPreset: 'bypass' }) as ConversationEvent[],
+      )
+      const events = await collect(bypass.adapter.sendTurn(turnInput()) as AsyncIterable<ConversationEvent>)
+      const failed = events.at(-1)
+      assert.equal(failed?.type, 'turn_failed')
+      assert.match(JSON.stringify(failed?.payload), /runs as root/u)
+      assert.equal(bypass.capturedOptions.length, 0, 'no child is started that would exit')
+      bypass.adapter.disposeAll()
+    } finally {
+      process.getuid = realGetuid
+    }
   }
 
   async function testPermissionPresetMapsToSdkPermissionMode(): Promise<void> {

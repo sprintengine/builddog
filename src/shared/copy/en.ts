@@ -2542,6 +2542,8 @@ export const en = {
       claudeAgentProvider: {
         theAgentStoppedWhenIts: 'The agent stopped when its Claude Code process ended.',
         theConversationWasClosedBefore: 'The conversation was closed before Claude Code started.',
+        bypassCannotRunAsRoot:
+          'Claude Code runs as root on this machine, and it refuses to bypass permissions as root. Choose another permission mode for this chat.',
         conversationTurnIsNotActive: 'Conversation turn is not active.',
         theAgentHasAQuestion: 'The agent has a question.',
         theAgentProposedAPlan: 'The agent proposed a plan.',

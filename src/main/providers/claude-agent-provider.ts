@@ -1272,6 +1272,14 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     const inputQueue = new PushStream<SDKUserMessage>()
     const abort = new AbortController()
     const permissionMode = nativePermissionMode(state, state.mode)
+    // Claude Code refuses to start as root while bypass is allowed at all, the
+    // opt-in included, and exits before the first message. A machine that
+    // runs it as root (a container whose user is uid 0) gets no opt-in, and a
+    // chat set to Bypass there says why it cannot run, instead of the CLI's
+    // own message about a flag that the person never chose.
+    const asRoot = runsAsRoot()
+    if (asRoot && permissionMode === 'bypassPermissions')
+      throw new Error(copy.main.providers.claudeAgentProvider.bypassCannotRunAsRoot)
     const handoffRule = handoffReadRule(state)
     const allowedTools = [
       ...(state.allowedTools ?? []),
@@ -1308,8 +1316,9 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       // `setPermissionMode('bypassPermissions')` only from a child started with
       // this opt-in. The opt-in itself bypasses nothing; the mode does. It
       // also lets a `defaultMode` of bypassPermissions in the user's own
-      // settings stand under `none`, which is that CLI's own default.
-      allowDangerouslySkipPermissions: true,
+      // settings stand under `none`, which is that CLI's own default. Not as
+      // root, where the CLI refuses to start with it (above).
+      allowDangerouslySkipPermissions: !asRoot,
       ...(allowedTools.length ? { allowedTools } : {}),
       systemPrompt: { type: 'preset', preset: 'claude_code', ...(systemAppend ? { append: systemAppend } : {}) },
       // The knowledge base's folder, which is usually outside the project:
@@ -2917,6 +2926,11 @@ function answeredWithin(
       },
     )
   })
+}
+
+/** Whether Claude Code runs as root here: it is spawned with this process's own user. */
+export function runsAsRoot(): boolean {
+  return process.platform !== 'win32' && process.getuid?.() === 0
 }
 
 // Terminal-preset → SDK permission-mode mapping, mirroring the claude-code
