@@ -1,0 +1,78 @@
+import { copy } from '../shared/copy'
+import {
+  DEFAULT_CLI_PERMISSION_PRESET,
+  parseCliPermissionPreset,
+  type CliPermissionPreset,
+} from '../shared/cli-permission-preset'
+import type { CliPermissionSetting } from '../shared/cli-permission-mode'
+import type { PluginManifest } from '../shared/plugin-manifest'
+import {
+  capPermissionPreset,
+  policyAgentEnv,
+  policyAllowsAgent,
+  policyPermissionCap,
+} from '../shared/policy/policy-limits'
+import { machinePolicy } from '../server/policy/machine-policy'
+import { POLICY_PERMISSION_CAPS, type PolicyPermissionCap } from '../shared/policy/policy-schema'
+
+// Agent launches under the managed policy (docs/managed-policy.md): which CLIs
+// may start, the environment that the policy pins for each, and the most that
+// an agent may do without asking. Every launch on this machine asks here, a
+// chat's and a terminal agent's alike, whichever client asked for it, so a
+// paired window and the phone are held to this machine's policy.
+
+/** Why the policy refuses to start a CLI, in words, or null when it may start. */
+export function agentPolicyRefusal(cli: string | null | undefined): string | null {
+  const policy = machinePolicy()
+  if (!policy || !cli || policyAllowsAgent(policy, cli)) return null
+  return copy.main.agentPolicy.notAllowed(policy.organization, cli)
+}
+
+/**
+ * A launch's permission level, held to the policy's cap. A level that the cap
+ * takes down loses the CLI's own mode too, because that mode belonged to the
+ * looser level.
+ */
+export function withPolicyPermissionCap<T extends { permissionPreset?: CliPermissionPreset; permissionMode?: string }>(
+  input: T,
+): T {
+  const policy = machinePolicy()
+  if (!policy) return input
+  const asked = input.permissionPreset ?? DEFAULT_CLI_PERMISSION_PRESET
+  const capped = capPermissionPreset(policy, asked)
+  if (capped === asked) return input
+  const { permissionMode: _mode, ...rest } = input
+  return { ...rest, permissionPreset: capped } as T
+}
+
+/**
+ * A launch's environment with the policy's variables set last, over the
+ * person's own: the variables that the policy pins for the CLI, and the
+ * switches that turn agent telemetry off when the policy says so.
+ */
+export function withPolicyAgentEnv<E extends Record<string, string | undefined>>(cli: string, env: E): E {
+  const pinned = policyAgentEnv(machinePolicy(), cli)
+  return Object.keys(pinned).length === 0 ? env : { ...env, ...pinned }
+}
+
+/**
+ * A terminal launch's permission setting, held to the policy's cap. The
+ * setting is a preset or one of the CLI's own modes, and a mode is judged by
+ * the level that the CLI's manifest gives it. A mode with no level that the
+ * cap can compare is taken down to the cap.
+ */
+export function capTerminalPermissionSetting(
+  setting: CliPermissionSetting,
+  manifest: PluginManifest | undefined,
+): CliPermissionSetting {
+  const cap = policyPermissionCap(machinePolicy())
+  if (!cap) return setting
+  const preset = parseCliPermissionPreset(setting)
+  if (preset) return capPermissionPreset(machinePolicy(), preset)
+  const level =
+    manifest && Object.hasOwn(manifest.permissionPresets, setting)
+      ? manifest.permissionPresets[setting]?.level
+      : undefined
+  const rank = (value: string | undefined): number => POLICY_PERMISSION_CAPS.indexOf(value as PolicyPermissionCap)
+  return rank(level) === -1 || rank(level) > rank(cap) ? cap : setting
+}

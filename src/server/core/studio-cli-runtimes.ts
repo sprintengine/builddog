@@ -1,4 +1,6 @@
 import type { StudioCliRuntime } from '../../../packages/studio-protocol/src/public'
+import { machinePolicy } from '../policy/machine-policy'
+import { policyAllowsAgent, policyAllowsPermissionLevel } from '../../shared/policy/policy-limits'
 import { declaredPermissionModes, declaredPermissionPresets, pluginHostedVia } from '../../main/plugin-render'
 import { mergeCliModelCatalog, type DiscoveredCliModelCatalog } from '../../shared/cli-model-catalog'
 import type { CliModelManifest } from '../../shared/cli-model-manifest'
@@ -70,17 +72,23 @@ function cliRuntimeProjection(plugin: LoadedPlugin): StudioCliRuntime {
     defaultReasoningLevel: manifest.reasoningSelection?.default ?? null,
     // The presets a launch on this CLI can honour: `none` always (it passes no
     // flag), each other one only where the manifest names its setting.
-    permissionPresets: declaredPermissionPresets(manifest),
+    // Held to the managed policy's cap, so that no client offers a level that
+    // the launch would be taken down from.
+    permissionPresets: declaredPermissionPresets(manifest).filter((preset) =>
+      policyAllowsPermissionLevel(machinePolicy(), preset),
+    ),
     // The CLI's modes under its own names, each with the preset it runs at. A
     // caller names a mode by its id (`permissionMode` on agent.launch and
     // conversation.create), or the preset for that preset's own mode. `readOnly`
     // marks a mode the CLI declares read-only.
-    permissionModes: declaredPermissionModes(manifest).map((mode) => ({
-      id: mode.id,
-      label: mode.label,
-      preset: mode.level,
-      ...(mode.readOnly ? { readOnly: true } : {}),
-    })),
+    permissionModes: declaredPermissionModes(manifest)
+      .filter((mode) => policyAllowsPermissionLevel(machinePolicy(), mode.level))
+      .map((mode) => ({
+        id: mode.id,
+        label: mode.label,
+        preset: mode.level,
+        ...(mode.readOnly ? { readOnly: true } : {}),
+      })),
   }
 }
 
@@ -120,7 +128,9 @@ function cliRuntimeCatalog(plugin: LoadedPlugin, sources: CliModelSources, now: 
 export function createStudioCliRuntimes(deps: StudioCliRuntimesDeps): StudioCliRuntimes {
   return {
     async list(wanted) {
-      const plugins = deps.listPlugins()
+      // A CLI that the managed policy does not allow is not listed at all.
+      const policy = machinePolicy()
+      const plugins = deps.listPlugins().filter((plugin) => policyAllowsAgent(policy, plugin.manifest.id))
       if (wanted && !plugins.some((plugin) => plugin.manifest.id === wanted)) {
         return {
           ok: false,

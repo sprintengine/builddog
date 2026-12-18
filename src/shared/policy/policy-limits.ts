@@ -6,23 +6,12 @@
 // function then answers as the app behaves without one: everything is
 // allowed, and every feed is the app's own.
 
-import type {
-  ManagedPolicy,
-  PolicyFeedId,
-  PolicyPermissionCap,
-  PolicySettingKey,
-} from './policy-schema'
+import type { ManagedPolicy, PolicyFeedId, PolicyPermissionCap, PolicySettingKey } from './policy-schema'
 import { POLICY_PERMISSION_CAPS } from './policy-schema'
 
 /** The features that a policy switches on or off as a whole. */
 export type PolicyFeature =
-  | 'updates'
-  | 'extensions'
-  | 'remoteControl'
-  | 'containers'
-  | 'browser'
-  | 'spellcheck'
-  | 'agentTelemetry'
+  'updates' | 'extensions' | 'remoteControl' | 'containers' | 'browser' | 'spellcheck' | 'agentTelemetry'
 
 /** Whether a feature may be used. Each is allowed unless the policy says `enabled: false`. */
 export function policyAllows(policy: ManagedPolicy | null, feature: PolicyFeature): boolean {
@@ -171,13 +160,28 @@ export function policyPermissionCap(policy: ManagedPolicy | null): PolicyPermiss
  * setting, which leaves the CLI to its own configuration, so under a cap it is
  * taken down to the cap like any level above it.
  */
-export function capPermissionPreset<T extends string>(policy: ManagedPolicy | null, preset: T): T | PolicyPermissionCap {
+export function capPermissionPreset<T extends string>(
+  policy: ManagedPolicy | null,
+  preset: T,
+): T | PolicyPermissionCap {
   const cap = policyPermissionCap(policy)
   if (!cap) return preset
   const rank = (value: string): number => POLICY_PERMISSION_CAPS.indexOf(value as PolicyPermissionCap)
   if (preset === 'none') return cap
   const level = rank(preset)
   return level === -1 || level > rank(cap) ? cap : preset
+}
+
+/**
+ * Whether a launch may be offered at a permission level under the policy's
+ * cap. `none` is not offered under a cap, for the reason that
+ * `capPermissionPreset` gives.
+ */
+export function policyAllowsPermissionLevel(policy: ManagedPolicy | null, level: string): boolean {
+  const cap = policyPermissionCap(policy)
+  if (!cap) return true
+  const rank = POLICY_PERMISSION_CAPS.indexOf(level as PolicyPermissionCap)
+  return rank !== -1 && rank <= POLICY_PERMISSION_CAPS.indexOf(cap)
 }
 
 /** A setting that the policy sets: its value, and whether the person may change it. */

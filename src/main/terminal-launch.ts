@@ -58,6 +58,7 @@ import { wslDistroArgs, wslDistroForPath, wslSessionPidFileCommand, wslSessionPi
 import type { HostLaunchFile, HostLaunchTarget } from './hosts/execution-host'
 import { powerShellSingleQuoted } from '../shared/powershell-quote'
 import { copy } from '../shared/copy'
+import { agentPolicyRefusal, capTerminalPermissionSetting, withPolicyAgentEnv } from './agent-policy'
 
 export type ShellLaunchConfig = {
   command: string
@@ -1587,6 +1588,12 @@ export function getShellLaunchConfig(
   } = {},
 ): ShellLaunchConfig {
   assertExistingDirectory(cwd)
+  // The managed policy of this machine, which every launcher reaches here: a
+  // CLI that it does not allow does not start, and a launch starts no looser
+  // than its cap (agent-policy.ts).
+  const refusedByPolicy = agentPolicyRefusal(cli)
+  if (refusedByPolicy) throw new Error(refusedByPolicy)
+  cliPermissionPreset = capTerminalPermissionSetting(cliPermissionPreset, getPluginManifest(cli))
 
   const cliRuntime = getCliRuntimeSettings(cli, cliRuntimes)
   // Never on WSL: what it would name are this machine's files.
@@ -1624,21 +1631,26 @@ export function getShellLaunchConfig(
   // exports for WSL). Empty for the ordinary CLIs, so their launch is unchanged.
   // A manifest delivering host context through the environment (OpenCode) is
   // rendered by the same call, so it rides the same injection.
-  const manifestLaunchEnv = renderCliLaunchEnv({
+  // The managed policy's variables ride with the manifest's, so they are set
+  // last on every kind of launch host and win over the person's own.
+  const manifestLaunchEnv = withPolicyAgentEnv(
     cli,
-    sessionId,
-    initialPrompt: launchPrompt,
-    cliRuntime,
-    cliPermissionPreset,
-    cliModel,
-    cliReasoning,
-    colorScheme: getColorScheme(),
-    secretToken: cliAuthToken,
-    ...hostContextRenderInputs(hostContext, launchHost.kind === 'posix' ? null : launchHost.kind, [
-      cwd,
-      knowledgeRootPath,
-    ]),
-  })
+    renderCliLaunchEnv({
+      cli,
+      sessionId,
+      initialPrompt: launchPrompt,
+      cliRuntime,
+      cliPermissionPreset,
+      cliModel,
+      cliReasoning,
+      colorScheme: getColorScheme(),
+      secretToken: cliAuthToken,
+      ...hostContextRenderInputs(hostContext, launchHost.kind === 'posix' ? null : launchHost.kind, [
+        cwd,
+        knowledgeRootPath,
+      ]),
+    }),
+  )
   // The agent's config folder is BuildDog's own (`agentConfigDir`), set
   // through the runtime's variable, unless the chat runs in the person's
   // global setup, where nothing is set. It rides with the manifest's

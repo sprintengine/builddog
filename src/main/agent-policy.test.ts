@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict'
+import { afterEach, test } from 'vitest'
+
+import { setMachinePolicyForTests } from '../server/policy/machine-policy'
+import type { ManagedPolicy } from '../shared/policy/policy-schema'
+import type { PluginManifest } from '../shared/plugin-manifest'
+import {
+  agentPolicyRefusal,
+  capTerminalPermissionSetting,
+  withPolicyAgentEnv,
+  withPolicyPermissionCap,
+} from './agent-policy'
+import { cliProbeEnv } from './cli-probe-env'
+
+function manage(limits: ManagedPolicy['limits']): void {
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+}
+
+afterEach(() => setMachinePolicyForTests({ state: 'unmanaged' }))
+
+test('an unmanaged machine starts every CLI as it was asked to', () => {
+  assert.equal(agentPolicyRefusal('codex'), null)
+  assert.deepEqual(withPolicyPermissionCap({ permissionPreset: 'bypass' as const }), { permissionPreset: 'bypass' })
+  assert.deepEqual(withPolicyAgentEnv('codex', { HOME: '/Users/dev' }), { HOME: '/Users/dev' })
+  assert.equal(capTerminalPermissionSetting('bypass', undefined), 'bypass')
+})
+
+test('a CLI that the policy does not list is refused in words that name the organisation', () => {
+  manage({ agents: { allow: ['claude-code'] } })
+  assert.equal(agentPolicyRefusal('claude-code'), null)
+  assert.match(agentPolicyRefusal('codex') ?? '', /Acme manages BuildDog on this computer, and does not allow codex/u)
+  // A provider that is not a CLI is not the policy's to refuse.
+  assert.equal(agentPolicyRefusal(null), null)
+})
+
+test('the policy pins its variables over the person’s own, and turns agent telemetry off', () => {
+  manage({
+    agents: { env: { 'claude-code': { CLAUDE_CODE_USE_BEDROCK: '1' } } },
+    agentTelemetry: { enabled: false },
+  })
+  const env: Record<string, string | undefined> = withPolicyAgentEnv('claude-code', {
+    CLAUDE_CODE_USE_BEDROCK: '0',
+    HOME: '/Users/dev',
+  } as Record<string, string | undefined>)
+  assert.equal(env['CLAUDE_CODE_USE_BEDROCK'], '1')
+  assert.equal(env['HOME'], '/Users/dev')
+  assert.equal(env['DISABLE_TELEMETRY'], '1')
+  assert.equal(env['CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC'], '1')
+  // A background check runs with the same variables as a launch.
+  assert.equal(cliProbeEnv('claude-code').CLAUDE_CODE_USE_BEDROCK, '1')
+  assert.equal(cliProbeEnv('grok').GROK_DISABLE_AUTOUPDATER, '1')
+  assert.equal(cliProbeEnv('grok').DISABLE_TELEMETRY, '1')
+})
+
+test('a chat starts no looser than the cap, and a capped level loses the CLI’s own mode', () => {
+  manage({ agents: { maxPermissionMode: 'manual' } })
+  assert.deepEqual(withPolicyPermissionCap({ permissionPreset: 'bypass' as const, permissionMode: 'yolo' }), {
+    permissionPreset: 'manual',
+  })
+  // No preset is the default, Auto, which is above this cap.
+  assert.deepEqual(withPolicyPermissionCap({}), { permissionPreset: 'manual' })
+  assert.deepEqual(withPolicyPermissionCap({ permissionPreset: 'manual' as const, permissionMode: 'plan' }), {
+    permissionPreset: 'manual',
+    permissionMode: 'plan',
+  })
+})
+
+test('a terminal launch is held to the cap, and its own modes by the level that the manifest gives them', () => {
+  manage({ agents: { maxPermissionMode: 'auto' } })
+  const manifest = {
+    permissionPresets: { plan: { level: 'manual' }, yolo: { level: 'bypass' }, odd: {} },
+  } as unknown as PluginManifest
+  assert.equal(capTerminalPermissionSetting('bypass', manifest), 'auto')
+  assert.equal(capTerminalPermissionSetting('none', manifest), 'auto')
+  assert.equal(capTerminalPermissionSetting('manual', manifest), 'manual')
+  assert.equal(capTerminalPermissionSetting('plan', manifest), 'plan')
+  assert.equal(capTerminalPermissionSetting('yolo', manifest), 'auto')
+  assert.equal(capTerminalPermissionSetting('odd', manifest), 'auto')
+})

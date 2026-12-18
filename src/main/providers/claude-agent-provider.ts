@@ -19,6 +19,7 @@ import {
   type HandedExtensionServers,
 } from './extension-mcp-servers'
 import type { ChatExtensionContributions } from '../../server/extensions/agent-contributions/projection'
+import { withPolicyAgentEnv } from '../agent-policy'
 import {
   saveToolResultImages,
   toolImagesNotShown,
@@ -1190,11 +1191,15 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
     const executablePath = await resolveExecutable(state.cliRuntimes)
     assertSpawnWanted(state, generation)
     const sdkQuery = await loadQuery()
-    const env = await buildEnv({
-      workspaceId: state.workspaceId,
-      agentId: state.agentId,
-      sessionId: state.sessionId,
-    })
+    // The managed policy's variables go last, over the person's own (agent-policy.ts).
+    const env = withPolicyAgentEnv(
+      'claude-code',
+      await buildEnv({
+        workspaceId: state.workspaceId,
+        agentId: state.agentId,
+        sessionId: state.sessionId,
+      }),
+    )
     assertSpawnWanted(state, generation)
     const instructions = await readWorkspaceInstructions(state.workspaceRoot)
     const studioGateway = await options.resolveStudioMcpServer?.().catch(() => null)

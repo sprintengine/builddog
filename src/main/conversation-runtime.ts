@@ -181,6 +181,9 @@ import type { AgentStarter } from '../shared/agent-state'
 import type { ConversationPromptHookAs } from '../shared/conversation-runtime'
 import { activeInvoker, nobodyInvoker, type ExtensionInvoker } from './module-host/extension-invocation'
 import { CONVERSATION_DEFAULT_MODEL_ID, cliForConversationProvider } from '../shared/conversation-harness'
+import { agentPolicyRefusal, withPolicyPermissionCap } from './agent-policy'
+import { machinePolicy } from '../server/policy/machine-policy'
+import { policyPermissionCap } from '../shared/policy/policy-limits'
 import { workspaceStorePath } from './workspace-store'
 import {
   ConversationEventLog,
@@ -949,6 +952,11 @@ export class ConversationRuntime {
   async startSession(input: ConversationStartSessionInput): Promise<ConversationStartSessionResult> {
     if (!input.workspaceRoot?.trim() || !input.workspaceId?.trim() || !input.agentId?.trim())
       return { ok: false, message: copy.main.conversationRuntime.conversationIdentityIsRequired }
+    // The managed policy of this machine: a CLI that it does not allow starts
+    // no chat here, from any client, and a chat starts no looser than its cap.
+    const refusedByPolicy = agentPolicyRefusal(cliForConversationProvider(input.providerId))
+    if (refusedByPolicy) return { ok: false, message: refusedByPolicy }
+    input = withPolicyPermissionCap(input)
     const path = this.transcriptPath(input.workspaceRoot, input.workspaceId, input.agentId)
     // A rewind writes the marker the next start forks from; a start that read
     // the cursor before it would resume the whole session and undo the rewind.
@@ -1293,7 +1301,10 @@ export class ConversationRuntime {
           !preset ||
           preset === 'none' ||
           this.sessions.get(sessionId) !== session ||
-          !isPermissionSettingRefusal(error)
+          !isPermissionSettingRefusal(error) ||
+          // Starting with no permission setting leaves the CLI to its own
+          // configuration, which a managed policy's cap does not reach.
+          policyPermissionCap(machinePolicy()) !== null
         )
           throw error
         validation.adapter.disposeChildProcess?.(sessionId, { reason: 'setting-changed' })
@@ -1973,7 +1984,8 @@ export class ConversationRuntime {
     if (
       session.permissionPreset !== preset ||
       session.permissionMode !== mode ||
-      (held !== undefined && isLooserCliPermissionPreset('none', held.limit))
+      (held !== undefined && isLooserCliPermissionPreset('none', held.limit)) ||
+      policyPermissionCap(machinePolicy()) !== null
     ) {
       yield failure
       return
@@ -2443,6 +2455,8 @@ export class ConversationRuntime {
   ): Promise<ConversationSessionActionResult> {
     if (session.status === 'stopped')
       return { ok: false, message: copy.main.conversationRuntime.conversationSessionIsStopped }
+    // A change asked for above the managed policy's cap is taken down to it.
+    input = withPolicyPermissionCap(input)
     const adapter = this.getAdapterForProviderId(session.providerId)
     if (!adapter) return { ok: false, message: copy.main.conversationRuntime.conversationProviderIsUnavailable }
     if (!adapter.setPermissionPreset) {

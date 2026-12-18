@@ -1,4 +1,5 @@
 import type { AgentFailure } from '../../../packages/conversation-protocol/src/failure'
+import { withPolicyAgentEnv } from '../agent-policy'
 import { AgentFailureError, agentFailureOf } from './agent-failure-error'
 import { STUDIO_PRODUCT_NAME } from '../../shared/product-identity'
 import { randomUUID } from 'node:crypto'
@@ -1442,7 +1443,8 @@ export function createCodexConversationProvider(
     if (state.starting) return state.starting
     state.starting = (async () => {
       const command = await (options.resolveExecutable ?? resolveExecutable)(state.input)
-      const env = await (options.buildEnv ?? buildEnv)(state.input)
+      // The managed policy's variables go last, over the person's own (agent-policy.ts).
+      const env = withPolicyAgentEnv('codex', await (options.buildEnv ?? buildEnv)(state.input))
       state.launch = { command, cwd: state.input.workspaceRoot ?? '', env }
       state.configWarning = undefined
       const gateway = await options.resolveStudioMcpServer?.().catch(() => null)

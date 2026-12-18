@@ -1,3 +1,6 @@
+import { machinePolicy } from '../server/policy/machine-policy'
+import { policyAgentEnv } from '../shared/policy/policy-limits'
+
 // What the app sets for a CLI it starts in the background, for a check the
 // person never asked for: `--version` detection, `grok models`, the handshake
 // that lists `/` commands.
@@ -15,7 +18,13 @@ const PROBE_ENV: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   antigravity: { AGY_CLI_DISABLE_AUTO_UPDATE: 'true' },
 }
 
-/** The variables a background check of `cli` sets on top of the environment it runs with; empty for most CLIs. */
+/**
+ * The variables a background check of `cli` sets on top of the environment it
+ * runs with; empty for most CLIs. A managed policy's variables for the CLI
+ * (agent-policy.ts) are added last, so that a check runs the way a launch does.
+ */
 export function cliProbeEnv(cli: string): Readonly<Record<string, string>> {
-  return Object.hasOwn(PROBE_ENV, cli) ? PROBE_ENV[cli] : {}
+  const own = Object.hasOwn(PROBE_ENV, cli) ? PROBE_ENV[cli] : {}
+  const pinned = policyAgentEnv(machinePolicy(), cli)
+  return Object.keys(pinned).length === 0 ? own : { ...own, ...pinned }
 }

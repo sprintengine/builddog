@@ -4632,6 +4632,11 @@ export const en = {
         'The launch settings could not be written to disk; in-memory values still apply until the app restarts.',
     },
     // src/main/conversation-runtime.ts
+    // src/main/agent-policy.ts: an agent CLI that the managed policy does not allow.
+    agentPolicy: {
+      notAllowed: (organization: string, cli: string) =>
+        `${organization} manages BuildDog on this computer, and does not allow ${cli} to run here.`,
+    },
     conversationRuntime: {
       thatCommandIdWasAlready:
         'That command id was already used for a different command. Send this one under a new id.',
