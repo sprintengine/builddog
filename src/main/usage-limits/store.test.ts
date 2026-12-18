@@ -308,3 +308,76 @@ test('a window keeps the model that its label names, and a new label brings its 
   expect(store.state().snapshots[0].windows[0].label).toBe('Weekly · Model')
   expect(store.state().snapshots[0].windows[0].model).toBeUndefined()
 })
+
+// ── Readings an extension provides ───────────────────────────────────────────
+
+const DAY = 24 * HOUR
+const daily = (usedPercent: number, extra: Partial<{ status: 'allowed' | 'warning' | 'rejected' }> = {}) => ({
+  source: 'acme.quota/team-budget',
+  plan: 'Team budget',
+  windows: [{ id: 'daily', label: 'Daily tokens', usedPercent, resetsAt: T0 + 6 * HOUR, durationMs: DAY, ...extra }],
+})
+
+test('a provided reading shows for a chat on a key, which hides what its CLI reports', () => {
+  const { store } = storeAt()
+  // The agent runs on a key through a gateway: the CLI reports no plan limits.
+  store.noteBilling('claude', 'api')
+  expect(store.state().snapshots).toEqual([])
+  store.noteProvided('claude', daily(62))
+  const [claude] = store.state().snapshots
+  expect(claude.provider).toBe('claude')
+  expect(claude.plan).toBe('Team budget')
+  expect(claude.windows.map((window) => [window.id, window.label, window.usedPercent, window.status])).toEqual([
+    ['daily', 'Daily tokens', 62, 'allowed'],
+  ])
+})
+
+test('a provided reading replaces the windows that the CLI reports, until it is taken back', () => {
+  const { store } = storeAt()
+  store.noteWindows('claude', [{ id: 'five_hour', label: 'Session (5h)', usedPercent: 20, resetsAt: T0 + HOUR }])
+  store.noteProvided('claude', daily(10))
+  expect(store.state().snapshots[0]!.windows.map((window) => window.id)).toEqual(['daily'])
+  store.noteProvided('claude', null)
+  expect(store.state().snapshots[0]!.windows.map((window) => window.id)).toEqual(['five_hour'])
+})
+
+test('a provided reading is whole: a window it leaves out is gone', () => {
+  const { store } = storeAt()
+  store.noteProvided('codex', {
+    source: 'acme.quota/team-budget',
+    windows: [
+      { id: 'daily', label: 'Daily tokens', usedPercent: 5, resetsAt: T0 + HOUR },
+      { id: 'monthly', label: 'Monthly spend', usedPercent: 40, resetsAt: T0 + 20 * DAY },
+    ],
+  })
+  store.noteProvided('codex', {
+    source: 'acme.quota/team-budget',
+    windows: [{ id: 'monthly', label: 'Monthly spend', usedPercent: 41, resetsAt: T0 + 20 * DAY }],
+  })
+  expect(store.state().snapshots[0]!.windows.map((window) => [window.id, window.usedPercent])).toEqual([
+    ['monthly', 41],
+  ])
+})
+
+test('a full provided window holds the runtime back until it resets, whatever the billing', () => {
+  const { store, advance } = storeAt()
+  store.noteBilling('claude', 'api')
+  store.noteProvided('claude', daily(100))
+  expect(store.rateLimit('claude')).toEqual({ limited: true, resetsAt: T0 + 6 * HOUR, windowId: 'daily' })
+  // Full, but the organisation lets turns through.
+  store.noteProvided('claude', daily(100, { status: 'warning' }))
+  expect(store.rateLimit('claude').limited).toBe(false)
+  store.noteProvided('claude', daily(100))
+  advance(6 * HOUR)
+  expect(store.rateLimit('claude').limited).toBe(false)
+})
+
+test('a provided reading is not written to the cache: the extension gives it again as it starts', () => {
+  const { store } = storeAt()
+  store.noteWindows('claude', [{ id: 'five_hour', label: 'Session (5h)', usedPercent: 20, resetsAt: T0 + HOUR }])
+  store.noteProvided('claude', daily(62))
+  store.noteProvided('codex', daily(30))
+  expect(store.persisted().map((snapshot) => [snapshot.provider, snapshot.windows.map((window) => window.id)])).toEqual(
+    [['claude', ['five_hour']]],
+  )
+})

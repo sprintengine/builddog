@@ -46,6 +46,14 @@ import {
   SPEECH_TRANSCRIBE_TIMEOUT_MS,
 } from './speech.js'
 import {
+  USAGE_LIMITS_READ_TIMEOUT_MS,
+  USAGE_LIMITS_REFRESH_DEFAULT_SECONDS,
+  USAGE_LIMITS_REFRESH_MAX_SECONDS,
+  USAGE_LIMITS_REFRESH_MIN_SECONDS,
+  USAGE_LIMITS_RUNTIMES,
+  type UsageLimitsRuntime,
+} from './usage-limits-provider.js'
+import {
   EXTENSION_PATH_TOKEN,
   agentEndpointUrlProblem,
   extensionPathUseProblem,
@@ -1379,6 +1387,66 @@ const CONTRIBUTES: ObjectNode = {
       since: V1,
       tier: 'worker',
     },
+    usageLimitsProviders: {
+      node: {
+        kind: 'array',
+        max: 4,
+        unique: byId,
+        items: {
+          kind: 'object',
+          title: 'UsageLimitsProviderContribution',
+          fields: {
+            id: {
+              node: idNode(),
+              required: true,
+              doc: 'Id, unique among this extension’s usage-limit providers.',
+              since: V1,
+              example: 'team-budget',
+            },
+            name: {
+              node: displayText(64),
+              required: true,
+              doc: 'What the person reads it as, in the extension’s listing.',
+              since: V1,
+              example: 'Team budget',
+            },
+            runtimes: {
+              node: {
+                kind: 'array',
+                max: USAGE_LIMITS_RUNTIMES.length,
+                unique: { key: (item) => String(item), label: 'runtime' },
+                items: { kind: 'string', max: 16, enum: USAGE_LIMITS_RUNTIMES },
+              },
+              required: true,
+              doc: 'The agent runtimes whose limits it reports. Its reading for each replaces what that runtime’s CLI reports.',
+              since: V1,
+              example: ['claude-code', 'codex'],
+            },
+            read: {
+              node: methodNameNode(),
+              required: true,
+              doc: `The worker method that answers the limits as they stand now, served with \`registerMethods\` (\`access: 'read'\`). It is handed nothing and answers \`{ limits: [{ runtime, plan?, windows: [{ id, label, usedPercent, resetsAt?, durationMs?, scope?, model?, status? }] }] }\`. BuildDog waits ${USAGE_LIMITS_READ_TIMEOUT_MS / 1000} s for it.`,
+              since: V1,
+              example: 'readUsageLimits',
+            },
+            refreshSeconds: {
+              node: {
+                kind: 'number',
+                integer: true,
+                min: USAGE_LIMITS_REFRESH_MIN_SECONDS,
+                max: USAGE_LIMITS_REFRESH_MAX_SECONDS,
+              },
+              doc: `How often BuildDog calls \`read\`, in seconds. Absent, every ${USAGE_LIMITS_REFRESH_DEFAULT_SECONDS} s.`,
+              since: V1,
+              example: 600,
+            },
+          },
+        },
+      },
+      doc: 'Where BuildDog reads how much of the person’s plan or budget their agents have used, when the agent CLI cannot say (an agent on a key through an organisation’s gateway). BuildDog calls the worker’s `read` method on a timer and draws what it answers as the runtime’s usage limits. Needs the `limits:provide` permission. The guide’s usage-limits-providers topic describes the call.',
+      since: V1,
+      tier: 'worker',
+    },
     providers: {
       node: {
         kind: 'array',
@@ -1728,6 +1796,19 @@ export type ExtensionSpeechProviderContribution = {
   languages?: string[]
 }
 
+/**
+ * Where BuildDog reads an agent runtime's usage limits: the worker method
+ * that answers them (`read`), and how often it is called. See
+ * usage-limits-provider.ts for what it answers.
+ */
+export type ExtensionUsageLimitsProviderContribution = {
+  id: string
+  name: string
+  runtimes: UsageLimitsRuntime[]
+  read: string
+  refreshSeconds?: number
+}
+
 export type ExtensionContributions = {
   commands: ExtensionCommandContribution[]
   menus: ExtensionMenuContribution[]
@@ -1749,6 +1830,7 @@ export type ExtensionContributions = {
   agentContext: ExtensionAgentContextContribution[]
   mcpServers: ExtensionMcpServerContribution[]
   speechProviders: ExtensionSpeechProviderContribution[]
+  usageLimitsProviders: ExtensionUsageLimitsProviderContribution[]
 }
 
 export type ExtensionManifest = {
@@ -1807,6 +1889,7 @@ const EMPTY_CONTRIBUTIONS = (): ExtensionContributions => ({
   agentContext: [],
   mcpServers: [],
   speechProviders: [],
+  usageLimitsProviders: [],
 })
 
 /** Compare two `x.y.z` versions. */
@@ -1829,6 +1912,7 @@ export const WORKER_ONLY_PERMISSIONS: readonly ExtensionPermission[] = [
   'terminals:send',
   'terminals:read',
   'speech:provide',
+  'limits:provide',
 ]
 
 /** The least tier a manifest's contents need. */
@@ -2015,6 +2099,27 @@ function crossFieldIssues(manifest: ExtensionManifest, options: ExtensionManifes
         path: `contributes.speechProviders[${index}].polish`,
         message: 'must name a different method from transcribe.',
       })
+  })
+  if (contributes.usageLimitsProviders.length > 0 && !manifest.permissions.includes('limits:provide')) {
+    issues.push({ path: 'contributes.usageLimitsProviders', message: 'needs the "limits:provide" permission.' })
+  }
+  // One runtime's reading comes from one provider, so two cannot both cover it.
+  const covered = new Map<string, string>()
+  contributes.usageLimitsProviders.forEach((provider, index) => {
+    if (provider.runtimes.length === 0)
+      issues.push({
+        path: `contributes.usageLimitsProviders[${index}].runtimes`,
+        message: 'must list at least one runtime.',
+      })
+    for (const runtime of provider.runtimes) {
+      const other = covered.get(runtime)
+      if (other !== undefined)
+        issues.push({
+          path: `contributes.usageLimitsProviders[${index}].runtimes`,
+          message: `lists "${runtime}", which "${other}" already covers.`,
+        })
+      else covered.set(runtime, provider.id)
+    }
   })
   const engine = manifest.engines.studio.slice(2)
   if (compareBuildDogVersions(engine, EXTENSION_MANIFEST_SINCE) < 0) {

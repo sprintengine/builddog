@@ -577,9 +577,11 @@ them resets. Nothing is told when a reset time passes, so compare `resetsAt`
 with the clock yourself. BuildDog reads limits from Claude Code and Codex only,
 and only for a subscription: a CLI on an API key, and every other CLI (Cursor,
 OpenCode, Grok and the rest), has no snapshot, and BuildDog cannot say whether
-it is limited. A limit is learnt from the CLIs as they run, never asked of the
-provider, so a plan nobody used since BuildDog started shows the last run's
-reading. They are this machine's: the plans its CLIs are signed in to, which
+it is limited. The exception is a CLI that a usage-limit provider covers (the
+`usage-limits-providers` topic): its snapshot is the provider's reading,
+whatever the CLI is signed in with. A limit is otherwise learnt from the CLIs
+as they run, never asked of the provider, so a plan nobody used since BuildDog
+started shows the last run's reading. They are this machine's: the plans its CLIs are signed in to, which
 are the ones your chats spend, since your chats run here. A chat a limit
 stopped says so in its summary (`usageLimit`, the `conversations` topic),
 when the extension holds `limits:read`.

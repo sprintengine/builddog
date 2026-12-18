@@ -20,6 +20,8 @@ import {
 } from './extension-plan'
 import { createSpeechService } from '../speech/speech-service'
 import { createExtensionSpeechSource, speechMethodOwner } from '../speech/extension-speech-source'
+import { createExtensionUsageLimits } from '../usage-limits/extension-usage-limits'
+import { usageLimitsStore } from '../../main/usage-limits/store'
 import { createExtensionDiscovery } from './extension-discovery'
 import { createExtensionReloader, type ExtensionReloader } from './extension-reload'
 import { watchDevFolders } from './dev/dev-folder-watch'
@@ -213,6 +215,16 @@ export function createServerModules(deps: {
   // Clients show their microphone while there is a provider: what changes the
   // list (an install, an approval, a switch) or the choice is told to them.
   hub.onChanged(() => speech.recheck())
+  // The usage limits that extensions provide, read into this server's store
+  // on a timer, on the same terms as the speech providers above.
+  const usageLimits = createExtensionUsageLimits({
+    plan: () => plan,
+    kernel: () => load?.kernel ?? null,
+    running: (extensionId) => enabled.has(extensionId) && workers.status(extensionId)?.state !== 'stopped',
+    store: usageLimitsStore(),
+    log: (message) => deps.log(`[usage-limits] ${message}`),
+  })
+  hub.onChanged(() => usageLimits.recheck())
   const stopFollowingSpeechSettings = core.agentLaunchSettings.subscribe(() => speech.recheck())
   // The extensions' hidden pages, which the desktop shell runs where there is one.
   const hiddenPages = createServerHiddenPages({
@@ -285,6 +297,7 @@ export function createServerModules(deps: {
     // failed, so the gate follows it either way.
     recompute(overrides)
     speech.recheck()
+    usageLimits.recheck()
     // The gateway reads the registry and enablement per request; connected
     // clients only need telling that their lists changed.
     gateway?.notifyToolsListChanged()
@@ -542,6 +555,7 @@ export function createServerModules(deps: {
       })
       devWatch.follow(readDevFoldersSync(dataDir))
       speech.recheck()
+      usageLimits.recheck()
       if (load.report.errors.length > 0) {
         deps.log(`module load errors: ${load.report.errors.map((error) => `${error.id}: ${error.message}`).join('; ')}`)
       }
@@ -572,6 +586,7 @@ export function createServerModules(deps: {
       stopWatchingModules?.()
       stopWatchingModules = null
       stopFollowingSpeechSettings()
+      usageLimits.stop()
       stopHearingHiddenPages?.()
       devWatch.close()
       stopCatalogue()

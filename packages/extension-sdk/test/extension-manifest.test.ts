@@ -85,6 +85,7 @@ test('the smallest manifest validates, with no permissions and every point empty
     agentContext: [],
     mcpServers: [],
     speechProviders: [],
+    usageLimitsProviders: [],
   })
 })
 
@@ -549,6 +550,39 @@ test('a speech provider names its worker methods, and needs the worker tier and 
   // Ids are unique, and nothing else is accepted on a provider.
   refusedAt(worker([provider, provider]), 'contributes.speechProviders[1]', /duplicate id/)
   refusedAt(worker([{ ...provider, url: 'http://localhost:9000' }]), 'contributes.speechProviders[0].url')
+})
+
+test('a usage-limit provider names its read method and runtimes, and needs the worker tier and limits:provide', () => {
+  const provider = {
+    id: 'team-budget',
+    name: 'Team budget',
+    runtimes: ['claude-code', 'codex'],
+    read: 'readUsageLimits',
+  }
+  const worker = (providers: Raw[], permissions: string[] = ['limits:provide']) =>
+    base({ tier: 'worker', main: 'dist/main.cjs', permissions, contributes: { usageLimitsProviders: providers } })
+  assert.deepEqual(accepted(worker([provider])).contributes.usageLimitsProviders, [provider])
+  refusedAt(worker([provider], []), 'contributes.usageLimitsProviders', /needs the "limits:provide" permission/)
+  refusedAt(
+    base({ tier: 'ui', permissions: ['limits:provide'], contributes: { usageLimitsProviders: [provider] } }),
+    'tier',
+    /needs "worker"/,
+  )
+  refusedAt(worker([{ ...provider, read: undefined }]), 'contributes.usageLimitsProviders[0].read', /required/)
+  // Only the runtimes that report limits, each once, and at least one.
+  refusedAt(worker([{ ...provider, runtimes: ['gemini'] }]), 'contributes.usageLimitsProviders[0].runtimes[0]')
+  refusedAt(worker([{ ...provider, runtimes: ['codex', 'codex'] }]), 'contributes.usageLimitsProviders[0].runtimes[1]')
+  refusedAt(worker([{ ...provider, runtimes: [] }]), 'contributes.usageLimitsProviders[0].runtimes', /at least one/)
+  // One runtime's reading comes from one provider.
+  refusedAt(
+    worker([provider, { ...provider, id: 'second', runtimes: ['codex'] }]),
+    'contributes.usageLimitsProviders[1].runtimes',
+    /already covers/,
+  )
+  // A refresh is whole seconds, between a minute and an hour.
+  accepted(worker([{ ...provider, refreshSeconds: 600 }]))
+  refusedAt(worker([{ ...provider, refreshSeconds: 5 }]), 'contributes.usageLimitsProviders[0].refreshSeconds')
+  refusedAt(worker([{ ...provider, refreshSeconds: 90.5 }]), 'contributes.usageLimitsProviders[0].refreshSeconds')
 })
 
 test('a door may name an SVG image in the extension as its glyph on the app rail', () => {

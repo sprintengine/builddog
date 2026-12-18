@@ -78,6 +78,11 @@ export const EXTENSION_GUIDE_TOPICS: readonly ExtensionGuideTopic[] = [
     summary:
       'Dictation: turning a recording into text with a speech server or model that you host, and polishing the text.',
   },
+  {
+    id: 'usage-limits-providers',
+    summary:
+      'Usage limits from your own service: telling BuildDog how much of a plan or budget the agents have used, when their CLI cannot say.',
+  },
   { id: 'conversations', summary: "The extension's own chats, and one-shot text generation." },
   { id: 'brokers', summary: 'API keys and GitHub through the host, never a token in the extension.' },
   {

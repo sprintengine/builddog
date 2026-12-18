@@ -1,6 +1,7 @@
 import type {
   ExtensionMcpToolContribution,
   ExtensionSpeechProviderContribution,
+  ExtensionUsageLimitsProviderContribution,
 } from '../../../packages/extension-sdk/src/extension-manifest'
 import type { ModuleFileDigests, ModuleResolutionErrorCode } from '../../shared/modules/manifest'
 import type { CapabilityModule, MainModuleLoadError } from '../../main/module-host/load-modules'
@@ -47,6 +48,13 @@ export type InstalledExtensionsPlan = {
    * (server/speech/speech-service.ts).
    */
   speechProviders: Record<string, { name: string; providers: readonly ExtensionSpeechProviderContribution[] }>
+  /**
+   * The usage-limit providers of each extension whose worker runs here
+   * (approved as it is), with its name: BuildDog reads them while the
+   * extension is switched on and its approval holds `limits:provide`
+   * (server/usage-limits/extension-usage-limits.ts).
+   */
+  usageLimitsProviders: Record<string, { name: string; providers: readonly ExtensionUsageLimitsProviderContribution[] }>
   /** What each extension that runs was approved for, as it was loaded: the host's gate reads it. */
   approvals: Record<string, ExtensionLoadedApproval>
   ineligible: Record<string, ModuleResolutionErrorCode>
@@ -70,6 +78,7 @@ export function planInstalledExtensions(
     verifiedFiles: {},
     mcpTools: {},
     speechProviders: {},
+    usageLimitsProviders: {},
     approvals: {},
     ineligible: {},
     identities: {},
@@ -109,6 +118,11 @@ export function planInstalledExtensions(
       plan.speechProviders[key] = {
         name: installed.manifest.displayName?.trim() || key,
         providers: extension.contributes.speechProviders,
+      }
+    if (extension.contributes.usageLimitsProviders.length > 0)
+      plan.usageLimitsProviders[key] = {
+        name: installed.manifest.displayName?.trim() || key,
+        providers: extension.contributes.usageLimitsProviders,
       }
     plan.modules.push({
       manifest: installed.manifest,
