@@ -36,14 +36,23 @@ function diagramNote(error: string): string {
  * Drawn for the window's current appearance; after a switch the previous
  * drawing stays up until the new one is ready, so the block never drops back
  * to its source in between. A drawn diagram also gets an Open diagram action,
- * which shows the same drawing larger (`diagramViewer.tsx`).
+ * which shows the same drawing larger (`diagramViewer.tsx`). Until it is
+ * drawn the block is `pending`, and it shows a placeholder rather than its
+ * source arriving line by line.
  */
 export function useDiagramDrawing(
   code: string,
   language: string | undefined,
   streaming: boolean | undefined,
-): { drawing?: ReactNode; actions?: ReactNode; note?: string; noteAction?: CodeBlockNoteAction } {
-  const wanted = !streaming && isDiagramLanguage(language)
+): {
+  drawing?: ReactNode
+  actions?: ReactNode
+  pending?: boolean
+  note?: string
+  noteAction?: CodeBlockNoteAction
+} {
+  const diagram = isDiagramLanguage(language)
+  const wanted = !streaming && diagram
   // Only a diagram listens for the appearance: every other block in a reply
   // goes through this hook too.
   const appearance = useSyncExternalStore(
@@ -67,6 +76,8 @@ export function useDiagramDrawing(
     }
   }, [wanted, cached, appearance, code, attempt])
   const result = cached ?? (drawn?.code === code ? drawn.result : undefined)
+  // A diagram on its way: the reply is still writing it, or it is being drawn.
+  if (diagram && !result) return { pending: true }
   if (!wanted || !result) return {}
   if ('error' in result) {
     const note = diagramNote(result.error)

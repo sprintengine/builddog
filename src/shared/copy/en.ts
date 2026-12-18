@@ -6965,6 +6965,10 @@ export const en = {
         zoomIn: 'Zoom in (+)',
         zoomIn2: 'Zoom in',
       },
+      // src/renderer/src/components/panels/agentChat/visualViewer.tsx
+      visualViewer: {
+        openVisual: 'Open visual',
+      },
       // src/renderer/src/components/panels/agentChat/editFromHere.tsx
       editFromHere: {
         editFromHere: 'Edit from here?',
@@ -8848,6 +8852,7 @@ export const en = {
             source: 'Source',
             showTheDiagramSSource: "Show the diagram's source",
             diagram2: (value: unknown) => `Diagram: ${value}`,
+            drawingTheDiagram: 'Drawing the diagram',
           },
           // mobile/src/components/document/rich/VisualBlock.tsx
           visualBlock: {
@@ -8859,6 +8864,9 @@ export const en = {
             openHost: (host: string) => `Open ${host}?`,
             open: 'Open',
             shownAsSource: (note: string) => `Shown as source: ${note}`,
+            drawingTheVisual: 'Drawing the visual',
+            openTheVisualFullScreen: 'Open the visual full screen',
+            closeTheVisual: 'Close the visual',
           },
           // mobile/src/components/document/rich/richRenderer.ts
           richRenderer: {

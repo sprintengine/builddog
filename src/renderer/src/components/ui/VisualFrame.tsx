@@ -31,12 +31,15 @@ export function VisualFrame({
   srcDoc,
   title,
   maxHeight = VISUAL_FRAME_MAX_HEIGHT,
+  onHeight,
 }: {
   /** A complete, sanitized document carrying its own inert policy. */
   srcDoc: string
   /** Accessible name — a frame without one is an unlabelled landmark. */
   title: string
   maxHeight?: number
+  /** Told the document's height each time it is measured, before the cap. */
+  onHeight?: (height: number) => void
 }) {
   const frameRef = useRef<HTMLIFrameElement | null>(null)
   const observerRef = useRef<ResizeObserver | null>(null)
@@ -54,9 +57,10 @@ export function VisualFrame({
     const next = Math.ceil(body.getBoundingClientRect().height)
     if (!Number.isFinite(next) || next <= 0) return
     rememberVisualHeight(srcDoc, next)
+    onHeight?.(next)
     // 1px slack, so sub-pixel layout does not re-render on every callback.
     setMeasured((current) => (current !== null && Math.abs(current - next) <= 1 ? current : next))
-  }, [srcDoc])
+  }, [srcDoc, onHeight])
 
   // Loading a srcdoc replaces the frame's document, so the body is watched
   // afresh on every load: its height changes as the column's width does.

@@ -5,6 +5,7 @@ import { LinkButton } from './LinkButton'
 import { CopyGlyphButton } from './CopyGlyphButton'
 import { FileTypeGlyph } from './FileTypeGlyph'
 import { Tooltip } from './Tooltip'
+import { Skeleton } from './Skeleton'
 import { TruncatedText } from './TruncatedText'
 import { TerminalPromptGlyph, ViewSourceGlyph, WrapLinesGlyph } from './CodeBlockGlyphs'
 import { codeBlockTitle, countLines, pastableShellCommand } from './codeBlockModel'
@@ -55,6 +56,12 @@ export type CodeBlockProps = {
    * block. Leave it unset while the drawing is not ready, and the source shows.
    */
   drawing?: ReactNode
+  /**
+   * A drawing is on its way: the block is still streaming, or its drawing is
+   * being made. A placeholder stands in the drawing's place meanwhile, rather
+   * than the source arriving line by line, and Show source still shows it.
+   */
+  drawingPending?: boolean
   /** A quiet line under the block saying something about it, such as why it shows as source. */
   note?: string
   /** An action the note offers, set after it as a link: "Retry" when a drawing failed to load. */
@@ -244,7 +251,10 @@ export function CodeBlock(props: CodeBlockProps) {
   const title = codeBlockTitle(props.language, props.filename)
   const lineCount = countLines(code)
   const drawn = props.drawing != null && !streaming && !showSource
-  const foldable = props.collapsible !== false && !streaming && !drawn && lineCount > COLLAPSE_AFTER_LINES
+  const waiting = Boolean(props.drawingPending) && !drawn && !showSource
+  const offersSource = (props.drawing != null && !streaming) || Boolean(props.drawingPending)
+  const foldable =
+    props.collapsible !== false && !streaming && !drawn && !waiting && lineCount > COLLAPSE_AFTER_LINES
   const folded = foldable && !expanded
   const bodyRef = useRef<HTMLDivElement | null>(null)
   // A find in the app's own text (Find in chat) that lands on a folded line
@@ -292,7 +302,7 @@ export function CodeBlock(props: CodeBlockProps) {
           {/* Wrap comes and goes with the source view, so it sits left of
               Show source: the toggle keeps its place beside Copy, and a second
               click on the same spot switches back. */}
-          {drawn ? null : (
+          {drawn || waiting ? null : (
             <Tooltip content={appCopy.ui.codeBlock.wrapLines}>
               <IconButton
                 size="xs"
@@ -305,7 +315,7 @@ export function CodeBlock(props: CodeBlockProps) {
               </IconButton>
             </Tooltip>
           )}
-          {props.drawing != null && !streaming ? (
+          {offersSource ? (
             <Tooltip content={appCopy.ui.codeBlock.showSource}>
               <IconButton
                 size="xs"
@@ -330,12 +340,19 @@ export function CodeBlock(props: CodeBlockProps) {
           {props.drawing}
         </div>
       ) : null}
+      {/* As tall as a visual's frame is before it has measured itself, so the
+          reply moves as little as it can when the drawing arrives. */}
+      {waiting ? (
+        <div className="ds-code-block__drawing" data-copy-exclude="" aria-busy="true" data-drawing-pending="">
+          <Skeleton className="h-40 w-full rounded-md bg-[color:var(--skeleton-shimmer-high)]" />
+        </div>
+      ) : null}
       <div
         ref={bodyRef}
         id={bodyId}
         className="ds-code-block__body"
         data-folded={folded ? '' : undefined}
-        hidden={drawn}
+        hidden={drawn || waiting}
       >
         <pre ref={preRef}>
           <CodeBoundary code={code}>
@@ -359,7 +376,7 @@ export function CodeBlock(props: CodeBlockProps) {
           </GhostButton>
         </div>
       ) : null}
-      {lineCount > HIGHLIGHT_LINE_LIMIT && !drawn ? (
+      {lineCount > HIGHLIGHT_LINE_LIMIT && !drawn && !waiting ? (
         <div className="ds-code-block__note" data-copy-exclude="">
           {appCopy.ui.codeBlock.highlightingStoppedAt(HIGHLIGHT_LINE_LIMIT)}
         </div>

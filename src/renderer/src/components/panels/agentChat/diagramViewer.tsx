@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { scopeDiagramIds } from '../../../lib/diagram/mermaidDiagram'
 import { GhostButton, IconButton, Tooltip } from '../../ui'
@@ -55,12 +55,48 @@ export function OpenDiagramButton({ svg }: { svg: string }) {
 }
 
 export function DiagramViewer({ svg, onClose }: { svg: string; onClose: () => void }) {
-  const titleId = useId()
   // Ids of its own, as each copy in the transcript has: markers and gradients
   // are found by id, and two copies on one page must not answer for each other.
   const [scope] = useState(() => `diagram-view-${++viewerCopies}`)
   const markup = useMemo(() => scopeDiagramIds(svg, scope), [svg, scope])
   const size = useMemo(() => diagramSize(svg), [svg])
+  return (
+    <DrawingViewer title={appCopy.panels.agentChat.diagramViewer.diagram} size={size} onClose={onClose}>
+      {(scale) => (
+        <div
+          className={
+            size
+              ? '[&_svg]:!h-full [&_svg]:!w-full [&_svg]:!max-w-none'
+              : 'w-full [&_svg]:!h-auto [&_svg]:!w-full [&_svg]:!max-w-full'
+          }
+          style={size ? { width: size.width * scale, height: size.height * scale } : undefined}
+          data-zoom={diagramZoomLabel(scale)}
+          dangerouslySetInnerHTML={{ __html: markup }}
+        />
+      )}
+    </DrawingViewer>
+  )
+}
+
+/**
+ * The dialog that shows a drawing from a reply larger: a diagram here, a
+ * ```visual block in `visualViewer.tsx`. It fits the drawing to the window,
+ * and offers zoom buttons, the +, - and 0 keys and a trackpad pinch. The
+ * caller draws the content at the scale it is handed. Without a size the
+ * content takes the dialog's width, and zoom has nothing to scale.
+ */
+export function DrawingViewer({
+  title,
+  size,
+  onClose,
+  children,
+}: {
+  title: string
+  size: DiagramSize | null
+  onClose: () => void
+  children: (scale: number) => ReactNode
+}) {
+  const titleId = useId()
   const scrollerRef = useRef<HTMLDivElement | null>(null)
   const [box, setBox] = useState<DiagramSize | null>(null)
   // 'fit' follows the dialog's size; a number is the person's own choice and
@@ -129,9 +165,6 @@ export function DiagramViewer({ svg, onClose }: { svg: string; onClose: () => vo
 
   const atMost = scale >= DIAGRAM_ZOOM_STEPS[DIAGRAM_ZOOM_STEPS.length - 1]
   const atLeast = scale <= DIAGRAM_ZOOM_STEPS[0]
-  // Without a size of its own the drawing takes the dialog's width, and zoom
-  // has nothing to scale.
-  const frame = size ? { width: size.width * scale, height: size.height * scale } : undefined
 
   // Portalled to the body: the block sits inside the transcript's virtual
   // list, whose rows are positioned by transform, and a transformed ancestor
@@ -140,7 +173,7 @@ export function DiagramViewer({ svg, onClose }: { svg: string; onClose: () => vo
   return createPortal(
     <Modal open onClose={onClose} labelledBy={titleId} size="workbench" layout="panel">
       <div className="flex min-h-0 flex-1 flex-col">
-        <ModalHeader titleId={titleId} title={appCopy.panels.agentChat.diagramViewer.diagram} onClose={onClose} />
+        <ModalHeader titleId={titleId} title={title} onClose={onClose} />
         <div
           className="flex items-center justify-end gap-1 px-6 pb-2 pt-3"
           role="toolbar"
@@ -191,16 +224,7 @@ export function DiagramViewer({ svg, onClose }: { svg: string; onClose: () => vo
               larger one scroll from its own top-left corner rather than
               overflowing past the start where scrolling cannot reach. */}
           <div className={`grid min-h-full min-w-full place-items-center p-6${size ? ' w-max' : ''}`}>
-            <div
-              className={
-                size
-                  ? '[&_svg]:!h-full [&_svg]:!w-full [&_svg]:!max-w-none'
-                  : 'w-full [&_svg]:!h-auto [&_svg]:!w-full [&_svg]:!max-w-full'
-              }
-              style={frame}
-              data-zoom={diagramZoomLabel(scale)}
-              dangerouslySetInnerHTML={{ __html: markup }}
-            />
+            {children(scale)}
           </div>
         </div>
       </div>
