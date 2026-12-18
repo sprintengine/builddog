@@ -63,9 +63,13 @@ runs none of the extension's logic.
   from the desktop's. The desktop's window draws their doors on its rail too,
   named for their machine ("Tasks on Ubuntu"), and their panels in the chats
   that run there.
-- **A paired desktop's window, a browser tab and the phone** are clients of
-  one desktop's server. They draw what that server has, and not what its WSL
-  or SSH servers have.
+- **The phone** draws the doors of each desktop that it is paired with. A
+  **browser tab** draws the doors of the server that serves it. Neither draws
+  what that desktop's WSL or SSH servers have.
+- **Another desktop's window** that is paired with this desktop draws this
+  desktop's chats, but not its doors yet. BuildDog's own
+  `docs/architecture.md` describes the planned change, in which one door shows
+  every machine's data.
 - **A chat container** is given a copy of the desktop's extensions when it
   starts. Its doors are not drawn, because the desktop's own are the same.
 
