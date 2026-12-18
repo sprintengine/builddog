@@ -130,6 +130,17 @@ The `4.0.0-beta` numbers below were the SDK's own.
   `canvas_*`. The `panel.canvas.toggle` action is gone from the actions that a
   command may run.
 
+### Finding a BuildDog server in WSL
+
+- On Linux, `dev` and `shot` now also search the data folders of a BuildDog
+  server, `~/.local/share/builddog/data` and `data-<profile>` beside it. So a
+  terminal in a WSL distribution reaches the server that the Windows app runs
+  there with no `--data-dir`. When more than one folder names a running
+  BuildDog, the newest one whose socket answers is used.
+- `studio_unavailable` keeps its code. Its message now says that no running
+  BuildDog was found and lists each folder that was tried, with the reason
+  that it could not be used, and `data.tried` holds the same folders.
+
 ## 4.0.0-beta.1
 
 ### Speech providers
