@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { build } from 'esbuild'
 import { afterAll, beforeAll, test } from 'vitest'
 
+import { contributionWords, panelCheckWords } from '../src/cli-authoring.js'
 import { CLI_ERROR_CODES } from '../src/cli-output.js'
 import { EXTENSION_MANIFEST_SINCE } from '../src/extension-manifest.js'
 
@@ -212,12 +213,14 @@ test('check opens a surface panel in the headless viewer, once or once per scena
   const panels = plain.answer.result?.panels as {
     ok: boolean
     panels: Array<{
+      point: string
       id: string
       scenarios?: string
       results: Array<{ name: string; summary: string[]; tree: unknown }>
     }>
   }
   assert.equal(panels.ok, true)
+  assert.equal(panels.panels[0]!.point, 'panels')
   assert.deepEqual(
     panels.panels[0]!.results.map((result) => [result.name, result.summary]),
     [['default', ['heading: Counter']]],
@@ -523,4 +526,24 @@ test('a wrong flag or subcommand is invalid_argument, exit 1', () => {
   const flag = run(['validate', '.', '--frob'])
   assert.equal(flag.status, 1)
   assert.equal(flag.answer.error?.code, 'invalid_argument')
+})
+
+test('check names each contribution with its singular noun and its id in quotes', () => {
+  assert.equal(contributionWords('doors', 'tasks'), 'door "tasks"')
+  assert.equal(contributionWords('panels', 'notes'), 'panel "notes"')
+  assert.equal(contributionWords('settingsSections', 'sync'), 'settings section "sync"')
+  assert.equal(contributionWords('customEditors', 'csv'), 'custom editor "csv"')
+  assert.equal(contributionWords('hiddenPages', 'auth'), 'hidden page "auth"')
+  const result = { name: 'default', errors: [], warnings: [], refusals: [], summary: [], tree: null }
+  assert.deepEqual(
+    panelCheckWords({
+      ok: false,
+      logs: [],
+      panels: [
+        { point: 'doors', id: 'tasks', entry: 'src/main.ts', results: [result] },
+        { point: 'panels', id: 'notes', entry: 'src/main.ts', problem: 'it threw', results: [] },
+      ],
+    } as Parameters<typeof panelCheckWords>[0]),
+    ['door "tasks" [default]: renders', 'panel "notes": it threw'],
+  )
 })

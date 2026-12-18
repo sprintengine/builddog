@@ -213,7 +213,7 @@ function activateWorker(dir: string): void {
  */
 function checkSurfacePanels(dir: string, manifest: ExtensionManifest): void {
   const panels = manifest.contributes.panels.flatMap((panel) =>
-    panel.ui === 'surface' ? [{ id: panel.id, entry: manifest.main ?? '' }] : [],
+    panel.ui === 'surface' ? [{ point: 'panels', id: panel.id, entry: manifest.main ?? '' }] : [],
   )
   if (panels.length === 0) return
   const extensionDir = join(dir, 'extension')

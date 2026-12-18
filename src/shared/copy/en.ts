@@ -26,6 +26,21 @@
 // Text that is only formatting (`${name} · ${count}`) stays in its file. So do
 // prompts sent to an agent, log lines and anything code compares.
 
+/**
+ * An extension's contribution as a sentence names it, such as `door "tasks"`:
+ * the singular noun for its contribution point (`doors`), then its id.
+ */
+function contributionNamed(point: unknown, id: unknown): string {
+  const nouns: Record<string, string> = {
+    panels: 'panel',
+    doors: 'door',
+    settingsSections: 'settings section',
+    customEditors: 'custom editor',
+    hiddenPages: 'hidden page',
+  }
+  return `${nouns[String(point)] ?? String(point)} "${String(id)}"`
+}
+
 /** Names joined as a person says them: "a", "a and b", "a, b and c". */
 function andList(names: readonly string[]): string {
   if (names.length <= 1) return names.join('')
@@ -1633,7 +1648,8 @@ export const en = {
         itsSurfacesAreHeldBack: 'Its surfaces are held back until you approve the extension.',
         theSurfaceEntryIsMissing: (path: unknown) => `The surface entry ${path} is missing.`,
         theSurfaceEntryIsNot: (path: unknown) => `The surface entry ${path} is not among the verified files.`,
-        extensionHasNo: (key: unknown, point: unknown, id: unknown) => `Extension "${key}" has no ${point} "${id}".`,
+        extensionHasNo: (key: unknown, point: unknown, id: unknown) =>
+          `Extension "${key}" has no ${contributionNamed(point, id)}.`,
         extensionDrawsNothingNow: (key: unknown) => `Extension "${key}" draws nothing now.`,
         aSurfacesEntryCouldNot: 'A surface’s entry could not be read.',
         aSurfacesEntryChangedAfter: 'A surface’s entry changed after the extension was verified, so it was not drawn.',
@@ -6060,7 +6076,7 @@ export const en = {
     // src/main/modules/extension-surface-entries.ts
     extensionSurfaceEntries: {
       drawnByWorker: (point: unknown, id: unknown, key: unknown) =>
-        `The ${point} "${id}" of "${key}" is drawn by its worker, not in a frame.`,
+        `The ${contributionNamed(point, id)} of "${key}" is drawn by its worker, not in a frame.`,
     },
     // src/renderer/src/modules/extension-frame-host.ts
     extensionFrameHost: {
