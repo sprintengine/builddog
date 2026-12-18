@@ -15,8 +15,11 @@ drawn on a 20 × 20 pixel grid.
   `typing`, `searching`, `sleep` and `pet-reaction`. A looping clip's still is
   its first frame, and a one-shot clip's still is the frame that shows the
   reaction most clearly.
-- `portrait.png` (20 px) and `portrait-16.png` (16 px) are the front-facing
-  face that opens the dog's chat. The phone's icon generator also reads
+- `portrait.png` (20 px) and `portrait-16.png` (16 px) open the dog's chat.
+  Both are the sitting dog of `waiting-for-input`, so the button and the dog in
+  the chat are the same character: `portrait.png` is that still as it is, and
+  `portrait-16.png` is its middle 16 × 16, which holds the whole dog. Redraw
+  them from that still if it changes. The phone's icon generator also reads
   `portrait.png`.
 
 The desktop reads the sheet and the stills in
