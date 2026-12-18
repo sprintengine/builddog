@@ -81,13 +81,21 @@ export function McpHttpSettings({ rows }: { rows?: ReactNode }) {
     <>
       <SettingCard>
         {rows}
+        {/* Whether it is on is said under the name, beside the URL when
+            there is one, so that the row's end holds only its button: in a
+            narrow window the word and the button crowded the name. */}
         <SettingsRow
           label={copy.settings.mcpHttpSettings.mCPOverHTTP}
-          help={status.url ? <span className="break-all font-mono text-meta">{status.url}</span> : undefined}
+          help={
+            status.url ? (
+              <span className="break-all font-mono text-meta">{status.url}</span>
+            ) : status.running ? (
+              copy.settings.mcpHttpSettings.on
+            ) : (
+              copy.settings.mcpHttpSettings.off
+            )
+          }
         >
-          <span className="text-body text-[color:var(--text-muted)]">
-            {status.running ? copy.settings.mcpHttpSettings.on : copy.settings.mcpHttpSettings.off}
-          </span>
           {name === null && mints ? (
             <OutlineButton
               onClick={() => {
