@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react'
 
 import { STUDIO_SURFACE_PANELS_CAPABILITY } from '../../../../../../packages/studio-protocol/src/public'
+import type { StudioClient } from '../../../../../../packages/client-runtime/src/public'
 import { copy } from '../../../../../shared/copy'
 import { extensionSurfaceId } from '../../../../../shared/modules/extension-ids'
 import { attachDoorNavFrame, getDoorNav, setDoorNav } from '../../../modules/door-nav'
@@ -26,12 +27,20 @@ import { SurfacePanelView } from './SurfacePanelView'
 // and `nav.menu`. A web address that the door opens is asked of the person
 // first (extensionOpener.ts). A chat or a file that the door opens names its
 // workspace: the window leaves the door and opens it there.
+//
+// A door of a WSL distribution's or an SSH machine's server stands on this
+// window's rail too (machine-doors.tsx), and is drawn from that server, over
+// the client that the window holds to it. Its worker names workspaces of that
+// server, which are not this window's, so a chat or a file that it opens is
+// left where it is and the log says why.
 
 export function SurfaceDoorPane({
   extensionKey,
   doorId,
   host,
   extensionName,
+  client,
+  surfaceId = extensionSurfaceId(extensionKey, doorId),
 }: {
   extensionKey: string
   doorId: string
@@ -39,6 +48,10 @@ export function SurfaceDoorPane({
   host?: InternalRendererHost
   /** The extension's name, as the question before opening a link gives it; absent, its key. */
   extensionName?: string
+  /** Another server's door: the client that the window holds to that server. Absent, the window's own Studio. */
+  client?: Promise<StudioClient>
+  /** The id that this window keeps the door's list by; absent, the one that it gives its own doors. */
+  surfaceId?: string
 }): ReactElement {
   const [session, setSession] = useState<SurfacePanelSession | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
@@ -69,7 +82,14 @@ export function SurfaceDoorPane({
         // not-copy: Read by the extension's author in the diagnostics log, not by a person in the door.
         `[extensions] ${extensionKey} door ${doorId}: ${call} in a door names the workspace (workspaceId).`,
       )
-    void windowStudioClient().then(
+    // Another server's worker names workspaces of that server, which this window does not hold.
+    const elsewhere = client !== undefined
+    const warnElsewhere = (call: string): void =>
+      console.warn(
+        // not-copy: Read by the extension's author in the diagnostics log, not by a person in the door.
+        `[extensions] ${extensionKey} door ${doorId}: ${call} names a workspace on the server that runs the door, which this window does not open.`,
+      )
+    void (client ?? windowStudioClient()).then(
       (studio) => {
         if (ended) return
         if (!studio.supports(STUDIO_SURFACE_PANELS_CAPABILITY)) {
@@ -85,12 +105,20 @@ export function SurfaceDoorPane({
           // A door is in no workspace, so its press names the chat or the file's workspace. The door is left, and
           // the chat comes into this window as a chat opened from the sidebar does.
           openChat: (target) => {
+            if (elsewhere) {
+              warnElsewhere('openChat')
+              return false
+            }
             if (target.workspaceId !== undefined)
               return openWindowChat({ workspaceId: target.workspaceId, agentId: target.id })
             warnUnnamed('openChat')
             return false
           },
           openFile: (file) => {
+            if (elsewhere) {
+              warnElsewhere('openFile')
+              return false
+            }
             if (file.workspaceId === undefined) {
               warnUnnamed('openFile')
               return false
@@ -116,9 +144,9 @@ export function SurfaceDoorPane({
       closing.abort()
       made?.close()
     }
-  }, [extensionKey, extensionName, doorId, host])
+  }, [extensionKey, extensionName, doorId, host, client])
 
-  useSurfaceDoorNav(extensionSurfaceId(extensionKey, doorId), session)
+  useSurfaceDoorNav(surfaceId, session)
 
   if (failure) {
     return (

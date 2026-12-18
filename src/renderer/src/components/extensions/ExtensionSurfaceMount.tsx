@@ -88,13 +88,21 @@ type ExtensionSurfaceMountProps = {
   machine?: MachineSurface
 }
 
-/** A surface of an extension that another machine runs, for a chat there. */
+/**
+ * A surface of an extension that another machine runs: a panel for a chat
+ * there, or a door of a WSL distribution's or an SSH machine's server that
+ * stands on this window's rail (machine-doors.tsx).
+ */
 export type MachineSurface = {
   studio: ExtensionFrameStudio
   /** Its title, as that machine's extension.json gives it. */
   title: string
-  /** The chat's id on that machine: what the frame's calls name as their workspace. */
-  chatId: string
+  /** A panel's chat's id on that machine: what the frame's calls name as their workspace. A door has none. */
+  chatId?: string
+  /** A door that lists its navigation in the sidebar: the id that this window keeps its list by. */
+  navSurfaceId?: string
+  /** Open another door of the same extension on that machine, as this window registered it. */
+  openDoor?: (doorId: string) => boolean
 }
 
 const DRAW_FAILED = copy.extensions.extensionSurfaceMount.theExtensionCouldNotDraw
@@ -315,8 +323,11 @@ function FrameSurfaceMount({
     const link = editorRef.current
     // A door that lists its navigation in the sidebar keeps its list in the
     // window (door-nav.ts), by its surface id, and hears it used.
-    const navDoor =
-      point === 'doors' && (loaded?.contribution as { sidebar?: boolean } | undefined)?.sidebar === true
+    // Another machine's door is kept by the id that this window gave it, so
+    // that an extension of the same name here keeps a list of its own.
+    const navDoor = machine
+      ? (machine.navSurfaceId ?? null)
+      : point === 'doors' && (loaded?.contribution as { sidebar?: boolean } | undefined)?.sidebar === true
         ? extensionSurfaceId(extensionKey, id)
         : null
     const bridge = createExtensionFrameHost({
@@ -358,8 +369,10 @@ function FrameSurfaceMount({
                 ...(typeof params.name === 'string' ? { name: params.name } : {}),
               })
             : notForAnotherMachine(),
-        // Doors are the window's own: another machine's extension has none here.
-        openDoor: (door) => (host ? host.openGlobalSurface(extensionSurfaceId(extensionKey, door)) : false),
+        // A door opens a door of its own extension on its own machine: here,
+        // or on the WSL or SSH server whose doors this window shows.
+        openDoor: (door) =>
+          host ? host.openGlobalSurface(extensionSurfaceId(extensionKey, door)) : (machine?.openDoor?.(door) ?? false),
         ...(navDoor
           ? {
               nav: {

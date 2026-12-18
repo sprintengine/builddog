@@ -6106,6 +6106,11 @@ export const en = {
       theExtensionsContributionsCouldNot: 'The extension’s contributions could not be added.',
       theServedExtensionDoesNot: 'The served extension does not match its install key.',
     },
+    // src/renderer/src/modules/machine-doors.tsx
+    machineDoors: {
+      /** A door of a WSL distribution's or an SSH machine's server, as the rail names it. */
+      onMachine: (door: unknown, machine: unknown) => `${door} on ${machine}`,
+    },
     // src/renderer/src/modules/agent-runtime-module.ts
     agentRuntimeModule: {
       openTheChat: 'Open the chat',

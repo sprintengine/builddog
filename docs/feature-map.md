@@ -818,7 +818,8 @@ its folder and access), the review `src/renderer/src/components/settings/Approva
 `src/main/modules/extension-approvals.test.ts`.
 
 **Extension frames** (a panel with `"ui": "html"`, a door, a settings section or a custom editor, drawn in a sandboxed
-frame in a desktop window, which draws its own machine's extensions and the html panels of a paired machine's chat,
+frame in a desktop window, which draws its own machine's extensions, the html panels of a paired machine's chat
+and the doors of its WSL and SSH servers,
 in a browser tab, which loads it inside the web listener's wrapper document, and on the phone, which draws doors only,
 in a WebView inside a wrapper of its own (`mobile/src/features/doors/`); `drawsExtensionFrames` in
 `src/renderer/src/studio/extensions.ts` says which windows do): the
@@ -842,6 +843,17 @@ presses that wait for its frame, in `src/renderer/src/modules/door-nav.ts`; the 
 shape and checks in `packages/extension-sdk/src/door-nav.ts`. Tests:
 `src/renderer/src/components/extensions/ExtensionDoorPage.test.tsx`, `src/renderer/src/modules/door-nav.test.ts`,
 `src/server/extensions/frames/frame-door-nav.test.ts`, `packages/extension-sdk/test/door-nav.test.ts`.
+
+**The doors of a desktop's WSL and SSH servers** (each server hosts its own extensions, and a desktop window shows
+the doors of its WSL distributions' and SSH machines' servers beside its own, on the rail and the Extensions page,
+named for their machine and drawn from that server; chat containers and paired desktops are left out): the window's
+following of them, under module ids that name the machine, in `src/renderer/src/modules/machine-doors.tsx`, started
+by `startMachineDoorsInWindow` in `src/renderer/src/modules/index.ts`; the reading of a machine's contributions in
+`followMachineContributions` (`src/renderer/src/components/extensions/surfaces/machinePanelRows.ts`); a frame door
+drawn through `MachineSurface` in `src/renderer/src/components/extensions/ExtensionSurfaceMount.tsx`, and a surface
+door through the `client` of `src/renderer/src/components/extensions/surfaces/SurfaceDoorPane.tsx`; its rail glyph
+read from that server in `src/renderer/src/modules/extension-rail-icons.tsx`. Tests:
+`src/renderer/src/modules/machine-doors.test.ts`.
 
 **A surface door** (a door whose extension.json says `"ui": "surface"`, which the worker defines with `definePanel`
 and BuildDog draws full window with its own controls, in no workspace): the desktop window's door in

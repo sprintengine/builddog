@@ -9,7 +9,7 @@ import WorkspaceManager from './components/workspace/WorkspaceManager'
 import { RootErrorBoundary } from './components/workspace/RootErrorBoundary'
 import { FirstRunSetupHost } from './components/setup/FirstRunSetupHost'
 import { prepareFirstRunSetup } from './components/setup/firstRunSetup'
-import { loadThirdPartyRendererModules } from './modules'
+import { loadThirdPartyRendererModules, startMachineDoorsInWindow } from './modules'
 import { launchSettingsReady } from './store/workspaceStore'
 import { reportBuildStamp } from './utils/buildStamp'
 import { isBenignRendererError } from './utils/rendererErrors'
@@ -213,6 +213,8 @@ if (isDiagnosticsWindow) {
   )
   void Promise.all([bootThirdPartyRendererModules(), waitForLaunchSettings(), firstRunSetupReady]).then(() => {
     markStartup('renderer.third-party-modules-settled')
+    // The doors of the WSL and SSH servers join the rail once they answer, after the window's own.
+    startMachineDoorsInWindow()
     loadMonacoAfterFirstPaint()
     ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
       <RootErrorBoundary>

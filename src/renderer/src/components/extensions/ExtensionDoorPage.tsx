@@ -1,4 +1,4 @@
-import React, { useState, type JSX } from 'react'
+import React, { useState, type JSX, type ReactNode } from 'react'
 
 import { copy } from '../../../../shared/copy'
 import { extensionSurfaceId } from '../../../../shared/modules/extension-ids'
@@ -27,12 +27,17 @@ export function ExtensionDoorPage({
   extensionKey,
   doorId,
   title,
+  surfaceId = extensionSurfaceId(extensionKey, doorId),
+  children,
 }: {
   extensionKey: string
   doorId: string
   title: string
+  /** The id that this window keeps the door's list by; absent, the one that it gives its own doors. */
+  surfaceId?: string
+  /** The door itself, for a door that another server runs (machine-doors.tsx); absent, this window's own. */
+  children?: ReactNode
 }): JSX.Element {
-  const surfaceId = extensionSurfaceId(extensionKey, doorId)
   const { nav } = useDoorNav(surfaceId)
   const selectedLabel = nav?.items.find((item) => item.id === nav.selected)?.label
   return (
@@ -41,7 +46,7 @@ export function ExtensionDoorPage({
       bar={{ title, ...(selectedLabel ? { crumb: selectedLabel } : {}) }}
       rail={<DoorNavRail surfaceId={surfaceId} title={title} />}
     >
-      <ExtensionSurfaceMount extensionKey={extensionKey} point="doors" id={doorId} />
+      {children ?? <ExtensionSurfaceMount extensionKey={extensionKey} point="doors" id={doorId} />}
     </GlobalSurfaceShell>
   )
 }
