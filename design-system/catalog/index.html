@@ -8070,6 +8070,9 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
  * radius exists only so the fill has a shape — it never draws a box at rest. */
 .ds-provider-row__face {
   display: flex;
+  /* In a narrow window the trail drops under the name, at the trailing edge,
+     rather than squeezing the name and the state line to a word a line. */
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--sem-space-lg);
   padding: var(--sem-space-lg) var(--sem-space-md);
@@ -8217,7 +8220,8 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
 }
 
 .ds-provider-row__text {
-  flex: 1;
+  /* At least 8rem: a trail that would leave the text less wraps instead. */
+  flex: 1 1 8rem;
   min-width: 0;
 }
 
@@ -8278,6 +8282,7 @@ button.ds-inbox-row:not(.ds-inbox-row--selected):hover {
   display: flex;
   align-items: center;
   flex: none;
+  margin-left: auto;
   gap: var(--sem-space-md);
   margin-top: var(--sem-space-3xs);
 }
@@ -46993,7 +46998,7 @@ window.addEventListener('resize', repositionAll)
 <p>It is not the general list row. Reach for <code>list-row</code> when the thing in the row is content the user made; reach for this when the row reports on something outside the product that the product depends on.</p>
 <p>Two facts drive the whole anatomy, and they are separate: <strong>health</strong> (is it reachable) and <strong>enablement</strong> (do you want it on). A provider can be switched on and unreachable, or off and perfectly installed. Nothing here derives one from the other.</p>
 <h4>Anatomy</h4>
-<ul><li><code>ds-provider-row</code> — the group. It owns the row and its expansion, so a disclosure opens inside the row's own box rather than pushing a sibling panel into the list.</li><li><code>ds-provider-row__face</code> — the resting row: <code>space.lg</code> of vertical padding, <code>space.md</code> at the sides, and <strong>no border</strong>. Five bordered bars in a list read as five panels; space and the hover fill do the separating. Where the list itself is a settings group or a catalogue page, the *list* takes one edge — the list card — and the rows inside it are still borderless, divided by the card's hairlines (the <code>--in-card</code> variant below).</li><li><code>ds-provider-row__mark</code> — the brand mark's slot at <code>icon.size.lg</code>. The row sizes the slot and never picks the mark: a provider whose identity is a logo and one whose identity is a glyph must read at one weight.</li><li><code>ds-provider-row__health</code> — the tone's status mark (<code>status-dot</code>: a shape-coded glyph, never a dot) at 10px, docked on the mark's TOP-LEFT corner on a small disc of the fill behind it, inside a 2px keyline in the same fill. The disc and keyline are structural, not decoration: without them the logo shows through the glyph's ring and the mark reads as a stain on it. <strong>Optional since 2026-09-10</strong> — see &quot;One status idiom&quot; under Usage.</li><li><code>ds-provider-row__badge</code> — the <code>badge</code> component's corner count, docked on the mark's TOP-RIGHT: how many things on this row are waiting for the person. The opposite corner from the health mark, so a row that somehow draws both reads as two marks rather than one smudge.</li><li><code>ds-provider-row__name</code> + <code>ds-provider-row__version</code> — a baseline pair, name at <code>font.size.body</code> / <code>font.weight.emphasis</code>, version mono at <code>font.size.micro</code>. Neither grows, so they stay adjacent on a row with no trailing control.</li><li><code>ds-provider-row__state</code> — exactly one line, at <code>font.size.meta</code>. <code>ds-provider-row__id</code> marks identifiers inside it.</li><li><code>ds-provider-row__trail</code> — actions, then the disclosure chevron, then the switch. It owns its own clicks: flipping the switch must not also toggle the row.</li><li><code>ds-provider-row__detail</code> — the expansion, indented to the name's left edge.</li><li>The section band above the list is the one chrome row: title left, freshness meta and the controls that act on the whole list right. Not part of this component, but a list of these rows without it has nowhere to put &quot;when was this last checked&quot; and the control that re-checks it.</li></ul>
+<ul><li><code>ds-provider-row</code> — the group. It owns the row and its expansion, so a disclosure opens inside the row's own box rather than pushing a sibling panel into the list.</li><li><code>ds-provider-row__face</code> — the resting row: <code>space.lg</code> of vertical padding, <code>space.md</code> at the sides, and <strong>no border</strong>. Five bordered bars in a list read as five panels; space and the hover fill do the separating. Where the list itself is a settings group or a catalogue page, the *list* takes one edge — the list card — and the rows inside it are still borderless, divided by the card's hairlines (the <code>--in-card</code> variant below).</li><li><code>ds-provider-row__mark</code> — the brand mark's slot at <code>icon.size.lg</code>. The row sizes the slot and never picks the mark: a provider whose identity is a logo and one whose identity is a glyph must read at one weight.</li><li><code>ds-provider-row__health</code> — the tone's status mark (<code>status-dot</code>: a shape-coded glyph, never a dot) at 10px, docked on the mark's TOP-LEFT corner on a small disc of the fill behind it, inside a 2px keyline in the same fill. The disc and keyline are structural, not decoration: without them the logo shows through the glyph's ring and the mark reads as a stain on it. <strong>Optional since 2026-09-10</strong> — see &quot;One status idiom&quot; under Usage.</li><li><code>ds-provider-row__badge</code> — the <code>badge</code> component's corner count, docked on the mark's TOP-RIGHT: how many things on this row are waiting for the person. The opposite corner from the health mark, so a row that somehow draws both reads as two marks rather than one smudge.</li><li><code>ds-provider-row__name</code> + <code>ds-provider-row__version</code> — a baseline pair, name at <code>font.size.body</code> / <code>font.weight.emphasis</code>, version mono at <code>font.size.micro</code>. Neither grows, so they stay adjacent on a row with no trailing control.</li><li><code>ds-provider-row__state</code> — exactly one line, at <code>font.size.meta</code>. <code>ds-provider-row__id</code> marks identifiers inside it.</li><li><code>ds-provider-row__trail</code> — actions, then the disclosure chevron, then the switch. It owns its own clicks: flipping the switch must not also toggle the row. In a narrow window it drops under the name, at the trailing edge, rather than leaving the text less than 8rem: a state line squeezed beside it broke one word to a line. Keep it short anyway: one action, and the rarer ones in a ⋯ menu.</li><li><code>ds-provider-row__detail</code> — the expansion, indented to the name's left edge.</li><li>The section band above the list is the one chrome row: title left, freshness meta and the controls that act on the whole list right. Not part of this component, but a list of these rows without it has nowhere to put &quot;when was this last checked&quot; and the control that re-checks it.</li></ul>
 <h4>Variants</h4>
 <ul><li>Default — icon, name, state line. The floor: every provider row has all three.</li><li>Versioned — adds the mono version. <strong>Absent means nothing is rendered there.</strong> A row that says &quot;unknown&quot; where a version goes has spent a high-signal slot on the absence of information.</li><li>Switched (<code>__switch</code> present) — adds enablement. Only for a host with real enablement state to write to.</li><li>Disclosable (<code>ds-provider-row--disclosable</code>) — adds the chevron and the expansion.</li><li>Selected (<code>ds-provider-row--selected</code>) — Tier 1 selection for a list that drives a detail pane: a neutral fill, no left bar, no accent.</li><li>Badged (<code>__badge</code> present) — a count on the mark's corner. Often &quot;1&quot;, and that is not a mistake: on a row the counter's job is *this one, here*, and the number is what makes it a pip rather than one more status colour.</li><li>Recessed (<code>ds-provider-row--recessed</code>) — the provider is not present on this machine. The mark drops to 60% and the name drops from <code>text.primary</code> to <code>text.muted</code>; nothing else changes. <code>text.muted</code> rather than the one step to <code>text.default</code>, which sat too close to the present rows to read as receded (owner ruling 2026-09-24), and rather than <code>text.subtle</code>, which falls under AA on the dark card. A glyph mark drawn in the text ink takes <code>text.muted</code> with it. <strong>Not a disabled state</strong> — every control keeps working, and the Install button such a row carries is the reason it is listed at all. That button is the <code>--outline</code> secondary, not the primary: an accent fill on every absent row pulls the eye straight back to the rows the list recedes (owner ruling 2026-09-24). The accent stays for the action on a present row (Update).</li><li>In a card (<code>ds-provider-row--in-card</code>) — the row inside the list card ([setting-row](../setting-row/component.md) → *The list card*, ruled 2026-09-15). The face drops its radius and takes the card's <code>space.xl</code> side inset; the health mark's disc and keyline and the corner count's ring follow the card's raised ground so neither halos. Everything else — the axes, the disclosure, the expansion's alignment to the name — is unchanged.</li><li><strong>No tone variants of the row itself, deliberately.</strong> An unhealthy provider is reported by its health mark and its state line, not by tinting the row. A list where three of nine rows carry a wash has no resting state left.</li></ul>
 <h4>States</h4>
@@ -47021,6 +47026,9 @@ window.addEventListener('resize', repositionAll)
  * radius exists only so the fill has a shape — it never draws a box at rest. */
 .ds-provider-row__face {
   display: flex;
+  /* In a narrow window the trail drops under the name, at the trailing edge,
+     rather than squeezing the name and the state line to a word a line. */
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--sem-space-lg);
   padding: var(--sem-space-lg) var(--sem-space-md);
@@ -47168,7 +47176,8 @@ window.addEventListener('resize', repositionAll)
 }
 
 .ds-provider-row__text {
-  flex: 1;
+  /* At least 8rem: a trail that would leave the text less wraps instead. */
+  flex: 1 1 8rem;
   min-width: 0;
 }
 
@@ -47229,6 +47238,7 @@ window.addEventListener('resize', repositionAll)
   display: flex;
   align-items: center;
   flex: none;
+  margin-left: auto;
   gap: var(--sem-space-md);
   margin-top: var(--sem-space-3xs);
 }

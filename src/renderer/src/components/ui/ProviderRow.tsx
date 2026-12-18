@@ -256,7 +256,11 @@ export function ProviderRow({
         ) : null}
       </span>
 
-      <span className="min-w-0 flex-1">
+      {/* At least 8rem wide, in the row and in a selectable face: trailing
+          controls that would leave the name and the state line less than that
+          wrap onto a line of their own (see the row below), so the state line
+          never breaks one word to a line. */}
+      <span className="min-w-0 flex-1 basis-32">
         <span className="flex items-baseline gap-2">
           {/* Name and version are a baseline PAIR — neither grows, so they
               stay adjacent instead of the version drifting to the far edge on
@@ -306,7 +310,10 @@ export function ProviderRow({
           // shows under the hover fill, so it matches the fill rather than
           // drawing a box; in a card there is no radius at all — the card
           // clips, and the fill runs edge to edge like every other card row.
-          'group flex items-start gap-3 py-3',
+          // Wraps in a narrow window: the trailing controls drop under the
+          // name, at the row's trailing edge, rather than squeezing the name
+          // and the state line to a word a line.
+          'group flex flex-wrap items-start gap-3 py-3',
           inCard ? 'px-4' : 'rounded-[var(--radius-sm)] px-2.5',
           // The crossfade is a raw utility rather than `.interactive` because
           // `.interactive` also carries the 0.97 press scale, which belongs to
@@ -327,7 +334,7 @@ export function ProviderRow({
             onClick={onSelect}
             aria-pressed={selected}
             aria-label={copy.ui.providerRow.showDetailsFor(name)}
-            className={`flex min-w-0 flex-1 items-start gap-3 rounded-[var(--radius-xs)] text-left ${FOCUS_RING_CLASS}`}
+            className={`flex min-w-0 flex-1 basis-40 items-start gap-3 rounded-[var(--radius-xs)] text-left ${FOCUS_RING_CLASS}`}
           >
             {face}
           </button>
@@ -337,7 +344,7 @@ export function ProviderRow({
 
         {actions || disclosable || switchable ? (
           <span
-            className="mt-0.5 flex shrink-0 items-center gap-2.5"
+            className="ml-auto mt-0.5 flex shrink-0 items-center gap-2.5"
             // The trailing cluster owns its own clicks: a switch flip or an
             // Install press must not also toggle the row's disclosure.
             onClick={(event) => event.stopPropagation()}
