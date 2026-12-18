@@ -1,0 +1,11 @@
+name: BuildDog CodeQL
+
+# Build output and generated files are left out: they repeat the source that is
+# already analysed, or they are written by a script rather than by a person.
+paths-ignore:
+  - out
+  - dist
+  - '**/node_modules'
+  - design-system/catalog
+  - mobile/android
+  - mobile/ios

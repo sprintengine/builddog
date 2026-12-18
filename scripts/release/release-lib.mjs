@@ -155,7 +155,39 @@ export function missingInstallers(assetNames) {
   if (!has((name) => name.endsWith('.dmg') && !isArm64(name))) missing.push('an Intel .dmg')
   if (!has((name) => name.endsWith('.exe'))) missing.push('a .exe')
   if (!has((name) => name.endsWith('.AppImage'))) missing.push('an .AppImage')
+  if (!has((name) => name.endsWith(SBOM_SUFFIX))) missing.push(`a software bill of materials (${SBOM_SUFFIX})`)
   return missing
+}
+
+// The software bill of materials that is attached to each release, in
+// CycloneDX JSON, so that a security reviewer can check the packages that a
+// build was made from against their own advisory feeds.
+const SBOM_SUFFIX = '-sbom.cdx.json'
+
+export function sbomAssetName(version) {
+  return `BuildDog-${version}${SBOM_SUFFIX}`
+}
+
+// `npm sbom` names the root component after the folder that it runs in and
+// gives it the version in package.json, which the release stamps only into the
+// build. This names the root after the product and gives it the version that
+// is being released, so that the file describes the installers beside it. It
+// covers the whole lockfile, development packages included, because the
+// renderer bundles packages that package.json lists as development ones.
+export function stampSbom(bom, { version }) {
+  if (bom?.bomFormat !== 'CycloneDX') throw new Error('npm sbom did not write a CycloneDX document.')
+  const component = bom.metadata?.component
+  if (!component) throw new Error('The CycloneDX document has no root component.')
+  const ref = `builddog@${version}`
+  const oldRef = component['bom-ref']
+  component.name = 'BuildDog'
+  component.version = version
+  component['bom-ref'] = ref
+  component.purl = `pkg:npm/builddog@${version}`
+  for (const entry of bom.dependencies ?? []) {
+    if (entry.ref === oldRef) entry.ref = ref
+  }
+  return bom
 }
 
 // The release body. Commit subjects are listed only when the source repository

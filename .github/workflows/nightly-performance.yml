@@ -88,7 +88,7 @@ jobs:
       skip_timings: ${{ steps.resolve.outputs.skip_timings }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -144,7 +144,7 @@ jobs:
 
     steps:
       - name: Checkout tonight's commit
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ needs.resolve.outputs.tonight }}
@@ -152,14 +152,14 @@ jobs:
 
       - name: Checkout last night's commit
         if: ${{ !inputs.calibrate && needs.resolve.outputs.skip_timings == '' }}
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ needs.resolve.outputs.last_night }}
           path: last-night
 
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: tonight/.nvmrc
           cache: npm
@@ -254,7 +254,7 @@ jobs:
       # Every figure that the night measured, kept for a trend later.
       - name: Upload the figures
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nightly-performance-${{ needs.resolve.outputs.tonight }}
           path: reports/

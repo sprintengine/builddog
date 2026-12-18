@@ -94,12 +94,12 @@ jobs:
       mac_arm64_runner: ${{ steps.resolve.outputs.mac_arm64_runner }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
 
@@ -156,12 +156,12 @@ jobs:
       VERSION: ${{ needs.validate.outputs.version }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.validate.outputs.ref }}
 
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -226,7 +226,7 @@ jobs:
       # Hidden files included: the tree's plugins carry .claude-plugin folders and a .mcp.json.
       - name: Upload the server tree
         if: steps.tree.outputs.built == 'true'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: server-tree-${{ needs.validate.outputs.version }}
           path: out/wsl-server
@@ -280,12 +280,12 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.validate.outputs.ref }}
 
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -372,7 +372,7 @@ jobs:
       # from before the WSL tree packages without it, as before.
       - name: Download the server tree
         if: needs.server-tree.outputs.built == 'true'
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: server-tree-${{ needs.validate.outputs.version }}
           path: out/wsl-server
@@ -516,7 +516,7 @@ jobs:
       # Named files only: dist/ also holds builder-debug.yml and the unpacked
       # app, neither of which belongs on a release.
       - name: Upload packaged artifacts
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.artifactName }}-${{ needs.validate.outputs.version }}
           if-no-files-found: error
@@ -570,7 +570,7 @@ jobs:
       PUBLISH: ${{ needs.validate.outputs.publish }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.validate.outputs.ref }}
 
@@ -591,7 +591,7 @@ jobs:
 
       - name: Setup Node
         if: steps.can.outputs.image == 'true'
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -603,7 +603,7 @@ jobs:
 
       - name: Download the server tree
         if: steps.can.outputs.image == 'true'
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: server-tree-${{ needs.validate.outputs.version }}
           path: out/wsl-server
@@ -616,7 +616,7 @@ jobs:
       # The arm64 image is built under emulation on this runner.
       - name: Set up emulation for arm64
         if: steps.can.outputs.image == 'true'
-        uses: docker/setup-qemu-action@v4
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
         with:
           platforms: arm64
 
@@ -673,13 +673,13 @@ jobs:
       SOURCE_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.validate.outputs.ref }}
           fetch-depth: 0
 
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -689,7 +689,7 @@ jobs:
         run: npm ci --ignore-scripts
 
       - name: Download packaged artifacts
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: builddog-*-${{ needs.validate.outputs.version }}
           merge-multiple: true
@@ -697,6 +697,19 @@ jobs:
 
       - name: Merge the macOS updater manifests
         run: node scripts/release/release.mjs merge-mac release-assets "${CHANNEL}"
+
+      # A CycloneDX software bill of materials, made from the lockfile of the
+      # commit that is being released and uploaded beside the installers.
+      # Security reviewers ask for one, and the verify step below fails a
+      # release that lacks it. A promotion of a commit from before the command
+      # existed has neither the command nor that check, so it is skipped there.
+      - name: Write the software bill of materials
+        run: |
+          if grep -q "^  sbom:" scripts/release/release.mjs; then
+            node scripts/release/release.mjs sbom release-assets
+          else
+            echo "This commit predates the bill of materials, so the release has none."
+          fi
 
       - name: Write release notes
         env:
