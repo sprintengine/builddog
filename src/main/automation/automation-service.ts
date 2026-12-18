@@ -223,8 +223,9 @@ export function createAutomationService(options: AutomationServiceOptions) {
       // Read when a device's Studio socket opens: the Studio server is built
       // after this gateway, and links itself with `linkStudio`.
       studio: () => studioHost,
-      // The chat containers this desktop made, linked by the server that
-      // follows them (`linkContainers`), read when a device asks for one.
+      // The servers that this desktop carries devices to (its containers, WSL
+      // distributions and SSH machines), linked by the server that holds them
+      // (`linkContainers`), read when a device asks for one.
       containers: () => containerRelay,
       ...(options.tailnetBindAddress === undefined
         ? {}
@@ -463,7 +464,7 @@ export function createAutomationService(options: AutomationServiceOptions) {
     linkStudio: (host: TailnetStudioHost): void => {
       studioHost = host
     },
-    /** The chat containers that a paired device's socket on `/tailnet/v1/environments/<id>/studio` is carried to. */
+    /** The servers that a paired device's socket on `/tailnet/v1/environments/<id>/studio` is carried to. */
     linkContainers: (relay: TailnetContainerRelay): void => {
       containerRelay = relay
     },

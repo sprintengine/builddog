@@ -341,11 +341,13 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
 
   function windowListener(): StudioWindowListener {
     windows ??= createStudioWindowListener({
-      // A device the desktop that holds this Studio carries here (a chat's own
-      // container): audited, and shown what the desktop shows it. The owner's
-      // own device there is the owner's own here, as `connectDevice` serves it
-      // on the desktop, and offers none of the shell's toolsets.
-      ...(options.hostKind === 'ssh'
+      // A device the desktop that holds this Studio carries here (a container
+      // that it made, or for the owner's own device a WSL distribution or an
+      // SSH machine of its, owner ruling 2026-12-18): audited, and shown what
+      // the desktop shows it. The owner's own device there is the owner's own
+      // here, as `connectDevice` serves it on the desktop, and offers none of
+      // the shell's toolsets.
+      ...(options.hostKind === 'ssh' || options.hostKind === 'wsl'
         ? {
             attachDevice: (stream: Duplex, deviceAuthenticator: StudioAuthenticator) =>
               hub().attach(stream, {
@@ -585,15 +587,12 @@ export function createStudioRpcService(options: StudioRpcServiceOptions): Studio
               windowTicket: async (request: StudioWindowTicketRequest) =>
                 grantOf(await windowListener().ticket(request)),
               revokeWindow: (windowKey: string) => windows?.revokeWindow(windowKey),
-              // A chat's own container runs on an SSH machine's kind of server;
-              // its desktop carries its paired devices here.
-              ...(options.hostKind === 'ssh'
-                ? {
-                    deviceTicket: async (request: StudioDeviceTicketRequest) =>
-                      grantOf(await windowListener().deviceTicket(request)),
-                    ownerClosed: (owner: string) => windows?.revokeOwner(owner),
-                  }
-                : {}),
+              // The desktop carries its paired devices here: to a container
+              // that it made (an SSH machine's kind of server), and the owner's
+              // own devices to its WSL distributions and SSH machines.
+              deviceTicket: async (request: StudioDeviceTicketRequest) =>
+                grantOf(await windowListener().deviceTicket(request)),
+              ownerClosed: (owner: string) => windows?.revokeOwner(owner),
             },
           }
         : {}),

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { duplexPair } from 'node:stream'
 import { afterEach, test } from 'vitest'
 
 import { connectLineClient, createFakeBackend, hello } from '../../server/rpc/studio-rpc.test-helper'
@@ -157,4 +158,84 @@ test('resync delays double for a client that keeps falling behind and reset afte
   assert.equal(backoff('tablet'), 1_000, 'per client')
   clock += 10 * 60_000
   assert.equal(backoff('phone'), 1_000)
+})
+
+test("a WSL distribution's Studio, as an SSH machine's, mints a carried device's ticket on its shell connection and serves it on /device", async () => {
+  for (const hostKind of ['wsl', 'ssh'] as const) {
+    const root = await mkdtemp(join(tmpdir(), `studio-rpc-service-${hostKind}-`))
+    const service = createStudioRpcService({
+      paths: { dataDir: () => root },
+      identity: { version: () => '0.0.0-test' },
+      backend: () => createFakeBackend(),
+      audit: () => ({ record: () => undefined }) as never,
+      hostKind,
+    })
+    await service.start()
+    cleanups.push(async () => {
+      await service.stop()
+      await rm(root, { recursive: true, force: true })
+    })
+    // The desktop's shell connection, over the front door's `studio` stream.
+    const [shellSide, serverSide] = duplexPair()
+    const { ticket } = service.connectShellStream(serverSide)
+    const frames: Array<Record<string, any>> = []
+    let buffer = ''
+    shellSide.setEncoding('utf8')
+    shellSide.on('data', (chunk: string) => {
+      buffer += chunk
+      for (let newline = buffer.indexOf('\n'); newline !== -1; newline = buffer.indexOf('\n')) {
+        frames.push(JSON.parse(buffer.slice(0, newline)) as Record<string, any>)
+        buffer = buffer.slice(newline + 1)
+      }
+    })
+    const next = async (match: (frame: Record<string, any>) => boolean) => {
+      for (let tries = 0; tries < 400; tries++) {
+        const found = frames.find(match)
+        if (found) return found
+        await new Promise((resolve) => setTimeout(resolve, 5))
+      }
+      throw new Error(`No matching frame in ${JSON.stringify(frames)}`)
+    }
+    cleanups.push(() => void shellSide.destroy())
+    shellSide.write(`${JSON.stringify(hello({ token: ticket }))}\n`)
+    const welcome = await next((frame) => frame.t === 'welcome')
+    assert.ok((welcome.capabilities as string[]).includes('device-tickets'), hostKind)
+    shellSide.write(
+      `${JSON.stringify({
+        t: 'req',
+        id: 'd1',
+        method: 'environment.deviceTicket',
+        params: {
+          deviceId: 'tnd_phone',
+          name: 'android-phone',
+          scopes: ['conversation:read'],
+          owner: true,
+          environmentId: welcome.environment.id,
+        },
+      })}\n`,
+    )
+    const minted = await next((frame) => frame.t === 'res' && frame.id === 'd1')
+    assert.equal(minted.ok, true, JSON.stringify(minted))
+    assert.match(minted.result.path as string, /^\/device\?ticket=/u)
+    // The desktop writes the device's upgrade onto the front door's `ws` stream, and the listener answers it.
+    const [gatewaySide, listenerSide] = duplexPair()
+    service.acceptWindowStream(listenerSide)
+    cleanups.push(() => void gatewaySide.destroy())
+    const answered = new Promise<string>((resolve) =>
+      gatewaySide.once('data', (chunk: Buffer) => resolve(chunk.toString('latin1').split('\r\n')[0]!)),
+    )
+    gatewaySide.write(
+      [
+        `GET ${minted.result.path as string} HTTP/1.1`,
+        'Host: 127.0.0.1',
+        'Upgrade: websocket',
+        'Connection: Upgrade',
+        'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==',
+        'Sec-WebSocket-Version: 13',
+        '',
+        '',
+      ].join('\r\n'),
+    )
+    assert.match(await answered, / 101 /u, hostKind)
+  }
 })

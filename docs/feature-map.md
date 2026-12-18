@@ -583,7 +583,10 @@ with its size and Clear cache (`repoCache` and `clearRepoCache` in
 `src/main/environments/container/container-machines.docker.test.ts` and
 `src/main/environments/container/container-machines.test.ts`.
 A chat's own container from a paired desktop (its chats listed by the desktop that made it, and a device's socket
-carried there): `src/server/desktop/container-chat-rows.ts`, `src/server/desktop/container-relay.ts`, the
+carried there), and, for the owner's own devices, a container made by hand, a WSL distribution or an SSH machine of
+that desktop's (owner ruling 2026-12-18): `src/server/desktop/container-chat-rows.ts`,
+`src/server/desktop/container-relay.ts` (wired in `src/server/desktop/desktop-server.ts`, and opened by main for an SSH
+machine in `src/main/environments/ssh/desktop-ssh.ts`), the
 `relay` route in `src/main/automation/tailnet/tailnet-gateway-server.ts`, the grant that a device carries there (what it holds
 on the desktop, `carriedDeviceGrant` in `src/main/automation/tailnet/tailnet-studio-endpoint.ts`), the path for carried devices in the window listener,
 `src/server/rpc/studio-window-listener.ts`, and on the paired desktop `relayEnvironmentSource` in
@@ -591,6 +594,7 @@ on the desktop, `carriedDeviceGrant` in `src/main/automation/tailnet/tailnet-stu
 and `src/renderer/src/components/workspace/otherMachines/environmentChatsNow.ts`. Tests:
 `src/server/desktop/container-chat-rows.test.ts`, `src/main/automation/tailnet/tailnet-container-relay.test.ts`,
 `src/server/rpc/studio-window-listener.test.ts`, `src/server/rpc/studio-environment-access.test.ts`,
+`src/main/studio-rpc/studio-rpc-service.test.ts`, `src/shared/place-states.test.ts`,
 `src/main/environments/desktop-environments.test.ts` and `src/renderer/src/studio/environmentChats.test.ts`.
 On the phone: the list reads the desktop's container chats and draws each with the container as where it runs
 (`mobile/src/features/conversations/containerChats.ts`, read in `ChatsContext.tsx` through `containerChats` in

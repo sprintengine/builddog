@@ -2,12 +2,11 @@ import { execFileSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
-import { createConnection } from 'node:net'
+import { createConnection, createServer, type Server, type Socket } from 'node:net'
 import { join } from 'node:path'
 import type { Readable } from 'node:stream'
 
 import { connect, StudioError, webSocketTransport, type StudioClient } from '../../packages/client-runtime/src/public'
-import { parseEnvironmentRoute } from '../../packages/studio-protocol/src/environment'
 import { installTree, wslNodeDigests } from '../../src/main/hosts/wsl-tree-install'
 import { streamedAppPayload, WSL_DATA_REL } from '../../src/main/hosts/wsl-install'
 import { WSL_NODE_VERSION } from '../../src/main/hosts/wsl-node-runtime'
@@ -53,8 +52,8 @@ import { gateExtensionFolder, hostedThere, switchedThere, type Hosted } from './
 // fake provider; a terminal agent's own MCP bridge, started as a WSL launch
 // starts it, proves itself by its token; the server is killed and the window
 // comes back by itself and by its cursor. And the phone and a paired desktop,
-// paired with the gate's desktop, are held off it: no relay route to a
-// distribution is left, and none is served.
+// paired with the gate's desktop as the owner's own, are carried to it through
+// that desktop, while a guest device is not.
 
 export const WSL_TRANSPORT = "BuildDog protocol (window client over the desktop's loopback route, WSL environment)"
 
@@ -205,14 +204,19 @@ export async function runWslLeg(input: {
   scratch: string
   matrix: Matrix
   version: string
-  /** The paired devices of the gate's desktop, which must not reach the distribution. */
+  /** The owner's own devices of the gate's desktop, which it carries to the distribution. */
   devices: GateClient[]
+  /** A device paired with the gate's desktop as less than the owner's own, which it carries nowhere. */
+  guests: GateClient[]
+  /** Link the desktop's relay to the distribution, as the desktop's server does to the distributions that it runs. */
+  carry(place: { environmentId: string; distro: string; door: string }): Promise<void>
 }): Promise<void> {
   const { matrix } = input
   matrix.client('wsl', WSL_TRANSPORT, [
     "wsl.exe: `sh` runs each command in a home of the distribution's own on this machine, and the pinned Node there is this machine's own",
     "the desktop's core: the gate wires its WSL pieces itself (the environment manager, the window route, the launch tokens, the machine access), as the core wires them on Windows",
     "the terminal agent: its MCP bridge alone, started from the distribution's server tree as a WSL launch starts it",
+    "the desktop server's relay to the distribution: the server host links the real relay to it, and reaches its front door through a socket of the gate's, which opens only while the distribution's server runs",
   ])
   const tree = input.serverTree()
   const payload = streamedAppPayload([{ dir: tree, into: '' }])
@@ -254,6 +258,49 @@ export async function runWslLeg(input: {
     (distro) => new Error(`BuildDog cannot start a server in ${distro} on this computer.`),
   )
   const access = createWslEnvironmentAccess({ manager })
+  // The desktop's server process runs its distributions' servers itself, and
+  // the relay there opens their front doors with the WSL manager's `current`,
+  // which never starts one. Here the manager runs in the gate's process and the
+  // desktop in the server host's, so the host opens a door through this socket:
+  // its first line names the purpose, and a server that is not running closes
+  // the socket at once.
+  let door: Server | null = null
+  const doorSockets = new Set<Socket>()
+  const openDoor = async (): Promise<string> => {
+    const path = join(input.scratch, 'd.sock')
+    if (door) return path
+    door = createServer((socket) => {
+      doorSockets.add(socket)
+      socket.once('close', () => doorSockets.delete(socket))
+      socket.on('error', () => undefined)
+      let head = Buffer.alloc(0)
+      const onData = (chunk: Buffer) => {
+        head = Buffer.concat([head, chunk])
+        const newline = head.indexOf(10)
+        if (newline === -1) return
+        socket.off('data', onData)
+        socket.pause()
+        const purpose = head.subarray(0, newline).toString('utf8')
+        const rest = head.subarray(newline + 1)
+        const connection = manager.current(DISTRO)
+        if (!connection || (purpose !== 'studio' && purpose !== 'ws')) return void socket.destroy()
+        connection.open(purpose).then(
+          (stream) => {
+            stream.on('error', () => undefined)
+            if (rest.length) stream.write(rest)
+            socket.pipe(stream)
+            stream.pipe(socket)
+            socket.once('close', () => stream.destroy())
+            stream.once('close', () => socket.destroy())
+          },
+          () => socket.destroy(),
+        )
+      }
+      socket.on('data', onData)
+    })
+    await new Promise<void>((resolve) => door!.listen(path, resolve))
+    return path
+  }
   const spelling = machineSpellingOf(ROUTE)!
   const serverPid = () =>
     (
@@ -558,72 +605,66 @@ export async function runWslLeg(input: {
     })
     ;(hosted as Hosted | null)?.close()
 
-    // No paired device reaches the distribution through this desktop: the
-    // relay route is gone. Each of the gate's devices, on its own connection
-    // to the desktop it paired with, finds no method that lists or tickets a
-    // distribution, a ticket that names one is refused as unknown (or, where
-    // the device cannot name one, buys only the desktop's own Studio), and no
-    // ticket that it holds opens an environment path. The distribution's
-    // Studio serves windows of the desktop that holds it, on 127.0.0.1, and
-    // no device path.
-    await matrix.run('wsl', 'unreachable', async () => {
+    // The owner's own devices are carried to the distribution through the
+    // desktop that runs it (owner ruling 2026-12-18). Each names only the
+    // distribution's id, as its own code does, and the desktop carries its
+    // socket to the distribution's `/device` path, where the distribution's
+    // server admits it as the owner's own. A guest device is refused as if
+    // the id were unknown, and no device is listed the distribution or offered
+    // a ticket method of its own. The window's route to the distribution
+    // stays the desktop's: on 127.0.0.1, and no socket without a window's
+    // origin or a device's ticket is let in.
+    await matrix.run('wsl', 'carried', async () => {
       const environmentId = manager.current(DISTRO)?.environmentId
-      if (!environmentId) throw new Error('wsl: no server to stay away from')
+      if (!environmentId) throw new Error('wsl: no server to carry a device to')
+      await input.carry({ environmentId, distro: DISTRO, door: await openDoor() })
       const wrong: string[] = []
       for (const device of input.devices) {
         const reach = device.device
-        if (!reach) throw new Error(`wsl: ${device.id} has no reach of its own to check`)
+        if (!reach?.carried) throw new Error(`wsl: ${device.id} has no way of its own to open a carried server`)
+        const opened = await reach.carried(environmentId)
+        if ('code' in opened) wrong.push(`${device.id} was refused the distribution: ${opened.code} ${opened.message}`)
+        else {
+          if (opened.environmentId !== environmentId)
+            wrong.push(`${device.id} reached ${opened.environmentId}, not the distribution`)
+          if (!opened.owner) wrong.push(`${device.id} was not the owner's own on the distribution`)
+        }
         await reach.ask(async (client) => {
           const capabilities = client.welcome.capabilities as readonly string[]
           for (const capability of ['relayed-environments', 'device-tickets'])
             if (capabilities.includes(capability)) wrong.push(`${device.id} is offered ${capability}`)
           const listed = await refusalOf(client.request('environment.relayed' as never, {} as never))
           if (listed !== 'unknown_method') wrong.push(`${device.id}: environment.relayed was ${listed}`)
-          const ticketed = await refusalOf(
-            client.request(
-              'environment.deviceTicket' as never,
-              {
-                environmentId,
-                deviceId: device.id,
-                name: device.label,
-                scopes: [],
-              } as never,
-            ),
-          )
-          // A chat container's server serves the method to its owner alone, and a device is refused it.
-          if (ticketed !== 'unknown_method' && ticketed !== 'owner_required')
-            wrong.push(`${device.id}: environment.deviceTicket was ${ticketed}`)
         })
-        // The desktop tickets only its own chat containers, and refuses any other id as unknown.
+      }
+      for (const guest of input.guests) {
+        const reach = guest.device
+        if (!reach) throw new Error(`wsl: ${guest.id} has no reach of its own to check`)
         const named = await reach.ticket(environmentId)
-        if ('refused' in named && named.refused !== 404)
-          wrong.push(`${device.id}: naming the distribution was refused with ${named.refused}, not as unknown`)
-        if (!('refused' in named) && new URL(named.url).pathname !== '/tailnet/v1/studio')
-          wrong.push(`${device.id}: naming the distribution bought a ticket for ${new URL(named.url).pathname}`)
-        // Refused, the device tries the environment path with the ticket that it buys for itself.
-        const ticket = 'refused' in named ? await reach.ticket() : named
-        if ('refused' in ticket) throw new Error(`wsl: ${device.id} got no ticket of its own (${ticket.refused})`)
+        if (!('refused' in named) || named.refused !== 404)
+          wrong.push(
+            `${guest.id}, a guest, was ${'refused' in named ? `refused with ${named.refused}` : 'given a ticket'}, not refused as unknown`,
+          )
+        // Refused, the guest tries the environment path with the ticket that it buys for itself.
+        const ticket = await reach.ticket()
+        if ('refused' in ticket) throw new Error(`wsl: ${guest.id} got no ticket of its own (${ticket.refused})`)
         const studio = new URL(ticket.url)
         const path = new URL(`/tailnet/v1/environments/${environmentId}/studio${studio.search}`, studio)
-        // Not served: not found, or refused to a ticket that is good for no container's path.
         const opened = await upgrade(path.toString(), ticket.origin)
-        if (opened.status !== 404 && opened.status !== 403 && opened.status !== 401)
-          wrong.push(`${device.id}: the environment path answered ${opened.status}`)
+        if (opened.status === 101) wrong.push(`${guest.id}: the environment path let a guest onto the distribution`)
       }
-      for (const route of [`relay:${environmentId}`, `relay:desktop/${environmentId}`])
-        if (parseEnvironmentRoute(route) !== null) wrong.push(`"${route}" is still a route`)
       const windowTicket = await access.windowTicket(DISTRO, { windowKey: WINDOW_KEY, origin: GATE_WINDOW_ORIGIN })
       if (!windowTicket.ok) throw new Error(`wsl: no window ticket: ${windowTicket.message}`)
       if (new URL(windowTicket.url).hostname !== '127.0.0.1')
         wrong.push(`the route to the distribution listens on ${new URL(windowTicket.url).hostname}`)
       const device = await upgrade(windowTicket.url.replace('/ws?', '/device?'), '')
-      if (device.status !== 404) wrong.push(`the distribution's /device path answered ${device.status}`)
+      if (device.status === 101) wrong.push("a window's ticket opened the distribution's /device path")
       const unlabelled = await access.windowTicket(DISTRO, { windowKey: WINDOW_KEY, origin: GATE_WINDOW_ORIGIN })
       if (!unlabelled.ok) throw new Error(`wsl: no window ticket: ${unlabelled.message}`)
       const asDevice = await upgrade(unlabelled.url, '')
       if (asDevice.status === 101)
         wrong.push("a socket saying no window's origin was let onto the distribution's BuildDog")
-      if (wrong.length) throw new Error(`wsl: a device could reach the distribution: ${wrong.join('; ')}`)
+      if (wrong.length) throw new Error(`wsl: the distribution was not carried as it should be: ${wrong.join('; ')}`)
     })
   } finally {
     stopFollowing()
@@ -632,6 +673,10 @@ export async function runWslLeg(input: {
     ;(await lastWindow?.catch(() => null))?.close()
     access.revokeWindow(WINDOW_KEY)
     await access.close()
+    // The desktop's owner connection through the door is held open by the
+    // host until the server ends, so the door's sockets are ended here.
+    for (const socket of doorSockets) socket.destroy()
+    await new Promise((resolve) => (door ? door.close(resolve) : resolve(undefined)))
     await manager.shutdown({ budgetMs: 5_000 })
   }
 }

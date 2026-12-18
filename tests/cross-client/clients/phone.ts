@@ -189,6 +189,22 @@ export async function phoneClient(input: {
           origin: '',
         }
       },
+      // A server that the desktop carries the phone to opens as a container chat's does: the ticket names its id.
+      async carried(environmentId) {
+        const target = { baseUrl, deviceToken, container: environmentId }
+        const release = input.protocol.holdContainerStudio(target)
+        try {
+          const client = await input.protocol.desktopStudio(target)
+          const answer = { environmentId: client.welcome?.environment?.id ?? null, owner: client.grant.owner }
+          client.close()
+          return answer
+        } catch (error) {
+          const code = (error as { code?: unknown }).code
+          return { code: typeof code === 'string' ? code : '', message: error instanceof Error ? error.message : '' }
+        } finally {
+          release()
+        }
+      },
       // The chat list's read of the desktop's container chats (ChatsContext.tsx).
       containerChats: async () => (await api.containerChats?.()) ?? [],
       // A container chat's screen: it holds the container while it is open, and the ticket names the container.

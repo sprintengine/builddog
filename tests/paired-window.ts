@@ -64,11 +64,14 @@ let ticketsGiven = 0
 export const pairedWindowApi: PairedWindow['api'] = {
   async environmentsTicket(route) {
     const parsed = parseEnvironmentRoute(route)
-    const mesh = parsed?.kind === 'tailnet' ? openWindows.get(parsed.connection) : undefined
-    if (parsed?.kind !== 'tailnet' || !mesh)
-      return { ok: false, code: 'unknown_route', message: 'Not a paired machine.' }
+    // A paired machine, or a server that it carries this window to (`relay:`), bought through that pairing as main buys it.
+    const via = parsed?.kind === 'tailnet' ? parsed.connection : parsed?.kind === 'relay' ? parsed.via : null
+    const mesh = via ? openWindows.get(via) : undefined
+    if (!via || !mesh) return { ok: false, code: 'unknown_route', message: 'Not a paired machine.' }
     ticketsGiven += 1
-    return mesh.windowTicket(parsed.connection, 'file://')
+    return parsed?.kind === 'relay'
+      ? mesh.windowTicket(via, 'file://', parsed.environment)
+      : mesh.windowTicket(via, 'file://')
   },
   environmentsList: async () =>
     [...openWindows.values()].flatMap((mesh) =>

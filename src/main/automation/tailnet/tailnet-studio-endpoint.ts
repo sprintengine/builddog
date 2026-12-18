@@ -40,41 +40,49 @@ export type TailnetStudioHost = {
 }
 
 /**
- * The containers that this desktop made, for a paired device to reach through
- * this desktop (`/tailnet/v1/environments/<id>/studio`). The device names only
- * the environment id of the server in the container. The desktop finds the
- * container by that id among its own containers, and refuses any other id: an
- * SSH machine, a WSL distribution and every other machine stay unreachable. A
- * chat's own container carries any device that may read chats; a container
- * made by hand carries only the owner's own device (owner ruling 2026-12-13).
- * The server there admits the device by a ticket that the desktop asks it
- * for, with the grant that the device holds here (`carriedDeviceGrant`).
+ * The servers that this desktop holds, for a paired device to reach through
+ * this desktop (`/tailnet/v1/environments/<id>/studio`): the containers that
+ * it made, and its WSL distributions and SSH machines. The device names only
+ * the environment id of the server there. The desktop finds the server by that
+ * id among its own places, and refuses any other id, so every other machine
+ * stays unreachable. A chat's own container carries any device that may read
+ * chats. A container made by hand, a WSL distribution and an SSH machine carry
+ * only the owner's own device (owner rulings 2026-12-13 and 2026-12-18), and
+ * none of them is started for a device. The server there admits the device by
+ * a ticket that the desktop asks it for, with the grant that the device holds
+ * here (`carriedDeviceGrant`).
  */
 export type TailnetContainerRelay = {
-  /** A device ticket on the container whose server has this environment id, or why there is none. Starts a stopped one. */
+  /**
+   * A device ticket on the server that has this environment id, or why there
+   * is none. Starts a stopped chat container, and nothing else.
+   */
   ticket(
     environmentId: string,
     device: { deviceId: string; name: string } & CarriedDeviceGrant,
   ): Promise<{ ok: true; token: string; path: string } | { ok: false; code: string; message: string }>
-  /** A fresh stream to that container's window listener (the front door's `ws`). */
+  /** A fresh stream to that server's window listener (the front door's `ws`). */
   open(environmentId: string): Promise<Duplex>
 }
 
-/** What a paired device may do on a chat container that this desktop carries it to. */
+/** What a paired device may do on a server that this desktop carries it to. */
 export type CarriedDeviceGrant = { owner: boolean; scopes: StudioCarriedDeviceScope[] }
 
 /**
- * What a paired device may do on a container that this desktop carries it to:
+ * What a paired device may do on a server that this desktop carries it to:
  * what it may do here, no less and no more (owner ruling 2026-12-10, widened
- * to containers made by hand, for the owner's own device, on 2026-12-13).
- * A chat in such a container is one of this desktop's chats that runs
- * elsewhere, so a device does there what it does in any chat here. The owner's
- * own device here (`machine:operate`) is the owner's own there too, which
- * gives it a terminal, git and the rest of an owner's methods in the
- * container. That is safe because the container is the sandbox: it holds only
- * its clone and the logins that every container on its host shares, and the
- * device already holds every one of those rights on this desktop, which is the
- * less protected machine and can reach the container itself. A device that is
+ * to containers made by hand, for the owner's own device, on 2026-12-13, and
+ * to this desktop's WSL distributions and SSH machines, for the owner's own
+ * device, on 2026-12-18). A chat in a chat's own container is one of this
+ * desktop's chats that runs elsewhere, so a device does there what it does in
+ * any chat here. The owner's own device here (`machine:operate`) is the
+ * owner's own there too, which gives it a terminal, git and the rest of an
+ * owner's methods there. For a container that is safe because the container
+ * is the sandbox: it holds only its clone and the logins that every container
+ * on its host shares. For a distribution or an SSH machine it is safe because
+ * this desktop's owner already drives that machine from here as its owner,
+ * and the device already holds every right of the owner's on this desktop,
+ * which reaches the machine itself. A device that is
  * not the owner's own here is not the owner's own there, and holds the same
  * scopes there as here, never one more. Deciding who else reaches a machine
  * (`access:manage`) is no device's here, so it is no device's there.

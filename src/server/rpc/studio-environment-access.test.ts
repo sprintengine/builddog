@@ -538,7 +538,7 @@ test('no Studio takes a hand-over any more: an older desktop asking is told ther
   )
 })
 
-test('a paired device is told of no machine this desktop holds: an SSH or WSL machine is reached only from here', async () => {
+test('a paired device is listed no machine that this desktop holds: it is carried to one only by naming its id in a ticket', async () => {
   const started = await startTestServer()
   cleanups.push(() => started.dispose())
   const phone = await lineClient(started.path, pairFakeClient(started.auth, 'phone', ['conversation:read']))
@@ -547,6 +547,7 @@ test('a paired device is told of no machine this desktop holds: an SSH or WSL ma
 })
 
 test('a device ticket is the shell’s alone, never beyond the carried ceiling, only for this Studio’s id, and goes with the shell', async () => {
+  // Served by a container's Studio, and by a WSL distribution's or an SSH machine's, which carry the owner's own devices.
   const asked: Array<{ deviceId: string; scopes: readonly string[]; asOwner: boolean; owner: string }> = []
   const closedOwners: string[] = []
   const started = await startTestServer({
@@ -571,7 +572,7 @@ test('a device ticket is the shell’s alone, never beyond the carried ceiling, 
   // Not the owner's own unless the desktop says that the device is the owner's own there.
   assert.equal(asked[0]!.asOwner, false)
 
-  // A container made again has another id: a ticket for the one before is refused.
+  // A container made again, or another server on the same route, has another id: a ticket for the one before is refused.
   assert.equal(
     errorCode(await shell.request('environment.deviceTicket', { ...ask, environmentId: 'env-made-again' })),
     'not_found',

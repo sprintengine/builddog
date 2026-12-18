@@ -1183,12 +1183,21 @@ desktop carries the socket to that server, which admits it as
 scopes, held to `STUDIO_CARRIED_DEVICE_SCOPES` (every scope but
 `access:manage`), and an owner's only with `owner: true`, which the desktop
 sends for a device that is the owner's own there. An id that is not one of that
-desktop's chat containers is refused `404`. Since 2026-12-13 a container made by
+desktop's own places is refused `404`. Since 2026-12-13 a container made by
 hand on that desktop is carried too, for the owner's own device alone (`owner:
 true`), and a device learns its id from the shared list of places rather than
 from `containerChats.list`, which still lists chat containers only. A stopped
 one made by hand is refused `503` and not started; any other device is refused
-`404` for it. One that ignores `environmentId` answers with its own
+`404` for it. Since 2026-12-18 the desktop's WSL distributions and SSH machines
+are carried the same way, under the same two rules: for the owner's own device
+alone, which learns their ids from the shared list of places (a WSL
+distribution's place names the desktop that runs it in `via`, and an SSH
+machine's is the place of the desktop that listed it), and never started for a
+device. One whose server is not running now is refused `503`; any other device
+is refused `404` for it. Their servers serve `environment.deviceTicket` and
+list `device-tickets`, as a container's does. A WSL distribution's id is still
+reached only through the desktop that runs it, since each Windows desktop runs
+its own distributions. One that ignores `environmentId` answers with its own
 `studioPath`, which a client refuses as outdated. `environment-work` (2026-11-13) adds `environment.work`
 (`{}` → `{ working, schedules, watches, messages, resumes }`, the shell's):
 whether a chat works on this BuildDog and what it does on its own, which a

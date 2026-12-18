@@ -1,6 +1,11 @@
 import { mkdirSync, rmSync } from 'node:fs'
-import { createServer, type Socket } from 'node:net'
+import { createConnection, createServer, type Socket } from 'node:net'
 import { createInterface } from 'node:readline'
+import type { Duplex } from 'node:stream'
+
+import { connect, type StudioClient } from '../../packages/client-runtime/src/public'
+import { createContainerRelay } from '../../src/server/desktop/container-relay'
+import { lineTransport, readTicket } from '../../src/server/wsl/studio-door'
 
 import { writeTailnetSettings } from '../../src/main/automation/tailnet/tailnet-settings'
 import { TAILNET_SCOPES, type TailnetScope } from '../../src/shared/tailnet'
@@ -14,11 +19,16 @@ import { GATE_WINDOW_ORIGIN } from './client'
 // data directory, the way the desktop's server process and the existing smoke
 // fixture do. It is what the gate kills and starts again for "server restart".
 //
-// Beside the server it stands in for one thing only: the Electron shell's
-// window tickets (src/main/ipc/studio-window-ticket-ipc.ts), which main asks
-// the server for on a window's behalf (`rpc.windowTicket`). Here a ticket is
-// asked for on a socket, one per request; the window then opens its WebSocket
-// to the server's real window listener, as a desktop window does.
+// Beside the server it stands in for two things: the Electron shell's window
+// tickets (src/main/ipc/studio-window-ticket-ipc.ts), which main asks the
+// server for on a window's behalf (`rpc.windowTicket`), and the desktop
+// server's wiring of the relay to a WSL distribution that it runs
+// (desktop-server.ts). Here a window's ticket is asked for on a socket, one
+// per request; the window then opens its WebSocket to the server's real window
+// listener, as a desktop window does. The gate's distribution runs in the
+// gate's own process, which hands this one a stream on the distribution's
+// front door through a socket of its own, and only while the distribution's
+// server runs, as the WSL manager's `current` does.
 //
 // It talks to the gate on stdin and stdout, one JSON object per line.
 
@@ -51,6 +61,7 @@ export type HostRequest =
   | { id: number; op: 'transcript'; workspaceId: string; agentId: string }
   | { id: number; op: 'recordChat'; workspaceId: string; agentId: string; patch: Partial<AgentState> }
   | { id: number; op: 'retryMachines' }
+  | { id: number; op: 'carry'; environmentId: string; distro: string; door: string }
   | { id: number; op: 'stop' }
 
 const config = JSON.parse(process.argv[2] ?? '{}') as HostConfig
@@ -71,6 +82,57 @@ function startShellBroker(server: StudioServer) {
   })
   broker.listen(config.shellSocket)
   return broker
+}
+
+/**
+ * Carry the owner's own devices to the gate's WSL distribution, as the
+ * desktop's server links its relay to the distributions that it runs: the
+ * real relay, finding the distribution by its server's id, and reaching its
+ * server through the gate's socket onto its front door (`studio` for the owner
+ * connection that mints a device's ticket, `ws` for the device's socket).
+ */
+function carryToDistribution(server: StudioServer, place: { environmentId: string; distro: string; door: string }) {
+  const openDoor = (purpose: 'studio' | 'ws') =>
+    new Promise<Duplex>((resolve, reject) => {
+      const socket = createConnection(place.door)
+      socket.once('connect', () => {
+        socket.write(`${purpose}\n`)
+        resolve(socket)
+      })
+      socket.once('error', reject)
+    })
+  let owner: Promise<StudioClient> | null = null
+  const ownerClient = async (): Promise<StudioClient> => {
+    const known = await owner?.catch(() => null)
+    if (known && known.state !== 'closed') return known
+    owner = connect({
+      transport: async () => {
+        const stream = await openDoor('studio')
+        return lineTransport(stream, await readTicket(stream, 15_000))
+      },
+      client: { name: 'BuildDog', kind: 'desktop' },
+      reconnect: false,
+      helloTimeoutMs: 15_000,
+    })
+    return owner
+  }
+  server.gateway.linkContainers(
+    createContainerRelay({
+      containerOf: () => null,
+      machineOf: async (environmentId) =>
+        environmentId === place.environmentId ? { kind: 'wsl', distro: place.distro } : null,
+      // A server that is not running closes the door at once, so no owner connection opens.
+      running: async () => ({ owner: await ownerClient(), open: () => openDoor('ws') }),
+      start: async () => ({ ok: false, message: 'The gate makes no chat containers.' }),
+      owner: async () => {
+        throw new Error('The gate makes no chat containers.')
+      },
+      openWindowStream: async () => {
+        throw new Error('The gate makes no chat containers.')
+      },
+      used: () => undefined,
+    }),
+  )
 }
 
 async function main(): Promise<void> {
@@ -155,6 +217,9 @@ async function main(): Promise<void> {
           // the shell passes on to the mesh: every paired machine is checked
           // now, and each one that answers is told to whoever listens for it.
           await server.gateway.mesh().checkReachability()
+          say({ id: request.id, result: true })
+        } else if (request.op === 'carry') {
+          carryToDistribution(server, request)
           say({ id: request.id, result: true })
         } else if (request.op === 'stop') {
           say({ id: request.id, result: true })

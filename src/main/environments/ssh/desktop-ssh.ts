@@ -273,15 +273,21 @@ function serveSshToServer(
     )
   })
   server.rpc.handle(SHELL_METHODS.sshOpen, async (params) => {
-    const { key, purpose } = (params ?? {}) as { key?: unknown; purpose?: unknown }
+    const { key, purpose, running } = (params ?? {}) as { key?: unknown; purpose?: unknown; running?: unknown }
     // not-copy: The desktop's own server always sends a machine key, so only a broken caller reaches this.
     if (typeof key !== 'string' || !/^ssh:[A-Za-z0-9_-]+$/u.test(key)) throw new Error('That is not an SSH machine.')
-    // The window listener is opened for the server only to a container that
-    // this desktop made, chat's own or made by hand, whose paired devices it
-    // carries there. Never to an SSH machine.
-    const windowOfContainer = purpose === 'ws' && Boolean(environments.get(key.slice(4))?.container)
+    // The window listener is opened for the server only to carry a paired
+    // device there: to a container that this desktop made, chat's own or made
+    // by hand, or to a saved SSH machine for the owner's own device (owner
+    // ruling 2026-12-18). An SSH machine is never connected for a device, so
+    // its window listener opens only while it is connected, and so does any
+    // stream that the server asks for while the machine runs now.
+    const saved = environments.get(key.slice(4))
     // not-copy: The desktop's own server asks only for these streams, so only a broken caller reaches this.
-    if (purpose !== 'studio' && !windowOfContainer) throw new Error('That is not a stream the server opens.')
+    if (purpose !== 'studio' && !(purpose === 'ws' && saved)) throw new Error('That is not a stream the server opens.')
+    if ((running === true || (purpose === 'ws' && !saved?.container)) && !environments.connection(key.slice(4)))
+      // not-copy: Only the relay asks for a machine that runs now; it logs this and tells the device in its own words.
+      throw new Error(`${saved?.label ?? key} is not connected now, and it is not connected for another device.`)
     const { stream, label } = await environments.openStream(key, purpose)
     const { port1, port2 } = new MessageChannelMain()
     const clientId = prefixedId('ssh', 6)

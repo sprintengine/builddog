@@ -1159,8 +1159,10 @@ export function createAppServices(
           windowKey,
           origin,
         })
-      // A chat container that a paired desktop made: that pairing buys the
-      // ticket there, naming the container, and that desktop carries the socket.
+      // A server that a paired desktop carries this window to (a container
+      // that it made, or one of its WSL distributions or SSH machines): that
+      // pairing buys the ticket there, naming the server, and that desktop
+      // carries the socket.
       if (route.kind === 'relay')
         return server.rpc.call<EnvironmentTicketResult>(
           SERVER_METHODS.meshWindowTicket,

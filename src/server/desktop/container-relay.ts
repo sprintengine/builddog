@@ -1,47 +1,87 @@
 import type { Duplex } from 'node:stream'
 
 import type { StudioClient } from '../../../packages/client-runtime/src/public'
+import { parseEnvironmentRoute } from '../../../packages/studio-protocol/src/environment'
 import { STUDIO_DEVICE_TICKETS_CAPABILITY } from '../../../packages/studio-protocol/src/handshake'
 import type { TailnetContainerRelay } from '../../main/automation/tailnet/tailnet-studio-endpoint'
 import type { ChatContainerEntry } from '../../shared/containers'
 import { copy } from '../../shared/copy'
 
-// How this desktop carries a paired device to a container that it made
-// (docs/design/container-chats.md, "Paired devices and the phone"). A device
-// names only the environment id of the server in the container. That id is
-// looked up among the containers that this desktop made, and nothing else: an
-// SSH machine, a WSL distribution, or an id this desktop does not know is
-// refused, so a device never reaches a machine by naming it. The route to the
-// container is this desktop's own (`ssh:<machine>` from main's records), and
-// the device supplies no address, name or command.
+// How this desktop carries a paired device to a server that it holds: a chat
+// container or a container made by hand that it made, or one of its WSL
+// distributions or SSH machines (docs/design/container-chats.md, "Paired
+// devices and the phone"). A device names only the environment id of that
+// server. The id is looked up among this desktop's own places, and an id that
+// this desktop does not know is refused, so a device never reaches a machine
+// by naming it. The route is this desktop's own (`ssh:<machine>` from main's
+// records, or the WSL distribution that its server process runs), and the
+// device supplies no address, name or command.
 //
 // A chat's own container carries any paired device that may read chats. A
-// container made by hand carries only the owner's own device (one that holds
-// `machine:operate` here), which learned it from the shared list of places:
-// it holds no chat of this desktop's, so a guest here has nothing there that
-// it may do here. A stopped one made by hand is not started from afar.
+// container made by hand, a WSL distribution and an SSH machine carry only the
+// owner's own device (one that holds `machine:operate` here), which learned
+// them from the shared list of places: they hold no chat of this desktop's,
+// so a guest here has nothing there that it may do here (owner rulings
+// 2026-12-13 for containers made by hand, and 2026-12-18 for WSL
+// distributions and SSH machines). None of those is started from afar: a
+// stopped container made by hand is refused, and so is a distribution or an
+// SSH machine whose server is not running now.
 //
-// Opening a chat whose container is stopped starts it. The server in the
-// container must still be the one that the device was paired with: one whose
-// id differs is a container made again, and is refused. It mints the device's
-// ticket on this desktop's owner connection, so the device's connection ends
-// with that connection. While a carried socket is open, the container counts
-// as used, as a window that has the chat open does.
+// Opening a chat whose container is stopped starts it. The server reached
+// must still be the one that the device was paired with: one whose id differs
+// is a container made again, or another server, and is refused. It mints the
+// device's ticket on this desktop's owner connection, so the device's
+// connection ends with that connection. While a carried socket is open, a
+// chat container counts as used, as a window that has the chat open does.
+
+/** A WSL distribution or an SSH machine of this desktop's, never a container. */
+export type CarriedMachine = { kind: 'wsl'; distro: string } | { kind: 'ssh'; machine: string }
+
+/**
+ * The distribution or SSH machine that an id's routes name, as this desktop's
+ * registry of environments gives them for it, best first; null when none
+ * does. A container's `ssh:` route is never one: a container is carried by
+ * its own rules, and looked up first. A route to another computer (a paired
+ * desktop, or a server that it carries) is not this desktop's to carry a
+ * device on.
+ */
+export function carriedMachineOfRoutes(
+  routes: readonly unknown[],
+  containerMachines: ReadonlySet<string>,
+): CarriedMachine | null {
+  for (const value of routes) {
+    const route = typeof value === 'string' ? parseEnvironmentRoute(value) : null
+    if (route?.kind === 'wsl') return { kind: 'wsl', distro: route.distro }
+    if (route?.kind === 'ssh' && !containerMachines.has(route.machine)) return { kind: 'ssh', machine: route.machine }
+  }
+  return null
+}
+
+/** A machine's server as it runs now: this desktop's owner client of it, and a way to its window listener. */
+export type CarriedServer = { owner: StudioClient; open(): Promise<Duplex> }
 
 export type ContainerRelayDeps = {
   /** This desktop's container whose server has this id, chat's own or made by hand; null for any other id. */
   containerOf(environmentId: string): ChatContainerEntry | null
+  /**
+   * This desktop's WSL distribution or SSH machine whose server has this id;
+   * null for any other id. Absent where this desktop carries devices only to
+   * its containers.
+   */
+  machineOf?(environmentId: string): Promise<CarriedMachine | null>
+  /** That machine's server if it runs now, else null. It never starts one. */
+  running?(machine: CarriedMachine): Promise<CarriedServer | null>
   /** Start a stopped chat container (main's), answered once its server answers. */
   start(machine: string): Promise<{ ok: true } | { ok: false; message: string }>
-  /** This desktop's owner client of a machine's server. */
+  /** This desktop's owner client of a container's server. */
   owner(route: string): Promise<{ client: StudioClient }>
-  /** A fresh stream to a chat container's window listener. */
+  /** A fresh stream to a container's window listener. */
   openWindowStream(route: string): Promise<Duplex>
   /** The container's chat is open on a device now. */
   used(machine: string): void
   /** How often a carried socket counts as use while it is open. */
   usedEveryMs?: number
-  /** How long the server in the container has to mint a device's ticket. */
+  /** How long the server has to mint a device's ticket. */
   ticketTimeoutMs?: number
 }
 
@@ -50,33 +90,58 @@ const TICKET_TIMEOUT_MS = 30_000
 
 const routeOf = (machine: string) => `ssh:${machine}`
 
+/** Where an id leads: one of this desktop's containers, or one of its distributions or SSH machines. */
+type Carried = { kind: 'container'; entry: ChatContainerEntry } | { kind: 'machine'; machine: CarriedMachine }
+
+function failure(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
 export function createContainerRelay(deps: ContainerRelayDeps): TailnetContainerRelay {
   const words = copy.server.desktop.containerRelay
+  // A container is looked for first: its route is an `ssh:` one too, and it
+  // is carried by the container's own rules.
+  async function carriedOf(environmentId: string): Promise<Carried | null> {
+    const entry = deps.containerOf(environmentId)
+    if (entry) return { kind: 'container', entry }
+    const machine = (await deps.machineOf?.(environmentId).catch(() => null)) ?? null
+    return machine ? { kind: 'machine', machine } : null
+  }
+  // The server of a distribution or an SSH machine as it runs now, or null.
+  async function runningOf(machine: CarriedMachine): Promise<CarriedServer | null> {
+    return (await deps.running?.(machine).catch(() => null)) ?? null
+  }
+
   return {
     async ticket(environmentId, device) {
-      const entry = deps.containerOf(environmentId)
-      if (!entry) return { ok: false, code: 'unknown_route', message: words.notAContainerHere }
-      if (entry.chat === false && !device.owner)
-        return { ok: false, code: 'unknown_route', message: words.notAContainerHere }
-      if (entry.chat === false && entry.stopped)
-        return { ok: false, code: 'unavailable', message: words.handMadeStopped }
-      if (entry.stopped) {
-        const started = await deps.start(entry.machine)
-        if (!started.ok) return { ok: false, code: 'unavailable', message: started.message }
-      }
+      const carried = await carriedOf(environmentId)
+      if (!carried) return { ok: false, code: 'unknown_route', message: words.notCarriedHere }
       let client: StudioClient
-      try {
-        client = (await deps.owner(routeOf(entry.machine))).client
-      } catch (error) {
-        return {
-          ok: false,
-          code: 'unavailable',
-          message: words.didNotAnswer(error instanceof Error ? error.message : String(error)),
+      if (carried.kind === 'machine') {
+        // A guest is told nothing more of it than of an id that this desktop does not know.
+        if (!device.owner) return { ok: false, code: 'unknown_route', message: words.notCarriedHere }
+        const server = await runningOf(carried.machine)
+        if (!server) return { ok: false, code: 'unavailable', message: words.notRunning }
+        client = server.owner
+      } else {
+        const entry = carried.entry
+        if (entry.chat === false && !device.owner)
+          return { ok: false, code: 'unknown_route', message: words.notCarriedHere }
+        if (entry.chat === false && entry.stopped)
+          return { ok: false, code: 'unavailable', message: words.handMadeStopped }
+        if (entry.stopped) {
+          const started = await deps.start(entry.machine)
+          if (!started.ok) return { ok: false, code: 'unavailable', message: started.message }
+        }
+        try {
+          client = (await deps.owner(routeOf(entry.machine))).client
+        } catch (error) {
+          return { ok: false, code: 'unavailable', message: words.didNotAnswer(failure(error)) }
         }
       }
-      // A container made again has a server of another id: the device was not paired with it.
+      // A container made again, or another server on the same route, has another id: the device was not paired with it.
       if (client.welcome?.environment?.id !== environmentId)
-        return { ok: false, code: 'unknown_route', message: words.notAContainerHere }
+        return { ok: false, code: 'unknown_route', message: words.notCarriedHere }
       if (!client.supports(STUDIO_DEVICE_TICKETS_CAPABILITY))
         return { ok: false, code: 'outdated', message: words.tooOld }
       // A server that answers its pings but never this is not waited on for ever.
@@ -99,18 +164,21 @@ export function createContainerRelay(deps: ContainerRelayDeps): TailnetContainer
         ])
         return { ok: true, token: grant.token, path: grant.path }
       } catch (error) {
-        return {
-          ok: false,
-          code: 'unavailable',
-          message: words.didNotAnswer(error instanceof Error ? error.message : String(error)),
-        }
+        return { ok: false, code: 'unavailable', message: words.didNotAnswer(failure(error)) }
       } finally {
         clearTimeout(timer)
       }
     },
     async open(environmentId) {
-      const entry = deps.containerOf(environmentId)
-      if (!entry) throw new Error(words.notAContainerHere)
+      const carried = await carriedOf(environmentId)
+      if (!carried) throw new Error(words.notCarriedHere)
+      // A distribution or an SSH machine is opened only while its server runs, and its use is not told.
+      if (carried.kind === 'machine') {
+        const server = await runningOf(carried.machine)
+        if (!server) throw new Error(words.notRunning)
+        return server.open()
+      }
+      const entry = carried.entry
       const stream = await deps.openWindowStream(routeOf(entry.machine))
       // A container made by hand is not stopped for being idle, so its use is not told.
       if (entry.chat === false) return stream
