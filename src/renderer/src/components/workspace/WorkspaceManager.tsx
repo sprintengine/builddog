@@ -189,7 +189,7 @@ import {
   focusRequestWouldInterrupt,
   requestTerminalFocus,
 } from '../../utils/terminalFocusRequest'
-import { SidebarChrome } from './SidebarChrome'
+import { AppMenuButton, SidebarChrome } from './SidebarChrome'
 import { SidebarRevealFrame, SidebarRevealZones, useFineHover, useSidebarHoverReveal } from './sidebarHoverReveal'
 import { useStableCallback } from '../../hooks/useStableCallback'
 import { useNarrowViewport } from '../../hooks/useNarrowViewport'
@@ -4925,12 +4925,10 @@ export default function WorkspaceManager() {
         onToggleSidebar={sidebarToggle}
         onNavigateBack={sidebarNavigateBack}
         onNavigateForward={sidebarNavigateForward}
-        menuItems={menubarItems}
-        onShowMenu={sidebarShowMenu}
         revealed={sidebarRevealed}
       />
     ),
-    [isFullScreen, sidebarToggle, sidebarNavigateBack, sidebarNavigateForward, sidebarShowMenu, sidebarRevealed],
+    [isFullScreen, sidebarToggle, sidebarNavigateBack, sidebarNavigateForward, sidebarRevealed],
   )
   const contextRailSurfaceKey = activeGlobalSurfaceEntry?.id ?? null
   const sidebarContextRail = useMemo(
@@ -4994,6 +4992,9 @@ export default function WorkspaceManager() {
             // the workspace card: the rail takes the chat's ground, and keeps
             // the gap the sidebar's card would (owner ruling 2026-12-09).
             besideChat={sidebarCollapsed && !narrowViewport}
+            menuSlot={
+              menubarItems.length > 0 ? <AppMenuButton menuItems={menubarItems} onShowMenu={sidebarShowMenu} /> : null
+            }
             // The sidebar is hidden and the rail stays: Home brings it out
             // beside the rail (owner ruling 2026-12-09).
             homePeek={sidebarReveal.homePeek}
