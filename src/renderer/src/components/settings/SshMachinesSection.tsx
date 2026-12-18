@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useId, useState } from 'react'
 
 import type { SshEnvironmentSettings, SshEnvironmentSummary, SshPaneTraffic } from '../../../../shared/ssh-environments'
 import {
-  GhostButton,
+  CopyGlyphButton,
+  GroupHeader,
   InlineNotice,
   Input,
   MENU_LIST_CLASS,
@@ -16,7 +17,7 @@ import {
 import { Modal, ModalBody, ModalHeader } from '../ui/Modal'
 import { deleteContainer, type ContainerApi } from './ContainerMachinesSection'
 import { MachineGhRow } from './MachineGhRow'
-import { SettingCard, SettingsRow, SettingToggle } from './SettingsAtoms'
+import { SettingsRow, SettingToggle } from './SettingsAtoms'
 import { showToast } from '../../store/toastStore'
 import { isImeKey } from '../../utils/imeKey'
 import { copy } from '../../../../shared/copy'
@@ -81,10 +82,11 @@ export function sshAddress(resolved: NonNullable<SshEnvironmentSummary['resolved
 }
 
 /**
- * What only an SSH machine offers in its row's More menu: Disconnect while
- * connected, and Update for a server this app may replace, Retry update for
- * one whose update did not start. Connect, Retry and Sign in are the machine
- * list's own action, the same for every machine, and stay on the row.
+ * What only an SSH machine offers in its row's More menu about its
+ * connection: Disconnect while connected, and Update for a server this app
+ * may replace, Retry update for one whose update did not start. Connect,
+ * Retry and Sign in are the machine list's own action, the same for every
+ * machine, and stay on the row.
  */
 export function sshMachineMenuItems(
   machine: SshEnvironmentSummary,
@@ -126,183 +128,238 @@ export function sshMachineMenuItems(
   return []
 }
 
-export function SshMachineDetail({
+/**
+ * Forgets a machine once the person said so. Containers that this app made on
+ * it would be stranded, so each is deleted first as a container is, or, the
+ * machine being gone, only their records are dropped, as the person says.
+ * Resolves to what went wrong, in words, or null.
+ */
+async function forgetSshMachine(
+  machine: SshEnvironmentSummary,
+  machines: readonly SshEnvironmentSummary[],
+  api: Api & ContainerApi,
+  confirmDialog: ReturnType<typeof useConfirmDialog>['confirm'],
+): Promise<string | null> {
+  const words = copy.settings.sshMachinesSection
+  const yes = await confirmDialog({
+    title: words.forget(machine.label),
+    body: words.itsChatsStayOnThe,
+    confirmLabel: words.forget2,
+    tone: 'danger',
+  })
+  if (!yes) return null
+  // A machine forgotten takes its chats' views from the windows, and what
+  // each keeps of them: main records it once it went.
+  const forgotten = await api.sshEnvironmentForget(machine.id)
+  if (forgotten.ok) return null
+  if (!forgotten.containers?.length) return forgotten.message
+  const remove = await confirmDialog({
+    title: words.deleteTheContainersOnFirst(machine.label),
+    body: words.eachIsShownWithWhat(forgotten.message),
+    confirmLabel: words.deleteThemThenForget,
+    tone: 'danger',
+  })
+  if (remove) {
+    for (const id of forgotten.containers) {
+      const hosted = machines.find((each) => each.id === id)
+      if (!hosted) continue
+      const outcome = await deleteContainer(hosted, api, confirmDialog)
+      if (!outcome.deleted) return outcome.message
+    }
+    const after = await api.sshEnvironmentForget(machine.id)
+    return after.ok ? null : after.message
+  }
+  const recordsOnly = await confirmDialog({
+    title: words.forgetSContainerRecordsOnly(machine.label),
+    body: words.theContainersStayOnUntracked(machine.label),
+    confirmLabel: words.forgetTheRecords,
+    tone: 'danger',
+  })
+  if (!recordsOnly) return null
+  const dropped = await api.sshEnvironmentForget(machine.id, { containers: 'forget-records' })
+  return dropped.ok ? null : dropped.message
+}
+
+/**
+ * Everything an SSH machine's More menu holds: its connection's items, then
+ * Diagnostics, Stop the server for one this app started, and Forget. A
+ * container's menu keeps only the connection's items, since its own detail
+ * deletes it. `dialogs` is the diagnostics dialog, which the page renders.
+ */
+export function useSshMachineMenu(
+  api: (Api & ContainerApi) | null,
+  machines: readonly SshEnvironmentSummary[],
+): { itemsFor: (machine: SshEnvironmentSummary) => OverflowMenuItem[]; dialogs: React.ReactNode } {
+  const { confirm: confirmDialog } = useConfirmDialog()
+  const [diagnosed, setDiagnosed] = useState<SshEnvironmentSummary | null>(null)
+  const words = copy.settings.sshMachinesSection
+  const report = (message: string | null) => {
+    if (message) showToast({ tone: 'error', title: message })
+  }
+  const itemsFor = (machine: SshEnvironmentSummary): OverflowMenuItem[] => {
+    if (!api) return []
+    const connection = sshMachineMenuItems(machine, api, confirmDialog)
+    if (machine.container) return connection
+    return [
+      ...connection,
+      { id: 'diagnostics', label: words.diagnostics, onSelect: () => setDiagnosed(machine) },
+      ...(machine.server?.origin === 'bootstrap'
+        ? [
+            {
+              id: 'stop-server',
+              label: words.stopTheServer,
+              onSelect: () =>
+                void confirmDialog({
+                  title: words.stopTheStudioServerOn(machine.label),
+                  body: words.runningChatsGetAMinute,
+                  confirmLabel: words.stopIt,
+                  tone: 'danger',
+                }).then((yes) => (yes ? api.sshEnvironmentStopServer(machine.id) : undefined)),
+            },
+          ]
+        : []),
+      { kind: 'separator', id: 'forget-separator' },
+      {
+        id: 'forget',
+        label: words.forget2,
+        destructive: true,
+        onSelect: () =>
+          void forgetSshMachine(machine, machines, api, confirmDialog).then(report, (error: unknown) =>
+            report(error instanceof Error ? error.message : String(error)),
+          ),
+      },
+    ]
+  }
+  const dialogs =
+    api && diagnosed ? <SshDiagnosticsDialog machine={diagnosed} api={api} onClose={() => setDiagnosed(null)} /> : null
+  return { itemsFor, dialogs }
+}
+
+/** A machine's diagnostics, redacted for copying: read when the dialog opens. */
+function SshDiagnosticsDialog({
   machine,
-  machines,
   api,
+  onClose,
 }: {
   machine: SshEnvironmentSummary
-  /** Every saved machine: the containers on this one are deleted, each as a container is, before it is forgotten. */
-  machines: readonly SshEnvironmentSummary[]
-  api: Api & ContainerApi
+  api: Api
+  onClose: () => void
 }): React.JSX.Element {
-  const { confirm: confirmDialog } = useConfirmDialog()
+  const titleId = useId()
+  const [result, setResult] = useState<{ ok: true; text: string } | { ok: false; message: string } | null>(null)
+  useEffect(() => {
+    let current = true
+    void api
+      .sshEnvironmentDiagnostics(machine.id)
+      .then(
+        (read) => read,
+        (error: unknown) => ({ ok: false as const, message: error instanceof Error ? error.message : String(error) }),
+      )
+      .then((read) => {
+        if (current) setResult(read)
+      })
+    return () => {
+      current = false
+    }
+  }, [api, machine.id])
+  return (
+    <Modal open onClose={onClose} labelledBy={titleId} size="wide">
+      <ModalHeader
+        title={copy.settings.sshMachinesSection.diagnosticsFor(machine.label)}
+        titleId={titleId}
+        onClose={onClose}
+      />
+      <ModalBody>
+        {result === null ? null : result.ok ? (
+          // The text alone, with the one thing to do with it in its corner.
+          <div className="relative">
+            <pre className="max-h-[60vh] overflow-auto whitespace-pre-wrap break-words rounded-md border border-[color:var(--border-subtle)] bg-[color:var(--bg-app)] py-2 pl-3 pr-8 font-mono text-meta text-[color:var(--text-default)]">
+              {result.text}
+            </pre>
+            <span className="absolute right-1.5 top-1.5">
+              <CopyGlyphButton
+                text={result.text}
+                label={copy.settings.sshMachinesSection.copyTheDiagnostics}
+                size="xs"
+              />
+            </span>
+          </div>
+        ) : (
+          <InlineNotice tone="error" title={result.message} />
+        )}
+      </ModalBody>
+    </Modal>
+  )
+}
+
+export function SshMachineDetail({ machine, api }: { machine: SshEnvironmentSummary; api: Api }): React.JSX.Element {
   const installId = useId()
+  const advancedId = useId()
   const [installDir, setInstallDir] = useState(machine.settings.installDir ?? '')
   const [problem, setProblem] = useState<string | null>(null)
-  const [diagnostics, setDiagnostics] = useState<string | null>(null)
+  const [advanced, setAdvanced] = useState(false)
+  const words = copy.settings.sshMachinesSection
   const write = (patch: Partial<SshEnvironmentSettings>) =>
     void api.sshEnvironmentUpdate(machine.id, patch).then((result) => setProblem(result.ok ? null : result.message))
-  const resolved = machine.resolved
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
+      {/* Facts its last connect found that change what the person can expect
+          of it, such as a login that ends every process on log-out. */}
       {machine.notes.map((note) => (
         <p key={note} className={MUTED}>
           {note}
         </p>
       ))}
       {problem ? <InlineNotice tone="warn" title={problem} /> : null}
-      {/* The machine's GitHub CLI, as its last connect found it: its chats
-          open pull requests with it. Asked again on the next connect. */}
-      {machine.gh ? (
-        <SettingCard>
+      <div className="divide-y divide-[color:var(--border-subtle)]">
+        {/* The machine's GitHub CLI, as its last connect found it: its chats
+            open pull requests with it. Asked again on the next connect. */}
+        {machine.gh ? (
           <MachineGhRow
-            as="div"
+            layout="setting"
             status={machine.gh}
             machine={{ kind: 'ssh', os: machine.gh.os }}
             machineLabel={machine.label}
           />
-        </SettingCard>
-      ) : null}
-      <div className="divide-y divide-[color:var(--border-subtle)]">
-        <SettingsRow label={copy.settings.sshMachinesSection.reachedAs}>
-          <span className="font-mono text-body text-[color:var(--text-default)]">
-            {resolved
-              ? copy.settings.sshMachinesSection.addressVia(
-                  `${resolved.user}@${resolved.hostname}:${resolved.port}`,
-                  resolved.proxyJump,
-                )
-              : machine.destination}
-          </span>
-        </SettingsRow>
-        {machine.server ? (
-          <SettingsRow label={copy.settings.sshMachinesSection.studioServer}>
-            <span className="font-mono text-body text-[color:var(--text-default)]">{machine.server.version}</span>
-          </SettingsRow>
         ) : null}
         <SettingToggle
-          label={copy.settings.sshMachinesSection.keepTheServerRunning}
+          label={words.keepTheServerRunning}
           enabled={machine.settings.keepRunning}
           onChange={(keepRunning) => write({ keepRunning })}
         />
-        <SettingsRow label={copy.settings.sshMachinesSection.browserTabsNetwork}>
-          <Select
-            ariaLabel={copy.settings.sshMachinesSection.browserTabTrafficThrough(machine.label)}
-            items={PANE_TRAFFIC_ITEMS}
-            value={machine.settings.paneTraffic}
-            onChange={(paneTraffic) => write({ paneTraffic })}
-          />
-        </SettingsRow>
-        <SettingToggle
-          label={copy.settings.sshMachinesSection.downloadNodeJsOnThe}
-          enabled={machine.settings.remoteDownload}
-          onChange={(remoteDownload) => write({ remoteDownload })}
-        />
-        <SettingsRow
-          label={copy.settings.sshMachinesSection.installDirectory}
-          help={copy.settings.sshMachinesSection.setThisOnlyWhenNoexec}
-          htmlFor={installId}
-        >
-          <Input
-            id={installId}
-            value={installDir}
-            onChange={(event) => setInstallDir(event.target.value)}
-            onBlur={() => write({ installDir: installDir.trim() || null })}
-            placeholder={copy.settings.sshMachinesSection.localShareBuilddogStudio}
-            size="md"
-            variant="well"
-            fullWidth={false}
-            className={ROW_FIELD}
-          />
-        </SettingsRow>
       </div>
-      <div className="flex flex-wrap gap-2">
-        {machine.server?.origin === 'bootstrap' ? (
-          <GhostButton
-            size="sm"
-            onClick={() =>
-              void confirmDialog({
-                title: copy.settings.sshMachinesSection.stopTheStudioServerOn(machine.label),
-                body: copy.settings.sshMachinesSection.runningChatsGetAMinute,
-                confirmLabel: copy.settings.sshMachinesSection.stopIt,
-                tone: 'danger',
-              }).then((yes) => (yes ? api.sshEnvironmentStopServer(machine.id) : undefined))
-            }
-          >
-            {copy.settings.sshMachinesSection.stopServerOnMachine(machine.label)}
-          </GhostButton>
-        ) : null}
-        <GhostButton
-          size="sm"
-          onClick={() =>
-            void api
-              .sshEnvironmentDiagnostics(machine.id)
-              .then((result) => setDiagnostics(result.ok ? result.text : result.message))
-          }
-        >
-          {copy.settings.sshMachinesSection.diagnostics}
-        </GhostButton>
-        <GhostButton
-          size="sm"
-          onClick={() =>
-            void confirmDialog({
-              title: copy.settings.sshMachinesSection.forget(machine.label),
-              body: copy.settings.sshMachinesSection.itsChatsStayOnThe,
-              confirmLabel: copy.settings.sshMachinesSection.forget2,
-              tone: 'danger',
-            }).then(async (yes) => {
-              if (!yes) return
-              // A machine forgotten takes its chats' views from the windows,
-              // and what each keeps of them: main records it once it went.
-              const forgotten = await api.sshEnvironmentForget(machine.id)
-              if (forgotten.ok || !forgotten.containers?.length) {
-                if (!forgotten.ok) setDiagnostics(forgotten.message)
-                return
-              }
-              // Containers Studio made there would be stranded: each is deleted first, as a
-              // container is (what exists only in it said before it goes), or, the machine
-              // being gone, only their records are dropped, as the person says.
-              const remove = await confirmDialog({
-                title: copy.settings.sshMachinesSection.deleteTheContainersOnFirst(machine.label),
-                body: copy.settings.sshMachinesSection.eachIsShownWithWhat(forgotten.message),
-                confirmLabel: copy.settings.sshMachinesSection.deleteThemThenForget,
-                tone: 'danger',
-              })
-              if (remove) {
-                for (const id of forgotten.containers) {
-                  const hosted = machines.find((each) => each.id === id)
-                  if (!hosted) continue
-                  const outcome = await deleteContainer(hosted, api, confirmDialog)
-                  if (!outcome.deleted) {
-                    if (outcome.message) setDiagnostics(outcome.message)
-                    return
-                  }
-                }
-                const after = await api.sshEnvironmentForget(machine.id)
-                if (!after.ok) setDiagnostics(after.message)
-                return
-              }
-              const recordsOnly = await confirmDialog({
-                title: copy.settings.sshMachinesSection.forgetSContainerRecordsOnly(machine.label),
-                body: copy.settings.sshMachinesSection.theContainersStayOnUntracked(machine.label),
-                confirmLabel: copy.settings.sshMachinesSection.forgetTheRecords,
-                tone: 'danger',
-              })
-              if (recordsOnly) {
-                const dropped = await api.sshEnvironmentForget(machine.id, { containers: 'forget-records' })
-                if (!dropped.ok) setDiagnostics(dropped.message)
-              }
-            })
-          }
-        >
-          {copy.settings.sshMachinesSection.forget2}
-        </GhostButton>
+      {/* The settings few people change, folded away until asked for. */}
+      <div>
+        <GroupHeader title={words.advanced} expanded={advanced} onExpandedChange={setAdvanced} controls={advancedId} />
+        <div id={advancedId} hidden={!advanced} className="divide-y divide-[color:var(--border-subtle)]">
+          <SettingsRow label={words.browserTabsNetwork}>
+            <Select
+              ariaLabel={words.browserTabTrafficThrough(machine.label)}
+              items={PANE_TRAFFIC_ITEMS}
+              value={machine.settings.paneTraffic}
+              onChange={(paneTraffic) => write({ paneTraffic })}
+            />
+          </SettingsRow>
+          <SettingToggle
+            label={words.downloadNodeJsOnThe}
+            enabled={machine.settings.remoteDownload}
+            onChange={(remoteDownload) => write({ remoteDownload })}
+          />
+          <SettingsRow label={words.installDirectory} help={words.onlyForANoexecHome} htmlFor={installId}>
+            <Input
+              id={installId}
+              value={installDir}
+              onChange={(event) => setInstallDir(event.target.value)}
+              onBlur={() => write({ installDir: installDir.trim() || null })}
+              placeholder={words.localShareBuilddogStudio}
+              size="md"
+              variant="well"
+              fullWidth={false}
+              className={ROW_FIELD}
+            />
+          </SettingsRow>
+        </div>
       </div>
-      {diagnostics ? (
-        <pre className="whitespace-pre-wrap break-words rounded-md border border-[color:var(--border-subtle)] px-3 py-2 font-mono text-meta text-[color:var(--text-default)]">
-          {diagnostics}
-        </pre>
-      ) : null}
     </div>
   )
 }

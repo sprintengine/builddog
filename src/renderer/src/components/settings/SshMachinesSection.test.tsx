@@ -6,7 +6,13 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 import { DEFAULT_SSH_ENVIRONMENT_SETTINGS, type SshEnvironmentSummary } from '../../../../shared/ssh-environments'
 import { useToastStore } from '../../store/toastStore'
 import { ConfirmDialogProvider } from '../ui'
-import { AddSshMachineDialog, sshDestination, sshMachineMenuItems } from './SshMachinesSection'
+import {
+  AddSshMachineDialog,
+  SshMachineDetail,
+  sshDestination,
+  sshMachineMenuItems,
+  useSshMachineMenu,
+} from './SshMachinesSection'
 
 let root: Root
 let host: HTMLDivElement
@@ -186,4 +192,72 @@ test('a host that cannot be added says why in the dialog, which stays open', asy
   await submit()
   expect(document.querySelector('[role="alert"]')?.textContent).toContain('The port is a number')
   expect(calls).toEqual([])
+})
+
+let menuItems: Array<{ id: string; label?: string; onSelect?: () => void }> = []
+function MenuHarness({ machine: shown }: { machine: SshEnvironmentSummary }) {
+  const menu = useSshMachineMenu(api as never, [shown])
+  menuItems = menu.itemsFor(shown) as never
+  return <>{menu.dialogs}</>
+}
+
+test('Diagnostics, Stop the server and Forget are in the machine’s More menu, and a container’s menu has none of them', async () => {
+  const words = (shown: SshEnvironmentSummary) => {
+    act(() =>
+      root.render(
+        <ConfirmDialogProvider>
+          <MenuHarness machine={shown} />
+        </ConfirmDialogProvider>,
+      ),
+    )
+    return menuItems.map((item) => item.label ?? '—')
+  }
+  expect(words(machine({}))).toEqual(['Diagnostics', '—', 'Forget'])
+  expect(
+    words(
+      machine({ state: 'connected', action: null, server: { version: '1.0.0', origin: 'bootstrap', startedBy: null } }),
+    ),
+  ).toEqual(['Disconnect', 'Diagnostics', 'Stop the server', '—', 'Forget'])
+  expect(
+    words(
+      machine({
+        container: { host: { kind: 'local' }, image: 'node', name: 'sandbox', createdAt: 0 } as never,
+      }),
+    ),
+  ).toEqual([])
+})
+
+test('Diagnostics opens in a dialog of its own', async () => {
+  await render(<MenuHarness machine={machine({})} />)
+  await act(async () => menuItems.find((item) => item.id === 'diagnostics')!.onSelect!())
+  await flush()
+  const dialog = document.querySelector('[role="dialog"]')!
+  expect(dialog.textContent).toContain('Diagnostics for build-box')
+  expect(dialog.textContent).toContain('Machine: build-box')
+})
+
+test('the detail: Keep the server running in view, the rest under Advanced, and GitHub CLI as a row of its own', async () => {
+  await render(
+    <SshMachineDetail
+      machine={machine({ gh: { installed: true, version: '2.62.0', signedIn: false, os: 'Linux' } })}
+      api={api as never}
+    />,
+  )
+  const text = host.textContent ?? ''
+  expect(text).toContain('Keep the server running')
+  expect(text).toContain('Not signed in. Run gh auth login in a terminal there.')
+  expect(text).not.toContain('Reached as')
+  const advanced = document.querySelector<HTMLButtonElement>('button[aria-expanded][aria-label$="Advanced"]')!
+  expect(advanced.getAttribute('aria-expanded')).toBe('false')
+  const region = document.getElementById(advanced.getAttribute('aria-controls')!)!
+  expect(region.hidden).toBe(true)
+  expect(region.textContent).toContain('Install directory')
+  await act(async () => advanced.click())
+  expect(region.hidden).toBe(false)
+  // A setting written says what went wrong, when it did.
+  api.sshEnvironmentUpdate = async () =>
+    ({ ok: false as const, message: 'The install directory must be a path.' }) as never
+  await act(async () => [...document.querySelectorAll<HTMLButtonElement>('[role="switch"]')][0]!.click())
+  await flush()
+  expect(host.textContent).toContain('The install directory must be a path.')
 })

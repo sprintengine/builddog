@@ -2295,6 +2295,9 @@ export const en = {
           ) =>
             `Machine: ${os} ${machine}, ${libc}; install directory ${base} (${exec ? 'can run programs' : 'noexec'}, ${freeKb ?? '?'} KB free${fstype ? `, ${fstype}` : ''})`,
           lastBootstrap: (steps: string) => `Last bootstrap: ${steps}`,
+          lastInstall: (version: string, megabytes: number) =>
+            `Last install: BuildDog server ${version}, ${megabytes} MB`,
+          sshConfigSays: 'Your SSH config:',
           bootstrapStep: (step: string, ms: number) => `${step} ${ms} ms`,
           sshSaid: 'ssh said:',
           yourSSHConfigTurnsHost:
@@ -2343,8 +2346,7 @@ export const en = {
           startingTheBuildDogServerOn: (label: unknown) => `Starting the BuildDog server on ${label}…`,
           buildDogCouldntReadSSetup: (label: unknown) => `BuildDog couldn't read ${label}'s setup.`,
           checking: (label: unknown) => `Checking ${label}…`,
-          installingBuildDogServerOnMB: (version: unknown, label: unknown, megabytes: unknown) =>
-            `Installing BuildDog server ${version} on ${label} (${megabytes} MB)…`,
+          installingTheBuildDogServer: 'Installing the BuildDog server…',
           updatingTheBuildDogServerOn3: (label: unknown) => `Updating the BuildDog server on ${label} failed.`,
           theBuildDogServerOnDid: (label: unknown) => `The BuildDog server on ${label} did not start.`,
           theBuildDogServerOnCould: (label: unknown, reason: unknown) =>
@@ -11480,6 +11482,20 @@ export const en = {
             ] as const),
       installedAndSignedIn: 'Installed and signed in.',
       installed: 'Installed.',
+      checking: 'Checking…',
+      theMachineDidNotSay: <T>(gh: T) => ['The machine did not say whether ', gh, ' is installed.'] as const,
+      notInstalled: 'Not installed.',
+      notSignedInThere: <T>(login: T, reuse: T | null) =>
+        reuse === null
+          ? (['Not signed in. Run ', login, ' in a terminal there.'] as const)
+          : ([
+              'Not signed in. Run ',
+              login,
+              " in a terminal there, or reuse This PC's sign-in with ",
+              reuse,
+              ' inside WSL.',
+            ] as const),
+      signedIn: 'Signed in.',
     },
     // src/renderer/src/components/settings/MachineMarkPicker.tsx
     machineMarkPicker: {
@@ -11932,15 +11948,11 @@ export const en = {
         'It was started outside this app and may serve other clients. Its chats get a minute to finish first.',
       updateIt: 'Update it',
       update: 'Update',
-      reachedAs: 'Reached as',
-      studioServer: 'BuildDog server',
       keepTheServerRunning: 'Keep the server running',
       browserTabsNetwork: "Browser tabs' network",
       browserTabTrafficThrough: (label: unknown) => `Browser tab traffic through ${label}`,
       downloadNodeJsOnThe: 'Download Node.js on the machine',
       installDirectory: 'Install directory',
-      setThisOnlyWhenNoexec:
-        'Set this only when the machine’s home folder is mounted noexec. BuildDog then installs its runtime and server here.',
       localShareBuilddogStudio: '~/.local/share/builddog',
       stopTheStudioServerOn: (label: unknown) => `Stop the BuildDog server on ${label}?`,
       runningChatsGetAMinute: 'Running chats get a minute to finish.',
@@ -11958,7 +11970,6 @@ export const en = {
         `The containers stay on ${label}, untracked. Only do this if ${label} is gone.`,
       forgetTheRecords: 'Forget the records',
       addressVia: (address: string, proxyJump: string | null) => (proxyJump ? `${address} via ${proxyJump}` : address),
-      stopServerOnMachine: (machine: string) => `Stop server on ${machine}`,
       addAnSSHMachine: 'Add an SSH machine',
       theFirstConnectionInstalls: 'The first connection installs the server that its chats run on.',
       sshHostOrAlias: 'SSH host or alias',
@@ -11969,6 +11980,11 @@ export const en = {
       adding: 'Adding…',
       addedConnecting: (destination: string) => `Added ${destination}. Connecting to it now.`,
       thePortIsANumber: 'The port is a number, such as 22.',
+      advanced: 'Advanced',
+      onlyForANoexecHome: 'Only for a machine whose home folder is mounted noexec.',
+      diagnosticsFor: (label: string) => `Diagnostics for ${label}`,
+      copyTheDiagnostics: 'Copy the diagnostics',
+      stopTheServer: 'Stop the server',
     },
     // src/renderer/src/components/settings/StudioServerSettings.tsx
     studioServerSettings: {

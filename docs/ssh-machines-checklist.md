@@ -25,7 +25,8 @@ examples call it `build-box`, with a user `dev`.
 3. Check the fingerprint against the machine (`ssh-keygen -lf
    /etc/ssh/ssh_host_ed25519_key.pub` there), then Trust and connect.
    Expect: your passphrase asked once if your key has one and is not in
-   ssh-agent; "Installing BuildDog server <version> on build-box (N MB)…";
+   ssh-agent; "Installing the BuildDog server…" (its Diagnostics name the
+   version and the size);
    "Starting the BuildDog server on build-box…"; then "Connected".
 4. On build-box: `ls -la ~/.local/share/builddog/data/run`.
    Expect: the directory `drwx------`, `owner-token` and `server.json`
@@ -79,7 +80,7 @@ examples call it `build-box`, with a user `dev`.
 ## 4. A Windows desktop (no automated coverage yet)
 
 1. `where ssh` lists `C:\Windows\System32\OpenSSH\ssh.exe` first; Settings ›
-   Machines › build-box › Diagnostics names that one, even with Git for
+   Machines › build-box › More › Diagnostics names that one, even with Git for
    Windows' `ssh.exe` earlier on `PATH`.
 2. The first connection's host-key dialog appears (the askpass `.cmd` shim
    runs), and the key lands in `%USERPROFILE%\.ssh\known_hosts`.
@@ -101,5 +102,5 @@ examples call it `build-box`, with a user `dev`.
    most).
 2. Connect again from the older build. Expect: "build-box runs BuildDog server
    Y; this app is X. Update this app to use it." The server is not touched.
-3. Stop server on build-box, then Forget. Expect: the server gone from `ps`
+3. From build-box's More menu, Stop the server, then Forget. Expect: the server gone from `ps`
    there; the machine gone from Settings; its chats still on build-box.

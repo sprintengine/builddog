@@ -134,9 +134,7 @@ test.skipIf(!DOCKER_TESTS)(
         ['host-key', 'passphrase', 'passphrase'],
         'the host key once (ssh wrote it), the passphrase once per session',
       )
-      assert.ok(
-        changes.some((line) => /^installing: Installing BuildDog server .* on build-box \(\d+ MB\)/u.test(line)),
-      )
+      assert.ok(changes.some((line) => /^installing: Installing the BuildDog server…$/u.test(line)))
       assert.match(env.summary().diagnostics.noise, /Welcome to build-box/u)
       const serverPid = Number(
         fixture.exec('sed -n \'s/.*"pid":\\([0-9]*\\).*/\\1/p\' /home/dev/.local/share/builddog/data/run/server.json'),

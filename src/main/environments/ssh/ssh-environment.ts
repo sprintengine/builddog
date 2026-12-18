@@ -161,7 +161,14 @@ export type SshEnvironmentView = {
   /** The machine's GitHub CLI as the last probe found it, with the OS it runs; null before one. */
   gh: SshMachineGh | null
   /** The last bootstrap's steps and what ssh said, for Settings › Diagnostics. */
-  diagnostics: { noise: string; stderr: string; steps: Array<{ step: string; ms: number }>; probe: Probe | null }
+  diagnostics: {
+    noise: string
+    stderr: string
+    steps: Array<{ step: string; ms: number }>
+    probe: Probe | null
+    /** What the last install sent: the server's version and the archive's size, which the state line leaves out. */
+    install?: { version: string; megabytes: number }
+  }
 }
 
 class StepError extends Error {
@@ -719,14 +726,16 @@ export class SshEnvironment {
       session.kill()
       throw new StepError('failed', space)
     }
+    // The state line stays short: the row it shows on already names the
+    // machine, and the version and the size are kept for its diagnostics.
+    diagnostics.install = {
+      version: this.deps.app.version,
+      megabytes: Math.max(1, Math.round(archive.bytes / (1024 * 1024))),
+    }
     if (shows())
       this.set({
         state: 'installing',
-        stateText: copy.main.environments.ssh.sshEnvironment.installingBuildDogServerOnMB(
-          this.deps.app.version,
-          label,
-          Math.max(1, Math.round(archive.bytes / (1024 * 1024))),
-        ),
+        stateText: copy.main.environments.ssh.sshEnvironment.installingTheBuildDogServer,
         working: true,
       })
     await session.waitForSend(10_000)

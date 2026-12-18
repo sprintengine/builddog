@@ -88,6 +88,41 @@ test('a signed-in gh says so', () => {
   expect(text).toContain('Installed and signed in.')
 })
 
+test('as a setting among a machine’s own, it says its state about the machine whose card it is in, and why only while something is to do', () => {
+  const notSignedIn = render(
+    <MachineGhRow
+      layout="setting"
+      status={{ installed: true, version: '2.62.0', signedIn: false }}
+      machine={{ kind: 'ssh', os: 'Linux' }}
+      machineLabel="build-box"
+    />,
+  )
+  expect(notSignedIn).toContain('GitHub CLI')
+  expect(notSignedIn).toContain('2.62.0')
+  expect(notSignedIn).toContain('Not signed in. Run gh auth login in a terminal there.')
+  expect(notSignedIn).toContain(GH_NEEDED_FOR)
+  expect(notSignedIn).not.toContain('build-box')
+  const missing = render(
+    <MachineGhRow
+      layout="setting"
+      status={{ installed: false, version: null, signedIn: null }}
+      machine={{ kind: 'ssh', os: 'Darwin' }}
+      machineLabel="mac-mini"
+    />,
+  )
+  expect(missing).toContain('Not installed. Install it there with brew install gh.')
+  const ready = render(
+    <MachineGhRow
+      layout="setting"
+      status={{ installed: true, version: '2.62.0', signedIn: true }}
+      machine={{ kind: 'ssh', os: 'Linux' }}
+      machineLabel="build-box"
+    />,
+  )
+  expect(ready).toContain('Signed in.')
+  expect(ready).not.toContain(GH_NEEDED_FOR)
+})
+
 test('the WSL section asks the machine, and asks again on a re-check', async () => {
   const asked: string[] = []
   ;(window as { api?: unknown }).api = {
