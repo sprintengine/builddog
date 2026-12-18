@@ -30,6 +30,13 @@ import { claudeStatusLineUpdates } from './sources'
 // not plan limits (each provider checks its own session's billing before it
 // reports either), so all it may change here is a provider no subscription has
 // spoken for this run: it must not wipe what the subscription's chats report.
+//
+// An extension may also provide a provider's reading (a usage-limit provider,
+// `server/usage-limits/extension-usage-limits.ts`), for a person whose agents
+// run on a key through an organisation's gateway, with a budget that only the
+// organisation's service knows. Its reading is whole each time, replaces what
+// the CLI reports for as long as it is given, is shown whatever the billing,
+// and is never written to the cache: the extension reports again as it starts.
 
 /** Part of a window, as one report has it: fields left undefined keep what was known. */
 export type UsageWindowUpdate = {
@@ -42,6 +49,14 @@ export type UsageWindowUpdate = {
   /** The model family that the window meters, said with the label it goes with. */
   model?: string
   status?: UsageLimitStatus
+}
+
+/** A provider's reading as an extension gives it: every window it has, each time. */
+export type ProvidedUsageReading = {
+  /** The extension's provider that gave it, as `<extension id>/<provider id>`. */
+  source: string
+  plan?: string
+  windows: UsageWindowUpdate[]
 }
 
 export type UsageRateLimitAnswer = {
@@ -61,6 +76,11 @@ export type UsageLimitsStore = {
   noteBilling(provider: UsageLimitProvider, billing: Exclude<UsageLimitBilling, 'unknown'>, plan?: string): void
   /** Windows a source reported; each merges into the window of the same id. Only a subscription reports them. */
   noteWindows(provider: UsageLimitProvider, updates: UsageWindowUpdate[], at?: number): void
+  /**
+   * An extension's reading of a provider, which replaces what its CLI reports
+   * until it is taken back with null.
+   */
+  noteProvided(provider: UsageLimitProvider, reading: ProvidedUsageReading | null, at?: number): void
   /** A turn failed on a usage limit. Marks the window it named, and tells `onLimitHit`'s listeners. */
   noteLimitHit(hit: Omit<UsageLimitHit, 'at'> & { at?: number }): void
   /** One snapshot per provider with something to show: never an API-billed one, never one with no windows. */
@@ -86,6 +106,8 @@ type ProviderEntry = {
   // A session on a subscription has spoken in this run: signed in, reported
   // windows or hit a limit. Readings restored from an earlier run do not count.
   subscribedThisRun?: boolean
+  // An extension's reading, which is what is shown and asked while it is here.
+  provided?: { source: string; plan?: string; windows: Map<string, UsageLimitWindow>; observedAt: number }
 }
 
 // A reading republished with nothing changed but its age, so the "as of" a
@@ -110,6 +132,22 @@ export function createUsageLimitsStore(options: { now?: () => number } = {}): Us
   }
 
   function snapshotOf(provider: UsageLimitProvider, entry: ProviderEntry): UsageLimitSnapshot | null {
+    const provided = entry.provided
+    if (provided)
+      return provided.windows.size === 0
+        ? null
+        : {
+            provider,
+            billing: entry.billing,
+            ...(provided.plan ? { plan: provided.plan } : {}),
+            windows: [...provided.windows.values()],
+            observedAt: provided.observedAt,
+          }
+    return reportedSnapshotOf(provider, entry)
+  }
+
+  /** What the CLI reported, which the cache keeps. */
+  function reportedSnapshotOf(provider: UsageLimitProvider, entry: ProviderEntry): UsageLimitSnapshot | null {
     if (entry.billing === 'api' || entry.windows.size === 0) return null
     return {
       provider,
@@ -155,7 +193,7 @@ export function createUsageLimitsStore(options: { now?: () => number } = {}): Us
     for (const listener of changedListeners) listener(next)
   }
 
-  function mergeWindow(entry: ProviderEntry, update: UsageWindowUpdate, at: number): void {
+  function mergeWindow(entry: Pick<ProviderEntry, 'windows'>, update: UsageWindowUpdate, at: number): void {
     const previous = entry.windows.get(update.id)
     const resetsAt = update.resetsAt !== undefined ? update.resetsAt : (previous?.resetsAt ?? null)
     const usedPercent = update.usedPercent !== undefined ? update.usedPercent : (previous?.usedPercent ?? null)
@@ -229,6 +267,28 @@ export function createUsageLimitsStore(options: { now?: () => number } = {}): Us
       }
       publish()
     },
+    noteProvided(provider, reading, at = clock()) {
+      const entry = entryFor(provider)
+      if (reading === null) {
+        if (!entry.provided) return
+        delete entry.provided
+        publish()
+        return
+      }
+      // Whole each time: a window that the reading leaves out is gone. One
+      // that it names again keeps what `mergeWindow` carries across readings.
+      const merged = { windows: new Map(entry.provided?.windows) }
+      for (const update of reading.windows) mergeWindow(merged, update, at)
+      const named = new Set(reading.windows.map((update) => update.id))
+      for (const id of [...merged.windows.keys()]) if (!named.has(id)) merged.windows.delete(id)
+      entry.provided = {
+        source: reading.source,
+        ...(reading.plan ? { plan: reading.plan } : {}),
+        windows: merged.windows,
+        observedAt: at,
+      }
+      publish()
+    },
     noteLimitHit(input) {
       const at = input.at ?? clock()
       const entry = entryFor(input.provider)
@@ -257,6 +317,12 @@ export function createUsageLimitsStore(options: { now?: () => number } = {}): Us
     state,
     rateLimit(provider, now = clock()) {
       const entry = entries.get(provider)
+      if (entry?.provided) {
+        const limiting = limitingWindows(entry.provided, now)
+        return limiting.windowId
+          ? { limited: true, resetsAt: limiting.resetsAt, windowId: limiting.windowId }
+          : { limited: false, resetsAt: null, windowId: null }
+      }
       if (!entry || entry.billing === 'api') return { limited: false, resetsAt: null, windowId: null }
       const limiting = limitingWindows(entry, now)
       if (limiting.windowId) return { limited: true, resetsAt: limiting.resetsAt, windowId: limiting.windowId }
@@ -291,7 +357,14 @@ export function createUsageLimitsStore(options: { now?: () => number } = {}): Us
     },
     persisted(now = clock()) {
       const out: UsageLimitSnapshot[] = []
-      for (const snapshot of state().snapshots) {
+      // What an extension gave is not kept: it gives it again as it starts.
+      const reported: UsageLimitSnapshot[] = []
+      for (const provider of USAGE_LIMIT_PROVIDERS) {
+        const entry = entries.get(provider)
+        const snapshot = entry ? reportedSnapshotOf(provider, entry) : null
+        if (snapshot) reported.push(snapshot)
+      }
+      for (const snapshot of reported) {
         const windows = snapshot.windows.filter((window) => !usageWindowHasReset(window, now))
         if (windows.length > 0) out.push({ ...snapshot, windows })
       }
@@ -303,7 +376,10 @@ export function createUsageLimitsStore(options: { now?: () => number } = {}): Us
 // The account-wide windows holding the provider back now, and when the last of
 // them lifts: every one has to before a turn can run again. A model's own
 // window holds back only the chats on that model, so it is not one of them.
-function limitingWindows(entry: ProviderEntry, now: number): { resetsAt: number | null; windowId: string | null } {
+function limitingWindows(
+  entry: Pick<ProviderEntry, 'windows'>,
+  now: number,
+): { resetsAt: number | null; windowId: string | null } {
   let windowId: string | null = null
   let resetsAt: number | null = null
   for (const window of entry.windows.values()) {

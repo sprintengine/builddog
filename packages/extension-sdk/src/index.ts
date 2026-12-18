@@ -1647,6 +1647,7 @@ export {
   type ExtensionSkillContribution,
   type ExtensionAgentContextContribution,
   type ExtensionSpeechProviderContribution,
+  type ExtensionUsageLimitsProviderContribution,
   type ExtensionMenuPlace,
   type ExtensionSurfaceContribution,
   type ExtensionSurfacePoint,
@@ -1826,6 +1827,29 @@ export {
   type SpeechTranscribeParams,
   type SpeechTranscribeResult,
 } from './speech.js'
+
+// Where BuildDog reads an agent runtime's usage limits when its CLI cannot say
+// (`contributes.usageLimitsProviders`, `limits:provide`): what `read` answers,
+// the validator that both sides read, and the registration for a worker.
+export {
+  USAGE_LIMITS_MAX_WINDOWS,
+  USAGE_LIMITS_PROVIDER_FAILED,
+  USAGE_LIMITS_READ_TIMEOUT_MS,
+  USAGE_LIMITS_REFRESH_DEFAULT_SECONDS,
+  USAGE_LIMITS_REFRESH_MAX_SECONDS,
+  USAGE_LIMITS_REFRESH_MIN_SECONDS,
+  USAGE_LIMITS_RUNTIMES,
+  USAGE_LIMITS_TEXT_MAX_CHARS,
+  USAGE_LIMITS_WINDOW_ID_RE,
+  usageLimitsProviderMethods,
+  usageLimitsReadResultProblem,
+  type UsageLimitsProviderHandlers,
+  type UsageLimitsProviderReading,
+  type UsageLimitsProviderWindow,
+  type UsageLimitsReadContract,
+  type UsageLimitsReadResult,
+  type UsageLimitsRuntime,
+} from './usage-limits-provider.js'
 
 // What a content extension's syntax files hold, checked the same way by the
 // author's tools, at install and each time Studio serves them.

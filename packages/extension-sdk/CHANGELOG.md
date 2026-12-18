@@ -2,6 +2,19 @@
 
 ## 0.13.0
 
+### Usage-limit providers
+
+- An extension may tell BuildDog how much of a plan or budget the person's
+  agents have used, when their CLI cannot say: an agent on a key through an
+  organisation's gateway has no subscription limits to report.
+  `contributes.usageLimitsProviders` names the worker method that answers the
+  reading, and the runtimes that it covers, under the new `limits:provide`
+  permission. BuildDog calls the method on a timer and draws what it answers
+  wherever a subscription's limits are drawn.
+- `usageLimitsProviderMethods` registers the method, and
+  `usageLimitsReadResultProblem` says why BuildDog would refuse a reading.
+  The `usage-limits-providers` guide topic describes the call.
+
 The SDK now has the version of the BuildDog that carries it, so `0.13.0` is
 the SDK in BuildDog 0.13.0, and a nightly's SDK has the nightly's version.
 The `4.0.0-beta` numbers below were the SDK's own.
