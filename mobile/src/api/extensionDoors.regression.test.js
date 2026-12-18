@@ -12,7 +12,9 @@ const { test } = require("node:test");
 const buildRoot = path.resolve(__dirname, "../../.mobile-test-build");
 const { doorRailIcon, doorStudio, listDoors } = require(path.join(buildRoot, "mobile/src/api/extensionDoors.js"));
 const { fakeDesktopStudio } = require(path.join(buildRoot, "mobile/src/__verify__/fakeDesktopStudio.js"));
-const { MACHINE_TICKET_TIMEOUT_MS, closeDesktopStudios } = require(path.join(buildRoot, "mobile/src/api/desktopStudio.js"));
+const { MACHINE_TICKET_TIMEOUT_MS, closeDesktopStudios, holdCarriedStudio } = require(
+  path.join(buildRoot, "mobile/src/api/desktopStudio.js"),
+);
 const { doorTargetOf } = require(path.join(buildRoot, "mobile/src/features/doors/machineDoors.js"));
 
 let desktops = 0;
@@ -149,7 +151,7 @@ test("a WSL distribution's doors are listed through the desktop, over the connec
   // The ticket names the server, and the socket opens on the path that the desktop carries to it.
   assert.deepEqual(desktop.ticketBodies.at(-1), { environmentId: "env-ubuntu" });
   assert.equal(new URL(desktop.socketUrls.at(-1)).pathname, "/tailnet/v1/environments/env-ubuntu/studio");
-  // A machine's server is connected to on the first ask: it needs no hold, as a chat container does.
+  // The list holds the machine's connection for its read: one socket, opened for it.
   assert.equal(desktop.socketUrls.length, 1);
   // The desktop's own doors are a connection of their own.
   const own = await listDoors(doorTargetOf({ session, machine: null }), options);
@@ -197,12 +199,68 @@ test("the same extension's glyph on the desktop and in WSL is read from each, an
 test("a WSL door's frame and host calls go to the server there, never to the desktop's own", async () => {
   const desktop = desktopWithWsl();
   const options = { fetchImpl: desktop.fetchImpl, WebSocket: desktop.WebSocket };
-  const studio = doorStudio(doorTargetOf({ session: target(), machine: ubuntu }), options);
+  const where = doorTargetOf({ session: target(), machine: ubuntu });
+  const release = holdCarriedStudio(where);
+  const studio = doorStudio(where, options);
   const frame = await studio.frame({ moduleId: "sprintengine.tasks", point: "doors", id: "board", theme: "builddog-dark" });
   assert.equal(frame.hash, "sha256-wsl");
   const answer = await studio.call({ moduleId: "sprintengine.tasks", frame: frame.hash, method: "storage.get", params: { key: "k" } });
   assert.deepEqual(answer, { ok: true, result: { from: "env-ubuntu" } });
   assert.ok(desktop.socketUrls.every((url) => new URL(url).pathname === "/tailnet/v1/environments/env-ubuntu/studio"));
   assert.ok(desktop.ticketBodies.every((body) => body.environmentId === "env-ubuntu"));
+  release();
+  closeDesktopStudios();
+});
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+async function until(check, what, ms = 2_000) {
+  const end = Date.now() + ms;
+  while (!check()) {
+    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
+    await sleep(5);
+  }
+}
+
+test("a machine's connection is let go once its doors are listed, after a short linger", async () => {
+  const desktop = desktopWithWsl();
+  const options = { fetchImpl: desktop.fetchImpl, WebSocket: desktop.WebSocket };
+  const where = doorTargetOf({ session: target(), machine: ubuntu });
+  assert.ok((await listDoors(where, { ...options, lingerMs: 0 })).ok);
+  await until(() => desktop.openSockets().length === 0, "the machine's socket to close");
+  // A read that lingers keeps the socket for the glyphs that follow it, and then closes it.
+  const [door] = (await listDoors(where, { ...options, lingerMs: 60 })).data;
+  assert.equal(desktop.openSockets().length, 1);
+  await doorRailIcon(where, door, { ...options, lingerMs: 60 });
+  assert.equal(desktop.socketUrls.length, 2, "the glyph is read over the list's connection");
+  await until(() => desktop.openSockets().length === 0, "the lingering socket to close");
+  closeDesktopStudios();
+});
+
+test("an open door holds its machine's connection while it is on screen, and closing it lets it go", async () => {
+  const desktop = desktopWithWsl();
+  const options = { fetchImpl: desktop.fetchImpl, WebSocket: desktop.WebSocket };
+  const where = doorTargetOf({ session: target(), machine: ubuntu });
+  const studio = doorStudio(where, options);
+  // Nothing connects to the machine until the door holds it.
+  let framed = null;
+  const asked = studio.frame({ moduleId: "sprintengine.tasks", point: "doors", id: "board", theme: "builddog-dark" }).then((frame) => {
+    framed = frame;
+    return frame;
+  });
+  await sleep(30);
+  assert.equal(framed, null);
+  assert.equal(desktop.socketUrls.length, 0);
+  const release = holdCarriedStudio(where);
+  assert.equal((await asked).hash, "sha256-wsl");
+  // A list that is read while the door is open does not close the door's socket when it is done.
+  assert.ok((await listDoors(where, { ...options, lingerMs: 0 })).ok);
+  await sleep(30);
+  assert.deepEqual(desktop.openSockets().map((url) => new URL(url).pathname), ["/tailnet/v1/environments/env-ubuntu/studio"]);
+  assert.deepEqual(await studio.call({ moduleId: "sprintengine.tasks", frame: "sha256-wsl", method: "storage.get" }), {
+    ok: true,
+    result: { from: "env-ubuntu" },
+  });
+  release();
+  await until(() => desktop.openSockets().length === 0, "the door's socket to close");
   closeDesktopStudios();
 });

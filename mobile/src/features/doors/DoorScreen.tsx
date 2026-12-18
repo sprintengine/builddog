@@ -98,6 +98,8 @@ export function DoorScreen({ deviceId, machine, extensionId, doorId, title, onBa
   const originKey = doorOriginKey({ session: { deviceId }, machine: machine ?? null });
 
   const navKey = `${originKey}\n${extensionId}\n${doorId}`;
+  // The door holds its server's connection while it is on screen, and lets it go when it closes.
+  useEffect(() => (origin ? source.hold(origin) : undefined), [origin, source]);
   const [doors, setDoors] = useState<PhoneDoor[] | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -139,13 +141,13 @@ export function DoorScreen({ deviceId, machine, extensionId, doorId, title, onBa
       const doorsThere = listed.data ?? [];
       setDoors(doorsThere);
       const opened = doorsThere.find((each) => each.extensionId === extensionId && each.doorId === doorId);
-      if (!opened) setFailure(copy.phone.doors.gone);
+      if (!opened) setFailure(machine ? copy.phone.doors.onMachine.gone(machine.name) : copy.phone.doors.gone);
       else setInDoor(!opened.sidebar);
     });
     return () => {
       live = false;
     };
-  }, [origin, source, extensionId, doorId, attempt]);
+  }, [origin, source, machine, extensionId, doorId, attempt]);
 
   // A surface door's list, from its session, and what was pressed while it loaded, to its worker.
   useEffect(() => {
@@ -302,6 +304,11 @@ export function DoorScreen({ deviceId, machine, extensionId, doorId, title, onBa
     return () => subscription.remove();
   }, [navigation, backToList]);
 
+  // A machine's surface door says that its machine is out of reach, not the desktop.
+  const surfaceWords = useMemo(
+    () => (machine ? { ...copy.phone.doors.surface, away: copy.phone.doors.onMachine.away(machine.name) } : copy.phone.doors.surface),
+    [machine],
+  );
   const doorTitle = door ? doorTitleOf(door.title, machine ?? null) : (title ?? "");
   const selectedLabel = nav?.selected ? (nav.items.find((item) => item.id === nav.selected)?.label ?? null) : null;
   const opening = copy.phone.doors.opening(doorTitle);
@@ -329,7 +336,7 @@ export function DoorScreen({ deviceId, machine, extensionId, doorId, title, onBa
               onDown={setSurfaceDown}
               onSession={setSurfaceSession}
               panelId={doorId}
-              words={copy.phone.doors.surface}
+              words={surfaceWords}
               workspaceId={null}
             />
           </View>

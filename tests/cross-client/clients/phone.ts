@@ -69,7 +69,7 @@ export type PhoneProtocol = {
   >
   createDesktopConversationsApi(target: { baseUrl: string; deviceToken: string }): PhoneApi
   desktopStudio(target: { baseUrl: string; deviceToken: string; container?: string }): Promise<StudioClient>
-  holdContainerStudio(target: { baseUrl: string; deviceToken: string; container: string }): () => void
+  holdCarriedStudio(target: { baseUrl: string; deviceToken: string; container: string }): () => void
   servesSurfacePanels(client: StudioClient): boolean
   listSurfacePanels(target: {
     baseUrl: string
@@ -194,7 +194,7 @@ export async function phoneClient(input: {
       // A container chat's screen: it holds the container while it is open, and the ticket names the container.
       async openContainer(environmentId) {
         const target = { baseUrl, deviceToken, container: environmentId }
-        const release = input.protocol.holdContainerStudio(target)
+        const release = input.protocol.holdCarriedStudio(target)
         try {
           const client = await input.protocol.desktopStudio(target)
           client.close()

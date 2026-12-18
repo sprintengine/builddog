@@ -78,9 +78,17 @@ connection to the server on the machine, exactly as it does for a chat
 container: the ticket that it asks for names the server's environment id
 (`ws-ticket { environmentId }`), and the socket opens on the path that the
 answer gives. A target that names such a server says so in its `machine`
-field (`src/api/desktopStudio.ts`). Unlike a chat container, which rests
-while nothing uses it, a WSL or SSH server does not rest, so the phone needs
-no hold to connect to it. The desktop does not start one that is stopped.
+field (`src/api/desktopStudio.ts`). The desktop does not start a server that
+is stopped.
+
+A carried connection is open only while something holds it
+(`holdCarriedStudio`), as a chat container's is. Each one takes one of the
+pairing's sockets on the desktop, and keeps the desktop's own connection to
+that server busy. Reading a machine's doors or a door's glyph holds the
+connection for the read and for ten seconds after it, so that the glyphs
+that follow a list share its connection, and then the connection closes. An
+open door holds it while the door is on screen, and closing the door lets
+it go.
 
 The machines come from the shared list of places, which the phone reads only
 through a pairing that is the owner's own (`machine:operate`). For each such
@@ -105,7 +113,10 @@ everything that it does goes over the carried connection, never the
 desktop's own: a frame door's document and host calls, and a surface door's
 subscription, actions and the list of agent runtimes that it offers. A surface
 door on a machine does not open a chat of that machine, since the phone does
-not list those chats, and it says that the chat could not be opened.
+not list those chats, and it says that the chat could not be opened. Where a
+door says that its server is gone, out of reach or slow to answer, a
+machine's door names the machine ("Ubuntu is out of reach") rather than the
+desktop.
 
 ## A door's navigation
 

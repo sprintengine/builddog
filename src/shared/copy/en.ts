@@ -10220,6 +10220,12 @@ export const en = {
         fileNotHere: 'Files open on the desktop, not on this phone.',
         loading: 'Opening the door',
       },
+      // mobile/src/features/doors/DoorScreen.tsx: a door of one of the desktop's WSL distributions or SSH machines, which names that machine.
+      onMachine: {
+        gone: (machine: unknown) => `This door is no longer on ${machine}.`,
+        away: (machine: unknown) => `${machine} is out of reach. The door comes back when ${machine} answers again.`,
+        didNotAnswer: (machine: unknown) => `${machine} did not answer in time.`,
+      },
     },
     // mobile/src/features/panels: an extension's surface panel, drawn on the phone from what its worker sends.
     panels: {

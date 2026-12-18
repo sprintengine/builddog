@@ -46,7 +46,7 @@ import { REAL_BACKGROUND_MS } from "../components/appForeground";
 import {
   DESKTOP_STUDIO_OUTDATED,
   desktopStudio,
-  holdContainerStudio,
+  holdCarriedStudio,
   onDesktopStudioBack,
   onDesktopWelcome,
   studioFailure,
@@ -446,7 +446,7 @@ function chatSignInCalls(target: DesktopTarget, studio: () => Promise<StudioClie
   };
   return {
     start: async (input) => {
-      const release = holdContainerStudio(target);
+      const release = holdCarriedStudio(target);
       try {
         const started = await (await studio()).request("providers.signInStart", { commandId: identifier(), ...input });
         if (started.ok) held.set(started.id, release);

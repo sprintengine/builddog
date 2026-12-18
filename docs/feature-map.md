@@ -595,7 +595,7 @@ and `src/renderer/src/components/workspace/otherMachines/environmentChatsNow.ts`
 On the phone: the list reads the desktop's container chats and draws each with the container as where it runs
 (`mobile/src/features/conversations/containerChats.ts`, read in `ChatsContext.tsx` through `containerChats` in
 `mobile/src/api/desktopConversations.ts`). A chat opens on a second connection that names the container and is held
-only while the chat is open and the app is in front (`holdContainerStudio` in `mobile/src/api/desktopStudio.ts`,
+only while the chat is open and the app is in front (`holdCarriedStudio` in `mobile/src/api/desktopStudio.ts`,
 held by `ConversationScreen.tsx`). New chat's "+" offers a fresh container on the desktop
 (`mobile/src/features/conversations/composerOptions.ts`, `NewChatScreen.tsx`, `container` in
 `mobile/src/api/conversationLaunch.ts`). Tests: `mobile/src/features/conversations/containerChats.regression.test.js`,

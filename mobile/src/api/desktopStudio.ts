@@ -61,17 +61,14 @@ export type DesktopTarget = {
   deviceToken: string;
   /**
    * The environment id of the server in one of the desktop's chat containers.
-   * A container rests while nothing uses it, so the phone connects to one
-   * only while a screen holds it (`holdContainerStudio`). Absent, the
-   * desktop's own Studio, unless `machine` names another server.
+   * The desktop starts a stopped container when it is asked for one. Absent,
+   * the desktop's own Studio, unless `machine` names another server.
    */
   container?: string;
   /**
    * The environment id of the server in one of the desktop's WSL
-   * distributions or on one of its SSH machines. Such a server does not rest
-   * when it is unused, so it needs no hold, and the desktop does not start
-   * one that is stopped: the phone connects to it on the first ask, as it
-   * does to the desktop. Only an owner's own pairing is carried there.
+   * distributions or on one of its SSH machines. The desktop does not start
+   * one that is stopped, and it carries only an owner's own pairing there.
    */
   machine?: string;
 };
@@ -175,28 +172,36 @@ function clientKey(target: DesktopTarget): string {
 }
 
 /**
- * How many screens hold each chat container's connection now, by client key,
- * and the asks waiting for one to hold it. Opening a container starts it, and
- * its socket keeps it from resting, so the phone connects to one only while
- * its chat is open on screen and the app is in front (`holdContainerStudio`).
+ * How many users hold each carried connection now, by client key, and the
+ * asks waiting for one to hold it. A carried connection is open only while
+ * something uses it (`holdCarriedStudio`). A chat container's socket keeps it
+ * from resting, so it is held only while its chat is open on screen and the
+ * app is in front. A WSL or SSH server's socket takes one of the pairing's
+ * sockets on the desktop, and keeps the desktop's own connection to that
+ * server busy, so it is held only while a door is open, or for a moment
+ * while its doors are read.
  */
 const holds = new Map<string, number>();
 const waitingForHold = new Map<string, (() => void)[]>();
+/** Moves each time every connection is closed, so that a release from before then lets go of nothing. */
+let holdGeneration = 0;
 
 /**
- * Hold a chat container's connection open until the returned release is
- * called. An ask for the container while nothing holds it waits for a hold.
- * The last release closes the connection, and the desktop then lets the
- * container rest. A target that names no container needs no hold.
+ * Hold a carried connection open until the returned release is called: to
+ * a chat container's server, or to a WSL or SSH server. An ask for it while
+ * nothing holds it waits for a hold. The last release closes the connection,
+ * and the desktop then lets a container rest. The desktop's own Studio needs
+ * no hold.
  */
-export function holdContainerStudio(target: DesktopTarget): () => void {
+export function holdCarriedStudio(target: DesktopTarget): () => void {
   const key = clientKey(target);
-  if (!target.container) return () => undefined;
+  if (!carriedEnvironmentOf(target)) return () => undefined;
   holds.set(key, (holds.get(key) ?? 0) + 1);
   for (const resume of waitingForHold.get(key)?.splice(0) ?? []) resume();
+  const generation = holdGeneration;
   let released = false;
   return () => {
-    if (released) return;
+    if (released || generation !== holdGeneration) return;
     released = true;
     const left = (holds.get(key) ?? 1) - 1;
     if (left > 0) {
@@ -210,19 +215,40 @@ export function holdContainerStudio(target: DesktopTarget): () => void {
   };
 }
 
+/** How long a carried connection that was held for one read stays open after it, by default. */
+export const CARRIED_LINGER_MS = 10_000;
+
 /**
- * Hold a chat container's connection while the app is in front, until the
- * returned stop is called: let go when the app goes to the background, and
- * held again when it comes back. What a container chat's screen calls while
- * it is open.
+ * Hold a carried connection for one read, until the returned release is
+ * called, and for `lingerMs` after that. Reads that follow at once, such as a
+ * list of doors and then their glyphs, share the one connection, and it
+ * closes once they stop.
  */
-export function holdContainerWhileInFront(appState: AppStateSource, target: DesktopTarget): () => void {
-  let release: (() => void) | null = appState.currentState === "background" ? null : holdContainerStudio(target);
+export function holdCarriedForRead(target: DesktopTarget, lingerMs: number = CARRIED_LINGER_MS): () => void {
+  const release = holdCarriedStudio(target);
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    if (lingerMs <= 0) return release();
+    const timer = setTimeout(release, lingerMs) as unknown as { unref?: () => void };
+    // Under Node, a read's linger does not keep a test run alive.
+    timer.unref?.();
+  };
+}
+
+/**
+ * Hold a carried connection while the app is in front, until the returned
+ * stop is called: let go when the app goes to the background, and held again
+ * when it comes back. What a container chat's screen calls while it is open.
+ */
+export function holdCarriedWhileInFront(appState: AppStateSource, target: DesktopTarget): () => void {
+  let release: (() => void) | null = appState.currentState === "background" ? null : holdCarriedStudio(target);
   const subscription = appState.addEventListener("change", (next) => {
     if (next === "background") {
       release?.();
       release = null;
-    } else if (next === "active" && !release) release = holdContainerStudio(target);
+    } else if (next === "active" && !release) release = holdCarriedStudio(target);
   });
   return () => {
     subscription.remove();
@@ -240,8 +266,8 @@ export function desktopStudio(target: DesktopTarget, options: DesktopStudioOptio
   const key = clientKey(target);
   const held = clients.get(key);
   if (held) return held;
-  // A chat container is connected to only while its chat holds it.
-  if (target.container && !holds.has(key))
+  // A carried connection is opened only while something holds it.
+  if (carriedEnvironmentOf(target) && !holds.has(key))
     return new Promise<void>((resume) => {
       const waiting = waitingForHold.get(key) ?? [];
       waiting.push(resume);
@@ -340,6 +366,7 @@ export function closeDesktopStudios(): void {
   clients.clear();
   welcomes.clear();
   holds.clear();
+  holdGeneration += 1;
   for (const opening of open) opening.then((client) => client.close(), () => undefined);
 }
 

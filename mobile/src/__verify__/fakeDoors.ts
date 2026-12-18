@@ -113,4 +113,5 @@ export const fakeDoorSource: DoorSource = {
   list: async ({ session, machine }) => ({ ok: true, data: session.deviceId === "dev_verify" && !machine ? DOORS : [] }),
   railIcon: async (_session, door) => (door.railIcon ? sanitizeSvg(CANVAS_GLYPH) : null),
   studio: () => fakeStudio,
+  hold: () => () => undefined,
 };

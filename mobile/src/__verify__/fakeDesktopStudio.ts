@@ -30,6 +30,8 @@ export type FakeDesktopStudio = {
   ticketBodies: Array<Record<string, unknown>>;
   /** Every socket's URL. */
   socketUrls: string[];
+  /** The URLs of the sockets that are open now. */
+  openSockets(): string[];
   /** Drop every open socket, as a backgrounded phone's are. */
   cut(): void;
   /** The push topics followed now, by subscription id. */
@@ -88,6 +90,7 @@ export function fakeDesktopStudio(input: {
   const ticketBodies: FakeDesktopStudio["ticketBodies"] = [];
   const socketUrls: string[] = [];
   type Open = {
+    url: string;
     drop(): void;
     push(topic: string, payload: unknown): void;
     frame(frame: Record<string, unknown>): void;
@@ -135,6 +138,7 @@ export function fakeDesktopStudio(input: {
       this.ticket = opened.searchParams.get("ticket") ?? "";
       this.carried = /^\/tailnet\/v1\/environments\/([^/]+)\/studio$/u.exec(opened.pathname)?.[1] ?? null;
       const handle: Open = {
+        url,
         drop: () => this.close(1006, "cut"),
         push: (topic: string, payload: unknown) => {
           for (const [id, followed] of this.followed) if (followed === topic) this.reply({ t: "push", sub: id, payload });
@@ -255,6 +259,7 @@ export function fakeDesktopStudio(input: {
     ticketHeaders,
     ticketBodies,
     socketUrls,
+    openSockets: () => [...open].map((socket) => socket.url),
     cut: () => {
       for (const socket of [...open]) socket.drop();
     },

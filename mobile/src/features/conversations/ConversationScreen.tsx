@@ -20,7 +20,7 @@ import {
   type ConversationListedThread as ConversationThread,
 } from "../../../../packages/conversation-protocol/src/public";
 import { PEER_MISMATCH_SENTENCE } from "../../api/tailnetTransport";
-import { holdContainerWhileInFront } from "../../api/desktopStudio";
+import { holdCarriedWhileInFront } from "../../api/desktopStudio";
 import { chatSessionOf, desktopIdOf } from "./containerChats";
 import type { ConversationApi, ConversationConnectionState } from "../../api/desktopConversations";
 import { BottomSheet } from "../../components/BottomSheet";
@@ -390,7 +390,7 @@ export function ConversationScreen({
   const deviceToken = session?.deviceToken;
   useEffect(() => {
     if (!container || !baseUrl || !deviceToken) return;
-    return holdContainerWhileInFront(AppState, { baseUrl, deviceToken, container });
+    return holdCarriedWhileInFront(AppState, { baseUrl, deviceToken, container });
   }, [baseUrl, deviceToken, container]);
   // The phone opens panels from the desktop itself, not from a container,
   // so a container chat offers none rather than a broken screen.

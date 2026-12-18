@@ -777,7 +777,7 @@ long as a paired desktop does (four minutes), and the chat's header says
 meanwhile that it is opening the container and that a stopped one can take
 a few minutes to start. A 404 with words stops the chat with those words.
 The phone holds the connection only while the chat is open on screen and
-the app is in front (`holdContainerStudio` in `mobile/src/api/desktopStudio.ts`).
+the app is in front (`holdCarriedStudio` in `mobile/src/api/desktopStudio.ts`).
 Leaving the chat or putting the app in the background closes it, so the
 container can rest, and coming back opens it again.
 
