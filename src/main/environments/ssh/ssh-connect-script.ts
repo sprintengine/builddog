@@ -20,6 +20,7 @@ import {
   type StudioProtocolWindow,
 } from '../../../../packages/studio-protocol/src/public'
 import { copy } from '../../../shared/copy'
+import { NODE_NETWORK_FLAGS } from '../../../server/bootstrap/node-network-flags'
 
 // The one script every SSH session runs (phase 8 spec, 5.2): a probe of what
 // the machine is, then `@@BUILDDOG_SEND`, then one decision line from the
@@ -235,7 +236,7 @@ export function buildConnectScript(input: ConnectScriptInput): string {
     "    replace=''",
     '    [ "$1" = upgrade ] && replace=--replace',
     ownedCheck,
-    `    "$rt/bin/node" "$app/server.cjs" start --detach --data-dir "$data" "$idle_arg" --started-by-b64="$label" --channel ${channel} $replace </dev/null || exit 5`,
+    `    "$rt/bin/node" ${NODE_NETWORK_FLAGS.join(' ')} "$app/server.cjs" start --detach --data-dir "$data" "$idle_arg" --started-by-b64="$label" --channel ${channel} $replace </dev/null || exit 5`,
     `    ${relay}`,
     '    ;;',
     '  stop)',
