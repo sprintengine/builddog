@@ -25,6 +25,7 @@ import {
   type CliMachine,
 } from './cli-version-advisory-service'
 import { createHostedFeedPoller, POLLER_FEED_INTERVAL_MS, POLLER_FIRST_TICK_MS } from './hosted-feed/poller'
+import { setMachinePolicyForTests } from '../server/policy/machine-policy'
 
 // The version check asks two questions at two rates (owner ruling 2026-09-25):
 // which CLIs are installed, at which version — once at startup and on Re-check
@@ -427,5 +428,38 @@ test('a CLI that updated itself since detection is checked again, and is never o
     assert.deepEqual(probes, [{ cli: 'codex', hostId: 'local' }], 'only the CLI that looked behind is probed')
   } finally {
     INSTALLED.local!.codex = '0.41.0'
+  }
+})
+
+test('a managed policy that locks the check off holds it off, whatever a client sends or forces', async () => {
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', settings: { checkCliVersions: { value: false, locked: true } } },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  try {
+    assert.equal(setCliVersionChecksEnabled(true), false)
+    await detectCliMachines()
+    const result = await readCliVersionAdvisories({ force: true })
+    assert.ok(result.ok)
+    assert.deepEqual(result.advisories, {})
+    assert.deepEqual(fetched, [], 'nothing is asked of the registry')
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+  }
+})
+
+test('a managed policy that only suggests a value leaves the switch to the person', () => {
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', settings: { checkCliVersions: { value: false } } },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  try {
+    assert.equal(setCliVersionChecksEnabled(true), true)
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
   }
 })
