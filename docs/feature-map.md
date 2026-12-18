@@ -197,6 +197,11 @@ side is `src/server/agent-setup/new-chat-memory.ts`, the window's is
 over `mobile/src/api/tailnetWorkspaces.ts`. Wire: `newChatMemory.get` and `.set` (capability `new-chat-memory`).
 Tests: `src/shared/new-chat-memory.test.ts`, `src/server/agent-setup/new-chat-memory.test.ts`,
 `src/server/rpc/studio-agent-setup.test.ts`, `mobile/src/features/conversations/launchLogic.regression.test.js`.
+The phone's New chat opens on the CLI, model and effort that were last picked there for the desktop. The desktop
+keeps its own last pick in settings that a phone cannot read, so the phone keeps one pick for each desktop in
+`mobile/src/storage/modelPicks.ts`, cut to what the desktop still offers by `restoredModelPick` in
+`mobile/src/features/conversations/modelPickerLogic.ts`. Tests:
+`mobile/src/features/conversations/modelPickerLogic.regression.test.js`.
 
 **Chat list and a chat's rest** (sidebar, settle, snooze, mark unread, star): `src/renderer/src/components/workspace/WorkspaceSidebar.tsx`,
 `src/renderer/src/components/workspace/sidebar/`; the decisions in `src/main/automation/conversation-lifecycle.ts`

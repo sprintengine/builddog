@@ -72,8 +72,10 @@ import {
   newChatProviders,
   pickedWindowLabel,
   pickerLabel,
+  restoredModelPick,
   type PickerSelection,
 } from "./modelPickerLogic";
+import { loadModelPicks, rememberModelPick } from "../../storage/modelPicks";
 import { dictatedDraft, joinDictation, messageWithDictation } from "../dictation/dictationLogic";
 import { useComposerDictation } from "../dictation/useComposerDictation";
 import { studioTargetOf } from "../../api/desktopStudio";
@@ -204,10 +206,15 @@ export function NewChatScreen({
   const [images, setImages] = useState<(PickedImage & { file?: true })[]>([]);
   const [picking, setPicking] = useState(false);
   const [runtimes, setRuntimes] = useState<CliRuntime[]>([]);
-  // The CLI and model; no CLI is the desktop's own last-used one.
+  // The CLI and model; no CLI is the desktop's own last-used one. New opens
+  // on the pick last made here for the desktop, once its CLIs are listed.
   const [selection, setSelection] = useState<PickerSelection>({ cli: null, model: null });
   // The effort picked on the CLI; null is Auto, the CLI's own default.
   const [effort, setEffort] = useState<string | null>(null);
+  // The desktop whose remembered pick New has opened on, and whether the
+  // person has picked here since: a pick made before the memory was read wins.
+  const restoredFor = useRef<string | null>(null);
+  const pickedHere = useRef(false);
   // Worktree opens where the project's New chat last left it on the desktop
   // (owner ruling 2026-12-03): on until the desktop says otherwise, as the
   // desktop's own New chat opens it. It is sent only where it is offered
@@ -366,6 +373,25 @@ export function NewChatScreen({
 
   // The picker's rail, as the desktop's own: its catalog and the CLI's effort levels.
   const providers = useMemo(() => newChatProviders(runtimes), [runtimes]);
+  useEffect(() => {
+    const deviceId = target.deviceId;
+    if (providers.length === 0 || restoredFor.current === deviceId) return;
+    restoredFor.current = deviceId;
+    pickedHere.current = false;
+    void loadModelPicks().then((picks) => {
+      if (restoredFor.current !== deviceId || pickedHere.current) return;
+      const restored = restoredModelPick(providers, picks[deviceId]);
+      if (!restored) return;
+      setSelection(restored.selection);
+      setEffort(restored.effort);
+    });
+  }, [providers, target.deviceId]);
+  const pickModel = (next: PickerSelection, nextEffort: string | null) => {
+    pickedHere.current = true;
+    setSelection(next);
+    setEffort(nextEffort);
+    rememberModelPick(target.deviceId, next, nextEffort);
+  };
   const provider = providers.find((entry) => entry.cli === selection.cli) ?? null;
   // A level is the CLI's: one picked on another CLI is not sent.
   const pickedEffort = keptEffort(provider?.levels ?? [], effort);
@@ -1088,7 +1114,12 @@ export function NewChatScreen({
         }}
         effort={
           provider?.levels.length
-            ? { levels: provider.levels, value: pickedEffort, defaultLevel: provider.defaultLevel, onChange: setEffort }
+            ? {
+                levels: provider.levels,
+                value: pickedEffort,
+                defaultLevel: provider.defaultLevel,
+                onChange: (value: string | null) => pickModel(selection, value),
+              }
             : null
         }
         footer={
@@ -1101,20 +1132,14 @@ export function NewChatScreen({
           // CLI at all, which leaves it to the desktop's last-used one.
           <SheetOption
             label={DESKTOP_DEFAULT_LABEL}
-            onPress={() => {
-              setSelection({ cli: null, model: null });
-              setEffort(null);
-            }}
+            onPress={() => pickModel({ cli: null, model: null }, null)}
             selected={selection.cli === null}
             sub={appCopy.phone.conversations.newChatScreen.desktopDefaultModel}
           />
         }
         onClose={() => setSheet(null)}
         onDismiss={sheetHandoff.onDismiss}
-        onSelect={(next) => {
-          if (next.cli !== selection.cli) setEffort(null);
-          setSelection(next);
-        }}
+        onSelect={(next) => pickModel(next, next.cli === selection.cli ? pickedEffort : null)}
         providers={providers}
         selection={selection}
         title={appCopy.phone.conversations.newChatScreen.agentAndModel}
