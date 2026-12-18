@@ -1092,11 +1092,21 @@ export class SshEnvironments {
     }
   }
 
-  diagnostics(id: string): { ok: true; text: string } | { ok: false; message: string } {
+  async diagnostics(id: string): Promise<{ ok: true; text: string } | { ok: false; message: string }> {
     const saved = this.get(id)
     if (!saved) return { ok: false, message: copy.main.environments.ssh.sshEnvironments.thatSSHMachineIsNo2 }
+    // What the SSH config says about the machine that this app leaves as it
+    // is (host key checking off, the agent forwarded), asked of `ssh -G` again
+    // here, since adding a machine no longer shows it.
+    const config = saved.container
+      ? []
+      : await this.resolve(saved.destination).then(
+          (resolved) => (resolved.ok ? resolved.resolved.notes : []),
+          () => [],
+        )
     const view = this.machines.get(id)?.summary()
     const probe = view?.diagnostics.probe ?? null
+    const install = view?.diagnostics.install ?? null
     const lines = [
       copy.main.environments.ssh.sshEnvironments.machine(saved.label, saved.destination),
       `ssh: ${this.ssh()}`,
@@ -1126,6 +1136,8 @@ export class SshEnvironments {
           )
         : copy.main.environments.ssh.sshEnvironments.machineNotProbedYet,
       ...(view?.notes ?? []),
+      ...(config.length > 0 ? [copy.main.environments.ssh.sshEnvironments.sshConfigSays, ...config] : []),
+      ...(install ? [copy.main.environments.ssh.sshEnvironments.lastInstall(install.version, install.megabytes)] : []),
       ...(view?.diagnostics.steps.length
         ? [
             copy.main.environments.ssh.sshEnvironments.lastBootstrap(

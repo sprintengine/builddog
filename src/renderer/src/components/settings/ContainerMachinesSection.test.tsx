@@ -200,19 +200,29 @@ test("an SSH machine's containers are each deleted the same way before it is for
   forgetAnswers = [
     { ok: false, message: 'build-box has a container BuildDog made (sandbox).', containers: ['0123456789abcdef'] },
   ]
-  const { SshMachineDetail } = await import('./SshMachinesSection')
+  const { useSshMachineMenu } = await import('./SshMachinesSection')
+  let forget: (() => void) | null = null
+  function Forget() {
+    const menu = useSshMachineMenu(
+      { ...api, sshEnvironmentDiagnostics: async () => ({ ok: true as const, text: '' }) } as never,
+      [buildBox, sandbox],
+    )
+    forget = (
+      menu.itemsFor({ ...buildBox, settings: sandbox.settings }).find((item) => item.id === 'forget') as {
+        onSelect: () => void
+      }
+    ).onSelect
+    return null
+  }
   await act(async () =>
     root.render(
       <ConfirmDialogProvider>
-        <SshMachineDetail
-          machine={{ ...buildBox, settings: sandbox.settings }}
-          machines={[buildBox, sandbox]}
-          api={{ ...api, sshEnvironmentDiagnostics: async () => ({ ok: true as const, text: '' }) } as never}
-        />
+        <Forget />
       </ConfirmDialogProvider>,
     ),
   )
-  await act(async () => button('Forget')!.click())
+  // Forget, from the machine's More menu, then Forget again in the question it asks.
+  await act(async () => forget!())
   await flush()
   await act(async () =>
     [...document.querySelectorAll<HTMLButtonElement>('button')]

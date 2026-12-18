@@ -28,14 +28,22 @@ import {
   ProviderStateId,
   Select,
   Textarea,
-  useConfirmDialog,
+  RowButton,
+  ComposerPlusGlyph,
+  TruncatedText,
   WorkingMark,
   type OverflowMenuItem,
 } from '../ui'
 import { MachineMarkPicker, MachineRowMark } from './MachineMarkPicker'
 import { useMachineNamer } from '../../hooks/useMachineIdentity'
 import { SettingCard, SettingsPageHeader, SettingsRow, SettingsSectionTitle } from './SettingsAtoms'
-import { AddSshMachine, SshMachineDetail, sshMachineMenuItems, useSshMachines } from './SshMachinesSection'
+import {
+  AddSshMachineDialog,
+  sshAddress,
+  SshMachineDetail,
+  useSshMachineMenu,
+  useSshMachines,
+} from './SshMachinesSection'
 import { ContainerMachineDetail, containerHostWords } from './ContainerMachinesSection'
 import { ContainerPlacesSection } from './ContainerPlacesSection'
 import { AgentSetupChoice } from './AgentSetupChoice'
@@ -90,6 +98,31 @@ export function serverWords(server: WslServerSummary): string {
 const MUTED = 'text-body leading-5 text-[color:var(--text-muted)]'
 
 /**
+ * What a machine's row says under its name. For an SSH machine that is first
+ * the address that `ssh -G` resolved, said once, and cut short with the whole
+ * of it in a tooltip, and then its state in words. The address is left out
+ * when the name already is the address.
+ */
+function SshAddressLine({
+  machine,
+  name,
+  children,
+}: {
+  machine: SshEnvironmentSummary | null
+  name: string
+  children: React.ReactNode
+}): React.JSX.Element {
+  const address = machine && !machine.container && machine.resolved ? sshAddress(machine.resolved) : null
+  if (!address || address === name) return <>{children}</>
+  return (
+    <>
+      <TruncatedText as="span" className="block" text={address} />
+      <span className="block">{children}</span>
+    </>
+  )
+}
+
+/**
  * Settings ▸ Machines: every machine this desktop can run chats on, in one
  * list: this computer, its WSL distributions turned on
  * as machines, the SSH machines a person added, and the desktops paired over
@@ -130,7 +163,9 @@ export function MachinesSettingsTab({
   const setHostSettings = useWorkspaceStore((s) => s.setHostSettings)
   const [expanded, setExpanded] = useState<string | null>(null)
   const now = useRelativeNow(30_000)
-  const { confirm: confirmDialog } = useConfirmDialog()
+  // An SSH machine's rarer actions, in its row's More menu, and the dialog that adds one.
+  const sshMenu = useSshMachineMenu(machinesOn ? window.api : null, sshMachines)
+  const [adding, setAdding] = useState(false)
 
   const settingsOf = (id: ExecutionHostId): ExecutionHostSettings => hostSettings?.[id] ?? emptyExecutionHostSettings()
   const write = (id: ExecutionHostId, patch: Partial<ExecutionHostSettings>): void => {
@@ -244,7 +279,7 @@ export function MachinesSettingsTab({
                     },
                   ]
                 : []),
-              ...(ssh ? sshMachineMenuItems(ssh, window.api, confirmDialog) : []),
+              ...(ssh ? sshMenu.itemsFor(ssh) : []),
             ]
             return (
               <ProviderRow
@@ -266,7 +301,11 @@ export function MachinesSettingsTab({
                 version={
                   host?.isDefaultDistro ? 'default' : (entry.descriptor?.serverVersion ?? ssh?.server?.version ?? null)
                 }
-                stateLine={withAddedBy(status.words, addedByOf(entry.environmentId))}
+                stateLine={
+                  <SshAddressLine machine={ssh} name={shownName}>
+                    {withAddedBy(status.words, addedByOf(entry.environmentId))}
+                  </SshAddressLine>
+                }
                 {...(best.kind === 'wsl' && hostId
                   ? {
                       enabled: settingsOf(hostId).enabled,
@@ -302,8 +341,27 @@ export function MachinesSettingsTab({
             )
           })}
           <LearnedPlaceRows views={places} opening={opener.opening} onOpen={opener.open} onForget={forgetPlace} />
+          {machinesOn ? (
+            <li>
+              {/* The list's own way to grow, at its foot: the dialog asks for the host. */}
+              <RowButton density="bleed" onClick={() => setAdding(true)}>
+                {/* Padded inside, so that the mark and the words line up with the machines' above. */}
+                <span className="flex items-center gap-3 px-2 py-1 text-body">
+                  <span
+                    aria-hidden="true"
+                    className="grid size-icon-lg shrink-0 place-items-center text-[color:var(--text-muted)]"
+                  >
+                    <ComposerPlusGlyph className="size-icon-sm" />
+                  </span>
+                  {copy.settings.machinesSettingsTab.addAnSSHMachine}
+                </span>
+              </RowButton>
+            </li>
+          ) : null}
         </SettingCard>
         {opener.screen}
+        {sshMenu.dialogs}
+        {machinesOn ? <AddSshMachineDialog api={window.api} open={adding} onClose={() => setAdding(false)} /> : null}
       </section>
 
       {offDistros.length > 0 ? (
@@ -342,13 +400,6 @@ export function MachinesSettingsTab({
           machines={sshMachines}
           after={<NewChatPlace machines={sshMachines} />}
         />
-      ) : null}
-
-      {machinesOn ? (
-        <section className="space-y-2">
-          <SettingsSectionTitle>{copy.settings.machinesSettingsTab.addAnSSHMachine}</SettingsSectionTitle>
-          <AddSshMachine api={window.api} />
-        </section>
       ) : null}
     </div>
   )
@@ -417,7 +468,7 @@ function RouteDetail({
     const detail = ssh.container ? (
       <ContainerMachineDetail machine={ssh} machines={sshMachines} api={window.api} />
     ) : (
-      <SshMachineDetail machine={ssh} machines={sshMachines} api={window.api} />
+      <SshMachineDetail machine={ssh} api={window.api} />
     )
     // An SSH machine runs its own agents, so it has its own choice of setup.
     // It is read only while the machine is connected, so that opening the row

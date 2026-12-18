@@ -117,7 +117,7 @@ test('connect: installed, started, connected; a second client attaches; a lost s
   assert.equal(first.env.summary().state, 'connected')
   assert.equal(first.env.summary().stateText, 'Connected')
   assert.equal(first.env.summary().server?.version, VERSION)
-  assert.ok(first.changes.some((line) => line.startsWith('installing: Installing BuildDog server')))
+  assert.ok(first.changes.some((line) => line.startsWith('installing: Installing the BuildDog server…')))
   assert.ok(first.changes.some((line) => line.startsWith('starting: Starting the BuildDog server on build-box')))
   assert.equal(first.spawned.length, 2, 'an install is one session, the start another')
   assert.ok(

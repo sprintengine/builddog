@@ -7,7 +7,7 @@ import {
   type HostGhMachine,
   type HostGhStatus,
 } from '../../../../shared/host-gh'
-import { ProviderRow, ProviderStateId } from '../ui'
+import { ProviderRow, ProviderStateId, SettingRow } from '../ui'
 import { SettingCard } from './SettingsAtoms'
 import { gitApi } from '../../studio/git'
 import { copy } from '../../../../shared/copy'
@@ -32,20 +32,47 @@ export function GhMark(): React.JSX.Element {
   )
 }
 
-/** One machine's `gh`, as a row: what it is now, and what to do about it. */
+/**
+ * One machine's `gh`, as a row: what it is now, and what to do about it.
+ *
+ * `provider` (the default) is the row of a list of tools, with the `gh` mark,
+ * beside a machine's agent CLIs. `setting` is one row among a machine's own
+ * settings, under its name in Settings › Machines: no mark, and its state said
+ * about "there", since the card it sits in names the machine.
+ */
 export function MachineGhRow({
   status,
   machine,
   machineLabel,
   as = 'li',
+  layout = 'provider',
 }: {
   /** `loading` while it is asked; null when the machine did not answer. */
   status: HostGhStatus | null | 'loading'
   machine: HostGhMachine
   machineLabel: string
   as?: 'li' | 'div'
+  layout?: 'provider' | 'setting'
 }): React.JSX.Element {
   const missing = status !== 'loading' && status !== null && !status.installed
+  if (layout === 'setting')
+    return (
+      <SettingRow
+        label={
+          <>
+            {copy.shared.cliTools.ghName}
+            {status !== 'loading' && status?.installed && status.version ? (
+              <span className="ml-2 font-mono text-micro font-normal tabular-nums text-[color:var(--text-subtle)]">
+                {status.version}
+              </span>
+            ) : null}
+          </>
+        }
+        help={<GhSettingState status={status} machine={machine} />}
+      >
+        {null}
+      </SettingRow>
+    )
   return (
     <ProviderRow
       as={as}
@@ -114,6 +141,56 @@ function GhStateLine({
       {why}
     </>
   )
+}
+
+/**
+ * The setting row's state: one sentence about the machine whose card it is
+ * in, and why it matters only while something is still to be done.
+ */
+function GhSettingState({
+  status,
+  machine,
+}: {
+  status: HostGhStatus | null | 'loading'
+  machine: HostGhMachine
+}): React.JSX.Element {
+  const words = copy.settings.machineGhRow
+  // not-copy: gh is the command's own name, which a person types as it is.
+  const gh = <ProviderStateId key="gh">gh</ProviderStateId>
+  const why = <span className="block">{GH_NEEDED_FOR}</span>
+  if (status === 'loading') return <>{words.checking}</>
+  if (status === null)
+    return (
+      <>
+        {words.theMachineDidNotSay(gh)}
+        {why}
+      </>
+    )
+  if (!status.installed) {
+    const hint = ghInstallHint(machine)
+    return (
+      <>
+        {words.notInstalled}{' '}
+        {hint.command
+          ? words.installItThereWithCommand(<ProviderStateId key="command">{hint.command}</ProviderStateId>)
+          : words.installItThereAsUrlDescribes(<ProviderStateId key="url">{hint.url}</ProviderStateId>)}
+        {why}
+      </>
+    )
+  }
+  if (status.signedIn === false) {
+    const [login, reuse] = ghSignInCommands(machine)
+    return (
+      <>
+        {words.notSignedInThere(
+          <ProviderStateId key="login">{login}</ProviderStateId>,
+          reuse ? <ProviderStateId key="reuse">{reuse}</ProviderStateId> : null,
+        )}
+        {why}
+      </>
+    )
+  }
+  return <>{status.signedIn ? words.signedIn : words.installed}</>
 }
 
 /** A WSL machine's `gh`, asked when the machine is shown and again on `recheck`. */

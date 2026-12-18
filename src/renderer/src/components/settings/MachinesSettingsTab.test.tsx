@@ -489,6 +489,56 @@ test('Sign in on an SSH machine whose host key is not known yet connects it, so 
   expect(retries).toEqual(['ssh:m_box'])
 })
 
+test('an SSH machine shows where it is reached once, under its name, and the list ends with the way to add one', async () => {
+  const api = (window as unknown as { api: Record<string, unknown> }).api
+  const box = {
+    id: 'm_box',
+    label: 'build-box',
+    destination: 'build-box',
+    resolved: { hostname: 'build-box.example.com', user: 'dev', port: 2222, proxyJump: null },
+    environmentId: null,
+    settings: { ...DEFAULT_SSH_ENVIRONMENT_SETTINGS },
+    addedAt: 0,
+    state: 'installing' as const,
+    stateText: 'Installing the BuildDog server…',
+    working: true,
+    action: null,
+    server: null,
+    notes: [],
+  }
+  api.containersEnabled = true
+  api.sshEnvironmentsList = async () => [box]
+  api.sshEnvironmentSuggestions = async () => []
+  api.onSshEnvironmentsChanged = () => () => {}
+  api.containerDockerStatus = async () => ({ state: 'missing', words: '', imageReady: false, canStart: null })
+  others = [
+    {
+      environmentId: null,
+      displayName: 'build-box',
+      routes: [{ kind: 'ssh', machine: 'm_box' }],
+      machine: { kind: 'ssh', host: 'build-box.example.com' },
+      descriptor: null,
+      connection: sshConnection(box),
+      compatibility: 'unknown',
+    },
+  ]
+  await render()
+  const row = [...host.querySelectorAll('li')].find((each) => each.textContent?.includes('build-box'))!
+  expect(row.textContent).toContain('dev@build-box.example.com:2222')
+  expect(row.textContent).toContain('Installing the BuildDog server…')
+  // Opened, the detail does not say the address a second time.
+  await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="build-box details"]')!.click())
+  expect(row.textContent!.split('dev@build-box.example.com:2222').length).toBe(2)
+  // The list's last row opens the dialog that adds one.
+  const add = [...host.querySelectorAll<HTMLButtonElement>('li button')].find(
+    (each) => each.textContent === 'Add an SSH machine',
+  )!
+  expect(document.querySelector('[role="dialog"]')).toBeNull()
+  await act(async () => add.click())
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Add an SSH machine')
+  expect(document.querySelector('input[aria-label="SSH host or alias"]')).not.toBeNull()
+})
+
 test("the places that another machine shares follow this device's machines, and an SSH machine that does not open shows what to set up", async () => {
   const api = (window as unknown as { api: Record<string, unknown> }).api
   const opened: unknown[] = []

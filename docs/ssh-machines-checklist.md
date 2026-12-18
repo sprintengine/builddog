@@ -12,18 +12,21 @@ examples call it `build-box`, with a user `dev`.
 
 ## 1. Add and connect (any desktop)
 
-1. Settings › Machines › Add an SSH machine. Type `build-box` (an alias in your
-   `~/.ssh/config`), then Check.
-   Expect: the route it resolves to, `dev@<host>:<port>`, and the jump host if
-   your config names one. Nothing has connected yet.
-2. Add it; it joins the Machines list. Press Connect on its row (Sign in, when
-   a try in the background already found its host key unknown).
+1. Settings › Machines › Add an SSH machine, at the foot of the list. Type `b`
+   in the dialog's field.
+   Expect: `build-box` (an alias in your `~/.ssh/config`) listed under the
+   field, with the route it resolves to, `dev@<host>:<port>`, beside it.
+2. Pick it and press Add machine. Expect: the dialog closes, a toast says that
+   it was added and is connecting, and it joins the Machines list with that
+   route under its name. A host that `ssh -G` cannot read keeps the dialog
+   open with the reason in it.
    Expect, on a first connection: "New machine: build-box" with the key type
    and the SHA-256 fingerprint. Cancel is focused, not Trust.
 3. Check the fingerprint against the machine (`ssh-keygen -lf
    /etc/ssh/ssh_host_ed25519_key.pub` there), then Trust and connect.
    Expect: your passphrase asked once if your key has one and is not in
-   ssh-agent; "Installing BuildDog server <version> on build-box (N MB)…";
+   ssh-agent; "Installing the BuildDog server…" (its Diagnostics name the
+   version and the size);
    "Starting the BuildDog server on build-box…"; then "Connected".
 4. On build-box: `ls -la ~/.local/share/builddog/data/run`.
    Expect: the directory `drwx------`, `owner-token` and `server.json`
@@ -77,7 +80,7 @@ examples call it `build-box`, with a user `dev`.
 ## 4. A Windows desktop (no automated coverage yet)
 
 1. `where ssh` lists `C:\Windows\System32\OpenSSH\ssh.exe` first; Settings ›
-   Machines › build-box › Diagnostics names that one, even with Git for
+   Machines › build-box › More › Diagnostics names that one, even with Git for
    Windows' `ssh.exe` earlier on `PATH`.
 2. The first connection's host-key dialog appears (the askpass `.cmd` shim
    runs), and the key lands in `%USERPROFILE%\.ssh\known_hosts`.
@@ -99,5 +102,5 @@ examples call it `build-box`, with a user `dev`.
    most).
 2. Connect again from the older build. Expect: "build-box runs BuildDog server
    Y; this app is X. Update this app to use it." The server is not touched.
-3. Stop server on build-box, then Forget. Expect: the server gone from `ps`
+3. From build-box's More menu, Stop the server, then Forget. Expect: the server gone from `ps`
    there; the machine gone from Settings; its chats still on build-box.
