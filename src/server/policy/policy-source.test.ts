@@ -16,7 +16,9 @@ type Facts = { isFile: boolean; isSymbolicLink: boolean; uid: number; mode: numb
 const rootFile: Facts = { isFile: true, isSymbolicLink: false, uid: 0, mode: 0o100644 }
 const rootFolder: Facts = { isFile: false, isSymbolicLink: false, uid: 0, mode: 0o40755 }
 
-function deps(overrides: Partial<PolicySourceDeps> & { files?: Record<string, Facts>; texts?: Record<string, string> }): PolicySourceDeps {
+function deps(
+  overrides: Partial<PolicySourceDeps> & { files?: Record<string, Facts>; texts?: Record<string, string> },
+): PolicySourceDeps {
   const files = overrides.files ?? {}
   const texts = overrides.texts ?? {}
   return {
@@ -41,7 +43,10 @@ test('a Linux machine with no policy file is unmanaged', async () => {
 
 test('a Linux policy file that root owns is read', async () => {
   const read = await readMachinePolicy(
-    deps({ files: { [POLICY_LINUX_FILE]: rootFile, '/etc/builddog': rootFolder }, texts: { [POLICY_LINUX_FILE]: policyText } }),
+    deps({
+      files: { [POLICY_LINUX_FILE]: rootFile, '/etc/builddog': rootFolder },
+      texts: { [POLICY_LINUX_FILE]: policyText },
+    }),
   )
   assert.equal(read.state, 'managed')
   assert.ok(read.state === 'managed')
@@ -58,7 +63,10 @@ test('a Linux policy that is a link, someone else’s, or writable by others sto
     { [POLICY_LINUX_FILE]: rootFile, '/etc/builddog': { ...rootFolder, mode: 0o40777 } },
   ]
   for (const files of cases) {
-    await assert.rejects(readMachinePolicy(deps({ files, texts: { [POLICY_LINUX_FILE]: policyText } })), ManagedPolicyError)
+    await assert.rejects(
+      readMachinePolicy(deps({ files, texts: { [POLICY_LINUX_FILE]: policyText } })),
+      ManagedPolicyError,
+    )
   }
 })
 
@@ -66,7 +74,9 @@ test('a policy that is not JSON, or not valid, stops the app and says what is wr
   const files = { [POLICY_LINUX_FILE]: rootFile, '/etc/builddog': rootFolder }
   await assert.rejects(readMachinePolicy(deps({ files, texts: { [POLICY_LINUX_FILE]: '{' } })), ManagedPolicyError)
   await assert.rejects(
-    readMachinePolicy(deps({ files, texts: { [POLICY_LINUX_FILE]: JSON.stringify({ version: 9, organization: 'Acme' }) } })),
+    readMachinePolicy(
+      deps({ files, texts: { [POLICY_LINUX_FILE]: JSON.stringify({ version: 9, organization: 'Acme' }) } }),
+    ),
     (error: unknown) => error instanceof ManagedPolicyError && /version 9/u.test(error.message),
   )
 })

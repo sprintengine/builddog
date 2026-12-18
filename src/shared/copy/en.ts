@@ -11908,6 +11908,8 @@ export const en = {
       replace: 'Replace',
       clear: 'Clear',
       checkForCLIUpdates: 'Check for CLI updates',
+      // The one line under a setting that the organisation's managed policy locks.
+      managedBy: (organization: string) => `${organization} manages this setting.`,
       done: 'Done',
       settings: 'Settings',
       closeSettings: 'Close settings',

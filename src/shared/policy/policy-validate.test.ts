@@ -45,10 +45,7 @@ test('the smallest policy names its version and its organisation', () => {
   assert.equal(validateManagedPolicy({ version: 1, organization: 'Acme' }).ok, true)
   const result = validateManagedPolicy({ version: 1 })
   assert.equal(result.ok, false)
-  assert.deepEqual(
-    !result.ok && result.issues.map((issue) => issue.path),
-    ['organization'],
-  )
+  assert.deepEqual(!result.ok && result.issues.map((issue) => issue.path), ['organization'])
 })
 
 test('a key that this build does not know is refused rather than skipped', () => {
@@ -82,17 +79,14 @@ test('values of the wrong type are named by their path', () => {
     },
   })
   assert.equal(result.ok, false)
-  assert.deepEqual(
-    !result.ok && result.issues.map((issue) => issue.path).sort(),
-    [
-      'limits.agents.env.claude-code.BAD NAME',
-      'limits.agents.maxPermissionMode',
-      'limits.containers.enabled',
-      'limits.extensions.allow[1]',
-      'settings.checkCliVersions.value',
-      'supportUrl',
-    ],
-  )
+  assert.deepEqual(!result.ok && result.issues.map((issue) => issue.path).sort(), [
+    'limits.agents.env.claude-code.BAD NAME',
+    'limits.agents.maxPermissionMode',
+    'limits.containers.enabled',
+    'limits.extensions.allow[1]',
+    'settings.checkCliVersions.value',
+    'supportUrl',
+  ])
 })
 
 test('a document that is not an object is refused', () => {

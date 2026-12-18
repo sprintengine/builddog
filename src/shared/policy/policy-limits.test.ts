@@ -40,7 +40,10 @@ test('a feed is off, mirrored or the default', () => {
     limits: { feeds: { skillSources: { enabled: false }, marketplace: { url: 'https://mirror.example.com/m.json' } } },
   }
   assert.deepEqual(policyFeedSource(policy, 'skillSources'), { kind: 'off' })
-  assert.deepEqual(policyFeedSource(policy, 'marketplace'), { kind: 'mirror', url: 'https://mirror.example.com/m.json' })
+  assert.deepEqual(policyFeedSource(policy, 'marketplace'), {
+    kind: 'mirror',
+    url: 'https://mirror.example.com/m.json',
+  })
   assert.deepEqual(policyFeedSource(policy, 'modelManifest'), { kind: 'default' })
 })
 
@@ -55,12 +58,23 @@ test('extensions are held to the switch, the allow list, the catalogue, developm
   assert.equal(policyExtensionRefusal(policy({ allow: ['acme.board'] }), plain), null)
   assert.equal(policyExtensionRefusal(policy({ allow: ['other/*'] }), plain), 'not-allowed')
   assert.equal(
-    policyExtensionRefusal(policy({ allow: ['beta/*'] }), { id: 'board', publisher: 'Beta', origin: 'catalogue', worker: false }),
+    policyExtensionRefusal(policy({ allow: ['beta/*'] }), {
+      id: 'board',
+      publisher: 'Beta',
+      origin: 'catalogue',
+      worker: false,
+    }),
     null,
   )
-  assert.equal(policyExtensionRefusal(policy({ catalogueOnly: true }), { ...plain, origin: 'folder' }), 'not-from-catalogue')
+  assert.equal(
+    policyExtensionRefusal(policy({ catalogueOnly: true }), { ...plain, origin: 'folder' }),
+    'not-from-catalogue',
+  )
   assert.equal(policyExtensionRefusal(policy({ catalogueOnly: true }), { ...plain, origin: 'bundled' }), null)
-  assert.equal(policyExtensionRefusal(policy({ allowDevelopment: false }), { ...plain, origin: 'development' }), 'development')
+  assert.equal(
+    policyExtensionRefusal(policy({ allowDevelopment: false }), { ...plain, origin: 'development' }),
+    'development',
+  )
   assert.equal(policyExtensionRefusal(policy({ allowWorkers: false }), { ...plain, worker: true }), 'worker')
 })
 

@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react'
 
 import type { StudioWelcomeFrame } from '../../../../packages/studio-protocol/src/public'
-import type { ManagedPolicy } from '../../../shared/policy/policy-schema'
+import { policySetting, settingUnderPolicy } from '../../../shared/policy/policy-limits'
+import type { ManagedPolicy, PolicySettingKey } from '../../../shared/policy/policy-schema'
 import { validateManagedPolicy } from '../../../shared/policy/policy-validate'
 import { watchWindowStudioWelcome, windowStudioWelcome } from './windowStudioClient'
 
@@ -28,7 +29,11 @@ export function welcomeManagedPolicy(welcome: StudioWelcomeFrame | null | undefi
   // A document that this window cannot read is shown as no policy. The
   // Studio still holds every call to it.
   const answer = checked.ok
-    ? { policy: checked.policy, organization: welcome.policy.organization, supportUrl: welcome.policy.supportUrl ?? null }
+    ? {
+        policy: checked.policy,
+        organization: welcome.policy.organization,
+        supportUrl: welcome.policy.supportUrl ?? null,
+      }
     : null
   read.set(welcome, answer)
   return answer
@@ -45,4 +50,27 @@ export function useManagedPolicy(api: object = window.api): WindowManagedPolicy 
     (listener) => watchWindowStudioWelcome(api, listener),
     () => windowManagedPolicy(api),
   )
+}
+
+/** A setting with the policy applied: the value to use, and the organisation that locks it, if one does. */
+export type PolicedSetting = { value: boolean; lockedBy: string | null }
+
+/**
+ * A setting's value under the policy of this window's Studio. A locked value
+ * wins over the person's. An unlocked value is only the default, so it is
+ * used while the person's setting still holds the app's own default, which is
+ * taken to mean that they have not chosen.
+ */
+export function policedSetting(
+  managed: WindowManagedPolicy | null,
+  key: PolicySettingKey,
+  stored: boolean,
+  appDefault: boolean,
+): PolicedSetting {
+  const policy = managed?.policy ?? null
+  const setting = policySetting(policy, key)
+  return {
+    value: settingUnderPolicy(policy, key, stored === appDefault ? undefined : stored, appDefault),
+    lockedBy: setting?.locked ? managed!.organization : null,
+  }
 }

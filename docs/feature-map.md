@@ -1566,4 +1566,28 @@ scrolls, and under the pointer or while it is dragged. `src/renderer/src/utils/s
 in and out. The same rules hide the bars that the code editor and the terminal draw of their own, outside a scroll.
 Tests: `src/renderer/src/utils/scrollbarReveal.test.ts`.
 
+**Managed policy** (what an organisation's IT department deploys to switch features off, lock a setting, or point a
+feed at an internal mirror): the schema, the checks and the questions that every enforcing place asks are in
+`src/shared/policy/` (`policy-schema.ts`, `policy-validate.ts`, `policy-limits.ts`). The policy is read from the
+machine's one source, which fails closed, by `src/server/policy/policy-source.ts`, and is kept for the process by
+`src/server/policy/machine-policy.ts`. Main reads it in `src/main/app-lifecycle.ts` and the server in
+`src/server/studio-server.ts` and `src/server/desktop/desktop-server.ts`, each before anything that it governs. A
+client learns it from the server's welcome (`policy` in `packages/studio-protocol/src/envelope.ts`), read by
+`src/renderer/src/studio/managedPolicy.ts` and `src/renderer/src/studio/policyFeatures.ts`. Where each key is held:
+updates in `src/main/update-service.ts`; the spellchecker in `src/main/spellcheck-policy.ts`; the browser in
+`src/main/window-factory.ts` and `src/main/automation/browser-tools.ts`; containers in
+`src/main/environments/container/container-policy.ts`; agent launches, their environment and their permission cap
+in `src/main/agent-policy.ts`, `src/main/terminal-launch.ts`, `src/main/conversation-runtime.ts` and
+`src/server/core/studio-cli-runtimes.ts`; the hosted feeds in `src/server/policy/feed-policy.ts`; extensions in
+`src/server/extensions/extension-policy.ts` and `src/server/extensions/extension-plan.ts` (the `policy_blocked`
+reason); remote control in `src/server/policy/remote-control-policy.ts` and
+`src/main/automation/tailnet/tailnet-service.ts`; the CLI version check in `src/main/cli-version-advisory-service.ts`
+and the window's switch in `src/renderer/src/components/settings/SettingsPanel.tsx`. The server CLI's `policy check`,
+`policy show` and `policy templates` are `src/server/policy/policy-commands.ts` and
+`src/server/policy/policy-templates.ts`. Doc: `docs/managed-policy.md`. Tests: `src/shared/policy/policy-validate.test.ts`,
+`src/shared/policy/policy-limits.test.ts`, `src/server/policy/policy-source.test.ts`,
+`src/server/policy/policy-templates.test.ts`, `src/server/policy/managed-policy-doc.test.ts`,
+`src/server/extensions/extension-policy.test.ts`, `src/main/agent-policy.test.ts`,
+`src/renderer/src/studio/managedPolicy.test.ts`.
+
 **Words the app shows**: `src/shared/copy/en.ts` (`npm run report:copy`; `--check` in `npm run lint` holds each file to `scripts/report-copy-baseline.json`).

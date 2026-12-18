@@ -32,11 +32,6 @@ export function machinePolicy(): ManagedPolicy | null {
   return current.state === 'managed' ? current.policy : null
 }
 
-/** The policy in force with where it came from, for `policy show` and the welcome. */
-export function machinePolicyState(): MachinePolicy {
-  return current
-}
-
 /**
  * What a server records in its data directory about the policy that it
  * loaded, so that `policy show` can tell whether the running server has the
