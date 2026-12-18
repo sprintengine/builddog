@@ -15,16 +15,19 @@ export function ChatDog({
   activeTurn,
   awaitingApproval,
   entries,
+  backgroundAgents = 0,
   scale = 2,
   className,
 }: {
   activeTurn: boolean
   awaitingApproval: boolean
   entries: readonly TranscriptEntry[]
+  // Background subagents still running, which keep him at his laptop.
+  backgroundAgents?: number
   scale?: number
   className?: string
 }): JSX.Element {
-  const mood = dogMoodOf({ activeTurn, awaitingApproval, entries })
+  const mood = dogMoodOf({ activeTurn, awaitingApproval, entries, backgroundAgents })
   const [asleep, setAsleep] = useState(false)
   // Each pet is counted, so a second pet during the first plays the smile
   // again from its first frame.
