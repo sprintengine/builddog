@@ -3,11 +3,12 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 // The headers the web listener answers with, and the cookies it reads (phase 9
 // spec, 6.3 and 6.4; decision R20).
 //
-// The app page carries a Content-Security-Policy. The desktop renderer has
-// none (owner ruling 2026-09-27), and that stands: a `file://` window is not
-// one origin away from every site the person visits, and a web tab is.
-// Transcripts are agent-written; the policy is the second line behind
-// `react-markdown` rendering no raw HTML.
+// The app page carries a Content-Security-Policy. Transcripts are
+// agent-written; the policy is the second line behind `react-markdown`
+// rendering no raw HTML. The desktop windows carry a policy of their own
+// (src/shared/app-window-csp.ts), which a corporate security review asks for.
+// It replaced the earlier ruling that a `file://` window needed none (owner
+// ruling 2026-09-27).
 
 export type CspInput = {
   /** The origin the page was served from, for `connect-src` (explicit for older WebKit). */
@@ -27,7 +28,9 @@ export function contentSecurityPolicy(input: CspInput): string {
   const ancestors = input.frameAncestors && input.frameAncestors.length > 0 ? input.frameAncestors.join(' ') : "'none'"
   return [
     "default-src 'self'",
-    "script-src 'self'",
+    // The syntax highlighter compiles the regular expression engine that ships
+    // with it as WebAssembly. This allows that and nothing like `eval`.
+    "script-src 'self' 'wasm-unsafe-eval'",
     // Monaco and React's style props write inline styles.
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob:",
