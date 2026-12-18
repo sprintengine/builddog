@@ -37,21 +37,34 @@ export const CHAT_ROW_PIECES: readonly ChatRowPiece[] = ['icon', 'project', 'mac
 
 export const CHAT_ROW_MAX_LINES = 3
 
-export type ChatRowPreset = 'oneLine' | 'twoLines' | 'titleFirst'
+export type ChatRowPreset = 'condensed' | 'medium' | 'verbose'
 
-// The machine leads the project's line rather than trailing it: that is where
-// the two-line row has drawn it since 2026-11-07, in the folder's own ink, and
-// "Two lines" is that row exactly, so nobody's list changes on update. Every
-// preset ends its first line with the status, where the seat has always been.
+// The presets are named for how much a row says, not for how many lines it
+// takes (owner request 2026-12-18). They were "One line", "Two lines" and
+// "Title first", and "Two lines" drew three: the project's line, the title and
+// the agents' lines under it. A count of lines is also wrong half the time
+// anyway, because the tree leaves out the project's line.
+//
+// - Condensed is the title alone on one line, after the project's icon.
+// - Medium is that line with the agents' lines under it, so the branch and
+//   the changes still show. In the tree it is still a different row from
+//   Condensed, which a preset built on the project's line would not be.
+// - Verbose is the row the list has drawn since 2026-11-07, so it is the
+//   default and nobody's list changes on update. The machine leads the
+//   project's line, in the folder's own ink, and every preset ends its first
+//   line with the status, where the seat has always been.
+//
+// "Title first" is no longer a preset. A person who chose it keeps the same
+// row, which the builder now shows as one of their own.
 export const CHAT_ROW_PRESETS: Readonly<Record<ChatRowPreset, ChatRowLayout>> = {
-  oneLine: { lines: [['icon', 'title', 'status']] },
-  twoLines: { lines: [['machine', 'icon', 'project', 'status'], ['title'], ['agents']] },
-  titleFirst: { lines: [['title', 'status'], ['machine', 'icon', 'project'], ['agents']] },
+  condensed: { lines: [['icon', 'title', 'status']] },
+  medium: { lines: [['icon', 'title', 'status'], ['agents']] },
+  verbose: { lines: [['machine', 'icon', 'project', 'status'], ['title'], ['agents']] },
 }
 
-export const CHAT_ROW_PRESET_ORDER: readonly ChatRowPreset[] = ['oneLine', 'twoLines', 'titleFirst']
+export const CHAT_ROW_PRESET_ORDER: readonly ChatRowPreset[] = ['condensed', 'medium', 'verbose']
 
-export const DEFAULT_CHAT_ROW_LAYOUT: ChatRowLayout = CHAT_ROW_PRESETS.twoLines
+export const DEFAULT_CHAT_ROW_LAYOUT: ChatRowLayout = CHAT_ROW_PRESETS.verbose
 
 function isChatRowPiece(value: unknown): value is ChatRowPiece {
   return typeof value === 'string' && (CHAT_ROW_PIECES as readonly string[]).includes(value)

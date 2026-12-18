@@ -17,9 +17,9 @@ const CHAT_LIST_VIEW_ITEMS: ReadonlyArray<{ value: ChatListView; label: string }
 ]
 
 const ROW_PRESET_ITEMS: ReadonlyArray<{ value: ChatRowPreset; label: string }> = [
-  { value: 'oneLine', label: menuCopy.oneLine },
-  { value: 'twoLines', label: menuCopy.twoLines },
-  { value: 'titleFirst', label: menuCopy.titleFirst },
+  { value: 'condensed', label: menuCopy.condensed },
+  { value: 'medium', label: menuCopy.medium },
+  { value: 'verbose', label: menuCopy.verbose },
 ]
 
 /**
