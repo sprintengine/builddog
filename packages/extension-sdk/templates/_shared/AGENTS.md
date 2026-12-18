@@ -20,7 +20,7 @@ signature. What the extension is for is in `IDEA.md`.
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `extension/`                  | The extension, as BuildDog loads it: no build step. `npm run dev` loads this folder where it is, and `npm run pack` packs it                                                          |
 | `extension/extension.json`    | What the extension is, what it adds to BuildDog, and the permissions it asks for. Every `entry` and `main` names a source file in `extension/src/`                                    |
-| `extension/src/`              | Source, TypeScript as written. `src/main.ts` exports `activate(studio)` for the worker, which registers its surface panels; `src/<name>.ts` exports `mount(root, studio)` for a desktop-only frame (a panel with `"ui": "html"`, a door, a settings section or an editor) |
+| `extension/src/`              | Source, TypeScript as written. `src/main.ts` exports `activate(studio)` for the worker, which registers its surface panels and doors; `src/<name>.ts` exports `mount(root, studio)` for a frame (a panel or a door with an `entry`, a settings section or an editor) |
 | `test/`                       | `manifest.ts` hands tests the validated manifest; `*.test.ts` are your tests                                                                                                        |
 | `scripts/check-toolchain.mjs` | Is this machine ready: Node, npm, git, the SDK installed, extension.json valid                                                                                                      |
 
@@ -59,15 +59,16 @@ BuildDog loads the files in `extension/` as they are; nothing is compiled.
   TypeScript (no `enum`, no `namespace`; `tsc` refuses them here), and import
   relative files without an extension. It may import
   `@builddog/extension-sdk/surfaces`, which BuildDog lends it.
-- A surface panel (`"ui": "surface"` on a panel, with no `entry`) is the
-  worker's: `definePanel` from `@builddog/extension-sdk/surfaces` describes
+- A surface panel or door (`"ui": "surface"` on a panel or a door, with no
+  `entry`) is the worker's: `definePanel` from `@builddog/extension-sdk/surfaces` describes
   its layout with BuildDog's components (the builders, not JSX), keeps its
   data, and handles what the person does, and `studio.registerPanels` offers
   it. Every client draws it with its own controls: the desktop window, a
-  paired window and a browser tab. No code of the extension runs there.
-- A frame (`mount`: a panel with `"ui": "html"`, a door, a settings
-  section or an editor) runs sandboxed in a desktop window or a browser tab,
-  and never on the phone. BuildDog removes its types and gathers the files it imports
+  paired window, a browser tab and the phone. No code of the extension runs
+  there.
+- A frame (`mount`: a panel or a door with an `entry`, a settings section
+  or an editor) runs sandboxed in a desktop window or a browser tab. The
+  phone draws a door's frame and no other. BuildDog removes its types and gathers the files it imports
   by a relative path (`./list` finds `list.ts`). It cannot import a package by
   name (`react`, or the SDK's values): only `import type` from
   `@builddog/extension-sdk`. Draw with DOM APIs, and put styles in a

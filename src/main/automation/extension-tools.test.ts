@@ -96,7 +96,7 @@ describe('extension.create', () => {
   })
 
   test('starts from a template, adds parts, and defaults to the extensions home', async () => {
-    const result = await call(tools().create, { name: 'focus-board', template: 'door', parts: ['main'] })
+    const result = await call(tools().create, { name: 'focus-board', template: 'editor', parts: ['main'] })
     assert.equal(result.isError, undefined)
     const folder = join(home, 'focus-board')
     assert.equal(structured(result).folder, folder)

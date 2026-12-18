@@ -520,7 +520,9 @@ A refused move goes back to where it was. A lane whose list you cap (the
 newest hundred, say) states its real count by binding `count`, and a move
 adds to and takes from the two lanes' counts while it is drawn ahead. The
 `surface-panel` template is a whole board: lanes, a drawer for the chosen
-card, a dialog that confirms a delete, and a context menu on each card.
+card, a dialog that confirms a delete, and a context menu on each card. The
+`panel` template is a smaller surface panel: a list of notes for each
+workspace, and a box for the note that each viewer writes.
 
 ## Limits, and what happens at them
 
@@ -823,6 +825,11 @@ workspace. `nav()` reads the list as the sidebar draws it, and
 it as the person does. `npm run check` reads the list too, and fails on one
 that BuildDog would not draw.
 
+The `door` template is a surface door with its list in the sidebar. It lists
+the open workspaces there, shows where the picked one lives, and keeps its
+list right as workspaces are made, removed and changed, by hearing BuildDog's
+`workspace.*` events (the `events` topic).
+
 ## The frame kind: `"ui": "html"`
 
 A panel with `"ui": "html"` (the default when a panel has an `entry` and no
@@ -839,5 +846,7 @@ Choose it only when the panel must own its pixels:
 - a tool that is about this desktop alone.
 
 Anything that the phone should show too is a surface panel. The frame's API is in the `api-renderer` topic, and drawing
-in it is in the `styling` topic. The `panel` template is a frame panel, and
-`surface-panel` is the one to start from for everything else.
+in it is in the `styling` topic. The `blank` and `chat-companion` templates
+each draw a panel in a frame, and the `editor` template draws a custom editor
+in one. Start every other panel from `surface-panel` or `panel`, which are
+both surface panels.

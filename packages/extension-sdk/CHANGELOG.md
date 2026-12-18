@@ -6,6 +6,25 @@ The SDK now has the version of the BuildDog that carries it, so `0.13.0` is
 the SDK in BuildDog 0.13.0, and a nightly's SDK has the nightly's version.
 The `4.0.0-beta` numbers below were the SDK's own.
 
+### The door and panel templates are surfaces
+
+- The `door` template is a surface door (`"ui": "surface"`), which its
+  worker defines with `definePanel` and hands to `studio.registerPanels`.
+  Every BuildDog client draws it with its own controls, the phone included.
+  It still lists the open workspaces in the sidebar and shows where the
+  picked one lives, and it keeps the list right by hearing the
+  `workspace.created`, `workspace.removed` and `workspace.changed` events.
+  Its tier is `worker`, and it asks for `workspace:read` alone.
+- The `panel` template is a surface panel: a list of notes for each
+  workspace, kept with `storage:own`, that every viewer shares, and a box for
+  the note that each viewer writes. It used to draw its own page in a frame,
+  which the phone does not show, and kept one note in the extension's
+  Settings values.
+- Both have tests that open them in the headless viewer, and `check`
+  scenarios. A frame is still there when an extension must own its pixels:
+  the `blank` and `chat-companion` templates draw a panel in one, the
+  `editor` template a custom editor, and the `top-bar-item` template a door.
+
 ### A door drawn with BuildDog's own controls
 
 - A door may say `"ui": "surface"` and name no `entry`. The worker defines it

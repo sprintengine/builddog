@@ -44,8 +44,8 @@ scaffolds a project that already loads in BuildDog and passes its own tests. The
 | --- | --- | --- |
 | `surface-panel` | A small task board that the worker owns and every BuildDog client draws (`"ui": "surface"`): a layout and data, moves that the worker answers, a drawer and a dialog for each viewer, with its tests and `check` scenarios | `worker` |
 | `blank` | One small panel that draws its own page (`"ui": "html"`): the smallest extension that draws its own page | `ui` |
-| `panel` | A notes panel that draws its own page, saved in the extension's app state | `ui` |
-| `door` | A full-window door listing the open workspaces | `ui` |
+| `panel` | A notes panel for each workspace that the worker owns and every BuildDog client draws (`"ui": "surface"`): a list that every viewer shares, and a box for the note that each viewer writes | `worker` |
+| `door` | A full-window door that the worker owns and every BuildDog client draws (`"ui": "surface"`), the phone included: it lists the open workspaces in the sidebar and shows where the picked one lives | `worker` |
 | `editor` | A custom editor for `.kv` files: a form of keys and values BuildDog opens, saves and keeps in step with disk | `ui` |
 | `chat-companion` | A worker that starts and follows chats of its own, and a panel of its own page to drive it | `worker` |
 | `top-bar-item` | A top bar button opening a focus-timer door | `ui` |
