@@ -13,6 +13,7 @@ import type { MeshConversation, MeshConversationKey } from '../../../../../share
 import type { ConversationThread } from '../../../../../../packages/conversation-protocol/src/public'
 import type { PairedStudiosDouble } from '../../../studio/environmentStudio.double'
 import { pendingUserMessages, resetPendingChatChanges } from '../../../studio/pendingChatChanges'
+import { CONNECTION_QUIET_MS } from '../../../hooks/useLasting'
 
 // The virtual list measures a real viewport, which jsdom does not have; this
 // stand-in renders every row.
@@ -2792,6 +2793,7 @@ test('a machine that does not offer model switching keeps the chat on its model,
 
 test('a link that drops does not list the machine; one that comes back live does', async () => {
   const chat = await mountRemote({ access: 'operate' })
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
   try {
     const reads = () => chat.far['conversation.list'].mock.calls.length
     const before = reads()
@@ -2799,17 +2801,58 @@ test('a link that drops does not list the machine; one that comes back live does
     await chat.act(async () => chat.studio.setState(key.connectionId, 'reconnecting'))
     await chat.act(async () => chat.studio.setState(key.connectionId, 'parked'))
     expect(reads()).toBe(before)
-    // What it last said stays on screen, and says so.
-    expect(chat.host.textContent).toContain("mac-mini isn't responding. Showing the last synced messages.")
+    // A short drop says nothing, and the box still takes what is typed.
+    const tray = chat.host.querySelector<HTMLElement>('[data-composer-tray]')!
+    expect(tray.querySelectorAll('[data-tray-tone="warn"]')).toHaveLength(0)
+    expect(chat.composer().getAttribute('contenteditable')).toBe('true')
+    // Once it has lasted, it is said once, with what becomes of a message
+    // sent meanwhile, and the box still takes what is typed.
+    await chat.act(async () => vi.advanceTimersByTime(CONNECTION_QUIET_MS))
+    expect(tray.querySelectorAll('[data-tray-tone="warn"]')).toHaveLength(1)
+    expect(tray.textContent).toContain('Messages you send will queue')
     expect(chat.host.textContent).toContain('Let me run it.')
+    expect(chat.composer().getAttribute('contenteditable')).toBe('true')
     await chat.act(async () => chat.studio.setState(key.connectionId, 'open'))
     await chat.settleReads()
     // Read again once it is back: as it goes live, and again if the sessions
     // list it follows is read again in a later tick (on a slow runner it is),
     // so at least once rather than exactly once.
     expect(reads()).toBeGreaterThan(before)
-    expect(chat.host.textContent).not.toContain("mac-mini isn't responding.")
+    expect(tray.querySelectorAll('[data-tray-tone="warn"]')).toHaveLength(0)
   } finally {
+    vi.useRealTimers()
+    await chat.unmount()
+  }
+})
+
+test('a message sent while the machine is away waits in the queue, and goes once it is back', async () => {
+  const chat = await mountRemote({ access: 'operate' })
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+  try {
+    // The turn under way ends, so a send would go at once.
+    await chat.act(async () => {
+      chat.emit({ type: 'event', event: event('approval_resolved', { requestId: 'approval-1', approved: false }) })
+      chat.emit({ type: 'event', event: event('turn_completed', { turnId: 'a' }) })
+    })
+    await chat.act(async () => chat.studio.setState(key.connectionId, 'reconnecting'))
+    await chat.act(async () => chat.studio.setState(key.connectionId, 'parked'))
+    await chat.act(async () => vi.advanceTimersByTime(CONNECTION_QUIET_MS))
+    await chat.act(async () => chat.type('Try it with --runInBand'))
+    await chat.act(async () => chat.enter())
+    // Kept in sight as a queued message, not sent into a connection that is down.
+    expect(chat.draft()).toBe('')
+    expect(chat.host.querySelector('[aria-label="Queued message"]')?.textContent).toContain('Try it with --runInBand')
+    expect(chat.far['conversation.send']).not.toHaveBeenCalled()
+    await chat.act(async () => chat.studio.setState(key.connectionId, 'open'))
+    await chat.settleReads()
+    expect(chat.far['conversation.send']).toHaveBeenCalledExactlyOnceWith({
+      key: ref,
+      message: 'Try it with --runInBand',
+      localTurnId: expect.any(String),
+    })
+  } finally {
+    vi.useRealTimers()
+    resetPendingChatChanges()
     await chat.unmount()
   }
 })
@@ -3933,8 +3976,11 @@ test('multiple active warnings in a paired chat unify into a single warning area
     // Emit a usage-limit warning while live, then drop the paired machine offline so the
     // readiness warning also becomes active at the same time.
     await chat.act(async () => chat.emit(sessionLimitReached()))
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
     await chat.act(async () => chat.studio.setState(key.connectionId, 'reconnecting'))
     await chat.act(async () => chat.studio.setState(key.connectionId, 'parked'))
+    // The drop is said once it has lasted past a short one.
+    await chat.act(async () => vi.advanceTimersByTime(CONNECTION_QUIET_MS))
 
     const tray = chat.host.querySelector<HTMLElement>('[data-composer-tray]')!
     // One warning row is drawn, not two stacked banners.
@@ -3942,19 +3988,20 @@ test('multiple active warnings in a paired chat unify into a single warning area
     const toggle = tray.querySelector<HTMLButtonElement>('[data-tray-warning-switcher]')!
     expect(toggle).not.toBeNull()
     expect(toggle.textContent).toContain('2/2')
-    expect(tray.textContent).toContain("mac-mini isn't responding. Showing the last synced messages.")
+    expect(tray.textContent).toContain('Messages you send will queue')
 
     // Opening the dropdown lists the other warning, not the one already shown, and lets the user switch to it.
     await chat.act(async () => toggle.click())
     const items = Array.from(tray.querySelectorAll<HTMLButtonElement>('[role="option"]'))
     expect(items).toHaveLength(1)
-    expect(items.some((item) => item.textContent?.includes("mac-mini isn't responding."))).toBe(false)
+    expect(items.some((item) => item.textContent?.includes('Messages you send will queue'))).toBe(false)
     const limitItem = items.find((item) => item.textContent?.includes("Claude's session limit is used up."))!
     await chat.act(async () => limitItem.click())
     expect(tray.querySelectorAll('[data-tray-tone="warn"]')).toHaveLength(1)
     expect(tray.textContent).toContain("Claude's session limit is used up.")
     expect(tray.querySelector('[data-tray-warning-switcher]')?.textContent).toContain('1/2')
   } finally {
+    vi.useRealTimers()
     await chat.unmount()
   }
 })
