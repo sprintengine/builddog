@@ -15605,6 +15605,13 @@ export const en = {
         connected: 'Connected.',
         itsContainerRests: 'Its container rests. A message or a read starts it again.',
         reachesNoOtherMachines: 'This computer reaches no other machines.',
+        // What `machine.list` says on a server that a desktop reaches, so that an agent there knows it is on one.
+        thisBuildDogRunsInWsl: (distro: string) =>
+          `This BuildDog runs in the WSL distribution ${distro}, which the Windows desktop reaches. It reaches no other machines.`,
+        thisBuildDogRunsOnAnSshMachine: (machine: string) =>
+          `This BuildDog runs on the SSH machine ${machine}, which a desktop reaches over SSH. It reaches no other machines.`,
+        thisBuildDogRunsInAChatContainer: (machine: string) =>
+          `This BuildDog runs in the chat container ${machine}, which the desktop that made it reaches. It reaches no other machines.`,
         cannotBeReachedFromHere: (name: unknown) => `${name} cannot be reached from this computer.`,
         didNotAnswerInTime: (name: unknown) => `${name} did not answer in time.`,
         hasNotSaidWhichItIs: (name: unknown) =>

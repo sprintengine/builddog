@@ -370,7 +370,9 @@ machines, WSL distributions, chat containers), whether each answers, and the cha
 A paired desktop is asked on the connection that the mesh already holds to it
 (`src/server/core/paired-desktop-clients.ts`, over `askStudio` in
 `src/main/automation/tailnet/tailnet-mesh-service.ts`). A guest device is refused it
-(`src/main/automation/tailnet/tailnet-scopes.ts`). Tests: `src/server/core/machine-tools.test.ts`.
+(`src/main/automation/tailnet/tailnet-scopes.ts`). A server with no shell (a WSL distribution's, an SSH machine's or a
+chat container's) lists no other machine and says where it runs instead, from what the desktop told it when it started
+it (`src/server/core/server-place.ts`). Tests: `src/server/core/machine-tools.test.ts`.
 The chat tools reach a chat on any of them by its address: `place` and the calls there in
 `src/server/core/environment-chat-calls.ts`, `studioChatControl` in `src/server/core/studio-gateway.ts`. A paired
 desktop's chat goes over the pairing, held there to the pairing's grant and to the caller's limit. Tests:
