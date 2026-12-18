@@ -21,6 +21,14 @@
 // reaches it the same way: on Home, the focus ring brings it out and the right
 // arrow goes into it. Tabbing out of it, or Escape, puts it away.
 //
+// Resting on an extension door's rail glyph calls the same pop-out with that
+// door's list in it instead of the chats (owner ruling 2026-12-18), and only
+// while the chat list is hidden, as Home's does: with the chat list shown, a
+// press on the glyph already puts the door's list in that column, and a
+// pop-out there would cover the chats each time the pointer crossed the rail.
+// A row in it opens the door on that row. A door that has never set a list has
+// nothing to show, so its glyph keeps its tooltip instead (AppRail.tsx).
+//
 // The edge strips are only where the pointer hovers. A touch screen has no
 // edge to rest on, and a phone-width window already shows the sidebar and the
 // workspace in turns.
@@ -141,6 +149,12 @@ export interface SidebarHoverReveal {
   }
   /** On the rail's Home glyph, which calls it while the pointer or the keyboard is on it. */
   homePeek: RailPeek | undefined
+  /** On a door's rail glyph, which calls the pop-out with that door's list in it. */
+  doorPeek: ((surfaceId: string) => RailPeek) | undefined
+  /** The door whose list the pop-out shows, or null while it shows the chats. */
+  doorId: string | null
+  /** The chats are out, or on their way in or out. */
+  chatsShown: boolean
   frameRef: React.RefObject<HTMLDivElement | null>
   /** On the frame: focus leaving the shown sidebar puts it away. */
   onFrameBlur: (event: React.FocusEvent) => void
@@ -164,6 +178,9 @@ export function useSidebarHoverReveal({
 }): SidebarHoverReveal {
   const [phase, setPhaseState] = useState<SidebarRevealPhase>('closed')
   const phaseRef = useRef<SidebarRevealPhase>('closed')
+  // What the pop-out shows: null for the chats, or a door's surface id.
+  const [doorId, setDoorIdState] = useState<string | null>(null)
+  const doorIdRef = useRef<string | null>(null)
   const frameRef = useRef<HTMLDivElement | null>(null)
   const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -176,6 +193,10 @@ export function useSidebarHoverReveal({
   const setPhase = useCallback((next: SidebarRevealPhase) => {
     phaseRef.current = next
     setPhaseState(next)
+  }, [])
+  const setDoorId = useCallback((next: string | null) => {
+    doorIdRef.current = next
+    setDoorIdState(next)
   }, [])
 
   const clearOpen = useCallback(() => {
@@ -193,24 +214,33 @@ export function useSidebarHoverReveal({
     enterFrame.current = null
   }, [])
 
-  const show = useCallback(() => {
-    clearClose()
-    clearMotion()
-    if (phaseRef.current === 'open' || phaseRef.current === 'entering') return
-    if (phaseRef.current === 'closing') {
-      setPhase('open')
-      return
-    }
-    // One frame at the start of the slide, so the browser has a place to
-    // slide from: mounting straight into `open` would draw it already out.
-    setPhase('entering')
-    enterFrame.current = requestAnimationFrame(() => {
+  const show = useCallback(
+    (target: string | null) => {
+      clearClose()
+      clearMotion()
+      // Already out: it shows what was asked for now, without sliding again.
+      if (phaseRef.current === 'open' || phaseRef.current === 'entering') {
+        if (doorIdRef.current !== target) setDoorId(target)
+        return
+      }
+      if (phaseRef.current === 'closing') {
+        setDoorId(target)
+        setPhase('open')
+        return
+      }
+      setDoorId(target)
+      // One frame at the start of the slide, so the browser has a place to
+      // slide from: mounting straight into `open` would draw it already out.
+      setPhase('entering')
       enterFrame.current = requestAnimationFrame(() => {
-        enterFrame.current = null
-        if (phaseRef.current === 'entering') setPhase('open')
+        enterFrame.current = requestAnimationFrame(() => {
+          enterFrame.current = null
+          if (phaseRef.current === 'entering') setPhase('open')
+        })
       })
-    })
-  }, [clearClose, clearMotion, setPhase])
+    },
+    [clearClose, clearMotion, setDoorId, setPhase],
+  )
 
   const hide = useCallback(() => {
     clearOpen()
@@ -246,13 +276,16 @@ export function useSidebarHoverReveal({
     }, SIDEBAR_REVEAL_CLOSE_DELAY_MS)
   }, [clearClose, hide])
 
-  const armOpen = useCallback(() => {
-    clearOpen()
-    openTimer.current = setTimeout(() => {
-      openTimer.current = null
-      show()
-    }, SIDEBAR_REVEAL_OPEN_DELAY_MS)
-  }, [clearOpen, show])
+  const armOpen = useCallback(
+    (target: string | null) => {
+      clearOpen()
+      openTimer.current = setTimeout(() => {
+        openTimer.current = null
+        show(target)
+      }, SIDEBAR_REVEAL_OPEN_DELAY_MS)
+    },
+    [clearOpen, show],
+  )
 
   // Off — expanded, the setting turned off, the window narrowed to a phone's
   // width — ends it at once. Docking the sidebar must not leave a second copy
@@ -309,7 +342,7 @@ export function useSidebarHoverReveal({
         clearClose()
         if (phaseRef.current === 'open' || phaseRef.current === 'entering') return
         anchorY.current = event.clientY
-        armOpen()
+        armOpen(null)
       },
       onPointerMove: (event: React.PointerEvent) => {
         if (!edgeOn) return
@@ -322,12 +355,12 @@ export function useSidebarHoverReveal({
           // A button let go inside the strip, or a pointer that arrived
           // dragging: it is resting now, so it counts from here.
           anchorY.current = event.clientY
-          armOpen()
+          armOpen(null)
           return
         }
         if (Math.abs(event.clientY - anchorY.current) > SIDEBAR_REVEAL_SWEEP_PX) {
           anchorY.current = event.clientY
-          armOpen()
+          armOpen(null)
         }
       },
       onPointerLeave: () => clearOpen(),
@@ -350,16 +383,19 @@ export function useSidebarHoverReveal({
   )
 
   const shownNow = phase !== 'closed' && phase !== 'closing'
-  const homePeek = useMemo<RailPeek | undefined>(() => {
-    if (!enabled) return undefined
-    return {
-      open: shownNow,
+  // One rail glyph's hold on the pop-out: Home's shows the chats (null), a
+  // door's shows that door's list. The pointer resting on the glyph, or the
+  // keyboard's focus ring on it, brings it out, and the right arrow goes in.
+  const peekOf = useCallback(
+    (target: string | null): RailPeek => ({
+      open: shownNow && doorId === target,
       triggerProps: {
         onPointerEnter: (event) => {
           if (!reaches(event)) return
           clearClose()
-          if (phaseRef.current === 'open' || phaseRef.current === 'entering') return
-          armOpen()
+          const out = phaseRef.current === 'open' || phaseRef.current === 'entering'
+          if (out && doorIdRef.current === target) return
+          armOpen(target)
         },
         onPointerLeave: () => clearOpen(),
         onFocus: (event) => {
@@ -370,14 +406,14 @@ export function useSidebarHoverReveal({
           } catch {
             keyboard = false
           }
-          if (keyboard) show()
+          if (keyboard) show(target)
         },
         onBlur: onFocusLeave,
         onKeyDown: (event) => {
           if (event.key !== 'ArrowRight') return
           event.preventDefault()
-          show()
-          // The sidebar is mounted but hidden until the next render shows it.
+          show(target)
+          // The pop-out is mounted but hidden until the next render shows it.
           requestAnimationFrame(() =>
             requestAnimationFrame(() => {
               frameRef.current
@@ -387,8 +423,11 @@ export function useSidebarHoverReveal({
           )
         },
       },
-    }
-  }, [enabled, shownNow, armOpen, clearClose, clearOpen, onFocusLeave, show])
+    }),
+    [shownNow, doorId, armOpen, clearClose, clearOpen, onFocusLeave, show],
+  )
+  const homePeek = useMemo<RailPeek | undefined>(() => (enabled ? peekOf(null) : undefined), [enabled, peekOf])
+  const doorPeek = useMemo(() => (enabled ? (surfaceId: string) => peekOf(surfaceId) : undefined), [enabled, peekOf])
 
   const regionProps = useMemo(
     () => ({
@@ -425,6 +464,9 @@ export function useSidebarHoverReveal({
     zoneProps,
     regionProps,
     homePeek,
+    doorPeek,
+    doorId: shown ? doorId : null,
+    chatsShown: shown && doorId === null,
     frameRef,
     onFrameBlur: onFocusLeave,
     onTransitionEnd,
@@ -463,31 +505,66 @@ export function SidebarRevealZones({ reveal }: { reveal: SidebarHoverReveal }) {
 }
 
 /**
- * Where the shown sidebar floats. At rest both layers are `display: contents`,
- * so the sidebar sits in the shell's row exactly as before and nothing above it
+ * Where the pop-out floats. At rest both layers are `display: contents`, so the
+ * sidebar sits in the shell's row exactly as before and nothing above it
  * remounts when it comes out. Shown, the outer layer is the area right of the
- * rail, clipping the slide so the sidebar comes out from behind the rail
- * rather than across it, and the inner one is the panel that slides
- * (`.sidebar-reveal`, assets/index.css: the drawer elevation and motion).
+ * rail, clipping the slide so the pop-out comes out from behind the rail rather
+ * than across it, and the inner one is the tall card that slides
+ * (`.sidebar-reveal`, assets/index.css: a card inset from the window's edges,
+ * with the drawer's elevation and motion).
+ *
+ * The chats are the sidebar itself, lifted into the card. A door's list is
+ * drawn by `door` in a card of its own beside it, while the sidebar stays where
+ * it was, so moving between Home and a door never remounts the sidebar.
  */
-export function SidebarRevealFrame({ reveal, children }: { reveal: SidebarHoverReveal; children: React.ReactNode }) {
-  const { shown, phase } = reveal
+export function SidebarRevealFrame({
+  reveal,
+  door,
+  children,
+}: {
+  reveal: SidebarHoverReveal
+  /** Draws a door's list, for the pop-out of a door's rail glyph. */
+  door?: (surfaceId: string) => React.ReactNode
+  children: React.ReactNode
+}) {
+  const { phase, chatsShown, doorId } = reveal
+  const doorShown = doorId !== null && door !== undefined
   return (
-    <div
-      ref={reveal.frameRef}
-      className={
-        shown ? 'pointer-events-none absolute inset-y-0 right-0 z-[var(--z-drawer)] flex overflow-hidden' : 'contents'
-      }
-      style={shown ? { left: APP_RAIL_WIDTH } : undefined}
-      onBlur={shown ? reveal.onFrameBlur : undefined}
-    >
+    <>
       <div
-        data-reveal={shown ? phase : undefined}
-        className={shown ? 'sidebar-reveal pointer-events-auto flex' : 'contents'}
-        onTransitionEnd={reveal.onTransitionEnd}
+        ref={chatsShown ? reveal.frameRef : undefined}
+        className={chatsShown ? REVEAL_FRAME_CLASS : 'contents'}
+        style={chatsShown ? REVEAL_FRAME_STYLE : undefined}
+        onBlur={chatsShown ? reveal.onFrameBlur : undefined}
       >
-        {children}
+        <div
+          data-reveal={chatsShown ? phase : undefined}
+          className={chatsShown ? REVEAL_CARD_CLASS : 'contents'}
+          onTransitionEnd={reveal.onTransitionEnd}
+        >
+          {children}
+        </div>
       </div>
-    </div>
+      {doorShown ? (
+        <div
+          ref={reveal.frameRef}
+          className={REVEAL_FRAME_CLASS}
+          style={REVEAL_FRAME_STYLE}
+          onBlur={reveal.onFrameBlur}
+        >
+          <div data-reveal={phase} className={REVEAL_CARD_CLASS} onTransitionEnd={reveal.onTransitionEnd}>
+            {door(doorId)}
+          </div>
+        </div>
+      ) : null}
+    </>
   )
 }
+
+const REVEAL_FRAME_CLASS = 'pointer-events-none absolute inset-y-0 right-0 z-[var(--z-drawer)] flex overflow-hidden'
+// The card starts under the window's band, level with the workspace card.
+const REVEAL_FRAME_STYLE = {
+  left: APP_RAIL_WIDTH,
+  '--sidebar-reveal-top': `${TITLE_BAR_HEIGHT_PX}px`,
+} as React.CSSProperties
+const REVEAL_CARD_CLASS = 'sidebar-reveal pointer-events-auto flex'

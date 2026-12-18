@@ -197,7 +197,11 @@ export function SidebarChrome({
   // in its top reserve — but the rail is a glyph column, narrower than the
   // lights' 78px span, so the remainder of that span is this row's leading
   // inset. In fullscreen the lights are hidden and the inset collapses.
-  const trafficLightInset = trafficLightOverhang({ isMac, isFullScreen })
+  //
+  // In the rail's pop-out the row stands in a card under the window's band, so
+  // the lights are nowhere near it, and it is part of the card rather than of
+  // the window's frame, so it does not drag the window.
+  const trafficLightInset = revealed ? 0 : trafficLightOverhang({ isMac, isFullScreen })
 
   return (
     // ONE row (owner, 2026-07-30): one chrome row per content region. Height-
@@ -205,7 +209,7 @@ export function SidebarChrome({
     // at the same line across the column seam, and no divider under it — the rail
     // below owns the single "the list starts here" rule (principles.md,
     // Composition).
-    <div className="chrome-bar app-drag flex h-[36px] shrink-0 items-center">
+    <div className={`chrome-bar flex h-[36px] shrink-0 items-center ${revealed ? '' : 'app-drag'}`}>
       {trafficLightInset > 0 ? (
         <div aria-hidden="true" className="shrink-0" style={{ width: trafficLightInset }} />
       ) : null}
