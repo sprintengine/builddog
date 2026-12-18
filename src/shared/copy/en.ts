@@ -14151,6 +14151,8 @@ export const en = {
       notAPlainFile: 'The policy is not a plain file. A link or a folder there is not read.',
       notOwnedByRoot: 'The policy does not belong to the administrator (root), so it was not put there by IT.',
       writableByOthers: 'Accounts other than the administrator (root) can change the policy.',
+      remoteControlOff: (organization: string) =>
+        `${organization} has switched remote control off on this machine, so it cannot be reached, shared or paired over the tailnet.`,
       folderNotRoots: (folder: string) =>
         `The folder ${folder} must belong to the administrator (root), and no other account may be able to change it.`,
     },

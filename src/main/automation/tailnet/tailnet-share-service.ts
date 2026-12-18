@@ -1,3 +1,4 @@
+import { remoteControlRefusal } from '../../../server/policy/remote-control-policy'
 import type { StudioShare } from '../../../../packages/studio-protocol/src/public'
 import {
   EMPTY_TAILNET_SHARE_STATUS,
@@ -74,6 +75,10 @@ export function createTailnetShareService(deps: TailscaleServeDeps = {}): Tailne
     readStatus,
 
     async share(localPort: number): Promise<TailnetShareResult> {
+      // Nothing is published on the tailnet while the managed policy
+      // switches remote control off, whoever asks.
+      const refusedByPolicy = remoteControlRefusal()
+      if (refusedByPolicy) return refuse(refusedByPolicy)
       if (!isUsablePort(localPort)) return refuse(copy.main.automation.tailnet.tailnetShareService.thatIsNotAPort)
       const dnsName = await readSelfDnsName(deps)
       if (!dnsName) return refuse(describeServeDiagnostic('unavailable'))

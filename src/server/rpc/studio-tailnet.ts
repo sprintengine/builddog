@@ -20,6 +20,7 @@ import type {
   TailnetShareStatus,
 } from '../../../packages/studio-protocol/src/public'
 import { copy } from '../../shared/copy'
+import { remoteControlRefusal } from '../policy/remote-control-policy'
 
 // The router's answers to the tailnet family (`tailnet.*`, `mesh.*`): each
 // method's domain call, once the router has held the grant to an owner's
@@ -110,6 +111,15 @@ export type StudioTailnetHandlerOptions = {
   runtimeId(grant: StudioGrant, commandId: string): string
 }
 
+// Refused in the managed policy's words while it switches remote control off
+// (`remoteControlRefusal`): what turns the gateway or its HTTPS on, shares a
+// port, or pairs in either direction. What turns things off, revokes or
+// forgets is always allowed.
+const blockedByPolicy = (): Refused | null => {
+  const words = remoteControlRefusal()
+  return words ? { ok: false, error: { code: 'unavailable', message: words } } : null
+}
+
 const unserved = (method: Method): Refused => ({
   ok: false,
   error: { code: 'unavailable', message: copy.server.rpc.studioTailnet.thisBuildDogDoesNotServe(method) },
@@ -148,16 +158,19 @@ export function createStudioTailnetHandlers(options: StudioTailnetHandlerOptions
     'tailnet.status': () => read('tailnet.status', (domain) => domain.status()),
     'tailnet.liveState': () => read('tailnet.liveState', (domain) => domain.liveState()),
     'tailnet.setEnabled': ({ commandId, enabled }, asking) =>
+      (enabled ? blockedByPolicy() : null) ??
       command('tailnet.setEnabled', commandId, asking, (domain) => domain.setEnabled(enabled)),
     'tailnet.setHttps': ({ commandId, enabled }, asking) =>
+      (enabled ? blockedByPolicy() : null) ??
       command('tailnet.setHttps', commandId, asking, (domain) => domain.setHttps(enabled)),
     'tailnet.offerPairing': ({ commandId, scopes }, asking) =>
-      command('tailnet.offerPairing', commandId, asking, (domain) => domain.offerPairing(scopes)),
+      blockedByPolicy() ?? command('tailnet.offerPairing', commandId, asking, (domain) => domain.offerPairing(scopes)),
     'tailnet.cancelPairing': ({ commandId }, asking) =>
       command('tailnet.cancelPairing', commandId, asking, (domain) => domain.cancelPairing()),
     // Served to a window only (the table's `window`), which is the door that
     // may approve an MCP client's sign-in.
     'tailnet.approvePairRequest': ({ commandId, id, scopes, code }, asking) =>
+      blockedByPolicy() ??
       command('tailnet.approvePairRequest', commandId, asking, (domain) =>
         domain.approvePairRequest({ id, scopes, code }),
       ),
@@ -181,14 +194,15 @@ export function createStudioTailnetHandlers(options: StudioTailnetHandlerOptions
     'tailnet.peers': () => read('tailnet.peers', (domain) => domain.peers()),
     'tailnet.shares': () => read('tailnet.shares', (domain) => domain.shares()),
     'tailnet.share': ({ commandId, localPort }, asking) =>
-      command('tailnet.share', commandId, asking, (domain) => domain.share(localPort)),
+      blockedByPolicy() ?? command('tailnet.share', commandId, asking, (domain) => domain.share(localPort)),
     'tailnet.unshare': ({ commandId, servePort }, asking) =>
       command('tailnet.unshare', commandId, asking, (domain) => domain.unshare(servePort)),
     'mesh.connections': () => read('mesh.connections', (domain) => domain.mesh.connections()),
     'mesh.liveState': () => read('mesh.liveState', (domain) => domain.mesh.liveState()),
     'mesh.pair': ({ commandId, pairingUrl }, asking) =>
-      command('mesh.pair', commandId, asking, (domain) => domain.mesh.pair(pairingUrl)),
+      blockedByPolicy() ?? command('mesh.pair', commandId, asking, (domain) => domain.mesh.pair(pairingUrl)),
     'mesh.requestPairing': ({ commandId, endpoint, scopes, reverseScopes }, asking) =>
+      blockedByPolicy() ??
       command('mesh.requestPairing', commandId, asking, (domain) =>
         domain.mesh.requestPairing({
           endpoint,
