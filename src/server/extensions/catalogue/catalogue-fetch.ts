@@ -9,6 +9,9 @@ import {
 } from '../../../../packages/extension-sdk/src/git-source'
 import { readStudioEnv } from '../../../shared/studio-env'
 import { copy } from '../../../shared/copy'
+import { policyAllowsFeedOverrides } from '../../../shared/policy/policy-limits'
+import { managedFeedUrl } from '../../policy/feed-policy'
+import { machinePolicy } from '../../policy/machine-policy'
 
 // Where Studio reads its catalogues and the lists beside them, and how. The
 // official and community catalogues, the owner records, the release lock and
@@ -51,8 +54,17 @@ export function extensionCatalogueUrls(base: string = defaultBase()): CatalogueU
   }
 }
 
+// Under a managed policy the variable is ignored, and the policy's mirror is
+// read instead when it names one (`managedFeedUrl`). A policy that switches
+// the catalogue off leaves the shipped address here, and the catalogue
+// refuses to fetch it (`createExtensionCatalogue`).
 function defaultBase(): string {
-  return readStudioEnv('BUILDDOG_EXTENSION_CATALOGUE_BASE')?.trim() || EXTENSION_CATALOGUE_BASE
+  const chosen = managedFeedUrl(
+    'extensionCatalogue',
+    EXTENSION_CATALOGUE_BASE,
+    readStudioEnv('BUILDDOG_EXTENSION_CATALOGUE_BASE'),
+  )
+  return chosen.kind === 'url' ? chosen.url : EXTENSION_CATALOGUE_BASE
 }
 
 /**
@@ -61,6 +73,8 @@ function defaultBase(): string {
  * (`BUILDDOG_EXTENSION_GIT_FILE_URLS=1`). A shipped Studio reads HTTPS and SSH only.
  */
 export function defaultGitOptions(): GitOptions {
+  // A managed machine never reads local catalogues, whatever its environment says.
+  if (!policyAllowsFeedOverrides(machinePolicy())) return {}
   return readStudioEnv('BUILDDOG_EXTENSION_GIT_FILE_URLS') === '1' ? { allowFileUrls: true } : {}
 }
 

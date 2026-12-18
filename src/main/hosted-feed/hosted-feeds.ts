@@ -8,6 +8,7 @@ import {
   defaultSourcesFeedCachePath,
   sourcesFeedSeedCandidates,
 } from './sources-feed-client'
+import { managedFeedIsOff } from '../../server/policy/feed-policy'
 
 // The hosted feed a Studio holds: the recommended skill sources, one client
 // per Studio, so a scheduled refresh and a client's read share the client's
@@ -54,6 +55,9 @@ export function createHostedFeeds(clients: () => HostedFeedClients): HostedFeeds
   return {
     sourcesFeed: () => feeds().sources.read({ cachedOnly: true }),
     async refresh() {
+      // A feed that the managed policy switched off is never fetched. The
+      // recommendations then come from the list that the app ships with.
+      if (managedFeedIsOff('skillSources')) return
       await feeds().sources.read({})
     },
   }

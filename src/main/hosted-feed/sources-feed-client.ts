@@ -26,6 +26,7 @@ import {
   type HostedSourcesFeed,
 } from '../../shared/hosted-sources-feed'
 import { readStudioEnv } from '../../shared/studio-env'
+import { managedFeedUrl } from '../../server/policy/feed-policy'
 import { copy } from '../../shared/copy'
 
 const SOURCES_FEED_CACHE_FILENAME = 'sources-feed-cache.json'
@@ -38,9 +39,16 @@ const SOURCES_FEED_RETRY_MS = 5 * 60 * 1_000
 // BUILDDOG_SOURCES_FEED_URL points the client at another copy of the file — a
 // local static server while developing, a fork's raw URL — with every other
 // rule (ETag, cache, seed, schema gate) unchanged. HTTPS only, like the default.
+// Under a managed policy the variable is ignored, and the policy's mirror is
+// read instead when it names one (`managedFeedUrl`). A policy that switches
+// the feed off leaves this address in place, and `refresh` never fetches it.
 export function configuredSourcesFeedUrl(env: NodeJS.ProcessEnv = process.env): string {
-  const override = readStudioEnv('BUILDDOG_SOURCES_FEED_URL', env)?.trim()
-  return override || HOSTED_SOURCES_FEED_URL
+  const chosen = managedFeedUrl(
+    'skillSources',
+    HOSTED_SOURCES_FEED_URL,
+    readStudioEnv('BUILDDOG_SOURCES_FEED_URL', env),
+  )
+  return chosen.kind === 'url' ? chosen.url : HOSTED_SOURCES_FEED_URL
 }
 
 export function defaultSourcesFeedCachePath(userDataDir: string): string {

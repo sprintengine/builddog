@@ -1077,6 +1077,7 @@ export const en = {
       },
       // src/main/marketplace/registry-client.ts
       registryClient: {
+        switchedOffByPolicy: 'Your organisation has switched the marketplace off on this machine.',
         marketplaceRegistryReturned304Not:
           'Marketplace registry returned 304 Not Modified, but no usable cache exists.',
         marketplaceRegistryReturnedInvalid: 'Marketplace registry returned invalid marketplace.json.',
@@ -14963,6 +14964,7 @@ export const en = {
         },
         // src/server/extensions/catalogue/extension-catalogue.ts
         extensionCatalogue: {
+          switchedOffByPolicy: 'Your organisation has switched the extension catalogue off on this machine.',
           wasSwitchedOff: (name: unknown) => `${name} was switched off`,
           buildDogsKillListRemovedVersion: (version: unknown, reason: unknown, advisoryUrl: string | undefined) =>
             `BuildDog’s kill list removed version ${version}: ${reason}${advisoryUrl ? ` (${advisoryUrl})` : ''}`,

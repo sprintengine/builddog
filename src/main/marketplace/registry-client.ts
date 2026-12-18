@@ -11,6 +11,7 @@ import {
 } from '../../shared/marketplace'
 import { findMarketplaceResourcePath } from './resources'
 import { readStudioEnv } from '../../shared/studio-env'
+import { managedFeedIsOff, managedFeedUrl } from '../../server/policy/feed-policy'
 import { copy } from '../../shared/copy'
 
 export const DEFAULT_MARKETPLACE_REGISTRY_URL = `https://raw.githubusercontent.com/${MARKETPLACE_CANONICAL_SOURCE.owner}/${MARKETPLACE_CANONICAL_SOURCE.repo}/${MARKETPLACE_CANONICAL_SOURCE.ref}/marketplace.json`
@@ -24,10 +25,17 @@ const DEFAULT_MARKETPLACE_REGISTRY_TIMEOUT_MS = 15_000
 // fetched from — schema validation, ETag/304 handling, cache invalidation, and
 // the packaged-seed fallback apply to the configured URL exactly as they do to
 // the default one.
+// Under a managed policy the override is ignored, and the policy's mirror is
+// read instead when it names one (`managedFeedUrl`). A policy that switches
+// the marketplace off leaves this address in place, and `read` serves the
+// index that the app ships with and never fetches.
 export function configuredMarketplaceRegistryUrl(env: NodeJS.ProcessEnv = process.env): string {
-  const override = readStudioEnv('BUILDDOG_MARKETPLACE_REGISTRY_URL', env)?.trim()
-  if (override) return override
-  return DEFAULT_MARKETPLACE_REGISTRY_URL
+  const chosen = managedFeedUrl(
+    'marketplace',
+    DEFAULT_MARKETPLACE_REGISTRY_URL,
+    readStudioEnv('BUILDDOG_MARKETPLACE_REGISTRY_URL', env),
+  )
+  return chosen.kind === 'url' ? chosen.url : DEFAULT_MARKETPLACE_REGISTRY_URL
 }
 
 export type MarketplaceRegistryFetch = (url: string, init: RequestInit) => Promise<Response>
@@ -93,6 +101,19 @@ export class MarketplaceRegistryClient {
   }
 
   async read(input: MarketplaceRegistryReadInput = {}): Promise<MarketplaceRegistryReadResult> {
+    // Switched off by the managed policy: the index that the app ships with
+    // is the whole marketplace, and nothing is fetched.
+    if (managedFeedIsOff('marketplace')) {
+      return (
+        (await this.readBundledSeed()) ?? {
+          ok: false,
+          state: 'fetch-error',
+          registryUrl: this.registryUrl.trim(),
+          stale: false,
+          message: copy.main.marketplace.registryClient.switchedOffByPolicy,
+        }
+      )
+    }
     if (this.preferBundledSeed) {
       const bundled = await this.readBundledSeed()
       if (bundled) return bundled

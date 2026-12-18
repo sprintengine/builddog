@@ -87,6 +87,7 @@ import {
 } from './catalogue-fetch'
 import { createKillListService, type KillListService } from './kill-list'
 import { copy as appCopy } from '../../../shared/copy'
+import { managedFeedIsOff } from '../../policy/feed-policy'
 
 // The extension catalogue on one Studio: browsing the catalogues, installing
 // from a catalogue entry or a git URL, updating, and the kill list. Every
@@ -326,8 +327,18 @@ function ownerLabel(url: string): string {
 export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): ExtensionCatalogue {
   const urls = deps.urls ?? extensionCatalogueUrls()
   const git = deps.git ?? defaultGitOptions()
-  const fetchJson = deps.fetchJson ?? fetchCatalogueJson
-  const fetchBytes = deps.fetchBytes ?? fetchCatalogueBytes
+  // Every read of Studio's own catalogue files goes through these two. Under
+  // a managed policy that switches the extension catalogue off they refuse
+  // before anything is fetched, so the catalogues, the owner records, the
+  // release lock, the kill list and the updates all stop reaching the network
+  // (docs/managed-policy.md). The last copies kept on disk stay in use.
+  const offByPolicy = () => new Error(appCopy.server.extensions.catalogue.extensionCatalogue.switchedOffByPolicy)
+  const fetchJsonAnyway = deps.fetchJson ?? fetchCatalogueJson
+  const fetchBytesAnyway = deps.fetchBytes ?? fetchCatalogueBytes
+  const fetchJson = (url: string): Promise<unknown> =>
+    managedFeedIsOff('extensionCatalogue') ? Promise.reject(offByPolicy()) : fetchJsonAnyway(url)
+  const fetchBytes = (url: string, maxBytes: number): Promise<Buffer> =>
+    managedFeedIsOff('extensionCatalogue') ? Promise.reject(offByPolicy()) : fetchBytesAnyway(url, maxBytes)
   const now = deps.now ?? Date.now
   const studioVersion = deps.studioVersion ?? BUILDDOG_EXTENSION_VERSION
   const errors = new Map<CatalogueId, string>()
@@ -444,7 +455,9 @@ export function createExtensionCatalogue(deps: ExtensionCatalogueDeps): Extensio
   const startPeriodicIfNeeded = (): void => {
     if (!periodicWanted || stopPeriodic) return
     if (Object.keys(readInstallRecordsSync(deps.dataDir)).length === 0) return
-    const stopKillList = killList.startPeriodic()
+    // With the catalogue switched off by the managed policy, the kill list is
+    // never fetched, and the copy kept on disk stays in force.
+    const stopKillList = managedFeedIsOff('extensionCatalogue') ? () => undefined : killList.startPeriodic()
     const run = () =>
       // not-copy: The catalogue warning goes only to the server log, so no person reads it.
       void runUpdates().catch((error: unknown) => deps.warn?.(`Automatic updates failed: ${String(error)}`))
