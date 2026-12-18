@@ -189,7 +189,10 @@ export function shownListings(
  * One installed from a git URL, a folder or a development folder came from no
  * catalogue, so no catalogue's box hides it.
  */
-export function fromHiddenCatalogue(module: Pick<ThirdPartyModuleView, 'origin'>, hidden: ReadonlySet<string>): boolean {
+export function fromHiddenCatalogue(
+  module: Pick<ThirdPartyModuleView, 'origin'>,
+  hidden: ReadonlySet<string>,
+): boolean {
   const catalogue = module.origin?.catalogue
   return catalogue !== undefined && hidden.has(catalogue)
 }

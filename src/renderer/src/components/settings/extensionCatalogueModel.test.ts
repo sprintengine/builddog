@@ -78,9 +78,13 @@ test('the list shows each catalogue that the filter keeps, one row for each exte
     { id: 'official', kind: 'official' as const, name: 'Official', entries: [board] },
     { id: 'community', kind: 'community' as const, name: 'Community', entries: [listing, board] },
   ]
-  const ids = (shown: ReturnType<typeof shownListings>) => shown.map((entry) => `${entry.catalogue}:${entry.listing.id}`)
+  const ids = (shown: ReturnType<typeof shownListings>) =>
+    shown.map((entry) => `${entry.catalogue}:${entry.listing.id}`)
   // The same id in two catalogues is one row, from the first catalogue that lists it.
-  expect(ids(shownListings(catalogues, new Set(), new Set(), ''))).toEqual(['official:acme.board', 'community:acme.notes'])
+  expect(ids(shownListings(catalogues, new Set(), new Set(), ''))).toEqual([
+    'official:acme.board',
+    'community:acme.notes',
+  ])
   // With the first catalogue hidden, the second one's row stands for it.
   expect(ids(shownListings(catalogues, new Set(['official']), new Set(), ''))).toEqual([
     'community:acme.notes',
@@ -93,9 +97,9 @@ test('the list shows each catalogue that the filter keeps, one row for each exte
 
 test('only a catalogue that the filter hides hides what was installed from it', () => {
   const hidden = new Set(['community'])
-  expect(fromHiddenCatalogue({ origin: { kind: 'community', label: 'Community · acme', catalogue: 'community' } }, hidden)).toBe(
-    true,
-  )
+  expect(
+    fromHiddenCatalogue({ origin: { kind: 'community', label: 'Community · acme', catalogue: 'community' } }, hidden),
+  ).toBe(true)
   expect(fromHiddenCatalogue({ origin: { kind: 'official', label: 'Official', catalogue: 'official' } }, hidden)).toBe(
     false,
   )

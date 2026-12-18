@@ -614,7 +614,13 @@ export function ModulesSettingsTab(): JSX.Element {
   const removable = askToRemoveCatalogue
     ? catalogues.flatMap((catalogue) =>
         catalogue.kind === 'community'
-          ? [{ id: catalogue.id, url: 'community', label: appCopy.settings.modulesSettingsTab.removeCommunityCatalogue }]
+          ? [
+              {
+                id: catalogue.id,
+                url: 'community',
+                label: appCopy.settings.modulesSettingsTab.removeCommunityCatalogue,
+              },
+            ]
           : catalogue.kind === 'added' && catalogue.url
             ? [
                 {
@@ -668,7 +674,9 @@ export function ModulesSettingsTab(): JSX.Element {
             onChange={setQuery}
             ariaLabel={appCopy.settings.modulesSettingsTab.searchExtensions}
             placeholder={appCopy.settings.modulesSettingsTab.searchExtensions}
-            trailing={<FilterMenu ariaLabel={appCopy.settings.modulesSettingsTab.filterExtensions} groups={filterGroups} />}
+            trailing={
+              <FilterMenu ariaLabel={appCopy.settings.modulesSettingsTab.filterExtensions} groups={filterGroups} />
+            }
           />
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
@@ -767,8 +775,7 @@ export function ModulesSettingsTab(): JSX.Element {
                         key={manifest.id}
                         manifest={manifest}
                         enabled={
-                          studioModules.modules.get(manifest.id)?.enabled ??
-                          selectModuleEnabled(overrides, manifest.id)
+                          studioModules.modules.get(manifest.id)?.enabled ?? selectModuleEnabled(overrides, manifest.id)
                         }
                         studio={studioModules.modules.get(manifest.id)}
                         onToggle={(next) => setModuleEnabled(manifest.id, next)}
