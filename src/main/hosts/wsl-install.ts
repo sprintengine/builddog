@@ -51,6 +51,7 @@ import {
 } from './remote-install'
 import { WSL_NODE_VERSION, type WslNodePackage } from './wsl-node-runtime'
 import { copy } from '../../shared/copy'
+import { NODE_NETWORK_FLAGS } from '../../server/bootstrap/node-network-flags'
 
 export { COMMITTED_MARKER, commitFailure, PRUNE_GLOBS, serverTreeName } from './remote-install'
 
@@ -102,7 +103,7 @@ export function buildLaunchScript(input: WslLaunchScriptInput): string {
     `  exit ${NEEDS_INSTALL_EXIT}`,
     'fi',
     // The envelope follows on stdin, once the server has said `boot`.
-    'exec "$rt/bin/node" "$app/server.cjs" --bootstrap stdio',
+    `exec "$rt/bin/node" ${NODE_NETWORK_FLAGS.join(' ')} "$app/server.cjs" --bootstrap stdio`,
   ].join('\n')
 }
 

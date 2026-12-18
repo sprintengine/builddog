@@ -10,6 +10,7 @@ import {
   CODEX_INTERRUPT_GRACE_MS,
   createCodexConversationProvider,
   codexPermissionPolicy,
+  isManagedPermissionRefusal,
   codexChildEnv,
   codexMcpServerArgs,
   probeCodexConversationCommands,
@@ -2881,6 +2882,24 @@ test('any other failed turn is said as Codex said it, without a probe', async ()
   await f.send()
   expect(f.events.at(-1)).toMatchObject({ type: 'turn_failed', payload: { message: 'The model is overloaded.' } })
   expect(probes).toBe(0)
+})
+
+test("a sandbox that the organisation's managed requirements forbid is marked as a refused permission setting", async () => {
+  // Codex 0.177's words when requirements.toml allows only `:read-only`.
+  const f = fixture({ turnStartError: 'managed requirements do not allow `:workspace`' })
+  await f.adapter.startSession(f.input)
+  await f.send()
+  expect(f.events.at(-1)).toMatchObject({
+    type: 'turn_failed',
+    payload: { message: 'managed requirements do not allow `:workspace`', permissionRefused: true },
+  })
+  // And its words when requirements.toml lists the allowed sandbox modes.
+  expect(
+    isManagedPermissionRefusal(
+      'invalid thread settings override: invalid value for `sandbox_mode`: `WorkspaceWrite` is not in the allowed set [ReadOnly] (set by /etc/codex/requirements.toml)',
+    ),
+  ).toBe(true)
+  expect(isManagedPermissionRefusal('failed to load workspace requirements')).toBe(false)
 })
 
 test("a Codex server's tools carry the hints their server set, and a missing destructive hint is not read as one", () => {

@@ -96,6 +96,8 @@ async function readBounded(url: string, maxBytes: number, tooLarge: string): Pro
       credentials: 'omit',
       redirect: 'error',
       signal: controller.signal,
+    }).catch((error: unknown) => {
+      throw controller.signal.aborted ? error : unreachable(parsed.host, error)
     })
     if (!response.ok)
       throw new Error(copy.server.extensions.catalogue.catalogueFetch.answeredHTTP(url, response.status))
@@ -123,6 +125,37 @@ async function readBounded(url: string, maxBytes: number, tooLarge: string): Pro
   } finally {
     clearTimeout(timer)
   }
+}
+
+const CERTIFICATE_CODES = new Set([
+  'SELF_SIGNED_CERT_IN_CHAIN',
+  'DEPTH_ZERO_SELF_SIGNED_CERT',
+  'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+  'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+  'CERT_UNTRUSTED',
+])
+
+/**
+ * `fetch` rejects with a bare "fetch failed" and keeps the reason in `cause`,
+ * so the person would see nothing they can act on. This names the host and
+ * the reason (a name that does not resolve, a refused proxy, a certificate
+ * that the machine does not trust).
+ */
+export function unreachable(host: string, error: unknown): Error {
+  if (!(error instanceof Error)) return new Error(String(error))
+  type Reason = { code?: unknown; message?: unknown; errors?: unknown }
+  const cause = error.cause as Reason | undefined
+  if (!cause || typeof cause !== 'object') return error
+  // A host with several addresses fails with one reason for each address.
+  const reason = Array.isArray(cause.errors) && cause.errors.length > 0 ? (cause.errors[0] as Reason) : cause
+  const code = typeof reason.code === 'string' ? reason.code : ''
+  const said = typeof reason.message === 'string' && reason.message ? reason.message : code
+  if (!said) return error
+  const fetchCopy = copy.server.extensions.catalogue.catalogueFetch
+  return new Error(
+    CERTIFICATE_CODES.has(code) ? fetchCopy.untrustedCertificate(host, said) : fetchCopy.couldNotReach(host, said),
+    { cause: error },
+  )
 }
 
 /** GET one public JSON file, capped (`readBounded`). */

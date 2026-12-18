@@ -310,6 +310,19 @@ export type CodexConversationProviderOptions = {
  * reviewer stays with the thread like its policy does, so a chat moved off
  * Auto would otherwise keep sending its requests to the reviewer.
  */
+/**
+ * Whether Codex turned a turn away because the organisation's managed
+ * requirements forbid the sandbox that the turn asked for. A company can
+ * allow only some permission profiles (`allowed_permission_profiles`) or
+ * sandbox modes (`allowed_sandbox_modes`). Codex then refuses Auto's
+ * workspace sandbox with "managed requirements do not allow `:workspace`".
+ * Marked as a refusal of the permission setting, the runtime retries the turn
+ * with no override, so Codex runs on the default that the organisation set.
+ */
+export function isManagedPermissionRefusal(message: string): boolean {
+  return /\brequirements do not allow\b|\bis not in the allowed set\b/iu.test(message)
+}
+
 export function codexPermissionPolicy(
   preset: ConversationPermissionPreset = 'none',
   mode?: string,
@@ -407,7 +420,14 @@ export function createCodexConversationProvider(
   }
 
   /** `refused`: the message was turned away here, before Codex was asked anything. */
-  function finish(state: Session, failure?: string, interrupted = false, refused = false, kind?: AgentFailure | null) {
+  function finish(
+    state: Session,
+    failure?: string,
+    interrupted = false,
+    refused = false,
+    kind?: AgentFailure | null,
+    permissionRefused = false,
+  ) {
     if (!state.turn) return
     for (const requestId of state.pending.keys()) emit(state, 'approval_resolved', { requestId, approved: false })
     state.pending.clear()
@@ -425,6 +445,7 @@ export function createCodexConversationProvider(
             message: failure,
             reason: 'provider_error',
             ...(refused ? { refused: true } : {}),
+            ...(permissionRefused ? { permissionRefused: true } : {}),
             ...(kind ? { failure: kind } : {}),
           }
         : {
@@ -1788,7 +1809,8 @@ export function createCodexConversationProvider(
             error instanceof Error
               ? error.message
               : copy.main.providers.codexConversationProvider.codexCouldNotStartThis
-          if (!isCodexConfigLoadFailure(failure)) return finish(state, failure, false, false, agentFailureOf(error))
+          if (!isCodexConfigLoadFailure(failure))
+            return finish(state, failure, false, false, agentFailureOf(error), isManagedPermissionRefusal(failure))
           const explained = await explainFailure(state, failure)
           if (state.turn === turn) finish(state, explained.message, false, false, explained.kind)
         }

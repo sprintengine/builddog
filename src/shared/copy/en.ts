@@ -2542,6 +2542,8 @@ export const en = {
       claudeAgentProvider: {
         theAgentStoppedWhenIts: 'The agent stopped when its Claude Code process ended.',
         theConversationWasClosedBefore: 'The conversation was closed before Claude Code started.',
+        bypassCannotRunAsRoot:
+          'Claude Code runs as root on this machine, and it refuses to bypass permissions as root. Choose another permission mode for this chat.',
         conversationTurnIsNotActive: 'Conversation turn is not active.',
         theAgentHasAQuestion: 'The agent has a question.',
         theAgentProposedAPlan: 'The agent proposed a plan.',
@@ -14759,6 +14761,9 @@ export const en = {
           isNotAnHttpsAddress: (url: unknown) => `${url} is not an https:// address.`,
           tookTooLongToAnswer: (url: unknown) => `${url} took too long to answer.`,
           answeredHTTP: (url: unknown, status: unknown) => `${url} answered HTTP ${status}.`,
+          couldNotReach: (host: unknown, reason: unknown) => `BuildDog could not reach ${host}: ${reason}.`,
+          untrustedCertificate: (host: unknown, reason: unknown) =>
+            `BuildDog could not reach ${host}, because this machine does not trust its certificate (${reason}). A network that inspects HTTPS signs sites with its own certificate, so add that certificate to the machine's store.`,
           isNotJSON: (url: unknown, reason: unknown) => `${url} is not JSON: ${reason}`,
           theRepositoryHoldsNoAt: (path: unknown) => `The repository holds no ${path} at its main branch.`,
           isLargerThanBuildDogReads: (path: unknown) => `${path} is larger than BuildDog reads.`,
