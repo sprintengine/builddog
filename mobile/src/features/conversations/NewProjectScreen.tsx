@@ -19,8 +19,8 @@ const words = copy.phone.conversations.newProjectScreen;
  * project makes one: a folder with the name typed here, inside the folder
  * shown under it, with a git repository and a first commit in it. The folder
  * starts as the one the desktop puts new projects in (its Documents, else
- * its home folder), and tapping it walks the desktop's folders to put it
- * somewhere else.
+ * its home folder), and tapping it walks the desktop's folders from its home
+ * folder to put it somewhere else.
  *
  * It is never published from here. Publishing makes a repository on the
  * person's account, which the desktop asks about twice, and a chat in the
@@ -40,8 +40,8 @@ export function NewProjectScreen({
   /** The folder it goes in, once one was chosen; absent, the desktop's own default. */
   parentDir?: string;
   onBack: () => void;
-  /** Walk the desktop's folders for another one to put it in, starting at this one. */
-  onChooseParent: (from: string) => void;
+  /** Walk the desktop's folders for another one to put it in. */
+  onChooseParent: () => void;
   /** It was made, at this full path on the desktop. */
   onCreated: (project: { path: string; name: string; warning: string | null }) => void;
 }) {
@@ -124,7 +124,7 @@ export function NewProjectScreen({
               chevron
               first
               leading={<FolderGlyph size={iconSize.sm} tone="textMuted" />}
-              onPress={() => onChooseParent(parent)}
+              onPress={onChooseParent}
               title={
                 <Text ellipsizeMode="head" numberOfLines={1} style={styles.path}>
                   {parent}

@@ -440,11 +440,13 @@ export function AppNavigator() {
           <NewProjectScreen
             deviceId={route.params.deviceId}
             onBack={() => navigation.goBack()}
-            onChooseParent={(from) =>
+            onChooseParent={() =>
+              // From the home folder: the walk only goes down, and a new
+              // project's folder may be anywhere under it.
               navigation.navigate("ChooseFolder", {
                 deviceId: route.params.deviceId,
                 desktopName: route.params.desktopName,
-                path: from,
+                path: "~",
                 purpose: "parent",
               })
             }
