@@ -196,12 +196,16 @@ export function startWorkerHarness(
       kernel.attachWorkers(workers)
     },
   })
+  // The processes of the workers that a test revoked, which close waits for.
+  const revoked: number[] = []
   return {
     load,
     plan,
     workers,
     approvals,
     revoke: (key) => {
+      const pid = workers.status(key)?.pid
+      if (pid !== undefined) revoked.push(pid)
       approvals.delete(key)
       delete plan.approvals[key]
       workers.reconcile()
@@ -212,6 +216,9 @@ export function startWorkerHarness(
     logDir,
     folders,
     close: async () => {
+      // A revoked worker is no longer the manager's to close, and one that is
+      // still exiting writes its log after the test file's temp folder is gone.
+      await until(() => !revoked.some(alive), 5_000, 'the revoked workers to exit')
       await workers.close()
       await flushWorkerLogs()
     },
