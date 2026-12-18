@@ -194,8 +194,17 @@ export function DoorNavPeek({
   onUse: () => void
 }): JSX.Element {
   return (
-    <div aria-label={title} role="region" className="flex min-h-0 flex-col" style={{ width }}>
-      <DoorNavRail surfaceId={surfaceId} title={title} onUse={onUse} />
+    // The same two layers as the chats in the pop-out (WorkspaceSidebar): the
+    // column draws the theme's lines and the card inside it is the sidebar's
+    // card, so a door's list stands on the same ground as the chats do.
+    <div className="side-lines flex min-h-0 flex-col" style={{ width }}>
+      <div
+        aria-label={title}
+        role="region"
+        className="sidebar-card side-lines flex min-h-0 flex-1 flex-col overflow-hidden bg-[color:var(--bg-surface)]"
+      >
+        <DoorNavRail surfaceId={surfaceId} title={title} onUse={onUse} />
+      </div>
     </div>
   )
 }

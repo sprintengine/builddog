@@ -179,3 +179,12 @@ test('in the rail’s pop-out the list has no row back to the chats, and a press
   attachDoorNavFrame(DOOR, (event, payload) => heard.push([event, payload]))
   assert.deepEqual(heard, [['nav.select', { id: 'b2' }]])
 })
+
+test('in the rail’s pop-out the list stands on the sidebar card’s ground', async () => {
+  setDoorNav(DOOR, { items: [{ id: 'b1', label: 'Roadmap' }] })
+  await render(<DoorNavPeek surfaceId={DOOR} title="Canvas" width={280} onUse={() => undefined} />)
+  const card = host!.querySelector('[role="region"]')
+  assert.ok(card?.classList.contains('sidebar-card'))
+  assert.ok(card?.classList.contains('side-lines'))
+  assert.ok(card?.parentElement?.classList.contains('side-lines'))
+})
