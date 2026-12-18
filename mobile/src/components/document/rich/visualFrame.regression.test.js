@@ -118,6 +118,17 @@ test("a visual's source is data in the host page: it cannot end the script or op
   assert.equal(hostData(page.html).source, source);
 });
 
+test("a visual zooms only full screen, and never out past the screen's width", () => {
+  const source = '<svg viewBox="0 0 10 10"><rect width="5" height="5"/></svg>';
+  const viewport = (page) => /<meta name="viewport" content="([^"]*)">/.exec(page.html)?.[1];
+  assert.equal(viewport(visual.buildVisualPage(source, dark, "Bars")), "width=device-width, initial-scale=1, maximum-scale=1");
+  const full = visual.buildVisualPage(source, dark, "Bars", { zoomable: true });
+  assert.equal(viewport(full), "width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=5");
+  // The full-screen page is sealed exactly as the reply's is.
+  assert.equal(hostData(full.html).prefix, hostData(visual.buildVisualPage(source, dark, "Bars").html).prefix);
+  assert.ok(full.html.includes(`<meta http-equiv="Content-Security-Policy" content="${SEALED_VISUAL_POLICY}">`));
+});
+
 test("a source over the desktop's cap is shown as source", () => {
   const page = visual.buildVisualPage("x".repeat(visual.MAX_VISUAL_SOURCE + 1), dark, "x");
   assert.deepEqual(page, { error: visual.VISUAL_TOO_LARGE });

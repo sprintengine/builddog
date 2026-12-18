@@ -3,9 +3,11 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { highlightSource } from "./sourceHighlight";
 
 import { CopyButton } from "../CopyButton";
+import { ExpandIcon, iconSize } from "../glyphs";
+import { SkeletonBlock } from "../Skeleton";
 import { useThemedStyles } from "../../theme/ThemeProvider";
 import { monoFontFamily } from "../../theme/fonts";
-import { radius, space, type Theme } from "../../theme/tokens";
+import { radius, space, touchSlop, type Theme } from "../../theme/tokens";
 import { copy as appCopy } from "../../../../src/shared/copy";
 
 interface SourceBlockProps {
@@ -70,15 +72,19 @@ export function SourceBlock({
 
 /**
  * A well's header: what it holds, and at its end Copy for its text and the
- * one other thing to do with it.
+ * one other thing to do with it. A drawing that can be seen larger also
+ * offers Open, as a glyph beside Copy.
  */
 export function WellHeader({
   label,
   action,
+  open,
   copy,
 }: {
   label: string;
   action?: SourceBlockProps["action"];
+  /** Opens what the well draws at the size of the screen. */
+  open?: { accessibilityLabel: string; onPress: () => void };
   /** What Copy puts on the clipboard: the source as written. No Copy without it. */
   copy?: string | null;
 }) {
@@ -88,8 +94,21 @@ export function WellHeader({
       <Text numberOfLines={1} style={[styles.header, styles.headerLabel]}>
         {label}
       </Text>
+      {open ? (
+        <View style={[styles.glyph, copy || action ? null : styles.glyphLast]}>
+          <Pressable
+            accessibilityLabel={open.accessibilityLabel}
+            accessibilityRole="button"
+            hitSlop={touchSlop(GLYPH_BOX, GLYPH_BOX)}
+            onPress={open.onPress}
+            style={({ pressed }) => [styles.glyphButton, pressed ? styles.actionPressed : null]}
+          >
+            <ExpandIcon size={iconSize.xs} tone="textSubtle" />
+          </Pressable>
+        </View>
+      ) : null}
       {copy ? (
-        <View style={[styles.copy, action ? null : styles.copyLast]}>
+        <View style={[styles.glyph, action ? null : styles.glyphLast]}>
           <CopyButton label={appCopy.phone.components.document.sourceBlock.copyCode} text={copy} />
         </View>
       ) : null}
@@ -104,6 +123,33 @@ export function WellHeader({
           <Text style={[styles.header, styles.action]}>{action.label}</Text>
         </Pressable>
       ) : null}
+    </View>
+  );
+}
+
+/** Copy's glyph box, so Open beside it is the same size and sits on the same line. */
+const GLYPH_BOX = 24;
+
+/**
+ * How much room a drawing keeps while it is not ready: about a short chart's
+ * height, so the reply below it moves as little as it can when the drawing
+ * arrives.
+ */
+export const DRAWING_PLACEHOLDER_HEIGHT = 160;
+
+/**
+ * A well whose drawing is not ready yet: its header, and a quiet pulse where
+ * the drawing will be. A diagram or a visual shows this while its fence is
+ * still arriving, rather than its source growing line by line.
+ */
+export function WellPlaceholder({ label, loadingLabel, copy }: { label: string; loadingLabel: string; copy?: string | null }) {
+  const styles = useThemedStyles(createStyles);
+  return (
+    <View style={[styles.block, styles.well]}>
+      <WellHeader copy={copy} label={label} />
+      <View style={styles.content}>
+        <SkeletonBlock label={loadingLabel} style={styles.placeholder} />
+      </View>
     </View>
   );
 }
@@ -147,8 +193,17 @@ const createStyles = ({ colors }: Theme) =>
     headerLabel: { flex: 1 },
     // Centred on the label's line: the label sits below the header's top
     // padding, and the glyph's box is taller than its line.
-    copy: { paddingTop: space.xs, paddingLeft: space.sm },
-    copyLast: { paddingRight: space.md },
+    glyph: { paddingTop: space.xs, paddingLeft: space.sm },
+    glyphLast: { paddingRight: space.md },
+    // Copy's own box (`CopyButton`), so the two glyphs match.
+    glyphButton: {
+      alignItems: "center",
+      borderRadius: radius.control,
+      height: GLYPH_BOX,
+      justifyContent: "center",
+      width: GLYPH_BOX,
+    },
+    placeholder: { height: DRAWING_PLACEHOLDER_HEIGHT },
     action: { color: colors.textMuted },
     actionPressed: { opacity: 0.6 },
     note: {
