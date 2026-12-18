@@ -1,8 +1,10 @@
-import type { StudioCatalogueListing } from '../../../../../packages/studio-protocol/src/public'
+import type { StudioCatalogueListing, StudioCatalogueView } from '../../../../../packages/studio-protocol/src/public'
+import type { ThirdPartyModuleView } from '../../../../shared/modules/manifest'
 import { copy } from '../../../../shared/copy'
 
-// What Browse shows of a catalogue, without the DOM: searching and filtering
-// its listings, and the words for what an extension adds and how it runs.
+// What Settings › Extensions shows of the catalogues, without the DOM: which
+// listings the one list shows under its search and filter, and the words for
+// what an extension adds and how it runs.
 
 // Catalogues spell one kind of extension several ways (`syntax`, `syntaxes`,
 // `languages`); Browse folds them into one category, for its chips and its
@@ -151,4 +153,43 @@ export function installState(
   return listing.installed.version === listing.version
     ? { kind: 'installed' }
     : { kind: 'update', version: listing.version }
+}
+
+/** A listing, and the catalogue that it is read from. */
+export type ShownListing = { catalogue: string; listing: StudioCatalogueListing }
+
+/**
+ * The catalogue listings that the Extensions list shows after what is
+ * installed: every catalogue that the filter keeps, in the catalogues' order,
+ * with the listings that match the search. An extension that is installed is
+ * left out, because its own row stands for it, and so is an id that an earlier
+ * catalogue already listed, so that one extension is one row.
+ */
+export function shownListings(
+  catalogues: readonly StudioCatalogueView[],
+  hidden: ReadonlySet<string>,
+  installedIds: ReadonlySet<string>,
+  query: string,
+): ShownListing[] {
+  const seen = new Set<string>(installedIds)
+  const shown: ShownListing[] = []
+  for (const catalogue of catalogues) {
+    if (hidden.has(catalogue.id)) continue
+    for (const listing of catalogue.entries) {
+      if (seen.has(listing.id) || !listingMatches(listing, query, null)) continue
+      seen.add(listing.id)
+      shown.push({ catalogue: catalogue.id, listing })
+    }
+  }
+  return shown
+}
+
+/**
+ * Whether an installed extension came from a catalogue that the filter hides.
+ * One installed from a git URL, a folder or a development folder came from no
+ * catalogue, so no catalogue's box hides it.
+ */
+export function fromHiddenCatalogue(module: Pick<ThirdPartyModuleView, 'origin'>, hidden: ReadonlySet<string>): boolean {
+  const catalogue = module.origin?.catalogue
+  return catalogue !== undefined && hidden.has(catalogue)
 }

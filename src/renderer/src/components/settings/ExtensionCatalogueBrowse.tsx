@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type JSX } from 'react'
+import React, { createContext, useCallback, useContext, useEffect, useState, type JSX } from 'react'
 
 import { copy } from '../../../../shared/copy'
 
@@ -14,35 +14,23 @@ import {
   AccessCareList,
   AccessChips,
   Badge,
-  ChipButton,
   GhostButton,
-  InboxSearchInput,
   InlineNotice,
-  LinkButton,
   OutlineButton,
   PrimaryButton,
-  SegmentedControl,
-  SettingCard,
   Spinner,
 } from '../ui'
 import { ExtensionIcon } from '../ui/ExtensionIcon'
 import { ConnectorRow } from '../panels/ConnectorsPanel/ConnectorRow'
 import { accessItems } from './extensionsModel'
-import {
-  categoryWords,
-  contributionWords,
-  installState,
-  listingCategories,
-  listingMatches,
-  tierWords,
-} from './extensionCatalogueModel'
+import { contributionWords, installState, tierWords, type ShownListing } from './extensionCatalogueModel'
 
-// Settings → Extensions → Browse: the catalogues the window's Studio reads,
-// one tab each (official, community, and each one the person added), with a
-// search and the catalogue's categories; and one extension's page, with its
-// cover, screenshots, description, what it asks for, what it adds and where
-// its source is. The label beside each name comes from the catalogue's
-// address, never from the extension's own words.
+// Settings → Extensions, the catalogues' part of it: the rows that the one
+// list of extensions shows for what the catalogues offer (official,
+// community, and each one the person added), below what is installed; and one
+// extension's page, with its cover, screenshots, description, what it asks
+// for, what it adds and where its source is. The label beside each name comes
+// from the catalogue's address, never from the extension's own words.
 //
 // A listing is the row that the Extensions page draws for an extension, a
 // plugin and a skill (`ConnectorRow` in the list card), so the catalogue reads
@@ -51,7 +39,7 @@ import {
 // install is pinned to the release that the catalogue shows, and one that
 // asks for access opens its review before it runs. Nothing installs unasked.
 
-/** Whose catalogues Browse reads: the window's own Studio's, or the machine's that the page shows. */
+/** Whose catalogues the page reads: the window's own Studio's, or the machine's that the page shows. */
 export const ExtensionCatalogueApiContext = createContext<ExtensionCatalogueApi>(extensionCatalogueApi)
 
 /** One catalogue image, read through the Studio and held to its digest. */
@@ -176,41 +164,46 @@ function ListingRow({
   )
 }
 
-export function ExtensionCatalogueBrowse({
-  catalogues,
-  loading,
-  error,
-  selected,
-  onSelect,
+/** One line in the list about the catalogues: one that could not be read, or a release that could not be fetched. */
+export function CatalogueNoticeRow({ tone, children }: { tone: 'warn' | 'error'; children: React.ReactNode }) {
+  return (
+    <li
+      className={`px-4 py-2.5 text-meta leading-4 ${
+        tone === 'error' ? 'text-[color:var(--tone-error)]' : 'text-[color:var(--tone-warn)]'
+      }`}
+    >
+      {children}
+    </li>
+  )
+}
+
+/** The line that says a catalogue could not be read, or null when there is nothing to say. */
+export function catalogueTrouble(catalogue: StudioCatalogueView): string | null {
+  if (!catalogue.error || catalogue.unread) return null
+  return catalogue.entries.length > 0
+    ? copy.settings.extensionCatalogueBrowse.couldNotBeReadNow(catalogue.name, catalogue.error)
+    : copy.settings.extensionCatalogueBrowse.couldNotBeRead(catalogue.name, catalogue.error)
+}
+
+/**
+ * The catalogues' rows in the Extensions list: each listing with its Install
+ * button, and a line when a release could not be read. The page draws them in
+ * the same card as what is installed, below it.
+ */
+export function CatalogueListingRows({
+  listings,
   onOpen,
   busyId,
   onInstall,
   onUpdate,
-  onRefresh,
-  onAddCatalogue,
-  onRemoveCatalogue,
 }: {
-  catalogues: StudioCatalogueView[]
-  loading: boolean
-  error: string | null
-  selected: string
-  onSelect: (id: string) => void
+  listings: readonly ShownListing[]
   onOpen: (catalogue: string, id: string) => void
   /** The extension whose install or update is under way, whose row shows it. */
   busyId: string | null
   onInstall: ((from: CatalogueInstallSource) => void) | null
   onUpdate: ((id: string, version: string) => void) | null
-  onRefresh: () => void
-  onAddCatalogue: (() => void) | null
-  onRemoveCatalogue: ((url: string) => void) | null
 }): JSX.Element {
-  const [query, setQuery] = useState('')
-  const [category, setCategory] = useState<string | null>(null)
-  const current = catalogues.find((catalogue) => catalogue.id === selected) ?? catalogues[0]
-  const entries = useMemo(() => current?.entries ?? [], [current])
-  const categories = useMemo(() => listingCategories(entries), [entries])
-  const visible = entries.filter((listing) => listingMatches(listing, query, category))
-  useEffect(() => setCategory(null), [selected])
   const api = useContext(ExtensionCatalogueApiContext)
   // The row pressed, while its release is read and installed.
   const [pressed, setPressed] = useState<string | null>(null)
@@ -240,107 +233,20 @@ export function ExtensionCatalogueBrowse({
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <SegmentedControl<string>
-          ariaLabel={copy.settings.extensionCatalogueBrowse.catalogue}
-          value={current?.id ?? 'official'}
-          onChange={onSelect}
-          items={catalogues.map((catalogue) => ({
-            value: catalogue.id,
-            label:
-              catalogue.kind === 'official'
-                ? copy.settings.extensionCatalogueBrowse.official
-                : catalogue.kind === 'community'
-                  ? copy.settings.extensionCatalogueBrowse.community
-                  : catalogue.name,
-          }))}
+    <>
+      {failure ? <CatalogueNoticeRow tone="error">{failure}</CatalogueNoticeRow> : null}
+      {listings.map(({ catalogue, listing }) => (
+        <ListingRow
+          key={`${catalogue}:${listing.id}`}
+          catalogue={catalogue}
+          listing={listing}
+          busy={pressed === listing.id || busyId === listing.id}
+          onOpen={() => onOpen(catalogue, listing.id)}
+          onInstall={onInstall ? () => void install(catalogue, listing) : null}
+          onUpdate={onUpdate ? () => onUpdate(listing.id, listing.version) : null}
         />
-        <span className="flex-1" />
-        <GhostButton busy={loading} onClick={onRefresh}>
-          {copy.settings.extensionCatalogueBrowse.refresh}
-        </GhostButton>
-        {onAddCatalogue ? (
-          <OutlineButton onClick={onAddCatalogue}>{copy.settings.extensionCatalogueBrowse.addCatalogue}</OutlineButton>
-        ) : null}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2">
-        <InboxSearchInput
-          value={query}
-          onChange={setQuery}
-          ariaLabel={copy.settings.extensionCatalogueBrowse.searchTheCatalogue}
-          placeholder={copy.settings.extensionCatalogueBrowse.search}
-        />
-        {categories.length > 0 ? (
-          <div
-            role="group"
-            aria-label={copy.settings.extensionCatalogueBrowse.categories}
-            className="flex flex-wrap gap-1.5"
-          >
-            {categories.map((slug) => (
-              <ChipButton
-                key={slug}
-                pressed={category === slug}
-                onClick={() => setCategory(category === slug ? null : slug)}
-              >
-                {categoryWords(slug)}
-              </ChipButton>
-            ))}
-          </div>
-        ) : null}
-      </div>
-
-      {error ? <InlineNotice tone="error">{error}</InlineNotice> : null}
-      {failure ? <InlineNotice tone="error">{failure}</InlineNotice> : null}
-      {current?.error && !current.unread ? (
-        <InlineNotice tone="warn">
-          {current.entries.length > 0
-            ? copy.settings.extensionCatalogueBrowse.couldNotBeReadNow(current.name, current.error)
-            : copy.settings.extensionCatalogueBrowse.couldNotBeRead(current.name, current.error)}
-        </InlineNotice>
-      ) : null}
-      {current?.kind === 'added' && current.url && onRemoveCatalogue ? (
-        <p className="text-meta text-[color:var(--text-muted)]">
-          {copy.settings.extensionCatalogueBrowse.readFrom(current.url)}{' '}
-          <LinkButton size="inherit" onClick={() => onRemoveCatalogue(current.url!)}>
-            {copy.settings.extensionCatalogueBrowse.removeThisCatalogue}
-          </LinkButton>
-        </p>
-      ) : current?.kind === 'community' && onRemoveCatalogue ? (
-        <p className="text-meta text-[color:var(--text-muted)]">
-          <LinkButton size="inherit" onClick={() => onRemoveCatalogue('community')}>
-            {copy.settings.extensionCatalogueBrowse.removeTheCommunityCatalogue}
-          </LinkButton>
-        </p>
-      ) : null}
-
-      {loading && entries.length === 0 ? (
-        <div className="flex items-center gap-2 text-meta text-[color:var(--text-muted)]">
-          <Spinner /> {copy.settings.extensionCatalogueBrowse.readingTheCatalogue}
-        </div>
-      ) : visible.length === 0 ? (
-        <p className="text-body text-[color:var(--text-muted)]">
-          {entries.length === 0
-            ? copy.settings.extensionCatalogueBrowse.listsNoExtensionsYet
-            : copy.settings.extensionCatalogueBrowse.nothingMatches}
-        </p>
-      ) : (
-        <SettingCard as="ul" ariaLabel={current?.name ?? copy.settings.extensionCatalogueBrowse.catalogue}>
-          {visible.map((listing) => (
-            <ListingRow
-              key={listing.id}
-              catalogue={current!.id}
-              listing={listing}
-              busy={pressed === listing.id || busyId === listing.id}
-              onOpen={() => onOpen(current!.id, listing.id)}
-              onInstall={onInstall ? () => void install(current!.id, listing) : null}
-              onUpdate={onUpdate ? () => onUpdate(listing.id, listing.version) : null}
-            />
-          ))}
-        </SettingCard>
-      )}
-    </div>
+      ))}
+    </>
   )
 }
 

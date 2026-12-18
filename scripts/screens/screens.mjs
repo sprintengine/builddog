@@ -312,13 +312,15 @@ export const SCREENS = [
     run: (ui) => ui.settings(id),
   })),
   {
-    // The catalogues of extensions, each listing a row with its Install button.
-    name: 'settings-modules-browse',
+    // The one list of extensions, with the filter's menu open over it:
+    // Installed, and a box for each catalogue.
+    name: 'settings-modules-filter',
     group: 'Settings',
     run: async (ui) => {
       await ui.settings('modules')
-      await ui.page.getByRole('button', { name: 'Browse', exact: true }).first().click({ timeout: 10_000 })
       await ui.wait(2500)
+      await ui.button(/^Filter extensions/, { exact: false }).click({ timeout: 10_000 })
+      await ui.wait(400)
     },
   },
   {

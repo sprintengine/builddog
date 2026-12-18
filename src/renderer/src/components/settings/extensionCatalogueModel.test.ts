@@ -4,9 +4,11 @@ import {
   categoryOf,
   categoryWords,
   contributionWords,
+  fromHiddenCatalogue,
   installState,
   listingCategories,
   listingMatches,
+  shownListings,
 } from './extensionCatalogueModel'
 
 const listing = {
@@ -68,4 +70,37 @@ test('a slug that names an object member is a category like any other', () => {
   const odd = { ...listing, categories: ['constructor'] }
   expect(listingCategories([odd])).toEqual(['constructor'])
   expect(listingMatches(odd, 'constructor', 'constructor')).toBe(true)
+})
+
+test('the list shows each catalogue that the filter keeps, one row for each extension, and nothing installed', () => {
+  const board = { ...listing, id: 'acme.board', name: 'Board', description: 'A board.' }
+  const catalogues = [
+    { id: 'official', kind: 'official' as const, name: 'Official', entries: [board] },
+    { id: 'community', kind: 'community' as const, name: 'Community', entries: [listing, board] },
+  ]
+  const ids = (shown: ReturnType<typeof shownListings>) => shown.map((entry) => `${entry.catalogue}:${entry.listing.id}`)
+  // The same id in two catalogues is one row, from the first catalogue that lists it.
+  expect(ids(shownListings(catalogues, new Set(), new Set(), ''))).toEqual(['official:acme.board', 'community:acme.notes'])
+  // With the first catalogue hidden, the second one's row stands for it.
+  expect(ids(shownListings(catalogues, new Set(['official']), new Set(), ''))).toEqual([
+    'community:acme.notes',
+    'community:acme.board',
+  ])
+  // What is installed has its own row, and the search narrows the rest.
+  expect(ids(shownListings(catalogues, new Set(), new Set(['acme.board']), ''))).toEqual(['community:acme.notes'])
+  expect(ids(shownListings(catalogues, new Set(), new Set(), 'beside'))).toEqual(['community:acme.notes'])
+})
+
+test('only a catalogue that the filter hides hides what was installed from it', () => {
+  const hidden = new Set(['community'])
+  expect(fromHiddenCatalogue({ origin: { kind: 'community', label: 'Community · acme', catalogue: 'community' } }, hidden)).toBe(
+    true,
+  )
+  expect(fromHiddenCatalogue({ origin: { kind: 'official', label: 'Official', catalogue: 'official' } }, hidden)).toBe(
+    false,
+  )
+  // From a git URL, a folder or a development folder: no catalogue, so never hidden by one.
+  expect(fromHiddenCatalogue({ origin: { kind: 'git', label: 'Unverified' } }, hidden)).toBe(false)
+  expect(fromHiddenCatalogue({ origin: { kind: 'development', label: 'Dev' } }, hidden)).toBe(false)
+  expect(fromHiddenCatalogue({}, hidden)).toBe(false)
 })

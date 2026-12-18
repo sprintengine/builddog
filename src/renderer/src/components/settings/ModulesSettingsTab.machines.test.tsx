@@ -307,10 +307,8 @@ test('a connection to build-box that is not its owner’s lists its extensions a
   expect(writes('extension.setEnabled')).toEqual([])
   expect(ownCalls).toEqual([])
   expect(useWorkspaceStore.getState().appSettings.modules['local.notes']).toBeUndefined()
-  await click(button('Install'))
-  expect([...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent)).toEqual([
-    'From a catalogue',
-  ])
+  // Nothing to install with there, so no Install menu at all.
+  expect(button('Install')).toBeUndefined()
 })
 
 test('moving from build-box to another machine never lists this computer’s extensions under it', async () => {
