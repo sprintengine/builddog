@@ -14513,6 +14513,9 @@ export const en = {
       // src/main/automation/automation-tools.ts: why `extension.list` and `extension.status` cannot answer yet,
       // on any server: a window has not reported its registry, or the server has not loaded its extensions.
       registryNotResolved: 'This BuildDog has not resolved its extensions yet. Try again in a moment.',
+      // src/server/extensions/extension-agent-tools.ts: what the agents' `extension.*` tools say on a chat container's server.
+      doorsOfAChatContainer: (machine: string) =>
+        `This BuildDog runs in the chat container ${machine}, and the desktop's rail does not show the doors of the extensions that are installed here. Install the extension on the desktop to see its doors there.`,
       // src/server/extensions/surfaces/surface-check-tools.ts: what `extension.dev.panel` answers an agent.
       surfaceCheckTools: {
         folderPathForGuests:

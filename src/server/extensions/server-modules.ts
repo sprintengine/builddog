@@ -42,6 +42,7 @@ import type { ModuleRegistrySnapshot } from '../../shared/modules/registry-snaps
 import type { CapabilityManifest, ModuleResolutionErrorCode } from '../../shared/modules/manifest'
 import { resolveModuleEnablement } from '../../shared/modules/resolve'
 import type { StudioCore } from '../core/studio-core'
+import type { ServerPlace } from '../core/server-place'
 import type { StudioGateway } from '../core/studio-gateway'
 import type { StudioPlatform } from '../platform/platform'
 import { copy } from '../../shared/copy'
@@ -99,11 +100,13 @@ export function createServerModules(deps: {
    */
   moduleRoot: () => string
   /**
-   * The name of the machine that this server runs on: what the installed list
-   * names, so that a question asking the person to approve an extension names
-   * the machine that its worker would run on.
+   * Where this server runs. Its `machine` is what the installed list names,
+   * so that a question asking the person to approve an extension names the
+   * machine that its worker would run on. The agents' `extension.*` tools
+   * name it too, and say when the desktop's rail does not show the doors of
+   * what is installed here.
    */
-  machine: () => string
+  place: () => ServerPlace
   /**
    * The server's own windows, which report the module registry that they
    * resolved (`extension.reportRegistry`): the desktop's. Absent on a server
@@ -295,7 +298,7 @@ export function createServerModules(deps: {
     // Uninstalled or killed: the terminals it opened close (extension-terminals.ts).
     removing: (moduleId) => core.extensionTerminals.closeAll(moduleId),
     moduleRoot,
-    machine: deps.machine,
+    machine: () => deps.place().machine,
     // Its reads look extensions up in the same discovery that the workers and the watchers use.
     discovery,
     applyEnablement,
@@ -412,6 +415,7 @@ export function createServerModules(deps: {
           toolName: tool.registration.name,
         })),
     },
+    place: deps.place,
     ...(deps.extensionOpener ? { openInWindow: deps.extensionOpener } : {}),
   })
 

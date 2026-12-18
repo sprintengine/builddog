@@ -754,7 +754,10 @@ capability `extension-host`). Doc: `docs/extension-authors/`, `docs/compatibilit
 `src/server/studio-server.ts` (a standalone, WSL or SSH server, which keeps them in its data directory's
 `installed-extensions`). The app's own `extension.*` agent tools, which every such server offers its agents over its
 own extensions and disk: `src/server/extensions/extension-agent-tools.ts` (`extension.open` only where the server has
-a window). Wire: the owner-only `extension.install`, `extension.approve`, `extension.uninstall`, and
+a window). `extension.create`, `extension.dev.load`, `extension.install` and `extension.status` name the machine in
+their answer, and on a chat container's server they say that the desktop's rail does not show its doors. Where the
+server runs is read in `src/server/core/server-place.ts`. Tests: `src/server/extensions/extension-agent-tools.test.ts`.
+Wire: the owner-only `extension.install`, `extension.approve`, `extension.uninstall`, and
 `extension.installed`, which names the machine. An owner may also send an extension's folder over its connection as
 an archive (`uploads.begin` with `purpose: 'extension'`, then `extension.install { uploadId }`, capability
 `extension-upload`), which the server unpacks into a folder of its own and installs as a folder:

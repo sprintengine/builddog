@@ -321,11 +321,10 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
   let rpc: StudioRpcService
   let status: Awaited<ReturnType<StudioGateway['initialize']>>
   // Where this server runs, as the desktop that started it said.
-  const machineName = () => options.machineName?.trim() || hostname().trim()
   const place = (): ServerPlace =>
     serverPlaceOf({
       ...(options.hostKind ? { hostKind: options.hostKind } : {}),
-      machine: machineName(),
+      machine: options.machineName?.trim() || hostname().trim(),
       ...(options.wslDistro ? { wslDistro: options.wslDistro } : {}),
       env: process.env,
     })
@@ -336,7 +335,7 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
           core,
           log: (message) => options.log?.(message),
           moduleRoot: () => join(options.dataDir, EXTENSIONS_FOLDER),
-          machine: machineName,
+          place,
         })
       : null
     modules = hosted
