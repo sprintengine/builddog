@@ -194,7 +194,10 @@ export function WorkspaceBand({
         ) : null}
         {sidebarCollapsed ? (
           <div className="flex shrink-0 items-center gap-0.5 pl-1.5 pr-1">
-            {!isMac && menuItems.length > 0 ? <AppMenuButton menuItems={menuItems} onShowMenu={onShowMenu} /> : null}
+            {/* Beside the rail, the app menu stands over the rail itself. */}
+            {!isMac && !besideRail && menuItems.length > 0 ? (
+              <AppMenuButton menuItems={menuItems} onShowMenu={onShowMenu} />
+            ) : null}
             <OpenSidebarButton onToggle={onToggleSidebar} />
           </div>
         ) : null}

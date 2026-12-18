@@ -97,7 +97,7 @@ test('AppRail', async () => {
     // in for a promoted one.
     surfaces: RailSurface[] = [surface('tides', 'Tides') as RailSurface],
     badges?: RailBadges,
-    extra: { homePeek?: RailPeek; besideChat?: boolean } = {},
+    extra: { homePeek?: RailPeek; besideChat?: boolean; menuSlot?: React.ReactNode } = {},
   ) {
     const host = dom.window.document.createElement('div')
     dom.window.document.body.appendChild(host)
@@ -281,6 +281,21 @@ test('AppRail', async () => {
     ['Home', 'Extensions'],
     'with no promoted surface the rail is Home and Extensions, and the gap closes',
   )
+
+  // ── Windows and Linux: the app menu stands over the rail ──────────────────────
+  // With no traffic lights, the window's first control is the app menu, and it
+  // stands in the rail's top reserve, at the window's left edge, centred over
+  // the glyphs below it rather than past the rail's divider.
+  dom.window.document.body.innerHTML = ''
+  render('home', null, [], undefined, {
+    menuSlot: React.createElement('button', { 'aria-label': 'Application menu' }),
+  })
+  {
+    const reserve = nav().firstElementChild as HTMLElement
+    assert.ok(reserve.querySelector('[aria-label="Application menu"]'), 'the menu stands in the top reserve')
+    assert.equal(reserve.getAttribute('aria-hidden'), null, 'a reserve that holds a control is not hidden')
+    assert.ok((reserve.getAttribute('class') ?? '').includes('justify-center'), 'centred over the glyphs')
+  }
 
   console.log('AppRail.test.tsx: ok')
 })

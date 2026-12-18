@@ -20,8 +20,6 @@ async function renderChrome(revealed: boolean) {
         onToggleSidebar={onToggleSidebar}
         onNavigateBack={() => undefined}
         onNavigateForward={() => undefined}
-        menuItems={[]}
-        onShowMenu={() => undefined}
         revealed={revealed}
       />,
     ),
@@ -59,8 +57,6 @@ async function renderMacChrome(isFullScreen: boolean) {
         onToggleSidebar={() => undefined}
         onNavigateBack={() => undefined}
         onNavigateForward={() => undefined}
-        menuItems={[]}
-        onShowMenu={() => undefined}
       />,
     ),
   )

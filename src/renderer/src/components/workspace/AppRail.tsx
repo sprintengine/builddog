@@ -211,6 +211,10 @@ type AppRailProps = {
   // the chat's ground, and keeps the card gap toward it itself, as the chat
   // list's column does when it is there.
   besideChat?: boolean
+  // The app menu on a window without traffic lights (Windows and Linux). It
+  // stands in the rail's top reserve, over the rail's own glyphs, so the
+  // window's controls start at the window's left edge as the rail does.
+  menuSlot?: React.ReactNode
 }
 
 /** What a rail square needs to bring a panel out beside the rail. */
@@ -306,6 +310,7 @@ export function AppRail({
   dogSlot,
   homePeek,
   besideChat = false,
+  menuSlot = null,
 }: AppRailProps) {
   return (
     <nav
@@ -340,7 +345,13 @@ export function AppRail({
           solid window (it keeps inheriting the nav's ground), and under glass it
           takes --bg-chrome-bar, which is see-through, so this square carries
           the rail's ground whichever that is. */}
-      <div aria-hidden="true" className={`chrome-bar ${TITLE_BAR_HEIGHT} shrink-0`} />
+      {/* On Windows and Linux there are no traffic lights, and the app menu
+          stands here instead, centred over the glyphs below it. */}
+      {menuSlot ? (
+        <div className={`chrome-bar ${TITLE_BAR_HEIGHT} flex shrink-0 items-center justify-center`}>{menuSlot}</div>
+      ) : (
+        <div aria-hidden="true" className={`chrome-bar ${TITLE_BAR_HEIGHT} shrink-0`} />
+      )}
       {/* The divider between the rail and the sidebar (owner ruling
           2026-12-04). It is a positioned strip rather than a border, because it
           starts level with the top of New chat (RAIL_DIVIDER_TOP_PX): above

@@ -104,6 +104,13 @@ test('with the rail hidden too (a phone-width window), the band is still the way
   expect(host.querySelector('[aria-label="Open sidebar"]')).not.toBeNull()
 })
 
+test('beside the rail, the app menu is left to the rail; without it, the band holds the menu', () => {
+  render({ sidebarCollapsed: true, menuItems: ['file'] })
+  expect(host.querySelector('[aria-label="Application menu"]')).toBeNull()
+  render({ sidebarCollapsed: true, besideRail: false, menuItems: ['file'] })
+  expect(host.querySelector('[aria-label="Application menu"]')).not.toBeNull()
+})
+
 test('the ground is the drag region for the whole band, and no card takes it back', () => {
   render({})
   expect(host.querySelector('.app-drag.chrome-bar')?.className).toContain('h-[36px]')
