@@ -228,6 +228,7 @@
         ]
       }
     ],
+    "afterPack": "./scripts/release/electron-fuses.mjs",
     "afterSign": "./scripts/release/notarize-mac.mjs",
     "win": {
       "target": [

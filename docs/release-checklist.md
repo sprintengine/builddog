@@ -247,6 +247,15 @@ installers, manifests and the anonymous URLs installed apps use to discover
 updates, including that a nightly is the first nightly in the feed and never
 what `/releases/latest` resolves to.
 
+Every leg sets the Electron fuses in electron-builder's `afterPack` hook
+(`scripts/release/electron-fuses.mjs`), before the app is signed, so the
+signature covers them. RunAsNode and the NODE_OPTIONS fuse stay on, the
+inspector arguments are off, the app loads only from `app.asar`, and macOS
+checks the archive against the hash in `Info.plist`. The file says why each
+fuse is set the way it is. To read them back from a packaged app, run
+`npx @electron/fuses read --app <path to the app>`. The macOS entitlements
+(`build/entitlements.mac.plist`) keep library validation off and say why.
+
 The macOS legs notarize in electron-builder's `afterSign` hook
 (`scripts/release/notarize-mac.mjs`), before the DMG and updater ZIP are made
 from the app, so both carry the stapled ticket. Notarization is submitted

@@ -7,6 +7,11 @@
   <true/>
   <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
   <true/>
+  <!--
+    The server and the extension workers run as a helper, and they load
+    native modules from npm packages that this app's team did not sign. See
+    entitlements.mac.plist.
+  -->
   <key>com.apple.security.cs.disable-library-validation</key>
   <true/>
   <key>com.apple.security.inherit</key>
