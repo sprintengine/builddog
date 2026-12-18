@@ -35,3 +35,11 @@ test('no window, no report, or nothing spent yet is no reading', () => {
   expect(conversationContextReading({ usage: { inputTokens: 10, outputTokens: 2 } })).toBeNull()
   expect(conversationContextReading({ usage: { inputTokens: 0, outputTokens: 0 }, catalogWindow: 200_000 })).toBeNull()
 })
+
+test('a window said to be empty, after a handoff or a clear, is an empty ring and not the last exchange', () => {
+  expect(
+    conversationContextReading({
+      usage: { inputTokens: 93_100, outputTokens: 1_200, contextWindow: 200_000, contextUsed: 0 },
+    }),
+  ).toEqual({ used: 0, total: 200_000 })
+})

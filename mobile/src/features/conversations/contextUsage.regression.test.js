@@ -48,11 +48,17 @@ test("a compaction gives context back: its after-size, else unknown until the ne
   assert.equal(contextRingValue(unknown), null, "no ring until a report says how much is left");
 });
 
-test("a handoff starts a new session, whose size is unknown until it reports", () => {
+test("a handoff starts a new session, which holds nothing until it reports", () => {
   const before = fold([usage({ contextWindow: 1_000_000, contextUsed: 221_000 })]);
   const after = applyContextEvent(before, { type: "context_handed_off", payload: { path: "/Users/dev/handoff.md" } });
-  assert.deepEqual(after, { used: null, window: 1_000_000 });
-  assert.equal(contextRingValue(after), null);
+  assert.deepEqual(after, { used: 0, window: 1_000_000 });
+  assert.equal(contextRingValue(after)?.percentage, 0);
+});
+
+test("a cleared context holds nothing", () => {
+  const before = fold([usage({ contextWindow: 200_000, contextUsed: 150_000 })]);
+  const after = applyContextEvent(before, { type: "context_compacted", payload: { cleared: true } });
+  assert.deepEqual(after, { used: 0, window: 200_000 });
 });
 
 test("bad numbers are ignored rather than drawn", () => {

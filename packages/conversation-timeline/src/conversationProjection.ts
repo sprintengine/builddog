@@ -1415,7 +1415,8 @@ export function projectConversation(
         // switch, which narrowing at this point does not see.
         const held = usage as ConversationUsage | null
         if (held && held.contextUsed !== undefined) {
-          const postTokens = readNumber(event.payload, 'postTokens')
+          // A cleared context (`/clear`) holds nothing, whatever it held before.
+          const postTokens = event.payload?.cleared === true ? 0 : readNumber(event.payload, 'postTokens')
           usage = {
             inputTokens: held.inputTokens,
             outputTokens: held.outputTokens,
@@ -1444,14 +1445,17 @@ export function projectConversation(
           ...(preTokens !== undefined ? { preTokens } : {}),
           createdAt: event.createdAt,
         }
-        // The new session holds nothing yet: the window keeps its size, and
-        // what fills it is the next request's to say.
+        // The new session holds nothing yet, so the window keeps its size
+        // and reads empty until the next request says what fills it. Left
+        // unread, the reading would fall back to the old session's last
+        // exchange and show the window as full as it was before the handoff.
         const held = usage as ConversationUsage | null
         if (held && held.contextUsed !== undefined) {
           usage = {
             inputTokens: held.inputTokens,
             outputTokens: held.outputTokens,
             ...(held.contextWindow !== undefined ? { contextWindow: held.contextWindow } : {}),
+            contextUsed: 0,
           }
         }
         const after = turnOrder.at(-1) ?? ''
