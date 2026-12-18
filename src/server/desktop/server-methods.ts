@@ -263,12 +263,13 @@ export const SERVER_EVENTS = {
    */
   ownPlaces: 'places.own',
   /**
-   * Server → shell: the containers made by hand that the shared list names
-   * on the owner's other machines (`LearnedContainer[]`), whole, on every
-   * change and once the server has read its cache. The shell reaches each
-   * through the paired machine that runs it, as a `relay:` route.
+   * Server → shell: the containers made by hand, WSL distributions and SSH
+   * machines that the shared list names on the owner's other desktops
+   * (`LearnedPlace[]`), whole, on every change and once the server has read
+   * its cache. The shell reaches each through the paired desktop that holds
+   * it, as a `relay:` route.
    */
-  learnedContainers: 'places.learned-containers',
+  learnedPlaces: 'places.learned',
   /**
    * Server → shell: the environment id of a place that the owner forgot, once,
    * when the record is written here or first heard. The shell forgets the SSH

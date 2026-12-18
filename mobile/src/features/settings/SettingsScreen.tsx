@@ -19,6 +19,7 @@ import { themePreferenceLabel, useThemePreference, useThemedStyles } from "../..
 import { space, typography, type Theme } from "../../theme/tokens";
 import { DictationChoice } from "../dictation/DictationChoice";
 import { DoorIcon } from "../doors/DoorIcon";
+import { doorOriginKey, doorTitleOf } from "../doors/machineDoors";
 import type { DesktopDoor } from "../doors/useDesktopDoors";
 import { CHAT_GROUPING_LABEL, type ChatGrouping, type ChatRowStyle } from "../conversations/chatGrouping";
 import { copy as appCopy } from "../../../../src/shared/copy";
@@ -127,10 +128,11 @@ export function SettingsScreen({
           ? doors.map((entry) => (
               <SettingsRow
                 chevron
-                icon={<DoorIcon door={entry.door} session={entry.session} size={iconSize.md} />}
-                key={`${entry.session.deviceId}\n${entry.door.key}`}
+                icon={<DoorIcon door={entry.door} origin={entry} size={iconSize.md} />}
+                key={`${doorOriginKey(entry)}\n${entry.door.key}`}
                 onPress={() => onOpenDoor(entry)}
-                title={entry.door.title}
+                // A door of one of the desktop's machines is named for it: "Tasks on Ubuntu".
+                title={doorTitleOf(entry.door.title, entry.machine)}
                 // With more than one desktop, a door says whose it is.
                 value={sessions.length > 1 ? entry.session.desktopName : undefined}
               />

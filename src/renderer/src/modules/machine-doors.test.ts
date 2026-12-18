@@ -9,9 +9,10 @@ import { doorMachinesOf, machineDoorModuleId, startMachineDoors } from './machin
 import { createRendererHost } from './renderer-host'
 
 // A desktop window shows the doors of its WSL distributions' and SSH
-// machines' servers beside its own: each machine's extension is registered
-// under an id that names the machine, so an extension of the same id on this
-// desktop keeps its own door, and the machine's door leaves with the machine.
+// machines' servers beside its own, and those of a paired desktop's, which
+// that desktop carries it to: each machine's extension is registered under an
+// id that names the machine, so an extension of the same id on this desktop
+// keeps its own door, and the machine's door leaves with the machine.
 
 function environment(
   name: string,
@@ -127,6 +128,44 @@ test('follows the WSL distributions and SSH machines that are up, and no contain
     targets.map((target) => target.name),
     ['Ubuntu', 'build-box'],
   )
+})
+
+test("a paired desktop's WSL distribution and SSH machine are followed through it, and its containers are not", () => {
+  const DISTRO = '1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e' as never
+  const BOX = '2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f' as never
+  const SANDBOX = '3d4e5f6a-7b8c-4d9e-0f1a-2b3c4d5e6f7a' as never
+  const CHAT = '4e5f6a7b-8c9d-4e0f-1a2b-3c4d5e6f7a8b' as never
+  const targets = doorMachinesOf([
+    environment('Ubuntu', { kind: 'relay', via: 'pair-1', environment: DISTRO }, 'up', { carriedMachine: 'wsl' }),
+    environment('build-box', { kind: 'relay', via: 'pair-1', environment: BOX }, 'connecting', {
+      carriedMachine: 'ssh',
+    }),
+    // A container made by hand there, and a chat's own container there: no kind of machine is said of either.
+    environment('Sandbox', { kind: 'relay', via: 'pair-1', environment: SANDBOX }),
+    environment('Container on mac-mini', { kind: 'relay', via: 'pair-1', environment: CHAT }, 'up', {
+      chatContainer: { stopped: false },
+    }),
+    environment('Debian', { kind: 'relay', via: 'pair-1', environment: DISTRO }, 'offline', { carriedMachine: 'wsl' }),
+  ])
+  // Named for the machine, as the window names it, and reached by the route through the paired desktop.
+  assert.deepEqual(targets, [
+    { route: `relay:pair-1.${DISTRO}`, name: 'Ubuntu' },
+    { route: `relay:pair-1.${BOX}`, name: 'build-box' },
+  ])
+})
+
+test("a paired desktop's distribution's door is named for its machine, under an id that names the route", () => {
+  const DISTRO = '1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e' as never
+  const run = harness([
+    environment('Ubuntu', { kind: 'relay', via: 'pair-1', environment: DISTRO }, 'up', { carriedMachine: 'wsl' }),
+  ])
+  const route = `relay:pair-1.${DISTRO}`
+  run.deliveries.get(route)!({ extensions: [tasksExtension()], failures: {} })
+  assert.deepEqual(
+    run.railDoors().map((surface) => [surface.id, surface.label]),
+    [[`${machineDoorModuleId(route, 'local.my-tasks')}:tasks`, 'Tasks on Ubuntu']],
+  )
+  run.stop()
 })
 
 test("a WSL server's door stands on the rail beside a desktop door of the same extension", () => {

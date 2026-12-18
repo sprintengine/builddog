@@ -22,8 +22,8 @@ const {
   CONTAINER_TICKET_TIMEOUT_MS,
   closeDesktopStudios,
   desktopStudio,
-  holdContainerStudio,
-  holdContainerWhileInFront,
+  holdCarriedStudio,
+  holdCarriedWhileInFront,
 } = require(path.join(buildRoot, "src/api/desktopStudio.js"));
 const { fakeDesktopStudio } = require(path.join(buildRoot, "src/__verify__/fakeDesktopStudio.js"));
 
@@ -74,7 +74,7 @@ test("a container chat opens only while it is held, on the path that the desktop
   const stream = f.open();
   await sleep(30);
   assert.equal(f.desktop.socketUrls.length, 0, "nothing is opened while no screen holds the container");
-  const release = holdContainerStudio(f.target);
+  const release = holdCarriedStudio(f.target);
   await until(() => f.states.at(-1) === "live", "the chat to be live");
   assert.deepEqual(f.desktop.ticketBodies.at(-1), { environmentId: "env-box" });
   assert.equal(new URL(f.desktop.socketUrls.at(-1)).pathname, "/tailnet/v1/environments/env-box/studio");
@@ -90,14 +90,14 @@ test("a container chat opens only while it is held, on the path that the desktop
 test("letting the container go closes its connection, and holding it again opens a new one", async () => {
   const f = fixture();
   const stream = f.open();
-  let release = holdContainerStudio(f.target);
+  let release = holdCarriedStudio(f.target);
   await until(() => f.states.at(-1) === "live", "the chat to be live");
   const sockets = f.desktop.socketUrls.length;
   release();
   await until(() => f.states.at(-1) !== "live", "the chat to leave live");
   await sleep(1_200);
   assert.equal(f.desktop.socketUrls.length, sockets, "no socket is opened while nothing holds the container");
-  release = holdContainerStudio(f.target);
+  release = holdCarriedStudio(f.target);
   stream.foreground(60_000);
   await until(() => f.states.at(-1) === "live", "the chat to be live again");
   assert.equal(f.desktop.socketUrls.length, sockets + 1);
@@ -116,7 +116,7 @@ test("the app in the background lets the container go, and back in front holds i
     },
   };
   const f = fixture();
-  const stop = holdContainerWhileInFront(appState, f.target);
+  const stop = holdCarriedWhileInFront(appState, f.target);
   // Held: an ask is answered at once rather than waiting.
   let asked = desktopStudio(f.target, f.studio);
   return asked
@@ -144,7 +144,7 @@ test("the app in the background lets the container go, and back in front holds i
 test("a container that is gone stops the chat with the desktop's words", async () => {
   const f = fixture({ container: () => ({ status: 404, message: "That chat's container is not there any more." }) });
   const stream = f.open();
-  const release = holdContainerStudio(f.target);
+  const release = holdCarriedStudio(f.target);
   await until(() => f.states.at(-1) === "unavailable", "the chat to stop");
   assert.equal(f.details.at(-1), "That chat's container is not there any more.");
   stream.close();

@@ -3425,12 +3425,13 @@ export const en = {
             `This device is not granted "${permission}", which "${toolName}" requires. Re-pair the device with that scope in Settings.`,
           tooManyRequestsAreWaiting: 'Too many requests are waiting for an answer.',
           thisDeviceHasBeenRevoked: 'This device has been revoked.',
-          notAnEnvironmentId: 'That is not the id of a chat’s container.',
-          carriesNoContainer: 'This desktop has no chat containers to open.',
-          mayNotFollowChats: 'This device may not follow chats on this desktop, so it cannot open one in a container.',
-          unusableContainerTicket: 'The chat’s container answered with a ticket that this desktop cannot use.',
+          notAnEnvironmentId: 'That is not the id of a machine that this desktop reaches.',
+          carriesNoContainer: 'This desktop reaches no other machine for its devices.',
+          mayNotFollowChats:
+            'This device may not follow chats on this desktop, so it cannot open one on a machine that this desktop reaches.',
+          unusableContainerTicket: 'That machine answered with a ticket that this desktop cannot use.',
           grantChangedWhileAsked:
-            'What this device may do on this desktop changed while the chat’s container was asked. Open the chat again.',
+            'What this device may do on this desktop changed while the other machine was asked. Open it again.',
           requestIsNotValidJSON: 'Request is not valid JSON.',
           theRequestFailed: 'The request failed.',
           thisDeviceOpenedANewer: 'This device opened a newer connection.',
@@ -10260,6 +10261,12 @@ export const en = {
         fileNotHere: 'Files open on the desktop, not on this phone.',
         loading: 'Opening the door',
       },
+      // mobile/src/features/doors/DoorScreen.tsx: a door of one of the desktop's WSL distributions or SSH machines, which names that machine.
+      onMachine: {
+        gone: (machine: unknown) => `This door is no longer on ${machine}.`,
+        away: (machine: unknown) => `${machine} is out of reach. The door comes back when ${machine} answers again.`,
+        didNotAnswer: (machine: unknown) => `${machine} did not answer in time.`,
+      },
     },
     // mobile/src/features/panels: an extension's surface panel, drawn on the phone from what its worker sends.
     panels: {
@@ -10694,6 +10701,7 @@ export const en = {
       someone: 'Another of your machines',
       introducing: (machine: string) => `${machine} added it. This device is being introduced to it.`,
       needsSetUp: (machine: string) => `${machine} added it. It opens with this computer’s own SSH.`,
+      carried: (machine: string) => `${machine} added it. It opens through ${machine}.`,
       pair: (machine: string) =>
         `${machine} added it. To open it, pair this device with it, or with the machine that added it.`,
       through: (machine: string) =>
@@ -14310,8 +14318,8 @@ export const en = {
     },
     // src/server/rpc/studio-rpc-router.ts
     studioRpcRouter: {
-      notTheContainerPaired:
-        'This is not the container that the device was paired with. It was made again, so open the chat again.',
+      notTheServerAsked:
+        'This is not the machine that the device was told of. It may have been made again, so open it again.',
       chatRunsLooserThanApp: (ceiling: string) =>
         `This conversation runs looser than the "${ceiling}" this app is allowed. Lower its preset first, or pair the app again with a looser ceiling.`,
       extensionInvoker: (browser: boolean, owner: boolean, name: string) =>
@@ -15867,14 +15875,16 @@ export const en = {
       },
       // src/server/desktop/container-relay.ts
       containerRelay: {
-        notAContainerHere:
-          "That chat's container is not on this computer any more. It may have been removed or made again.",
-        didNotAnswer: (reason: string) => `The chat's container did not answer: ${reason}`,
+        notCarriedHere:
+          'That machine is not reached through this computer any more. It may have been removed, or made again.',
+        didNotAnswer: (reason: string) => `That machine's BuildDog server did not answer: ${reason}`,
         tooOld:
-          "The BuildDog server in that chat's container is too old to let other devices in. Update it on this computer.",
+          "That machine's BuildDog server is too old to let other devices in. Update it on the computer that reaches it.",
         couldNotStart: (reason: string) => `The chat's container could not be started: ${reason}`,
         didNotMintInTime: 'it did not let the device in within thirty seconds',
         handMadeStopped: 'That container is stopped. Start it on the computer that runs it.',
+        notRunning:
+          "That machine's BuildDog server is not running, and it is not started from another device. Start it on the computer that reaches it.",
       },
       // src/server/desktop/shell-environment-clients.ts
       shellEnvironmentClients: {

@@ -75,6 +75,8 @@ export type EnvironmentSource = {
   environmentId: EnvironmentId | null
   /** A container that one chat owns, and whether it is stopped while that chat rests. */
   chatContainer?: { stopped: boolean }
+  /** A paired desktop's WSL distribution or SSH machine, reached through that desktop (`relay:`). */
+  carriedMachine?: 'wsl' | 'ssh'
 }
 
 /** This machine. */
@@ -150,20 +152,23 @@ export function relayEnvironmentSource(
 }
 
 /**
- * A container made by hand on another of the owner's desktops, learned from
- * the shared list of places, reached through that desktop (`relay:`), under
- * the name that the desktop gave it.
+ * A place on another of the owner's desktops, learned from the shared list of
+ * places, reached through that desktop (`relay:`), under the name that the
+ * desktop gave it: a container made by hand, or one of that desktop's WSL
+ * distributions or SSH machines, which says so (`carriedMachine`), since the
+ * route names no kind.
  */
-export function learnedContainerEnvironmentSource(
+export function learnedPlaceEnvironmentSource(
   via: Pick<MeshConnection, 'id' | 'machineName'>,
-  container: { id: string; name: string },
+  place: { id: string; name: string; kind: 'container' | 'wsl' | 'ssh' },
 ): EnvironmentSource | null {
-  if (!isEnvironmentId(container.id)) return null
+  if (!isEnvironmentId(place.id)) return null
   return {
-    route: { kind: 'relay', via: via.id, environment: container.id },
-    displayName: container.name,
+    route: { kind: 'relay', via: via.id, environment: place.id },
+    displayName: place.name,
     machine: { kind: 'paired', name: via.machineName },
-    environmentId: container.id,
+    environmentId: place.id,
+    ...(place.kind === 'container' ? {} : { carriedMachine: place.kind }),
   }
 }
 

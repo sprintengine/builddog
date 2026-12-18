@@ -427,8 +427,9 @@ the tailnet that a device learned (`places.introduce`, `places.admit`): both hal
 `src/server/places/introductions.ts`, the background asking in `src/server/places/introduction-driver.ts`, the device
 that is minted in `src/main/automation/tailnet/tailnet-service.ts` (`admitIntroduced`), and the pairing that is kept in
 `src/main/automation/tailnet/tailnet-mesh-service.ts` (`adoptIntroduction`). A container made by hand on another desktop
-becomes a `relay:` route through it (`learnedContainersOf`, `src/main/environments/desktop-environments.ts`). A learned
-SSH machine opens only with this computer's own ssh, by `src/main/environments/ssh/learned-ssh.ts`, which no screen calls
+becomes a `relay:` route through it, and so do its WSL distributions and SSH machines when this desktop is the owner's
+own there (`learnedPlacesOf` in `src/shared/shared-places.ts`, `src/main/environments/desktop-environments.ts`). A learned
+SSH machine can also be opened with this computer's own ssh, by `src/main/environments/ssh/learned-ssh.ts`, which no screen calls
 yet. Doc: `docs/compatibility.md`.
 Tests: `src/shared/shared-places.test.ts`, `src/server/places/shared-places-service.test.ts`,
 `src/server/rpc/studio-shared-places.test.ts`, `src/main/environments/own-places.test.ts`,
@@ -598,7 +599,10 @@ with its size and Clear cache (`repoCache` and `clearRepoCache` in
 `src/main/environments/container/container-machines.docker.test.ts` and
 `src/main/environments/container/container-machines.test.ts`.
 A chat's own container from a paired desktop (its chats listed by the desktop that made it, and a device's socket
-carried there): `src/server/desktop/container-chat-rows.ts`, `src/server/desktop/container-relay.ts`, the
+carried there), and, for the owner's own devices, a container made by hand, a WSL distribution or an SSH machine of
+that desktop's (owner ruling 2026-12-18): `src/server/desktop/container-chat-rows.ts`,
+`src/server/desktop/container-relay.ts` (wired in `src/server/desktop/desktop-server.ts`, and opened by main for an SSH
+machine in `src/main/environments/ssh/desktop-ssh.ts`), the
 `relay` route in `src/main/automation/tailnet/tailnet-gateway-server.ts`, the grant that a device carries there (what it holds
 on the desktop, `carriedDeviceGrant` in `src/main/automation/tailnet/tailnet-studio-endpoint.ts`), the path for carried devices in the window listener,
 `src/server/rpc/studio-window-listener.ts`, and on the paired desktop `relayEnvironmentSource` in
@@ -606,11 +610,12 @@ on the desktop, `carriedDeviceGrant` in `src/main/automation/tailnet/tailnet-stu
 and `src/renderer/src/components/workspace/otherMachines/environmentChatsNow.ts`. Tests:
 `src/server/desktop/container-chat-rows.test.ts`, `src/main/automation/tailnet/tailnet-container-relay.test.ts`,
 `src/server/rpc/studio-window-listener.test.ts`, `src/server/rpc/studio-environment-access.test.ts`,
+`src/main/studio-rpc/studio-rpc-service.test.ts`, `src/shared/place-states.test.ts`,
 `src/main/environments/desktop-environments.test.ts` and `src/renderer/src/studio/environmentChats.test.ts`.
 On the phone: the list reads the desktop's container chats and draws each with the container as where it runs
 (`mobile/src/features/conversations/containerChats.ts`, read in `ChatsContext.tsx` through `containerChats` in
 `mobile/src/api/desktopConversations.ts`). A chat opens on a second connection that names the container and is held
-only while the chat is open and the app is in front (`holdContainerStudio` in `mobile/src/api/desktopStudio.ts`,
+only while the chat is open and the app is in front (`holdCarriedStudio` in `mobile/src/api/desktopStudio.ts`,
 held by `ConversationScreen.tsx`). New chat's "+" offers a fresh container on the desktop
 (`mobile/src/features/conversations/composerOptions.ts`, `NewChatScreen.tsx`, `container` in
 `mobile/src/api/conversationLaunch.ts`). Tests: `mobile/src/features/conversations/containerChats.regression.test.js`,
@@ -869,14 +874,20 @@ shape and checks in `packages/extension-sdk/src/door-nav.ts`. Tests:
 
 **The doors of a desktop's WSL and SSH servers** (each server hosts its own extensions, and a desktop window shows
 the doors of its WSL distributions' and SSH machines' servers beside its own, on the rail and the Extensions page,
-named for their machine and drawn from that server; chat containers and paired desktops are left out): the window's
+named for their machine and drawn from that server. A paired desktop's distributions and SSH machines, which that
+desktop carries the window to through `relay:` routes that say what the far server is (`carriedMachine`), are
+followed too. Containers and paired desktops themselves are left out): the window's
 following of them, under module ids that name the machine, in `src/renderer/src/modules/machine-doors.tsx`, started
 by `startMachineDoorsInWindow` in `src/renderer/src/modules/index.ts`; the reading of a machine's contributions in
 `followMachineContributions` (`src/renderer/src/components/extensions/surfaces/machinePanelRows.ts`); a frame door
 drawn through `MachineSurface` in `src/renderer/src/components/extensions/ExtensionSurfaceMount.tsx`, and a surface
 door through the `client` of `src/renderer/src/components/extensions/surfaces/SurfaceDoorPane.tsx`; its rail glyph
-read from that server in `src/renderer/src/modules/extension-rail-icons.tsx`. Tests:
-`src/renderer/src/modules/machine-doors.test.ts`.
+read from that server in `src/renderer/src/modules/extension-rail-icons.tsx`. The phone lists and draws the same
+doors through the desktop, which carries an owner's own device to each of those servers: the machines, read from the
+shared places, in `mobile/src/features/doors/machineDoors.ts`, and the carried connection (a target's `machine`) in
+`mobile/src/api/desktopStudio.ts` (doc: `mobile/docs/doors.md`). Tests:
+`src/renderer/src/modules/machine-doors.test.ts`, `mobile/src/features/doors/machineDoors.regression.test.js`,
+`mobile/src/api/extensionDoors.regression.test.js`.
 
 **A surface door** (a door whose extension.json says `"ui": "surface"`, which the worker defines with `definePanel`
 and BuildDog draws full window with its own controls, in no workspace): the desktop window's door in

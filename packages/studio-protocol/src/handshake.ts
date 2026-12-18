@@ -246,8 +246,8 @@ export const STUDIO_WINDOW_TICKETS_CAPABILITY = 'window-tickets' as const
 /**
  * `environment.deviceTicket` (`environment-access.ts`): a ticket for one
  * connection of a paired device that the desktop holding this Studio carries
- * here, never an owner's, asked for by that desktop's shell alone. Served by
- * the Studio in a chat's own container.
+ * here, asked for by that desktop's shell alone. Served by the Studio in a
+ * container, a WSL distribution or an SSH machine that a desktop holds.
  */
 export const STUDIO_DEVICE_TICKETS_CAPABILITY = 'device-tickets' as const
 

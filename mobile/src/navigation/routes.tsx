@@ -111,7 +111,8 @@ export function SettingsRoute({
   const { sessions, snapshot, isFleetRefreshing, refreshFleet } = useSnapshot();
   const { chatGrouping, chatRowStyle, followUpBehavior, setFollowUpBehavior } = useChats();
   // The doors are read only where the stack can open one.
-  const doors = useDesktopDoors(onOpenDoor ? sessions : NO_SESSIONS);
+  const { sharedPlaces } = useSessionData();
+  const doors = useDesktopDoors(onOpenDoor ? sessions : NO_SESSIONS, sharedPlaces);
 
   // Fleet summaries are one gateway read per online desktop, so they are fetched
   // when this screen comes into view rather than kept warm behind the tabs.

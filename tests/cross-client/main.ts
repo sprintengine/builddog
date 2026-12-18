@@ -659,7 +659,7 @@ async function main(): Promise<number> {
       serverPid: () => host.ready!.pid,
     })
 
-    // While the desktop and its paired devices are still up: they are who must not reach it.
+    // While the desktop and its paired devices are still up: the owner's own are carried to it, and a guest is not.
     await runWslLeg({
       root: options.root,
       serverTree: machineTree,
@@ -667,6 +667,8 @@ async function main(): Promise<number> {
       matrix,
       version: (JSON.parse(readFileSync(join(options.root, 'package.json'), 'utf8')) as { version: string }).version,
       devices: [peer, phone],
+      guests: [readingPhone],
+      carry: async (place) => void (await host.request({ op: 'carry', ...place })),
     })
 
     for (const client of clients) await client.close()

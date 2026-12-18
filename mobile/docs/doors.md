@@ -8,8 +8,9 @@ own.
 
 ## Where the doors are
 
-Settings lists the doors of every paired desktop in its Desktops group, below
-Scheduled agents, where Canvas used to be. Each row shows the door's title,
+Settings lists the doors of every paired desktop, and of its WSL
+distributions and SSH machines, in its Desktops group, below Scheduled
+agents, where Canvas used to be. Each row shows the door's title,
 and the glyph that the door puts on the desktop's app rail when it has one.
 With more than one paired desktop, a row also names its desktop. The doors are
 read again each time Settings comes into view, in the order that the desktop's
@@ -63,6 +64,59 @@ answers that nothing was focused, since the phone has no tabs, and
 `chat.draft` is refused, since the phone has no composer for it to fill. A
 frame that leaves its document, or loads a second one, is closed. A call that
 the desktop refuses as `frame_outdated` draws the door again.
+
+## Doors of a desktop's WSL and SSH servers
+
+Every BuildDog server hosts its own extensions. A desktop starts a server in
+each WSL distribution that it runs chats in, and on each SSH machine, and an
+extension installed there runs on that server, not on the desktop. The
+desktop's window shows those doors beside its own, named for their machine:
+"Tasks on Ubuntu". The phone shows them too, in the same words.
+
+The phone reaches only the desktop. It asks the desktop to carry its
+connection to the server on the machine, exactly as it does for a chat
+container: the ticket that it asks for names the server's environment id
+(`ws-ticket { environmentId }`), and the socket opens on the path that the
+answer gives. A target that names such a server says so in its `machine`
+field (`src/api/desktopStudio.ts`). The desktop does not start a server that
+is stopped.
+
+A carried connection is open only while something holds it
+(`holdCarriedStudio`), as a chat container's is. Each one takes one of the
+pairing's sockets on the desktop, and keeps the desktop's own connection to
+that server busy. Reading a machine's doors or a door's glyph holds the
+connection for the read and for ten seconds after it, so that the glyphs
+that follow a list share its connection, and then the connection closes. An
+open door holds it while the door is on screen, and closing the door lets
+it go.
+
+The machines come from the shared list of places, which the phone reads only
+through a pairing that is the owner's own (`machine:operate`). For each such
+desktop, the phone takes each WSL distribution that the desktop runs (its
+`via`) and each SSH machine that the desktop added (its `addedBy`), in
+`src/features/doors/machineDoors.ts`. A pairing that is not the owner's
+lists no machine doors, and the desktop refuses to carry a guest anyway. A
+chat container is left out, as the desktop's window leaves it out, since it
+carries a copy of the desktop's own extensions.
+
+Settings lists a machine's doors after its desktop's own, each named for its
+machine. A machine whose server does not answer, because it is stopped or out
+of reach, lists no doors and shows no error. Its doors come back the next
+time that Settings comes into view and the server answers.
+
+An extension of the same id on the desktop and on one of its machines is two
+extensions, and the phone keeps them apart wherever it keeps something for a
+door: its row in the list, its rail glyph, its navigation list, and the sites
+that the person allowed it to open. A machine's door is opened with the
+machine beside the desktop's device id (the `Door` route's `machine`), and
+everything that it does goes over the carried connection, never the
+desktop's own: a frame door's document and host calls, and a surface door's
+subscription, actions and the list of agent runtimes that it offers. A surface
+door on a machine does not open a chat of that machine, since the phone does
+not list those chats, and it says that the chat could not be opened. Where a
+door says that its server is gone, out of reach or slow to answer, a
+machine's door names the machine ("Ubuntu is out of reach") rather than the
+desktop.
 
 ## A door's navigation
 

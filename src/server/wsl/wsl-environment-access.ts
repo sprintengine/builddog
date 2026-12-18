@@ -16,8 +16,10 @@ import { copy } from '../../shared/copy'
 // there is using it. A socket on the route never starts one: it carries bytes
 // to the server up now, or is closed, and the window asks again.
 //
-// No paired device reaches a distribution: it is reached only from this
-// desktop.
+// A paired device is not given this route. The owner's own device reaches a
+// distribution through this desktop's tailnet listener instead, which carries
+// its socket to the distribution's `/device` path, and only while the server
+// runs (`container-relay.ts`, owner ruling 2026-12-18).
 
 export type EnvironmentTicketAnswer =
   { ok: true; url: string; token: string } | { ok: false; code: string; message: string }

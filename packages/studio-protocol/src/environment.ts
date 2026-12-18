@@ -79,20 +79,22 @@ export function environmentDescriptorOf(
  *     id it saved it under (stable when its label or address is edited).
  *   - `tailnet:<connection>`: a desktop paired over the tailnet, by the id of
  *     the pairing (stable when the machine is renamed).
- *   - `relay:<connection>.<environmentId>`: a container that a paired
- *     desktop made, through that pairing, by the environment id of the
- *     server in the container: a chat's own, or, for the owner's own device,
- *     one made by hand that the shared list of places names. The desktop
- *     carries the socket there, and the server admits this client as that
- *     desktop's device, with the grant that it holds on that desktop.
+ *   - `relay:<connection>.<environmentId>`: a server that a paired desktop
+ *     holds, through that pairing, by the environment id of that server: a
+ *     chat's own container that the desktop made, or, for the owner's own
+ *     device, a container made by hand, a WSL distribution or an SSH machine
+ *     of that desktop's that the shared list of places names (owner rulings
+ *     2026-12-13 and 2026-12-18). The desktop carries the socket there, and
+ *     the server admits this client as that desktop's device, with the grant
+ *     that it holds on that desktop. The route names no kind: the client that
+ *     needs to know what the far server is learns it from the list of places.
  *
- * A paired device has no route to another desktop's SSH machine or WSL
- * distribution yet. Since 2026-12-12 it learns of them from that desktop's
- * shared list of places (`places.ts`). A machine on the tailnet that it
+ * Since 2026-12-12 a paired device learns of another desktop's places from
+ * that desktop's shared list (`places.ts`). A machine on the tailnet that it
  * learns becomes a `tailnet:` route once a machine that it is paired with
- * introduces it there (`places.introduce`). An SSH machine is reached only
- * with the device's own SSH access, and a WSL distribution of another
- * desktop is not reached yet.
+ * introduces it there (`places.introduce`). A WSL distribution and an SSH
+ * machine of that desktop's become `relay:` routes for the owner's own
+ * device, and a desktop may also reach an SSH machine with its own SSH.
  */
 export type EnvironmentRoute =
   | { kind: 'local' }

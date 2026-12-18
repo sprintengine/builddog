@@ -94,8 +94,12 @@ export type OpenSurfacePanel = {
   commandId(): string;
   /** Called only from a press that stood still. */
   openUrl(url: string): void;
-  /** Opens a chat of this desktop in the phone's own chat screen. */
-  openChat(chat: { workspaceId: string; agentId: string }): void;
+  /**
+   * Opens a chat of this desktop in the phone's own chat screen. Absent where
+   * the phone cannot open the surface's chats, as for a door of one of the
+   * desktop's machines, and a press that names a chat then says so.
+   */
+  openChat?(chat: { workspaceId: string; agentId: string }): void;
   locale?: string;
   warn?: (message: string) => void;
 };
@@ -121,7 +125,7 @@ export function openSurfacePanel(options: OpenSurfacePanel): SurfacePanelSession
     // opens a chat through its link screen, which says so itself when the chat cannot be found.
     openChat: (chat) => {
       const workspaceId = chat.workspaceId ?? options.workspaceId;
-      if (workspaceId === null) return false;
+      if (workspaceId === null || !options.openChat) return false;
       options.openChat({ workspaceId, agentId: chat.id });
       return true;
     },

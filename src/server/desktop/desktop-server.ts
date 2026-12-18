@@ -40,7 +40,7 @@ import { discoverAndBroadcastCliModels } from '../../main/model-discovery/discov
 import { detectCliMachines, readCliVersionAdvisories } from '../../main/cli-version-advisory-service'
 import { powerActivity } from '../../main/power-activity'
 import { readStudioEnvironmentId } from '../environment/environment-id'
-import { learnedContainersOf } from '../../shared/shared-places'
+import { learnedPlacesOf } from '../../shared/shared-places'
 import { createTailnetNotifier } from '../../main/tailnet-notifications'
 import { agentBrowserToolGate, agentBrowserToolsEnabledOnDisk } from '../../main/agent-browser-tools-store'
 import { conversationSummaryPhase, conversationTurnInProgress } from '../../shared/conversation/phase'
@@ -91,7 +91,12 @@ import type {
 import { createShellEnvironmentClients } from './shell-environment-clients'
 import type { EnvironmentEntry } from '../../shared/environments'
 import { createContainerChatRows } from './container-chat-rows'
-import { createContainerRelay } from './container-relay'
+import {
+  carriedMachineOfRoutes,
+  createContainerRelay,
+  type CarriedMachine,
+  type CarriedServer,
+} from './container-relay'
 import { isEnvironmentId } from '../../../packages/studio-protocol/src/environment'
 import { createChatContainerRequests } from './chat-container-requests'
 import type { OwnSharedPlace } from '../places/shared-places-service'
@@ -199,11 +204,11 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   const shellEnvironments = createShellEnvironmentClients({
     // Main may connect, install and start the machine's server first:
     // as long as a first install takes, not the control channel's default.
-    open: (route, purpose) =>
+    open: (route, purpose, options) =>
       rpc
         .call<{ clientId: string; label: string }>(
           SHELL_METHODS.sshOpen,
-          { key: route, purpose },
+          { key: route, purpose, ...(options?.running ? { running: true } : {}) },
           { timeoutMs: SSH_OPEN_TIMEOUT_MS },
         )
         .catch((error: unknown) => {
@@ -255,6 +260,13 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       (entry) => entry.environmentId === environmentId,
     )
     return named.length === 1 ? named[0]! : null
+  }
+  // This desktop's WSL distribution or SSH machine whose server has this id,
+  // as main's registry of environments routes it; never a container.
+  const carriedMachineOf = async (environmentId: string): Promise<CarriedMachine | null> => {
+    const routes = await rpc.call<unknown>(SHELL_METHODS.environmentRoutes, { environmentId })
+    const containers = new Set([...chatContainerEntries, ...handMadeContainers].map((entry) => entry.machine))
+    return carriedMachineOfRoutes(Array.isArray(routes) ? routes : [], containers)
   }
   // Start a chat's container that rests, because its chat is used; main waits up to two minutes for its server.
   const startChatContainer = (machine: string) =>
@@ -527,11 +539,47 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
   })
   tailnetFrontDoor = gateway
   // A paired device that opens one of these chats, or the owner's own device
-  // that opens a container made by hand, is carried to the server in the
-  // container, which admits it on this desktop's word (container-relay.ts).
+  // that opens a container made by hand, a WSL distribution or an SSH machine
+  // of this desktop's, is carried to the server there, which admits it on this
+  // desktop's word (container-relay.ts). A distribution's server is this
+  // process's own, held by the WSL manager; an SSH machine's is reached
+  // through main. Neither is started for a device: `current` never starts a
+  // distribution's server, and main opens an SSH machine's doors for this only
+  // while it is connected.
+  const wslManager = core.wslServers?.manager ?? null
+  const runningServer = async (machine: CarriedMachine): Promise<CarriedServer | null> => {
+    if (machine.kind === 'wsl') {
+      // The raw owner connection, whose welcome names the distribution's own server.
+      const connection = wslManager?.current(machine.distro) ?? null
+      if (!connection || connection.owner.state === 'closed') return null
+      return {
+        owner: connection.owner,
+        open: async () => {
+          const now = wslManager?.current(machine.distro) ?? null
+          if (!now) throw new Error(copy.server.desktop.containerRelay.notRunning)
+          return now.open('ws')
+        },
+      }
+    }
+    const route = `ssh:${machine.machine}`
+    try {
+      const { client } = await shellEnvironments.owner(route, { running: true })
+      return { owner: client, open: () => shellEnvironments.openWindowStream(route) }
+    } catch (error) {
+      void writeDiagnosticLog({
+        level: 'info',
+        source: 'workspace',
+        title: 'SSH machine',
+        message: `A paired device was not carried to ${route}: ${error instanceof Error ? error.message : String(error)}`,
+      })
+      return null
+    }
+  }
   gateway.linkContainers(
     createContainerRelay({
       containerOf,
+      machineOf: carriedMachineOf,
+      running: runningServer,
       start: startChatContainer,
       owner: (route) => shellEnvironments.owner(route),
       openWindowStream: (route) => shellEnvironments.openWindowStream(route),
@@ -655,9 +703,10 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
       rpc.on(SERVER_EVENTS.ownPlaces, (payload) =>
         listener(Array.isArray(payload) ? (payload as OwnSharedPlace[]) : []),
       ),
-    // The containers made by hand on the owner's other machines, for main to reach through them.
+    // The containers made by hand, WSL distributions and SSH machines on the
+    // owner's other desktops, for main to reach through those desktops.
     learnedPlaces: (shared) =>
-      rpc.emit(SERVER_EVENTS.learnedContainers, learnedContainersOf(shared, readStudioEnvironmentId(envelope.dataDir))),
+      rpc.emit(SERVER_EVENTS.learnedPlaces, learnedPlacesOf(shared, readStudioEnvironmentId(envelope.dataDir))),
     forgottenPlace: (placeId) => rpc.emit(SERVER_EVENTS.forgottenPlace, placeId),
     // The agents' setup chosen again: main holds it too, and moves BuildDog's own entries.
     // A terminal chat that still runs in the global folders keeps them until quit.

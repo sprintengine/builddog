@@ -1,4 +1,3 @@
-import type { MobileSession } from "../api/types";
 import { sanitizeSvg } from "../components/document/rich/svgSanitizer";
 import type { DoorStudio } from "../features/doors/doorHost";
 import type { PhoneDoor } from "../features/doors/doorLogic";
@@ -111,7 +110,8 @@ const fakeStudio: DoorStudio = {
 };
 
 export const fakeDoorSource: DoorSource = {
-  list: async (session: MobileSession) => ({ ok: true, data: session.deviceId === "dev_verify" ? DOORS : [] }),
+  list: async ({ session, machine }) => ({ ok: true, data: session.deviceId === "dev_verify" && !machine ? DOORS : [] }),
   railIcon: async (_session, door) => (door.railIcon ? sanitizeSvg(CANVAS_GLYPH) : null),
   studio: () => fakeStudio,
+  hold: () => () => undefined,
 };
