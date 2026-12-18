@@ -203,7 +203,7 @@ sets that thread title as a generated one, which never replaces a name the perso
 `src/main/conversation-index.test.ts`, `src/main/providers/acp-conversation-provider.test.ts`.
 
 **How the chat list is grouped and what its rows draw** (By project, By status, By date, By connection, All
-chats; the row builder, with its presets One line, Two lines and Title first): the settings in
+chats; the row builder, with its presets Condensed, Medium and Verbose): the settings in
 `src/renderer/src/store/slices/settingsSlice.ts` (`chatListView`, `chatRowLayout`), set from
 `src/renderer/src/components/workspace/sidebar/ChatListGroupingMenu.tsx` and Settings ▸ Sidebar
 (`src/renderer/src/components/settings/ChatRowBuilder.tsx`), the page that holds the chat list's own settings. The layout's pieces, presets, validation, the migration
@@ -214,6 +214,7 @@ the rows draw them in `src/renderer/src/components/workspace/WorkspaceSidebar.ts
 folds are in `src/renderer/src/components/workspace/sidebar/connectionSections.ts`. The phone's own settings are in
 `mobile/src/features/conversations/chatGrouping.ts`. Tests:
 `src/renderer/src/components/workspace/sidebar/chatRowLayout.test.ts`,
+`src/renderer/src/components/settings/ChatRowBuilder.test.tsx`,
 `src/renderer/src/components/workspace/sidebar/connectionSections.test.ts`,
 `src/renderer/src/components/workspace/WorkspaceSidebar.groupChats.test.tsx`.
 

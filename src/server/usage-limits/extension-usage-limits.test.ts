@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { afterEach, expect, test } from 'vitest'
 
 import { createUsageLimitsStore } from '../../main/usage-limits/store'
-import { startWorkerHarness, type WorkerHarness } from '../../../tests/extension-workers'
+import { alive, startWorkerHarness, type WorkerHarness } from '../../../tests/extension-workers'
 import { setUsageReading, usageLimitsProviderFixture } from '../../../tests/usage-limits-provider'
 import { createExtensionUsageLimits } from './extension-usage-limits'
 
@@ -150,7 +150,14 @@ test('a provider whose permission is taken away gives no reading, and the CLI re
   store.noteWindows('claude', [{ id: 'five_hour', label: 'Session (5h)', usedPercent: 20, resetsAt: T0 + HOUR }])
   limits.recheck()
   await until(() => claudeUsed() === 62, 'the first reading')
+  const pid = current.workers.status('local.usage-fixture')?.pid
+  expect(pid).toBeDefined()
   current.revoke('local.usage-fixture')
   limits.recheck()
   expect(store.state().snapshots[0]!.windows.map((window) => window.id)).toEqual(['five_hour'])
+  limits.stop()
+  // A revoked worker is no longer the harness's to close, so the test waits
+  // for it to exit: otherwise it writes its log after this file's temp
+  // folder is gone, and the run fails for the folder that it leaves.
+  await until(() => !alive(pid), 'its process to exit')
 })
