@@ -11102,7 +11102,7 @@ export const en = {
         project: 'website',
         title: 'Fix the sign-in redirect',
         time: '4m',
-        branch: 'fix/sign-in-redirect',
+        words: 'Opened a pull request with the fix',
       },
       icon: 'Project icon',
       project: 'Project name',
@@ -18916,13 +18916,6 @@ export const en = {
       opened: (number: string) => `Opened ${number}`,
       mergedNumber: (number: string) => `Merged ${number}`,
       draft: (number: string) => `Draft ${number}`,
-      rowState: {
-        open: 'open',
-        draft: 'draft',
-        merged: 'merged',
-        closed: 'closed',
-        opened: 'opened',
-      },
     },
     otherMachines: {
       // src/renderer/src/components/workspace/otherMachines/remoteSessionsModel.ts

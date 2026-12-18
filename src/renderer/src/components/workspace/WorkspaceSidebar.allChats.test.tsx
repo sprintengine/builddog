@@ -431,13 +431,22 @@ test('WorkspaceSidebar.allChats', async () => {
         await new Promise((resolve) => setTimeout(resolve, 300))
       })
       await settle()
-      // The chat's line wears the pull request its agent opened, as its number
-      // and its state (owner request 2026-12-18). The one that an earlier agent
+      // The chat's line wears the pull request its agent opened, as its glyph
+      // alone (owner request 2026-12-18). The one that an earlier agent
       // opened, which no line wears, gets a line of its own.
       const chatLine = rowFor('Alpha').querySelector('[data-peek-session="conversation-1"]')
-      assert.equal(chatLine?.querySelector('[data-row-pull-request]')?.textContent, '#144open')
-      const rowMarks = [...rowFor('Alpha').querySelectorAll('[data-row-pull-request]')].map((el) => el.textContent)
-      assert.deepEqual(rowMarks, ['#90open', '#144open'], 'each pull request once, the earlier agent’s first')
+      assert.match(
+        chatLine?.querySelector('[data-row-pull-request]')?.getAttribute('aria-label') ?? '',
+        /^Pull request 144,/,
+      )
+      const rowMarks = [...rowFor('Alpha').querySelectorAll('[data-row-pull-request]')].map(
+        (el) => el.getAttribute('aria-label')?.split(',')[0],
+      )
+      assert.deepEqual(
+        rowMarks,
+        ['Pull request 90', 'Pull request 144'],
+        'each pull request once, the earlier agent’s first',
+      )
 
       // A chat babysitting its pull request: between turns its line says what
       // the pull request waits on, in words, and the row reads as working.
