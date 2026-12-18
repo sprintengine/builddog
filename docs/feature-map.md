@@ -1118,7 +1118,10 @@ a commit's folder written out in `packages/extension-sdk/src/git-source.ts`, the
 `src/main/modules/module-lifecycle.ts`), `catalogue-checkout.ts`, `catalogue-fetch.ts` (the addresses BuildDog
 reads, `EXTENSION_CATALOGUE_BASE`), `catalogue-files.ts` (what it keeps in the data folder), `kill-list.ts`
 and `claude-plugin-extension.ts`; a killed version is held back in `src/main/modules/module-signature.ts`. The
-page: `src/renderer/src/components/settings/ExtensionCatalogueBrowse.tsx` and the git URL dialog
+page, one list of what is installed and what the catalogues offer, under a search whose filter keeps to what is
+installed and shows or hides each catalogue (`shownListings` in
+`src/renderer/src/components/settings/extensionCatalogueModel.ts`): the catalogues' rows and an extension's page in
+`src/renderer/src/components/settings/ExtensionCatalogueBrowse.tsx` and the git URL dialog
 `src/renderer/src/components/settings/GitInstallDialog.tsx`, from
 `src/renderer/src/components/settings/ModulesSettingsTab.tsx`, over `windowCatalogueLifecycle` in
 `src/renderer/src/studio/moduleLifecycle.ts` (a browser tab too); notices kept for a client that was away in
@@ -1335,7 +1338,7 @@ ends without pairing says why on the row, since setup is drawn over the toasts. 
 
 The pack's phone, extensions and plugins sub-steps reuse the services that Settings and the Extensions door use: the
 phone step mints the tailnet pairing code that Settings ▸ Remote access makes, the extensions step installs from the extension
-catalogues that Browse reads, and the plugins step searches every plugin source and installs as the install dialog of an
+catalogues that Settings ▸ Extensions lists, and the plugins step searches every plugin source and installs as the install dialog of an
 agent's plugin offer does (`src/renderer/src/components/panels/agentChat/pluginOffer/installChosenPlugin.ts`). What they
 list is `src/renderer/src/components/setup/packSetupModel.ts`, and the plugins shown before a search are the ordered list
 in `src/renderer/src/components/setup/popularPlugins.ts`. Tests:

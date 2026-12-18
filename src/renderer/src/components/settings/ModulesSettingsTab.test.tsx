@@ -2,8 +2,9 @@
 //
 // Settings → Extensions, driven the way a person does: review and approve,
 // the one switch, the glyphs and what they name, the details (what its
-// extension.json declares), the restart line, the filters, the folded
-// built-ins, install from a folder, and uninstall through the Studio.
+// extension.json declares), the restart line, the one list of what is
+// installed and what the catalogues offer, the search and its filter, the
+// folded built-ins, install from a folder, and uninstall through the Studio.
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -338,6 +339,25 @@ const click = async (element: Element | undefined | null) => {
   await act(async () => {})
 }
 const modal = () => document.querySelector('[role="dialog"][aria-modal="true"]')
+/** The names in the one list, in order: an installed row's name, a listing's, or a line's words. */
+const rowNames = () =>
+  [...list('Extensions')!.querySelectorAll(':scope > li')].map((li) => {
+    const first = li.querySelector('button')
+    const label = first?.getAttribute('aria-label') ?? ''
+    if (label.startsWith('Show details for ')) return label.slice('Show details for '.length)
+    return (first?.textContent ?? li.textContent ?? '').trim()
+  })
+const filterButton = () => panel().querySelector<HTMLButtonElement>('button[aria-label^="Filter extensions"]')
+/** Ticks or unticks one box in the filter's menu, and closes the menu again. */
+const toggleFilter = async (label: string) => {
+  await click(filterButton())
+  await click(
+    [...document.querySelectorAll('[role="menuitemcheckbox"]')].find((item) => item.textContent?.trim() === label),
+  )
+  await act(async () => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  })
+}
 const typeInto = async (input: HTMLInputElement, value: string) => {
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
@@ -345,28 +365,42 @@ const typeInto = async (input: HTMLInputElement, value: string) => {
   })
 }
 
-test('the page is Extensions, with Browse and an Install menu, and says nothing about itself', async () => {
+test('the page is Extensions: a search with its filter, Install and More, and nothing about itself', async () => {
   await mount()
   expect(panel().querySelector('h3')?.textContent).toBe('Extensions')
-  expect(button('Browse', panel())).toBeTruthy()
+  // One list: no way to switch between browsing and what is installed.
+  expect(button('Browse', panel())).toBeUndefined()
+  expect(panel().querySelectorAll('[role="radio"]').length).toBe(0)
+  // The filter's glyph sits inside the search field, at its end.
+  const search = panel().querySelector<HTMLInputElement>('input[aria-label="Search extensions"]')!
+  expect(search.parentElement?.contains(filterButton())).toBe(true)
+  expect(filterButton()?.getAttribute('aria-label')).toBe('Filter extensions')
   await click(button('Install', panel()))
   const menu = document.querySelector('[role="menu"][aria-label="Install"]')!
   expect([...menu.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent?.trim())).toEqual([
     'From a folder',
     'As a development folder',
     'From a git URL',
-    'From a catalogue',
   ])
+  await act(async () => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  })
+  await click(button('More', panel()))
+  expect(
+    [...document.querySelectorAll('[role="menu"][aria-label="More"] [role="menuitem"]')].map((item) =>
+      item.textContent?.trim(),
+    ),
+  ).toEqual(['Refresh catalogues', 'Add catalogue', 'Remove the community catalogue'])
   // No trailing ellipsis on any label.
   expect(buttons().some((candidate) => (candidate.textContent?.trim() ?? '').endsWith('…'))).toBe(false)
 })
 
-test('extensions waiting for approval come first under Needs review, each with Review and no switch', async () => {
+test('one list: what waits for approval first, with Review and no switch, then what is installed, then what the catalogues offer', async () => {
   await mount()
-  const review = list('Needs review')!
-  expect([...review.querySelectorAll(':scope > li')].length).toBe(3)
-  expect(review.querySelectorAll('[role="switch"]').length).toBe(0)
-  expect(button('Review Insights', review)).toBeTruthy()
+  expect(rowNames()).toEqual(['Insights', 'Task Board', 'Tampered', 'Decision Log', 'PR Radar', 'Notes'])
+  const review = [...list('Extensions')!.querySelectorAll(':scope > li')].slice(0, 3)
+  expect(review.every((li) => li.querySelector('[role="switch"]') === null)).toBe(true)
+  expect(button('Review Insights', review[0])).toBeTruthy()
   // An invalid signature can never be approved: words, and no Review.
   const tampered = rowOf('Tampered')
   expect(tampered.textContent).toContain('Can’t be approved')
@@ -509,22 +543,98 @@ test('the restart line names what waits on the next launch and offers one primar
   expect(panel().textContent).not.toContain('Restart BuildDog to start')
 })
 
-test('filters and search narrow the groups', async () => {
+test('the search narrows what is installed and what the catalogues offer alike', async () => {
   await mount()
-  await click(panel().querySelector('[role="radio"][aria-label^="Needs review"]'))
-  expect(list('Needs review')).toBeTruthy()
-  expect(list('Installed')).toBeNull()
-  expect(list('Built in')).toBeNull()
-
-  await click(panel().querySelector('[role="radio"]'))
   const input = panel().querySelector<HTMLInputElement>('input[aria-label="Search extensions"]')!
+  await typeInto(input, 'radar')
+  expect(rowNames()).toEqual(['PR Radar'])
+  await typeInto(input, 'take notes')
+  expect(rowNames()).toEqual(['Notes'])
+  await typeInto(input, 'nowhere at all')
+  expect(list('Extensions')).toBeNull()
+  expect(panel().textContent).toContain('Nothing matches “nowhere at all”.')
+})
+
+test('the Installed filter keeps to what is installed, and the glyph says that the list is filtered', async () => {
+  await mount()
+  expect(rowNames()).toContain('Notes')
+  await toggleFilter('Installed')
+  expect(rowNames()).toEqual(['Insights', 'Task Board', 'Tampered', 'Decision Log', 'PR Radar'])
+  expect(filterButton()?.getAttribute('aria-label')).toBe('Filter extensions — filters active')
+  await click(filterButton())
+  expect(
+    [...document.querySelectorAll('[role="menuitemcheckbox"]')].map((item) => [
+      item.textContent?.trim(),
+      item.getAttribute('aria-checked'),
+    ]),
+  ).toEqual([
+    ['Installed', 'true'],
+    ['Official', 'true'],
+    ['Community', 'true'],
+  ])
   await act(async () => {
-    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
-    setter.call(input, 'radar')
-    input.dispatchEvent(new Event('input', { bubbles: true }))
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
   })
-  expect(list('Needs review')).toBeNull()
-  expect([...list('Installed')!.querySelectorAll(':scope > li')].length).toBe(1)
+  // Off again: the catalogue's row is back, and the glyph is plain.
+  await toggleFilter('Installed')
+  expect(rowNames()).toContain('Notes')
+  expect(filterButton()?.getAttribute('aria-label')).toBe('Filter extensions')
+})
+
+test('a catalogue turned off hides what it offers and what was installed from it, and nothing else', async () => {
+  installed = [
+    { ...PR_RADAR, origin: { kind: 'community', label: 'Community · acme', catalogue: 'community' } },
+    { ...DECISION_LOG, origin: { kind: 'official', label: 'Official', catalogue: 'official' } },
+  ]
+  await mount()
+  expect(rowNames()).toEqual(['PR Radar', 'Decision Log', 'Notes'])
+  await toggleFilter('Community')
+  expect(rowNames()).toEqual(['Decision Log'])
+  expect(filterButton()?.getAttribute('aria-label')).toBe('Filter extensions — filters active')
+  await toggleFilter('Community')
+  expect(rowNames()).toEqual(['PR Radar', 'Decision Log', 'Notes'])
+})
+
+test('under Installed, an extension from a git URL and a development folder stay whichever catalogues are off', async () => {
+  const fromGit = module('acme.from-git', 'From Git', {
+    origin: { kind: 'git', label: 'Unverified', source: { url: 'https://github.com/acme/from-git.git', ref: 'main' } },
+  })
+  const inDevelopment = module('local.in-development', 'In Development', {
+    origin: { kind: 'development', label: 'Dev' },
+    development: { folder: '/Users/dev/in-development', overrides: false },
+  })
+  installed = [fromGit, inDevelopment]
+  await mount()
+  await toggleFilter('Installed')
+  expect(rowNames()).toEqual(['From Git', 'In Development'])
+  await toggleFilter('Official')
+  await toggleFilter('Community')
+  expect(rowNames()).toEqual(['From Git', 'In Development'])
+})
+
+test('a catalogue that could not be read says so in one line of the list', async () => {
+  cataloguesServed = [
+    { id: 'official', kind: 'official', name: 'Official', error: 'the network is down', entries: [] },
+    { id: 'community', kind: 'community', name: 'Community', entries: [NOTES_LISTING] },
+  ]
+  await mount()
+  expect(rowNames()).toContain('Official could not be read: the network is down')
+  expect(rowNames()).toContain('Notes')
+  // Turned off, it has nothing to say.
+  await toggleFilter('Official')
+  expect(rowNames().some((name) => name?.includes('could not be read'))).toBe(false)
+})
+
+test('the More menu removes the community catalogue after asking', async () => {
+  await mount()
+  await click(button('More', panel()))
+  await click(
+    [...document.querySelectorAll('[role="menuitem"]')].find(
+      (item) => item.textContent?.trim() === 'Remove the community catalogue',
+    ),
+  )
+  expect(modal()?.textContent).toContain('Remove the community catalogue?')
+  expect(modal()?.textContent).toContain('What you installed from it stays')
 })
 
 test('built-in modules are folded away until asked for', async () => {
@@ -599,7 +709,7 @@ test('a browser tab installs, approves, switches and uninstalls on the Studio, a
     [...document.querySelectorAll('[role="menu"][aria-label="Install"] [role="menuitem"]')].map((item) =>
       item.textContent?.trim(),
     ),
-  ).toEqual(['From a folder', 'As a development folder', 'From a git URL', 'From a catalogue'])
+  ).toEqual(['From a folder', 'As a development folder', 'From a git URL'])
   // A tab has no folder picker, so the folder on the Studio's machine is typed.
   await click(
     [...document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.trim() === 'From a folder'),
@@ -702,9 +812,7 @@ test('an install link opens the extension’s page and installs nothing until In
 
 test('a catalogue row installs from the list, pinned to the release that it lists, and the rest of the row opens its page', async () => {
   await mount()
-  await click(button('Browse', panel()))
-  await click([...panel().querySelectorAll('[role="radio"]')].find((radio) => radio.textContent?.includes('Community')))
-  const rows = list('Community')
+  const rows = list('Extensions')
   expect(rows).toBeTruthy()
   // The row that the Extensions page draws: the name opens the page, and Install sits beside it.
   expect(rows?.textContent).toContain('Notes')
@@ -723,7 +831,7 @@ test('a catalogue row installs from the list, pinned to the release that it list
     },
   ])
   expect(panel().querySelector('article[aria-label="Notes"]')).toBeNull()
-  await click(button('Show details for Notes', list('Community')!))
+  await click(button('Show details for Notes', list('Extensions')!))
   expect(panel().querySelector('article[aria-label="Notes"]')).toBeTruthy()
 })
 

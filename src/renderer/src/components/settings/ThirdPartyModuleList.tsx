@@ -38,14 +38,13 @@ import {
   sourceLabel,
   updateText,
 } from './extensionsModel'
-import { SettingsSectionTitle } from './SettingsAtoms'
 import { ExtensionSettingsForm } from '../extensions/ExtensionSettingsForm'
 import type { ExtensionSettingsApi } from '../../studio/machineExtensions'
 import { copy as appCopy } from '../../../../shared/copy'
 
-// Settings → Extensions: the two groups of extensions a person installed.
-// "Needs review" first — the decision they owe is the first thing on the page —
-// then "Installed", the trusted ones with their one switch. The rows and the
+// Settings → Extensions: the rows of the extensions a person installed. Those
+// that need review come first in the list — the decision they owe is the first
+// thing on the page — then the trusted ones with their one switch. The rows and the
 // details are in ExtensionRow; what talks to main is in useThirdPartyExtensions.
 
 type ApprovalPresentation = { tone: Tone; label: string }
@@ -328,36 +327,6 @@ export function ExtensionListRow({
         />
       )}
     />
-  )
-}
-
-/** One group of rows under its heading; nothing at all when the group is empty. */
-export function ExtensionGroup({
-  title,
-  count,
-  children,
-  id,
-}: {
-  title: string
-  count: number
-  children: React.ReactNode
-  id: string
-}): JSX.Element {
-  return (
-    <section aria-labelledby={id} className="space-y-2">
-      <SettingsSectionTitle id={id} count={count}>
-        {title}
-      </SettingsSectionTitle>
-      {children}
-    </section>
-  )
-}
-
-export function ExtensionRows({ label, children }: { label: string; children: React.ReactNode }): JSX.Element {
-  return (
-    <SettingCard as="ul" ariaLabel={label}>
-      {children}
-    </SettingCard>
   )
 }
 

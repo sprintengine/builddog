@@ -5,30 +5,35 @@ import { selectModuleEnabled } from '../../modules'
 import { showToast } from '../../store/toastStore'
 import { studioModuleSwitchStore, useWorkspaceStore } from '../../store/workspaceStore'
 import { windowModuleSwitches } from '../../studio/moduleSwitches'
-import type { StudioModuleSummary } from '../../../../../packages/studio-protocol/src/public'
+import type { StudioCatalogueView, StudioModuleSummary } from '../../../../../packages/studio-protocol/src/public'
 import { ChevronDownIcon, FolderPlusIcon } from '../AppIcons'
 import {
   ActionResultMessage,
-  GhostButton,
+  FilterMenu,
   InboxSearchInput,
   LinkButton,
   MENU_LIST_CLASS,
   MenuItem,
   OutlineButton,
-  PluginsGlyph,
+  OverflowMenu,
   Popover,
-  SegmentedControl,
   SettingCard,
+  Spinner,
   Switch,
   roveMenuFocus,
+  type FilterMenuGroup,
+  type OverflowMenuItem,
 } from '../ui'
 import { ExtensionIcon } from '../ui/ExtensionIcon'
 import {
+  CatalogueListingRows,
+  CatalogueNoticeRow,
   ExtensionCatalogueApiContext,
-  ExtensionCatalogueBrowse,
   ExtensionCataloguePage,
+  catalogueTrouble,
   type CatalogueInstallSource,
 } from './ExtensionCatalogueBrowse'
+import { fromHiddenCatalogue, shownListings } from './extensionCatalogueModel'
 import { onExtensionPageRequest, takeExtensionPageRequest, type ExtensionPageRequest } from './extensionPageRequest'
 import { useExtensionCatalogues } from './useExtensionCatalogues'
 import { GitInstallDialog, type GitInstallRequest } from './GitInstallDialog'
@@ -36,9 +41,7 @@ import { extensionCatalogueApi } from '../../studio/extensionCatalogue'
 import { useConfirmDialog } from '../ui/ConfirmDialog'
 import {
   accessItems,
-  builtInMatchesFilter,
   matchesQuery,
-  moduleMatchesFilter,
   moduleMatchesQuery,
   modulesAwaitingRestart,
   needsReview,
@@ -46,20 +49,12 @@ import {
   resolveModuleEnabled,
   restartBannerTitle,
   sourceLabel,
-  type ExtensionFilter,
 } from './extensionsModel'
 import { ExtensionMark } from './ExtensionRow'
 import { COMING_SOON_IDS, MODULE_CATEGORY_GROUPS } from './ModuleControls'
 import { RestartBanner } from './RestartBanner'
 import { SettingsPageHeader, SettingsSectionTitle } from './SettingsAtoms'
-import {
-  ExtensionGroup,
-  ExtensionListRow,
-  ExtensionRows,
-  NoExtensionsInstalled,
-  RejectedFolders,
-  type ExtensionActions,
-} from './ThirdPartyModuleList'
+import { ExtensionListRow, NoExtensionsInstalled, RejectedFolders, type ExtensionActions } from './ThirdPartyModuleList'
 import { ApprovalReviewDialog } from './ApprovalReviewDialog'
 import { useThirdPartyExtensions } from './useThirdPartyExtensions'
 import { extensionsMachineReason, useExtensionsMachines, useMachineExtensions } from './useMachineExtensions'
@@ -71,11 +66,20 @@ import { copy as appCopy } from '../../../../shared/copy'
 // Settings → Extensions (route id `modules`, kept so every deep link still
 // lands): everything that plugs into the app, on one page.
 //
-// The page title and two header actions; a restart line when an extension
-// waits on the next launch; the search and the filter; then the extensions a
-// person installed — the ones that need review before anything else, then the
-// approved ones with their one switch — and the built-in modules folded away
-// below. Short, factual labels and nothing explaining the page to itself.
+// The page title; a restart line when an extension waits on the next launch;
+// a search across the whole width with the filter's glyph at its end, then
+// Install and a More menu; then one list of extensions. The list holds the
+// ones a person installed (those that need review before anything else, then
+// the approved ones with their one switch) and, below them, what the
+// catalogues offer, each with its Install button. The built-in modules are
+// folded away below the list. Short, factual labels and nothing explaining
+// the page to itself.
+//
+// The filter keeps to what is installed, and shows or hides each catalogue
+// (all of them by default). An extension installed from a git URL or a folder,
+// or loaded for development, came from no catalogue, so it is always among
+// what is installed. Refreshing the catalogues, adding one and removing one
+// are rarer, so they wait in the More menu.
 //
 // In a window that reaches other machines, the machine chip in the header
 // picks whose extensions the page shows: this computer's, or a WSL
@@ -98,7 +102,6 @@ function InstallMenu({
   onFromFolder,
   onDevelopmentFolder,
   onFromGit,
-  onBrowse,
 }: {
   installing: boolean
   /** Null where the window cannot install on the Studio at all. A browser tab types the folder's path. */
@@ -107,8 +110,7 @@ function InstallMenu({
   onDevelopmentFolder: (() => void) | null
   /** A git repository: an extension, or a Claude Code plugin's skills and MCP servers. */
   onFromGit: (() => void) | null
-  onBrowse: () => void
-}): JSX.Element {
+}): JSX.Element | null {
   const [open, setOpen] = useState(false)
   const surfaceRef = useRef<HTMLElement | null>(null)
   const pick = (run: () => void) => () => {
@@ -116,6 +118,8 @@ function InstallMenu({
     run()
   }
   const rove = (event: React.KeyboardEvent) => roveMenuFocus(event, surfaceRef.current)
+  // A connection that may change nothing there has nothing to install with.
+  if (!onFromFolder && !onDevelopmentFolder && !onFromGit) return null
   return (
     <Popover
       open={open}
@@ -150,9 +154,6 @@ function InstallMenu({
           {appCopy.settings.modulesSettingsTab.fromAGitUrl}
         </MenuItem>
       ) : null}
-      <MenuItem icon={<PluginsGlyph className="icon-sm" />} onClick={pick(onBrowse)} onKeyDown={rove}>
-        {appCopy.settings.modulesSettingsTab.fromACatalogue}
-      </MenuItem>
     </Popover>
   )
 }
@@ -263,8 +264,10 @@ export function ModulesSettingsTab(): JSX.Element {
   // Another machine's switches are that machine's; this window's copy is for its own Studio.
   const overrides = extensions.farSwitches ?? windowOverrides
 
-  const [query, setQuery] = useState('')
-  const [filter, setFilter] = useState<ExtensionFilter>('all')
+  const [query, setQueryOnly] = useState('')
+  // The filter: only what is installed, and the catalogues hidden (none by default).
+  const [installedOnly, setInstalledOnly] = useState(false)
+  const [hiddenCatalogues, setHiddenCatalogues] = useState<ReadonlySet<string>>(() => new Set())
   const [builtInExpanded, setBuiltInExpanded] = useState(false)
   const [reviewing, setReviewing] = useState<ThirdPartyModuleView | null>(null)
   // A folder just installed that waits for approval opens its review at once.
@@ -286,12 +289,15 @@ export function ModulesSettingsTab(): JSX.Element {
     setDetailsFor(justInstalled)
   }, [justInstalled, clearJustInstalled, installedModules])
   const [restartDismissed, setRestartDismissed] = useState<string | null>(restartDismissedFor)
-  // Browse: the catalogues, and one extension's page in one of them.
-  const [view, setView] = useState<'installed' | 'browse'>('installed')
-  const [catalogueTab, setCatalogueTab] = useState('official')
+  // One extension's page in a catalogue, open in place of the list. Searching
+  // or changing the filter goes back to the list, which is what they change.
   const [page, setPage] = useState<ExtensionPageRequest | null>(null)
+  const setQuery = (next: string) => {
+    setQueryOnly(next)
+    setPage(null)
+  }
   const catalogueState = useExtensionCatalogues(
-    view === 'browse',
+    true,
     far ? { api: far.catalogue, lifecycle: extensions.installFrom ? far.lifecycle : null } : null,
   )
   const catalogueApi = far?.catalogue ?? extensionCatalogueApi
@@ -348,7 +354,6 @@ export function ModulesSettingsTab(): JSX.Element {
   // An install link opens a page and never installs; a catalogue not added yet is asked about first.
   const openRequestedPage = useCallback(
     async (request: ExtensionPageRequest) => {
-      setView('browse')
       let catalogue = request.catalogue
       // The community catalogue too, once the person removed it. Asked of the
       // Studio now: a link that opened Settings comes before its first list.
@@ -364,7 +369,6 @@ export function ModulesSettingsTab(): JSX.Element {
         if (!added) return
         catalogue = added
       }
-      setCatalogueTab(catalogue)
       setPage({ catalogue, id: request.id })
     },
     [askToAddCatalogue, catalogueApi, catalogueState.catalogues],
@@ -393,7 +397,7 @@ export function ModulesSettingsTab(): JSX.Element {
       })
     }
   }
-  const ids = { review: useId(), installed: useId(), builtIn: useId(), builtInList: useId() }
+  const ids = { builtIn: useId(), builtInList: useId() }
 
   const { modules } = extensions
   const enabledFor = useCallback((module: ThirdPartyModuleView) => resolveModuleEnabled(overrides, module), [overrides])
@@ -409,32 +413,46 @@ export function ModulesSettingsTab(): JSX.Element {
   const restartApp = window.api.restartApp
 
   // ── Filtering ──
-  const reviewCount = modules.filter(needsReview).length
-  const visibleReview = modules.filter(
-    (module) => needsReview(module) && moduleMatchesQuery(module, query) && moduleMatchesFilter(module, filter, false),
-  )
-  const visibleInstalled = modules.filter(
-    (module) =>
-      !needsReview(module) &&
-      moduleMatchesQuery(module, query) &&
-      moduleMatchesFilter(module, filter, enabledFor(module)),
-  )
-  const builtInVisible = BUILT_IN_MANIFESTS.filter(
-    (manifest) =>
-      matchesQuery(query, manifest.displayName, manifest.summary, manifest.id) &&
-      builtInMatchesFilter(filter, manifest.core === true || selectModuleEnabled(overrides, manifest.id)),
+  // The installed ones first, those that need review at the top; then what the
+  // catalogues offer that is not installed, unless the filter keeps to what is.
+  const keep = (module: ThirdPartyModuleView) =>
+    moduleMatchesQuery(module, query) && !fromHiddenCatalogue(module, hiddenCatalogues)
+  const visibleReview = modules.filter((module) => needsReview(module) && keep(module))
+  const visibleInstalled = modules.filter((module) => !needsReview(module) && keep(module))
+  const installedIds = useMemo(() => new Set(modules.map((module) => module.manifest.id)), [modules])
+  const { catalogues } = catalogueState
+  const listings = installedOnly ? [] : shownListings(catalogues, hiddenCatalogues, installedIds, query)
+  // A catalogue that could not be read says so in one line, unless the filter hides it.
+  const readError = installedOnly ? null : catalogueState.error
+  const troubles = installedOnly
+    ? []
+    : catalogues
+        .filter((catalogue) => !hiddenCatalogues.has(catalogue.id))
+        .map((catalogue) => ({ id: catalogue.id, text: catalogueTrouble(catalogue) }))
+        .filter((trouble): trouble is { id: string; text: string } => trouble.text !== null)
+  const readingCatalogues =
+    !installedOnly && catalogueState.loading && catalogues.every((catalogue) => catalogue.entries.length === 0)
+  const builtInVisible = BUILT_IN_MANIFESTS.filter((manifest) =>
+    matchesQuery(query, manifest.displayName, manifest.summary, manifest.id),
   )
   const searching = query.trim().length > 0
   const builtInOpen = builtInExpanded || (searching && builtInVisible.length > 0)
-  const nothingInstalled = extensions.loaded && modules.length === 0
-  const showInstalledGroup = filter !== 'review' && (visibleInstalled.length > 0 || (nothingInstalled && !searching))
-  const showBuiltIn = !far && filter !== 'review' && builtInVisible.length > 0
-  const nothingMatches =
-    extensions.loaded &&
-    visibleReview.length === 0 &&
-    !showInstalledGroup &&
-    !showBuiltIn &&
-    (searching || filter !== 'all')
+  const showBuiltIn = !far && builtInVisible.length > 0
+  const rowCount = visibleReview.length + visibleInstalled.length + listings.length
+  const showList = rowCount > 0 || troubles.length > 0 || readError !== null || readingCatalogues
+  const filtered = installedOnly || catalogues.some((catalogue) => hiddenCatalogues.has(catalogue.id))
+  // Nothing to list: what the search found nowhere, what the filter left out,
+  // or nothing installed at all.
+  const emptyList =
+    showList || !extensions.loaded
+      ? null
+      : searching
+        ? showBuiltIn
+          ? null
+          : 'nothing-matches'
+        : filtered && modules.length > 0
+          ? 'nothing-here'
+          : 'nothing-installed'
 
   const actions: ExtensionActions = {
     pendingId: extensions.pendingId,
@@ -490,7 +508,7 @@ export function ModulesSettingsTab(): JSX.Element {
 
   // The page's controls, in the page (owner, 2026-12-17: never in the bar
   // above it). The machine scopes everything on the page, so it leads the
-  // toolbar; the way to the catalogues and Install close it.
+  // toolbar; the search and its filter follow, and Install and More close it.
   const machinePicker =
     machines.length > 1 ? (
       <MachineScopePicker
@@ -506,30 +524,127 @@ export function ModulesSettingsTab(): JSX.Element {
         ariaLabel={appCopy.settings.modulesSettingsTab.machineExtensionsRunOn}
       />
     ) : null
-  const pageButtons = (
-    <div className="ml-auto flex shrink-0 items-center gap-1.5">
-      <GhostButton
-        onClick={() => {
-          setPage(null)
-          setView(view === 'browse' ? 'installed' : 'browse')
-        }}
-      >
-        {view === 'browse' ? appCopy.settings.modulesSettingsTab.installed : appCopy.settings.modulesSettingsTab.browse}
-      </GhostButton>
-      <InstallMenu
-        installing={extensions.installing}
-        onFromFolder={extensions.installFromFolder ? () => void extensions.installFromFolder?.() : null}
-        onDevelopmentFolder={
-          extensions.installFromFolder ? () => void extensions.installFromFolder?.('development') : null
-        }
-        onFromGit={installFromGit ? () => void installFromGit() : null}
-        onBrowse={() => {
-          setPage(null)
-          setView('browse')
-        }}
-      />
-    </div>
-  )
+  // The filter's menu: Installed, then a box for each catalogue. Ticking or
+  // unticking one goes back to the list, which is what it changes.
+  const catalogueWords = (catalogue: StudioCatalogueView) =>
+    catalogue.kind === 'official'
+      ? appCopy.settings.extensionCatalogueBrowse.official
+      : catalogue.kind === 'community'
+        ? appCopy.settings.extensionCatalogueBrowse.community
+        : catalogue.name
+  const filterGroups: FilterMenuGroup[] = [
+    {
+      kind: 'checks',
+      label: appCopy.settings.modulesSettingsTab.show,
+      labelHidden: true,
+      items: [
+        {
+          value: 'installed',
+          label: appCopy.settings.modulesSettingsTab.installed,
+          checked: installedOnly,
+          defaultChecked: false,
+        },
+      ],
+      onToggle: () => {
+        setInstalledOnly(!installedOnly)
+        setPage(null)
+      },
+    },
+    ...(catalogues.length > 0
+      ? [
+          {
+            kind: 'checks' as const,
+            label: appCopy.settings.modulesSettingsTab.catalogues,
+            labelHidden: true,
+            items: catalogues.map((catalogue) => ({
+              value: catalogue.id,
+              label: catalogueWords(catalogue),
+              checked: !hiddenCatalogues.has(catalogue.id),
+              defaultChecked: true,
+            })),
+            onToggle: (id: string) => {
+              const next = new Set(hiddenCatalogues)
+              if (next.has(id)) next.delete(id)
+              else next.add(id)
+              setHiddenCatalogues(next)
+              setPage(null)
+            },
+          },
+        ]
+      : []),
+  ]
+
+  // Adding and removing a catalogue ask first; see askToAddCatalogue.
+  const promptToAddCatalogue = catalogueState.add
+    ? () =>
+        void promptDialog({
+          title: appCopy.settings.modulesSettingsTab.addACatalogue,
+          inputLabel: appCopy.settings.modulesSettingsTab.gitUrl,
+          placeholder: 'https://github.com/acme/studio-catalogue.git',
+          required: true,
+          confirmLabel: appCopy.settings.modulesSettingsTab.continue,
+        }).then(async (url) => {
+          if (!url) return
+          const added = await askToAddCatalogue(url.trim())
+          // A catalogue just added is shown, whatever the filter held for it before.
+          if (added && hiddenCatalogues.has(added)) {
+            const next = new Set(hiddenCatalogues)
+            next.delete(added)
+            setHiddenCatalogues(next)
+          }
+        })
+    : null
+  const removeCatalogue = catalogueState.remove
+  const askToRemoveCatalogue = removeCatalogue
+    ? (url: string) =>
+        void confirmDialog({
+          title:
+            url === 'community'
+              ? appCopy.settings.modulesSettingsTab.removeTheCommunityCatalogue
+              : appCopy.settings.modulesSettingsTab.removeCatalogueUrl(url),
+          body: appCopy.settings.modulesSettingsTab.installedStays,
+          confirmLabel: appCopy.settings.modulesSettingsTab.remove,
+          tone: 'danger',
+        }).then((confirmed) => {
+          if (confirmed) void removeCatalogue(url)
+        })
+    : null
+  // The rarer actions: reading the catalogues again, adding one, and removing
+  // the community catalogue or one that the person added.
+  const removable = askToRemoveCatalogue
+    ? catalogues.flatMap((catalogue) =>
+        catalogue.kind === 'community'
+          ? [
+              {
+                id: catalogue.id,
+                url: 'community',
+                label: appCopy.settings.modulesSettingsTab.removeCommunityCatalogue,
+              },
+            ]
+          : catalogue.kind === 'added' && catalogue.url
+            ? [
+                {
+                  id: catalogue.id,
+                  url: catalogue.url,
+                  label: appCopy.settings.modulesSettingsTab.removeNamedCatalogue(catalogue.name),
+                },
+              ]
+            : [],
+      )
+    : []
+  const moreItems: OverflowMenuItem[] = [
+    { id: 'refresh', label: appCopy.settings.modulesSettingsTab.refreshCatalogues, onSelect: catalogueState.refresh },
+    ...(promptToAddCatalogue
+      ? [{ id: 'add', label: appCopy.settings.modulesSettingsTab.addCatalogue, onSelect: promptToAddCatalogue }]
+      : []),
+    ...(removable.length > 0 ? [{ kind: 'separator' as const, id: 'remove-separator' }] : []),
+    ...removable.map((entry) => ({
+      id: `remove:${entry.id}`,
+      label: entry.label,
+      destructive: true,
+      onSelect: () => askToRemoveCatalogue?.(entry.url),
+    })),
+  ]
 
   return (
     <div role="tabpanel" id="settings-panel-modules" aria-labelledby="settings-tab-modules" className="space-y-5">
@@ -550,191 +665,129 @@ export function ModulesSettingsTab(): JSX.Element {
         }
       />
 
-      {view === 'browse' ? (
-        <ExtensionCatalogueApiContext.Provider value={catalogueApi}>
-          <div className="flex flex-wrap items-center gap-2">
-            {machinePicker}
-            {pageButtons}
-          </div>
-          <ActionResultMessage message={extensions.message} />
-          {page ? (
-            <ExtensionCataloguePage
-              catalogue={page.catalogue}
-              id={page.id}
-              busy={extensions.installing || extensions.pendingId === page.id}
-              onBack={() => setPage(null)}
-              onInstall={installFromCatalogue}
-              onUpdate={updateFromCatalogue}
-            />
-          ) : (
-            <ExtensionCatalogueBrowse
-              catalogues={catalogueState.catalogues}
-              loading={catalogueState.loading}
-              error={catalogueState.error}
-              selected={catalogueTab}
-              onSelect={setCatalogueTab}
-              onOpen={(catalogue, id) => setPage({ catalogue, id })}
-              busyId={extensions.pendingId ?? (extensions.installing ? installingId : null)}
-              onInstall={installFromCatalogue}
-              onUpdate={updateFromCatalogue}
-              onRefresh={catalogueState.refresh}
-              onAddCatalogue={
-                catalogueState.add
-                  ? () =>
-                      void promptDialog({
-                        title: appCopy.settings.modulesSettingsTab.addACatalogue,
-                        inputLabel: appCopy.settings.modulesSettingsTab.gitUrl,
-                        placeholder: 'https://github.com/acme/studio-catalogue.git',
-                        required: true,
-                        confirmLabel: appCopy.settings.modulesSettingsTab.continue,
-                      }).then(async (url) => {
-                        if (!url) return
-                        const added = await askToAddCatalogue(url.trim())
-                        if (added) setCatalogueTab(added)
-                      })
-                  : null
-              }
-              onRemoveCatalogue={
-                catalogueState.remove
-                  ? (url) =>
-                      void confirmDialog({
-                        title:
-                          url === 'community'
-                            ? appCopy.settings.modulesSettingsTab.removeTheCommunityCatalogue
-                            : appCopy.settings.modulesSettingsTab.removeCatalogueUrl(url),
-                        body: appCopy.settings.modulesSettingsTab.installedStays,
-                        confirmLabel: appCopy.settings.modulesSettingsTab.remove,
-                        tone: 'danger',
-                      }).then((confirmed) => {
-                        if (confirmed) {
-                          setCatalogueTab('official')
-                          void catalogueState.remove?.(url)
-                        }
-                      })
-                  : null
-              }
-            />
-          )}
-        </ExtensionCatalogueApiContext.Provider>
-      ) : (
-        <>
-          <div className="flex flex-wrap items-center gap-2">
-            {machinePicker}
-            <InboxSearchInput
-              value={query}
-              onChange={setQuery}
-              ariaLabel={appCopy.settings.modulesSettingsTab.searchExtensions}
-              placeholder={appCopy.settings.modulesSettingsTab.searchExtensions}
-            />
-            <SegmentedControl<ExtensionFilter>
-              ariaLabel={appCopy.settings.modulesSettingsTab.show}
-              value={filter}
-              onChange={setFilter}
-              items={[
-                { value: 'all', label: appCopy.settings.modulesSettingsTab.all },
-                {
-                  value: 'review',
-                  label: appCopy.settings.modulesSettingsTab.needsReview,
-                  badge:
-                    reviewCount > 0
-                      ? {
-                          count: reviewCount,
-                          label: appCopy.settings.modulesSettingsTab.toReview(reviewCount),
-                          tone: 'neutral',
-                        }
-                      : null,
-                },
-                { value: 'on', label: appCopy.settings.modulesSettingsTab.on },
-                { value: 'off', label: appCopy.settings.modulesSettingsTab.off },
-              ]}
-            />
-            {pageButtons}
-          </div>
-
-          <ActionResultMessage message={extensions.message} />
-          <ActionResultMessage
-            message={studioModules.failure ? { tone: 'error', text: studioModules.failure } : null}
+      <div className="flex flex-wrap items-center gap-2">
+        {machinePicker}
+        {/* The search takes the row's width, and a narrow window gives it a row of its own. */}
+        <div className="flex min-w-[min(100%,16rem)] flex-1">
+          <InboxSearchInput
+            value={query}
+            onChange={setQuery}
+            ariaLabel={appCopy.settings.modulesSettingsTab.searchExtensions}
+            placeholder={appCopy.settings.modulesSettingsTab.searchExtensions}
+            trailing={
+              <FilterMenu ariaLabel={appCopy.settings.modulesSettingsTab.filterExtensions} groups={filterGroups} />
+            }
           />
+        </div>
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
+          <InstallMenu
+            installing={extensions.installing}
+            onFromFolder={extensions.installFromFolder ? () => void extensions.installFromFolder?.() : null}
+            onDevelopmentFolder={
+              extensions.installFromFolder ? () => void extensions.installFromFolder?.('development') : null
+            }
+            onFromGit={installFromGit ? () => void installFromGit() : null}
+          />
+          <OverflowMenu
+            ariaLabel={appCopy.settings.modulesSettingsTab.more}
+            triggerTooltip={appCopy.settings.modulesSettingsTab.more}
+            items={moreItems}
+          />
+        </div>
+      </div>
 
-          {nothingMatches ? (
-            <p className="text-body leading-5 text-[color:var(--text-muted)]">
-              {searching ? (
-                <>
-                  {appCopy.settings.modulesSettingsTab.nothingMatches}
-                  {query.trim()}&rdquo;.
-                </>
-              ) : (
-                appCopy.settings.modulesSettingsTab.nothingHere
-              )}
-            </p>
-          ) : null}
+      <ActionResultMessage message={extensions.message} />
+      <ActionResultMessage message={studioModules.failure ? { tone: 'error', text: studioModules.failure } : null} />
 
-          {visibleReview.length > 0 ? (
-            <ExtensionGroup
-              id={ids.review}
-              title={appCopy.settings.modulesSettingsTab.needsReview}
-              count={visibleReview.length}
-            >
-              <ExtensionRows label={appCopy.settings.modulesSettingsTab.needsReview}>
+      <ExtensionCatalogueApiContext.Provider value={catalogueApi}>
+        {page ? (
+          <ExtensionCataloguePage
+            catalogue={page.catalogue}
+            id={page.id}
+            busy={extensions.installing || extensions.pendingId === page.id}
+            onBack={() => setPage(null)}
+            onInstall={installFromCatalogue}
+            onUpdate={updateFromCatalogue}
+          />
+        ) : (
+          <>
+            {emptyList === 'nothing-matches' ? (
+              <p className="text-body leading-5 text-[color:var(--text-muted)]">
+                {appCopy.settings.modulesSettingsTab.nothingMatches}
+                {query.trim()}&rdquo;.
+              </p>
+            ) : emptyList === 'nothing-here' ? (
+              <p className="text-body leading-5 text-[color:var(--text-muted)]">
+                {appCopy.settings.modulesSettingsTab.nothingHere}
+              </p>
+            ) : emptyList === 'nothing-installed' ? (
+              <NoExtensionsInstalled />
+            ) : null}
+
+            {showList ? (
+              <SettingCard as="ul" ariaLabel={appCopy.settings.modulesSettingsTab.extensions}>
                 {visibleReview.map(row)}
-              </ExtensionRows>
-            </ExtensionGroup>
-          ) : null}
+                {visibleInstalled.map(row)}
+                {readError ? <CatalogueNoticeRow tone="error">{readError}</CatalogueNoticeRow> : null}
+                {troubles.map((trouble) => (
+                  <CatalogueNoticeRow key={trouble.id} tone="warn">
+                    {trouble.text}
+                  </CatalogueNoticeRow>
+                ))}
+                <CatalogueListingRows
+                  listings={listings}
+                  onOpen={(catalogue, id) => setPage({ catalogue, id })}
+                  busyId={extensions.pendingId ?? (extensions.installing ? installingId : null)}
+                  onInstall={installFromCatalogue}
+                  onUpdate={updateFromCatalogue}
+                />
+                {readingCatalogues ? (
+                  <li className="flex items-center gap-2 px-4 py-2.5 text-meta text-[color:var(--text-muted)]">
+                    <Spinner /> {appCopy.settings.modulesSettingsTab.readingTheCatalogues}
+                  </li>
+                ) : null}
+              </SettingCard>
+            ) : null}
 
-          {showInstalledGroup ? (
-            <ExtensionGroup
-              id={ids.installed}
-              title={appCopy.settings.modulesSettingsTab.installed}
-              count={visibleInstalled.length}
-            >
-              {visibleInstalled.length > 0 ? (
-                <ExtensionRows label={appCopy.settings.modulesSettingsTab.installed}>
-                  {visibleInstalled.map(row)}
-                </ExtensionRows>
-              ) : (
-                <NoExtensionsInstalled />
-              )}
-            </ExtensionGroup>
-          ) : null}
+            <RejectedFolders rejected={extensions.rejected} />
 
-          <RejectedFolders rejected={extensions.rejected} />
-
-          {showBuiltIn ? (
-            <section aria-labelledby={ids.builtIn} className="space-y-2">
-              <SettingsSectionTitle id={ids.builtIn} count={builtInVisible.length}>
-                <LinkButton
-                  ink="name"
-                  size="inherit"
-                  underline="never"
-                  aria-expanded={builtInOpen}
-                  aria-controls={ids.builtInList}
-                  onClick={() => setBuiltInExpanded(!builtInOpen)}
-                >
-                  <ChevronDownIcon
-                    className={`icon-sm mr-1 inline-block align-middle text-[color:var(--text-subtle)] ${builtInOpen ? '' : '-rotate-90'}`}
-                  />
-                  {appCopy.settings.modulesSettingsTab.builtIn}
-                </LinkButton>
-              </SettingsSectionTitle>
-              <div id={ids.builtInList} hidden={!builtInOpen}>
-                <SettingCard as="ul" ariaLabel={appCopy.settings.modulesSettingsTab.builtIn}>
-                  {builtInVisible.map((manifest) => (
-                    <BuiltInRow
-                      key={manifest.id}
-                      manifest={manifest}
-                      enabled={
-                        studioModules.modules.get(manifest.id)?.enabled ?? selectModuleEnabled(overrides, manifest.id)
-                      }
-                      studio={studioModules.modules.get(manifest.id)}
-                      onToggle={(next) => setModuleEnabled(manifest.id, next)}
+            {showBuiltIn ? (
+              <section aria-labelledby={ids.builtIn} className="space-y-2">
+                <SettingsSectionTitle id={ids.builtIn} count={builtInVisible.length}>
+                  <LinkButton
+                    ink="name"
+                    size="inherit"
+                    underline="never"
+                    aria-expanded={builtInOpen}
+                    aria-controls={ids.builtInList}
+                    onClick={() => setBuiltInExpanded(!builtInOpen)}
+                  >
+                    <ChevronDownIcon
+                      className={`icon-sm mr-1 inline-block align-middle text-[color:var(--text-subtle)] ${builtInOpen ? '' : '-rotate-90'}`}
                     />
-                  ))}
-                </SettingCard>
-              </div>
-            </section>
-          ) : null}
-        </>
-      )}
+                    {appCopy.settings.modulesSettingsTab.builtIn}
+                  </LinkButton>
+                </SettingsSectionTitle>
+                <div id={ids.builtInList} hidden={!builtInOpen}>
+                  <SettingCard as="ul" ariaLabel={appCopy.settings.modulesSettingsTab.builtIn}>
+                    {builtInVisible.map((manifest) => (
+                      <BuiltInRow
+                        key={manifest.id}
+                        manifest={manifest}
+                        enabled={
+                          studioModules.modules.get(manifest.id)?.enabled ?? selectModuleEnabled(overrides, manifest.id)
+                        }
+                        studio={studioModules.modules.get(manifest.id)}
+                        onToggle={(next) => setModuleEnabled(manifest.id, next)}
+                      />
+                    ))}
+                  </SettingCard>
+                </div>
+              </section>
+            ) : null}
+          </>
+        )}
+      </ExtensionCatalogueApiContext.Provider>
 
       {gitDialog ? (
         <GitInstallDialog

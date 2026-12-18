@@ -7,8 +7,7 @@ import type {
 } from '../../../../shared/modules/manifest'
 import {
   accessItems,
-  builtInMatchesFilter,
-  moduleMatchesFilter,
+  needsReview,
   moduleMatchesQuery,
   isSigned,
   moduleMeta,
@@ -171,16 +170,9 @@ test('access splits into what needs care and the rest, with short titles', () =>
   expect(standard).toEqual([{ id: 'storage:own', title: 'Saves its own data' }])
 })
 
-test('filters: review is the unapproved, on/off the approved by their switch, and built-ins never need review', () => {
-  const trusted = view()
-  const untrusted = view({ approval: { state: 'pending', fingerprint: 'sha256-test' } })
-  expect(moduleMatchesFilter(untrusted, 'review', false)).toBe(true)
-  expect(moduleMatchesFilter(trusted, 'review', true)).toBe(false)
-  expect(moduleMatchesFilter(trusted, 'on', true)).toBe(true)
-  expect(moduleMatchesFilter(trusted, 'off', true)).toBe(false)
-  expect(moduleMatchesFilter(untrusted, 'off', false)).toBe(false)
-  expect(builtInMatchesFilter('review', true)).toBe(false)
-  expect(builtInMatchesFilter('off', false)).toBe(true)
+test('review is for the unapproved, and the search reads the name, summary, publisher and id', () => {
+  expect(needsReview(view({ approval: { state: 'pending', fingerprint: 'sha256-test' } }))).toBe(true)
+  expect(needsReview(view())).toBe(false)
   expect(moduleMatchesQuery(view({ manifest: { summary: 'Open pull requests' } }), 'PULL')).toBe(true)
   expect(moduleMatchesQuery(view(), 'weather')).toBe(false)
 })

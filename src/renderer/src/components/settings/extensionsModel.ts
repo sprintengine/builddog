@@ -214,9 +214,7 @@ export function accessItems(permissions: readonly string[] | undefined): {
   return { care: care.map(item), standard: standard.map(item) }
 }
 
-// ── Filter ───────────────────────────────────────────────────────────────
-
-export type ExtensionFilter = 'all' | 'review' | 'on' | 'off'
+// ── Search ───────────────────────────────────────────────────────────────
 
 /** Whether an extension waits on the person's approval. */
 export const needsReview = (module: ThirdPartyModuleView): boolean => !isApproved(module)
@@ -235,26 +233,4 @@ export function moduleMatchesQuery(module: ThirdPartyModuleView, query: string):
     module.manifest.publisher,
     module.manifest.id,
   )
-}
-
-/** Whether a third-party module belongs under the filter. */
-export function moduleMatchesFilter(module: ThirdPartyModuleView, filter: ExtensionFilter, enabled: boolean): boolean {
-  switch (filter) {
-    case 'all':
-      return true
-    case 'review':
-      return needsReview(module)
-    case 'on':
-      return !needsReview(module) && enabled
-    case 'off':
-      return !needsReview(module) && !enabled
-  }
-}
-
-/** Whether a built-in module belongs under the filter; built-ins never need review. */
-export function builtInMatchesFilter(filter: ExtensionFilter, enabled: boolean): boolean {
-  if (filter === 'review') return false
-  if (filter === 'on') return enabled
-  if (filter === 'off') return !enabled
-  return true
 }
