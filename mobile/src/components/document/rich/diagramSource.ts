@@ -49,6 +49,23 @@ export function diagramNote(error: string): string {
   return first ? copy.phone.components.document.rich.diagramSource.shownAsSource(first) : copy.phone.components.document.rich.diagramSource.shownAsSourceTheDiagram3;
 }
 
+/**
+ * What a ```mermaid or ```visual fence shows in a reply. While the fence is
+ * still arriving it is a placeholder, not its source: watching the markup of
+ * a chart grow line by line is noise, and the drawing is what was asked for.
+ * The placeholder stays until the drawing is ready. A fence that is refused
+ * or fails to draw shows its source, with a note saying why, because then
+ * the source is all there is to read. Math is not drawn this way: a
+ * formula's TeX is short, and reads as the formula while it arrives.
+ */
+export type DrawnFenceView = "placeholder" | "source" | "drawing";
+
+export function drawnFenceView(state: { ready: boolean; failed: boolean; drawn: boolean }): DrawnFenceView {
+  if (!state.ready) return "placeholder";
+  if (state.failed) return "source";
+  return state.drawn ? "drawing" : "placeholder";
+}
+
 /** KaTeX's complaint, cut to its first line. */
 export function mathNote(error: string): string {
   const first = error.split("\n", 1)[0].replace(/^KaTeX parse error:\s*/u, "").trim();

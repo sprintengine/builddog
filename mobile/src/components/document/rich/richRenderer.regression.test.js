@@ -8,7 +8,7 @@ const test = require("node:test");
 const repoRoot = path.resolve(__dirname, "../../../..");
 const buildRoot = path.join(repoRoot, ".mobile-test-build/mobile");
 const { createRichRenderer, fitDrawing, renderKey } = require(path.join(buildRoot, "src/components/document/rich/richRenderer.js"));
-const { diagramRefusal, loadsFromElsewhere, LOADS_FROM_ELSEWHERE, diagramNote, mathNote, diagramTheme, MAX_DIAGRAM_SOURCE } = require(
+const { diagramRefusal, loadsFromElsewhere, LOADS_FROM_ELSEWHERE, diagramNote, mathNote, diagramTheme, drawnFenceView, MAX_DIAGRAM_SOURCE } = require(
   path.join(buildRoot, "src/components/document/rich/diagramSource.js"),
 );
 const { themes } = require(path.join(buildRoot, "src/theme/tokens.js"));
@@ -202,6 +202,17 @@ test("why a diagram or a formula shows as source, in a line", () => {
     mathNote("KaTeX parse error: Expected '}', got 'EOF' at end of input: \\frac{1}{"),
     "Shown as source: Expected '}', got 'EOF' at end of input: \\frac{1}{",
   );
+});
+
+test("a diagram or a visual is a placeholder until it draws, never its source growing", () => {
+  // Streaming: a placeholder, even when what has arrived so far would be refused.
+  assert.equal(drawnFenceView({ ready: false, failed: false, drawn: false }), "placeholder");
+  assert.equal(drawnFenceView({ ready: false, failed: true, drawn: false }), "placeholder");
+  // Closed and still being drawn.
+  assert.equal(drawnFenceView({ ready: true, failed: false, drawn: false }), "placeholder");
+  // Drawn, or refused or failed, which shows the source with its note.
+  assert.equal(drawnFenceView({ ready: true, failed: false, drawn: true }), "drawing");
+  assert.equal(drawnFenceView({ ready: true, failed: true, drawn: false }), "source");
 });
 
 test("a drawing fits its column: shrunk to it, a diagram never below half, a formula never at all", () => {

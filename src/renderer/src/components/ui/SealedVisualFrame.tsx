@@ -45,6 +45,7 @@ export function SealedVisualFrame({
   appearance,
   maxHeight = VISUAL_FRAME_MAX_HEIGHT,
   onOpenLink = defaultOpenLink,
+  onHeight,
 }: {
   /** The sealed document's address (`buildScriptedVisualDocument`). */
   url: string
@@ -55,6 +56,8 @@ export function SealedVisualFrame({
   maxHeight?: number
   /** Opens a web address outside the app. */
   onOpenLink?: (url: string) => void
+  /** Told each height that the frame reports, within the cap. */
+  onHeight?: (height: number) => void
 }) {
   const hostRef = useRef<HTMLDivElement | null>(null)
   const frameRef = useRef<HTMLIFrameElement | null>(null)
@@ -104,6 +107,7 @@ export function SealedVisualFrame({
         const next = clampVisualHeight(message.height, maxHeight)
         if (next === null) return
         rememberVisualHeight(url, next)
+        onHeight?.(next)
         setHeight((current) => (current !== null && Math.abs(current - next) <= 1 ? current : next))
         return
       }
@@ -121,7 +125,7 @@ export function SealedVisualFrame({
     }
     window.addEventListener('message', onMessage)
     return () => window.removeEventListener('message', onMessage)
-  }, [near, maxHeight, onOpenLink, url])
+  }, [near, maxHeight, onOpenLink, onHeight, url])
 
   const boxHeight = Math.min(height ?? RESERVED_HEIGHT, maxHeight)
   return (

@@ -67,6 +67,9 @@ test('a reply draws its mermaid block only once the message has settled', async 
   await settle()
   expect(mermaid.drawn).toEqual([])
   expect(container.querySelector('[data-diagram]')).toBeNull()
+  // A placeholder while it is written, not its source arriving line by line.
+  expect(container.querySelector('[data-drawing-pending]')).not.toBeNull()
+  expect(container.querySelector('.ds-code-block__body')?.hasAttribute('hidden')).toBe(true)
   expect(container.querySelector('pre')?.textContent).toContain('Streamed --> B')
 
   act(() => root.render(<ConversationMarkdown text={source} />))

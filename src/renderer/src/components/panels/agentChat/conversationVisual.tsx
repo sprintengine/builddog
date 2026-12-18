@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { appearanceKey, subscribeAppearance } from '../../../lib/diagram/mermaidDiagram'
 import { cachedVisual, drawVisual, readVisualTheme, type VisualResult } from '../../../lib/visual/visualDocument'
 import { buildScriptedVisualDocument, hasVisualScript } from '../../../../../shared/sealed-visual-document'
 import type { CodeBlockNoteAction } from '../../ui/CodeBlock'
 import { SealedVisualFrame } from '../../ui/SealedVisualFrame'
 import { VisualFrame } from '../../ui/VisualFrame'
+import { OpenVisualButton, VISUAL_VIEWER_MAX_HEIGHT } from './visualViewer'
 import { copy } from '../../../../../shared/copy'
 
 // Its own tag rather than ```html or ```svg: those are routinely source code
@@ -34,12 +35,22 @@ const subscribeNothing = () => () => undefined
  * (`SealedVisualFrame`): built once, with the theme of its first draw, and
  * told of a later switch by message so that it keeps its state. One without
  * a script takes the static road above, unchanged.
+ *
+ * Until the visual is drawn the block is `pending`, and it shows a placeholder
+ * rather than its HTML arriving line by line. A drawn visual also gets an
+ * Open visual action, which shows it larger (`visualViewer.tsx`).
  */
 export function useVisualDrawing(
   code: string,
   language: string | undefined,
   streaming: boolean | undefined,
-): { drawing?: ReactNode; note?: string; noteAction?: CodeBlockNoteAction } {
+): {
+  drawing?: ReactNode
+  actions?: ReactNode
+  pending?: boolean
+  note?: string
+  noteAction?: CodeBlockNoteAction
+} {
   const visual = isVisualLanguage(language)
   const wanted = !streaming && visual
   const scripted = wanted && hasVisualScript(code)
@@ -67,11 +78,41 @@ export function useVisualDrawing(
       current = false
     }
   }, [wanted, scripted, cached, appearance, code, attempt])
+  // The visual as it sits in the chat, measured when the viewer opens so that
+  // the viewer lays it out at the same width.
+  const hostRef = useRef<HTMLDivElement | null>(null)
+  const measureWidth = useCallback(() => hostRef.current?.clientWidth ?? null, [])
+  const drawnVisual = (frame: ReactNode, open: ReactNode) => ({
+    drawing: (
+      <div ref={hostRef} className="w-full min-w-0">
+        {frame}
+      </div>
+    ),
+    actions: open,
+  })
   if (sealed) {
     if ('error' in sealed) return { note: copy.panels.agentChat.conversationVisual.shownAsSource(sealed.error) }
-    return { drawing: <SealedVisualFrame url={sealed.url} title={sealed.title} appearance={appearance} /> }
+    return drawnVisual(
+      <SealedVisualFrame url={sealed.url} title={sealed.title} appearance={appearance} />,
+      <OpenVisualButton
+        title={sealed.title}
+        heightKey={sealed.url}
+        measureWidth={measureWidth}
+        frame={(onHeight) => (
+          <SealedVisualFrame
+            url={sealed.url}
+            title={sealed.title}
+            appearance={appearance}
+            maxHeight={VISUAL_VIEWER_MAX_HEIGHT}
+            onHeight={onHeight}
+          />
+        )}
+      />,
+    )
   }
   const result = cached ?? (drawn?.code === code ? drawn.result : undefined)
+  // A visual on its way: the reply is still writing it, or it is being drawn.
+  if (visual && !result) return { pending: true }
   if (!wanted || !result) return {}
   if ('error' in result) {
     const note = copy.panels.agentChat.conversationVisual.shownAsSource(result.error)
@@ -85,5 +126,20 @@ export function useVisualDrawing(
         }
       : { note }
   }
-  return { drawing: <VisualFrame srcDoc={result.html} title={result.title} /> }
+  return drawnVisual(
+    <VisualFrame srcDoc={result.html} title={result.title} />,
+    <OpenVisualButton
+      title={result.title}
+      heightKey={result.html}
+      measureWidth={measureWidth}
+      frame={(onHeight) => (
+        <VisualFrame
+          srcDoc={result.html}
+          title={result.title}
+          maxHeight={VISUAL_VIEWER_MAX_HEIGHT}
+          onHeight={onHeight}
+        />
+      )}
+    />,
+  )
 }
