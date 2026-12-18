@@ -4,13 +4,15 @@
 // account that publishes it does, and that is what makes "Anthropic" read as
 // Anthropic rather than as two letters in a box.
 //
-// The avatar is fetched from GitHub's public avatar redirect, which needs no
-// token. Until it lands, and if it never does, the monogram stands in — so the
-// head never shows an empty square.
+// The avatar is GitHub's public avatar for the account, which needs no token.
+// The window's BuildDog reads it (`useArtworkSrc`), so the window never reaches
+// GitHub itself. Until it lands, and if it never does, the monogram stands in,
+// so the head never shows an empty square.
 
 import React, { useState, type JSX } from 'react'
 
 import { DEFAULT_SKILL_REPO_HOST, splitSkillRepo, type SkillSource } from '../../../../../../../shared/skills'
+import { useArtworkSrc } from '../../../../../studio/remoteArtwork'
 import { ExtensionIcon } from '../../../../ui/ExtensionIcon'
 
 /**
@@ -27,7 +29,7 @@ export function sourceOwner(source: Pick<SkillSource, 'kind' | 'repo'>): string 
 
 export function sourceAvatarUrl(source: Pick<SkillSource, 'kind' | 'repo'>, size: number): string | null {
   const owner = sourceOwner(source)
-  return owner ? `https://github.com/${owner}.png?size=${size * 2}` : null
+  return owner ? `https://avatars.githubusercontent.com/${owner}?s=${size * 2}` : null
 }
 
 export function SourceAvatar({
@@ -40,7 +42,7 @@ export function SourceAvatar({
   size?: number
 }): JSX.Element {
   const [failed, setFailed] = useState(false)
-  const url = failed ? null : sourceAvatarUrl(source, size)
+  const url = useArtworkSrc(failed ? null : sourceAvatarUrl(source, size))
   if (!url) return <ExtensionIcon name={monogram} size={size} />
   return (
     <img

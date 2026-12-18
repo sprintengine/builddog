@@ -156,6 +156,43 @@ const FONTS = [
   },
 ]
 
+// Data that the app ships which came from another project rather than from a
+// package: each entry names the file, where it came from, and the copyright and
+// licence notice that goes with it.
+const DATA = [
+  {
+    name: 'Model price list',
+    file: 'src/main/usage/model-prices.json',
+    licence: 'MIT',
+    notice: [
+      'A copy of the model price list that the LiteLLM project publishes (https://github.com/BerriAI/litellm),',
+      'trimmed to the providers that the agent CLIs run by scripts/refresh-model-prices.mjs.',
+      '',
+      'MIT License',
+      '',
+      'Copyright (c) 2023 Berri AI',
+      '',
+      'Permission is hereby granted, free of charge, to any person obtaining a copy',
+      'of this software and associated documentation files (the "Software"), to deal',
+      'in the Software without restriction, including without limitation the rights',
+      'to use, copy, modify, merge, publish, distribute, sublicense, and/or sell',
+      'copies of the Software, and to permit persons to whom the Software is',
+      'furnished to do so, subject to the following conditions:',
+      '',
+      'The above copyright notice and this permission notice shall be included in all',
+      'copies or substantial portions of the Software.',
+      '',
+      'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR',
+      'IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,',
+      'FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE',
+      'AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER',
+      'LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,',
+      'OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE',
+      'SOFTWARE.',
+    ],
+  },
+]
+
 // The full texts of the licences that the fonts name, printed once each.
 const FONT_LICENCE_TEXTS = {
   'OFL-1.1': { title: 'SIL Open Font License, Version 1.1', file: 'OFL-1.1.txt' },
@@ -384,10 +421,17 @@ function renderNotices(notices, fonts) {
     ...notices.map((notice) => `${`${notice.name} ${notice.version}`.padEnd(width)}  ${notice.licence}`),
     '',
     ...notices.map(renderNotice),
+    ...renderData(),
     ...renderFonts(fonts),
   ]
     .join('\n')
     .replace(/\n+$/u, '\n')
+}
+
+// --- the data -------------------------------------------------------------------
+
+function renderData() {
+  return DATA.flatMap((entry) => [RULE, `${entry.name}, in ${entry.file} (${entry.licence})`, '', ...entry.notice, ''])
 }
 
 // --- the fonts ------------------------------------------------------------------

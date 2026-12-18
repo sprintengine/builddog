@@ -1,22 +1,11 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { afterEach, beforeEach, test } from 'vitest'
+import { test } from 'vitest'
 
 import { createPricing, createPricingStore, modelLookupKeys, parseLiteLlmPrices, ratesForRow } from './usage-pricing'
 
 const MTOK = 1_000_000
 const near = (actual: number | undefined, expected: number): void =>
   assert.ok(actual !== undefined && Math.abs(actual - expected) < 1e-15, `${actual} ≈ ${expected}`)
-
-let dir: string
-beforeEach(async () => {
-  dir = await mkdtemp(join(tmpdir(), 'se-usage-pricing-'))
-})
-afterEach(async () => {
-  await rm(dir, { recursive: true, force: true })
-})
 
 test('the live list keeps whole prices only, and a missing cache price is the input price', () => {
   const table = parseLiteLlmPrices({
@@ -63,51 +52,26 @@ test('the live list wins; the bundled table covers what it lacks; aliases and pl
   }
 })
 
-test('the price list is fetched once a day, kept on disk, and a failed fetch falls back to the copy', async () => {
-  let clock = Date.parse('2026-10-10T12:00:00Z')
-  const calls: string[] = []
-  let failing = false
-  const fetchStub = (async (url: string) => {
-    calls.push(url)
-    if (failing) throw new Error('offline')
-    return new Response(JSON.stringify({ 'gpt-x': { input_cost_per_token: 2e-6, output_cost_per_token: 4e-6 } }))
-  }) as unknown as typeof fetch
-  const cacheFile = join(dir, 'usage', 'model-prices.json')
-  const store = createPricingStore({ cacheFile: () => cacheFile, fetch: fetchStub, now: () => clock })
-
-  const first = await store.get()
-  assert.equal(first.source, 'live')
-  assert.equal(first.ratesFor('gpt-x')?.input, 2e-6)
-  assert.equal(JSON.parse(await readFile(cacheFile, 'utf8')).fetchedAt, clock)
-
-  clock += 60 * 60_000
-  await store.get()
-  assert.equal(calls.length, 1, 'under a day old: no second fetch')
-
-  // A new process reads the copy rather than fetching.
-  const reopened = createPricingStore({ cacheFile: () => cacheFile, fetch: fetchStub, now: () => clock })
-  assert.equal((await reopened.get()).ratesFor('gpt-x')?.output, 4e-6)
-  assert.equal(calls.length, 1)
-
-  clock += 25 * 60 * 60_000
-  failing = true
-  const stale = await store.get()
-  assert.equal(calls.length, 2)
-  assert.equal(stale.source, 'cached')
-  assert.equal(stale.ratesFor('gpt-x')?.input, 2e-6)
-  await store.get()
-  assert.equal(calls.length, 2, 'a failed fetch is not retried on the next read')
-})
-
-test('with no copy and no network, the bundled table prices alone', async () => {
-  const store = createPricingStore({
-    cacheFile: () => join(dir, 'none.json'),
-    fetch: (async () => new Response('nope', { status: 503 })) as unknown as typeof fetch,
-  })
-  const pricing = await store.get()
-  assert.equal(pricing.source, 'bundled')
-  assert.equal(pricing.fetchedAt, null)
-  assert.ok(pricing.ratesFor('claude-sonnet-4-5'))
+test('the store prices from the list that ships with the app, and never fetches', async () => {
+  const realFetch = globalThis.fetch
+  let fetches = 0
+  globalThis.fetch = (async () => {
+    fetches += 1
+    throw new Error('no network in this test')
+  }) as typeof fetch
+  try {
+    const store = createPricingStore()
+    const { pricing, refreshing } = await store.peek()
+    assert.equal(refreshing, false)
+    assert.equal(pricing.source, 'bundled')
+    assert.equal(pricing.fetchedAt, null)
+    assert.ok(pricing.ratesFor('claude-sonnet-4-5'))
+    assert.ok(pricing.ratesFor('gpt-5'))
+    assert.equal(await store.get(), pricing, 'the list is read once')
+    assert.equal(fetches, 0)
+  } finally {
+    globalThis.fetch = realFetch
+  }
 })
 
 test('the live list keeps premium speeds: priced outright, or as a multiple of the list price', () => {
@@ -230,35 +194,4 @@ test('a long prompt at a speed priced only for a short one is raised by what the
   assert.ok(Math.abs(fast.input - 25e-6) < 1e-12)
   assert.ok(Math.abs(fast.output - 112.5e-6) < 1e-12)
   assert.equal(table.get('shared-long')?.input, 1e-6)
-})
-
-test('a peek never waits on the network: it prices from the copy at hand and fetches behind the answer', async () => {
-  const dir = await mkdtemp(join(tmpdir(), 'se-usage-peek-'))
-  try {
-    let answer: (response: unknown) => void = () => undefined
-    let fetches = 0
-    const store = createPricingStore({
-      cacheFile: () => join(dir, 'model-prices.json'),
-      now: () => 1_000_000,
-      fetch: (() => {
-        fetches += 1
-        return new Promise((resolve) => {
-          answer = resolve
-        })
-      }) as unknown as typeof fetch,
-    })
-    const first = await store.peek()
-    assert.equal(first.pricing.source, 'bundled')
-    assert.equal(first.refreshing, true)
-    assert.equal(fetches, 1)
-    const fetched = store.get()
-    answer({ ok: true, json: async () => ({ 'm-live': { input_cost_per_token: 1e-6, output_cost_per_token: 2e-6 } }) })
-    assert.equal((await fetched).ratesFor('m-live')?.input, 1e-6)
-    const second = await store.peek()
-    assert.equal(second.refreshing, false)
-    assert.equal(second.pricing.source, 'live')
-    assert.equal(fetches, 1)
-  } finally {
-    await rm(dir, { recursive: true, force: true })
-  }
 })

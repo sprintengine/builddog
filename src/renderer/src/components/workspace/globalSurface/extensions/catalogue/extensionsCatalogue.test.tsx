@@ -513,9 +513,15 @@ test('extensionsCatalogue', async () => {
     await settle()
   }
   const tabs = (): HTMLElement[] => [...container.querySelectorAll('[role="tab"]')] as HTMLElement[]
-  const tabNames = (): string[] => tabs().map((tab) => (tab.textContent ?? '').replace(/\d+$/, '').trim())
-  const tabNamed = (name: string): HTMLElement | undefined =>
-    tabs().find((tab) => (tab.textContent ?? '').startsWith(name))
+  // What a screen reader reads of an element: its words without the source's mark, which is hidden from one
+  // and shows the monogram until the avatar has been read.
+  const spokenText = (tab: HTMLElement): string => {
+    const words = tab.cloneNode(true) as HTMLElement
+    for (const hidden of words.querySelectorAll('[aria-hidden]')) hidden.remove()
+    return words.textContent ?? ''
+  }
+  const tabNames = (): string[] => tabs().map((tab) => spokenText(tab).replace(/\d+$/, '').trim())
+  const tabNamed = (name: string): HTMLElement | undefined => tabs().find((tab) => spokenText(tab).startsWith(name))
   const title = (): string => container.querySelector('h2')?.textContent ?? ''
 
   async function run(name: string, body: () => void | Promise<void>): Promise<void> {
@@ -567,7 +573,7 @@ test('extensionsCatalogue', async () => {
     await run('Installed leads the tab row, then one tab per source, the app’s catalogue first', () => {
       assert.deepEqual(tabNames(), ['Installed', 'BuildDog', 'acme/skills', 'acme/hub'])
       assert.equal(
-        container.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.startsWith('BuildDog'),
+        spokenText(container.querySelector('[role="tab"][aria-selected="true"]') as HTMLElement).startsWith('BuildDog'),
         true,
         'a cold open lands on a source, not on what is already installed',
       )
@@ -971,7 +977,7 @@ test('extensionsCatalogue', async () => {
       assert.equal(body.includes('Waiting'), false, 'a plugin that does not match is not listed under it')
       // The section head wears the source's mark before its name (SourceAvatar).
       const heading = [...container.querySelectorAll('section')].find((section) =>
-        (section.textContent ?? '').startsWith('acme/hub'),
+        spokenText(section).startsWith('acme/hub'),
       )
       assert.ok(heading?.querySelector('img, span[aria-hidden]'), 'the source’s avatar or monogram leads its heading')
     })

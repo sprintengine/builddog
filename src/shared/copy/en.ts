@@ -14827,6 +14827,14 @@ export const en = {
           isLargerThanBuildDogReads2: (url: unknown) => `${url} is larger than BuildDog reads.`,
           theImageIsLargerThan: 'The image is larger than BuildDog shows.',
         },
+        // src/server/extensions/catalogue/remote-artwork.ts
+        remoteArtwork: {
+          notAnImageAddress: 'That is not the https address of a picture on a public host.',
+          answered: (status: number) => `The picture's host answered HTTP ${status}.`,
+          notAnImage: 'The address does not hold a picture.',
+          tooLarge: 'The picture is larger than BuildDog shows.',
+          couldNotRead: 'BuildDog could not read the picture.',
+        },
         // src/server/extensions/catalogue/claude-plugin-extension.ts
         claudePluginExtension: {
           theClaudeCodePluginsPlugin: 'The Claude Code plugin’s plugin.json has no name BuildDog can use as an id.',

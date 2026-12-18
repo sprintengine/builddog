@@ -329,6 +329,15 @@ export type StudioModulesMethodMap = {
     params: { catalogue: string; path: string; sha256: string }
     result: { ok: true; mime: string; base64: string } | { ok: false; message: string }
   }
+  /**
+   * A picture that a catalogue names at an https address (a plugin's logo, an
+   * entry's icon, a source owner's avatar), read by this BuildDog and answered
+   * as bytes, so that a client draws it without reaching the picture's host.
+   */
+  'extension.artwork': {
+    params: { url: string }
+    result: { ok: true; mime: string; base64: string } | { ok: false; message: string }
+  }
   /** Add a catalogue by its git URL (the client asked the person first); answers it as read now. */
   'extension.catalogueAdd': {
     params: { url: string; commandId: string }
@@ -687,6 +696,15 @@ export const STUDIO_MODULES_METHODS: StudioMethodTable<StudioModulesMethodMap> =
       if (typeof value.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(value.sha256))
         return studioParamsRefused('"sha256" is the image\'s digest.')
       return studioParams({ catalogue: value.catalogue, path: value.path, sha256: value.sha256 })
+    },
+  },
+  'extension.artwork': {
+    scope: 'extensions:read',
+    mutation: false,
+    capability: STUDIO_EXTENSION_HOST_CAPABILITY,
+    params: (value) => {
+      if (!shortText(value.url, MAX_URL_CHARS)) return studioParamsRefused('"url" is the picture\'s https address.')
+      return studioParams({ url: value.url })
     },
   },
   'extension.catalogueAdd': { ...lifecycle, params: catalogueUrlParams },

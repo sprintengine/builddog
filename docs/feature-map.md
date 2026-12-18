@@ -1164,6 +1164,15 @@ installed and shows or hides each catalogue (`shownListings` in
 `src/shared/extension-install-link.test.ts`, `src/main/extension-link-router.test.ts`,
 `src/renderer/src/components/settings/ModulesSettingsTab.test.tsx`, `src/renderer/src/studio/moduleLifecycle.test.ts`.
 
+**Extension artwork** (the marks that extensions, MCP servers, plugins and skill sources wear, drawn without a window
+reaching an outside host): the slot in `src/renderer/src/components/ui/ExtensionIcon.tsx`; MCP brand marks that ship
+with the app in `src/renderer/src/components/ui/mcpBrandIcons.ts`, picked by `src/renderer/src/components/ui/mcpIconSlug.ts`;
+a picture that a catalogue names at an https address (a plugin's logo, a source owner's GitHub avatar) read by the
+window's own BuildDog in `src/server/extensions/catalogue/remote-artwork.ts` and asked for by
+`src/renderer/src/studio/remoteArtwork.ts` (`useArtworkSrc`, a paired window and a browser tab too). Wire:
+`extension.artwork` (`packages/studio-protocol/src/modules.ts`). Tests:
+`src/server/extensions/catalogue/remote-artwork.test.ts`, `src/renderer/src/components/ui/ExtensionIcon.test.tsx`.
+
 **Agent hooks** (an extension's worker checks, changes or refuses what agents and BuildDog are about to do): the
 points in `packages/extension-sdk/src/hooks.ts`, the chain in `src/server/extensions/hooks/extension-hooks.ts`
 (who each runs as in `hook-invokers.ts`), served by `src/server/extensions/workers/worker-manager.ts` (`runHook`);
@@ -1519,7 +1528,7 @@ Browse catalogue): `src/renderer/src/components/extensions/ExtensionsPage.tsx`, 
 account menu's Usage row, with the week's bars and today's cost, in
 `src/renderer/src/components/workspace/AccountUsageRow.tsx`. Each agent's logs are read in
 `src/main/usage/usage-scan.ts` (a first read of everything is shared between worker threads, a log that grew is
-read from where the last read stopped, and a session whose log its agent has deleted stays counted from the cache), priced in `src/main/usage/usage-pricing.ts` and
+read from where the last read stopped, and a session whose log its agent has deleted stays counted from the cache), priced in `src/main/usage/usage-pricing.ts` from the price list that ships with the app (`src/main/usage/model-prices.json`, refreshed by `scripts/refresh-model-prices.mjs`) and
 `src/main/usage/usage-report.ts` (the one-hour cache write, a premium speed and a long prompt each at the rate the
 price list names), and counted with the paired machines' in `src/main/usage/usage-mesh.ts`. The page opens on what
 was last counted and asks again once the logs are read (`src/renderer/src/components/usage/useUsageReport.ts`). Tests:

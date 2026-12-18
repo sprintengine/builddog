@@ -157,8 +157,7 @@ export function createUsageService(deps: UsageServiceDeps): UsageService {
   const activeWorkers = new Set<Worker>()
 
   const cachePath = (): string => join(deps.dataDir(), 'usage', 'scan-cache.json')
-  const pricing =
-    deps.pricing ?? createPricingStore({ cacheFile: () => join(deps.dataDir(), 'usage', 'model-prices.json') })
+  const pricing = deps.pricing ?? createPricingStore()
 
   function load(): Promise<void> {
     loaded ??= (async () => {
@@ -379,8 +378,7 @@ export function createUsageService(deps: UsageServiceDeps): UsageService {
       const [prices] = await Promise.all([pricing.get(), running ?? Promise.resolve()])
       return { ...pricedRows(request.from, request.to), pricing: prices, scanning: false }
     }
-    // The price list is fetched while the logs are read, not after.
-    const [prices] = await Promise.all([pricing.get({ force: refresh }), ready(refresh)])
+    const [prices] = await Promise.all([pricing.get(), ready(refresh)])
     return { ...pricedRows(request.from, request.to), pricing: prices, scanning: false }
   }
 

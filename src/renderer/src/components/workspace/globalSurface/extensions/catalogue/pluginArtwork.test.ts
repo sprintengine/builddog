@@ -88,7 +88,7 @@ test('pluginArtwork', async () => {
   run('an in-tree plugin borrows the source repository’s owner', () => {
     assert.deepEqual(pluginArtwork(plugin(), source(), SIZE), {
       kind: 'image',
-      url: 'https://github.com/anthropics.png?size=72',
+      url: 'https://avatars.githubusercontent.com/anthropics?s=72',
     })
   })
 
@@ -105,7 +105,7 @@ test('pluginArtwork', async () => {
     })
     assert.deepEqual(
       pluginArtwork(linked, source(), SIZE),
-      { kind: 'image', url: 'https://github.com/pbakaus.png?size=72' },
+      { kind: 'image', url: 'https://avatars.githubusercontent.com/pbakaus?s=72' },
       'a marketplace lists other people’s plugins; the marketplace owner’s face beside one would be the wrong face',
     )
   })
@@ -116,7 +116,7 @@ test('pluginArtwork', async () => {
     })
     assert.deepEqual(pluginArtwork(hosted, source(), SIZE), {
       kind: 'image',
-      url: 'https://github.com/anthropics.png?size=72',
+      url: 'https://avatars.githubusercontent.com/anthropics?s=72',
     })
     assert.deepEqual(pluginArtwork(hosted, source({ kind: 'local', repo: '', path: '/tmp/x' }), SIZE), {
       kind: 'monogram',
@@ -128,7 +128,7 @@ test('pluginArtwork', async () => {
   run('the avatar is asked for at twice the slot, so it is sharp on a 2× display', () => {
     assert.deepEqual(pluginArtwork(plugin(), source(), 40), {
       kind: 'image',
-      url: 'https://github.com/anthropics.png?size=80',
+      url: 'https://avatars.githubusercontent.com/anthropics?s=80',
     })
   })
 
@@ -148,7 +148,7 @@ test('pluginArtwork', async () => {
   run('a row with no plugin behind it still gets the account’s face', () => {
     assert.deepEqual(sourceArtwork(source(), 'context7', SIZE), {
       kind: 'image',
-      url: 'https://github.com/anthropics.png?size=72',
+      url: 'https://avatars.githubusercontent.com/anthropics?s=72',
     })
     assert.deepEqual(sourceArtwork(undefined, 'context7', SIZE), { kind: 'monogram', text: 'CO' })
   })
