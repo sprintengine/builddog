@@ -37,7 +37,10 @@ test('splash.html picks its plate before the first paint', () => {
   assert.ok(channelScriptAt > 0 && channelScriptAt < bodyAt, 'the channel is read in <head>, ahead of the body')
   const channelScript = readFileSync(join(process.cwd(), 'src/renderer/public/splash-channel.js'), 'utf8')
   assert.ok(channelScript.includes("URLSearchParams(location.search).get('channel') === 'nightly'"))
-  assert.doesNotMatch(html, /<script>/)
+  // Every script in the page is loaded from a file. None is written inline.
+  const scriptTags = html.toLowerCase().split('<script').slice(1)
+  assert.equal(scriptTags.length, 2)
+  for (const tag of scriptTags) assert.ok(tag.startsWith(' src="./splash-'), 'each script is a file of its own')
   assert.match(html, /--hero: radial-gradient\(120% 90% at 22% 0%, #ff8246, #f84924 46%, #dc3219\)/)
   assert.match(
     html,
