@@ -45,7 +45,7 @@ function event(input: MockAdapterSessionInput, type: ConversationEventType, payl
 
 type Refuses = {
   start?: 'flag' | 'always' | 'marked' | 'final' | 'transient'
-  turn?: 'flag' | 'always' | 'after-output' | 'refused-here' | 'transient'
+  turn?: 'flag' | 'always' | 'after-output' | 'refused-here' | 'transient' | 'marked'
 }
 
 /**
@@ -104,6 +104,17 @@ function refusingProvider(refuses: Refuses, hooks: { beforeTurnFails?: () => Pro
           turnId: input.turnId,
           message: "/always-approve would change Refusing CLI's permissions from inside the conversation.",
           refused: true,
+        })
+        return
+      }
+      // The provider marks the refusal itself, in words that name no setting
+      // (Codex under an organisation's managed requirements).
+      if (refuses.turn === 'marked' && preset !== 'none') {
+        yield event(input, 'turn_failed', {
+          turnId: input.turnId,
+          reason: 'provider_error',
+          message: 'managed requirements do not allow `:workspace`',
+          permissionRefused: true,
         })
         return
       }
@@ -182,6 +193,21 @@ test('a turn whose child will not start under the mode is sent again with no fla
   assert.equal(notice?.payload?.permissionPreset, 'none')
   assert.match(String(notice?.payload?.notice), /^Refusing CLI would not start with Manual, so this chat runs with no/)
   assert.match(String(notice?.payload?.notice), /argument 'acceptEdits' is invalid/)
+})
+
+test('a turn that the provider marks as a refusal of its mode is sent again with no flag, whatever the words', async () => {
+  const chat = await start({ turn: 'marked' }, 'auto')
+  assert.ok(chat.started.ok)
+  const sent = await chat.runtime.sendTurn({ sessionId: chat.started.session.sessionId, message: 'go' })
+
+  assert.ok(sent.ok)
+  assert.equal(sent.session.permissionPreset, 'none')
+  assert.deepEqual(chat.provider.turns, ['auto', 'none'])
+  assert.equal(
+    chat.events.some((next) => next.type === 'turn_failed'),
+    false,
+  )
+  assert.match(String(notices(chat.events)[0]?.payload?.notice), /managed requirements do not allow `:workspace`/)
 })
 
 test('a turn that fails with no flag as well keeps its mode and reports the first failure', async () => {
