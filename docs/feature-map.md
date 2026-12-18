@@ -609,7 +609,9 @@ call has to reach its chat, and `workspace.list` lists container chats (`src/ser
 `src/server/core/studio-gateway-chat-tools.test.ts`, `src/main/automation/conversation-tools.test.ts`,
 `src/server/core/container-tools.test.ts` and `src/main/environments/container/container-places.test.ts`.
 
-**WSL distributions**: `src/main/hosts/` (`wsl-host.ts`, `wsl-install.ts`), `src/server/wsl/`. Doc:
+**WSL distributions**: `src/main/hosts/` (`wsl-host.ts`, `wsl-install.ts`), `src/server/wsl/`. The move of a WSL
+distribution's or an SSH machine's folders from their names before the rename is `renamedFolderMoveLines` in
+`src/main/hosts/remote-install.ts`. Tests: `src/main/hosts/remote-renamed-folders.test.ts`. Doc:
 `docs/wsl-server-checklist.md`, `docs/conversations.md` ("Chats on a WSL machine").
 
 **Environments** (another BuildDog's chats shown here): `src/main/environments/environment-registry.ts`,

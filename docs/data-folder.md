@@ -221,8 +221,17 @@ recognises a folder that an older build named differently.
 
 The folder in a home is `<home>/.builddog` for every process, on this machine,
 on a WSL distribution and on an SSH machine (`src/main/studio-home.ts`). A
-server's data folder on a remote machine is still
-`~/.local/share/builddog`.
+server's data folder on a remote machine is
+`~/.local/share/builddog`, and its logs are in `~/.local/state/builddog`.
+
+The one exception to the rule above is on a WSL distribution or an SSH machine.
+No move at start was ever made there, so one that was set up before the rename
+still has `~/.local/share/sprintengine-studio`, `~/.local/state/sprintengine-studio`
+and `~/.sprintengine`. Each script that starts or installs the server there
+moves those folders to their new names first, and leaves a link at each old
+path (`renamedFolderMoveLines` in `src/main/hosts/remote-install.ts`). Without
+it, such a machine looked as if it had never been set up: its Node was
+downloaded again and its server's data was not found.
 
 Where BuildDog writes its own entry into another tool's config (the MCP
 server, the agent-state hooks), it names the launcher in the new folder.

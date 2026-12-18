@@ -31,6 +31,7 @@
 
 import { WSL_NODE_VERSION } from './wsl-node-runtime'
 import { copy } from '../../shared/copy'
+import { STUDIO_HOME_DIR } from '../../shared/data-folder-names'
 
 /** The data root, relative to the remote home. One layout for WSL and SSH. */
 export const REMOTE_DATA_REL = '.local/share/builddog'
@@ -157,6 +158,81 @@ export function posixInstallFunctions(): string[] {
     '  [ -e "$2" ] && return 1',
     '  mv "$1" "$2"',
     '}',
+  ]
+}
+
+// ── Folders from before the rename ──────────────────────────────────────────
+//
+// Before the app took the name BuildDog, a WSL distribution or an SSH machine
+// kept the app's files under older names, and nothing ever moved them there:
+// the moves at start were only ever made on the desktop's own disk. When the
+// names changed in the code, such a machine looked like one the app had never
+// been set up on. Its server and its pinned Node were not found, so the app
+// tried to download Node again (which fails on a network that cannot reach
+// nodejs.org), and its server's data, with the chats that ran there, was not
+// found either.
+//
+// So each script that starts or installs the server first moves each old
+// folder to its new name, once, and leaves a symbolic link at the old path so
+// that anything that wrote that path down still reaches it. A process that is
+// running from the old folder keeps running, because a move on one file system
+// does not touch the files that it has open.
+//
+// - The data root and the logs were renamed together with the app, so a new
+//   folder beside an old one was made by a build that did not find the old
+//   one. Its entries are moved into the old folder first, so that nothing is
+//   lost, and an entry that the old folder has its own of is kept under the
+//   name `<entry>.from-builddog`. Then the old folder takes the new name.
+// - The app's folder in the home was renamed earlier, and builds from then on
+//   used the new one whenever it was there. So when both are there, the new
+//   one is the one in use, and neither is touched.
+
+/** The suffix that an entry of a new folder is kept under when the old folder has its own of it. */
+export const RENAMED_ENTRY_SUFFIX = '.from-builddog'
+
+/**
+ * Shell lines that move the app's folders on a WSL distribution or an SSH
+ * machine from the names that they had before the rename to the names that
+ * this build uses. They need only `$HOME`, change no other variable that a
+ * script sets, and never fail the script: a move that cannot be made now is
+ * tried again by the next start.
+ */
+export function renamedFolderMoveLines(): string[] {
+  return [
+    // $1: the old folder; $2: the new one; $3: 1 to join a new folder that is
+    // already there into the old one, 0 to leave both alone.
+    'bd_rename() {',
+    '  [ -d "$1" ] && [ ! -L "$1" ] || return 0',
+    '  if [ -L "$2" ]; then return 0; fi',
+    '  if [ -d "$2" ]; then',
+    '    [ "$3" = 1 ] || return 0',
+    '    for bd_e in "$2"/* "$2"/.[!.]* "$2"/..?*; do',
+    '      [ -e "$bd_e" ] || [ -L "$bd_e" ] || continue',
+    '      bd_n="${bd_e##*/}"',
+    `      bd_t="$1/$bd_n"`,
+    `      if [ -e "$bd_t" ] || [ -L "$bd_t" ]; then bd_t="$1/$bd_n${RENAMED_ENTRY_SUFFIX}"; fi`,
+    // An entry is never moved into a folder of the same name.
+    '      if [ -e "$bd_t" ] || [ -L "$bd_t" ]; then return 0; fi',
+    '      mv "$bd_e" "$bd_t" 2>/dev/null || return 0',
+    '    done',
+    '    rmdir "$2" 2>/dev/null || return 0',
+    '  elif [ -e "$2" ]; then return 0',
+    '  fi',
+    '  mkdir -p "${2%/*}" 2>/dev/null',
+    // `mv -T` never moves a folder into one that another start made meanwhile.
+    '  if ! mv -T "$1" "$2" 2>/dev/null; then',
+    '    { [ -e "$2" ] || [ -L "$2" ]; } && return 0',
+    '    mv "$1" "$2" 2>/dev/null || return 0',
+    '  fi',
+    // The two are side by side, so a relative link survives a home being copied.
+    '  ln -s "${2##*/}" "$1" 2>/dev/null',
+    '  return 0',
+    '}',
+    'bd_state="${XDG_STATE_HOME:-}"',
+    'case "$bd_state" in /*) ;; *) bd_state="$HOME/.local/state" ;; esac',
+    `bd_rename "$HOME/.local/share/sprintengine-studio" "$HOME/${REMOTE_DATA_REL}" 1`,
+    'bd_rename "$bd_state/sprintengine-studio" "$bd_state/builddog" 1',
+    `bd_rename "$HOME/.sprintengine" "$HOME/${STUDIO_HOME_DIR}" 0`,
   ]
 }
 

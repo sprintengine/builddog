@@ -317,6 +317,28 @@ test('the launch script starts the server tree, and reports it missing as the ap
   assert.ok(buildBridgeScript('0.4.0').includes('/server-0.4.0/bridge.mjs"'))
 })
 
+test('a distribution set up before the rename finds its Node again, so nothing is downloaded', () => {
+  // Its own home, so the other cases' trees under the new name do not answer for it.
+  const oldHome = join(temp, 'before-rename')
+  const rt = join(oldHome, '.local', 'share', 'sprintengine-studio', 'runtime', `node-${WSL_NODE_VERSION}`)
+  mkdirSync(join(rt, 'bin'), { recursive: true })
+  writeFileSync(join(rt, 'bin', 'node'), '#!/bin/sh\nexit 0\n')
+  chmodSync(join(rt, 'bin', 'node'), 0o755)
+  writeFileSync(join(rt, '.ready'), 'aa')
+  const script = buildLaunchScript({ appVersion: '0.4.0', nodeDigests: ['aa'], appDigest: 'bb' })
+  const result = spawnSync('sh', ['-s'], {
+    input: script,
+    cwd: oldHome,
+    env: { PATH: process.env.PATH, HOME: oldHome },
+    encoding: 'utf8',
+  })
+  assert.equal(result.status, NEEDS_INSTALL_EXIT, result.stderr)
+  const need = parseNeedReport(result.stdout)
+  assert.equal(need?.node, false, 'the Node installed before the rename is found under the new name')
+  assert.equal(need?.app, true, 'only this version of the server is copied in, from this PC')
+  assert.ok(existsSync(join(oldHome, WSL_DATA_REL, 'runtime', `node-${WSL_NODE_VERSION}`, 'bin', 'node')))
+})
+
 test.skipIf(!HAS_TAR)(
   'a server tree is committed only when its bundle runs on the pinned Node and says this version',
   () => {
