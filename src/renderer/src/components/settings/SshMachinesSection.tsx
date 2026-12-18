@@ -1,33 +1,31 @@
 import React, { useCallback, useEffect, useId, useState } from 'react'
 
-import type {
-  SshEnvironmentSettings,
-  SshEnvironmentSummary,
-  SshPaneTraffic,
-  SshResolveResult,
-} from '../../../../shared/ssh-environments'
+import type { SshEnvironmentSettings, SshEnvironmentSummary, SshPaneTraffic } from '../../../../shared/ssh-environments'
 import {
-  ChipButton,
   GhostButton,
   InlineNotice,
   Input,
-  OutlineButton,
-  ProviderStateId,
+  MENU_LIST_CLASS,
+  MenuOption,
+  Popover,
+  PrimaryButton,
   Select,
   useConfirmDialog,
   type OverflowMenuItem,
 } from '../ui'
+import { Modal, ModalBody, ModalHeader } from '../ui/Modal'
 import { deleteContainer, type ContainerApi } from './ContainerMachinesSection'
 import { MachineGhRow } from './MachineGhRow'
 import { SettingCard, SettingsRow, SettingToggle } from './SettingsAtoms'
+import { showToast } from '../../store/toastStore'
 import { isImeKey } from '../../utils/imeKey'
 import { copy } from '../../../../shared/copy'
 
 // An SSH machine's parts of Settings › Machines (phase 8): its row's own
-// actions, its detail, and the field that adds one. The row itself is the
+// actions, its detail, and the dialog that adds one. The row itself is the
 // machine list's (`MachinesSettingsTab`), as every machine's is. One field adds
-// a machine: an alias from the SSH config or `user@host:port`, checked with
-// `ssh -G` and shown resolved before anything connects.
+// a machine: a host from the SSH config, picked from the list under the field,
+// or any host, with a user name and a port when the config does not give them.
 
 type Api = Pick<
   Window['api'],
@@ -72,6 +70,14 @@ export function useSshMachines(api: Api | null = window.api): {
     return typeof off === 'function' ? off : undefined
   }, [api, reload])
   return { machines, reload }
+}
+
+/** Where `ssh -G` said a machine is reached, as `user@host:port`, with the jump host when there is one. */
+export function sshAddress(resolved: NonNullable<SshEnvironmentSummary['resolved']>): string {
+  return copy.settings.sshMachinesSection.addressVia(
+    `${resolved.user}@${resolved.hostname}:${resolved.port}`,
+    resolved.proxyJump,
+  )
 }
 
 /**
@@ -301,109 +307,256 @@ export function SshMachineDetail({
   )
 }
 
-export function AddSshMachine({ api }: { api: Api }): React.JSX.Element {
-  const fieldId = useId()
-  const [text, setText] = useState('')
-  const [suggestions, setSuggestions] = useState<string[]>([])
-  const [checked, setChecked] = useState<SshResolveResult | null>(null)
+/** How many of the SSH config's hosts the list under the field shows at once. */
+const SHOWN_SUGGESTIONS = 8
+
+/**
+ * The destination that `ssh` is given: the host, with the user name and the
+ * port in front of and after it when they were typed. A host typed with its
+ * own `user@` or `:port` keeps them unless the fields say otherwise.
+ */
+export function sshDestination(host: string, user: string, port: string): string {
+  let destination = host.trim()
+  const name = user.trim()
+  const number = port.trim()
+  if (name) destination = `${name}@${destination.replace(/^[^@]*@/u, '')}`
+  if (number) destination = `${destination.replace(/:\d+$/u, '')}:${number}`
+  return destination
+}
+
+/**
+ * The dialog that adds an SSH machine: one field for the host, with the hosts
+ * of the SSH config listed under it as it is typed in, and a user name and a
+ * port for a host that the config does not describe. One button checks the
+ * host with `ssh -G`, saves it, and connects to it; what goes wrong is said in
+ * the dialog, which stays open.
+ */
+export function AddSshMachineDialog({
+  api,
+  open,
+  onClose,
+}: {
+  api: Api
+  open: boolean
+  onClose: () => void
+}): React.JSX.Element {
+  const titleId = useId()
+  return (
+    <Modal open={open} onClose={onClose} labelledBy={titleId} size="standard">
+      <ModalHeader
+        title={copy.settings.sshMachinesSection.addAnSSHMachine}
+        subtitle={copy.settings.sshMachinesSection.theFirstConnectionInstalls}
+        titleId={titleId}
+        onClose={onClose}
+      />
+      <ModalBody>
+        <AddSshMachineForm api={api} onAdded={onClose} />
+      </ModalBody>
+    </Modal>
+  )
+}
+
+function AddSshMachineForm({ api, onAdded }: { api: Api; onAdded: () => void }): React.JSX.Element {
+  const words = copy.settings.sshMachinesSection
+  const listId = useId()
+  const [host, setHost] = useState('')
+  const [user, setUser] = useState('')
+  const [port, setPort] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [suggestions, setSuggestions] = useState<string[]>([])
+  // Where `ssh -G` says each listed host is, asked once per host as it is shown.
+  const [addresses, setAddresses] = useState<Readonly<Record<string, string | null>>>({})
+  const [listOpen, setListOpen] = useState(false)
+  const [active, setActive] = useState(-1)
+
   useEffect(() => {
     if (typeof api.sshEnvironmentSuggestions !== 'function') return
     void Promise.resolve(api.sshEnvironmentSuggestions())
       .then((names) => setSuggestions(Array.isArray(names) ? names : []))
       .catch(() => undefined)
   }, [api])
-  const check = async (value: string) => {
+
+  const typed = host.trim().toLowerCase()
+  const matches = suggestions
+    .filter((name) => name.toLowerCase().includes(typed) && name.toLowerCase() !== typed)
+    .slice(0, SHOWN_SUGGESTIONS)
+  const showList = listOpen && matches.length > 0 && !busy
+
+  // The address beside each host shown, asked of `ssh -G` without holding the
+  // list up: a host shows by its name alone until its answer comes.
+  const shownKey = showList ? matches.join('\n') : ''
+  useEffect(() => {
+    if (!shownKey) return
+    let current = true
+    for (const name of shownKey.split('\n')) {
+      if (name in addresses) continue
+      setAddresses((known) => ({ ...known, [name]: null }))
+      void api
+        .sshEnvironmentResolve(name)
+        .then((resolved) => {
+          if (current && resolved.ok) setAddresses((known) => ({ ...known, [name]: sshAddress(resolved.resolved) }))
+        })
+        .catch(() => undefined)
+    }
+    return () => {
+      current = false
+    }
+    // `addresses` is read to skip the hosts already asked, not to ask again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [api, shownKey])
+
+  const pick = (name: string) => {
+    setHost(name)
+    setListOpen(false)
+    setActive(-1)
     setError(null)
-    setBusy(true)
-    try {
-      setChecked(await api.sshEnvironmentResolve(value))
-    } finally {
-      setBusy(false)
-    }
   }
+
   const add = async () => {
+    if (!host.trim() || busy) return
+    if (port.trim() && !/^\d{1,5}$/u.test(port.trim())) {
+      setError(words.thePortIsANumber)
+      return
+    }
+    const destination = sshDestination(host, user, port)
     setBusy(true)
+    setError(null)
+    setListOpen(false)
     try {
-      const result = await api.sshEnvironmentAdd({ destination: text })
-      if (!result.ok) setError(result.message)
-      else {
-        setText('')
-        setChecked(null)
+      // Saving checks the host with `ssh -G` first and says why when it cannot be reached that way.
+      const result = await api.sshEnvironmentAdd({ destination })
+      if (!result.ok) {
+        setError(result.message)
+        return
       }
+      onAdded()
+      showToast({ tone: 'good', title: words.addedConnecting(destination) })
+      // The person's own press, so ssh may ask them (a new host key, a password) in this app's dialogs.
+      if (result.id) void api.sshEnvironmentConnect(result.id).catch(() => undefined)
+    } catch (thrown) {
+      setError(thrown instanceof Error ? thrown.message : String(thrown))
     } finally {
       setBusy(false)
     }
   }
+
+  const optionId = (index: number) => `${listId}-${index}`
+  const onHostKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (isImeKey(event)) return
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (matches.length === 0) return
+      event.preventDefault()
+      setListOpen(true)
+      const step = event.key === 'ArrowDown' ? 1 : -1
+      setActive((index) => (index + step + matches.length + (index < 0 && step < 0 ? 1 : 0)) % matches.length)
+      return
+    }
+    if (event.key === 'Enter' && showList && active >= 0 && matches[active]) {
+      event.preventDefault()
+      pick(matches[active]!)
+    }
+  }
+
   return (
-    <div className="space-y-2">
-      <SettingCard>
-        <SettingsRow label={copy.settings.sshMachinesSection.address} htmlFor={fieldId}>
-          <span className="flex items-center gap-2">
-            <Input
-              id={fieldId}
-              value={text}
-              onChange={(event) => {
-                setText(event.target.value)
-                setChecked(null)
-              }}
-              onKeyDown={(event) => {
-                if (isImeKey(event)) return
-                if (event.key === 'Enter' && text.trim()) void check(text)
-              }}
-              placeholder={copy.settings.sshMachinesSection.aliasOrUserHostPort}
-              size="md"
-              variant="well"
-              fullWidth={false}
-              className={ROW_FIELD}
-            />
-            <OutlineButton size="xs" disabled={busy || !text.trim()} onClick={() => void check(text)}>
-              {copy.settings.sshMachinesSection.check}
-            </OutlineButton>
-          </span>
-        </SettingsRow>
-      </SettingCard>
-      {suggestions.length > 0 && !text ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className={MUTED}>{copy.settings.sshMachinesSection.fromYourSSHConfig}</span>
-          {suggestions.slice(0, 12).map((name) => (
-            <ChipButton
-              key={name}
-              onClick={() => {
-                setText(name)
-                void check(name)
-              }}
-            >
-              {name}
-            </ChipButton>
-          ))}
-        </div>
-      ) : null}
-      {checked && !checked.ok ? <InlineNotice tone="warn" title={checked.message} /> : null}
-      {checked?.ok ? (
-        <div className="space-y-2">
-          <p className={MUTED}>
-            {copy.settings.sshMachinesSection.willConnectTo(
-              <ProviderStateId key="address">
-                {checked.resolved.user}@{checked.resolved.hostname}:{checked.resolved.port}
-              </ProviderStateId>,
-              checked.resolved.proxyJump ? (
-                <ProviderStateId key="proxyJump">{checked.resolved.proxyJump}</ProviderStateId>
-              ) : null,
-            )}
-          </p>
-          {checked.resolved.notes.map((note) => (
-            <p key={note} className={MUTED}>
-              {note}
-            </p>
-          ))}
-          <OutlineButton size="sm" disabled={busy} onClick={() => void add()}>
-            {copy.settings.sshMachinesSection.addDestination(checked.destination)}
-          </OutlineButton>
-        </div>
-      ) : null}
-      {error ? <InlineNotice tone="warn" title={error} /> : null}
-    </div>
+    <form
+      className="space-y-3"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void add()
+      }}
+    >
+      <Popover
+        open={showList}
+        onOpenChange={setListOpen}
+        ariaLabel={words.hostsFromYourSSHConfig}
+        popupRole="listbox"
+        className="w-full"
+        surfaceClassName={`${MENU_LIST_CLASS} min-w-[var(--popover-trigger-width)] max-w-[var(--popover-trigger-width)]`}
+        renderTrigger={({ ref, triggerProps }) => (
+          <Input
+            ref={ref as unknown as React.Ref<HTMLInputElement>}
+            role="combobox"
+            aria-label={words.sshHostOrAlias}
+            aria-autocomplete="list"
+            aria-expanded={triggerProps['aria-expanded']}
+            aria-controls={triggerProps['aria-controls']}
+            aria-activedescendant={showList && active >= 0 ? optionId(active) : undefined}
+            placeholder={words.sshHostOrAlias}
+            value={host}
+            autoFocus
+            spellCheck={false}
+            autoComplete="off"
+            autoCapitalize="off"
+            size="md"
+            // Opened by typing, the arrow keys or a click, not by the focus the dialog gives it as it opens.
+            onClick={() => setListOpen(true)}
+            onBlur={() => setListOpen(false)}
+            onChange={(event) => {
+              setHost(event.target.value)
+              setListOpen(true)
+              setActive(-1)
+              setError(null)
+            }}
+            onKeyDown={onHostKeyDown}
+          />
+        )}
+      >
+        {matches.map((name, index) => (
+          <MenuOption
+            key={name}
+            id={optionId(index)}
+            role="option"
+            tabIndex={-1}
+            selected={index === active}
+            // The field keeps focus: a press on a row picks it without blurring the field.
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => pick(name)}
+          >
+            <span className="flex min-w-0 items-baseline gap-2">
+              <span className="shrink-0">{name}</span>
+              {addresses[name] ? (
+                <span className="min-w-0 truncate text-[color:var(--text-muted)]">{addresses[name]}</span>
+              ) : null}
+            </span>
+          </MenuOption>
+        ))}
+      </Popover>
+      <div className="flex gap-2">
+        <Input
+          aria-label={words.username}
+          placeholder={words.username}
+          value={user}
+          spellCheck={false}
+          autoComplete="off"
+          autoCapitalize="off"
+          size="md"
+          className="min-w-0 flex-1"
+          fullWidth={false}
+          onChange={(event) => {
+            setUser(event.target.value)
+            setError(null)
+          }}
+        />
+        <Input
+          aria-label={words.port}
+          placeholder={words.port}
+          value={port}
+          inputMode="numeric"
+          autoComplete="off"
+          size="md"
+          className="w-24 shrink-0"
+          fullWidth={false}
+          onChange={(event) => {
+            setPort(event.target.value)
+            setError(null)
+          }}
+        />
+      </div>
+      {error ? <InlineNotice tone="error" title={error} /> : null}
+      <PrimaryButton type="submit" size="md" className="w-full" disabled={busy || !host.trim()} busy={busy}>
+        {busy ? words.adding : words.addMachine}
+      </PrimaryButton>
+    </form>
   )
 }

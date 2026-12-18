@@ -4,13 +4,15 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 
 import { DEFAULT_SSH_ENVIRONMENT_SETTINGS, type SshEnvironmentSummary } from '../../../../shared/ssh-environments'
+import { useToastStore } from '../../store/toastStore'
 import { ConfirmDialogProvider } from '../ui'
-import { AddSshMachine, sshMachineMenuItems } from './SshMachinesSection'
+import { AddSshMachineDialog, sshDestination, sshMachineMenuItems } from './SshMachinesSection'
 
 let root: Root
 let host: HTMLDivElement
 const calls: Array<[string, unknown]> = []
 let machines: SshEnvironmentSummary[] = []
+let addAnswer: { ok: true; id: string } | { ok: false; message: string } = { ok: true, id: 'e2' }
 
 const machine = (patch: Partial<SshEnvironmentSummary>): SshEnvironmentSummary => ({
   id: 'e1',
@@ -40,10 +42,9 @@ const api = {
     }
   },
   sshEnvironmentSuggestions: async () => ['build-box', 'mac-mini'],
-  sshEnvironmentAdd: async (input: { destination: string }) => (
-    calls.push(['add', input]),
-    { ok: true as const, id: 'e2' }
-  ),
+  sshEnvironmentAdd: async (input: {
+    destination: string
+  }): Promise<{ ok: true; id: string } | { ok: false; message: string }> => (calls.push(['add', input]), addAnswer),
   sshEnvironmentUpdate: async (id: string, patch: unknown) => (
     calls.push(['update', { id, patch }]),
     { ok: true as const }
@@ -68,6 +69,8 @@ const button = (name: string) =>
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   calls.length = 0
+  addAnswer = { ok: true, id: 'e2' }
+  useToastStore.setState({ toasts: [] })
   host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
@@ -104,16 +107,83 @@ test('an SSH machine’s own menu items: Disconnect while connected, Update for 
   expect(calls).toContainEqual(['upgrade', 'e2'])
 })
 
-test('adding: suggestions from the SSH config, the resolved route shown before it is saved', async () => {
-  machines = []
-  await render(<AddSshMachine api={api as never} />)
-  expect(document.body.textContent).toContain('From your SSH config:')
-  act(() => button('build-box').click())
+const field = (name: string) => document.querySelector<HTMLInputElement>(`input[aria-label="${name}"]`)!
+const type = async (input: HTMLInputElement, value: string) => {
+  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+  await act(async () => {
+    setValue.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
   await flush()
+}
+const submit = async () => {
+  await act(async () => document.querySelector('form')!.requestSubmit())
+  await flush()
+}
+
+test('the destination carries the user name and the port only when they were typed', () => {
+  expect(sshDestination(' build-box ', '', '')).toBe('build-box')
+  expect(sshDestination('build-box.example.com', 'dev', '2222')).toBe('dev@build-box.example.com:2222')
+  // Typed in the fields, they win over what the host was typed with.
+  expect(sshDestination('root@build-box:22', 'dev', '2200')).toBe('dev@build-box:2200')
+  expect(sshDestination('root@build-box:22', '', '')).toBe('root@build-box:22')
+})
+
+test('adding: the hosts of the SSH config are listed under the field with where each goes, and one press adds and connects', async () => {
+  let closed = 0
+  await render(<AddSshMachineDialog api={api as never} open onClose={() => (closed += 1)} />)
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Add an SSH machine')
+  // No list and no Check step until something is typed.
+  expect(document.querySelector('[role="listbox"]')).toBeNull()
+  expect(button('Check')).toBeUndefined()
+  await type(field('SSH host or alias'), 'b')
+  const list = document.querySelector('[role="listbox"]')!
+  expect([...list.querySelectorAll('[role="option"]')].map((each) => each.textContent)).toEqual([
+    'build-boxdev@192.0.2.10:2222 via bastion',
+  ])
+  // Its address was asked of `ssh -G` as it was shown.
   expect(calls).toContainEqual(['resolve', 'build-box'])
-  expect(document.body.textContent).toContain('dev@192.0.2.10:2222')
-  expect(document.body.textContent).toContain('bastion')
-  act(() => button('Add build-box').click())
+  await act(async () => (list.querySelector('[role="option"]') as HTMLButtonElement).click())
   await flush()
+  expect(field('SSH host or alias').value).toBe('build-box')
+  expect(document.querySelector('[role="listbox"]')).toBeNull()
+  await submit()
   expect(calls).toContainEqual(['add', { destination: 'build-box' }])
+  expect(calls).toContainEqual(['connect', 'e2'])
+  expect(closed).toBe(1)
+  expect(useToastStore.getState().toasts.at(-1)?.title).toBe('Added build-box. Connecting to it now.')
+})
+
+test('adding a host with a user name and a port, and the arrow keys pick from the list', async () => {
+  await render(<AddSshMachineDialog api={api as never} open onClose={() => undefined} />)
+  const host = field('SSH host or alias')
+  await type(host, 'm')
+  await act(async () => host.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })))
+  expect(host.getAttribute('aria-activedescendant')).toBeTruthy()
+  await act(async () => host.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
+  await flush()
+  expect(host.value).toBe('mac-mini')
+  await type(field('Username'), 'dev')
+  await type(field('Port'), '2200')
+  await submit()
+  expect(calls).toContainEqual(['add', { destination: 'dev@mac-mini:2200' }])
+})
+
+test('a host that cannot be added says why in the dialog, which stays open', async () => {
+  let closed = 0
+  addAnswer = { ok: false, message: "nowhere.example.com's address could not be found." }
+  await render(<AddSshMachineDialog api={api as never} open onClose={() => (closed += 1)} />)
+  await type(field('SSH host or alias'), 'nowhere.example.com')
+  await submit()
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+    "nowhere.example.com's address could not be found.",
+  )
+  expect(closed).toBe(0)
+  expect(calls.some(([name]) => name === 'connect')).toBe(false)
+  // A port that is not a number is caught before anything is asked.
+  calls.length = 0
+  await type(field('Port'), 'twenty')
+  await submit()
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain('The port is a number')
+  expect(calls).toEqual([])
 })

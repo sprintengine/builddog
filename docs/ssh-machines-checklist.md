@@ -12,12 +12,14 @@ examples call it `build-box`, with a user `dev`.
 
 ## 1. Add and connect (any desktop)
 
-1. Settings › Machines › Add an SSH machine. Type `build-box` (an alias in your
-   `~/.ssh/config`), then Check.
-   Expect: the route it resolves to, `dev@<host>:<port>`, and the jump host if
-   your config names one. Nothing has connected yet.
-2. Add it; it joins the Machines list. Press Connect on its row (Sign in, when
-   a try in the background already found its host key unknown).
+1. Settings › Machines › Add an SSH machine, at the foot of the list. Type `b`
+   in the dialog's field.
+   Expect: `build-box` (an alias in your `~/.ssh/config`) listed under the
+   field, with the route it resolves to, `dev@<host>:<port>`, beside it.
+2. Pick it and press Add machine. Expect: the dialog closes, a toast says that
+   it was added and is connecting, and it joins the Machines list with that
+   route under its name. A host that `ssh -G` cannot read keeps the dialog
+   open with the reason in it.
    Expect, on a first connection: "New machine: build-box" with the key type
    and the SHA-256 fingerprint. Cancel is focused, not Trust.
 3. Check the fingerprint against the machine (`ssh-keygen -lf

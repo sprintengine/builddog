@@ -29,13 +29,15 @@ import {
   Select,
   Textarea,
   useConfirmDialog,
+  RowButton,
+  ComposerPlusGlyph,
   WorkingMark,
   type OverflowMenuItem,
 } from '../ui'
 import { MachineMarkPicker, MachineRowMark } from './MachineMarkPicker'
 import { useMachineNamer } from '../../hooks/useMachineIdentity'
 import { SettingCard, SettingsPageHeader, SettingsRow, SettingsSectionTitle } from './SettingsAtoms'
-import { AddSshMachine, SshMachineDetail, sshMachineMenuItems, useSshMachines } from './SshMachinesSection'
+import { AddSshMachineDialog, SshMachineDetail, sshMachineMenuItems, useSshMachines } from './SshMachinesSection'
 import { ContainerMachineDetail, containerHostWords } from './ContainerMachinesSection'
 import { ContainerPlacesSection } from './ContainerPlacesSection'
 import { AgentSetupChoice } from './AgentSetupChoice'
@@ -131,6 +133,8 @@ export function MachinesSettingsTab({
   const [expanded, setExpanded] = useState<string | null>(null)
   const now = useRelativeNow(30_000)
   const { confirm: confirmDialog } = useConfirmDialog()
+  // The dialog that adds an SSH machine, opened from the foot of the list.
+  const [adding, setAdding] = useState(false)
 
   const settingsOf = (id: ExecutionHostId): ExecutionHostSettings => hostSettings?.[id] ?? emptyExecutionHostSettings()
   const write = (id: ExecutionHostId, patch: Partial<ExecutionHostSettings>): void => {
@@ -302,8 +306,26 @@ export function MachinesSettingsTab({
             )
           })}
           <LearnedPlaceRows views={places} opening={opener.opening} onOpen={opener.open} onForget={forgetPlace} />
+          {machinesOn ? (
+            <li>
+              {/* The list's own way to grow, at its foot: the dialog asks for the host. */}
+              <RowButton density="bleed" onClick={() => setAdding(true)}>
+                {/* Padded inside, so that the mark and the words line up with the machines' above. */}
+                <span className="flex items-center gap-3 px-2 py-1 text-body">
+                  <span
+                    aria-hidden="true"
+                    className="grid size-icon-lg shrink-0 place-items-center text-[color:var(--text-muted)]"
+                  >
+                    <ComposerPlusGlyph className="size-icon-sm" />
+                  </span>
+                  {copy.settings.machinesSettingsTab.addAnSSHMachine}
+                </span>
+              </RowButton>
+            </li>
+          ) : null}
         </SettingCard>
         {opener.screen}
+        {machinesOn ? <AddSshMachineDialog api={window.api} open={adding} onClose={() => setAdding(false)} /> : null}
       </section>
 
       {offDistros.length > 0 ? (
@@ -342,13 +364,6 @@ export function MachinesSettingsTab({
           machines={sshMachines}
           after={<NewChatPlace machines={sshMachines} />}
         />
-      ) : null}
-
-      {machinesOn ? (
-        <section className="space-y-2">
-          <SettingsSectionTitle>{copy.settings.machinesSettingsTab.addAnSSHMachine}</SettingsSectionTitle>
-          <AddSshMachine api={window.api} />
-        </section>
       ) : null}
     </div>
   )

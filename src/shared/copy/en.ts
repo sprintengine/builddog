@@ -11957,27 +11957,18 @@ export const en = {
       theContainersStayOnUntracked: (label: unknown) =>
         `The containers stay on ${label}, untracked. Only do this if ${label} is gone.`,
       forgetTheRecords: 'Forget the records',
-      address: 'Address',
-      aliasOrUserHostPort: 'SSH alias or user@host:port',
-      check: 'Check',
-      fromYourSSHConfig: 'From your SSH config:',
       addressVia: (address: string, proxyJump: string | null) => (proxyJump ? `${address} via ${proxyJump}` : address),
       stopServerOnMachine: (machine: string) => `Stop server on ${machine}`,
-      willConnectTo: <T>(address: T, proxyJump: T | null) =>
-        proxyJump === null
-          ? ([
-              'BuildDog will connect to ',
-              address,
-              '. SSH will show its fingerprint to check on first connect.',
-            ] as const)
-          : ([
-              'BuildDog will connect to ',
-              address,
-              ' through ',
-              proxyJump,
-              '. SSH will show its fingerprint to check on first connect.',
-            ] as const),
-      addDestination: (destination: string) => `Add ${destination}`,
+      addAnSSHMachine: 'Add an SSH machine',
+      theFirstConnectionInstalls: 'The first connection installs the server that its chats run on.',
+      sshHostOrAlias: 'SSH host or alias',
+      hostsFromYourSSHConfig: 'Hosts from your SSH config',
+      username: 'Username',
+      port: 'Port',
+      addMachine: 'Add machine',
+      adding: 'Adding…',
+      addedConnecting: (destination: string) => `Added ${destination}. Connecting to it now.`,
+      thePortIsANumber: 'The port is a number, such as 22.',
     },
     // src/renderer/src/components/settings/StudioServerSettings.tsx
     studioServerSettings: {
