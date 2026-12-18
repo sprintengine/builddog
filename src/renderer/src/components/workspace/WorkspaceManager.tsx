@@ -155,6 +155,8 @@ import { followChatViewPlacement } from '../../store/chatViewPlacement'
 import { followForgottenEnvironments } from '../../studio/environmentOwnedData'
 import { answerDiffToChat } from '../panels/agentChat/composerHandoff'
 import { setBuildExtensionOpener } from '../extensions/buildExtensionHost'
+import { DoorNavPeek } from '../extensions/ExtensionDoorPage'
+import { clampSidebarWidth } from './sidebarWidth'
 import { extensionBriefMarkdown } from '../../../../shared/extension-scaffold'
 import { createWorkspaceChatOpener } from './manager/workspaceChatOpener'
 import { confirmNewChatWith, type NewChatExtension } from './manager/newChatConfirm'
@@ -873,7 +875,8 @@ export default function WorkspaceManager() {
     edge: sidebarHoverRevealSetting && fineHover,
     dismissKey: `${windowActiveWorkspaceId ?? ''}|${newChatPanelOpen ? 'new' : ''}|${activeGlobalSurface ?? ''}`,
   })
-  const sidebarRevealed = sidebarReveal.shown
+  // The chats in the rail's pop-out; a door's list there leaves the sidebar where it is.
+  const sidebarRevealed = sidebarReveal.chatsShown
   // Guards the async adoption against a second workspace creation landing before
   // the persisted `hasAdoptedAgentConfig` flag has been written.
   const adoptionInFlightRef = useRef(false)
@@ -1373,6 +1376,28 @@ export default function WorkspaceManager() {
       openGlobalSurface(surface.id)
     },
     [openGlobalSurface],
+  )
+  // A door's list in the rail's pop-out. Using it opens the door, which hears
+  // what was pressed once its page has loaded, and puts the pop-out away, even
+  // when the door was already open and so nothing else changed.
+  const hideSidebarReveal = sidebarReveal.hide
+  const renderDoorPeek = useCallback(
+    (surfaceId: string) => {
+      const door = railDoors.find((candidate) => candidate.id === surfaceId)
+      if (!door) return null
+      return (
+        <DoorNavPeek
+          surfaceId={door.id}
+          title={door.label}
+          width={clampSidebarWidth(sidebarWidth)}
+          onUse={() => {
+            openRailSurface(door)
+            hideSidebarReveal()
+          }}
+        />
+      )
+    },
+    [railDoors, sidebarWidth, openRailSurface, hideSidebarReveal],
   )
 
   // The same trigger-focus restore, offered to the door itself. The bar chevron
@@ -4998,6 +5023,9 @@ export default function WorkspaceManager() {
             // The sidebar is hidden and the rail stays: Home brings it out
             // beside the rail (owner ruling 2026-12-09).
             homePeek={sidebarReveal.homePeek}
+            // And a door's glyph brings that door's list out the same way
+            // (owner ruling 2026-12-18).
+            doorPeek={sidebarReveal.doorPeek}
             dogSlot={<DogSidebarButton onSelect={sidebarSelectWorkspace} />}
             accountSlot={
               <SidebarAccountBar
@@ -5019,7 +5047,7 @@ export default function WorkspaceManager() {
             }
           />
           <SidebarRevealZones reveal={sidebarReveal} />
-          <SidebarRevealFrame reveal={sidebarReveal}>
+          <SidebarRevealFrame reveal={sidebarReveal} door={renderDoorPeek}>
             <WorkspaceSidebar
               workspaces={visibleWorkspaces}
               activeWorkspaceId={windowActiveWorkspaceId}

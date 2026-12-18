@@ -846,13 +846,16 @@ Wire: `extension.frame`, `extension.call`, `extension.contributions` (capability
 the chats are listed while it is open, as Settings lists its pages): the door's page and its list, handed to
 `GlobalSurfaceShell` as the door's rail, which the window lifts into the sidebar's column, in
 `src/renderer/src/components/extensions/ExtensionDoorPage.tsx`, registered for such a door by
-`src/renderer/src/modules/extension-contributions.tsx`; each door's last list, kept for the window's life, and the
-presses that wait for its frame, in `src/renderer/src/modules/door-nav.ts`; the frame calls `nav.set` and
+`src/renderer/src/modules/extension-contributions.tsx`; each door's last list, kept in the window and remembered in
+its local storage across restarts, and the presses that wait for its frame, in `src/renderer/src/modules/door-nav.ts`;
+with the chat list hidden, resting on a rail door's glyph shows its list in the rail's pop-out (`DoorNavPeek` in
+`ExtensionDoorPage.tsx`, `RailDoorGlyph` in `AppRail.tsx`, the pop-out in `sidebarHoverReveal.tsx`), and a row there
+opens the door on that row; the frame calls `nav.set` and
 `nav.select`, carried out in `src/renderer/src/modules/extension-frame-host.ts`, and the frame's `studio.nav` and its
 `nav.select`, `nav.create` and `nav.menu` events in `src/server/extensions/frames/frame-bootstrap.ts`; the list's
 shape and checks in `packages/extension-sdk/src/door-nav.ts`. Tests:
 `src/renderer/src/components/extensions/ExtensionDoorPage.test.tsx`, `src/renderer/src/modules/door-nav.test.ts`,
-`src/server/extensions/frames/frame-door-nav.test.ts`, `packages/extension-sdk/test/door-nav.test.ts`.
+`src/renderer/src/modules/door-nav.storage.test.ts`, `src/server/extensions/frames/frame-door-nav.test.ts`, `packages/extension-sdk/test/door-nav.test.ts`.
 
 **The doors of a desktop's WSL and SSH servers** (each server hosts its own extensions, and a desktop window shows
 the doors of its WSL distributions' and SSH machines' servers beside its own, on the rail and the Extensions page,
@@ -1541,9 +1544,10 @@ window registers it in `src/renderer/src/modules/extension-contributions.tsx` an
 with an `<img>` from a data URL that the Studio serves (`src/renderer/src/modules/extension-rail-icons.tsx`,
 `extension.content` with kind `railIcon` in `src/main/modules/extension-content.ts`), so it shows in a paired window
 and a browser tab too. The manifest field and its checks are in `packages/extension-sdk/src/extension-manifest.ts`
-and `packages/extension-sdk/src/cli-authoring.ts`. With the chat list hidden, Home brings it out beside the rail (the hover and
-keyboard reveal in `src/renderer/src/components/workspace/sidebarHoverReveal.tsx`, which the window's left edge
-also calls); the update glyph in `AppUpdateRailButton.tsx` and `appUpdateRail.ts`. Restart
+and `packages/extension-sdk/src/cli-authoring.ts`. With the chat list hidden, Home brings it out beside the rail in a
+tall card that floats over the chat, and a door's glyph brings that door's list out in the same card (the hover and
+keyboard pop-out in `src/renderer/src/components/workspace/sidebarHoverReveal.tsx` and `.sidebar-reveal` in
+`src/renderer/src/assets/index.css`, which the window's left edge also calls); the update glyph in `AppUpdateRailButton.tsx` and `appUpdateRail.ts`. Restart
 to update waits for the agents that are working, ten minutes at most, and a press while it waits is Update now
 (`src/main/update-service.ts`, counted by `whatQuitStops` in `src/main/app-services.ts`). The
 account button's face (the app's logo; there is nothing to sign in to) in `src/renderer/src/components/brand/BrandMark.tsx`. The account menu is a sliding menu

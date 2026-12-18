@@ -5,8 +5,9 @@ import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, test } from 'vitest'
 
+import { resetDoorNavs, setDoorNav } from '../../modules/door-nav'
 import type { RegisteredGlobalSurface, SurfaceIconComponent } from '../../modules/renderer-host'
-import { AppRail, railDoorsOf, type RailSurface } from './AppRail'
+import { AppRail, railDoorsOf, type RailPeek, type RailSurface } from './AppRail'
 
 // The extensions' doors on the app rail (owner, 2026-12-16): a door that names
 // a `railIcon` stands below the app's own glyphs, under Dog, and above the
@@ -42,6 +43,7 @@ afterEach(async () => {
   host?.remove()
   root = null
   host = null
+  resetDoorNavs()
 })
 
 // What an extension's rail glyph draws: its own picture.
@@ -88,7 +90,12 @@ test('only doors that ask for the rail stand on it, in order of extension name, 
   probe.remove()
 })
 
-function render(props: { doors: readonly RailSurface[]; active: string | null; opened: string[] }) {
+function render(props: {
+  doors: readonly RailSurface[]
+  active: string | null
+  opened: string[]
+  doorPeek?: (doorId: string) => RailPeek
+}) {
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
@@ -101,6 +108,7 @@ function render(props: { doors: readonly RailSurface[]; active: string | null; o
         doors={props.doors}
         activeGlobalSurface={props.active}
         onOpenSurface={(surface) => props.opened.push(surface.id)}
+        {...(props.doorPeek ? { doorPeek: props.doorPeek } : {})}
         dogSlot={<button aria-label="Dog" />}
         accountSlot={<div data-foot="">foot</div>}
       />,
@@ -152,4 +160,17 @@ test('with no doors on the rail, nothing stands between Dog and the foot', () =>
   assert.deepEqual(labels(), ['Home', 'Extensions', 'Dog'])
   assert.equal(nav.querySelector('[data-rail-doors]')?.children.length, 0)
   assert.equal(nav.querySelector('img'), null)
+})
+
+test('with the chat list hidden, a door that has set a list brings it out from its glyph, and one that has not keeps its tooltip', () => {
+  setDoorNav('local.tides:tides', { items: [{ id: 'high', label: 'High tide' }] })
+  const asked: string[] = []
+  const peek = (doorId: string): RailPeek => {
+    asked.push(doorId)
+    return { open: doorId === 'local.tides:tides', triggerProps: {} }
+  }
+  const { button } = render({ doors: doors(), active: null, opened: [], doorPeek: peek })
+  assert.deepEqual(asked, ['local.tides:tides'], 'only the door with a list asks for the pop-out')
+  assert.equal(button('Tides').getAttribute('aria-expanded'), 'true')
+  assert.equal(button('Charts').getAttribute('aria-expanded'), null)
 })

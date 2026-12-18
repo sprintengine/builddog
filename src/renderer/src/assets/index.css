@@ -1990,16 +1990,24 @@ samp,
   }
 }
 
-/* The collapsed sidebar shown at the window's left edge
- * (workspace/sidebarHoverReveal.tsx): the drawer's elevation and motion,
- * sliding from the left, out from behind the rail. It floats over the
- * workspace, so it stands on the app's opaque ground: under glass or tinted
- * the sidebar's own canvas is see-through, which over a chat would show the
- * chat through the list. */
+/* The pop-out at the rail (workspace/sidebarHoverReveal.tsx): the hidden chat
+ * list, or a door's list, shown for a moment beside the rail. It is a tall card
+ * that floats over the workspace (owner ruling 2026-12-18), not a column the
+ * height of the window: it starts under the window's 36px band, stands one card
+ * gap off the rail and off the window's foot, and has the shell's card corners
+ * and a hairline. It has the drawer's elevation and motion, sliding from the
+ * left, out from behind the rail, and its slide runs one gap further so no
+ * sliver of it waits at the rail's edge. It stands on the sidebar card's own
+ * opaque ground: under glass or tinted the sidebar's canvas is see-through,
+ * which over a chat would show the chat through the list. */
 .sidebar-reveal {
-  background-color: var(--bg-app);
+  margin: var(--sidebar-reveal-top) 0 var(--shell-card-gap) var(--shell-card-gap);
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--shell-card-radius);
+  background-color: var(--bg-surface);
   box-shadow: var(--shadow-drawer);
-  transform: translate3d(-100%, 0, 0);
+  transform: translate3d(calc(-100% - var(--shell-card-gap)), 0, 0);
   will-change: transform;
 }
 .sidebar-reveal[data-reveal="open"] {

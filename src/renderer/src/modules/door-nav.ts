@@ -1,9 +1,11 @@
 import { useSyncExternalStore } from 'react'
 
-import type {
-  ExtensionDoorNav,
-  ExtensionDoorNavEventName,
-  ExtensionDoorNavEvents,
+import {
+  doorNavProblem,
+  normalizeDoorNav,
+  type ExtensionDoorNav,
+  type ExtensionDoorNavEventName,
+  type ExtensionDoorNavEvents,
 } from '../../../../packages/extension-sdk/src/door-nav'
 import { extensionSurfaceId } from '../../../shared/modules/extension-ids'
 import { onExtensionRetired } from './extension-surfaces'
@@ -11,8 +13,13 @@ import { onExtensionRetired } from './extension-surfaces'
 // The lists that doors keep in the window's sidebar (`"sidebar": true`), by the
 // door's surface id. The door's frame sets its list with `studio.nav.set`, and
 // the sidebar draws it while the door is open (DoorNavRail.tsx). The list is
-// kept here after the door closes, for as long as the window is open, so the
-// next open shows it at once, before the frame has loaded and set it again.
+// kept here after the door closes, so the next open shows it at once, before
+// the frame has loaded and set it again.
+//
+// The last list that each door set is also remembered in the window's local
+// storage, so that it outlives a restart. Resting on a door's rail glyph shows
+// it in the rail's pop-out (sidebarHoverReveal.tsx) before the door has been
+// opened in this session, and the door's first open shows it at once too.
 //
 // What the person does with the list (a row pressed, the "New …" row, an item
 // of a row's right-click menu) is sent to the door's frame through the bridge
@@ -21,8 +28,7 @@ import { onExtensionRetired } from './extension-surfaces'
 // until the frame has been greeted.
 //
 // A module-level map with listeners, like surfaceView.ts: the rail and the
-// frame's mount are far apart in the tree, and the list is window state that
-// is never persisted.
+// frame's mount are far apart in the tree.
 
 type DoorNavEntry = {
   nav: ExtensionDoorNav | null
@@ -46,7 +52,65 @@ function changed(): void {
 }
 
 function entryOf(surfaceId: string): DoorNavEntry {
-  return entries.get(surfaceId) ?? EMPTY
+  const entry = entries.get(surfaceId)
+  if (entry) return entry
+  const stored = storedNav(surfaceId)
+  if (!stored) return EMPTY
+  const loaded = { nav: stored, presses: 0 }
+  entries.set(surfaceId, loaded)
+  return loaded
+}
+
+// Where each door's last list is remembered, by its surface id.
+const STORED_PREFIX = 'door-nav:'
+/** A list larger than this is not remembered: it would crowd the window's storage. */
+const MAX_STORED_CHARS = 64 * 1024
+// What was last written for each door, so an unchanged list is not written again.
+const written = new Map<string, string>()
+// Doors whose storage has been read and held nothing, so it is not read again.
+const absent = new Set<string>()
+
+function storage(): Storage | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage
+  } catch {
+    return null
+  }
+}
+
+function storedNav(surfaceId: string): ExtensionDoorNav | null {
+  if (absent.has(surfaceId)) return null
+  const nav = readStoredNav(surfaceId)
+  if (!nav) absent.add(surfaceId)
+  return nav
+}
+
+function readStoredNav(surfaceId: string): ExtensionDoorNav | null {
+  try {
+    const raw = storage()?.getItem(STORED_PREFIX + surfaceId) ?? null
+    if (!raw) return null
+    const value: unknown = JSON.parse(raw)
+    // Checked as a frame's list is: the storage is the window's, but nothing
+    // read back from it is trusted to be the shape that was written.
+    if (doorNavProblem(value) !== null) return null
+    written.set(surfaceId, raw)
+    return normalizeDoorNav(value as ExtensionDoorNav)
+  } catch {
+    return null
+  }
+}
+
+function rememberNav(surfaceId: string, nav: ExtensionDoorNav): void {
+  const raw = JSON.stringify(nav)
+  absent.delete(surfaceId)
+  if (written.get(surfaceId) === raw) return
+  written.set(surfaceId, raw)
+  try {
+    if (raw.length > MAX_STORED_CHARS) storage()?.removeItem(STORED_PREFIX + surfaceId)
+    else storage()?.setItem(STORED_PREFIX + surfaceId, raw)
+  } catch {
+    // Storage that is full or refused only costs the list after a restart.
+  }
 }
 
 export function getDoorNav(surfaceId: string): DoorNavEntry {
@@ -58,6 +122,15 @@ export function subscribeDoorNav(listener: () => void): () => void {
   return () => {
     listeners.delete(listener)
   }
+}
+
+/** Whether a door has a list to show in the rail's pop-out. */
+export function useDoorHasNav(surfaceId: string): boolean {
+  return useSyncExternalStore(
+    subscribeDoorNav,
+    () => (entryOf(surfaceId).nav?.items.length ?? 0) > 0,
+    () => false,
+  )
 }
 
 /** A door's list and how often it was used, as a subscription. */
@@ -72,6 +145,7 @@ export function useDoorNav(surfaceId: string): DoorNavEntry {
 /** The door's frame set its list (already checked and normalized). */
 export function setDoorNav(surfaceId: string, nav: ExtensionDoorNav): void {
   entries.set(surfaceId, { ...entryOf(surfaceId), nav })
+  rememberNav(surfaceId, nav)
   changed()
 }
 
@@ -130,7 +204,13 @@ export function attachDoorNavFrame(surfaceId: string, send: Send): () => void {
   }
 }
 
-/** An extension taken out of the window (uninstalled, switched off, no longer approved) takes its doors' lists. */
+/**
+ * An extension taken out of the window (uninstalled, switched off, no longer
+ * approved, or changed and about to be registered again) takes its doors'
+ * lists out of the window. The remembered copies stay: an extension that is
+ * changed or switched back on shows its last lists again, and one that is gone
+ * has no door to show them in.
+ */
 export function forgetDoorNavs(extensionKey: string): void {
   const prefix = extensionSurfaceId(extensionKey, '')
   let any = false
@@ -147,6 +227,13 @@ onExtensionRetired(forgetDoorNavs)
 
 /** For tests: forget every list. */
 export function resetDoorNavs(): void {
+  const store = storage()
+  if (store) {
+    const keys = Array.from({ length: store.length }, (_, index) => store.key(index))
+    for (const key of keys) if (key?.startsWith(STORED_PREFIX)) store.removeItem(key)
+  }
+  written.clear()
+  absent.clear()
   entries.clear()
   frames.clear()
   waiting.clear()

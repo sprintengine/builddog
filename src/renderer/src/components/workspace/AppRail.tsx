@@ -1,6 +1,7 @@
 import React from 'react'
 
 import { ExtensionsGlyph } from '../AppIcons'
+import { useDoorHasNav } from '../../modules/door-nav'
 import type { RegisteredGlobalSurface, SurfaceIconComponent } from '../../modules/renderer-host'
 import { Badge } from '../ui/Badge'
 import { IconButton } from '../ui/Buttons'
@@ -29,7 +30,9 @@ import { copy } from '../../../../shared/copy'
 // account, in that order. The bell that stood above them is gone (Settings ▸
 // Log and a failure toast took its place).
 // With the sidebar hidden, the rail stays, and resting on Home brings the chat
-// list out beside it for a moment (sidebarHoverReveal.tsx).
+// list out beside it for a moment, in a tall card over the chat
+// (sidebarHoverReveal.tsx). Resting on a door's glyph brings that door's list
+// out in the same card, for a door that has set one.
 //
 // TWO glyphs at the top, Dog's face under them while he is on, the
 // extensions' doors under him, and three at the foot:
@@ -207,6 +210,10 @@ type AppRailProps = {
   // pointer rests on it or the keyboard is on it (sidebarHoverReveal.tsx).
   // Absent while the chat list shows.
   homePeek?: RailPeek
+  // The chat list is hidden: a door's glyph brings that door's list out beside
+  // the rail in the same pop-out, for a door that has set a list
+  // (sidebarHoverReveal.tsx). Absent while the chat list shows.
+  doorPeek?: (doorId: string) => RailPeek
   // The chat list is hidden, so the chat stands beside the rail: the rail takes
   // the chat's ground, and keeps the card gap toward it itself, as the chat
   // list's column does when it is there.
@@ -309,6 +316,7 @@ export function AppRail({
   accountSlot,
   dogSlot,
   homePeek,
+  doorPeek,
   besideChat = false,
   menuSlot = null,
 }: AppRailProps) {
@@ -412,21 +420,50 @@ export function AppRail({
         {doors.length > 0 ? (
           <div className="app-no-drag flex flex-col items-center gap-1.5 px-2 pb-1.5 pt-1.5">
             {doors.map((door) => (
-              <RailGlyph
+              <RailDoorGlyph
                 key={door.id}
-                label={door.label}
-                current="surface"
+                door={door}
                 active={activeGlobalSurface === door.id}
                 badge={badges?.[door.id]}
-                onClick={() => onOpenSurface(door)}
-              >
-                <door.Icon className="icon-lg" />
-              </RailGlyph>
+                peek={doorPeek}
+                onOpen={onOpenSurface}
+              />
             ))}
           </div>
         ) : null}
       </div>
       {accountSlot}
     </nav>
+  )
+}
+
+// A door's glyph. It brings the door's list out beside the rail only once the
+// door has set one (door-nav.ts remembers the last one across restarts): a
+// door with nothing to list keeps its tooltip, and a press opens it.
+function RailDoorGlyph({
+  door,
+  active,
+  badge,
+  peek,
+  onOpen,
+}: {
+  door: RailSurface
+  active: boolean
+  badge?: RailBadge | null
+  peek?: (doorId: string) => RailPeek
+  onOpen: (surface: RailSurface) => void
+}) {
+  const hasNav = useDoorHasNav(door.id)
+  return (
+    <RailGlyph
+      label={door.label}
+      current="surface"
+      active={active}
+      badge={badge}
+      {...(peek && hasNav ? { peek: peek(door.id) } : {})}
+      onClick={() => onOpen(door)}
+    >
+      <door.Icon className="icon-lg" />
+    </RailGlyph>
   )
 }

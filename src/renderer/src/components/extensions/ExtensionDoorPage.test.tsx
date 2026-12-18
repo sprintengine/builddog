@@ -8,7 +8,7 @@ import { afterEach, beforeEach, test } from 'vitest'
 import { attachDoorNavFrame, getDoorNav, resetDoorNavs, setDoorNav } from '../../modules/door-nav'
 import { ContextRailSlotContext } from '../workspace/globalSurface/contextRail'
 import { SurfaceExitContext } from '../workspace/globalSurface/surfaceBackNav'
-import { DoorNavRail, doorNavSections } from './ExtensionDoorPage'
+import { DoorNavPeek, DoorNavRail, doorNavSections } from './ExtensionDoorPage'
 import { GlobalSurfaceShell } from '../workspace/globalSurface/GlobalSurfaceShell'
 
 // A door that lists its navigation in the sidebar (`"sidebar": true`): its
@@ -156,4 +156,26 @@ test('the rail is declared before the door has set any list, and lifts into the 
   await act(async () => setDoorNav(DOOR, { items: [{ id: 'b1', label: 'Roadmap' }] }))
   assert.equal(column.querySelectorAll('[data-door-nav-row]').length, 1)
   column.remove()
+})
+
+test('in the rail’s pop-out the list has no row back to the chats, and a press opens the door, which hears it once it loads', async () => {
+  setDoorNav(DOOR, {
+    items: [
+      { id: 'b1', label: 'Roadmap' },
+      { id: 'b2', label: 'Ideas' },
+    ],
+    selected: 'b1',
+    create: { label: 'New board' },
+  })
+  const opened: string[] = []
+  await render(<DoorNavPeek surfaceId={DOOR} title="Canvas" width={260} onUse={() => opened.push('open')} />)
+  assert.ok(host!.querySelector('[role="region"][aria-label="Canvas"]'))
+  assert.ok(!(host!.textContent ?? '').includes('Chats'))
+  await act(async () => rows()[1]!.click())
+  assert.deepEqual(opened, ['open'])
+  assert.equal(getDoorNav(DOOR).nav?.selected, 'b2')
+  // The door's page loads after the press, and hears it then.
+  const heard: unknown[] = []
+  attachDoorNavFrame(DOOR, (event, payload) => heard.push([event, payload]))
+  assert.deepEqual(heard, [['nav.select', { id: 'b2' }]])
 })
