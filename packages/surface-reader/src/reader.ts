@@ -94,6 +94,26 @@ export type SurfaceReaderOptions = {
 export type SurfaceView = ComponentTreeResult
 
 /**
+ * What a component instance of the last view was drawn from, for a layer that
+ * merges several servers' views of one door (merge.ts): the data path of the
+ * list that its template drew its items from, and the data path of each prop
+ * that is bound straight to one (`text` included). Paths are absolute, as
+ * they were resolved for that instance.
+ */
+export type SurfaceDrawnNode = { list?: string; bound?: Readonly<Record<string, string>> }
+
+/**
+ * The name of a component instance in the tree: the root is `"root"`, a
+ * static child adds `/` and its quoted id, and an item of a template adds its
+ * quoted key in brackets. A tree node's `key` is its id or its item's key, so
+ * a walk of the tree names each instance as the reader does.
+ */
+export function surfaceChildInstance(parent: string | null, key: string, item: boolean): string {
+  if (parent === null) return JSON.stringify(key)
+  return item ? `${parent}[${JSON.stringify(key)}]` : `${parent}/${JSON.stringify(key)}`
+}
+
+/**
  * What became of an envelope from the worker: applied, or refused itself, and
  * either way the sentence of an action of this viewer's that the worker
  * refused. An envelope whose messages are refused still answers the actions.
@@ -129,6 +149,13 @@ export type SurfaceReader = {
   act(name: string, context: Record<string, unknown>, write?: { path: string; value: unknown }): void
   /** The value at a path of the data as it is drawn: the worker's, with this viewer's writes and pending edits. */
   read(path?: string): unknown
+  /** What each component instance of the current view was drawn from, by instance (`surfaceChildInstance`). */
+  drawn(): ReadonlyMap<string, SurfaceDrawnNode>
+  /**
+   * A short fingerprint of the surface's components as the worker sent them,
+   * the same for two surfaces with the same layout; empty with no surface.
+   */
+  layout(): string
   /** The surface the reader holds, if any. */
   readonly surfaceId: string | null
   /** The revision of the shared model that the last envelope carried; zero before any. */
@@ -644,6 +671,10 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
   /** Where the press being dispatched was drawn, so that a function's write finds its item in both layers. */
   let actingScope: Scope | null = null
   let cached: SurfaceView | null = null
+  /** What each instance of the cached view was drawn from. */
+  let drawnNodes = new Map<string, SurfaceDrawnNode>()
+  /** The fingerprint of the components, made again after they change. */
+  let layoutPrint: string | null = null
   /** Callback ids by the component instance and prop they stand for, kept while they are drawn. */
   let ids = new Map<string, string>()
   let handlers = new Map<string, Handler>()
@@ -838,6 +869,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
     if (update)
       try {
         processor.processMessages(update.raw as never)
+        layoutPrint = null
       } catch (error) {
         takeBack()
         return refused(update.kind, error)
@@ -846,6 +878,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
     if (candidate && first) {
       processor.dispose()
       processor = candidate
+      layoutPrint = null
       surface = (processor.model.getSurface(first.body.surfaceId as string) as SurfaceModel | undefined) ?? null
       // A fresh snapshot: the edits sent before it will not be answered, and the numbers start again.
       confirmed = surface ? target : null
@@ -869,6 +902,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       ids = new Map()
       handlers = new Map()
       edits.clear()
+      layoutPrint = null
     }
     return { ok: true, written: candidate ? [] : written }
   }
@@ -917,10 +951,21 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
 
   function buildWithin(): SurfaceView {
     const current = surface
+    drawnNodes = new Map()
     if (!current || !current.componentsModel.has('root')) return { ok: true, tree: null, nodes: 0, warnings: [] }
     const warnings = new Set<string>()
     const nextIds = new Map<string, string>()
     const nextHandlers = new Map<string, Handler>()
+    const nextDrawn = new Map<string, SurfaceDrawnNode>()
+    /** The absolute path of a binding where it is drawn, or null when it cannot be resolved. */
+    const boundPath = (ctx: DataContext, value: unknown): string | null => {
+      if (!isBinding(value)) return null
+      try {
+        return ctx.resolvePath(value['@path'])
+      } catch {
+        return null
+      }
+    }
     let built = 0
 
     const context = (scope: Scope) => new DataContext(current, scope.path, scope.index)
@@ -1009,6 +1054,14 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
         const shown = EMPTY_VALUE[type]!
         props[unheld] = props[shown.default] !== undefined ? props[shown.default] : shown.empty
       }
+      // Where each prop that is bound straight to the data reads it, for a layer that merges servers.
+      let boundProps: Record<string, string> | null = null
+      for (const [prop, value] of Object.entries(raw)) {
+        if (prop !== 'text' && (STRUCTURE.has(prop) || !Object.hasOwn(specs, prop) || specs[prop]!.action)) continue
+        const at = boundPath(ctx, value)
+        if (at !== null) (boundProps ??= {})[prop] = at
+      }
+      if (boundProps) nextDrawn.set(instance, { bound: boundProps })
 
       // What the children are built inside: a board records its lanes, and a lane its cards.
       let inner: Owner = {}
@@ -1086,6 +1139,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
           let items: unknown
           try {
             base = ctx.resolvePath(list.path)
+            nextDrawn.set(instance, { ...nextDrawn.get(instance), list: base })
             items = current.dataModel.get(base)
           } catch (error) {
             // Paths are checked when a message is applied, so this only holds the line behind that check.
@@ -1160,6 +1214,7 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
     }
     ids = nextIds
     handlers = nextHandlers
+    drawnNodes = nextDrawn
     for (const id of [...edits.keys()]) if (!handlers.has(id)) edits.delete(id)
     const checked = parseComponentTree(raw ?? null)
     if (!checked.ok) return checked
@@ -1451,6 +1506,15 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
         return undefined
       }
     },
+    drawn() {
+      cached ??= build()
+      return drawnNodes
+    },
+    layout() {
+      if (!surface) return ''
+      layoutPrint ??= layoutFingerprint(surface)
+      return layoutPrint
+    },
     get surfaceId() {
       return surface?.id ?? null
     },
@@ -1476,6 +1540,29 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
 }
 
 class Refusal extends Error {}
+
+/**
+ * A fingerprint of a surface's components: each one's id, type and props as
+ * the worker sent them, in the order of their ids, hashed (FNV-1a, 32 bits).
+ * Two servers that run the same layout give the same fingerprint.
+ */
+function layoutFingerprint(surface: SurfaceModel): string {
+  const entries = [...surface.componentsModel.entries]
+    .map(([id, model]) => [id, model.type, model.properties] as const)
+    .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+  let text: string
+  try {
+    text = JSON.stringify(entries)
+  } catch {
+    return 'unreadable'
+  }
+  let hash = 0x811c9dc5
+  for (let index = 0; index < text.length; index += 1) {
+    hash ^= text.charCodeAt(index)
+    hash = Math.imul(hash, 0x01000193) >>> 0
+  }
+  return `${hash.toString(16)}.${entries.length}`
+}
 
 /**
  * How much work one view, or one action, may take. A component, an item of a

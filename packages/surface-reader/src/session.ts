@@ -15,7 +15,7 @@ import {
   type ExtensionDoorNavEvents,
 } from '../../extension-sdk/src/door-nav.js'
 import type { SurfaceChatTarget, SurfaceFileTarget } from './functions.js'
-import { createSurfaceReader, type SurfaceReader, type SurfaceView } from './reader.js'
+import { createSurfaceReader, type SurfaceDrawnNode, type SurfaceReader, type SurfaceView } from './reader.js'
 
 // One surface panel as a client draws it, over the Studio that runs its
 // extension: the `surfaces.panel` subscription, the surface reader that
@@ -62,6 +62,13 @@ export type SurfacePanelState = {
    * for a panel.
    */
   nav: ExtensionDoorNav | null
+  /**
+   * What each component instance of `view` was drawn from (reader.ts,
+   * `drawn`), for the layer that merges one door from several servers.
+   */
+  drawn: ReadonlyMap<string, SurfaceDrawnNode>
+  /** A fingerprint of the surface's layout (reader.ts, `layout`); empty before the first snapshot. */
+  layout: string
 }
 
 export type SurfacePanelSession = {
@@ -185,6 +192,8 @@ export function createSurfaceSession(options: SurfaceSessionOptions): SurfacePan
     refused: null,
     pendingEdits: [],
     nav: null,
+    drawn: new Map(),
+    layout: '',
   }
   // The viewer whose envelopes the reader holds now; null until the first, and while the panel cannot be drawn.
   let viewer: string | null = null
@@ -207,7 +216,12 @@ export function createSurfaceSession(options: SurfaceSessionOptions): SurfacePan
   }
 
   function change(next: Partial<SurfacePanelState>): void {
-    state = { ...state, ...next, ...('view' in next ? { nav: navNow() } : {}), revision: state.revision + 1 }
+    state = {
+      ...state,
+      ...next,
+      ...('view' in next ? { nav: navNow(), drawn: reader.drawn(), layout: reader.layout() } : {}),
+      revision: state.revision + 1,
+    }
     for (const listener of [...listeners]) listener()
   }
 
