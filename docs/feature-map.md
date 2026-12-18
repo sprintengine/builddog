@@ -1609,7 +1609,7 @@ reason); remote control in `src/server/policy/remote-control-policy.ts` and
 `src/main/automation/tailnet/tailnet-service.ts`; the CLI version check in `src/main/cli-version-advisory-service.ts`
 and the window's switch in `src/renderer/src/components/settings/SettingsPanel.tsx`. The server CLI's `policy check`,
 `policy show` and `policy templates` are `src/server/policy/policy-commands.ts` and
-`src/server/policy/policy-templates.ts`. Doc: `docs/managed-policy.md`. Tests: `src/shared/policy/policy-validate.test.ts`,
+`src/server/policy/policy-templates.ts`. Docs: `docs/managed-policy.md`, and `docs/network-and-data.md`, which lists every connection that the app makes and the key that stops it. Tests: `src/shared/policy/policy-validate.test.ts`,
 `src/shared/policy/policy-limits.test.ts`, `src/server/policy/policy-source.test.ts`,
 `src/server/policy/policy-templates.test.ts`, `src/server/policy/managed-policy-doc.test.ts`,
 `src/server/extensions/extension-policy.test.ts`, `src/main/agent-policy.test.ts`,
