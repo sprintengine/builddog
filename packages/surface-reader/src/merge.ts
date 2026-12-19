@@ -265,6 +265,10 @@ export function createMergedDoorSession(
   let chosen: string | null = null
   /** The row that the layer last sent each server to bring it onto the chosen one, by tag. */
   const rowSent = new Map<string, string>()
+  /** The servers that a press of the person's went to, whose answer may move their own row, by tag. */
+  const acted = new Set<string>()
+  /** The viewer of each server's snapshot when its row was last looked at, by tag: a new one is a fresh snapshot. */
+  const seenRun = new Map<string, string>()
   /** What the layer sends the servers once the state is drawn: the rows and the values that keep them as one. */
   const queued: Array<() => void> = []
   let computing = false
@@ -607,8 +611,11 @@ export function createMergedDoorSession(
   /**
    * Keep every server on the row that the person chose. With none chosen yet,
    * the door takes the lead's. A server on another row is sent the chosen row
-   * once, unless it is the server that the person acted on last and it moved
-   * to a row by itself: then the door follows it.
+   * once. The door follows a server only when its move answers the person's
+   * own press there: it is the server that the person acted on last, a press
+   * went to it, and its snapshot is the one that the press went to. A fresh
+   * snapshot, from an attach, a reconnect or a retry, opens on the row that
+   * the server remembers, and it is always brought back.
    */
   function settleRows(first: Record_, all: readonly Record_[]): void {
     const navOf = (record: Record_) => record.state?.nav ?? null
@@ -635,9 +642,18 @@ export function createMergedDoorSession(
           rowSent.delete(record.tag)
           continue
         }
-        if (record.tag === overlayServer && selected !== null && !rowSent.has(record.tag)) {
+        const fresh = seenRun.get(record.tag) !== record.state!.run
+        if (fresh) acted.delete(record.tag)
+        if (
+          !fresh &&
+          acted.has(record.tag) &&
+          record.tag === overlayServer &&
+          selected !== null &&
+          !rowSent.has(record.tag)
+        ) {
           chosen = wideRows.has(selected) ? selected : tagged(record.tag, selected)
           focus = wideRows.has(selected) ? null : record.tag
+          acted.delete(record.tag)
           rowSent.clear()
           followed = true
           break
@@ -649,8 +665,9 @@ export function createMergedDoorSession(
           if (record.session === session) session.navigate('nav.select', { id: want })
         })
       }
-      if (!followed) return
+      if (!followed) break
     }
+    for (const record of all) if (record.state?.view?.ok) seenRun.set(record.tag, record.state.run)
   }
 
   /** Whether a server shows the row that the person chose, so that its items belong in the door. */
@@ -862,6 +879,7 @@ export function createMergedDoorSession(
           overlayServer = record.tag
           recompute()
         }
+        acted.add(record.tag)
         record.session.dispatch(parsed.id, args, extra)
         return
       }
@@ -892,6 +910,7 @@ export function createMergedDoorSession(
         const to = (focus !== null && byTag(focus)) || lead()
         if (!to?.session) return
         overlayServer = to.tag
+        acted.add(to.tag)
         to.session.navigate(event, payload)
         recompute()
         return

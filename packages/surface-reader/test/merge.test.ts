@@ -697,3 +697,20 @@ test('a field that only writes its value holds the same words on every server', 
   assert.equal(find(tree(servers[0]!.session), byId('draft'))!.props.value, '')
   assert.equal(a.heard.length, told)
 })
+
+test('a server whose subscription starts again on its own remembered row is brought back, not followed', async () => {
+  const { b, merged, servers } = machinesWith({ a: ['builddog'], b: ['website'] })
+  await settled()
+  // The person opens a task of the other machine, which is then the server that they acted on last.
+  merged.dispatch(callback(cardOf(merged, 'B one'), 'onPress'), [], { gesture: true })
+  await settled()
+  // Meanwhile "website" is chosen on that machine itself, and its subscription here starts again.
+  const remembered = boardData({ todo: [{ id: 't1', title: 'B one' }] }, ['website'])
+  remembered.view.nav = { selected: 'p:website' }
+  b.reset(remembered)
+  servers[1]!.session.retry()
+  await settled()
+  assert.equal(merged.state().nav!.selected, '*')
+  assert.deepEqual(b.heard.at(-1), { name: 'nav.select', context: { id: '*' } })
+  assert.deepEqual(lanes(merged).todo.cards, ['A one', 'B one'])
+})
