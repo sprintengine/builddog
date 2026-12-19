@@ -187,7 +187,8 @@ identity: a default kind from what the machine is, a default colour from a
 hash of its stable id, and both changeable in Settings › Machines. It marks a
 machine wherever a surface names one — the composer's context strip, a
 sidebar row, a chat tab, the machine picker's rows and Settings › Machines —
-and **never this machine**, which is the unmarked default. A sidebar row in the
+and **never this machine**, which is the unmarked default; a list that names
+every machine shows its row with a plain monitor in `text.muted`. A sidebar row in the
 project tree carries it trailing; a row's project line in a flat list leads
 with it, before the folder, in the folder's ink (owner, 2026-11-07), because
 two colours a few pixels apart clash and the line is about the project.

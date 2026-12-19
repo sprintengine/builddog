@@ -17409,7 +17409,6 @@ export const en = {
       },
       // src/renderer/src/components/workspace/agentComposer/MachineScopePicker.tsx
       machineScopePicker: {
-        machine: 'Machine',
         machineThisChatRunsOn: 'Machine this chat runs on',
         thisDevice: 'This device',
         askingWhatItHolds: 'Asking what it holds…',
