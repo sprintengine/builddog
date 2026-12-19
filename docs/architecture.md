@@ -117,7 +117,9 @@ has it.** (Record 0002.)
   values are added up. Every joined item is drawn against its own server's data
   and goes back to its own server when it is pressed.
 - The door's sidebar joins every machine's rows, with each machine's rows
-  together under its name.
+  together under its name. The extension declares which rows belong to the
+  whole door, and the client keeps every server on the row that the person
+  chose.
 - A row, an action or a setting that belongs to the whole door is sent to
   every server, and each server acts on its own records only.
 - A door that declares nothing is still one door. Choosing a machine's row

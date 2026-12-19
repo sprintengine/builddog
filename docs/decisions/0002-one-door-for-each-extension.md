@@ -27,7 +27,10 @@ the tasks of every machine.
     when it has the extension, and otherwise the first one that answers.
   - The extension declares in its `extension.json` which lists are joined and
     which values are added up, on the door, for example
-    `"merge": { "lists": ["/lanes/*", "/projects"], "sum": ["/view/counts/*"] }`.
+    `"merge": { "lists": ["/lanes/*", "/projects"], "sum": ["/view/counts/*"], "rows": ["*"] }`.
+    `rows` names the sidebar rows that belong to the whole door. Every other
+    row belongs to the machine that lists it, even when another machine lists
+    the same id, because two machines' records are different records.
   - Every item of a joined list is drawn against its own server's data and its
     own `/view`. Its key carries its server, so that two servers' `t1` never
     meet.
@@ -35,6 +38,9 @@ the tasks of every machine.
     another machine.
   - The door's sidebar list is joined, with each machine's rows together under
     the machine's name.
+  - The client owns the row that the person chose, as it owns every other
+    preference of the person's (record 0001). It keeps every server on that
+    row, and it never draws a door whose servers show different rows.
   - A row, an action or a setting that belongs to the whole door, such as "All
     projects" or the board's "Agents pick up ready tasks" switch, is sent to
     every server. Each server then acts on its own records only.
