@@ -71,6 +71,8 @@ export type InstalledExtensionsPlan = {
 export function planInstalledExtensions(
   input: InstalledExtensionsInput,
   workers: () => ExtensionWorkers,
+  /** Whether this machine's managed policy blocks an extension (`policyBlocksInstalled`). */
+  blockedByPolicy: (installed: InstalledModule) => boolean = () => false,
 ): InstalledExtensionsPlan {
   const plan: InstalledExtensionsPlan = {
     modules: [],
@@ -100,6 +102,13 @@ export function planInstalledExtensions(
     ])
     plan.moduleRoots[key] = installed.moduleRoot
     plan.mcpTools[key] = extension.contributes.mcpTools
+    // One that the managed policy does not allow is listed, so that its
+    // switch says why, and nothing of it loads, however it was approved.
+    if (blockedByPolicy(installed)) {
+      plan.modules.push({ manifest: installed.manifest })
+      plan.ineligible[key] = 'policy_blocked'
+      continue
+    }
     if (!isExtensionRunnable(standing) || !standing.verifiedFiles) {
       plan.modules.push({ manifest: installed.manifest })
       plan.ineligible[key] = standing.signature === 'invalid' ? 'invalid_signature' : 'unapproved'

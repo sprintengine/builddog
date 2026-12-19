@@ -1,3 +1,4 @@
+import { remoteControlRefusal } from '../policy/remote-control-policy'
 import { readFileSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -160,6 +161,10 @@ export async function serveWebOnTailnet(input: {
   log?: (message: string) => void
   deps?: TailscaleServeDeps
 }): Promise<WebTailscaleServe> {
+  // A machine whose managed policy switches remote control off does not
+  // publish the web client on the tailnet.
+  const refusedByPolicy = remoteControlRefusal()
+  if (refusedByPolicy) throw new Error(refusedByPolicy)
   const { localPort, servePort, runDir } = input
   const use = await readServePortUse(servePort, input.deps)
   if (use === null) throw new Error(describeServeDiagnostic('unavailable'))

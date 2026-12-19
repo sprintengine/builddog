@@ -24,6 +24,7 @@ import {
 } from '../../../../../packages/conversation-timeline/src/skillGlyphs'
 import { pickConversationSkillArtwork } from '../../../../../packages/conversation-protocol/src/skillArtwork'
 import type { SkillPluginArtwork } from '../../../../shared/electron-api'
+import { useArtworkSrc } from '../../studio/remoteArtwork'
 import { ExtensionIcon } from './ExtensionIcon'
 
 /**
@@ -109,16 +110,18 @@ export function SkillMark({
 }): JSX.Element {
   const [failed, setFailed] = useState<string | null>(null)
   const logo = hasLogo(given) ? given : skillLogoOf(pluginArtwork)
+  // A logo at a web address is read through the window's BuildDog (`useArtworkSrc`).
+  const shown = useArtworkSrc(hasLogo(logo) && logo.icon && !logo.glyph && !logo.mark ? logo.icon : null)
   if (hasLogo(logo)) {
     const { icon, iconPlated, glyph, mark } = logo
     if (icon && !glyph && !mark) {
       // A picture brings its own ground and fills the tile. One that will not
       // load falls back to the skill's glyph below, never to the plugin's
       // letters, as on the phone.
-      if (failed !== icon)
+      if (failed !== icon && shown)
         return (
           <img
-            src={icon}
+            src={shown}
             alt=""
             aria-hidden
             width={size}

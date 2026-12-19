@@ -6,6 +6,7 @@ import { test } from 'vitest'
 import type { HostedSourcesFeedReadResult } from '../../../packages/studio-protocol/src/public'
 import type { HostedFeedReadInput } from '../../shared/ipc/hosted-feeds'
 import { createHostedFeeds, type HostedFeedClients } from './hosted-feeds'
+import { setMachinePolicyForTests } from '../../server/policy/machine-policy'
 
 // The hosted feed as a Studio holds it: a client's read never touches the
 // network, and a refresh does.
@@ -45,6 +46,24 @@ test('a refresh fetches the feed', async () => {
   const { clients, reads } = fakeClients()
   await createHostedFeeds(() => clients).refresh()
   assert.deepEqual(reads.sources, [{}])
+})
+
+test('a refresh never fetches a feed that the managed policy switched off', async () => {
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { feeds: { skillSources: { enabled: false } } } },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  try {
+    const { clients, reads } = fakeClients()
+    const feeds = createHostedFeeds(() => clients)
+    await feeds.refresh()
+    assert.deepEqual(reads.sources, [], 'nothing was fetched')
+    assert.equal((await feeds.sourcesFeed()).ok, true, 'what is on disk is still read')
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+  }
 })
 
 test('the desktop’s hourly poller is what refreshes the feed', async () => {

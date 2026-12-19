@@ -111,6 +111,7 @@ import { createStudioSharedPlacesHandlers } from './studio-shared-places'
 import type { SharedPlacesService } from '../places/shared-places-service'
 import type { FileViews } from '../file-views/file-views'
 import type { AgentSurfaces } from '../agent-surfaces/agent-surfaces'
+import { createRemoteArtwork, type RemoteArtwork } from '../extensions/catalogue/remote-artwork'
 import {
   externalStudioUpdates,
   MANUAL_UPDATE_WORDS,
@@ -312,6 +313,8 @@ export type StudioRpcRouterOptions = {
   agentSkills?: StudioAgentSkills
   /** The modules beside this Studio; without it, `extension.read` and `extension.operate` are answered `unavailable`. */
   modules?: StudioModules
+  /** Where `extension.artwork` reads a catalogue's pictures; one of its own when not given. */
+  artwork?: RemoteArtwork
   /** What the Studio keeps beside its chats; without it, `usageLimits.*`, `usageLimitResumes.*`, `scheduledMessages.*`, `usage.report` and `conversationImport.*` are answered `unavailable`. */
   chatStores?: StudioChatStores
   /** The scheduled agents this Studio runs; without them, `schedules.*` is answered `unavailable`. */
@@ -573,6 +576,7 @@ function members<P extends { key: StudioConversationKey; commandId: string; limi
 
 export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRpcRouter {
   const { backend } = options
+  const artwork = options.artwork ?? createRemoteArtwork()
   // A refusal from below: logged in its own words under an opaque id, answered
   // in stable ones carrying that id, so a person can quote it and the log
   // still says what really happened.
@@ -2536,6 +2540,7 @@ export function createStudioRpcRouter(options: StudioRpcRouterOptions): StudioRp
       if (!lifecycle) return unserved('extension.catalogueImage')
       return { ok: true, result: await lifecycle.catalogue.image(catalogue, path, sha256) }
     },
+    'extension.artwork': async ({ url }) => ({ ok: true, result: await artwork.image(url) }),
     'extension.catalogueAdd': ({ url, commandId }, context) =>
       lifecycleCommand('extension.catalogueAdd', context, commandId, (lifecycle) => lifecycle.catalogue.add(url)),
     'extension.catalogueRemove': ({ url, commandId }, context) =>

@@ -207,3 +207,41 @@ test('the catalog carries the model manifest: a model the CLI has not listed yet
   // Drawn as the CLI's own row, which a phone built before the manifest knows.
   assert.equal(models.find((model) => model.id === 'claude-opus-5-1')?.origin, 'discovered')
 })
+
+test('the managed policy leaves out the CLIs that it does not allow, and the levels above its cap', async () => {
+  const { setMachinePolicyForTests } = await import('../policy/machine-policy')
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: {
+      version: 1,
+      organization: 'Acme',
+      limits: { agents: { allow: ['claude-code'], maxPermissionMode: 'auto' } },
+    },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  try {
+    const capped = plugin('claude-code', {
+      permissionPresets: {
+        manual: { args: [] },
+        auto: { args: [] },
+        bypass: { args: [] },
+        plan: { args: [], level: 'manual' },
+      },
+    })
+    const clis = await createStudioCliRuntimes({ listPlugins: () => [capped, ZAI, PLAIN], now: () => NOW }).list()
+    assert.ok(clis.ok)
+    assert.deepEqual(
+      clis.clis.map((entry) => entry.id),
+      ['claude-code'],
+    )
+    assert.deepEqual(clis.clis[0]!.permissionPresets, ['manual', 'auto'])
+    assert.ok(
+      (clis.clis[0]!.permissionModes as Array<{ id: string }>).every(
+        (mode) => mode.id !== 'bypass' && mode.id !== 'none',
+      ),
+    )
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+  }
+})

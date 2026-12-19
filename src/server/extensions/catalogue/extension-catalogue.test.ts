@@ -27,6 +27,8 @@ import { NO_EXTENSION_RUN } from '../../../main/modules/third-party-module-view'
 import { readInstallRecordsSync, readOwnerRecordsCacheSync, readReleaseLockSync } from './catalogue-files'
 import { AUTO_UPDATE_HOLD_BACK_MS, type CatalogueNotice } from './extension-catalogue'
 import { extensionCatalogueUrls } from './catalogue-fetch'
+import { setMachinePolicyForTests } from '../../policy/machine-policy'
+import type { ManagedPolicy } from '../../../shared/policy/policy-schema'
 
 // Installing from a catalogue entry and from a git URL, the refusals, the
 // kill list, and automatic updates, over a real lifecycle and local git
@@ -303,6 +305,54 @@ describe('installing from a catalogue entry', () => {
     expect(await env.lifecycle.catalogue.installFrom({ catalogue: 'community', id: 'acme.notes' })).toMatchObject({
       ok: true,
     })
+  })
+})
+
+describe('under a managed policy', () => {
+  afterEach(() => setMachinePolicyForTests({ state: 'unmanaged' }))
+  const managed = (limits: NonNullable<ManagedPolicy['limits']>) =>
+    setMachinePolicyForTests({
+      state: 'managed',
+      policy: { version: 1, organization: 'Acme', limits },
+      source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+      fingerprint: '0123456789abcdef',
+    })
+
+  test('a switched-off catalogue is never fetched, and an install from it is refused', async () => {
+    const env = setup()
+    const repo = env.repository('acme', 'studio-extensions', notesFiles(), 'notes')
+    env.serveCatalogue('community', [
+      {
+        id: 'acme.notes',
+        source: { url: repo.url, ref: 'main', path: 'notes' },
+        ownerId: 7,
+        releases: [await env.release(repo.folder)],
+      },
+    ])
+    managed({ feeds: { extensionCatalogue: { enabled: false } } })
+
+    const answer = await env.lifecycle.catalogue.installFrom({ catalogue: 'community', id: 'acme.notes' })
+    expect(answer.ok).toBe(false)
+    expect(await env.installed()).toEqual([])
+  })
+
+  test('an extension outside the allow list is refused before it is recorded', async () => {
+    const env = setup()
+    const repo = env.repository('acme', 'studio-extensions', notesFiles(), 'notes')
+    env.serveCatalogue('community', [
+      {
+        id: 'acme.notes',
+        source: { url: repo.url, ref: 'main', path: 'notes' },
+        ownerId: 7,
+        releases: [await env.release(repo.folder)],
+      },
+    ])
+    managed({ extensions: { allow: ['acme.board'] } })
+
+    const answer = await env.lifecycle.catalogue.installFrom({ catalogue: 'community', id: 'acme.notes' })
+    expect(answer).toMatchObject({ ok: false, message: expect.stringContaining('Acme') })
+    expect(readInstallRecordsSync(env.dataDir)['acme.notes']).toBeUndefined()
+    expect(existsSync(join(env.moduleRoot, 'acme.notes'))).toBe(false)
   })
 })
 

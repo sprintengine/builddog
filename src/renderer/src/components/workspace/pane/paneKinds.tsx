@@ -1,4 +1,5 @@
 import type { RegisteredModalSurfaceLauncher, SurfaceIconComponent } from '../../../modules/renderer-host'
+import { windowPolicyAllows } from '../../../studio/policyFeatures'
 import type { WorkspacePaneTabKind } from '../../../../../shared/workspace'
 import { copy } from '../../../../../shared/copy'
 import { ExtensionsGlyph } from '../../AppIcons'
@@ -190,7 +191,12 @@ export function composePaneKinds(
   moduleEnabled: (moduleId: string) => boolean,
   extensionPanels: readonly ExtensionPanelRow[] = [],
 ): PaneKindDefinition[] {
-  const kinds = STATIC_PANE_KINDS.filter((definition) => !definition.moduleId || moduleEnabled(definition.moduleId))
+  // The browser is left out where the managed policy turns it off.
+  const kinds = STATIC_PANE_KINDS.filter(
+    (definition) =>
+      (!definition.moduleId || moduleEnabled(definition.moduleId)) &&
+      (definition.kind !== 'browser' || windowPolicyAllows('browser')),
+  )
   const taken = new Set(kinds.map((definition) => definition.letter))
   for (const launcher of launchers) {
     if (!moduleEnabled(launcher.moduleId)) continue

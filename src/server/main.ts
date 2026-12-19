@@ -31,6 +31,13 @@ import {
   type StudioServerOptions,
 } from './studio-server'
 import { copy } from '../shared/copy'
+import {
+  defaultPolicyShowDataDirs,
+  nodePolicyShowDeps,
+  runPolicyCheck,
+  runPolicyShow,
+  runPolicyTemplates,
+} from './policy/policy-commands'
 
 // `studio-server`: the Studio core under plain Node.
 //
@@ -48,12 +55,14 @@ import { copy } from '../shared/copy'
 //   node out/server/server.cjs embed --workspace <id> --agent <id> [--frame-origin <url>]… [--ttl-hours <n>]
 //   node out/server/server.cjs embed --list | --revoke <embed id>
 //   node out/server/server.cjs triage [--agent claude|codex] [--logs-dir <dir>] [--print]
+//   node out/server/server.cjs policy check <file> | policy show [--data-dir <dir>] | policy templates <dir>
 //
 // `--web` turns on the web client's listener on a loopback port (phase 9),
 // off by default. `pair` asks the server running on a data directory for a
 // one-time link that pairs a browser, and prints it. `mcp-token` asks it for a
 // token to its agents' loopback MCP endpoint, which only a desktop window may
-// otherwise make, and prints it once.
+// otherwise make, and prints it once. `policy` checks a managed policy, shows
+// this machine's and writes the MDM templates (policy/policy-commands.ts).
 //
 // Once its gateway is listening it prints one JSON line on stdout,
 // `{"ready":{…}}`, and keeps stdout for such lines; everything said to a person
@@ -136,6 +145,9 @@ type Command =
     }
   | { kind: 'serve'; options: StudioServerOptions; stdio: boolean }
   | { kind: 'triage'; agent: TriageAgent; print: boolean; logsDir: string | null; serverLogsDir: string }
+  | { kind: 'policy-check'; file: string }
+  | { kind: 'policy-show'; dataDirs: string[] }
+  | { kind: 'policy-templates'; dir: string }
 
 function parseTriage(
   values: { agent?: string; print?: boolean; 'logs-dir'?: string },
@@ -150,6 +162,18 @@ function parseTriage(
     logsDir: values['logs-dir'] ? resolve(values['logs-dir']) : null,
     serverLogsDir: defaultServerLocations({ env }).logsDir,
   }
+}
+
+function parsePolicy(rest: string[], values: { 'data-dir'?: string }, env: NodeJS.ProcessEnv): Command {
+  const [action, argument, ...extra] = rest
+  if (action === 'check' && argument && extra.length === 0) return { kind: 'policy-check', file: argument }
+  if (action === 'templates' && argument && extra.length === 0) return { kind: 'policy-templates', dir: argument }
+  if (action === 'show' && argument === undefined) {
+    const profile = readStudioEnv('BUILDDOG_USER_DATA_DIR', env)?.trim()
+    const named = values['data-dir'] ?? (profile || null)
+    return { kind: 'policy-show', dataDirs: named ? [resolve(named)] : defaultPolicyShowDataDirs({ env }) }
+  }
+  throw new Error(copy.server.main.policyNeedsWhat)
 }
 
 export function parseServerArgs(argv: string[], env = process.env): Command {
@@ -207,6 +231,7 @@ export function parseServerArgs(argv: string[], env = process.env): Command {
     if (values[name] !== undefined) throw new Error(copy.server.main.goesWithStartDetach(name))
   }
   if (command === 'triage' && rest.length === 0) return parseTriage(values, env)
+  if (command === 'policy') return parsePolicy(rest, values, env)
   if (values.print !== undefined) throw new Error(copy.server.main.printGoesWithTriage)
   if ((command !== 'serve' && command !== 'pair' && command !== 'embed' && command !== 'mcp-token') || rest.length > 0)
     throw new Error(copy.server.main.unknownCommand(positionals.join(' ')))
@@ -536,6 +561,19 @@ async function main(argv: string[]): Promise<number> {
       write: (text) => process.stdout.write(text),
     })
   if (command.kind === 'pair') return pairBrowser(command.dataDir, command.origin)
+  const output = { line: (text: string) => process.stdout.write(`${text}\n`) }
+  if (command.kind === 'policy-check') return runPolicyCheck(command.file, output)
+  if (command.kind === 'policy-templates') return runPolicyTemplates(command.dir, output)
+  if (command.kind === 'policy-show')
+    // Read as an installed build reads it, unless plain Node runs this from a
+    // checkout, where a development policy file is honoured as the app built
+    // from that checkout honours it. The installed app's binary, run as Node,
+    // always reads as an installed build.
+    return runPolicyShow(
+      command.dataDirs,
+      output,
+      nodePolicyShowDeps({ packaged: defaultAppRoot() === null || process.versions.electron !== undefined }),
+    )
   if (command.kind === 'mcp-token') return mintMcpToken(command.dataDir, command.name)
   if (command.kind === 'embed') return mintEmbed(command)
   if (command.kind === 'embed-list' || command.kind === 'embed-revoke') return manageEmbeds(command)

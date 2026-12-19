@@ -1,11 +1,12 @@
 // Fails the build when a sandboxed preload requires anything but `electron`.
 // A sandboxed preload's `require` only reaches Electron's own modules, so a
 // relative chunk (or a dependency left external) stops the script loading at
-// all: the browser guest's element picker silently never starts.
+// all: the browser guest's element picker silently never starts, and the app's
+// own windows (index.js) lose `window.api` and open on nothing.
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-const SANDBOXED = ['browser-guest.js', 'splash.js', 'hidden-page.js']
+const SANDBOXED = ['index.js', 'browser-guest.js', 'splash.js', 'hidden-page.js']
 const ALLOWED = new Set(['electron'])
 
 const problems = []

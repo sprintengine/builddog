@@ -245,6 +245,7 @@ const DEVICE_METHODS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'extension.catalogues': CHAT_READ,
   'extension.catalogueEntry': CHAT_READ,
   'extension.catalogueImage': CHAT_READ,
+  'extension.artwork': CHAT_READ,
   'extension.contributions': CHAT_READ,
   'extension.frame': CHAT_READ,
   'extension.call': CHAT_READ,

@@ -14,6 +14,11 @@ import { installJsdomEnvironment, withInertPreloadFallback } from './jsdomEnviro
 import { test, vi } from 'vitest'
 
 // The IPC wire between the real preload and the real main handlers.
+// The window's BuildDog reads a web picture for the window (`useArtworkSrc`).
+// Here it answers each one as it is, so a source's avatar is drawn as a picture.
+vi.mock('../renderer/src/studio/remoteArtwork', () => ({
+  useArtworkSrc: (src: string | null | undefined) => src ?? null,
+}))
 vi.mock('electron', () => import('../../tests/stubs/electron'))
 // The window's Studio client: a real client of a real Studio server, over the
 // real skill services (set in `main` below), so a method the facade names

@@ -42,7 +42,7 @@ let lastProgress: SplashProgress | null = null
  * its first paint: a value pushed over IPC, the way progress is, arrives after
  * the page has already painted the stable plate once, and that flash is the
  * one thing the variant must never do. A query string is read synchronously by
- * the inline script at the top of splash.html, ahead of the body.
+ * the script at the top of splash.html (public/splash-channel.js), ahead of the body.
  *
  * Stable sends no query at all, and none of the nightly rules match it.
  */

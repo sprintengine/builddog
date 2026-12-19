@@ -11,7 +11,9 @@
 import React, { useState, type JSX } from 'react'
 
 import { glyphGraphemeCount } from '../../../../shared/skills'
+import { useArtworkSrc } from '../../studio/remoteArtwork'
 import { iconHasOwnPlate } from './iconPlate'
+import { mcpBrandIcon } from './mcpBrandIcons'
 import { mcpMonogram } from './mcpMonogram'
 
 export function ExtensionIcon({
@@ -23,10 +25,13 @@ export function ExtensionIcon({
   glyph,
   size = 36,
 }: {
-  /** Simple Icons slug for a brand mark fetched from the CDN, when one is known. */
+  /** The simple-icons slug of a brand mark that the app ships (`mcpBrandIcons`), when one is known. */
   slug?: string | null
   name: string
-  /** The entry's own icon — a data URI from the bundled catalog, or an https URL. */
+  /**
+   * The entry's own icon: a data URI from the bundled catalog, or an https URL,
+   * which the window's BuildDog reads for it (`useArtworkSrc`).
+   */
   icon?: string
   /**
    * True when the caller KNOWS `icon` brings its own ground — a GitHub owner's
@@ -57,18 +62,22 @@ export function ExtensionIcon({
   // failed. Remembering the URL forgets the failure exactly when the picture
   // changes, and no sooner — the one that failed is not fetched again.
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
+  // A web address is read through the window's BuildDog, so the picture is a
+  // `data:` URL by the time that it is drawn. Until it arrives, and if it never
+  // does, the slot shows what it would show with no picture.
+  const shown = useArtworkSrc(icon)
+  const picture = icon && shown && failedSrc !== icon ? shown : null
   // Per-entry icon (data URI or https URL) wins. When it brings its own plate
   // — an app icon — it wears no chip: a white plate behind a framed thing is a
   // second frame (owner ruling 2026-09-01). Everything else keeps the chip
   // because it needs a ground: a flat brand mark (the catalogue's near-black
   // GitHub would vanish bare on dark), a shipped `mark` whose ink is fixed for
-  // a light plate, the Simple Icons CDN glyph (no tint segment — a baked tint
-  // is invisible on the opposite theme), the publisher's own `glyph`, and the
-  // monogram, which is a letter.
-  if (icon && !glyph && failedSrc !== icon && (iconPlated || iconHasOwnPlate(icon))) {
+  // a light plate, a shipped brand mark in its brand's colour, the publisher's
+  // own `glyph`, and the monogram, which is a letter.
+  if (icon && picture && !glyph && (iconPlated || iconHasOwnPlate(icon))) {
     return (
       <img
-        src={icon}
+        src={picture}
         alt=""
         aria-hidden
         width={size}
@@ -80,8 +89,7 @@ export function ExtensionIcon({
       />
     )
   }
-  const candidate = icon || (slug ? `https://cdn.simpleicons.org/${slug}` : null)
-  const src = candidate && failedSrc !== candidate ? candidate : null
+  const brand = picture ? null : mcpBrandIcon(slug)
   // `overflow-hidden` is the last guard on the glyph: the validator caps it at
   // two graphemes and the size below fits two, but a string that is wider than
   // its count promised still ends at the chip's edge and not across the name.
@@ -115,17 +123,26 @@ export function ExtensionIcon({
         >
           {glyph}
         </span>
-      ) : src ? (
+      ) : picture && icon ? (
         <img
-          src={src}
+          src={picture}
           alt=""
           width={Math.round(size * 0.62)}
           height={Math.round(size * 0.62)}
           loading="lazy"
           decoding="async"
-          onError={() => setFailedSrc(src)}
+          onError={() => setFailedSrc(icon)}
           className="pointer-events-none select-none"
         />
+      ) : brand ? (
+        <svg
+          viewBox="0 0 24 24"
+          width={Math.round(size * 0.62)}
+          height={Math.round(size * 0.62)}
+          className="pointer-events-none select-none"
+        >
+          <path d={brand.path} fill={`#${brand.hex}`} />
+        </svg>
       ) : (
         <span
           style={{ fontSize: Math.round(size * 0.42) }}

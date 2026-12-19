@@ -153,6 +153,22 @@ export type StudioEnvironment = {
 
 export type StudioServerIdentity = { name: string; version: string }
 
+/** A Studio's managed policy, as its welcome carries it. */
+export type StudioManagedPolicy = {
+  /** The organisation that manages the machine. */
+  organization: string
+  /** Where people can ask about the policy. */
+  supportUrl?: string
+  /** The policy's fingerprint, which `policy show` prints on the machine. */
+  fingerprint: string
+  /**
+   * The policy itself, in the format of the policy file. The values of the
+   * environment variables that it sets for agents are left out, because a
+   * client has no use for them.
+   */
+  document: Record<string, unknown>
+}
+
 export type StudioWelcomeFrame = {
   t: 'welcome'
   protocolVersion: number
@@ -171,6 +187,13 @@ export type StudioWelcomeFrame = {
   capabilities: string[]
   /** The conversation contract's own `hello` answer, exactly as the tailnet lane gives it. */
   conversation: ConversationHelloAnswer
+  /**
+   * The managed policy of the machine that runs this Studio, which its
+   * organisation's IT department deployed. Absent on a machine that nobody
+   * manages. A client hides or locks what the policy switches off, and the
+   * Studio refuses those calls whatever a client shows.
+   */
+  policy?: StudioManagedPolicy
   grant: StudioGrant
   /**
    * Only on the welcome that redeemed a pairing code: the token this client
@@ -557,6 +580,18 @@ function environment(value: unknown): StudioEnvironment | null {
  * frame whose inner conversation frame does not parse is refused whole, so a
  * client never advances a cursor past an event it could not read.
  */
+function managedPolicy(value: unknown): StudioManagedPolicy | undefined {
+  if (!record(value) || !text(value.organization, 200) || !text(value.fingerprint, 64) || !record(value.document))
+    return undefined
+  const supportUrl = text(value.supportUrl, 2048) ? value.supportUrl : undefined
+  return {
+    organization: value.organization,
+    ...(supportUrl === undefined ? {} : { supportUrl }),
+    fingerprint: value.fingerprint,
+    document: value.document,
+  }
+}
+
 export function parseStudioServerFrame(value: unknown): StudioParsedServerFrame | null {
   if (!isKnownStudioServerFrameType(value)) return null
   const frame = value as Record<string, unknown>
@@ -574,6 +609,9 @@ export function parseStudioServerFrame(value: unknown): StudioParsedServerFrame 
       // One in the wrong shape is dropped, not refused: a boot not recognised
       // only means nothing is sent again that could run twice.
       const bootId = id(frame.bootId) ? frame.bootId : undefined
+      // A policy in the wrong shape is dropped too. The Studio enforces its
+      // policy itself, so a client that cannot read it only shows less.
+      const policy = managedPolicy(frame.policy)
       return {
         t: 'welcome',
         protocolVersion: frame.protocolVersion,
@@ -583,6 +621,7 @@ export function parseStudioServerFrame(value: unknown): StudioParsedServerFrame 
         environment: where,
         capabilities: capabilities(frame.capabilities),
         conversation,
+        ...(policy ? { policy } : {}),
         grant: granted,
         ...(pairing === undefined ? {} : { pairing: { token: (pairing as { token: string }).token } }),
       }

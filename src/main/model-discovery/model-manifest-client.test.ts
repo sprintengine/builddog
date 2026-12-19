@@ -7,6 +7,7 @@ import { test } from 'vitest'
 import type { CliModelManifest } from '../../shared/cli-model-manifest'
 import { BUNDLED_CLI_MODEL_MANIFEST, CLI_MODEL_MANIFEST_URL } from '../../shared/cli-model-manifest'
 import { createModelManifestClient } from './model-manifest-client'
+import { setMachinePolicyForTests } from '../../server/policy/machine-policy'
 
 const manifest = (updatedAt: string, ids: string[]): CliModelManifest => ({
   schemaVersion: 1,
@@ -98,4 +99,28 @@ test('an unreachable repository or a bad body leaves the last good copy, and is 
     bundled: BUNDLED,
   })
   assert.equal(await offline.refresh(), BUNDLED)
+})
+
+test('under a managed policy the manifest is read from its mirror, or not at all', async () => {
+  const managed = (modelManifest: { enabled?: boolean; url?: string }) =>
+    setMachinePolicyForTests({
+      state: 'managed',
+      policy: { version: 1, organization: 'Acme', limits: { feeds: { modelManifest } } },
+      source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+      fingerprint: '0123456789abcdef',
+    })
+  try {
+    managed({ url: 'https://mirror.example.com/models.json' })
+    const mirrored = serving(manifest('2026-11-20T00:00:00.000Z', ['gpt-6-sol']))
+    await createModelManifestClient({ cachePath: () => null, fetcher: mirrored.fetcher, bundled: BUNDLED }).refresh()
+    assert.deepEqual(mirrored.asked, ['https://mirror.example.com/models.json'])
+
+    managed({ enabled: false })
+    const off = serving(manifest('2026-11-20T00:00:00.000Z', ['gpt-6-sol']))
+    const client = createModelManifestClient({ cachePath: () => null, fetcher: off.fetcher, bundled: BUNDLED })
+    assert.equal(await client.refresh({ force: true }), BUNDLED)
+    assert.deepEqual(off.asked, [], 'a manifest that is switched off is never fetched')
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+  }
 })

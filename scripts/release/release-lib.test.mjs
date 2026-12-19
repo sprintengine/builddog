@@ -15,7 +15,9 @@ import {
   NIGHTLIES_KEPT,
   nightliesToPrune,
   prereleaseVersion,
+  sbomAssetName,
   sourceShaFromBody,
+  stampSbom,
   updaterUrls,
   utcDateStamp,
   verifyPublicRelease,
@@ -120,12 +122,46 @@ test('checkManifest names what a single-arch or dmg-only manifest lacks', () => 
   )
 })
 
-test('missingInstallers wants both macOS dmgs, the Windows installer and the AppImage', () => {
+test('missingInstallers wants both macOS dmgs, the Windows installer, the AppImage and the SBOM', () => {
   assert.deepEqual(
-    missingInstallers(['a-mac-arm64.dmg', 'a-mac-x64.dmg', 'a-win-x64.exe', 'a-linux-x86_64.AppImage']),
+    missingInstallers([
+      'a-mac-arm64.dmg',
+      'a-mac-x64.dmg',
+      'a-win-x64.exe',
+      'a-linux-x86_64.AppImage',
+      sbomAssetName('0.4.0'),
+    ]),
     [],
   )
-  assert.deepEqual(missingInstallers(['a-mac-x64.dmg']), ['an Apple Silicon .dmg', 'a .exe', 'an .AppImage'])
+  assert.deepEqual(missingInstallers(['a-mac-x64.dmg']), [
+    'an Apple Silicon .dmg',
+    'a .exe',
+    'an .AppImage',
+    'a software bill of materials (-sbom.cdx.json)',
+  ])
+})
+
+test('stampSbom names the root after the product and the version being released', () => {
+  const bom = {
+    bomFormat: 'CycloneDX',
+    metadata: { component: { name: 'checkout-folder', version: '0.4.0', 'bom-ref': 'builddog@0.4.0' } },
+    components: [{ 'bom-ref': 'zod@4.6.7', name: 'zod', version: '4.6.7' }],
+    dependencies: [
+      { ref: 'builddog@0.4.0', dependsOn: ['zod@4.6.7'] },
+      { ref: 'zod@4.6.7', dependsOn: [] },
+    ],
+  }
+  const stamped = stampSbom(bom, { version: '0.5.0-nightly.20261218.1' })
+  assert.equal(sbomAssetName('0.5.0'), 'BuildDog-0.5.0-sbom.cdx.json')
+  assert.equal(stamped.metadata.component.name, 'BuildDog')
+  assert.equal(stamped.metadata.component.version, '0.5.0-nightly.20261218.1')
+  assert.equal(stamped.metadata.component['bom-ref'], 'builddog@0.5.0-nightly.20261218.1')
+  assert.equal(stamped.metadata.component.purl, 'pkg:npm/builddog@0.5.0-nightly.20261218.1')
+  assert.deepEqual(
+    stamped.dependencies.map((entry) => entry.ref),
+    ['builddog@0.5.0-nightly.20261218.1', 'zod@4.6.7'],
+  )
+  assert.throws(() => stampSbom({ bomFormat: 'SPDX' }, { version: '0.5.0' }), /CycloneDX/)
 })
 
 // The unauthenticated half of `release.mjs verify`. Every request is served

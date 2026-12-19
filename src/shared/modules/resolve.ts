@@ -15,6 +15,8 @@ export type ModuleResolutionOptions = {
    * resolver just excludes them and cascades the effect to their dependents.
    */
   ineligible?: Record<string, ModuleResolutionErrorCode>
+  /** The organisation whose managed policy blocks a module, named in the reason that it gives. */
+  organization?: string
 }
 
 // Pure function: given the installed module manifests and the user's enablement
@@ -74,7 +76,7 @@ export function resolveModuleEnablement(
   for (const id of [...accepted]) {
     const reason = ineligible[id]
     if (!reason) continue
-    errors.push({ id, code: reason, message: ineligibleMessage(byId.get(id)!, reason) })
+    errors.push({ id, code: reason, message: ineligibleMessage(byId.get(id)!, reason, options.organization) })
     accepted.delete(id)
   }
 
@@ -151,12 +153,19 @@ export function resolveModuleEnablement(
 }
 
 // Each reason says what the user can do about it: approving fixes an
-// unapproved extension, and nothing the user does fixes a tampered one.
-function ineligibleMessage(manifest: CapabilityManifest, reason: ModuleResolutionErrorCode): string {
+// unapproved extension, nothing the user does fixes a tampered one, and one
+// that the managed policy blocks is a question for the organisation's IT.
+function ineligibleMessage(
+  manifest: CapabilityManifest,
+  reason: ModuleResolutionErrorCode,
+  organization: string | undefined,
+): string {
   const id = manifest.id
   switch (reason) {
     case 'invalid_signature':
       return copy.shared.modules.resolve.extensionHasAnInvalidSignature(id)
+    case 'policy_blocked':
+      return copy.shared.modules.resolve.extensionBlockedByPolicy(id, organization ?? null)
     default:
       return copy.shared.modules.resolve.extensionWaitsForYourApproval(id)
   }

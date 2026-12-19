@@ -7,6 +7,9 @@ import type { AgentMcpServer } from '../../../../../shared/skills'
 
 const capabilities = vi.hoisted(() => vi.fn())
 const extensions = vi.hoisted(() => vi.fn())
+// The window's BuildDog reads a web picture for the window (`useArtworkSrc`).
+// Here it answers each one as it is, so the picture that a mark chose shows.
+vi.mock('../../../studio/remoteArtwork', () => ({ useArtworkSrc: (src: string | null | undefined) => src ?? null }))
 vi.mock('../../../studio/agentSkills', () => ({ agentSkillsApi: { agentCapabilities: capabilities } }))
 vi.mock('../../../studio/environmentDiscovery', () => ({ environmentWorkspaceExtensions: extensions }))
 

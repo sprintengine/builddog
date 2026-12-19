@@ -1,4 +1,5 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { withPolicyAgentEnv } from '../agent-policy'
 import { Readable, Writable } from 'node:stream'
 import { lstat, mkdtemp, rm } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
@@ -1512,9 +1513,10 @@ export function createAcpConversationProvider(profile: AcpProfile, options: Opti
     if (state.starting) return state.starting
     state.starting = (async () => {
       const command = await (options.detect ?? ((input) => detectAcpCommand(profile, input.cliRuntimes)))(state.input)
+      // The managed policy's variables go last, over the person's own and the preset's (agent-policy.ts).
       const env = withAgentConfigDir(
         profile.cli,
-        { ...(await environment(state.input)), ...profile.env },
+        withPolicyAgentEnv(profile.cli, { ...(await environment(state.input)), ...profile.env }),
         chatAgentSetup(state.input),
       )
       // A JSON document the preset sets (OpenCode's config content) joins the

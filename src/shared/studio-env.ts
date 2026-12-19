@@ -6,7 +6,13 @@ export type EnvRecord = Record<string, string | undefined>
 // there is no `process` and no Node typings to describe one. Reached through
 // `globalThis` rather than imported: a renderer caller gets an empty record and
 // its own fallbacks, instead of a bundler shim or a build-time crash.
+//
+// A sandboxed preload is the one place where `process` is a variable of the
+// script's own scope and not a member of `globalThis`, so it is asked for by
+// name first.
+declare const process: { env?: EnvRecord } | undefined
 function processEnv(): EnvRecord {
+  if (typeof process !== 'undefined' && process?.env) return process.env
   return (globalThis as { process?: { env?: EnvRecord } }).process?.env ?? {}
 }
 

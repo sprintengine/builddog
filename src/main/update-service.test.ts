@@ -64,6 +64,11 @@ const hoisted = vi.hoisted(() => {
       this.listeners.get('update-not-available')?.({})
       return { updateInfo: { version: app.version } }
     },
+    // The feeds that a managed policy pointed the updater at.
+    feeds: [] as unknown[],
+    setFeedURL(options: unknown) {
+      this.feeds.push(options)
+    },
     installs: [] as Array<{ isSilent: boolean; isForceRunAfter: boolean }>,
     quitAndInstall(isSilent: boolean, isForceRunAfter: boolean) {
       this.installs.push({ isSilent, isForceRunAfter })
@@ -99,6 +104,23 @@ standIn({
 
 const { BuildDogUpdateService, describeUpdateError, UPDATE_AGENTS_LOOK_MS, UPDATE_WAIT_FOR_AGENTS_MS } =
   await import('./update-service')
+const { setMachinePolicyForTests } = await import('../server/policy/machine-policy')
+type ManagedPolicy = import('../shared/policy/policy-schema').ManagedPolicy
+
+/** Run a test body with a managed policy in force, and none afterwards. */
+async function underPolicy(policy: ManagedPolicy, body: () => Promise<void>): Promise<void> {
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy,
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  try {
+    await body()
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+  }
+}
 type ServiceOptions = ConstructorParameters<typeof BuildDogUpdateService>[0]
 type UpdateInstallPlatform = import('./update-service').UpdateInstallPlatform
 
@@ -912,4 +934,46 @@ test('an updater error summary is bounded however deep or long its causes are', 
   assert.ok(summary.endsWith('[truncated cause]'))
   assert.equal(describeUpdateError('plain words'), 'plain words')
   assert.equal(describeUpdateError(undefined), 'undefined')
+})
+
+test('a policy that turns updates off refuses every check, download and install, and never asks the feed', async () => {
+  await underPolicy({ version: 1, organization: 'Acme', limits: { updates: { enabled: false } } }, async () => {
+    hoisted.updater.checks = []
+    hoisted.updater.offered = '0.6.0'
+    const s = service(autoStore())
+    const checked = await s.checkForUpdates(true)
+    assert.equal(checked.ok, false)
+    assert.match(checked.message, /Acme manages updates/u)
+    assert.equal((await s.downloadUpdate()).ok, false)
+    assert.equal((await s.quitAndInstall()).ok, false)
+    assert.equal(hoisted.updater.checks.length, 0)
+    hoisted.updater.offered = null
+  })
+})
+
+test('a policy feed points the updater at the internal feed, under the channel that it follows', async () => {
+  await underPolicy(
+    { version: 1, organization: 'Acme', limits: { updates: { feedUrl: 'https://updates.example.com/builddog/' } } },
+    async () => {
+      hoisted.updater.feeds = []
+      const s = service()
+      await s.checkForUpdates(false)
+      assert.deepEqual(hoisted.updater.feeds, [{ provider: 'generic', url: 'https://updates.example.com/builddog/' }])
+      assert.equal(lastCheck()?.channel, 'latest')
+    },
+  )
+})
+
+test('a policy that allows only stable refuses the nightly channel and moves a nightly install back to stable', async () => {
+  await underPolicy({ version: 1, organization: 'Acme', limits: { updates: { allowNightly: false } } }, async () => {
+    const store = memoryStore('nightly')
+    const s = service(store)
+    const chosen = await s.setChannel('nightly')
+    assert.equal(chosen.ok, false)
+    assert.match(chosen.message, /only the stable channel/u)
+    await s.checkForUpdates(false)
+    assert.equal(lastCheck()?.channel, 'latest')
+    assert.equal(lastCheck()?.allowPrerelease, false)
+    assert.equal(s.getState().channel, 'stable')
+  })
 })

@@ -1,3 +1,5 @@
+import { loadMachinePolicy, machinePolicy, recordLoadedPolicy } from '../policy/machine-policy'
+import { policyFeedSource } from '../../shared/policy/policy-limits'
 import { createPanelOpenBudgets } from '../../../packages/extension-sdk/src/panels'
 import { homedir, hostname } from 'node:os'
 import { join } from 'node:path'
@@ -131,6 +133,11 @@ import { copy } from '../../shared/copy'
 export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requestExit }) => {
   // Its own diagnostics file, so two processes never append to one.
   setDiagnosticsLogName('diagnostics-server')
+  // This machine's managed policy, read again here from the same source as
+  // main read it, before anything that it governs starts. Main has already
+  // stopped the app if it cannot be applied, so this throws only if the
+  // policy changed in between, and then the server does not start either.
+  await loadMachinePolicy({ packaged: envelope.paths.isPackaged })
   const bridge = createRemoteShellBridge(rpc)
   const cipher = createShellSecretCipher(bridge, {
     available: envelope.secrets.kind === 'shell' ? envelope.secrets.available : false,
@@ -404,6 +411,9 @@ export const startDesktopServer: ServerStart = async ({ envelope, rpc, log, requ
     }
     throw error
   }
+  // The core holds the directory now: say which policy this server runs
+  // under, for `policy show`.
+  void recordLoadedPolicy(envelope.dataDir)
   // The mesh store (the gateway's) opens its tokens as it is built; they are
   // opened ahead, from the database the core has just opened.
   await cipher.prime(meshSealedTokens(core.database))
@@ -1006,7 +1016,13 @@ function serveShellAgentRequests(rpc: Parameters<ServerStart>[0]['rpc'], agents:
     return detectCliMachines({ which: which === 'wsl' ? 'wsl' : 'local' })
   })
   rpc.handle(SERVER_METHODS.cliVersionsRefresh, () => readCliVersionAdvisories())
-  rpc.handle(SERVER_METHODS.skillSourcesCheck, () => agents.skills.skills.checkSourceUpdates())
+  // The hourly check of the skill sources reads each source's repository on
+  // GitHub. A managed policy that switches the skill sources feed off stops
+  // it too, so that nothing about the sources is read in the background.
+  rpc.handle(SERVER_METHODS.skillSourcesCheck, async () => {
+    if (policyFeedSource(machinePolicy(), 'skillSources').kind === 'off') return
+    await agents.skills.skills.checkSourceUpdates()
+  })
 }
 
 /** How long main may take to open an SSH machine's stream: a first connect may install and start its server. */

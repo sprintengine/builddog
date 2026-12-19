@@ -477,6 +477,7 @@ test('every method the server serves has its call in the SDK, under the same sco
     'extension.catalogues': 'request',
     'extension.catalogueEntry': 'request',
     'extension.catalogueImage': 'request',
+    'extension.artwork': 'request',
     'extension.catalogueAdd': 'request',
     'extension.catalogueRemove': 'request',
     'extension.installFrom': 'request',

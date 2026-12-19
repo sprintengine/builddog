@@ -1077,6 +1077,7 @@ export const en = {
       },
       // src/main/marketplace/registry-client.ts
       registryClient: {
+        switchedOffByPolicy: 'Your organisation has switched the marketplace off on this machine.',
         marketplaceRegistryReturned304Not:
           'Marketplace registry returned 304 Not Modified, but no usable cache exists.',
         marketplaceRegistryReturnedInvalid: 'Marketplace registry returned invalid marketplace.json.',
@@ -1696,6 +1697,7 @@ export const en = {
         aModuleItNeedsIs2: 'A module it needs is switched off.',
         itConflictsWithAModule: 'It conflicts with a module that is switched on.',
         itsDependenciesDependOnIt: 'Its dependencies depend on it.',
+        yourOrganisationDoesNotAllow: 'Your organisation does not allow it on this machine.',
         itWaitsForYourApproval: 'It waits for your approval.',
         itsSignatureOrItsFiles: 'Its signature or its files do not match, so it will not run.',
       },
@@ -2168,6 +2170,8 @@ export const en = {
         },
         // src/main/environments/container/container-machines.ts
         containerMachines: {
+          offByPolicy: (organization: string) =>
+            `${organization} manages BuildDog on this computer, and has turned container chats off.`,
           gitCloneDidNotWork: (said: string) => `git clone did not work: ${said || 'it said nothing.'}`,
           giveTheContainerAName: 'Give the container a name.',
           isAlreadyOneOfYour: (label: unknown) =>
@@ -4112,6 +4116,8 @@ export const en = {
       },
       // src/main/automation/browser-tools.ts
       browserTools: {
+        offByPolicy: (organization: string) =>
+          `${organization} manages BuildDog on this computer, and has turned the browser off.`,
         thisConnectionIsBoundTo: 'This connection is bound to its own workspace; drop `workspaceId`.',
         thisConnectionIsNotBound: 'This connection is not bound to a workspace; pass `workspaceId`.',
         workspaceIsNotKnownTo: (workspaceId: unknown) => `Workspace "${workspaceId}" is not known to the running app.`,
@@ -4629,6 +4635,11 @@ export const en = {
         'The launch settings could not be written to disk; in-memory values still apply until the app restarts.',
     },
     // src/main/conversation-runtime.ts
+    // src/main/agent-policy.ts: an agent CLI that the managed policy does not allow.
+    agentPolicy: {
+      notAllowed: (organization: string, cli: string) =>
+        `${organization} manages BuildDog on this computer, and does not allow ${cli} to run here.`,
+    },
     conversationRuntime: {
       thatCommandIdWasAlready:
         'That command id was already used for a different command. Send this one under a new id.',
@@ -4970,6 +4981,11 @@ export const en = {
     },
     // src/main/update-service.ts
     updateService: {
+      // The managed policy (docs/managed-policy.md) can turn updates off, or the nightly channel.
+      updatesOffByPolicy: (organization: string) =>
+        `${organization} manages updates for BuildDog on this computer, and has turned them off.`,
+      nightlyOffByPolicy: (organization: string) =>
+        `${organization} manages updates for BuildDog on this computer, and allows only the stable channel.`,
       anUpdateIsBeingInstalled: 'An update is being installed.',
       updateChecksAreOnlyAvailable: 'Update checks are only available in packaged builds.',
       buildDogIsAvailable: (version: unknown) => `BuildDog ${version} is available.`,
@@ -11928,6 +11944,8 @@ export const en = {
       replace: 'Replace',
       clear: 'Clear',
       checkForCLIUpdates: 'Check for CLI updates',
+      // The one line under a setting that the organisation's managed policy locks.
+      managedBy: (organization: string) => `${organization} manages this setting.`,
       done: 'Done',
       settings: 'Settings',
       closeSettings: 'Close settings',
@@ -12887,6 +12905,86 @@ export const en = {
     },
   },
   shared: {
+    // src/shared/policy/: the managed policy that IT deploys. The keys' words
+    // are what the MDM templates and docs/managed-policy.md say about each key.
+    policy: {
+      keys: {
+        policy: 'The BuildDog policy that your organisation manages.',
+        version: 'The version of the policy format. This build understands version 1.',
+        organization:
+          'The name of the organisation that manages BuildDog, which the app shows beside a setting that it manages.',
+        supportUrl: 'An https link where people can ask about the policy.',
+        settings:
+          'Settings that the policy sets. A locked setting cannot be changed, and an unlocked one is only the default.',
+        settingValue: 'The value of the setting.',
+        settingLocked: 'Whether people may change the setting. When it is false, the value is only the default.',
+        checkCliVersions: 'Whether BuildDog compares the installed agent CLIs with their newest releases.',
+        limits: 'Features that the policy switches off or points somewhere else.',
+        updates: 'How BuildDog updates itself.',
+        updatesEnabled: 'Whether BuildDog checks for and installs its own updates.',
+        updatesFeedUrl: 'An https address of an internal update feed to use in place of the public one.',
+        updatesAllowNightly: 'Whether people may choose the nightly update channel.',
+        feeds: 'The lists that BuildDog reads from its own hosted feeds.',
+        feedEnabled: 'Whether BuildDog reads this feed at all.',
+        feedUrl: 'An https address of an internal mirror of this feed to read in its place.',
+        feedSkillSources: 'The recommended skill sources.',
+        feedModelManifest: 'The list of models that each agent CLI offers.',
+        feedMarketplace: 'The marketplace of agent plugins.',
+        feedExtensionCatalogue:
+          'The extension catalogue, with the list of extensions that have been withdrawn and the updates of installed extensions.',
+        extensions: 'Which extensions may be installed and run.',
+        extensionsEnabled: 'Whether extensions may be installed and run at all.',
+        extensionsAllow: 'The only extensions that may run, by id, or by publisher as publisher/*.',
+        extensionsCatalogueOnly: 'Whether extensions may only be installed from the catalogue, and not from a folder.',
+        extensionsAllowDevelopment:
+          'Whether people may load an extension from a folder that they are developing it in.',
+        extensionsAllowWorkers:
+          'Whether extensions that run their own code in a worker may run. Such extensions have full network access.',
+        extensionsAutoUpdate: 'Whether installed extensions update themselves from the catalogue.',
+        remoteControl:
+          'Remote control, which reaches this machine from paired desktops, phones and browsers over a tailnet.',
+        remoteControlEnabled:
+          'Whether the tailnet gateway, sharing over Tailscale Serve, sharing a dev server and pairing may be used. Turning it off also forgets the paired devices.',
+        containers: 'Chats that run inside a container on this machine.',
+        containersEnabled: 'Whether container chats may be used.',
+        browser: 'The browser pane and the browser tools that agents use.',
+        browserEnabled: 'Whether the browser pane and the agents’ browser tools may be used.',
+        catalogueImages:
+          'The pictures that catalogues name on the web, such as a plugin’s logo or the GitHub avatar of the account behind a skill source.',
+        catalogueImagesEnabled:
+          'Whether BuildDog downloads those pictures. When it is false, each entry wears its initials instead.',
+        spellcheck:
+          'The spellchecker in the windows. On Windows and Linux it downloads its dictionaries from a Google server the first time that it needs them. On macOS it uses the system’s own and downloads nothing.',
+        spellcheckEnabled: 'Whether the windows check spelling as people type.',
+        spellcheckDictionaryUrl:
+          'An https address of an internal copy of the spelling dictionaries to download them from instead.',
+        agents: 'Which agent CLIs may run, and how.',
+        agentsAllow: 'The only agent CLIs that may run, by id, such as claude-code or codex.',
+        agentsEnv: 'Environment variables to set for each agent CLI, by the id of the CLI.',
+        agentsEnvVariables: 'The variables and their values.',
+        agentsMaxPermissionMode: 'The most that an agent may do without asking: manual, auto or bypass.',
+        agentTelemetry: 'The telemetry that the agent CLIs send to their vendors.',
+        agentTelemetryEnabled:
+          'Whether agent CLIs may send telemetry. When it is false, every agent CLI is started with the switches that turn its telemetry off.',
+      },
+      validate: {
+        expectedInteger: 'This should be a whole number.',
+        expectedBoolean: 'This should be true or false.',
+        expectedText: 'This should be some text.',
+        expectedHttpsUrl: 'This should be an https address.',
+        expectedOneOf: (values: readonly string[]) => `This should be one of ${values.join(', ')}.`,
+        expectedList: 'This should be a list of text.',
+        expectedMap: 'This should be a set of names and values.',
+        expectedObject: 'This should be a set of keys.',
+        badVariableName: 'This is not a name that an environment variable can have.',
+        badRecordKey: 'This is not an id that an agent CLI can have.',
+        required: 'This key is required.',
+        unknownKey: 'This build of BuildDog does not know this key. It may come from a newer version of the policy.',
+        newerVersion: (version: number, supported: number) =>
+          `This policy is version ${version}, and this build of BuildDog understands version ${supported}. Update BuildDog to apply it.`,
+        unsupportedVersion: (supported: number) => `The version should be ${supported}.`,
+      },
+    },
     // src/shared/cli-tools.ts: what each tool that an agent may offer is for.
     cliTools: {
       ghName: 'GitHub CLI',
@@ -13461,6 +13559,10 @@ export const en = {
           `Extension "${id}" requires "${dep}", which is not enabled.`,
         extensionHasAnInvalidSignature: (id: unknown) =>
           `Extension "${id}" has an invalid signature and will not load.`,
+        extensionBlockedByPolicy: (id: string, organization: string | null) =>
+          organization
+            ? `${organization} does not allow the extension "${id}" on this machine.`
+            : `Your organisation does not allow the extension "${id}" on this machine.`,
         extensionWaitsForYourApproval: (id: string) =>
           `Extension "${id}" waits for your approval; approve it in Settings → Extensions to enable.`,
       },
@@ -14080,6 +14182,73 @@ export const en = {
   },
   // What the server and its agents' tools tell a caller held to a permission limit.
   server: {
+    // src/server/policy/policy-commands.ts and policy-templates.ts: the server CLI's `policy` commands, for IT.
+    policyCommands: {
+      profilesNeedMacos:
+        'A macOS profile or property list can only be checked on a Mac, because it is read with plutil. Check the JSON form of the policy instead.',
+      cannotRead: (file: string, detail: string) =>
+        detail ? `${file} could not be read: ${detail}` : `${file} could not be read.`,
+      notJson: (file: string, detail: string) => `${file} is not valid JSON: ${detail}`,
+      profileNeedsOnePayload: (bundleId: string, found: number) =>
+        found === 0
+          ? `The profile has no payload of the type ${bundleId}, which is where the policy goes.`
+          : `The profile has ${found} payloads of the type ${bundleId}, and it should have one.`,
+      invalid: (file: string, count: number) =>
+        `${file} is not a valid policy. ${count === 1 ? 'One thing is' : `${count} things are`} wrong with it:`,
+      valid: (file: string, organization: string, fingerprint: string) =>
+        `${file} is a valid policy for ${organization}. Its fingerprint is ${fingerprint}.`,
+      wouldNotStart: 'BuildDog will not start on this machine until the policy is fixed or removed.',
+      unmanaged: 'This machine has no managed policy, so BuildDog runs with every feature that it has.',
+      managedBy: (organization: string) => `${organization} manages BuildDog on this machine.`,
+      source: (kind: string, location: string) => `The policy comes from ${location}, which is ${kind}.`,
+      sourceKinds: {
+        'macos-profile': 'a configuration profile',
+        'windows-registry': 'a registry key',
+        'linux-file': 'a file',
+        'development-file': 'a file that BUILDDOG_POLICY_FILE names, which only a build from a checkout reads',
+      },
+      fingerprint: (fingerprint: string) => `Its fingerprint is ${fingerprint}.`,
+      notRunning: 'BuildDog is not running on this machine.',
+      runningUnknown: (dataDir: string, pid: number) =>
+        `BuildDog is running on ${dataDir} as process ${pid}, but it has not recorded which policy it loaded. It may still be starting, or it may be a build from before managed policies.`,
+      runningSame: (dataDir: string, pid: number) =>
+        `BuildDog is running on ${dataDir} as process ${pid}, and it loaded this policy.`,
+      runningUnmanaged: (dataDir: string, pid: number) =>
+        `BuildDog is running on ${dataDir} as process ${pid}, and it started without a policy. Restart it to apply this one.`,
+      runningRemoved: (dataDir: string, pid: number, fingerprint: string) =>
+        `BuildDog is running on ${dataDir} as process ${pid} under a policy with the fingerprint ${fingerprint}, which has since been removed. Restart it to run without one.`,
+      runningDifferent: (dataDir: string, pid: number, fingerprint: string) =>
+        `BuildDog is running on ${dataDir} as process ${pid} under a different policy, with the fingerprint ${fingerprint}. Restart it to apply this one.`,
+      appliesAtStart: 'BuildDog reads the policy when it starts, so a change applies the next time that it starts.',
+      templatesWritten: (dir: string) =>
+        `The templates are in ${dir}. Each one sets every key to an example value, so edit them before you deploy one, and check the result with policy check.`,
+      templates: {
+        productName: 'BuildDog',
+        profileName: 'BuildDog policy',
+        profileDescription: 'The features of BuildDog that your organisation manages.',
+        organizationLabel: 'Organisation',
+        versionLabel: 'Policy version',
+        supportedOn: 'BuildDog 0.4 or later',
+        admlDescription: 'The managed policy for BuildDog.',
+        forCli: (cli: string) => `This policy sets them for ${cli}.`,
+      },
+    },
+    // src/server/policy/: reading this machine's managed policy, which stops the app when it cannot be applied.
+    policy: {
+      cannotApply: (location: string, problems: readonly string[]) =>
+        `BuildDog cannot start, because the policy that your organisation set for it cannot be applied. Ask your IT department to fix it.\n\nThe policy is at ${location}.\n\n${problems.join('\n')}`,
+      dialogTitle: 'BuildDog cannot start',
+      notJson: (detail: string) => `The policy is not valid JSON: ${detail}`,
+      unreadable: (detail: string) =>
+        detail ? `The policy could not be read: ${detail}` : 'The policy could not be read.',
+      notAPlainFile: 'The policy is not a plain file. A link or a folder there is not read.',
+      notOwnedByRoot: 'The policy does not belong to the administrator (root), so it was not put there by IT.',
+      writableByOthers: 'Accounts other than the administrator (root) can change the policy.',
+      remoteControlOff: (organization: string) =>
+        `${organization} has switched remote control off on this machine, so it cannot be reached, shared or paired over the tailnet.`,
+      folderNotRoots: (folder: string) =>
+        `The folder ${folder} must belong to the administrator (root), and no other account may be able to change it.`,
+    },
     // src/server/agent-surfaces: the surfaces that a chat's agent draws in its chat. Its tools answer the agent;
     // the rest is what a window, a paired machine or a browser tab is told, and the message that a press sends.
     agentSurfaces: {
@@ -14558,6 +14727,17 @@ export const en = {
       theChatWasNotStopped: 'The chat was not stopped.',
     },
     extensions: {
+      // src/server/extensions/extension-policy.ts: an install or a load that the managed policy refuses.
+      policy: {
+        extensionsOff: (organization: string) => `${organization} has switched extensions off on this machine.`,
+        notAllowed: (organization: string) => `${organization} does not allow this extension on this machine.`,
+        catalogueOnly: (organization: string) =>
+          `${organization} allows extensions on this machine only from the BuildDog catalogue.`,
+        noDevelopment: (organization: string) =>
+          `${organization} does not allow loading an extension from a development folder on this machine.`,
+        noWorkers: (organization: string) =>
+          `${organization} does not allow extensions that run their own code on this machine.`,
+      },
       // src/server/extensions/workers/worker-log.ts: the line in a worker's log that stands for lines a slow disk made it drop.
       workerLogLinesDropped: (count: number) => `${count} lines were not written because the disk was slow`,
       // src/server/extensions/server-modules.ts: why a server with no window of its own refuses a module registry.
@@ -14863,6 +15043,15 @@ export const en = {
           isLargerThanBuildDogReads2: (url: unknown) => `${url} is larger than BuildDog reads.`,
           theImageIsLargerThan: 'The image is larger than BuildDog shows.',
         },
+        // src/server/extensions/catalogue/remote-artwork.ts
+        remoteArtwork: {
+          notAnImageAddress: 'That is not the https address of a picture on a public host.',
+          answered: (status: number) => `The picture's host answered HTTP ${status}.`,
+          notAnImage: 'The address does not hold a picture.',
+          tooLarge: 'The picture is larger than BuildDog shows.',
+          couldNotRead: 'BuildDog could not read the picture.',
+          switchedOff: 'Your organisation has switched off downloading the pictures that catalogues name.',
+        },
         // src/server/extensions/catalogue/claude-plugin-extension.ts
         claudePluginExtension: {
           theClaudeCodePluginsPlugin: 'The Claude Code plugin’s plugin.json has no name BuildDog can use as an id.',
@@ -14887,6 +15076,7 @@ export const en = {
         },
         // src/server/extensions/catalogue/extension-catalogue.ts
         extensionCatalogue: {
+          switchedOffByPolicy: 'Your organisation has switched the extension catalogue off on this machine.',
           wasSwitchedOff: (name: unknown) => `${name} was switched off`,
           buildDogsKillListRemovedVersion: (version: unknown, reason: unknown, advisoryUrl: string | undefined) =>
             `BuildDog’s kill list removed version ${version}: ${reason}${advisoryUrl ? ` (${advisoryUrl})` : ''}`,
@@ -16128,7 +16318,19 @@ export const en = {
         --started-by-b64 <label>   Who started it, base64url, for Settings ("BuildDog on dev-macbook-air")
         --replace                  Drain and stop a running server first (an upgrade)
         --channel <latest|nightly> The release channel of the client that starts it
+      
+      Usage: studio-server policy check <file>
+             studio-server policy show [--data-dir <dir>]
+             studio-server policy templates <dir>
+      
+        Work with the managed policy that an organisation deploys to switch features
+        off (docs/managed-policy.md). check says whether a policy file is valid and what
+        is wrong with it. show prints this machine's policy, where it comes from, its
+        fingerprint, and whether the BuildDog that is running loaded it. templates
+        writes a macOS profile, an ADMX and ADML pair, a .reg file and a Linux JSON
+        file, each with an example of every key.
       `,
+      policyNeedsWhat: 'policy takes check <file>, show or templates <dir>.',
     },
     // src/server/triage.ts
     triage: {

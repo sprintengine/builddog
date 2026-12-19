@@ -22,6 +22,8 @@ import {
 } from './container-image'
 import { agentRecipe, containerAgentOfCli, type AgentRecipe } from './container-agents'
 import { mirrorName } from './container-repos'
+import { containerPolicyRefusal } from './container-policy'
+import { agentPolicyRefusal } from '../../agent-policy'
 import { cloneAddress, cloneFolderName, parseDockerStatus } from './container-scripts'
 import type { DockerDriver, DockerEngine, StepEnd } from './docker-driver'
 import { windowsDockerProbe, windowsDockerStatus, type WindowsDockerProbe } from './windows-docker'
@@ -578,6 +580,8 @@ export class ContainerMachines {
       onStep?: (words: string) => void
     } = {},
   ): Promise<ContainerCreateResult> {
+    const refused = containerPolicyRefusal()
+    if (refused) return { ok: false, message: refused }
     const where = this.deps.hostLabel(request.host)
     const label = request.label.trim().slice(0, 60)
     if (!label) return { ok: false, message: copy.main.environments.container.containerMachines.giveTheContainerAName }
@@ -725,6 +729,9 @@ export class ContainerMachines {
   /** The agent that a chat on `cli` needs in a container, or why none can run it; none when no CLI is named. */
   private agentFor(cli: string | undefined): { ok: true; agent: AgentRecipe | null } | { ok: false; message: string } {
     if (!cli) return { ok: true, agent: null }
+    // A CLI that the managed policy does not allow is never installed in a container.
+    const refused = agentPolicyRefusal(cli)
+    if (refused) return { ok: false, message: refused }
     const entries = this.deps.agentEntries?.()
     // A caller that does not say which agents are registered installs the one that a recipe names, if any.
     return entries ? containerAgentOfCli(cli, entries) : { ok: true, agent: agentRecipe(cli) }

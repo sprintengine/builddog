@@ -1,0 +1,304 @@
+# Managing BuildDog with a policy
+
+This document is for the IT staff who deploy BuildDog in an organisation. It
+explains how to switch features of BuildDog off, or point them at your own
+servers, on the machines that you manage. You do this with a managed policy,
+which you deploy with the tools that you already use: an MDM profile on macOS,
+Group Policy or Intune on Windows, and a file on Linux.
+
+There is one build of BuildDog. A managed machine runs the same app as anyone
+else, and the policy decides what it may do. The person at the machine cannot
+change the policy, and BuildDog never runs without a policy that you deployed.
+
+`docs/network-and-data.md` lists every connection that BuildDog makes, and
+says which policy key stops each one. Read the two together.
+
+## Where the policy goes
+
+Each platform has one place for the policy. Only an administrator can write
+to it.
+
+### macOS
+
+Install a configuration profile with a payload of the type
+`com.sprintengine.studio`, which is BuildDog's bundle id. macOS writes the
+payload's keys as managed preferences, and BuildDog reads them from
+`/Library/Managed Preferences/com.sprintengine.studio.plist`.
+
+Install the profile for the device (a profile scoped to the System). A
+profile that is installed for the device always wins. BuildDog reads a
+profile that is installed for the signed-in user, from
+`/Library/Managed Preferences/<user>/com.sprintengine.studio.plist`, only when
+the device has none. The file must belong to root, and no other account may be
+able to change it.
+
+The keys in the payload are the policy's keys. A nested key, such as
+`limits.updates.enabled`, is a dictionary inside a dictionary in the profile.
+The keys whose names start with `Payload` describe the profile itself, and
+BuildDog leaves them out.
+
+### Windows
+
+Write the policy under the registry key
+`HKEY_LOCAL_MACHINE\SOFTWARE\Policies\BuildDog`, with the ADMX template in
+Group Policy or Intune, or with a `.reg` file. BuildDog reads the 64-bit view
+of the registry.
+
+The registry holds the policy as a tree:
+
+- An object is a subkey. `limits.updates.enabled` is the value `enabled` in
+  the subkey `limits\updates`.
+- `true` and `false` are a `REG_DWORD` of 1 and 0. A whole number is a
+  `REG_DWORD` too.
+- Text is a `REG_SZ`.
+- A list is a subkey with one `REG_SZ` value for each entry, named 1, 2, 3 and
+  so on, which is how an ADMX list writes it. A `REG_MULTI_SZ` value is read as
+  a list too.
+- The environment variables for an agent CLI are a subkey named after the CLI,
+  such as `limits\agents\env\claude-code`, with one `REG_SZ` value for each
+  variable.
+
+### Linux
+
+Write the policy as JSON to `/etc/builddog/policy.json`. The file must belong
+to root, no other account may be able to change it, and it must not be a
+symbolic link. The folder `/etc/builddog` must belong to root as well, and no
+other account may be able to change it. BuildDog refuses a policy that breaks
+any of these rules, because someone other than the administrator could have
+written it.
+
+## When a policy cannot be applied
+
+BuildDog reads the policy when it starts, before it starts anything that the
+policy governs. If the policy is there but cannot be applied, BuildDog does
+not start. This happens when:
+
+- the policy cannot be read, or is not valid JSON or a valid property list;
+- a key has a value of the wrong type, such as text where `true` or `false`
+  belongs;
+- the policy uses a key that this build of BuildDog does not know, which may
+  be a key from a newer version of the policy;
+- the policy names a `version` that is newer than this build understands; or
+- on Linux or macOS, the file breaks the ownership rules above.
+
+The desktop app then shows a dialog titled "BuildDog cannot start". It says
+where the policy is and lists each problem with the path of its key, and asks
+the person to contact their IT department. A BuildDog server started from a
+shell prints the same message and exits with code 70.
+
+BuildDog fails closed on purpose. A policy that is applied in part, or skipped
+because it could not be read, would let the app do what you switched off. Use
+`policy check` before you deploy a policy, so that this never reaches your
+users.
+
+## Every key
+
+A policy that sets only `version` and `organization` is valid, and changes
+nothing but the words that BuildDog shows. Every other key is optional. A key
+that you leave out keeps BuildDog's own behaviour, which is the default given
+below.
+
+### The policy itself
+
+| Key            | Type         | Default  | What it does                                                                                                             |
+| -------------- | ------------ | -------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `version`      | whole number | required | The version of the policy format. This build understands version 1.                                                      |
+| `organization` | text         | required | The name of your organisation. BuildDog shows it beside a setting that the policy locks, so that people know who to ask. |
+| `supportUrl`   | https link   | none     | Where people can ask about the policy.                                                                                   |
+
+### Settings
+
+A setting is something that people can also change in BuildDog's Settings.
+The policy sets its value, and `locked` says whether people may still change
+it. A locked setting shows one line in Settings that says your organisation
+manages it, and its control cannot be changed. An unlocked setting is only the
+default for a person who has not chosen a value.
+
+| Key                                | Type          | Default | What it does                                                                   |
+| ---------------------------------- | ------------- | ------- | ------------------------------------------------------------------------------ |
+| `settings.checkCliVersions.value`  | true or false | true    | Whether BuildDog compares the installed agent CLIs with their newest releases. |
+| `settings.checkCliVersions.locked` | true or false | false   | Whether people may change the setting.                                         |
+
+`settings.checkCliVersions.value` is required whenever
+`settings.checkCliVersions` is set.
+
+### Updates
+
+| Key                           | Type          | Default         | What it does                                                                                                 |
+| ----------------------------- | ------------- | --------------- | ------------------------------------------------------------------------------------------------------------ |
+| `limits.updates.enabled`      | true or false | true            | Whether BuildDog checks for its own updates and installs them. When it is false, BuildDog never checks.      |
+| `limits.updates.feedUrl`      | https link    | the public feed | An internal update feed to use in place of the public one. It has the same layout as the files of a release. |
+| `limits.updates.allowNightly` | true or false | true            | Whether people may choose the nightly update channel.                                                        |
+
+### Hosted feeds
+
+BuildDog reads a few lists from its own hosted feeds. Each feed can be switched
+off, or pointed at a mirror on your own network that serves the same file.
+
+| Key                                       | Type          | Default         | What it does                                                                                                                              |
+| ----------------------------------------- | ------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `limits.feeds.skillSources.enabled`       | true or false | true            | Whether BuildDog reads the list of recommended skill sources. Off also stops the hourly check of the skill sources' repositories.         |
+| `limits.feeds.skillSources.url`           | https link    | BuildDog's feed | A mirror of that list.                                                                                                                    |
+| `limits.feeds.modelManifest.enabled`      | true or false | true            | Whether BuildDog reads the list of the models that each agent CLI offers. Without it, BuildDog uses the list that it shipped with.        |
+| `limits.feeds.modelManifest.url`          | https link    | BuildDog's feed | A mirror of that list.                                                                                                                    |
+| `limits.feeds.marketplace.enabled`        | true or false | true            | Whether BuildDog reads the marketplace of agent plugins.                                                                                  |
+| `limits.feeds.marketplace.url`            | https link    | BuildDog's feed | A mirror of the marketplace.                                                                                                              |
+| `limits.feeds.extensionCatalogue.enabled` | true or false | true            | Whether BuildDog reads the extension catalogue. This also stops the list of withdrawn extensions and the updates of installed extensions. |
+| `limits.feeds.extensionCatalogue.url`     | https link    | BuildDog's feed | A mirror of the extension catalogue.                                                                                                      |
+
+While any policy is active, the environment variables that would otherwise
+point a feed somewhere else are ignored. Only the policy moves a feed, so a
+variable in a shell profile cannot route around the mirror that you chose.
+
+### Extensions
+
+| Key                                  | Type          | Default | What it does                                                                                                                                                  |
+| ------------------------------------ | ------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `limits.extensions.enabled`          | true or false | true    | Whether extensions may be installed and run at all.                                                                                                           |
+| `limits.extensions.allow`            | list of text  | any     | The only extensions that may run. Name an extension by its id, such as `example-publisher.board`, or every extension of a publisher as `example-publisher/*`. |
+| `limits.extensions.catalogueOnly`    | true or false | false   | Whether extensions may only be installed from the catalogue, and not from a folder.                                                                           |
+| `limits.extensions.allowDevelopment` | true or false | true    | Whether people may load an extension from a folder that they are developing it in.                                                                            |
+| `limits.extensions.allowWorkers`     | true or false | true    | Whether extensions that run their own code in a worker may run. Such an extension runs as a program of its own and has full network access.                   |
+| `limits.extensions.autoUpdate`       | true or false | true    | Whether installed extensions update themselves from the catalogue.                                                                                            |
+
+An extension that the policy refuses stays installed but does not load, and
+BuildDog says why in its list of extensions.
+
+### Remote control, containers, the browser and the spellchecker
+
+| Key                               | Type          | Default                      | What it does                                                                                                                                                                                                                   |
+| --------------------------------- | ------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `limits.remoteControl.enabled`    | true or false | true                         | Whether this machine may be reached from paired desktops, phones and browsers: the tailnet gateway, sharing over Tailscale Serve, sharing a dev server, and pairing. Turning it off also forgets the devices that were paired. |
+| `limits.containers.enabled`       | true or false | true                         | Whether chats may run inside a container on this machine.                                                                                                                                                                      |
+| `limits.browser.enabled`          | true or false | true                         | Whether the browser pane and the browser tools that agents use may be used.                                                                                                                                                    |
+| `limits.catalogueImages.enabled`  | true or false | true                         | Whether BuildDog downloads the pictures that catalogues name on the web, such as a plugin's logo or the GitHub avatar of the account behind a skill source. When it is off, each entry wears its initials.                     |
+| `limits.spellcheck.enabled`       | true or false | true                         | Whether the windows, and the pages in the browser pane, check spelling as people type.                                                                                                                                         |
+| `limits.spellcheck.dictionaryUrl` | https link    | Electron's dictionary server | An internal copy of the spelling dictionaries to download them from.                                                                                                                                                           |
+
+On Windows and Linux, the spellchecker downloads its dictionaries from a
+Google server the first time that it needs them. On macOS it uses the system's
+own spellchecker and downloads nothing.
+
+### Agents
+
+| Key                               | Type                         | Default | What it does                                                                                                                                                                                                                                                          |
+| --------------------------------- | ---------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `limits.agents.allow`             | list of text                 | any     | The only agent CLIs that may run, by id. The ids are `antigravity`, `claude-code`, `codex`, `cursor`, `grok`, `kimi-claude`, `kimi-code`, `muse`, `opencode` and `zai`.                                                                                               |
+| `limits.agents.env`               | variables for each agent CLI | none    | Environment variables that BuildDog sets for every launch of an agent CLI, by the CLI's id. They are set last, over the person's own. For example, `CLAUDE_CODE_USE_BEDROCK` set to `1` for `claude-code` routes Claude Code through your own Amazon Bedrock account. |
+| `limits.agents.maxPermissionMode` | `manual`, `auto` or `bypass` | none    | The most that an agent may do without asking. A launch that asks for more is started at this level. A launch that leaves the level to the CLI's own configuration starts at `manual`, because the policy cannot tell how much that configuration allows. `manual` asks before every change, `auto` edits files in the workspace without asking, and `bypass` never asks.                                                   |
+| `limits.agentTelemetry.enabled`   | true or false                | true    | Whether agent CLIs may send telemetry to their vendors. When it is false, BuildDog starts every agent CLI with the switches that turn its telemetry off.                                                                                                              |
+
+When `limits.agentTelemetry.enabled` is false, every agent CLI is started with
+these environment variables: `DISABLE_TELEMETRY=1`,
+`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`, `DISABLE_ERROR_REPORTING=1`,
+`DISABLE_AUTOUPDATER=1`, `GEMINI_TELEMETRY_ENABLED=false`,
+`OPENCODE_DISABLE_AUTOUPDATE=true` and `DO_NOT_TRACK=1`. A CLI ignores the
+variables that are not its own.
+
+These switches cover Claude Code, and so the `claude-code`, `kimi-claude` and
+`zai` CLIs, which all run the Claude Code CLI. For OpenCode they stop its
+update check. Codex, Cursor, Grok, Kimi Code, Muse and Antigravity document no
+environment variable that turns their telemetry off, so this key does not
+cover them. If you need those CLIs to send nothing, leave them out of
+`limits.agents.allow`, or turn their telemetry off with their own
+configuration.
+
+Each agent CLI sends your code and prompts to its vendor, because that is how
+it works. It does so under your organisation's own agreement with that vendor.
+BuildDog does not send them anywhere else.
+
+## Rolling a policy out
+
+1. Write the templates, each with an example of every key:
+
+   ```
+   studio-server policy templates ./builddog-policy
+   ```
+
+   This writes `com.sprintengine.studio.mobileconfig` for macOS,
+   `BuildDog.admx` and `en-US/BuildDog.adml` for Group Policy and Intune,
+   `BuildDog.reg` for the Windows registry, and `policy.json` for Linux.
+
+2. Edit the one that you need. Each template sets every key to an example
+   value, so remove the keys that you do not want to set, and put your own
+   organisation's name and links in.
+
+3. Check it:
+
+   ```
+   studio-server policy check ./builddog-policy/policy.json
+   ```
+
+   This says whether the policy is valid, names each problem by the path of
+   its key, and prints the policy's fingerprint. It exits with 1 when the
+   policy is not valid, so it can run in a pipeline. It reads JSON files on
+   every platform, and profiles and property lists on a Mac.
+
+4. Deploy it: the profile through your MDM, the ADMX template through Group
+   Policy or Intune, or the JSON file through your configuration management.
+
+5. On a machine, see what BuildDog reads:
+
+   ```
+   studio-server policy show
+   ```
+
+   This prints the policy that the machine has, where it comes from and its
+   fingerprint. It also says whether the BuildDog that is running loaded the
+   same policy. BuildDog reads the policy when it starts, so a change applies
+   the next time that it starts. Pass `--data-dir <dir>` to look at a BuildDog
+   that keeps its data somewhere else.
+
+### Running the policy commands
+
+`studio-server` is BuildDog's server command line. The installed desktop app
+carries it at `wsl-server/server.cjs` in its resources folder, and the app's
+own binary runs it when `ELECTRON_RUN_AS_NODE` is set:
+
+- On macOS:
+
+  ```
+  ELECTRON_RUN_AS_NODE=1 /Applications/BuildDog.app/Contents/MacOS/BuildDog \
+    /Applications/BuildDog.app/Contents/Resources/wsl-server/server.cjs policy show
+  ```
+
+- On Windows, in PowerShell:
+
+  ```
+  $env:ELECTRON_RUN_AS_NODE = 1
+  & "$env:LOCALAPPDATA\Programs\BuildDog\BuildDog.exe" `
+    "$env:LOCALAPPDATA\Programs\BuildDog\resources\wsl-server\server.cjs" policy show
+  ```
+
+Node 22 or later runs the same file too, as `node server.cjs policy show`.
+
+## What paired windows and the phone see
+
+The policy belongs to the machine that runs the BuildDog server. That server
+enforces it on every call, whichever window or device makes the call, and it
+does not rely on a window hiding a button.
+
+When a desktop window, a paired desktop, a browser tab or the phone connects
+to a BuildDog, the server's first answer carries the policy: the
+organisation, the support link, the fingerprint and the keys. The values of
+the environment variables in `limits.agents.env` stay on the machine, and only
+their names travel. A client uses the policy to lock settings and to leave out
+what the policy switches off. A chat on a paired machine is governed by the
+policy of the machine that it runs on.
+
+## The limits of the design
+
+- A WSL distribution and an SSH machine run a BuildDog server of their own.
+  That server reads the policy of the machine that it runs on, which for a
+  WSL distribution is the Linux file inside the distribution. The desktop's
+  policy does not travel to it. To govern those servers, deploy
+  `/etc/builddog/policy.json` inside the distribution or on the SSH machine as
+  well, or switch off the features that reach them.
+- Container chats are governed by the desktop's `limits.containers.enabled`.
+  When it is false, the desktop does not make or start any chat container.
+- The policy is read when BuildDog starts. A policy that you change while
+  BuildDog runs applies when it next starts, and `policy show` says whether
+  the running app has it yet.
+- The policy governs BuildDog. It does not configure the agent CLIs beyond the
+  environment variables that it sets for them, so a CLI's own configuration
+  files still apply.

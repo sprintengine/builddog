@@ -65,6 +65,20 @@ updates:
       # does not have; lint stays on 5.x until typescript-eslint supports 7.
       - dependency-name: 'typescript'
         update-types: ['version-update:semver-major']
+  # The website's Worker is deployed with wrangler, its only dependency.
+  - package-ecosystem: npm
+    commit-message:
+      prefix: "build"
+    directory: /website
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      website-minor-and-patch:
+        update-types: [minor, patch]
+  # The workflows pin every action by its full commit SHA, with the version in a
+  # comment beside it. Dependabot moves the SHA and the comment together, so the
+  # pins stay current without anybody looking up commits by hand.
   - package-ecosystem: github-actions
     commit-message:
       prefix: "ci"

@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { VersionControlProviderId, VersionControlProviderProbe } from '../../../../shared/version-control'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { forceCliModelRefresh } from '../../store/cliModelDiscovery'
-import type { ChatListView } from '../../store/slices/settingsSlice'
+import { DEFAULT_CHECK_CLI_VERSIONS, type ChatListView } from '../../store/slices/settingsSlice'
 import { ChatRowBuilder } from './ChatRowBuilder'
 import { getRendererHost, onThirdPartyRendererModulesLoaded, selectModuleEnabled } from '../../modules'
 import type { RegisteredSettingsSection } from '../../modules/renderer-host'
@@ -136,6 +136,7 @@ import { DogSettingsIcon } from '../dog/DogSettingsIcon'
 import { agentSkillsApi } from '../../studio/agentSkills'
 import { gitApi } from '../../studio/git'
 import { copy as appCopy } from '../../../../shared/copy'
+import { policedSetting, useManagedPolicy } from '../../studio/managedPolicy'
 
 interface Props {
   onClose: () => void
@@ -717,6 +718,14 @@ export default function SettingsPanel({
   const refreshCliVersionAdvisories = useWorkspaceStore((s) => s.refreshCliVersionAdvisories)
   const checkCliVersions = useWorkspaceStore((s) => s.checkCliVersions)
   const setCheckCliVersions = useWorkspaceStore((s) => s.setCheckCliVersions)
+  // The organisation's managed policy may lock the version check, or only set its default.
+  const managedPolicy = useManagedPolicy()
+  const cliVersionChecks = policedSetting(
+    managedPolicy,
+    'checkCliVersions',
+    checkCliVersions,
+    DEFAULT_CHECK_CLI_VERSIONS,
+  )
   const installedPluginRows = useMemo(() => orderInstalledPlugins(pluginCatalogEntries), [pluginCatalogEntries])
   const projectKnowledgeRoots = useWorkspaceStore(
     (s) => s.appSettings.projectKnowledgeRoots ?? EMPTY_PROJECT_KNOWLEDGE_ROOTS,
@@ -1665,8 +1674,14 @@ export default function SettingsPanel({
                 off. */}
             <SettingToggle
               label={appCopy.settings.settingsPanel.checkForCLIUpdates}
-              enabled={checkCliVersions}
+              enabled={cliVersionChecks.value}
               onChange={setCheckCliVersions}
+              disabled={cliVersionChecks.lockedBy !== null}
+              description={
+                cliVersionChecks.lockedBy !== null
+                  ? appCopy.settings.settingsPanel.managedBy(cliVersionChecks.lockedBy)
+                  : undefined
+              }
             />
             <ChatReadingRows />
             <RunSetupAgainSetting />

@@ -247,6 +247,8 @@ export type ModuleResolutionErrorCode =
   | 'unapproved'
   /** A third-party module whose signature or files failed verification. */
   | 'invalid_signature'
+  /** An extension that the managed policy of the Studio's machine does not allow. */
+  | 'policy_blocked'
 
 export type ThirdPartyModuleLaunchStatus =
   /** Approved (or content only), with a worker. */

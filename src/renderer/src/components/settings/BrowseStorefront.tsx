@@ -24,6 +24,7 @@ import {
   type InstallFlowState,
 } from './installFlow'
 import { extensionsApi, windowHasStudio } from '../../studio/extensions'
+import { useArtworkSrc } from '../../studio/remoteArtwork'
 import { copy as appCopy } from '../../../../shared/copy'
 
 // The registry plugin detail panel + trust-gate install flow, rendered by the
@@ -357,16 +358,18 @@ export function resolveIconUrl(registryUrl: string | null, icon: string): string
 
 export function PluginIcon({ iconUrl, name, size = 36 }: { iconUrl: string | null; name: string; size?: number }) {
   const [failed, setFailed] = useState(false)
+  // A web address is read through the window's BuildDog, never by the window itself.
+  const shown = useArtworkSrc(iconUrl)
   // Artwork that brings its own plate — every app icon in the marketplace —
   // wears it bare, filling the slot. It used to sit shrunk inside the light
   // chip, which put a white frame behind every CLI, automation and module in
   // the door, the installed inventory and the automations shelf (owner ruling
   // 2026-09-01). A flat brand mark keeps the chip because it needs the ground;
   // `iconHasOwnPlate` is what tells the two apart. Same rule as `ExtensionIcon`.
-  if (iconUrl && !failed && iconHasOwnPlate(iconUrl)) {
+  if (iconUrl && shown && !failed && iconHasOwnPlate(iconUrl)) {
     return (
       <img
-        src={iconUrl}
+        src={shown}
         alt=""
         aria-hidden
         width={size}
@@ -384,7 +387,7 @@ export function PluginIcon({ iconUrl, name, size = 36 }: { iconUrl: string | nul
       style={{ width: size, height: size }}
       className="grid shrink-0 place-items-center overflow-hidden rounded-lg border border-[color:var(--icon-chip-border)] bg-[color:var(--icon-chip-bg)]"
     >
-      {!iconUrl || failed ? (
+      {!shown || failed ? (
         <span
           style={{ fontSize: Math.round(size * 0.42) }}
           className="font-mono font-semibold text-[color:var(--icon-chip-ink)]"
@@ -393,7 +396,7 @@ export function PluginIcon({ iconUrl, name, size = 36 }: { iconUrl: string | nul
         </span>
       ) : (
         <img
-          src={iconUrl}
+          src={shown}
           alt=""
           width={Math.round(size * 0.62)}
           height={Math.round(size * 0.62)}

@@ -1,3 +1,4 @@
+import { remoteControlRefusal } from '../../../server/policy/remote-control-policy'
 import { join } from 'node:path'
 
 import type { McpConnectionContext, McpToolRegistration } from '../../../shared/modules/mcp-tools'
@@ -461,13 +462,18 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
   }
 
   function loadSettings(): TailnetSettings {
-    if (settings) return settings
-    const read = readTailnetSettings(options.resolveUserDataDir())
-    settings = read.settings
-    if (read.error) {
-      lastError = read.error
-      options.log?.(read.error)
+    if (!settings) {
+      const read = readTailnetSettings(options.resolveUserDataDir())
+      settings = read.settings
+      if (read.error) {
+        lastError = read.error
+        options.log?.(read.error)
+      }
     }
+    // The managed policy can switch remote control off. The listener and its
+    // HTTPS then read as off whatever was saved, and the saved choice comes
+    // back if the policy is lifted.
+    if (remoteControlRefusal()) return { ...settings, enabled: false, https: false }
     return settings
   }
 
@@ -816,6 +822,16 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
 
   return {
     async initialize(): Promise<TailnetRemoteStatus> {
+      // Under a managed policy that switches remote control off, the devices
+      // paired before are forgotten, along with any pairing that was waiting,
+      // so that none of them can reach this machine if the policy is lifted.
+      if (remoteControlRefusal()) {
+        devices.cancelPairing()
+        devices.cancelPairRequests()
+        let revoked = false
+        for (const device of devices.listDevices()) revoked = devices.revokeDevice(device.id) || revoked
+        if (revoked) emit({ kind: 'devices-changed' })
+      }
       // Whatever an earlier run left of its HTTPS mapping is ended first,
       // whether or not this run will publish its own.
       await (
@@ -829,6 +845,8 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
     getStatus,
 
     async setEnabled(enabled): Promise<TailnetRemoteStatus> {
+      const refused = enabled === true ? remoteControlRefusal() : null
+      if (refused) throw new Error(refused)
       const current = loadSettings()
       settings = { ...current, enabled: enabled === true }
       try {
@@ -866,6 +884,8 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
     },
 
     offerPairing(input): TailnetPairingOfferView {
+      const refused = remoteControlRefusal()
+      if (refused) throw new Error(refused)
       const requested = normalizeTailnetScopes(input?.scopes)
       // No scopes asked for means every family; the owner's own device is asked for by name.
       const scopes = requested.length > 0 ? requested : [...TAILNET_FAMILY_SCOPES]
@@ -885,7 +905,7 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
 
     grantReverseDevice(input) {
       const bound = server?.address() ?? null
-      if (!bound) return null
+      if (!bound || remoteControlRefusal()) return null
       const minted = devices.mintDevice({
         name: input.machineName,
         scopes: input.scopes,
@@ -906,7 +926,7 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
     admitIntroduced(input) {
       const bound = server?.address() ?? null
       const introducer = devices.listDevices().find((candidate) => candidate.id === input.introducerId)
-      if (!bound || !introducer || !input.node.stableNodeId) return null
+      if (!bound || !introducer || !input.node.stableNodeId || remoteControlRefusal()) return null
       for (const earlier of devices.listDevices()) {
         if (earlier.origin.kind !== 'introduced' || earlier.origin.introducer !== introducer.id) continue
         if (devices.nodeOf(earlier.id)?.stableNodeId === input.node.stableNodeId) devices.revokeDevice(earlier.id)
@@ -994,6 +1014,8 @@ export function createTailnetRemoteService(options: TailnetRemoteServiceOptions)
     },
 
     async setHttps(enabled): Promise<TailnetRemoteStatus> {
+      const refused = enabled === true ? remoteControlRefusal() : null
+      if (refused) throw new Error(refused)
       const current = loadSettings()
       settings = { ...current, https: enabled === true }
       try {

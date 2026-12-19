@@ -1,4 +1,5 @@
 import { useWorkspaceStore } from '../../../../store/workspaceStore'
+import { windowPolicyAllows } from '../../../../studio/policyFeatures'
 import { chatViewOfWorkspace } from '../../../../store/windowChatViews'
 import { showPaneTab } from '../popout/panePopOutHost'
 import { paneOpensHandedOff } from '../popout/panePopOutRedirect'
@@ -9,6 +10,8 @@ import { paneOpensHandedOff } from '../popout/panePopOutRedirect'
 // could not take it (no such workspace, tab cap reached) so the caller can
 // fall back to the system browser.
 export function openUrlInPane(workspaceId: string, rawUrl: string, options: { forceNewTab?: boolean } = {}): boolean {
+  // A managed policy that turns the browser pane off sends links to the system browser.
+  if (!windowPolicyAllows('browser')) return false
   const url = rewriteUnroutableHost(rawUrl)
   const store = useWorkspaceStore.getState()
   const pane = chatViewOfWorkspace(store, workspaceId)?.paneState

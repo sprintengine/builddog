@@ -10,11 +10,19 @@ import {
   readlinkSync,
   writeFileSync,
 } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'vitest'
 
-import { AGENTS, IMAGE_CLAUDE_CODE_VERSION, agentKey, containerAgentOfCli } from './container-agents'
+import {
+  AGENTS,
+  IMAGE_CLAUDE_CODE_VERSION,
+  agentCommandPath,
+  agentKey,
+  containerAgentOfCli,
+  type AgentRecipe,
+} from './container-agents'
 import { installAgentLines, installAgentScript } from './container-scripts'
 
 // The agent cache (docs/design/container-chats.md): each agent CLI at one
@@ -32,6 +40,8 @@ const SDK_CLAUDE_CODE = (
 
 const codex = AGENTS.find((agent) => agent.cli === 'codex')!
 const cursor = AGENTS.find((agent) => agent.cli === 'cursor')!
+const kimi = AGENTS.find((agent) => agent.cli === 'kimi-code')!
+const muse = AGENTS.find((agent) => agent.cli === 'muse')!
 
 test('a container’s Claude Code is the one that the Agent SDK is paired with, so the SDK never finds it too old', () => {
   assert.match(SDK_CLAUDE_CODE, /^\d+\.\d+\.\d+$/u)
@@ -40,17 +50,36 @@ test('a container’s Claude Code is the one that the Agent SDK is paired with, 
   assert.equal(agentKey(claude, 'arm64'), `claude-code-${SDK_CLAUDE_CODE}-arm64`)
 })
 
-test('an npm CLI is keyed by its pinned version and the architecture, a script CLI by a digest of its script', () => {
+test('an npm CLI or a release is keyed by its pinned version and the architecture, a script CLI by a digest of its script', () => {
   assert.equal(agentKey(codex, 'arm64'), 'codex-0.169.0-arm64')
   assert.equal(agentKey(codex, 'amd64'), 'codex-0.169.0-amd64')
   // A moved pin is another key, installed beside the old one.
   assert.equal(agentKey({ ...codex, version: '0.170.0' }, 'arm64'), 'codex-0.170.0-arm64')
-  assert.match(agentKey(cursor, 'arm64'), /^cursor-script-[a-f0-9]{12}-arm64$/u)
+  assert.equal(agentKey(cursor, 'arm64'), 'cursor-2026.12.15-99da7c2-arm64')
+  assert.equal(agentKey(kimi, 'amd64'), 'kimi-code-2.10.1-amd64')
+  assert.equal(agentCommandPath(cursor), 'dist/cursor-agent')
+  assert.equal(agentCommandPath(kimi), 'bin/kimi')
+  assert.match(agentKey(muse, 'arm64'), /^muse-script-[a-f0-9]{12}-arm64$/u)
   assert.notEqual(
-    agentKey({ ...cursor, script: 'curl -fsS https://example.com/other | bash' }, 'arm64'),
-    agentKey(cursor, 'arm64'),
+    agentKey({ ...muse, script: 'curl -fsS https://example.com/other | bash' }, 'arm64'),
+    agentKey(muse, 'arm64'),
   )
   assert.throws(() => agentKey(codex, 'arm64; id'))
+})
+
+test('every agent that its vendor publishes a checksum for is pinned to a version and a SHA-256 for each architecture', () => {
+  const unpinned = AGENTS.filter((agent) => 'script' in agent).map((agent) => agent.cli)
+  // Muse publishes no versioned build, so it is the only one left to its vendor's installer.
+  assert.deepEqual(unpinned, ['muse'])
+  for (const agent of AGENTS) {
+    if (!('release' in agent)) continue
+    for (const arch of ['amd64', 'arm64'] as const) {
+      const file: { url: string; sha256: string } = agent.release.files[arch]
+      assert.match(file.url, /^https:\/\//u, `${agent.cli} ${arch}`)
+      assert.ok(file.url.includes(agent.release.version), `${agent.cli} ${arch} names its version`)
+      assert.match(file.sha256, /^[a-f0-9]{64}$/u, `${agent.cli} ${arch}`)
+    }
+  }
 })
 
 test('a chat’s CLI is the agent for the command it runs; a shell needs none, and one with no Linux install is refused', () => {
@@ -167,4 +196,96 @@ test('an install that fails leaves nothing that a container would trust, and say
   const again = runInstall(fakeBin('again', npmThatInstalls), cache)
   assert.match(again.stdout, /^@@agent installed$/mu)
   assert.equal(existsSync(join(cache, '.store', 'codex-0.169.0-arm64', 'lib')), false)
+})
+
+/** A release of a stand-in agent, whose download is `body` for both architectures. */
+function releaseOf(body: string, unpack: 'tar' | 'program'): AgentRecipe {
+  const sha256 = createHash('sha256').update(body).digest('hex')
+  const files = {
+    amd64: { url: 'https://example.com/v1/agent-amd64', sha256 },
+    arm64: { url: 'https://example.com/v1/agent-arm64', sha256 },
+  }
+  return {
+    cli: 'stand-in',
+    name: 'Stand-in',
+    binary: 'stand-in',
+    release:
+      unpack === 'tar' ? { version: '1.0.0', unpack, command: 'stand-in', files } : { version: '1.0.0', unpack, files },
+  }
+}
+
+/** A curl that writes `served` to the file that it is asked for, and writes down the address it was given. */
+function curlServing(name: string, served: string | Buffer): string {
+  const bin = fakeBin(name, 'exit 1')
+  writeFileSync(join(bin, 'served'), served)
+  writeFileSync(
+    join(bin, 'curl'),
+    [
+      '#!/bin/sh',
+      'while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift ;; https://*) url="$1" ;; esac; shift; done',
+      `echo "$url" >> "${join(bin, 'curl-asked')}"`,
+      `cp "${join(bin, 'served')}" "$out"`,
+    ].join('\n'),
+  )
+  chmodSync(join(bin, 'curl'), 0o755)
+  return bin
+}
+
+function runRelease(agent: AgentRecipe, bin: string, cache: string) {
+  return spawnSync('/bin/sh', ['-c', installAgentLines(agent).replaceAll('/studio-agents', cache)], {
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+    encoding: 'utf8',
+  })
+}
+
+test('a release download is checked against its pinned SHA-256 before it is installed', () => {
+  const program = '#!/bin/sh\necho stand-in\n'
+  const agent = releaseOf(program, 'program')
+  const cache = mkdtempSync(join(scratch, 'cache-'))
+  const bin = curlServing('release-good', program)
+  const done = runRelease(agent, bin, cache)
+  assert.equal(done.status, 0, done.stderr)
+  assert.equal(done.stdout, '@@agent installing\n@@agent installed\n')
+  // The fake dpkg says arm64, so the arm64 file is the one fetched.
+  assert.equal(readFileSync(join(bin, 'curl-asked'), 'utf8'), 'https://example.com/v1/agent-arm64\n')
+  const installed = join(cache, 'stand-in-1.0.0-arm64', 'bin', 'stand-in')
+  assert.equal(readFileSync(installed, 'utf8'), program)
+  assert.ok((lstatSync(installed).mode & 0o111) !== 0)
+})
+
+test('a release download that does not match its SHA-256 is removed, and the install fails and says so', () => {
+  const agent = releaseOf('the bytes that were published', 'program')
+  const cache = mkdtempSync(join(scratch, 'cache-'))
+  const failed = runRelease(agent, curlServing('release-bad', 'other bytes'), cache)
+  assert.equal(failed.status, 3)
+  assert.doesNotMatch(failed.stdout, /@@agent (installed|present)/u)
+  assert.equal(failed.stderr.trim(), 'the download of Stand-in 1.0.0 did not match its published SHA-256')
+  assert.equal(existsSync(join(cache, 'stand-in-1.0.0-arm64')), false)
+  assert.equal(existsSync(join(cache, '.store', 'stand-in-1.0.0-arm64')), false)
+})
+
+test('a release archive is unpacked into dist, without its top folder, once its SHA-256 matches', () => {
+  const work = mkdtempSync(join(scratch, 'archive-'))
+  mkdirSync(join(work, 'dist-package'))
+  writeFileSync(join(work, 'dist-package', 'stand-in'), '#!/bin/sh\necho stand-in\n')
+  chmodSync(join(work, 'dist-package', 'stand-in'), 0o755)
+  const tar = spawnSync('tar', ['-czf', join(work, 'a.tgz'), '-C', work, 'dist-package'])
+  assert.equal(tar.status, 0)
+  const archive = readFileSync(join(work, 'a.tgz'))
+  const sha256 = createHash('sha256').update(archive).digest('hex')
+  const agent = releaseOf('unused', 'tar')
+  if (!('release' in agent)) throw new Error('not a release')
+  const pinned: AgentRecipe = {
+    ...agent,
+    release: {
+      ...agent.release,
+      files: { amd64: { url: 'https://example.com/a', sha256 }, arm64: { url: 'https://example.com/a', sha256 } },
+    },
+  }
+  const bin = curlServing('release-tar', archive)
+  const cache = mkdtempSync(join(scratch, 'cache-'))
+  const done = runRelease(pinned, bin, cache)
+  assert.equal(done.status, 0, done.stderr)
+  assert.ok(existsSync(join(cache, 'stand-in-1.0.0-arm64', 'dist', 'stand-in')))
+  assert.equal(existsSync(join(cache, 'stand-in-1.0.0-arm64', '.download')), false)
 })

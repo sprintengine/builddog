@@ -5,6 +5,7 @@
 //   resolve                 decide what this run builds: channel, version, commit
 //   notes <out-file>        write the release body
 //   merge-mac <dir> <ch>    fold the two macOS manifests into one
+//   sbom <dir>              write the CycloneDX software bill of materials
 //   verify                  prove the published release is installable, and
 //                           reachable by an updater holding no credentials
 //
@@ -32,7 +33,9 @@ import {
   nightliesToPrune,
   parseVersion,
   prereleaseVersion,
+  sbomAssetName,
   sourceShaFromBody,
+  stampSbom,
   updaterUrls,
   utcDateStamp,
   verifyPublicRelease,
@@ -287,6 +290,23 @@ function mergeMac(dir, channel) {
   console.log(merged)
 }
 
+// The bill of materials comes from the lockfile alone, so it needs no
+// installed packages and describes exactly the tree that `npm ci` built the
+// release from.
+function sbom(dir) {
+  if (!dir) throw new Error('usage: release.mjs sbom <dir>')
+  const version = env('VERSION')
+  const raw = execFileSync('npm', ['sbom', '--sbom-format', 'cyclonedx', '--sbom-type', 'application', '--package-lock-only'], {
+    cwd: repoRoot,
+    encoding: 'utf8',
+    maxBuffer: 256 * 1024 * 1024,
+  })
+  const out = path.join(dir, sbomAssetName(version))
+  const bom = stampSbom(JSON.parse(raw), { version })
+  writeFileSync(out, `${JSON.stringify(bom, null, 2)}\n`)
+  console.log(`Wrote ${out}, which lists ${bom.components?.length ?? 0} packages.`)
+}
+
 // v0.3.0 is why this exists. That run went green on every job and published
 // nothing anyone could read: build.publish still named the PRIVATE source repo.
 // A release that publishes to the wrong place, publishes half its files, or
@@ -379,6 +399,7 @@ const commands = {
   resolve: () => resolve(),
   notes: () => notes(args[0] ?? 'release-notes.md'),
   'merge-mac': () => mergeMac(args[0], args[1]),
+  sbom: () => sbom(args[0]),
   verify: () => verify(),
   'prune-nightlies': () => pruneNightlies(),
 }

@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+### Added (extensions held back by a managed policy)
+
+- `policy_blocked`, a new `ModuleResolutionErrorCode`. An installed extension
+  carries it when the managed policy of the BuildDog's machine does not allow
+  it: extensions are switched off, it is not on the allow list, it was not
+  installed from the catalogue, or it is in development or runs a worker where
+  the policy forbids that. Its message names the organisation behind the
+  policy. A client that does not know the code should show the message as it
+  shows any other reason that an extension did not load.
+
+### Added (catalogue pictures read by the BuildDog)
+
+- `extension.artwork` (`{ url }` → `{ ok: true, mime, base64 }` or
+  `{ ok: false, message }`, under `extensions:read`): a picture that a
+  catalogue names at an https address, such as a plugin's logo or the GitHub
+  avatar of the account behind a skill source. The BuildDog reads it and keeps
+  it, so that a client draws it from a `data:` URL and never reaches the
+  picture's host itself. Only an https address on a public host name is read,
+  and only an answer that is an image.
+
 ### Removed (the built-in Canvas)
 
 - The `canvas.*` methods (`canvas.list`, `canvas.picture`, `canvas.read`,
@@ -32,7 +52,7 @@
   spends a recording that the client staged with `uploads.begin` as
   `purpose: 'audio'` (`STUDIO_SPEECH_AUDIO`: a WAV file of 16 kHz, mono,
   16-bit PCM, at most 32 MiB) and answers `{ text, raw, polished,
-  polishFailed?, provider }`.
+polishFailed?, provider }`.
 - Error codes `speech_unavailable` and `speech_failed`.
 - `AgentLaunchSettings.speech` (`SpeechSettings`): the chosen provider,
   whether to polish, the language and the dictionary, changed with

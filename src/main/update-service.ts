@@ -13,6 +13,8 @@ import type {
   SplashProgress,
 } from '../shared/electron-api'
 import { currentSplashWindow } from './splash-window'
+import { machinePolicy } from '../server/policy/machine-policy'
+import { policyUpdates } from '../shared/policy/policy-limits'
 import { channelForVersion, resolveUpdateTrack, type UpdateChannelStore } from './update-channel-store'
 import { installOutcomeFromNote, type UpdateInstallNote, type UpdateInstallNoteStore } from './update-install-note'
 import { updateInstallProgress, type ShutdownLegReport } from './update-install-progress'
@@ -402,7 +404,13 @@ export class BuildDogUpdateService {
       // download electron-updater started itself would carry a cancellation
       // token this service never sees, and a channel switch could not stop it.
       autoUpdater.autoDownload = false
+      this.holdTrackToPolicy()
       applyUpdaterChannel(autoUpdater, this.track, getAppVersion())
+      // A managed policy can name an internal feed. It is a plain folder of
+      // the same manifests and installers that a release publishes, so the
+      // generic provider reads it, under the channel set above.
+      const feedUrl = policyUpdates(machinePolicy()).feedUrl
+      if (feedUrl) autoUpdater.setFeedURL({ provider: 'generic', url: feedUrl })
       await this.resolveWindowsTarget()
       autoUpdater.autoInstallOnAppQuit = this.electronUpdaterInstallsAtQuit()
       if (typeof autoUpdater.on === 'function') {
@@ -448,6 +456,29 @@ export class BuildDogUpdateService {
     return this.windowsTarget
   }
 
+  /**
+   * Why the managed policy refuses updates, or null when it allows them. Read
+   * at each call, because the service is built before the policy is loaded.
+   */
+  private policyRefusal(): string | null {
+    const policy = machinePolicy()
+    if (!policy || policyUpdates(policy).enabled) return null
+    return copy.main.updateService.updatesOffByPolicy(policy.organization)
+  }
+
+  /**
+   * A policy that allows only the stable channel moves an install that follows
+   * nightly back to stable. The person's saved choice is left alone, so that
+   * it applies again if the policy changes.
+   */
+  private holdTrackToPolicy(): void {
+    if (this.track !== 'nightly' || policyUpdates(machinePolicy()).allowNightly) return
+    this.track = 'stable'
+    const updater = this.updater?.autoUpdater
+    if (updater) applyUpdaterChannel(updater, this.track, getAppVersion())
+    if (isAppPackaged()) this.updateState({ channel: this.track })
+  }
+
   getState(): AppUpdateState {
     return {
       ...this.state,
@@ -486,6 +517,14 @@ export class BuildDogUpdateService {
    * staged it; that is the one case this cannot take back.)
    */
   async setChannel(track: AppUpdateTrack): Promise<AppUpdateCheckResult> {
+    const policy = machinePolicy()
+    if (policy && track === 'nightly' && !policyUpdates(policy).allowNightly) {
+      return {
+        ok: false,
+        state: this.getState(),
+        message: copy.main.updateService.nightlyOffByPolicy(policy.organization),
+      }
+    }
     // The install under way is this channel's update, and the app is already
     // on its way out; switching now would change nothing but the saved choice.
     if (this.installing) {
@@ -524,6 +563,11 @@ export class BuildDogUpdateService {
   }
 
   async checkForUpdates(isManual = true): Promise<AppUpdateCheckResult> {
+    // A policy that turns updates off stops every check: the one at start,
+    // the hourly one and the person's own, from any window.
+    const refused = this.policyRefusal()
+    if (refused) return { ok: false, state: this.getState(), message: refused }
+    this.holdTrackToPolicy()
     if (!isAppPackaged()) {
       this.updateState({
         status: 'error',
@@ -595,6 +639,8 @@ export class BuildDogUpdateService {
   }
 
   async downloadUpdate(): Promise<AppUpdateCheckResult> {
+    const refused = this.policyRefusal()
+    if (refused) return { ok: false, state: this.getState(), message: refused }
     if (!isAppPackaged()) {
       const message = copy.main.updateService.updateDownloadsAreOnlyAvailable
       this.updateState({ status: 'error', errorMessage: message, failedStep: 'download' })
@@ -669,6 +715,8 @@ export class BuildDogUpdateService {
    * agents, it is "Update now": the wait ends and the install starts.
    */
   quitAndInstall(): Promise<AppUpdateCheckResult> {
+    const refused = this.policyRefusal()
+    if (refused) return Promise.resolve({ ok: false, state: this.getState(), message: refused })
     if (this.installing) {
       this.stopWaiting?.()
       return this.installing

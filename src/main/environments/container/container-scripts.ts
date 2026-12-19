@@ -24,6 +24,8 @@ import {
   agentCommandPath,
   agentKey,
   type AgentRecipe,
+  type AgentRelease,
+  type ContainerArch,
 } from './container-agents'
 import { RECIPE_LABEL } from './container-image'
 import { copy } from '../../../shared/copy'
@@ -739,6 +741,31 @@ export function helperRunArgs(input: {
 const AGENT_INSTALL_WAIT_S = 900
 
 /**
+ * The lines that install a vendor's release download into "$store": the file
+ * for the helper's architecture, fetched over HTTPS only and checked against
+ * the SHA-256 that this build pins before anything in it is unpacked or run.
+ * A download that does not match is removed and the install fails.
+ */
+function releaseInstallLines(name: string, binary: string, release: AgentRelease): string {
+  const file = (arch: ContainerArch) => release.files[arch]
+  const place =
+    release.unpack === 'tar'
+      ? 'mkdir -p "$store/dist" && tar --strip-components=1 -xzf "$store/.download" -C "$store/dist" && rm -f "$store/.download" || fail'
+      : `mkdir -p "$store/bin" && mv "$store/.download" "$store/bin/${binary}" && chmod 755 "$store/bin/${binary}" || fail`
+  // not-copy-block: These are shell lines that the helper container runs, and what they write to stderr is the reason a failed install gives.
+  return [
+    'case "$arch" in',
+    `  amd64) url=${shellQuote(file('amd64').url)}; sum=${file('amd64').sha256} ;;`,
+    `  arm64) url=${shellQuote(file('arm64').url)}; sum=${file('arm64').sha256} ;;`,
+    `  *) echo "${name} has no build for $arch" >&2; fail ;;`,
+    'esac',
+    `curl -fsSL --proto '=https' --retry 2 -o "$store/.download" "$url" || fail`,
+    `echo "$sum  $store/.download" | sha256sum -c - >/dev/null 2>&1 || { echo "the download of ${name} ${release.version} did not match its published SHA-256" >&2; fail; }`,
+    place,
+  ].join('\n')
+}
+
+/**
  * The lines that install one agent into the cache, run inside the helper with
  * the cache writable, under the agent's key for the helper's architecture
  * (`agentKey`). Two installs of one agent take turns on its lock, the way two
@@ -756,7 +783,9 @@ export function installAgentLines(agent: AgentRecipe): string {
     'npm' in agent
       ? // npm's own pointer to its log is not a reason, so it is left out of what is said.
         `if ! out="$(npm_config_cache=/tmp/npm-cache npm install -g --prefix "$store" --no-fund --no-audit --loglevel=error ${shellQuote(`${agent.npm}@${agent.version}`)} 2>&1)"; then printf '%s\\n' "$out" | grep -v 'complete log of this run' >&2; fail; fi`
-      : `HOME="$store" bash -o pipefail -c ${shellQuote(agent.script)} </dev/null >/dev/null || fail`
+      : 'release' in agent
+        ? releaseInstallLines(agent.name, agent.binary, agent.release)
+        : `HOME="$store" bash -o pipefail -c ${shellQuote(agent.script)} </dev/null >/dev/null || fail`
   // not-copy-block: This is the shell script that the helper container runs, and its @@ lines are parsed back by the app.
   return [
     'arch="$(dpkg --print-architecture)" || exit 3',

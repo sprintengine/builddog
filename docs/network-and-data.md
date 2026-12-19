@@ -1,0 +1,199 @@
+# Network and data
+
+This document is for a security reviewer who needs to know what BuildDog sends
+over the network, to whom, and how an organisation can stop it. It lists every
+connection that the shipped desktop app makes by itself, every connection that
+it makes because a person asked for it, and every port or socket that it
+listens on. For each one it says what is sent, when it happens, and which
+setting or managed-policy key stops it. The policy keys are described in
+[docs/managed-policy.md](managed-policy.md).
+
+Keep this document up to date in the same change whenever an outbound call is
+added or changed.
+
+## The short version
+
+- **There is no telemetry, analytics or crash reporting.** BuildDog includes no
+  analytics or error-reporting library, and it never starts Electron's crash
+  reporter. Its diagnostics log is written to the local disk and is never
+  uploaded.
+- **Every listener binds to loopback, a Unix socket or a named pipe.** The one
+  exception is the remote-control gateway, which binds to the machine's
+  Tailscale interface. It is off by default, and the managed policy can keep it
+  off.
+- **The app's own feeds are files on GitHub.** BuildDog reads a few lists from
+  public repositories of its own, and each one can be switched off or pointed
+  at an internal mirror by the policy.
+- **Every window is sandboxed.** The app's own windows, the windows that show
+  outside content and the browser pane all run with Chromium's sandbox and
+  context isolation. The app's own windows also carry a strict
+  Content-Security-Policy that allows no outside host, except a WebSocket to
+  a BuildDog on a paired machine. A window's request for
+  a permission is refused unless the app itself needs it, such as the
+  microphone for dictation in the app's own page.
+- **Code goes to an AI vendor only through the agent CLIs.** BuildDog starts the
+  agent CLIs (Claude Code, Codex and the others), and each CLI talks to its own
+  vendor under the organisation's own agreement with that vendor. BuildDog does
+  not proxy or copy that traffic. The policy can limit which CLIs may run, pin
+  their environment (for example to route Claude Code through Amazon Bedrock),
+  and turn their telemetry off.
+
+## 1. The app's own feeds
+
+These are public files in the project's own GitHub repositories. Nothing in
+these requests identifies the person or the machine: there are no cookies, no
+tokens and no ids, only the address and, for some, an ETag that lets the server
+answer "not changed".
+
+| Feed | Host and file | What is sent | When | What stops it |
+| --- | --- | --- | --- | --- |
+| App updates | `github.com/sprintengine/builddog` releases, through electron-updater, which follows GitHub's redirect to its release storage | The request for the update manifest of the chosen channel, and the installer when the person downloads it | Once at start, then hourly, on waking from sleep, and when the app regains focus after half an hour. Installers are downloaded only when the person presses Download or has turned automatic downloads on. | `limits.updates.enabled: false`, or `limits.updates.feedUrl` for an internal feed. `limits.updates.allowNightly: false` keeps the stable channel. |
+| Recommended skill sources | `raw.githubusercontent.com/sprintengine/studio-releases/main/sources.json` | A GET with an ETag | 15 seconds after the window opens, then hourly | `limits.feeds.skillSources` (off or a mirror). The variable `BUILDDOG_SOURCES_FEED_URL` is ignored under a policy. |
+| Skill source updates | `github.com` for the repositories of the skill sources that are always listed (`sprintengine/studio-releases` and `anthropics/claude-plugins-official`), read with `git ls-remote` and `git fetch`, or through `api.github.com` when git is missing | The repository's address. If the person saved a GitHub token, git sends it to github.com. | At most hourly, on the same timer as the feed above | `limits.feeds.skillSources.enabled: false` stops this check too. |
+| Agent model list | `raw.githubusercontent.com/sprintengine/builddog/main/src/shared/cli-model-manifest.json` | A plain GET | With each model discovery: 10 seconds after start, and when the person re-checks or installs a CLI. At most hourly. | `limits.feeds.modelManifest` (off or a mirror). Off, the app uses the list that it shipped with. |
+| Plugin marketplace | `raw.githubusercontent.com/sprintengine/studio-releases/main/marketplace.json` | A GET with an ETag | When a person opens the connectors, the skills and MCP picker or the installed extensions, and when an agent uses the marketplace tool | `limits.feeds.marketplace` (off or a mirror). Off, the copy that ships with the app is used. The variable `BUILDDOG_MARKETPLACE_REGISTRY_URL` is ignored under a policy. |
+| Extension catalogue | `raw.githubusercontent.com/sprintengine/extensions/main`: the catalogues, the publishers, the release lock and the list of withdrawn extensions | A plain GET, with credentials left out and redirects refused | When a person browses or installs. Once an extension from a catalogue is installed, the list of withdrawn extensions is read 5 seconds after start and then every 6 hours, and updates are checked 60 seconds after start and then every 6 hours. | `limits.feeds.extensionCatalogue` (off or a mirror), which also stops the withdrawn list and the updates. `limits.extensions.autoUpdate: false` stops only the updates. The variables `BUILDDOG_EXTENSION_CATALOGUE_BASE` and `BUILDDOG_EXTENSION_GIT_FILE_URLS` are ignored under a policy. |
+
+## 2. Third parties that the app contacts by itself
+
+| What | Host | What is sent | When | What stops it |
+| --- | --- | --- | --- | --- |
+| Agent CLI version check | `registry.npmjs.org/<package>/latest`, for the CLIs that are published on npm (Claude Code, Codex, Grok and OpenCode) | The package name only. The installed version is compared on the machine and never sent. | 15 seconds after start and then hourly, one request for each installed CLI, cached for an hour. Also when the person presses Re-check or Update. | The setting Check for CLI updates, and the policy's `settings.checkCliVersions`. Locked off, nothing is requested. |
+| Catalogue pictures | Whatever https host a catalogue or marketplace entry names for its logo, and `avatars.githubusercontent.com` for the account behind a skill source | A GET with no credentials. Addresses that are bare IP addresses or local names are refused, and the answer must be an image under a size cap. | When a window shows a catalogue, a plugin or a skill source. Each picture is read once and kept in memory. The window itself never contacts these hosts. | `limits.catalogueImages.enabled: false`. Each entry then wears its initials. |
+| Spelling dictionaries | Chromium's dictionary server, run by Google | A request for the dictionary of the window's language | On Windows and Linux, the first time that a window or a page in the browser pane needs a dictionary. On macOS the system's spellchecker is used and nothing is downloaded. | `limits.spellcheck.enabled: false`, or `limits.spellcheck.dictionaryUrl` for an internal copy. |
+
+The model price list on the usage page, and the icons of MCP servers, ship with
+the app. Neither is fetched.
+
+## 3. What the person configured or asked for
+
+These connections happen because a person, or an agent working for them, asked
+for them. Each goes only where the person pointed it.
+
+- **The agent CLIs.** Each CLI talks to its own vendor, with the person's own
+  sign-in or key, under the organisation's agreement with that vendor. Some CLI
+  profiles point Claude Code at another provider's compatible endpoint, such as
+  `api.z.ai` or `api.moonshot.ai`. Policy: `limits.agents.allow` chooses which
+  CLIs may run, `limits.agents.env` pins their environment, and
+  `limits.agentTelemetry.enabled: false` starts each one with the switches that
+  turn its telemetry off. Only some CLIs document such a switch, and
+  docs/managed-policy.md says which.
+- **MCP servers.** BuildDog writes the MCP servers that the person chose into
+  each CLI's configuration, and the CLI connects to them. BuildDog itself does
+  not connect to them.
+- **Installing and updating agent CLIs.** On the person's request, BuildDog
+  runs the CLI's own installer or `npm install -g`, or `brew`. Several vendors
+  publish an installer script, which is downloaded and run, as the vendor
+  documents. The policy's allow list keeps a CLI from being installed in a
+  container or started.
+- **Container chats.** The container image comes from
+  `ghcr.io/sprintengine/builddog-container`, or is built from a Node image
+  pinned by digest. Inside it, the agents are installed from npm at pinned
+  versions, Cursor and Kimi Code from the vendors' versioned downloads with
+  their published SHA-256 checked, and Muse from the vendor's script, because
+  that vendor publishes no versioned build. Policy:
+  `limits.containers.enabled: false`, and the allow list.
+- **WSL and SSH machines.** BuildDog downloads Node.js from `nodejs.org` for the
+  server that it installs there, at a pinned version whose SHA-256 is checked,
+  and connects over the person's own SSH configuration.
+- **GitHub.** With the token that the person saved, or the one from their
+  shell or from `gh`, BuildDog calls `api.github.com` to list repositories,
+  create a repository, search for skills and read skill repositories, and uses
+  git over https to clone and push. In the fallback path that reads a skill
+  repository without git, the token is also sent to `raw.githubusercontent.com`
+  for the files of that repository. Pull requests are read and opened through
+  the person's own `gh`, which keeps checking the open ones every one to ten
+  minutes while their chats are recent. The token is never put into an agent's
+  environment by BuildDog.
+- **Git.** Fetch, pull and push run on the remotes of the person's own
+  repositories, when the person or an agent asks.
+- **The browser pane.** It loads the sites that the person or an agent opens,
+  like a browser does. Policy: `limits.browser.enabled: false`.
+- **Extensions.** An extension that runs a worker runs as a program of its own
+  and can reach the network. Extensions that only draw a panel reach nothing
+  outside BuildDog. An extension's calls to GitHub and to services whose keys
+  it stores go through BuildDog, which holds the token and sends it only to the
+  host that the key was saved for. Policy: `limits.extensions` (off, an allow
+  list, catalogue only, no development loading, no workers).
+- **Remote control.** When the person turns it on, BuildDog reaches paired
+  machines over the tailnet with each machine's device token, checks every five
+  minutes that they can be reached while a window is looking, lists the
+  tailnet's machines through the `tailscale` command, and reads the paired
+  machines' usage counts for the usage page. Policy:
+  `limits.remoteControl.enabled: false`.
+- **Dependencies of a worktree.** When a project has opted in, BuildDog runs the
+  project's own package manager to install dependencies in a new worktree.
+
+## 4. Listeners
+
+| What | Where it binds | When | Who may use it |
+| --- | --- | --- | --- |
+| The window's connection to its BuildDog | `127.0.0.1`, on a random port | Always | A window, with a one-time ticket that lasts 30 seconds. The Host and Origin headers are checked. |
+| The BuildDog owner socket | A Unix socket in the data folder, readable only by its owner, or a named pipe on Windows | Always | A client that presents the owner's credential |
+| The agents' MCP gateway | A Unix socket in the app's data folder, or a named pipe | Always | The agents that BuildDog started |
+| The agents' state reports | A Unix socket in the app's data folder, or a named pipe | Always | The agents that BuildDog started |
+| MCP over HTTP | `127.0.0.1`, on a saved or random port | Only while the person has made a token for it in Settings | A client that presents that token |
+| Remote control | The machine's Tailscale address only, port 8471 by default, and a loopback port behind `tailscale serve` when HTTPS is chosen | Off by default. Policy: `limits.remoteControl.enabled: false` keeps it off. | Paired devices, each with a token of its own |
+| Routes to WSL, SSH and container machines | `127.0.0.1`, on random ports, and a Unix socket for SSH passwords in a folder that only the owner can read | Only while such a machine is in use | This app |
+| A server on a WSL, SSH or container machine | `127.0.0.1` and a Unix socket on that machine. With `serve --web`, a web listener on `127.0.0.1`, reached from elsewhere only through `tailscale serve` | When that machine is used | The desktop that started it, and paired browsers |
+
+## 5. Choices that a reviewer will ask about
+
+**Why the RunAsNode fuse stays on.** BuildDog runs its own server, its
+extension workers, the MCP bridge that agents use, the npm that it ships and
+the agents' hooks with the app's own binary, by setting
+`ELECTRON_RUN_AS_NODE`. Shipping a separate Node binary would double the size
+of the app and add a second binary to sign and keep patched. With the fuse on,
+a program on the machine can start the app's binary as Node, which is no more
+than it can do with any Node that is installed. On macOS, Electron ignores
+`NODE_OPTIONS` and similar variables when another program starts the signed
+binary as Node.
+
+**Why the NodeOptions fuse stays on.** The same fuse controls
+`NODE_EXTRA_CA_CERTS`, which the app passes on from the person's shell. On a
+network whose proxy inspects HTTPS, that variable is what lets the bundled npm
+and the extension workers trust the proxy. Turning the fuse off would break the
+app on exactly the networks of the organisations that this review is for. The
+fuse for Node's inspector flags is off, the app loads only from its own asar
+archive, and on macOS the archive's integrity is checked at start.
+
+**Why library validation is off on macOS.** The app's binary, run as Node,
+loads native modules from npm packages that the project did not sign, such as
+an extension's dependencies and an agent's tools. Library validation would
+refuse them. The entitlement that let environment variables inject a library
+into the app (`allow-dyld-environment-variables`) has been removed.
+
+**The app's windows.** Every window runs with Chromium's sandbox and context
+isolation. The app's own windows load a preload that exposes a typed set of
+calls and nothing else, and their Content-Security-Policy allows scripts only
+from the app itself, no inline scripts, and no outside host for any request
+but a WebSocket. A window talks to its own BuildDog over a socket on the
+loopback address, and to a paired machine's BuildDog over a socket to that
+machine's tailnet address. That address is not known when the page is built,
+so the policy allows any `ws:` or `wss:` address and no `http:` or `https:`
+one. Pictures that a catalogue names are read by the BuildDog and handed to
+the window as data, so the window never needs to reach an outside host.
+
+## 6. The supply chain
+
+- **Locked dependencies.** Installs use `npm ci`, which checks each package
+  against the integrity hash that `package-lock.json` records.
+- **Pinned downloads.** The npm that ships inside the app is downloaded at build
+  time and checked against a pinned SHA-512 (`scripts/fetch-runtimes.mjs`). The
+  Node.js that BuildDog installs on WSL and SSH machines, the GitHub CLI and the
+  container agents from versioned downloads are each checked against a pinned
+  or published SHA-256.
+- **Licences.** `npm run notices:check` fails the build when a package that
+  ships has a licence outside the allowed list, and the app ships the notices
+  of every package that it includes in `resources/third-party-notices.txt`.
+- **A bill of materials.** Each release carries a CycloneDX SBOM beside its
+  installers, written from the lockfile.
+- **Scanning.** CodeQL scans the code and the workflows on every pull request.
+  CI fails a pull request and a release when `npm audit` finds a high or
+  critical advisory in a production dependency. Dependabot alerts and security
+  updates, secret scanning and push protection are on for the repository, and
+  Dependabot keeps the npm packages, the website and the GitHub Actions
+  current.
+- **Pinned Actions.** Every third-party GitHub Action is pinned by its full
+  commit SHA.
+- **Signing.** The macOS app is signed and notarised.

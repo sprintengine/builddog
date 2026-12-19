@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import type { Plugin, UserConfig } from 'vite'
 import type { BuildStamp } from './src/shared/build-stamp'
+import { desktopWindowCsp } from './src/shared/app-window-csp'
 import { readStudioEnv } from './src/shared/studio-env'
 
 // The renderer's Vite config, shared by the desktop build (electron.vite.config.ts)
@@ -95,6 +96,37 @@ function buildIdMetaPlugin(): Plugin {
           injectTo: 'head-prepend',
         },
       ]
+    },
+  }
+}
+
+// The desktop windows' Content-Security-Policy (src/shared/app-window-csp.ts),
+// first in every page's <head>. A window loads its page from a `file://` URL,
+// which has no response headers to carry a policy, so the page carries it. The
+// dev server's pages get the policy with what hot reloading needs added, so a
+// violation shows up while a change is being made, not after it ships.
+function desktopCspMetaPlugin(): Plugin {
+  let dev = false
+  return {
+    name: 'builddog-desktop-csp',
+    configResolved(config) {
+      dev = config.command === 'serve'
+    },
+    transformIndexHtml: {
+      // After every other plugin, so that the policy is the first thing in <head>.
+      order: 'post',
+      handler() {
+        return [
+          {
+            tag: 'meta',
+            attrs: {
+              'http-equiv': 'Content-Security-Policy',
+              content: desktopWindowCsp({ dev }),
+            },
+            injectTo: 'head-prepend',
+          },
+        ]
+      },
     },
   }
 }
@@ -257,7 +289,7 @@ export function rendererViteConfig(options: { client: StudioClient; devBuild: bo
       react(),
       tailwindcss(),
       buildStampPlugin(options.devBuild),
-      ...(options.client === 'desktop' ? [buildIdMetaPlugin()] : []),
+      ...(options.client === 'desktop' ? [buildIdMetaPlugin(), desktopCspMetaPlugin()] : []),
       ...(options.client === 'desktop' && !options.devBuild ? [bundledPackagesPlugin('renderer')] : []),
     ],
   }

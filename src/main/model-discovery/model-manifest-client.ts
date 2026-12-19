@@ -18,6 +18,7 @@ import {
   type CliModelManifest,
 } from '../../shared/cli-model-manifest'
 import { studioPlatform } from '../../server/platform/platform'
+import { managedFeedUrl, type ManagedFeedUrl } from '../../server/policy/feed-policy'
 
 export const MODEL_MANIFEST_TTL_MS = 60 * 60 * 1_000
 const MODEL_MANIFEST_RETRY_MS = 5 * 60 * 1_000
@@ -47,7 +48,12 @@ export type ModelManifestClient = {
 
 export function createModelManifestClient(options: ModelManifestClientOptions): ModelManifestClient {
   const now = options.now ?? Date.now
-  const url = options.url ?? CLI_MODEL_MANIFEST_URL
+  // Where to ask, decided at each ask: the shipped address, or under a
+  // managed policy the mirror that it names, or nowhere when it switched
+  // the manifest off (`managedFeedUrl`). A caller that passes its own
+  // address, as a test does, always asks there.
+  const target = (): ManagedFeedUrl =>
+    options.url ? { kind: 'url', url: options.url } : managedFeedUrl('modelManifest', CLI_MODEL_MANIFEST_URL, null)
   const fetcher = options.fetcher ?? ((target, init) => globalThis.fetch(target, init))
   const ttlMs = options.ttlMs ?? MODEL_MANIFEST_TTL_MS
   const retryMs = options.retryMs ?? MODEL_MANIFEST_RETRY_MS
@@ -82,7 +88,7 @@ export function createModelManifestClient(options: ModelManifestClientOptions): 
     saved = manifest
   }
 
-  const ask = async (): Promise<CliModelManifest> => {
+  const ask = async (url: string): Promise<CliModelManifest> => {
     await readDisk()
     const controller = new AbortController()
     const timer = setTimeout(() => controller.abort(), timeoutMs)
@@ -116,8 +122,12 @@ export function createModelManifestClient(options: ModelManifestClientOptions): 
     current: () => held,
     async refresh(refreshOptions = {}) {
       await readDisk()
+      const where = target()
+      // Switched off by the managed policy: the copy that shipped, or the
+      // one saved before the policy arrived, is all there is.
+      if (where.kind === 'off') return held
       if (!refreshOptions.force && now() < nextAskAt) return held
-      inFlight ??= ask().finally(() => {
+      inFlight ??= ask(where.url).finally(() => {
         inFlight = null
       })
       return inFlight

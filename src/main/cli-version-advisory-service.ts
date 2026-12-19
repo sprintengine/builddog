@@ -19,6 +19,8 @@
 // WSL distribution and never asks about a CLI that is not installed. The one
 // process that it starts is a fresh `--version` for a CLI on this machine that
 // looks behind, since a CLI that updates itself may already be current.
+import { machinePolicy } from '../server/policy/machine-policy'
+import { policySetting } from '../shared/policy/policy-limits'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
@@ -221,8 +223,18 @@ async function takeNewlyOutdated(advisories: CliVersionHostAdvisories): Promise<
   return fresh
 }
 
+/**
+ * The value that the managed policy locks the switch to, or null when it does
+ * not lock it. A locked value holds before any window has said anything, and
+ * whatever a window, a paired desktop or the phone sends afterwards.
+ */
+function lockedByPolicy(): boolean | null {
+  const setting = policySetting(machinePolicy(), 'checkCliVersions')
+  return setting?.locked ? setting.value : null
+}
+
 export function setCliVersionChecksEnabled(next: boolean): boolean {
-  enabled = next
+  enabled = lockedByPolicy() ?? next
   if (next && readWaitingForSwitch) {
     readWaitingForSwitch = false
     void readCliVersionAdvisories()
@@ -291,8 +303,13 @@ export async function readCliVersionAdvisories(
 ): Promise<CliVersionAdvisoriesResult> {
   try {
     if (input.detect) await detectCliMachines({ force: true })
-    if (enabled !== true && !input.force) {
-      if (enabled === null) readWaitingForSwitch = true
+    const locked = lockedByPolicy()
+    // Locked off by the managed policy: nothing is compared, and a forced
+    // read from a client is answered the same way.
+    if (locked === false) return { ok: true, advisories: {}, checkedAt: new Date().toISOString() }
+    const on = locked ?? enabled
+    if (on !== true && !input.force) {
+      if (on === null) readWaitingForSwitch = true
       return { ok: true, advisories: {}, checkedAt: new Date().toISOString() }
     }
     const service = current()

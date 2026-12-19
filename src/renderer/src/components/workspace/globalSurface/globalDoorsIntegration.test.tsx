@@ -10,6 +10,9 @@ import { adoptExtensionsDouble } from '../../../studio/extensions.double'
 import { windowViewsOf, type SeedRecord } from '../../../utils/windowViews.test-helper'
 
 // What the window's Studio is extended with: answered from this test's own stand-in for the window.
+// The window's BuildDog reads a web picture for the window (`useArtworkSrc`).
+// Here it answers each one as it is, so a source's avatar is drawn as a picture.
+vi.mock('../../../studio/remoteArtwork', () => ({ useArtworkSrc: (src: string | null | undefined) => src ?? null }))
 vi.mock('../../../studio/extensions', () => import('../../../studio/extensions.double'))
 adoptExtensionsDouble(() => (window as unknown as { api?: object }).api)
 vi.mock('../../../studio/agentSkills', () => import('../../../studio/agentSkills.double'))

@@ -149,7 +149,7 @@ calls.
 | Conversation runtime | `conversation-runtime.ts`, `conversation-session-api.ts` (the transport-independent replay/subscribe/command boundary IPC and the tailnet both wrap), `conversation-event-log.ts`, `conversation-transcript-reader.ts`, `conversation-*-store.ts`, `conversation-commands/` | none directly                                                                                            |
 | Providers            | `providers/claude-agent-provider.ts`, `codex-conversation-provider.ts`, `acp-conversation-provider.ts`, `openai-compatible-provider.ts`, `cli-host-child.ts`, `cli-child-process.ts`                                                                                        | none                                                                                                     |
 | Launch               | `conversation-launch-service.ts`, `agent-launch-service.ts`                                                                                                                                                                                                                 | none                                                                                                     |
-| Checkpoints          | `conversation-checkpoints.ts` (git refs under `refs/builddog/checkpoints/`)                                                                                                                                                                                             | none                                                                                                     |
+| Checkpoints          | `conversation-checkpoints.ts` (git refs under `refs/builddog/checkpoints/`)                                                                                                                                                                                                 | none                                                                                                     |
 | Thread index         | `conversation-index.ts` (per-workspace `index.json` in the workspace sidecar)                                                                                                                                                                                               | none                                                                                                     |
 | Git                  | `git-run.ts` (the one place git processes start), `git*.ts`                                                                                                                                                                                                                 | none                                                                                                     |
 | MCP gateway          | `automation/automation-service.ts`, `mcp-socket-server.ts`, `mcp-dispatch.ts`, `studio-gateway-tools.ts`, `gateway-audit.ts`, the tool files                                                                                                                                | none; wired in `app-services.ts`                                                                         |
@@ -469,6 +469,7 @@ grants on every frame.
   environment: { id, label, os, arch, hostKind: 'local' | 'wsl' | 'ssh' | 'tailnet', home },
   capabilities: [ 'conversations', 'conversation-create', 'files-mention', 'client-tools', … ],
   conversation: { protocolVersion, minProtocolVersion, capabilities },   // the existing conversation hello answer
+  policy?: { organization, supportUrl?, fingerprint, document },          // the machine's managed policy, when it has one
   grant: { scopes, owner: boolean },
 }
 ```
@@ -479,6 +480,11 @@ grants on every frame.
   which gains a row for this wire. The conversation protocol's own version and
   capability list nest inside, unchanged, in `welcome.conversation`.
 - What a machine serves is asked about by capability, never by version.
+- `policy` is the managed policy that the server's machine runs under, when
+  its organisation deployed one (`docs/managed-policy.md`). A client hides or
+  locks what the policy switches off, and the server refuses those calls
+  whatever a client shows. The server CLI's `policy check`, `policy show` and
+  `policy templates` commands are for the IT staff who deploy it.
 - `environment.id` is a stable random id minted when a data directory is
   created (`src/server/environment/environment-id.ts`: created whole or not at
   all, never written over when it cannot be read). A client keys its caches
@@ -887,7 +893,7 @@ directory. One that cannot be read is kept aside as `.corrupt`.
 | Host                              | Server data directory                                                                                                            | Logs                                                             |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
 | macOS or Windows, desktop-spawned | the app's userData directory as it is today (`app.getPath('userData')`, handed over in the bootstrap envelope), so nothing moves | the app's logs directory (`app.getPath('logs')`), `server-*.log` |
-| Linux, WSL, SSH                   | `${XDG_DATA_HOME:-~/.local/share}/builddog/data`                                                                      | `${XDG_STATE_HOME:-~/.local/state}/builddog/logs`     |
+| Linux, WSL, SSH                   | `${XDG_DATA_HOME:-~/.local/share}/builddog/data`                                                                                 | `${XDG_STATE_HOME:-~/.local/state}/builddog/logs`                |
 
 The runtime, bundles and launcher live beside it as they already do for WSL:
 `~/.local/share/builddog/runtime/node-<v>/` and
@@ -1360,7 +1366,7 @@ and a paired machine's rows in the sidebar read the same status.
 | The browser pane (`WebContentsView`)            | previews of the server's dev servers on an origin of their own (8.2); no `browser` toolset in v1                     |
 | Terminals                                       | the server machine's, over the tab's socket, to an owner's grant (2026-12-08; ruling a before)                       |
 | Auto-update, window material, splash            | none                                                                                                                 |
-| Deep links (`builddog://`)                  | URL routes                                                                                                           |
+| Deep links (`builddog://`)                      | URL routes                                                                                                           |
 | Appearance                                      | `prefers-color-scheme` plus a stored choice                                                                          |
 
 - About 72 renderer files already guard members with `typeof window.api.X ===

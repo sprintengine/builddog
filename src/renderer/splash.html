@@ -28,20 +28,7 @@
       the first paint is already the right plate. Stable loads with no query
       and none of the nightly rules match it.
     -->
-    <script>
-      // Blocking and first on purpose: it has to land before the first paint,
-      // which is the whole reason the channel travels in the URL rather than
-      // over IPC the way progress does.
-      ;(function () {
-        try {
-          if (new URLSearchParams(location.search).get('channel') === 'nightly') {
-            document.documentElement.setAttribute('data-channel', 'nightly')
-          }
-        } catch (_) {
-          // No URL API means no variant; the stable plate is the safe default.
-        }
-      })()
-    </script>
+    <script src="./splash-channel.js"></script>
     <style>
       :root {
         /* The website's colours, copied from website/public rather than
@@ -221,22 +208,6 @@
       <div class="status" id="status">Starting…</div>
     </div>
     <div class="rail"><div class="rail-fill" id="rail-fill"></div></div>
-    <script>
-      // Inline and tiny on purpose. `window.api` comes from the preload, which
-      // is a main-process-side script and not the app bundle.
-      ;(function () {
-        var status = document.getElementById('status')
-        var fill = document.getElementById('rail-fill')
-        var api = window.api
-        if (!api || typeof api.onSplashProgress !== 'function') return
-        api.onSplashProgress(function (update) {
-          if (typeof update.status === 'string') status.textContent = update.status
-          if (typeof update.progress === 'number') {
-            var clamped = Math.max(0, Math.min(1, update.progress))
-            fill.style.width = clamped * 100 + '%'
-          }
-        })
-      })()
-    </script>
+    <script src="./splash-progress.js"></script>
   </body>
 </html>

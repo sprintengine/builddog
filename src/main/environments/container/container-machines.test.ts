@@ -10,6 +10,7 @@ import { ContainerMachines, type ContainerMachinesStore } from './container-mach
 import { shellDocker } from './docker-driver'
 import { removeStandIns, standInDocker } from './__fixtures__/docker-exe-stand-in'
 import { parseDockerStatus } from './container-scripts'
+import { setMachinePolicyForTests } from '../../../server/policy/machine-policy'
 import type { HostRunner } from './docker-host'
 
 // Docker on the host answers as Colima's does; the script asked for is not run.
@@ -328,4 +329,21 @@ test('on Windows, Start opens Docker Desktop where nothing answers, and says so 
   expect(opened).toEqual(['docker.exe'])
   expect(after.state).toBe('stopped')
   expect(after.words).toBe('Docker Desktop did not start: error during connect')
+})
+
+test('a managed policy that turns containers off makes no container, and says who turned them off', async () => {
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { containers: { enabled: false } } },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  try {
+    const { containers, added } = machines(true)
+    const made = await containers.create({ host: { kind: 'local' }, label: 'sandbox', clone: null })
+    expect(made).toEqual({ ok: false, message: copy.main.environments.container.containerMachines.offByPolicy('Acme') })
+    expect(added).toEqual([])
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+  }
 })

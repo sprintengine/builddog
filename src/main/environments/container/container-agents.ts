@@ -38,15 +38,35 @@ export const AGENTS_ROOT = '/studio-agents'
 export const AGENTS_STORE = `${AGENTS_ROOT}/.store`
 
 /**
- * How an agent CLI gets into the cache: an npm package at the version this
- * build of Studio pins, installed under its key's folder, or the CLI's own
- * install script, run with that folder as its home, which takes its newest
- * build when it is first installed at a place. Its command is at
- * `agentCommandPath` inside its key's folder.
+ * How an agent CLI gets into the cache, in one of three ways. An npm package is
+ * installed at the version that this build of BuildDog pins, under its key's
+ * folder. npm checks each package against the integrity that the registry
+ * publishes, and a published version can never be replaced, so the pin names
+ * fixed bytes. A release download is the vendor's archive or program at a
+ * pinned version, checked against the SHA-256 that the vendor publishes for it,
+ * as the GitHub CLI in the image is. The CLI's own install script, run with the
+ * key's folder as its home, is kept only for a vendor that publishes neither,
+ * and it takes the vendor's newest build when it is first installed at a place.
+ * The command is at `agentCommandPath` inside the key's folder.
  */
 export type AgentRecipe = { cli: string; name: string; binary: string } & (
-  { npm: string; version: string } | { script: string; linkFrom: string }
+  { npm: string; version: string } | { release: AgentRelease } | { script: string; linkFrom: string }
 )
+
+/** The architectures that BuildDog builds a container image for, as Docker names them. */
+export type ContainerArch = 'amd64' | 'arm64'
+
+/**
+ * A vendor's release of an agent CLI at one version: the file for each
+ * architecture and the SHA-256 that the vendor publishes for it. A `tar` file
+ * is a gzipped archive whose one top folder is dropped as it is unpacked into
+ * `dist/`, and `command` is the program's place in it. A `program` file is the
+ * program itself, saved as `bin/<binary>`.
+ */
+export type AgentRelease = {
+  version: string
+  files: Readonly<Record<ContainerArch, { url: string; sha256: string }>>
+} & ({ unpack: 'tar'; command: string } | { unpack: 'program' })
 
 /**
  * The Claude Code that a container is given: the one that the Agent SDK in
@@ -64,6 +84,11 @@ function plainVersion(version: unknown): string {
   throw new Error(`The Agent SDK names no plain Claude Code version (${String(version)}).`)
 }
 
+/** The build of Cursor's agent that a container is given. */
+const CURSOR_VERSION = '2026.12.15-99da7c2'
+/** The version of Kimi Code that a container is given. */
+const KIMI_CODE_VERSION = '2.10.1'
+
 // not-copy-block: The table holds the product names of the agent command-line tools that a container is given.
 export const AGENTS: readonly AgentRecipe[] = [
   {
@@ -76,21 +101,54 @@ export const AGENTS: readonly AgentRecipe[] = [
   { cli: 'codex', name: 'Codex', npm: '@openai/codex', version: '0.169.0', binary: 'codex' },
   { cli: 'opencode', name: 'OpenCode', npm: 'opencode-ai', version: '1.19.5', binary: 'opencode' },
   { cli: 'grok', name: 'Grok', npm: '@xai-official/grok', version: '1.0.77', binary: 'grok' },
+  // Cursor publishes each build of its agent at a versioned address, with a
+  // .sha256 file beside it. The sums below were read from those files.
   {
     cli: 'cursor',
     name: 'Cursor',
-    script: 'curl -fsS https://cursor.com/install | bash',
     binary: 'cursor-agent',
-    linkFrom: '.local/bin/cursor-agent',
+    release: {
+      version: CURSOR_VERSION,
+      unpack: 'tar',
+      command: 'cursor-agent',
+      files: {
+        amd64: {
+          url: `https://downloads.cursor.com/lab/${CURSOR_VERSION}/linux/x64/agent-cli-package.tar.gz`,
+          sha256: 'af67770ce88e20bd9271acf9f72f2b734aa8a1b4d2d3b557691358ced1c46343',
+        },
+        arm64: {
+          url: `https://downloads.cursor.com/lab/${CURSOR_VERSION}/linux/arm64/agent-cli-package.tar.gz`,
+          sha256: '9a0046ecf1269b3f58e2254ac2329f2694e40c6ecc1829434597f0bf8bf37c3c',
+        },
+      },
+    },
   },
+  // Kimi Code publishes a manifest for each version that lists the SHA-256 of
+  // each platform's program. The sums below were read from the manifest of
+  // this version. Its npm package needs a newer Node than the image has.
   {
     cli: 'kimi-code',
     name: 'Kimi Code',
-    script: 'curl -fsSL https://code.kimi.com/kimi-code/install.sh | bash',
     binary: 'kimi',
-    // agent-config-dir-allow: where Kimi's installer puts its binary in a container's home.
-    linkFrom: '.kimi-code/bin/kimi',
+    release: {
+      version: KIMI_CODE_VERSION,
+      unpack: 'program',
+      files: {
+        amd64: {
+          url: `https://code.kimi.com/kimi-code/binaries/${KIMI_CODE_VERSION}/kimi-code-linux-x64`,
+          sha256: '00bd19fe50514544e392026b84ce493c67f79f8100a24377eaa41026b58baec5',
+        },
+        arm64: {
+          url: `https://code.kimi.com/kimi-code/binaries/${KIMI_CODE_VERSION}/kimi-code-linux-arm64`,
+          sha256: '9826b348efd7ad0085b1cf3e9a9f1fffffd22bcc298e58fda9fa803621dc6ae3',
+        },
+      },
+    },
   },
+  // Muse publishes no versioned build and no checksum that its installer can be
+  // pinned to: its script fetches a launcher that installs the newest build. So
+  // it is the one agent that is still installed by its vendor's script, and a
+  // managed policy can leave it out.
   {
     cli: 'muse',
     name: 'Muse',
@@ -104,23 +162,31 @@ export const AGENTS: readonly AgentRecipe[] = [
 const ARCH = /^[a-z0-9]{2,16}$/u
 
 /**
- * An agent's key in the cache for one architecture. An npm CLI is keyed by its
- * pinned version, so each version is installed once and an app update that
- * moves a pin installs the new one beside the old. A script CLI is keyed by a
- * digest of its script: it is installed once at a place with whatever build
- * the script gives then, and installed again only when the script changes.
+ * An agent's key in the cache for one architecture. An npm CLI or a release
+ * download is keyed by its pinned version, so each version is installed once
+ * and an app update that moves a pin installs the new one beside the old. A
+ * script CLI is keyed by a digest of its script: it is installed once at a
+ * place with whatever build the script gives then, and installed again only
+ * when the script changes.
  */
 export function agentKey(agent: AgentRecipe, arch: string): string {
   // not-copy: The architecture is one that Docker named or the image's own, so only a programming mistake reaches this.
   if (!ARCH.test(arch) && arch !== '$arch') throw new Error(`Not an architecture: ${arch}`)
   const what =
-    'npm' in agent ? agent.version : `script-${createHash('sha256').update(agent.script).digest('hex').slice(0, 12)}`
+    'npm' in agent
+      ? agent.version
+      : 'release' in agent
+        ? agent.release.version
+        : `script-${createHash('sha256').update(agent.script).digest('hex').slice(0, 12)}`
   return `${agent.cli}-${what}-${arch}`
 }
 
 /** Where an agent's command is inside its key's folder. */
 export function agentCommandPath(agent: AgentRecipe): string {
-  return 'npm' in agent ? `bin/${agent.binary}` : agent.linkFrom
+  if ('npm' in agent) return `bin/${agent.binary}`
+  if ('release' in agent)
+    return agent.release.unpack === 'tar' ? `dist/${agent.release.command}` : `bin/${agent.binary}`
+  return agent.linkFrom
 }
 
 /** The agent with this CLI id, or null when a container has no install of it. */
@@ -168,6 +234,10 @@ export function cacheAgents(): ContainerImageAgent[] {
     cli: agent.cli,
     name: agent.name,
     version:
-      'npm' in agent ? agent.version : copy.main.environments.container.containerAgents.theNewestWhenFirstInstalled,
+      'npm' in agent
+        ? agent.version
+        : 'release' in agent
+          ? agent.release.version
+          : copy.main.environments.container.containerAgents.theNewestWhenFirstInstalled,
   }))
 }

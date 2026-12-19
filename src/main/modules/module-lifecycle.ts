@@ -1,3 +1,4 @@
+import { policyInstallRefusal } from '../../server/extensions/extension-policy'
 import { copy } from '../../shared/copy'
 import { lstat, mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import type { StudioExtensionApproval, StudioExtensionDevFolder } from '../../../packages/studio-protocol/src/public'
@@ -266,6 +267,7 @@ const INELIGIBLE_WORDS: Record<ModuleResolutionErrorCode, string> = {
   dependency_cycle: copy.main.modules.moduleLifecycle.itsDependenciesDependOnIt,
   unapproved: copy.main.modules.moduleLifecycle.itWaitsForYourApproval,
   invalid_signature: copy.main.modules.moduleLifecycle.itsSignatureOrItsFiles,
+  policy_blocked: copy.main.modules.moduleLifecycle.yourOrganisationDoesNotAllow,
 }
 
 /** Every module a kernel holds, as `extension.list` answers it. */
@@ -401,6 +403,17 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
     } = {},
   ): Promise<Answer<'extension.install'>> => {
     try {
+      // A folder or an upload that the person chose, and not a catalogue's
+      // checkout (which the catalogue held to the managed policy already), is
+      // held to the policy before anything is copied.
+      if (options.publisher === undefined) {
+        const manifest = loadDevelopmentManifest(path)
+        const refused = policyInstallRefusal({
+          origin: 'folder',
+          worker: manifest.ok && manifest.extension.tier === 'worker',
+        })
+        if (refused) return { ok: false as const, message: refused }
+      }
       const stop = await checkFirst?.()
       if (stop) return stop
       const context = standingContext()
@@ -673,6 +686,13 @@ export function createModuleLifecycle(deps: ModuleLifecycleDeps): ModuleLifecycl
               message: copy.main.modules.moduleLifecycle.holdsNoExtensionBuildDogCan(folder),
               issues: loaded.rejection.issues,
             }
+          // The managed policy may not allow development loading, or the
+          // kind of extension that the folder holds.
+          const refused = policyInstallRefusal({
+            origin: 'development',
+            worker: loaded.extension.tier === 'worker',
+          })
+          if (refused) return { ok: false, code: 'unavailable', message: refused }
           const issues = await developmentIssues(folder, loaded.extension)
           if (issues.length > 0)
             return { ok: false, code: 'extension_invalid', message: `${issues[0]!.path} ${issues[0]!.message}`, issues }

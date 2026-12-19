@@ -1,3 +1,4 @@
+import { welcomePolicy } from '../policy/machine-policy'
 import type { AgentSurfaces } from '../agent-surfaces/agent-surfaces'
 import type { StudioDog } from '../core/studio-dog'
 import type { FileViews } from '../file-views/file-views'
@@ -356,6 +357,8 @@ export function createStudioRpcServer(options: StudioRpcServerOptions): StudioRp
   // the boot it sent it to.
   const bootId = randomUUID()
   const welcome = (): Omit<StudioWelcomeFrame, 't' | 'grant' | 'pairing'> => ({
+    // What this machine's managed policy allows, for the clients to show.
+    ...(welcomePolicy() ? { policy: welcomePolicy()! } : {}),
     protocolVersion: options.protocol?.protocolVersion ?? STUDIO_PROTOCOL_VERSION,
     minProtocolVersion: options.protocol?.minProtocolVersion ?? STUDIO_PROTOCOL_MIN_SUPPORTED,
     server: { name: STUDIO_PRODUCT_NAME, version: options.version },

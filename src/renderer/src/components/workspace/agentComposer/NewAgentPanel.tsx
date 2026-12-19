@@ -1,4 +1,5 @@
 import { useMachineNamer } from '../../../hooks/useMachineIdentity'
+import { windowPolicyAllows } from '../../../studio/policyFeatures'
 import { machineRouteOfPath, machineSpellingOf } from '../../../../../shared/machine-spelling'
 import {
   browseEnvironment,
@@ -1019,7 +1020,9 @@ export default function NewAgentPanel({
   }, [remoteCapable, chatAvailable, remoteSelectable, chatOnly, remoteSchedulable, environments])
   // "+" ▸ Container (docs/design/container-chats.md): another way to pick the
   // machine, offered wherever this computer makes containers.
-  const containerOffered = Boolean(window.api?.containersEnabled) && hostChoosable && !editing && !chatOnly
+  // Not offered where the managed policy turns containers off; main refuses them there too.
+  const containerOffered =
+    Boolean(window.api?.containersEnabled) && windowPolicyAllows('containers') && hostChoosable && !editing && !chatOnly
   // The project in hand, as an identity the next machine can be searched for:
   // the local folder's repository, or the remote project's as its machine
   // served it. Null when nothing is chosen or the folder has no remote.

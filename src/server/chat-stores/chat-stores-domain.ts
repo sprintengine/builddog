@@ -55,7 +55,7 @@ export type StudioChatStores = {
 export type StudioChatStoresDeps = {
   resumes: UsageLimitResumer
   imports: ConversationImportService
-  /** The app's per-user data folder: the limits' cache, and the usage scan's cache and price list under `usage/`. */
+  /** The app's per-user data folder: the limits' cache, and the usage scan's cache under `usage/`. */
   dataDir: () => string
   /** Open workspaces with their agents, so a chat's transcript is read where it runs. */
   getWorkspaces: () => readonly UsageServiceWorkspace[]

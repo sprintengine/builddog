@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { JSDOM } from 'jsdom'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { test } from 'vitest'
+import { test, vi } from 'vitest'
 
 import {
   SKILL_GLYPH_STROKE,
@@ -14,6 +14,10 @@ import {
   SKILL_WORD_GLYPHS,
 } from '../../../../../packages/conversation-timeline/src/skillGlyphs'
 import { SkillMark } from './SkillMark'
+
+// The window's BuildDog reads a web picture for the window (`useArtworkSrc`).
+// Here it answers each one as it is, so the picture that a mark chose shows.
+vi.mock('../../studio/remoteArtwork', () => ({ useArtworkSrc: (src: string | null | undefined) => src ?? null }))
 
 // The skill glyphs are drawn twice: the data the desktop and the phone render
 // (packages/conversation-timeline), and the framework-neutral asset in

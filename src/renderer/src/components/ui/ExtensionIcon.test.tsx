@@ -51,6 +51,12 @@ test('ExtensionIcon', async () => {
     const { ExtensionIcon } = await import('./ExtensionIcon')
 
     const document = dom.window.document
+    // Pictures as the window draws them: a `data:` URL, which is what a web
+    // address becomes once the window's BuildDog has read it.
+    const PNG = (name: string): string => `data:image/png;base64,${btoa(name)}`
+    const FLAT_SVG = `data:image/svg+xml,${encodeURIComponent(
+      "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M4 4h16v16H4z'/></svg>",
+    )}`
 
     function mount(node: React.ReactNode): {
       root: HTMLElement
@@ -128,15 +134,13 @@ test('ExtensionIcon', async () => {
     })
 
     run('a plated picture fills the slot; an unplated one sits inset in the chip', () => {
-      const plated = mount(
-        <ExtensionIcon name="anthropics" icon="https://github.com/anthropics.png?size=72" iconPlated size={36} />,
-      )
+      const plated = mount(<ExtensionIcon name="anthropics" icon={PNG('anthropics')} iconPlated size={36} />)
       const platedImg = plated.container.querySelector('img') as HTMLImageElement
       assert.equal(platedImg.getAttribute('width'), '36', 'an avatar brings its own ground: no chip, no inset')
       assert.equal(plated.root.tagName, 'IMG')
       plated.unmount()
 
-      const inset = mount(<ExtensionIcon name="anthropics" icon="https://cdn.example.com/flat.svg" size={36} />)
+      const inset = mount(<ExtensionIcon name="anthropics" icon={FLAT_SVG} size={36} />)
       const insetImg = inset.container.querySelector('img') as HTMLImageElement
       assert.equal(inset.root.tagName, 'SPAN', 'artwork we cannot inspect keeps the chip — the safe wrong answer')
       assert.ok(Number(insetImg.getAttribute('width')) < 36)
@@ -146,7 +150,7 @@ test('ExtensionIcon', async () => {
     run('a picture that fails to load falls to the monogram, plated or not', () => {
       for (const plated of [true, false]) {
         const view = mount(
-          <ExtensionIcon name="access" icon="https://cdn.example.com/gone.png" iconPlated={plated} size={36} />,
+          <ExtensionIcon name="access" icon={plated ? PNG('gone') : FLAT_SVG} iconPlated={plated} size={36} />,
         )
         const img = view.container.querySelector('img') as HTMLImageElement
         act(() => {
@@ -163,8 +167,8 @@ test('ExtensionIcon', async () => {
     })
 
     run('a failure is forgotten when the picture changes, so the monogram does not stick to the next plugin', () => {
-      const gone = 'https://cdn.example.com/gone.png'
-      const here = 'https://cdn.example.com/here.png'
+      const gone = PNG('gone')
+      const here = PNG('here')
       const view = mount(<ExtensionIcon name="access" icon={gone} iconPlated size={36} />)
       act(() => {
         ;(view.container.querySelector('img') as HTMLImageElement).dispatchEvent(new dom.window.Event('error'))
@@ -183,6 +187,25 @@ test('ExtensionIcon', async () => {
         'the one that failed is still remembered, not fetched again',
       )
       view.unmount()
+    })
+
+    run('a web picture is never loaded by the window, and a brand mark is drawn from what ships', () => {
+      // With no BuildDog to read it for the window, the picture is the monogram,
+      // never an <img> pointed at the picture's host.
+      const remote = mount(<ExtensionIcon name="access" icon="https://cdn.example.com/a.png" iconPlated size={36} />)
+      assert.equal(remote.container.querySelectorAll('img').length, 0)
+      assert.equal(remote.container.textContent, 'AC')
+      remote.unmount()
+
+      const brand = mount(<ExtensionIcon slug="github" name="GitHub" size={36} />)
+      assert.equal(brand.container.querySelectorAll('img').length, 0, 'the mark ships with the app')
+      assert.ok(brand.container.querySelector('svg path')?.getAttribute('d'))
+      brand.unmount()
+
+      const unknown = mount(<ExtensionIcon slug="not-a-brand" name="notes" size={36} />)
+      assert.equal(unknown.container.querySelectorAll('img, svg').length, 0)
+      assert.equal(unknown.container.textContent, 'NO')
+      unknown.unmount()
     })
 
     run('two glyphs take the monogram’s size, one takes more, and a family is one', () => {

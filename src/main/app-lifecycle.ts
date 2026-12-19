@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, net, powerMonitor } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, net, powerMonitor, session } from 'electron'
 import { createAppMenu, setChatWindowsForCloseChord } from './app-menu'
 import { createBootReveal, onRendererBootComplete } from './boot-reveal'
 import { DEEP_LINK_SCHEMES, withoutDeepLinks } from '../shared/deep-link-scheme'
@@ -38,6 +38,9 @@ import { isHiddenPageWindow } from './hidden-pages/hidden-page-window'
 import { hostRegistry } from './hosts/host-registry'
 import { recordIntegrationWrite } from './integrations/ledger'
 import { anyWindowFocused } from './window-broadcast'
+import { copy } from '../shared/copy'
+import { loadMachinePolicy } from '../server/policy/machine-policy'
+import { applySpellcheckPolicy } from './spellcheck-policy'
 
 type RegisterAppLifecycleOptions = {
   diagnosticsEnabled: boolean
@@ -347,6 +350,23 @@ export function registerAppLifecycle({
       app.setAppUserModelId(process.env['ELECTRON_RENDERER_URL'] ? process.execPath : 'com.sprintengine.studio')
     }
     registerDeepLinkProtocols()
+
+    // This machine's managed policy, before the server or any window starts.
+    // A policy that cannot be applied stops the app with a dialog that says
+    // why, and the app never carries on without it.
+    try {
+      await loadMachinePolicy({ packaged: app.isPackaged })
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      void writeDiagnosticLog({ level: 'error', source: 'workspace', title: 'Managed policy', message }).catch(
+        () => undefined,
+      )
+      dialog.showErrorBox(copy.server.policy.dialogTitle, message)
+      app.exit(1)
+      return
+    }
+    // The windows' spellchecker, before the first window starts it.
+    applySpellcheckPolicy(session.defaultSession)
 
     setChatWindowsForCloseChord(listWorkspaceWindows)
     Menu.setApplicationMenu(createAppMenu())

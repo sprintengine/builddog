@@ -15,6 +15,7 @@ import { createStudioTailnetDomain } from '../core/studio-rpc'
 import type { StudioGateway } from '../core/studio-gateway'
 import type { TailnetShareService } from '../../main/automation/tailnet/tailnet-share-service'
 import type { StudioRpcAttachOptions } from './studio-rpc-server'
+import { setMachinePolicyForTests } from '../policy/machine-policy'
 import {
   connectLineClient,
   createFakeAuthenticator,
@@ -389,4 +390,35 @@ test('the server’s composition answers a window’s approval as the window’s
   await window.request('tailnet.denyPairRequest', { commandId: 'd1', id: 'q1' })
   await tab.request('tailnet.denyPairRequest', { commandId: 'd2', id: 'q1' })
   assert.deepEqual(declines, ['window', 'tool'])
+})
+
+test('with remote control switched off by a managed policy, a window is refused whatever turns it on, pairs or shares, and may still turn it off', async () => {
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy: { version: 1, organization: 'Acme', limits: { remoteControl: { enabled: false } } },
+    source: { kind: 'linux-file', location: '/etc/builddog/policy.json' },
+    fingerprint: '0123456789abcdef',
+  })
+  cleanups.push(() => setMachinePolicyForTests({ state: 'unmanaged' }))
+  const { started, done } = await serve()
+  const window = await attached(started.server, { ownWindow: true, windowKey: 'w1' })
+  const refused = [
+    'tailnet.setEnabled',
+    'tailnet.offerPairing',
+    'tailnet.approvePairRequest',
+    'tailnet.share',
+    'mesh.pair',
+    'mesh.requestPairing',
+  ] as const
+  for (const method of refused) {
+    const answer = (await window.request(method, CALLS[method])) as { error?: { code?: string; message?: string } }
+    assert.equal(answer.error?.code, 'unavailable', method)
+    assert.match(answer.error?.message ?? '', /Acme/, method)
+  }
+  const https = (await window.request('tailnet.setHttps', { commandId: 'h1', enabled: true })) as Frame
+  assert.equal(errorCode(https), 'unavailable')
+  assert.deepEqual(done, [], 'nothing reached the service')
+
+  assert.equal(errorCode(await window.request('tailnet.setEnabled', { commandId: 'off', enabled: false })), null)
+  assert.equal(errorCode(await window.request('tailnet.revokeDevice', CALLS['tailnet.revokeDevice'])), null)
 })

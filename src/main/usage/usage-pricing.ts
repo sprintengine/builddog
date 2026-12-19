@@ -1,6 +1,3 @@
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
-
 import type { UsagePricingSource } from '../../shared/usage-report'
 
 // What a token costs, per model, for the usage dashboard's "API estimate":
@@ -8,12 +5,16 @@ import type { UsagePricingSource } from '../../shared/usage-report'
 // subscription pays nothing per token, so on a plan the figure says what the
 // plan was worth, not what was billed.
 //
-// Two tables. The live one is the public price list LiteLLM keeps for every
-// provider (a JSON file on GitHub), read at most once a day and kept on disk so
-// a run with no network prices from the last copy. The bundled one below holds
-// the Claude and OpenAI models the agents run most, so a machine that has never
-// reached the list still prices those. The live list wins where it has a model:
-// it moves when a price does, and this file only moves with a release.
+// Two tables, and both ship with the app, so pricing never reaches the
+// network. The first is a copy of the public price list that LiteLLM keeps for
+// every provider, trimmed to the providers that the agent CLIs run
+// (`model-prices.json`, written by scripts/refresh-model-prices.mjs). The app
+// used to fetch that list from GitHub once a day, which sent a request to a
+// third party from every machine, so a release carries a newer copy instead.
+// The second is the short table below, which holds the Claude and OpenAI
+// models that the agents run most, at the prices we checked by hand. The copy
+// of the list wins where it has a model, and the short table covers a model
+// that is newer than the copy.
 //
 // A model neither table knows is unpriced, never free: its tokens still count,
 // and the dashboard says "Unpriced" rather than $0.
@@ -41,18 +42,9 @@ export type ModelRates = SpeedRates & { above?: Array<SpeedRates & { over: numbe
 export type UsagePricing = {
   ratesFor(model: string): ModelRates | null
   source: UsagePricingSource
-  /** When the live list was fetched (epoch ms), or null when only the bundled table prices. */
+  /** When a fetched price list was read (epoch ms). The app ships its prices and fetches none, so this is null. */
   fetchedAt: number | null
 }
-
-export const LITELLM_PRICES_URL =
-  'https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json'
-const LIVE_TTL_MS = 24 * 60 * 60 * 1000
-/** A refresh asked for by hand fetches again, but not more than once a minute. */
-const FORCED_FLOOR_MS = 60_000
-const FETCH_TIMEOUT_MS = 10_000
-/** After a failed fetch, the copy at hand serves this long before the next try. */
-const RETRY_AFTER_MS = 15 * 60_000
 
 const MTOK = 1_000_000
 
@@ -61,7 +53,7 @@ const MTOK = 1_000_000
  * is not a tenth of input. A cache write is 1.25x input to the five-minute
  * cache and 2x input to the one-hour cache, as Claude prices them. `fast` is
  * the premium speed's multiple of every rate,
- * where the model has one (the live list's `provider_specific_entry.fast` for
+ * where the model has one (the price list's `provider_specific_entry.fast` for
  * Claude, its `_priority` prices for OpenAI's).
  */
 const BUNDLED: ReadonlyArray<
@@ -122,7 +114,7 @@ const scaled = (rates: TokenRates, by: number): TokenRates => ({
 })
 
 /**
- * One price from a live-list entry: the fields named for a prompt size
+ * One price from an entry of the price list: the fields named for a prompt size
  * (`_above_272k_tokens`, or nothing for the list price) and a speed
  * (`_priority`, `_ultrafast`, or nothing for standard). Null when its input or
  * output price is missing. A missing cache price falls back to that price's
@@ -143,7 +135,7 @@ function tierRates(entry: Record<string, unknown>, size: string, speed: string):
 }
 
 /**
- * A live-list entry's prices for one prompt size, at each speed. A premium
+ * An entry of the price list's prices for one prompt size, at each speed. A premium
  * speed is priced either outright (OpenAI's `_priority` and `_ultrafast`
  * fields) or as a multiple of the standard price (Claude's fast mode,
  * `provider_specific_entry.fast`).
@@ -188,7 +180,7 @@ const finite = (value: unknown): number | null =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
 
 /**
- * The live list as a table. An entry missing its input or output price is left
+ * The price list as a table. An entry missing its input or output price is left
  * out: half a price would under-report, which is worse than saying unpriced. A
  * missing cache price falls back to the input price, not to free. A price the
  * list charges past a prompt size is kept beside the list price. Keys are
@@ -262,7 +254,7 @@ export function modelLookupKeys(model: string): string[] {
 }
 
 export function createPricing(
-  live: Map<string, ModelRates> | null,
+  list: Map<string, ModelRates> | null,
   meta: { source: UsagePricingSource; fetchedAt: number | null },
 ): UsagePricing {
   const bundled = bundledTable()
@@ -275,7 +267,7 @@ export function createPricing(
       let rates: ModelRates | null = null
       if (!UNPRICEABLE.has(model.trim().toLowerCase())) {
         for (const key of modelLookupKeys(model)) {
-          rates = live?.get(key) ?? bundled.get(key) ?? null
+          rates = list?.get(key) ?? bundled.get(key) ?? null
           if (rates) break
         }
       }
@@ -285,109 +277,24 @@ export function createPricing(
   }
 }
 
-export type PricingStoreDeps = {
-  /** Where the last copy of the live list is kept. */
-  cacheFile: () => string
-  fetch?: typeof fetch
-  now?: () => number
-}
-
-type PricesFile = { fetchedAt: number; document: unknown }
-
 /**
- * The live list, read lazily: the copy on disk when it is under a day old, a
- * fetch when it is not (or when a refresh is asked for and the last fetch is
- * over a minute old), and whatever copy there is when the fetch fails.
+ * The prices that ship with the app. The copy of the price list is read the
+ * first time that a report asks for a price, not when the server starts,
+ * because it is a few hundred kilobytes of JSON that most runs never need.
  */
-export function createPricingStore(deps: PricingStoreDeps) {
-  const now = deps.now ?? Date.now
-  let current: { table: Map<string, ModelRates>; fetchedAt: number } | null = null
-  let loaded = false
-  let pending: Promise<UsagePricing> | null = null
-  let lastFetchFailed = false
-  let lastAttemptAt = -Infinity
-
-  async function loadFromDisk(): Promise<void> {
-    if (loaded) return
-    loaded = true
-    try {
-      const file = JSON.parse(await readFile(deps.cacheFile(), 'utf8')) as Partial<PricesFile>
-      if (typeof file.fetchedAt === 'number')
-        current = { table: parseLiteLlmPrices(file.document), fetchedAt: file.fetchedAt }
-    } catch {
-      // No copy yet.
-    }
-  }
-
-  async function fetchLive(): Promise<boolean> {
-    const fetcher = deps.fetch ?? globalThis.fetch
-    if (typeof fetcher !== 'function') return false
-    try {
-      const response = await fetcher(LITELLM_PRICES_URL, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) })
-      if (!response.ok) return false
-      const document = (await response.json()) as unknown
-      const table = parseLiteLlmPrices(document)
-      if (table.size === 0) return false
-      const fetchedAt = now()
-      current = { table, fetchedAt }
-      const path = deps.cacheFile()
-      await mkdir(dirname(path), { recursive: true })
-      const temporary = `${path}.${process.pid}.tmp`
-      try {
-        await writeFile(temporary, JSON.stringify({ fetchedAt, document } satisfies PricesFile), 'utf8')
-        await rename(temporary, path)
-      } catch (error) {
-        // A failed write or rename leaves the temporary behind.
-        await rm(temporary, { force: true }).catch(() => undefined)
-        throw error
-      }
-      return true
-    } catch {
-      return false
-    }
-  }
-
-  function snapshot(): UsagePricing {
-    if (!current) return createPricing(null, { source: 'bundled', fetchedAt: null })
-    const fresh = !lastFetchFailed && now() - current.fetchedAt < LIVE_TTL_MS
-    return createPricing(current.table, { source: fresh ? 'live' : 'cached', fetchedAt: current.fetchedAt })
-  }
-
-  const dueNow = (): boolean =>
-    (current ? now() - current.fetchedAt : Infinity) >= LIVE_TTL_MS && now() - lastAttemptAt >= RETRY_AFTER_MS
-
+export function createPricingStore() {
+  let pricing: Promise<UsagePricing> | null = null
+  const load = (): Promise<UsagePricing> =>
+    (pricing ??= import('./model-prices.json').then((shipped) =>
+      createPricing(parseLiteLlmPrices(shipped.default.prices), { source: 'bundled', fetchedAt: null }),
+    ))
   return {
-    /**
-     * The prices at hand, without waiting on the network: the copy on disk, or
-     * the bundled table. When the live list is due, its fetch starts behind
-     * the answer, and `refreshing` says so.
-     */
+    /** The prices at hand. Nothing is fetched, so nothing is ever still refreshing. */
     async peek(): Promise<{ pricing: UsagePricing; refreshing: boolean }> {
-      await loadFromDisk()
-      const refreshing = pending !== null || dueNow()
-      if (refreshing) void this.get().catch(() => undefined)
-      return { pricing: snapshot(), refreshing }
+      return { pricing: await load(), refreshing: false }
     },
-    /** The prices to use now; `force` fetches the live list again (a refresh asked for by hand). */
-    get(options: { force?: boolean } = {}): Promise<UsagePricing> {
-      pending ??= (async () => {
-        try {
-          await loadFromDisk()
-          const age = current ? now() - current.fetchedAt : Infinity
-          const due = options.force
-            ? age >= FORCED_FLOOR_MS && now() - lastAttemptAt >= FORCED_FLOOR_MS
-            : age >= LIVE_TTL_MS && now() - lastAttemptAt >= RETRY_AFTER_MS
-          if (due) {
-            lastAttemptAt = now()
-            lastFetchFailed = !(await fetchLive())
-          }
-          return snapshot()
-        } finally {
-          pending = null
-        }
-      })()
-      return pending
-    },
+    /** The prices to use now. */
+    get: load,
   }
 }
 

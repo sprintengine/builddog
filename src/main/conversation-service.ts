@@ -76,6 +76,7 @@ import type {
   ConversationContextBreakdownResult,
 } from '../shared/conversation-runtime'
 import type { ConversationBackend } from '../server/core/conversation-backend'
+import { agentPolicyRefusal } from './agent-policy'
 import { ConversationSessionApi } from './conversation-session-api'
 import { detectAgentCliAvailability, recordCliDetection } from './cli-availability'
 import { detectCli } from './cli-runtime-install'
@@ -302,6 +303,8 @@ export function createConversationService(
         const listed: typeof providers = []
         for (const provider of providers) {
           const harnessCli = cliForConversationProvider(provider.id)
+          // A CLI that the managed policy does not allow is not offered as a chat at all.
+          if (agentPolicyRefusal(harnessCli)) continue
           if (harnessCli && !(await isHarnessCliInstalled(harnessCli, input?.cliRuntimes))) {
             // Never hide the provider: an undetectable CLI is annotated so the
             // picker can say WHY it is unavailable (spawn defaults skip it).

@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { containerPolicyRefusal } from '../container/container-policy'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
@@ -633,6 +634,9 @@ export class SshEnvironments {
   async connect(id: string): Promise<SshEnvironmentResult> {
     const machine = this.machine(id)
     if (!machine) return { ok: false, message: copy.main.environments.ssh.sshEnvironments.thatSSHMachineIsNo2 }
+    // A container is not connected while the managed policy turns containers off.
+    const refused = this.get(id)?.container ? containerPolicyRefusal() : null
+    if (refused) return { ok: false, message: refused }
     // The person asked for it: a chat's container that was stopped is started again.
     if (this.stopped(id)) this.updateContainer(id, { stopped: false })
     // The person asked: ssh may ask them things, so the broker listens first.
@@ -924,6 +928,7 @@ export class SshEnvironments {
     if (!machine) return false
     // A chat's container stopped while its chat rests: nothing in the background starts it.
     if (this.stopped(id)) return false
+    if (this.get(id)?.container && containerPolicyRefusal()) return false
     if (machine.current()) return true
     const timer = new Promise<boolean>((resolve) => setTimeout(() => resolve(false), ms).unref?.())
     return Promise.race([
@@ -1019,6 +1024,8 @@ export class SshEnvironments {
     const saved = this.get(id)
     if (!saved?.container?.chat)
       return { ok: false, message: copy.main.environments.container.containerMachines.thatContainerIsNoLonger }
+    const refused = containerPolicyRefusal()
+    if (refused) return { ok: false, message: refused }
     this.updateContainer(id, { stopped: true })
     this.machines.get(id)?.rest()
     const where = this.hostWords(saved.container.host)

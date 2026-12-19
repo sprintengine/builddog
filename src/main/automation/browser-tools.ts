@@ -1,4 +1,6 @@
 import type { BrowserTabState } from '../../shared/browser'
+import { policyAllows } from '../../shared/policy/policy-limits'
+import { machinePolicy } from '../../server/policy/machine-policy'
 import { normalizeBrowserUrlInput } from '../../shared/browser'
 import {
   BROWSER_DEVICE_PRESETS,
@@ -861,5 +863,17 @@ export function createBrowserTools(deps: BrowserToolsDeps): McpToolRegistration[
       },
     },
   ]
-  return tools
+  // A managed policy that turns the browser off refuses every browser tool
+  // in words, whichever client or agent calls it.
+  return tools.map((tool) => ({
+    ...tool,
+    handler: (args, context) => {
+      const policy = machinePolicy()
+      if (policy && !policyAllows(policy, 'browser'))
+        return Promise.resolve(
+          failure('policy_blocked', copy.main.automation.browserTools.offByPolicy(policy.organization)),
+        )
+      return tool.handler(args, context)
+    },
+  }))
 }

@@ -17,6 +17,9 @@ import { CONNECTION_QUIET_MS } from '../../../hooks/useLasting'
 
 // The virtual list measures a real viewport, which jsdom does not have; this
 // stand-in renders every row.
+// The window's BuildDog reads a web picture for the window (`useArtworkSrc`).
+// Here it answers each one as it is, so the picture that a mark chose shows.
+vi.mock('../../../studio/remoteArtwork', () => ({ useArtworkSrc: (src: string | null | undefined) => src ?? null }))
 vi.mock('@legendapp/list/react', () => ({
   LegendList: forwardRef(function LegendList(
     {

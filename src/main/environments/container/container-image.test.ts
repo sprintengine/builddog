@@ -25,9 +25,14 @@ test("each agent's command is a link into the agent cache, at this build's versi
   const codex = AGENTS.find((agent) => agent.cli === 'codex')!
   assert.ok(dockerfile.includes(` && ln -s /studio-agents/codex-0.169.0-$arch/bin/codex /usr/local/bin/codex \\`))
   assert.equal(agentKey(codex, '$arch'), 'codex-0.169.0-$arch')
+  assert.ok(
+    dockerfile.includes(
+      ` && ln -s /studio-agents/cursor-2026.12.15-99da7c2-$arch/dist/cursor-agent /usr/local/bin/cursor-agent \\`,
+    ),
+  )
   assert.match(
     dockerfile,
-    /ln -s \/studio-agents\/cursor-script-[a-f0-9]{12}-\$arch\/\.local\/bin\/cursor-agent \/usr\/local\/bin\/cursor-agent/u,
+    /ln -s \/studio-agents\/muse-script-[a-f0-9]{12}-\$arch\/\.local\/bin\/muse \/usr\/local\/bin\/muse/u,
   )
   // A container made from it can be given every agent, by name.
   assert.deepEqual(
