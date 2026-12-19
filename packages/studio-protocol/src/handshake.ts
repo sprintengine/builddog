@@ -638,6 +638,18 @@ export const STUDIO_AGENT_SYNC_SETUPS_CAPABILITY = 'agent-sync-setups' as const
 export const STUDIO_AGENT_SYNC_TAKEN_CAPABILITY = 'agent-sync-taken' as const
 
 /**
+ * The person settles a setup that sync will not settle alone
+ * (`agentSync.settle` and `AgentSyncPeerState.waiting`, 2026-12-19): two
+ * machines that first meet with different setups, or a setup that both
+ * changed apart. Each machine keeps its own until the person keeps one side,
+ * and the side that loses is kept in `agent-sync-replaced`. Offered beside
+ * `agent-sync`. A BuildDog before it does not list it, settles such a setup
+ * by time as it did, and keeps what it loses in the same way; a window shows
+ * no choice for it.
+ */
+export const STUDIO_AGENT_SYNC_SETTLE_CAPABILITY = 'agent-sync-settle' as const
+
+/**
  * Which setup the agents that a machine's BuildDog starts read
  * (`agentSync.setup`, `agentSync.setSetup` and the push
  * `agentSync.setupChanged`): BuildDog's own folder for each runtime, or the
@@ -834,6 +846,7 @@ export const STUDIO_CAPABILITIES = [
   STUDIO_MACHINE_MARKS_SYNC_CAPABILITY,
   STUDIO_AGENT_SYNC_TAKEN_CAPABILITY,
   STUDIO_SPEECH_CAPABILITY,
+  STUDIO_AGENT_SYNC_SETTLE_CAPABILITY,
 ] as const
 
 /**

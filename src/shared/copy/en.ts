@@ -14409,6 +14409,9 @@ export const en = {
       syncOff: 'Agent sync is off on this machine. Turn it on in Settings, under Agents.',
       notAvailable: "This machine's agents use your own folders, so it does not sync.",
       unknownItem: 'BuildDog does not sync that.',
+      unknownMachine: (machine: string) => `This machine does not sync with ${machine} now.`,
+      takeStoppedPartWay:
+        "A take into this setup stopped part way, so this machine's setup is not whole. Fix what stopped the take, then take the other machine's setup again.",
       noFile: 'That is not on this machine.',
       tooLarge: 'That file is larger than 1 MB, so BuildDog does not sync it.',
       notText: 'That file is not plain text, so BuildDog does not sync it.',

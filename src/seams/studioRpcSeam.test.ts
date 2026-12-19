@@ -632,6 +632,7 @@ test('every method the server serves has its call in the SDK, under the same sco
     'agentSync.readSetup': 'request',
     'agentSync.state': 'request',
     'agentSync.setSettings': 'request',
+    'agentSync.settle': 'request',
     'agentSync.setup': 'request',
     'agentSync.setSetup': 'request',
     // And the one-time import of the existing setup, which the first-run setup uses, by name.

@@ -315,30 +315,31 @@ export async function runAgentSyncLeg(input: {
       globalsUnchanged()
     })
 
-    // 3. Of two edits made on the two machines before either asks, the newer one wins on both.
-    await matrix.run('peer', 'newest', async () => {
-      const older = instructions('The older of two edits, on B.')
-      const newer = instructions('The newer of two edits, on A.')
-      writeText(file(b, 'CLAUDE.md'), older)
-      // Each machine records its edit as it does when Settings is open there: B first, then A.
-      const atB = (await stateOf(b)).items.find((item) => item.item === CLAUDE)?.version?.at ?? 0
-      await until('a moment after B recorded its edit', () => (Date.now() > atB ? null : 'the clock has not moved'))
-      writeText(file(a, 'CLAUDE.md'), newer)
-      const atA = (await stateOf(a)).items.find((item) => item.item === CLAUDE)?.version?.at ?? 0
-      if (!(atA > atB)) throw new Error(`A's edit was not recorded as the newer one (${atA} against ${atB})`)
-      // A asks first, and keeps its own edit over B's older one.
-      await retryChecked(a)
-      if (readText(file(a, 'CLAUDE.md')) !== newer) throw new Error('A took the older edit from B')
-      // B asks, and takes A's.
-      await retry(b)
-      await arrives(b, 'CLAUDE.md', newer)
-      await statusTrue()
-      // Asked again both ways, both keep the newer edit.
+    // 3. Two edits made on the two machines before either asks are a conflict. Neither machine changes until the
+    // person keeps one side, and then both hold it.
+    await matrix.run('peer', 'conflict', async () => {
+      const onB = instructions('An edit on B.')
+      const onA = instructions('An edit on A, made apart from the one on B.')
+      writeText(file(b, 'CLAUDE.md'), onB)
+      // Each machine records its edit as it does when Settings is open there.
+      await stateOf(b)
+      writeText(file(a, 'CLAUDE.md'), onA)
+      await stateOf(a)
       await retryChecked(a)
       await retryChecked(b)
-      for (const machine of [a, b])
-        if (readText(file(machine, 'CLAUDE.md')) !== newer)
-          throw new Error(`${machine.name} does not hold the newer edit after both asked again`)
+      for (const [machine, text] of [
+        [a, onA],
+        [b, onB],
+      ] as const) {
+        if (readText(file(machine, 'CLAUDE.md')) !== text) throw new Error(`${machine.name} changed before an answer`)
+        const peer = (await stateOf(machine)).items.find((item) => item.item === CLAUDE)?.peers[0]
+        if (peer?.waiting !== 'conflict') throw new Error(`${machine.name} does not say that the setup is in conflict`)
+      }
+      // The person, at A, keeps B's.
+      await command(a, 'agentSync.settle', { item: CLAUDE, machineName: names.get(a)!, keep: 'theirs' })
+      await arrives(a, 'CLAUDE.md', onB)
+      await retryChecked(b)
+      if (readText(file(b, 'CLAUDE.md')) !== onB) throw new Error('B changed its kept side')
       await statusTrue()
       globalsUnchanged()
     })

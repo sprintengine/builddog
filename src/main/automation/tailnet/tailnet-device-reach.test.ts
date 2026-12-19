@@ -305,6 +305,7 @@ const REFUSED_TO_DEVICES: Readonly<Record<string, string>> = {
   'commitMessage.cancel': 'the same',
   'agentSync.state': 'sync on this machine, with what each agent’s setup holds here: the person’s own Settings',
   'agentSync.setSettings': 'turns sync on or off here: only the person at this machine decides that',
+  'agentSync.settle': 'keeps one machine’s setup over another’s: only the person at this machine decides that',
   'agentSync.readSetup':
     'a whole setup, with the keys of MCP servers and hooks that run commands: the owner’s own machines only',
   'agentSync.changed': 'the push of the same state, for this machine’s own Settings',

@@ -16,6 +16,7 @@ import {
   STUDIO_AGENT_SYNC_CAPABILITY,
   STUDIO_AGENT_SETUP_IMPORT_CAPABILITY,
   STUDIO_AGENT_SYNC_SETUP_CAPABILITY,
+  STUDIO_AGENT_SYNC_SETTLE_CAPABILITY,
   STUDIO_AGENT_SYNC_SETUPS_CAPABILITY,
   STUDIO_CAPABILITIES,
   STUDIO_CONTAINER_AGENT_SETUPS_CAPABILITY,
@@ -38,7 +39,9 @@ test('a paired machine reads versions on its workspace read; a whole setup, and 
             ? STUDIO_AGENT_SETUP_IMPORT_CAPABILITY
             : method === 'agentSync.receiveSetups'
               ? STUDIO_CONTAINER_AGENT_SETUPS_CAPABILITY
-              : STUDIO_AGENT_SYNC_CAPABILITY
+              : method === 'agentSync.settle'
+                ? STUDIO_AGENT_SYNC_SETTLE_CAPABILITY
+                : STUDIO_AGENT_SYNC_CAPABILITY
     assert.equal(spec.capability, capability, method)
     assert.equal(STUDIO_METHODS[method as keyof typeof STUDIO_METHODS], spec, method)
   }
@@ -47,8 +50,9 @@ test('a paired machine reads versions on its workspace read; a whole setup, and 
     assert.equal(STUDIO_AGENT_SYNC_METHODS[method].owner, undefined, method)
     assert.equal(STUDIO_AGENT_SYNC_METHODS[method].mutation, false, method)
   }
-  for (const method of ['agentSync.readSetup', 'agentSync.state', 'agentSync.setSettings'] as const)
+  for (const method of ['agentSync.readSetup', 'agentSync.state', 'agentSync.setSettings', 'agentSync.settle'] as const)
     assert.ok(STUDIO_AGENT_SYNC_METHODS[method].owner, method)
+  assert.equal(STUDIO_AGENT_SYNC_METHODS['agentSync.settle'].mutation, true)
   assert.equal(STUDIO_AGENT_SYNC_METHODS['agentSync.readSetup'].mutation, false)
   assert.equal(STUDIO_AGENT_SYNC_METHODS['agentSync.setSettings'].mutation, true)
   assert.ok(STUDIO_AGENT_SYNC_TOPICS['agentSync.changed'].owner)
@@ -78,6 +82,9 @@ test('a version another machine sends is read with care', () => {
   assert.deepEqual(readAgentSyncVersion(named), named)
   assert.equal(readAgentSyncVersion({ ...version, lineage: [{ ...version.lineage[0]!, aliases: ['nope'] }] }), null)
   assert.equal(readAgentSyncVersion({ ...version, at: 'soon' }), null)
+  // Shared is kept when it is true, and anything else reads as a version that was never shared.
+  assert.deepEqual(readAgentSyncVersion({ ...version, shared: true }), { ...version, shared: true })
+  assert.deepEqual(readAgentSyncVersion({ ...version, shared: 'yes' }), version)
   assert.equal(readAgentSyncVersion(null), null)
   const long = readAgentSyncVersion({ ...version, lineage: Array.from({ length: 100 }, () => version.lineage[0]) })
   assert.equal(long?.lineage.length, 64)
@@ -128,6 +135,16 @@ test('params are read member by member, and anything else is refused', () => {
     refusal(parseStudioMethodParams('agentSync.setSettings', { commandId: 'c', enabled: 'yes' })),
     'invalid_params',
   )
+
+  // The person's answer names a setup, a paired machine, and the side that is kept.
+  const settle = { commandId: 'c', item: 'setup:codex', machineName: 'mac-mini', keep: 'theirs' }
+  assert.deepEqual(parseStudioMethodParams('agentSync.settle', { ...settle, x: 1 }), { ok: true, params: settle })
+  assert.equal(refusal(parseStudioMethodParams('agentSync.settle', { ...settle, keep: 'both' })), 'invalid_params')
+  assert.equal(
+    refusal(parseStudioMethodParams('agentSync.settle', { ...settle, item: 'instructions:codex' })),
+    'invalid_params',
+  )
+  assert.equal(refusal(parseStudioMethodParams('agentSync.settle', { ...settle, machineName: '' })), 'invalid_params')
 })
 
 test('anyone who reads the workspaces reads a machine’s setup, and only the owner chooses it', () => {

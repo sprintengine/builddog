@@ -12,6 +12,7 @@ import {
   type AgentSyncItemState,
   type AgentSyncPeerState,
   type AgentSyncSettingsPatch,
+  type AgentSyncSettle,
   type AgentSyncSetup,
   type AgentSyncSide,
   type AgentSyncState,
@@ -41,6 +42,7 @@ import {
   applySetup,
   createSetupFileCache,
   readSetup,
+  rewriteHome,
   setupChecksum,
   type SetupFile,
   type SetupFileCache,
@@ -53,8 +55,11 @@ import {
   descendsFrom,
   nextVersion,
   relateVersions,
+  settledVersion,
+  settleWith,
   takenVersion,
   takesOver,
+  type Settling,
 } from './sync-versions'
 
 // Sync of each agent runtime's setup between a person's paired machines.
@@ -76,8 +81,11 @@ import {
 // is skipped without a word.
 //
 // Updates are always taken. An offer that this machine's version is behind is
-// read from that machine, its checksum checked, and written here. Of two that
-// were both changed from the same point, the later one wins (`takesOver`).
+// read from that machine, its checksum checked, and written here. A machine
+// that joins takes the setup of the machines that already sync. The first
+// meeting of two machines whose versions were never shared, and two shared
+// versions that were both changed from the same point, wait for the person
+// (`settleWith` in sync-versions.ts, `settle` here).
 // Nothing another machine sends is written outside this machine's BuildDog
 // folders. No step that holds this machine's record waits on another machine,
 // so two machines that take from each other at once do not wait on each other.
@@ -138,6 +146,13 @@ export type AgentSyncService = {
   read(item: string): Promise<AgentSyncResult<AgentSyncSide, 'not_found' | 'too_large'>>
   /** One runtime's whole setup as this machine has it, for a paired machine. */
   readSetup(item: string): Promise<AgentSyncResult<AgentSyncSetup, 'not_found' | 'too_large'>>
+  /**
+   * The person's answer for a setup that waits on them with one paired
+   * machine: keep this machine's, or take the other's. The side that loses is
+   * kept in `agent-sync-replaced` here. An item that no longer waits is left
+   * as it is.
+   */
+  settle(input: AgentSyncSettle): Promise<AgentSyncResult<AgentSyncState, 'not_found'>>
   /** Take a checksum of every setup now. */
   snapshot(): Promise<void>
   /** Ask the paired machines (or one) what they have now, and take what is newer. */
@@ -230,6 +245,12 @@ type TakenFile = AgentSyncTaken['files'][number]
 /** A file of a runtime's setup as a person reads it: from the agents' folder in BuildDog's setup. */
 function takenFile(entry: SyncRuntime, root: string, path: string, platform: NodeJS.Platform): TakenFile {
   return { path: onDisk(root, path, platform), name: `${entry.folder}/${path}` }
+}
+
+/** What an item waits on the person for, with one paired machine, or null when it does not wait. */
+function waitingOn(settling: Settling): 'source' | 'conflict' | null {
+  if (settling === 'choose') return 'source'
+  return settling === 'conflict' ? 'conflict' : null
 }
 
 /** How long after a paired machine read from this one that its versions are asked for again. */
@@ -332,11 +353,16 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
   }
 
   function peerStates(item: string, local: AgentSyncVersion | null): AgentSyncPeerState[] {
-    return offersOf(item, true).map((offer) => ({
-      machineName: offer.machineName,
-      same: local !== null && offer.version.checksum === local.checksum,
-      newer: takesOver(local, offer.version),
-    }))
+    return offersOf(item, true).map((offer) => {
+      // A setup past the limits is not synced, so it waits on no one.
+      const waiting = tooLarge.has(item) ? null : waitingOn(settleWith(local, offer.version))
+      return {
+        machineName: offer.machineName,
+        same: local !== null && offer.version.checksum === local.checksum,
+        newer: takesOver(local, offer.version),
+        ...(waiting ? { waiting } : {}),
+      }
+    })
   }
 
   function describe(record: AgentSyncRecord = store.read()): AgentSyncState {
@@ -535,23 +561,38 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
 
   /** Take every update that a paired machine offers, and say once which files that changed here, for each machine. */
   async function takeUpdates(): Promise<void> {
-    const taken = new Map<string, TakenFile[]>()
-    const note = (offer: Offer, files: TakenFile[]) => {
-      if (files.length > 0) taken.set(offer.machineName, [...(taken.get(offer.machineName) ?? []), ...files])
-    }
+    const taken = new Map<string, Taken>()
     for (const { entry } of synced()) {
       if (!syncOn()) break
       const setup = bestOffer(entry.item, true, store.read().versions[entry.item] ?? null)
-      if (setup) note(setup, await takeSetup(entry, setup))
+      if (setup) noteTaken(taken, setup, await takeSetup(entry, setup))
       const item = entry.instructions.item
       const instructions = bestOffer(item, false, store.read().versions[item] ?? null)
-      if (instructions) note(instructions, await takeInstructions(entry, instructions))
+      if (instructions)
+        noteTaken(taken, instructions, { files: await takeInstructions(entry, instructions), kept: false })
     }
-    for (const [machineName, files] of taken) {
+    tellTaken(taken)
+  }
+
+  /** What takes from one machine changed here, and whether any kept what it replaced. */
+  type Taken = { files: TakenFile[]; kept: boolean }
+
+  function noteTaken(taken: Map<string, Taken>, offer: Offer, take: Taken): void {
+    if (take.files.length === 0) return
+    const before = taken.get(offer.machineName)
+    taken.set(offer.machineName, {
+      files: [...(before?.files ?? []), ...take.files],
+      kept: (before?.kept ?? false) || take.kept,
+    })
+  }
+
+  /** Say once for each machine which files the takes from it changed here. */
+  function tellTaken(taken: Map<string, Taken>): void {
+    for (const [machineName, { files, kept }] of taken) {
       options.log?.(`Took ${files.map((file) => file.name).join(', ')} from ${machineName}.`)
       for (const listener of [...takenListeners]) {
         try {
-          listener({ machineName, files })
+          listener({ machineName, files, ...(kept ? { kept: true } : {}) })
         } catch (error) {
           options.log?.(`A listener to agent sync failed: ${message(error)}`)
         }
@@ -571,53 +612,52 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
    * three, inside it again: read this machine's setup once more, judge again,
    * and write. Answers the files that the write changed here.
    */
-  async function takeSetup(entry: SyncRuntime, offer: Offer): Promise<TakenFile[]> {
+  async function takeSetup(
+    entry: SyncRuntime,
+    offer: Offer,
+    /** Whether this machine still takes the other's version over its own; an update, unless the person said. */
+    wants: (local: AgentSyncVersion | null, theirs: AgentSyncVersion) => boolean = takesOver,
+  ): Promise<Taken> {
+    const none: Taken = { files: [], kept: false }
     const wanted = await serial(async () => {
       const root = rootOf(entry)
       const record = cloneRecord(store.read())
       if (!root || !syncOn(record)) return false
       if ((await checksumSetup(entry, root, record)).changed) store.write(record)
-      return takesOver(record.versions[entry.item] ?? null, offer.version)
+      return wants(record.versions[entry.item] ?? null, offer.version)
     })
-    if (!wanted) return []
+    if (!wanted) return none
 
-    const reach = peers()
-    if (!reach) return []
-    let setup: AgentSyncSetup | null
-    try {
-      setup = readAgentSyncSetup(
-        await reach.ask(offer.connectionId, (client) => client.request('agentSync.readSetup', { item: entry.item })),
-      )
-    } catch (error) {
-      failed(entry.item, offer, words.cannotRead(offer.machineName, message(error)))
-      return []
+    const read = await readPeerSetup(entry, offer)
+    if (!read.ok) {
+      failed(entry.item, offer, read.message)
+      return none
     }
-    if (!setup || setupChecksum(filesOf(setup), setup.home) !== setup.version.checksum) {
-      failed(entry.item, offer, words.machineChanged(offer.machineName))
-      return []
-    }
-    const arrived = setup
+    const arrived = read.setup
 
-    return serial(async (): Promise<TakenFile[]> => {
+    return serial(async (): Promise<Taken> => {
       const root = rootOf(entry)
       const record = cloneRecord(store.read())
-      if (!root || !syncOn(record)) return []
+      if (!root || !syncOn(record)) return none
       const held = await checksumSetup(entry, root, record)
       if (held.changed) store.write(record)
       const local = record.versions[entry.item] ?? null
-      // A change here since step one, made later than what arrived, is kept.
-      if (!takesOver(local, arrived.version)) return []
+      // A change here since step one, which this machine no longer takes the other's over, is kept.
+      if (!wants(local, arrived.version)) return none
+      // A setup past the limits here cannot be kept before it is written over, so it is not written over.
+      if (!held.files) return none
       // Checked again just before the write: a machine that stopped syncing during the read (its agents moved to
       // their global folders) is not written to.
-      if (!syncOn() || rootOf(entry) !== root) return []
+      if (!syncOn() || rootOf(entry) !== root) return none
       const ctx = context()
       // What the take writes is read in full next time, whatever its times say.
       fileCaches.delete(entry.item)
       let written: string[]
+      let kept: string | null = null
       try {
         // An edit made here that loses to one made apart from it is kept beside the record before it is written over.
         if (held.files && local && relateVersions(local, arrived.version) === 'conflict') {
-          const kept = await keepReplacedFiles({
+          kept = await keepReplacedFiles({
             dataDir: options.dataDir(),
             entry,
             local: held.files,
@@ -639,7 +679,7 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
         if (!record.pending.includes(entry.item)) record.pending.push(entry.item)
         store.write(record)
         failed(entry.item, offer, words.cannotWrite(message(error)))
-        return []
+        return none
       }
       record.pending = record.pending.filter((item) => item !== entry.item)
       // The version keeps the time of the edit that it carries, so a machine that takes an older edit late does not
@@ -651,8 +691,97 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
         options.log?.(`${entry.item} from ${offer.machineName} reads back with another checksum here.`)
       problems.delete(entry.item)
       store.write(record)
-      return written.map((path) => takenFile(entry, root, path, ctx.platform))
+      return { files: written.map((path) => takenFile(entry, root, path, ctx.platform)), kept: kept !== null }
     })
+  }
+
+  /** Read one runtime's setup from a paired machine, and check that its files are the version that it says. */
+  async function readPeerSetup(
+    entry: SyncRuntime,
+    offer: Offer,
+  ): Promise<{ ok: true; setup: AgentSyncSetup } | { ok: false; message: string }> {
+    const reach = peers()
+    if (!reach) return { ok: false, message: words.unknownMachine(offer.machineName) }
+    let setup: AgentSyncSetup | null
+    try {
+      setup = readAgentSyncSetup(
+        await reach.ask(offer.connectionId, (client) => client.request('agentSync.readSetup', { item: entry.item })),
+      )
+    } catch (error) {
+      return { ok: false, message: words.cannotRead(offer.machineName, message(error)) }
+    }
+    if (!setup || setupChecksum(filesOf(setup), setup.home) !== setup.version.checksum)
+      return { ok: false, message: words.machineChanged(offer.machineName) }
+    return { ok: true, setup }
+  }
+
+  /** Whether an item still waits on the person with the version that a paired machine holds. */
+  const waitsFor = (item: string) => (local: AgentSyncVersion | null, theirs: AgentSyncVersion) =>
+    !tooLarge.has(item) && waitingOn(settleWith(local, theirs)) !== null
+
+  /**
+   * Keep this machine's setup over the one that a paired machine holds: a new
+   * version that descends from both, which that machine takes as an update.
+   * Its files that this loses are kept here first. Answers whether it settled.
+   */
+  async function keepOwnSetup(entry: SyncRuntime, offer: Offer): Promise<AgentSyncResult<boolean>> {
+    const read = await readPeerSetup(entry, offer)
+    if (!read.ok) return refuse('unavailable', read.message)
+    const theirs = read.setup
+    return serial(async () => {
+      const root = rootOf(entry)
+      const record = cloneRecord(store.read())
+      if (!root || !syncOn(record)) return refuse('unavailable', words.syncOff)
+      // A take that stopped part way left a mix of both sides here, which is no side to keep. Its retry is to take theirs.
+      if (record.pending.includes(entry.item)) return refuse('unavailable', words.takeStoppedPartWay)
+      const held = await checksumSetup(entry, root, record)
+      if (!held.files) return refuse('unavailable', words.setupTooLarge)
+      const local = record.versions[entry.item] ?? null
+      if (!local || !waitsFor(entry.item)(local, theirs.version)) {
+        if (held.changed) store.write(record)
+        return { ok: true as const, value: false }
+      }
+      const ctx = context()
+      const kept = await keepReplacedFiles({
+        dataDir: options.dataDir(),
+        entry,
+        local: filesOf(theirs).map((file) => ({ ...file, bytes: rewriteHome(file.bytes, theirs.home, ctx.home) })),
+        arrived: held.files.map((file) => ({ path: file.path, data: file.bytes.toString('base64') })),
+        homes: { from: ctx.home, to: ctx.home },
+        at: now(),
+      })
+      if (kept) options.log?.(`Kept what ${entry.item} on ${offer.machineName} loses in ${kept}.`)
+      record.versions[entry.item] = settledVersion(local, theirs.version, now())
+      problems.delete(entry.item)
+      store.write(record)
+      return { ok: true as const, value: true }
+    })
+  }
+
+  async function settle(input: AgentSyncSettle): Promise<AgentSyncResult<AgentSyncState, 'not_found'>> {
+    const entry = setupRuntimeOf(input.item)
+    if (!entry || !syncOn()) return refuse('not_found', words.unknownItem)
+    const offer = offersOf(entry.item, true).find((each) => each.machineName === input.machineName)
+    if (!offer) return refuse('not_found', words.unknownMachine(input.machineName))
+    // A setup past the limits is not synced, so no answer changes it.
+    const root = rootOf(entry)
+    if (!root || !(await serial(() => checksumSetup(entry, root, null))).files)
+      return refuse('unavailable', words.setupTooLarge)
+    if (input.keep === 'mine') {
+      const kept = await keepOwnSetup(entry, offer)
+      if (!kept.ok) return kept
+    } else {
+      problems.delete(entry.item)
+      const taken = new Map<string, Taken>()
+      noteTaken(taken, offer, await takeSetup(entry, offer, waitsFor(entry.item)))
+      tellTaken(taken)
+      const problem = problems.get(entry.item)
+      if (problem) return refuse('unavailable', problem)
+      if (tooLarge.has(entry.item)) return refuse('unavailable', words.setupTooLarge)
+    }
+    emit()
+    // Either answer read the other machine's setup, so that machine asks this one again soon and takes the answer.
+    return { ok: true, value: describe() }
   }
 
   /** Take one instructions file from an older machine, in the same three steps as a setup, and answer it if it changed. */
@@ -835,6 +964,7 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
       return answer
     },
 
+    settle,
     snapshot,
     checkPeers,
 
