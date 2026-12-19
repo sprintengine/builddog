@@ -45,6 +45,7 @@ export function ChooseProjectScreen({
   onChoose,
   onOpenFolder,
   onNewProject,
+  scheduled = false,
 }: {
   onBack: () => void;
   onChoose: (choice: ProjectChoice) => void;
@@ -52,6 +53,11 @@ export function ChooseProjectScreen({
   onOpenFolder: (desktop: { deviceId: string; desktopName: string }) => void;
   /** Make a new project on a desktop and start the chat in it. */
   onNewProject: (desktop: { deviceId: string; desktopName: string }) => void;
+  /**
+   * New from the Scheduled list. A schedule runs in a project or a folder, so
+   * no project is not offered.
+   */
+  scheduled?: boolean;
 }) {
   const styles = useThemedStyles(createStyles);
   const contentStyle = useListContentStyle();
@@ -101,7 +107,7 @@ export function ChooseProjectScreen({
         group.projects.length > 0 ||
         group.desktop.startsIn.folder ||
         group.desktop.startsIn.newProject ||
-        group.desktop.startsIn.noProject,
+        (group.desktop.startsIn.noProject && !scheduled),
     );
   const oneDesktop = groups.length <= 1;
 
@@ -153,7 +159,7 @@ export function ChooseProjectScreen({
                 onChoose={onChoose}
                 onNewProject={onNewProject}
                 onOpenFolder={onOpenFolder}
-                startsIn={group.desktop.startsIn}
+                startsIn={scheduled ? { ...group.desktop.startsIn, noProject: false } : group.desktop.startsIn}
               />
             </View>
           ))

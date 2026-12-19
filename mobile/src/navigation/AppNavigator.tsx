@@ -388,6 +388,7 @@ export function AppNavigator() {
       <HomeStack.Screen name="ChooseProject">
         {({ navigation, route }) => (
           <ChooseProjectScreen
+            scheduled={route.params?.scheduled === true}
             onBack={() => navigation.goBack()}
             onChoose={(choice) =>
               navigation.navigate("NewChat", { ...newChatParams(choice), ...(route.params?.scheduled ? { scheduled: true } : {}) })
@@ -449,6 +450,8 @@ export function AppNavigator() {
                 desktopName: route.params.desktopName,
                 path: "~",
                 purpose: "parent",
+                // The schedule rides through the folder walk and back, since popTo replaces the form's params.
+                ...(route.params.scheduled ? { scheduled: true } : {}),
               })
             }
             onCreated={(project) => {
