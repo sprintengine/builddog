@@ -396,11 +396,16 @@ export type MeshCollectPairingResult =
 
 /**
  * Whether an event changes the list of paired desktops as `listConnections`
- * gives it, as far as environments read it: one paired, forgotten, or newly
- * identified.
+ * gives it, as far as environments read it: one paired, forgotten, newly
+ * identified, or granting this one other scopes.
  */
 export function meshListChanged(event: MeshEvent): boolean {
-  return event.kind === 'machine-paired' || event.kind === 'machine-forgotten' || event.kind === 'machine-identified'
+  return (
+    event.kind === 'machine-paired' ||
+    event.kind === 'machine-forgotten' ||
+    event.kind === 'machine-identified' ||
+    event.kind === 'machine-scopes'
+  )
 }
 
 // ── Conversations on a paired machine ───────────────────────────────────────

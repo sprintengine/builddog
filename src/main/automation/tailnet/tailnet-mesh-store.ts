@@ -52,7 +52,8 @@ export type TailnetMeshStore = {
     pairedVia: MeshConnection['pairedVia']
   }): MeshConnection
   /** Record what the remote says our grants are now; they can narrow without us being told. */
-  updateScopes(connectionId: string, scopes: TailnetScope[]): void
+  /** Answers whether the scopes changed. */
+  updateScopes(connectionId: string, scopes: TailnetScope[]): boolean
   markConnected(connectionId: string): void
   /**
    * Record the environment id that machine's Studio says it is, from an
@@ -199,13 +200,14 @@ export function createTailnetMeshStore(options: {
       return publicConnection(stored)
     },
 
-    updateScopes(connectionId, scopes): void {
+    updateScopes(connectionId, scopes): boolean {
       const entry = connections.find((candidate) => candidate.id === connectionId)
-      if (!entry) return
+      if (!entry) return false
       const next = normalizeTailnetScopes(scopes)
-      if (sameScopes(entry.scopes, next)) return
+      if (sameScopes(entry.scopes, next)) return false
       entry.scopes = next
       safePersist('scopes')
+      return true
     },
 
     markConnected(connectionId): void {
