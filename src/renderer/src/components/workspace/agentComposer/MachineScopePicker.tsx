@@ -99,6 +99,7 @@ export function MachineScopePicker({
   onOpen,
   projectName,
   folders,
+  folderPage,
   ariaLabel = appCopy.workspace.agentComposer.machineScopePicker.machineThisChatRunsOn,
 }: {
   /** Every machine to offer, in `orderEnvironmentsForPicking` order. */
@@ -118,6 +119,8 @@ export function MachineScopePicker({
    * menu, for the pick that ends it.
    */
   folders?: (environment: EnvironmentEntry, close: () => void) => React.ReactNode
+  /** A page that a machine's folders slide on to (its Import from Git and New project), or null for an id that is not one. */
+  folderPage?: (environment: EnvironmentEntry, id: string, close: () => void) => SlidingMenuPage | null
   /** What the menu is for, in words: the machine a chat runs on, unless said. */
   ariaLabel?: string
 }) {
@@ -202,7 +205,14 @@ export function MachineScopePicker({
   }
   const page = (id: string): SlidingMenuPage | null => {
     const environment = away.find((entry) => machinePageId(environmentRouteOf(entry)) === id)
-    if (!environment || !folders) return null
+    if (!folders) return null
+    if (!environment) {
+      for (const entry of away) {
+        const deeper = folderPage?.(entry, id, close)
+        if (deeper) return deeper
+      }
+      return null
+    }
     return {
       title: nameOf(environment),
       icon: <MachineSlot machine={environment.machine} className="icon-sm shrink-0" />,

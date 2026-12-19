@@ -14152,6 +14152,11 @@ export const en = {
       theChatListStoreIs: 'The chat list store is held open by another window.',
       theChatListStoreRefused: 'The chat list store refused the change.',
     },
+    // src/renderer/src/studio/projectSources.ts
+    projectSources: {
+      cannotClone: (name: unknown) => `Update BuildDog on ${name} to clone a repository there.`,
+      cannotMakeProjects: (name: unknown) => `Update BuildDog on ${name} to make a project there.`,
+    },
     // src/renderer/src/studio/environmentStudio.ts
     environmentStudio: {
       isNotConnected: (name: unknown) => `${name} is not connected.`,
@@ -17846,6 +17851,7 @@ export const en = {
         cloning: 'Cloning…',
         clone: 'Clone',
         chooseAFolder: 'Choose a folder',
+        parentFolder: '/path/to/folder',
       },
       // src/renderer/src/components/workspace/agentComposer/RemoteProjectPicker.tsx
       remoteProjectPicker: {

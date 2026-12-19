@@ -38,6 +38,8 @@ import {
   remoteProjectOfFolder,
   type RemoteProject,
 } from './remoteProjects'
+import { MachineSourceRows, machineSourcePage, type MachineProjectSources } from './machineProjectSources'
+import { useCloneDraft } from './ProjectSourceMenu'
 import { copy } from '../../../../../shared/copy'
 
 const words = copy.workspace.agentComposer.remoteProjectPicker
@@ -102,6 +104,7 @@ export function MachineFolders({
   noProjectOffered,
   inHandFolder = null,
   browse = null,
+  sourcesRoute = null,
   onPick,
   onShow,
 }: {
@@ -118,6 +121,11 @@ export function MachineFolders({
   inHandFolder?: string | null
   /** How the machine's folders are walked from the field; null for a machine that lists none, which takes a typed path. */
   browse?: MachineFolderBrowse | null
+  /**
+   * The machine's route, when the host offers its Import from Git and New
+   * project (`machineProjectSources.tsx`) and resolves their pages. Null hides them.
+   */
+  sourcesRoute?: string | null
   /** A project of the machine's, no project, or `REMOTE_TYPED_FOLDER` with the folder typed. */
   onPick: (project: RemoteProject, folder?: string) => void
   /** The page came into view: ask the machine, when its answer is old or missing. */
@@ -191,6 +199,7 @@ export function MachineFolders({
           )
         : projects
   const fieldShown = projects !== null && (projects.length > 0 || listing?.takesFolder === true)
+  const sourcesShown = sourcesRoute !== null && listing?.takesFolder === true && listing.error === null
   // The field comes in with the machine's answer, after the page was focused.
   // Focus is moved to it only from the back arrow, where the page put it for
   // want of a field, or from outside the page, so a row the person has
@@ -385,11 +394,16 @@ export function MachineFolders({
           {needle ? words.noMatchingProjects : words.noProjectsOpenThere}
         </div>
       ) : null}
-      {/* After its projects, as on this machine: it is not one, and a machine
-          with none open still offers it. */}
+      {/* After its projects, as on this machine: the ways to a project that is
+          not on its disk yet, and no project, which is not one. A machine with
+          none open still offers them. A project made there is picked as a
+          folder typed there, so they need a machine that takes one. */}
+      {(noProjectOffered || sourcesShown) && projects !== null ? (
+        <div className={MENU_DIVIDER_CLASS} role="separator" />
+      ) : null}
+      {sourcesShown && sourcesRoute ? <MachineSourceRows route={sourcesRoute} /> : null}
       {noProjectOffered && projects !== null ? (
         <>
-          <div className={MENU_DIVIDER_CLASS} role="separator" />
           <MenuOption
             role="menuitemradio"
             selected={pickedKey === REMOTE_NO_PROJECT.key}
@@ -417,6 +431,7 @@ export function RemoteProjectPicker({
   color,
   typedFolder,
   browse = null,
+  sources = null,
   onPick,
   noProjectOffered,
 }: {
@@ -437,6 +452,8 @@ export function RemoteProjectPicker({
   onPick: (project: RemoteProject, folder?: string) => void
   /** Whether a chat can start there under no project, as it can on this machine. */
   noProjectOffered: boolean
+  /** The machine's Import from Git and New project; null offers neither. */
+  sources?: MachineProjectSources | null
 }) {
   const [open, setOpen] = React.useState(false)
   const closeRef = React.useRef<PopoverTriggerArgs['closePopover'] | null>(null)
@@ -459,6 +476,8 @@ export function RemoteProjectPicker({
     (!target.picked || isRemoteNoProject(target.picked) || (typing && !folder)) &&
     target.projects !== null &&
     !target.error
+  const route = target.target.route
+  const cloneDraft = useCloneDraft()
   const listing: RemoteListing | null = target.error
     ? { projects: [], takesFolder: false, error: target.error }
     : target.projects === null
@@ -515,13 +534,29 @@ export function RemoteProjectPicker({
             typedFolder={typedFolder}
             noProjectOffered={noProjectOffered}
             browse={browse}
+            sourcesRoute={sources ? route : null}
             onPick={(project, typed) => {
               closeRef.current?.()
               onPick(project, typed)
             }}
           />
         }
-        page={() => null}
+        page={(id) =>
+          sources
+            ? machineSourcePage(
+                id,
+                route,
+                sources,
+                listing,
+                (path) => {
+                  closeRef.current?.()
+                  onPick(REMOTE_TYPED_FOLDER, path)
+                },
+                () => closeRef.current?.(),
+                cloneDraft,
+              )
+            : null
+        }
       />
     </Popover>
   )

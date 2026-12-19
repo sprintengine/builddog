@@ -153,6 +153,13 @@ Its project and machine chips are sliding menus: the project chip in
 to their own pages), the machine chip in `src/renderer/src/components/workspace/agentComposer/MachineScopePicker.tsx`,
 where another machine slides to the folders on it, `MachineFolders` in
 `src/renderer/src/components/workspace/agentComposer/RemoteProjectPicker.tsx`.
+Another machine's folders offer Import from Git and New project too, in both menus, run by that machine's own server
+with `github.clone`, `github.cloneProgress` and `github.newProject`
+(`src/renderer/src/studio/projectSources.ts`,
+`src/renderer/src/components/workspace/agentComposer/machineProjectSources.tsx`). Where the project goes is typed,
+since no folder dialog here shows that disk, and it starts beside most of the machine's projects. The made folder is
+then picked as a folder typed there. As on the phone, they are offered only to a connection that holds the owner's
+grant there. Tests: `src/renderer/src/components/workspace/agentComposer/machineProjectSources.test.ts`.
 Its field walks that machine's folders as a path is typed in it
 (`src/renderer/src/components/workspace/agentComposer/machineFolderBrowse.ts`), by the machine's own
 `files.listFolders` (`src/server/rpc/studio-file-system.ts`, `listFoldersIn` in
