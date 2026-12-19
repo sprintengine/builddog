@@ -319,6 +319,14 @@ export type ConversationProviderSteerResult =
 export type MockAdapterPermissionInput = MockAdapterSessionInput & {
   permissionPreset: ConversationPermissionPreset
   permissionMode?: string
+  /**
+   * The chat was held in Ask mode, and the person picking a preset ends it
+   * (`ConversationRuntimeOptions.releasableAskHold`). A provider that keeps
+   * the mode on the session leaves Ask here, so that the preset is in force
+   * from the next tool call. One that reads the mode from each turn needs
+   * nothing, because the next turn no longer names Ask.
+   */
+  leaveAskMode?: true
 }
 
 // The session context plus the model to switch to, for `setModel`. `modelId`

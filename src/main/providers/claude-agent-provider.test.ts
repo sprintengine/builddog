@@ -19,6 +19,7 @@ import {
   type ClaudeAgentProviderAdapter,
 } from './claude-agent-provider'
 import { summarizeToolInput } from '../../shared/conversation/approvalSummary'
+import { copy } from '../../shared/copy'
 import type { MockAdapterTurnInput } from './mock-conversation-provider'
 import { ConversationRuntime } from '../conversation-runtime'
 import { stagedPluginsDirectory } from '../claude-project-commands'
@@ -3874,6 +3875,84 @@ test("leaving bypass mid-reply stops bypassing at once, and the next message run
     await promptsRead(h.prompts, 2)
     assert.equal(h.spawned.length, 2)
     assert.equal(h.spawned[1].permissionMode, undefined)
+    h.emit(success({ user_message_uuids: [h.uuidOf(1)] }))
+    await second.done
+  } finally {
+    await h.adapter.disposeAll()
+  }
+})
+
+// A chat started in Ask, switched to Bypass in the picker in the middle of a
+// reply: the next tool call runs, and the child leaves its native plan mode.
+test('picking a preset in the middle of a chat held in Ask ends Ask from the next tool call', async () => {
+  const h = scriptedHarness()
+  try {
+    await h.adapter.startSession({ ...h.turn('turn_1'), permissionPreset: 'auto' })
+    const first = reader(
+      (await h.adapter.sendTurn(h.turn('turn_1', { mode: 'ask' }))) as AsyncIterable<ConversationEvent>,
+    )
+    await promptsRead(h.prompts, 1)
+    assert.equal(h.spawned[0].permissionMode, 'plan')
+    const hook = preToolUse(h.spawned[0])
+    assert.equal(await hookDecision(hook, 'Bash'), 'deny')
+
+    const switched = await h.adapter.setPermissionPreset({
+      ...h.turn('turn_1'),
+      permissionPreset: 'bypass',
+      leaveAskMode: true,
+    })
+    assert.deepEqual(switched, { ok: true })
+    assert.deepEqual(h.modes, ['bypassPermissions'])
+    for (const tool of ['Bash', 'Write']) assert.deepEqual(await hook(hookCall(tool)), {}, tool)
+    h.emit(success({ user_message_uuids: [h.uuidOf(0)] }))
+    await first.done
+  } finally {
+    await h.adapter.disposeAll()
+  }
+})
+
+test('a chat that may not leave Ask, such as a read-only sub-agent, stays in it when its preset changes', async () => {
+  const h = scriptedHarness()
+  try {
+    await h.adapter.startSession({ ...h.turn('turn_1'), permissionPreset: 'auto' })
+    const first = reader(
+      (await h.adapter.sendTurn(h.turn('turn_1', { mode: 'ask' }))) as AsyncIterable<ConversationEvent>,
+    )
+    await promptsRead(h.prompts, 1)
+    const hook = preToolUse(h.spawned[0])
+    const switched = await h.adapter.setPermissionPreset({ ...h.turn('turn_1'), permissionPreset: 'manual' })
+    assert.equal(switched.ok && switched.notice, copy.main.providers.claudeAgentProvider.thePermissionPresetAppliesWhen)
+    assert.deepEqual(h.modes, [])
+    assert.equal(await hookDecision(hook, 'Bash'), 'deny')
+    h.emit(success({ user_message_uuids: [h.uuidOf(0)] }))
+    await first.done
+  } finally {
+    await h.adapter.disposeAll()
+  }
+})
+
+test('a child that will not leave plan mode in the middle of a reply ends Ask from the next message', async () => {
+  const h = scriptedHarness({ refuseModes: true })
+  try {
+    await h.adapter.startSession({ ...h.turn('turn_1'), permissionPreset: 'auto' })
+    const first = reader(
+      (await h.adapter.sendTurn(h.turn('turn_1', { mode: 'ask' }))) as AsyncIterable<ConversationEvent>,
+    )
+    await promptsRead(h.prompts, 1)
+    const switched = await h.adapter.setPermissionPreset({
+      ...h.turn('turn_1'),
+      permissionPreset: 'bypass',
+      leaveAskMode: true,
+    })
+    assert.equal(switched.ok && switched.notice, copy.main.providers.claudeAgentProvider.askModeEndsFromNextMessage)
+    h.emit(success({ user_message_uuids: [h.uuidOf(0)] }))
+    await first.done
+
+    // The next message, which no longer names Ask, starts a child on Bypass.
+    const second = reader((await h.adapter.sendTurn(h.turn('turn_2'))) as AsyncIterable<ConversationEvent>)
+    await promptsRead(h.prompts, 2)
+    assert.equal(h.spawned.length, 2)
+    assert.equal(h.spawned[1].permissionMode, 'bypassPermissions')
     h.emit(success({ user_message_uuids: [h.uuidOf(1)] }))
     await second.done
   } finally {
