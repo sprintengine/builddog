@@ -27,9 +27,11 @@ import type { PhoneDoor } from "./doorLogic";
 // origin of the owner's own that has it, with the door's own title. A surface
 // door is merged from all of them (DoorScreen.tsx). A frame door cannot be
 // merged, since its page is the extension's own code, so it stays one door for
-// each origin, named for its machine ("Tasks on Ubuntu"). A door of a desktop
-// that is not the owner's own stays apart as well: someone else's machine
-// does not join the owner's.
+// each origin, named for its machine ("Tasks on Ubuntu"). The exception is a
+// frame door whose worker sets its list (`sidebarFromWorker`): it is one door,
+// whose list joins every origin's rows, and whose page is the chosen row's
+// origin's. A door of a desktop that is not the owner's own stays apart as
+// well: someone else's machine does not join the owner's.
 //
 // Pure, with no React Native, so the regression suite reads the same rules.
 
@@ -128,15 +130,19 @@ export type DoorEntry<O extends ListedOrigin = ListedOrigin> = {
   door: PhoneDoor;
   /** Every origin that has the door, in the phone's order. A door that is not merged has one. */
   origins: O[];
-  /** Whether the door is drawn from all of `origins` at once: a surface door of the owner's own origins. */
+  /**
+   * Whether the door is one door for all of `origins`: a surface door, or a
+   * frame door whose worker sets its list, of the owner's own origins.
+   */
   merged: boolean;
 };
 
 /**
  * The phone's list of doors, from what each origin listed, in the phone's
  * order of origins. A surface door of the owner's own origins is one entry,
- * whichever of them have it. A frame door, and a door of a pairing that is not
- * the owner's own, is one entry for each origin. The entries are ordered as
+ * whichever of them have it, and so is a frame door whose worker sets its
+ * list. Any other frame door, and a door of a pairing that is not the owner's
+ * own, is one entry for each origin. The entries are ordered as
  * the desktop's app rail orders its glyphs: by the extension's name, then by
  * its install key, then by the door's place in its extension.json, and the
  * entries of one door in the order of their origins.
@@ -151,7 +157,7 @@ export function doorEntriesOf<O extends ListedOrigin>(
     for (const door of doors) {
       const place = places.get(door.extensionId) ?? 0;
       places.set(door.extensionId, place + 1);
-      const merged = door.surface && joinsDoors(origin.session);
+      const merged = (door.surface || door.joinsFrames) && joinsDoors(origin.session);
       const key = doorEntryKey(door.extensionId, door.doorId, merged ? null : doorOriginKey(origin));
       const held = entries.get(key);
       if (held) {

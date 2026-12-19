@@ -143,6 +143,8 @@ export function doorStudio(target: DesktopTarget, options: DesktopStudioOptions 
   };
   return {
     frame: async (request) => (await client()).request("extension.frame", request),
+    onDoorNav: (moduleId, doorId, deliver) =>
+      follow((opened) => opened.subscribe("extension.doorNav", { moduleId, doorId }, { onPayload: (heard) => deliver(heard.nav) })),
     async call(request) {
       try {
         return await (await client()).request("extension.call", { ...request, commandId: commandId() });

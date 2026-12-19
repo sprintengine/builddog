@@ -35,6 +35,7 @@ const DOORS: PhoneDoor[] = [
     railIcon: true,
     revision: "r1",
     merge: null,
+    joinsFrames: false,
   },
   {
     key: "sprintengine.notes\nnotes",
@@ -47,6 +48,7 @@ const DOORS: PhoneDoor[] = [
     railIcon: false,
     revision: "r1",
     merge: null,
+    joinsFrames: false,
   },
 ];
 
@@ -105,6 +107,10 @@ post({ kind: 'evt', event: 'ready', payload: {} });`;
 
 const fakeStudio: DoorStudio = {
   frame: async (request) => ({ hash: `fake-${request.id}`, html: doorDocument(request.id) }),
+  onDoorNav: (_moduleId, _doorId, deliver) => {
+    deliver(null);
+    return () => undefined;
+  },
   call: async () => ({ ok: true, result: { ok: true } }),
   onEvents: () => () => undefined,
   onStudioEvents: () => () => undefined,

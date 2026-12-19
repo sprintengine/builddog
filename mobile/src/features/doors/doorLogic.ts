@@ -34,6 +34,11 @@ export type PhoneDoor = {
    * that declares nothing, and for a frame door, which is never merged.
    */
   merge: ExtensionDoorMerge | null;
+  /**
+   * A frame door whose worker sets its navigation list (`sidebarFromWorker`).
+   * The phone shows it once for the owner's own machines and joins their lists.
+   */
+  joinsFrames: boolean;
 };
 
 /**
@@ -64,6 +69,7 @@ export function doorsOf(result: ExtensionContributionsResult): PhoneDoor[] {
           railIcon: typeof door.railIcon === "string" && door.railIcon.length > 0,
           revision: extension.revision ?? "",
           merge: door.ui === "surface" ? readDoorMerge((door as { merge?: unknown }).merge) : null,
+          joinsFrames: door.ui !== "surface" && sidebar && (door as { sidebarFromWorker?: unknown }).sidebarFromWorker === true,
         },
       ];
     }),
@@ -125,13 +131,14 @@ export function readRailIcon(content: unknown): SanitizedSvg | null {
   return bytes ? sanitizeSvg(utf8Text(bytes)) : null;
 }
 
-/** One row of a door's navigation (`studio.nav.set`). */
+/** One row of a door's navigation (`studio.nav.set`). A row of a machine that is away, in a joined list, is dimmed. */
 export type DoorNavItem = {
   id: string;
   label: string;
   detail?: string;
   section?: string;
   menu?: { id: string; label: string; danger?: boolean }[];
+  away?: true;
 };
 
 /** A door's navigation: its rows, the selected one, and the row that makes a new one. */

@@ -126,7 +126,7 @@ test("the desktop's door and a machine's door of the same extension are kept apa
 });
 
 // A door as one origin lists it, in the order of its extension.json.
-const phoneDoor = (extensionId, extensionName, doorId, title, { surface = true, merge = null } = {}) => ({
+const phoneDoor = (extensionId, extensionName, doorId, title, { surface = true, merge = null, joinsFrames = false } = {}) => ({
   key: `${extensionId}\n${doorId}`,
   extensionId,
   doorId,
@@ -137,6 +137,7 @@ const phoneDoor = (extensionId, extensionName, doorId, title, { surface = true, 
   railIcon: false,
   revision: "r1",
   merge,
+  joinsFrames,
 });
 const tasks = (merge = { lists: ["/lanes/*"] }) => phoneDoor("sprintengine.board", "Sprint Engine", "tasks", "Tasks", { merge });
 const canvas = phoneDoor("sprintengine.canvas", "Canvas", "boards", "Canvas", { surface: false });
@@ -198,6 +199,25 @@ test("a frame door stays one entry for each origin, named for its machine and op
     title: "Canvas",
     deviceId: "device-desk",
   });
+});
+
+test("a frame door whose worker sets its list is one entry of the owner's machines, and a guest's stays apart", () => {
+  const joined = phoneDoor("sprintengine.canvas", "Canvas", "boards", "Canvas", { surface: false, joinsFrames: true });
+  const air = { ...desk, deviceId: "device-air", desktopName: "dev-macbook-air", environmentId: "env-air" };
+  const guest = { ...desk, deviceId: "device-guest", desktopName: "build-box", tailnetScopes: ["conversation:read"] };
+  const entries = doorEntriesOf([
+    { origin: { session: desk, machine: null }, doors: [joined] },
+    { origin: { session: air, machine: null }, doors: [joined] },
+    { origin: { session: guest, machine: null }, doors: [joined] },
+  ]);
+  assert.deepEqual(
+    entries.map((entry) => [entry.merged, doorEntryTitle(entry), entry.origins.map(doorOriginName)]),
+    [
+      [true, "Canvas", ["mac-mini", "dev-macbook-air"]],
+      [false, "Canvas", ["build-box"]],
+    ],
+  );
+  assert.deepEqual(doorToOpenOf(entries[0]), { extensionId: "sprintengine.canvas", doorId: "boards", title: "Canvas" });
 });
 
 test("a surface door of a desktop that is not the owner's own stays apart from the owner's", () => {

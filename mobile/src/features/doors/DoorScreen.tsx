@@ -12,6 +12,10 @@ import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { space, typography, type Theme } from "../../theme/tokens";
 import { copy } from "../../../../src/shared/copy";
 import { doorRowToRestore } from "../../../../packages/surface-reader/src/session";
+import {
+  createJoinedFrameDoor,
+  type JoinedFrameDelivery,
+} from "../../../../packages/surface-reader/src/frame-door";
 import type { ExtensionDoorNavEventName, ExtensionDoorNavEvents } from "../../../../packages/extension-sdk/src/door-nav";
 import { askToOpenLink } from "../panels/askToOpenLink";
 import { SurfaceSessionView } from "../panels/SurfacePanelScreen";
@@ -23,6 +27,7 @@ import {
   doorPageHtml,
   doorTheme,
   doorThemeId,
+  readDoorNav,
   type DoorNav,
   type PhoneDoor,
 } from "./doorLogic";
@@ -33,6 +38,7 @@ import {
   doorEntryKey,
   doorEntryTitle,
   doorOriginKey,
+  doorOriginName,
   doorOriginsOf,
   doorTitleOf,
   joinsDoors,
@@ -60,6 +66,14 @@ import { useMergedDoorSession, type MergedDoorOrigin } from "./useMergedDoorSess
 // its one connection there (`doorHost.ts`), where each is checked as the
 // extension and as this phone's pairing. A door of a desktop that is not the
 // owner's own is one door for that desktop alone, in the same way.
+//
+// A frame door whose worker sets its list (`sidebarFromWorker`) is one door
+// of the owner's own machines all the same. Its list joins the list that
+// each server's worker set, with each machine's rows under its name
+// (`createJoinedFrameDoor`). Its page is one server's at a time: the server
+// of the row that the person chose, or the first server that set a list. A
+// press goes to the page of the row's server, which is drawn first when
+// another server's page was. "New …" goes to the first server's page.
 //
 // A door that keeps its navigation in the sidebar (`sidebar: true`) opens on
 // that list, drawn by the phone. Its door loads behind the list, so that it
@@ -169,8 +183,24 @@ export function DoorScreen({ deviceId, machine, extensionId, doorId, title, onBa
   const holdingKey = (entry?.origins ?? []).map(doorOriginKey).join("\n");
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const holding = useMemo(() => entry?.origins ?? [], [holdingKey]);
-  const frameOrigin = !surface ? (holding[0] ?? null) : null;
+  // A frame door whose worker sets its list, of the owner's own servers: one list joined from all of them, and
+  // the page of the server that the list shows.
+  const joined = !surface && entry?.merged === true;
+  // A new door on the same screen starts a new list.
+  const join = useMemo(() => {
+    void navKey;
+    return joined ? createJoinedFrameDoor({ onMachine: copy.modules.machineDoors.onMachine }) : null;
+  }, [joined, navKey]);
+  const [shownKey, setShownKey] = useState<string | null>(null);
+  const frameOrigin = surface
+    ? null
+    : join
+      ? (holding.find((origin) => doorOriginKey(origin) === shownKey) ?? null)
+      : (holding[0] ?? null);
   const frameKey = frameOrigin ? doorOriginKey(frameOrigin) : null;
+  // The page whose host is drawn now, and what the list sent to a page that is not drawn yet.
+  const hostKey = useRef<string | null>(null);
+  const toFrame = useRef<JoinedFrameDelivery[]>([]);
   const frameDoors = frameKey ? listed[frameKey] : undefined;
   const latest = useRef({ onOpenDoor, toast, frameDoors });
   latest.current = { onOpenDoor, toast, frameDoors };
@@ -249,9 +279,63 @@ export function DoorScreen({ deviceId, machine, extensionId, doorId, title, onBa
     return surfaceSession.subscribe(follow);
   }, [surfaceSession, navKey]);
 
+  // A joined frame door's servers, the list that each one's worker set, and the joined list and page that follow.
+  useEffect(() => {
+    join?.setServers(holding.map((origin) => ({ key: doorOriginKey(origin), name: doorOriginName(origin) })));
+  }, [join, holding]);
+  useEffect(() => {
+    if (!join) return;
+    const stops = holding.map((origin) => {
+      const key = doorOriginKey(origin);
+      return source.studio(origin).onDoorNav(extensionId, doorId, (given) => {
+        const read = given === null ? null : readDoorNav(given);
+        join.setList(key, read ? { items: read.items, ...(read.create ? { create: read.create } : {}) } : null);
+      });
+    });
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }, [join, holding, source, extensionId, doorId]);
+  useEffect(() => {
+    if (!join) return;
+    let shown = "";
+    const follow = () => {
+      const state = join.state();
+      setShownKey(state.shown);
+      if (!state.nav) return;
+      const next: DoorNav = { items: state.nav.items, selected: state.nav.selected ?? null, create: state.nav.create ?? null };
+      const text = JSON.stringify(next);
+      if (text === shown) return;
+      shown = text;
+      lastNav.set(navKey, next);
+      setNav(next);
+    };
+    follow();
+    return join.subscribe(follow);
+  }, [join, navKey]);
+
+  /** One use of a joined list, to its server's page: now when it is drawn, and once it is otherwise. */
+  function deliver({ key, event, payload }: JoinedFrameDelivery): void {
+    const host = hostRef.current;
+    if (!host || hostKey.current !== key) {
+      toFrame.current.push({ key, event, payload });
+      return;
+    }
+    if (event === "nav.select") host.select((payload as { id: string }).id);
+    else if (event === "nav.create") host.create();
+    else {
+      const { id, action } = payload as { id: string; action: string };
+      host.menu(id, action);
+    }
+  }
+
   /** The person used the list: a frame door's frame hears it, and a surface door's worker. */
   function tellDoor<E extends ExtensionDoorNavEventName>(event: E, payload: ExtensionDoorNavEvents[E]): void {
     remembered.current = null;
+    if (join) {
+      for (const delivery of join.use(event, payload)) deliver(delivery);
+      return;
+    }
     if (!surface) {
       if (event === "nav.select") hostRef.current?.select((payload as { id: string }).id);
       else if (event === "nav.create") hostRef.current?.create();
@@ -298,8 +382,9 @@ export function DoorScreen({ deviceId, machine, extensionId, doorId, title, onBa
             ? listedThere.doors.find((each) => each.extensionId === extensionId && each.doorId === id)
             : undefined;
           if (!other) return false;
-          // Another surface door of the owner's own servers opens merged, and any other door on this server.
-          const joins = other.surface && joinsDoors(frameOrigin.session);
+          // Another door of the owner's own servers that is one door for all of them opens so, and any other door
+          // on this server.
+          const joins = (other.surface || other.joinsFrames) && joinsDoors(frameOrigin.session);
           latest.current.onOpenDoor({
             extensionId,
             doorId: id,
@@ -328,11 +413,20 @@ export function DoorScreen({ deviceId, machine, extensionId, doorId, title, onBa
             },
             url,
           ),
+        // A joined door's list is its workers': its page says only which row it shows.
         nav(next) {
+          if (join) {
+            if (next.selected) join.follow(frameKey, next.selected);
+            return;
+          }
           lastNav.set(navKey, next);
           setNav(next);
         },
         navSelected(id) {
+          if (join) {
+            join.follow(frameKey, id);
+            return;
+          }
           setNav((current) => {
             if (!current) return current;
             const next = { ...current, selected: id !== null && current.items.some((item) => item.id === id) ? id : null };
@@ -348,6 +442,9 @@ export function DoorScreen({ deviceId, machine, extensionId, doorId, title, onBa
       onLeft: () => fail(new Error(copy.extensions.extensionSurfaceMount.itTriedToLoadAnother)),
     });
     hostRef.current = host;
+    hostKey.current = frameKey;
+    // What the list sent to this page before it was drawn. The host holds it until the page is ready.
+    for (const held of toFrame.current.splice(0)) if (held.key === frameKey) deliver(held);
     const stopEvents = studio.onEvents(extensionId, (event) => host.push(event.topic, event.payload));
     studio.frame({ moduleId: extensionId, point: "doors", id: doorId, theme: themeRef.current }).then((document) => {
       hash = document.hash;
@@ -358,11 +455,12 @@ export function DoorScreen({ deviceId, machine, extensionId, doorId, title, onBa
       host.dispose();
       stopEvents();
       hostRef.current = null;
+      hostKey.current = null;
       setPage(null);
     };
     // The door's extension name is read when a link is pressed, and changes nothing that the page holds.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [frameOrigin, frameKey, source, extensionId, doorId, navKey, locale, attempt]);
+  }, [frameOrigin, frameKey, source, extensionId, doorId, navKey, locale, attempt, join]);
 
   // The phone's theme moved: the frame is told, as a window tells its frames.
   useEffect(() => {

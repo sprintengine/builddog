@@ -15,7 +15,8 @@
 //   link) is then carried out here.
 // - The door's navigation (`nav.set`, `nav.select`) is drawn by the phone as
 //   a list, and a press on that list goes back to the frame as `nav.select`,
-//   `nav.create` or `nav.menu`.
+//   `nav.create` or `nav.menu`. A press that comes before the frame said that
+//   it is ready is held until it has, since the page would not hear it.
 // - A link (`links.open`) must be a web address, which is checked before the
 //   desktop is asked. The phone cannot see a press inside the frame, as a
 //   desktop window can, so it asks the person before the link leaves the app
@@ -46,6 +47,8 @@ import { readDoorNav, type DoorNav } from "./doorLogic";
 /** Where a door's frame gets its document, sends its host calls and hears its pushes: the desktop's Studio. */
 export type DoorStudio = {
   frame(request: StudioExtensionFrameRequest): Promise<ExtensionFrameDocument>;
+  /** The list that a door's worker set (`studio.setDoorNav`), now and on each change; null before it set one. Returns the stop. */
+  onDoorNav(moduleId: string, doorId: string, deliver: (nav: unknown) => void): () => void;
   call(request: StudioExtensionCall): Promise<StudioExtensionCallAnswer>;
   onEvents(moduleId: string, listener: (event: StudioModuleEvent) => void): () => void;
   onStudioEvents(moduleId: string, event: string, deliver: (payload: unknown) => void): () => void;
@@ -117,6 +120,9 @@ export function createDoorHost(options: DoorHostOptions): DoorHost {
   const waiting = new Set<number>();
   const cancelled = new Set<number>();
   const followed = new Map<string, () => void>();
+  // The list's presses that came before the frame was ready, sent once it is.
+  let greeted = false;
+  const held: [string, unknown][] = [];
   let alive = true;
   const words = copy.modules.extensionFrameHost;
 
@@ -135,6 +141,10 @@ export function createDoorHost(options: DoorHostOptions): DoorHost {
       });
   };
   const event = (name: string, payload: unknown) => post({ kind: "evt", event: name, payload });
+  const press = (name: string, payload: unknown) => {
+    if (greeted) event(name, payload);
+    else held.push([name, payload]);
+  };
 
   /** A client method that the desktop admitted, carried out here. */
   async function carryOut(method: string, params: unknown): Promise<unknown> {
@@ -231,6 +241,8 @@ export function createDoorHost(options: DoorHostOptions): DoorHost {
       } else if (message.kind === "evt") {
         if (message.event === EXTENSION_FRAME_EVENTS.ready) {
           event(EXTENSION_FRAME_EVENTS.hello, { theme: options.theme(), locale: options.locale, client: "phone" });
+          greeted = true;
+          for (const [name, payload] of held.splice(0)) event(name, payload);
         } else if (message.event === EXTENSION_FRAME_EVENTS.surfaceReady) {
           const at = epoch(message.payload);
           if (at !== null) options.onReady(at);
@@ -250,13 +262,13 @@ export function createDoorHost(options: DoorHostOptions): DoorHost {
       event(EXTENSION_FRAME_EVENTS.push, payload === undefined ? { topic } : { topic, payload: payload as JsonValue });
     },
     select(id) {
-      event(DOOR_NAV.events.select, { id });
+      press(DOOR_NAV.events.select, { id });
     },
     create() {
-      event(DOOR_NAV.events.create, {});
+      press(DOOR_NAV.events.create, {});
     },
     menu(id, action) {
-      event(DOOR_NAV.events.menu, { id, action });
+      press(DOOR_NAV.events.menu, { id, action });
     },
     dispose() {
       alive = false;
