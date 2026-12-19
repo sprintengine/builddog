@@ -20,6 +20,7 @@ import type { FrontDoorPurpose } from '../wsl/front-door-proof'
 import { SERVER_EXIT, type FrontDoorReady, type ServerBootstrapEnvelope } from './envelope'
 import { runShutdownLegs, type ServerStart } from './serve'
 import { readHostId, writeServerRecord } from './server-record'
+import { policyInForce } from '../policy/machine-policy'
 import { STUDIO_PROTOCOL_MIN_SUPPORTED, STUDIO_PROTOCOL_VERSION } from '../../../packages/studio-protocol/src/public'
 import type { Duplex } from 'node:stream'
 import { copy } from '../../shared/copy'
@@ -48,6 +49,7 @@ export function headlessServerOptions(
     packaged: envelope.paths.isPackaged,
     resourcesDir: envelope.paths.resourcesDir,
     appRoot: envelope.paths.appPath,
+    ...(envelope.policy !== undefined ? { deliveredPolicy: envelope.policy } : {}),
     listen: envelope.listeners.gateway,
     // A detached server is an SSH machine's: one the desktop reaches over SSH.
     hostKind: envelope.wsl ? 'wsl' : envelope.detached ? 'ssh' : 'local',
@@ -304,6 +306,7 @@ export const startHeadlessServer: ServerStart = async ({ envelope, log, requestE
       protocolVersion: STUDIO_PROTOCOL_VERSION,
       minProtocolVersion: STUDIO_PROTOCOL_MIN_SUPPORTED,
       dataDir: envelope.dataDir,
+      policy: policyInForce()?.fingerprint ?? null,
     })
   }
   return {

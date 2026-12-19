@@ -173,6 +173,8 @@ export async function runPolicyShow(
     // earlier run, and says nothing about this one.
     const current = record && Date.parse(record.at) >= Date.parse(holder.startedAt) ? record : null
     if (!current) output.line(words.runningUnknown(dataDir, holder.pid))
+    else if (current.delivered && current.fingerprint)
+      output.line(words.runningDelivered(dataDir, holder.pid, current.fingerprint))
     else if (current.fingerprint === fingerprint) output.line(words.runningSame(dataDir, holder.pid))
     else if (current.fingerprint === null) output.line(words.runningUnmanaged(dataDir, holder.pid))
     else if (fingerprint === null) output.line(words.runningRemoved(dataDir, holder.pid, current.fingerprint))

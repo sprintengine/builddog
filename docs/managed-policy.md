@@ -288,23 +288,23 @@ policy of the machine that it runs on.
 
 ## The limits of the design
 
-- A WSL distribution and an SSH machine run a BuildDog server of their own.
-  That server reads the policy of the machine that it runs on, which for a
-  WSL distribution is the Linux file inside the distribution. The desktop's
-  policy does not travel to it. To govern those servers, deploy
-  `/etc/builddog/policy.json` inside the distribution or on the SSH machine as
-  well, or switch off the features that reach them.
+- The desktop's policy reaches every BuildDog server that the desktop starts:
+  the one inside each chat container, on each WSL distribution and on each SSH
+  machine. It replaces any policy on that machine. The whole policy goes,
+  with the values of the variables in `limits.agents.env`, because that
+  server is the one that starts the agents. When the desktop has no policy,
+  it sends none, and each of those servers keeps the policy of its own
+  machine.
+- A desktop with a policy does not use a server that runs under a different
+  policy. One that the desktop started is started again with the desktop's
+  policy. One that was started some other way, such as from the command line
+  on an SSH machine, has to be stopped first. When two desktops with
+  different policies share an SSH machine's server, each starts it again
+  under its own policy only once on its own. After that, the machine waits
+  until someone connects it by hand, so that the desktops do not keep
+  stopping each other's chats.
 - Container chats are governed by the desktop's `limits.containers.enabled`.
   When it is false, the desktop does not make or start any chat container.
-- The other agent rules do not reach container chats yet. A chat container
-  runs a BuildDog server of its own, and that server does not have the
-  desktop's policy. So in a container chat, `limits.agents.maxPermissionMode`
-  does not cap the permission mode, the variables in `limits.agents.env` are
-  not set, and `limits.agentTelemetry.enabled` does not turn the agents'
-  telemetry off. The desktop does hold `limits.agents.allow` there in one way:
-  it does not install a CLI that the policy leaves out into a container. If
-  your organisation needs any of these rules to hold, set
-  `limits.containers.enabled` to false.
 - The policy is read when BuildDog starts. A policy that you change while
   BuildDog runs applies when it next starts, and `policy show` says whether
   the running app has it yet.

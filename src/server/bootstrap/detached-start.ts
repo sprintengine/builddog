@@ -17,7 +17,13 @@ import { basename, dirname, join } from 'node:path'
 import { processIsRunning } from '../platform/process-alive'
 import { ensurePrivateDirectory } from '../rpc/studio-rpc-listener'
 import type { ServerBootstrapEnvelope } from './envelope'
-import { FAILED_UPDATE_FILENAME, readHostId, readServerRecordFile, type FailedUpdateRecord } from './server-record'
+import {
+  DELIVERED_POLICY_ENV,
+  FAILED_UPDATE_FILENAME,
+  readHostId,
+  readServerRecordFile,
+  type FailedUpdateRecord,
+} from './server-record'
 import { writeFileAtomicSync } from '../platform/atomic-file'
 import { copy } from '../../shared/copy'
 import { inheritedNetworkFlags } from './node-network-flags'
@@ -78,11 +84,16 @@ export type DetachedStartOptions = {
   execPath: string
   appDir: string
   version: string
+  /** Where the delivered policy is read from (`readDeliveredPolicy`); this process's own when not given. */
+  env?: NodeJS.ProcessEnv
   print(line: string): void
   isRunning?: (pid: number) => boolean
   sleep?: (ms: number) => Promise<void>
-  /** Starts one tree's server and waits for it to be ready; the real fork unless a test stands in. */
-  launch?: (tree: ServerTree) => Promise<LaunchOutcome>
+  /**
+   * Starts one tree's server, with the policy that the desktop delivered, and
+   * waits for it to be ready. The real fork unless a test stands in.
+   */
+  launch?: (tree: ServerTree, policy: unknown) => Promise<LaunchOutcome>
 }
 
 /** One installed server tree: its entry, the tree it sits in, and its version. */
@@ -180,7 +191,12 @@ async function replaceServer(
     throw new DetachedStartError('replace', copy.server.bootstrap.detachedStart.theOldBuildDogServerPid(pid))
 }
 
-function envelopeFor(options: DetachedStartOptions, tree: ServerTree, tokenHash: string): ServerBootstrapEnvelope {
+function envelopeFor(
+  options: DetachedStartOptions,
+  tree: ServerTree,
+  tokenHash: string,
+  policy: unknown,
+): ServerBootstrapEnvelope {
   const runDir = join(options.dataDir, 'run')
   return {
     v: 1,
@@ -203,6 +219,29 @@ function envelopeFor(options: DetachedStartOptions, tree: ServerTree, tokenHash:
     secrets: { kind: 'key-file' },
     flags: {},
     detached: { idleMs: options.idleMs, origin: 'bootstrap', startedBy: options.startedBy },
+    ...(policy !== undefined ? { policy } : {}),
+  }
+}
+
+/**
+ * The policy that the desktop delivered, read from the environment and then
+ * removed from it, so that the server and its agents do not inherit it.
+ * Undefined when none was delivered. Throws `DetachedStartError` when the
+ * value is not base64url JSON, so that the server is not started without it.
+ */
+export function readDeliveredPolicy(env: NodeJS.ProcessEnv = process.env): unknown {
+  const value = env[DELIVERED_POLICY_ENV]?.trim()
+  delete env[DELIVERED_POLICY_ENV]
+  if (!value) return undefined
+  try {
+    return JSON.parse(Buffer.from(value, 'base64url').toString('utf8')) as unknown
+  } catch (error) {
+    throw new DetachedStartError(
+      'policy',
+      copy.server.policy.cannotApply(copy.server.policy.deliveredLocation, [
+        copy.server.policy.notJson((error as Error).message),
+      ]),
+    )
   }
 }
 
@@ -268,6 +307,7 @@ export async function startDetached(options: DetachedStartOptions): Promise<numb
   /** The version of the server this start replaced, once it has left. */
   let replaced: string | null = null
   try {
+    const policy = readDeliveredPolicy(options.env ?? process.env)
     ensurePrivateDirectory(options.dataDir)
     ensurePrivateDirectory(runDir)
     mkdirSync(options.logsDir, { recursive: true, mode: 0o700 })
@@ -293,7 +333,9 @@ export async function startDetached(options: DetachedStartOptions): Promise<numb
       }
     }
 
-    const launch = options.launch ?? ((tree: ServerTree) => launchServer(options, tree))
+    const launchWith =
+      options.launch ?? ((tree: ServerTree, delivered: unknown) => launchServer(options, tree, delivered))
+    const launch = (tree: ServerTree) => launchWith(tree, policy)
     const started = await launch({ entry: options.entry, appDir: options.appDir, version: options.version })
     if (started.ok) {
       rmSync(join(runDir, FAILED_UPDATE_FILENAME), { force: true })
@@ -358,7 +400,7 @@ function previousTree(options: DetachedStartOptions, version: string): ServerTre
 }
 
 /** Fork one tree's server detached, hand it the envelope, and wait for it to say it is ready. */
-async function launchServer(options: DetachedStartOptions, tree: ServerTree): Promise<LaunchOutcome> {
+async function launchServer(options: DetachedStartOptions, tree: ServerTree, policy: unknown): Promise<LaunchOutcome> {
   const runDir = join(options.dataDir, 'run')
   const token = randomBytes(32).toString('base64url')
   const tokenPath = join(runDir, 'owner-token')
@@ -392,7 +434,7 @@ async function launchServer(options: DetachedStartOptions, tree: ServerTree): Pr
     child.kill('SIGKILL')
     return { ok: false, message: copy.server.bootstrap.detachedStart.theBuildDogServerDidNot(logTail(logPath)) }
   }
-  stdin.write(`${JSON.stringify(envelopeFor(options, tree, tokenHash))}\n`)
+  stdin.write(`${JSON.stringify(envelopeFor(options, tree, tokenHash, policy))}\n`)
   const ready = await nextFrame(
     stdout,
     (frame) => frame.t === 'ready' || frame.t === 'fatal',

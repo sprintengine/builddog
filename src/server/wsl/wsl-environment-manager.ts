@@ -20,6 +20,7 @@ import { connect as connectStudio, type StudioClient } from '../../../packages/c
 import { hasBackgroundWork, parseBackgroundWork, type BackgroundWork } from '../core/background-work'
 import { lineTransport, readTicket } from './studio-door'
 import { connectLoopback, openBridge } from './front-door-client'
+import { policyInForce } from '../policy/machine-policy'
 import { enterFrontDoor, ownerTokenHash, type FrontDoorPurpose } from './front-door-proof'
 import {
   describeServerExit,
@@ -464,6 +465,7 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
     boot: Parameters<WslServerStartDeps['envelopeFor']>[0],
   ): ServerBootstrapEnvelope {
     const paths = wslServerPaths(boot.home, deps.profile)
+    const policy = policyInForce()
     const appDir = boot.appDir.replace(/\/+$/u, '')
     if (!appDir.endsWith(`/${serverTreeName(deps.app.version)}`))
       throw new Error(copy.server.wsl.wslEnvironmentManager.itRunsFromNotThis(appDir))
@@ -506,6 +508,8 @@ export function createWslEnvironmentManager(deps: WslEnvironmentManagerDeps): Ws
       secrets: { kind: 'key-file' },
       flags: {},
       wsl: { distro: handle.distro, profile: deps.profile.id },
+      // The desktop's managed policy, which replaces the distribution's own.
+      ...(policy ? { policy: policy.document } : {}),
     }
   }
 

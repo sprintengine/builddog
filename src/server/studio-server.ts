@@ -64,6 +64,11 @@ export type StudioServerOptions = {
   resourcesDir?: string | null
   appRoot?: string | null
   /**
+   * The managed policy that the desktop delivered in the bootstrap envelope,
+   * which is used in place of this machine's own (`machine-policy.ts`).
+   */
+  deliveredPolicy?: unknown
+  /**
    * Run against a data directory the desktop's keychain sealed, with the
    * server's own secrets off: provider keys and tokens saved there read as not
    * set, and a key set here lasts until the server stops. Without it such a
@@ -220,7 +225,10 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
   // This machine's managed policy comes first, so that nothing it governs
   // starts before it is known. One that cannot be applied stops the server.
   try {
-    await loadMachinePolicy({ packaged: options.packaged })
+    await loadMachinePolicy({
+      packaged: options.packaged,
+      ...(options.deliveredPolicy !== undefined ? { delivered: options.deliveredPolicy } : {}),
+    })
   } catch (error) {
     throw new StudioServerStartError(error instanceof Error ? error.message : String(error), EXIT_FAILED)
   }

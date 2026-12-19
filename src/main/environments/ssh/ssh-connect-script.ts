@@ -13,7 +13,11 @@ import {
 import { remoteNodePackage, type RemoteNodeTarget } from '../../hosts/wsl-node-runtime'
 import { parseSemver } from '../../../shared/semver'
 import { parseGhVersion, type HostGhStatus } from '../../../shared/host-gh'
-import { FAILED_UPDATE_FILENAME, type FailedUpdateRecord } from '../../../server/bootstrap/server-record'
+import {
+  DELIVERED_POLICY_ENV,
+  FAILED_UPDATE_FILENAME,
+  type FailedUpdateRecord,
+} from '../../../server/bootstrap/server-record'
 import {
   STUDIO_PROTOCOL_WINDOW,
   studioCompatibility,
@@ -31,7 +35,8 @@ import { NODE_NETWORK_FLAGS } from '../../../server/bootstrap/node-network-flags
 //                    by URL and digest written into this script (never sent
 //                    by anyone), and checked here before it is unpacked
 //   attach           the relay, onto the running server
-//   start <idle> <b> a managed server started (`start --detach`), then the relay
+//   start <idle> <b> a managed server started (`start --detach`), then the relay;
+//                    the line after it holds the desktop's managed policy
 //   upgrade <idle> <b>  the same with `--replace`: the old one drains and goes
 //   stop             the running managed server asked to drain and leave
 //
@@ -235,8 +240,13 @@ export function buildConnectScript(input: ConnectScriptInput): string {
     '    case "$label" in *[!A-Za-z0-9_-]*) exit 6 ;; esac',
     "    replace=''",
     '    [ "$1" = upgrade ] && replace=--replace',
+    // The desktop's managed policy follows on a line of its own, as
+    // base64url JSON, or the line is empty when the desktop has none. It goes
+    // to the server in its environment, which other accounts cannot read.
+    '    IFS= read -r policy || exit 6',
+    '    case "$policy" in *[!A-Za-z0-9_-]*) exit 6 ;; esac',
     ownedCheck,
-    `    "$rt/bin/node" ${NODE_NETWORK_FLAGS.join(' ')} "$app/server.cjs" start --detach --data-dir "$data" "$idle_arg" --started-by-b64="$label" --channel ${channel} $replace </dev/null || exit 5`,
+    `    ${DELIVERED_POLICY_ENV}="$policy" "$rt/bin/node" ${NODE_NETWORK_FLAGS.join(' ')} "$app/server.cjs" start --detach --data-dir "$data" "$idle_arg" --started-by-b64="$label" --channel ${channel} $replace </dev/null || exit 5`,
     `    ${relay}`,
     '    ;;',
     '  stop)',
@@ -486,6 +496,8 @@ export type Located =
   | { action: 'start' }
   | { action: 'attach'; note?: string }
   | { action: 'upgrade'; from: string }
+  /** A server of this app's version, started by a desktop, that does not run under this desktop's managed policy. */
+  | { action: 'restart' }
   | {
       action: 'blocked'
       reason: string
@@ -574,6 +586,35 @@ function failedUpdateWords(failed: FailedUpdateRecord, label: string, running: s
  * Studio's, reached over the protocol whose window decides.
  */
 export function locateServer(
+  probe: Probe,
+  app: {
+    version: string
+    window?: StudioProtocolWindow
+    /** The fingerprint of the desktop's managed policy, or null when the desktop has none. */
+    policy?: string | null
+  },
+  label: string,
+): Located {
+  const located = locateByVersion(probe, app, label)
+  // A desktop with a managed policy never uses a server that runs without it,
+  // because that server would start agents that the policy does not govern.
+  // A server that this app started, of this app's version, is started again
+  // with the policy. Any other is refused in words.
+  const record = probe.serverRecord
+  if (!app.policy || located.action !== 'attach' || !record) return located
+  const running = typeof record.policy === 'string' ? record.policy : null
+  if (running === app.policy) return located
+  const origin = typeof record.origin === 'string' ? record.origin : 'bootstrap'
+  const version = typeof record.version === 'string' ? record.version : '?'
+  if (origin === 'bootstrap' && compareVersions(version, app.version) === 0) return { action: 'restart' }
+  return {
+    action: 'blocked',
+    reason: copy.main.environments.ssh.sshConnectScript.runsAServerWithoutThePolicy(label),
+    offerUpgrade: false,
+  }
+}
+
+function locateByVersion(
   probe: Probe,
   app: { version: string; window?: StudioProtocolWindow },
   label: string,

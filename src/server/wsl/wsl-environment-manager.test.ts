@@ -47,6 +47,9 @@ import { followRelayedAgentState } from './agent-state-relay'
 import { createWslLaunchTokens } from './wsl-launch-tokens'
 import { terminalHostOf } from './wsl-terminal-host-client'
 import { createWslEnvironmentAccess } from './wsl-environment-access'
+import { setMachinePolicyForTests } from '../policy/machine-policy'
+import { policyFingerprint } from '../policy/policy-source'
+import type { ManagedPolicy } from '../../shared/policy/policy-schema'
 import type { ConversationEvent } from '../../shared/conversation-runtime'
 import type { StudioClient } from '../../../packages/client-runtime/src/public'
 import { createWslEnvironmentClients } from './wsl-environment-clients'
@@ -252,6 +255,48 @@ test('a first chat installs the server tree, starts it, and reaches it over loop
     !existsSync(join(home, WSL_DATA_REL, 'data-0123456789ab', 'run', 'studio.lock')),
     'the drain let the lock go',
   )
+})
+
+/** What the distribution's server recorded about the policy that it loaded, once it has. */
+async function loadedPolicyRecord(home: string): Promise<{ fingerprint: string | null; delivered?: boolean }> {
+  const path = join(home, WSL_DATA_REL, 'data-0123456789ab', 'run', 'policy.json')
+  for (let waited = 0; waited < 5_000 && !existsSync(path); waited += 50)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  return JSON.parse(readFileSync(path, 'utf8')) as { fingerprint: string | null; delivered?: boolean }
+}
+
+test("the desktop's managed policy goes to the distribution's server in its envelope, and that server runs under it", async () => {
+  const policy: ManagedPolicy = {
+    version: 1,
+    organization: 'Acme',
+    limits: { agents: { maxPermissionMode: 'manual' } },
+  }
+  const fingerprint = policyFingerprint(policy)
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy,
+    source: { kind: 'development-file', location: '/Users/dev/policy.json' },
+    fingerprint,
+  })
+  cleanups.push(() => setMachinePolicyForTests({ state: 'unmanaged' }))
+  const home = fakeHome('policy')
+  const { manager: wsl } = manager({ homes: { 'Ubuntu-24.04': home } })
+  const connection = await wsl.connect('Ubuntu-24.04')
+  assert.equal(connection.owner.welcome.policy?.fingerprint, fingerprint)
+  assert.equal(connection.owner.welcome.policy?.organization, 'Acme')
+  const recorded = await loadedPolicyRecord(home)
+  assert.deepEqual([recorded.fingerprint, recorded.delivered], [fingerprint, true])
+  await wsl.stop('Ubuntu-24.04')
+})
+
+test('a desktop with no managed policy delivers none, and the distribution keeps its own', async () => {
+  const home = fakeHome('no-policy')
+  const { manager: wsl } = manager({ homes: { 'Ubuntu-24.04': home } })
+  const connection = await wsl.connect('Ubuntu-24.04')
+  assert.equal(connection.owner.welcome.policy, undefined)
+  const recorded = await loadedPolicyRecord(home)
+  assert.deepEqual([recorded.fingerprint, recorded.delivered], [null, undefined])
+  await wsl.stop('Ubuntu-24.04')
 })
 
 /** One newline-delimited JSON-RPC exchange per call, on an MCP connection of an agent's own to a server's gateway. */
