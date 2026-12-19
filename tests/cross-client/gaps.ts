@@ -34,7 +34,7 @@ export const SCENARIOS = [
   'away',
   'refusal',
   'sync',
-  'newest',
+  'conflict',
   'deletion',
   'global',
   'pickup',
@@ -79,7 +79,8 @@ export const SCENARIO_WORDS: Record<ScenarioId, string> = {
   refusal:
     'a press that the worker refuses, a panel written for a newer catalogue and a press by a pairing that may only read are each refused in a sentence, a panel written for an older catalogue is drawn, and the client goes on',
   sync: 'two paired desktops turn agent sync on: Claude Code’s instructions, a skill, its settings and its MCP servers reach the other, its login stays behind, and each Settings says that the two are in sync (each leg of agent sync also checks that the global ~/.claude is unchanged and what Settings says on both)',
-  newest: 'an edit on the second desktop reaches the first, then a newer edit on the first reaches the second',
+  conflict:
+    'an edit on each desktop, made apart, changes neither until the person keeps one side, and then both desktops hold it',
   deletion: 'a skill deleted on one desktop is deleted on the other, and a later sync does not bring it back',
   global:
     'a desktop whose agents use the global setup takes nothing and offers nothing, and catches up once it is back on its BuildDog setup',
@@ -123,7 +124,7 @@ export const ROWS: Record<ClientId, readonly ScenarioId[]> = {
     'worker',
     'refusal',
     'sync',
-    'newest',
+    'conflict',
     'deletion',
     'global',
     'pickup',

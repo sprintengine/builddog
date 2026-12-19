@@ -10,6 +10,7 @@ import {
   STUDIO_AGENT_SETUP_IMPORT_CAPABILITY,
   STUDIO_AGENT_SYNC_CAPABILITY,
   STUDIO_AGENT_SYNC_SETUP_CAPABILITY,
+  STUDIO_AGENT_SYNC_SETTLE_CAPABILITY,
   STUDIO_AGENT_SYNC_SETUPS_CAPABILITY,
   STUDIO_AGENT_SYNC_TAKEN_CAPABILITY,
   STUDIO_CONTAINER_AGENT_SETUPS_CAPABILITY,
@@ -33,10 +34,12 @@ import {
 // (`lineage`, its parent first) and when it was made. Versions are told apart
 // by id, not by checksum, so a setup that goes back to an earlier state is
 // still a newer version. Updates are always taken. A version that descends
-// from this machine's is newer. Of two versions that were both changed from
-// the same point, the one made later wins (owner ruling 2026-12-13: a person
-// edits on one machine at a time). The same checksum is the same setup, and
-// nothing is written.
+// from this machine's is newer. A machine that joins takes the setup of the
+// machines that already sync. Two machines that meet with different first
+// versions, and two versions that were both changed from the same point, wait
+// for the person, who keeps one side (`agentSync.settle`, owner ruling
+// 2026-12-19, which replaced the ruling of 2026-12-13 that the later edit
+// wins). The same checksum is the same setup, and nothing is written.
 //
 // Paired machines read each other's versions on `workspaces:read`, the read
 // that a paired device's `workspace:read` carries, and an instructions file on
@@ -116,6 +119,12 @@ export type AgentSyncPeerState = {
   same: boolean
   /** It holds a newer setup, which this machine takes. */
   newer: boolean
+  /**
+   * The setup waits on the person with this machine, and does not sync until
+   * they answer (`agentSync.settle`): `source` when the two machines met with
+   * different setups, and `conflict` when both changed it apart.
+   */
+  waiting?: 'source' | 'conflict'
 }
 
 /** One runtime's setup on this machine, as Settings shows it. */
@@ -159,7 +168,12 @@ export type AgentSyncState = {
 export type AgentSyncTaken = {
   machineName: string
   files: Array<{ path: string; name: string }>
+  /** What this machine had was its own, and was kept in `agent-sync-replaced` in its data folder before the take. */
+  kept?: true
 }
+
+/** The person's answer for a setup that waits on them with one paired machine: keep this machine's, or take the other's. */
+export type AgentSyncSettle = { item: string; machineName: string; keep: 'mine' | 'theirs' }
 
 /** An instructions file's text and the version it is, for an older machine. */
 export type AgentSyncSide = { text: string; version: AgentSyncVersion }
@@ -296,6 +310,16 @@ export type StudioAgentSyncMethodMap = {
   'agentSync.state': { params: Record<string, never>; result: AgentSyncState }
   /** Turn sync on or off. */
   'agentSync.setSettings': { params: Commanded<AgentSyncSettingsPatch>; result: AgentSyncState }
+  /**
+   * Answer a setup that waits on the person with one paired machine
+   * (`AgentSyncPeerState.waiting`), under `agent-sync-settle`. The side that
+   * loses is kept in `agent-sync-replaced` on this machine, and the other
+   * machine takes the answer when it next asks. An item that no longer waits
+   * is left as it is. Refused `not_found` for an item or a machine that this
+   * machine does not sync, and `unavailable` when the other machine could not
+   * be read. The owner's.
+   */
+  'agentSync.settle': { params: Commanded<AgentSyncSettle>; result: AgentSyncState; errors: 'not_found' }
   /**
    * Which setup the agents that this machine starts read. Reached on
    * `workspaces:read`, so a paired machine and a phone can show it, under
@@ -548,6 +572,25 @@ export const STUDIO_AGENT_SYNC_METHODS: StudioMethodTable<StudioAgentSyncMethodM
   },
   'agentSync.state': { ...owners('files:read', false), params: studioNoParams },
   'agentSync.setSettings': { ...owners('settings:write', true), params: settingsPatch },
+  'agentSync.settle': {
+    scope: 'settings:write',
+    mutation: true,
+    capability: STUDIO_AGENT_SYNC_SETTLE_CAPABILITY,
+    owner: SETTLED_HERE,
+    params: (value) => {
+      if (!id(value.commandId)) return refuse(COMMAND)
+      if (!isAgentSyncItem(value.item) || !value.item.startsWith('setup:'))
+        return refuse('"item" names a setup, as "setup:claude-code".')
+      if (!id(value.machineName)) return refuse('"machineName" names a paired machine.')
+      if (value.keep !== 'mine' && value.keep !== 'theirs') return refuse('"keep" is "mine" or "theirs".')
+      return studioParams({
+        commandId: value.commandId,
+        item: value.item,
+        machineName: value.machineName,
+        keep: value.keep,
+      })
+    },
+  },
   'agentSync.setup': { ...setupReaders, mutation: false, params: studioNoParams },
   'agentSync.setSetup': {
     scope: 'settings:write',

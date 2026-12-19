@@ -286,8 +286,29 @@ reads and changes a machine's sync with them. `agentSync.setSettings` takes
 setup reads the other's and writes its own. When it takes a setup that was
 changed apart from its own, it first copies the files that it loses into
 `agent-sync-replaced` in its data folder, and keeps the last ten such takes of
-each runtime. A first version, which a machine makes when it joins, never wins
-over a version with a history.
+each runtime.
+
+Time does not decide which setup wins (owner ruling 2026-12-19, capability
+`agent-sync-settle`). An update, a version that descends from this machine's,
+is taken. A machine that joins, whose version is a first version with nothing
+before it, takes the setup of a machine whose version has a history, and keeps
+its own copy as above. The push `agentSync.taken` then carries `kept: true`.
+Two machines that first meet with different first versions wait for the person
+to choose which machine is the source. Two versions that were both changed from
+the same point are a conflict, and wait for the person to keep one side. While
+an item waits, each machine keeps its own and the item does not sync, and
+`agentSync.state` says so for the other machine with `waiting` (`source` or
+`conflict`). `agentSync.settle` (`{ commandId, item, machineName, keep }`, where
+`keep` is `mine` or `theirs`) gives the answer. It is an owner's
+(`settings:write`). The machine that answers keeps the side that loses in its
+`agent-sync-replaced`, and records the side that it keeps as a version that
+descends from both, so the other machine takes it as an update when it next
+asks. An item that no longer waits is left as it is. A machine from before
+`agent-sync-settle` still settles such a setup by time, and it keeps what it
+loses in the same way, so nothing is lost while two machines run different
+builds. An item that is synced only as an instructions file, with a machine
+from before whole setups, waits in the same way but has no answer, and stays
+unsynced.
 
 A machine says which files sync took from a paired machine and wrote there
 (capability `agent-sync-taken`, 2026-12-14). Its push `agentSync.taken` carries

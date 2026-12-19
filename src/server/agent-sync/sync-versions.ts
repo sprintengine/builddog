@@ -22,10 +22,22 @@ import {
 // The owner's design named a version's checksum and its parent. The parent
 // alone tells only one step: a machine that missed two edits while it slept
 // could not tell an update from a version changed on both machines. So the
-// advertised version carries a bounded lineage as well. Two versions that
-// were both changed from the same point, or that are too far apart to tell,
-// are settled by time: the one made later wins (`takesOver`), with no prompt
-// (owner ruling 2026-12-13: a person edits on one machine at a time).
+// advertised version carries a bounded lineage as well.
+//
+// How two versions that differ are settled (`settleWith`, owner ruling
+// 2026-12-19, which replaced the ruling of 2026-12-13 that the later edit
+// wins). Time decides none of it:
+// - An update, a version that descends from this machine's, is taken.
+// - A machine that joins takes the setup of the machines that already sync. Its
+//   own version is a first version, one with nothing before it, and theirs has
+//   a history. What it loses is kept (replaced-files.ts).
+// - Two first versions that differ are the first meeting of two machines. No
+//   one guesses: the person chooses which machine is the source, once.
+// - Two versions that were both changed from the same point, or that are too
+//   far apart to tell, are a conflict. The person keeps one side or the other.
+// Until the person answers, each machine keeps its own and the item does not
+// sync. The answer is a version that descends from both (`settledVersion`), so
+// every machine that holds either side takes it as an update.
 
 /** The SHA-256 of a file's bytes, in hex. */
 export function checksumOf(bytes: string | Uint8Array): string {
@@ -116,28 +128,53 @@ export function nextVersion(
 }
 
 /**
- * Whether this machine takes another machine's version over its own: the
- * other's descends from it, or both were changed from the same point and the
- * other's was made later.
- *
- * Two first versions are the other way round: the older one wins. A first
- * version is what a machine had when sync was turned on there, so a machine
- * that joins takes the setup that the machines before it already share,
- * rather than writing its own over theirs because it was turned on later. For
- * the same reason a first version never wins over one with a history, however
- * late it was made.
- * Two made at the same moment are settled by their checksums, so both
- * machines settle them the same way.
+ * What this machine does with another machine's version of an item:
+ * - `take` it: it is an update, or this machine joins with a first version
+ *   and the other's has a history;
+ * - `keep` its own: the same text, already past it, or the other machine is
+ *   the one that joins;
+ * - `choose`: both are first versions that differ, and the person picks the
+ *   machine that is the source;
+ * - `conflict`: both were changed from the same point, and the person keeps
+ *   one side.
  */
-export function takesOver(mine: AgentSyncVersion | null, theirs: AgentSyncVersion): boolean {
+export type Settling = 'take' | 'keep' | 'choose' | 'conflict'
+
+export function settleWith(mine: AgentSyncVersion | null, theirs: AgentSyncVersion): Settling {
   const relation = relateVersions(mine, theirs)
-  if (relation === 'newer') return true
-  if (relation !== 'conflict' || !mine) return false
+  if (relation === 'newer') return 'take'
+  if (relation !== 'conflict' || !mine) return 'keep'
   const mineIsFirst = mine.lineage.length === 0
   const theirsIsFirst = theirs.lineage.length === 0
-  if (mineIsFirst !== theirsIsFirst) return mineIsFirst
-  if (theirs.at === mine.at) return theirs.checksum > mine.checksum
-  return mineIsFirst ? theirs.at < mine.at : theirs.at > mine.at
+  if (mineIsFirst && theirsIsFirst) return 'choose'
+  if (mineIsFirst) return 'take'
+  if (theirsIsFirst) return 'keep'
+  return 'conflict'
+}
+
+/** Whether this machine takes another machine's version over its own without asking the person. */
+export function takesOver(mine: AgentSyncVersion | null, theirs: AgentSyncVersion): boolean {
+  return settleWith(mine, theirs) === 'take'
+}
+
+/**
+ * The version that the person's answer makes, on the machine where they gave
+ * it: the side they kept, as a new version that descends from both, so that a
+ * machine on either side takes it as an update.
+ */
+export function settledVersion(
+  kept: AgentSyncVersion,
+  other: AgentSyncVersion,
+  at: number,
+  id: string = newVersionId(),
+): AgentSyncVersion {
+  return {
+    id,
+    checksum: kept.checksum,
+    lineage: mergeLineage([asAncestors(kept), asAncestors(other), kept.lineage, other.lineage], id),
+    aliases: [],
+    at,
+  }
 }
 
 /**
@@ -153,13 +190,7 @@ export function takenVersion(
   id: string = newVersionId(),
 ): AgentSyncVersion {
   if (!local || relateVersions(local, incoming) !== 'conflict') return incoming
-  return {
-    id,
-    checksum: incoming.checksum,
-    lineage: mergeLineage([asAncestors(incoming), asAncestors(local), incoming.lineage, local.lineage], id),
-    aliases: [],
-    at,
-  }
+  return settledVersion(incoming, local, at, id)
 }
 
 /**

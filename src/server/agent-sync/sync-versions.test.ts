@@ -8,6 +8,8 @@ import {
   newVersionId,
   nextVersion,
   relateVersions,
+  settledVersion,
+  settleWith,
   takenVersion,
   takesOver,
 } from './sync-versions'
@@ -115,30 +117,48 @@ test('a newer version always takes over, and an older or equal one never does', 
   assert.equal(takesOver(null, first!), true)
 })
 
-test('of two changes made beside each other, the later one takes over on both machines', () => {
+test('two changes made beside each other are a conflict on both machines, however far apart in time', () => {
   const [base] = chain(['base'])
   const earlier = nextVersion(base!, sum('earlier'), 2)
-  const later = nextVersion(base!, sum('later'), 3)
-  assert.equal(takesOver(earlier, later), true)
+  const later = nextVersion(base!, sum('later'), 9_999)
+  assert.equal(settleWith(earlier, later), 'conflict')
+  assert.equal(settleWith(later, earlier), 'conflict')
+  assert.equal(takesOver(earlier, later), false)
   assert.equal(takesOver(later, earlier), false)
-  // At the same moment, the checksum settles it the same way on both sides.
-  const left = nextVersion(base!, sum('left'), 4)
-  const right = nextVersion(base!, sum('right'), 4)
-  assert.notEqual(takesOver(left, right), takesOver(right, left))
 })
 
-test('of two first versions, the older one takes over, so a machine that joins takes what the others hold', () => {
-  const fleet = nextVersion(null, sum('fleet'), 1)
-  const joining = nextVersion(null, sum('joining'), 9)
-  assert.equal(takesOver(joining, fleet), true)
-  assert.equal(takesOver(fleet, joining), false)
+test('two first versions that differ wait for the person to choose the source, whichever was made first', () => {
+  const older = nextVersion(null, sum('older'), 1)
+  const newer = nextVersion(null, sum('newer'), 9)
+  assert.equal(settleWith(older, newer), 'choose')
+  assert.equal(settleWith(newer, older), 'choose')
+  // The same text needs no choice.
+  assert.equal(settleWith(older, nextVersion(null, sum('older'), 5)), 'keep')
 })
 
-test('a first version never takes over one with a history, however late it was made', () => {
+test('a machine that joins takes the setup of the machines that already sync, however late its own was made', () => {
   const [, edited] = chain(['fleet', 'edited'])
   const joining = nextVersion(null, sum('joining'), 9_999)
-  assert.equal(takesOver(joining, edited!), true)
-  assert.equal(takesOver(edited!, joining), false)
+  assert.equal(settleWith(joining, edited!), 'take')
+  assert.equal(settleWith(edited!, joining), 'keep')
+  assert.equal(settleWith(null, edited!), 'take')
+})
+
+test('the answer to a choice or a conflict descends from both sides, so either side takes it as an update', () => {
+  const [base] = chain(['base'])
+  const onA = nextVersion(base!, sum('a'), 2)
+  const onB = nextVersion(base!, sum('b'), 3)
+  const keptA = settledVersion(onA, onB, 4)
+  assert.equal(keptA.checksum, onA.checksum)
+  assert.equal(settleWith(onB, keptA), 'take')
+  assert.equal(relateVersions(onA, keptA), 'equal')
+  assert.equal(settleWith(keptA, onB), 'keep')
+  // The same for two first versions: a machine that meets either one later takes the answer.
+  const firstA = nextVersion(null, sum('a'), 1)
+  const firstB = nextVersion(null, sum('b'), 1)
+  const keptB = settledVersion(firstB, firstA, 2)
+  assert.equal(settleWith(firstA, keptB), 'take')
+  assert.equal(settleWith(firstB, keptB), 'keep')
 })
 
 test('taking the other side of a conflict is a new version that descends from both', () => {
@@ -155,11 +175,10 @@ test('taking the other side of a conflict is a new version that descends from bo
   assert.deepEqual(takenVersion(mine, update, 5), update)
 })
 
-test('once the earlier side takes the later one, neither machine takes anything back', () => {
+test('once one side takes the other, neither machine takes anything back', () => {
   const [base] = chain(['base'])
   const onA = nextVersion(base!, sum('a'), 2)
   const onB = nextVersion(base!, sum('b'), 3)
-  assert.equal(takesOver(onA, onB), true)
   const aTookB = takenVersion(onA, onB, 4)
   assert.equal(relateVersions(onB, aTookB), 'equal')
   assert.equal(takesOver(onB, aTookB), false)

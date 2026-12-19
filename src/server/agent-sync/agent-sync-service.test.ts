@@ -250,7 +250,83 @@ test('a file deleted on one machine goes on the other', async () => {
   assert.equal(read(join(b!.claude, 'CLAUDE.md')), 'x\n')
 })
 
-test('of two setups changed from the same point, the later one wins on both machines', async () => {
+test('a machine that joins machines that already sync takes their setup, keeps its own copy, and says so', async () => {
+  const { a, b } = machines('a', 'b')
+  const heardOnB: AgentSyncTaken[] = []
+  b!.service.onTaken((taken) => heardOnB.push(taken))
+  write(join(a!.claude, 'CLAUDE.md'), 'the shared text\n')
+  await turnOn(a!)
+  // A has synced before: its setup has a history.
+  a!.tick(10_000)
+  write(join(a!.claude, 'CLAUDE.md'), 'the shared text, edited\n')
+  await a!.service.snapshot()
+  write(join(b!.claude, 'CLAUDE.md'), "b's own text, written later\n")
+  b!.tick(60_000)
+  await turnOn(b!)
+  await settle(a!, b!)
+  assert.equal(read(join(b!.claude, 'CLAUDE.md')), 'the shared text, edited\n')
+  assert.equal(read(join(a!.claude, 'CLAUDE.md')), 'the shared text, edited\n')
+  const kept = join(b!.dataDir, 'agent-sync-replaced', 'claude')
+  const [take] = readdirSync(kept)
+  assert.equal(read(join(kept, take!, 'CLAUDE.md')), "b's own text, written later\n")
+  assert.equal(heardOnB.length, 1)
+  assert.equal(heardOnB[0]!.machineName, 'a')
+  assert.equal(heardOnB[0]!.kept, true)
+})
+
+test('two machines that first meet with different setups change nothing until the person chooses the source', async () => {
+  const { a, b } = machines('a', 'b')
+  write(join(a!.claude, 'CLAUDE.md'), 'from a\n')
+  write(join(b!.claude, 'CLAUDE.md'), 'from b\n')
+  await turnOn(a!, b!)
+  await settle(a!, b!)
+  assert.equal(read(join(a!.claude, 'CLAUDE.md')), 'from a\n')
+  assert.equal(read(join(b!.claude, 'CLAUDE.md')), 'from b\n')
+  assert.deepEqual(itemOf(await a!.service.state()).peers, [
+    { machineName: 'b', same: false, newer: false, waiting: 'source' },
+  ])
+  assert.deepEqual(itemOf(await b!.service.state()).peers, [
+    { machineName: 'a', same: false, newer: false, waiting: 'source' },
+  ])
+
+  // The person, at B, keeps B's. What A loses is kept on B, where they chose.
+  const answer = await b!.service.settle({ item: SETUP, machineName: 'a', keep: 'mine' })
+  assert.equal(answer.ok, true)
+  await settle(a!, b!)
+  assert.equal(read(join(a!.claude, 'CLAUDE.md')), 'from b\n')
+  assert.equal(read(join(b!.claude, 'CLAUDE.md')), 'from b\n')
+  const kept = join(b!.dataDir, 'agent-sync-replaced', 'claude')
+  const [take] = readdirSync(kept)
+  assert.equal(read(join(kept, take!, 'CLAUDE.md')), 'from a\n')
+  for (const machine of [a!, b!])
+    assert.ok(itemOf(await machine.service.state()).peers.every((peer) => peer.same && !peer.waiting))
+
+  // A second answer, from the other machine, finds nothing to settle and changes nothing.
+  assert.equal((await a!.service.settle({ item: SETUP, machineName: 'b', keep: 'mine' })).ok, true)
+  await settle(a!, b!)
+  assert.equal(read(join(a!.claude, 'CLAUDE.md')), 'from b\n')
+  assert.equal(read(join(b!.claude, 'CLAUDE.md')), 'from b\n')
+})
+
+test("taking the other machine's setup as the source keeps this machine's own copy", async () => {
+  const { a, b } = machines('a', 'b')
+  write(join(a!.claude, 'CLAUDE.md'), 'from a\n')
+  write(join(b!.claude, 'CLAUDE.md'), 'from b\n')
+  await turnOn(a!, b!)
+  await settle(a!, b!)
+  assert.equal((await a!.service.settle({ item: SETUP, machineName: 'b', keep: 'theirs' })).ok, true)
+  assert.equal(read(join(a!.claude, 'CLAUDE.md')), 'from b\n')
+  const kept = join(a!.dataDir, 'agent-sync-replaced', 'claude')
+  const [take] = readdirSync(kept)
+  assert.equal(read(join(kept, take!, 'CLAUDE.md')), 'from a\n')
+  await settle(a!, b!)
+  assert.equal(read(join(b!.claude, 'CLAUDE.md')), 'from b\n')
+  assert.equal(existsSync(join(b!.dataDir, 'agent-sync-replaced')), false)
+  for (const machine of [a!, b!])
+    assert.ok(itemOf(await machine.service.state()).peers.every((peer) => peer.same && !peer.waiting))
+})
+
+test('a setup changed on both machines apart is a conflict: nothing changes until the person keeps one side', async () => {
   const { a, b } = machines('a', 'b')
   write(join(a!.claude, 'CLAUDE.md'), 'start\n')
   await turnOn(a!, b!)
@@ -261,20 +337,26 @@ test('of two setups changed from the same point, the later one wins on both mach
   write(join(b!.claude, 'CLAUDE.md'), 'from b, later\n')
   await b!.service.snapshot()
   await settle(a!, b!)
-  assert.equal(read(join(a!.claude, 'CLAUDE.md')), 'from b, later\n')
+  assert.equal(read(join(a!.claude, 'CLAUDE.md')), 'from a\n')
   assert.equal(read(join(b!.claude, 'CLAUDE.md')), 'from b, later\n')
+  assert.equal(itemOf(await a!.service.state()).peers[0]!.waiting, 'conflict')
+  assert.equal(itemOf(await b!.service.state()).peers[0]!.waiting, 'conflict')
+
+  // The person keeps A's, the earlier edit, at A.
+  assert.equal((await a!.service.settle({ item: SETUP, machineName: 'b', keep: 'mine' })).ok, true)
+  await settle(a!, b!)
+  assert.equal(read(join(b!.claude, 'CLAUDE.md')), 'from a\n')
+  const kept = join(a!.dataDir, 'agent-sync-replaced', 'claude')
+  assert.equal(read(join(kept, readdirSync(kept)[0]!, 'CLAUDE.md')), 'from b, later\n')
+  assert.equal(itemOf(await b!.service.state()).peers[0]!.waiting, undefined)
 })
 
-test('a machine that joins takes the setup that the machines before it share', async () => {
-  const { a, b } = machines('a', 'b')
-  write(join(a!.claude, 'CLAUDE.md'), 'the fleet\n')
+test('an answer names a setup and a machine that this machine syncs with', async () => {
+  const { a } = machines('a')
+  write(join(a!.claude, 'CLAUDE.md'), 'from a\n')
   await turnOn(a!)
-  b!.tick(60_000)
-  write(join(b!.claude, 'CLAUDE.md'), 'what b had\n')
-  await turnOn(b!)
-  await settle(a!, b!)
-  assert.equal(read(join(b!.claude, 'CLAUDE.md')), 'the fleet\n')
-  assert.equal(read(join(a!.claude, 'CLAUDE.md')), 'the fleet\n')
+  const unknown = await a!.service.settle({ item: SETUP, machineName: 'nobody', keep: 'mine' })
+  assert.equal(unknown.ok ? null : unknown.code, 'not_found')
 })
 
 test("Claude's download of the account's skills stays on each machine, and does not stop CLAUDE.md from syncing", async () => {
@@ -504,6 +586,12 @@ test('a symbolic link is never followed: what it points at is neither offered no
   symlinkSync(join(elsewhere, 'mine', 'SKILL.md'), join(b!.claude, 'linked.md'))
   write(join(b!.claude, 'agents', 'b.md'), "b's agent\n")
   await turnOn(a!)
+  // A has synced before, so B, which joins, takes A's setup.
+  a!.tick(10_000)
+  write(join(a!.claude, 'CLAUDE.md'), 'from a\n\n')
+  await a!.service.snapshot()
+  write(join(a!.claude, 'CLAUDE.md'), 'from a\n')
+  await a!.service.snapshot()
   b!.tick(60_000)
   await turnOn(b!)
   await settle(a!, b!)
@@ -524,28 +612,6 @@ test('a symbolic link is never followed: what it points at is neither offered no
   assert.equal(existsSync(join(b!.claude, 'agents', 'b.md')), false)
   assert.equal(itemOf(await b!.service.state()).problem, undefined)
   assert.equal(itemOf(await b!.service.state()).version?.checksum, itemOf(await a!.service.state()).version?.checksum)
-})
-
-test('a machine that takes an older edit late keeps its time, so the newest edit still wins', async () => {
-  const { a, b, c } = machines('a', 'b', 'c')
-  write(join(a!.claude, 'CLAUDE.md'), 'start\n')
-  await turnOn(a!, b!, c!)
-  await settle(a!, b!, c!)
-  for (const [machine, text] of [
-    [b!, 'from b\n'],
-    [a!, 'from a\n'],
-    [c!, 'from c, newest\n'],
-  ] as const) {
-    machine.tick(10_000)
-    write(join(machine.claude, 'CLAUDE.md'), text)
-    await machine.service.snapshot()
-  }
-  // B hears from A first, and only later from C.
-  b!.tick(10_000)
-  await b!.service.checkPeers('to-a')
-  assert.equal(read(join(b!.claude, 'CLAUDE.md')), 'from a\n')
-  await settle(a!, b!, c!)
-  for (const machine of [a!, b!, c!]) assert.equal(read(join(machine.claude, 'CLAUDE.md')), 'from c, newest\n')
 })
 
 test.skipIf(process.platform === 'win32')(
