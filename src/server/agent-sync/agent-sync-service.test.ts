@@ -332,13 +332,17 @@ test('an edit on either machine while the choice waits leaves it waiting, and ch
   for (const machine of [a!, b!]) assert.equal(itemOf(await machine.service.state()).peers[0]!.waiting, 'source')
 })
 
-test("taking the other machine's setup as the source keeps this machine's own copy", async () => {
+test("taking the other machine's setup as the source keeps this machine's own copy, and says nothing of it", async () => {
   const { a, b } = machines('a', 'b')
+  const heardOnA: AgentSyncTaken[] = []
+  a!.service.onTaken((taken) => heardOnA.push(taken))
   write(join(a!.claude, 'CLAUDE.md'), 'from a\n')
   write(join(b!.claude, 'CLAUDE.md'), 'from b\n')
   await turnOn(a!, b!)
   await settle(a!, b!)
   assert.equal((await a!.service.settle({ item: SETUP, machineName: 'b', keep: 'theirs' })).ok, true)
+  // The person just chose it here, so no toast says so.
+  assert.deepEqual(heardOnA, [])
   assert.equal(read(join(a!.claude, 'CLAUDE.md')), 'from b\n')
   const kept = join(a!.dataDir, 'agent-sync-replaced', 'claude')
   const [take] = readdirSync(kept)
