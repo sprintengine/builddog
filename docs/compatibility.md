@@ -309,7 +309,9 @@ an item waits, each machine keeps its own and the item does not sync, and
 (`settings:write`). The machine that answers keeps the side that loses in its
 `agent-sync-replaced`, and records the side that it keeps as a version that
 descends from both, so the other machine takes it as an update when it next
-asks. An item that no longer waits is left as it is. A machine from before
+asks. An item that no longer waits is left as it is. A setup past the limits
+on either machine is not synced, so it waits on no one, and an answer for it
+is refused and changes nothing. A machine from before
 `agent-sync-settle` still settles such a setup by time, and it keeps what it
 loses in the same way, so nothing is lost while two machines run different
 builds. An item that is synced only as an instructions file, with a machine

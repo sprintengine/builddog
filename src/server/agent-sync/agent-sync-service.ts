@@ -354,7 +354,8 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
 
   function peerStates(item: string, local: AgentSyncVersion | null): AgentSyncPeerState[] {
     return offersOf(item, true).map((offer) => {
-      const waiting = waitingOn(settleWith(local, offer.version))
+      // A setup past the limits is not synced, so it waits on no one.
+      const waiting = tooLarge.has(item) ? null : waitingOn(settleWith(local, offer.version))
       return {
         machineName: offer.machineName,
         same: local !== null && offer.version.checksum === local.checksum,
@@ -643,6 +644,8 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
       const local = record.versions[entry.item] ?? null
       // A change here since step one, which this machine no longer takes the other's over, is kept.
       if (!wants(local, arrived.version)) return none
+      // A setup past the limits here cannot be kept before it is written over, so it is not written over.
+      if (!held.files) return none
       // Checked again just before the write: a machine that stopped syncing during the read (its agents moved to
       // their global folders) is not written to.
       if (!syncOn() || rootOf(entry) !== root) return none
@@ -713,8 +716,8 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
   }
 
   /** Whether an item still waits on the person with the version that a paired machine holds. */
-  const waits = (local: AgentSyncVersion | null, theirs: AgentSyncVersion) =>
-    waitingOn(settleWith(local, theirs)) !== null
+  const waitsFor = (item: string) => (local: AgentSyncVersion | null, theirs: AgentSyncVersion) =>
+    !tooLarge.has(item) && waitingOn(settleWith(local, theirs)) !== null
 
   /**
    * Keep this machine's setup over the one that a paired machine holds: a new
@@ -730,8 +733,9 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
       const record = cloneRecord(store.read())
       if (!root || !syncOn(record)) return refuse('unavailable', words.syncOff)
       const held = await checksumSetup(entry, root, record)
+      if (!held.files) return refuse('unavailable', words.setupTooLarge)
       const local = record.versions[entry.item] ?? null
-      if (!held.files || !local || !waits(local, theirs.version)) {
+      if (!local || !waitsFor(entry.item)(local, theirs.version)) {
         if (held.changed) store.write(record)
         return { ok: true as const, value: false }
       }
@@ -757,16 +761,21 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
     if (!entry || !syncOn()) return refuse('not_found', words.unknownItem)
     const offer = offersOf(entry.item, true).find((each) => each.machineName === input.machineName)
     if (!offer) return refuse('not_found', words.unknownMachine(input.machineName))
+    // A setup past the limits is not synced, so no answer changes it.
+    const root = rootOf(entry)
+    if (!root || !(await serial(() => checksumSetup(entry, root, null))).files)
+      return refuse('unavailable', words.setupTooLarge)
     if (input.keep === 'mine') {
       const kept = await keepOwnSetup(entry, offer)
       if (!kept.ok) return kept
     } else {
       problems.delete(entry.item)
       const taken = new Map<string, Taken>()
-      noteTaken(taken, offer, await takeSetup(entry, offer, waits))
+      noteTaken(taken, offer, await takeSetup(entry, offer, waitsFor(entry.item)))
       tellTaken(taken)
       const problem = problems.get(entry.item)
       if (problem) return refuse('unavailable', problem)
+      if (tooLarge.has(entry.item)) return refuse('unavailable', words.setupTooLarge)
     }
     emit()
     // Either answer read the other machine's setup, so that machine asks this one again soon and takes the answer.

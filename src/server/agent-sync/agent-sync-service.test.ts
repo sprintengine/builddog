@@ -374,6 +374,28 @@ test('a setup changed on both machines apart is a conflict: nothing changes unti
   assert.equal(itemOf(await b!.service.state()).peers[0]!.waiting, undefined)
 })
 
+test('a setup past the limits waits on no one, and an answer for it is refused and changes nothing', async () => {
+  const { a, b } = machines('a', 'b')
+  write(join(a!.claude, 'CLAUDE.md'), 'from a\n')
+  write(join(b!.claude, 'CLAUDE.md'), 'from b\n')
+  await turnOn(a!, b!)
+  await settle(a!, b!)
+  assert.equal(itemOf(await b!.service.state()).peers[0]!.waiting, 'source')
+  // B's setup grows past the limits while it waits.
+  const big = Buffer.alloc(9 * 1024 * 1024, 1)
+  write(join(b!.claude, 'commands', 'big.bin'), big)
+  await b!.service.snapshot()
+  assert.equal(itemOf(await b!.service.state()).peers[0]?.waiting, undefined)
+  for (const keep of ['theirs', 'mine'] as const) {
+    const answer = await b!.service.settle({ item: SETUP, machineName: 'a', keep })
+    assert.equal(answer.ok ? null : answer.code, 'unavailable', keep)
+  }
+  await settle(a!, b!)
+  assert.equal(read(join(b!.claude, 'CLAUDE.md')), 'from b\n')
+  assert.deepEqual(readFileSync(join(b!.claude, 'commands', 'big.bin')), big)
+  assert.equal(read(join(a!.claude, 'CLAUDE.md')), 'from a\n')
+})
+
 test('an answer names a setup and a machine that this machine syncs with', async () => {
   const { a } = machines('a')
   write(join(a!.claude, 'CLAUDE.md'), 'from a\n')
