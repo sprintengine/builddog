@@ -119,6 +119,8 @@ export type SshEnvironmentDeps = {
   now?(): number
   sleep?(ms: number): Promise<void>
   timing?: Partial<typeof DEFAULT_TIMING>
+  /** The desktop's managed policy, which goes to every server that it starts; this desktop's own when not given. */
+  policy?(): { document: unknown; fingerprint: string } | null
 }
 
 export const DEFAULT_TIMING = {
@@ -204,6 +206,13 @@ export function serverNotAnsweringWords(label: string): string {
 }
 
 /** Any failure as a step's: what the bootstrap threw, or a loss's reason, in words. */
+/**
+ * A server under another policy that this desktop has already replaced once
+ * (`restartedForPolicy`). It waits for the person: trying again in the
+ * background would find the same server.
+ */
+class PolicyRestartRefused extends StepError {}
+
 function asStep(error: unknown): StepError {
   return error instanceof StepError ? error : new StepError('failed', messageOf(error))
 }
@@ -275,6 +284,14 @@ export class SshEnvironment {
   private stopping: Promise<never> | null = null
   private upgradeAsked = false
   /**
+   * Whether this desktop has already started the machine's server again
+   * because it ran under another policy. Another desktop with a different
+   * policy that shares the server would do the same, and each would replace
+   * the other's server on every reconnect. So only the first such restart, or
+   * one on a connect that the person asked for, goes ahead.
+   */
+  private restartedForPolicy = false
+  /**
    * The person disconnected the machine or stopped its server: nothing in the
    * background (a chat, the explorer, a pane) connects again until they
    * connect in Settings, or it would undo what they just did.
@@ -306,6 +323,7 @@ export class SshEnvironment {
         // in the background. Neither is a server Studio cannot use, nor a changed
         // host key, on a reconnect: each needs the person.
         if (!reconnecting || step.state === 'unsupported' || step.state === 'version-blocked') return { kind: 'fatal' }
+        if (step instanceof PolicyRestartRefused) return { kind: 'fatal' }
         if (step.failure?.code === 'host-key-changed') return { kind: 'fatal' }
         return { kind: 'transient' }
       },
@@ -575,7 +593,7 @@ export class SshEnvironment {
         this.view.protocol = recordWindow(probe.serverRecord) ?? this.view.protocol
         // The desktop's managed policy goes to every server that it starts,
         // and replaces the policy of the machine that the server runs on.
-        const policy = policyInForce()
+        const policy = this.deps.policy ? this.deps.policy() : policyInForce()
         const located = locateServer(
           probe,
           { version: this.deps.app.version, policy: policy?.fingerprint ?? null },
@@ -619,6 +637,14 @@ export class SshEnvironment {
           decision = `upgrade ${idle} ${by}`
           deadline = this.timing.upgradeMs
         } else if (located.action === 'restart') {
+          if (this.restartedForPolicy && !interactive) {
+            current.kill()
+            throw new PolicyRestartRefused(
+              'failed',
+              copy.main.environments.ssh.sshEnvironment.runsUnderAnotherPolicy(label),
+            )
+          }
+          this.restartedForPolicy = true
           if (shows())
             this.set({
               state: 'upgrading',

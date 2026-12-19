@@ -298,7 +298,11 @@ policy of the machine that it runs on.
 - A desktop with a policy does not use a server that runs under a different
   policy. One that the desktop started is started again with the desktop's
   policy. One that was started some other way, such as from the command line
-  on an SSH machine, has to be stopped first.
+  on an SSH machine, has to be stopped first. When two desktops with
+  different policies share an SSH machine's server, each starts it again
+  under its own policy only once on its own. After that, the machine waits
+  until someone connects it by hand, so that the desktops do not keep
+  stopping each other's chats.
 - Container chats are governed by the desktop's `limits.containers.enabled`.
   When it is false, the desktop does not make or start any chat container.
 - The policy is read when BuildDog starts. A policy that you change while

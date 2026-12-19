@@ -242,6 +242,52 @@ test("an SSH machine's server runs under the desktop's managed policy: none deli
   }
 })
 
+test("two desktops with different policies on one machine do not keep replacing each other's server", async () => {
+  const home = join(scratch, 'two-policies')
+  mkdirSync(home)
+  const recordPath = join(home, '.local', 'share', 'builddog', 'data', 'run', 'server.json')
+  const readRecord = () => JSON.parse(readFileSync(recordPath, 'utf8')) as { pid: number; policy?: string | null }
+  const policyOf = (organization: string) => {
+    const document: ManagedPolicy = { version: 1, organization, limits: { agents: { maxPermissionMode: 'manual' } } }
+    return { document, fingerprint: policyFingerprint(document) }
+  }
+  const [first, second] = [policyOf('Acme'), policyOf('Acme, rolled out')]
+  const a = harness(home, { policy: () => first })
+  const b = harness(home, { policy: () => second })
+  const restarts = () =>
+    [...a.changes, ...b.changes].filter((line) => line.includes('so that it runs under your organisation')).length
+
+  // A starts the server under its policy. B finds it under another and, the
+  // first time, starts it again under its own.
+  await a.env.connect({ interactive: true })
+  pids.add(readRecord().pid)
+  await b.env.connect({ interactive: false })
+  pids.add(readRecord().pid)
+  assert.equal(readRecord().policy, second.fingerprint)
+
+  // A lost its server, reconnects on its own, and replaces it once. B, which
+  // has replaced it once already, then waits for the person rather than
+  // replacing it again.
+  assert.ok(await until(() => b.env.summary().state === 'failed', 30_000), b.changes.join('\n'))
+  assert.match(b.env.summary().stateText, /runs under a different policy/u)
+  assert.equal(b.env.summary().action, 'connect')
+  assert.ok(await until(() => a.env.summary().state === 'connected', 30_000), a.changes.join('\n'))
+  const settled = readRecord()
+  pids.add(settled.pid)
+  assert.equal(settled.policy, first.fingerprint)
+  await new Promise((resolve) => setTimeout(resolve, 2_000))
+  assert.equal(readRecord().pid, settled.pid, 'nothing replaces the server again on its own')
+  assert.equal(restarts(), 2)
+
+  // The person's own Connect still starts it again under this desktop's policy.
+  await b.env.connect({ interactive: true })
+  pids.add(readRecord().pid)
+  assert.equal(readRecord().policy, second.fingerprint)
+  a.env.disconnect()
+  b.env.disconnect()
+  await b.env.stopServer()
+})
+
 test('a server that stays hung is not replaced, and the machine says so in words until it answers', async () => {
   const home = join(scratch, 'hung')
   mkdirSync(home)

@@ -2366,6 +2366,8 @@ export const en = {
           updatingTheBuildDogServerOn2: (label: unknown, from: unknown, version: unknown) =>
             `Updating the BuildDog server on ${label} from ${from} to ${version}…`,
           startingTheBuildDogServerOn: (label: unknown) => `Starting the BuildDog server on ${label}…`,
+          runsUnderAnotherPolicy: (label: string) =>
+            `The BuildDog server on ${label} runs under a different policy from the one that your organisation set for this desktop. Another desktop may be using it. Connect to start it again under this desktop's policy, which stops the chats that run on it now.`,
           restartingForThePolicy: (label: string) =>
             `Restarting the BuildDog server on ${label}, so that it runs under your organisation's policy…`,
           buildDogCouldntReadSSetup: (label: unknown) => `BuildDog couldn't read ${label}'s setup.`,
