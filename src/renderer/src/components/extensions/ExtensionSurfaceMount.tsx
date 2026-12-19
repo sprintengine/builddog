@@ -132,6 +132,7 @@ export function ExtensionSurfaceMount(props: ExtensionSurfaceMountProps): ReactE
           extensionKey={props.extensionKey}
           doorId={props.id}
           host={loaded.host}
+          merge={'merge' in loaded.contribution ? (loaded.contribution.merge ?? null) : null}
           {...(loaded.extension ? { extensionName: loaded.extension.name } : {})}
         />
       </div>

@@ -5,21 +5,19 @@ import type { SharedPlaces } from "../../../../packages/studio-protocol/src/publ
 import type { MobileSession } from "../../api/types";
 import type { PhoneDoor } from "./doorLogic";
 import { useDoorSource } from "./DoorSourceContext";
-import { doorOriginKey, doorOriginsOf, type DoorMachine } from "./machineDoors";
+import { doorEntriesOf, doorOriginKey, doorOriginsOf, type DoorEntry, type DoorOrigin } from "./machineDoors";
+
+/** One door, as Settings lists it, with every origin that has it. */
+export type DesktopDoor = DoorEntry<DoorOrigin & { session: MobileSession }>;
 
 /**
- * One door, as Settings lists it: of a paired desktop, and of one of its WSL
- * distributions or SSH machines when `machine` names one.
- */
-export type DesktopDoor = { session: MobileSession; machine: DoorMachine | null; door: PhoneDoor };
-
-/**
- * The doors of every paired desktop and of its machines (machineDoors.ts),
- * read each time the screen comes into view, in the order of the desktops,
- * each desktop's own doors before its machines', and then of each rail. A
- * desktop that does not answer keeps the doors it listed last. A machine that
- * does not answer shows none, since the desktop does not start a server that
- * is stopped, and its doors could not be opened.
+ * The phone's list of doors (`doorEntriesOf`), read from every paired desktop
+ * and each of its machines (machineDoors.ts) each time the screen comes into
+ * view: one entry for each extension and door that the owner's own origins
+ * have, and one for each origin of a frame door, in the order of the rail. A
+ * desktop that does not answer keeps the doors that it listed last. A machine
+ * that does not answer has none, since the desktop does not start a server
+ * that is stopped, and its doors could not be opened.
  */
 export function useDesktopDoors(sessions: MobileSession[], shared: SharedPlaces | null): DesktopDoor[] {
   const source = useDoorSource();
@@ -52,10 +50,7 @@ export function useDesktopDoors(sessions: MobileSession[], shared: SharedPlaces 
   );
 
   return useMemo(
-    () =>
-      origins.flatMap((origin) =>
-        (doors[doorOriginKey(origin)] ?? []).map((door) => ({ session: origin.session, machine: origin.machine, door })),
-      ),
+    () => doorEntriesOf(origins.map((origin) => ({ origin, doors: doors[doorOriginKey(origin)] ?? [] }))),
     [origins, doors],
   );
 }

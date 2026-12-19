@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import type { StudioClient } from '../../packages/client-runtime/src/public'
 import type { ComponentNode } from '../../packages/extension-sdk/src/components/tree'
 import { createPanelWindow, type PanelControls } from '../../packages/extension-sdk/src/testing-window'
+import type { ExtensionDoorMerge } from '../../packages/extension-sdk/src/door-merge'
+import { createMergedDoorSession } from '../../packages/surface-reader/src/merge'
 import type { SurfacePanelSession } from '../../packages/surface-reader/src/session'
 import { createSurfacePanelSession } from '../../src/renderer/src/components/extensions/surfaces/surfacePanelSession'
 import { holdMachineExtensions, type MachineExtensions } from '../../src/renderer/src/studio/machineExtensions'
@@ -288,6 +290,103 @@ export async function switchedThere(hosted: Hosted): Promise<void> {
     throw new Error(`${leg}: switched on again, the machine has it ${JSON.stringify(back)}`)
   if (!/was switched off/u.test(said))
     throw new Error(`${leg}: switched off, the open panel said ${JSON.stringify(said)}, not that it was switched off`)
+}
+
+/** The merged door's model, as one server's own session holds it: its count and its item's title. */
+function boardOf(session: SurfacePanelSession): { count: string | null; item: string | null } {
+  const state = session.state()
+  const found: { count: string | null; item: string | null } = { count: null, item: null }
+  const walk = (node: unknown): void => {
+    if (!node || typeof node !== 'object') return
+    const { type, props, children } = node as { type?: string; props?: Record<string, unknown>; children?: unknown }
+    // The reader draws a Text's words as its one string child.
+    if (type === 'Text' && found.count === null && Array.isArray(children))
+      found.count = children.filter((child) => typeof child === 'string').join('')
+    if (type === 'ListItem' && found.item === null) found.item = String(props?.title ?? '')
+    if (Array.isArray(children)) for (const child of children) walk(child)
+  }
+  if (state.view?.ok) walk(state.view.tree)
+  return found
+}
+
+/**
+ * Two servers have the extension: the desktop's own and another machine. The
+ * window shows one door for it, merged from both, as the door's pane does
+ * (SurfaceDoorPane.tsx): each machine lists the door with the same `merge`,
+ * the window holds a session on each, and the merge layer draws one door. It
+ * holds both machines' items and their counts added up. A press on the other
+ * machine's item is answered by that machine's worker alone.
+ */
+export async function mergedThere(input: {
+  leg: Extract<ClientId, 'ssh' | 'wsl'>
+  /** The other machine as the window names it, and its route. */
+  name: string
+  route: string
+  /** The window's client of the desktop's own server. */
+  own: () => Promise<StudioClient>
+  /** The window's client of the other machine's server. */
+  there: () => Promise<StudioClient>
+}): Promise<void> {
+  const { leg } = input
+  const mergeOn = async (studio: StudioClient, where: string): Promise<ExtensionDoorMerge> => {
+    const listed = await studio.request('extension.contributions', {})
+    const extension = listed.extensions.find((each) => each.id === GATE_EXTENSION)
+    const door = extension?.extension.contributes.doors?.find((each) => each.id === 'board')
+    const merge = door && 'merge' in door ? door.merge : undefined
+    if (!merge) throw new Error(`${leg}: ${where} lists no merged board door: ${JSON.stringify(door ?? null)}`)
+    return merge
+  }
+  const [ownStudio, thereStudio] = await Promise.all([input.own(), input.there()])
+  const merge = await mergeOn(ownStudio, 'the desktop')
+  const mergeThere = await mergeOn(thereStudio, 'the other machine')
+  if (JSON.stringify(merge) !== JSON.stringify(mergeThere))
+    throw new Error(`${leg}: the two machines declare different merges: ${JSON.stringify([merge, mergeThere])}`)
+  const open = (studio: StudioClient): SurfacePanelSession =>
+    createSurfacePanelSession({
+      client: studio,
+      panel: { extensionId: GATE_EXTENSION, panelId: 'board', workspaceId: null },
+      openUrl: () => undefined,
+      openChat: () => false,
+      openFile: () => undefined,
+      locale: 'en',
+    })
+  const own = open(ownStudio)
+  const there = open(thereStudio)
+  const warned: string[] = []
+  const merged = createMergedDoorSession(
+    { merge, words: { onMachine: (label, machine) => `${label} on ${machine}` }, warn: (line) => warned.push(line) },
+    [
+      { key: 'local', name: 'This computer', session: own, own: true },
+      { key: input.route, name: input.name, session: there },
+    ],
+  )
+  const door = hold(leg, merged)
+  try {
+    const items = () => door.controls.findAll({ type: 'ListItem' })
+    await door.until(
+      (held) => held.unavailable() === null && items().length === 2,
+      'one door with both machines’ items',
+    )
+    const ownItem = boardOf(own).item
+    const thereItem = boardOf(there).item
+    if (!ownItem || !thereItem || ownItem === thereItem)
+      throw new Error(`${leg}: the two machines' items are not told apart: ${JSON.stringify([ownItem, thereItem])}`)
+    const titles = items().map((item) => String(item.props.title))
+    if (!titles.includes(ownItem) || !titles.includes(thereItem))
+      throw new Error(`${leg}: the merged door draws ${JSON.stringify(titles)}, not both machines' items`)
+    const keys = new Set(items().map((item) => item.key))
+    if (keys.size !== 2) throw new Error(`${leg}: both machines' items are drawn under one key`)
+    await door.until((held) => held.words('Text') === '2', 'the count added up from both machines')
+    await door.controls.press({ type: 'ListItem', label: thereItem })
+    await door.until((held) => held.words('Text') === '3', 'the press counted once, by the machine whose item it was')
+    const counts = () => `the desktop has ${boardOf(own).count}, the other machine ${boardOf(there).count}`
+    await eventually(() => boardOf(there).count === '2', `${leg}: the other machine counting the press`, 20_000, counts)
+    if (boardOf(own).count !== '1')
+      throw new Error(`${leg}: the press on the other machine's item reached the desktop too: ${boardOf(own).count}`)
+    if (warned.length) throw new Error(`${leg}: the merge layer warned: ${warned.join('; ')}`)
+  } finally {
+    door.close()
+  }
 }
 
 /** The extension worker that a server's process runs now, or null when it runs none. */

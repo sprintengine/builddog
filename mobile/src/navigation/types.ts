@@ -1,4 +1,4 @@
-import type { DoorMachine } from "../features/doors/machineDoors";
+import type { DoorToOpen } from "../features/doors/machineDoors";
 
 // The gate carries Settings' whole stack too: a phone whose only desktop went
 // offline still needs the desktop screen's diagnostics and its Forget button,
@@ -128,13 +128,14 @@ export type HomeStackParamList = {
    */
   SurfacePanel: { deviceId: string; workspaceId: string; extensionId: string; panelId: string; title: string };
   /**
-   * One door of an extension on a paired desktop, full screen, opened from
-   * Settings or by another door. `machine` names the desktop's WSL
-   * distribution or SSH machine whose server hosts the door, which the
-   * desktop carries the phone there to; absent, the door is the desktop's
-   * own. `title` is shown until the server says it.
+   * One door of an extension, full screen, opened from Settings or by another
+   * door. A surface door of the owner's own machines names only its extension
+   * and door, and is merged from every server that has it. A frame door, and a
+   * door of someone else's desktop, names its server as well: `deviceId`, and
+   * `machine` for the desktop's WSL distribution or SSH machine whose server
+   * hosts it. `title` is shown until the door is found.
    */
-  Door: { deviceId: string; machine?: DoorMachine; extensionId: string; doorId: string; title?: string };
+  Door: DoorToOpen;
   Appearance: undefined;
   ChatGrouping: undefined;
   Pairing: undefined;

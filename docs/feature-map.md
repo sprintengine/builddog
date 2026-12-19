@@ -873,20 +873,25 @@ shape and checks in `packages/extension-sdk/src/door-nav.ts`. Tests:
 `src/renderer/src/components/extensions/ExtensionDoorPage.test.tsx`, `src/renderer/src/modules/door-nav.test.ts`,
 `src/renderer/src/modules/door-nav.storage.test.ts`, `src/server/extensions/frames/frame-door-nav.test.ts`, `packages/extension-sdk/test/door-nav.test.ts`.
 
-**The doors of a desktop's WSL and SSH servers** (each server hosts its own extensions, and a desktop window shows
-the doors of its WSL distributions' and SSH machines' servers beside its own, on the rail and the Extensions page,
-named for their machine and drawn from that server. A paired desktop's distributions and SSH machines, which that
-desktop carries the window to through `relay:` routes that say what the far server is (`carriedMachine`), are
-followed too. Containers and paired desktops themselves are left out): the window's
-following of them, under module ids that name the machine, in `src/renderer/src/modules/machine-doors.tsx`, started
-by `startMachineDoorsInWindow` in `src/renderer/src/modules/index.ts`; the reading of a machine's contributions in
-`followMachineContributions` (`src/renderer/src/components/extensions/surfaces/machinePanelRows.ts`); a frame door
-drawn through `MachineSurface` in `src/renderer/src/components/extensions/ExtensionSurfaceMount.tsx`, and a surface
-door through the `client` of `src/renderer/src/components/extensions/surfaces/SurfaceDoorPane.tsx`; its rail glyph
-read from that server in `src/renderer/src/modules/extension-rail-icons.tsx`. The phone lists and draws the same
-doors through the desktop, which carries an owner's own device to each of those servers: the machines, read from the
-shared places, in `mobile/src/features/doors/machineDoors.ts`, and the carried connection (a target's `machine`) in
-`mobile/src/api/desktopStudio.ts` (doc: `mobile/docs/doors.md`). Tests:
+**One door for each extension, merged from every machine** (decision record 0002: a client shows one door for each
+extension, whichever servers that it reaches have it, and draws it from all of them; the door declares in its
+extension.json which lists are joined and which values are added up, as `merge`): the merge layer that every client
+draws a door through, in `packages/surface-reader/src/merge.ts`, over one session for each server, with what the reader
+says of each drawn instance (`drawn`, `layout`) in `packages/surface-reader/src/reader.ts`; the `merge` field, its path
+rule and its reader in `packages/extension-sdk/src/door-merge.ts` and `packages/extension-sdk/src/extension-manifest.ts`.
+The desktop window follows every other server that it reaches (paired desktops, its WSL distributions and SSH
+machines, and a paired desktop's, through `relay:` routes that say what the far server is, `carriedMachine`; chat
+containers are left out) in `src/renderer/src/modules/machine-doors.tsx`, started by `startMachineDoorsInWindow` in
+`src/renderer/src/modules/index.ts`, with the reading of a machine's contributions in `followMachineContributions`
+(`src/renderer/src/components/extensions/surfaces/machinePanelRows.ts`); it keeps the servers of each door in
+`src/renderer/src/modules/door-servers.ts`, which `src/renderer/src/components/extensions/surfaces/SurfaceDoorPane.tsx`
+reads to draw the merged door. An extension that only other servers have stands on the rail once, its glyph read from
+the first in `src/renderer/src/modules/extension-rail-icons.tsx`. A frame door cannot be merged, so each machine's frame
+door is drawn through `MachineSurface` in `src/renderer/src/components/extensions/ExtensionSurfaceMount.tsx`. The phone
+groups every server's doors in `mobile/src/features/doors/machineDoors.ts`, reaches each over the carried connection
+(a target's `machine`) in `mobile/src/api/desktopStudio.ts`, and draws the merged door in
+`mobile/src/features/doors/useMergedDoorSession.ts` (doc: `mobile/docs/doors.md`). Tests:
+`packages/surface-reader/test/merge.test.ts`, `packages/extension-sdk/test/door-merge.test.ts`,
 `src/renderer/src/modules/machine-doors.test.ts`, `mobile/src/features/doors/machineDoors.regression.test.js`,
 `mobile/src/api/extensionDoors.regression.test.js`.
 

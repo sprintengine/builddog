@@ -45,6 +45,7 @@ import { Tooltip } from '../../ui/Tooltip'
 import { ComponentIcon } from './componentIcons'
 import { CONTEXT_MENU_SHORTCUT, useContextMenu, withoutContextMenu } from './componentsMenu'
 import { callbackOf, ColumnContext, isMac, QuietTextContext, toneInk, useComponents } from './componentsContext'
+import { MERGED_AWAY_PROP } from '../../../../../../packages/surface-reader/src/merge'
 
 type Props = { node: ComponentNode; path: string }
 
@@ -421,6 +422,7 @@ function BoardCardView({ node, path, laneId: lane }: Props & { laneId: string })
           : {})}
         {...(footer ? { footer } : {})}
         selected={node.props.selected === true}
+        dimmed={node.props[MERGED_AWAY_PROP] === true}
         {...(callback
           ? {
               onSelect: () => {

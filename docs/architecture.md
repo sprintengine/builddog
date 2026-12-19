@@ -1,0 +1,126 @@
+# How BuildDog fits together: servers, clients and extensions
+
+This document describes the target architecture: the shape that BuildDog is
+built towards. It is the summary of every decision record in force in
+`docs/decisions/`, and each rule below names its record. It does not describe
+how far the code has got. A gap between the code and this document is work
+to do, and it belongs on the task board.
+
+Read it before you change anything that crosses a machine, such as chats,
+extensions, pairing, the phone or the web client. Rewrite it in the same change
+that accepts or supersedes a record.
+
+## What BuildDog is
+
+BuildDog is one app that runs across all of a person's machines. A window, a
+browser tab or the phone connects to each machine's server and shows
+everything as if it were one computer: every chat and every extension, from
+every machine. Servers do not know about each other. The client does the
+joining. (Record 0001.)
+
+## The pieces
+
+```mermaid
+flowchart LR
+  subgraph desk["A desktop (mac-mini)"]
+    srv["Desktop server<br/>chats, agents, extensions"]
+    wsl["WSL or SSH server<br/>chats, agents, extensions"]
+    box["Chat container server"]
+  end
+  subgraph air["Another desktop (dev-macbook-air)"]
+    srv2["Desktop server<br/>chats, agents, extensions"]
+  end
+  win["A desktop window<br/>(client)"]
+  phone["Phone<br/>(client)"]
+  tab["Browser tab<br/>(client)"]
+
+  win -- "local or tailnet" --> srv
+  win -- "local or tailnet" --> srv2
+  win -- "wsl: or ssh:, or relay" --> wsl
+  win -- "relay" --> box
+  phone -- "tailnet" --> srv
+  phone -- "tailnet" --> srv2
+  phone -- "relay" --> wsl
+  tab -- "web listener" --> srv
+  srv -. "carries relay sockets" .-> wsl
+  srv -. "carries relay sockets" .-> box
+```
+
+Every client reaches every server that belongs to its person, and draws them
+as one app. The solid arrows are connections that a client opens. The dotted
+arrows are the only way in which one server touches another: a desktop
+carries a paired device's socket to its own WSL distributions, SSH machines
+and chat containers. It does not read what it carries. (Record 0001.)
+
+**A server** runs on every machine that BuildDog works on: inside the desktop
+app, inside each WSL distribution, on each SSH machine, in each chat
+container, and as a standalone `studio-server serve`. A server owns its
+machine's data and agents: chats and their logs, the agent CLIs, files and
+git, worktrees, pairing and permissions, and the extensions that are installed
+there. It draws nothing. (`docs/design/studio-server.md`, section 1.1.)
+
+**A client** draws. A desktop window, a browser tab and the phone are clients.
+Each one holds a connection to every server that it reaches, builds every
+view from what those servers send, and keeps its own preferences, such as
+filters and what it showed last. (Record 0001.)
+
+## How a client reaches a machine
+
+A client names each way to a server as a route
+(`packages/studio-protocol/src/environment.ts`):
+
+| Route                  | What it reaches                                                                                         |
+| ---------------------- | ------------------------------------------------------------------------------------------------------- |
+| `local`                | This machine's own server.                                                                              |
+| `wsl:<distro>`         | The server inside a WSL distribution of this PC.                                                        |
+| `tailnet:<pairing>`    | A desktop that is paired over Tailscale, at `/tailnet/v1/studio`, with the pairing's token and scopes.  |
+| `ssh:<machine>`        | The server on an SSH machine that this client saved.                                                    |
+| `relay:<pairing>.<id>` | A WSL distribution, an SSH machine or a container of a paired desktop, carried by that desktop.         |
+
+The server checks the pairing's grant on every call. A device is carried
+further than the desktop only when it is the owner's own device on that
+desktop. (`docs/conversations.md`, "Trust boundaries".)
+
+## Records live on one server
+
+Every record stays on the server where it was made: a chat, its log, a task,
+an extension's data. Another machine reads it from that server while it shows
+it, and keeps no record of its own. That is why no chat record names another
+machine (`AGENTS.md`). A client sends every change back to the record's
+server, and that server's agents do the work. A client may keep a small cache
+of what it last saw, so that it can draw it while that machine is away.
+(Record 0001.)
+
+## Extensions
+
+An extension is installed on a server, and it belongs to that server as a chat
+does. Its worker, its storage and its tools for agents live there, beside the
+agents that use them. One machine may have an extension that another does
+not. A worker never reaches another machine.
+(`packages/extension-sdk/guide/start.md`, "Where it runs, and who draws it".)
+
+An extension draws in one of two ways:
+
+- **A surface.** The worker sends a layout and a block of data, and the client
+  draws them with its own controls. No extension code runs in the client. The
+  server keeps each viewer's own state under `/view`.
+  (`docs/design/extension-surfaces.md`.)
+- **A frame** (`"ui": "html"`). This is code in a sandboxed frame in the client.
+  It talks only to its own worker and has no network.
+
+**A client shows one door for each extension, merged from every machine that
+has it.** (Record 0002.)
+
+- The client keeps one surface session for each server that has the
+  extension, and a layer over them draws one door.
+- The extension declares in `extension.json` which lists are joined and which
+  values are added up. Every joined item is drawn against its own server's data
+  and goes back to its own server when it is pressed.
+- The door's sidebar joins every machine's rows, with each machine's rows
+  together under its name. The extension declares which rows belong to the
+  whole door, and the client keeps every server on the row that the person
+  chose.
+- A row, an action or a setting that belongs to the whole door is sent to
+  every server, and each server acts on its own records only.
+- A door that declares nothing is still one door. Choosing a machine's row
+  draws that machine's surface.

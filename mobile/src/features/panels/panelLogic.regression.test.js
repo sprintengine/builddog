@@ -11,6 +11,7 @@ const {
   PHONE_DRAWN_COMPONENTS,
   decodeAgentChoice,
   encodeAgentChoice,
+  isAwayItem,
   nextSort,
   phoneDraws,
   pickedAgentChoice,
@@ -128,4 +129,10 @@ test("an agent choice keeps its effort on another model of the same runtime, and
   assert.deepEqual(pickedAgentChoice(null, "claude-code", "opus"), { cli: "claude-code", model: "opus" });
   assert.deepEqual(decodeAgentChoice(encodeAgentChoice(current)), current);
   assert.equal(decodeAgentChoice(""), null);
+});
+
+test("only a merged door's item whose server is out of reach is drawn dimmed", () => {
+  assert.equal(isAwayItem({ type: "BoardCard", props: { $away: true, title: "Ship it" }, children: [] }), true);
+  assert.equal(isAwayItem({ type: "BoardCard", props: { title: "Ship it" }, children: [] }), false);
+  assert.equal(isAwayItem({ type: "ListItem", props: { $away: "yes" }, children: [] }), false);
 });

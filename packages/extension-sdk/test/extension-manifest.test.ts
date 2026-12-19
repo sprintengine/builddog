@@ -626,6 +626,60 @@ test('a door may list its own navigation in the sidebar', () => {
   refusedAt(base({ tier: 'ui', contributes: { panels: [panel({ sidebar: true })] } }), 'contributes.panels[0].sidebar')
 })
 
+test('a surface door may say which lists a client joins and which values it adds up across machines', () => {
+  const surfaceDoor = (merge: unknown) => {
+    const { entry: _entry, ...rest } = panel({ ui: 'surface', sidebar: true })
+    return {
+      ...base({ tier: 'worker', contributes: { doors: [{ ...rest, merge }] } }),
+      main: 'src/main.ts',
+    }
+  }
+  const good = { lists: ['/lanes/*', '/projects'], sum: ['/view/counts/*'] }
+  const manifest = accepted(surfaceDoor(good))
+  const door = manifest.contributes.doors[0]!
+  assert.deepEqual(door.merge, good)
+  accepted(surfaceDoor({ lists: ['/projects'] }))
+  accepted(surfaceDoor({ sum: ['/view/counts/todo'] }))
+  accepted(surfaceDoor({ lists: ['/a~1b/*'] }))
+  // A BuildDog before 0.14.0 does not know the field, so an author asks for 0.14.0, and this BuildDog reads it.
+  refusedAt(surfaceDoor(good), 'engines.studio', /at least >=0\.14\.0/, { authoring: true })
+  const asked = accepted({ ...surfaceDoor(good), engines: { studio: '>=0.14.0' } }, { authoring: true })
+  assert.deepEqual(studioReadsManifest(asked), { ok: true })
+
+  // A client cannot merge a frame.
+  refusedAt(
+    base({ tier: 'ui', contributes: { doors: [panel({ merge: { lists: ['/projects'] } })] } }),
+    'contributes.doors[0].merge',
+    /only for a door with "ui": "surface"/,
+  )
+  // A merge that names no path says nothing, so it is refused as a likely typo.
+  refusedAt(surfaceDoor({}), 'contributes.doors[0].merge', /at least one path/)
+  refusedAt(surfaceDoor({ lists: [], sum: [] }), 'contributes.doors[0].merge', /at least one path/)
+  // Each path is a JSON Pointer whose last segment alone may be `*`.
+  refusedAt(surfaceDoor({ lists: ['lanes/*'] }), 'contributes.doors[0].merge.lists[0]', /starts with \//)
+  refusedAt(surfaceDoor({ lists: ['/lanes/*/cards'] }), 'contributes.doors[0].merge.lists[0]', /last segment/)
+  refusedAt(surfaceDoor({ lists: ['/lanes/to*'] }), 'contributes.doors[0].merge.lists[0]', /last segment/)
+  refusedAt(surfaceDoor({ sum: ['/view//counts'] }), 'contributes.doors[0].merge.sum[0]', /empty segment/)
+  refusedAt(surfaceDoor({ sum: ['/view/counts/'] }), 'contributes.doors[0].merge.sum[0]', /empty segment/)
+  refusedAt(surfaceDoor({ lists: ['/__proto__/x'] }), 'contributes.doors[0].merge.lists[0]', /__proto__/)
+  refusedAt(surfaceDoor({ lists: ['/a/constructor'] }), 'contributes.doors[0].merge.lists[0]', /__proto__/)
+  refusedAt(surfaceDoor({ lists: ['/a~2b'] }), 'contributes.doors[0].merge.lists[0]', /~0/)
+  refusedAt(surfaceDoor({ lists: [`/${'a'.repeat(256)}`] }), 'contributes.doors[0].merge.lists[0]', /at most 256/)
+  refusedAt(surfaceDoor({ lists: [7] }), 'contributes.doors[0].merge.lists[0]', /string/)
+  refusedAt(surfaceDoor({ lists: ['/projects', '/projects'] }), 'contributes.doors[0].merge.lists[1]', /duplicate/)
+  // At most 32 paths in each list.
+  const many = Array.from({ length: 33 }, (_, index) => `/lists/l${index}`)
+  refusedAt(surfaceDoor({ lists: many }), 'contributes.doors[0].merge.lists', /at most 32/)
+  accepted(surfaceDoor({ lists: many.slice(0, 32) }))
+  // It names the sidebar rows that belong to the whole door by their ids.
+  accepted(surfaceDoor({ lists: ['/projects'], rows: ['*', 'all'] }))
+  refusedAt(surfaceDoor({ lists: ['/projects'], rows: [''] }), 'contributes.doors[0].merge.rows[0]')
+  refusedAt(surfaceDoor({ lists: ['/projects'], rows: ['*', '*'] }), 'contributes.doors[0].merge.rows[1]', /duplicate/)
+  // It holds lists, sum and rows, and nothing else.
+  refusedAt(surfaceDoor({ lists: ['/projects'], join: ['/x'] }), 'contributes.doors[0].merge.join', /not a field/)
+  refusedAt(surfaceDoor(['/projects']), 'contributes.doors[0].merge', /object/)
+})
+
 test('a rail glyph is an SVG image of at most 32 KiB', () => {
   assert.equal(DOOR_RAIL_ICON_MAX_BYTES, 32 * 1024)
   assert.equal(railIconProblem('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"></svg>'), null)

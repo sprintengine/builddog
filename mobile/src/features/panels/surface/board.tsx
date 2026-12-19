@@ -38,7 +38,7 @@ import {
   type LaneGeometry,
   type StepDirection,
 } from "../boardLogic";
-import { callbackOf } from "../panelLogic";
+import { callbackOf, isAwayItem } from "../panelLogic";
 import { ColumnContext, FooterContext, usePanelView } from "./context";
 import type { Measurable } from "./gestures";
 import { PanelIcon } from "./icons";
@@ -453,6 +453,7 @@ function BoardCardView({ node, path }: Props) {
     ...steps.map((step) => ({ name: `move-${step}`, label: STEP_WORDS[step] })),
   ];
   const dragging = board.drag?.cardId === id;
+  const away = isAwayItem(node);
   return (
     <View
       ref={ref}
@@ -527,7 +528,9 @@ function BoardCardView({ node, path }: Props) {
         clear();
         if (now?.lifted) board.cancel();
       }}
-      style={dragging ? styles.inFlight : null}
+      // A card of a merged door's server that is out of reach is drawn dimmed, and it takes no touch.
+      pointerEvents={away ? "none" : "auto"}
+      style={dragging ? styles.inFlight : away ? styles.away : null}
     >
       <CardFace node={node} path={path} />
       {context.sheet}
@@ -554,6 +557,7 @@ const styles = StyleSheet.create({
   card: { gap: space["2xs"], padding: space.lg, borderRadius: radius.overlay, borderWidth: 1 },
   footer: { flexDirection: "row", alignItems: "center", gap: space.xs, marginTop: space["2xs"], minWidth: 0 },
   inFlight: { opacity: 0.35 },
+  away: { opacity: 0.5 },
   floating: {
     position: "absolute",
     left: 0,

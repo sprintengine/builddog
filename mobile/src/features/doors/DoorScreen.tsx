@@ -11,10 +11,10 @@ import { useSessionData } from "../../navigation/SessionDataProvider";
 import { useTheme, useThemedStyles } from "../../theme/ThemeProvider";
 import { space, typography, type Theme } from "../../theme/tokens";
 import { copy } from "../../../../src/shared/copy";
-import { doorRowToRestore, type SurfacePanelSession } from "../../../../packages/surface-reader/src/session";
+import { doorRowToRestore } from "../../../../packages/surface-reader/src/session";
 import type { ExtensionDoorNavEventName, ExtensionDoorNavEvents } from "../../../../packages/extension-sdk/src/door-nav";
 import { askToOpenLink } from "../panels/askToOpenLink";
-import { SurfacePanelBody } from "../panels/SurfacePanelScreen";
+import { SurfaceSessionView } from "../panels/SurfacePanelScreen";
 import { createDoorHost, type DoorHost } from "./doorHost";
 import {
   DOOR_PAGE_BRIDGE,
@@ -28,55 +28,63 @@ import {
 } from "./doorLogic";
 import { DoorNavList } from "./DoorNavList";
 import { useDoorSource } from "./DoorSourceContext";
-import { doorOriginKey, doorTitleOf, type DoorMachine, type DoorOrigin } from "./machineDoors";
+import {
+  doorEntriesOf,
+  doorEntryKey,
+  doorEntryTitle,
+  doorOriginKey,
+  doorOriginsOf,
+  doorTitleOf,
+  joinsDoors,
+  type DoorToOpen,
+} from "./machineDoors";
+import { useMergedDoorSession, type MergedDoorOrigin } from "./useMergedDoorSession";
 
-// One door of an extension on a paired desktop, full screen, drawn from the
-// same document and through the same host calls as the desktop's own window
-// draws it. The frame runs in a WebView, inside the phone's wrapper page
-// (`doorPageHtml`), and the phone passes its host calls to the desktop over
+// One door of an extension, full screen, drawn from the same document and
+// through the same host calls as a desktop's own window draws it.
+//
+// A surface door (`ui: "surface"`) of the owner's own machines is one door,
+// merged from every server that the phone reaches and that has it: each
+// paired desktop that is the owner's own, and each of its WSL distributions
+// and SSH machines (machineDoors.ts). The screen lists every one of those
+// servers while it is open, and draws through the layer that merges one door
+// from a session for each server (`useMergedDoorSession`), handing it servers
+// as they come and go. Its list is the merged `/nav`, in which each machine's
+// rows stand under the machine's name. The phone draws it in its own
+// controls, with the view that draws a surface panel, in no workspace.
+//
+// A frame door (any other `ui`) cannot be merged, since its page is the
+// extension's own code. It is one door for each server, named for its
+// machine. Its frame runs in a WebView, inside the phone's wrapper page
+// (`doorPageHtml`), and the phone passes its host calls to that server over
 // its one connection there (`doorHost.ts`), where each is checked as the
-// extension and as this phone's pairing.
+// extension and as this phone's pairing. A door of a desktop that is not the
+// owner's own is one door for that desktop alone, in the same way.
 //
 // A door that keeps its navigation in the sidebar (`sidebar: true`) opens on
-// that list, drawn by the phone. Its frame loads behind the list, so that it
+// that list, drawn by the phone. Its door loads behind the list, so that it
 // can set the list and so that a row opens at once. A press on a row selects
 // it in the door and shows the door; Back from the door returns to the list.
-//
-// A surface door (`ui: "surface"`) has no frame and no WebView: the phone
-// draws it in its own controls, with the body that draws a surface panel, in
-// no workspace. Its list is the door's model at `/nav`, which the session
-// reads, and a press on the list goes to its worker as an action.
-//
-// A door of one of the desktop's WSL distributions or SSH machines
-// (`machine`) is drawn from the server there, which hosts its extension: every
-// call for it goes over the connection that the desktop carries to that
-// server (machineDoors.ts), never over the desktop's own.
 
-/** The last navigation that each door set, so that the list shows at once when the door is opened again. */
+/** The last navigation that each door set, by the door's entry (`doorEntryKey`), so that the list shows at once when the door is opened again. */
 const lastNav = new Map<string, DoorNav>();
 
 const TOAST_TONES: Record<string, ToastTone> = { good: "success", warn: "warn", error: "error" };
 
-/** A door to open: of a paired desktop, and of one of its machines when `machine` names one. */
-export type DoorToOpen = { deviceId: string; machine?: DoorMachine; extensionId: string; doorId: string; title: string };
+/** One origin's answer to the screen's listing: its doors, or why it could not list them. */
+type Listed = { ok: true; doors: PhoneDoor[] } | { ok: false; message: string };
 
-export type DoorScreenProps = {
-  deviceId: string;
-  /** The desktop's WSL distribution or SSH machine whose server hosts the door; absent for the desktop's own door. */
-  machine?: DoorMachine;
-  extensionId: string;
-  doorId: string;
-  /** The door's title, shown until the desktop has said it. */
-  title?: string;
+export type DoorScreenProps = DoorToOpen & {
   onBack: () => void;
-  /** Another door of the same server, which a door's frame asked to open. */
+  /** Another door of the same extension, which a door's frame asked to open. */
   onOpenDoor: (door: DoorToOpen) => void;
   /**
-   * A chat of the desktop, by its workspace and its agent's id, which a surface
-   * door asked to open. Absent where the phone cannot open the door's chats,
-   * and the door then says that the chat could not be opened.
+   * A chat of a desktop, by the desktop, its workspace and its agent's id,
+   * which a surface door asked to open. The door hands this only a press that
+   * went to a desktop's own server. Absent where the phone cannot open the
+   * door's chats, and the door then says that the chat could not be opened.
    */
-  onOpenChat?: (target: { workspaceId: string; agentId: string }) => void;
+  onOpenChat?: (target: { deviceId: string; workspaceId: string; agentId: string }) => void;
 };
 
 export function DoorScreen({ deviceId, machine, extensionId, doorId, title, onBack, onOpenDoor, onOpenChat }: DoorScreenProps) {
@@ -85,23 +93,28 @@ export function DoorScreen({ deviceId, machine, extensionId, doorId, title, onBa
   const toast = useToast();
   const source = useDoorSource();
   const navigation = useNavigation();
-  const { sessions } = useSessionData();
-  const found = sessions.find((entry) => entry.deviceId === deviceId) ?? null;
-  // The same desktop and machine from one session read to the next: a status
-  // or a last-seen stamp moving is no reason to draw the door again.
-  const reach = found ? [found.baseUrl, found.deviceToken, machine?.environmentId ?? ""].join("\u0000") : "";
-  const origin = useMemo<DoorOrigin | null>(
-    () => (found ? { session: found, machine: machine ?? null } : null),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [reach],
-  );
-  const originKey = doorOriginKey({ session: { deviceId }, machine: machine ?? null });
+  const { sessions, sharedPlaces } = useSessionData();
+  // A door that names its server is drawn from that server alone. Otherwise every server of the owner's that the
+  // phone reaches is asked whether it has the door.
+  const pinnedKey = deviceId ? doorOriginKey({ session: { deviceId }, machine: machine ?? null }) : null;
+  const all = useMemo<MergedDoorOrigin[]>(() => {
+    if (deviceId) {
+      const found = sessions.find((entry) => entry.deviceId === deviceId);
+      return found ? [{ session: found, machine: machine ?? null }] : [];
+    }
+    return doorOriginsOf(sessions, sharedPlaces).filter((origin) => joinsDoors(origin.session));
+  }, [sessions, sharedPlaces, deviceId, machine]);
+  // The same servers from one session read to the next: a status or a last-seen stamp moving is no reason to
+  // ask them again or to draw the door again.
+  const reach = all
+    .map(({ session, machine: on }) => [session.deviceId, session.baseUrl, session.deviceToken, on?.environmentId ?? "", on?.name ?? ""].join("\u0000"))
+    .join("\n");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const origins = useMemo(() => all, [reach]);
 
-  const navKey = `${originKey}\n${extensionId}\n${doorId}`;
-  // The door holds its server's connection while it is on screen, and lets it go when it closes.
-  useEffect(() => (origin ? source.hold(origin) : undefined), [origin, source]);
-  const [doors, setDoors] = useState<PhoneDoor[] | null>(null);
-  const [failure, setFailure] = useState<string | null>(null);
+  const navKey = doorEntryKey(extensionId, doorId, pinnedKey);
+  const [listed, setListed] = useState<Readonly<Record<string, Listed>>>({});
+  const [frameFailure, setFrameFailure] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [page, setPage] = useState<string | null>(null);
   const [nav, setNav] = useState<DoorNav | null>(() => lastNav.get(navKey) ?? null);
@@ -112,54 +125,111 @@ export function DoorScreen({ deviceId, machine, extensionId, doorId, title, onBa
   const themeRef = useRef(themeId);
   themeRef.current = themeId;
   const locale = useMemo(() => Intl.DateTimeFormat().resolvedOptions().locale, []);
-  const latest = useRef({ onOpenDoor, toast, doors });
-  latest.current = { onOpenDoor, toast, doors };
   // Each page is a new document with its own gate.
   const gate = useMemo(() => {
     void page;
     return createDoorNavigationGate();
   }, [page]);
 
-  const door = doors?.find((each) => each.extensionId === extensionId && each.doorId === doorId) ?? null;
+  // What each server's extensions offer now: whether the door is still there, its title, and whether it keeps a
+  // navigation list. A server that could not answer is asked again on a retry.
+  useEffect(() => {
+    let live = true;
+    setFrameFailure(null);
+    setListed((current) => Object.fromEntries(Object.entries(current).filter(([, answer]) => answer.ok)));
+    for (const origin of origins)
+      void source.list(origin).then((answer) => {
+        if (!live) return;
+        const key = doorOriginKey(origin);
+        setListed((current) => ({
+          ...current,
+          [key]: answer.ok
+            ? { ok: true, doors: answer.data ?? [] }
+            : { ok: false, message: answer.message ?? copy.phone.doors.couldNotOpen },
+        }));
+      });
+    return () => {
+      live = false;
+    };
+  }, [origins, source, attempt]);
+
+  // The door, from every server that has it: merged for a surface door of the owner's own servers, and the first
+  // server's alone otherwise.
+  const entries = doorEntriesOf(
+    origins.flatMap((origin) => {
+      const answer = listed[doorOriginKey(origin)];
+      return answer?.ok ? [{ origin, doors: answer.doors }] : [];
+    }),
+  );
+  const matches = entries.filter((each) => each.door.extensionId === extensionId && each.door.doorId === doorId);
+  const entry = matches.find((each) => each.merged) ?? matches[0] ?? null;
+  const door = entry?.door ?? null;
   const sidebar = door?.sidebar ?? false;
   const surface = door?.surface ?? false;
-  const [surfaceSession, setSurfaceSession] = useState<SurfacePanelSession | null>(null);
+  const holdingKey = (entry?.origins ?? []).map(doorOriginKey).join("\n");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const holding = useMemo(() => entry?.origins ?? [], [holdingKey]);
+  const frameOrigin = !surface ? (holding[0] ?? null) : null;
+  const frameKey = frameOrigin ? doorOriginKey(frameOrigin) : null;
+  const frameDoors = frameKey ? listed[frameKey] : undefined;
+  const latest = useRef({ onOpenDoor, toast, frameDoors });
+  latest.current = { onOpenDoor, toast, frameDoors };
+
+  // Once every server has answered and none has the door, the door is gone, or could not be listed.
+  const settled = origins.length > 0 && origins.every((origin) => listed[doorOriginKey(origin)] !== undefined);
+  let failure = frameFailure;
+  if (!entry && settled) {
+    const refused = origins.map((origin) => listed[doorOriginKey(origin)]).find((answer) => answer && !answer.ok);
+    failure =
+      refused && !refused.ok
+        ? refused.message
+        : pinnedKey && machine
+          ? copy.phone.doors.onMachine.gone(machine.name)
+          : copy.phone.doors.gone;
+  }
+
+  // The door holds the connection of each server that has it while it is on screen, and lets each go when it
+  // closes or the server no longer has it.
+  useEffect(() => {
+    const releases = holding.map((origin) => source.hold(origin));
+    return () => {
+      for (const release of releases) release();
+    };
+  }, [holding, source]);
+
+  // A door with a list opens on it, once the door is found.
+  const opensOn = door ? (door.sidebar ? "list" : "door") : null;
+  useEffect(() => {
+    if (opensOn) setInDoor(opensOn === "door");
+  }, [opensOn, attempt]);
+
+  const merged = useMergedDoorSession({
+    origins: surface ? holding : null,
+    merge: door?.merge ?? null,
+    extensionId,
+    doorId,
+    extensionName: door?.extensionName ?? extensionId,
+    onOpenChat,
+  });
+  const surfaceSession = merged.session;
   // Whether a surface door cannot be drawn now: with no list to show, its sentence and its retry button show instead.
   const [surfaceDown, setSurfaceDown] = useState(false);
   // What the person pressed in a surface door's list before the door was drawn, sent once it is.
   const heldPresses = useRef<{ event: ExtensionDoorNavEventName; payload: unknown }[]>([]);
 
-  // What the desktop's extensions offer now: whether the door is still there,
-  // its title, and whether it keeps a navigation list.
-  useEffect(() => {
-    if (!origin) return;
-    let live = true;
-    setFailure(null);
-    void source.list(origin).then((listed) => {
-      if (!live) return;
-      if (!listed.ok) return setFailure(listed.message ?? copy.phone.doors.couldNotOpen);
-      const doorsThere = listed.data ?? [];
-      setDoors(doorsThere);
-      const opened = doorsThere.find((each) => each.extensionId === extensionId && each.doorId === doorId);
-      if (!opened) setFailure(machine ? copy.phone.doors.onMachine.gone(machine.name) : copy.phone.doors.gone);
-      else setInDoor(!opened.sidebar);
-    });
-    return () => {
-      live = false;
-    };
-  }, [origin, source, machine, extensionId, doorId, attempt]);
-
+  // The row that the person chose when the door was open before. The phone keeps the list while it runs, and the
+  // door is told the row again once the row is drawn, since a viewer starts with fresh data each time. A merged
+  // door's rows come in as each server answers, so the row is waited for until the person uses the list.
+  const remembered = useRef<string | null>(null);
   // A surface door's list, from its session, and what was pressed while it loaded, to its worker.
   useEffect(() => {
     if (!surfaceSession) return;
     let shown = "";
-    // The row that the person chose when the door was open before. The phone keeps the list while it runs, and
-    // the door is told the row again once it is drawn, since a viewer starts with fresh data each time.
-    let remembered = lastNav.get(navKey)?.selected ?? null;
+    remembered.current = lastNav.get(navKey)?.selected ?? null;
     const follow = () => {
       if (surfaceSession.state().view?.ok) {
-        const restore = doorRowToRestore(surfaceSession.state().nav, remembered);
-        remembered = null;
+        const restore = doorRowToRestore(surfaceSession.state().nav, remembered.current);
+        if (restore !== null || surfaceSession.state().nav?.selected) remembered.current = null;
         if (restore !== null) surfaceSession.navigate("nav.select", { id: restore });
         for (const held of heldPresses.current.splice(0)) surfaceSession.navigate(held.event, held.payload as never);
       }
@@ -181,6 +251,7 @@ export function DoorScreen({ deviceId, machine, extensionId, doorId, title, onBa
 
   /** The person used the list: a frame door's frame hears it, and a surface door's worker. */
   function tellDoor<E extends ExtensionDoorNavEventName>(event: E, payload: ExtensionDoorNavEvents[E]): void {
+    remembered.current = null;
     if (!surface) {
       if (event === "nav.select") hostRef.current?.select((payload as { id: string }).id);
       else if (event === "nav.create") hostRef.current?.create();
@@ -194,15 +265,16 @@ export function DoorScreen({ deviceId, machine, extensionId, doorId, title, onBa
     else heldPresses.current.push({ event, payload });
   }
 
-  const doorFound = door !== null && !surface;
+  // A frame door's page, from its one server.
   useEffect(() => {
-    if (!origin || !doorFound) return;
-    const studio = source.studio(origin);
+    if (!frameOrigin || !frameKey) return;
+    const studio = source.studio(frameOrigin);
+    const on = frameOrigin.machine;
     let closed = false;
     let hash = "";
     const fail = (error: unknown) => {
       if (closed) return;
-      setFailure(error instanceof Error ? error.message : String(error) || copy.phone.doors.couldNotOpen);
+      setFrameFailure(error instanceof Error ? error.message : String(error) || copy.phone.doors.couldNotOpen);
     };
     const host = createDoorHost({
       post: (message) => webViewRef.current?.injectJavaScript(doorDeliverScript(message)),
@@ -221,14 +293,18 @@ export function DoorScreen({ deviceId, machine, extensionId, doorId, title, onBa
             tone: TOAST_TONES[String(params.tone)] ?? "neutral",
           }),
         openDoor(id) {
-          const other = latest.current.doors?.find((each) => each.extensionId === extensionId && each.doorId === id);
+          const listedThere = latest.current.frameDoors;
+          const other = listedThere?.ok
+            ? listedThere.doors.find((each) => each.extensionId === extensionId && each.doorId === id)
+            : undefined;
           if (!other) return false;
+          // Another surface door of the owner's own servers opens merged, and any other door on this server.
+          const joins = other.surface && joinsDoors(frameOrigin.session);
           latest.current.onOpenDoor({
-            deviceId,
-            ...(machine ? { machine } : {}),
             extensionId,
             doorId: id,
-            title: doorTitleOf(other.title, machine ?? null),
+            title: joins ? other.title : doorTitleOf(other.title, on),
+            ...(joins ? {} : { deviceId: frameOrigin.session.deviceId, ...(on ? { machine: on } : {}) }),
           });
           return true;
         },
@@ -246,9 +322,9 @@ export function DoorScreen({ deviceId, machine, extensionId, doorId, title, onBa
           askToOpenLink(
             {
               // The links that a person allowed are kept for this server's extension, not for one of the same id elsewhere.
-              deviceId: originKey,
+              deviceId: frameKey,
               extensionId,
-              extensionName: latest.current.doors?.find((each) => each.extensionId === extensionId)?.extensionName ?? extensionId,
+              extensionName: door?.extensionName ?? extensionId,
             },
             url,
           ),
@@ -284,7 +360,9 @@ export function DoorScreen({ deviceId, machine, extensionId, doorId, title, onBa
       hostRef.current = null;
       setPage(null);
     };
-  }, [origin, source, doorFound, extensionId, doorId, deviceId, machine, originKey, navKey, locale, attempt]);
+    // The door's extension name is read when a link is pressed, and changes nothing that the page holds.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [frameOrigin, frameKey, source, extensionId, doorId, navKey, locale, attempt]);
 
   // The phone's theme moved: the frame is told, as a window tells its frames.
   useEffect(() => {
@@ -304,12 +382,7 @@ export function DoorScreen({ deviceId, machine, extensionId, doorId, title, onBa
     return () => subscription.remove();
   }, [navigation, backToList]);
 
-  // A machine's surface door says that its machine is out of reach, not the desktop.
-  const surfaceWords = useMemo(
-    () => (machine ? { ...copy.phone.doors.surface, away: copy.phone.doors.onMachine.away(machine.name) } : copy.phone.doors.surface),
-    [machine],
-  );
-  const doorTitle = door ? doorTitleOf(door.title, machine ?? null) : (title ?? "");
+  const doorTitle = entry ? doorEntryTitle(entry) : (title ?? "");
   const selectedLabel = nav?.selected ? (nav.items.find((item) => item.id === nav.selected)?.label ?? null) : null;
   const opening = copy.phone.doors.opening(doorTitle);
   const showList = sidebar && !inDoor && !failure && !(surfaceDown && !nav);
@@ -327,17 +400,17 @@ export function DoorScreen({ deviceId, machine, extensionId, doorId, title, onBa
             importantForAccessibility={showList ? "no-hide-descendants" : "auto"}
             style={styles.fill}
           >
-            <SurfacePanelBody
-              deviceId={deviceId}
-              {...(machine ? { machine: machine.environmentId } : {})}
-              extensionId={extensionId}
-              extensionName={door.extensionName}
-              onOpenChat={onOpenChat}
+            <SurfaceSessionView
+              away={merged.away}
+              awayInert={merged.awayInert}
+              failure={merged.failure}
+              locale={merged.locale}
               onDown={setSurfaceDown}
-              onSession={setSurfaceSession}
-              panelId={doorId}
-              words={surfaceWords}
-              workspaceId={null}
+              onRetry={merged.retry}
+              openUrl={merged.openUrl}
+              runtimes={merged.runtimes}
+              session={surfaceSession}
+              words={copy.phone.doors.surface}
             />
           </View>
         ) : null}

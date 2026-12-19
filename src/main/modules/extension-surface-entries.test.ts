@@ -167,6 +167,27 @@ test('an approved code-free extension is served with no entries', async () => {
   })
 })
 
+// A client merges a surface door across the machines that have the extension,
+// as the door's `merge` says, so what `extension.contributions` answers must
+// carry it as the manifest declared it.
+test('a surface door’s merge reaches the client with the door', async () => {
+  await withTempDir(async (root) => {
+    const merge = { lists: ['/lanes/*', '/projects'], sum: ['/view/counts/*'] }
+    const folder = writeExtensionFolder(join(root, 'local.board'), {
+      manifest: extensionManifest({
+        id: 'board',
+        contributes: { doors: [{ id: 'tasks', title: 'Tasks', ui: 'surface', sidebar: true, merge }] },
+      }),
+    })
+    const { modules } = await discoverUserModules(root, grantsFor(folder))
+    const { extensions, failures } = collectExtensionContributions(modules)
+    assert.deepEqual(failures, {})
+    const door = extensions.find((extension) => extension.id === 'local.board')?.extension.contributes.doors[0]
+    assert.equal(door?.ui, 'surface')
+    assert.deepEqual(door?.merge, merge)
+  })
+})
+
 // An entry escaping the extension's folder is rejected with an explicit error
 // that never leaks an absolute path. Manifest validation already rejects ".."
 // and absolute paths, so this exercises the defense-in-depth containment layer

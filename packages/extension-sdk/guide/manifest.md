@@ -117,6 +117,21 @@ answers the least tier a manifest needs.
     { "id": "tasks", "title": "My tasks", "ui": "surface", "railIcon": "assets/tasks.svg", "sidebar": true }
   ]
   ```
+- A surface door may name a **`merge`**, which says how the door is merged
+  when the extension is on several of the person's machines. Every client (the desktop window, a
+  browser tab and the phone) shows one door for each extension, merged from
+  every machine that the client reaches and that has the extension. `lists`
+  names the lists of the door's data whose items are joined from every
+  machine, and `sum` names the numbers that are added up. Each is a JSON
+  Pointer whose last segment alone may be `*`, which stands for any one key.
+  A frame door cannot be merged, and a `merge` that names no path is refused.
+  The `surfaces` topic says how a client draws a merged door, and what that
+  asks of its layout.
+
+  ```json
+  { "id": "board", "title": "Board", "ui": "surface", "sidebar": true,
+    "merge": { "lists": ["/lanes/*", "/projects"], "sum": ["/view/counts/*"] } }
+  ```
 - **`customEditors`** open the person's files of a type in the extension's
   own editor, drawn in a frame in the file's tab like a panel. An editor names
   the file-name suffixes (`extensions`, with the dot) and exact file names
@@ -388,6 +403,10 @@ markers.
 | `contributes.doors[].ui` | `html` \| `surface` |  | 0.13.0 |  | How the door is drawn. `surface`: the extension’s worker (`main`) defines the door with `definePanel` from `@builddog/extension-sdk/surfaces` and hands it to `host.registerPanels`, as it does a surface panel, and BuildDog draws it with its own controls, full window, in the desktop window, a paired window, a browser tab and natively on the phone. A surface door has no `entry`, and no panel of the extension has its id. `html` (the default): its entry draws its own page in a sandboxed frame. |
 | `contributes.doors[].railIcon` | string |  | 0.13.0 |  | An SVG image in the extension, at most 32 KiB, that stands on the app rail at the window’s left edge, below BuildDog’s own glyphs. Clicking it opens the door, and the door’s `title` is its name. BuildDog draws it with the colours that it holds, as a picture, so its scripts, event handlers and links do nothing. A door without one has no glyph on the rail. |
 | `contributes.doors[].sidebar` | boolean |  | 0.13.0 |  | The door lists its own navigation in the sidebar at the window’s left, where the chats are listed, while it is open, as Settings lists its pages there. BuildDog hands the sidebar to the door as soon as it opens, with the list that the door set last. A frame door sets its rows with `studio.nav.set` and hears them pressed with `studio.on('nav.select')`. A surface door keeps its rows in its shared model at `/nav`, and its worker hears them pressed as the actions `nav.select`, `nav.create` and `nav.menu`. Without it, the sidebar keeps the chats beside the door. |
+| `contributes.doors[].merge` | object |  | 0.14.0 |  | For a door with `ui` `surface`: how a client merges the door when the extension is installed on several machines. A client shows one door for each extension, and it draws the layout that the lead server sends, which is the client’s own machine when it has the extension and otherwise the first one that answers. Each path is a JSON Pointer into the door’s data, and only its last segment may be `*`, which stands for any one key, as in `/lanes/*`. A path in `lists` names a list that a template (`each(path, key, …)`) draws, outside the items of any other joined list. The client joins its items from every server, draws each item against its own server’s data and `/view`, and sends a press inside an item to that item’s server. A path in `sum` names a number that is bound directly to a prop, such as a Lane’s `count`, or to a Text’s `text`, and the client adds it up across servers. A press outside every joined item belongs to the whole door and goes to every server. Give at least one path, and at most 32 in each list. Without `merge`, the door is still one door: its sidebar lists each machine’s rows under the machine’s name, and choosing a row draws that machine’s surface. |
+| `contributes.doors[].merge.lists` | string[] (at most 32) |  | 0.14.0 |  | The lists whose items the client joins from every server, such as `/lanes/*` or `/projects`. Each names a list that a template (`each(path, key, …)`) draws, outside the items of any other joined list. Every item is drawn against its own server’s data and `/view`, and a press inside it goes to its own server. |
+| `contributes.doors[].merge.sum` | string[] (at most 32) |  | 0.14.0 |  | The numbers that the client adds up across servers, such as `/view/counts/*`. Each names a number that is bound directly to a prop, such as a Lane’s `count: bind('/view/counts/todo')`, or to a Text’s `text`. |
+| `contributes.doors[].merge.rows` | string[] (at most 32) |  | 0.14.0 |  | The ids of the sidebar rows that belong to the whole door, such as an “All projects” row whose id is `*`. The client shows such a row once, and choosing it chooses it on every server. Every other row belongs to the machine that lists it, even when another machine lists a row with the same id: the client shows it under the machine’s name, and choosing it shows that machine’s surface alone. The client keeps every server on the row that the person chose. |
 | `contributes.settingsSections` | object[] (at most 4) |  | 0.13.0 | ui | Sections in Settings. |
 | `contributes.settingsSections[].id` | string | yes | 0.13.0 |  | Id, unique within this point. |
 | `contributes.settingsSections[].title` | string | yes | 0.13.0 |  | What BuildDog calls it. |

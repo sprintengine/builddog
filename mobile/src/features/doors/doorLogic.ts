@@ -1,9 +1,10 @@
 // The rules that the phone's doors follow, kept apart from their views so
-// that `node --test` can pin them: which doors a desktop offers, how a door's
+// that `node --test` can pin them: which doors a server offers, how a door's
 // rail glyph is read, what a door's navigation list may hold, the page that
 // the WebView loads around a door's frame, and which loads that page may make.
 // No react-native import.
 
+import { readDoorMerge, type ExtensionDoorMerge } from "../../../../packages/extension-sdk/src/door-merge";
 import type { ExtensionContributionsResult } from "../../../../packages/studio-protocol/src/public";
 import { EXTENSION_FRAME_CSP, type ExtensionFrameTheme } from "../../../../src/shared/extension-frames";
 import { EXTENSION_FRAME_THEMES } from "../../../../src/shared/extension-frame-themes.generated";
@@ -27,6 +28,12 @@ export type PhoneDoor = {
   railIcon: boolean;
   /** Moves with every change to the extension's files, so a glyph is read again after an update. */
   revision: string;
+  /**
+   * What a surface door declares about the lists that are joined and the
+   * values that are added up when several machines have it. Null for a door
+   * that declares nothing, and for a frame door, which is never merged.
+   */
+  merge: ExtensionDoorMerge | null;
 };
 
 /**
@@ -56,6 +63,7 @@ export function doorsOf(result: ExtensionContributionsResult): PhoneDoor[] {
           surface: door.ui === "surface",
           railIcon: typeof door.railIcon === "string" && door.railIcon.length > 0,
           revision: extension.revision ?? "",
+          merge: door.ui === "surface" ? readDoorMerge((door as { merge?: unknown }).merge) : null,
         },
       ];
     }),

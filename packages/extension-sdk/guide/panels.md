@@ -758,8 +758,15 @@ door's does. No panel of the extension may share the door's id.
 "doors": [{ "id": "tasks", "title": "My tasks", "ui": "surface", "railIcon": "assets/tasks.svg", "sidebar": true }]
 ```
 
-A door is in no workspace. Every window and phone that opens it shares one
-model, whose `workspaceId` is `null`: `load(null)`, `panel.model(null)`. So a
+Every client shows one door for each extension, merged from every machine
+that the client reaches and that has the extension. The door's `merge` says
+which lists of its data are joined and which values are added up, and a door
+without one lets the person choose a machine in its sidebar. The `surfaces`
+topic says how a client merges a door, and what that asks of its layout.
+
+A door is in no workspace. Every window and phone that opens it on one machine
+shares that machine's model, whose `workspaceId` is `null`: `load(null)`,
+`panel.model(null)`. So a
 door's `openChat` and `openFile` name the workspace: the chat that
 `conversation.create` answered, for instance,
 `call('openChat', { id: bind('agentId'), workspaceId: bind('workspaceId') })`.
@@ -834,9 +841,13 @@ list right as workspaces are made, removed and changed, by hearing BuildDog's
 
 A panel with `"ui": "html"` (the default when a panel has an `entry` and no
 `ui`) draws its own page in a sandboxed frame, with code of the extension that
-runs in the window. Doors with an `entry`, settings sections and custom
-editors are drawn the same way. This kind is drawn in the desktop window, in a desktop window paired
-with the machine and in a browser tab. The phone does not show it.
+runs in the window. Settings sections and custom editors are drawn the same
+way. This kind is drawn in the desktop window, in a desktop window paired with
+the machine and in a browser tab. The phone does not show it. A door with an
+`entry` is a frame too, and it is drawn in the same places and on the phone as
+well. A client never merges a frame door across machines. Its sidebar lists
+each machine's rows under the machine's name, and choosing a row draws that
+machine's door.
 
 Choose it only when the panel must own its pixels:
 

@@ -62,6 +62,14 @@ import {
   providerPathProblem,
   AGENT_CONTEXT_MATCH_TOKEN,
 } from './agent-contributions.js'
+import {
+  DOOR_MERGE_MAX_PATHS,
+  DOOR_MERGE_MAX_ROWS,
+  DOOR_MERGE_ROW_MAX_CHARS,
+  DOOR_MERGE_PATH_MAX_CHARS,
+  doorMergePathProblem,
+  type ExtensionDoorMerge,
+} from './door-merge.js'
 
 export { EXTENSION_TIERS, type ExtensionTier, type ManifestIssue } from './manifest-schema.js'
 
@@ -78,9 +86,11 @@ export const EXTENSION_MANIFEST_SINCE = '0.13.0'
  * The newest `since` this Studio reads. An extension whose `engines.studio`
  * asks for more is refused by name rather than loaded half-understood.
  */
-export const BUILDDOG_EXTENSION_VERSION = EXTENSION_MANIFEST_SINCE
+export const BUILDDOG_EXTENSION_VERSION = '0.14.0'
 
 const V1 = EXTENSION_MANIFEST_SINCE
+/** The BuildDog that first merges a door across machines (a door's `merge`). */
+const V0_14 = '0.14.0'
 
 // ── Vocabularies ────────────────────────────────────────────────────────────
 
@@ -346,6 +356,62 @@ const surfaceObject = (title: string, entryDoc: string, where = FRAME_WHERE): Ob
 export const EXTENSION_PANEL_UIS = ['html', 'surface'] as const
 export type ExtensionPanelUi = (typeof EXTENSION_PANEL_UIS)[number]
 
+// One path that a door's `merge` names: a JSON Pointer whose last segment
+// alone may be `*`. The pattern says what a pattern can, and the validator
+// also refuses a path through __proto__, constructor or prototype.
+const MERGE_SEGMENT_SCHEMA = '(?:[^/*~]|~[01])+'
+const doorMergePaths = (): SchemaNode => ({
+  kind: 'array',
+  max: DOOR_MERGE_MAX_PATHS,
+  items: {
+    kind: 'string',
+    min: 1,
+    max: DOOR_MERGE_PATH_MAX_CHARS,
+    schemaPattern: `^(?:/${MERGE_SEGMENT_SCHEMA})*/(?:${MERGE_SEGMENT_SCHEMA}|\\*)$`,
+    check: doorMergePathProblem,
+  },
+  unique: { key: (item) => String(item), label: 'path' },
+})
+
+const doorMergeObject = (): ObjectNode => ({
+  kind: 'object',
+  title: 'DoorMerge',
+  fields: {
+    lists: {
+      node: doorMergePaths(),
+      doc: 'The lists whose items the client joins from every server, such as `/lanes/*` or `/projects`. Each names a list that a template (`each(path, key, …)`) draws, outside the items of any other joined list. Every item is drawn against its own server’s data and `/view`, and a press inside it goes to its own server.',
+      since: V0_14,
+      example: ['/lanes/*', '/projects'],
+    },
+    sum: {
+      node: doorMergePaths(),
+      doc: "The numbers that the client adds up across servers, such as `/view/counts/*`. Each names a number that is bound directly to a prop, such as a Lane’s `count: bind('/view/counts/todo')`, or to a Text’s `text`.",
+      since: V0_14,
+      example: ['/view/counts/*'],
+    },
+    rows: {
+      node: {
+        kind: 'array',
+        max: DOOR_MERGE_MAX_ROWS,
+        items: { kind: 'string', min: 1, max: DOOR_MERGE_ROW_MAX_CHARS },
+        unique: { key: (item) => String(item), label: 'row id' },
+      },
+      doc: 'The ids of the sidebar rows that belong to the whole door, such as an “All projects” row whose id is `*`. The client shows such a row once, and choosing it chooses it on every server. Every other row belongs to the machine that lists it, even when another machine lists a row with the same id: the client shows it under the machine’s name, and choosing it shows that machine’s surface alone. The client keeps every server on the row that the person chose.',
+      since: V0_14,
+      example: ['*'],
+    },
+  },
+  // An empty merge says nothing, so it is refused as a likely typo.
+  schemaAllOf: [
+    {
+      anyOf: [
+        { required: ['lists'], properties: { lists: { minItems: 1 } } },
+        { required: ['sum'], properties: { sum: { minItems: 1 } } },
+      ],
+    },
+  ],
+})
+
 // A door may also ask for a glyph on the app rail, which opens it.
 const doorObject = (): ObjectNode => {
   const surface = surfaceObject(
@@ -380,14 +446,26 @@ const doorObject = (): ObjectNode => {
         since: V1,
         example: true,
       },
+      merge: {
+        node: doorMergeObject(),
+        doc: `For a door with \`ui\` \`surface\`: how a client merges the door when the extension is installed on several machines. A client shows one door for each extension, and it draws the layout that the lead server sends, which is the client’s own machine when it has the extension and otherwise the first one that answers. Each path is a JSON Pointer into the door’s data, and only its last segment may be \`*\`, which stands for any one key, as in \`/lanes/*\`. A path in \`lists\` names a list that a template (\`each(path, key, …)\`) draws, outside the items of any other joined list. The client joins its items from every server, draws each item against its own server’s data and \`/view\`, and sends a press inside an item to that item’s server. A path in \`sum\` names a number that is bound directly to a prop, such as a Lane’s \`count\`, or to a Text’s \`text\`, and the client adds it up across servers. A press outside every joined item belongs to the whole door and goes to every server. Give at least one path, and at most ${DOOR_MERGE_MAX_PATHS} in each list. Without \`merge\`, the door is still one door: its sidebar lists each machine’s rows under the machine’s name, and choosing a row draws that machine’s surface.`,
+        since: V0_14,
+        example: { lists: ['/lanes/*', '/projects'], sum: ['/view/counts/*'] },
+      },
     },
-    // A surface door has no entry; every other door has one.
     schemaAllOf: [
+      // A surface door has no entry; every other door has one.
       {
         if: { properties: { ui: { const: 'surface' } }, required: ['ui'] },
         // oxlint-disable-next-line unicorn/no-thenable -- JSON Schema's own keyword, never awaited
         then: { not: { required: ['entry'] } },
         else: { required: ['entry'] },
+      },
+      // Only a surface door is merged: a client cannot merge a frame.
+      {
+        if: { required: ['merge'] },
+        // oxlint-disable-next-line unicorn/no-thenable -- JSON Schema's own keyword, never awaited
+        then: { properties: { ui: { const: 'surface' } }, required: ['ui'] },
       },
     ],
   }
@@ -1692,12 +1770,19 @@ export type ExtensionDoorFields = {
 /**
  * A door: a full-window surface, with a glyph on the app rail when it names a
  * `railIcon`. With `ui` `surface`, BuildDog draws it from the layout and data
- * that the extension's worker sends, with no entry at all; with `ui` `html`,
- * its own `entry` draws it in a frame.
+ * that the extension's worker sends, with no entry at all, and a client may
+ * merge it across machines as its `merge` says; with `ui` `html`, its own
+ * `entry` draws it in a frame, which is never merged.
  */
 export type ExtensionDoorContribution =
-  | (ExtensionSurfaceContribution & ExtensionDoorFields & { ui?: 'html' })
-  | (Omit<ExtensionSurfaceContribution, 'entry' | 'ui'> & ExtensionDoorFields & { ui: 'surface'; entry?: undefined })
+  | (ExtensionSurfaceContribution & ExtensionDoorFields & { ui?: 'html'; merge?: undefined })
+  | (Omit<ExtensionSurfaceContribution, 'entry' | 'ui'> &
+      ExtensionDoorFields & {
+        ui: 'surface'
+        entry?: undefined
+        /** Which lists of the door's data a client joins, and which values it adds up, across machines. */
+        merge?: ExtensionDoorMerge
+      })
 /**
  * A panel: with `ui` `surface`, drawn by the layout and data that the
  * extension's worker sends, with no entry at all; with `ui` `html`, by its
@@ -1983,6 +2068,22 @@ function crossFieldIssues(manifest: ExtensionManifest, options: ExtensionManifes
         path: `${path}.entry`,
         message:
           'is required for a door with "ui": "html", which draws its own page in a frame. A door that BuildDog draws with its own controls has "ui": "surface" and no entry.',
+      })
+    // A client merges a surface door's data across machines. It cannot merge
+    // a frame, and a merge that names no path says nothing.
+    const merge = (door as { merge?: ExtensionDoorMerge }).merge
+    if (merge === undefined) return
+    if (door.ui !== 'surface')
+      issues.push({
+        path: `${path}.merge`,
+        message:
+          'is given only for a door with "ui": "surface". A client merges the data of a door that BuildDog draws with its own controls, and it cannot merge a frame.',
+      })
+    else if (!merge.lists?.length && !merge.sum?.length)
+      issues.push({
+        path: `${path}.merge`,
+        message:
+          'must name at least one path in lists or sum. A merge that names none says nothing, so leave it out of a door that is not merged.',
       })
   })
   const commandIds = new Set(contributes.commands.map((command) => command.id))

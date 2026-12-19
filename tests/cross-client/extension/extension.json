@@ -2,10 +2,10 @@
   "manifestVersion": 1,
   "id": "gate-panel",
   "version": "1.0.0",
-  "engines": { "studio": ">=0.13.0" },
+  "engines": { "studio": ">=0.14.0" },
   "tier": "worker",
   "name": "Gate panel",
-  "description": "The cross-client gate's test extension: a counter that every client draws, two panels written for other catalogues, and a door that draws its own page.",
+  "description": "The cross-client gate's test extension: a counter that every client draws, two panels written for other catalogues, a door that draws its own page, and a door that every machine with the extension merges into one.",
   "permissions": ["storage:own"],
   "main": "main.cjs",
   "contributes": {
@@ -14,6 +14,9 @@
       { "id": "older", "title": "Older catalogue", "icon": "check", "ui": "surface" },
       { "id": "newer", "title": "Newer catalogue", "icon": "check", "ui": "surface" }
     ],
-    "doors": [{ "id": "door", "title": "Gate door", "entry": "door.js" }]
+    "doors": [
+      { "id": "door", "title": "Gate door", "entry": "door.js" },
+      { "id": "board", "title": "Gate board", "ui": "surface", "merge": { "lists": ["/items"], "sum": ["/count"] } }
+    ]
   }
 }

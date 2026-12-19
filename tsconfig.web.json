@@ -39,6 +39,7 @@
     "packages/extension-sdk/src/permissions.ts",
     "packages/extension-sdk/src/custom-editors.ts",
     "packages/extension-sdk/src/door-nav.ts",
+    "packages/extension-sdk/src/door-merge.ts",
     "packages/extension-sdk/src/hooks.ts",
     "packages/extension-sdk/src/events.ts",
     "packages/extension-sdk/src/terminals.ts",

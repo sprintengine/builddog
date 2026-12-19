@@ -90,4 +90,8 @@ test("today's records are sources, and each machine's mark id follows from its s
   assert.equal(paired.environmentId, PAIRED_ID)
   assert.equal(machineIdOf(paired.machine), 'tailnet:mac-mini')
   assert.equal(meshEnvironmentSource({ id: 'tnc_2', machineName: 'build-box' }).environmentId, null)
+  // A desktop where this one holds `machine:operate` is the owner's own; any other is a guest's.
+  assert.equal(paired.guest, true)
+  const owners = meshEnvironmentSource({ id: 'tnc_3', machineName: 'mac-mini', scopes: ['machine:operate'] })
+  assert.equal(owners.guest, undefined)
 })

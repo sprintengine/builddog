@@ -6,11 +6,23 @@ const { test } = require("node:test");
 // The doors of a paired desktop's WSL distributions and SSH machines: which
 // machines the shared list of places names for each desktop, the target that
 // the desktop carries a door's calls to, the key that keeps one server's door
-// apart from another's of the same id, and the name that a machine's door
-// wears.
+// apart from another's of the same id, the name that a machine's frame door
+// wears, and the one list of doors that the phone shows, with each surface
+// door merged from every origin of the owner's that has it.
 
 const buildRoot = path.resolve(__dirname, "../../../.mobile-test-build/mobile");
-const { doorMachinesOf, doorOriginKey, doorOriginsOf, doorTargetOf, doorTitleOf } = require(
+const {
+  doorEntriesOf,
+  doorEntryTitle,
+  doorMachinesOf,
+  doorOriginKey,
+  doorOriginName,
+  doorOriginsOf,
+  doorTargetOf,
+  doorTitleOf,
+  doorToOpenOf,
+  joinsDoors,
+} = require(
   path.join(buildRoot, "src/features/doors/machineDoors.js"),
 );
 const { runPlacesPass } = require(path.join(buildRoot, "src/features/settings/phonePlaces.js"));
@@ -111,4 +123,111 @@ test("the desktop's door and a machine's door of the same extension are kept apa
   assert.notEqual(wsl, doorOriginKey({ session: desk, machine: { environmentId: "env-box", name: "build-box" } }));
   assert.equal(doorTitleOf("Tasks", machine), "Tasks on Ubuntu");
   assert.equal(doorTitleOf("Tasks", null), "Tasks");
+});
+
+// A door as one origin lists it, in the order of its extension.json.
+const phoneDoor = (extensionId, extensionName, doorId, title, { surface = true, merge = null } = {}) => ({
+  key: `${extensionId}\n${doorId}`,
+  extensionId,
+  doorId,
+  title,
+  extensionName,
+  sidebar: true,
+  surface,
+  railIcon: false,
+  revision: "r1",
+  merge,
+});
+const tasks = (merge = { lists: ["/lanes/*"] }) => phoneDoor("sprintengine.board", "Sprint Engine", "tasks", "Tasks", { merge });
+const canvas = phoneDoor("sprintengine.canvas", "Canvas", "boards", "Canvas", { surface: false });
+
+test("a surface door is one entry, with its own title, drawn from every origin of the owner's that has it", () => {
+  const ubuntu = { session: desk, machine: { environmentId: "env-ubuntu", name: "Ubuntu" } };
+  const box = { session: desk, machine: { environmentId: "env-box", name: "build-box" } };
+  const air = { ...desk, deviceId: "device-air", desktopName: "dev-macbook-air", environmentId: "env-air" };
+  const own = { session: desk, machine: null };
+  const entries = doorEntriesOf([
+    { origin: own, doors: [tasks()] },
+    // The machine leads with a declaration of its own: the entry keeps the first origin's.
+    { origin: ubuntu, doors: [tasks({ sum: ["/count"] })] },
+    { origin: box, doors: [] },
+    { origin: { session: air, machine: null }, doors: [tasks()] },
+  ]);
+  assert.equal(entries.length, 1);
+  const [entry] = entries;
+  assert.equal(entry.key, "sprintengine.board\ntasks");
+  assert.equal(entry.merged, true);
+  assert.deepEqual(entry.door.merge, { lists: ["/lanes/*"] });
+  assert.deepEqual(entry.origins.map(doorOriginName), ["mac-mini", "Ubuntu", "dev-macbook-air"]);
+  assert.equal(doorEntryTitle(entry), "Tasks");
+  // It is opened by its extension and door alone.
+  assert.deepEqual(doorToOpenOf(entry), { extensionId: "sprintengine.board", doorId: "tasks", title: "Tasks" });
+});
+
+test("the door that only a machine has is still one entry with its own title, and the glyph is read from that machine", () => {
+  const ubuntu = { session: desk, machine: { environmentId: "env-ubuntu", name: "Ubuntu" } };
+  const [entry] = doorEntriesOf([
+    { origin: { session: desk, machine: null }, doors: [] },
+    { origin: ubuntu, doors: [tasks()] },
+  ]);
+  assert.equal(doorEntryTitle(entry), "Tasks");
+  assert.equal(entry.origins[0], ubuntu);
+});
+
+test("a frame door stays one entry for each origin, named for its machine and opened on it", () => {
+  const ubuntu = { session: desk, machine: { environmentId: "env-ubuntu", name: "Ubuntu" } };
+  const entries = doorEntriesOf([
+    { origin: { session: desk, machine: null }, doors: [canvas] },
+    { origin: ubuntu, doors: [canvas] },
+  ]);
+  assert.deepEqual(entries.map(doorEntryTitle), ["Canvas", "Canvas on Ubuntu"]);
+  assert.deepEqual(
+    entries.map((entry) => entry.merged),
+    [false, false],
+  );
+  assert.deepEqual(doorToOpenOf(entries[1]), {
+    extensionId: "sprintengine.canvas",
+    doorId: "boards",
+    title: "Canvas on Ubuntu",
+    deviceId: "device-desk",
+    machine: { environmentId: "env-ubuntu", name: "Ubuntu" },
+  });
+  assert.deepEqual(doorToOpenOf(entries[0]), {
+    extensionId: "sprintengine.canvas",
+    doorId: "boards",
+    title: "Canvas",
+    deviceId: "device-desk",
+  });
+});
+
+test("a surface door of a desktop that is not the owner's own stays apart from the owner's", () => {
+  const guest = { ...desk, deviceId: "device-guest", desktopName: "build-box", tailnetScopes: ["conversation:read"] };
+  assert.equal(joinsDoors(guest), false);
+  assert.equal(joinsDoors(desk), true);
+  assert.equal(joinsDoors({ ...desk, container: "env-container" }), false);
+  assert.equal(joinsDoors({ ...desk, status: "revoked" }), false);
+  const entries = doorEntriesOf([
+    { origin: { session: desk, machine: null }, doors: [tasks()] },
+    { origin: { session: guest, machine: null }, doors: [tasks()] },
+  ]);
+  assert.deepEqual(
+    entries.map((entry) => [entry.merged, entry.origins.map((origin) => origin.session.deviceId)]),
+    [
+      [true, ["device-desk"]],
+      [false, ["device-guest"]],
+    ],
+  );
+  assert.equal(doorToOpenOf(entries[1]).deviceId, "device-guest");
+});
+
+test("the entries are in the rail's order: by extension name, then install key, then the door's place, then origin", () => {
+  const ubuntu = { session: desk, machine: { environmentId: "env-ubuntu", name: "Ubuntu" } };
+  const help = phoneDoor("sprintengine.board", "Sprint Engine", "help", "Help");
+  const notes = phoneDoor("zeta.notes", "Notes", "notes", "Notes");
+  const entries = doorEntriesOf([
+    { origin: { session: desk, machine: null }, doors: [canvas, tasks(), help] },
+    // The machine lists only the second door, and the notes extension that the desktop does not have.
+    { origin: ubuntu, doors: [canvas, notes, help] },
+  ]);
+  assert.deepEqual(entries.map(doorEntryTitle), ["Canvas", "Canvas on Ubuntu", "Notes", "Tasks", "Help"]);
 });

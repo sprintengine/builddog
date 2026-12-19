@@ -4,16 +4,17 @@ import { sharedPlacesOf } from "../../../../src/shared/shared-places";
 import { tailnetDeviceIsOwners } from "../../../../src/shared/tailnet";
 import type { DesktopTarget } from "../../api/desktopStudio";
 import type { MobileSession } from "../../api/types";
+import type { PhoneDoor } from "./doorLogic";
 
-// The doors of a paired desktop's WSL distributions and SSH machines.
+// Where the phone's doors come from, and how they are put together into one
+// list (docs/decisions/0002-one-door-for-each-extension.md).
 //
-// Every BuildDog server hosts its own extensions. A desktop starts a server in
-// each WSL distribution that it runs chats in, and on each SSH machine, and
-// the desktop's window shows the doors of those servers beside its own, named
-// for their machine ("Tasks on Ubuntu"). The phone reaches only the desktop,
-// so it asks the desktop to carry its connection to each of those servers, as
-// it does for a chat container: the ticket names the server's environment id,
-// and every call for one of its doors goes over that carried connection.
+// Every BuildDog server hosts its own extensions. The phone reaches each
+// paired desktop, and each desktop's WSL distributions and SSH machines,
+// which the desktop carries the phone's connection to, as it does for a chat
+// container: the ticket names the server's environment id, and every call for
+// one of its doors goes over that carried connection. Each of these servers is
+// an origin of doors.
 //
 // The phone learns the machines from the shared list of places, which it reads
 // only through an owner's own pairing, and the desktop carries only an owner's
@@ -21,6 +22,14 @@ import type { MobileSession } from "../../api/types";
 // desktop that runs it, and an SSH machine by `addedBy`, the desktop that
 // added it. A chat container is left out, as the desktop's window leaves it
 // out, since it carries a copy of the desktop's own extensions.
+//
+// The phone shows one door for each extension and door, drawn from every
+// origin of the owner's own that has it, with the door's own title. A surface
+// door is merged from all of them (DoorScreen.tsx). A frame door cannot be
+// merged, since its page is the extension's own code, so it stays one door for
+// each origin, named for its machine ("Tasks on Ubuntu"). A door of a desktop
+// that is not the owner's own stays apart as well: someone else's machine
+// does not join the owner's.
 //
 // Pure, with no React Native, so the regression suite reads the same rules.
 
@@ -80,7 +89,111 @@ export function doorOriginKey(origin: Pick<DoorOrigin, "machine"> & { session: P
   return origin.machine ? `${origin.session.deviceId}\n${origin.machine.environmentId}` : origin.session.deviceId;
 }
 
-/** A door's title as the person reads it: a machine's door is named for its machine, as the desktop's rail names it. */
+/** A door's title as the person reads it: a machine's frame door is named for its machine, as the desktop's rail names it. */
 export function doorTitleOf(title: string, machine: DoorMachine | null): string {
   return machine ? copy.modules.machineDoors.onMachine(title, machine.name) : title;
+}
+
+/** What the person calls the server of an origin: the desktop's name, or its machine's. */
+export function doorOriginName(origin: { session: Pick<MobileSession, "desktopName">; machine: DoorMachine | null }): string {
+  return origin.machine ? origin.machine.name : origin.session.desktopName;
+}
+
+/**
+ * Whether the doors of a pairing join the doors of the owner's other
+ * machines: an owner's own pairing that is not revoked and is not a chat
+ * container's. A machine of a desktop is reached only through such a pairing.
+ */
+export function joinsDoors(session: Pick<MobileSession, "tailnetScopes" | "container" | "status">): boolean {
+  return !session.container && session.status !== "revoked" && tailnetDeviceIsOwners(session.tailnetScopes);
+}
+
+/** An origin as the list of doors reads it. */
+type ListedOrigin = DoorOrigin & { session: Pick<MobileSession, "deviceId" | "tailnetScopes" | "container" | "status"> };
+
+/**
+ * The key of one entry of the list of doors. A merged door is keyed by its
+ * extension and door alone, whichever origins have it. A door that is not
+ * merged is keyed by its origin as well (`doorOriginKey`).
+ */
+export function doorEntryKey(extensionId: string, doorId: string, originKey: string | null): string {
+  return originKey === null ? `${extensionId}\n${doorId}` : `${originKey}\n${extensionId}\n${doorId}`;
+}
+
+/** One entry of the phone's list of doors. */
+export type DoorEntry<O extends ListedOrigin = ListedOrigin> = {
+  /** What keeps the entry apart from every other (`doorEntryKey`). */
+  key: string;
+  /** The door as the first origin that has it lists it: its title, its extension's name, its glyph and its merge. */
+  door: PhoneDoor;
+  /** Every origin that has the door, in the phone's order. A door that is not merged has one. */
+  origins: O[];
+  /** Whether the door is drawn from all of `origins` at once: a surface door of the owner's own origins. */
+  merged: boolean;
+};
+
+/**
+ * The phone's list of doors, from what each origin listed, in the phone's
+ * order of origins. A surface door of the owner's own origins is one entry,
+ * whichever of them have it. A frame door, and a door of a pairing that is not
+ * the owner's own, is one entry for each origin. The entries are ordered as
+ * the desktop's app rail orders its glyphs: by the extension's name, then by
+ * its install key, then by the door's place in its extension.json, and the
+ * entries of one door in the order of their origins.
+ */
+export function doorEntriesOf<O extends ListedOrigin>(
+  listed: readonly { origin: O; doors: readonly PhoneDoor[] }[],
+): DoorEntry<O>[] {
+  const entries = new Map<string, DoorEntry<O> & { place: number; at: number }>();
+  listed.forEach(({ origin, doors }, at) => {
+    // A door's place among its extension's doors, which an origin lists in the order of its extension.json.
+    const places = new Map<string, number>();
+    for (const door of doors) {
+      const place = places.get(door.extensionId) ?? 0;
+      places.set(door.extensionId, place + 1);
+      const merged = door.surface && joinsDoors(origin.session);
+      const key = doorEntryKey(door.extensionId, door.doorId, merged ? null : doorOriginKey(origin));
+      const held = entries.get(key);
+      if (held) {
+        if (!held.origins.includes(origin)) held.origins.push(origin);
+        continue;
+      }
+      entries.set(key, { key, door, origins: [origin], merged, place, at });
+    }
+  });
+  return [...entries.values()]
+    .sort(
+      (a, b) =>
+        a.door.extensionName.localeCompare(b.door.extensionName) ||
+        a.door.extensionId.localeCompare(b.door.extensionId) ||
+        a.place - b.place ||
+        a.at - b.at,
+    )
+    .map(({ place: _place, at: _at, ...entry }) => entry);
+}
+
+/** An entry's title: a merged door's own, or a frame door's named for its machine. */
+export function doorEntryTitle(entry: Pick<DoorEntry, "door" | "origins" | "merged">): string {
+  return entry.merged ? entry.door.title : doorTitleOf(entry.door.title, entry.origins[0]?.machine ?? null);
+}
+
+/**
+ * A door to open. A merged door names only its extension and door, and the
+ * screen finds every origin that has it. A door that is not merged names its
+ * origin as well: a paired desktop by its device id, and one of its machines
+ * when `machine` names one. `title` is shown until the door is found.
+ */
+export type DoorToOpen = { extensionId: string; doorId: string; title?: string; deviceId?: string; machine?: DoorMachine };
+
+/** What opens an entry of the list of doors. */
+export function doorToOpenOf(entry: DoorEntry): DoorToOpen {
+  const origin = entry.origins[0];
+  return {
+    extensionId: entry.door.extensionId,
+    doorId: entry.door.doorId,
+    title: doorEntryTitle(entry),
+    ...(entry.merged || !origin
+      ? {}
+      : { deviceId: origin.session.deviceId, ...(origin.machine ? { machine: origin.machine } : {}) }),
+  };
 }

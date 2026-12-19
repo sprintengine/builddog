@@ -34,6 +34,7 @@ const DOORS: PhoneDoor[] = [
     surface: false,
     railIcon: true,
     revision: "r1",
+    merge: null,
   },
   {
     key: "sprintengine.notes\nnotes",
@@ -45,6 +46,7 @@ const DOORS: PhoneDoor[] = [
     surface: false,
     railIcon: false,
     revision: "r1",
+    merge: null,
   },
 ];
 

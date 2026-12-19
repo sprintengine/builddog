@@ -14,9 +14,15 @@
 // `ring` method is answered here as the client that drew the frame, and the
 // worker pushes who rang to every open frame.
 //
+// The `board` door is merged by a client from every server that has the
+// extension: its one item is joined with the other servers' items, and its
+// count is added up with theirs. Each worker names its item by its own process,
+// so the gate can tell which server's item it presses. A press on an item adds
+// one to that server's count only.
+//
 // It imports the SDK, which it does not carry: the server lends it its own.
 
-const { COMPONENT_CATALOG_ID, Button, Heading, Stack, Text, action, bind, definePanel } = require(
+const { COMPONENT_CATALOG_ID, Button, Heading, List, ListItem, Stack, Text, action, bind, definePanel, each } = require(
   '@builddog/extension-sdk/surfaces',
 )
 const { getModuleStorage } = require('@builddog/extension-sdk')
@@ -103,11 +109,35 @@ exports.activate = (studio) => {
     },
   })
 
+  const board = definePanel({
+    id: 'board',
+    layout: Stack({
+      gap: 'md',
+      children: [
+        Text({ text: bind('/count') }),
+        List({
+          children: each(
+            '/items',
+            'id',
+            ListItem({ title: bind('title'), onPress: action('pick', { context: { id: bind('id') } }) }),
+          ),
+        }),
+      ],
+    }),
+    load: () => ({ count: 1, items: [{ id: 'i1', title: `Item of worker ${process.pid}` }] }),
+    actions: {
+      pick: ({ model }) => model.update((draft) => {
+        draft.count += 1
+      }),
+    },
+  })
+
   const version = Number(COMPONENT_CATALOG_ID.split('/').at(-1))
   const small = (id, words) =>
     definePanel({ id, layout: Stack({ children: [Text({ text: words })] }), load: () => ({}) })
   studio.registerPanels([
     counter,
+    board,
     writtenFor(small('older', 'Written for an older catalogue.'), `builddog/catalog/${version - 1}`),
     writtenFor(small('newer', 'Written for a newer catalogue.'), `builddog/catalog/${version + 1}`),
   ])

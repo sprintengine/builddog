@@ -553,6 +553,13 @@ export type MeshEvent =
    */
   | { kind: 'machine-identified'; revision: number; connectionId: string; environmentId: string }
   /**
+   * What a paired machine grants this one changed (`MeshConnection.scopes`),
+   * as that machine said when it was last asked who it is. Whatever reads the
+   * scopes, such as whether this desktop is the owner's own there, reads the
+   * list again.
+   */
+  | { kind: 'machine-scopes'; revision: number; connectionId: string; scopes: TailnetScope[] }
+  /**
    * A request this machine made to pair with another (phase 3): main owns
    * the wait, so every surface — not just the panel that asked — can show
    * the code while it waits and the answer when it lands. `connection` rides
