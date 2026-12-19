@@ -115,7 +115,11 @@ test('a door on another machine opens the chat that its own machine lists', () =
   const sources = [source('tailnet:c-mini', 'mac-mini', 'c-mini'), source('ssh:build-box', 'build-box', null)]
   const rows = environmentChatRows({ sources, environments, layers: new Map() })
   assert.equal(chatOnRoute(rows, 'ssh:build-box', null, 'rw1')?.machineName, 'build-box')
-  assert.equal(chatOnRoute(rows, 'relay:elsewhere', 'env-box', 'rw1')?.route, 'ssh:build-box', 'found by its environment id')
+  assert.equal(
+    chatOnRoute(rows, 'relay:elsewhere', 'env-box', 'rw1')?.route,
+    'ssh:build-box',
+    'found by its environment id',
+  )
   assert.equal(chatOnRoute(rows, 'ssh:build-box', null, 'rw-gone'), null)
   assert.equal(chatOnRoute(rows, 'ssh:other-box', null, 'rw1'), null)
 })
