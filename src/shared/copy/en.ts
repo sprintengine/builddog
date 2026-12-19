@@ -5327,8 +5327,6 @@ export const en = {
         thePoolIsFull: (maxSlots: number, held: string, soonest: { slot: string; minutes: number } | null) =>
           `The pool already has ${maxSlots} worktrees, and none can be given back now. ${held}.${soonest ? ` ${soonest.slot} may come free in ${soonest.minutes} minute${soonest.minutes === 1 ? '' : 's'}, if nothing else holds it.` : ''} Commit and push what is done, close what you are not using, or raise the limit in Settings ▸ Worktrees.`,
         thePoolAlreadyHasWorktrees: (maxSlots: number) => `The pool already has ${maxSlots} worktrees.`,
-        theWorktreeThisChatUsedIsOnAnotherBranch: (path: string, current: string | null, branch: string) =>
-          `The worktree this chat used at ${path} is on ${current ?? 'a detached HEAD'} now, not ${branch}.`,
         theWorktreeThisChatUsedIsHeld:
           'The worktree this chat used is held in the worktree pool with changes in it. Commit, stash or discard them in the Worktree manager, then open the chat again.',
         theWorktreeThisChatUsedWasGivenAway: (path: string, branch: string | null) =>

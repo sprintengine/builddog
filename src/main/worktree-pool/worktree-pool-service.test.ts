@@ -1537,16 +1537,18 @@ test('a slot this profile records but another profile has locked since is held, 
   assert.equal(await git(leased.path, 'branch', '--show-current'), 'agent/contested')
 })
 
-test('a chat reopened on a slot its record says is leased to it, but on another branch now, is refused', async () => {
+test('a chat whose leased slot its own agent moved off the branch still gets its slot', async () => {
   const harness = makeService()
   installWorktreePool(harness.service)
   const leased = await lease(harness, 'chat')
-  await git(leased.path, 'switch', '-q', '-c', 'someone-else')
-  const reclaimed = await harness.service.reclaim({ path: leased.path, branch: 'agent/chat', owner: 'agent-chat' })
-  assert.equal(reclaimed?.ok, false)
-  await git(leased.path, 'switch', '-q', 'agent/chat')
-  const again = await harness.service.reclaim({ path: leased.path, branch: 'agent/chat', owner: 'agent-chat' })
-  assert.equal(again?.ok, true)
+  // A reviewer checks out a commit to read it, and another branch after that.
+  await git(leased.path, 'switch', '-q', '--detach', 'HEAD')
+  const detached = await harness.service.reclaim({ path: leased.path, branch: 'agent/chat', owner: 'agent-chat' })
+  assert.equal(detached?.ok, true)
+  await git(leased.path, 'switch', '-q', '-c', 'agent/elsewhere')
+  const elsewhere = await harness.service.reclaim({ path: leased.path, branch: 'agent/chat', owner: 'agent-chat' })
+  assert.equal(elsewhere?.ok, true)
+  assert.equal(await git(leased.path, 'branch', '--show-current'), 'agent/elsewhere', 'the checkout is left as it is')
 })
 
 test('a worktree merely named like a slot is never adopted', async () => {
