@@ -154,6 +154,7 @@
 
 .ds-toast-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--sem-space-xs);
   margin-top: var(--sem-space-md);

@@ -39,7 +39,7 @@ test('a paired machine reads versions on its workspace read; a whole setup, and 
             ? STUDIO_AGENT_SETUP_IMPORT_CAPABILITY
             : method === 'agentSync.receiveSetups'
               ? STUDIO_CONTAINER_AGENT_SETUPS_CAPABILITY
-              : method === 'agentSync.settle'
+              : method === 'agentSync.settle' || method === 'agentSync.compare'
                 ? STUDIO_AGENT_SYNC_SETTLE_CAPABILITY
                 : STUDIO_AGENT_SYNC_CAPABILITY
     assert.equal(spec.capability, capability, method)
@@ -53,6 +53,8 @@ test('a paired machine reads versions on its workspace read; a whole setup, and 
   for (const method of ['agentSync.readSetup', 'agentSync.state', 'agentSync.setSettings', 'agentSync.settle'] as const)
     assert.ok(STUDIO_AGENT_SYNC_METHODS[method].owner, method)
   assert.equal(STUDIO_AGENT_SYNC_METHODS['agentSync.settle'].mutation, true)
+  assert.ok(STUDIO_AGENT_SYNC_METHODS['agentSync.compare'].owner)
+  assert.equal(STUDIO_AGENT_SYNC_METHODS['agentSync.compare'].mutation, false)
   assert.equal(STUDIO_AGENT_SYNC_METHODS['agentSync.readSetup'].mutation, false)
   assert.equal(STUDIO_AGENT_SYNC_METHODS['agentSync.setSettings'].mutation, true)
   assert.ok(STUDIO_AGENT_SYNC_TOPICS['agentSync.changed'].owner)

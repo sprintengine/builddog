@@ -98,6 +98,16 @@ export const en = {
       noBranchToMeasureSo:
         'No branch to measure, so this is what is uncommitted in the folder — not this chat’s work alone.',
     },
+    // src/renderer/src/components/auxWindows/SetupCompareWindow.tsx
+    setupCompareWindow: {
+      title: (runtime: string, machine: string) => `${runtime}: this machine and ${machine}`,
+      titleThere: (runtime: string, there: string, machine: string) => `${runtime}: ${there} and ${machine}`,
+      files: 'Files that differ',
+      loading: 'Reading both setups',
+      retry: 'Retry',
+      same: 'The two setups are the same now.',
+      notText: 'This file is not text, so it cannot be shown side by side.',
+    },
     // src/renderer/src/components/auxWindows/CheckpointDiffWindow.tsx
     checkpointDiffWindow: {
       onlyPartOfThisEdit: 'Only part of this edit was saved.',
@@ -11010,6 +11020,23 @@ export const en = {
       plugins: (count: number) => (count === 1 ? '1 plugin' : `${count} plugins`),
       mcpServers: (count: number) => (count === 1 ? '1 MCP server' : `${count} MCP servers`),
       couldNotChange: (why: string) => `The setting did not change. ${why}`,
+      // A setup that waits on the person: two machines that first met with different setups, or one changed on both.
+      chooseSource: (machine: string) => `Different here and on ${machine}. Choose which one to keep.`,
+      chooseSourceThere: (there: string, machine: string) =>
+        `Different on ${there} and on ${machine}. Choose which one to keep.`,
+      inConflict: (machine: string) => `Changed here and on ${machine}. Choose which one to keep.`,
+      inConflictThere: (there: string, machine: string) =>
+        `Changed on ${there} and on ${machine}. Choose which one to keep.`,
+      // The phone has no answers to offer, so it says where the choice is made.
+      chooseSourceOnDesktop: (there: string, machine: string) =>
+        `Different on ${there} and on ${machine}. Choose which one to keep on either desktop.`,
+      inConflictOnDesktop: (there: string, machine: string) =>
+        `Changed on ${there} and on ${machine}. Choose which one to keep on either desktop.`,
+      keepThisMachines: "Keep this machine's",
+      keepMachines: (machine: string) => `Keep ${machine}'s`,
+      takeMachines: (machine: string) => `Take ${machine}'s`,
+      compare: 'Compare',
+      couldNotSettle: (why: string) => `Nothing changed. ${why}`,
     },
     // src/renderer/src/components/settings/AgentNotificationsSetting.tsx
     agentNotificationsSetting: {
@@ -19574,8 +19601,20 @@ export const en = {
         inFolder: (cwd: unknown) => `In ${cwd}`,
       },
     },
+    // src/renderer/src/components/workspace/useAgentSyncWaitingToast.tsx
+    useAgentSyncWaitingToast: {
+      sourceTitle: (runtime: string, machine: string) => `${runtime}'s setup is different here and on ${machine}`,
+      conflictTitle: (runtime: string, machine: string) => `${runtime}'s setup was changed here and on ${machine}`,
+      description: 'Choose which one to keep. Nothing syncs until you do, and the other copy is saved.',
+      keepThisMachines: "Keep this machine's",
+      takeMachines: (machine: string) => `Take ${machine}'s`,
+      compare: 'Compare',
+      couldNotSettle: 'Your choice did not go through',
+    },
     // src/renderer/src/components/workspace/useAgentSyncTakenToast.tsx
     useAgentSyncTakenToast: {
+      tookSetupFrom: (machine: string) => `Took the agent setup from ${machine}`,
+      keptYourCopy: "Your own copy is kept in BuildDog's data folder, in agent-sync-replaced.",
       oneFileUpdated: (file: string, machine: string) => `Your ${file} was updated from ${machine}`,
       filesUpdated: (count: number, machine: string) => `${count} agent files were updated from ${machine}`,
       andMore: (count: number) => (count === 1 ? 'and 1 more file' : `and ${count} more files`),

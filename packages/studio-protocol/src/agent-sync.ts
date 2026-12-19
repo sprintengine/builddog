@@ -181,6 +181,15 @@ export type AgentSyncTaken = {
   kept?: true
 }
 
+/**
+ * The files of a setup that differ between this machine and a paired one,
+ * with each side's text, null where that side has no such file. A file that
+ * is not UTF-8 text on either side carries no text, and says so.
+ */
+export type AgentSyncCompare = {
+  files: Array<{ path: string; mine: string | null; theirs: string | null; notText?: true }>
+}
+
 /** The person's answer for a setup that waits on them with one paired machine: keep this machine's, or take the other's. */
 export type AgentSyncSettle = { item: string; machineName: string; keep: 'mine' | 'theirs' }
 
@@ -329,6 +338,18 @@ export type StudioAgentSyncMethodMap = {
    * be read. The owner's.
    */
   'agentSync.settle': { params: Commanded<AgentSyncSettle>; result: AgentSyncState; errors: 'not_found' }
+  /**
+   * The files of a setup that differ between this machine and a paired one,
+   * read from both now, for the person to compare before they answer, under
+   * `agent-sync-settle`. Refused `not_found` for an item or a machine that
+   * this machine does not sync, and `unavailable` when the other machine could
+   * not be read. The owner's.
+   */
+  'agentSync.compare': {
+    params: { item: string; machineName: string }
+    result: AgentSyncCompare
+    errors: 'not_found'
+  }
   /**
    * Which setup the agents that this machine starts read. Reached on
    * `workspaces:read`, so a paired machine and a phone can show it, under
@@ -588,6 +609,18 @@ export const STUDIO_AGENT_SYNC_METHODS: StudioMethodTable<StudioAgentSyncMethodM
   },
   'agentSync.state': { ...owners('files:read', false), params: studioNoParams },
   'agentSync.setSettings': { ...owners('settings:write', true), params: settingsPatch },
+  'agentSync.compare': {
+    scope: 'files:read',
+    mutation: false,
+    capability: STUDIO_AGENT_SYNC_SETTLE_CAPABILITY,
+    owner: SETTLED_HERE,
+    params: (value) => {
+      if (!isAgentSyncItem(value.item) || !value.item.startsWith('setup:'))
+        return refuse('"item" names a setup, as "setup:claude-code".')
+      if (!id(value.machineName)) return refuse('"machineName" names a paired machine.')
+      return studioParams({ item: value.item, machineName: value.machineName })
+    },
+  },
   'agentSync.settle': {
     scope: 'settings:write',
     mutation: true,

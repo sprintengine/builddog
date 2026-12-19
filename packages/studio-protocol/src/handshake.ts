@@ -639,7 +639,8 @@ export const STUDIO_AGENT_SYNC_TAKEN_CAPABILITY = 'agent-sync-taken' as const
 
 /**
  * The person settles a setup that sync will not settle alone
- * (`agentSync.settle` and `AgentSyncPeerState.waiting`, 2026-12-19): two
+ * (`agentSync.settle`, `agentSync.compare` and `AgentSyncPeerState.waiting`,
+ * 2026-12-19): two
  * machines that first meet with different setups, or a setup that both
  * changed apart. Each machine keeps its own until the person keeps one side,
  * and the side that loses is kept in `agent-sync-replaced`. Offered beside

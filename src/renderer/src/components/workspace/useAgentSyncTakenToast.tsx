@@ -21,7 +21,8 @@ import { LinkButton } from '../ui/LinkButton'
 // on its disk, and only the primary window says it, so that two windows do
 // not show the same toast twice. The phone has no file to open and is not
 // told. The server's log keeps the same line, so a toast that was missed
-// loses nothing.
+// loses nothing. When this machine joined and took the setup that its paired
+// machines share, the toast says so, and says that its own copy was kept.
 
 /** How many files the toast lists before it says how many more there are. */
 const LISTED = 5
@@ -46,10 +47,13 @@ export function showAgentSyncTakenToast(taken: AgentSyncTaken, open: (path: stri
   const more = files.length - listed.length
   showToast({
     tone: 'neutral',
-    title:
-      files.length === 1
+    // A machine that joined took the setup that the others share, and kept its own first (owner ruling 2026-12-19).
+    title: taken.kept
+      ? words.tookSetupFrom(machineName)
+      : files.length === 1
         ? words.oneFileUpdated(baseName(files[0]!.name), machineName)
         : words.filesUpdated(files.length, machineName),
+    ...(taken.kept ? { description: words.keptYourCopy } : {}),
     content: (
       <div className="mt-1 flex flex-col gap-0.5">
         {listed.map((file) => (

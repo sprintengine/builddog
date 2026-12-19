@@ -77,6 +77,7 @@ const OWNER_ONLY: ReadonlyArray<StudioMethod | StudioTopic> = [
   'agentSync.receiveSetups',
   'agentSync.setSettings',
   'agentSync.settle',
+  'agentSync.compare',
   'agentSync.setSetup',
   'agentSync.import',
   'agentSync.importOffer',

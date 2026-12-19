@@ -12,6 +12,7 @@ import {
   type AgentSyncItemState,
   type AgentSyncPeerState,
   type AgentSyncSettingsPatch,
+  type AgentSyncCompare,
   type AgentSyncSettle,
   type AgentSyncSetup,
   type AgentSyncSide,
@@ -153,6 +154,12 @@ export type AgentSyncService = {
    * as it is.
    */
   settle(input: AgentSyncSettle): Promise<AgentSyncResult<AgentSyncState, 'not_found'>>
+  /**
+   * The files of a setup that differ between this machine and a paired one,
+   * each as both sides' text, so that the person can compare them before an
+   * answer. Full paths in the other machine's home are written with this one's.
+   */
+  compare(input: { item: string; machineName: string }): Promise<AgentSyncResult<AgentSyncCompare, 'not_found'>>
   /** Take a checksum of every setup now. */
   snapshot(): Promise<void>
   /** Ask the paired machines (or one) what they have now, and take what is newer. */
@@ -758,6 +765,38 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
     })
   }
 
+  async function compare(input: {
+    item: string
+    machineName: string
+  }): Promise<AgentSyncResult<AgentSyncCompare, 'not_found'>> {
+    const entry = setupRuntimeOf(input.item)
+    const root = entry ? rootOf(entry) : null
+    if (!entry || !root || !syncOn()) return refuse('not_found', words.unknownItem)
+    const offer = offersOf(entry.item, true).find((each) => each.machineName === input.machineName)
+    if (!offer) return refuse('not_found', words.unknownMachine(input.machineName))
+    const read = await readPeerSetup(entry, offer)
+    if (!read.ok) return refuse('unavailable', read.message)
+    const theirs = read.setup
+    const mine = await serial(() => checksumSetup(entry, root, null))
+    if (!mine.files) return refuse('unavailable', words.setupTooLarge)
+    const home = context().home
+    const ours = new Map(mine.files.map((file) => [file.path, file.bytes]))
+    const others = new Map(
+      filesOf(theirs).map((file) => [file.path, rewriteHome(file.bytes, theirs.home, home)] as const),
+    )
+    const files: AgentSyncCompare['files'] = []
+    for (const path of [...new Set([...ours.keys(), ...others.keys()])].sort()) {
+      const here = ours.get(path) ?? null
+      const there = others.get(path) ?? null
+      if (here && there && here.equals(there)) continue
+      const hereText = here ? utf8Text(here) : null
+      const thereText = there ? utf8Text(there) : null
+      const text = (here === null || hereText !== null) && (there === null || thereText !== null)
+      files.push(text ? { path, mine: hereText, theirs: thereText } : { path, mine: null, theirs: null, notText: true })
+    }
+    return { ok: true, value: { files } }
+  }
+
   async function settle(input: AgentSyncSettle): Promise<AgentSyncResult<AgentSyncState, 'not_found'>> {
     const entry = setupRuntimeOf(input.item)
     if (!entry || !syncOn()) return refuse('not_found', words.unknownItem)
@@ -772,9 +811,10 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
       if (!kept.ok) return kept
     } else {
       problems.delete(entry.item)
-      const taken = new Map<string, Taken>()
-      noteTaken(taken, offer, await takeSetup(entry, offer, waitsFor(entry.item)))
-      tellTaken(taken)
+      // The person just chose this, so nothing is said about the files that it changed: only the log has them.
+      const taken = await takeSetup(entry, offer, waitsFor(entry.item))
+      if (taken.files.length > 0)
+        options.log?.(`Took ${taken.files.map((file) => file.name).join(', ')} from ${offer.machineName}.`)
       const problem = problems.get(entry.item)
       if (problem) return refuse('unavailable', problem)
       if (tooLarge.has(entry.item)) return refuse('unavailable', words.setupTooLarge)
@@ -965,6 +1005,7 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
     },
 
     settle,
+    compare,
     snapshot,
     checkPeers,
 

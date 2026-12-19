@@ -58,7 +58,7 @@ export function DesktopAgentSync({ session }: { session: MobileSession }) {
           control={<Toggle label={words.syncSetup} onValueChange={setEnabled} value={state.enabled} />}
         />
         {state.items.map((item) => (
-          <SettingsRow key={item.item} title={agentSyncRuntimeName(item.runtime)} meta={agentSyncRowLine(item, state.enabled, session.desktopName)} />
+          <SettingsRow key={item.item} title={agentSyncRuntimeName(item.runtime)} meta={agentSyncRowLine(item, state.enabled, session.desktopName, true)} />
         ))}
       </Card>
       {notice ? <Text style={styles.notice}>{notice}</Text> : null}
