@@ -196,14 +196,15 @@ function AgentSyncRow({
     >
       <div className="space-y-1">
         {waiting && answers ? (
-          <div className="flex flex-wrap gap-2 pb-1">
+          // The same answers as the toast, in the same order. The first label lines up with the text under it.
+          <div className="-ml-2 flex flex-wrap gap-1 pb-1">
+            <GhostButton onClick={() => answers.compare(waiting.machineName)}>{words.compare}</GhostButton>
             <GhostButton onClick={() => answers.settle(waiting.machineName, 'mine')}>
               {there ? words.keepMachines(there) : words.keepThisMachines}
             </GhostButton>
             <GhostButton onClick={() => answers.settle(waiting.machineName, 'theirs')}>
               {words.takeMachines(nameOf(waiting.machineName))}
             </GhostButton>
-            <GhostButton onClick={() => answers.compare(waiting.machineName)}>{words.compare}</GhostButton>
           </div>
         ) : null}
         {syncing && holds ? <p className="text-body text-[color:var(--text-default)]">{holds}</p> : null}

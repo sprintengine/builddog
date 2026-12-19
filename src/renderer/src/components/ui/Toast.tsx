@@ -169,7 +169,8 @@ export function Toast({
           </details>
         ) : null}
         {showRow ? (
-          <div className="mt-2 flex justify-end gap-1.5">
+          // A row of answers that does not fit on one line goes onto the next, and no label breaks.
+          <div className="mt-2 flex flex-wrap justify-end gap-1.5">
             {tone === 'error' ? (
               <GhostButton size="xs" onClick={copyError}>
                 {copied ? copy.ui.toast.copied : copy.ui.toast.copyError}
@@ -180,12 +181,25 @@ export function Toast({
                 // `busy`: the press went through and the work it started is
                 // running (the app-update toast's Restart, owner ruling
                 // 2026-09-24). Disabled, with the spinner beside the label.
-                <PrimaryButton key={action.id} size="xs" onClick={action.run} busy={action.busy} disabled={action.busy}>
+                <PrimaryButton
+                  key={action.id}
+                  size="xs"
+                  className="whitespace-nowrap"
+                  onClick={action.run}
+                  busy={action.busy}
+                  disabled={action.busy}
+                >
                   {action.busy ? <Spinner className="icon-sm" /> : null}
                   {action.label}
                 </PrimaryButton>
               ) : (
-                <GhostButton key={action.id} size="xs" onClick={action.run} disabled={action.busy}>
+                <GhostButton
+                  key={action.id}
+                  size="xs"
+                  className="whitespace-nowrap"
+                  onClick={action.run}
+                  disabled={action.busy}
+                >
                   {action.label}
                 </GhostButton>
               ),
