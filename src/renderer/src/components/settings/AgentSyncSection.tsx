@@ -8,6 +8,7 @@ import {
   agentSyncWaitingPeer,
 } from '../../../../shared/agent-sync-words'
 import { copy } from '../../../../shared/copy'
+import { clientSupports } from '../../clientCapabilities'
 import { useMachineNamer } from '../../hooks/useMachineIdentity'
 import { WINDOW_STUDIO_ROUTE, type EnvironmentTarget } from '../../studio/environmentStudio'
 import { holdAgentSync, type AgentSyncHold } from '../../studio/agentSync'
@@ -129,7 +130,10 @@ export function AgentSyncSection({ target = THIS_MACHINE }: { target?: Environme
                 canSettle
                   ? {
                       settle: (machineName, keep) => void settle(item.item, machineName, keep),
-                      compare: (machineName) => void openSetupCompareWindow({ target, item: item.item, machineName }),
+                      // The diff window is a desktop window of its own, which a browser tab cannot open.
+                      compare: clientSupports('aux-windows')
+                        ? (machineName) => void openSetupCompareWindow({ target, item: item.item, machineName })
+                        : null,
                     }
                   : null
               }
@@ -161,7 +165,8 @@ function AgentSyncRow({
   /** How the person answers a setup that waits on them; null where that machine takes no answer. */
   answers: {
     settle: (machineName: string, keep: 'mine' | 'theirs') => void
-    compare: (machineName: string) => void
+    /** Null where this window cannot open the diff window (a browser tab). */
+    compare: ((machineName: string) => void) | null
   } | null
 }): React.JSX.Element {
   const holds = agentSyncHoldsWords(item.holds)
@@ -200,7 +205,9 @@ function AgentSyncRow({
         {waiting && answers ? (
           // The same answers as the toast, in the same order. The first label lines up with the text under it.
           <div className="-ml-2 flex flex-wrap gap-1 pb-1">
-            <GhostButton onClick={() => answers.compare(waiting.machineName)}>{words.compare}</GhostButton>
+            {answers.compare ? (
+              <GhostButton onClick={() => answers.compare?.(waiting.machineName)}>{words.compare}</GhostButton>
+            ) : null}
             <GhostButton onClick={() => answers.settle(waiting.machineName, 'mine')}>
               {there ? words.keepMachines(there) : words.keepThisMachines}
             </GhostButton>

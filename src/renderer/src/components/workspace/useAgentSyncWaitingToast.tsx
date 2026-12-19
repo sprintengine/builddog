@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import type { AgentSyncState } from '../../../../../packages/studio-protocol/src/public'
 import { agentSyncRuntimeName } from '../../../../shared/agent-sync-words'
 import { copy } from '../../../../shared/copy'
+import { clientSupports } from '../../clientCapabilities'
 import { machineNameOf, resolveMachineIdentity } from '../../../../shared/machine-identity'
 import { openSetupCompareWindow } from '../auxWindows/openSetupCompareWindow'
 import { showToast, useToastStore } from '../../store/toastStore'
@@ -70,7 +71,8 @@ export function showAgentSyncWaitingToasts(
           },
           // Compare is a look before the choice, not an answer, so it is a link under the description. The two
           // answers are the buttons, and neither is primary: neither side is the safe default.
-          content: (
+          // The diff window is a desktop window of its own, which a browser tab cannot open, so a tab has no link.
+          content: clientSupports('aux-windows') ? (
             <div className="mt-1">
               <LinkButton
                 onClick={() =>
@@ -80,7 +82,7 @@ export function showAgentSyncWaitingToasts(
                 {words.compare}
               </LinkButton>
             </div>
-          ),
+          ) : undefined,
           actions: [
             {
               id: 'mine',

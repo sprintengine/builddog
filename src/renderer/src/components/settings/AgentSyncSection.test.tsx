@@ -267,3 +267,25 @@ test('an answer that failed leaves a problem on the item, and the answers stay s
   expect(labels).toContain("Take build-box's")
   expect(labels).toContain('Compare')
 })
+
+test('a browser tab, which cannot open the diff window, offers the two answers without Compare', async () => {
+  const held = (window as { api?: unknown }).api
+  ;(window as { api?: unknown }).api = { clientCapabilities: ['terminals', 'previews'] }
+  try {
+    fixtures.state = {
+      enabled: true,
+      available: true,
+      items: [item({ peers: [{ machineName: 'build-box', same: false, newer: false, waiting: 'source' }] })],
+    }
+    await render()
+    await act(async () => {
+      ;(host.querySelector('[aria-expanded]') as HTMLElement).click()
+    })
+    const labels = [...host.querySelectorAll('button')].map((button) => button.textContent)
+    expect(labels).toContain("Keep this machine's")
+    expect(labels).toContain("Take build-box's")
+    expect(labels).not.toContain('Compare')
+  } finally {
+    ;(window as { api?: unknown }).api = held
+  }
+})

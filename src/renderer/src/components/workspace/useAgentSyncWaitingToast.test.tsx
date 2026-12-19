@@ -164,3 +164,16 @@ test('an answer that failed leaves the toast answerable, says why, and a problem
   assert.ok(waiting())
   act(() => root.unmount())
 })
+
+test('a browser tab, which cannot open the diff window, shows the toast without the link to compare', () => {
+  const held = (window as { api?: unknown }).api
+  ;(window as { api?: unknown }).api = { clientCapabilities: ['terminals', 'previews'] }
+  try {
+    showAgentSyncWaitingToasts(waitingState('source'), { showing: new Set(), dismissed: new Set() }, () => undefined)
+    const toast = useToastStore.getState().toasts[0]!
+    assert.equal(toast.content, undefined)
+    assert.equal(toast.actions?.length, 2)
+  } finally {
+    ;(window as { api?: unknown }).api = held
+  }
+})
