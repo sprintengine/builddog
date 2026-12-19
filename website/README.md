@@ -10,20 +10,23 @@ it.
     little in from the page's edges, with white between the cards. The nav
     is on the white, above the first card. The cards take turns on three
     grounds, so that no two neighbours share one: the orange hero with the
-    headline and the laptop, the agents on charcoal, the architecture on
+    headline and the app's window, the agents on charcoal, the architecture on
     cream with fine diagonal lines, and the orange close. The page uses one
     type family, Inter. `base.css` holds its reset.
-  - In the hero's card, the laptop stands under the words, with the app's
-    clone running full screen on it. `mb-scene.js` and `mb-scene.css` draw
-    the laptop and play its scenes in a loop: agents on several models, an
-    HTML visual in a reply, a forwarded port from a container, a terminal,
-    an extension board that an agent drives and that opens full screen from
-    its glyph on the rail, and the Extensions page. As a scene plays, a white
-    card points at the thing that matters. After the chart scene, a phone
-    comes up in front of the laptop with the same chat on it. With reduced
-    motion the laptop shows a still of the first scene.
+  - In the hero's card, the app's window stands under the words, drawn
+    large enough to read: the rail, the chat list and one wide chat.
+    `mb-scene.js` and `mb-scene.css` draw it and play three scenes in a
+    loop. First an agent answers a question about performance with a
+    surface of BuildDog's components: tiles, a bar chart, a table that
+    sorts, and buttons. Then two terminals run on a server that BuildDog
+    reaches over SSH. Last, an agent fills a board extension from the chat,
+    the board opens full screen from its glyph on the rail, and a phone
+    comes up in front of the window with the same board on it. As a scene
+    plays, a white card points at the thing that matters. On a phone the
+    view crops the window to the chat column. With reduced motion the
+    window shows a still of the first scene.
   - The `app-clone*` files draw the clone of the app, which wears the
-    brand's BuildDog Dark theme on the laptop, with the fine diagonal lines
+    brand's BuildDog Dark theme in the window, with the fine diagonal lines
     that the theme draws over the rail and the chat list. The phone wears
     Tokyo Night. `app-clone.js` writes the window, the rail and
     the chat list, and the scene files write what plays in it.
