@@ -6,6 +6,7 @@ import {
   MAX_PENDING_PICTURE_CHARS,
   type ComposerDraft,
   type PendingComposerSend,
+  type QueuedComposerTurn,
 } from './draftStore'
 import { restoreRefusedText } from './composerQueue'
 import { clipKeepingQuotes } from '../../../../../shared/chat-quotes'
@@ -33,21 +34,25 @@ export type DraftSendInput = {
 // one is out finds its record, and leaves it to the send.
 const sendsOut = new Set<string>()
 
-function pendingRecord(input: DraftSendInput): PendingComposerSend {
+// The pictures that fit beside the drafts in storage, and how many did not.
+function keptPictures(pictures: readonly ConversationImageAttachment[]) {
   const attachments: ConversationImageAttachment[] = []
   let chars = 0
-  for (const picture of input.attachments) {
+  for (const picture of pictures) {
     if (chars + picture.dataBase64.length > MAX_PENDING_PICTURE_CHARS) continue
     chars += picture.dataBase64.length
     attachments.push(picture)
   }
+  return { attachments, picturesNotKept: pictures.length - attachments.length }
+}
+
+function pendingRecord(input: DraftSendInput): PendingComposerSend {
   return {
     text: input.message.trim(),
     skillIds: input.metadata.skillIds,
     mentions: input.metadata.mentions,
     files: input.metadata.files,
-    attachments,
-    picturesNotKept: input.attachments.length - attachments.length,
+    ...keptPictures(input.attachments),
     commandId: input.commandId,
     localTurnId: input.localTurnId,
     fromDraft: input.fromDraft,
@@ -286,7 +291,36 @@ export function useComposerDraft(address: string | null, agentId: string, prefil
     update(empty())
     flushDraft()
   }, [key, update, flushDraft])
+  /**
+   * Keep the turn that waits in this chat's queue (or, with null, let go of
+   * it), written at once: the queue is the view's, and a reload or a quit
+   * would take it with the view.
+   */
+  const keepQueued = useCallback(
+    (turn: { text: string; attachments: ConversationImageAttachment[]; metadata: ComposerDraftMetadata } | null) => {
+      const state = store.getState()
+      if (!turn && !state.readQueued(chat, agentId)) return
+      state.putQueued(
+        chat,
+        agentId,
+        turn ? { text: turn.text, ...turn.metadata, ...keptPictures(turn.attachments), at: Date.now() } : null,
+      )
+      store.flushDrafts()
+    },
+    [store, chat, agentId],
+  )
+  /** Take the turn that a view of this chat left in its queue when it closed, and let go of it. */
+  const takeQueued = useCallback((): QueuedComposerTurn | null => {
+    const found = store.getState().readQueued(chat, agentId)
+    if (found) {
+      store.getState().putQueued(chat, agentId, null)
+      store.flushDrafts()
+    }
+    return found
+  }, [store, chat, agentId])
   return {
+    keepQueued,
+    takeQueued,
     draft: current.text,
     setDraft,
     draftMetadata: { skillIds: current.skillIds, mentions: current.mentions, files: current.files },

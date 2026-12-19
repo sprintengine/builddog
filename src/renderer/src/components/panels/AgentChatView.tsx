@@ -877,6 +877,8 @@ function ConversationChatBodyAt({
     pendingSend,
     settlePendingSend,
     commandIdFor,
+    keepQueued,
+    takeQueued,
   } = useComposerDraft(address, agentId, '')
   const draftMetadata = useMemo<ComposerDraftMetadata>(
     () => ({
@@ -944,6 +946,33 @@ function ConversationChatBodyAt({
   // typed intent is dropped. Attachments ride the queue too — dropping them at
   // the queue boundary would silently lose what the user staged.
   const [queuedTurn, setQueuedTurn] = useState<QueuedTurn | null>(null)
+  // A message left in the queue when a view of this chat closed (a pane
+  // switched away, a reload, a quit) comes back to the composer, ahead of
+  // anything typed since, to be sent again: it never went. Declared before
+  // the effect below that keeps the queue, so that it is read first.
+  useEffect(() => {
+    const left = takeQueued()
+    if (!left) return
+    setDraft((current) => [left.text, current].filter(Boolean).join('\n'))
+    setDraftMetadata((current) => ({
+      skillIds: [...new Set([...left.skillIds, ...current.skillIds])],
+      mentions: [...left.mentions, ...current.mentions],
+      files: [...new Set([...left.files, ...current.files])],
+    }))
+    if (left.attachments.length > 0)
+      setAttachments((current) => [...left.attachments, ...current].slice(0, MAX_ATTACHMENTS_PER_TURN))
+    showToast({
+      tone: 'warn',
+      title: appCopy.panels.agentChatView.yourQueuedMessageWasNot,
+      description: appCopy.panels.agentChatView.itSBackInThe(left.picturesNotKept),
+    })
+  }, [takeQueued, setDraft, setDraftMetadata])
+  // The queue lives in this view, and is kept in the draft store beside it,
+  // so that a message waiting for a machine that is away is not lost with
+  // the view (`QueuedComposerTurn`).
+  useEffect(() => {
+    keepQueued(queuedTurn)
+  }, [keepQueued, queuedTurn])
   // When the draft is to be sent, picked from the "+" (Schedule); null sends
   // it as usual. While set, Enter and the send button schedule the draft
   // instead: main keeps it and sends it into this chat at that time, whether

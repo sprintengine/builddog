@@ -183,3 +183,35 @@ test('after the quota evicts drafts the store forgets them, so the next write is
     expect(attempts).toBe(1)
   }
 })
+
+test('a turn that waits in a chat queue survives a remount with its pictures, and is let go of with null', () => {
+  const memory = storage(),
+    store = createComposerDraftStore(memory)
+  const picture = { id: 'p1', mediaType: 'image/png', dataBase64: 'AAAA', byteLength: 3 }
+  store.getState().putQueued('workspace', 'agent', {
+    text: 'Try it with --runInBand',
+    skillIds: ['review'],
+    mentions: [],
+    files: ['/Users/dev/spec.md'],
+    attachments: [picture],
+    picturesNotKept: 1,
+    at: 1,
+  })
+  store.flushDrafts()
+  const restored = createComposerDraftStore(memory)
+  expect(restored.getState().readQueued('workspace', 'agent')).toEqual({
+    text: 'Try it with --runInBand',
+    skillIds: ['review'],
+    mentions: [],
+    files: ['/Users/dev/spec.md'],
+    attachments: [picture],
+    picturesNotKept: 1,
+    at: 1,
+  })
+  // It is not a draft: the composer of the chat opens empty until the view puts it back.
+  expect(restored.getState().read('workspace', 'agent').text).toBe('')
+  expect(restored.getState().readQueued('other', 'agent')).toBeNull()
+  restored.getState().putQueued('workspace', 'agent', null)
+  restored.flushDrafts()
+  expect(createComposerDraftStore(memory).getState().readQueued('workspace', 'agent')).toBeNull()
+})

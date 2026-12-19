@@ -54,6 +54,24 @@ export type PendingComposerSend = {
   /** Given back to the composer already: kept only for its command id. */
   restored?: true
 }
+/**
+ * A message that the person sent while the chat could not take it yet (its
+ * machine was not answering, or a turn was at work), which waits in the chat
+ * view's queue. It is kept here as well, so that closing the chat, a reload
+ * or a quit does not lose it: the next view of the chat puts it back in the
+ * composer.
+ */
+export type QueuedComposerTurn = {
+  text: string
+  skillIds: string[]
+  mentions: ComposerMentionRef[]
+  files: string[]
+  /** Its pictures, when they fit beside the drafts (`MAX_PENDING_PICTURE_CHARS`). */
+  attachments: ConversationImageAttachment[]
+  /** How many of its pictures did not fit, and are named as lost when it is put back. */
+  picturesNotKept: number
+  at: number
+}
 /** The most a pending send's pictures may take in storage, which every draft shares. */
 export const MAX_PENDING_PICTURE_CHARS = 600_000
 const MAX_PENDING_SENDS = 50
@@ -85,15 +103,9 @@ function normalizeDraft(value: unknown): ComposerDraft | null {
 }
 const isString = (value: unknown): value is string => typeof value === 'string'
 
-function normalizePendingSend(value: unknown): PendingComposerSend | null {
-  if (!value || typeof value !== 'object') return null
-  const raw = value as Partial<PendingComposerSend>
-  if (!isString(raw.text) || !isString(raw.commandId) || !isString(raw.localTurnId)) return null
-  if (typeof raw.at !== 'number' || !Number.isFinite(raw.at)) return null
-  const draft = normalizeDraft({ ...raw, updatedAt: raw.at })
-  if (!draft) return null
-  const attachments = Array.isArray(raw.attachments)
-    ? raw.attachments.filter(
+function normalizePictures(value: unknown): ConversationImageAttachment[] {
+  return Array.isArray(value)
+    ? value.filter(
         (picture): picture is ConversationImageAttachment =>
           Boolean(picture) &&
           isString(picture.id) &&
@@ -102,13 +114,48 @@ function normalizePendingSend(value: unknown): PendingComposerSend | null {
           typeof picture.byteLength === 'number',
       )
     : []
+}
+
+const picturesNotKeptOf = (value: unknown) => (typeof value === 'number' && value > 0 ? value : 0)
+
+function normalizeQueuedTurn(value: unknown): QueuedComposerTurn | null {
+  if (!value || typeof value !== 'object') return null
+  const raw = value as Partial<QueuedComposerTurn>
+  if (typeof raw.at !== 'number' || !Number.isFinite(raw.at)) return null
+  const draft = normalizeDraft({ ...raw, updatedAt: raw.at })
+  if (!draft) return null
+  const { updatedAt: _updatedAt, ...words } = draft
+  const turn: QueuedComposerTurn = {
+    ...words,
+    attachments: normalizePictures(raw.attachments),
+    picturesNotKept: picturesNotKeptOf(raw.picturesNotKept),
+    at: raw.at,
+  }
+  return isEmptyQueuedTurn(turn) ? null : turn
+}
+
+const isEmptyQueuedTurn = (turn: QueuedComposerTurn) =>
+  !turn.text &&
+  !turn.skillIds.length &&
+  !turn.mentions.length &&
+  !turn.files.length &&
+  !turn.attachments.length &&
+  !turn.picturesNotKept
+
+function normalizePendingSend(value: unknown): PendingComposerSend | null {
+  if (!value || typeof value !== 'object') return null
+  const raw = value as Partial<PendingComposerSend>
+  if (!isString(raw.text) || !isString(raw.commandId) || !isString(raw.localTurnId)) return null
+  if (typeof raw.at !== 'number' || !Number.isFinite(raw.at)) return null
+  const draft = normalizeDraft({ ...raw, updatedAt: raw.at })
+  if (!draft) return null
   return {
     text: draft.text,
     skillIds: draft.skillIds,
     mentions: draft.mentions,
     files: draft.files,
-    attachments,
-    picturesNotKept: typeof raw.picturesNotKept === 'number' && raw.picturesNotKept > 0 ? raw.picturesNotKept : 0,
+    attachments: normalizePictures(raw.attachments),
+    picturesNotKept: picturesNotKeptOf(raw.picturesNotKept),
     commandId: raw.commandId,
     localTurnId: raw.localTurnId,
     fromDraft: raw.fromDraft === true,
@@ -116,8 +163,8 @@ function normalizePendingSend(value: unknown): PendingComposerSend | null {
     ...(raw.restored === true ? { restored: true as const } : {}),
   }
 }
-// The newest pending sends, a bounded number of them.
-function boundedSends(records: Record<string, PendingComposerSend>): Record<string, PendingComposerSend> {
+// The newest pending sends (or queued turns), a bounded number of them.
+function boundedSends<T extends { at: number }>(records: Record<string, T>): Record<string, T> {
   return Object.fromEntries(
     Object.entries(records)
       .sort((a, b) => b[1].at - a[1].at)
@@ -155,12 +202,15 @@ function withoutForgottenChats(blob: string): string {
   const forgotten = forgottenEnvironments()
   if (Object.keys(forgotten).length === 0) return blob
   try {
-    const envelope = JSON.parse(blob) as { state?: { drafts?: object; sends?: object } }
+    const envelope = JSON.parse(blob) as { state?: { drafts?: object; sends?: object; queued?: object } }
     const state = envelope.state
     if (!state) return blob
     const kept = (records: object | undefined) =>
       records && Object.fromEntries(Object.entries(records).filter(([key]) => !isForgottenChatKey(key, forgotten)))
-    return JSON.stringify({ ...envelope, state: { ...state, drafts: kept(state.drafts), sends: kept(state.sends) } })
+    return JSON.stringify({
+      ...envelope,
+      state: { ...state, drafts: kept(state.drafts), sends: kept(state.sends), queued: kept(state.queued) },
+    })
   } catch {
     return blob
   }
@@ -275,6 +325,11 @@ type DraftState = {
   readSend(chat: string, agentId: string): PendingComposerSend | null
   /** Keep (or, with null, let go of) the chat's pending send. */
   putSend(chat: string, agentId: string, send: PendingComposerSend | null): void
+  /** Each chat's turn that waits in its view's queue (`QueuedComposerTurn`). */
+  queued: Record<string, QueuedComposerTurn>
+  readQueued(chat: string, agentId: string): QueuedComposerTurn | null
+  /** Keep (or, with null, let go of) the turn that waits in the chat's queue. */
+  putQueued(chat: string, agentId: string, turn: QueuedComposerTurn | null): void
   read(chat: string, agentId: string): ComposerDraft
   // `files` may be left out by a caller that seeds a draft with words alone (a fork, an opener).
   put(chat: string, agentId: string, draft: Omit<ComposerDraft, 'updatedAt' | 'files'> & { files?: string[] }): void
@@ -300,17 +355,20 @@ export function createComposerDraftStore(storage: StateStorage, now = Date.now) 
       (set, get) => ({
         drafts: {},
         sends: {},
+        queued: {},
         forgetChats: (isGone) => {
-          const { drafts, sends } = get()
+          const { drafts, sends, queued } = get()
           const kept = <T>(records: Record<string, T>) =>
             Object.fromEntries(Object.entries(records).filter(([key]) => !isGone(key)))
           const nextDrafts = kept(drafts)
           const nextSends = kept(sends)
+          const nextQueued = kept(queued)
           if (
             Object.keys(nextDrafts).length !== Object.keys(drafts).length ||
-            Object.keys(nextSends).length !== Object.keys(sends).length
+            Object.keys(nextSends).length !== Object.keys(sends).length ||
+            Object.keys(nextQueued).length !== Object.keys(queued).length
           )
-            set({ drafts: nextDrafts, sends: nextSends })
+            set({ drafts: nextDrafts, sends: nextSends, queued: nextQueued })
         },
         readSend: (chat, agentId) => get().sends[keyOf(chat, agentId)] ?? null,
         putSend: (chat, agentId, send) =>
@@ -322,6 +380,19 @@ export function createComposerDraftStore(storage: StateStorage, now = Date.now) 
             else delete sends[keyOf(chat, agentId)]
             return { sends: boundedSends(sends) }
           }),
+        readQueued: (chat, agentId) => get().queued[keyOf(chat, agentId)] ?? null,
+        putQueued: (chat, agentId, turn) => {
+          const key = keyOf(chat, agentId)
+          // Nothing to let go of: the store, and so its storage, is left as it is.
+          if (!turn && !(key in get().queued)) return
+          set((state) => {
+            if (turn && isForgottenChat(chat)) return state
+            const queued = { ...state.queued }
+            if (turn) queued[key] = turn
+            else delete queued[key]
+            return { queued: boundedSends(queued) }
+          })
+        },
         read: (chat, agentId) => {
           const key = keyOf(chat, agentId)
           const records = get().drafts
@@ -354,7 +425,7 @@ export function createComposerDraftStore(storage: StateStorage, now = Date.now) 
         version: 2,
         migrate: (persisted) => persisted as DraftState,
         storage: createJSONStorage(() => persisted.storage),
-        partialize: (state) => ({ drafts: state.drafts, sends: state.sends }),
+        partialize: (state) => ({ drafts: state.drafts, sends: state.sends, queued: state.queued }),
         merge: (persisted, current) => {
           const forgotten = forgottenEnvironments()
           const raw = persisted && typeof persisted === 'object' && 'drafts' in persisted ? persisted.drafts : null
@@ -374,7 +445,21 @@ export function createComposerDraftStore(storage: StateStorage, now = Date.now) 
               const value = normalizePendingSend(candidate)
               if (value) sends[key] = value
             }
-          return { ...current, drafts: bounded(drafts), sends: boundedSends(sends) }
+          const rawQueued =
+            persisted && typeof persisted === 'object' && 'queued' in persisted ? persisted.queued : null
+          const queued: Record<string, QueuedComposerTurn> = Object.create(null)
+          if (rawQueued && typeof rawQueued === 'object')
+            for (const [key, candidate] of Object.entries(rawQueued)) {
+              if (isForgottenChatKey(key, forgotten)) continue
+              const value = normalizeQueuedTurn(candidate)
+              if (value) queued[key] = value
+            }
+          return {
+            ...current,
+            drafts: bounded(drafts),
+            sends: boundedSends(sends),
+            queued: boundedSends(queued),
+          }
         },
       },
     ),
