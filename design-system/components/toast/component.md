@@ -180,16 +180,20 @@ own, the primary window asks. Two machines that first meet with different
 setups get "Claude Code's setup is different here and on build-box", and two
 that both changed it apart get "Claude Code's setup was changed here and on
 build-box" (warn mark). The description is "Choose which one to keep. Nothing
-syncs until you do, and the other copy is saved." It carries **Compare** (ghost), which opens both texts in the app's
-diff window, **Keep this machine's** (ghost) and **Take build-box's**
-(ghost). None of the three is primary, because neither side is the safe
-default, and a filled button would nudge the person towards replacing this
-machine's setup. When the three do not fit on one line they wrap, and no
-label breaks. It stays until answered, like the app-update toast, because sync
+syncs until you do, and the other copy is saved." Under it is one link,
+**Compare the two setups**, which opens both texts in the app's diff window
+(the body's third consumer, below). The action row holds the two answers,
+**Keep this machine's** (ghost) and **Take build-box's** (ghost). Neither is
+primary, because neither side is the safe default, and a filled button would
+nudge the person towards replacing this machine's setup. Compare is a look
+before the choice, not an answer, so it is not a button beside them. A
+machine's name can be 40 characters long, so when the two answers do not fit
+on one line, the second goes onto the next rather than either label breaking
+inside its button. It stays until answered, like the app-update toast, because sync
 of that setup is stopped until it is. The first answer from either machine
 settles it for both, and the toast goes by itself on each. A pressed answer
 is busy until the machine replies. Missing it loses nothing: Settings, under
-Agents, shows the same wait on that agent's row with the same three buttons,
+Agents, shows the same wait on that agent's row with Compare and the same two answers,
 and a dismissed toast is not shown again in that window for the same wait.
 These seven, and error toasts (below), are the only toasts in the system with
 buttons.
@@ -280,6 +284,14 @@ in BuildDog's data folder, in agent-sync-replaced." as the description, above
 the same list. It shows only when sync
 did this on its own. When the person chose the other machine's setup
 themselves, nothing is said.
+
+**The body's third consumer (2026-12-19): Compare in the waiting sync toast.**
+The toast that asks which setup to keep (the action row's seventh consumer,
+above) holds one [link button](../link-button/component.md) under its
+description, **Compare the two setups**. It opens both texts in the app's
+diff window and leaves the toast where it is, so the person can look and then
+answer. It is in the body rather than the action row because it answers
+nothing, and the row is for the answers.
 
 ## States
 

@@ -6,6 +6,7 @@ import { copy } from '../../../../shared/copy'
 import { machineNameOf, resolveMachineIdentity } from '../../../../shared/machine-identity'
 import { openSetupCompareWindow } from '../auxWindows/openSetupCompareWindow'
 import { showToast, useToastStore } from '../../store/toastStore'
+import { LinkButton } from '../ui/LinkButton'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { holdAgentSync, type AgentSyncHold } from '../../studio/agentSync'
 import { WINDOW_STUDIO_ROUTE, type EnvironmentTarget } from '../../studio/environmentStudio'
@@ -67,13 +68,20 @@ export function showAgentSyncWaitingToasts(
             toasts.showing.delete(id)
             toasts.dismissed.add(id)
           },
+          // Compare is a look before the choice, not an answer, so it is a link under the description. The two
+          // answers are the buttons, and neither is primary: neither side is the safe default.
+          content: (
+            <div className="mt-1">
+              <LinkButton
+                onClick={() =>
+                  void openSetupCompareWindow({ target: THIS_MACHINE, item: item.item, machineName: peer.machineName })
+                }
+              >
+                {words.compare}
+              </LinkButton>
+            </div>
+          ),
           actions: [
-            {
-              id: 'compare',
-              label: words.compare,
-              run: () =>
-                void openSetupCompareWindow({ target: THIS_MACHINE, item: item.item, machineName: peer.machineName }),
-            },
             {
               id: 'mine',
               label: words.keepThisMachines,

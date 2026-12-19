@@ -19608,7 +19608,7 @@ export const en = {
       description: 'Choose which one to keep. Nothing syncs until you do, and the other copy is saved.',
       keepThisMachines: "Keep this machine's",
       takeMachines: (machine: string) => `Take ${machine}'s`,
-      compare: 'Compare',
+      compare: 'Compare the two setups',
       couldNotSettle: 'Your choice did not go through',
     },
     // src/renderer/src/components/workspace/useAgentSyncTakenToast.tsx

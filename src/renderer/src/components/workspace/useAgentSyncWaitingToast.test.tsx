@@ -57,7 +57,7 @@ function waitingState(waiting: 'source' | 'conflict' | undefined, enabled = true
   }
 }
 
-test('two machines that first met with different setups: one toast that stays, with compare, keep and take', () => {
+test('two machines that first met with different setups: one toast that stays, with a link to compare and two equal answers', () => {
   const toasts = { showing: new Set<string>(), dismissed: new Set<string>() }
   const answers: unknown[] = []
   showAgentSyncWaitingToasts(waitingState('source'), toasts, (...answer) => answers.push(answer))
@@ -68,14 +68,24 @@ test('two machines that first met with different setups: one toast that stays, w
   assert.equal(toast.title, "Claude Code's setup is different here and on build-box")
   assert.equal(toast.autoDismissMs, false)
   assert.deepEqual(
-    toast.actions?.map((action) => action.label),
-    ['Compare', "Keep this machine's", "Take build-box's"],
+    toast.actions?.map((action) => [action.label, action.primary ?? false]),
+    [
+      ["Keep this machine's", false],
+      ["Take build-box's", false],
+    ],
   )
-  toast.actions![0]!.run()
+  // Compare is a link in the toast's body.
+  const body = document.createElement('div')
+  const bodyRoot = createRoot(body)
+  act(() => bodyRoot.render(<>{toast.content}</>))
+  const link = body.querySelector('button')!
+  assert.equal(link.textContent, 'Compare the two setups')
+  act(() => link.click())
+  act(() => bodyRoot.unmount())
   assert.deepEqual(opened, [
     { target: { route: 'local', name: '' }, item: 'setup:claude-code', machineName: 'build-box' },
   ])
-  toast.actions![2]!.run()
+  toast.actions![1]!.run()
   assert.deepEqual(answers, [
     ['setup:claude-code', 'build-box', 'theirs', agentSyncWaitingToastId('setup:claude-code', 'build-box', 'source')],
   ])
@@ -139,7 +149,7 @@ test('an answer that failed leaves the toast answerable, says why, and a problem
   await act(async () => root.render(<Probe />))
   const id = agentSyncWaitingToastId('setup:claude-code', 'build-box', 'source')
   const waiting = () => useToastStore.getState().toasts.find((toast) => toast.id === id)
-  await act(async () => waiting()!.actions![2]!.run())
+  await act(async () => waiting()!.actions![1]!.run())
   const toast = waiting()
   assert.ok(toast, 'the waiting toast is still there')
   assert.equal(
