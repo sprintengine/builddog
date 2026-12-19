@@ -945,8 +945,10 @@ export function createConversationTools(deps: ConversationToolsDeps): McpToolReg
         'the chat to follow; not for a folder you are only looking at or working on from where you are. Asked ' +
         'mid-turn of your own chat, the move is made once your turn completes (movesWhenTurnEnds: true): finish ' +
         'your reply as usual, and expect your next turn to start in the new folder. The chat stays where it is ' +
-        'if the turn fails or is stopped, or a message reaches the chat first. Refused with "not_movable" for a ' +
-        'chat in a worktree or on another machine, and with "working" while any other agent in the chat works.',
+        'if the turn fails or is stopped, or a message reaches the chat first. A chat in a worktree moves too, ' +
+        'and leaves the worktree behind for the pool to take back. Refused with "not_movable" for a chat whose ' +
+        'agent runs in a worktree of its own or that is on another machine, and with "working" while any other ' +
+        'agent in the chat works.',
       inputSchema: {
         type: 'object',
         properties: {

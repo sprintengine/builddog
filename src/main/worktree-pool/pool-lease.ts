@@ -847,22 +847,14 @@ export async function reclaim(
   if (began.kind === 'gone') return null
   if (began.kind === 'reserved') return recreateAtReservedPath(ctx, pool, input)
   if (began.kind === 'done') {
-    // The record says it is already this chat's; the tree is asked too. A
-    // record can be stale (another profile shares the container, a person
-    // switched branches in it), and a chat opened on a worktree on some
-    // other branch would work on someone else's checkout.
+    // The slot is still leased to this chat, so it is this chat's worktree,
+    // whatever is checked out in it now. Its agent may have moved it off the
+    // branch itself (a reviewer that checks out a commit to read it), and the
+    // person must still be able to send to the chat. Only a tree that cannot
+    // be read at all is refused.
     const status = await readSlotStatus(ctx.git, began.slot.path)
-    if (status.ok && status.status.branch === branch) return { ok: true }
-    return {
-      ok: false,
-      message: status.ok
-        ? copy.main.worktreePool.poolLease.theWorktreeThisChatUsedIsOnAnotherBranch(
-            input.path,
-            status.status.branch,
-            branch,
-          )
-        : copy.main.worktreePool.poolLease.couldNotReadTheWorktree(input.path, status.message),
-    }
+    if (status.ok) return { ok: true }
+    return { ok: false, message: copy.main.worktreePool.poolLease.couldNotReadTheWorktree(input.path, status.message) }
   }
   if (began.kind === 'refused') {
     const other = began.other

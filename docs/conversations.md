@@ -1094,9 +1094,13 @@ Code session file is copied to the folder the CLI keeps for the new cwd when
 the chat resumes there. Asked mid-turn of the asking agent's own chat, the
 move waits for that turn to complete and answers `movesWhenTurnEnds: true`;
 it is let go on the signs a settle waiting on a turn is let go on. It answers
-`{ ok: true, workspaceId, folderPath, project }`, and is refused as
-`not_movable` for a worktree chat (the pool keeps its folder) and for a chat
-on another machine, as `working` while another agent there works, and as
+`{ ok: true, workspaceId, folderPath, project }`. A chat that worked in a
+worktree of its own moves too: the move clears its `worktree` record, so
+nothing brings that worktree back for it, and the worktree cleanup gives the
+worktree back to the pool once no chat's folder is in it, keeping it aside
+while it holds uncommitted work. The move is refused as `not_movable` for a
+chat whose agent runs in a worktree of its own (an automation run's) and for
+a chat on another machine, as `working` while another agent there works, and as
 `not_a_folder` for a path that is not one. It needs `conversation:operate` and
 is audited. Nothing new crosses the wire: a paired device lists the chat under
 its new project from `workspace.list`, which the folder change moves, and its

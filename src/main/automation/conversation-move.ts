@@ -116,10 +116,6 @@ export function createConversationMove(deps: ConversationMoveDeps) {
     if (record.hostId && record.hostId !== LOCAL_HOST_ID)
       return notMovable(copy.main.automation.conversationMove.thisChatsTerminalsRunIn)
     if (isMachinePath(record.folderPath)) return notMovable(copy.main.automation.conversationMove.thisChatIsInA)
-    if (record.worktree)
-      return notMovable(
-        'This chat works in a worktree of its project, which the worktree pool keeps for it. Start a chat in the new project instead.',
-      )
     if (Object.values(record.agents ?? {}).some((agent) => agent?.execution?.mode === 'worktree'))
       return notMovable(copy.main.automation.conversationMove.anAgentInThisChat2)
     return null
@@ -209,9 +205,17 @@ export function createConversationMove(deps: ConversationMoveDeps) {
         ),
       }
     }
+    // A chat that worked in a worktree of its own leaves it behind. Its
+    // record no longer names the worktree, so nothing brings it back for the
+    // chat, and the worktree cleanup gives it back to the pool once no chat's
+    // folder is in it (kept aside, as ever, while it holds uncommitted work).
     const written = deps.updateWorkspaceFields(
       workspaceId,
-      { folderPath, ...(record.folderMissing ? { folderMissing: false } : {}) },
+      {
+        folderPath,
+        ...(record.folderMissing ? { folderMissing: false } : {}),
+        ...(record.worktree ? { worktree: null } : {}),
+      },
       actor,
     )
     if (!written.ok) {
