@@ -246,3 +246,24 @@ test('a machine is called by the name that the owner gave it, and the answer sti
     useWorkspaceStore.setState({ appSettings })
   }
 })
+
+test('an answer that failed leaves a problem on the item, and the answers stay so that the person can try again', async () => {
+  fixtures.state = {
+    enabled: true,
+    available: true,
+    items: [
+      item({
+        problem: 'Could not read build-box.',
+        peers: [{ machineName: 'build-box', same: false, newer: false, waiting: 'source' }],
+      }),
+    ],
+  }
+  await render()
+  expect(host.textContent).toContain('Could not read build-box.')
+  await act(async () => {
+    ;(host.querySelector('[aria-expanded]') as HTMLElement).click()
+  })
+  const labels = [...host.querySelectorAll('button')].map((button) => button.textContent)
+  expect(labels).toContain("Take build-box's")
+  expect(labels).toContain('Compare')
+})

@@ -1,19 +1,36 @@
 // @vitest-environment jsdom
 import assert from 'node:assert/strict'
 
+import { act } from 'react'
+import { createRoot } from 'react-dom/client'
 import { afterEach, test, vi } from 'vitest'
 
 import type { AgentSyncState } from '../../../../../packages/studio-protocol/src/public'
 import { useToastStore } from '../../store/toastStore'
 
 const opened = vi.hoisted(() => [] as unknown[])
+const sync = vi.hoisted(() => ({
+  state: null as AgentSyncState | null,
+  settle: null as null | (() => Promise<AgentSyncState>),
+}))
+vi.mock('../../studio/agentSync', () => ({
+  holdAgentSync: () => ({
+    read: async () => sync.state,
+    follow: () => () => undefined,
+    settle: () => sync.settle!(),
+    release: () => undefined,
+  }),
+}))
 vi.mock('../auxWindows/openSetupCompareWindow', () => ({
   openSetupCompareWindow: (request: unknown) => {
     opened.push(request)
   },
 }))
 
-const { agentSyncWaitingToastId, showAgentSyncWaitingToasts } = await import('./useAgentSyncWaitingToast')
+const { agentSyncWaitingToastId, showAgentSyncWaitingToasts, useAgentSyncWaitingToast } =
+  await import('./useAgentSyncWaitingToast')
+
+;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
 afterEach(() => {
   useToastStore.setState({ toasts: [] })
@@ -22,7 +39,7 @@ afterEach(() => {
 
 const version = { id: 'b'.repeat(32), checksum: 'a'.repeat(64), lineage: [], aliases: [], at: 1 }
 
-function waitingState(waiting: 'source' | 'conflict' | undefined, enabled = true): AgentSyncState {
+function waitingState(waiting: 'source' | 'conflict' | undefined, enabled = true, problem?: string): AgentSyncState {
   return {
     enabled,
     available: true,
@@ -33,6 +50,7 @@ function waitingState(waiting: 'source' | 'conflict' | undefined, enabled = true
         folder: '~/.builddog/agents/claude',
         version,
         holds: null,
+        ...(problem ? { problem } : {}),
         peers: [{ machineName: 'build-box', same: false, newer: false, ...(waiting ? { waiting } : {}) }],
       },
     ],
@@ -91,4 +109,36 @@ test('a toast that the person dismissed is not shown again for the same wait, an
     () => undefined,
   )
   assert.equal(useToastStore.getState().toasts.length, 0)
+})
+
+test('an answer that failed leaves the toast answerable, says why, and a problem on the item does not hide it', async () => {
+  sync.state = waitingState('source')
+  sync.settle = async () => {
+    // The take could not read build-box, so the item now carries a problem, and the answer is refused.
+    sync.state = waitingState('source', true, 'Could not read build-box.')
+    throw new Error('Could not read build-box.')
+  }
+  const host = document.createElement('div')
+  const root = createRoot(host)
+  function Probe() {
+    useAgentSyncWaitingToast(true)
+    return null
+  }
+  await act(async () => root.render(<Probe />))
+  const id = agentSyncWaitingToastId('setup:claude-code', 'build-box', 'source')
+  const waiting = () => useToastStore.getState().toasts.find((toast) => toast.id === id)
+  await act(async () => waiting()!.actions![2]!.run())
+  const toast = waiting()
+  assert.ok(toast, 'the waiting toast is still there')
+  assert.equal(
+    toast.actions!.some((action) => action.busy),
+    false,
+  )
+  const error = useToastStore.getState().toasts.find((each) => each.tone === 'error')
+  assert.equal(error?.description, 'Could not read build-box.')
+
+  // The state that follows, with the problem on the item, keeps the toast up.
+  showAgentSyncWaitingToasts(sync.state, { showing: new Set(), dismissed: new Set() }, () => undefined)
+  assert.ok(waiting())
+  act(() => root.unmount())
 })

@@ -42,7 +42,9 @@ export function showAgentSyncWaitingToasts(
   const waitingNow = new Set<string>()
   if (state.enabled)
     for (const item of state.items) {
-      if (item.problem || item.tooLarge) continue
+      // A problem on the item does not hide the wait: an answer that failed leaves the item with one, and the
+      // person must still be able to answer again. A setup past the limits waits on no one.
+      if (item.tooLarge) continue
       for (const peer of item.peers) {
         if (!peer.waiting) continue
         const id = agentSyncWaitingToastId(item.item, peer.machineName, peer.waiting)
@@ -94,6 +96,17 @@ export function showAgentSyncWaitingToasts(
     }
 }
 
+/** Mark the answer `keep` on a waiting toast as busy, or with null make every answer on it pressable again. */
+export function markAgentSyncAnswer(toastId: string, keep: 'mine' | 'theirs' | null): void {
+  useToastStore.setState((store) => ({
+    toasts: store.toasts.map((toast) =>
+      toast.id === toastId
+        ? { ...toast, actions: toast.actions?.map((action) => ({ ...action, busy: action.id === keep })) }
+        : toast,
+    ),
+  }))
+}
+
 /** Follow sync on this window's own machine while `enabled`, and show a toast for each setup that waits on the person. */
 export function useAgentSyncWaitingToast(enabled: boolean): void {
   useEffect(() => {
@@ -105,20 +118,10 @@ export function useAgentSyncWaitingToast(enabled: boolean): void {
       if (alive) showAgentSyncWaitingToasts(state, toasts, answer)
     }
     const answer = (item: string, machineName: string, keep: 'mine' | 'theirs', toastId: string) => {
-      useToastStore.setState((store) => ({
-        toasts: store.toasts.map((toast) =>
-          toast.id === toastId
-            ? { ...toast, actions: toast.actions?.map((action) => ({ ...action, busy: action.id === keep })) }
-            : toast,
-        ),
-      }))
+      markAgentSyncAnswer(toastId, keep)
       void hold.settle({ item, machineName, keep }).then(show, (error: unknown) => {
-        // The toast is shown again as it was, with its answers, and the reason beside it.
-        toasts.showing.delete(toastId)
-        void hold.read().then(
-          (state) => state && show(state),
-          () => undefined,
-        )
+        // The toast stays, and its answers can be pressed again. The reason is shown beside it.
+        markAgentSyncAnswer(toastId, null)
         showToast({
           tone: 'error',
           title: copy.workspace.useAgentSyncWaitingToast.couldNotSettle,

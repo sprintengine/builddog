@@ -169,7 +169,9 @@ function AgentSyncRow({
   // The row names each machine as the toast and the rest of the window do. The answers still go by its own name.
   const named = { ...item, peers: item.peers.map((peer) => ({ ...peer, machineName: nameOf(peer.machineName) })) }
   const line = agentSyncRowLine(named, syncing, there)
-  const waiting = syncing && !item.problem && !item.tooLarge ? agentSyncWaitingPeer(item) : null
+  // A problem does not hide the answers while a machine still waits: an answer that failed leaves one, and the
+  // person must be able to try again.
+  const waiting = syncing && !item.tooLarge ? agentSyncWaitingPeer(item) : null
   return (
     <ProviderRow
       as="li"
