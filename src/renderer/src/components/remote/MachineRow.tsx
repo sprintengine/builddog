@@ -9,7 +9,7 @@ import { platformLabel } from './machineRowModel'
 import { pairRoute } from './pairRouteModel'
 import { MachineNameField } from './MachineNameField'
 import type { MachineRef } from '../../../../shared/machine-identity'
-import { useMachineIdentity } from '../../hooks/useMachineIdentity'
+import { useChosenMachineName } from '../../hooks/useMachineIdentity'
 import { copy as appCopy } from '../../../../shared/copy'
 
 // One machine in Settings → Remote, whichever
@@ -44,10 +44,12 @@ const OPERATE: TailnetScope = 'machine:operate'
  * surface builds too: a desktop this one is paired with has one, its tailnet
  * host name, which is the row's key. A phone and a desktop that only paired in
  * are keyed by whichever record last named them, so they keep their own names,
- * and so do this device and a machine that is not paired.
+ * and so does a machine that is not paired. This device has a key of its own,
+ * and the name given to it here is the one the owner's other devices show.
  */
 export function machineRowNameRef(machine: TailnetMachine): MachineRef | null {
-  if (machine.isSelf || machine.outbound === null) return null
+  if (machine.isSelf) return { kind: 'local' }
+  if (machine.outbound === null) return null
   // A connection that names no machine is keyed by its own id, which no other surface knows.
   if (machine.key.startsWith('connection:')) return null
   return { kind: 'paired', name: machine.key }
@@ -97,7 +99,7 @@ export function MachineRow({
   const dim = !machine.isSelf && !machine.live && !machine.online
   const seen = relativeSeen(machine.lastSeenAt, now)
   const nameRef = React.useMemo(() => machineRowNameRef(machine), [machine])
-  const chosenName = useMachineIdentity(nameRef)?.name ?? null
+  const chosenName = useChosenMachineName(nameRef)
 
   const supporting: React.ReactNode[] = []
   // A machine that goes by a chosen name still says which machine it is.

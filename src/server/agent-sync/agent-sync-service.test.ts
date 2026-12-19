@@ -4,6 +4,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -274,6 +275,57 @@ test('a machine that joins takes the setup that the machines before it share', a
   await settle(a!, b!)
   assert.equal(read(join(b!.claude, 'CLAUDE.md')), 'the fleet\n')
   assert.equal(read(join(a!.claude, 'CLAUDE.md')), 'the fleet\n')
+})
+
+test("Claude's download of the account's skills stays on each machine, and does not stop CLAUDE.md from syncing", async () => {
+  const { a, b } = machines('a', 'b')
+  write(join(a!.claude, 'CLAUDE.md'), 'review every change\n')
+  write(join(a!.claude, 'skills', 'mine', 'SKILL.md'), 'mine\n')
+  // Past the limit of a whole setup by itself.
+  write(join(a!.claude, 'skills', 'synced', 'account', 'pdf', 'big.bin'), Buffer.alloc(9 * 1024 * 1024, 1))
+  write(join(a!.claude, 'skills', '.trash', 'old', 'SKILL.md'), 'deleted\n')
+  write(join(b!.claude, 'skills', 'synced', 'account', 'own.md'), "b's own download\n")
+  await turnOn(a!)
+  b!.tick(60_000)
+  await turnOn(b!)
+  await settle(a!, b!)
+  assert.equal(itemOf(await a!.service.state()).tooLarge, undefined)
+  assert.equal(read(join(b!.claude, 'CLAUDE.md')), 'review every change\n')
+  assert.equal(read(join(b!.claude, 'skills', 'mine', 'SKILL.md')), 'mine\n')
+  assert.equal(existsSync(join(b!.claude, 'skills', 'synced', 'account', 'pdf')), false)
+  assert.equal(existsSync(join(b!.claude, 'skills', '.trash')), false)
+  assert.equal(read(join(b!.claude, 'skills', 'synced', 'account', 'own.md')), "b's own download\n")
+  assert.equal(itemOf(await b!.service.state()).holds?.skills, 1)
+})
+
+test('what a machine loses to a setup that was changed apart from its own is kept, and a plain update keeps nothing', async () => {
+  const { a, b } = machines('a', 'b')
+  write(join(a!.claude, 'CLAUDE.md'), 'from a\n')
+  await turnOn(a!)
+  b!.tick(60_000)
+  write(join(b!.claude, 'CLAUDE.md'), 'review every change\n')
+  write(join(b!.claude, 'commands', 'only-here.md'), 'only here\n')
+  // The same text on both, which names a's home: the take writes b's home in its place.
+  const run = `work in ${a!.home}/project\n`
+  write(join(a!.claude, 'commands', 'run.md'), run)
+  write(join(b!.claude, 'commands', 'run.md'), run)
+  await turnOn(b!)
+  await settle(a!, b!)
+  assert.equal(read(join(b!.claude, 'CLAUDE.md')), 'from a\n')
+  const kept = join(b!.dataDir, 'agent-sync-replaced', 'claude')
+  const [take, ...more] = readdirSync(kept)
+  assert.deepEqual(more, [])
+  assert.equal(read(join(kept, take!, 'CLAUDE.md')), 'review every change\n')
+  assert.equal(read(join(kept, take!, 'commands', 'only-here.md')), 'only here\n')
+  assert.equal(read(join(b!.claude, 'commands', 'run.md')), `work in ${b!.home}/project\n`)
+  assert.equal(read(join(kept, take!, 'commands', 'run.md')), run)
+  assert.equal(existsSync(join(a!.dataDir, 'agent-sync-replaced')), false)
+
+  write(join(a!.claude, 'CLAUDE.md'), 'from a, again\n')
+  await a!.service.snapshot()
+  await settle(a!, b!)
+  assert.equal(read(join(b!.claude, 'CLAUDE.md')), 'from a, again\n')
+  assert.equal(readdirSync(kept).length, 1)
 })
 
 test('only the MCP servers of .claude.json go, and each machine keeps its own login and BuildDog server', async () => {

@@ -10,8 +10,9 @@ import { MachineList, MachineRow, machineRowNameRef } from './MachineRow'
 
 // Settings › Remote: a paired desktop's name is its own field. Enter or
 // leaving the field saves, Escape cancels, and an empty name gives the machine
-// its own name back. A phone, this device and a machine that is not paired
-// keep the names they have.
+// its own name back. This device is named the same way, for the owner's other
+// devices to show. A phone and a machine that is not paired keep the names they
+// have.
 
 let root: Root
 let host: HTMLDivElement
@@ -126,7 +127,17 @@ test('an empty name goes back to the machine’s own name', () => {
   expect(host.querySelector('[data-machine-host-name]')).toBeNull()
 })
 
-test('only a desktop this one is paired with can be renamed', () => {
+test('this device is named on its own row, under the key that the owner’s other devices are told', () => {
+  draw(machine({ isSelf: true, outbound: null }))
+  expect(field().value).toBe('mac-mini')
+  type('Studio Mac')
+  press('Enter')
+  expect(written).toEqual([['local', { name: 'Studio Mac' }]])
+  expect(field().value).toBe('Studio Mac')
+  expect(host.querySelector('[data-machine-host-name]')?.textContent).toBe('mac-mini')
+})
+
+test('a phone and a machine that is not paired cannot be renamed', () => {
   expect(machineRowNameRef(machine({}))).toEqual({ kind: 'paired', name: 'mac-mini.tail1234.ts.net' })
   const phone = machine({
     key: 'android-phone',
@@ -136,7 +147,6 @@ test('only a desktop this one is paired with can be renamed', () => {
   })
   expect(machineRowNameRef(phone)).toBeNull()
   expect(machineRowNameRef(machine({ outbound: null }))).toBeNull()
-  expect(machineRowNameRef(machine({ isSelf: true }))).toBeNull()
   draw(phone)
   expect(host.querySelector('[data-machine-name-field]')).toBeNull()
   expect(host.textContent).toContain('android-phone')

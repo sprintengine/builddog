@@ -9,7 +9,8 @@ import {
   type ExecutionHostId,
 } from '../../../shared/execution-host'
 import {
-  machineIdOf,
+  chosenMachineName,
+  machineNameIdOf,
   machineNameOf,
   normalizeMachineName,
   resolveMachineIdentity,
@@ -45,6 +46,14 @@ export function useMachineName(machine: MachineRef | null, ownName: string | nul
 }
 
 /**
+ * The name the person gave a machine, or null for one that goes by its own.
+ * This machine can have one too, which the owner's other devices show.
+ */
+export function useChosenMachineName(machine: MachineRef | null): string | null {
+  return useWorkspaceStore((s) => (machine ? chosenMachineName(machine, s.appSettings.machineMarks) : null))
+}
+
+/**
  * The same answer for a surface that names several machines in one render (a
  * menu's rows, a tab strip): a function of the machine and its own name.
  */
@@ -66,11 +75,11 @@ export function usePairedMachineName(hostName: string | null, ownName: string): 
 }
 
 /**
- * Give a machine a name on this client, or take it back with an empty one. The
- * kind and the colour the person chose for it are kept as they are.
+ * Give a machine a name, or take it back with an empty one. The owner's other
+ * desktops take the name on (server/machine/machine-mark-sync.ts). The kind and the colour the person chose for it are kept as they are.
  */
 export function renameMachine(machine: MachineRef, name: string): void {
-  const id = machineIdOf(machine)
+  const id = machineNameIdOf(machine)
   if (!id) return
   const { appSettings, setMachineMark } = useWorkspaceStore.getState()
   const held = appSettings.machineMarks?.[id]

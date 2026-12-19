@@ -297,6 +297,8 @@ const DESKTOP_STUDIO_ENTRIES = new Set([
   'conversation-plans',
   'database-copies',
   'environment-migration',
+  // The files that this machine lost to another machine's agent setup (agent-sync/replaced-files.ts).
+  'agent-sync-replaced',
   'extension-agent-contributions',
   // Where an extension sent over the connection is unpacked while it is installed (module-lifecycle.ts).
   'extension-uploads',

@@ -444,7 +444,7 @@ keep them the same, and a phone shows the name that its desktop sends): the iden
 (`packages/studio-protocol/src/agent-settings.ts`); the window's hooks in
 `src/renderer/src/hooks/useMachineIdentity.ts`; the name field in
 `src/renderer/src/components/remote/MachineNameField.tsx`, drawn on a paired desktop's row in Settings ▸ Remote access
-(`src/renderer/src/components/remote/MachineRow.tsx`) and in the popover that a machine's mark opens in Settings ▸ Machines
+(`src/renderer/src/components/remote/MachineRow.tsx`), on this device's own row there, and in the popover that a machine's mark opens in Settings ▸ Machines
 (`src/renderer/src/components/settings/MachineMarkPicker.tsx`); the label a phone is sent in
 `src/main/automation/tailnet/tailnet-conversation-machine.ts`. The sync between the owner's desktops, which keeps
 when each mark changed and trades it (`machineMarks.list`, `machineMarks.offer` under `machine-marks-sync` in
@@ -496,7 +496,7 @@ the machine switches from the existing setup to BuildDog's own while it is still
 off until a machine turns it on in Settings ▸ Agents): the service that takes checksums, keeps versions and takes
 the newest setup in `src/server/agent-sync/` (`agent-sync-service.ts`, `runtime-setups.ts` for the files that each
 runtime's setup holds, `setup-files.ts` for reading and writing a setup, swapping home folders and leaving out
-BuildDog's own entries, `sync-versions.ts` for how two versions relate, `sync-store.ts` for the record in the data
+BuildDog's own entries, `replaced-files.ts` for the copy of what a conflict overwrites, `sync-versions.ts` for how two versions relate, `sync-store.ts` for the record in the data
 folder); the wire `agentSync.*` behind the `agent-sync` and `agent-sync-setups` capabilities in
 `packages/studio-protocol/src/agent-sync.ts`, answered in `src/server/rpc/studio-agent-sync.ts`; the Settings rows in
 `src/renderer/src/components/settings/AgentSyncSection.tsx`, which also sit under a paired machine in Settings ▸

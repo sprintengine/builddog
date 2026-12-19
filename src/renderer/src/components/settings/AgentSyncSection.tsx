@@ -123,7 +123,13 @@ function AgentSyncRow({
       recessed={empty && !item.peers.some((peer) => peer.newer)}
       name={agentSyncRuntimeName(item.runtime)}
       version={null}
-      stateLine={item.problem ? <span className="text-[color:var(--tone-warn)]">{line}</span> : line}
+      stateLine={
+        item.problem || (syncing && item.tooLarge) ? (
+          <span className="text-[color:var(--tone-warn)]">{line}</span>
+        ) : (
+          line
+        )
+      }
       expanded={expanded}
       onExpandedChange={onExpandedChange}
     >

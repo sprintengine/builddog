@@ -1123,6 +1123,7 @@ export function createAppServices(
       environments: listed,
       ssh: ssh?.environments.list() ?? [],
       mesh: server.mirror.meshConnections.list(),
+      marks: agentLaunchSettings.get().machineMarks,
     })
     const text = JSON.stringify(places)
     if (!always && text === toldOwnPlaces) return
@@ -1132,6 +1133,8 @@ export function createAppServices(
   environments.onChanged(() => tellOwnPlaces(false))
   ssh?.environments.onChanged(() => tellOwnPlaces(false))
   server.mirror.meshConnections.onChanged(() => tellOwnPlaces(false))
+  // A machine given another name is shared under it.
+  agentLaunchSettings.subscribe(() => tellOwnPlaces(false))
   // A place that the owner forgot on any device: the SSH machine kept here for
   // it is forgotten too, so it stays gone until it is added again. A machine
   // that still holds containers is kept, as a forget from Settings keeps it.

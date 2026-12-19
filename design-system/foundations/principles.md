@@ -82,7 +82,10 @@ names something.
   default colour from a hash of its stable id, so every device that sees the
   machine shows the same one; a person can change both in Settings › Machines.
   The colour is on the glyph and nowhere else — never the machine's name, a row
-  wash or a pill — and this machine wears no mark at all.
+  wash or a pill — and this machine wears no mark at all. Where a list names
+  every machine side by side (the machine picker, Settings › Machines), this
+  machine's row shows a plain monitor in `text.muted`, so no row has an empty
+  slot (owner, 2026-12-18).
 
 What does not change: the hue identifies, it never grades. `color.mark.*` is
 not a status ramp and not an accent. A gear or a plain document — glyphs that

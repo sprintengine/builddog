@@ -8,10 +8,10 @@ import {
   type EnvironmentEntry,
 } from '../../../../../shared/environments'
 import { useMachineIdentity, useMachineName, useMachineNamer } from '../../../hooks/useMachineIdentity'
-import { DeviceDesktopGlyph } from '../../AppIcons'
 import {
   ChipButton,
   MachineGlyph,
+  MachineKindGlyph,
   MENU_LIST_CLASS,
   MenuOption,
   Popover,
@@ -26,15 +26,18 @@ import type { MachineAvailability } from './newChatMachines'
 import { copy as appCopy } from '../../../../../shared/copy'
 
 /**
- * A machine's mark in a menu row's leading slot, or the empty slot the width of
- * one for this computer, which wears none (owner ruling 2026-10-04).
+ * A machine's mark in a menu row's leading slot. This computer has no colour of
+ * its own here, so its row shows a plain monitor in the muted ink, as its row in
+ * Settings › Machines does (owner, 2026-12-18).
  */
 export function MachineSlot({ machine, className = 'icon-xs shrink-0' }: { machine: MachineRef; className?: string }) {
   const identity = useMachineIdentity(machine)
   return identity ? (
     <MachineGlyph identity={identity} className={className} />
   ) : (
-    <span aria-hidden="true" className={className} />
+    <span aria-hidden="true" className="inline-flex shrink-0 text-[color:var(--text-muted)]">
+      <MachineKindGlyph kind="desktop" className={className} />
+    </span>
   )
 }
 
@@ -234,16 +237,9 @@ export function MachineScopePicker({
       <SlidingMenu
         root={
           <>
-            <div className="flex items-center gap-1.5 px-2.5 pb-1 pt-1.5 text-meta font-medium text-[color:var(--text-strong)]">
-              <DeviceDesktopGlyph className="icon-sm shrink-0 text-[color:var(--text-muted)]" />
-              {appCopy.workspace.agentComposer.machineScopePicker.machine}
-            </div>
-            {/* The leading slot is all-or-nothing per the menu spec, so this
-                computer renders an empty slot the width of the machine glyph
-                rather than sliding its label left. */}
+            {/* No heading over the list: the rows are plainly machines, and each
+                wears its own mark (owner, 2026-12-05 and 2026-12-18). */}
             {here.map(row)}
-            {/* Every other machine follows straight on, with no heading: each
-                row's own mark already says where it is (owner, 2026-12-05). */}
             {away.map(row)}
           </>
         }

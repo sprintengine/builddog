@@ -4,9 +4,11 @@ import { test } from 'vitest'
 import {
   MACHINE_COLOURS,
   MACHINE_NAME_MAX_LENGTH,
+  chosenMachineName,
   defaultMachineColour,
   defaultMachineKind,
   machineIdOf,
+  machineNameIdOf,
   machineNameOf,
   normalizeMachineMarkSetting,
   normalizeMachineMarkSettings,
@@ -174,6 +176,20 @@ test('one place decides what a machine is called: the chosen name, else its own'
     resolveMachineIdentity({ kind: 'wsl', hostId: 'wsl:Ubuntu' }, { 'wsl:Ubuntu': { name: 'Linux' } })!.name,
     'Linux',
   )
+})
+
+test('this machine can be named although no surface marks it', () => {
+  assert.equal(chosenMachineName({ kind: 'local' }, { local: { name: 'Studio Mac' } }), 'Studio Mac')
+  assert.equal(chosenMachineName({ kind: 'local' }, {}), null)
+})
+
+test('a place that a paired desktop carries wears its mark and never its name', () => {
+  const marks = { 'tailnet:build-box': { name: 'Windows PC', colour: 'red' as const } }
+  const carried = { kind: 'paired' as const, name: 'build-box', carried: true as const }
+  const identity = resolveMachineIdentity(carried, marks)!
+  assert.equal(identity.colour, 'red')
+  assert.equal(machineNameOf(identity, 'WSL: Ubuntu'), 'WSL: Ubuntu')
+  assert.equal(machineNameIdOf(carried), null, 'so a rename here never renames the desktop')
 })
 
 test('a chosen name persists in the launch settings beside the kind and the colour', () => {

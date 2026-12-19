@@ -1859,6 +1859,8 @@ test('NewAgentPanel', async () => {
         )
         assert.equal(rows[0], 'This device', 'This device heads the list')
         assert.deepEqual(rows.slice(1), ['Air', 'mini', 'Studio'], 'then the machines, sorted')
+        assert.ok(menu.querySelector('[data-machine-route="local"] svg'), 'This device wears a device glyph')
+        assert.ok(!menu.textContent?.includes('Machine'), 'with no heading over the list')
         assert.equal(menu.querySelectorAll('[role="menu"]').length, 0, 'one menu role: the surface, no nested menu')
         view.unmount()
       },

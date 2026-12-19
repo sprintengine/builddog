@@ -15,8 +15,9 @@ import {
 // the same text each record the other's id as another name for their own
 // version (`alignedVersion`), so whatever either does next descends from
 // both. Each version carries the ones before it (its lineage, parent first),
-// and that is all the history kept: no older text is stored, and nothing can
-// be restored.
+// and that is all the history kept. No older text is stored, except the files
+// that a machine loses to a setup that was changed apart from its own
+// (replaced-files.ts).
 //
 // The owner's design named a version's checksum and its parent. The parent
 // alone tells only one step: a machine that missed two edits while it slept
@@ -122,7 +123,9 @@ export function nextVersion(
  * Two first versions are the other way round: the older one wins. A first
  * version is what a machine had when sync was turned on there, so a machine
  * that joins takes the setup that the machines before it already share,
- * rather than writing its own over theirs because it was turned on later.
+ * rather than writing its own over theirs because it was turned on later. For
+ * the same reason a first version never wins over one with a history, however
+ * late it was made.
  * Two made at the same moment are settled by their checksums, so both
  * machines settle them the same way.
  */
@@ -130,9 +133,11 @@ export function takesOver(mine: AgentSyncVersion | null, theirs: AgentSyncVersio
   const relation = relateVersions(mine, theirs)
   if (relation === 'newer') return true
   if (relation !== 'conflict' || !mine) return false
+  const mineIsFirst = mine.lineage.length === 0
+  const theirsIsFirst = theirs.lineage.length === 0
+  if (mineIsFirst !== theirsIsFirst) return mineIsFirst
   if (theirs.at === mine.at) return theirs.checksum > mine.checksum
-  const bothFirst = mine.lineage.length === 0 && theirs.lineage.length === 0
-  return bothFirst ? theirs.at < mine.at : theirs.at > mine.at
+  return mineIsFirst ? theirs.at < mine.at : theirs.at > mine.at
 }
 
 /**
