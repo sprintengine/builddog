@@ -206,10 +206,13 @@ export function createStudioWorktreePool(deps: StudioWorktreePoolDeps) {
 
   const findWorkspace = (workspaceId: string) =>
     workspaceSyncService.getSnapshot().state.workspaces.find((workspace) => workspace.id === workspaceId) ?? null
-  // `worktree.lease` and `worktree.release`, among the gateway's own tools.
+  // `worktree.lease`, `worktree.release` and `worktree.cleanup`, among the
+  // gateway's own tools. The cleanup is the sweep above, asked for by an agent
+  // for the person, so this machine's pool is the one it cleans.
   const tools = createWorktreePoolTools({
     pool,
     findWorkspace,
+    cleanUp: (options) => sweeps.cleanUp(options),
     // The install a chat's own leased worktree gets, when the project opted in.
     installDependencies: async (request) =>
       installer.prepare({

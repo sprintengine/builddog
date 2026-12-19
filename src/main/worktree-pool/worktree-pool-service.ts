@@ -302,6 +302,14 @@ export type WorktreePoolReturnInput = {
    */
   agentKeys?: ReadonlySet<string> | null
   dryRun?: boolean
+  /**
+   * Give back a slot that is in use only on the records' say-so as soon as
+   * nothing in it is only there and nobody uses it, without waiting for the
+   * idle period (`idleReturnMinutes`). Set by `worktree.cleanup`, which the
+   * person asks for when they have no work in progress. Every other check
+   * still holds.
+   */
+  skipIdlePeriod?: boolean
 }
 
 export type WorktreePoolService = ReturnType<typeof createWorktreePoolService>

@@ -2070,6 +2070,143 @@ test('worktree.lease runs the project’s opted-in install before answering, and
   assert.doesNotMatch(tools[0].description, /never installs/)
 })
 
+test('worktree.cleanup takes the leased worktrees that hold nothing at once, and keeps the rest with the reason', async () => {
+  // The agent's chat is on record and was active a moment ago, so the
+  // scheduled sweep waits out the idle period; the person says nothing is in
+  // progress, and the cleanup does not wait.
+  const chats: PoolChat[] = [
+    {
+      workspaceId: 'ws-1',
+      folderPath: repo,
+      branch: null,
+      otherPaths: [],
+      open: false,
+      lastActiveAt: Date.now() + 2 * HOUR,
+      agentIds: ['agent-1'],
+    },
+  ]
+  const harness = makeService({ chats })
+  const records = {
+    workspaces: [
+      {
+        id: 'ws-1',
+        folderPath: repo,
+        worktree: null,
+        agents: { 'agent-1': {} },
+        worktreeState: { containerPath: null, entries: {}, updatedAt: null },
+        settledAt: null,
+      },
+    ],
+    activeChat: null,
+    workspaceWindows: [],
+    chatViews: [],
+  }
+  const sweeps = createAgentWorktreeSweeps({
+    records: () => records as never,
+    cleanup: (input) =>
+      cleanupAgentWorktrees(input, {
+        pool: harness.service,
+        livePaths: () => [],
+        now: () => Date.now() + harness.clock.offset,
+        log: () => {},
+      }),
+    markReclaimed: () => {},
+    log: () => {},
+  })
+  const tools = createWorktreePoolTools({
+    pool: harness.service,
+    findWorkspace: () => ({ folderPath: repo }),
+    cleanUp: (options) => sweeps.cleanUp(options),
+  })
+  const tool = (name: string) => tools.find((each) => each.name === name)!
+  const agent = provenAgent('ws-1', 'agent-1')
+  const leasedPath = async (name: string) =>
+    ((await tool('worktree.lease').handler({ name }, agent)).structuredContent as { path: string }).path
+  const done = await leasedPath('done')
+  const unfinished = await leasedPath('unfinished')
+  await writeFile(join(unfinished, 'draft.txt'), 'not committed\n')
+  // An agent no record holds any more left work behind: the pool holds it for the person.
+  const abandoned = await harness.service.lease({
+    repoRoot: repo,
+    name: 'abandoned',
+    owner: 'agent-gone',
+    agentId: 'agent-gone',
+    workspaceId: 'ws-1',
+  })
+  assert.ok(abandoned.ok)
+  await writeFile(join(abandoned.path, 'notes.txt'), 'left behind\n')
+  // A worktree made by hand, which the cleanup is not about.
+  const byHand = join(caseDir, 'by-hand')
+  await git(repo, 'worktree', 'add', '-q', '-b', 'by-hand', byHand)
+  harness.clock.offset += 2 * HOUR
+
+  // Only an agent BuildDog started may ask.
+  const refused = await tool('worktree.cleanup').handler({}, { metadata: { kind: 'external-local' } })
+  assert.equal(refused.isError, true)
+
+  // The scheduled sweep keeps the agent's two: its chat was active within the
+  // idle period. It holds the abandoned one, which has work in it.
+  await sweeps.sweep('test')
+  assert.deepEqual(
+    (await snapshot(harness)).slots.map((slot) => slot.state),
+    ['leased', 'leased', 'held'],
+  )
+
+  type Answer = {
+    dryRun: boolean
+    projects: Array<{
+      project: string
+      removed: Array<{ path: string; branch: string; how: string }>
+      kept: Array<{ path: string; branch: string | null; reason: string }>
+      deletedBranches: string[]
+    }>
+  }
+  const preview = (await tool('worktree.cleanup').handler({ dryRun: true }, agent)).structuredContent as Answer
+  assert.equal(preview.dryRun, true)
+  assert.equal(preview.projects.length, 1)
+  assert.deepEqual(
+    preview.projects[0].removed.map((entry) => entry.path),
+    [done],
+  )
+  assert.deepEqual(
+    (await snapshot(harness)).slots.map((slot) => slot.state),
+    ['leased', 'leased', 'held'],
+    'a dry run changes nothing',
+  )
+
+  const answer = (await tool('worktree.cleanup').handler({ project: repo }, agent)).structuredContent as Answer
+  const [project] = answer.projects
+  assert.equal(answer.dryRun, false)
+  assert.deepEqual(
+    project.removed.map((entry) => [entry.path, entry.branch]),
+    [[done, 'agent/done']],
+  )
+  assert.match(project.removed[0].how, /given back to the worktree pool: clean, pushed and not in use/)
+  const kept = new Map(project.kept.map((entry) => [entry.path, entry.reason]))
+  assert.match(kept.get(unfinished) ?? '', /1 uncommitted change/)
+  assert.equal(kept.get(await realpath(byHand)) ?? kept.get(byHand), 'BuildDog did not make it')
+  assert.equal(
+    kept.get(abandoned.path),
+    'the worktree pool holds it for the person to look at: it has 1 uncommitted or untracked change',
+  )
+  assert.deepEqual(project.deletedBranches, ['agent/done'], 'its branch held nothing the default branch lacks')
+
+  // The agent's own lease is removed outright; the one with work stays its own.
+  assert.equal(await exists(done), false)
+  assert.deepEqual(
+    (await snapshot(harness)).slots.map((slot) => [slot.path, slot.state]),
+    [
+      [unfinished, 'leased'],
+      [abandoned.path, 'held'],
+    ],
+  )
+  assert.equal(await exists(join(byHand, 'README.md')), true, 'the worktree made by hand is left alone')
+
+  const unknown = await tool('worktree.cleanup').handler({ project: join(caseDir, 'elsewhere') }, agent)
+  assert.equal(unknown.isError, true)
+  assert.match((unknown.content[0] as { text: string }).text, /The projects here are: /)
+})
+
 test('slot status parsing reads branch, commit and every kind of change', () => {
   const oid = 'a'.repeat(40)
   const status = parseSlotStatus(

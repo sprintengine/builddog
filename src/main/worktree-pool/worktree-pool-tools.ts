@@ -1,7 +1,10 @@
-import type { WorktreeDependencyInstallView } from '../../shared/ipc/worktree-pool'
+import type { AgentWorktreeCleanupEntry } from '../../shared/ipc/git'
+import type { WorktreeDependencyInstallView, WorktreePoolSnapshot } from '../../shared/ipc/worktree-pool'
+import { comparablePath } from '../../shared/host-paths'
 import { toolError, toolSuccess, type McpToolRegistration } from '../../shared/modules/mcp-tools'
 import { workspaceProjectRootOf } from '../../shared/worktree-paths'
 import { gatewayConversation } from '../../server/tools/client-tool-gateway'
+import type { AgentWorktreeCleanUpAnswer } from '../agent-worktree-sweeps'
 import type { WorktreePoolService } from './worktree-pool-service'
 import { copy } from '../../shared/copy'
 
@@ -20,6 +23,7 @@ import { copy } from '../../shared/copy'
 
 export const WORKTREE_LEASE_TOOL = 'worktree.lease'
 export const WORKTREE_RELEASE_TOOL = 'worktree.release'
+const WORKTREE_CLEANUP_TOOL = 'worktree.cleanup'
 
 /** The worktree-name rule `agentWorktreePaths` applies, said to the agent. */
 const NAME_DESCRIPTION =
@@ -28,7 +32,7 @@ const NAME_DESCRIPTION =
   'lease answers with the branch it made. It must not exist yet.'
 
 export type WorktreePoolToolsDeps = {
-  pool: Pick<WorktreePoolService, 'lease' | 'release' | 'leaseAt'>
+  pool: Pick<WorktreePoolService, 'lease' | 'release' | 'leaseAt' | 'snapshot'>
   /** The folder and project the calling agent's workspace is on, or null when the registry has no such workspace. */
   findWorkspace(workspaceId: string): { folderPath?: string | null; worktree?: { repoRoot?: string } | null } | null
   /**
@@ -42,6 +46,13 @@ export type WorktreePoolToolsDeps = {
     path: string
     branch: string
   }) => Promise<WorktreeDependencyInstallView | null>
+  /**
+   * The agent worktree cleanup that the person asks for through an agent
+   * (agent-worktree-sweeps.ts `cleanUp`): the core's own sweep, with the idle
+   * period skipped and worktrees BuildDog did not make left alone. Left out,
+   * `worktree.cleanup` is not offered.
+   */
+  cleanUp?: (options: { repoRoot?: string; dryRun: boolean }) => Promise<AgentWorktreeCleanUpAnswer>
 }
 
 /** What the agent is told about the worktree's dependencies. */
@@ -63,6 +74,153 @@ function callingAgent(context: Parameters<McpToolRegistration['handler']>[1]) {
 }
 
 const NOT_AN_AGENT = copy.main.worktreePool.worktreePoolTools.onlyAnAgentBuildDogStarted
+
+/** Why the cleanup kept a worktree, said to the agent that will tell the person. */
+function keptReason(entry: AgentWorktreeCleanupEntry, defaultRef: string | null): string {
+  const kept = copy.main.worktreePool.worktreePoolTools.cleanupKept
+  switch (entry.verdict) {
+    case 'dirty':
+      return kept.dirty(entry.changedPaths ?? null)
+    case 'unmerged':
+      return kept.unmerged(entry.uniqueCommits ?? null, defaultRef)
+    case 'held':
+      return kept.held(entry.detail)
+    case 'in-use':
+      return kept.inUse(entry.detail)
+    case 'locked':
+      return kept.locked(entry.detail)
+    case 'missing':
+      return kept.missing
+    case 'recent':
+      return kept.recent(entry.detail)
+    case 'ignored-files':
+      return kept.ignoredFiles(entry.detail)
+    case 'hidden-edits':
+      return kept.hiddenEdits(entry.detail)
+    case 'not-owned':
+      return kept.notOwned(entry.detail)
+    case 'no-default-branch':
+      return kept.noDefaultBranch
+    default:
+      return kept.couldNotBeChecked(entry.detail)
+  }
+}
+
+/**
+ * One project's report as the agent reads it: what went, what stayed and why,
+ * and the branches deleted. The pool's held slots are kept too, though the
+ * sweep reports only the ones it took back: they are leftovers with work in
+ * them, which the person has to look at.
+ */
+function projectAnswer(
+  result: AgentWorktreeCleanUpAnswer['results'][number],
+  pool: WorktreePoolSnapshot | null,
+): Record<string, unknown> {
+  if ('error' in result) return { project: result.repoRoot, error: result.error }
+  const { report } = result
+  const kept = copy.main.worktreePool.worktreePoolTools.cleanupKept
+  const gone = (entry: AgentWorktreeCleanupEntry) => entry.verdict === 'removed' || entry.verdict === 'returned'
+  const listed = (path: string) => report.entries.some((entry) => comparablePath(entry.path) === comparablePath(path))
+  const held = (pool?.slots ?? []).flatMap((slot) =>
+    slot.state === 'held' && slot.held && !listed(slot.path)
+      ? [
+          {
+            path: slot.path,
+            branch: slot.held.branch,
+            reason: kept.held(
+              slot.held.reason === 'dirty'
+                ? kept.dirty(slot.held.changedPaths)
+                : (slot.held.detail ?? slot.held.reason),
+            ),
+          },
+        ]
+      : [],
+  )
+  return {
+    project: result.repoRoot,
+    removed: report.entries.filter(gone).map((entry) => ({
+      path: entry.path,
+      branch: entry.branch,
+      how:
+        entry.detail ??
+        (entry.verdict === 'removed'
+          ? copy.main.worktreePool.worktreePoolTools.cleanupRemoved
+          : copy.main.agentWorktreeCleanup.givenBackToTheWorktree(undefined)),
+    })),
+    kept: [
+      ...report.entries
+        .filter((entry) => !gone(entry))
+        .map((entry) => ({ path: entry.path, branch: entry.branch, reason: keptReason(entry, report.defaultRef) })),
+      ...held,
+    ],
+    deletedBranches: report.deletedBranches ?? [],
+  }
+}
+
+function cleanupTool(
+  pool: WorktreePoolToolsDeps['pool'],
+  cleanUp: NonNullable<WorktreePoolToolsDeps['cleanUp']>,
+): McpToolRegistration {
+  return {
+    name: WORKTREE_CLEANUP_TOOL,
+    description:
+      'Clean up the worktrees that agents leased with worktree.lease and left behind. Use it when the person asks ' +
+      'you to clean up worktrees, for example because they have no work in progress. It is not a step of your ' +
+      'own work. It takes only what loses nothing. A worktree goes when it has no uncommitted or untracked ' +
+      'changes and no running or open chat, agent turn or terminal is using it; its commits stay on its branch. ' +
+      'One whose chat or agent still exists goes only when every commit on it is also on a remote or already in ' +
+      'the default branch. A project’s own checkout, worktrees that BuildDog did not make, worktrees with work ' +
+      'in them and the worktree you are working in now are left alone. A leased worktree is given back the way ' +
+      'worktree.release gives it back: its branch is kept, and the worktree pool keeps a few clean worktrees ' +
+      'ready for the next lease and removes the rest. Branches that BuildDog made whose work is on the default ' +
+      'branch are deleted. It covers every project on the machine that you run on, or the one that `project` ' +
+      'names. Other machines have pools of their own, which an agent there cleans up. Call it with ' +
+      '`dryRun: true` first to see what it would do. The answer lists, for each project, every worktree it ' +
+      'removed and every one it kept, with the reason.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: {
+          type: 'string',
+          description:
+            "The folder of the project's own checkout, to clean up that project only. Left out: every project.",
+        },
+        dryRun: {
+          type: 'boolean',
+          description: 'Report what would be removed and kept, and change nothing.',
+        },
+      },
+      additionalProperties: false,
+    },
+    mutates: true,
+    handler: async (args, context) => {
+      if (!callingAgent(context)) {
+        return toolError('not_an_agent', copy.main.worktreePool.worktreePoolTools.onlyAnAgentCanCleanUp)
+      }
+      const project = args.project
+      if (project !== undefined && (typeof project !== 'string' || !project.trim())) {
+        return toolError('invalid_arguments', copy.main.worktreePool.worktreePoolTools.projectIsAFolder)
+      }
+      if (args.dryRun !== undefined && typeof args.dryRun !== 'boolean') {
+        return toolError('invalid_arguments', copy.main.worktreePool.worktreePoolTools.dryRunIsTrueOrFalse)
+      }
+      const dryRun = args.dryRun === true
+      const answer = await cleanUp({ ...(project ? { repoRoot: project.trim() } : {}), dryRun })
+      if (project && answer.results.length === 0) {
+        return toolError(
+          'invalid_arguments',
+          copy.main.worktreePool.worktreePoolTools.noProjectAt(project.trim(), answer.projects),
+        )
+      }
+      const projects = await Promise.all(
+        answer.results.map(async (result) =>
+          projectAnswer(result, 'report' in result ? await pool.snapshot(result.report.repoRoot) : null),
+        ),
+      )
+      return toolSuccess({ dryRun, projects })
+    },
+  }
+}
 
 export function createWorktreePoolTools(deps: WorktreePoolToolsDeps): McpToolRegistration[] {
   return [
@@ -196,5 +354,6 @@ export function createWorktreePoolTools(deps: WorktreePoolToolsDeps): McpToolReg
         }
       },
     },
+    ...(deps.cleanUp ? [cleanupTool(deps.pool, deps.cleanUp)] : []),
   ]
 }

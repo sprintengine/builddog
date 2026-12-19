@@ -46,7 +46,7 @@ pool per repository and machine so Windows and WSL never share slots.
 | Base                    | `origin/<default branch>` by default, with a base-branch picker in New chat. A feature-branch base still reuses a pooled slot and switches it to that base.                                                                                                                     |
 | Installs                | Off unless the project opts in (Settings ▸ Worktrees). Then after hand-out, and only when the install fingerprint changed since the worktree last installed. A command is inferred for npm, pnpm, yarn and bun only; a per-project command covers anything else. See section 5. |
 | Pool size               | Keep 1–3 finished worktrees per repository; anything beyond that is removed by the automatic agent-worktree cleanup (#57's rules).                                                                                                                                              |
-| Slot paths              | Stable and reused (`.builddog-worktrees/<repo>/<repo>-NN`, named after the project; slots made before that keep `pool-NN`). Accepted trade-off: a CLI's own per-directory resume history mixes across leases; the app always resumes by session id.                         |
+| Slot paths              | Stable and reused (`.builddog-worktrees/<repo>/<repo>-NN`, named after the project; slots made before that keep `pool-NN`). Accepted trade-off: a CLI's own per-directory resume history mixes across leases; the app always resumes by session id.                             |
 | Agent branches          | Kept on return (the slot is detached, the branch stays).                                                                                                                                                                                                                        |
 | Dirty returns           | Held, locked and never reset; the Worktree manager offers Commit, Stash, Discard and Keep.                                                                                                                                                                                      |
 | WSL                     | A pool per machine; WSL pools run through the distribution's git via the Linux helper.                                                                                                                                                                                          |
@@ -206,6 +206,18 @@ were settled:
   error, and its end to the diagnostics log under `worktree-cleanup`. A sweep
   that is due while the last one still runs says so, and runs once that one
   ends. The Worktree manager's "Clean up" asks for the same sweep.
+- **A person can ask an agent to clean up** (2026-12-19). The sweep runs on
+  its own schedule and waits out the idle period for a slot whose chat or
+  agent is still on record. A person who knows that nothing is in progress can
+  ask an agent to clean up now: `worktree.cleanup` runs the same sweep at once, for every
+  project on the agent's machine or for one, with two differences: a slot that
+  is clean, pushed and unused goes without waiting for the idle period, and a
+  worktree that BuildDog did not make is left alone. Every other rule holds, so
+  a running or open chat, a terminal, uncommitted work and unpushed commits
+  still keep a worktree, and the pool still keeps its ready slots. `dryRun`
+  reports without changing anything. The answer lists each worktree that went
+  and each one that stayed, with the reason. Each machine's server cleans only
+  its own pool, as `worktree.lease` leases only from it.
 - **Merged agent branches are deleted** by the same sweep once no worktree has
   them checked out, no chat or worktree entry records them, and their work is
   on the default branch, squash merges included (question 7). A branch a chat

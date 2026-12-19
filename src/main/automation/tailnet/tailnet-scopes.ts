@@ -211,6 +211,9 @@ export function localOnlyGatewayToolReason(toolName: string, ownersDevice = fals
   if (toolName === 'conversation.compact') {
     return copy.main.automation.tailnet.tailnetScopes.compactsTheCallingAgentsOwn(toolName)
   }
+  if (toolName === 'worktree.cleanup') {
+    return copy.main.automation.tailnet.tailnetScopes.cleansUpWorktreesForThe(toolName)
+  }
   if (toolName.startsWith('worktree.')) {
     return copy.main.automation.tailnet.tailnetScopes.handsTheCallingAgentA(toolName)
   }

@@ -377,7 +377,10 @@ export async function returnUnused(
   )
   if (!input.dryRun) await forgetGoneKeepers(ctx, pool, protectedSpellings, input)
   const { idleReturnMinutes } = await ctx.getSettings()
-  const givenBackHow = copy.main.worktreePool.poolReturn.cleanPushedAndUnusedFor(idleReturnMinutes)
+  const idleMs = input.skipIdlePeriod ? 0 : idleReturnMinutes * 60_000
+  const givenBackHow = input.skipIdlePeriod
+    ? copy.main.worktreePool.poolReturn.cleanPushedAndNotInUse
+    : copy.main.worktreePool.poolReturn.cleanPushedAndUnusedFor(idleReturnMinutes)
   // Read once, at the first slot in use that needs them.
   let facts: IdleFacts | null = null
   const entries: WorktreePoolSweepEntry[] = []
@@ -411,7 +414,7 @@ export async function returnUnused(
         })
       }
       facts ??= await readIdleFacts(ctx)
-      const verdict = await judgeIdle(ctx, pool, slot, facts, idleReturnMinutes * 60_000)
+      const verdict = await judgeIdle(ctx, pool, slot, facts, idleMs)
       if (!verdict.ok) {
         entries.push({ ...base, verdict: 'in-use', detail: verdict.reason })
         continue
@@ -421,7 +424,9 @@ export async function returnUnused(
         continue
       }
       // not-copy: This reason goes only into the pool's log lines about the return, which no window shows.
-      const outcome = await giveBack(ctx, pool, slot, verdict.keeper, { why: 'unused for the idle period' })
+      const outcome = await giveBack(ctx, pool, slot, verdict.keeper, {
+        why: input.skipIdlePeriod ? 'asked for by worktree.cleanup' : 'unused for the idle period',
+      })
       const after = ctx.slotById(pool, slot.id)
       entries.push(
         outcome === 'returned'

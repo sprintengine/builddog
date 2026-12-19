@@ -3677,6 +3677,8 @@ export const en = {
             `"${toolName}" shows files in the calling agent's own chat, and a paired device is not an agent. A paired device opens and saves the files a chat showed through this machine's BuildDog (\`fileViews.*\`) instead.`,
           compactsTheCallingAgentsOwn: (toolName: unknown) =>
             `"${toolName}" compacts the calling agent's own chat once its turn ends, and a paired device is not an agent. Run it from an agent on that machine.`,
+          cleansUpWorktreesForThe: (toolName: unknown) =>
+            `"${toolName}" cleans up this machine's worktrees, and only an agent that runs on this machine may call it. Ask an agent on that machine to run it.`,
           handsTheCallingAgentA: (toolName: unknown) =>
             `"${toolName}" hands the calling agent a worktree on this machine and holds it for that agent, and a paired device is not an agent. Run it from an agent on that machine.`,
           letsAnAgentOnThis: (toolName: unknown) =>
@@ -5372,6 +5374,7 @@ export const en = {
         couldNotDetach: (message: unknown) => `could not detach: ${message}`,
         cleanPushedAndUnusedFor: (idleReturnMinutes: unknown) =>
           `clean, pushed and unused for ${idleReturnMinutes} minutes; its branch is kept for it`,
+        cleanPushedAndNotInUse: 'clean, pushed and not in use; its branch is kept for it',
         lockedBySomeoneElse: (lock: string) => `locked by someone else (${lock || 'no reason given'})`,
         statusFailed: (message: string) => `status failed: ${message}`,
       },
@@ -5430,6 +5433,42 @@ export const en = {
         itStillHeldChangesSo: 'It still held changes, so it is kept aside for the person to commit, stash or discard.',
         somethingIsRunningOrStarting: 'Something is running or starting in the worktree; it is still yours.',
         theWorktreeIsBusyTry: 'The worktree is busy; try again in a moment.',
+        onlyAnAgentCanCleanUp:
+          'Only an agent BuildDog started can clean up worktrees: the cleanup checks that no running chat, agent or terminal still uses each one.',
+        projectIsAFolder: '"project" is the folder of a project’s own checkout.',
+        dryRunIsTrueOrFalse: '"dryRun" is true or false.',
+        noProjectAt: (project: string, projects: readonly string[]) =>
+          projects.length > 0
+            ? `No project on this machine has its checkout at ${project}. The projects here are: ${projects.join(', ')}.`
+            : `No project on this machine has its checkout at ${project}, and no chat here is in a project.`,
+        cleanupRemoved: 'removed; nothing in it was only there',
+        cleanupKept: {
+          dirty: (count: number | null) =>
+            count === null
+              ? 'it has uncommitted or untracked changes'
+              : `it has ${count} uncommitted or untracked change${count === 1 ? '' : 's'}`,
+          unmerged: (count: number | null, defaultRef: string | null) =>
+            `it has ${count === null ? 'commits' : `${count} commit${count === 1 ? '' : 's'}`} that ${defaultRef ?? 'the default branch'} does not have, and no branch holds them`,
+          held: (detail: string | undefined) =>
+            detail
+              ? `the worktree pool holds it for the person to look at: ${detail}`
+              : 'the worktree pool holds it for the person to look at',
+          inUse: (detail: string | undefined) => detail ?? 'a chat, an agent or a terminal is using it',
+          locked: (detail: string | undefined) =>
+            detail ? `someone else locked it: ${detail}` : 'someone else locked it',
+          missing: 'its folder is missing, and git still lists it',
+          recent: (detail: string | undefined) => (detail ? `it was used recently: ${detail}` : 'it was used recently'),
+          ignoredFiles: (detail: string | undefined) =>
+            detail ? `its ignored files may be work: ${detail}` : 'its ignored files may be work',
+          hiddenEdits: (detail: string | undefined) =>
+            detail
+              ? `it has edits that git status does not show: ${detail}`
+              : 'it has edits that git status does not show',
+          notOwned: (detail: string | undefined) => detail ?? 'BuildDog did not make it',
+          noDefaultBranch: 'the project has no default branch to compare its commits with',
+          couldNotBeChecked: (detail: string | undefined) =>
+            detail ? `it could not be checked: ${detail}` : 'it could not be checked',
+        },
       },
     },
     // src/main/worktree-submodule-removal.ts
@@ -5760,6 +5799,7 @@ export const en = {
     // src/main/agent-worktree-cleanup.ts
     agentWorktreeCleanup: {
       notLockedByThisProfile: 'not locked by this profile; left to a manual cleanup',
+      buildDogDidNotMakeIt: 'BuildDog did not make it',
       gitCouldNotForgetIt: 'git could not forget it',
       couldNotReadWhenGit: 'could not read when git last used it',
       gitUsedItWithinThe: 'git used it within the last hour',

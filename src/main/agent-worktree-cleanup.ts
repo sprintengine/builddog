@@ -170,6 +170,24 @@ export type AgentWorktreeCleanupDeps = {
   leases?: WorktreeLeases
 }
 
+/**
+ * A cleanup as the Studio core runs it: what a window may ask for over the
+ * wire, and two choices only the core's own callers make.
+ */
+export type AgentWorktreeCleanupRun = AgentWorktreeCleanupInput & {
+  /**
+   * Give back the pool slots that are in use only on the records' say-so
+   * without waiting for the idle period (`WorktreePoolReturnInput`). Set by
+   * `worktree.cleanup`, which the person asks for when no work is in progress.
+   */
+  skipIdlePeriod?: boolean
+  /**
+   * Leave every worktree that BuildDog did not make alone, and report it as
+   * kept. Set by `worktree.cleanup`, which is about the worktrees agents leased.
+   */
+  agentWorktreesOnly?: boolean
+}
+
 const DEFAULT_REF_CANDIDATES = ['origin/main', 'origin/master', 'main', 'master']
 /** How long git must have left a worktree alone before the sweep may take it. */
 export const AGENT_WORKTREE_MIN_IDLE_MS = 60 * 60_000
@@ -247,7 +265,7 @@ export async function changesAlreadyIn(
 }
 
 export async function cleanupAgentWorktrees(
-  input: AgentWorktreeCleanupInput,
+  input: AgentWorktreeCleanupRun,
   deps: AgentWorktreeCleanupDeps = {},
 ): Promise<AgentWorktreeCleanupReport> {
   const runGit = deps.runGit ?? ((cwd: string, args: string[]) => runGitCommand(cwd, args))
@@ -330,6 +348,10 @@ export async function cleanupAgentWorktrees(
   for (const worktree of candidates) {
     const base = { path: worktree.path, branch: worktree.branch }
     const agent = isAgentWorktree(worktree)
+    if (!agent && input.agentWorktreesOnly === true) {
+      record({ ...base, verdict: 'not-owned', detail: copy.main.agentWorktreeCleanup.buildDogDidNotMakeIt })
+      continue
+    }
     // Something sits IN it. A protected path that merely contains it (a
     // workspace opened on a parent folder) does not use it.
     const worktreeSpellings = await pathSpellings(worktree.path)
@@ -559,6 +581,7 @@ export async function cleanupAgentWorktrees(
       agentIds: input.agentIds ? new Set(input.agentIds) : null,
       agentKeys: input.agentKeys ? new Set(input.agentKeys) : null,
       dryRun,
+      skipIdlePeriod: input.skipIdlePeriod === true,
     })
     for (const entry of swept) record(poolEntry(entry))
   }
@@ -683,12 +706,18 @@ async function deleteMergedAgentBranches(
  */
 const inFlight = new Map<string, Promise<AgentWorktreeCleanupReport>>()
 
-function inFlightKey(input: AgentWorktreeCleanupInput): string {
-  return `${normalizeComparablePath(input.repoRoot)}\0${input.dryRun === true}\0${input.ownedOnly === true}`
+function inFlightKey(input: AgentWorktreeCleanupRun): string {
+  return [
+    normalizeComparablePath(input.repoRoot),
+    input.dryRun === true,
+    input.ownedOnly === true,
+    input.skipIdlePeriod === true,
+    input.agentWorktreesOnly === true,
+  ].join('\0')
 }
 
 export function cleanupAgentWorktreesOnce(
-  input: AgentWorktreeCleanupInput,
+  input: AgentWorktreeCleanupRun,
   deps: AgentWorktreeCleanupDeps = {},
 ): Promise<AgentWorktreeCleanupReport> {
   const key = inFlightKey(input)
@@ -706,6 +735,6 @@ export function cleanupAgentWorktreesOnce(
  * (the unattended sweep's time limit, agent-worktree-sweeps.ts) is not joined
  * again, and the next ask starts afresh.
  */
-export function abandonAgentWorktreeCleanup(input: AgentWorktreeCleanupInput): void {
+export function abandonAgentWorktreeCleanup(input: AgentWorktreeCleanupRun): void {
   inFlight.delete(inFlightKey(input))
 }
