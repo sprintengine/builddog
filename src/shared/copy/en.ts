@@ -3889,7 +3889,7 @@ export const en = {
       },
       // src/main/automation/dog-tools.ts
       dogTools: {
-        dogIsTurnedOff: 'Dog is turned off. The person can turn him on in Settings, under Appearance.',
+        dogIsTurnedOff: 'Dog is turned off. The person can turn him on in Settings, under Dog.',
         dogIsBusy: 'Dog is answering another message. Try again when his turn ends.',
       },
       // src/main/automation/launch-permission-cap.ts
