@@ -594,6 +594,10 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     },
     release: (chat) => {
       workspaceSyncService.updateWorkspaceAgent(chat.workspaceId, chat.agentId, { dog: undefined }, 'system')
+      // Without his mark the old chat is no longer hidden, and the sidebar would
+      // file it under his folder as a project called "dog". It is settled
+      // instead, so that it stays in Settled chats and out of every list.
+      conversationLifecycle.settle(chat.workspaceId, true, 'system')
     },
     setAutoCompact: (workspaceId) => {
       conversationLifecycle.setAutoCompact(workspaceId, true, 'system')
