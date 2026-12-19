@@ -298,6 +298,8 @@ function registerContributions(
       registerExtensionSurface({ key, point: 'panels', contribution, host, live, desktopOnly: true })
   surfaces.doors.forEach((door, position) => {
     const Icon = extensionGlyph(door.icon)
+    // Made once, so that the door's page is not drawn again each time the door's Component is.
+    const openDoor = (other: string): boolean => host.openGlobalSurface(extensionSurfaceId(key, other))
     host.registerGlobalSurface({
       id: extensionSurfaceId(key, door.id),
       label: door.title,
@@ -326,7 +328,7 @@ function registerContributions(
                 title={door.title}
                 surfaceId={extensionSurfaceId(key, door.id)}
                 onRail={Boolean(door.railIcon)}
-                openDoor={(other) => host.openGlobalSurface(extensionSurfaceId(key, other))}
+                openDoor={openDoor}
               />
             )
           }

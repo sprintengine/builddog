@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type ReactElement } from 'react'
 import { holdMachineFrameStudio } from '../../studio/extensionFrameStudio'
 import {
   followJoinedFrame,
+  joinedFrameChosen,
   joinedFrameNavId,
   useJoinedFrameDoor,
   type JoinedFrameShown,
@@ -75,6 +76,7 @@ function JoinedFramePage({
     () => ({
       navId: joinedFrameNavId(surfaceId, route),
       follow: (selected) => followJoinedFrame(surfaceId, route, selected),
+      chosen: () => joinedFrameChosen(surfaceId, route),
     }),
     [surfaceId, route],
   )

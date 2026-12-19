@@ -95,9 +95,11 @@ type ExtensionSurfaceMountProps = {
  * which the window joins from every server (joined-frame-doors.ts). The page
  * hears what the person did with the joined list under `navId`. Its own
  * `studio.nav.set` and `studio.nav.select` only say which row it shows, which
- * `follow` hands the join: the rows come from the worker.
+ * `follow` hands the join: the rows come from the worker. `chosen` is the
+ * row that the join holds as chosen on this server, which the page is told
+ * when it is drawn.
  */
-export type JoinedFrameNav = { navId: string; follow(selected: string | null): void }
+export type JoinedFrameNav = { navId: string; follow(selected: string | null): void; chosen(): string | null }
 
 /**
  * A surface of an extension that another machine runs: a panel for a chat
@@ -453,10 +455,14 @@ function FrameSurfaceMount({
     // usually answers with a field or a dialog, so the frame gets the keyboard.
     // A pressed row does not: the arrow keys keep walking the sidebar.
     const detachNav = navDoor
-      ? attachDoorNavFrame(navDoor, (event, payload) => {
-          bridge.nav(event, payload)
-          if (event !== 'nav.select' && frameRef.current) giveExtensionFrameFocus(frameRef.current)
-        })
+      ? attachDoorNavFrame(
+          navDoor,
+          (event, payload) => {
+            bridge.nav(event, payload)
+            if (event !== 'nav.select' && frameRef.current) giveExtensionFrameFocus(frameRef.current)
+          },
+          joinedNav?.chosen(),
+        )
       : null
     // Opened again while it runs, by the worker or an agent: the panel hears what with.
     const stopOpens = point === 'panels' && paneTabId ? onPanelOpenArgs(paneTabId, (args) => bridge.open(args)) : null

@@ -183,9 +183,9 @@ export function DoorScreen({ deviceId, machine, extensionId, doorId, title, onBa
   const holdingKey = (entry?.origins ?? []).map(doorOriginKey).join("\n");
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const holding = useMemo(() => entry?.origins ?? [], [holdingKey]);
-  // A frame door whose worker sets its list, of the owner's own servers: one list joined from all of them, and
-  // the page of the server that the list shows.
-  const joined = !surface && entry?.merged === true;
+  // A frame door whose worker sets its list: one list joined from every server that has it, and the page of the
+  // server that the list shows. A door of a pairing that is not the owner's own has one server, whose list it is.
+  const joined = !surface && (door?.joinsFrames ?? false);
   // A new door on the same screen starts a new list.
   const join = useMemo(() => {
     void navKey;
@@ -443,8 +443,12 @@ export function DoorScreen({ deviceId, machine, extensionId, doorId, title, onBa
     });
     hostRef.current = host;
     hostKey.current = frameKey;
-    // What the list sent to this page before it was drawn. The host holds it until the page is ready.
-    for (const held of toFrame.current.splice(0)) if (held.key === frameKey) deliver(held);
+    // What the list sent to this page before it was drawn, after the row that is chosen on its server, unless
+    // what waits chooses a row itself. The host holds it all until the page is ready.
+    const waiting = toFrame.current.splice(0).filter((held) => held.key === frameKey);
+    const chosenRow = join?.chosen(frameKey) ?? null;
+    if (chosenRow !== null && waiting[0]?.event !== "nav.select" && waiting[0]?.event !== "nav.create") host.select(chosenRow);
+    for (const held of waiting) deliver(held);
     const stopEvents = studio.onEvents(extensionId, (event) => host.push(event.topic, event.payload));
     studio.frame({ moduleId: extensionId, point: "doors", id: doorId, theme: themeRef.current }).then((document) => {
       hash = document.hash;

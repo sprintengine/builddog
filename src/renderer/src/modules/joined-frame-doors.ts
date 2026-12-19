@@ -216,6 +216,11 @@ function subscribe(listener: () => void): () => void {
   }
 }
 
+/** The row that is chosen on one server's page of a joined door, which a page of that server drawn again is told first. */
+export function joinedFrameChosen(surfaceId: string, route: string): string | null {
+  return doors.get(surfaceId)?.join.chosen(route) ?? null
+}
+
 /** The server whose page a joined door draws now, or null while none is here. */
 export function joinedFrameShown(surfaceId: string): JoinedFrameShown | null {
   return doors.get(surfaceId)?.shown ?? null

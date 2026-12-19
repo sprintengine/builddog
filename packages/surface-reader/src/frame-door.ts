@@ -72,6 +72,12 @@ export type JoinedFrameDoor = {
   use<E extends ExtensionDoorNavEventName>(event: E, payload: ExtensionDoorNavEvents[E]): JoinedFrameDelivery[]
   /** A server's page said which row it shows, or null for none. */
   follow(key: string, selected: string | null): void
+  /**
+   * The row that is chosen on a server's page, in that server's own id, or
+   * null when none is. A page of that server that is drawn again is told it
+   * first, since the client owns the choice.
+   */
+  chosen(key: string): string | null
 }
 
 type Server = {
@@ -232,5 +238,6 @@ export function createJoinedFrameDoor(options: {
       chosen = { key, id: selected }
       compute()
     },
+    chosen: (key) => (chosen && chosen.key === key ? chosen.id : null),
   }
 }

@@ -169,3 +169,11 @@ test("with one server, the list is that server's own, and a row goes to it as it
   joined.setList(AIR.key, boards())
   assert.equal(joined.state().nav!.selected, idOf(joined, 'B2', 'mac-mini'))
 })
+
+test("the chosen row is kept for its own server's page, in that server's own id, and for no other", () => {
+  const joined = both()
+  assert.equal(joined.chosen(MINI.key), null)
+  joined.use('nav.select', { id: idOf(joined, 'B3', 'dev-macbook-air') })
+  assert.equal(joined.chosen(AIR.key), 'b3')
+  assert.equal(joined.chosen(MINI.key), null)
+})

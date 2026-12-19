@@ -6,6 +6,7 @@ import { attachDoorNavFrame, getDoorNav, pressDoorNavCreate, pressDoorNavRow, re
 import { setDoorServers, doorServersKey } from './door-servers'
 import {
   followJoinedFrame,
+  joinedFrameChosen,
   joinedFrameNavId,
   joinedFrameShown,
   resetJoinedFrameDoors,
@@ -125,4 +126,27 @@ test('the window follows the row that a page says it shows, and draws that serve
   lists.get(`${AIR} ${CANVAS} boards`)!({ nav: boards('b1', 'b3') })
   followJoinedFrame(SURFACE, AIR, 'b3')
   assert.equal(getDoorNav(SURFACE).nav!.selected, rowOf('B3', 'dev-macbook-air'))
+})
+
+test('a page of the chosen row’s server that is drawn again is told that row first', async () => {
+  await joinedDoor()
+  const local = joinedFrameNavId(SURFACE, 'local')
+  const detach = attachDoorNavFrame(local, () => undefined)
+  pressDoorNavRow(SURFACE, rowOf('B2', 'This computer'))
+  // The person went back to the chats, and opened the door again: its page is drawn anew.
+  detach()
+  const heard: Array<[string, unknown]> = []
+  const drawn = attachDoorNavFrame(
+    local,
+    (event, payload) => heard.push([event, payload]),
+    joinedFrameChosen(SURFACE, 'local'),
+  )
+  assert.deepEqual(heard, [['nav.select', { id: 'b2' }]])
+  assert.equal(getDoorNav(SURFACE).nav!.selected, rowOf('B2', 'This computer'))
+  // A row pressed before the page is drawn again is told instead, once.
+  drawn()
+  const again: Array<[string, unknown]> = []
+  pressDoorNavRow(SURFACE, rowOf('B1', 'This computer'))
+  attachDoorNavFrame(local, (event, payload) => again.push([event, payload]), joinedFrameChosen(SURFACE, 'local'))
+  assert.deepEqual(again, [['nav.select', { id: 'b1' }]])
 })

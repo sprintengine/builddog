@@ -194,12 +194,15 @@ export function chooseDoorNavMenu(surfaceId: string, id: string, action: string)
 /**
  * The door's frame is drawn and listens: what the person does with the list
  * is sent through `send` until the returned detach. What was pressed before
- * it attached is sent now.
+ * it attached is sent now. `row` is a row that the frame is told first, as
+ * `nav.select`, unless what waits for it starts by choosing a row itself.
  */
-export function attachDoorNavFrame(surfaceId: string, send: Send): () => void {
+export function attachDoorNavFrame(surfaceId: string, send: Send, row?: string | null): () => void {
   frames.set(surfaceId, send)
   const queue = waiting.get(surfaceId)
   waiting.delete(surfaceId)
+  const first = queue?.[0]?.event
+  if (row && first !== 'nav.select' && first !== 'nav.create') send('nav.select', { id: row })
   for (const held of queue ?? []) send(held.event, held.payload as never)
   return () => {
     if (frames.get(surfaceId) === send) frames.delete(surfaceId)
