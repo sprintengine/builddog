@@ -398,7 +398,8 @@ desktop's chat goes over the pairing, held there to the pairing's grant and to t
 **Worktree pool** (`worktree.lease`, Settings ▸ Worktrees): `src/main/worktree-pool/worktree-pool-service.ts`
 (lease `pool-lease.ts`, return `pool-return.ts`, give-back `pool-idle.ts`), wired in
 `src/server/core/studio-worktree-pool.ts`; the agent worktree cleanup in `src/main/agent-worktree-cleanup.ts`,
-scheduled by `src/main/agent-worktree-sweeps.ts` on the server, with its plan in
+scheduled by `src/main/agent-worktree-sweeps.ts` on the server, and asked for by an agent for the person through
+`worktree.cleanup` (`src/main/worktree-pool/worktree-pool-tools.ts`), with its plan in
 `src/shared/agent-worktree-cleanup-plan.ts`; Settings in
 `src/renderer/src/components/settings/WorktreesSettingsTab.tsx`. Wire: `worktrees.*`
 (`packages/studio-protocol/src/worktrees.ts`). Doc: `docs/design/worktree-pool.md`.

@@ -3,7 +3,9 @@ import {
   chatsReclaimedBy,
   type CleanupWorkspace,
 } from '../shared/agent-worktree-cleanup-plan'
-import type { AgentWorktreeCleanupInput, AgentWorktreeCleanupReport } from '../shared/ipc/git'
+import type { AgentWorktreeCleanupReport } from '../shared/ipc/git'
+import { samePath } from '../shared/paths'
+import type { AgentWorktreeCleanupRun } from './agent-worktree-cleanup'
 import { shownWorkspaceIds, type WorkspaceSyncEvent, type WorkspaceSyncState } from '../shared/workspace-sync'
 
 /**
@@ -48,13 +50,28 @@ type SweepRecords = { workspaces: readonly CleanupWorkspace[] } & Pick<
 export type AgentWorktreeSweepsDeps = {
   /** The registry's records as they are now: read again for each project. */
   records(): SweepRecords
-  cleanup(input: AgentWorktreeCleanupInput): Promise<AgentWorktreeCleanupReport>
+  cleanup(input: AgentWorktreeCleanupRun): Promise<AgentWorktreeCleanupReport>
   /** Forget a cleanup that ran past its time limit, so that the next sweep does not wait on it. */
-  abandon?(input: AgentWorktreeCleanupInput): void
+  abandon?(input: AgentWorktreeCleanupRun): void
+  /**
+   * The projects that have a worktree pool on this machine. A cleanup that an
+   * agent asks for covers them too, though no chat on record mentions them
+   * any more. Left out: only the projects on record.
+   */
+  poolProjects?(): Promise<readonly string[]>
   /** Mark these chats' worktrees as given back, so that opening one brings it back. */
   markReclaimed(workspaceIds: string[], at: number): void
   log(line: string): void
   now?: () => number
+}
+
+/**
+ * What a cleanup that an agent asked for did: every project on record, which
+ * the cleanup may be scoped to, and each swept project's report, or why it failed.
+ */
+export type AgentWorktreeCleanUpAnswer = {
+  projects: string[]
+  results: Array<{ repoRoot: string; report: AgentWorktreeCleanupReport } | { repoRoot: string; error: string }>
 }
 
 /** Why a registry change asks for a sweep: a chat settled, or an agent or chat went. */
@@ -106,6 +123,44 @@ export function createAgentWorktreeSweeps(deps: AgentWorktreeSweepsDeps) {
     return timer
   }
 
+  /**
+   * One project's cleanup, with the records read just before it is listed: a
+   * worktree made while an earlier project was swept is protected by the
+   * records as they are now. Gives up after the time limit, and marks the
+   * chats whose folders it gave back.
+   */
+  async function sweepProject(
+    repoRoot: string,
+    extra: Pick<AgentWorktreeCleanupRun, 'dryRun' | 'nothingInProgress' | 'agentWorktreesOnly'>,
+  ): Promise<AgentWorktreeCleanupReport> {
+    const records = deps.records()
+    const plan = agentWorktreeCleanupPlan(records.workspaces, shownWorkspaceIds(records))
+    const input: AgentWorktreeCleanupRun = {
+      repoRoot,
+      protectedPaths: plan.protectedPaths,
+      agentIds: plan.agentIds,
+      agentKeys: plan.agentKeys,
+      keepBranches: plan.keepBranches,
+      ownedOnly: true,
+      ...extra,
+    }
+    let limit: NodeJS.Timeout | undefined
+    const report = await Promise.race([
+      deps.cleanup(input),
+      new Promise<never>((_, reject) => {
+        limit = setTimeout(() => {
+          deps.abandon?.(input)
+          // not-copy: this reason goes only into the sweep's diagnostics log line, which no window shows.
+          reject(new Error(`it timed out after ${Math.round(PROJECT_TIME_LIMIT_MS / 60_000)} minutes`))
+        }, PROJECT_TIME_LIMIT_MS)
+        limit.unref?.()
+      }),
+    ]).finally(() => clearTimeout(limit))
+    const reclaimed = chatsReclaimedBy(deps.records().workspaces, report)
+    if (reclaimed.length > 0) deps.markReclaimed(reclaimed, now())
+    return report
+  }
+
   async function sweep(why: string): Promise<void> {
     if (stopped) return
     if (runningSince !== null) {
@@ -122,33 +177,7 @@ export function createAgentWorktreeSweeps(deps: AgentWorktreeSweepsDeps) {
       for (const repoRoot of repoRoots) {
         if (stopped) break
         try {
-          // Read per project, just before it is listed: a worktree made while
-          // an earlier project was swept is protected by the records as they
-          // are now.
-          const records = deps.records()
-          const plan = agentWorktreeCleanupPlan(records.workspaces, shownWorkspaceIds(records))
-          const input: AgentWorktreeCleanupInput = {
-            repoRoot,
-            protectedPaths: plan.protectedPaths,
-            agentIds: plan.agentIds,
-            agentKeys: plan.agentKeys,
-            keepBranches: plan.keepBranches,
-            ownedOnly: true,
-          }
-          let limit: NodeJS.Timeout | undefined
-          const report = await Promise.race([
-            deps.cleanup(input),
-            new Promise<never>((_, reject) => {
-              limit = setTimeout(() => {
-                deps.abandon?.(input)
-                // not-copy: this reason goes only into the sweep's diagnostics log line, which no window shows.
-                reject(new Error(`it timed out after ${Math.round(PROJECT_TIME_LIMIT_MS / 60_000)} minutes`))
-              }, PROJECT_TIME_LIMIT_MS)
-              limit.unref?.()
-            }),
-          ]).finally(() => clearTimeout(limit))
-          const reclaimed = chatsReclaimedBy(deps.records().workspaces, report)
-          if (reclaimed.length > 0) deps.markReclaimed(reclaimed, now())
+          const report = await sweepProject(repoRoot, {})
           deps.log(`${repoRoot}: ${summary(report)}`)
         } catch (error) {
           failed += 1
@@ -170,9 +199,47 @@ export function createAgentWorktreeSweeps(deps: AgentWorktreeSweepsDeps) {
     }
   }
 
+  /**
+   * The cleanup a person asks for through an agent (`worktree.cleanup`),
+   * saying that no work is in progress: every project on record and every
+   * project with a worktree pool here, or the one whose checkout is
+   * `repoRoot`. It is the same sweep, by the same rules, with three
+   * differences. A pool slot that is clean, pushed and unused goes now, not
+   * after the idle period. The pool's idle slots go too, the ready spares and
+   * the ones parked for a chat alike. A worktree that BuildDog did not make
+   * is left alone. It runs beside the scheduled sweep rather than waiting for
+   * it, and answers with each project's report, or why that project failed.
+   */
+  async function cleanUp(options: { repoRoot?: string; dryRun: boolean }): Promise<AgentWorktreeCleanUpAnswer> {
+    const projects = agentWorktreeCleanupPlan(deps.records().workspaces).repoRoots
+    for (const root of (await deps.poolProjects?.().catch(() => [])) ?? []) {
+      if (!projects.some((known) => samePath(known, root))) projects.push(root)
+    }
+    const chosen = options.repoRoot ? projects.filter((root) => samePath(root, options.repoRoot!)) : projects
+    deps.log(`cleanup asked for by an agent${options.dryRun ? ' (dry run)' : ''}: ${chosen.length} project(s)`)
+    const results: AgentWorktreeCleanUpAnswer['results'] = []
+    for (const repoRoot of chosen) {
+      if (stopped) break
+      try {
+        const report = await sweepProject(repoRoot, {
+          dryRun: options.dryRun,
+          nothingInProgress: true,
+          agentWorktreesOnly: true,
+        })
+        deps.log(`${repoRoot}: ${summary(report)}`)
+        results.push({ repoRoot, report })
+      } catch (error) {
+        deps.log(`${repoRoot}: the cleanup failed: ${messageOf(error)}`)
+        results.push({ repoRoot, error: messageOf(error) })
+      }
+    }
+    return { projects, results }
+  }
+
   return {
     /** Sweep every project on record now. Never rejects: what fails is logged. */
     sweep,
+    cleanUp,
     start(): void {
       if (stopped || periodic) return
       // not-copy: why a sweep ran goes only into its diagnostics log line, which no window shows.

@@ -429,7 +429,9 @@ export function createStudioGateway(core: StudioCore, options: StudioGatewayOpti
     // Surfaces an agent draws in its chat, to show the person something live or ask with it.
     ...createAgentSurfaceTools({ surfaces: core.agentSurfaces }),
     // `worktree.lease` and `worktree.release`: a worktree of the agent's own
-    // from this core's pool, beside the chats that work in it.
+    // from this core's pool, beside the chats that work in it. And
+    // `worktree.cleanup`, which the person asks an agent for to clean this
+    // machine's leftover worktrees up.
     ...core.worktrees.tools,
     // `workspace.*` and `cli.runtime.list`: this Studio's own workspaces, a
     // project's checkout and extensions read where its folder is, and the
