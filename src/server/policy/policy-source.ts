@@ -43,7 +43,7 @@ export const POLICY_REGISTRY_KEY = 'HKLM\\SOFTWARE\\Policies\\BuildDog'
 /** The file that a Linux machine's administrator writes. */
 export const POLICY_LINUX_FILE = '/etc/builddog/policy.json'
 
-export type PolicySourceKind = 'macos-profile' | 'windows-registry' | 'linux-file' | 'development-file'
+export type PolicySourceKind = 'macos-profile' | 'windows-registry' | 'linux-file' | 'development-file' | 'delivered'
 
 /** Where a policy was read from. */
 export type PolicySource = { kind: PolicySourceKind; location: string }
@@ -143,6 +143,16 @@ function parseJson(text: string, location: string): unknown {
   } catch (error) {
     return refuse(location, copy.server.policy.notJson((error as Error).message))
   }
+}
+
+/**
+ * The policy that the desktop delivered to a server that it started, in the
+ * server's bootstrap envelope. It is checked like any other policy, and one
+ * that is not valid throws `ManagedPolicyError`, as a broken machine policy
+ * does.
+ */
+export function deliveredPolicy(document: unknown): MachinePolicy {
+  return managed(document, { kind: 'delivered', location: copy.server.policy.deliveredLocation })
 }
 
 /**

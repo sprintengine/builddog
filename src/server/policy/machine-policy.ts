@@ -3,7 +3,13 @@ import { join } from 'node:path'
 
 import type { StudioManagedPolicy } from '../../../packages/studio-protocol/src/public'
 import type { ManagedPolicy } from '../../shared/policy/policy-schema'
-import { nodePolicySourceDeps, readMachinePolicy, type MachinePolicy, type PolicySourceDeps } from './policy-source'
+import {
+  deliveredPolicy,
+  nodePolicySourceDeps,
+  readMachinePolicy,
+  type MachinePolicy,
+  type PolicySourceDeps,
+} from './policy-source'
 
 // The policy of the machine that this process runs on, read once when the
 // process starts.
@@ -15,21 +21,38 @@ import { nodePolicySourceDeps, readMachinePolicy, type MachinePolicy, type Polic
 // (`ManagedPolicyError`). The policy is not read again while the app runs. A
 // change that IT deploys applies the next time that the app starts, as
 // `policy show` says.
+//
+// A server that the desktop starts inside a chat container, a WSL
+// distribution or on an SSH machine is handed the desktop's policy in its
+// bootstrap envelope, when the desktop has one. That policy replaces the one
+// on the machine that the server runs on, so that the desktop's agent rules
+// hold wherever its chats run.
 
 let current: MachinePolicy = { state: 'unmanaged' }
 
-/** Read this machine's policy and keep it for `machinePolicy`. Throws `ManagedPolicyError`. */
+/**
+ * Read this machine's policy and keep it for `machinePolicy`. A policy that
+ * the desktop delivered is used in its place. Throws `ManagedPolicyError`.
+ */
 export async function loadMachinePolicy(
-  options: { packaged: boolean; env?: NodeJS.ProcessEnv },
+  options: { packaged: boolean; env?: NodeJS.ProcessEnv; delivered?: unknown },
   deps: PolicySourceDeps = nodePolicySourceDeps(options),
 ): Promise<MachinePolicy> {
-  current = await readMachinePolicy(deps)
+  current = options.delivered !== undefined ? deliveredPolicy(options.delivered) : await readMachinePolicy(deps)
   return current
 }
 
 /** The policy in force, or null on an unmanaged machine. */
 export function machinePolicy(): ManagedPolicy | null {
   return current.state === 'managed' ? current.policy : null
+}
+
+/**
+ * The policy in force and its fingerprint, or null on an unmanaged machine.
+ * The desktop hands it to each server that it starts.
+ */
+export function policyInForce(): { document: ManagedPolicy; fingerprint: string } | null {
+  return current.state === 'managed' ? { document: current.policy, fingerprint: current.fingerprint } : null
 }
 
 /**
@@ -46,6 +69,8 @@ export type LoadedPolicyRecord = {
   at: string
   /** The fingerprint of the policy that it loaded, or null when it runs unmanaged. */
   fingerprint: string | null
+  /** Whether the desktop that started it delivered that policy, in place of this machine's. */
+  delivered?: boolean
 }
 
 /** Record the policy in force in a data directory, for `policy show`. Never throws. */
@@ -54,6 +79,7 @@ export async function recordLoadedPolicy(dataDir: string): Promise<void> {
     pid: process.pid,
     at: new Date().toISOString(),
     fingerprint: current.state === 'managed' ? current.fingerprint : null,
+    ...(current.state === 'managed' && current.source.kind === 'delivered' ? { delivered: true } : {}),
   }
   const target = join(dataDir, LOADED_POLICY_FILE)
   try {
@@ -71,7 +97,12 @@ export async function readLoadedPolicy(dataDir: string): Promise<LoadedPolicyRec
     const parsed = JSON.parse(await readFile(join(dataDir, LOADED_POLICY_FILE), 'utf8')) as Partial<LoadedPolicyRecord>
     if (typeof parsed.pid !== 'number' || typeof parsed.at !== 'string') return null
     if (parsed.fingerprint !== null && typeof parsed.fingerprint !== 'string') return null
-    return { pid: parsed.pid, at: parsed.at, fingerprint: parsed.fingerprint }
+    return {
+      pid: parsed.pid,
+      at: parsed.at,
+      fingerprint: parsed.fingerprint,
+      ...(parsed.delivered === true ? { delivered: true } : {}),
+    }
   } catch {
     return null
   }

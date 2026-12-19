@@ -127,6 +127,13 @@ export type ServerBootstrapEnvelope = {
   }
   /** `BUILDDOG_*` switches the server would otherwise read from its own environment. */
   flags: Record<string, boolean>
+  /**
+   * The managed policy of the desktop that started this server, when that
+   * desktop has one. It replaces the policy of the machine that the server
+   * runs on. It is checked when the server loads it, like any policy, and one
+   * that is not valid stops the server (`ManagedPolicyError`).
+   */
+  policy?: unknown
 }
 
 /**

@@ -29,6 +29,13 @@ export type DetachedServerRecord = {
   protocolVersion: number
   minProtocolVersion: number
   dataDir: string
+  /**
+   * The fingerprint of the managed policy that the server runs under, or null
+   * when it runs without one. A desktop with a policy restarts a server that
+   * does not run under its policy, or refuses to use it. Absent from a record
+   * written before the field was, which reads as null.
+   */
+  policy?: string | null
 }
 
 function readText(path: string): string | null {
@@ -82,3 +89,11 @@ export type FailedUpdateRecord = {
 }
 
 export const FAILED_UPDATE_FILENAME = 'update-failed.json'
+
+/**
+ * The variable that carries the desktop's managed policy to `start --detach`,
+ * as base64url JSON. The connect script sets it from the line that the
+ * desktop sends after its decision, so that the policy is in no argv, where
+ * other accounts on the machine could read it.
+ */
+export const DELIVERED_POLICY_ENV = 'BUILDDOG_DELIVERED_POLICY'

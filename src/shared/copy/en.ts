@@ -14210,11 +14210,14 @@ export const en = {
         'windows-registry': 'a registry key',
         'linux-file': 'a file',
         'development-file': 'a file that BUILDDOG_POLICY_FILE names, which only a build from a checkout reads',
+        delivered: 'the policy that the desktop delivered when it started this server',
       },
       fingerprint: (fingerprint: string) => `Its fingerprint is ${fingerprint}.`,
       notRunning: 'BuildDog is not running on this machine.',
       runningUnknown: (dataDir: string, pid: number) =>
         `BuildDog is running on ${dataDir} as process ${pid}, but it has not recorded which policy it loaded. It may still be starting, or it may be a build from before managed policies.`,
+      runningDelivered: (dataDir: string, pid: number, fingerprint: string) =>
+        `BuildDog is running on ${dataDir} as process ${pid} under the policy that the desktop that started it delivered, with the fingerprint ${fingerprint}. That policy replaces the one on this machine.`,
       runningSame: (dataDir: string, pid: number) =>
         `BuildDog is running on ${dataDir} as process ${pid}, and it loaded this policy.`,
       runningUnmanaged: (dataDir: string, pid: number) =>
@@ -14242,6 +14245,7 @@ export const en = {
       cannotApply: (location: string, problems: readonly string[]) =>
         `BuildDog cannot start, because the policy that your organisation set for it cannot be applied. Ask your IT department to fix it.\n\nThe policy is at ${location}.\n\n${problems.join('\n')}`,
       dialogTitle: 'BuildDog cannot start',
+      deliveredLocation: 'the desktop that started this server, which delivered it',
       notJson: (detail: string) => `The policy is not valid JSON: ${detail}`,
       unreadable: (detail: string) =>
         detail ? `The policy could not be read: ${detail}` : 'The policy could not be read.',
