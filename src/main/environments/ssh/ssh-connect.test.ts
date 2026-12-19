@@ -148,6 +148,8 @@ test('a fresh machine: probed, installed in one session, started, reached throug
   })
   await second.waitForSend(10_000)
   second.send(`start keep ${Buffer.from('Studio on dev-macbook-air').toString('base64url')}`)
+  // The desktop's managed policy goes on the next line, which is empty when it has none.
+  second.send('')
   const relay = await second.relay(90_000)
   assert.equal(relay.ready.server?.version, VERSION)
   assert.equal(relay.ready.server?.startedBy, 'Studio on dev-macbook-air')
@@ -204,6 +206,7 @@ test('a fresh machine: probed, installed in one session, started, reached throug
   await probeOf(fourth)
   await fourth.waitForSend(10_000)
   fourth.send('upgrade 300000 ')
+  fourth.send('')
   const upgraded = await fourth.relay(120_000)
   const newPid = upgraded.ready.server!.pid!
   pids.add(newPid)

@@ -13,6 +13,7 @@ const APP = { version: '1.5.0', window: { protocolVersion: 3, minProtocolVersion
 type Record = {
   version?: string
   origin?: string
+  policy?: string | null
   backendWire?: number
   protocolVersion?: number
   minProtocolVersion?: number
@@ -124,4 +125,29 @@ test("a record's window reads only when both ends are whole versions", () => {
     assert.equal(recordWindow(record), null)
   // A failed update's record that does not read is no record.
   assert.equal(probe(null, { failed: { to: '1.5.0' } }).updateFailed, null)
+})
+
+test('a desktop with a managed policy uses only a server that runs under it, and starts its own again with it', () => {
+  const managed = { ...APP, policy: 'aaaaaaaaaaaaaaaa' }
+  const rows: Array<[string, Record, string]> = [
+    ['the same build under the same policy', server('1.5.0', [3, 2], { policy: 'aaaaaaaaaaaaaaaa' }), 'attach'],
+    ['the same build without a policy', server('1.5.0', [3, 2], { policy: null }), 'restart'],
+    ['the same build from before the record named a policy', server('1.5.0', [3, 2]), 'restart'],
+    ['the same build under another policy', server('1.5.0', [3, 2], { policy: 'bbbbbbbbbbbbbbbb' }), 'restart'],
+    // One that this desktop did not start, or that is newer, is never replaced unasked.
+    ['an external server without the policy', server('1.5.0', [3, 2], { origin: 'cli' }), 'blocked'],
+    ['a newer server without the policy', server('1.6.0', [4, 3]), 'blocked'],
+    // An older one that this desktop started is updated, and the update carries the policy.
+    ['an older desktop-started server', server('1.4.0', [2, 1]), 'upgrade'],
+  ]
+  for (const [name, record, expected] of rows)
+    assert.equal(kind(locateServer(probe(record), managed, 'build-box')), expected, name)
+  const refused = locateServer(probe(server('1.5.0', [3, 2], { origin: 'cli' })), managed, 'build-box')
+  assert.match(refused.action === 'blocked' ? refused.reason : '', /does not run under the policy/u)
+  // A desktop with no policy uses whatever runs, under whatever policy it has.
+  assert.equal(
+    kind(locateServer(probe(server('1.5.0', [3, 2], { policy: 'bbbbbbbbbbbbbbbb' })), APP, 'build-box')),
+    'attach',
+  )
+  assert.equal(kind(locateServer(probe(null, { alive: false }), managed, 'build-box')), 'start')
 })

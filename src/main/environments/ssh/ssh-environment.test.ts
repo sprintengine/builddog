@@ -22,6 +22,9 @@ import {
 } from './ssh-environment'
 import { serverTreeDigest } from './ssh-install'
 import type { SessionProcess } from './ssh-session'
+import { setMachinePolicyForTests } from '../../../server/policy/machine-policy'
+import { policyFingerprint } from '../../../server/policy/policy-source'
+import type { ManagedPolicy } from '../../../shared/policy/policy-schema'
 
 const ROOT = join(__dirname, '..', '..', '..', '..')
 const VERSION = (JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as { version: string }).version
@@ -183,6 +186,60 @@ test('connect: installed, started, connected; a second client attaches; a lost s
       }
     }, 20_000),
   )
+})
+
+test("an SSH machine's server runs under the desktop's managed policy: none delivered without one, and started again when the desktop has one", async () => {
+  const home = join(scratch, 'policy')
+  mkdirSync(home)
+  const recordPath = join(home, '.local', 'share', 'builddog', 'data', 'run', 'server.json')
+  const readRecord = () => JSON.parse(readFileSync(recordPath, 'utf8')) as { pid: number; policy?: string | null }
+
+  // A desktop with no policy delivers none: the server runs under its own machine's, which here is none.
+  const unmanaged = harness(home)
+  const plain = await unmanaged.env.connect({ interactive: true })
+  assert.equal(plain.owner.welcome.policy, undefined)
+  const first = readRecord()
+  pids.add(first.pid)
+  assert.equal(first.policy, null)
+  unmanaged.env.disconnect()
+
+  // A desktop with a policy does not use that server: it starts it again with the policy.
+  const policy: ManagedPolicy = {
+    version: 1,
+    organization: 'Acme',
+    limits: { agents: { maxPermissionMode: 'manual' } },
+  }
+  const fingerprint = policyFingerprint(policy)
+  setMachinePolicyForTests({
+    state: 'managed',
+    policy,
+    source: { kind: 'development-file', location: '/Users/dev/policy.json' },
+    fingerprint,
+  })
+  try {
+    const managed = harness(home)
+    const governed = await managed.env.connect({ interactive: true })
+    assert.ok(
+      managed.changes.some((line) => line.includes('so that it runs under your organisation')),
+      managed.changes.join('\n'),
+    )
+    assert.equal(governed.owner.welcome.policy?.fingerprint, fingerprint)
+    const second = readRecord()
+    pids.add(second.pid)
+    assert.notEqual(second.pid, first.pid)
+    assert.equal(second.policy, fingerprint)
+
+    // The next connect finds it under the policy, and attaches.
+    managed.env.disconnect()
+    const again = harness(home)
+    await again.env.connect({ interactive: true })
+    assert.ok(!again.changes.some((line) => line.startsWith('upgrading:') || line.startsWith('starting:')))
+    assert.equal(readRecord().pid, second.pid)
+    again.env.disconnect()
+    await again.env.stopServer()
+  } finally {
+    setMachinePolicyForTests({ state: 'unmanaged' })
+  }
 })
 
 test('a server that stays hung is not replaced, and the machine says so in words until it answers', async () => {

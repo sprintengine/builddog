@@ -7,6 +7,7 @@ import { FRONT_DOOR_TIMED_OUT, type MuxEndpoint } from '../../../../resources/ws
 import { commitFailure } from '../../hosts/remote-install'
 import { remoteNodeDigests, type RemoteNodeTarget } from '../../hosts/wsl-node-runtime'
 import { lineTransport, readTicket } from '../../../server/wsl/studio-door'
+import { policyInForce } from '../../../server/policy/machine-policy'
 import type {
   SshEnvironmentSettings,
   SshEnvironmentState,
@@ -572,7 +573,14 @@ export class SshEnvironment {
           continue
         }
         this.view.protocol = recordWindow(probe.serverRecord) ?? this.view.protocol
-        const located = locateServer(probe, { version: this.deps.app.version }, label)
+        // The desktop's managed policy goes to every server that it starts,
+        // and replaces the policy of the machine that the server runs on.
+        const policy = policyInForce()
+        const located = locateServer(
+          probe,
+          { version: this.deps.app.version, policy: policy?.fingerprint ?? null },
+          label,
+        )
         let decision: string
         let deadline = this.timing.relayMs
         const idle = this.deps.settings().keepRunning ? 'keep' : String(IDLE_MS)
@@ -610,6 +618,15 @@ export class SshEnvironment {
             })
           decision = `upgrade ${idle} ${by}`
           deadline = this.timing.upgradeMs
+        } else if (located.action === 'restart') {
+          if (shows())
+            this.set({
+              state: 'upgrading',
+              stateText: copy.main.environments.ssh.sshEnvironment.restartingForThePolicy(label),
+              working: true,
+            })
+          decision = `upgrade ${idle} ${by}`
+          deadline = this.timing.upgradeMs
         } else if (located.action === 'start') {
           if (shows())
             this.set({
@@ -625,6 +642,8 @@ export class SshEnvironment {
         // The probe's end and SEND can come in two reads: wait for SEND itself.
         await current.waitForSend(10_000)
         current.send(decision)
+        if (decision !== 'attach')
+          current.send(policy ? Buffer.from(JSON.stringify(policy.document), 'utf8').toString('base64url') : '')
         const relay = await timed('relay', () =>
           current.relay(deadline).catch((error: unknown) => {
             throw this.relayFailure(current, error, label, diagnostics)

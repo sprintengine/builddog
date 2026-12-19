@@ -2366,6 +2366,8 @@ export const en = {
           updatingTheBuildDogServerOn2: (label: unknown, from: unknown, version: unknown) =>
             `Updating the BuildDog server on ${label} from ${from} to ${version}…`,
           startingTheBuildDogServerOn: (label: unknown) => `Starting the BuildDog server on ${label}…`,
+          restartingForThePolicy: (label: string) =>
+            `Restarting the BuildDog server on ${label}, so that it runs under your organisation's policy…`,
           buildDogCouldntReadSSetup: (label: unknown) => `BuildDog couldn't read ${label}'s setup.`,
           checking: (label: unknown) => `Checking ${label}…`,
           installingTheBuildDogServer: 'Installing the BuildDog server…',
@@ -2520,6 +2522,8 @@ export const en = {
             `${label} runs a BuildDog server whose version (${version}) this app (${appVersion}) cannot compare with its own, so BuildDog left it alone.`,
           runsBuildDogServerThisApp: (label: unknown, version: unknown, appVersion: unknown) =>
             `${label} runs BuildDog server ${version}; this app is ${appVersion}. Update this app to use it.`,
+          runsAServerWithoutThePolicy: (label: string) =>
+            `${label} runs a BuildDog server that does not run under the policy that your organisation set for this desktop, so this desktop cannot use it. Stop that server, then connect again.`,
           runsBuildDogServerStartedOutside: (label: unknown, version: unknown, appVersion: unknown) =>
             `${label} runs BuildDog server ${version}, started outside this app, which this app (${appVersion}) cannot use. Update it to connect.`,
           endsEveryProcessOfYours: (label: string, user: string) =>
