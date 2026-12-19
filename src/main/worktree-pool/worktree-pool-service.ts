@@ -281,7 +281,7 @@ export type WorktreePoolLeaseResult =
 export type WorktreePoolSweepEntry = {
   path: string
   branch: string | null
-  verdict: 'in-use' | 'unclaimed' | 'returned' | 'held' | 'postponed'
+  verdict: 'in-use' | 'unclaimed' | 'returned' | 'held' | 'postponed' | 'evicted'
   detail?: string
 }
 
@@ -303,13 +303,14 @@ export type WorktreePoolReturnInput = {
   agentKeys?: ReadonlySet<string> | null
   dryRun?: boolean
   /**
-   * Give back a slot that is in use only on the records' say-so as soon as
-   * nothing in it is only there and nobody uses it, without waiting for the
-   * idle period (`idleReturnMinutes`). Set by `worktree.cleanup`, which the
-   * person asks for when they have no work in progress. Every other check
-   * still holds.
+   * The person says that no work is in progress (`worktree.cleanup`). A slot
+   * in use only on the records' say-so is given back as soon as nothing in it
+   * is only there and nobody uses it, without waiting for the idle period
+   * (`idleReturnMinutes`). Then every idle slot is removed too, the ready
+   * spares and the slots parked for a chat alike (`removeIdleSlot`): the pool
+   * makes a slot again when a lease needs one. Every other check still holds.
    */
-  skipIdlePeriod?: boolean
+  nothingInProgress?: boolean
 }
 
 export type WorktreePoolService = ReturnType<typeof createWorktreePoolService>

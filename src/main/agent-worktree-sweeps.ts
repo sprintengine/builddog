@@ -53,6 +53,12 @@ export type AgentWorktreeSweepsDeps = {
   cleanup(input: AgentWorktreeCleanupRun): Promise<AgentWorktreeCleanupReport>
   /** Forget a cleanup that ran past its time limit, so that the next sweep does not wait on it. */
   abandon?(input: AgentWorktreeCleanupRun): void
+  /**
+   * The projects that have a worktree pool on this machine. A cleanup that an
+   * agent asks for covers them too, though no chat on record mentions them
+   * any more. Left out: only the projects on record.
+   */
+  poolProjects?(): Promise<readonly string[]>
   /** Mark these chats' worktrees as given back, so that opening one brings it back. */
   markReclaimed(workspaceIds: string[], at: number): void
   log(line: string): void
@@ -125,7 +131,7 @@ export function createAgentWorktreeSweeps(deps: AgentWorktreeSweepsDeps) {
    */
   async function sweepProject(
     repoRoot: string,
-    extra: Pick<AgentWorktreeCleanupRun, 'dryRun' | 'skipIdlePeriod' | 'agentWorktreesOnly'>,
+    extra: Pick<AgentWorktreeCleanupRun, 'dryRun' | 'nothingInProgress' | 'agentWorktreesOnly'>,
   ): Promise<AgentWorktreeCleanupReport> {
     const records = deps.records()
     const plan = agentWorktreeCleanupPlan(records.workspaces, shownWorkspaceIds(records))
@@ -195,15 +201,20 @@ export function createAgentWorktreeSweeps(deps: AgentWorktreeSweepsDeps) {
 
   /**
    * The cleanup a person asks for through an agent (`worktree.cleanup`),
-   * saying that no work is in progress: every project on record, or the one
-   * whose checkout is `repoRoot`. It is the same sweep, by the same rules, with
-   * two differences. A pool slot that is clean, pushed and unused goes now,
-   * not after the idle period, and a worktree that BuildDog did not make is
-   * left alone. It runs beside the scheduled sweep rather than waiting for it,
-   * and answers with each project's report, or why that project failed.
+   * saying that no work is in progress: every project on record and every
+   * project with a worktree pool here, or the one whose checkout is
+   * `repoRoot`. It is the same sweep, by the same rules, with three
+   * differences. A pool slot that is clean, pushed and unused goes now, not
+   * after the idle period. The pool's idle slots go too, the ready spares and
+   * the ones parked for a chat alike. A worktree that BuildDog did not make
+   * is left alone. It runs beside the scheduled sweep rather than waiting for
+   * it, and answers with each project's report, or why that project failed.
    */
   async function cleanUp(options: { repoRoot?: string; dryRun: boolean }): Promise<AgentWorktreeCleanUpAnswer> {
     const projects = agentWorktreeCleanupPlan(deps.records().workspaces).repoRoots
+    for (const root of (await deps.poolProjects?.().catch(() => [])) ?? []) {
+      if (!projects.some((known) => samePath(known, root))) projects.push(root)
+    }
     const chosen = options.repoRoot ? projects.filter((root) => samePath(root, options.repoRoot!)) : projects
     deps.log(`cleanup asked for by an agent${options.dryRun ? ' (dry run)' : ''}: ${chosen.length} project(s)`)
     const results: AgentWorktreeCleanUpAnswer['results'] = []
@@ -212,7 +223,7 @@ export function createAgentWorktreeSweeps(deps: AgentWorktreeSweepsDeps) {
       try {
         const report = await sweepProject(repoRoot, {
           dryRun: options.dryRun,
-          skipIdlePeriod: true,
+          nothingInProgress: true,
           agentWorktreesOnly: true,
         })
         deps.log(`${repoRoot}: ${summary(report)}`)

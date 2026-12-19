@@ -174,6 +174,8 @@ export function createStudioWorktreePool(deps: StudioWorktreePoolDeps) {
     records: () => workspaceSyncService.getSnapshot().state,
     cleanup: (input) => cleanupAgentWorktreesOnce(input, { livePaths: liveWorkPaths, pool }),
     abandon: abandonAgentWorktreeCleanup,
+    // Pools of projects that no chat mentions any more, which `worktree.cleanup` covers too.
+    poolProjects: async () => (await pool.snapshots()).map((snapshot) => snapshot.repoRoot),
     markReclaimed: (workspaceIds, at) => {
       for (const workspace of workspaceSyncService.getSnapshot().state.workspaces) {
         const worktree = workspace.worktree

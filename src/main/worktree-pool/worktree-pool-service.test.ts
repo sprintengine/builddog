@@ -3544,3 +3544,208 @@ test('an agent’s own slots go back once its work is over, the clean ones only'
     ],
   )
 })
+
+/** What `worktree.cleanup` answers. */
+type CleanupAnswer = {
+  dryRun: boolean
+  projects: Array<{
+    project: string
+    removed: Array<{ path: string; branch: string | null; how: string }>
+    kept: Array<{ path: string; branch: string | null; reason: string }>
+    deletedBranches: string[]
+  }>
+}
+
+/**
+ * `worktree.cleanup` over this case's pool, as the core wires it: the server's
+ * sweep with `workspaces` on record, and the pool's own projects besides.
+ */
+function cleanupToolOf(harness: Harness, workspaces: unknown[]) {
+  const sweeps = createAgentWorktreeSweeps({
+    records: () => ({ workspaces, activeChat: null, workspaceWindows: [], chatViews: [] }) as never,
+    cleanup: (input) =>
+      cleanupAgentWorktrees(input, {
+        pool: harness.service,
+        livePaths: () => [...harness.live, ...harness.sessions],
+        now: () => Date.now() + harness.clock.offset,
+        log: () => {},
+      }),
+    poolProjects: async () => (await harness.service.snapshots()).map((snapshot) => snapshot.repoRoot),
+    markReclaimed: () => {},
+    log: () => {},
+  })
+  const tool = createWorktreePoolTools({
+    pool: harness.service,
+    findWorkspace: () => ({ folderPath: repo }),
+    cleanUp: (options) => sweeps.cleanUp(options),
+  }).find((each) => each.name === 'worktree.cleanup')!
+  return async (args: Record<string, unknown>): Promise<CleanupAnswer> => {
+    const result = await tool.handler(args, provenAgent('ws-caller', 'agent-caller'))
+    assert.equal(result.isError ?? false, false, JSON.stringify(result.content))
+    return result.structuredContent as CleanupAnswer
+  }
+}
+
+/** A chat on record in the project's own checkout. */
+const chatInCheckout = () => ({
+  id: 'ws-main',
+  folderPath: repo,
+  worktree: null,
+  agents: {},
+  worktreeState: { containerPath: null, entries: {}, updatedAt: null },
+  settledAt: null,
+})
+
+test('worktree.cleanup removes the pool’s ready spares, except one a terminal is open in, and the pool makes new ones later', async () => {
+  const harness = makeService({ chats: [] })
+  const first = await lease(harness, 'first')
+  const second = await lease(harness, 'second')
+  const third = await lease(harness, 'third')
+  await returnAll(harness)
+  assert.deepEqual(
+    (await snapshot(harness)).slots.map((slot) => slot.state),
+    ['idle', 'idle', 'idle'],
+    'three ready spares, as the pool keeps them',
+  )
+  harness.live.push(third.path)
+  const cleanup = cleanupToolOf(harness, [chatInCheckout()])
+
+  const preview = await cleanup({ dryRun: true })
+  assert.deepEqual(
+    preview.projects[0].removed.map((entry) => [entry.path, entry.how]),
+    [
+      [first.path, 'a ready spare; the pool makes another when a lease needs one'],
+      [second.path, 'a ready spare; the pool makes another when a lease needs one'],
+    ],
+  )
+  assert.equal((await snapshot(harness)).slots.length, 3, 'a dry run removes nothing')
+
+  const answer = await cleanup({})
+  assert.deepEqual(
+    answer.projects[0].removed.map((entry) => entry.path),
+    [first.path, second.path],
+  )
+  assert.deepEqual(
+    answer.projects[0].kept.map((entry) => [entry.path, entry.reason]),
+    [[third.path, 'worktree pool slot: a terminal is open in it']],
+  )
+  assert.equal(await exists(first.path), false)
+  assert.equal(await exists(second.path), false)
+  assert.deepEqual(
+    (await snapshot(harness)).slots.map((slot) => slot.path),
+    [third.path],
+  )
+  // Their branches held nothing the default branch lacks.
+  assert.deepEqual(answer.projects[0].deletedBranches, ['agent/first', 'agent/second', 'agent/third'])
+
+  harness.live.splice(0)
+  const next = await lease(harness, 'next')
+  assert.equal(next.path, third.path, 'the spare that was kept is leased first')
+  const another = await lease(harness, 'another')
+  assert.equal(another.created, true, 'and the pool makes a new slot when it needs one')
+})
+
+test('worktree.cleanup removes a slot parked for a chat that is not working, keeping its path for the chat, and keeps one with changes', async () => {
+  const harness = makeService({ chats: [] })
+  const parked = await lease(harness, 'parked')
+  const changed = await lease(harness, 'changed')
+  const onScreen = await lease(harness, 'on-screen')
+  const working = await lease(harness, 'working')
+  const all = [parked, changed, onScreen, working]
+  harness.chats!.push(
+    chatOn(parked, 'ws-1'),
+    chatOn(changed, 'ws-2'),
+    chatOn(onScreen, 'ws-3'),
+    chatOn(working, 'ws-4'),
+  )
+  const swept = await sweep(
+    harness,
+    all.map((leased) => leased.path),
+    3,
+  )
+  assert.deepEqual(
+    swept.map((entry) => entry.verdict),
+    ['returned', 'returned', 'returned', 'returned'],
+  )
+  for (const leased of all) assert.equal((await slotAt(harness, slotIdOf(leased.path))).parked?.branch, leased.branch)
+  // Since it was parked: a file written in one, a chat opened, a turn started in another.
+  await writeFile(join(changed.path, 'draft.txt'), 'not committed\n')
+  harness.chats![2] = chatOn(onScreen, 'ws-3', { open: true })
+  harness.sessions.push(working.path)
+  const cleanup = cleanupToolOf(
+    harness,
+    all.map((leased, index) => ({
+      ...chatInCheckout(),
+      id: `ws-${index + 1}`,
+      folderPath: leased.path,
+      worktree: { branch: leased.branch, repoRoot: repo },
+    })),
+  )
+
+  const answer = await cleanup({})
+  const [project] = answer.projects
+  assert.deepEqual(
+    project.removed.map((entry) => [entry.path, entry.branch]),
+    [[parked.path, 'agent/parked']],
+  )
+  assert.match(project.removed[0].how, /^parked for its chat, which is not working; its path is kept for the chat/)
+  const kept = new Map(project.kept.map((entry) => [entry.path, entry.reason]))
+  assert.equal(kept.get(changed.path), 'worktree pool slot: 1 uncommitted change')
+  assert.equal(kept.get(onScreen.path), 'worktree pool slot: its chat is open on screen')
+  assert.equal(kept.get(working.path), 'worktree pool slot: a turn or a background agent is running in it')
+
+  assert.equal(await exists(parked.path), false)
+  assert.equal(harness.service.reservesPath(parked.path), true, 'its path is kept for its chat')
+  assert.ok(await git(repo, 'rev-parse', '--verify', 'agent/parked'), 'its branch is kept: its chat records it')
+  const stillParked = await slotAt(harness, slotIdOf(changed.path))
+  assert.equal(stillParked.state, 'idle')
+  assert.equal(stillParked.parked?.branch, 'agent/changed', 'still parked for its chat, not held')
+  assert.equal(await readFile(join(changed.path, 'draft.txt'), 'utf8'), 'not committed\n')
+})
+
+test('worktree.cleanup cleans the pool of a project that no chat mentions any more', async () => {
+  // The chats on record are unknown to the pool here, so the two leases that
+  // the first sweep finds in use stay leased.
+  const harness = makeService()
+  const spare = await lease(harness, 'spare')
+  const orphaned = await lease(harness, 'orphaned')
+  const unfinished = await lease(harness, 'unfinished')
+  await returnAll(harness, [orphaned.path, unfinished.path])
+  await writeFile(join(unfinished.path, 'draft.txt'), 'not committed\n')
+  harness.clock.offset += 2 * HOUR
+  // No chat on record is in this project.
+  const cleanup = cleanupToolOf(harness, [])
+
+  const preview = await cleanup({ dryRun: true, project: repo })
+  assert.equal(preview.projects.length, 1)
+  assert.equal(preview.projects[0].project, await realpath(repo))
+  assert.equal((await snapshot(harness)).slots.length, 3, 'a dry run removes nothing')
+
+  const answer = await cleanup({})
+  const [project] = answer.projects
+  assert.deepEqual(
+    project.removed.map((entry) => [entry.path, entry.branch, entry.how]),
+    [
+      [spare.path, 'agent/spare', 'a ready spare; the pool makes another when a lease needs one'],
+      [
+        orphaned.path,
+        'agent/orphaned',
+        'nobody uses it and nothing in it is only there, so it was given back and removed',
+      ],
+    ],
+  )
+  assert.equal(await exists(orphaned.path), false)
+  assert.equal(await exists(spare.path), false)
+  // The one with work in it is held for the person, its draft untouched.
+  assert.match(
+    project.kept.find((entry) => entry.path === unfinished.path)?.reason ?? '',
+    /^the worktree pool holds it for the person to look at/,
+  )
+  assert.equal(await readFile(join(unfinished.path, 'draft.txt'), 'utf8'), 'not committed\n')
+  assert.equal(await exists(join(repo, 'README.md')), true, 'the project’s own checkout is untouched')
+})
+
+/** The pool's id for the slot at `path` (`app-01`). */
+function slotIdOf(path: string): string {
+  return basename(path)
+}

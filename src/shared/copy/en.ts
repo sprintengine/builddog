@@ -5375,6 +5375,10 @@ export const en = {
         cleanPushedAndUnusedFor: (idleReturnMinutes: unknown) =>
           `clean, pushed and unused for ${idleReturnMinutes} minutes; its branch is kept for it`,
         cleanPushedAndNotInUse: 'clean, pushed and not in use; its branch is kept for it',
+        aReadySpare: 'a ready spare; the pool makes another when a lease needs one',
+        givenBackAndRemoved: 'nobody uses it and nothing in it is only there, so it was given back and removed',
+        parkedForItsChat:
+          'parked for its chat, which is not working; its path is kept for the chat, which makes it there again when it is opened',
         lockedBySomeoneElse: (lock: string) => `locked by someone else (${lock || 'no reason given'})`,
         statusFailed: (message: string) => `status failed: ${message}`,
       },

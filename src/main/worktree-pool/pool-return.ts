@@ -1,6 +1,7 @@
 import { agentLeaseKey, type WorktreePoolHeldReason } from '../../shared/ipc/worktree-pool'
 import { worktreeBranchName } from '../../shared/worktree-branch'
 import { insideAny, pathSpellings } from '../agent-worktree-keep-checks'
+import { comparablePath } from '../../shared/host-paths'
 import { UNCLAIMED_LEASE_MS, type ReservedPath, type SlotKeeper, type SlotLease, type SlotRecord } from './pool-store'
 import {
   clearStaleIndexLock,
@@ -15,7 +16,7 @@ import { WORKTREE_POOL_OWNER } from '../worktree-leases'
 import { type PoolContext, type PoolRuntime, holdIdle, tail, messageOf } from './pool-context'
 import type { WorktreePoolSweepEntry, WorktreePoolReturnInput } from './worktree-pool-service'
 import { lockReasonOf, isOurLock, hold, holdAfterFailure, forgetSlotsGoneFromDisk, slotWork } from './pool-slot-steps'
-import { evictOverLimit, measureSlot, enforceDiskLimit } from './pool-eviction'
+import { evictOverLimit, evictSlot, measureSlot, enforceDiskLimit } from './pool-eviction'
 import { freeWithoutRecord, giveBack, judgeIdle, readIdleFacts, type IdleFacts } from './pool-idle'
 import { copy } from '../../shared/copy'
 
@@ -377,8 +378,8 @@ export async function returnUnused(
   )
   if (!input.dryRun) await forgetGoneKeepers(ctx, pool, protectedSpellings, input)
   const { idleReturnMinutes } = await ctx.getSettings()
-  const idleMs = input.skipIdlePeriod ? 0 : idleReturnMinutes * 60_000
-  const givenBackHow = input.skipIdlePeriod
+  const idleMs = input.nothingInProgress ? 0 : idleReturnMinutes * 60_000
+  const givenBackHow = input.nothingInProgress
     ? copy.main.worktreePool.poolReturn.cleanPushedAndNotInUse
     : copy.main.worktreePool.poolReturn.cleanPushedAndUnusedFor(idleReturnMinutes)
   // Read once, at the first slot in use that needs them.
@@ -425,7 +426,7 @@ export async function returnUnused(
       }
       // not-copy: This reason goes only into the pool's log lines about the return, which no window shows.
       const outcome = await giveBack(ctx, pool, slot, verdict.keeper, {
-        why: input.skipIdlePeriod ? 'asked for by worktree.cleanup' : 'unused for the idle period',
+        why: input.nothingInProgress ? 'asked for by worktree.cleanup' : 'unused for the idle period',
       })
       const after = ctx.slotById(pool, slot.id)
       entries.push(
@@ -466,10 +467,78 @@ export async function returnUnused(
       detail: outcome === 'held' ? (after?.held?.detail ?? after?.held?.reason) : undefined,
     })
   }
+  // Nothing is in progress, the person says: every idle slot goes, the ones
+  // returned above included. A slot is reported once, by what became of it.
+  if (input.nothingInProgress) {
+    for (const slot of [...pool.record.slots]) {
+      if (ctx.stopped) break
+      if (slot.state !== 'idle' || pool.busy.has(slot.id)) continue
+      facts ??= await readIdleFacts(ctx)
+      const entry = await removeIdleSlot(ctx, pool, slot, facts, input.dryRun === true)
+      const earlier = entries.findIndex((each) => comparablePath(each.path) === comparablePath(slot.path))
+      if (earlier >= 0) {
+        // Given back a moment ago: it was a lease, not a spare.
+        if (entry.verdict === 'evicted') {
+          entry.branch = entries[earlier].branch
+          entry.detail = copy.main.worktreePool.poolReturn.givenBackAndRemoved
+        }
+        entries.splice(earlier, 1)
+      }
+      entries.push(entry)
+    }
+  }
   // A sweep that returned nothing still ages the ready slots: one unused for
   // a day goes now, not at the next return, which may never come.
   if (!input.dryRun && !ctx.stopped) await evictOverLimit(ctx, pool)
   return entries
+}
+
+/**
+ * Remove an idle slot because the person says that no work is in progress
+ * (`worktree.cleanup`): a ready spare, which the pool makes again when a
+ * lease needs one, or a slot parked for a chat, whose path is then kept free
+ * for that chat (`evictSlot`), so opening the chat makes it there again. It
+ * is kept, with the reason, while a turn, a background agent or a terminal is
+ * in it, while the chat it is parked for is open on screen, and while it has
+ * changes. Those are read first without touching the slot, so a parked slot
+ * with changes stays parked for its chat rather than being held. The
+ * eviction checks everything again, and more (commits no branch has, hidden
+ * edits), under the path's hold. A dry run only reads.
+ */
+async function removeIdleSlot(
+  ctx: PoolContext,
+  pool: PoolRuntime,
+  slot: SlotRecord,
+  facts: IdleFacts,
+  dryRun: boolean,
+): Promise<WorktreePoolSweepEntry> {
+  const base = { path: slot.path, branch: slot.parked?.branch ?? slot.lastBranch }
+  const kept = (detail: string): WorktreePoolSweepEntry => ({ ...base, verdict: 'in-use', detail })
+  const slotSpellings = await pathSpellings(slot.path)
+  const inSlot = (spellings: readonly string[]): boolean => insideAny(spellings, slotSpellings)
+  if (facts.sessions.some(inSlot)) return kept(copy.main.worktreePool.poolIdle.aTurnOrABackground)
+  if (facts.live.some(inSlot)) return kept(copy.main.worktreePool.poolIdle.aTerminalIsOpenIn)
+  if (slot.parked) {
+    if (!facts.chats) return kept(copy.main.worktreePool.poolIdle.theChatsOnRecordCould)
+    if (facts.chats.some(({ chat, folder }) => chat.open && folder !== null && inSlot(folder))) {
+      return kept(copy.main.worktreePool.poolIdle.itsChatIsOpenOn)
+    }
+  }
+  const status = await readSlotStatus(ctx.git, slot.path)
+  if (!status.ok) return kept(copy.main.worktreePool.poolIdle.gitStatusFailed(status.message))
+  if (status.status.changedPaths > 0) {
+    return kept(copy.main.worktreePool.poolIdle.uncommittedChanges(status.status.changedPaths))
+  }
+  const how = slot.parked
+    ? copy.main.worktreePool.poolReturn.parkedForItsChat
+    : copy.main.worktreePool.poolReturn.aReadySpare
+  if (dryRun) return { ...base, verdict: 'evicted', detail: how }
+  // not-copy: This reason goes only into the pool's log line about the eviction, which no window shows.
+  const removed = await evictSlot(ctx, pool, slot, 'asked for by worktree.cleanup')
+  if (removed === true) return { ...base, verdict: 'evicted', detail: how }
+  const after = ctx.slotById(pool, slot.id)
+  if (after?.state === 'held') return { ...base, verdict: 'held', detail: after.held?.detail ?? after.held?.reason }
+  return kept(removed)
 }
 
 /**

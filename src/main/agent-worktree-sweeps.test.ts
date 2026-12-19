@@ -222,7 +222,7 @@ test('a cleanup an agent asks for skips the idle period, leaves other worktrees 
     asked.map((input) => [
       input.repoRoot,
       input.dryRun,
-      input.skipIdlePeriod,
+      input.nothingInProgress,
       input.agentWorktreesOnly,
       input.ownedOnly,
     ]),
@@ -249,9 +249,34 @@ test('a cleanup an agent asks for skips the idle period, leaves other worktrees 
   )
   assert.equal(one.results.length, 1)
 
-  // A project with no chat on record is not swept, and the answer says which are.
+  // A project that neither a chat nor a pool names is not swept, and the answer says which are.
   asked.length = 0
   const none = await sweeps.cleanUp({ repoRoot: '/Users/dev/elsewhere', dryRun: false })
   assert.deepEqual(asked, [])
   assert.deepEqual(none, { projects: ['/Users/dev/app', '/Users/dev/site'], results: [] })
+})
+
+test('a cleanup an agent asks for covers the pools of projects that no chat mentions any more', async () => {
+  const asked: string[] = []
+  const sweeps = createAgentWorktreeSweeps({
+    records: () =>
+      ({ workspaces: [chat('a', '/Users/dev/app')], activeChat: null, workspaceWindows: [], chatViews: [] }) as never,
+    cleanup: async (input) => {
+      asked.push(input.repoRoot)
+      return empty(input)
+    },
+    poolProjects: async () => ['/Users/dev/app/', '/Users/dev/old'],
+    markReclaimed: () => {},
+    log: () => {},
+  })
+  const answer = await sweeps.cleanUp({ dryRun: false })
+  assert.deepEqual(answer.projects, ['/Users/dev/app', '/Users/dev/old'], 'each project once')
+  assert.deepEqual(asked, ['/Users/dev/app', '/Users/dev/old'])
+  asked.length = 0
+  await sweeps.cleanUp({ repoRoot: '/Users/dev/old', dryRun: true })
+  assert.deepEqual(asked, ['/Users/dev/old'])
+  // The scheduled sweep stays with the projects on record.
+  asked.length = 0
+  await sweeps.sweep('test')
+  assert.deepEqual(asked, ['/Users/dev/app'])
 })

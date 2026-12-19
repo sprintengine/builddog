@@ -207,17 +207,25 @@ were settled:
   that is due while the last one still runs says so, and runs once that one
   ends. The Worktree manager's "Clean up" asks for the same sweep.
 - **A person can ask an agent to clean up** (2026-12-19). The sweep runs on
-  its own schedule and waits out the idle period for a slot whose chat or
-  agent is still on record. A person who knows that nothing is in progress can
-  ask an agent to clean up now: `worktree.cleanup` runs the same sweep at once, for every
-  project on the agent's machine or for one, with two differences: a slot that
-  is clean, pushed and unused goes without waiting for the idle period, and a
-  worktree that BuildDog did not make is left alone. Every other rule holds, so
-  a running or open chat, a terminal, uncommitted work and unpushed commits
-  still keep a worktree, and the pool still keeps its ready slots. `dryRun`
-  reports without changing anything. The answer lists each worktree that went
-  and each one that stayed, with the reason. Each machine's server cleans only
-  its own pool, as `worktree.lease` leases only from it.
+  its own schedule, waits out the idle period for a slot whose chat or agent
+  is still on record, and keeps the ready spares and the parked slots on
+  purpose. A person who knows that nothing is in progress can ask an agent to
+  clean up now: `worktree.cleanup` removes every BuildDog worktree that is
+  safe to remove, for every project on the agent's machine or for one. It
+  runs the same sweep with three differences. A slot that is clean, pushed
+  and unused is given back without waiting for the idle period. Every idle
+  slot is then removed too, the ready spares and the slots parked for a chat
+  alike; a parked slot's path stays reserved for its chat, which makes it
+  there again when it is opened, and the pool makes new spares when a lease
+  needs them. A worktree that BuildDog did not make is left alone. The
+  projects it covers are the ones on record and every project that has a pool
+  here, so a pool whose chats are all gone is cleaned too. Every other rule
+  holds: a running or open chat, an agent turn, a terminal, uncommitted or
+  untracked changes and unpushed commits keep a worktree, and a parked slot
+  with changes stays parked for its chat. `dryRun` reports without changing
+  anything. The answer lists each worktree that went and each one that
+  stayed, with the reason. Each machine's server cleans only its own pool, as
+  `worktree.lease` leases only from it.
 - **Merged agent branches are deleted** by the same sweep once no worktree has
   them checked out, no chat or worktree entry records them, and their work is
   on the default branch, squash merges included (question 7). A branch a chat

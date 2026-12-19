@@ -164,19 +164,20 @@ function cleanupTool(
   return {
     name: WORKTREE_CLEANUP_TOOL,
     description:
-      'Clean up the worktrees that agents leased with worktree.lease and left behind. Use it when the person asks ' +
-      'you to clean up worktrees, for example because they have no work in progress. It is not a step of your ' +
-      'own work. It takes only what loses nothing. A worktree goes when it has no uncommitted or untracked ' +
-      'changes and no running or open chat, agent turn or terminal is using it; its commits stay on its branch. ' +
-      'One whose chat or agent still exists goes only when every commit on it is also on a remote or already in ' +
-      'the default branch. A project’s own checkout, worktrees that BuildDog did not make, worktrees with work ' +
-      'in them and the worktree you are working in now are left alone. A leased worktree is given back the way ' +
-      'worktree.release gives it back: its branch is kept, and the worktree pool keeps a few clean worktrees ' +
-      'ready for the next lease and removes the rest. Branches that BuildDog made whose work is on the default ' +
-      'branch are deleted. It covers every project on the machine that you run on, or the one that `project` ' +
-      'names. Other machines have pools of their own, which an agent there cleans up. Call it with ' +
-      '`dryRun: true` first to see what it would do. The answer lists, for each project, every worktree it ' +
-      'removed and every one it kept, with the reason.',
+      'Remove every BuildDog worktree on this machine that is safe to remove. Use it when the person asks you to ' +
+      'clean up worktrees, for example because they have no work in progress. It is not a step of your own ' +
+      'work. It covers the worktrees that agents and chats leased and left behind, the worktree pool’s ready ' +
+      'spares, and the worktrees parked for a chat that is not working; the pool makes new ones when a lease ' +
+      'needs them, and a parked chat gets its worktree back at the same path when it is opened. A worktree is ' +
+      'kept while a chat working in it or parked for it is running or open on screen, while an agent turn or a ' +
+      'terminal is in it, while it has uncommitted or untracked changes, and while a chat or agent that still ' +
+      'exists has commits on it that are not on a remote or the default branch. Branches are kept, except the ' +
+      'ones BuildDog made whose work is on the default branch, which are deleted. A project’s own checkout, ' +
+      'worktrees that BuildDog did not make, and the worktree you are working in now are left alone. It covers ' +
+      'every project on the machine that you run on, including projects that no chat mentions any more, or ' +
+      'the one that `project` names. Other machines have worktrees of their own, which an agent there cleans ' +
+      'up. Call it with `dryRun: true` first to see what it would do. The answer lists, for each project, ' +
+      'every worktree it removed and every one it kept, with the reason.',
     inputSchema: {
       type: 'object',
       properties: {

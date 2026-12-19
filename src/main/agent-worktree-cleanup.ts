@@ -176,14 +176,15 @@ export type AgentWorktreeCleanupDeps = {
  */
 export type AgentWorktreeCleanupRun = AgentWorktreeCleanupInput & {
   /**
-   * Give back the pool slots that are in use only on the records' say-so
-   * without waiting for the idle period (`WorktreePoolReturnInput`). Set by
-   * `worktree.cleanup`, which the person asks for when no work is in progress.
+   * The person says that no work is in progress (`worktree.cleanup`). The
+   * pool gives back the slots that are in use only on the records' say-so
+   * without waiting for the idle period, and then removes its idle slots,
+   * spares and parked ones alike (`WorktreePoolReturnInput`).
    */
-  skipIdlePeriod?: boolean
+  nothingInProgress?: boolean
   /**
    * Leave every worktree that BuildDog did not make alone, and report it as
-   * kept. Set by `worktree.cleanup`, which is about the worktrees agents leased.
+   * kept. Set by `worktree.cleanup`, which is about the worktrees BuildDog made.
    */
   agentWorktreesOnly?: boolean
 }
@@ -581,7 +582,7 @@ export async function cleanupAgentWorktrees(
       agentIds: input.agentIds ? new Set(input.agentIds) : null,
       agentKeys: input.agentKeys ? new Set(input.agentKeys) : null,
       dryRun,
-      skipIdlePeriod: input.skipIdlePeriod === true,
+      nothingInProgress: input.nothingInProgress === true,
     })
     for (const entry of swept) record(poolEntry(entry))
   }
@@ -620,6 +621,8 @@ function submoduleVerdict(why: SubmoduleWork): Pick<AgentWorktreeCleanupEntry, '
 function poolEntry(entry: WorktreePoolSweepEntry): AgentWorktreeCleanupEntry {
   const base = { path: entry.path, branch: entry.branch }
   switch (entry.verdict) {
+    case 'evicted':
+      return { ...base, verdict: 'removed', detail: entry.detail }
     case 'returned':
       return {
         ...base,
@@ -711,7 +714,7 @@ function inFlightKey(input: AgentWorktreeCleanupRun): string {
     normalizeComparablePath(input.repoRoot),
     input.dryRun === true,
     input.ownedOnly === true,
-    input.skipIdlePeriod === true,
+    input.nothingInProgress === true,
     input.agentWorktreesOnly === true,
   ].join('\0')
 }
