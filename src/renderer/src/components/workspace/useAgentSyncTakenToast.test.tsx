@@ -75,3 +75,14 @@ test('a sync that changed no file shows nothing', () => {
   showAgentSyncTakenToast({ machineName: 'mac-mini', files: [] }, () => undefined)
   assert.equal(useToastStore.getState().toasts.length, 0)
 })
+
+test('a machine that joined and took the setup that the others share says so, and says that its own copy was kept', () => {
+  showAgentSyncTakenToast(
+    { machineName: 'mac-mini', files: [file('claude/CLAUDE.md'), file('claude/settings.json')], kept: true },
+    () => undefined,
+  )
+  const toast = useToastStore.getState().toasts[0]!
+  assert.equal(toast.title, 'Took the agent setup from mac-mini')
+  assert.equal(toast.description, "Your own copy is kept in BuildDog's data folder, in agent-sync-replaced.")
+  assert.equal(drawn(toast.content).querySelectorAll('button').length, 2)
+})

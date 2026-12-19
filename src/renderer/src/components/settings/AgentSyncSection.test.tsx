@@ -12,6 +12,9 @@ import type { AgentSyncItemState, AgentSyncState } from '../../../../../packages
 const fixtures = vi.hoisted(() => ({
   state: null as AgentSyncState | null,
   patches: [] as boolean[],
+  canSettle: true,
+  answers: [] as unknown[],
+  compared: [] as unknown[],
 }))
 
 vi.mock('../../studio/agentSync', () => ({
@@ -23,8 +26,20 @@ vi.mock('../../studio/agentSync', () => ({
       fixtures.state = { ...fixtures.state!, enabled }
       return fixtures.state
     },
+    canSettle: async () => fixtures.canSettle,
+    settle: async (answer: unknown) => {
+      fixtures.answers.push(answer)
+      fixtures.state = { ...fixtures.state!, items: fixtures.state!.items.map((each) => ({ ...each, peers: [] })) }
+      return fixtures.state
+    },
     release: () => undefined,
   }),
+}))
+
+vi.mock('../auxWindows/openSetupCompareWindow', () => ({
+  openSetupCompareWindow: (request: unknown) => {
+    fixtures.compared.push(request)
+  },
 }))
 
 const { AgentSyncSection } = await import('./AgentSyncSection')
@@ -50,6 +65,9 @@ let host: HTMLDivElement
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   fixtures.patches = []
+  fixtures.canSettle = true
+  fixtures.answers = []
+  fixtures.compared = []
   host = document.createElement('div')
   document.body.appendChild(host)
   root = createRoot(host)
@@ -139,4 +157,65 @@ test("under a paired machine's row, a setup that only it has is named as that ma
   await render({ route: 'tailnet:conn-1', name: 'desk-b' })
   expect(host.textContent).toContain('Only on desk-b')
   expect(host.textContent).not.toContain('this machine')
+})
+
+test('a setup that waits on the person says so, and its row holds the answers: keep, take and compare', async () => {
+  fixtures.state = {
+    enabled: true,
+    available: true,
+    items: [item({ peers: [{ machineName: 'build-box', same: false, newer: false, waiting: 'source' }] })],
+  }
+  await render()
+  expect(host.textContent).toContain('Different here and on build-box. Choose which one to keep.')
+  // The answers are under the row, so open it.
+  await act(async () => {
+    ;(host.querySelector('[aria-expanded]') as HTMLElement).click()
+  })
+  const buttons = () => [...host.querySelectorAll('button')]
+  const named = (label: string) => buttons().find((button) => button.textContent === label)!
+  expect(named("Keep this machine's")).toBeTruthy()
+  await act(async () => {
+    named('Compare').click()
+  })
+  expect(fixtures.compared).toEqual([
+    { target: { route: 'local', name: '' }, item: 'setup:claude-code', machineName: 'build-box' },
+  ])
+  await act(async () => {
+    named("Take build-box's").click()
+  })
+  expect(fixtures.answers).toEqual([{ item: 'setup:claude-code', machineName: 'build-box', keep: 'theirs' }])
+  // Once it is settled, the row no longer waits, and its answers go.
+  expect(host.textContent).not.toContain('Choose which one to keep')
+  expect(buttons().some((button) => button.textContent === 'Compare')).toBe(false)
+})
+
+test("a setup that both machines changed says so, and under a paired machine's row the keep answer names it", async () => {
+  fixtures.state = {
+    enabled: true,
+    available: true,
+    items: [item({ peers: [{ machineName: 'build-box', same: false, newer: false, waiting: 'conflict' }] })],
+  }
+  await render({ route: 'tailnet:conn-1', name: 'desk-b' })
+  expect(host.textContent).toContain('Changed on desk-b and on build-box. Choose which one to keep.')
+  await act(async () => {
+    ;(host.querySelector('[aria-expanded]') as HTMLElement).click()
+  })
+  const labels = [...host.querySelectorAll('button')].map((button) => button.textContent)
+  expect(labels).toContain("Keep desk-b's")
+  expect(labels).toContain("Take build-box's")
+})
+
+test('a machine whose BuildDog takes no answer shows the wait in words, with nothing to press', async () => {
+  fixtures.canSettle = false
+  fixtures.state = {
+    enabled: true,
+    available: true,
+    items: [item({ peers: [{ machineName: 'build-box', same: false, newer: false, waiting: 'source' }] })],
+  }
+  await render()
+  await act(async () => {
+    ;(host.querySelector('[aria-expanded]') as HTMLElement).click()
+  })
+  expect(host.textContent).toContain('Choose which one to keep')
+  expect([...host.querySelectorAll('button')].some((button) => button.textContent === 'Compare')).toBe(false)
 })

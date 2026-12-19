@@ -1,19 +1,30 @@
 import React, { useEffect, useState } from 'react'
 
 import type { AgentSyncItemState, AgentSyncState } from '../../../../../packages/studio-protocol/src/public'
-import { agentSyncHoldsWords, agentSyncRowLine, agentSyncRuntimeName } from '../../../../shared/agent-sync-words'
+import {
+  agentSyncHoldsWords,
+  agentSyncRowLine,
+  agentSyncRuntimeName,
+  agentSyncWaitingPeer,
+} from '../../../../shared/agent-sync-words'
 import { copy } from '../../../../shared/copy'
 import { WINDOW_STUDIO_ROUTE, type EnvironmentTarget } from '../../studio/environmentStudio'
 import { holdAgentSync, type AgentSyncHold } from '../../studio/agentSync'
+import { openSetupCompareWindow } from '../auxWindows/openSetupCompareWindow'
+import { WarningIcon } from '../AppIcons'
 import CliIcon from '../CliIcon'
-import { ProviderRow } from '../ui'
+import { GhostButton, ProviderRow } from '../ui'
 import { SettingCard, SettingToggle } from './SettingsAtoms'
 
 // Settings ▸ Agents: the switch that keeps the agents' setup the same on the
 // person's paired machines, off until it is turned on here, and one row for
 // each agent whose setup is synced, with how its sync stands. Opening a row
 // shows what the setup holds and where its folder is. Updates are always
-// taken, so a row has nothing to press (owner ruling 2026-12-13).
+// taken. A setup that waits on the person, because two machines first met
+// with different setups or both changed it apart, says so with a word and a
+// mark, and its row holds the same answers as the toast: keep this machine's,
+// take the other's, or compare the two in the app's diff window (owner ruling
+// 2026-12-19). A machine whose BuildDog takes no answer shows the words alone.
 //
 // The same section shows a paired machine's sync under that machine's row in
 // Settings ▸ Machines, read and changed over this window's connection to it.
@@ -57,8 +68,30 @@ export function AgentSyncSection({ target = THIS_MACHINE }: { target?: Environme
   const [state, hold, setState] = useAgentSync(target)
   const [open, setOpen] = useState<string | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
+  const [canSettle, setCanSettle] = useState(false)
+  useEffect(() => {
+    let alive = true
+    void hold?.canSettle().then(
+      (can) => {
+        if (alive) setCanSettle(can)
+      },
+      () => undefined,
+    )
+    return () => {
+      alive = false
+    }
+  }, [hold])
 
   if (!state || !state.available || !hold) return null
+
+  const settle = async (item: string, machineName: string, keep: 'mine' | 'theirs'): Promise<void> => {
+    setProblem(null)
+    try {
+      setState(await hold.settle({ item, machineName, keep }))
+    } catch (error) {
+      setProblem(words.couldNotSettle(error instanceof Error ? error.message : String(error)))
+    }
+  }
 
   const setEnabled = async (enabled: boolean): Promise<void> => {
     setProblem(null)
@@ -89,6 +122,14 @@ export function AgentSyncSection({ target = THIS_MACHINE }: { target?: Environme
               there={target.name || undefined}
               expanded={open === item.item}
               onExpandedChange={(next) => setOpen(next ? item.item : null)}
+              answers={
+                canSettle
+                  ? {
+                      settle: (machineName, keep) => void settle(item.item, machineName, keep),
+                      compare: (machineName) => void openSetupCompareWindow({ target, item: item.item, machineName }),
+                    }
+                  : null
+              }
             />
           ))}
         </SettingCard>
@@ -103,6 +144,7 @@ function AgentSyncRow({
   there,
   expanded,
   onExpandedChange,
+  answers,
 }: {
   item: AgentSyncItemState
   syncing: boolean
@@ -110,10 +152,16 @@ function AgentSyncRow({
   there: string | undefined
   expanded: boolean
   onExpandedChange: (next: boolean) => void
+  /** How the person answers a setup that waits on them; null where that machine takes no answer. */
+  answers: {
+    settle: (machineName: string, keep: 'mine' | 'theirs') => void
+    compare: (machineName: string) => void
+  } | null
 }): React.JSX.Element {
   const holds = agentSyncHoldsWords(item.holds)
   const empty = !holds
   const line = agentSyncRowLine(item, syncing, there)
+  const waiting = syncing && !item.problem && !item.tooLarge ? agentSyncWaitingPeer(item) : null
   return (
     <ProviderRow
       as="li"
@@ -124,7 +172,12 @@ function AgentSyncRow({
       name={agentSyncRuntimeName(item.runtime)}
       version={null}
       stateLine={
-        item.problem || (syncing && item.tooLarge) ? (
+        waiting ? (
+          <span className="inline-flex items-center gap-1 text-[color:var(--tone-warn)]">
+            <WarningIcon className="size-icon-sm shrink-0" />
+            {line}
+          </span>
+        ) : item.problem || (syncing && item.tooLarge) ? (
           <span className="text-[color:var(--tone-warn)]">{line}</span>
         ) : (
           line
@@ -134,6 +187,17 @@ function AgentSyncRow({
       onExpandedChange={onExpandedChange}
     >
       <div className="space-y-1">
+        {waiting && answers ? (
+          <div className="flex flex-wrap gap-2 pb-1">
+            <GhostButton onClick={() => answers.settle(waiting.machineName, 'mine')}>
+              {there ? words.keepMachines(there) : words.keepThisMachines}
+            </GhostButton>
+            <GhostButton onClick={() => answers.settle(waiting.machineName, 'theirs')}>
+              {words.takeMachines(waiting.machineName)}
+            </GhostButton>
+            <GhostButton onClick={() => answers.compare(waiting.machineName)}>{words.compare}</GhostButton>
+          </div>
+        ) : null}
         {syncing && holds ? <p className="text-body text-[color:var(--text-default)]">{holds}</p> : null}
         <p className="font-mono text-meta text-[color:var(--text-muted)]" title={item.folder}>
           {item.folder}

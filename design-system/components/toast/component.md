@@ -69,13 +69,13 @@ dots (owner ruling 2026-09-28). A toast that survives greyscale is the test.
 
 Five tones, each deciding color, politeness, and persistence:
 
-| Tone        | Mark                                 | Role / live           | Auto-dismiss |
-| ----------- | ------------------------------------ | --------------------- | ------------ |
-| `--neutral` | ring with a bar, `status.neutral`    | `status` / `polite`   | 5 s          |
-| `--good`    | check disc, `status.good`            | `status` / `polite`   | 5 s          |
-| `--accent`  | held quarter arc, `accent.primary`   | `status` / `polite`   | 5 s          |
-| `--warn`    | ring with "!", `status.warn`         | `alert` / `assertive` | 10 s         |
-| `--danger`  | ring with "×", `status.danger`       | `alert` / `assertive` | 10 s         |
+| Tone        | Mark                               | Role / live           | Auto-dismiss |
+| ----------- | ---------------------------------- | --------------------- | ------------ |
+| `--neutral` | ring with a bar, `status.neutral`  | `status` / `polite`   | 5 s          |
+| `--good`    | check disc, `status.good`          | `status` / `polite`   | 5 s          |
+| `--accent`  | held quarter arc, `accent.primary` | `status` / `polite`   | 5 s          |
+| `--warn`    | ring with "!", `status.warn`       | `alert` / `assertive` | 10 s         |
+| `--danger`  | ring with "×", `status.danger`     | `alert` / `assertive` | 10 s         |
 
 **Every tone leaves on its own** (owner ruling 2026-09-28, amending the
 earlier never-for-warn-and-danger). A toast is not the state: Settings ▸ Log
@@ -87,7 +87,7 @@ producer that needs a toast to stay says so with `autoDismissMs: false` (the
 app-update steps). (The shipped kit names the danger tone `error`; the class
 here follows the token grammar, `status.danger`.)
 
-**The action row, six consumers.** Owner ruling 2026-09-04: the CLI-update
+**The action row, seven consumers.** Owner ruling 2026-09-04: the CLI-update
 toast ("Update available: Codex 0.153.3")
 carries `.ds-toast-actions` with **Settings** (ghost) and **Update** (primary),
 and `.ds-toast-glyph` — the agent CLI's icon — in place of the tone's mark. It
@@ -104,13 +104,13 @@ the action row is a design decision to record here, not a styling choice.
 2026-09-24).** The app-update toast is one toast, shown again in place at each
 step of the update, so the corner always says where the update is:
 
-| Step        | Title                                                                      | Actions                                            |
-| ----------- | -------------------------------------------------------------------------- | -------------------------------------------------- |
+| Step        | Title                                                           | Actions                                            |
+| ----------- | --------------------------------------------------------------- | -------------------------------------------------- |
 | Found       | "BuildDog 0.7.0 is available" (accent mark)                     | **Later** (ghost), **Download** (primary)          |
 | Downloading | "Downloading BuildDog 0.7.0", the percentage as its description | none                                               |
 | Ready       | "BuildDog 0.7.0 is ready" (good mark)                           | **Later** (ghost), **Restart to update** (primary) |
-| Installing  | "Installing update"                                                        | **Restarting…**, busy                              |
-| Refused     | "Update not installed", and why (warn mark)                                | **Later** (ghost), **Restart to update** (primary) |
+| Installing  | "Installing update"                                             | **Restarting…**, busy                              |
+| Refused     | "Update not installed", and why (warn mark)                     | **Later** (ghost), **Restart to update** (primary) |
 
 Nothing downloads until the person presses Download (2026-09-24), unless they
 turned automatic download on in Settings; then the Found and Downloading steps
@@ -172,8 +172,24 @@ file manager" on Linux, the app's one name for that move). It is a polite
 report on the tone's own timer, and missing it loses nothing: the file is
 where the person just chose to put it. Pressing the button takes the toast
 down and shows the file in its folder. Its copying rows report "Chat copied"
-without a button, as every copy does. These six, and error toasts (below),
-are the only toasts in the system with buttons.
+without a button, as every copy does.
+
+**The action row's seventh consumer (2026-12-19): a setup that waits on the
+person.** When agent sync cannot settle a setup with a paired machine on its
+own, the primary window asks. Two machines that first meet with different
+setups get "Claude Code's setup is different here and on build-box", and two
+that both changed it apart get "Claude Code's setup was changed here and on
+build-box" (warn mark). The description is "Choose which one to keep. Nothing
+syncs until you do, and the other copy is saved." It carries **Compare** (ghost), which opens both texts in the app's
+diff window, **Keep this machine's** (ghost) and **Take build-box's**
+(primary). It stays until answered, like the app-update toast, because sync
+of that setup is stopped until it is. The first answer from either machine
+settles it for both, and the toast goes by itself on each. A pressed answer
+is busy until the machine replies. Missing it loses nothing: Settings, under
+Agents, shows the same wait on that agent's row with the same three buttons,
+and a dismissed toast is not shown again in that window for the same wait.
+These seven, and error toasts (below), are the only toasts in the system with
+buttons.
 
 **Error toasts (owner ruling 2026-11-29).** Every error toast carries
 **Copy error** (ghost), drawn by the toast itself rather than by its producer:
@@ -254,13 +270,21 @@ files changed under the person's agents is the news itself. It runs on the
 tone's own timer, and missing it loses nothing: the server's log says the
 same, and the files are where they always are.
 
+When a machine joins a network that already shares a setup, it takes that
+setup and keeps its own copy aside (2026-12-19). The same toast then says so:
+"Took the agent setup from mac-mini" as the title, and "Your own copy is kept
+in BuildDog's data folder, in agent-sync-replaced." as the description, above
+the same list. It shows only when sync
+did this on its own. When the person chose the other machine's setup
+themselves, nothing is said.
+
 ## States
 
 | State       | Treatment                                                                                                                                                       |
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Entering    | An 8px rise-and-fade at `motion.duration.normal` / `motion.ease.standard` — a _just-changed_ motion composing the sanctioned pair, removed under reduced motion |
 | Resting     | Static; no pulse, no progress ring counting down the dismissal                                                                                                  |
-| Busy action | The app-update toast only: its pressed button disabled with a spinner while the work it started runs (above)                                                    |
+| Busy action | The app-update toast and the waiting sync toast: the pressed button disabled with a spinner while the work it started runs (above)                              |
 | Dismissed   | Removed. No exit animation: leaving quietly is the whole job                                                                                                    |
 
 ## Usage

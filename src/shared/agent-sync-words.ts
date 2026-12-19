@@ -1,4 +1,8 @@
-import type { AgentSyncHolds, AgentSyncItemState } from '../../packages/studio-protocol/src/agent-sync'
+import type {
+  AgentSyncHolds,
+  AgentSyncItemState,
+  AgentSyncPeerState,
+} from '../../packages/studio-protocol/src/agent-sync'
 import { copy } from './copy'
 
 // What a row in agent sync says, the same on the desktop's Settings and on
@@ -23,6 +27,11 @@ export function agentSyncHoldsWords(holds: AgentSyncHolds | null): string {
   return parts.join(', ')
 }
 
+/** The first paired machine that a runtime's setup waits on the person with, or null. */
+export function agentSyncWaitingPeer(item: AgentSyncItemState): AgentSyncPeerState | null {
+  return item.peers.find((peer) => peer.waiting) ?? null
+}
+
 /**
  * How a runtime's sync stands, in words, while sync is on. `there` names the
  * machine whose sync it is when that is not the one showing it.
@@ -30,6 +39,11 @@ export function agentSyncHoldsWords(holds: AgentSyncHolds | null): string {
 function syncWords(item: AgentSyncItemState, there: string | undefined): string {
   if (item.problem) return item.problem
   if (item.tooLarge) return words.tooLarge
+  const waiting = agentSyncWaitingPeer(item)
+  if (waiting?.waiting === 'source')
+    return there ? words.chooseSourceThere(there, waiting.machineName) : words.chooseSource(waiting.machineName)
+  if (waiting?.waiting === 'conflict')
+    return there ? words.inConflictThere(there, waiting.machineName) : words.inConflict(waiting.machineName)
   const newer = item.peers.find((peer) => peer.newer)
   if (newer) return words.updatingFrom(newer.machineName)
   // A runtime that has never had anything to sync has no version.
