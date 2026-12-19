@@ -257,32 +257,40 @@ test("two desktops with different policies on one machine do not keep replacing 
   const restarts = () =>
     [...a.changes, ...b.changes].filter((line) => line.includes('so that it runs under your organisation')).length
 
+  // Each desktop's reconnect is played in turn (`rest` lets a session go with
+  // no reconnect of its own), so that one desktop's restart never races the
+  // other's probe.
   // A starts the server under its policy. B finds it under another and, the
-  // first time, starts it again under its own.
+  // first time, starts it again under its own. So does A, the first time.
   await a.env.connect({ interactive: true })
   pids.add(readRecord().pid)
+  a.env.rest()
   await b.env.connect({ interactive: false })
   pids.add(readRecord().pid)
   assert.equal(readRecord().policy, second.fingerprint)
-
-  // A lost its server, reconnects on its own, and replaces it once. B, which
-  // has replaced it once already, then waits for the person rather than
-  // replacing it again.
-  assert.ok(await until(() => b.env.summary().state === 'failed', 30_000), b.changes.join('\n'))
-  assert.match(b.env.summary().stateText, /runs under a different policy/u)
-  assert.equal(b.env.summary().action, 'connect')
-  assert.ok(await until(() => a.env.summary().state === 'connected', 30_000), a.changes.join('\n'))
+  b.env.rest()
+  await a.env.connect({ interactive: false })
   const settled = readRecord()
   pids.add(settled.pid)
   assert.equal(settled.policy, first.fingerprint)
-  await new Promise((resolve) => setTimeout(resolve, 2_000))
-  assert.equal(readRecord().pid, settled.pid, 'nothing replaces the server again on its own')
   assert.equal(restarts(), 2)
 
-  // The person's own Connect still starts it again under this desktop's policy.
+  // B, which has replaced it once already, does not replace it again on its
+  // own: it stops, says why, and waits for the person.
+  await assert.rejects(b.env.connect({ interactive: false }), /runs under a different policy/u)
+  assert.equal(b.env.summary().state, 'failed')
+  assert.equal(b.env.summary().action, 'connect')
+  assert.equal(readRecord().pid, settled.pid, 'the server that A uses is left alone')
+  assert.equal(a.env.summary().state, 'connected')
+
+  // The person's own Connect still starts it again under this desktop's
+  // policy, and A, which has replaced it once too, then waits as B did.
+  a.env.rest()
   await b.env.connect({ interactive: true })
   pids.add(readRecord().pid)
   assert.equal(readRecord().policy, second.fingerprint)
+  await assert.rejects(a.env.connect({ interactive: false }), /runs under a different policy/u)
+  assert.equal(restarts(), 3)
   a.env.disconnect()
   b.env.disconnect()
   await b.env.stopServer()
