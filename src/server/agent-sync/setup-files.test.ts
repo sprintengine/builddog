@@ -89,3 +89,20 @@ test('a file changed a moment ago is read again until it has been still for a wh
   await readSetup(claude, root, process.platform, { cache })
   assert.equal(readNow().length, 2)
 })
+
+test("a setup was written when its newest whole file was, and a shaped file's time does not count", async () => {
+  utimesSync(join(root, 'CLAUDE.md'), 100, 100)
+  utimesSync(join(root, 'skills', 'review', 'SKILL.md'), 300, 300)
+  // BuildDog and Claude rewrite these for reasons of their own, so they say nothing of when the setup was written.
+  writeFileSync(join(root, 'settings.json'), '{"model":"opus"}\n')
+  writeFileSync(join(root, '.claude.json'), '{"mcpServers":{"docs":{"command":"docs"}}}\n')
+  const read = await readSetup(claude, root, process.platform)
+  assert.ok(read.ok)
+  assert.deepEqual(read.files.map((file) => file.path).sort(), [
+    '.claude.json',
+    'CLAUDE.md',
+    'settings.json',
+    'skills/review/SKILL.md',
+  ])
+  assert.equal(read.writtenAt, 300_000)
+})

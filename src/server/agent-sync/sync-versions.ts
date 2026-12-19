@@ -24,8 +24,13 @@ import {
 // could not tell an update from a version changed on both machines. So the
 // advertised version carries a bounded lineage as well. Two versions that
 // were both changed from the same point, or that are too far apart to tell,
-// are settled by time: the one made later wins (`takesOver`), with no prompt
+// are settled by time: the newer text wins (`takesOver`), with no prompt
 // (owner ruling 2026-12-13: a person edits on one machine at a time).
+//
+// A version's time is when it was made, with one exception. A first version,
+// which is what a machine held when sync first read it, takes the time that
+// its text was last written (agent-sync-service.ts). So a machine whose text
+// was written last wins even when sync read it first on another machine.
 
 /** The SHA-256 of a file's bytes, in hex. */
 export function checksumOf(bytes: string | Uint8Array): string {
@@ -117,27 +122,17 @@ export function nextVersion(
 
 /**
  * Whether this machine takes another machine's version over its own: the
- * other's descends from it, or both were changed from the same point and the
- * other's was made later.
- *
- * Two first versions are the other way round: the older one wins. A first
- * version is what a machine had when sync was turned on there, so a machine
- * that joins takes the setup that the machines before it already share,
- * rather than writing its own over theirs because it was turned on later. For
- * the same reason a first version never wins over one with a history, however
- * late it was made.
- * Two made at the same moment are settled by their checksums, so both
+ * other's descends from it, or the two conflict and the other's is newer.
+ * Every conflict is settled the same way, first versions included: the later
+ * time wins. Two with the same time are settled by their checksums, so both
  * machines settle them the same way.
  */
 export function takesOver(mine: AgentSyncVersion | null, theirs: AgentSyncVersion): boolean {
   const relation = relateVersions(mine, theirs)
   if (relation === 'newer') return true
   if (relation !== 'conflict' || !mine) return false
-  const mineIsFirst = mine.lineage.length === 0
-  const theirsIsFirst = theirs.lineage.length === 0
-  if (mineIsFirst !== theirsIsFirst) return mineIsFirst
   if (theirs.at === mine.at) return theirs.checksum > mine.checksum
-  return mineIsFirst ? theirs.at < mine.at : theirs.at > mine.at
+  return theirs.at > mine.at
 }
 
 /**

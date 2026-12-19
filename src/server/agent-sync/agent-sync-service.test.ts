@@ -9,6 +9,7 @@ import {
   rmSync,
   statSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -133,6 +134,9 @@ function write(path: string, text: string | Buffer): void {
 }
 
 const read = (path: string) => readFileSync(path, 'utf8')
+
+/** Give a file the time it was last written, in the same milliseconds as the machines' shared clock. */
+const writtenAt = (path: string, ms: number) => utimesSync(path, ms / 1000, ms / 1000)
 
 function itemOf(state: AgentSyncState, item = SETUP) {
   const found = state.items.find((entry) => entry.item === item)
@@ -265,16 +269,31 @@ test('of two setups changed from the same point, the later one wins on both mach
   assert.equal(read(join(b!.claude, 'CLAUDE.md')), 'from b, later\n')
 })
 
-test('a machine that joins takes the setup that the machines before it share', async () => {
+test('of two first versions, the text that was written last wins, whichever machine sync read first', async () => {
   const { a, b } = machines('a', 'b')
-  write(join(a!.claude, 'CLAUDE.md'), 'the fleet\n')
+  write(join(a!.claude, 'CLAUDE.md'), 'the full, recent text\n')
+  writtenAt(join(a!.claude, 'CLAUDE.md'), 500)
+  write(join(b!.claude, 'CLAUDE.md'), 'an older, shorter text\n')
+  writtenAt(join(b!.claude, 'CLAUDE.md'), 100)
+  await turnOn(a!)
+  b!.tick(60_000)
+  await turnOn(b!)
+  await settle(a!, b!)
+  assert.equal(read(join(a!.claude, 'CLAUDE.md')), 'the full, recent text\n')
+  assert.equal(read(join(b!.claude, 'CLAUDE.md')), 'the full, recent text\n')
+})
+
+test('a machine that joins with a text older than the shared one takes the shared one', async () => {
+  const { a, b } = machines('a', 'b')
+  write(join(a!.claude, 'CLAUDE.md'), 'the shared text\n')
   await turnOn(a!)
   b!.tick(60_000)
   write(join(b!.claude, 'CLAUDE.md'), 'what b had\n')
+  writtenAt(join(b!.claude, 'CLAUDE.md'), 50)
   await turnOn(b!)
   await settle(a!, b!)
-  assert.equal(read(join(b!.claude, 'CLAUDE.md')), 'the fleet\n')
-  assert.equal(read(join(a!.claude, 'CLAUDE.md')), 'the fleet\n')
+  assert.equal(read(join(b!.claude, 'CLAUDE.md')), 'the shared text\n')
+  assert.equal(read(join(a!.claude, 'CLAUDE.md')), 'the shared text\n')
 })
 
 test("Claude's download of the account's skills stays on each machine, and does not stop CLAUDE.md from syncing", async () => {
@@ -503,9 +522,10 @@ test('a symbolic link is never followed: what it points at is neither offered no
   symlinkSync(elsewhere, join(b!.claude, 'skills'), 'dir')
   symlinkSync(join(elsewhere, 'mine', 'SKILL.md'), join(b!.claude, 'linked.md'))
   write(join(b!.claude, 'agents', 'b.md'), "b's agent\n")
-  await turnOn(a!)
-  b!.tick(60_000)
+  // A's setup is the newer one, so B takes it.
   await turnOn(b!)
+  a!.tick(60_000)
+  await turnOn(a!)
   await settle(a!, b!)
 
   // Nothing was written or removed through the link, and the take stopped part way.

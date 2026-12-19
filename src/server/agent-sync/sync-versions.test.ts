@@ -127,18 +127,22 @@ test('of two changes made beside each other, the later one takes over on both ma
   assert.notEqual(takesOver(left, right), takesOver(right, left))
 })
 
-test('of two first versions, the older one takes over, so a machine that joins takes what the others hold', () => {
-  const fleet = nextVersion(null, sum('fleet'), 1)
-  const joining = nextVersion(null, sum('joining'), 9)
-  assert.equal(takesOver(joining, fleet), true)
-  assert.equal(takesOver(fleet, joining), false)
+test('of two first versions, the newer text takes over on both machines', () => {
+  const older = nextVersion(null, sum('older'), 1)
+  const newer = nextVersion(null, sum('newer'), 9)
+  assert.equal(takesOver(older, newer), true)
+  assert.equal(takesOver(newer, older), false)
 })
 
-test('a first version never takes over one with a history, however late it was made', () => {
-  const [, edited] = chain(['fleet', 'edited'])
-  const joining = nextVersion(null, sum('joining'), 9_999)
-  assert.equal(takesOver(joining, edited!), true)
-  assert.equal(takesOver(edited!, joining), false)
+test('a first version takes over one with a history when its text was written later', () => {
+  const [, edited] = chain(['base', 'edited'])
+  const written = nextVersion(null, sum('written later'), 9_999)
+  assert.equal(takesOver(edited!, written), true)
+  assert.equal(takesOver(written, edited!), false)
+  // One written before that edit loses to it.
+  const stale = nextVersion(null, sum('stale'), 0)
+  assert.equal(takesOver(edited!, stale), false)
+  assert.equal(takesOver(stale, edited!), true)
 })
 
 test('taking the other side of a conflict is a new version that descends from both', () => {

@@ -59,6 +59,13 @@ export type SetupRead =
       ownSkills: Set<string>
       /** The paths in the setup that are symbolic links here, which are not followed. */
       links: string[]
+      /**
+       * When the setup's text was last written: the newest modification time
+       * of the files that it holds whole. A shaped file does not count, because
+       * BuildDog and the agent rewrite it for reasons of their own. Null when it
+       * holds no such file.
+       */
+      writtenAt: number | null
     }
   | { ok: false; tooLarge: true }
 
@@ -509,12 +516,13 @@ async function readIfFile(
   round?: CacheRound,
   /** What a stat of the path (or of what its link leads to, with `follow`) just found, so it is not asked twice. */
   found?: Stats,
-): Promise<{ bytes: Buffer; executable: boolean } | null> {
+): Promise<{ bytes: Buffer; executable: boolean; mtimeMs: number } | null> {
   try {
     const info = found ?? (await (follow ? stat(path) : lstat(path)))
     if (!info.isFile()) return null
     const executable = process.platform !== 'win32' && (info.mode & 0o111) !== 0
-    if (!round) return { bytes: await readFile(path), executable }
+    const { mtimeMs } = info
+    if (!round) return { bytes: await readFile(path), executable, mtimeMs }
     const known = round.cache.files.get(path)
     if (
       known &&
@@ -524,7 +532,7 @@ async function readIfFile(
       known.ino === info.ino
     ) {
       round.kept.set(path, known)
-      return { bytes: known.bytes, executable }
+      return { bytes: known.bytes, executable, mtimeMs }
     }
     const bytes = await readFile(path)
     const settled = round.cache.now() - Math.max(info.mtimeMs, info.ctimeMs) > UNSETTLED_MS
@@ -536,7 +544,7 @@ async function readIfFile(
         ino: info.ino,
         bytes,
       })
-    return { bytes, executable }
+    return { bytes, executable, mtimeMs }
   } catch {
     return null
   }
@@ -586,6 +594,7 @@ export async function readSetup(
   const ownSkills = new Set<string>()
   const links: string[] = []
   let bytes = 0
+  let writtenAt: number | null = null
   const add = (file: SetupFile): void => {
     bytes += file.bytes.length
     if (files.length >= AGENT_SYNC_MAX_SETUP_FILES || bytes > AGENT_SYNC_MAX_SETUP_BYTES) throw new TooLarge()
@@ -626,7 +635,9 @@ export async function readSetup(
         await walk(child, rel, depth + 1, inner)
       } else if (info.isFile()) {
         const read = await readIfFile(child, follow, round, info)
-        if (read) add({ path: rel, ...read })
+        if (!read) continue
+        add({ path: rel, bytes: read.bytes, executable: read.executable })
+        writtenAt = Math.max(writtenAt ?? 0, read.mtimeMs)
       }
     }
   }
@@ -644,7 +655,8 @@ export async function readSetup(
         continue
       }
       if (!part.shape) {
-        add({ path: part.path, ...read })
+        add({ path: part.path, bytes: read.bytes, executable: read.executable })
+        writtenAt = Math.max(writtenAt ?? 0, read.mtimeMs)
         continue
       }
       const text = textOf(read.bytes)
@@ -658,7 +670,7 @@ export async function readSetup(
   }
   // The files that are no longer there, and those that changed too lately to trust, are dropped.
   if (round) round.cache.files = round.kept
-  return { ok: true, files, holds: holdsOf(entry, files), ownSkills, links }
+  return { ok: true, files, holds: holdsOf(entry, files), ownSkills, links, writtenAt }
 }
 
 /** What a setup holds, counted for its row in Settings. */

@@ -286,8 +286,9 @@ reads and changes a machine's sync with them. `agentSync.setSettings` takes
 setup reads the other's and writes its own. When it takes a setup that was
 changed apart from its own, it first copies the files that it loses into
 `agent-sync-replaced` in its data folder, and keeps the last ten such takes of
-each runtime. A first version, which a machine makes when it joins, never wins
-over a version with a history.
+each runtime. Of two versions that conflict, the newer text wins. A first
+version, which is what a machine held when sync first read it, is dated by when
+its text was last written, not by when sync read it.
 
 A machine says which files sync took from a paired machine and wrote there
 (capability `agent-sync-taken`, 2026-12-14). Its push `agentSync.taken` carries

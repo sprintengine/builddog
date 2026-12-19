@@ -429,8 +429,19 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
     if (read.files.length === 0 && !known) return { files: read.files, links, changed: false }
     const checksum = setupChecksum(read.files, ctx.home)
     if (known?.checksum === checksum) return { files: read.files, links, changed: false }
-    record.versions[entry.item] = nextVersion(known, checksum, now())
+    record.versions[entry.item] = nextVersion(known, checksum, versionTime(known, read.writtenAt))
     return { files: read.files, links, changed: true }
+  }
+
+  /**
+   * When a new version is made. A first version takes the time that its text
+   * was last written, never later than now, so that of two machines' first
+   * versions the newer text wins, however late sync read it. Every later
+   * version is made now.
+   */
+  function versionTime(known: AgentSyncVersion | null, writtenAt: number | null): number {
+    const at = now()
+    return known || writtenAt === null ? at : Math.min(Math.floor(writtenAt), at)
   }
 
   /** Read one instructions file, for an older machine, and record a new version when it changed. */
@@ -441,11 +452,13 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
   ): Promise<{ text: string | null; changed: boolean; unsyncable?: 'too_large' | 'not_text' }> {
     const item = entry.instructions.item
     let bytes: Buffer
+    let writtenAt: number
     try {
       const path = onDisk(root, entry.instructions.fileName, context().platform)
       const info = await stat(path)
       if (!info.isFile()) return { text: null, changed: false }
       if (info.size > AGENT_SYNC_MAX_BYTES) return { text: null, changed: false, unsyncable: 'too_large' }
+      writtenAt = info.mtimeMs
       bytes = await readFile(path)
     } catch {
       return { text: null, changed: false }
@@ -456,7 +469,7 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
     const checksum = checksumOf(bytes)
     const known = record.versions[item] ?? null
     if (known?.checksum === checksum) return { text, changed: false }
-    record.versions[item] = nextVersion(known, checksum, now())
+    record.versions[item] = nextVersion(known, checksum, versionTime(known, writtenAt))
     return { text, changed: true }
   }
 
