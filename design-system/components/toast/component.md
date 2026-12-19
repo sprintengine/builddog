@@ -291,7 +291,8 @@ above) holds one [link button](../link-button/component.md) under its
 description, **Compare the two setups**. It opens both texts in the app's
 diff window and leaves the toast where it is, so the person can look and then
 answer. It is in the body rather than the action row because it answers
-nothing, and the row is for the answers.
+nothing, and the row is for the answers. A browser tab cannot open the diff window, so
+there the toast has no link, and Settings has no Compare beside the answers.
 
 ## States
 
