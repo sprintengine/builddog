@@ -5,7 +5,7 @@ import type { StudioClient } from '../../../../../../packages/client-runtime/src
 import { copy } from '../../../../../shared/copy'
 import { extensionSurfaceId } from '../../../../../shared/modules/extension-ids'
 import { attachDoorNavFrame, getDoorNav, setDoorNav } from '../../../modules/door-nav'
-import { openWindowChat, openWindowFile } from '../../../modules/window-tab-focus'
+import { openWindowChat, openWindowChatOn, openWindowFile } from '../../../modules/window-tab-focus'
 import type { InternalRendererHost } from '../../../modules/renderer-host'
 import { windowStudioClient } from '../../../studio/windowStudioClient'
 import { useOptionalConfirmDialog } from '../../ui/ConfirmDialog'
@@ -149,7 +149,7 @@ export function SurfaceDoorPane({
             entry.server = {
               key: target.route,
               name: target.name,
-              session: doorSession(studio, extensionKey, doorId, opener, target.name, warn),
+              session: doorSession(studio, extensionKey, doorId, opener, target, warn),
             }
             place()
           },
@@ -221,7 +221,8 @@ function doorSession(
   extensionKey: string,
   doorId: string,
   opener: { current: ExtensionOpener },
-  elsewhere: string | null,
+  /** The other server that runs this part of the door: its route and its name. Null for the window's own. */
+  elsewhere: { route: string; name: string } | null,
   warn: (message: string) => void,
 ): SurfacePanelSession {
   const unnamed = (call: string) =>
@@ -230,7 +231,7 @@ function doorSession(
   const away = (call: string) =>
     // not-copy: Read by the extension's author in the diagnostics log, not by a person in the door.
     warn(
-      `${call} names a workspace on ${elsewhere ?? ''}, the server that runs the door, which this window does not open.`,
+      `${call} names a workspace on ${elsewhere?.name ?? ''}, the server that runs the door, which this window does not open.`,
     )
   return createSurfacePanelSession({
     client: studio,
@@ -241,6 +242,9 @@ function doorSession(
     // A door is in no workspace, so its press names the chat or the file's workspace. The door is left, and
     // the chat comes into this window as a chat opened from the sidebar does.
     openChat: (target) => {
+      // A chat of the server that runs this part of the door opens as that machine's sidebar row opens it.
+      if (elsewhere !== null && target.workspaceId !== undefined)
+        return openWindowChatOn({ route: elsewhere.route, workspaceId: target.workspaceId, agentId: target.id })
       if (elsewhere !== null) {
         away('openChat')
         return false

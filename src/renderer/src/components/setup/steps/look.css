@@ -15,11 +15,11 @@
 }
 
 .setup-look .setup-option .setup-row-title {
-  overflow: hidden;
+  /* A long name wraps: in the small setup window, two Catppuccin themes cut
+   * to one line read the same. */
+  overflow-wrap: anywhere;
   font-size: var(--sem-font-size-meta);
   font-weight: var(--sem-font-weight-medium);
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 /* A theme as a small picture of itself: two lines of its ink, and a button

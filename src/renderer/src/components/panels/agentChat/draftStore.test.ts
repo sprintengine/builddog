@@ -183,3 +183,94 @@ test('after the quota evicts drafts the store forgets them, so the next write is
     expect(attempts).toBe(1)
   }
 })
+
+test('a turn that waits in a chat queue survives a remount with its pictures, and is let go of with null', () => {
+  const memory = storage(),
+    store = createComposerDraftStore(memory)
+  const picture = { id: 'p1', mediaType: 'image/png', dataBase64: 'AAAA', byteLength: 3 }
+  store.getState().putQueued('workspace', 'agent', {
+    text: 'Try it with --runInBand',
+    skillIds: ['review'],
+    mentions: [],
+    files: ['/Users/dev/spec.md'],
+    attachments: [picture],
+    picturesNotKept: 1,
+    at: 1,
+  })
+  store.flushDrafts()
+  const restored = createComposerDraftStore(memory)
+  expect(restored.getState().readQueued('workspace', 'agent')).toEqual({
+    text: 'Try it with --runInBand',
+    skillIds: ['review'],
+    mentions: [],
+    files: ['/Users/dev/spec.md'],
+    attachments: [picture],
+    picturesNotKept: 1,
+    at: 1,
+  })
+  // It is not a draft: the composer of the chat opens empty until the view puts it back.
+  expect(restored.getState().read('workspace', 'agent').text).toBe('')
+  expect(restored.getState().readQueued('other', 'agent')).toBeNull()
+  restored.getState().putQueued('workspace', 'agent', null)
+  restored.flushDrafts()
+  expect(createComposerDraftStore(memory).getState().readQueued('workspace', 'agent')).toBeNull()
+})
+
+// Web storage as two windows share it: it lists its entries.
+function webStorage() {
+  const memory = storage()
+  return {
+    ...memory,
+    get length() {
+      return memory.data.size
+    },
+    key: (index: number) => [...memory.data.keys()][index] ?? null,
+  }
+}
+
+test('a queued turn that one window took is not put back, nor written back, by another', () => {
+  const shared = webStorage()
+  const turn = {
+    text: 'Try it with --runInBand',
+    skillIds: [],
+    mentions: [],
+    files: [],
+    attachments: [],
+    picturesNotKept: 0,
+    at: 1,
+  }
+  const windowA = createComposerDraftStore(shared)
+  windowA.getState().putQueued('chat', 'agent', turn)
+  // The chat is moved to a new window, which reads storage and takes the turn.
+  const windowB = createComposerDraftStore(shared)
+  expect(windowB.getState().readQueued('chat', 'agent')).toMatchObject({ text: 'Try it with --runInBand' })
+  windowB.getState().putQueued('chat', 'agent', null)
+  // Window A holds no copy: opened there again, the chat has nothing to put back.
+  expect(windowA.getState().readQueued('chat', 'agent')).toBeNull()
+  // A draft typed in another chat in window A writes its drafts, and nothing queued with them.
+  windowA.getState().put('other', 'agent', { text: 'Unrelated', skillIds: [], mentions: [] })
+  windowA.flushDrafts()
+  expect([...shared.data.values()].join('')).not.toContain('runInBand')
+  expect(createComposerDraftStore(shared).getState().readQueued('chat', 'agent')).toBeNull()
+})
+
+test('queued turns are let go of with their machine, and only the newest are kept', () => {
+  const shared = webStorage()
+  const store = createComposerDraftStore(shared)
+  const turn = (at: number) => ({
+    text: `turn ${at}`,
+    skillIds: [],
+    mentions: [],
+    files: [],
+    attachments: [],
+    picturesNotKept: 0,
+    at,
+  })
+  for (let at = 1; at <= 55; at += 1) store.getState().putQueued(`chat-${at}`, 'agent', turn(at))
+  expect(store.getState().readQueued('chat-55', 'agent')?.text).toBe('turn 55')
+  expect(store.getState().readQueued('chat-5', 'agent'), 'past the newest fifty').toBeNull()
+  expect(store.getState().readQueued('chat-6', 'agent')?.text).toBe('turn 6')
+  store.getState().forgetChats((key) => key.includes('chat-6'))
+  expect(store.getState().readQueued('chat-6', 'agent')).toBeNull()
+  expect(store.getState().readQueued('chat-7', 'agent')?.text).toBe('turn 7')
+})

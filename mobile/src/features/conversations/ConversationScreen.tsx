@@ -1962,6 +1962,7 @@ export function ConversationScreen({
                     activeTurn={chat.pills.activeTurn}
                     awaitingApproval={chat.pills.awaitingApproval}
                     entries={chat.pills.entries}
+                    backgroundAgents={activeThread.backgroundWork?.agents ?? 0}
                   />
                   <View style={styles.dogStatus}>{workingLine}</View>
                 </View>

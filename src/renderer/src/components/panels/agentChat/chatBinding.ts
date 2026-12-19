@@ -143,6 +143,8 @@ export type ChatBinding = {
     folder?: string | null
     /** The local servers its agents linked over there, as that machine last checked them. */
     localServers?: readonly StudioLocalServer[]
+    /** How many background subagents it still runs over there, as that machine lists it. */
+    backgroundAgents?: number
   }
 }
 

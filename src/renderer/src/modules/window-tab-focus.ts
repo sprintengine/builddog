@@ -33,6 +33,22 @@ export function openWindowChat(target: { workspaceId: string; agentId: string })
   return opener?.chat(target) ?? Promise.resolve(false)
 }
 
+// What the window opens for a door that runs on another machine (a WSL
+// distribution, an SSH machine, or one that a paired desktop carries) when it
+// names one of that machine's chats: the chat, as its sidebar row opens it.
+// WorkspaceManager sets it once it can open such a chat.
+type RouteChatOpener = (target: { route: string; workspaceId: string; agentId: string }) => Promise<boolean>
+let routeChatOpener: RouteChatOpener | null = null
+
+export function setWindowRouteChatOpener(next: RouteChatOpener | null): void {
+  routeChatOpener = next
+}
+
+/** Opens a chat that the machine at `route` lists, in this window. False when it lists none, or before the window is ready. */
+export function openWindowChatOn(target: { route: string; workspaceId: string; agentId: string }): Promise<boolean> {
+  return routeChatOpener?.(target) ?? Promise.resolve(false)
+}
+
 /** Opens a file of any workspace on this machine in this window. False when there is none, or before the window is ready. */
 export function openWindowFile(target: {
   workspaceId: string

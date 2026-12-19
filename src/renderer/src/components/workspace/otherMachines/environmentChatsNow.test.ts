@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'vitest'
 
-import { chatsAtAddress, heldChatOpenSpec } from './environmentChatsNow'
+import { chatOnRoute, chatsAtAddress, heldChatOpenSpec } from './environmentChatsNow'
 import { environmentChatRows, type EnvironmentChatSourceView } from './remoteSessionsModel'
 import type { EnvironmentEntry } from '../../../../../shared/environments'
 import { UNKNOWN_CONNECTION } from '../../../../../shared/environments'
@@ -106,4 +106,20 @@ test('a link to a chat a window here holds opens by its address, spending its sn
     heldChatOpenSpec([], [], { environmentId: 'env-mini', chatId: 'rw1' }, null, () => ''),
     null,
   )
+})
+
+// A door that runs on an SSH machine or in a WSL distribution names that
+// machine's chats. The window opens the one that the machine lists, and not a
+// chat of the same id on another machine.
+test('a door on another machine opens the chat that its own machine lists', () => {
+  const sources = [source('tailnet:c-mini', 'mac-mini', 'c-mini'), source('ssh:build-box', 'build-box', null)]
+  const rows = environmentChatRows({ sources, environments, layers: new Map() })
+  assert.equal(chatOnRoute(rows, 'ssh:build-box', null, 'rw1')?.machineName, 'build-box')
+  assert.equal(
+    chatOnRoute(rows, 'relay:elsewhere', 'env-box', 'rw1')?.route,
+    'ssh:build-box',
+    'found by its environment id',
+  )
+  assert.equal(chatOnRoute(rows, 'ssh:build-box', null, 'rw-gone'), null)
+  assert.equal(chatOnRoute(rows, 'ssh:other-box', null, 'rw1'), null)
 })

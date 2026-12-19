@@ -232,6 +232,26 @@ export function windowChatsRead(within = 5_000): Promise<void> {
   })
 }
 
+/**
+ * The chat that the environment at `route` lists under `chatId`, as its row:
+ * what a door that runs there names. Its rows are matched by the route, or by
+ * the environment's id where the route that the rows were read over differs.
+ */
+export function chatOnRoute(
+  rows: readonly RemoteConversation[],
+  route: string,
+  environmentId: string | null,
+  chatId: string,
+): RemoteConversation | null {
+  return (
+    rows.find(
+      (row) =>
+        row.workspaceId === chatId &&
+        (row.route === route || (environmentId !== null && row.environmentId === environmentId)),
+    ) ?? null
+  )
+}
+
 /** Another environment's chat a link can open. */
 export type EnvironmentChatTarget = {
   environmentId: string | null

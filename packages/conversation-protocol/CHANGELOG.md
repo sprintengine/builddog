@@ -12,6 +12,11 @@
 
 ### Added
 
+- **`onConversationBranch` on a listed chat's pull request.** It is present when
+  the pull request is from the branch that the chat's checkout is on now. A
+  chat keeps the pull requests that it opened on a branch it has since left,
+  and only one from its current branch says that the branch's work is in
+  review or has landed. A reader built before it ignores the member.
 - **A failure kind for a model that cannot be used.** `model_unavailable` is a
   turn that failed because the model that the chat asked for does not exist or
   the account cannot use it. A reader built before it reads it as `unknown`.

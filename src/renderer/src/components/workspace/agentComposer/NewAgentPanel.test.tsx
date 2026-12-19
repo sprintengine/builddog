@@ -4456,6 +4456,49 @@ test('NewAgentPanel', async () => {
       },
     )
 
+    await check(
+      'a schedule that a WSL distribution could not take names the distribution by the name that the owner gave it',
+      async () => {
+        seedStore()
+        resetRememberedMachineForTests()
+        meshConnections = []
+        hostsAnswer = {
+          hosts: [
+            { id: 'local', kind: 'windows', label: 'This PC (Windows)', pathStyle: 'windows', state: 'ready' },
+            { id: 'wsl:Ubuntu', kind: 'wsl', label: 'WSL: Ubuntu', pathStyle: 'wsl', state: 'ready', enabled: true },
+          ],
+          wsl: { available: true },
+        }
+        useWorkspaceStore.setState((state) => ({
+          appSettings: { ...state.appSettings, machineMarks: { 'wsl:Ubuntu': { name: 'Work Linux' } } },
+        }))
+        pairedStudio.answers['schedules.create'] = () => {
+          throw new StudioError('unavailable', 'The connection closed.')
+        }
+        try {
+          const door = await scheduleDoor({ folderPath: '\\\\wsl.localhost\\Ubuntu\\home\\dev\\repo' })
+          await settle()
+          await scheduleOnce(door.view)
+          useToastStore.setState({ toasts: [] })
+          const field = await door.type('Triage the new issues.')
+          await door.enter(field)
+          await settle()
+          const said = useToastStore
+            .getState()
+            .toasts.map((toast) => `${toast.title} ${toast.description ?? ''}`)
+            .join('\n')
+          assert.match(said, /Work Linux/u, 'the toast names the distribution as the window does')
+          assert.doesNotMatch(said, /WSL: Ubuntu/u)
+          door.view.unmount()
+        } finally {
+          delete pairedStudio.answers['schedules.create']
+          useWorkspaceStore.setState((state) => ({ appSettings: { ...state.appSettings, machineMarks: {} } }))
+          hostsAnswer = { hosts: [], wsl: null }
+          resetRememberedMachineForTests()
+        }
+      },
+    )
+
     // A schedule keeps its pictures and files: they go with it as
     // attachments, sent up to the machine that keeps it, never typed into
     // its words as paths on this computer.

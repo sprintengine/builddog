@@ -139,6 +139,9 @@ export function conversationPullRequestsOf(found: readonly StudioPullRequest[]):
     state: entry.state,
     url: entry.url,
     title: entry.title,
+    // Whether it is from the branch the chat is on now, which decides what the
+    // chat's change count on a paired desktop may claim (`remoteFileCountsOf`).
+    ...(entry.onConversationBranch ? { onConversationBranch: true as const } : {}),
     // Whether the chat's agent has this machine watching it, which a paired
     // desktop's Stop watching ends (`pullRequests.unwatch`).
     ...(entry.watch ? { watch: { ...entry.watch } } : {}),

@@ -31,3 +31,8 @@ export function parseMachinePath(value: string): { id: string; path: string } | 
   if (!ID.test(id)) return null
   return { id, path: slash === -1 ? '/' : rest.slice(slash) }
 }
+
+/** The path as the machine that holds it spells it: what Copy path gives a person to paste there. */
+export function plainPathOf(value: string): string {
+  return parseMachinePath(value)?.path ?? value
+}

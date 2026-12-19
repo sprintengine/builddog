@@ -9,6 +9,7 @@ import { getDoorServers } from './door-servers'
 import { retireExtensionSurfaces } from './extension-surfaces'
 import { doorMachinesOf, machineDoorModuleId, machineFrameModuleId, startMachineDoors } from './machine-doors'
 import { createRendererHost } from './renderer-host'
+import type { MachineMarkSettings } from '../../../shared/machine-identity'
 
 // A desktop window shows one door for each extension, merged from every server
 // that it reaches and that has it: paired desktops, its WSL distributions and
@@ -73,10 +74,12 @@ function tasksExtension(id = 'local.my-tasks', revision = 'r1'): ExtensionContri
   } as unknown as ExtensionContributionsResult['extensions'][number]
 }
 
-function harness(environments: EnvironmentEntry[]) {
+function harness(environments: EnvironmentEntry[], initialMarks: MachineMarkSettings | null = null) {
   const kernel = createRendererHost()
   let list = environments
   let hear: (() => void) | null = null
+  let marks = initialMarks
+  let hearMarks: (() => void) | null = null
   const deliveries = new Map<string, (contributions: ExtensionContributionsResult) => void>()
   const stopped: string[] = []
   let manifests: CapabilityManifest[] = []
@@ -101,6 +104,15 @@ function harness(environments: EnvironmentEntry[]) {
         deliveries.delete(target.route)
       }
     },
+    marks: {
+      current: () => marks,
+      watch: (listener) => {
+        hearMarks = listener
+        return () => {
+          hearMarks = null
+        }
+      },
+    },
     drawsFrames: () => true,
     readContent: () => async () => ({ kind: 'railIcon', src: 'data:image/svg+xml;base64,' }) as never,
   })
@@ -113,6 +125,10 @@ function harness(environments: EnvironmentEntry[]) {
     setEnvironments(next: EnvironmentEntry[]) {
       list = next
       hear?.()
+    },
+    setMarks(next: MachineMarkSettings | null) {
+      marks = next
+      hearMarks?.()
     },
     stop,
   }
@@ -285,4 +301,50 @@ test("a frame door is left out where the window cannot draw another machine's fr
   }
   deliver!({ extensions: [framed], failures: {} })
   assert.equal(kernel.getGlobalSurfaces().length, 0)
+})
+
+// A distribution or SSH machine that the owner named in Settings › Machines
+// goes by that name on this rail, as it does everywhere else in the window and
+// on the owner's other devices, which are sent the name with the place.
+test('a machine that the owner named is named so on its door, and again when the name changes', () => {
+  const ubuntu = environment('WSL: Ubuntu', { kind: 'wsl', distro: 'Ubuntu' }, 'up', {
+    machine: { kind: 'wsl', hostId: 'wsl:Ubuntu' as never },
+  })
+  const box = environment('build-box', { kind: 'ssh', machine: 'box-1' }, 'up', {
+    machine: { kind: 'ssh', host: 'build-box.example.com' },
+  })
+  assert.deepEqual(
+    doorMachinesOf([ubuntu, box], {
+      'wsl:Ubuntu': { name: 'Work Linux' },
+      'ssh:build-box.example.com': { name: 'Builder' },
+    }).map((target) => target.name),
+    ['Work Linux', 'Builder'],
+  )
+
+  // The merged door names each server that it draws from in the rows that it
+  // joins: by the chosen name, again after a rename, and by its own once that
+  // is taken back.
+  const run = harness([ubuntu], { 'wsl:Ubuntu': { name: 'Work Linux' } })
+  run.deliveries.get('wsl:Ubuntu')!({ extensions: [tasksExtension()], failures: {} })
+  const names = () => getDoorServers('local.my-tasks', 'tasks').map((server) => server.name)
+  assert.deepEqual(names(), ['Work Linux'])
+  run.setMarks({ 'wsl:Ubuntu': { name: 'Lab' } })
+  run.deliveries.get('wsl:Ubuntu')!({ extensions: [tasksExtension()], failures: {} })
+  assert.deepEqual(names(), ['Lab'])
+  run.setMarks(null)
+  run.deliveries.get('wsl:Ubuntu')!({ extensions: [tasksExtension()], failures: {} })
+  assert.deepEqual(names(), ['WSL: Ubuntu'])
+  run.stop()
+})
+
+test("a paired desktop's machine keeps the name that the desktop sent, whatever the desktop is called here", () => {
+  const DISTRO = '1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e' as never
+  const carried = environment('Work Linux', { kind: 'relay', via: 'pair-1', environment: DISTRO }, 'up', {
+    carriedMachine: 'wsl',
+    machine: { kind: 'paired', name: 'mac-mini', carried: true },
+  })
+  assert.deepEqual(
+    doorMachinesOf([carried], { 'tailnet:mac-mini': { name: 'Studio' } }).map((target) => target.name),
+    ['Work Linux'],
+  )
 })

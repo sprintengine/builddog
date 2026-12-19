@@ -285,6 +285,7 @@ export async function startStudioServer(options: StudioServerOptions): Promise<S
   try {
     core = createStudioCore(platform, {
       role: 'server',
+      ...(options.hostKind ? { hostKind: options.hostKind } : {}),
       // The person's Scheduled agents switch is held by the module kernel, as
       // in the desktop: one switch, which an extension's schedules depend on.
       // A server that hosts no extensions runs its schedules from the start.

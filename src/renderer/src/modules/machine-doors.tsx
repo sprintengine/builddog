@@ -9,6 +9,7 @@ import type {
 } from '../../../../packages/studio-protocol/src/extensions-types'
 import type { EnvironmentEntry } from '../../../shared/environments'
 import { copy } from '../../../shared/copy'
+import { machineNameOf, resolveMachineIdentity, type MachineMarkSettings } from '../../../shared/machine-identity'
 import { extensionSurfaceId } from '../../../shared/modules/extension-ids'
 import { clientSupports } from '../clientCapabilities'
 import { ExtensionDoorPage } from '../components/extensions/ExtensionDoorPage'
@@ -20,6 +21,7 @@ import { doorServersKey, setDoorServers, type DoorServer } from './door-servers'
 import { getExtensionSurface, subscribeExtensionSurfaces } from './extension-surfaces'
 import { holdEnvironmentStudio, type EnvironmentTarget } from '../studio/environmentStudio'
 import { holdMachineFrameStudio } from '../studio/extensionFrameStudio'
+import { useWorkspaceStore } from '../store/workspaceStore'
 import { extensionGlyph } from './extension-glyphs'
 import { extensionRailIcon, type RailIconReader } from './extension-rail-icons'
 import type { RendererKernel } from './renderer-host'
@@ -63,9 +65,15 @@ const FOLLOWED_STATES: ReadonlySet<DoorMachineState> = new Set<DoorMachineState>
  * each: the paired desktops where this one is the owner's own, this desktop's
  * WSL distributions and SSH machines, and a paired desktop's, through it. A
  * guest's desktop is someone else's machine, so its doors are not merged with
- * the owner's. In the window's own order.
+ * the owner's. In the window's own order. Each is named as the rest of the
+ * window names it, and as the owner's other devices do: by the name that the
+ * owner gave it (`marks`), else its own. A paired desktop's machine keeps the
+ * name that the desktop sent with it.
  */
-export function doorMachinesOf(environments: readonly EnvironmentEntry[]): EnvironmentTarget[] {
+export function doorMachinesOf(
+  environments: readonly EnvironmentEntry[],
+  marks: MachineMarkSettings | null = null,
+): EnvironmentTarget[] {
   const targets: EnvironmentTarget[] = []
   for (const entry of environments) {
     const best = entry.routes[0]
@@ -77,7 +85,10 @@ export function doorMachinesOf(environments: readonly EnvironmentEntry[]): Envir
       (best.kind === 'relay' && entry.carriedMachine)
     if (!machine) continue
     if (!FOLLOWED_STATES.has(entry.connection.state)) continue
-    targets.push({ route: formatEnvironmentRoute(best), name: entry.displayName })
+    targets.push({
+      route: formatEnvironmentRoute(best),
+      name: machineNameOf(resolveMachineIdentity(entry.machine, marks), entry.displayName),
+    })
   }
   return targets
 }
@@ -104,6 +115,8 @@ export type MachineDoorsDeps = {
   readContent?: (target: EnvironmentTarget) => RailIconReader
   /** Whether this window's own server has the extension's surface door, and word when that changes. */
   ownDoors?: { has: (extensionId: string, doorId: string) => boolean; watch: (listener: () => void) => () => void }
+  /** The names that the owner gave the machines (`machineMarks`): a door is named again when one changes. */
+  marks?: { current: () => MachineMarkSettings | null; watch: (listener: () => void) => () => void }
 }
 
 type Followed = { target: EnvironmentTarget; stop: () => void; contributions: ExtensionContributionsResult | null }
@@ -118,6 +131,7 @@ export function startMachineDoors(deps: MachineDoorsDeps): () => void {
   const follow = deps.follow ?? followMachineContributions
   const drawsFrames = deps.drawsFrames ?? (() => clientSupports('extension-frame-staging'))
   const readContent = deps.readContent ?? readMachineContent
+  const marks = deps.marks ?? windowMachineMarks
   const ownDoors = deps.ownDoors ?? {
     has: (extensionId: string, doorId: string) => {
       const own = getExtensionSurface(extensionId, 'doors', doorId)
@@ -192,7 +206,9 @@ export function startMachineDoors(deps: MachineDoorsDeps): () => void {
   }
 
   const sync = (): void => {
-    const wanted = new Map(doorMachinesOf(environments.current()).map((target) => [target.route, target]))
+    const wanted = new Map(
+      doorMachinesOf(environments.current(), marks.current()).map((target) => [target.route, target]),
+    )
     for (const [route, entry] of [...followed]) {
       if (wanted.get(route)?.name === entry.target.name) continue
       followed.delete(route)
@@ -217,10 +233,12 @@ export function startMachineDoors(deps: MachineDoorsDeps): () => void {
   }
   const unwatch = environments.watch(sync)
   const unwatchOwn = ownDoors.watch(rebuild)
+  const unwatchMarks = marks.watch(sync)
   sync()
   return () => {
     unwatch()
     unwatchOwn()
+    unwatchMarks()
     for (const entry of followed.values()) entry.stop()
     followed.clear()
     rebuild()
@@ -400,4 +418,13 @@ function MachineFrameDoorView({
       {drawn}
     </ExtensionDoorPage>
   )
+}
+
+/** The window's machine marks, and a listener told when they change. */
+const windowMachineMarks: NonNullable<MachineDoorsDeps['marks']> = {
+  current: () => useWorkspaceStore.getState().appSettings.machineMarks ?? null,
+  watch: (listener) =>
+    useWorkspaceStore.subscribe((state, previous) => {
+      if (state.appSettings.machineMarks !== previous.appSettings.machineMarks) listener()
+    }),
 }

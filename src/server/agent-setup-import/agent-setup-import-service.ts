@@ -39,10 +39,13 @@ import { describeGlobalSetup, importAgentSetup, importedRuntimes } from './setup
 //   none is still the answer. There is no import later, and no button for one.
 // - A machine whose agents use the person's global folders imports nothing.
 //
-// A WSL distribution's and an SSH machine's BuildDog decide the same way on
-// their own data, and import into their own home. In a container that
-// BuildDog made, the agents keep the folders in the volume of sign-ins, so
-// there is nothing to import into.
+// A WSL distribution's and an SSH machine's BuildDog import into their own
+// home. They have no first-run screen, and nothing answers an offer of
+// theirs, so a new install there imports by itself as an upgrade does
+// (`hostKind`). One that a build before this one left waiting on an offer
+// imports at its next start. In a container that BuildDog made, the agents
+// keep the folders in the volume of sign-ins, so there is nothing to import
+// into.
 //
 // Every agent start that this server makes waits for the import first
 // (`beforeAgentStart`), and copies the session that it resumes into
@@ -112,6 +115,12 @@ export type AgentSetupImportServiceOptions = {
   dataDir: () => string
   /** Whether BuildDog's own data shows that it was used before this build. Asked on the first start of this build only. */
   earlierUse: () => boolean
+  /**
+   * Where this BuildDog runs. A WSL distribution's or an SSH machine's has no
+   * first-run screen, so it never waits for an answer: it imports by itself.
+   * `local` when not said.
+   */
+  hostKind?: 'local' | 'wsl' | 'ssh'
   /** The sessions of BuildDog's own chats that ran in the last week, for an upgrade to copy. */
   recentSessions: (since: number) => Promise<RecentChatSession[]>
   /** The context of this machine's agents in a setup. This machine's own unless given (tests). */
@@ -127,6 +136,8 @@ export function createAgentSetupImportService(options: AgentSetupImportServiceOp
       setup ? localAgentConfigContext(undefined, undefined, setup) : localAgentConfigContext())
   const now = options.now ?? Date.now
   const log = options.log ?? (() => undefined)
+  // Nothing on a WSL distribution or an SSH machine shows the first-run offer.
+  const importsByItself = options.hostKind === 'wsl' || options.hostKind === 'ssh'
   let started: Promise<void> | null = null
   let markReady: () => void = () => undefined
   const ready = new Promise<void>((resolve) => {
@@ -197,8 +208,8 @@ export function createAgentSetupImportService(options: AgentSetupImportServiceOp
       await writeRecord(dataDir, { state: 'done', at: now(), runtimes: result.imported })
       return null
     }
-    if (record) return null
-    if (!options.earlierUse()) {
+    if (record && !(importsByItself && record.state === 'offered')) return null
+    if (!importsByItself && !options.earlierUse()) {
       await writeRecord(dataDir, { state: 'offered', at: now() })
       return null
     }

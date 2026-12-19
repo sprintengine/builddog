@@ -2828,6 +2828,50 @@ test('a link that drops does not list the machine; one that comes back live does
   }
 })
 
+test('a message queued while the machine is away is back in the composer when the chat is opened again', async () => {
+  const { useToastStore } = await import('../../../store/toastStore')
+  const first = await mountRemote({ access: 'operate' })
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })
+  try {
+    await first.act(async () => {
+      first.emit({ type: 'event', event: event('approval_resolved', { requestId: 'approval-1', approved: false }) })
+      first.emit({ type: 'event', event: event('turn_completed', { turnId: 'a' }) })
+    })
+    await first.act(async () => first.studio.setState(key.connectionId, 'reconnecting'))
+    await first.act(async () => first.studio.setState(key.connectionId, 'parked'))
+    await first.act(async () => vi.advanceTimersByTime(CONNECTION_QUIET_MS))
+    await first.act(async () => first.type('Try it with --runInBand'))
+    await first.act(async () => first.enter())
+    expect(first.host.querySelector('[aria-label="Queued message"]')?.textContent).toContain('Try it with --runInBand')
+  } finally {
+    vi.useRealTimers()
+    // The pane is switched away, or the window reloaded, before the machine is back.
+    await first.unmount()
+  }
+  useToastStore.setState({ toasts: [] })
+  const again = await mountRemote({ access: 'operate' })
+  try {
+    // It never went, so it is not queued to go behind the person's back: it
+    // waits in the composer, to be sent again, and a toast says so.
+    expect(again.draft()).toBe('Try it with --runInBand')
+    expect(again.host.querySelector('[aria-label="Queued message"]')).toBeNull()
+    expect(again.far['conversation.send']).not.toHaveBeenCalled()
+    expect(await toastTitles()).toContain('Your queued message was not sent')
+  } finally {
+    resetPendingChatChanges()
+    await again.unmount()
+  }
+  // Taken once: a third view of the chat finds nothing left to put back.
+  const third = await mountRemote({ access: 'operate' })
+  try {
+    expect(third.draft()).toBe('Try it with --runInBand')
+    // Left empty, so that no later check in this file opens on it.
+    await third.act(async () => third.type(''))
+  } finally {
+    await third.unmount()
+  }
+})
+
 test('a message sent while the machine is away waits in the queue, and goes once it is back', async () => {
   const chat = await mountRemote({ access: 'operate' })
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true })

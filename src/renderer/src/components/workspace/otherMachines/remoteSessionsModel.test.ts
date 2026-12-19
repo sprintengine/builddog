@@ -5,6 +5,7 @@ import type { MeshBrowse, MeshConversation, MeshWorkspace } from '../../../../..
 import type { EnvironmentEntry } from '../../../../../shared/environments'
 import type { Workspace } from '../../../../../shared/workspace'
 import {
+  branchPullRequestsOfWire,
   canMarkRemoteConversationUnread,
   chatManageOf,
   chatLayersByAddress,
@@ -524,4 +525,12 @@ test("this computer's list leaves out the records it keeps of other environments
     rows(active, { layers }).map((row) => row.workspaceId),
     ['w1'],
   )
+})
+
+test('a listed pull request from the chat’s current branch is stamped as a local record stamps it', () => {
+  const listed = { number: 7, state: 'open' as const, url: 'https://github.com/acme/app/pull/7', title: 'Fix it' }
+  const [onBranch] = branchPullRequestsOfWire([{ ...listed, onConversationBranch: true }])
+  assert.equal(onBranch?.onSessionBranch, true)
+  const [elsewhere] = branchPullRequestsOfWire([listed])
+  assert.equal('onSessionBranch' in elsewhere!, false)
 })

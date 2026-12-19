@@ -3891,7 +3891,7 @@ export const en = {
       },
       // src/main/automation/dog-tools.ts
       dogTools: {
-        dogIsTurnedOff: 'Dog is turned off. The person can turn him on in Settings, under Appearance.',
+        dogIsTurnedOff: 'Dog is turned off. The person can turn him on in Settings, under Dog.',
         dogIsBusy: 'Dog is answering another message. Try again when his turn ends.',
       },
       // src/main/automation/launch-permission-cap.ts
@@ -7872,6 +7872,7 @@ export const en = {
       couldNotStartTheConversation: 'Could not start the conversation.',
       couldNotSendTheMessage: 'Could not send the message.',
       yourLastMessageMayNot: 'Your last message may not have been sent',
+      yourQueuedMessageWasNot: 'Your queued message was not sent',
       itSBackInThe: (picturesNotKept: number) =>
         `It's back in the composer. Send it again.${picturesNotKept > 0 ? ` ${picturesNotKept === 1 ? 'Its picture was' : `${picturesNotKept} of its pictures were`} too big to keep; attach ${picturesNotKept === 1 ? 'it' : 'them'} again.` : ''}`,
       theMessageDidNotReach: 'Could not deliver your message to the agent. Try again.',

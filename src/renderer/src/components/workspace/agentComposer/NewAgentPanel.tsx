@@ -2122,9 +2122,12 @@ export default function NewAgentPanel({
     route: ExecutionHostId,
     confirm: Extract<AgentComposerConfirm, { kind: 'conversation' }> & { cli: AgentCli },
   ) => {
-    const machineName =
+    // By the name that the owner gave the distribution, as the rest of the window names it.
+    const machineName = nameMachine(
+      { kind: 'wsl', hostId: route },
       hereEnvironments.find((entry) => environmentRouteOf(entry) === route)?.displayName ??
-      executionHostLabel(route, 'win32')
+        executionHostLabel(route, 'win32'),
+    )
     if (projectless) {
       showToast({
         tone: 'warn',

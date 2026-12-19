@@ -136,6 +136,8 @@ export function ChatRowBuilder() {
     <div className="flex min-w-0 flex-col gap-3">
       <SegmentedControl<ChatRowPreset>
         ariaLabel={copy.settings.settingsPanel.chatRows}
+        // As wide as its choices, not stretched to the example row under it.
+        className="self-start"
         items={PRESET_ITEMS}
         // A row built piece by piece is none of the presets, so none is chosen.
         value={chatRowPresetOf(layout) ?? ('' as ChatRowPreset)}

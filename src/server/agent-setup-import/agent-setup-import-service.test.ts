@@ -25,6 +25,7 @@ function write(path: string, text: string): void {
 function machine(options: {
   earlierUse: boolean
   setup?: AgentSetupMode
+  hostKind?: 'local' | 'wsl' | 'ssh'
   sessions?: RecentChatSession[] | (() => Promise<RecentChatSession[]>)
 }) {
   const root = mkdtempSync(join(tmpdir(), 'setup-import-service-'))
@@ -37,6 +38,7 @@ function machine(options: {
     const service = createAgentSetupImportService({
       dataDir: () => dataDir,
       earlierUse: () => options.earlierUse,
+      ...(options.hostKind ? { hostKind: options.hostKind } : {}),
       recentSessions: async () =>
         typeof options.sessions === 'function' ? options.sessions() : (options.sessions ?? []),
       context: (chosen?: AgentSetupMode): AgentConfigContext => ({
@@ -99,6 +101,35 @@ test('a new install waits for the first-run answer, which is final even when it 
   write(join(again.dataDir, AGENT_SETUP_IMPORT_FILE), JSON.stringify({ version: 1, state: 'offered', at: 1 }))
   await again.start().whenReady()
   assert.equal(existsSync(join(again.own, 'CLAUDE.md')), false)
+})
+
+test('a new WSL or SSH machine imports by itself, since no first-run screen asks it', async () => {
+  for (const hostKind of ['wsl', 'ssh'] as const) {
+    const m = machine({ earlierUse: false, hostKind })
+    const service = m.start()
+    await service.whenReady()
+    assert.equal(readFileSync(join(m.own, 'CLAUDE.md'), 'utf8'), 'Be brief.\n', hostKind)
+    assert.equal(m.record().state, 'done')
+    assert.deepEqual(await service.offer(), { state: 'done', runtimes: [] })
+  }
+})
+
+test('a WSL or SSH machine that an earlier build left waiting on the offer imports at its next start', async () => {
+  const m = machine({ earlierUse: false, hostKind: 'ssh' })
+  write(join(m.dataDir, AGENT_SETUP_IMPORT_FILE), JSON.stringify({ version: 1, state: 'offered', at: 1 }))
+  write(join(m.own, 'CLAUDE.md'), 'Written here since.\n')
+  write(join(m.homeDir, '.claude', 'agents', 'helper.md'), 'Help.\n')
+  await m.start().whenReady()
+  assert.equal(m.record().state, 'done')
+  // Nothing that BuildDog's folder holds is overwritten; the rest comes over.
+  assert.equal(readFileSync(join(m.own, 'CLAUDE.md'), 'utf8'), 'Written here since.\n')
+  assert.equal(readFileSync(join(m.own, 'agents', 'helper.md'), 'utf8'), 'Help.\n')
+
+  // This machine's own new install still waits for its first-run screen.
+  const local = machine({ earlierUse: false, hostKind: 'local' })
+  await local.start().whenReady()
+  assert.equal(local.record().state, 'offered')
+  assert.equal(existsSync(local.own), false)
 })
 
 test('the first-run answer imports the runtimes picked', async () => {

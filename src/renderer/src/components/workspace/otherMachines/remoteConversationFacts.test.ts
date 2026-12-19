@@ -48,6 +48,7 @@ test('a listed chat is filed by its pairing and session, with what its tab draws
     worktree: false,
     changes: null,
     localServers: [],
+    backgroundAgents: 0,
   })
 })
 
@@ -86,6 +87,25 @@ test('the branch a chat is listed on is kept, and a change of it is a change', (
   assert.equal(read(), first)
   publishRemoteConversationList('c1', [conversation({ branch: 'main' })])
   assert.equal(read().get(KEY)?.branch, 'main')
+})
+
+test("whether a pull request is from the chat's current branch is kept, and a change of it is a change", () => {
+  const pr = { number: 7, state: 'open' as const, url: 'https://github.com/acme/app/pull/7', title: 'Fix it' }
+  publishRemoteConversationList('c1', [conversation({ pullRequests: [{ ...pr, onConversationBranch: true }] })])
+  const first = read()
+  assert.equal(first.get(KEY)?.pullRequests[0]?.onSessionBranch, true)
+  publishRemoteConversationList('c1', [conversation({ pullRequests: [{ ...pr, onConversationBranch: true }] })])
+  assert.equal(read(), first)
+  publishRemoteConversationList('c1', [conversation({ pullRequests: [pr] })])
+  assert.equal(read().get(KEY)?.pullRequests[0]?.onSessionBranch, undefined)
+})
+
+test('the background subagents a chat runs are kept, and a change in their count is a change', () => {
+  publishRemoteConversationList('c1', [conversation()])
+  const first = read()
+  assert.equal(first.get(KEY)?.backgroundAgents, 0, 'a chat that lists none runs none')
+  publishRemoteConversationList('c1', [conversation({ backgroundWork: { agents: 2, monitors: 0 } })])
+  assert.equal(read().get(KEY)?.backgroundAgents, 2)
 })
 
 test('a re-read that moved nothing a tab draws keeps the snapshot', () => {

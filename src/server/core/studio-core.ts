@@ -235,6 +235,11 @@ export type StudioCoreOptions = {
   /** Which kind of process this core runs in; decides the lock and secret rules below. */
   role: StudioRole
   /**
+   * Where this core's server runs: a WSL distribution's or an SSH machine's,
+   * which no first-run screen reaches. `local` when not said.
+   */
+  hostKind?: 'local' | 'wsl' | 'ssh'
+  /**
    * How a Claude chat's child reaches this process's MCP gateway, on the machine
    * its `claude` runs on. Null for no gateway entry.
    */
@@ -594,6 +599,10 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
     },
     release: (chat) => {
       workspaceSyncService.updateWorkspaceAgent(chat.workspaceId, chat.agentId, { dog: undefined }, 'system')
+      // Without his mark the old chat is no longer hidden, and the sidebar would
+      // file it under his folder as a project called "dog". It is settled
+      // instead, so that it stays in Settled chats and out of every list.
+      conversationLifecycle.settle(chat.workspaceId, true, 'system')
     },
     setAutoCompact: (workspaceId) => {
       conversationLifecycle.setAutoCompact(workspaceId, true, 'system')
@@ -693,6 +702,8 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
   // waits for it. Started once the terminals and chats are wired.
   const agentSetupImport = createAgentSetupImportService({
     dataDir: () => dataDir,
+    // A WSL distribution's or an SSH machine's server imports by itself, since no first-run screen asks it.
+    ...(options.hostKind ? { hostKind: options.hostKind } : {}),
     earlierUse: () =>
       databaseExisted || workspaceRegistry.getRecords().some((record) => Object.keys(record.agents ?? {}).length > 0),
     recentSessions: (since) => recentChatSessions(since),
