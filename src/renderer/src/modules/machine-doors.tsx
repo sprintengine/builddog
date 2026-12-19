@@ -288,7 +288,13 @@ function MachineDoorView({
     )
   if (!sidebar) return drawn
   return (
-    <ExtensionDoorPage extensionKey={extension.id} doorId={door.id} title={title} surfaceId={surfaceId}>
+    <ExtensionDoorPage
+      extensionKey={extension.id}
+      doorId={door.id}
+      title={title}
+      surfaceId={surfaceId}
+      onRail={Boolean(door.railIcon)}
+    >
       {drawn}
     </ExtensionDoorPage>
   )

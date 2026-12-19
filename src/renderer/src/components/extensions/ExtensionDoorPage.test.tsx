@@ -180,11 +180,11 @@ test('in the rail’s pop-out the list has no row back to the chats, and a press
   assert.deepEqual(heard, [['nav.select', { id: 'b2' }]])
 })
 
-test('with the sidebar hidden the door draws no list beside its page, and shown again it does', async () => {
+test('with the sidebar hidden a door on the rail draws no list beside its page, and shown again it does', async () => {
   setDoorNav(DOOR, { items: [{ id: 'b1', label: 'Roadmap' }] })
-  const page = (hidden: boolean) => (
+  const page = (hidden: boolean, onRail = true) => (
     <SidebarHiddenContext.Provider value={hidden}>
-      <ExtensionDoorPage extensionKey="acme.canvas" doorId="boards" title="Canvas" surfaceId={DOOR}>
+      <ExtensionDoorPage extensionKey="acme.canvas" doorId="boards" title="Canvas" surfaceId={DOOR} onRail={onRail}>
         <p>board</p>
       </ExtensionDoorPage>
     </SidebarHiddenContext.Provider>
@@ -195,6 +195,15 @@ test('with the sidebar hidden the door draws no list beside its page, and shown 
   assert.match(host!.textContent ?? '', /board/)
 
   await render(page(false))
+  assert.notEqual(host!.querySelector('aside'), null)
+  assert.deepEqual(
+    rows().map((row) => row.textContent),
+    ['Roadmap'],
+  )
+
+  // A door with no glyph on the rail has no pop-out to show its list in, so
+  // the list stays beside the page while the sidebar is hidden.
+  await render(page(true, false))
   assert.notEqual(host!.querySelector('aside'), null)
   assert.deepEqual(
     rows().map((row) => row.textContent),

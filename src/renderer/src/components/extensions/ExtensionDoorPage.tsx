@@ -30,6 +30,7 @@ export function ExtensionDoorPage({
   title,
   surfaceId = extensionSurfaceId(extensionKey, doorId),
   children,
+  onRail = false,
 }: {
   extensionKey: string
   doorId: string
@@ -38,17 +39,21 @@ export function ExtensionDoorPage({
   surfaceId?: string
   /** The door itself, for a door that another server runs (machine-doors.tsx); absent, this window's own. */
   children?: ReactNode
+  /** The door has a glyph on the app rail (its `railIcon`), which shows its list in the pop-out. */
+  onRail?: boolean
 }): JSX.Element {
   const { nav } = useDoorNav(surfaceId)
   const selectedLabel = nav?.items.find((item) => item.id === nav.selected)?.label
   // With the sidebar hidden the list goes with it, rather than standing beside
-  // the page. The door's rail glyph shows the list in its pop-out instead.
-  const sidebarHidden = useSidebarHidden()
+  // the page, when the door's rail glyph can show the list in its pop-out
+  // instead. A door with no glyph on the rail has nowhere else to show it, so
+  // its list still stands beside the page.
+  const listHidden = useSidebarHidden() && onRail
   return (
     <GlobalSurfaceShell
       ariaLabel={title}
       bar={{ title, ...(selectedLabel ? { crumb: selectedLabel } : {}) }}
-      {...(sidebarHidden ? {} : { rail: <DoorNavRail surfaceId={surfaceId} title={title} /> })}
+      {...(listHidden ? {} : { rail: <DoorNavRail surfaceId={surfaceId} title={title} /> })}
     >
       {children ?? <ExtensionSurfaceMount extensionKey={extensionKey} point="doors" id={doorId} />}
     </GlobalSurfaceShell>

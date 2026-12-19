@@ -315,7 +315,14 @@ function registerContributions(
       // column for its list, as Settings does (ExtensionDoorPage).
       Component: door.sidebar
         ? function ExtensionSidebarDoor() {
-            return <ExtensionDoorPage extensionKey={key} doorId={door.id} title={door.title} />
+            return (
+              <ExtensionDoorPage
+                extensionKey={key}
+                doorId={door.id}
+                title={door.title}
+                onRail={Boolean(door.railIcon)}
+              />
+            )
           }
         : function ExtensionDoor() {
             return <ExtensionSurfaceMount extensionKey={key} point="doors" id={door.id} />
