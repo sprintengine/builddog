@@ -69,9 +69,12 @@ the desktop refuses as `frame_outdated` draws the door again.
 
 Every BuildDog server hosts its own extensions. A desktop starts a server in
 each WSL distribution that it runs chats in, and on each SSH machine, and an
-extension installed there runs on that server, not on the desktop. The
-desktop's window shows those doors beside its own, named for their machine:
-"Tasks on Ubuntu". The phone shows them too, in the same words.
+extension installed there runs on that server, not on the desktop. The phone
+shows one door for each extension, merged from every server that it reaches
+and that has it (`docs/decisions/0002-one-door-for-each-extension.md` at the
+root), as the desktop's window does. A frame door is the extension's own page,
+which cannot be merged, so each machine's frame door is a door of its own,
+named for its machine: "Canvas on Ubuntu".
 
 The phone reaches only the desktop. It asks the desktop to carry its
 connection to the server on the machine, exactly as it does for a chat
@@ -99,24 +102,25 @@ lists no machine doors, and the desktop refuses to carry a guest anyway. A
 chat container is left out, as the desktop's window leaves it out, since it
 carries a copy of the desktop's own extensions.
 
-Settings lists a machine's doors after its desktop's own, each named for its
-machine. A machine whose server does not answer, because it is stopped or out
-of reach, lists no doors and shows no error. Its doors come back the next
-time that Settings comes into view and the server answers.
+Settings lists each surface door once, with its own title, whichever of the
+owner's desktops and their machines have it, in the order of the desktop's
+rail (`doorEntriesOf` in `src/features/doors/machineDoors.ts`). A desktop that
+is not the owner's own keeps its doors apart, opened on that desktop alone. A
+machine whose server does not answer, because it is stopped or out of reach,
+adds nothing and shows no error, and it joins the door the next time that it
+answers.
 
-An extension of the same id on the desktop and on one of its machines is two
-extensions, and the phone keeps them apart wherever it keeps something for a
-door: its row in the list, its rail glyph, its navigation list, and the sites
-that the person allowed it to open. A machine's door is opened with the
-machine beside the desktop's device id (the `Door` route's `machine`), and
-everything that it does goes over the carried connection, never the
-desktop's own: a frame door's document and host calls, and a surface door's
-subscription, actions and the list of agent runtimes that it offers. A surface
-door on a machine does not open a chat of that machine, since the phone does
-not list those chats, and it says that the chat could not be opened. Where a
-door says that its server is gone, out of reach or slow to answer, a
-machine's door names the machine ("Ubuntu is out of reach") rather than the
-desktop.
+A merged door holds one session for each server that has it, each over that
+server's own connection (a machine's over the carried connection), and draws
+them through the merge layer that every client shares
+(`packages/surface-reader/src/merge.ts`, in `src/features/doors/useMergedDoorSession.ts`).
+A press inside an item goes to that item's server, and a press on the rest
+of the door goes to every server. The door's list joins every server's rows,
+with each machine's rows under its name. An item of a server that is away is
+drawn dimmed and takes no touch until the server is back. A chat that a press
+names opens only from a desktop's own server, since the phone does not list a
+machine's chats, and the door says that the chat could not be opened
+otherwise.
 
 ## A door's navigation
 

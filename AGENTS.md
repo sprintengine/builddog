@@ -5,7 +5,17 @@ green, and how commit messages are written. Read it before you open a pull
 request. Three of its rules are repeated here because they are broken while a
 comment is being typed, not at review time.
 
-Start at `docs/feature-map.md`: where each feature lives (its server side, its
+BuildDog is one app that runs across all of a person's machines. A window, a
+browser tab or the phone connects to each machine's server and shows
+everything as if it were one computer: every chat and every extension, from
+every machine. Servers do not know about each other. The client does the
+joining. `docs/architecture.md` explains how servers, clients and extensions
+fit together, with a diagram. Read it before you change anything that crosses
+a machine, and before you tell the owner how a feature works across machines:
+check the claim against that document and the design documents that it links
+to, not against memory.
+
+Then go to `docs/feature-map.md`: where each feature lives (its server side, its
 components, its wire and its tests). When you add a feature or move one, update
 its entry in the same change; `npm run lint` checks every path it names.
 

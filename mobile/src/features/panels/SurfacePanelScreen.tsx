@@ -4,7 +4,6 @@ import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
 import type { SurfacePanelSession, SurfacePanelState, SurfacePanelWords } from "../../../../packages/surface-reader/src/session";
 import { desktopStudio, studioFailure, type DesktopTarget } from "../../api/desktopStudio";
-import { createTailnetWorkspacesApi } from "../../api/tailnetWorkspaces";
 import { openSurfacePanel, servesSurfacePanels, watchPanelDesktop } from "../../api/surfacePanels";
 import { PrimaryButton } from "../../components/PrimaryButton";
 import { ScreenFrame } from "../../components/Screen";
@@ -24,15 +23,24 @@ import { SurfaceTree } from "./surface/SurfaceView";
 // action of a pairing that may only look, and the sentence it sends shows
 // above the panel.
 //
-// A surface door is drawn by the same body (`SurfacePanelBody`) inside the
-// door's own screen, in no workspace, with the door's words. A door of one of
-// the desktop's WSL distributions or SSH machines (`machine`) is drawn from
-// the server there, over the connection that the desktop carries to it.
+// A surface door is drawn by the same view (`SurfaceSessionView`) inside the
+// door's own screen, from the session that merges the door from every server
+// that has it (DoorScreen.tsx), in no workspace and with the door's words.
 
 /** A panel quicker than this shows no spinner at all. */
 const LOADING_GRACE_MS = 300;
 
-const NO_STATE: SurfacePanelState = { view: null, revision: 0, run: "", unavailable: null, refused: null, pendingEdits: [], nav: null };
+const NO_STATE: SurfacePanelState = {
+  view: null,
+  revision: 0,
+  run: "",
+  unavailable: null,
+  refused: null,
+  pendingEdits: [],
+  nav: null,
+  drawn: new Map(),
+  layout: "",
+};
 const noSubscribe = () => () => undefined;
 
 function usePanelState(panel: SurfacePanelSession | null): SurfacePanelState {
@@ -71,76 +79,42 @@ export type PhoneSurfaceWords = SurfacePanelWords & { away: string; loading: str
 
 export type SurfacePanelBodyProps = {
   deviceId: string;
-  /**
-   * The environment id of the desktop's WSL distribution or SSH machine whose
-   * server hosts the surface. Every call then goes over the connection that
-   * the desktop carries there. Absent, the desktop's own Studio.
-   */
-  machine?: string;
-  /** The chat's workspace on the desktop; null for a door, which is in none. */
-  workspaceId: string | null;
+  /** The chat's workspace on the desktop. */
+  workspaceId: string;
   extensionId: string;
   panelId: string;
   /** What the question before opening a link calls the extension. */
   extensionName: string;
-  /** Absent where the phone cannot open the surface's chats, and a press that names one then says so. */
-  onOpenChat?: (target: { workspaceId: string; agentId: string }) => void;
-  /** A door's sentences; a panel's when absent. */
-  words?: PhoneSurfaceWords;
-  /** Hears the session each time that one is opened, and null when it goes: a door reads its list from it. */
-  onSession?: (session: SurfacePanelSession | null) => void;
-  /** Hears whether the surface cannot be drawn now, so that a door can show this sentence in place of its list. */
-  onDown?: (down: boolean) => void;
+  /** A chat of the panel's workspace, by its agent id, which the panel asked to bring forward. */
+  onOpenChat: (target: { workspaceId: string; agentId: string }) => void;
 };
 
-/** A surface drawn in the phone's own controls, with its notices and its loading state. */
-export function SurfacePanelBody({
-  deviceId,
-  machine,
-  workspaceId,
-  extensionId,
-  panelId,
-  extensionName,
-  onOpenChat,
-  words = copy.phone.panels,
-  onSession,
-  onDown,
-}: SurfacePanelBodyProps) {
-  const styles = useThemedStyles(createStyles);
+/** A surface panel of the desktop's own Studio, drawn in the phone's own controls. */
+export function SurfacePanelBody({ deviceId, workspaceId, extensionId, panelId, extensionName, onOpenChat }: SurfacePanelBodyProps) {
   const { sessions } = useSessionData();
   const { apiFor } = useChats();
   const session = sessions.find((entry) => entry.deviceId === deviceId);
   const baseUrl = session?.baseUrl;
   const deviceToken = session?.deviceToken;
-  // The Studio that draws the surface: the desktop's own, or a machine's that the desktop carries the phone to.
-  // Never a chat container's, which this body is not opened for.
+  // A panel is drawn by the desktop's own Studio, never a chat container's or a machine's.
   const target = useMemo<DesktopTarget | null>(
-    () => (baseUrl && deviceToken ? { baseUrl, deviceToken, ...(machine ? { machine } : {}) } : null),
-    [baseUrl, deviceToken, machine],
+    () => (baseUrl && deviceToken ? { baseUrl, deviceToken } : null),
+    [baseUrl, deviceToken],
   );
   const [panel, setPanel] = useState<SurfacePanelSession | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [waited, setWaited] = useState(false);
   const [away, setAway] = useState<string | null>(null);
   const [runtimes, setRuntimes] = useState<readonly CliRuntime[]>([]);
-  // The gesture grant goes with the press that it was granted to, and only that one.
-  const granted = useRef(false);
   const locale = useMemo(() => Intl.DateTimeFormat().resolvedOptions().locale, []);
   const latestOpenChat = useRef(onOpenChat);
   latestOpenChat.current = onOpenChat;
-  const opensChats = onOpenChat !== undefined;
 
   /** Open `url`, after asking the person when it is a web address. A mail address opens without a question. */
   const openUrl = useCallback(
-    // The links that a person allowed are kept for this server's extension, not for one of the same id elsewhere.
-    (url: string) => void askToOpenLink({ deviceId: machine ? `${deviceId}\n${machine}` : deviceId, extensionId, extensionName }, url),
-    [deviceId, machine, extensionId, extensionName],
+    (url: string) => void askToOpenLink({ deviceId, extensionId, extensionName }, url),
+    [deviceId, extensionId, extensionName],
   );
-  const latestOnSession = useRef(onSession);
-  latestOnSession.current = onSession;
-  const wordsRef = useRef(words);
-  wordsRef.current = words;
 
   useEffect(() => {
     if (!target) return;
@@ -151,7 +125,7 @@ export function SurfacePanelBody({
       (client) => {
         if (!live) return;
         if (!servesSurfacePanels(client)) {
-          setFailure(wordsRef.current.ended);
+          setFailure(copy.phone.panels.ended);
           return;
         }
         opened = openSurfacePanel({
@@ -159,14 +133,12 @@ export function SurfacePanelBody({
           extensionId,
           panelId,
           workspaceId,
-          words: wordsRef.current,
           commandId: () => Crypto.randomUUID(),
           openUrl,
-          ...(opensChats ? { openChat: (chat: { workspaceId: string; agentId: string }) => latestOpenChat.current?.(chat) } : {}),
+          openChat: (chat) => latestOpenChat.current(chat),
           locale,
         });
         setPanel(opened);
-        latestOnSession.current?.(opened);
       },
       (error: unknown) => {
         if (live) setFailure(studioFailure(error).message);
@@ -176,29 +148,23 @@ export function SurfacePanelBody({
       live = false;
       opened?.close();
       setPanel(null);
-      latestOnSession.current?.(null);
     };
-  }, [target, extensionId, panelId, workspaceId, attempt, openUrl, locale, opensChats]);
+  }, [target, extensionId, panelId, workspaceId, attempt, openUrl, locale]);
 
   // While the desktop is out of reach, the panel says so and takes no presses, which would go nowhere.
   useEffect(() => {
     if (!target) return;
-    const stop = watchPanelDesktop(target, setAway, wordsRef.current.away);
+    const stop = watchPanelDesktop(target, setAway);
     return () => {
       stop();
       setAway(null);
     };
   }, [target]);
 
-  useEffect(() => {
-    const timer = setTimeout(() => setWaited(true), LOADING_GRACE_MS);
-    return () => clearTimeout(timer);
-  }, []);
-
-  // The runtimes that an AgentPicker offers: the list of the server that draws the surface.
+  // The runtimes that an AgentPicker offers: the desktop's list.
   useEffect(() => {
     let live = true;
-    void (machine && target ? createTailnetWorkspacesApi(target) : apiFor(deviceId))
+    void apiFor(deviceId)
       ?.listCliRuntimes()
       .then((result) => {
         if (live && result.ok && result.data) setRuntimes(result.data);
@@ -206,16 +172,77 @@ export function SurfacePanelBody({
     return () => {
       live = false;
     };
-  }, [apiFor, deviceId, machine, target]);
+  }, [apiFor, deviceId]);
 
-  const state = usePanelState(panel);
+  return (
+    <SurfaceSessionView
+      away={away}
+      failure={failure}
+      locale={locale}
+      onRetry={() => {
+        if (panel && !failure) panel.retry();
+        else setAttempt((count) => count + 1);
+      }}
+      openUrl={openUrl}
+      runtimes={runtimes}
+      session={panel}
+      words={copy.phone.panels}
+    />
+  );
+}
+
+export type SurfaceSessionViewProps = {
+  /** The session to draw: one panel's, or a door's that is merged from several servers. Null while it opens. */
+  session: SurfacePanelSession | null;
+  /** Why no session could be opened, in one sentence; null while one is open or opening. */
+  failure: string | null;
+  /** The sentence that says that a server is out of reach; null while every server answers. */
+  away: string | null;
+  /** Whether the surface takes no press while `away` is said, as when its only server is out of reach. */
+  awayInert?: boolean;
+  locale: string;
+  /** The runtimes that an AgentPicker offers. */
+  runtimes: readonly CliRuntime[];
+  /** Opens a link that the person pressed, after asking when it is a web address. */
+  openUrl: (url: string) => void;
+  /** Tries the session again, or opens it again when it could not be opened. */
+  onRetry: () => void;
+  words: PhoneSurfaceWords;
+  /** Hears whether the surface cannot be drawn now, so that a door can show this sentence in place of its list. */
+  onDown?: (down: boolean) => void;
+};
+
+/** A surface session drawn in the phone's own controls, with its notices and its loading state. */
+export function SurfaceSessionView({
+  session,
+  failure,
+  away,
+  awayInert = true,
+  locale,
+  runtimes,
+  openUrl,
+  onRetry,
+  words,
+  onDown,
+}: SurfaceSessionViewProps) {
+  const styles = useThemedStyles(createStyles);
+  const [waited, setWaited] = useState(false);
+  // The gesture grant goes with the press that it was granted to, and only that one.
+  const granted = useRef(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setWaited(true), LOADING_GRACE_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const state = usePanelState(session);
   const send = useCallback(
     (callback: string, args: unknown[], edit?: number) => {
       const gesture = granted.current;
       granted.current = false;
-      panel?.dispatch(callback, args, { ...(edit === undefined ? {} : { edit }), gesture });
+      session?.dispatch(callback, args, { ...(edit === undefined ? {} : { edit }), gesture });
     },
-    [panel],
+    [session],
   );
   const grantGesture = useCallback((stood: boolean) => {
     granted.current = stood;
@@ -227,16 +254,7 @@ export function SurfacePanelBody({
   useEffect(() => {
     onDown?.(down);
   }, [onDown, down]);
-  const retry = (
-    <PrimaryButton
-      label={copy.phone.panels.tryAgain}
-      variant="secondary"
-      onPress={() => {
-        if (panel && !failure) panel.retry();
-        else setAttempt((count) => count + 1);
-      }}
-    />
-  );
+  const retry = <PrimaryButton label={copy.phone.panels.tryAgain} variant="secondary" onPress={onRetry} />;
   const notice = unavailable ?? away ?? state.refused;
   return (
     <>
@@ -246,7 +264,7 @@ export function SurfacePanelBody({
           revision={state.revision}
           pendingEdits={state.pendingEdits}
           run={state.run}
-          inert={unavailable !== null || away !== null}
+          inert={unavailable !== null || (away !== null && awayInert)}
           locale={locale}
           runtimes={runtimes}
           send={send}

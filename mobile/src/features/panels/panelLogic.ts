@@ -2,18 +2,29 @@
 // from its views so `node --test` can pin them: which panels a desktop offers
 // the phone, which components the phone draws, and the small sums that the
 // views make (a slider's stops, a table's columns, a tree's rows, a moment's
-// bounds, a relative time). No react-native import.
+// bounds, a relative time), and which items of a merged door are drawn dimmed.
+// No react-native import.
 //
 // The rules are the window's (src/renderer/src/components/extensions/
 // components/), read for a phone: the same catalogue, the same data, and the
 // same values sent back.
 
 import type { ExtensionContributionsResult } from "../../../../packages/studio-protocol/src/public";
+import { MERGED_AWAY_PROP } from "../../../../packages/surface-reader/src/merge";
 import {
   TABLE_BREAKPOINTS,
   type RelativeTimeFormat,
   type TreeItemData,
 } from "../../../../packages/extension-sdk/src/components/catalog";
+
+/**
+ * Whether a node is a joined item of a merged door whose server is out of
+ * reach (packages/surface-reader/src/merge.ts). The phone draws it dimmed,
+ * and it takes no touch. Nothing else reads the prop.
+ */
+export function isAwayItem(node: { props: Readonly<Record<string, unknown>> }): boolean {
+  return node.props[MERGED_AWAY_PROP] === true;
+}
 
 /** One surface panel that a desktop serves, as the chat's page lists it. */
 export type PhonePanel = { key: string; extensionId: string; panelId: string; title: string };

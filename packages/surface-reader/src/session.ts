@@ -15,7 +15,7 @@ import {
   type ExtensionDoorNavEvents,
 } from '../../extension-sdk/src/door-nav.js'
 import type { SurfaceChatTarget, SurfaceFileTarget } from './functions.js'
-import { createSurfaceReader, type SurfaceReader, type SurfaceView } from './reader.js'
+import { createSurfaceReader, type SurfaceDrawnNode, type SurfaceReader, type SurfaceView } from './reader.js'
 
 // One surface panel as a client draws it, over the Studio that runs its
 // extension: the `surfaces.panel` subscription, the surface reader that
@@ -62,6 +62,13 @@ export type SurfacePanelState = {
    * for a panel.
    */
   nav: ExtensionDoorNav | null
+  /**
+   * What each component instance of `view` was drawn from (reader.ts,
+   * `drawn`), for the layer that merges one door from several servers.
+   */
+  drawn: ReadonlyMap<string, SurfaceDrawnNode>
+  /** A fingerprint of the surface's layout (reader.ts, `layout`); empty before the first snapshot. */
+  layout: string
 }
 
 export type SurfacePanelSession = {
@@ -185,6 +192,8 @@ export function createSurfaceSession(options: SurfaceSessionOptions): SurfacePan
     refused: null,
     pendingEdits: [],
     nav: null,
+    drawn: new Map(),
+    layout: '',
   }
   // The viewer whose envelopes the reader holds now; null until the first, and while the panel cannot be drawn.
   let viewer: string | null = null
@@ -207,7 +216,12 @@ export function createSurfaceSession(options: SurfaceSessionOptions): SurfacePan
   }
 
   function change(next: Partial<SurfacePanelState>): void {
-    state = { ...state, ...next, ...('view' in next ? { nav: navNow() } : {}), revision: state.revision + 1 }
+    state = {
+      ...state,
+      ...next,
+      ...('view' in next ? { nav: navNow(), drawn: reader.drawn(), layout: reader.layout() } : {}),
+      revision: state.revision + 1,
+    }
     for (const listener of [...listeners]) listener()
   }
 
@@ -247,8 +261,11 @@ export function createSurfaceSession(options: SurfaceSessionOptions): SurfacePan
     ...(options.locale ? { locale: options.locale } : {}),
     ...(options.timeZone ? { timeZone: options.timeZone } : {}),
   })
+  // While an envelope is taken, the session says what changed once it is done, with the viewer that it names,
+  // so that a listener that acts at once acts under that viewer.
+  let receiving = false
   const stopReading = reader.subscribe(() => {
-    if (!closed) change({ view: reader.view(), pendingEdits: reader.pendingEdits })
+    if (!closed && !receiving) change({ view: reader.view(), pendingEdits: reader.pendingEdits })
   })
 
   function heard(payload: StudioSurfacePush): void {
@@ -280,7 +297,13 @@ export function createSurfaceSession(options: SurfaceSessionOptions): SurfacePan
       change({ unavailable: words.unreadable })
       return
     }
-    const received = reader.receive(down)
+    receiving = true
+    let received: ReturnType<SurfaceReader['receive']>
+    try {
+      received = reader.receive(down)
+    } finally {
+      receiving = false
+    }
     if (!received.ok) {
       // not-copy: A warning for the client's diagnostics log, which no person reads in the panel.
       options.warn?.(`an envelope was refused: ${received.error}`)
@@ -299,6 +322,7 @@ export function createSurfaceSession(options: SurfaceSessionOptions): SurfacePan
     }
     change({
       view: reader.view(),
+      pendingEdits: reader.pendingEdits,
       unavailable: null,
       run: payload.viewer,
       ...(fresh ? { refused: null } : {}),

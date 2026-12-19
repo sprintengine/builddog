@@ -7,7 +7,7 @@ import { afterEach, beforeEach, test, vi } from 'vitest'
 
 import type { EnvironmentId } from '../../../../packages/studio-protocol/src/environment'
 import type { TailnetScope } from '../../../shared/tailnet'
-import type { MeshConnection, MeshEvent } from '../../../shared/tailnet-mesh'
+import { meshListChanged, type MeshConnection, type MeshEvent } from '../../../shared/tailnet-mesh'
 import { createPowerActivity, type PowerActivity } from '../../power-activity'
 import { createTailnetMeshService, type TailnetMeshService } from './tailnet-mesh-service'
 import type { StoredMeshConnection, TailnetMeshStore } from './tailnet-mesh-store'
@@ -73,7 +73,12 @@ function memoryStore(initial: StoredMeshConnection[]): TailnetMeshStore {
       connections = [...connections, stored]
       return publicView(stored)
     },
-    updateScopes: () => undefined,
+    updateScopes(id, scopes) {
+      const found = connections.find((entry) => entry.id === id)
+      if (!found || JSON.stringify(found.scopes) === JSON.stringify(scopes)) return false
+      connections = connections.map((entry) => (entry.id === id ? { ...entry, scopes: [...scopes] } : entry))
+      return true
+    },
     markConnected: () => undefined,
     noteEnvironment(id, environmentId) {
       const found = connections.find((entry) => entry.id === id)
@@ -257,6 +262,22 @@ test('a machine that is paired by a link and says who it is is identified to eve
         event.environmentId === BUILD_BOX_ID,
     ),
   )
+})
+
+test('a paired machine that grants this one other scopes is told to every window, once', async () => {
+  // The far desktop made this one the owner's own there after it was paired.
+  wire.readRemoteIdentity.mockResolvedValue({ ok: true, value: { ...identity.value, scopes: ['machine:operate'] } })
+  const h = startMesh([connection])
+  await h.mesh.checkReachability(connection.id)
+  const told = h.events.filter((event) => event.kind === 'machine-scopes')
+  assert.deepEqual(
+    told.map((event) => event.kind === 'machine-scopes' && [event.connectionId, event.scopes]),
+    [[connection.id, ['machine:operate']]],
+  )
+  assert.ok(meshListChanged(told[0]!), 'the window reads the list of paired desktops again')
+  // Asked again with the same answer, nothing is told.
+  await h.mesh.checkReachability(connection.id)
+  assert.equal(h.events.filter((event) => event.kind === 'machine-scopes').length, 1)
 })
 
 test('the five-minute check still waits for someone to look, after a new pairing is checked', async () => {

@@ -19,7 +19,7 @@ import { themePreferenceLabel, useThemePreference, useThemedStyles } from "../..
 import { space, typography, type Theme } from "../../theme/tokens";
 import { DictationChoice } from "../dictation/DictationChoice";
 import { DoorIcon } from "../doors/DoorIcon";
-import { doorOriginKey, doorTitleOf } from "../doors/machineDoors";
+import { doorEntryTitle } from "../doors/machineDoors";
 import type { DesktopDoor } from "../doors/useDesktopDoors";
 import { CHAT_GROUPING_LABEL, type ChatGrouping, type ChatRowStyle } from "../conversations/chatGrouping";
 import { copy as appCopy } from "../../../../src/shared/copy";
@@ -128,13 +128,14 @@ export function SettingsScreen({
           ? doors.map((entry) => (
               <SettingsRow
                 chevron
-                icon={<DoorIcon door={entry.door} origin={entry} size={iconSize.md} />}
-                key={`${doorOriginKey(entry)}\n${entry.door.key}`}
+                // The glyph is read from the first origin that has the door.
+                icon={entry.origins[0] ? <DoorIcon door={entry.door} origin={entry.origins[0]} size={iconSize.md} /> : undefined}
+                key={entry.key}
                 onPress={() => onOpenDoor(entry)}
-                // A door of one of the desktop's machines is named for it: "Tasks on Ubuntu".
-                title={doorTitleOf(entry.door.title, entry.machine)}
-                // With more than one desktop, a door says whose it is.
-                value={sessions.length > 1 ? entry.session.desktopName : undefined}
+                // A merged door has its own title. A frame door of one of the desktop's machines is named for it: "Tasks on Ubuntu".
+                title={doorEntryTitle(entry)}
+                // With more than one desktop, a door that is not merged says whose it is.
+                value={!entry.merged && sessions.length > 1 ? entry.origins[0]?.session.desktopName : undefined}
               />
             ))
           : null}

@@ -26,6 +26,7 @@ export const SCENARIOS = [
   'discover',
   'extension',
   'switch',
+  'merged',
   'panel',
   'frame',
   'action',
@@ -65,6 +66,8 @@ export const SCENARIO_WORDS: Record<ScenarioId, string> = {
     'the gate’s extension is installed from a folder on the machine, approved and switched on as Settings does it, and its worker runs there; on another machine the window also draws its panel and presses it, and the worker there answers',
   switch:
     'the window switches the extension off and on again there: off, the machine lists it so and the open panel says that it was switched off; on, the panel is drawn again with what the worker kept',
+  merged:
+    'the desktop and the other machine both have the extension: the window shows one door for it, with both machines’ items and their counts added up, and a press on the other machine’s item is answered there alone',
   panel:
     'the extension’s surface panel is listed and drawn by the client’s own session, with the same content as the desktop window draws',
   frame:
@@ -172,6 +175,7 @@ export const ROWS: Record<ClientId, readonly ScenarioId[]> = {
     'discover',
     'extension',
     'switch',
+    'merged',
   ],
 }
 

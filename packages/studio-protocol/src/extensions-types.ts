@@ -89,15 +89,18 @@ export type ExtensionSurfaceContributionView = { id: string; title: string; icon
  * app rail and opens it; with `sidebar`, it lists its navigation in the
  * sidebar. Drawn by Studio from what the extension's worker sends
  * (`surface`), which has no entry, or by its own page in a frame (`html`, the
- * default).
+ * default). A surface door's `merge` says which lists of its data a client
+ * joins, which values it adds up, and which sidebar rows belong to the whole
+ * door, when several machines have the extension. A client reads it with the SDK's `readDoorMerge`.
  */
 export type ExtensionDoorContributionView =
-  | (ExtensionSurfaceContributionView & { railIcon?: string; sidebar?: boolean; ui?: 'html' })
+  | (ExtensionSurfaceContributionView & { railIcon?: string; sidebar?: boolean; ui?: 'html'; merge?: undefined })
   | (Omit<ExtensionSurfaceContributionView, 'entry'> & {
       railIcon?: string
       sidebar?: boolean
       ui: 'surface'
       entry?: undefined
+      merge?: { lists?: string[]; sum?: string[]; rows?: string[] }
     })
 /**
  * A panel: drawn by Studio from the layout and data that the extension's

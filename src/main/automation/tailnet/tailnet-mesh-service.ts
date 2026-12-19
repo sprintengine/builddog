@@ -794,7 +794,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
       // Forgotten while the probe was out: nothing to record it against.
       if (!store.find(connection.id)) return
       if (identity.ok) {
-        store.updateScopes(connection.id, identity.value.scopes)
+        takeScopes(connection.id, identity.value.scopes)
         store.markConnected(connection.id)
         rememberIdentity(connection.id, identity.value)
         recordReachability(connection, { reachable: true, unauthorized: false, detail: null })
@@ -865,6 +865,16 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
     void probeReachability(connection)
   }
 
+  /**
+   * What a paired machine grants this one now, as its identity answer says.
+   * A change is told to every window, which reads the list again: a machine
+   * that made this one the owner's own there is then merged into its doors.
+   */
+  function takeScopes(connectionId: string, scopes: TailnetScope[]): void {
+    if (store.updateScopes(connectionId, scopes))
+      broadcast({ kind: 'machine-scopes', connectionId, scopes: [...(store.find(connectionId)?.scopes ?? scopes)] })
+  }
+
   /** What an identity answer says about the machine: which Studio it is. */
   function rememberIdentity(connectionId: string, identity: RemoteIdentity): void {
     if (identity.environmentId && store.noteEnvironment(connectionId, identity.environmentId))
@@ -921,7 +931,7 @@ export function createTailnetMeshService(options: TailnetMeshServiceOptions): Ta
         return { ok: false, status: 'unsupported', message: identity.message }
       return { ok: false, status: 'offline', message: identity.message }
     }
-    store.updateScopes(connection.id, identity.value.scopes)
+    takeScopes(connection.id, identity.value.scopes)
     store.markConnected(connection.id)
     rememberIdentity(connection.id, identity.value)
     recordReachability(connection, { reachable: true, unauthorized: false, detail: null })

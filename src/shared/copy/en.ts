@@ -842,6 +842,8 @@ export const en = {
       unreadable: 'The door sent something that this window could not read.',
       chatNotHere: 'That chat is not on this machine, so it cannot be opened.',
       fileNotHere: 'That file could not be opened in this window.',
+      /** The heading of this computer's own rows in a door's sidebar that is merged from several machines. */
+      thisComputer: 'This computer',
     },
     // src/renderer/src/components/extensions/extensionOpener.ts: the question before a panel opens a web address.
     extensionOpener: {

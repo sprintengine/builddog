@@ -20,6 +20,7 @@ import type { ExecutionHostId, ExecutionHostSettings } from './execution-host'
 import type { MachineRef } from './machine-identity'
 import type { SavedSshEnvironment } from './ssh-environments'
 import type { MeshConnection } from './tailnet-mesh'
+import { tailnetDeviceIsOwners } from './tailnet'
 import { copy } from './copy'
 
 // ── Keys to routes, and back ────────────────────────────────────────────────
@@ -77,6 +78,8 @@ export type EnvironmentSource = {
   chatContainer?: { stopped: boolean }
   /** A paired desktop's WSL distribution or SSH machine, reached through that desktop (`relay:`). */
   carriedMachine?: 'wsl' | 'ssh'
+  /** A paired desktop that has not made this one the owner's own there (`machine:operate`). */
+  guest?: true
 }
 
 /** This machine. */
@@ -174,12 +177,13 @@ export function learnedPlaceEnvironmentSource(
 
 /** A desktop paired over the tailnet, under its machine name, with the id its identity answer gave. */
 export function meshEnvironmentSource(
-  connection: Pick<MeshConnection, 'id' | 'machineName' | 'environmentId'>,
+  connection: Pick<MeshConnection, 'id' | 'machineName' | 'environmentId'> & Partial<Pick<MeshConnection, 'scopes'>>,
 ): EnvironmentSource {
   return {
     route: environmentRouteOfMeshConnection(connection.id),
     displayName: connection.machineName,
     machine: { kind: 'paired', name: connection.machineName },
     environmentId: isEnvironmentId(connection.environmentId) ? connection.environmentId : null,
+    ...(tailnetDeviceIsOwners(connection.scopes ?? []) ? {} : { guest: true as const }),
   }
 }
