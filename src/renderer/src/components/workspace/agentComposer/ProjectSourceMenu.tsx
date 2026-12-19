@@ -631,7 +631,7 @@ export function CloneStep({
 
       <div className="flex items-center justify-end gap-1.5">
         {cloning ? (
-          <GhostButton size="sm" onClick={() => void sources.cancelClone(cloning.id).catch(() => undefined)}>
+          <GhostButton size="sm" onClick={() => void cloning.sources.cancelClone(cloning.id).catch(() => undefined)}>
             {copy.workspace.agentComposer.projectSourceMenu.cancel}
           </GhostButton>
         ) : null}

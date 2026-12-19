@@ -3268,6 +3268,9 @@ export default function NewAgentPanel({
     </span>
   ) : remoteTarget ? (
     <RemoteProjectPicker
+      // One per machine, so that what was typed for a clone on one machine,
+      // or a clone still running there, is not shown as another machine's.
+      key={remoteTarget.target.route}
       target={remoteTarget}
       color={scopeProjectColor}
       typedFolder={typedFolder}
