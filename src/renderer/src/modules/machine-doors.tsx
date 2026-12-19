@@ -60,14 +60,16 @@ const FOLLOWED_STATES: ReadonlySet<DoorMachineState> = new Set<DoorMachineState>
 
 /**
  * The other servers whose doors this window shows, as the window reaches
- * each: paired desktops, this desktop's WSL distributions and SSH machines,
- * and a paired desktop's, through it. In the window's own order.
+ * each: the paired desktops where this one is the owner's own, this desktop's
+ * WSL distributions and SSH machines, and a paired desktop's, through it. A
+ * guest's desktop is someone else's machine, so its doors are not merged with
+ * the owner's. In the window's own order.
  */
 export function doorMachinesOf(environments: readonly EnvironmentEntry[]): EnvironmentTarget[] {
   const targets: EnvironmentTarget[] = []
   for (const entry of environments) {
     const best = entry.routes[0]
-    if (!best || entry.chatContainer) continue
+    if (!best || entry.chatContainer || entry.guest) continue
     const machine =
       best.kind === 'wsl' ||
       best.kind === 'ssh' ||

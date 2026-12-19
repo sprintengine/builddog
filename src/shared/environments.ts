@@ -50,6 +50,12 @@ export type EnvironmentEntry = {
    * other, a container that a paired desktop made included.
    */
   carriedMachine?: 'wsl' | 'ssh'
+  /**
+   * A paired desktop where this one is not the owner's own (it does not hold
+   * `machine:operate` there): someone else's machine, whose doors stay apart.
+   * Absent on every other.
+   */
+  guest?: true
 }
 
 export const UNKNOWN_CONNECTION: EnvironmentConnection = { state: 'unknown', detail: null, lastReachedAt: null }

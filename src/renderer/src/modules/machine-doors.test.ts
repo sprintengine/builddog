@@ -126,6 +126,8 @@ test('follows the paired desktops, WSL distributions and SSH machines that are u
     environment('mac-mini', { kind: 'tailnet', connection: 'pair-1' }),
     environment('Debian', { kind: 'wsl', distro: 'Debian' }, 'offline'),
     environment('chat box', { kind: 'ssh', machine: 'box' }, 'up', { chatContainer: { stopped: false } }),
+    // Someone else's desktop, which has not made this one the owner's own there, is not merged in.
+    environment('build-box guest', { kind: 'tailnet', connection: 'pair-2' }, 'up', { guest: true }),
   ])
   assert.deepEqual(
     targets.map((target) => target.name),
