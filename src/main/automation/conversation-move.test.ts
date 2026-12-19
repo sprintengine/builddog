@@ -185,9 +185,8 @@ test('a folder that is not there, not absolute, or the no-project root is refuse
   assert.deepEqual(f.steps, [])
 })
 
-test('a chat in a worktree, or whose terminals run in WSL, stays where it is', async () => {
+test('a chat whose agent runs in a worktree of its own, or whose terminals run in WSL, stays where it is', async () => {
   const cases: Array<[string, Partial<WorkspaceRegistryRecord>]> = [
-    ['a worktree chat', { worktree: { branch: 'agent/x', repoRoot: '/Users/dev/code/app' } as never }],
     ['an agent in a worktree', { agents: { a: { execution: { mode: 'worktree', cwd: '/x' } } } as never }],
     ['a WSL chat', { hostId: 'wsl:Ubuntu' as never }],
   ]
@@ -197,6 +196,21 @@ test('a chat in a worktree, or whose terminals run in WSL, stays where it is', a
     assert.equal(errorCode(result), 'not_movable', what)
     assert.deepEqual(f.steps, [], what)
   }
+})
+
+test('a chat in a worktree of its own moves, and leaves the worktree behind', async () => {
+  const worktreeFolder = '/Users/dev/code/.builddog-worktrees/app/app-03'
+  const f = fixture({
+    record: {
+      folderPath: worktreeFolder,
+      worktree: { branch: 'agent/chat-ab12', repoRoot: '/Users/dev/code/app' } as never,
+    },
+  })
+  const result = await f.mover.move('ws-1', PROJECT, 'gateway')
+  assert.ok(result.ok)
+  assert.equal(f.stored.folderPath, PROJECT)
+  assert.equal(f.stored.worktree, null, 'nothing brings the worktree back for the chat')
+  assert.deepEqual(f.steps, ['stop ws-1', `move ws-1 ${worktreeFolder} -> ${PROJECT}`, 'write', 'settled ws-1'])
 })
 
 test('a chat recorded as on this computer by name is moved like any', async () => {
