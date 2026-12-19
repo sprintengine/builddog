@@ -307,12 +307,17 @@ export function ModulesSettingsTab(): JSX.Element {
   const [installingId, setInstallingId] = useState<string | null>(null)
   const installFrom = extensions.installFrom
   const installFromCatalogue = installFrom
-    ? (from: CatalogueInstallSource) => {
+    ? (from: CatalogueInstallSource): Promise<void> => {
         setInstallingId(from.id)
-        void installFrom(from).finally(() => {
-          setInstallingId(null)
-          void catalogueState.reload()
-        })
+        return installFrom(from)
+          .then(
+            () => undefined,
+            () => undefined,
+          )
+          .finally(() => {
+            setInstallingId(null)
+            void catalogueState.reload()
+          })
       }
     : null
   const update = extensions.update

@@ -201,16 +201,14 @@ export function CatalogueListingRows({
   onOpen: (catalogue: string, id: string) => void
   /** The extension whose install or update is under way, whose row shows it. */
   busyId: string | null
-  onInstall: ((from: CatalogueInstallSource) => void) | null
+  /** Starts the install; the row stays busy until what it returns has settled. */
+  onInstall: ((from: CatalogueInstallSource) => void | Promise<void>) | null
   onUpdate: ((id: string, version: string) => void) | null
 }): JSX.Element {
   const api = useContext(ExtensionCatalogueApiContext)
   // The row pressed, while its release is read and installed.
   const [pressed, setPressed] = useState<string | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
-  useEffect(() => {
-    if (pressed !== null && busyId === null) setPressed(null)
-  }, [busyId, pressed])
   // The row shows a release; the install is pinned to the release that the
   // catalogue lists when Install is pressed. Should those differ, the
   // extension's page opens instead, so the person sees what is offered now.
@@ -229,7 +227,8 @@ export function CatalogueListingRows({
       onOpen(catalogue, listing.id)
       return
     }
-    onInstall(installSourceOf(catalogue, answer.entry))
+    await onInstall(installSourceOf(catalogue, answer.entry))
+    setPressed(null)
   }
 
   return (
