@@ -313,7 +313,12 @@ asks. An item that no longer waits is left as it is. A setup past the limits
 on either machine is not synced, so it waits on no one, and an answer for it
 is refused and changes nothing. Keeping this machine's side is refused too
 while a take into it has stopped part way, because what it holds is then a mix
-of both sides. Taking the other's again is the retry. A machine from before
+of both sides. Taking the other's again is the retry. The answer itself is
+not announced with `agentSync.taken`, because the person just gave it.
+`agentSync.compare` (`{ item, machineName }` to `{ files }`, an owner's on
+`files:read`) reads both sides now and gives each file that differs with both
+texts, null where a side has no such file, and `notText` for a file that is
+not UTF-8 text. A machine from before
 `agent-sync-settle` still settles such a setup by time, and it keeps what it
 loses in the same way, so nothing is lost while two machines run different
 builds. An item that is synced only as an instructions file, with a machine

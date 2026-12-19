@@ -87,7 +87,7 @@ producer that needs a toast to stay says so with `autoDismissMs: false` (the
 app-update steps). (The shipped kit names the danger tone `error`; the class
 here follows the token grammar, `status.danger`.)
 
-**The action row, six consumers.** Owner ruling 2026-09-04: the CLI-update
+**The action row, seven consumers.** Owner ruling 2026-09-04: the CLI-update
 toast ("Update available: Codex 0.153.3")
 carries `.ds-toast-actions` with **Settings** (ghost) and **Update** (primary),
 and `.ds-toast-glyph` — the agent CLI's icon — in place of the tone's mark. It
@@ -172,8 +172,31 @@ file manager" on Linux, the app's one name for that move). It is a polite
 report on the tone's own timer, and missing it loses nothing: the file is
 where the person just chose to put it. Pressing the button takes the toast
 down and shows the file in its folder. Its copying rows report "Chat copied"
-without a button, as every copy does. These six, and error toasts (below),
-are the only toasts in the system with buttons.
+without a button, as every copy does.
+
+**The action row's seventh consumer (2026-12-19): a setup that waits on the
+person.** When agent sync cannot settle a setup with a paired machine on its
+own, the primary window asks. Two machines that first meet with different
+setups get "Claude Code's setup is different here and on build-box", and two
+that both changed it apart get "Claude Code's setup was changed here and on
+build-box" (warn mark). The description is "Choose which one to keep. Nothing
+syncs until you do, and the other copy is saved." Under it is one link,
+**Compare the two setups**, which opens both texts in the app's diff window
+(the body's third consumer, below). The action row holds the two answers,
+**Keep this machine's** (ghost) and **Take build-box's** (ghost). Neither is
+primary, because neither side is the safe default, and a filled button would
+nudge the person towards replacing this machine's setup. Compare is a look
+before the choice, not an answer, so it is not a button beside them. A
+machine's name can be 40 characters long, so when the two answers do not fit
+on one line, the second goes onto the next rather than either label breaking
+inside its button. It stays until answered, like the app-update toast, because sync
+of that setup is stopped until it is. The first answer from either machine
+settles it for both, and the toast goes by itself on each. A pressed answer
+is busy until the machine replies. Missing it loses nothing: Settings, under
+Agents, shows the same wait on that agent's row with Compare and the same two answers,
+and a dismissed toast is not shown again in that window for the same wait.
+These seven, and error toasts (below), are the only toasts in the system with
+buttons.
 
 **Error toasts (owner ruling 2026-11-29).** Every error toast carries
 **Copy error** (ghost), drawn by the toast itself rather than by its producer:
@@ -254,13 +277,29 @@ files changed under the person's agents is the news itself. It runs on the
 tone's own timer, and missing it loses nothing: the server's log says the
 same, and the files are where they always are.
 
+When a machine joins a network that already shares a setup, it takes that
+setup and keeps its own copy aside (2026-12-19). The same toast then says so:
+"Took the agent setup from mac-mini" as the title, and "Your own copy is kept
+in BuildDog's data folder, in agent-sync-replaced." as the description, above
+the same list. It shows only when sync
+did this on its own. When the person chose the other machine's setup
+themselves, nothing is said.
+
+**The body's third consumer (2026-12-19): Compare in the waiting sync toast.**
+The toast that asks which setup to keep (the action row's seventh consumer,
+above) holds one [link button](../link-button/component.md) under its
+description, **Compare the two setups**. It opens both texts in the app's
+diff window and leaves the toast where it is, so the person can look and then
+answer. It is in the body rather than the action row because it answers
+nothing, and the row is for the answers.
+
 ## States
 
 | State       | Treatment                                                                                                                                                       |
 | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Entering    | An 8px rise-and-fade at `motion.duration.normal` / `motion.ease.standard` — a _just-changed_ motion composing the sanctioned pair, removed under reduced motion |
 | Resting     | Static; no pulse, no progress ring counting down the dismissal                                                                                                  |
-| Busy action | The app-update toast only: its pressed button disabled with a spinner while the work it started runs (above)                                                    |
+| Busy action | The app-update toast and the waiting sync toast: the pressed button disabled with a spinner while the work it started runs (above)                              |
 | Dismissed   | Removed. No exit animation: leaving quietly is the whole job                                                                                                    |
 
 ## Usage

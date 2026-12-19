@@ -87,6 +87,7 @@ export function createStudioAgentSyncHandlers<A extends Asking>(
       if (!sync) return unserved('agentSync.settle')
       return options.kept('agentSync.settle', asking, commandId, async () => answer(await sync.settle(input)))
     },
+    'agentSync.compare': async (input) => (sync ? answer(await sync.compare(input)) : unserved('agentSync.compare')),
     'agentSync.setup': async () => (setup ? { ok: true, result: { setup: setup.get() } } : unserved('agentSync.setup')),
     'agentSync.setSetup': ({ commandId, setup: chosen }, asking) => {
       if (!setup) return unserved('agentSync.setSetup')
