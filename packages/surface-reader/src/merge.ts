@@ -41,15 +41,27 @@ import type { SurfacePanelSession, SurfacePanelState } from './session.js'
 //   every server's value there.
 // - A door-wide value control (an Input's value, a Switch's checked) shows the
 //   value of the server that changed it last, so that a server that clears a
-//   draft or sets back a switch is seen.
+//   draft or sets back a switch is seen. Where the control only writes its
+//   value in the viewer's own data, the layer writes that value on the other
+//   servers too, so that what reads it there (a condition, an action's
+//   context) reads the same value.
 // - An overlay (a Dialog or a Drawer) outside the joined items is drawn from
 //   one server: the one whose item was pressed last, or whose sidebar row was
 //   chosen, and otherwise the lead.
-// - The sidebar joins every server's `/nav`. A row that every server lists with
-//   the same id and label belongs to the whole door: it is shown once, at the
-//   top, and choosing it goes to every server. Every other row is grouped under
-//   its machine's name, with an id that carries the server, and choosing it
-//   shows that machine's surface alone until a door-wide row is chosen again.
+// - The sidebar joins every server's `/nav`. A row whose id the door declares
+//   in `merge.rows` belongs to the whole door: it is shown once, at the top,
+//   and choosing it goes to every server. Every other row belongs to the
+//   machine that lists it, even when another machine lists the same id: it is
+//   grouped under its machine's name, with an id that carries the server, and
+//   choosing it shows that machine's surface alone until a door-wide row is
+//   chosen again.
+// - The door owns the row that is chosen. It keeps every server on it: a
+//   server that opens on another row, or moves to one by itself, is sent the
+//   chosen row again, and its items are left out until it is there. When the
+//   server that the person acted on last moves to one of its own rows (as
+//   after it made a new feature), the door follows it.
+// - Two servers' items in a joined list whose words are the same, such as two
+//   "Add to app" buttons, each name their machine.
 // - A door that declares no merge is still one door: each machine's rows are
 //   grouped under its name, and the surface of the machine whose row was
 //   chosen last is drawn, the lead's until one is.
@@ -127,6 +139,23 @@ type DoorWideCallback = { instance: string; prop: string; type: string }
 
 /** A Board of the merged tree: its lanes' cards in the order drawn, each with its server's tag and its own id. */
 type MergedBoard = { instance: string; lanes: Map<string, { tag: string; id: string }[]> }
+
+/** The items whose words name what they do: a press control's text, or a list item's title. */
+const WORDED_TEXT: ReadonlySet<string> = new Set(['Button', 'Link'])
+const WORDED_TITLE: ReadonlySet<string> = new Set(['ListItem'])
+
+/** The words of a joined item that the person tells it by, or null for an item that has none. */
+function wordsOf(node: ComponentNode): string | null {
+  if (WORDED_TEXT.has(node.type)) return typeof node.children[0] === 'string' ? node.children[0] : null
+  if (WORDED_TITLE.has(node.type)) return typeof node.props.title === 'string' ? node.props.title : null
+  return null
+}
+
+/** The item with other words in their place. */
+function withWords(node: ComponentNode, said: string): ComponentNode {
+  if (WORDED_TEXT.has(node.type)) return { ...node, children: [said, ...node.children.slice(1)] }
+  return { ...node, props: { ...node.props, title: said } }
+}
 
 const isNode = (child: ComponentChild | null | undefined): child is ComponentNode =>
   typeof child === 'object' && child !== null && Array.isArray((child as ComponentNode).children)
@@ -229,7 +258,19 @@ export function createMergedDoorSession(
   let refused: string | null = null
   /** When each server last changed each door-wide value control, by `tag instance`. */
   const valueSeen = new Map<string, { text: string; at: number }>()
+  /** The value that the layer last wrote on a server for a door-wide value control, by `tag instance`. */
+  const valueSent = new Map<string, string>()
   let clock = 0
+  /** The row of the sidebar that the person chose, as the merged list names it; null until there is one. */
+  let chosen: string | null = null
+  /** The row that the layer last sent each server to bring it onto the chosen one, by tag. */
+  const rowSent = new Map<string, string>()
+  /** What the layer sends the servers once the state is drawn: the rows and the values that keep them as one. */
+  const queued: Array<() => void> = []
+  let computing = false
+  let again = false
+  /** The ids of the sidebar rows that the door declares as belonging to the whole door. */
+  const wideRows: ReadonlySet<string> = new Set(merge?.rows ?? [])
 
   // What the last merged tree drew: its door-wide callbacks, the item-scoped ones, and its boards.
   let doorWide = new Map<string, DoorWideCallback>()
@@ -328,6 +369,27 @@ export function createMergedDoorSession(
     return { ...node, props, children }
   }
 
+  /**
+   * The items of a joined list, where two servers' items say the same words:
+   * each of those names its machine, so that the person can tell two "Add to
+   * app" buttons apart.
+   */
+  function nameMachines(joined: readonly { record: Record_; node: ComponentNode }[]): ComponentNode[] {
+    const servers = new Map<string, Set<string>>()
+    for (const { record, node } of joined) {
+      const said = wordsOf(node)
+      if (said === null) continue
+      const tags = servers.get(said) ?? new Set<string>()
+      tags.add(record.tag)
+      servers.set(said, tags)
+    }
+    return joined.map(({ record, node }) => {
+      const said = wordsOf(node)
+      if (said === null || (servers.get(said)?.size ?? 0) < 2) return node
+      return withWords(node, words.onMachine(said, record.name))
+    })
+  }
+
   /** The merged tree: the lead's layout, with joined lists, sums, and door-wide presses. */
   function composeMerged(first: Record_, all: Record_[]): ComponentNode | null {
     const indexed = new Map<Record_, Indexed>()
@@ -399,6 +461,26 @@ export function createMergedDoorSession(
         }
         if (newest.value === undefined) delete props[control.value]
         else props[control.value] = newest.value
+        // A server that holds another value is given the newest, where the control only writes it there.
+        const newestText = JSON.stringify(newest.value) ?? 'undefined'
+        for (const record of all) {
+          const theirs = indexed.get(record)?.nodes.get(instance)
+          const writes = record.state!.drawn.get(instance)?.writesOnly
+          if (!theirs || !writes || !record.session || away(record)) continue
+          const key = `${record.tag} ${instance}`
+          if ((JSON.stringify(theirs.props[control.value]) ?? 'undefined') === newestText) {
+            valueSent.delete(key)
+            continue
+          }
+          const id = indexed.get(record)?.callbacks.get(`${instance}#${writes}`)
+          if (!id || valueSent.get(key) === newestText) continue
+          valueSent.set(key, newestText)
+          const session = record.session
+          const value = newest.value
+          queued.push(() => {
+            if (record.session === session) session.dispatch(id, [value])
+          })
+        }
       }
       // A control's edits are answered by every server that it went to, so the newest answer stands.
       const edit = componentEditCallback(node.type)
@@ -413,7 +495,7 @@ export function createMergedDoorSession(
 
       let children: ComponentChild[]
       if (drawn?.list !== undefined && matchesAny(merge?.lists, drawn.list)) {
-        children = []
+        const joined: { record: Record_; node: ComponentNode }[] = []
         for (const record of all) {
           const theirs = indexed.get(record)?.nodes.get(instance)
           if (!theirs) continue
@@ -421,13 +503,17 @@ export function createMergedDoorSession(
           for (const item of theirs.children) {
             if (!isNode(item)) continue
             const scoped = scopeNode(item, record, { item: true, tagIds: true, dim })
-            children.push({
-              ...scoped,
-              ...(item.key === undefined ? {} : { key: tagged(record.tag, item.key) }),
-              ...(dim ? { props: { ...scoped.props, [MERGED_AWAY_PROP]: true } } : {}),
+            joined.push({
+              record,
+              node: {
+                ...scoped,
+                ...(item.key === undefined ? {} : { key: tagged(record.tag, item.key) }),
+                ...(dim ? { props: { ...scoped.props, [MERGED_AWAY_PROP]: true } } : {}),
+              },
             })
           }
         }
+        children = nameMachines(joined)
       } else {
         const items = drawn?.list !== undefined
         children = []
@@ -467,10 +553,7 @@ export function createMergedDoorSession(
     if (lists.length === 0) return null
     const doorWideIds = new Set<string>()
     const leadNav = lists.find((each) => each.record === first)?.nav ?? lists[0]!.nav
-    if (merge)
-      for (const row of leadNav.items)
-        if (lists.every(({ nav }) => nav.items.some((theirs) => theirs.id === row.id && theirs.label === row.label)))
-          doorWideIds.add(row.id)
+    for (const row of leadNav.items) if (wideRows.has(row.id)) doorWideIds.add(row.id)
     navJoined = { doorWide: doorWideIds }
     const items: ExtensionDoorNavItem[] = []
     for (const row of leadNav.items) {
@@ -489,7 +572,9 @@ export function createMergedDoorSession(
         })
       }
     let selected: string | null = null
-    if (shown) {
+    if (merge) {
+      if (chosen !== null && items.some((row) => row.id === chosen)) selected = chosen
+    } else if (shown) {
       const own = shown.state?.nav?.selected ?? null
       selected = own === null ? null : doorWideIds.has(own) ? own : tagged(shown.tag, own)
     } else {
@@ -500,8 +585,82 @@ export function createMergedDoorSession(
     return { items, selected, ...(leadNav.create ? { create: leadNav.create } : {}) }
   }
 
+  /** Work out the state again, then send what keeps the servers as one. A change heard meanwhile runs it again. */
   function recompute(): void {
     if (closed) return
+    if (computing) {
+      again = true
+      return
+    }
+    computing = true
+    try {
+      do {
+        again = false
+        compute()
+      } while (again && !closed)
+    } finally {
+      computing = false
+    }
+    while (queued.length > 0 && !closed) queued.shift()!()
+  }
+
+  /**
+   * Keep every server on the row that the person chose. With none chosen yet,
+   * the door takes the lead's. A server on another row is sent the chosen row
+   * once, unless it is the server that the person acted on last and it moved
+   * to a row by itself: then the door follows it.
+   */
+  function settleRows(first: Record_, all: readonly Record_[]): void {
+    const navOf = (record: Record_) => record.state?.nav ?? null
+    if (chosen === null) {
+      const selected = navOf(first)?.selected ?? null
+      if (selected === null) return
+      if (wideRows.has(selected)) chosen = selected
+      else {
+        chosen = tagged(first.tag, selected)
+        focus = first.tag
+      }
+    }
+    for (let round = 0; round < 3; round += 1) {
+      const machineRow: { tag: string; raw: string } | null =
+        chosen !== null && !wideRows.has(chosen) ? untag(chosen) : null
+      let followed = false
+      for (const record of all) {
+        const nav = navOf(record)
+        if (!nav || away(record) || !record.session) continue
+        if (machineRow && record.tag !== machineRow.tag) continue
+        const want: string = machineRow ? machineRow.raw : chosen!
+        const selected = nav.selected ?? null
+        if (selected === want) {
+          rowSent.delete(record.tag)
+          continue
+        }
+        if (record.tag === overlayServer && selected !== null && !rowSent.has(record.tag)) {
+          chosen = wideRows.has(selected) ? selected : tagged(record.tag, selected)
+          focus = wideRows.has(selected) ? null : record.tag
+          rowSent.clear()
+          followed = true
+          break
+        }
+        if (rowSent.get(record.tag) === want) continue
+        rowSent.set(record.tag, want)
+        const session = record.session
+        queued.push(() => {
+          if (record.session === session) session.navigate('nav.select', { id: want })
+        })
+      }
+      if (!followed) return
+    }
+  }
+
+  /** Whether a server shows the row that the person chose, so that its items belong in the door. */
+  function onChosenRow(record: Record_): boolean {
+    const nav = record.state?.nav
+    if (!nav || chosen === null || !wideRows.has(chosen)) return true
+    return (nav.selected ?? null) === chosen
+  }
+
+  function compute(): void {
     doorWide = new Map()
     itemScoped = new Set()
     boards = new Map()
@@ -522,9 +681,11 @@ export function createMergedDoorSession(
     const run = all.map((record) => `${record.tag}=${record.state!.run}`).join(' ')
     const pendingEdits = [...new Set(all.flatMap((record) => record.state!.pendingEdits))]
     if (all.length === 1) {
-      // One server: its own surface, as it drew it.
+      // One server: its own surface, as it drew it. Its row is what a second server is brought onto.
       const one = first.state!
       focus = null
+      chosen = null
+      rowSent.clear()
       drawnFrom = { kind: 'one', tag: first.tag }
       const tree = one.view!.ok ? one.view!.tree : null
       emit({
@@ -535,6 +696,7 @@ export function createMergedDoorSession(
       })
       return
     }
+    if (merge) settleRows(first, all)
     const focused = focus === null ? null : (all.find((record) => record.tag === focus) ?? null)
     if (focus !== null && !focused) focus = null
     // A door that declares nothing draws the surface of the machine whose row was chosen, the lead's until one is.
@@ -555,20 +717,26 @@ export function createMergedDoorSession(
       })
       return
     }
+    // A server that is not on the chosen row yet is left out until it is, so the door never mixes two rows.
+    const together = all.filter(onChosenRow)
+    if (together.length === 0) return
+    const leads = together[0]!
     drawnFrom = { kind: 'merged' }
-    const tree = composeMerged(first, all)
-    const leadView = first.state!.view!
-    const warnings = [...new Set(all.flatMap((record) => (record.state!.view?.ok ? record.state!.view.warnings : [])))]
+    const tree = composeMerged(leads, together)
+    const leadView = leads.state!.view!
+    const warnings = [
+      ...new Set(together.flatMap((record) => (record.state!.view?.ok ? record.state!.view.warnings : []))),
+    ]
     emit({
       view: leadView.ok ? { ok: true, tree, nodes: leadView.nodes, warnings } : leadView,
       run,
       // Every server is away: the door cannot take a press until one comes back.
-      unavailable: all.every(away) ? (first.state!.unavailable ?? null) : null,
+      unavailable: together.every(away) ? (leads.state!.unavailable ?? null) : null,
       refused,
       pendingEdits,
       nav: joinNav(first, all, null),
-      drawn: first.state!.drawn,
-      layout: first.state!.layout,
+      drawn: leads.state!.drawn,
+      layout: leads.state!.layout,
     })
   }
 
@@ -719,7 +887,7 @@ export function createMergedDoorSession(
         only?.session!.navigate(event, payload)
         return
       }
-      const { doorWide: wideRows } = navJoined
+      const { doorWide: wideRowsShown } = navJoined
       if (event === 'nav.create') {
         const to = (focus !== null && byTag(focus)) || lead()
         if (!to?.session) return
@@ -732,17 +900,23 @@ export function createMergedDoorSession(
       if (typeof id !== 'string') return
       const own = untag(id)
       const record = own ? byTag(own.tag) : undefined
-      if (own && record?.session && !wideRows.has(id)) {
+      if (own && record?.session && !wideRowsShown.has(id)) {
         if (event === 'nav.select') {
           focus = record.tag
           overlayServer = record.tag
+          chosen = id
+          rowSent.clear()
         }
         record.session.navigate(event, { ...payload, id: own.raw })
         recompute()
         return
       }
-      if (!wideRows.has(id)) return
-      if (event === 'nav.select') focus = null
+      if (!wideRowsShown.has(id)) return
+      if (event === 'nav.select') {
+        focus = null
+        chosen = id
+        rowSent.clear()
+      }
       for (const each of all) each.session!.navigate(event, payload)
       recompute()
     },

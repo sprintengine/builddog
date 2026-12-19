@@ -87,7 +87,7 @@ const LAYOUT = [
   },
 ]
 
-const MERGE = { lists: ['/lanes/*', '/projects'], sum: ['/view/counts/*'] }
+const MERGE = { lists: ['/lanes/*', '/projects'], sum: ['/view/counts/*'], rows: ['*'] }
 
 type Card = { id: string; title: string }
 type Data = {
@@ -139,6 +139,7 @@ function fakeServer(options: {
   let push: ((payload: StudioSurfacePush) => void) | null = null
   let end: ((message: string | null) => void) | null = null
   let revision = 1
+  let applied = 0
   const heard: Heard[] = []
   const read = (path: string): unknown =>
     path
@@ -170,6 +171,7 @@ function fakeServer(options: {
   const channel: SurfaceChannel = {
     subscribe(_args, on) {
       viewer += 1
+      applied = 0
       push = on.onPayload
       end = on.onEnd
       on.onPayload({ type: 'down', viewer: `v${viewer}`, down: snapshot() } as StudioSurfacePush)
@@ -196,7 +198,7 @@ function fakeServer(options: {
         down: {
           surface: SURFACE,
           revision,
-          appliedEdit: up.edit,
+          appliedEdit: (applied = up.edit),
           ...(typeof refused === 'string' ? { refused } : {}),
           messages: writes.map((write) => ({
             version: '1.0',
@@ -229,7 +231,8 @@ function fakeServer(options: {
         down: {
           surface: SURFACE,
           revision,
-          appliedEdit: 0,
+          // The newest edit that this server answered: a worker's own change does not take one back.
+          appliedEdit: applied,
           messages: [{ version: '1.0', updateDataModel: { surfaceId: SURFACE, path, value: structuredClone(value) } }],
         },
       } as StudioSurfacePush)
@@ -603,4 +606,94 @@ test('closing the merged door closes every server’s session', () => {
   }
   merged.close()
   assert.equal(closed, 2)
+})
+
+/** Lets the sessions send what they queued. */
+const settled = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+/** Two machines, each with its own projects, and the row that each opens on. */
+function machinesWith(options: { a: string[]; b: string[]; bOpensOn?: string }) {
+  const a = fakeServer({
+    data: boardData({ todo: [{ id: 't1', title: 'A one' }] }, options.a),
+    onAction: boardWorker('mac-mini'),
+  })
+  const bData = boardData({ todo: [{ id: 't1', title: 'B one' }] }, options.b)
+  if (options.bOpensOn) bData.view.nav = { selected: options.bOpensOn }
+  const b = fakeServer({ data: bData, onAction: boardWorker('dev-macbook-air') })
+  const servers: MergedDoorServer[] = [
+    { key: 'local', name: 'mac-mini', session: a.session(), own: true },
+    { key: 'tailnet:air', name: 'dev-macbook-air', session: b.session() },
+  ]
+  const merged = createMergedDoorSession({ merge: MERGE, words }, servers)
+  return { a, b, merged, servers }
+}
+
+test('the door keeps every server on the row that the person chose, and sends it again to one that moves', async () => {
+  // The other machine opens on the row that was chosen there last.
+  const { b, merged } = machinesWith({ a: ['builddog'], b: ['website'], bOpensOn: 'p:website' })
+  await settled()
+  assert.deepEqual(b.heard.at(-1), { name: 'nav.select', context: { id: '*' } })
+  assert.equal(merged.state().nav!.selected, '*')
+  assert.deepEqual(lanes(merged).todo.cards, ['A one', 'B one'])
+  // A server that moves to another row by itself is sent the chosen row again, and its items wait until it is there.
+  const told = b.heard.length
+  b.update('/view/nav/selected', 'p:website')
+  await settled()
+  assert.equal(b.heard.length, told + 1)
+  assert.deepEqual(b.heard.at(-1), { name: 'nav.select', context: { id: '*' } })
+  assert.deepEqual(lanes(merged).todo.cards, ['A one', 'B one'])
+  assert.equal(merged.state().nav!.selected, '*')
+})
+
+test('the door follows the server that the person acted on when it moves to its own row', async () => {
+  const { a, b, merged } = machinesWith({ a: ['builddog'], b: ['website'] })
+  await settled()
+  // "New feature" goes to the lead, which then shows the new feature's project.
+  merged.navigate('nav.create', {} as never)
+  await settled()
+  assert.deepEqual(a.heard.at(-1)?.name, 'nav.create')
+  const told = b.heard.length
+  a.update('/view/nav/selected', 'p:builddog')
+  await settled()
+  const builddog = merged.state().nav!.items.find((row) => row.label === 'builddog')!
+  assert.equal(merged.state().nav!.selected, builddog.id)
+  assert.deepEqual(lanes(merged).todo.cards, ['A one'])
+  assert.equal(b.heard.length, told, 'the other machine is not moved')
+})
+
+test("a row that two machines list with the same id is each machine's own, and Enter there reaches that machine", () => {
+  const { a, b, merged } = machinesWith({ a: ['app'], b: ['app'] })
+  const nav = merged.state().nav!
+  assert.deepEqual(
+    nav.items.map((row) => [row.label, row.section ?? null]),
+    [
+      ['All projects', null],
+      ['app', 'mac-mini'],
+      ['app', 'dev-macbook-air'],
+    ],
+  )
+  assert.notEqual(nav.items[1]!.id, nav.items[2]!.id)
+  // The two "app" buttons each name their machine.
+  const buttons = find(tree(merged), byId('add'))!.children.map((button) => (button as ComponentNode).children[0])
+  assert.deepEqual(buttons, ['app on mac-mini', 'app on dev-macbook-air'])
+  merged.navigate('nav.select', { id: nav.items[1]!.id })
+  assert.deepEqual(a.heard.at(-1), { name: 'nav.select', context: { id: 'p:app' } })
+  const told = b.heard.length
+  merged.dispatch(callback(find(tree(merged), byId('draft')), 'onSubmit'), ['Same title'])
+  assert.equal(a.heard.at(-1)?.name, 'task.add')
+  assert.equal(b.heard.length, told, 'the other machine adds nothing')
+})
+
+test('a field that only writes its value holds the same words on every server', () => {
+  const { a, b, merged, servers } = machinesWith({ a: ['builddog'], b: ['website'] })
+  merged.dispatch(callback(find(tree(merged), byId('draft')), 'onChange'), ['Fix login'], { edit: 1 })
+  const told = a.heard.length
+  // The other machine adds the task and empties its field.
+  const website = find(tree(merged), (node) => node.type === 'Button' && node.children[0] === 'website')!
+  merged.dispatch(callback(website, 'onPress'), [], { gesture: true })
+  assert.equal(b.heard.at(-1)?.context.title, 'Fix login')
+  assert.equal(find(tree(merged), byId('draft'))!.props.value, '')
+  // The lead's own field is emptied too, so a button there would send no stale words, and the lead heard nothing.
+  assert.equal(find(tree(servers[0]!.session), byId('draft'))!.props.value, '')
+  assert.equal(a.heard.length, told)
 })

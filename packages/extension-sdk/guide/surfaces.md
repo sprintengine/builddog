@@ -63,7 +63,7 @@ A surface door says what merges with `merge` in extension.json:
   "title": "Board",
   "ui": "surface",
   "sidebar": true,
-  "merge": { "lists": ["/lanes/*", "/projects"], "sum": ["/view/counts/*"] }
+  "merge": { "lists": ["/lanes/*", "/projects"], "sum": ["/view/counts/*"], "rows": ["*"] }
 }]
 ```
 
@@ -75,6 +75,9 @@ Each path is a JSON Pointer into the door's data. Only its last segment may be
   `each(path, key, …)`, outside the items of any other joined list.
 - A path in `sum` names a number that is bound directly to a prop, such as a
   Lane's `count`, or to a Text's `text`.
+- `rows` names the ids of the sidebar rows that belong to the whole door, such
+  as an "All projects" row whose id is `*`. Every other row belongs to the
+  machine that lists it.
 
 The validator refuses `merge` on a frame door (`"ui": "html"`), because a
 client cannot merge a frame. It also refuses a `merge` that names no path,
@@ -99,15 +102,27 @@ extension by name rather than drawing the door half-understood.
   it goes to that server. Closing it closes it on every server.
 - A control outside every joined item, such as a text field or a switch, shows
   the value of the server that changed it last. So when one server empties a
-  field after it made a record, the field shows empty.
+  field after it made a record, the field shows empty. A control that only
+  writes its value to `/view`, with no action of its own, such as a text field
+  bound to `/view/draft`, holds one value on every server: the client writes
+  the newest value on the others too, so a condition or an action's context
+  that reads it reads the same words everywhere.
 - A Board's move goes to the card's server, and the card stays on that
   server. A card cannot move to another machine.
 - A value that is bound to a sum path is added up across the servers.
-- The door's sidebar list at `/nav` is joined. A row that every server lists
-  with the same id and the same label belongs to the whole door, such as "All
-  projects", and it is shown once. Every other row is grouped under its
-  machine's name, and choosing one machine's row shows that machine's surface
-  alone.
+- The door's sidebar list at `/nav` is joined. A row whose id is in `rows`
+  belongs to the whole door, such as "All projects", and it is shown once.
+  Every other row is grouped under its machine's name, even when another
+  machine lists a row with the same id, because two machines' projects are
+  different records even at the same path. Choosing one machine's row shows
+  that machine's surface alone.
+- The client owns the row that is chosen, and keeps every server on it. A
+  server that opens on the row that it remembers is sent the chosen row
+  instead, and its items are left out until it is there. When the server that
+  the person acted on last moves to one of its own rows, as after it made a
+  new feature and shows its project, the door follows it.
+- When two machines' items in a joined list say the same words, such as two
+  "Add to app" buttons, each names its machine.
 - A server whose layout differs from the lead's is left out, for example while
   the machines are part way through an update, and the client writes the
   reason to its diagnostics log.
@@ -139,8 +154,9 @@ cannot merge, so each machine's frame door is a door of its own.
 
 A board in the style of Sprint Engine puts these together. Each lane is a list
 of its own at `/lanes/<lane>`, each viewer's counts are at
-`/view/counts/<lane>`, the sidebar's list at `/nav` holds the projects, and a
-picker at `/projects` chooses the project for a new task:
+`/view/counts/<lane>`, the sidebar's list at `/nav` holds "All projects" and
+then the projects, and a button for each project at `/projects` adds a new
+task there:
 
 ```ts
 const card = () => BoardCard({ cardId: bind('id'), title: bind('title'), draggable: true })

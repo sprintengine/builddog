@@ -100,7 +100,12 @@ export type SurfaceView = ComponentTreeResult
  * that is bound straight to one (`text` included). Paths are absolute, as
  * they were resolved for that instance.
  */
-export type SurfaceDrawnNode = { list?: string; bound?: Readonly<Record<string, string>> }
+export type SurfaceDrawnNode = {
+  list?: string
+  bound?: Readonly<Record<string, string>>
+  /** A value control's change that only writes its value here, and sends the worker nothing. */
+  writesOnly?: string
+}
 
 /**
  * The name of a component instance in the tree: the root is `"root"`, a
@@ -1088,6 +1093,8 @@ export function createSurfaceReader(options: SurfaceReaderOptions): SurfaceReade
       for (const [prop, spec] of Object.entries(specs)) {
         const writes = prop === change && Object.keys(bound).length > 0 ? bound : undefined
         if (!spec.action || (raw[prop] === undefined && !writes)) continue
+        if (control && writes && raw[prop] === undefined)
+          nextDrawn.set(instance, { ...nextDrawn.get(instance), writesOnly: prop })
         props[prop] = callback(instance, prop, {
           componentId,
           type,
