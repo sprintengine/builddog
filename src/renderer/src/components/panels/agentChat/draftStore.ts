@@ -57,9 +57,12 @@ export type PendingComposerSend = {
 /**
  * A message that the person sent while the chat could not take it yet (its
  * machine was not answering, or a turn was at work), which waits in the chat
- * view's queue. It is kept here as well, so that closing the chat, a reload
- * or a quit does not lose it: the next view of the chat puts it back in the
- * composer.
+ * view's queue. It is kept in storage as well, so that closing the chat, a
+ * reload or a quit does not lose it: the next view of the chat puts it back in
+ * the composer. Each chat's is an entry of its own (`QUEUED_ENTRY`), read and
+ * written straight through, never held in a window's memory: another window
+ * that takes it (a chat moved to a new window) leaves this one nothing to put
+ * back, or to write back with the drafts.
  */
 export type QueuedComposerTurn = {
   text: string
@@ -74,6 +77,8 @@ export type QueuedComposerTurn = {
 }
 /** The most a pending send's pictures may take in storage, which every draft shares. */
 export const MAX_PENDING_PICTURE_CHARS = 600_000
+/** Where each chat's queued turn is kept: this, then the chat's key (`chatMemoryKey`). */
+export const QUEUED_ENTRY = 'builddog-conversation-queued:'
 const MAX_PENDING_SENDS = 50
 const MAX_DRAFT_FILES = 50
 // Filed under the chat's address and the agent (`chatMemoryKey`). A blob from
@@ -202,15 +207,12 @@ function withoutForgottenChats(blob: string): string {
   const forgotten = forgottenEnvironments()
   if (Object.keys(forgotten).length === 0) return blob
   try {
-    const envelope = JSON.parse(blob) as { state?: { drafts?: object; sends?: object; queued?: object } }
+    const envelope = JSON.parse(blob) as { state?: { drafts?: object; sends?: object } }
     const state = envelope.state
     if (!state) return blob
     const kept = (records: object | undefined) =>
       records && Object.fromEntries(Object.entries(records).filter(([key]) => !isForgottenChatKey(key, forgotten)))
-    return JSON.stringify({
-      ...envelope,
-      state: { ...state, drafts: kept(state.drafts), sends: kept(state.sends), queued: kept(state.queued) },
-    })
+    return JSON.stringify({ ...envelope, state: { ...state, drafts: kept(state.drafts), sends: kept(state.sends) } })
   } catch {
     return blob
   }
@@ -325,8 +327,7 @@ type DraftState = {
   readSend(chat: string, agentId: string): PendingComposerSend | null
   /** Keep (or, with null, let go of) the chat's pending send. */
   putSend(chat: string, agentId: string, send: PendingComposerSend | null): void
-  /** Each chat's turn that waits in its view's queue (`QueuedComposerTurn`). */
-  queued: Record<string, QueuedComposerTurn>
+  /** The turn that waits in the chat's queue (`QueuedComposerTurn`), as storage holds it now. */
   readQueued(chat: string, agentId: string): QueuedComposerTurn | null
   /** Keep (or, with null, let go of) the turn that waits in the chat's queue. */
   putQueued(chat: string, agentId: string, turn: QueuedComposerTurn | null): void
@@ -350,25 +351,51 @@ export function createComposerDraftStore(storage: StateStorage, now = Date.now) 
       return { drafts }
     }),
   )
+  // The queued turns, each under its own entry (`QUEUED_ENTRY`). Web storage
+  // lists its entries; a storage that cannot (this page's memory) keeps one
+  // per chat and lets go of it when it is taken.
+  const listed = storage as Partial<Pick<Storage, 'key' | 'length'>>
+  const queuedKeys = (): string[] => {
+    if (typeof listed.key !== 'function' || typeof listed.length !== 'number') return []
+    const keys: string[] = []
+    for (let index = 0; index < listed.length; index += 1) {
+      const name = listed.key(index)
+      if (name?.startsWith(QUEUED_ENTRY)) keys.push(name.slice(QUEUED_ENTRY.length))
+    }
+    return keys
+  }
+  const removeQueued = (key: string) => {
+    try {
+      storage.removeItem(QUEUED_ENTRY + key)
+    } catch {
+      // Nothing to do: the next take reads it, and lets go of it again.
+    }
+  }
+  const readQueuedEntry = (key: string): QueuedComposerTurn | null => {
+    try {
+      const raw = storage.getItem(QUEUED_ENTRY + key)
+      return typeof raw === 'string' ? normalizeQueuedTurn(JSON.parse(raw)) : null
+    } catch {
+      return null
+    }
+  }
   const store = createStore<DraftState>()(
     persist(
       (set, get) => ({
         drafts: {},
         sends: {},
-        queued: {},
         forgetChats: (isGone) => {
-          const { drafts, sends, queued } = get()
+          const { drafts, sends } = get()
           const kept = <T>(records: Record<string, T>) =>
             Object.fromEntries(Object.entries(records).filter(([key]) => !isGone(key)))
           const nextDrafts = kept(drafts)
           const nextSends = kept(sends)
-          const nextQueued = kept(queued)
           if (
             Object.keys(nextDrafts).length !== Object.keys(drafts).length ||
-            Object.keys(nextSends).length !== Object.keys(sends).length ||
-            Object.keys(nextQueued).length !== Object.keys(queued).length
+            Object.keys(nextSends).length !== Object.keys(sends).length
           )
-            set({ drafts: nextDrafts, sends: nextSends, queued: nextQueued })
+            set({ drafts: nextDrafts, sends: nextSends })
+          for (const key of queuedKeys()) if (isGone(key)) removeQueued(key)
         },
         readSend: (chat, agentId) => get().sends[keyOf(chat, agentId)] ?? null,
         putSend: (chat, agentId, send) =>
@@ -380,18 +407,37 @@ export function createComposerDraftStore(storage: StateStorage, now = Date.now) 
             else delete sends[keyOf(chat, agentId)]
             return { sends: boundedSends(sends) }
           }),
-        readQueued: (chat, agentId) => get().queued[keyOf(chat, agentId)] ?? null,
+        readQueued: (chat, agentId) => {
+          const key = keyOf(chat, agentId)
+          // A removed machine's chat keeps nothing here (`forgottenEnvironments.ts`).
+          if (isForgottenChat(chat)) {
+            removeQueued(key)
+            return null
+          }
+          return readQueuedEntry(key)
+        },
         putQueued: (chat, agentId, turn) => {
           const key = keyOf(chat, agentId)
-          // Nothing to let go of: the store, and so its storage, is left as it is.
-          if (!turn && !(key in get().queued)) return
-          set((state) => {
-            if (turn && isForgottenChat(chat)) return state
-            const queued = { ...state.queued }
-            if (turn) queued[key] = turn
-            else delete queued[key]
-            return { queued: boundedSends(queued) }
-          })
+          if (!turn || isForgottenChat(chat)) {
+            removeQueued(key)
+            return
+          }
+          try {
+            storage.setItem(QUEUED_ENTRY + key, JSON.stringify(turn))
+          } catch {
+            // Storage is full: the turn still waits in the view's queue.
+            return
+          }
+          // The newest ones, a bounded number of them, as with pending sends.
+          const newest = boundedSends(
+            Object.fromEntries(
+              queuedKeys().flatMap((other) => {
+                const found = readQueuedEntry(other)
+                return found ? [[other, found] as const] : []
+              }),
+            ),
+          )
+          for (const other of queuedKeys()) if (!(other in newest)) removeQueued(other)
         },
         read: (chat, agentId) => {
           const key = keyOf(chat, agentId)
@@ -425,7 +471,7 @@ export function createComposerDraftStore(storage: StateStorage, now = Date.now) 
         version: 2,
         migrate: (persisted) => persisted as DraftState,
         storage: createJSONStorage(() => persisted.storage),
-        partialize: (state) => ({ drafts: state.drafts, sends: state.sends, queued: state.queued }),
+        partialize: (state) => ({ drafts: state.drafts, sends: state.sends }),
         merge: (persisted, current) => {
           const forgotten = forgottenEnvironments()
           const raw = persisted && typeof persisted === 'object' && 'drafts' in persisted ? persisted.drafts : null
@@ -445,21 +491,7 @@ export function createComposerDraftStore(storage: StateStorage, now = Date.now) 
               const value = normalizePendingSend(candidate)
               if (value) sends[key] = value
             }
-          const rawQueued =
-            persisted && typeof persisted === 'object' && 'queued' in persisted ? persisted.queued : null
-          const queued: Record<string, QueuedComposerTurn> = Object.create(null)
-          if (rawQueued && typeof rawQueued === 'object')
-            for (const [key, candidate] of Object.entries(rawQueued)) {
-              if (isForgottenChatKey(key, forgotten)) continue
-              const value = normalizeQueuedTurn(candidate)
-              if (value) queued[key] = value
-            }
-          return {
-            ...current,
-            drafts: bounded(drafts),
-            sends: boundedSends(sends),
-            queued: boundedSends(queued),
-          }
+          return { ...current, drafts: bounded(drafts), sends: boundedSends(sends) }
         },
       },
     ),

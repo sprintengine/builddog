@@ -293,29 +293,24 @@ export function useComposerDraft(address: string | null, agentId: string, prefil
   }, [key, update, flushDraft])
   /**
    * Keep the turn that waits in this chat's queue (or, with null, let go of
-   * it), written at once: the queue is the view's, and a reload or a quit
-   * would take it with the view.
+   * it), written to storage at once: the queue is the view's, and a reload or
+   * a quit would take it with the view.
    */
   const keepQueued = useCallback(
-    (turn: { text: string; attachments: ConversationImageAttachment[]; metadata: ComposerDraftMetadata } | null) => {
-      const state = store.getState()
-      if (!turn && !state.readQueued(chat, agentId)) return
-      state.putQueued(
-        chat,
-        agentId,
-        turn ? { text: turn.text, ...turn.metadata, ...keptPictures(turn.attachments), at: Date.now() } : null,
-      )
-      store.flushDrafts()
-    },
+    (turn: { text: string; attachments: ConversationImageAttachment[]; metadata: ComposerDraftMetadata } | null) =>
+      store
+        .getState()
+        .putQueued(
+          chat,
+          agentId,
+          turn ? { text: turn.text, ...turn.metadata, ...keptPictures(turn.attachments), at: Date.now() } : null,
+        ),
     [store, chat, agentId],
   )
   /** Take the turn that a view of this chat left in its queue when it closed, and let go of it. */
   const takeQueued = useCallback((): QueuedComposerTurn | null => {
     const found = store.getState().readQueued(chat, agentId)
-    if (found) {
-      store.getState().putQueued(chat, agentId, null)
-      store.flushDrafts()
-    }
+    if (found) store.getState().putQueued(chat, agentId, null)
     return found
   }, [store, chat, agentId])
   return {
