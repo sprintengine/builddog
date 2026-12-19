@@ -252,9 +252,10 @@ function mbWindowHtml() {
       const x0 = (vw - WW * s) / 2
       view.style.height = `${Math.round((WH + 56) * s)}px`
       mb.style.transform = `translate(${x0.toFixed(2)}px, 0) scale(${s.toFixed(4)})`
-      // The phone stands in front of the window's lower right corner, and
-      // its sentence is on the window beside it.
-      const ps = s * 0.8, px = x0 + (WW - 250) * s, py = (WH + 56 - 790 * 0.8) * s
+      // The phone stands in front of the window's lower right corner, inside
+      // the window's width with room for its tilt, and its sentence is on the
+      // window beside it.
+      const ps = s * 0.8, px = x0 + (WW - 360) * s, py = (WH + 56 - 790 * 0.8) * s
       ph.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) scale(${ps.toFixed(4)})`
       ph.style.removeProperty('--ph-tilt')
       note.style.cssText = `right:${(vw - px + 22 * s).toFixed(1)}px;top:${(py + 170 * s).toFixed(1)}px;transform:scale(${s.toFixed(4)})`
