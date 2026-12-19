@@ -69,13 +69,13 @@ dots (owner ruling 2026-09-28). A toast that survives greyscale is the test.
 
 Five tones, each deciding color, politeness, and persistence:
 
-| Tone        | Mark                               | Role / live           | Auto-dismiss |
-| ----------- | ---------------------------------- | --------------------- | ------------ |
-| `--neutral` | ring with a bar, `status.neutral`  | `status` / `polite`   | 5 s          |
-| `--good`    | check disc, `status.good`          | `status` / `polite`   | 5 s          |
-| `--accent`  | held quarter arc, `accent.primary` | `status` / `polite`   | 5 s          |
-| `--warn`    | ring with "!", `status.warn`       | `alert` / `assertive` | 10 s         |
-| `--danger`  | ring with "×", `status.danger`     | `alert` / `assertive` | 10 s         |
+| Tone        | Mark                                 | Role / live           | Auto-dismiss |
+| ----------- | ------------------------------------ | --------------------- | ------------ |
+| `--neutral` | ring with a bar, `status.neutral`    | `status` / `polite`   | 5 s          |
+| `--good`    | check disc, `status.good`            | `status` / `polite`   | 5 s          |
+| `--accent`  | held quarter arc, `accent.primary`   | `status` / `polite`   | 5 s          |
+| `--warn`    | ring with "!", `status.warn`         | `alert` / `assertive` | 10 s         |
+| `--danger`  | ring with "×", `status.danger`       | `alert` / `assertive` | 10 s         |
 
 **Every tone leaves on its own** (owner ruling 2026-09-28, amending the
 earlier never-for-warn-and-danger). A toast is not the state: Settings ▸ Log
@@ -104,13 +104,13 @@ the action row is a design decision to record here, not a styling choice.
 2026-09-24).** The app-update toast is one toast, shown again in place at each
 step of the update, so the corner always says where the update is:
 
-| Step        | Title                                                           | Actions                                            |
-| ----------- | --------------------------------------------------------------- | -------------------------------------------------- |
+| Step        | Title                                                                      | Actions                                            |
+| ----------- | -------------------------------------------------------------------------- | -------------------------------------------------- |
 | Found       | "BuildDog 0.7.0 is available" (accent mark)                     | **Later** (ghost), **Download** (primary)          |
 | Downloading | "Downloading BuildDog 0.7.0", the percentage as its description | none                                               |
 | Ready       | "BuildDog 0.7.0 is ready" (good mark)                           | **Later** (ghost), **Restart to update** (primary) |
-| Installing  | "Installing update"                                             | **Restarting…**, busy                              |
-| Refused     | "Update not installed", and why (warn mark)                     | **Later** (ghost), **Restart to update** (primary) |
+| Installing  | "Installing update"                                                        | **Restarting…**, busy                              |
+| Refused     | "Update not installed", and why (warn mark)                                | **Later** (ghost), **Restart to update** (primary) |
 
 Nothing downloads until the person presses Download (2026-09-24), unless they
 turned automatic download on in Settings; then the Found and Downloading steps
