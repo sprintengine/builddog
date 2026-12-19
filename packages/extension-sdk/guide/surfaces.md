@@ -131,7 +131,9 @@ extension by name rather than drawing the door half-understood.
 A surface door that declares no `merge` is still one door. Its sidebar lists
 each machine's rows under the machine's name, and choosing a row draws that
 machine's surface. A frame door is the extension's own page, which a client
-cannot merge, so each machine's frame door is a door of its own.
+cannot merge, so each machine's frame door is a door of its own, unless its
+worker sets its list (`"sidebarFromWorker": true`, in the `api-renderer`
+topic).
 
 ### What this asks of a door
 

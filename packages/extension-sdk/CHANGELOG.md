@@ -14,8 +14,8 @@
   machine's rows under the machine's name. Choosing a row draws that
   machine's page and tells it `nav.select`. A page that calls `studio.nav.set`
   with `selected`, or `studio.nav.select`, says which row it shows, and the
-  client follows it. The guide's `panels` topic, section "A door's list in
-  the sidebar", describes it.
+  client follows it. The guide's `api-renderer` topic, section "One door
+  across machines: the list from the worker", describes it.
 - `sidebarFromWorker` is read from BuildDog 0.15.0, so
   `BUILDDOG_EXTENSION_VERSION` is now `0.15.0`, and an extension that declares
   it asks for `engines.studio` `>=0.15.0`.

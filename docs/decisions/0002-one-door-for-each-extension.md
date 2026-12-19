@@ -49,6 +49,25 @@ the tasks of every machine.
   - A server that is away keeps its last items, dimmed. A server whose layout
     does not match the lead's is left out, and the reason goes to the
     diagnostics log.
+- **A frame door joins only its list.** A frame door (`"ui": "html"`) is the
+  extension's own page, which cannot be merged. When its worker sets the
+  door's sidebar list, and the door says so with `"sidebarFromWorker": true`,
+  the client shows it as one door all the same:
+  - Each server's worker sets its own list with `studio.setDoorNav`. The
+    server keeps the last list for each door and sends it to the clients that
+    follow it. The servers still know nothing of each other.
+  - The client joins the lists with the same code that joins a surface door's
+    list, so each machine's rows stand under the machine's name, and two
+    machines' `b1` stay two rows.
+  - The client owns the chosen row as a server and a row. Choosing a row
+    draws that server's frame and sends it `nav.select`. The client follows
+    the row that the frame then selects.
+  - "New …" goes to the lead server, which is the client's own machine when
+    it has the door, and otherwise the first one that answers. A row's menu
+    goes to the row's own server, through its frame.
+  - A server that is away keeps its last rows, dimmed.
+  - A client that cannot draw another server's frame lists only the rows of
+    the servers whose frames it can draw.
 - **The extension decides only what merges.** It never reaches another
   machine, and it does not need to know that it is merged.
 
@@ -62,3 +81,11 @@ the tasks of every machine.
   machine's surface.
 - Sprint Engine declares its merge, and its "add a task" picker sends a new
   task to the server that owns the chosen project.
+- A frame door that does not set `sidebarFromWorker` stays one door for each
+  machine, named for its machine, because its list lives only in its page,
+  and the client cannot read it without drawing every machine's page.
+- `sidebarFromWorker` and the worker's `studio.setDoorNav` are part of the
+  extension manifest and the SDK guide, from SDK 0.15.0. The Studio protocol
+  gains the `extension.doorNav` subscription, which is additive.
+- The server keeps a door's list in memory only. After the server restarts,
+  the list is empty until the worker sets it again.
