@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### Changed (the person settles what agent sync cannot)
+
+- `agentSync.settle` (`{ commandId, item, machineName, keep: 'mine' | 'theirs' }`
+  to `AgentSyncState`, the owner's, under `agent-sync-settle`) answers a setup
+  that waits on the person with one paired machine. `AgentSyncPeerState.waiting`
+  says that it waits: `source` when two machines first meet with different
+  setups, and `conflict` when both changed it apart. Until the person answers,
+  each machine keeps its own. `AgentSyncVersion.shared` says that a version
+  has been shared with another machine. A machine that joins, whose version
+  was never shared, takes a shared one, and `AgentSyncTaken.kept` says that it
+  kept its own copy first. Time no longer decides which setup wins.
+- `agentSync.compare` (`{ item, machineName }` to `{ files }`, the owner's,
+  under `agent-sync-settle`) gives each file of a setup that differs between
+  this machine and a paired one, with both texts, for the person to compare
+  before they answer.
+
 ### Added (extensions held back by a managed policy)
 
 - `policy_blocked`, a new `ModuleResolutionErrorCode`. An installed extension

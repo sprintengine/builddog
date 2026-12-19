@@ -65,12 +65,13 @@ const codeOf = (frame: { t: string; ok?: boolean; error?: { code: string } }) =>
 const resultOf = <T>(frame: { t: string; ok?: boolean; result?: unknown }) =>
   frame.t === 'res' && frame.ok ? (frame.result as T) : null
 
-test('a BuildDog given sync advertises agent-sync, agent-sync-setups and agent-sync-taken; one without it does not, and answers unavailable', async () => {
+test('a BuildDog given sync advertises agent-sync, agent-sync-setups, agent-sync-taken and agent-sync-settle; one without it does not, and answers unavailable', async () => {
   const withSync = await serverWith(syncOverTemporaryHome())
   const owner = await client(withSync.path, OWNER_TOKEN)
   assert.equal(owner.welcome.t === 'welcome' && owner.welcome.capabilities.includes('agent-sync'), true)
   assert.equal(owner.welcome.t === 'welcome' && owner.welcome.capabilities.includes('agent-sync-setups'), true)
   assert.equal(owner.welcome.t === 'welcome' && owner.welcome.capabilities.includes('agent-sync-taken'), true)
+  assert.equal(owner.welcome.t === 'welcome' && owner.welcome.capabilities.includes('agent-sync-settle'), true)
 
   // An older BuildDog, as a newer machine meets it: no capability, so it is not asked.
   const older = await serverWith()
@@ -78,6 +79,7 @@ test('a BuildDog given sync advertises agent-sync, agent-sync-setups and agent-s
   assert.equal(asking.welcome.t === 'welcome' && asking.welcome.capabilities.includes('agent-sync'), false)
   assert.equal(asking.welcome.t === 'welcome' && asking.welcome.capabilities.includes('agent-sync-setups'), false)
   assert.equal(asking.welcome.t === 'welcome' && asking.welcome.capabilities.includes('agent-sync-taken'), false)
+  assert.equal(asking.welcome.t === 'welcome' && asking.welcome.capabilities.includes('agent-sync-settle'), false)
   assert.equal(codeOf(await asking.request('agentSync.versions', {})), 'unavailable')
 })
 
@@ -100,6 +102,10 @@ test('an owner turns sync on, and hears the state change', async () => {
     await owner.request('agentSync.readSetup', { item: 'setup:claude-code' }),
   )
   assert.deepEqual(setup?.files, [{ path: 'CLAUDE.md', data: Buffer.from('# instructions\n').toString('base64') }])
+
+  // An answer that names a machine this one does not sync with is refused.
+  const settle = { commandId: 'c2', item: 'setup:claude-code', machineName: 'mac-mini', keep: 'mine' }
+  assert.equal(codeOf(await owner.request('agentSync.settle', settle)), 'not_found')
 })
 
 test('a paired machine with a workspace read reads versions and files, and nothing else', async () => {
@@ -128,6 +134,7 @@ test('a paired machine with a workspace read reads versions and files, and nothi
     ['agentSync.state', {}],
     ['agentSync.setSettings', { commandId: 'p1', enabled: false }],
     ['agentSync.readSetup', { item: 'setup:claude-code' }],
+    ['agentSync.settle', { commandId: 'p2', item: 'setup:claude-code', machineName: 'mac-mini', keep: 'theirs' }],
   ] as const)
     assert.equal(codeOf(await peer.request(method, params)), 'owner_required', method)
 })

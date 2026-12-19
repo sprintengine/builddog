@@ -17,6 +17,7 @@ import { copy as appCopy } from '../../../../shared/copy'
 // until it is there.
 const DiffViewerWindow = lazy(() => import('./DiffViewerWindow'))
 const CheckpointDiffWindow = lazy(() => import('./CheckpointDiffWindow'))
+const SetupCompareWindow = lazy(() => import('./SetupCompareWindow'))
 const ExternalEditorWindow = lazy(() => import('./ExternalEditorWindow'))
 const PanePopOutWindow = lazy(() => import('../workspace/pane/popout/PanePopOutWindow'))
 
@@ -131,6 +132,12 @@ export default function AuxWindowApp() {
   }
 
   if (descriptor.kind === 'diff') {
+    if (params.setupCompare)
+      return (
+        <Suspense fallback={<AuxLoading />}>
+          <SetupCompareWindow request={params.setupCompare} nonce={retargetNonce} />
+        </Suspense>
+      )
     if (params.checkpoint)
       return (
         <Suspense fallback={<AuxLoading />}>

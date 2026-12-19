@@ -286,8 +286,44 @@ reads and changes a machine's sync with them. `agentSync.setSettings` takes
 setup reads the other's and writes its own. When it takes a setup that was
 changed apart from its own, it first copies the files that it loses into
 `agent-sync-replaced` in its data folder, and keeps the last ten such takes of
-each runtime. A first version, which a machine makes when it joins, never wins
-over a version with a history.
+each runtime.
+
+Time does not decide which setup wins (owner ruling 2026-12-19, capability
+`agent-sync-settle`). An update, a version that descends from this machine's,
+is taken. A version says `shared: true` once it has been shared with another
+machine: taken from one, found the same as one's, or settled with one. An edit
+of a shared version is shared too, and a version that was only ever edited on
+its own machine is not. A machine that joins, whose version was never shared,
+takes a shared version, and keeps its own copy as above. The push
+`agentSync.taken` then carries `kept: true`. Two versions that were never
+shared, and that differ, are the first meeting of two machines, whatever
+either one edited meanwhile, and wait for the person to choose which machine
+is the source. Two shared versions that were both changed from the same point
+are a conflict, and wait for the person to keep one side. A machine from
+before `shared` sends no such field, so its versions read as never shared,
+and the item waits for the person rather than being taken. While
+an item waits, each machine keeps its own and the item does not sync, and
+`agentSync.state` says so for the other machine with `waiting` (`source` or
+`conflict`). `agentSync.settle` (`{ commandId, item, machineName, keep }`, where
+`keep` is `mine` or `theirs`) gives the answer. It is an owner's
+(`settings:write`). The machine that answers keeps the side that loses in its
+`agent-sync-replaced`, and records the side that it keeps as a version that
+descends from both, so the other machine takes it as an update when it next
+asks. An item that no longer waits is left as it is. A setup past the limits
+on either machine is not synced, so it waits on no one, and an answer for it
+is refused and changes nothing. Keeping this machine's side is refused too
+while a take into it has stopped part way, because what it holds is then a mix
+of both sides. Taking the other's again is the retry. The answer itself is
+not announced with `agentSync.taken`, because the person just gave it.
+`agentSync.compare` (`{ item, machineName }` to `{ files }`, an owner's on
+`files:read`) reads both sides now and gives each file that differs with both
+texts, null where a side has no such file, and `notText` for a file that is
+not UTF-8 text. A machine from before
+`agent-sync-settle` still settles such a setup by time, and it keeps what it
+loses in the same way, so nothing is lost while two machines run different
+builds. An item that is synced only as an instructions file, with a machine
+from before whole setups, waits in the same way but has no answer, and stays
+unsynced.
 
 A machine says which files sync took from a paired machine and wrote there
 (capability `agent-sync-taken`, 2026-12-14). Its push `agentSync.taken` carries

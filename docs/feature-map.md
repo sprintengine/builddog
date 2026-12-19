@@ -494,8 +494,8 @@ the machine switches from the existing setup to BuildDog's own while it is still
 `src/server/agent-setup-import/agent-setup-import-service.test.ts`.
 
 **Agent setups kept the same across paired machines** (each agent runtime's whole setup in BuildDog's own folder,
-off until a machine turns it on in Settings ▸ Agents): the service that takes checksums, keeps versions and takes
-the newest setup in `src/server/agent-sync/` (`agent-sync-service.ts`, `runtime-setups.ts` for the files that each
+off until a machine turns it on in Settings ▸ Agents): the service that takes checksums, keeps versions, takes
+updates and settles a setup that waits on the person in `src/server/agent-sync/` (`agent-sync-service.ts`, `runtime-setups.ts` for the files that each
 runtime's setup holds, `setup-files.ts` for reading and writing a setup, swapping home folders and leaving out
 BuildDog's own entries, `replaced-files.ts` for the copy of what a conflict overwrites, `sync-versions.ts` for how two versions relate, `sync-store.ts` for the record in the data
 folder); the wire `agentSync.*` behind the `agent-sync` and `agent-sync-setups` capabilities in

@@ -343,6 +343,7 @@ import { isGlobalShortcutSuppressedTarget, isTerminalKeyTarget } from '../../uti
 import { cycleFocusedControlTabScope } from '../../utils/controlTab'
 import { useModuleNotificationIngest } from './useModuleNotificationIngest'
 import { useAgentSyncTakenToast } from './useAgentSyncTakenToast'
+import { useAgentSyncWaitingToast } from './useAgentSyncWaitingToast'
 import { createAppUpdateToastDriver, showAppUpdateOutcomeToast } from './manager/appUpdateToast'
 import { AppUpdateRailButton } from './AppUpdateRailButton'
 import { retractSettledCliUpdateToasts, showCliUpdateToast } from './manager/cliUpdateToast'
@@ -792,6 +793,7 @@ export default function WorkspaceManager() {
   const activeWorkspace = visibleWorkspaces.find((workspace) => workspace.id === windowActiveWorkspaceId) ?? null
   // Files that agent sync took from a paired machine: one toast, in the primary window alone.
   useAgentSyncTakenToast(isPrimaryWorkspaceWindow, windowActiveWorkspaceId)
+  useAgentSyncWaitingToast(isPrimaryWorkspaceWindow)
   // An agent's editor.open / open_diff: this window opens it when the
   // workspace is the one it shows, and claims what waited for it otherwise.
   useAgentEditorReveal(windowActiveWorkspaceId)
