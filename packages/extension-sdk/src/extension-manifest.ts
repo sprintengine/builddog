@@ -86,11 +86,13 @@ export const EXTENSION_MANIFEST_SINCE = '0.13.0'
  * The newest `since` this Studio reads. An extension whose `engines.studio`
  * asks for more is refused by name rather than loaded half-understood.
  */
-export const BUILDDOG_EXTENSION_VERSION = '0.14.0'
+export const BUILDDOG_EXTENSION_VERSION = '0.15.0'
 
 const V1 = EXTENSION_MANIFEST_SINCE
 /** The BuildDog that first merges a door across machines (a door's `merge`). */
 const V0_14 = '0.14.0'
+/** The BuildDog that first joins a frame door's sidebar across machines (a door's `sidebarFromWorker`). */
+const V0_15 = '0.15.0'
 
 // ── Vocabularies ────────────────────────────────────────────────────────────
 
@@ -452,6 +454,12 @@ const doorObject = (): ObjectNode => {
         since: V0_14,
         example: { lists: ['/lanes/*', '/projects'], sum: ['/view/counts/*'] },
       },
+      sidebarFromWorker: {
+        node: { kind: 'boolean' },
+        doc: 'For a door with `ui` `html` and `sidebar`: the extension’s worker (`main`) sets the door’s sidebar list with `studio.setDoorNav(door, nav)`, and the page does not. BuildDog keeps the last list that the worker set, and every client reads it without loading the page. When the extension is installed on several machines, a client shows one door, and its sidebar joins every machine’s rows, each machine’s under the machine’s name. Choosing a row draws that machine’s page and tells it `nav.select`. The page may still call `studio.nav.set` or `studio.nav.select` to say which row it shows, and the client follows it, but its rows come from the worker alone. Run the worker in the background (`background: true`), so that it sets the list when BuildDog starts.',
+        since: V0_15,
+        example: true,
+      },
     },
     schemaAllOf: [
       // A surface door has no entry; every other door has one.
@@ -466,6 +474,15 @@ const doorObject = (): ObjectNode => {
         if: { required: ['merge'] },
         // oxlint-disable-next-line unicorn/no-thenable -- JSON Schema's own keyword, never awaited
         then: { properties: { ui: { const: 'surface' } }, required: ['ui'] },
+      },
+      // Only a frame door's worker sets its list: a surface door keeps it in its model at `/nav`.
+      {
+        if: { properties: { sidebarFromWorker: { const: true } }, required: ['sidebarFromWorker'] },
+        // oxlint-disable-next-line unicorn/no-thenable -- JSON Schema's own keyword, never awaited
+        then: {
+          properties: { ui: { not: { const: 'surface' } }, sidebar: { const: true } },
+          required: ['sidebar'],
+        },
       },
     ],
   }
@@ -1775,13 +1792,20 @@ export type ExtensionDoorFields = {
  * `entry` draws it in a frame, which is never merged.
  */
 export type ExtensionDoorContribution =
-  | (ExtensionSurfaceContribution & ExtensionDoorFields & { ui?: 'html'; merge?: undefined })
+  | (ExtensionSurfaceContribution &
+      ExtensionDoorFields & {
+        ui?: 'html'
+        merge?: undefined
+        /** The worker sets the door's sidebar list (`studio.setDoorNav`), which a client joins across machines. */
+        sidebarFromWorker?: boolean
+      })
   | (Omit<ExtensionSurfaceContribution, 'entry' | 'ui'> &
       ExtensionDoorFields & {
         ui: 'surface'
         entry?: undefined
         /** Which lists of the door's data a client joins, and which values it adds up, across machines. */
         merge?: ExtensionDoorMerge
+        sidebarFromWorker?: undefined
       })
 /**
  * A panel: with `ui` `surface`, drawn by the layout and data that the
@@ -2069,6 +2093,22 @@ function crossFieldIssues(manifest: ExtensionManifest, options: ExtensionManifes
         message:
           'is required for a door with "ui": "html", which draws its own page in a frame. A door that BuildDog draws with its own controls has "ui": "surface" and no entry.',
       })
+    // A frame door's worker may set its sidebar list, which a client then
+    // joins across machines. It needs the worker and the sidebar, and a
+    // surface door keeps its list in its model instead.
+    if ((door as { sidebarFromWorker?: boolean }).sidebarFromWorker === true) {
+      const at = `${path}.sidebarFromWorker`
+      if (door.ui === 'surface')
+        issues.push({
+          path: at,
+          message:
+            'is given only for a door with "ui": "html". A surface door keeps its list in its model at /nav, which its worker sets already.',
+        })
+      else if (door.sidebar !== true)
+        issues.push({ path: at, message: 'needs "sidebar": true, since the list that the worker sets is the sidebar.' })
+      else if (manifest.main === undefined)
+        issues.push({ path: at, message: 'needs a worker (main), which sets the list with studio.setDoorNav.' })
+    }
     // A client merges a surface door's data across machines. It cannot merge
     // a frame, and a merge that names no path says nothing.
     const merge = (door as { merge?: ExtensionDoorMerge }).merge

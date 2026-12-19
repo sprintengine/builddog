@@ -56,6 +56,7 @@ import {
   type PanelOpenBudgets,
 } from '../../../packages/extension-sdk/src/panels'
 import type { JsonValue } from '../../../packages/extension-sdk/src/json-value'
+import { doorNavProblem, normalizeDoorNav, type ExtensionDoorNav } from '../../../packages/extension-sdk/src/door-nav'
 import type { StudioExtensionCallAnswer } from '../../../packages/studio-protocol/src/public'
 import {
   createExtensionFrameCalls,
@@ -419,6 +420,12 @@ export type MainHost = {
    */
   hiddenPage(id: string): HiddenPageHandle
   /**
+   * Set the sidebar list of one of this module's frame doors that says
+   * `sidebarFromWorker` (`publishDoorNav` in the kernel's options). The
+   * module's id is stamped here, so a module sets only its own doors' lists.
+   */
+  setDoorNav(door: string, nav: ExtensionDoorNav): Promise<void>
+  /**
    * Push an event to this module's renderer half — the subscribe verb the
    * request/response bridge does not have. The source module id is stamped
    * from this host's scope, so only this module's `RendererHost.subscribe`
@@ -647,6 +654,14 @@ export type MainKernelOptions = {
    * `supports('hiddenPages')` answers false.
    */
   hiddenPages?: HiddenPagesPort
+  /**
+   * Keep the sidebar list that a module's worker set for one of its frame
+   * doors (`MainHost.setDoorNav`), and send it to every client that follows
+   * the door. Answers why it was refused: a door that does not say
+   * `sidebarFromWorker`, or a list that `studio.nav.set` would refuse. Absent
+   * (tests, a host with no clients), the list is checked and goes nowhere.
+   */
+  publishDoorNav?: (order: { moduleId: string; doorId: string; nav: ExtensionDoorNav }) => string | null
   /**
    * Each extension's budget for its own panel opens, when the host keeps it
    * outside the kernel, so it outlives a reload. Absent, the kernel keeps its own.
@@ -1383,6 +1398,7 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
           ),
         })
       },
+      setDoorNav: async (door, nav) => (refuseUse(), enforce('setDoorNav'), live.setDoorNav(door, nav)),
       emit: (topic, payload) => {
         if (retired()) return
         enforce('emit')
@@ -1662,6 +1678,26 @@ export function createMainKernel(options: MainKernelOptions = {}): MainKernel {
             })) as Result
           },
         })
+      },
+      async setDoorNav(door, nav) {
+        // The module's own id is stamped on it: a module sets only its own doors' lists.
+        const problem = typeof door === 'string' && door.length > 0 ? doorNavProblem(nav) : null
+        if (typeof door !== 'string' || door.length === 0 || problem)
+          throw Object.assign(
+            new Error(
+              copy.main.moduleHost.mainHost.doorNavRefused(
+                moduleId,
+                problem ?? copy.main.moduleHost.mainHost.doorNavNamesNoDoor,
+              ),
+            ),
+            { code: 'invalid_params' },
+          )
+        const { selected: _selected, ...shared } = normalizeDoorNav(nav)
+        const refused = options.publishDoorNav?.({ moduleId, doorId: door, nav: shared }) ?? null
+        if (refused !== null)
+          throw Object.assign(new Error(copy.main.moduleHost.mainHost.doorNavRefused(moduleId, refused)), {
+            code: 'invalid_params',
+          })
       },
     }
   }

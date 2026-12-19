@@ -187,6 +187,8 @@ export function loadMainModules(options: {
   panelOpenBudgets?: MainKernelOptions['panelOpenBudgets']
   /** The extensions' hidden pages: see `MainKernelOptions.hiddenPages`. */
   hiddenPages?: MainKernelOptions['hiddenPages']
+  /** Where a worker's list for one of its frame doors goes: see `MainKernelOptions.publishDoorNav`. */
+  publishDoorNav?: MainKernelOptions['publishDoorNav']
 }): LoadMainModulesResult {
   const { overrides = {}, provideServices, ineligible, launchErrors = [] } = options
   // Changed in place by `replaceModules`.
@@ -219,6 +221,7 @@ export function loadMainModules(options: {
     ...(options.openExtensionPanel ? { openExtensionPanel: options.openExtensionPanel } : {}),
     ...(options.panelOpenBudgets ? { panelOpenBudgets: options.panelOpenBudgets } : {}),
     ...(options.hiddenPages ? { hiddenPages: options.hiddenPages } : {}),
+    ...(options.publishDoorNav ? { publishDoorNav: options.publishDoorNav } : {}),
     resolveExtensionGrant: (moduleId) => {
       // Without the loader's record (tests), an extension holds what its manifest asks.
       if (!options.extensionApprovals) return byId.get(moduleId)?.manifest.permissions ?? []

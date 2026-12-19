@@ -61,7 +61,7 @@ import type { PanelCheckAnswer } from '../src/check-panel.js'
 const REPO = process.cwd()
 const SDK = join(REPO, 'packages/extension-sdk')
 const TEMPLATES = join(SDK, 'templates')
-const SDK_VERSION = '0.14.0'
+const SDK_VERSION = '0.15.0'
 
 const PROJECT_SCRIPTS = ['typecheck', 'test', 'validate', 'check', 'dev', 'pack', 'keygen']
 const BUILD_SCRIPTS = ['build', 'build:ui', 'build:main', 'build:server', 'build:test', 'dev:install']

@@ -74,7 +74,9 @@ shows one door for each extension, merged from every server that it reaches
 and that has it (`docs/decisions/0002-one-door-for-each-extension.md` at the
 root), as the desktop's window does. A frame door is the extension's own page,
 which cannot be merged, so each machine's frame door is a door of its own,
-named for its machine: "Canvas on Ubuntu".
+named for its machine: "Canvas on Ubuntu". A frame door whose worker sets
+its list (`sidebarFromWorker`) is the exception, which the section on a
+frame door's joined list below describes.
 
 The phone reaches only the desktop. It asks the desktop to carry its
 connection to the server on the machine, exactly as it does for a chat
@@ -121,6 +123,29 @@ drawn dimmed and takes no touch until the server is back. A chat that a press
 names opens only from a desktop's own server, since the phone does not list a
 machine's chats, and the door says that the chat could not be opened
 otherwise.
+
+## A frame door's joined list
+
+A frame door whose extension.json says `sidebarFromWorker: true` is one
+door of the owner's own servers, as a surface door is. Its worker sets the
+door's list with `studio.setDoorNav`, and the phone follows that list on
+each server that has the door (`extension.doorNav`). The phone joins the
+lists with the layer that the desktop's window uses
+(`packages/surface-reader/src/frame-door.ts`, in
+`src/features/doors/DoorScreen.tsx`): each machine's rows stand under its
+name, and two servers that both have a row `b1` keep it as two rows.
+
+The door's page is one server's frame at a time. It is the server of the row
+that the person chose, or else the first server that set a list. A press on
+a row of another server draws that server's frame, and the press is held
+until the frame is ready. "New …" goes to the first server's frame. A row's
+menu goes to the row's own server, whose frame is drawn and told the row
+first. The frame's `studio.nav.set` does not change the list, which is the
+workers', but the row that it selects is followed. A frame that is drawn
+again is told the row that is chosen on its server first. A server that
+stops answering keeps its last rows, dimmed and without presses. Such a door
+of a desktop that is not the owner's own stays a door of that desktop alone,
+and its list is that desktop's worker's.
 
 ## A door's navigation
 

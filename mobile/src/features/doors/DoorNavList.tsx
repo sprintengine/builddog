@@ -17,7 +17,9 @@ import { doorNavGroups, type DoorNav, type DoorNavItem } from "./doorLogic";
  * rows that the door's frame set, under their headings, with the row that
  * makes a new one first. A press on a row selects it in the door, and a long
  * press opens the row's menu. Until the frame has set a list, and the phone
- * kept none from the last time, the rows are placeholders.
+ * kept none from the last time, the rows are placeholders. In a list that is
+ * joined from several machines, the rows of a machine that is away are dimmed
+ * and take no press.
  */
 export function DoorNavList({
   nav,
@@ -52,10 +54,11 @@ export function DoorNavList({
             <Card variant="list">
               {group.items.map((item, index) => (
                 <CardRow
+                  disabled={item.away === true}
                   first={index === 0}
                   key={item.id}
                   meta={item.detail}
-                  onLongPress={item.menu ? () => setMenuRow(item) : undefined}
+                  onLongPress={item.menu && !item.away ? () => setMenuRow(item) : undefined}
                   onPress={() => onSelect(item.id)}
                   selected={item.id === nav.selected}
                   title={item.label}

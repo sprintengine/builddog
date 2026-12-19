@@ -86,7 +86,20 @@ type ExtensionSurfaceMountProps = {
   remotePane?: boolean
   /** A surface of an extension that the chat's machine runs, drawn here from that machine's Studio. */
   machine?: MachineSurface
+  /** The page of one server of a door that the window joins from several (JoinedFrameDoor.tsx). */
+  joinedNav?: JoinedFrameNav
 }
+
+/**
+ * The page of one server of a frame door whose worker sets its sidebar list,
+ * which the window joins from every server (joined-frame-doors.ts). The page
+ * hears what the person did with the joined list under `navId`. Its own
+ * `studio.nav.set` and `studio.nav.select` only say which row it shows, which
+ * `follow` hands the join: the rows come from the worker. `chosen` is the
+ * row that the join holds as chosen on this server, which the page is told
+ * when it is drawn.
+ */
+export type JoinedFrameNav = { navId: string; follow(selected: string | null): void; chosen(): string | null }
 
 /**
  * A surface of an extension that another machine runs: a panel for a chat
@@ -214,6 +227,7 @@ function FrameSurfaceMount({
   className,
   title,
   machine,
+  joinedNav,
 }: ExtensionSurfaceMountProps): ReactElement {
   // Read when the frame opens, not a reason to open it again.
   const editorRef = useRef(editor)
@@ -326,11 +340,13 @@ function FrameSurfaceMount({
     // window (door-nav.ts), by its surface id, and hears it used.
     // Another machine's door is kept by the id that this window gave it, so
     // that an extension of the same name here keeps a list of its own.
-    const navDoor = machine
-      ? (machine.navSurfaceId ?? null)
-      : point === 'doors' && (loaded?.contribution as { sidebar?: boolean } | undefined)?.sidebar === true
-        ? extensionSurfaceId(extensionKey, id)
-        : null
+    const navDoor = joinedNav
+      ? joinedNav.navId
+      : machine
+        ? (machine.navSurfaceId ?? null)
+        : point === 'doors' && (loaded?.contribution as { sidebar?: boolean } | undefined)?.sidebar === true
+          ? extensionSurfaceId(extensionKey, id)
+          : null
     const bridge = createExtensionFrameHost({
       source: surfaceWindow,
       post: (message) => surfaceWindow()?.postMessage(message, '*'),
@@ -374,14 +390,24 @@ function FrameSurfaceMount({
         // or on the WSL or SSH server whose doors this window shows.
         openDoor: (door) =>
           host ? host.openGlobalSurface(extensionSurfaceId(extensionKey, door)) : (machine?.openDoor?.(door) ?? false),
-        ...(navDoor
+        ...(joinedNav
           ? {
               nav: {
-                set: (nav) => setDoorNav(navDoor, nav),
-                select: (row) => selectDoorNavRow(navDoor, row),
+                // The rows are the worker's. The page says only which row it shows.
+                set: (nav) => {
+                  if (nav.selected) joinedNav.follow(nav.selected)
+                },
+                select: (row) => joinedNav.follow(row),
               },
             }
-          : {}),
+          : navDoor
+            ? {
+                nav: {
+                  set: (nav) => setDoorNav(navDoor, nav),
+                  select: (row) => selectDoorNavRow(navDoor, row),
+                },
+              }
+            : {}),
         // Another machine's frame knows its chat by that machine's id; the tab is this window's.
         focusTab: (input) =>
           host ? host.focusTab(input) : workspaceId ? focusWindowTab({ ...input, workspaceId }) : false,
@@ -429,10 +455,14 @@ function FrameSurfaceMount({
     // usually answers with a field or a dialog, so the frame gets the keyboard.
     // A pressed row does not: the arrow keys keep walking the sidebar.
     const detachNav = navDoor
-      ? attachDoorNavFrame(navDoor, (event, payload) => {
-          bridge.nav(event, payload)
-          if (event !== 'nav.select' && frameRef.current) giveExtensionFrameFocus(frameRef.current)
-        })
+      ? attachDoorNavFrame(
+          navDoor,
+          (event, payload) => {
+            bridge.nav(event, payload)
+            if (event !== 'nav.select' && frameRef.current) giveExtensionFrameFocus(frameRef.current)
+          },
+          joinedNav?.chosen(),
+        )
       : null
     // Opened again while it runs, by the worker or an agent: the panel hears what with.
     const stopOpens = point === 'panels' && paneTabId ? onPanelOpenArgs(paneTabId, (args) => bridge.open(args)) : null
@@ -481,7 +511,19 @@ function FrameSurfaceMount({
       detachNav?.()
       stopOpens?.()
     }
-  }, [loaded, machine, studio, frameWorkspaceId, extensionKey, point, id, workspaceId, paneTabId, generation])
+  }, [
+    loaded,
+    machine,
+    joinedNav,
+    studio,
+    frameWorkspaceId,
+    extensionKey,
+    point,
+    id,
+    workspaceId,
+    paneTabId,
+    generation,
+  ])
 
   if (!loaded && !machine) {
     return (

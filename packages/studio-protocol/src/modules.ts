@@ -82,7 +82,11 @@ import type {
 //   extensions add to a client (commands, menus, top bar items, panels, doors,
 //   settings sections), as their extension.json declares it; no code.
 //   `extension.changed`: what is installed or approved here changed, so a
-//   client lists them again. `extension.content`: one piece of what a content
+//   client lists them again. `extension.doorNav`: the sidebar list that a
+//   frame door's worker set (`studio.setDoorNav`, for a door that says
+//   `sidebarFromWorker`), the last one at once and then each new one, so that
+//   a client lists the door's rows without loading its page and joins the
+//   lists of every machine that has the extension. `extension.content`: one piece of what a content
 //   extension adds (a syntax's grammar, a theme) or a door's glyph on the app
 //   rail, its file read here, held to the bytes
 //   the extension was verified with and checked, served as data and never as
@@ -468,6 +472,27 @@ export type StudioExtensionStudioEventsParams = { moduleId: string; event: strin
 /** One of Studio's events, as an extension's surface hears it. */
 export type StudioExtensionStudioEvent = { event: string; payload: unknown }
 
+/** `extension.doorNav` params: one frame door of one extension. */
+export type StudioExtensionDoorNavParams = { moduleId: string; doorId: string }
+
+/**
+ * A frame door's sidebar list as its worker set it last (`studio.setDoorNav`),
+ * in the shape of the SDK's `ExtensionDoorNav` without `selected`, which each
+ * client keeps for itself. Null before the worker has set one.
+ */
+export type StudioExtensionDoorNav = {
+  nav: {
+    items: Array<{
+      id: string
+      label: string
+      detail?: string
+      section?: string
+      menu?: Array<{ id: string; label: string; danger?: boolean }>
+    }>
+    create?: { label: string }
+  } | null
+}
+
 export type StudioModulesTopicMap = {
   'extension.events': { params: StudioModuleEventsParams; payload: StudioModuleEvent; stream: 'push' }
   /** One of Studio's events, for one extension's surfaces (`studio.on` in a frame). */
@@ -479,6 +504,8 @@ export type StudioModulesTopicMap = {
   'extension.notifications': { params: Record<string, never>; payload: StudioModuleNotification; stream: 'push' }
   /** What is installed or approved here changed: list and load the extensions again. */
   'extension.changed': { params: Record<string, never>; payload: Record<string, never>; stream: 'push' }
+  /** A frame door's sidebar list as its worker set it: the last one at once, then each new one. */
+  'extension.doorNav': { params: StudioExtensionDoorNavParams; payload: StudioExtensionDoorNav; stream: 'push' }
   /** An extension's settings values changed: read them again (`extension.settings`). */
   'extension.settingsChanged': { params: Record<string, never>; payload: { moduleId: string }; stream: 'push' }
   /**
@@ -951,6 +978,19 @@ export const STUDIO_MODULES_TOPICS: StudioTopicTable<StudioModulesTopicMap> = {
     capability: STUDIO_EXTENSION_HOST_CAPABILITY,
     push: true,
     params: studioNoParams,
+  },
+  'extension.doorNav': {
+    scope: 'extensions:read',
+    capability: STUDIO_EXTENSION_HOST_CAPABILITY,
+    push: true,
+    params: (value) => {
+      for (const field of ['moduleId', 'doorId'] as const) {
+        const given = value[field]
+        if (typeof given !== 'string' || given.length === 0 || given.length > MAX_MODULE_ID_CHARS)
+          return studioParamsRefused(`"${field}" names an extension's door.`)
+      }
+      return studioParams({ moduleId: value.moduleId as string, doorId: value.doorId as string })
+    },
   },
   'extension.settingsChanged': {
     scope: 'extensions:read',

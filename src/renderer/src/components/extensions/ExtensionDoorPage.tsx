@@ -2,7 +2,7 @@ import React, { useState, type JSX, type ReactNode } from 'react'
 
 import { copy } from '../../../../shared/copy'
 import { extensionSurfaceId } from '../../../../shared/modules/extension-ids'
-import type { ExtensionDoorNavItem } from '../../../../../packages/extension-sdk/src/door-nav'
+import type { JoinedDoorNavItem } from '../../../../../packages/surface-reader/src/door-nav-join'
 import { ChevronLeftIcon, NewChatIcon } from '../AppIcons'
 import { ContextMenu, MenuItem } from '../ui/ContextMenu'
 import { RowButton } from '../ui/RowButton'
@@ -22,7 +22,9 @@ import { ExtensionSurfaceMount } from './ExtensionSurfaceMount'
 //
 // The list: a row back to the chats, as Settings has; the door's "New …" row;
 // then its rows, grouped by their sections in the order that each section
-// first appears. A row's menu is its right-click menu.
+// first appears. A row's menu is its right-click menu. In a door that the
+// window joins from several machines, a row of a machine that is away is drawn
+// dimmed and takes no press.
 
 export function ExtensionDoorPage({
   extensionKey,
@@ -60,10 +62,10 @@ export function ExtensionDoorPage({
   )
 }
 
-type Section = { name: string | null; items: ExtensionDoorNavItem[] }
+type Section = { name: string | null; items: JoinedDoorNavItem[] }
 
 /** The rows in their sections, each section where its first row stands, rows without one first. */
-export function doorNavSections(items: readonly ExtensionDoorNavItem[]): Section[] {
+export function doorNavSections(items: readonly JoinedDoorNavItem[]): Section[] {
   const sections: Section[] = []
   const byName = new Map<string | null, Section>()
   for (const item of items) {
@@ -96,7 +98,7 @@ export function DoorNavRail({
 }): JSX.Element {
   const { nav } = useDoorNav(surfaceId)
   const back = useSurfaceBackNav()
-  const [menu, setMenu] = useState<{ item: ExtensionDoorNavItem; x: number; y: number } | null>(null)
+  const [menu, setMenu] = useState<{ item: JoinedDoorNavItem; x: number; y: number } | null>(null)
   const sections = doorNavSections(nav?.items ?? [])
   const use = (press: () => void) => {
     press()
@@ -138,9 +140,10 @@ export function DoorNavRail({
                   <RowButton
                     density="nav"
                     selected={nav?.selected === item.id}
+                    disabled={item.away === true}
                     onClick={() => use(() => pressDoorNavRow(surfaceId, item.id))}
                     onContextMenu={
-                      item.menu && item.menu.length > 0
+                      item.menu && item.menu.length > 0 && item.away !== true
                         ? (event: React.MouseEvent) => {
                             event.preventDefault()
                             setMenu({ item, x: event.clientX, y: event.clientY })

@@ -16,6 +16,8 @@ import { keybindingProblem } from '../../../../packages/extension-sdk/src/extens
 import { ExtensionSettingsForm } from '../components/extensions/ExtensionSettingsForm'
 import { ExtensionSurfaceMount } from '../components/extensions/ExtensionSurfaceMount'
 import { ExtensionDoorPage } from '../components/extensions/ExtensionDoorPage'
+import { JoinedFrameDoor } from '../components/extensions/JoinedFrameDoor'
+import { joinsFrameDoor } from './joined-frame-doors'
 import { GhostButton, IconButton, Tooltip } from '../components/ui'
 import { extensionGlyph } from './extension-glyphs'
 import { extensionRailIcon } from './extension-rail-icons'
@@ -296,6 +298,8 @@ function registerContributions(
       registerExtensionSurface({ key, point: 'panels', contribution, host, live, desktopOnly: true })
   surfaces.doors.forEach((door, position) => {
     const Icon = extensionGlyph(door.icon)
+    // Made once, so that the door's page is not drawn again each time the door's Component is.
+    const openDoor = (other: string): boolean => host.openGlobalSurface(extensionSurfaceId(key, other))
     host.registerGlobalSurface({
       id: extensionSurfaceId(key, door.id),
       label: door.title,
@@ -312,21 +316,36 @@ function registerContributions(
           }
         : {}),
       // A door that lists its navigation in the sidebar takes the sidebar's
-      // column for its list, as Settings does (ExtensionDoorPage).
-      Component: door.sidebar
-        ? function ExtensionSidebarDoor() {
+      // column for its list, as Settings does (ExtensionDoorPage). A frame
+      // door whose worker sets that list is one door for every machine that
+      // has the extension, with every machine's rows (JoinedFrameDoor).
+      Component: joinsFrameDoor(door)
+        ? function ExtensionJoinedDoor() {
             return (
-              <ExtensionDoorPage
+              <JoinedFrameDoor
                 extensionKey={key}
                 doorId={door.id}
                 title={door.title}
+                surfaceId={extensionSurfaceId(key, door.id)}
                 onRail={Boolean(door.railIcon)}
+                openDoor={openDoor}
               />
             )
           }
-        : function ExtensionDoor() {
-            return <ExtensionSurfaceMount extensionKey={key} point="doors" id={door.id} />
-          },
+        : door.sidebar
+          ? function ExtensionSidebarDoor() {
+              return (
+                <ExtensionDoorPage
+                  extensionKey={key}
+                  doorId={door.id}
+                  title={door.title}
+                  onRail={Boolean(door.railIcon)}
+                />
+              )
+            }
+          : function ExtensionDoor() {
+              return <ExtensionSurfaceMount extensionKey={key} point="doors" id={door.id} />
+            },
     })
   })
   surfaces.settingsSections.forEach((section, index) => {

@@ -515,6 +515,16 @@ export function createServerModules(deps: {
             }
           : {}),
         hiddenPages,
+        // A frame door's list, set by its worker, kept for every client that shows the door.
+        publishDoorNav: ({ moduleId, doorId, nav }) => {
+          const door = discoverNow()
+            .modules.find((module) => module.key === moduleId)
+            ?.extension.contributes.doors.find((each) => each.id === doorId)
+          if (!door || door.ui === 'surface' || door.sidebarFromWorker !== true)
+            return copy.server.desktop.serverModules.doorNavNotFromWorker(doorId)
+          hub.setDoorNav(moduleId, doorId, nav)
+          return null
+        },
         frameFileExclusions: () => [dataDir, moduleRoot()],
         // A save in a custom text editor meets the save hooks as one in Studio's text editor does.
         frameEditorSaveHooks: ({ invoker, ...event }) => editorSaveDecision(core.extensionHooks, event, invoker),

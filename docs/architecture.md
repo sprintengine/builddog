@@ -124,3 +124,10 @@ has it.** (Record 0002.)
   every server, and each server acts on its own records only.
 - A door that declares nothing is still one door. Choosing a machine's row
   draws that machine's surface.
+- A frame door cannot be merged, so it is one door for each machine. The
+  exception is a frame door whose worker sets its sidebar list
+  (`"sidebarFromWorker": true` and `studio.setDoorNav`). Each server keeps
+  that list and sends it to the clients that follow it, and the client joins
+  the lists into one door (`packages/surface-reader/src/frame-door.ts`).
+  Choosing a row draws the frame of the row's server, "New …" goes to the
+  lead server, and the client owns the chosen row.

@@ -117,6 +117,7 @@ answers the least tier a manifest needs.
     { "id": "tasks", "title": "My tasks", "ui": "surface", "railIcon": "assets/tasks.svg", "sidebar": true }
   ]
   ```
+
 - A surface door may name a **`merge`**, which says how the door is merged
   when the extension is on several of the person's machines. Every client (the desktop window, a
   browser tab and the phone) shows one door for each extension, merged from
@@ -129,9 +130,15 @@ answers the least tier a manifest needs.
   asks of its layout.
 
   ```json
-  { "id": "board", "title": "Board", "ui": "surface", "sidebar": true,
-    "merge": { "lists": ["/lanes/*", "/projects"], "sum": ["/view/counts/*"] } }
+  {
+    "id": "board",
+    "title": "Board",
+    "ui": "surface",
+    "sidebar": true,
+    "merge": { "lists": ["/lanes/*", "/projects"], "sum": ["/view/counts/*"] }
+  }
   ```
+
 - **`customEditors`** open the person's files of a type in the extension's
   own editor, drawn in a frame in the file's tab like a panel. An editor names
   the file-name suffixes (`extensions`, with the dot) and exact file names
@@ -407,6 +414,7 @@ markers.
 | `contributes.doors[].merge.lists` | string[] (at most 32) |  | 0.14.0 |  | The lists whose items the client joins from every server, such as `/lanes/*` or `/projects`. Each names a list that a template (`each(path, key, …)`) draws, outside the items of any other joined list. Every item is drawn against its own server’s data and `/view`, and a press inside it goes to its own server. |
 | `contributes.doors[].merge.sum` | string[] (at most 32) |  | 0.14.0 |  | The numbers that the client adds up across servers, such as `/view/counts/*`. Each names a number that is bound directly to a prop, such as a Lane’s `count: bind('/view/counts/todo')`, or to a Text’s `text`. |
 | `contributes.doors[].merge.rows` | string[] (at most 32) |  | 0.14.0 |  | The ids of the sidebar rows that belong to the whole door, such as an “All projects” row whose id is `*`. The client shows such a row once, and choosing it chooses it on every server. Every other row belongs to the machine that lists it, even when another machine lists a row with the same id: the client shows it under the machine’s name, and choosing it shows that machine’s surface alone. The client keeps every server on the row that the person chose. |
+| `contributes.doors[].sidebarFromWorker` | boolean |  | 0.15.0 |  | For a door with `ui` `html` and `sidebar`: the extension’s worker (`main`) sets the door’s sidebar list with `studio.setDoorNav(door, nav)`, and the page does not. BuildDog keeps the last list that the worker set, and every client reads it without loading the page. When the extension is installed on several machines, a client shows one door, and its sidebar joins every machine’s rows, each machine’s under the machine’s name. Choosing a row draws that machine’s page and tells it `nav.select`. The page may still call `studio.nav.set` or `studio.nav.select` to say which row it shows, and the client follows it, but its rows come from the worker alone. Run the worker in the background (`background: true`), so that it sets the list when BuildDog starts. |
 | `contributes.settingsSections` | object[] (at most 4) |  | 0.13.0 | ui | Sections in Settings. |
 | `contributes.settingsSections[].id` | string | yes | 0.13.0 |  | Id, unique within this point. |
 | `contributes.settingsSections[].title` | string | yes | 0.13.0 |  | What BuildDog calls it. |

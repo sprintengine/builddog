@@ -7,7 +7,14 @@ import type { EnvironmentRoute } from '../../../../packages/studio-protocol/src/
 import { loadExtensionContributions } from './extension-contributions'
 import { getDoorServers } from './door-servers'
 import { retireExtensionSurfaces } from './extension-surfaces'
-import { doorMachinesOf, machineDoorModuleId, machineFrameModuleId, startMachineDoors } from './machine-doors'
+import {
+  doorMachinesOf,
+  machineDoorModuleId,
+  machineFrameModuleId,
+  startMachineDoors,
+  type MachineDoorsDeps,
+} from './machine-doors'
+import type { JoinedFrameDoorSpec } from './joined-frame-doors'
 import { createRendererHost } from './renderer-host'
 import type { MachineMarkSettings } from '../../../shared/machine-identity'
 
@@ -74,7 +81,11 @@ function tasksExtension(id = 'local.my-tasks', revision = 'r1'): ExtensionContri
   } as unknown as ExtensionContributionsResult['extensions'][number]
 }
 
-function harness(environments: EnvironmentEntry[], initialMarks: MachineMarkSettings | null = null) {
+function harness(
+  environments: EnvironmentEntry[],
+  initialMarks: MachineMarkSettings | null = null,
+  over: Partial<MachineDoorsDeps> = {},
+) {
   const kernel = createRendererHost()
   let list = environments
   let hear: (() => void) | null = null
@@ -115,6 +126,7 @@ function harness(environments: EnvironmentEntry[], initialMarks: MachineMarkSett
     },
     drawsFrames: () => true,
     readContent: () => async () => ({ kind: 'railIcon', src: 'data:image/svg+xml;base64,' }) as never,
+    ...over,
   })
   return {
     kernel,
@@ -250,6 +262,103 @@ test("each machine's frame door is a door of its own, named for its machine", ()
     ],
   )
   assert.deepEqual(getDoorServers('local.my-tasks', 'tasks'), [])
+  run.stop()
+})
+
+/** A Canvas-like extension: one frame door whose worker sets its sidebar list. */
+function canvasExtension(
+  sidebarFromWorker = true,
+  id = 'local.canvas',
+): ExtensionContributionsResult['extensions'][number] {
+  const extension = tasksExtension(id)
+  ;(extension.extension.contributes.doors as Array<Record<string, unknown>>)[0] = {
+    id: 'boards',
+    title: 'Canvas',
+    entry: 'ui.js',
+    railIcon: 'rail.svg',
+    sidebar: true,
+    ...(sidebarFromWorker ? { sidebarFromWorker: true } : {}),
+  }
+  return extension
+}
+
+test('a frame door whose worker sets its list is one door, joined from every machine that has it', () => {
+  const joined: JoinedFrameDoorSpec[][] = []
+  const run = harness(
+    [
+      environment('mac-mini', { kind: 'tailnet', connection: 'pair-1' }),
+      environment('build-box', { kind: 'ssh', machine: 'build-box' }),
+    ],
+    null,
+    { joinFrames: (specs) => joined.push([...specs]) },
+  )
+  run.deliveries.get('tailnet:pair-1')!({ extensions: [canvasExtension()], failures: {} })
+  run.deliveries.get('ssh:build-box')!({ extensions: [canvasExtension()], failures: {} })
+  const moduleId = machineDoorModuleId('local.canvas')
+  assert.deepEqual(
+    run.railDoors().map((surface) => [surface.id, surface.label]),
+    [[`${moduleId}:boards`, 'Canvas']],
+  )
+  assert.deepEqual(joined.at(-1), [
+    { surfaceId: `${moduleId}:boards`, extensionId: 'local.canvas', doorId: 'boards', own: false },
+  ])
+  assert.deepEqual(
+    getDoorServers('local.canvas', 'boards').map((server) => server.route),
+    ['tailnet:pair-1', 'ssh:build-box'],
+  )
+  run.stop()
+})
+
+test("this desktop's own joined frame door keeps its door, and the other machines' lists join it", () => {
+  const joined: JoinedFrameDoorSpec[][] = []
+  const run = harness([environment('dev-macbook-air', { kind: 'tailnet', connection: 'pair-2' })], null, {
+    joinFrames: (specs) => joined.push([...specs]),
+  })
+  loadExtensionContributions(run.kernel, { extensions: [canvasExtension()], failures: {} }, true)
+  run.deliveries.get('tailnet:pair-2')!({ extensions: [canvasExtension()], failures: {} })
+  assert.deepEqual(
+    run.railDoors().map((surface) => [surface.id, surface.label]),
+    [['local.canvas:boards', 'Canvas']],
+  )
+  assert.deepEqual(run.manifests(), [])
+  assert.deepEqual(joined.at(-1), [
+    { surfaceId: 'local.canvas:boards', extensionId: 'local.canvas', doorId: 'boards', own: true },
+  ])
+  assert.deepEqual(
+    getDoorServers('local.canvas', 'boards').map((server) => server.route),
+    ['tailnet:pair-2'],
+  )
+  run.stop()
+  retireExtensionSurfaces('local.canvas')
+})
+
+test("where the window cannot draw another machine's frames, a joined door lists only its own server", () => {
+  const joined: JoinedFrameDoorSpec[][] = []
+  const run = harness([environment('dev-macbook-air', { kind: 'tailnet', connection: 'pair-2' })], null, {
+    joinFrames: (specs) => joined.push([...specs]),
+    drawsFrames: () => false,
+  })
+  loadExtensionContributions(run.kernel, { extensions: [canvasExtension(true, 'local.sketches')], failures: {} }, true)
+  run.deliveries.get('tailnet:pair-2')!({ extensions: [canvasExtension(true, 'local.sketches')], failures: {} })
+  assert.deepEqual(joined.at(-1), [
+    { surfaceId: 'local.sketches:boards', extensionId: 'local.sketches', doorId: 'boards', own: true },
+  ])
+  assert.deepEqual(getDoorServers('local.sketches', 'boards'), [])
+  run.stop()
+  retireExtensionSurfaces('local.sketches')
+})
+
+test('a frame door that does not say sidebarFromWorker stays one door for each machine', () => {
+  const joined: JoinedFrameDoorSpec[][] = []
+  const run = harness([environment('mac-mini', { kind: 'tailnet', connection: 'pair-1' })], null, {
+    joinFrames: (specs) => joined.push([...specs]),
+  })
+  run.deliveries.get('tailnet:pair-1')!({ extensions: [canvasExtension(false)], failures: {} })
+  assert.deepEqual(
+    run.railDoors().map((surface) => [surface.id, surface.label]),
+    [[`${machineFrameModuleId('tailnet:pair-1', 'local.canvas')}:boards`, 'Canvas on mac-mini']],
+  )
+  assert.deepEqual(joined.at(-1), [])
   run.stop()
 })
 

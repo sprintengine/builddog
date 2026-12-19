@@ -7,6 +7,7 @@ import {
   type ExtensionDoorNavEventName,
   type ExtensionDoorNavEvents,
 } from '../../../../packages/extension-sdk/src/door-nav'
+import type { JoinedDoorNav } from '../../../../packages/surface-reader/src/door-nav-join'
 import { extensionSurfaceId } from '../../../shared/modules/extension-ids'
 import { onExtensionRetired } from './extension-surfaces'
 
@@ -31,7 +32,8 @@ import { onExtensionRetired } from './extension-surfaces'
 // frame's mount are far apart in the tree.
 
 type DoorNavEntry = {
-  nav: ExtensionDoorNav | null
+  /** A frame's list, or one that the window joined from several servers, whose rows may be away. */
+  nav: JoinedDoorNav | null
   /** Rises each time the person uses the list, so that a phone-width window can show the page. */
   presses: number
 }
@@ -100,7 +102,7 @@ function readStoredNav(surfaceId: string): ExtensionDoorNav | null {
   }
 }
 
-function rememberNav(surfaceId: string, nav: ExtensionDoorNav): void {
+function rememberNav(surfaceId: string, nav: JoinedDoorNav): void {
   const raw = JSON.stringify(nav)
   absent.delete(surfaceId)
   if (written.get(surfaceId) === raw) return
@@ -142,8 +144,8 @@ export function useDoorNav(surfaceId: string): DoorNavEntry {
   )
 }
 
-/** The door's frame set its list (already checked and normalized). */
-export function setDoorNav(surfaceId: string, nav: ExtensionDoorNav): void {
+/** The door's frame set its list (already checked and normalized), or the window joined one. */
+export function setDoorNav(surfaceId: string, nav: JoinedDoorNav): void {
   entries.set(surfaceId, { ...entryOf(surfaceId), nav })
   rememberNav(surfaceId, nav)
   changed()
@@ -192,12 +194,15 @@ export function chooseDoorNavMenu(surfaceId: string, id: string, action: string)
 /**
  * The door's frame is drawn and listens: what the person does with the list
  * is sent through `send` until the returned detach. What was pressed before
- * it attached is sent now.
+ * it attached is sent now. `row` is a row that the frame is told first, as
+ * `nav.select`, unless what waits for it starts by choosing a row itself.
  */
-export function attachDoorNavFrame(surfaceId: string, send: Send): () => void {
+export function attachDoorNavFrame(surfaceId: string, send: Send, row?: string | null): () => void {
   frames.set(surfaceId, send)
   const queue = waiting.get(surfaceId)
   waiting.delete(surfaceId)
+  const first = queue?.[0]?.event
+  if (row && first !== 'nav.select' && first !== 'nav.create') send('nav.select', { id: row })
   for (const held of queue ?? []) send(held.event, held.payload as never)
   return () => {
     if (frames.get(surfaceId) === send) frames.delete(surfaceId)

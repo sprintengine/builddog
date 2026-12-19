@@ -67,6 +67,29 @@ test("a door that the desktop draws from what its worker sends is a surface door
   );
 });
 
+test("a frame door that keeps its list in the sidebar and has its worker set it joins the owner's machines", () => {
+  const doors = doorsOf({
+    extensions: [
+      extension("sprintengine.canvas", "Canvas", [
+        { id: "boards", title: "Canvas", entry: "f.js", ui: "html", sidebar: true, sidebarFromWorker: true },
+        { id: "frame", title: "Frame", entry: "f.js", ui: "html", sidebar: true },
+        { id: "nolist", title: "No list", entry: "f.js", ui: "html", sidebarFromWorker: true },
+        { id: "tasks", title: "Tasks", ui: "surface", sidebar: true, sidebarFromWorker: true },
+      ]),
+    ],
+    failures: {},
+  });
+  assert.deepEqual(
+    doors.map((door) => [door.doorId, door.joinsFrames]),
+    [
+      ["boards", true],
+      ["frame", false],
+      ["nolist", false],
+      ["tasks", false],
+    ],
+  );
+});
+
 test("a surface door's merge declaration is read defensively, and a frame door has none", () => {
   const doors = doorsOf({
     extensions: [

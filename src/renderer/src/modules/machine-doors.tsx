@@ -13,12 +13,14 @@ import { machineNameOf, resolveMachineIdentity, type MachineMarkSettings } from 
 import { extensionSurfaceId } from '../../../shared/modules/extension-ids'
 import { clientSupports } from '../clientCapabilities'
 import { ExtensionDoorPage } from '../components/extensions/ExtensionDoorPage'
+import { JoinedFrameDoor } from '../components/extensions/JoinedFrameDoor'
 import { ExtensionSurfaceMount, type MachineSurface } from '../components/extensions/ExtensionSurfaceMount'
 import { SurfaceDoorPane } from '../components/extensions/surfaces/SurfaceDoorPane'
 import { followMachineContributions } from '../components/extensions/surfaces/machinePanelRows'
 import { currentEnvironments, watchEnvironments } from '../hooks/useEnvironments'
 import { doorServersKey, setDoorServers, type DoorServer } from './door-servers'
-import { getExtensionSurface, subscribeExtensionSurfaces } from './extension-surfaces'
+import { getExtensionSurface, getExtensionSurfacesOf, subscribeExtensionSurfaces } from './extension-surfaces'
+import { joinsFrameDoor, setJoinedFrameDoors, type JoinedFrameDoorSpec } from './joined-frame-doors'
 import { holdEnvironmentStudio, type EnvironmentTarget } from '../studio/environmentStudio'
 import { holdMachineFrameStudio } from '../studio/extensionFrameStudio'
 import { useWorkspaceStore } from '../store/workspaceStore'
@@ -50,6 +52,11 @@ import type { RendererKernel } from './renderer-host'
 //   Each server's frame door stands on the rail as a door of its own, named
 //   for its machine ("Tasks on Ubuntu"), under a module id that names the
 //   route, where the window stages another machine's frames.
+// - A frame door whose worker sets its sidebar list (`sidebarFromWorker`) is
+//   one door all the same, as a surface door is. Its sidebar joins every
+//   server's list, and its page is the chosen row's server's
+//   (joined-frame-doors.ts, JoinedFrameDoor.tsx). Where the window does not
+//   draw another machine's frames, only its own server's rows are listed.
 //
 // A chat container is left out, since it carries a copy of the desktop's own
 // extensions, and so is a container made by hand on a paired desktop. A
@@ -113,8 +120,18 @@ export type MachineDoorsDeps = {
   drawsFrames?: () => boolean
   /** Reads one glyph from a machine. */
   readContent?: (target: EnvironmentTarget) => RailIconReader
-  /** Whether this window's own server has the extension's surface door, and word when that changes. */
-  ownDoors?: { has: (extensionId: string, doorId: string) => boolean; watch: (listener: () => void) => () => void }
+  /**
+   * Whether this window's own server has the extension's surface door, or a
+   * frame door that the window joins, and word when that changes. `joined`
+   * lists the frame doors of its own that the window joins.
+   */
+  ownDoors?: {
+    has: (extensionId: string, doorId: string) => boolean
+    watch: (listener: () => void) => () => void
+    joined?: () => ReadonlyArray<{ extensionId: string; doorId: string }>
+  }
+  /** The frame doors that the window joins now (joined-frame-doors.ts). */
+  joinFrames?: (doors: readonly JoinedFrameDoorSpec[]) => void
   /** The names that the owner gave the machines (`machineMarks`): a door is named again when one changes. */
   marks?: { current: () => MachineMarkSettings | null; watch: (listener: () => void) => () => void }
 }
@@ -132,12 +149,20 @@ export function startMachineDoors(deps: MachineDoorsDeps): () => void {
   const drawsFrames = deps.drawsFrames ?? (() => clientSupports('extension-frame-staging'))
   const readContent = deps.readContent ?? readMachineContent
   const marks = deps.marks ?? windowMachineMarks
+  const joinFrames = deps.joinFrames ?? setJoinedFrameDoors
   const ownDoors = deps.ownDoors ?? {
     has: (extensionId: string, doorId: string) => {
       const own = getExtensionSurface(extensionId, 'doors', doorId)
-      return own !== undefined && own.contribution.ui === 'surface'
+      return (
+        own !== undefined &&
+        (own.contribution.ui === 'surface' || joinsFrameDoor(own.contribution as ExtensionDoorContributionView))
+      )
     },
     watch: subscribeExtensionSurfaces,
+    joined: () =>
+      getExtensionSurfacesOf('doors')
+        .filter((own) => joinsFrameDoor(own.contribution as ExtensionDoorContributionView))
+        .map((own) => ({ extensionId: own.key, doorId: own.contribution.id })),
   }
   const followed = new Map<string, Followed>()
   const registered = new Map<string, Registered>()
@@ -149,23 +174,22 @@ export function startMachineDoors(deps: MachineDoorsDeps): () => void {
     const doorServers = new Map<string, DoorServer[]>()
     // Each extension that only other servers have, with the first server that has it.
     const firstServer = new Map<string, { target: EnvironmentTarget; entry: ExtensionContributions }>()
+    // A surface door is one door. So is a frame door that the window joins, where it draws another machine's frames.
+    const joinable = (door: ExtensionDoorContributionView): boolean =>
+      door.ui === 'surface' || (drawsFrames() && joinsFrameDoor(door))
     for (const { target, contributions } of followed.values()) {
       if (!contributions) continue
       for (const entry of contributions.extensions) {
         const doors = entry.extension.contributes.doors
         for (const door of doors) {
-          if (door.ui !== 'surface') continue
+          if (!joinable(door)) continue
           const key = doorServersKey(entry.id, door.id)
           doorServers.set(key, [...(doorServers.get(key) ?? []), { route: target.route, name: target.name, door }])
         }
-        const surfaces = doors.filter((door) => door.ui === 'surface')
-        if (
-          surfaces.length > 0 &&
-          !surfaces.some((door) => ownDoors.has(entry.id, door.id)) &&
-          !firstServer.has(entry.id)
-        )
+        const joined = doors.filter(joinable)
+        if (joined.length > 0 && !joined.some((door) => ownDoors.has(entry.id, door.id)) && !firstServer.has(entry.id))
           firstServer.set(entry.id, { target, entry })
-        const frames = drawsFrames() ? doors.filter((door) => door.ui !== 'surface') : []
+        const frames = drawsFrames() ? doors.filter((door) => door.ui !== 'surface' && !joinsFrameDoor(door)) : []
         if (frames.length > 0) {
           const moduleId = machineFrameModuleId(target.route, entry.id)
           wanted.set(moduleId, {
@@ -175,9 +199,24 @@ export function startMachineDoors(deps: MachineDoorsDeps): () => void {
         }
       }
     }
+    // The frame doors that the window joins: its own server's, and those of the extensions that only others have.
+    const joinedFrames: JoinedFrameDoorSpec[] = (ownDoors.joined?.() ?? []).map(({ extensionId, doorId }) => ({
+      surfaceId: extensionSurfaceId(extensionId, doorId),
+      extensionId,
+      doorId,
+      own: true,
+    }))
     for (const [extensionId, { target, entry }] of firstServer) {
       const moduleId = machineDoorModuleId(extensionId)
-      const doors = entry.extension.contributes.doors.filter((door) => door.ui === 'surface')
+      const doors = entry.extension.contributes.doors.filter(joinable)
+      for (const door of doors)
+        if (door.ui !== 'surface')
+          joinedFrames.push({
+            surfaceId: extensionSurfaceId(moduleId, door.id),
+            extensionId,
+            doorId: door.id,
+            own: false,
+          })
       wanted.set(moduleId, {
         signature: JSON.stringify([target.route, entry.revision ?? '', doors]),
         register: () => registerMergedDoors(kernel, moduleId, target, entry, doors, readContent),
@@ -197,6 +236,7 @@ export function startMachineDoors(deps: MachineDoorsDeps): () => void {
       moved = true
     }
     setDoorServers(doorServers)
+    joinFrames(joinedFrames)
     const manifests = [...registered.values()].map((each) => each.manifest)
     const signature = JSON.stringify(manifests.map((manifest) => manifest.id))
     if (moved || signature !== published) {
@@ -245,7 +285,11 @@ export function startMachineDoors(deps: MachineDoorsDeps): () => void {
   }
 }
 
-/** The surface doors of an extension that only other servers have: one door each, merged from all of them. */
+/**
+ * The doors of an extension that only other servers have, one door each: a
+ * surface door merged from all of them, and a frame door whose sidebar the
+ * window joins from all of them.
+ */
 function registerMergedDoors(
   kernel: MachineDoorsDeps['kernel'],
   moduleId: string,
@@ -262,6 +306,10 @@ function registerMergedDoors(
     ...(entry.manifest.source ? { source: entry.manifest.source } : {}),
   }
   const host = kernel.hostFor(moduleId, manifest)
+  // A page that opens another door of its extension opens it as this window registered it.
+  const openDoor = (doorId: string): boolean =>
+    host.openGlobalSurface(extensionSurfaceId(moduleId, doorId)) ||
+    host.openGlobalSurface(extensionSurfaceId(machineFrameModuleId(target.route, entry.id), doorId))
   try {
     doors.forEach((door, position) => {
       const surfaceId = extensionSurfaceId(moduleId, door.id)
@@ -272,6 +320,17 @@ function registerMergedDoors(
         Icon,
         ...(door.railIcon ? { appRail: railOf(entry, door, Icon, readContent(target), moduleId, position) } : {}),
         Component: function MergedMachineDoor() {
+          if (door.ui !== 'surface')
+            return (
+              <JoinedFrameDoor
+                extensionKey={entry.id}
+                doorId={door.id}
+                title={door.title}
+                surfaceId={surfaceId}
+                onRail={Boolean(door.railIcon)}
+                openDoor={openDoor}
+              />
+            )
           const drawn = (
             <div className="relative h-full min-h-0 w-full">
               <SurfaceDoorPane

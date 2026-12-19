@@ -1605,6 +1605,22 @@ export function createStudioRpcConnection(options: StudioRpcConnectionOptions): 
       const modules = options.modules
       subscribeFeed(id, 'extension.changed', modules ? (deliver) => modules.onChanged(() => deliver({})) : null)
     },
+    // A frame door's list as its worker set it: the last one at once, then each new one.
+    'extension.doorNav': (id, params) => {
+      const modules = options.modules
+      subscribeFeed(
+        id,
+        'extension.doorNav',
+        modules
+          ? (deliver) => {
+              deliver({ nav: modules.doorNav(params.moduleId, params.doorId) })
+              return modules.onDoorNav((change) => {
+                if (change.moduleId === params.moduleId && change.doorId === params.doorId) deliver({ nav: change.nav })
+              })
+            }
+          : null,
+      )
+    },
     // Dictation's status, whole, each time that its providers or the person's choice change.
     'speech.changed': (id) => {
       const speech = options.modules?.speech()

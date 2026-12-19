@@ -162,6 +162,38 @@ export const mount: ExtensionMount = async (root, studio) => {
 - A door without `"sidebar": true` has no `nav`, and the sidebar keeps the
   chats beside it.
 
+### One door across machines: the list from the worker
+
+A page's list lives only in the page, so a client that shows the door on
+several machines would have to load every machine's page to list its rows.
+It does not, and the door stays one door for each machine, named for the
+machine. To make it one door, let the worker set the list instead, and say
+so with `"sidebarFromWorker": true` beside `"sidebar": true`:
+
+```ts
+// main.ts, in the worker.
+const rows = (list: Board[]) => list.map((board) => ({ id: board.id, label: board.name }))
+await studio.setDoorNav('boards', { items: rows(await listBoards()), create: { label: 'New board' } })
+```
+
+- `studio.setDoorNav(door, nav)` takes the door's id and the list in the
+  shape that `nav.set` takes, and replaces the door's whole list. `selected`
+  is ignored, since each client keeps its own. It rejects with
+  `invalid_params` for a list that is not this shape, and for a door that
+  does not say `sidebarFromWorker`. Set it again whenever the rows change.
+- BuildDog keeps the last list in memory, so set it when the worker starts.
+  A worker with `"background": true` starts with BuildDog.
+- A client shows one door for every machine that has it. Its sidebar joins
+  every machine's list, with each machine's rows under the machine's name,
+  so two machines' `b1` are two rows. Choosing a row draws that machine's
+  page and tells it `nav.select`. "New …" goes to the page of the client's
+  own machine when it has the door, and otherwise of the first one that
+  answered. A row's menu goes to the row's own machine.
+- The page still hears `nav.select`, `nav.create` and `nav.menu` as above. It
+  may call `nav.set` with `selected`, or `nav.select`, to say which row it
+  shows, and the client follows that, but the rows come from the worker
+  alone.
+
 ## Custom editors: `studio.document`
 
 A custom editor (`contributes.customEditors`) is drawn in the tab of the file

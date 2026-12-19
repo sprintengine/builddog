@@ -729,6 +729,14 @@
                     ]
                   }
                 ]
+              },
+              "sidebarFromWorker": {
+                "type": "boolean",
+                "description": "For a door with `ui` `html` and `sidebar`: the extension’s worker (`main`) sets the door’s sidebar list with `studio.setDoorNav(door, nav)`, and the page does not. BuildDog keeps the last list that the worker set, and every client reads it without loading the page. When the extension is installed on several machines, a client shows one door, and its sidebar joins every machine’s rows, each machine’s under the machine’s name. Choosing a row draws that machine’s page and tells it `nav.select`. The page may still call `studio.nav.set` or `studio.nav.select` to say which row it shows, and the client follows it, but its rows come from the worker alone. Run the worker in the background (`background: true`), so that it sets the list when BuildDog starts.",
+                "x-since": "0.15.0",
+                "examples": [
+                  true
+                ]
               }
             },
             "required": [
@@ -774,6 +782,33 @@
                   },
                   "required": [
                     "ui"
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "sidebarFromWorker": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "sidebarFromWorker"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "ui": {
+                      "not": {
+                        "const": "surface"
+                      }
+                    },
+                    "sidebar": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "sidebar"
                   ]
                 }
               }

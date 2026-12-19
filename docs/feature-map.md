@@ -896,6 +896,21 @@ groups every server's doors in `mobile/src/features/doors/machineDoors.ts`, reac
 `src/renderer/src/modules/machine-doors.test.ts`, `mobile/src/features/doors/machineDoors.regression.test.js`,
 `mobile/src/api/extensionDoors.regression.test.js`.
 
+**One frame door across machines** (a frame door whose extension.json says `"sidebarFromWorker": true` and whose
+worker sets the door's list with `studio.setDoorNav`, shown as one door whose list joins every machine's rows): the
+field and its rules in `packages/extension-sdk/src/extension-manifest.ts`, the worker's call in
+`src/main/module-host/main-host.ts` and `src/server/extensions/workers/worker-entry.ts`, the check that the door
+asks for it in `src/server/extensions/server-modules.ts`, the last list of each door and the `extension.doorNav`
+subscription in `src/server/rpc/studio-modules.ts` and `src/server/rpc/studio-rpc-connection.ts`; the joining, the
+lead, the chosen row and where each press goes in `packages/surface-reader/src/frame-door.ts`, over the list joining
+that it shares with the surface door in `packages/surface-reader/src/door-nav-join.ts`; the desktop window's door in
+`src/renderer/src/modules/joined-frame-doors.ts` and `src/renderer/src/components/extensions/JoinedFrameDoor.tsx`,
+registered by `src/renderer/src/modules/machine-doors.tsx` and `src/renderer/src/modules/extension-contributions.tsx`;
+the phone's in `mobile/src/features/doors/DoorScreen.tsx`. Tests:
+`packages/surface-reader/test/frame-door.test.ts`, `src/server/extensions/workers/worker-door-nav.test.ts`,
+`src/renderer/src/modules/joined-frame-doors.test.ts`, `src/renderer/src/modules/machine-doors.test.ts`,
+`mobile/src/features/doors/machineDoors.regression.test.js`.
+
 **A surface door** (a door whose extension.json says `"ui": "surface"`, which the worker defines with `definePanel`
 and BuildDog draws full window with its own controls, in no workspace): the desktop window's door in
 `src/renderer/src/components/extensions/surfaces/SurfaceDoorPane.tsx`, chosen for it by

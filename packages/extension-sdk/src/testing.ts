@@ -230,7 +230,7 @@ export type FakeExtensionManifest = {
   id: string
   permissions?: readonly string[]
   contributes?: {
-    doors?: ReadonlyArray<{ id: string; sidebar?: boolean; ui?: string }>
+    doors?: ReadonlyArray<{ id: string; sidebar?: boolean; ui?: string; sidebarFromWorker?: boolean }>
     panels?: ReadonlyArray<{ id: string; ui?: string }>
     mcpTools?: ReadonlyArray<{ name: string; description: string; access: 'read' | 'operate' }>
     hiddenPages?: ReadonlyArray<{ id: string; entry?: string }>
@@ -487,6 +487,11 @@ export type FakeMainHost = {
    * `args` to a fake frame host's `mount` or `open` to test the panel's side.
    */
   panelOpens: Array<{ panel: string; workspaceId?: string; args?: JsonValue }>
+  /**
+   * The last list that `setDoorNav` set for each door, by the door's id, as
+   * BuildDog keeps it: checked as the host checks it, without `selected`.
+   */
+  doorNavs: Map<string, ExtensionDoorNav>
   /**
    * What `openPanel` answers for `revealed`: true, as if a window shows the
    * workspace. Set it to false to test the answer for no window showing it.
@@ -758,6 +763,7 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
     notifications: [],
     commandRuns: [],
     panelOpens: [],
+    doorNavs: new Map(),
     revealPanels: true,
     skills: {
       ensured: [],
@@ -1187,6 +1193,24 @@ export function createFakeMainHost(options: FakeMainHostOptions): FakeMainHost {
           return page.call<Result>(method, params, callOptions)
         },
       })
+    },
+    async setDoorNav(door, nav) {
+      use('setDoorNav')
+      const problem = doorNavProblem(nav)
+      if (problem)
+        throw Object.assign(new Error(`Extension "${moduleId}" setDoorNav: ${problem}`), { code: 'invalid_params' })
+      // As the host checks it: a frame door of the extension's that says sidebarFromWorker.
+      const doors = options.manifest ? (options.manifest.contributes?.doors ?? []) : null
+      const declared = doors?.find((each) => each.id === door)
+      if (doors && (!declared || declared.ui === 'surface' || declared.sidebarFromWorker !== true))
+        throw Object.assign(
+          new Error(
+            `Extension "${moduleId}" setDoorNav: door "${door}" is not a frame door that says "sidebarFromWorker": true in extension.json.`,
+          ),
+          { code: 'invalid_params' },
+        )
+      const { selected: _selected, ...shared } = normalizeDoorNav(nav)
+      fake.doorNavs.set(door, shared)
     },
     emit(topic, payload) {
       const valid = validateTopic(moduleId, topic)

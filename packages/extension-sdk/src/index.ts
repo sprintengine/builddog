@@ -19,6 +19,7 @@ import type { ExtensionWorkerEvents } from './events.js'
 import type { ExtensionCommandAction, ExtensionReplaceableAction } from './extension-manifest.js'
 import type { ExtensionPanelOpenRequest, ExtensionPanelOpenResult } from './panels.js'
 import type { HiddenPageHandle } from './hidden-pages.js'
+import type { ExtensionDoorNav } from './door-nav.js'
 
 // ── Manifest ─────────────────────────────────────────────────────────────────
 
@@ -599,6 +600,20 @@ export type MainHost = {
    * with `unavailable`.
    */
   hiddenPage(id: string): HiddenPageHandle
+  /**
+   * Set the sidebar list of one of your frame doors: a door whose
+   * extension.json says `"sidebarFromWorker": true`. The list is the same
+   * shape that a door's page hands `studio.nav.set`, and it replaces the one
+   * that you set before. Its `selected` is left out, since each client keeps
+   * the row that its person chose. BuildDog keeps the last list for each door
+   * and sends it to every client that shows the door, so a client lists the
+   * door's rows without loading its page, and joins the lists of every
+   * machine that has the extension. Set it when the worker starts, and again
+   * whenever a row is added, renamed or removed. Rejects with
+   * `invalid_params` for a door that does not say `sidebarFromWorker`, or a
+   * list that `studio.nav.set` would refuse. Needs no permission.
+   */
+  setDoorNav(door: string, nav: ExtensionDoorNav): Promise<void>
   /**
    * Push an event to your extension's surfaces — the subscribe verb your
    * declared methods do not have. The receiving end is

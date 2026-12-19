@@ -107,7 +107,7 @@ test("a desktop event is followed once, handed to the frame, and let go with the
   assert.deepEqual(done.followed, ["workspace.created", "stop workspace.created"]);
 });
 
-test("the navigation is the phone's list: set and selected by the frame, pressed back into it", async () => {
+test("the navigation is the phone's list: set and selected by the frame, pressed back into it once it is ready", async () => {
   const { host, posted, done, send } = harness();
   send({ kind: "req", id: 9, method: DOOR_NAV.set, params: { items: [{ id: "a", label: "Export flow" }, { id: "x" }], create: { label: "New board" } } });
   send({ kind: "req", id: 10, method: DOOR_NAV.select, params: { id: "a" } });
@@ -119,10 +119,14 @@ test("the navigation is the phone's list: set and selected by the frame, pressed
   assert.deepEqual(byId[9].result, { ok: true });
   assert.equal(byId[11].error.code, "invalid_params");
   posted.length = 0;
+  // Pressed before the frame is ready: held, and sent after its hello.
   host.select("a");
   host.create();
+  assert.deepEqual(posted, []);
+  send({ kind: "evt", event: "ready", payload: {} });
   host.menu("a", "delete");
-  assert.deepEqual(posted, [
+  assert.equal(posted[0].event, "hello");
+  assert.deepEqual(posted.slice(1), [
     { se: 1, kind: "evt", event: "nav.select", payload: { id: "a" } },
     { se: 1, kind: "evt", event: "nav.create", payload: {} },
     { se: 1, kind: "evt", event: "nav.menu", payload: { id: "a", action: "delete" } },

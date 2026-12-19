@@ -18,7 +18,7 @@ import {
 } from '../../../../../../packages/surface-reader/src/merge'
 import { readDoorMerge, type ExtensionDoorMerge } from '../../../../../../packages/extension-sdk/src/door-merge'
 import { useDoorServers, type DoorServer } from '../../../modules/door-servers'
-import { currentEnvironments } from '../../../hooks/useEnvironments'
+import { ownServerName } from '../../../modules/joined-frame-doors'
 import { holdEnvironmentStudio, WINDOW_STUDIO_ROUTE } from '../../../studio/environmentStudio'
 import { createSurfacePanelSession, type SurfacePanelSession } from './surfacePanelSession'
 import { SurfacePanelView } from './SurfacePanelView'
@@ -48,12 +48,6 @@ import { SurfacePanelView } from './SurfacePanelView'
 // Another server's worker names workspaces of that server, which are not this
 // window's, so a chat or a file that it opens is left where it is and the log
 // says why.
-
-/** What the window's own server is called in a merged door's sidebar. */
-function ownMachineName(): string {
-  const own = currentEnvironments().find((entry) => entry.routes[0]?.kind === 'local')
-  return own?.displayName ?? copy.extensions.surfaceDoor.thisComputer
-}
 
 export function SurfaceDoorPane({
   extensionKey,
@@ -171,7 +165,7 @@ export function SurfaceDoorPane({
           servers.set(WINDOW_STUDIO_ROUTE, {
             server: {
               key: WINDOW_STUDIO_ROUTE,
-              name: ownMachineName(),
+              name: ownServerName(),
               own: true,
               session: doorSession(studio, extensionKey, doorId, opener, null, warn),
             },

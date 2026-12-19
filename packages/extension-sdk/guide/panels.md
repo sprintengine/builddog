@@ -845,9 +845,11 @@ runs in the window. Settings sections and custom editors are drawn the same
 way. This kind is drawn in the desktop window, in a desktop window paired with
 the machine and in a browser tab. The phone does not show it. A door with an
 `entry` is a frame too, and it is drawn in the same places and on the phone as
-well. A client never merges a frame door across machines. Its sidebar lists
-each machine's rows under the machine's name, and choosing a row draws that
-machine's door.
+well. A client cannot merge a frame door's page across machines, so a frame
+door is one door for each machine. A frame door whose worker sets its list
+(`"sidebarFromWorker": true`) is one door whose sidebar joins every machine's
+rows, and choosing a row draws that machine's page (the `api-renderer` topic,
+"One door across machines").
 
 Choose it only when the panel must own its pixels:
 

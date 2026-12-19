@@ -1,6 +1,6 @@
 {
   "name": "@builddog/extension-sdk",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "description": "Contract types, templates and authoring CLI for building BuildDog extensions: the extension.json manifest and its JSON Schema, the mount/activate entry contract, chat conversations with the app's agents, brokered secrets and GitHub access, notifications, and signing.",
   "license": "MIT",
   "type": "module",
