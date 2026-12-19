@@ -35,7 +35,14 @@ async function loadCompare(request: SetupCompareRequest): Promise<AgentSyncCompa
   }
 }
 
-export default function SetupCompareWindow({ request }: { request: string }) {
+export default function SetupCompareWindow({
+  request,
+  nonce = 0,
+}: {
+  request: string
+  /** Bumps each time Compare is pressed again while this window is open, so that both sides are read again. */
+  nonce?: number
+}) {
   const words = copy.auxWindows.setupCompareWindow
   const theme = useMonacoBaseTheme()
   const codeFontFamily = useCodeFontFamily()
@@ -66,7 +73,7 @@ export default function SetupCompareWindow({ request }: { request: string }) {
     return () => {
       cancelled = true
     }
-  }, [request, retry]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [request, nonce, retry]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const files = loaded?.ok ? loaded.compare.files : []
   const shown = files.find((file) => file.path === path) ?? files[0] ?? null

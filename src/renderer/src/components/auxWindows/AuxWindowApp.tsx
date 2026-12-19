@@ -135,7 +135,7 @@ export default function AuxWindowApp() {
     if (params.setupCompare)
       return (
         <Suspense fallback={<AuxLoading />}>
-          <SetupCompareWindow request={params.setupCompare} />
+          <SetupCompareWindow request={params.setupCompare} nonce={retargetNonce} />
         </Suspense>
       )
     if (params.checkpoint)
