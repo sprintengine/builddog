@@ -83,7 +83,7 @@ import {
 // Updates are always taken. An offer that this machine's version is behind is
 // read from that machine, its checksum checked, and written here. A machine
 // that joins takes the setup of the machines that already sync. The first
-// meeting of two machines that hold different first versions, and two
+// meeting of two machines whose versions were never shared, and two shared
 // versions that were both changed from the same point, wait for the person
 // (`settleWith` in sync-versions.ts, `settle` here).
 // Nothing another machine sends is written outside this machine's BuildDog

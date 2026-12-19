@@ -20,6 +20,9 @@ import {
 
 const sum = (text: string) => checksumOf(Buffer.from(text, 'utf8'))
 
+/** A version as it is once another machine has held it too. */
+const shared = (version: AgentSyncVersion): AgentSyncVersion => ({ ...version, shared: true })
+
 /** Versions made one after another on one machine, from a list of texts. */
 function chain(texts: string[], from: AgentSyncVersion | null = null): AgentSyncVersion[] {
   const versions: AgentSyncVersion[] = []
@@ -103,7 +106,8 @@ test('a file that goes back to an earlier text is a newer version, on both machi
   // A goes X, Y, then back to X; B took Y.
   const [x, y, xAgain] = chain(['x', 'y', 'x'])
   const onB = takenVersion(x!, y!, 2)
-  assert.equal(onB, y)
+  // Taken as it is, and shared now that two machines hold it.
+  assert.deepEqual(onB, { ...y!, shared: true })
   assert.notEqual(xAgain!.id, x!.id)
   assert.equal(relateVersions(onB, xAgain!), 'newer')
   assert.equal(relateVersions(xAgain!, onB), 'older')
@@ -118,7 +122,7 @@ test('a newer version always takes over, and an older or equal one never does', 
 })
 
 test('two changes made beside each other are a conflict on both machines, however far apart in time', () => {
-  const [base] = chain(['base'])
+  const base = shared(chain(['base'])[0]!)
   const earlier = nextVersion(base!, sum('earlier'), 2)
   const later = nextVersion(base!, sum('later'), 9_999)
   assert.equal(settleWith(earlier, later), 'conflict')
@@ -136,12 +140,39 @@ test('two first versions that differ wait for the person to choose the source, w
   assert.equal(settleWith(older, nextVersion(null, sum('older'), 5)), 'keep')
 })
 
-test('a machine that joins takes the setup of the machines that already sync, however late its own was made', () => {
-  const [, edited] = chain(['fleet', 'edited'])
+test('an edit made while the choice waits leaves it waiting: a lineage of its own is not a shared version', () => {
+  const [onA, editedOnA] = chain(['from a', 'from a, edited'])
+  const onB = nextVersion(null, sum('from b'), 3)
+  assert.equal(editedOnA!.shared, undefined)
+  assert.equal(settleWith(editedOnA!, onB), 'choose')
+  assert.equal(settleWith(onB, editedOnA!), 'choose')
+  assert.equal(settleWith(onA!, onB), 'choose')
+})
+
+test('a machine that joins takes the setup of the machines that already sync, however late or often it edited', () => {
+  const [fleet] = chain(['fleet'])
+  const edited = nextVersion(shared(fleet!), sum('edited'), 2)
+  // An edit of a shared version is shared too.
+  assert.equal(edited.shared, true)
   const joining = nextVersion(null, sum('joining'), 9_999)
-  assert.equal(settleWith(joining, edited!), 'take')
-  assert.equal(settleWith(edited!, joining), 'keep')
-  assert.equal(settleWith(null, edited!), 'take')
+  assert.equal(settleWith(joining, edited), 'take')
+  assert.equal(settleWith(edited, joining), 'keep')
+  assert.equal(settleWith(null, edited), 'take')
+  // A machine that edited after it turned sync on, and never shared, still joins.
+  const [, joinedAndEdited] = chain(['joining', 'joining, edited'])
+  assert.equal(settleWith(joinedAndEdited!, edited), 'take')
+  assert.equal(settleWith(edited, joinedAndEdited!), 'keep')
+})
+
+test('a version is shared once it is taken, found the same, or settled, and an older build sends none', () => {
+  const [mine] = chain(['text'])
+  const theirs = nextVersion(null, sum('text'), 2)
+  assert.equal(alignedVersion(mine!, theirs)?.shared, true)
+  assert.equal(takenVersion(null, mine!, 3).shared, true)
+  assert.equal(settledVersion(mine!, nextVersion(null, sum('other'), 1), 4).shared, true)
+  // Once shared and given the other's name, there is nothing left to record.
+  const aligned = alignedVersion(mine!, theirs)!
+  assert.equal(alignedVersion(aligned, theirs), null)
 })
 
 test('the answer to a choice or a conflict descends from both sides, so either side takes it as an update', () => {
@@ -162,7 +193,7 @@ test('the answer to a choice or a conflict descends from both sides, so either s
 })
 
 test('taking the other side of a conflict is a new version that descends from both', () => {
-  const [base] = chain(['base'])
+  const base = shared(chain(['base'])[0]!)
   const mine = nextVersion(base!, sum('mine'), 2)
   const theirs = nextVersion(base!, sum('theirs'), 2)
   const taken = takenVersion(mine, theirs, 3)
@@ -172,7 +203,7 @@ test('taking the other side of a conflict is a new version that descends from bo
   assert.equal(relateVersions(mine, taken), 'newer')
   // A plain update is taken as it is.
   const update = nextVersion(mine, sum('later'), 4)
-  assert.deepEqual(takenVersion(mine, update, 5), update)
+  assert.deepEqual(takenVersion(mine, update, 5), shared(update))
 })
 
 test('once one side takes the other, neither machine takes anything back', () => {
@@ -210,9 +241,10 @@ test('two machines with the same text record each other’s id, and what either 
 test('a version that came after another of the same text is taken whole, not given a second name', () => {
   const [x, y, xAgain] = chain(['x', 'y', 'x'])
   // A machine still on the first version meets the revert: it takes the revert.
-  assert.deepEqual(alignedVersion(x!, xAgain!), xAgain)
-  // The machine with the revert meets the first version: nothing changes.
-  assert.equal(alignedVersion(xAgain!, x!), null)
+  assert.deepEqual(alignedVersion(x!, xAgain!), shared(xAgain!))
+  // The machine with the revert meets the first version: nothing changes but that the text is shared.
+  assert.deepEqual(alignedVersion(xAgain!, x!), shared(xAgain!))
+  assert.equal(alignedVersion(shared(xAgain!), x!), null)
   // And the edit in between stays behind it, on every machine.
   assert.equal(relateVersions(xAgain!, y!), 'older')
 })

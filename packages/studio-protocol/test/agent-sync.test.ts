@@ -82,6 +82,9 @@ test('a version another machine sends is read with care', () => {
   assert.deepEqual(readAgentSyncVersion(named), named)
   assert.equal(readAgentSyncVersion({ ...version, lineage: [{ ...version.lineage[0]!, aliases: ['nope'] }] }), null)
   assert.equal(readAgentSyncVersion({ ...version, at: 'soon' }), null)
+  // Shared is kept when it is true, and anything else reads as a version that was never shared.
+  assert.deepEqual(readAgentSyncVersion({ ...version, shared: true }), { ...version, shared: true })
+  assert.deepEqual(readAgentSyncVersion({ ...version, shared: 'yes' }), version)
   assert.equal(readAgentSyncVersion(null), null)
   const long = readAgentSyncVersion({ ...version, lineage: Array.from({ length: 100 }, () => version.lineage[0]) })
   assert.equal(long?.lineage.length, 64)

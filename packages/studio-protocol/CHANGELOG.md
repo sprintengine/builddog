@@ -9,9 +9,10 @@
   that waits on the person with one paired machine. `AgentSyncPeerState.waiting`
   says that it waits: `source` when two machines first meet with different
   setups, and `conflict` when both changed it apart. Until the person answers,
-  each machine keeps its own. A machine that joins machines that already sync
-  takes their setup, and `AgentSyncTaken.kept` says that it kept its own copy
-  first. Time no longer decides which setup wins.
+  each machine keeps its own. `AgentSyncVersion.shared` says that a version
+  has been shared with another machine. A machine that joins, whose version
+  was never shared, takes a shared one, and `AgentSyncTaken.kept` says that it
+  kept its own copy first. Time no longer decides which setup wins.
 
 ### Added (extensions held back by a managed policy)
 

@@ -28,13 +28,20 @@ import {
 // 2026-12-19, which replaced the ruling of 2026-12-13 that the later edit
 // wins). Time decides none of it:
 // - An update, a version that descends from this machine's, is taken.
-// - A machine that joins takes the setup of the machines that already sync. Its
-//   own version is a first version, one with nothing before it, and theirs has
-//   a history. What it loses is kept (replaced-files.ts).
-// - Two first versions that differ are the first meeting of two machines. No
-//   one guesses: the person chooses which machine is the source, once.
-// - Two versions that were both changed from the same point, or that are too
-//   far apart to tell, are a conflict. The person keeps one side or the other.
+// - A machine that joins takes the setup of the machines that already sync.
+//   Its own version was never shared with another machine, and theirs was
+//   (`shared`). What it loses is kept (replaced-files.ts).
+// - Two versions that were never shared, and that differ, are the first
+//   meeting of two machines, whatever either edited meanwhile. No one
+//   guesses: the person chooses which machine is the source, once.
+// - Two shared versions that were both changed from the same point, or that
+//   are too far apart to tell, are a conflict. The person keeps one side or
+//   the other.
+// Whether a version was shared is recorded, not read from its lineage: a
+// machine that edits after sync first read it has a lineage of its own, and
+// has still shared nothing. A version is shared once it is taken from another
+// machine, found the same as another's, or settled with another's, and an
+// edit of a shared version is shared too.
 // Until the person answers, each machine keeps its own and the item does not
 // sync. The answer is a version that descends from both (`settledVersion`), so
 // every machine that holds either side takes it as an update.
@@ -124,19 +131,28 @@ export function nextVersion(
   id: string = newVersionId(),
 ): AgentSyncVersion {
   if (!previous) return { id, checksum, lineage: [], aliases: [], at }
-  return { id, checksum, lineage: mergeLineage([asAncestors(previous), previous.lineage], id), aliases: [], at }
+  // An edit of a version that was shared with another machine is shared too: it follows what the machines held.
+  return {
+    id,
+    checksum,
+    lineage: mergeLineage([asAncestors(previous), previous.lineage], id),
+    aliases: [],
+    at,
+    ...(previous.shared ? { shared: true as const } : {}),
+  }
 }
 
 /**
  * What this machine does with another machine's version of an item:
- * - `take` it: it is an update, or this machine joins with a first version
- *   and the other's has a history;
+ * - `take` it: it is an update, or this machine joins with a version that
+ *   was never shared and the other's was;
  * - `keep` its own: the same text, already past it, or the other machine is
  *   the one that joins;
- * - `choose`: both are first versions that differ, and the person picks the
- *   machine that is the source;
- * - `conflict`: both were changed from the same point, and the person keeps
- *   one side.
+ * - `choose`: neither version was ever shared, so this is the first meeting
+ *   of the two machines, and the person picks the machine that is the source,
+ *   whatever either machine edited meanwhile;
+ * - `conflict`: both were shared and then changed apart, and the person
+ *   keeps one side.
  */
 export type Settling = 'take' | 'keep' | 'choose' | 'conflict'
 
@@ -144,11 +160,9 @@ export function settleWith(mine: AgentSyncVersion | null, theirs: AgentSyncVersi
   const relation = relateVersions(mine, theirs)
   if (relation === 'newer') return 'take'
   if (relation !== 'conflict' || !mine) return 'keep'
-  const mineIsFirst = mine.lineage.length === 0
-  const theirsIsFirst = theirs.lineage.length === 0
-  if (mineIsFirst && theirsIsFirst) return 'choose'
-  if (mineIsFirst) return 'take'
-  if (theirsIsFirst) return 'keep'
+  if (!mine.shared && !theirs.shared) return 'choose'
+  if (!mine.shared) return 'take'
+  if (!theirs.shared) return 'keep'
   return 'conflict'
 }
 
@@ -174,6 +188,7 @@ export function settledVersion(
     lineage: mergeLineage([asAncestors(kept), asAncestors(other), kept.lineage, other.lineage], id),
     aliases: [],
     at,
+    shared: true,
   }
 }
 
@@ -189,7 +204,7 @@ export function takenVersion(
   at: number,
   id: string = newVersionId(),
 ): AgentSyncVersion {
-  if (!local || relateVersions(local, incoming) !== 'conflict') return incoming
+  if (!local || relateVersions(local, incoming) !== 'conflict') return { ...incoming, shared: true }
   return settledVersion(incoming, local, at, id)
 }
 
@@ -201,14 +216,17 @@ export function takenVersion(
  * came after the other's, nothing changes. Only two versions that neither
  * came after are the same version under two names: the other's names are
  * recorded as this one's, so whatever the other machine does next descends
- * from it. Null when there is nothing to change.
+ * from it. Either way the version is shared now. Null when there is nothing
+ * to change.
  */
 export function alignedVersion(mine: AgentSyncVersion, theirs: AgentSyncVersion): AgentSyncVersion | null {
   if (mine.checksum !== theirs.checksum) return null
-  if (descendsFrom(theirs, mine)) return theirs
-  if (descendsFrom(mine, theirs)) return null
+  if (descendsFrom(theirs, mine)) return { ...theirs, shared: true }
+  // Two machines hold the same text, so it is shared now, whichever way it got there.
+  const shared: AgentSyncVersion = mine.shared ? mine : { ...mine, shared: true }
+  if (descendsFrom(mine, theirs)) return shared === mine ? null : shared
   const known = namesOf(mine)
   const added = [theirs.id, ...theirs.aliases].filter((id) => !known.has(id))
-  if (added.length === 0) return null
-  return { ...mine, aliases: [...mine.aliases, ...added].slice(-AGENT_SYNC_MAX_LINEAGE) }
+  if (added.length === 0) return shared === mine ? null : shared
+  return { ...shared, aliases: [...mine.aliases, ...added].slice(-AGENT_SYNC_MAX_LINEAGE) }
 }

@@ -89,8 +89,17 @@ export type AgentSyncVersion = {
    * descends from this one. At most `AGENT_SYNC_MAX_LINEAGE`.
    */
   aliases: string[]
-  /** When it was made, ms epoch. Of two versions changed from the same point, the later one wins. */
+  /** When it was made, ms epoch. */
   at: number
+  /**
+   * The version has been shared with another machine: it was taken from one,
+   * found the same as one's, or settled with one, or it follows such a
+   * version. One that was only ever edited on its own machine has not been
+   * shared. A machine that joins with a version that was never shared takes a
+   * shared one; two that were never shared wait for the person to choose. An
+   * older build does not send it, and its versions read as never shared.
+   */
+  shared?: true
 }
 
 /** What one machine says it has of one item. */
@@ -440,7 +449,14 @@ export function readAgentSyncVersion(value: unknown): AgentSyncVersion | null {
   }
   if (!Array.isArray(v.aliases) || !v.aliases.every(isAgentSyncVersionId)) return null
   if (typeof v.at !== 'number' || !Number.isFinite(v.at)) return null
-  return { id: v.id, checksum: v.checksum, lineage, aliases: v.aliases.slice(0, AGENT_SYNC_MAX_LINEAGE), at: v.at }
+  return {
+    id: v.id,
+    checksum: v.checksum,
+    lineage,
+    aliases: v.aliases.slice(0, AGENT_SYNC_MAX_LINEAGE),
+    at: v.at,
+    ...(v.shared === true ? { shared: true as const } : {}),
+  }
 }
 
 /**

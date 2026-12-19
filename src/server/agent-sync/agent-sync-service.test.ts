@@ -144,6 +144,12 @@ async function turnOn(...list: Machine[]): Promise<void> {
   for (const machine of list) assert.equal((await machine.service.setSettings({ enabled: true })).ok, true)
 }
 
+/** Turn sync on on two machines, the second with nothing set up, so that the first one's setup is shared. */
+async function share(machine: Machine, empty: Machine): Promise<void> {
+  await turnOn(machine, empty)
+  await settle(machine, empty)
+}
+
 /** Each machine asks the others, in turn, a few rounds over. */
 async function settle(...list: Machine[]): Promise<void> {
   for (let round = 0; round < 3; round += 1) for (const machine of list) await machine.service.checkPeers()
@@ -251,26 +257,28 @@ test('a file deleted on one machine goes on the other', async () => {
 })
 
 test('a machine that joins machines that already sync takes their setup, keeps its own copy, and says so', async () => {
-  const { a, b } = machines('a', 'b')
+  const { a, b, c } = machines('a', 'b', 'c')
   const heardOnB: AgentSyncTaken[] = []
   b!.service.onTaken((taken) => heardOnB.push(taken))
   write(join(a!.claude, 'CLAUDE.md'), 'the shared text\n')
-  await turnOn(a!)
-  // A has synced before: its setup has a history.
+  await share(a!, c!)
   a!.tick(10_000)
   write(join(a!.claude, 'CLAUDE.md'), 'the shared text, edited\n')
   await a!.service.snapshot()
-  write(join(b!.claude, 'CLAUDE.md'), "b's own text, written later\n")
-  b!.tick(60_000)
+  // B edits after it turns sync on, and before it meets the others: still a machine that joins.
+  write(join(b!.claude, 'CLAUDE.md'), "b's own text\n")
   await turnOn(b!)
-  await settle(a!, b!)
+  b!.tick(60_000)
+  write(join(b!.claude, 'CLAUDE.md'), "b's own text, written later\n")
+  await b!.service.snapshot()
+  await settle(a!, b!, c!)
   assert.equal(read(join(b!.claude, 'CLAUDE.md')), 'the shared text, edited\n')
   assert.equal(read(join(a!.claude, 'CLAUDE.md')), 'the shared text, edited\n')
   const kept = join(b!.dataDir, 'agent-sync-replaced', 'claude')
   const [take] = readdirSync(kept)
   assert.equal(read(join(kept, take!, 'CLAUDE.md')), "b's own text, written later\n")
+  assert.equal(read(join(c!.claude, 'CLAUDE.md')), 'the shared text, edited\n')
   assert.equal(heardOnB.length, 1)
-  assert.equal(heardOnB[0]!.machineName, 'a')
   assert.equal(heardOnB[0]!.kept, true)
 })
 
@@ -306,6 +314,21 @@ test('two machines that first meet with different setups change nothing until th
   await settle(a!, b!)
   assert.equal(read(join(a!.claude, 'CLAUDE.md')), 'from b\n')
   assert.equal(read(join(b!.claude, 'CLAUDE.md')), 'from b\n')
+})
+
+test('an edit on either machine while the choice waits leaves it waiting, and changes nothing on the other', async () => {
+  const { a, b } = machines('a', 'b')
+  write(join(a!.claude, 'CLAUDE.md'), 'from a\n')
+  write(join(b!.claude, 'CLAUDE.md'), 'from b\n')
+  await turnOn(a!, b!)
+  await settle(a!, b!)
+  a!.tick(10_000)
+  write(join(a!.claude, 'CLAUDE.md'), 'from a, edited while it waits\n')
+  await a!.service.snapshot()
+  await settle(a!, b!)
+  assert.equal(read(join(a!.claude, 'CLAUDE.md')), 'from a, edited while it waits\n')
+  assert.equal(read(join(b!.claude, 'CLAUDE.md')), 'from b\n')
+  for (const machine of [a!, b!]) assert.equal(itemOf(await machine.service.state()).peers[0]!.waiting, 'source')
 })
 
 test("taking the other machine's setup as the source keeps this machine's own copy", async () => {
@@ -381,9 +404,9 @@ test("Claude's download of the account's skills stays on each machine, and does 
 })
 
 test('what a machine loses to a setup that was changed apart from its own is kept, and a plain update keeps nothing', async () => {
-  const { a, b } = machines('a', 'b')
+  const { a, b, c } = machines('a', 'b', 'c')
   write(join(a!.claude, 'CLAUDE.md'), 'from a\n')
-  await turnOn(a!)
+  await share(a!, c!)
   b!.tick(60_000)
   write(join(b!.claude, 'CLAUDE.md'), 'review every change\n')
   write(join(b!.claude, 'commands', 'only-here.md'), 'only here\n')
@@ -575,7 +598,7 @@ test('a record from an earlier build is read without its retired settings', asyn
 })
 
 test('a symbolic link is never followed: what it points at is neither offered nor written, and a take that meets one waits', async () => {
-  const { a, b } = machines('a', 'b')
+  const { a, b, c } = machines('a', 'b', 'c')
   write(join(a!.claude, 'CLAUDE.md'), 'from a\n')
   write(join(a!.claude, 'skills', 'review', 'SKILL.md'), "a's review\n")
   // B's skills folder is a link to the person's own skills elsewhere, and B has an agent that A does not.
@@ -585,13 +608,8 @@ test('a symbolic link is never followed: what it points at is neither offered no
   symlinkSync(elsewhere, join(b!.claude, 'skills'), 'dir')
   symlinkSync(join(elsewhere, 'mine', 'SKILL.md'), join(b!.claude, 'linked.md'))
   write(join(b!.claude, 'agents', 'b.md'), "b's agent\n")
-  await turnOn(a!)
-  // A has synced before, so B, which joins, takes A's setup.
-  a!.tick(10_000)
-  write(join(a!.claude, 'CLAUDE.md'), 'from a\n\n')
-  await a!.service.snapshot()
-  write(join(a!.claude, 'CLAUDE.md'), 'from a\n')
-  await a!.service.snapshot()
+  // A already shares its setup with C, so B, which joins, takes A's setup.
+  await share(a!, c!)
   b!.tick(60_000)
   await turnOn(b!)
   await settle(a!, b!)

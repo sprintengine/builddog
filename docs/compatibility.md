@@ -290,12 +290,18 @@ each runtime.
 
 Time does not decide which setup wins (owner ruling 2026-12-19, capability
 `agent-sync-settle`). An update, a version that descends from this machine's,
-is taken. A machine that joins, whose version is a first version with nothing
-before it, takes the setup of a machine whose version has a history, and keeps
-its own copy as above. The push `agentSync.taken` then carries `kept: true`.
-Two machines that first meet with different first versions wait for the person
-to choose which machine is the source. Two versions that were both changed from
-the same point are a conflict, and wait for the person to keep one side. While
+is taken. A version says `shared: true` once it has been shared with another
+machine: taken from one, found the same as one's, or settled with one. An edit
+of a shared version is shared too, and a version that was only ever edited on
+its own machine is not. A machine that joins, whose version was never shared,
+takes a shared version, and keeps its own copy as above. The push
+`agentSync.taken` then carries `kept: true`. Two versions that were never
+shared, and that differ, are the first meeting of two machines, whatever
+either one edited meanwhile, and wait for the person to choose which machine
+is the source. Two shared versions that were both changed from the same point
+are a conflict, and wait for the person to keep one side. A machine from
+before `shared` sends no such field, so its versions read as never shared,
+and the item waits for the person rather than being taken. While
 an item waits, each machine keeps its own and the item does not sync, and
 `agentSync.state` says so for the other machine with `waiting` (`source` or
 `conflict`). `agentSync.settle` (`{ commandId, item, machineName, keep }`, where
