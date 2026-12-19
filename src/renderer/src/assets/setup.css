@@ -333,11 +333,9 @@ body:has(> .setup-surface) {
 }
 
 .setup-row-description {
-  overflow: hidden;
+  /* It wraps, so that the small setup window does not cut a sentence off. */
   font-size: var(--sem-font-size-meta);
   color: var(--text-muted);
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .setup-tick {
