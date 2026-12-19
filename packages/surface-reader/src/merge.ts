@@ -5,8 +5,8 @@ import type {
   ExtensionDoorNav,
   ExtensionDoorNavEventName,
   ExtensionDoorNavEvents,
-  ExtensionDoorNavItem,
 } from '../../extension-sdk/src/door-nav.js'
+import { doorServerTag, doorTagged, doorUntag, joinDoorNavs } from './door-nav-join.js'
 import { surfaceChildInstance, type SurfaceDrawnNode } from './reader.js'
 import type { SurfacePanelSession, SurfacePanelState } from './session.js'
 
@@ -167,28 +167,6 @@ const callbackId = (value: unknown): string | null =>
   Object.keys(value).length === 1
     ? (value as { $callback: string }).$callback
     : null
-
-/** A server's tag: a short hash of its key, in the characters that a BoardCard's id takes. */
-function tagOf(key: string, taken: ReadonlySet<string>): string {
-  let hash = 0x811c9dc5
-  for (let index = 0; index < key.length; index += 1) {
-    hash ^= key.charCodeAt(index)
-    hash = Math.imul(hash, 0x01000193) >>> 0
-  }
-  let tag = `m${hash.toString(36)}`
-  for (let n = 2; taken.has(tag); n += 1) tag = `m${hash.toString(36)}${n}`
-  return tag
-}
-
-/** A key or an id of a server's own, as the merged tree carries it. */
-const tagged = (tag: string, raw: string): string => `${tag}:${raw}`
-
-/** The tag and the server's own key or id of one that the merged tree carries; null for one that carries none. */
-function untag(value: string): { tag: string; raw: string } | null {
-  const at = value.indexOf(':')
-  if (at <= 1 || !/^m[0-9a-z]+$/u.test(value.slice(0, at))) return null
-  return { tag: value.slice(0, at), raw: value.slice(at + 1) }
-}
 
 /** A callback of the merged tree: the server's tag, or `*` for the whole door, then the server's own id. */
 const callbackFor = (scope: string, id: string): { $callback: string } => ({ $callback: `${scope}|${id}` })
@@ -367,7 +345,8 @@ export function createMergedDoorSession(
       if (how.item) itemScoped.add(scoped.$callback)
       props[prop] = scoped
     }
-    if (node.type === 'BoardCard' && typeof props.id === 'string' && how.tagIds) props.id = tagged(record.tag, props.id)
+    if (node.type === 'BoardCard' && typeof props.id === 'string' && how.tagIds)
+      props.id = doorTagged(record.tag, props.id)
     if (how.dim && node.type === 'BoardCard') props.draggable = false
     const children = node.children.map((child) => (isNode(child) ? scopeNode(child, record, how) : child))
     return { ...node, props, children }
@@ -511,7 +490,7 @@ export function createMergedDoorSession(
               record,
               node: {
                 ...scoped,
-                ...(item.key === undefined ? {} : { key: tagged(record.tag, item.key) }),
+                ...(item.key === undefined ? {} : { key: doorTagged(record.tag, item.key) }),
                 ...(dim ? { props: { ...scoped.props, [MERGED_AWAY_PROP]: true } } : {}),
               },
             })
@@ -538,7 +517,7 @@ export function createMergedDoorSession(
             lanes.set(
               lane.props.id,
               lane.children.filter(isNode).flatMap((card) => {
-                const id = typeof card.props.id === 'string' ? untag(card.props.id) : null
+                const id = typeof card.props.id === 'string' ? doorUntag(card.props.id) : null
                 return card.type === 'BoardCard' && id ? [{ tag: id.tag, id: id.raw }] : []
               }),
             )
@@ -553,40 +532,31 @@ export function createMergedDoorSession(
 
   /** The sidebar of several servers: the rows of the whole door, then each machine's own under its name. */
   function joinNav(first: Record_, all: Record_[], shown: Record_ | null): ExtensionDoorNav | null {
-    const lists = all.flatMap((record) => (record.state?.nav ? [{ record, nav: record.state.nav }] : []))
+    const lists = all.flatMap((record) =>
+      record.state?.nav ? [{ record, source: { tag: record.tag, name: record.name, nav: record.state.nav } }] : [],
+    )
     if (lists.length === 0) return null
-    const doorWideIds = new Set<string>()
-    const leadNav = lists.find((each) => each.record === first)?.nav ?? lists[0]!.nav
-    for (const row of leadNav.items) if (wideRows.has(row.id)) doorWideIds.add(row.id)
+    const lead = lists.find((each) => each.record === first)?.source ?? lists[0]!.source
+    const joined = joinDoorNavs(
+      lists.map((each) => each.source),
+      lead,
+      wideRows,
+      words.onMachine,
+    )
+    const { items, doorWide: doorWideIds } = joined
     navJoined = { doorWide: doorWideIds }
-    const items: ExtensionDoorNavItem[] = []
-    for (const row of leadNav.items) {
-      if (!doorWideIds.has(row.id)) continue
-      const details = new Set(lists.map(({ nav }) => nav.items.find((theirs) => theirs.id === row.id)?.detail))
-      const { detail, section: _section, ...rest } = row
-      items.push({ ...rest, ...(details.size === 1 && detail !== undefined ? { detail } : {}) })
-    }
-    for (const { record, nav } of lists)
-      for (const row of nav.items) {
-        if (doorWideIds.has(row.id)) continue
-        items.push({
-          ...row,
-          id: tagged(record.tag, row.id),
-          section: row.section === undefined ? record.name : words.onMachine(row.section, record.name),
-        })
-      }
     let selected: string | null = null
     if (merge) {
       if (chosen !== null && items.some((row) => row.id === chosen)) selected = chosen
     } else if (shown) {
       const own = shown.state?.nav?.selected ?? null
-      selected = own === null ? null : doorWideIds.has(own) ? own : tagged(shown.tag, own)
+      selected = own === null ? null : doorWideIds.has(own) ? own : doorTagged(shown.tag, own)
     } else {
-      const chosen = new Set(lists.map(({ nav }) => nav.selected ?? null))
+      const chosen = new Set(lists.map(({ source }) => source.nav.selected ?? null))
       const [only] = [...chosen]
       if (chosen.size === 1 && only !== null && only !== undefined && doorWideIds.has(only)) selected = only
     }
-    return { items, selected, ...(leadNav.create ? { create: leadNav.create } : {}) }
+    return { items, selected, ...(joined.create ? { create: joined.create } : {}) }
   }
 
   /** Work out the state again, then send what keeps the servers as one. A change heard meanwhile runs it again. */
@@ -624,13 +594,13 @@ export function createMergedDoorSession(
       if (selected === null) return
       if (wideRows.has(selected)) chosen = selected
       else {
-        chosen = tagged(first.tag, selected)
+        chosen = doorTagged(first.tag, selected)
         focus = first.tag
       }
     }
     for (let round = 0; round < 3; round += 1) {
       const machineRow: { tag: string; raw: string } | null =
-        chosen !== null && !wideRows.has(chosen) ? untag(chosen) : null
+        chosen !== null && !wideRows.has(chosen) ? doorUntag(chosen) : null
       let followed = false
       for (const record of all) {
         const nav = navOf(record)
@@ -651,7 +621,7 @@ export function createMergedDoorSession(
           selected !== null &&
           !rowSent.has(record.tag)
         ) {
-          chosen = wideRows.has(selected) ? selected : tagged(record.tag, selected)
+          chosen = wideRows.has(selected) ? selected : doorTagged(record.tag, selected)
           focus = wideRows.has(selected) ? null : record.tag
           acted.delete(record.tag)
           rowSent.clear()
@@ -789,7 +759,7 @@ export function createMergedDoorSession(
         next.push(held)
         continue
       }
-      const tag = tagOf(server.key, taken)
+      const tag = doorServerTag(server.key, taken)
       taken.add(tag)
       next.push({
         key: server.key,
@@ -838,7 +808,7 @@ export function createMergedDoorSession(
     extra: { edit?: number; gesture?: boolean } | undefined,
   ): boolean {
     const given = args[0] as { cardId?: unknown; toLaneId?: unknown; index?: unknown } | undefined
-    const card = typeof given?.cardId === 'string' ? untag(given.cardId) : null
+    const card = typeof given?.cardId === 'string' ? doorUntag(given.cardId) : null
     const record = card ? byTag(card.tag) : undefined
     // A card that carries no server is on a board whose lanes are not joined: its move belongs to the whole door.
     if (!card || !record) return false
@@ -917,7 +887,7 @@ export function createMergedDoorSession(
       }
       const id = (payload as { id?: unknown }).id
       if (typeof id !== 'string') return
-      const own = untag(id)
+      const own = doorUntag(id)
       const record = own ? byTag(own.tag) : undefined
       if (own && record?.session && !wideRowsShown.has(id)) {
         if (event === 'nav.select') {
