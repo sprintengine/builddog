@@ -732,6 +732,8 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
       const root = rootOf(entry)
       const record = cloneRecord(store.read())
       if (!root || !syncOn(record)) return refuse('unavailable', words.syncOff)
+      // A take that stopped part way left a mix of both sides here, which is no side to keep. Its retry is to take theirs.
+      if (record.pending.includes(entry.item)) return refuse('unavailable', words.takeStoppedPartWay)
       const held = await checksumSetup(entry, root, record)
       if (!held.files) return refuse('unavailable', words.setupTooLarge)
       const local = record.versions[entry.item] ?? null

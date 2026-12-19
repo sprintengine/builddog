@@ -20,6 +20,7 @@ import type { AgentSyncState, AgentSyncTaken } from '../../../packages/studio-pr
 import { AGENT_STATE_HOOK_TAG } from '../../main/agent-state'
 import { LOGINS_ENV } from '../../main/environments/container/container-logins'
 import { MANAGED_END, MANAGED_START } from '../../main/mcp-config-service'
+import { copy } from '../../shared/copy'
 import { STUDIO_MCP_SERVER_ID } from '../../shared/product-identity'
 import {
   createAgentSyncService,
@@ -394,6 +395,38 @@ test('a setup past the limits waits on no one, and an answer for it is refused a
   assert.equal(read(join(b!.claude, 'CLAUDE.md')), 'from b\n')
   assert.deepEqual(readFileSync(join(b!.claude, 'commands', 'big.bin')), big)
   assert.equal(read(join(a!.claude, 'CLAUDE.md')), 'from a\n')
+})
+
+test("after a take that stopped part way, keeping this machine's side is refused until the take is done", async () => {
+  const { a, b } = machines('a', 'b')
+  write(join(a!.claude, 'CLAUDE.md'), 'from a\n')
+  // A's review skill is a link to a folder outside its setup, which sync never writes through.
+  const elsewhere = join(a!.home, 'my-review')
+  write(join(elsewhere, 'SKILL.md'), "a's own review\n")
+  mkdirSync(join(a!.claude, 'skills'), { recursive: true })
+  symlinkSync(elsewhere, join(a!.claude, 'skills', 'review'), 'dir')
+  write(join(b!.claude, 'CLAUDE.md'), 'from b\n')
+  write(join(b!.claude, 'skills', 'review', 'SKILL.md'), "b's review\n")
+  await turnOn(a!, b!)
+  await settle(a!, b!)
+
+  // Taking B's stops at the link, part way.
+  const take = await a!.service.settle({ item: SETUP, machineName: 'b', keep: 'theirs' })
+  assert.equal(take.ok, false)
+  assert.equal(read(join(elsewhere, 'SKILL.md')), "a's own review\n")
+  // Keeping A's mix of both sides is refused, and records nothing.
+  const before = itemOf(await a!.service.state()).version
+  const keep = await a!.service.settle({ item: SETUP, machineName: 'b', keep: 'mine' })
+  assert.equal(keep.ok ? null : keep.message, copy.server.agentSync.takeStoppedPartWay)
+  assert.deepEqual(itemOf(await a!.service.state()).version, before)
+
+  // Once the link is gone, taking B's again finishes, and both are in sync.
+  rmSync(join(a!.claude, 'skills', 'review'))
+  assert.equal((await a!.service.settle({ item: SETUP, machineName: 'b', keep: 'theirs' })).ok, true)
+  await settle(a!, b!)
+  assert.equal(read(join(a!.claude, 'skills', 'review', 'SKILL.md')), "b's review\n")
+  for (const machine of [a!, b!])
+    assert.ok(itemOf(await machine.service.state()).peers.every((peer) => peer.same && !peer.waiting))
 })
 
 test('an answer names a setup and a machine that this machine syncs with', async () => {
