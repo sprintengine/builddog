@@ -134,6 +134,13 @@ test('of two first versions, the older one takes over, so a machine that joins t
   assert.equal(takesOver(fleet, joining), false)
 })
 
+test('a first version never takes over one with a history, however late it was made', () => {
+  const [, edited] = chain(['fleet', 'edited'])
+  const joining = nextVersion(null, sum('joining'), 9_999)
+  assert.equal(takesOver(joining, edited!), true)
+  assert.equal(takesOver(edited!, joining), false)
+})
+
 test('taking the other side of a conflict is a new version that descends from both', () => {
   const [base] = chain(['base'])
   const mine = nextVersion(base!, sum('mine'), 2)

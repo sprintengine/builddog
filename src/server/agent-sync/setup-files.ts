@@ -607,7 +607,7 @@ export async function readSetup(
       if (SKIPPED_NAMES.has(name) || name.includes('.staging-')) continue
       const child = onDisk(path, name, platform)
       const rel = `${relative}/${name}`
-      if (!isAgentSyncSetupPath(rel)) continue
+      if (!isAgentSyncSetupPath(rel) || !partOf(entry, rel)) continue
       let info = await lstat(child).catch(() => null)
       if (!info) continue
       if (info.isSymbolicLink()) {

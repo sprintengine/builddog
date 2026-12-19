@@ -272,8 +272,10 @@ those paths as they are. `home` is the sending machine's home folder, which the
 machine that takes the setup swaps for its own in full paths. Logins, history,
 sessions and caches are never in a setup, nor are the entries that BuildDog
 writes for itself, nor the settings that stay on each machine (Codex's trusted
-projects, the parts of `.claude.json` other than `mcpServers`, and Claude's
-plugin records, since Claude installs plugins from `settings.json`). It is an
+projects, the parts of `.claude.json` other than `mcpServers`, Claude's plugin
+records, since Claude installs plugins from `settings.json`, and the `synced`
+and `.trash` folders in Claude's `skills`, since Claude downloads the skills of
+the signed-in account itself). It is an
 owner's (`files:read`, with `machine:operate`), because a setup holds the keys
 of MCP servers and hooks that run commands. Matching checksums write nothing.
 
@@ -281,7 +283,11 @@ of MCP servers and hooks that run commands. Matching checksums write nothing.
 `agentSync.setSettings`, are an owner's too, and a paired desktop or phone
 reads and changes a machine's sync with them. `agentSync.setSettings` takes
 `enabled` only. A remote machine never writes a file. The machine that has the
-setup reads the other's and writes its own.
+setup reads the other's and writes its own. When it takes a setup that was
+changed apart from its own, it first copies the files that it loses into
+`agent-sync-replaced` in its data folder, and keeps the last ten such takes of
+each runtime. A first version, which a machine makes when it joins, never wins
+over a version with a history.
 
 A machine says which files sync took from a paired machine and wrote there
 (capability `agent-sync-taken`, 2026-12-14). Its push `agentSync.taken` carries
@@ -346,7 +352,8 @@ records }`) answers the desktop's own list of places and the lists that it
 learned from the owner's other machines. A list belongs to the machine that
 added its places (`addedBy`), carries the time that machine last changed it
 (`at`), and names each place by its server's environment id, with its kind
-(`tailnet`, `ssh`, `wsl` or `container`), its name, the time it was added, and
+(`tailnet`, `ssh`, `wsl` or `container`), its name (the one that the owner gave
+it there, except for a tailnet machine, which goes by its host name), the time it was added, and
 how it is reached: a tailnet listener, an SSH destination as the person typed
 it, or the machine that runs it (`via`). No entry holds a key, a token or a
 login, and a reader refuses an SSH destination that starts with `-`. A device

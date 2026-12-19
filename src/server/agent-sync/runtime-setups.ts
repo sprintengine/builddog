@@ -31,7 +31,11 @@ import {
 //   which Claude installs them. The plugin records under `plugins/` point at
 //   caches that only this machine has, so they stay on each machine. Its MCP
 //   servers are in `.claude.json`, which also holds its login and its record
-//   of each project, so only `mcpServers` of that file is synced.
+//   of each project, so only `mcpServers` of that file is synced. In
+//   `skills/`, the `synced` folder is Claude's own download of the skills of
+//   the signed-in account, which each machine fetches for itself, and `.trash`
+//   is what it deleted. The download alone can be past the size limit, which
+//   kept the whole setup, `CLAUDE.md` included, from syncing.
 // - Codex keeps `AGENTS.md`, `config.toml` (its settings and MCP servers),
 //   `prompts/` and `skills/`. The table of trusted projects in `config.toml`
 //   names folders on one machine, so it stays on each machine.
@@ -65,7 +69,8 @@ export type SetupFileShape =
 export type SetupPart =
   | { kind: 'file'; path: string; shape?: SetupFileShape }
   /** `skills` marks the folder of skills, where a skill that BuildDog copied in is its own. */
-  | { kind: 'folder'; path: string; skills?: true }
+  /** `leaves` names what is directly in the folder and is each machine's own, so is never read or written. */
+  | { kind: 'folder'; path: string; skills?: true; leaves?: readonly string[] }
 
 export type SyncRuntime = {
   /** The runtime as sync names it, as `claude-code`. */
@@ -82,7 +87,7 @@ export type SyncRuntime = {
 const file = (path: string, shape?: SetupFileShape): SetupPart =>
   shape ? { kind: 'file', path, shape } : { kind: 'file', path }
 const folder = (path: string): SetupPart => ({ kind: 'folder', path })
-const skills: SetupPart = { kind: 'folder', path: 'skills', skills: true }
+const skills: Extract<SetupPart, { kind: 'folder' }> = { kind: 'folder', path: 'skills', skills: true }
 
 function runtime(
   name: string,
@@ -105,7 +110,7 @@ export const SYNC_RUNTIMES: readonly SyncRuntime[] = [
     file('settings.json', 'claude-settings'),
     file('keybindings.json'),
     file('.claude.json', 'claude-state'), // agent-config-dir-allow: the file inside Claude's own folder.
-    skills,
+    { ...skills, leaves: ['synced', '.trash'] },
     folder('agents'),
     folder('commands'),
     folder('hooks'),
@@ -137,9 +142,12 @@ export function syncedFolder(entry: SyncRuntime, context: AgentConfigContext): s
 
 /** The part of a setup that a file's path is in, or null for a path that no part holds. */
 export function partOf(entry: SyncRuntime, path: string): SetupPart | null {
-  return (
-    entry.parts.find((part) => (part.kind === 'file' ? path === part.path : path.startsWith(`${part.path}/`))) ?? null
+  const part = entry.parts.find((each) =>
+    each.kind === 'file' ? path === each.path : path.startsWith(`${each.path}/`),
   )
+  if (!part || (part.kind === 'folder' && part.leaves?.includes(path.slice(part.path.length + 1).split('/')[0]!)))
+    return null
+  return part
 }
 
 /** A path in a setup (with `/`) as a path on this machine. */

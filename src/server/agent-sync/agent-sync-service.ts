@@ -45,8 +45,17 @@ import {
   type SetupFile,
   type SetupFileCache,
 } from './setup-files'
+import { keepReplacedFiles } from './replaced-files'
 import { createAgentSyncStore, type AgentSyncRecord, type AgentSyncStore } from './sync-store'
-import { alignedVersion, checksumOf, descendsFrom, nextVersion, takenVersion, takesOver } from './sync-versions'
+import {
+  alignedVersion,
+  checksumOf,
+  descendsFrom,
+  nextVersion,
+  relateVersions,
+  takenVersion,
+  takesOver,
+} from './sync-versions'
 
 // Sync of each agent runtime's setup between a person's paired machines.
 //
@@ -593,7 +602,8 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
       const root = rootOf(entry)
       const record = cloneRecord(store.read())
       if (!root || !syncOn(record)) return []
-      if ((await checksumSetup(entry, root, record)).changed) store.write(record)
+      const held = await checksumSetup(entry, root, record)
+      if (held.changed) store.write(record)
       const local = record.versions[entry.item] ?? null
       // A change here since step one, made later than what arrived, is kept.
       if (!takesOver(local, arrived.version)) return []
@@ -605,6 +615,17 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
       fileCaches.delete(entry.item)
       let written: string[]
       try {
+        // An edit made here that loses to one made apart from it is kept beside the record before it is written over.
+        if (held.files && local && relateVersions(local, arrived.version) === 'conflict') {
+          const kept = await keepReplacedFiles({
+            dataDir: options.dataDir(),
+            entry,
+            local: held.files,
+            arrived: arrived.files,
+            at: now(),
+          })
+          if (kept) options.log?.(`Kept what ${offer.machineName} replaced of ${entry.item} in ${kept}.`)
+        }
         written = await applySetup({
           entry,
           root,
