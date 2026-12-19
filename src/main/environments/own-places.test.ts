@@ -44,6 +44,46 @@ const environments: EnvironmentEntry[] = [
   entry('env-chat-container', [{ kind: 'ssh', machine: 'saved-chat-container' }]),
 ]
 
+test('a machine that the owner named is shared under that name, and a paired desktop under its host name', () => {
+  const places = ownSharedPlaces({
+    localEnvironmentId: LOCAL,
+    environments: [
+      {
+        ...entry('env-ubuntu', [{ kind: 'wsl', distro: 'Ubuntu' }], 'WSL: Ubuntu'),
+        machine: { kind: 'wsl', hostId: 'wsl:Ubuntu' },
+      },
+      {
+        ...entry('env-build-box', [{ kind: 'ssh', machine: 'saved-box' }]),
+        machine: { kind: 'ssh', host: 'build-box' },
+      },
+      {
+        ...entry('env-desk', [{ kind: 'tailnet', connection: 'pairing-desk' }]),
+        machine: { kind: 'paired', name: 'mac-mini' },
+      },
+    ],
+    mesh: [
+      {
+        id: 'pairing-desk',
+        machineName: 'mac-mini',
+        endpoint: 'mac-mini.example.ts.net:4123',
+        scopes: ['machine:operate'],
+        pairedVia: 'link',
+      },
+    ],
+    ssh: [{ id: 'saved-box', label: 'build-box', destination: 'dev@build-box' }],
+    marks: {
+      local: { name: 'Studio Mac' },
+      'wsl:Ubuntu': { name: 'Linux side' },
+      'ssh:build-box': { name: 'Builder' },
+      'tailnet:mac-mini': { name: 'Office Mac' },
+    },
+  })
+  assert.deepEqual(
+    places.map((place) => place.name),
+    ['Linux side', 'mac-mini', 'Builder'],
+  )
+})
+
 const container = (host: { kind: 'local' } | { kind: 'ssh'; machine: string }, chat?: boolean) => ({
   host,
   name: 'builddog-x',

@@ -153,8 +153,8 @@ export function relayEnvironmentSource(
 
 /**
  * A place on another of the owner's desktops, learned from the shared list of
- * places, reached through that desktop (`relay:`), under the name that the
- * desktop gave it: a container made by hand, or one of that desktop's WSL
+ * places, reached through that desktop (`relay:`), under the name that it has
+ * on that desktop: a container made by hand, or one of that desktop's WSL
  * distributions or SSH machines, which says so (`carriedMachine`), since the
  * route names no kind.
  */
@@ -166,7 +166,7 @@ export function learnedPlaceEnvironmentSource(
   return {
     route: { kind: 'relay', via: via.id, environment: place.id },
     displayName: place.name,
-    machine: { kind: 'paired', name: via.machineName },
+    machine: { kind: 'paired', name: via.machineName, carried: true },
     environmentId: place.id,
     ...(place.kind === 'container' ? {} : { carriedMachine: place.kind }),
   }

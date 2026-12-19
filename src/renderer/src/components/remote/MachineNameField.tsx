@@ -2,11 +2,11 @@ import React from 'react'
 
 import { MACHINE_NAME_MAX_LENGTH, normalizeMachineName, type MachineRef } from '../../../../shared/machine-identity'
 import { copy } from '../../../../shared/copy'
-import { renameMachine, useMachineIdentity } from '../../hooks/useMachineIdentity'
+import { renameMachine, useChosenMachineName } from '../../hooks/useMachineIdentity'
 import { isImeKey } from '../../utils/imeKey'
 import { Input } from '../ui'
 
-// The name a person gives another machine on this client, edited in place.
+// The name a person gives a machine, this one included, edited in place.
 // Settings › Remote draws it as the row's own name, and the popover in
 // Settings › Machines draws it as a field above the kind and the colour. Both
 // behave the same: Enter or leaving the field saves, Escape puts back what was
@@ -30,7 +30,7 @@ export function MachineNameField({
   resting: 'own' | 'empty'
   className?: string
 }): React.JSX.Element {
-  const chosen = useMachineIdentity(machine)?.name ?? null
+  const chosen = useChosenMachineName(machine)
   const held = chosen ?? (resting === 'own' ? ownName : '')
   const [draft, setDraft] = React.useState(held)
   // Escape blurs the field, and that blur must not save what Escape threw away.

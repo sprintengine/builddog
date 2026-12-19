@@ -86,8 +86,13 @@ export type MachineRef =
    * the port when it is not 22 — two machines behind one host differ by it.
    */
   | { kind: 'ssh'; host: string; port?: number | null }
-  /** A machine paired over the tailnet, by its host name. */
-  | { kind: 'paired'; name: string }
+  /**
+   * A machine paired over the tailnet, by its host name. `carried` is a place
+   * that the paired desktop carries this one to (its WSL distribution, SSH
+   * machine or container): it is drawn in that desktop's mark and keeps its own
+   * name, so a name given to the desktop is never shown as the place's.
+   */
+  | { kind: 'paired'; name: string; carried?: true }
 
 /** A machine's identity: its id, and the kind and colour it is drawn in. */
 export type MachineIdentity = {
@@ -163,6 +168,25 @@ export function machineIdOf(machine: MachineRef): string | null {
       return name ? `tailnet:${name}` : null
     }
   }
+}
+
+/**
+ * The key that the name a person gives a machine is kept under, or null for a
+ * machine that cannot be named here. This machine has one,
+ * `LOCAL_MACHINE_MARK_ID`, although no surface marks it. A place that a paired
+ * desktop carries this one to has none: it is named on that desktop, which
+ * sends the name with it (main/environments/own-places.ts).
+ */
+export function machineNameIdOf(machine: MachineRef): string | null {
+  if (machine.kind === 'local') return LOCAL_MACHINE_MARK_ID
+  if (machine.kind === 'paired' && machine.carried) return null
+  return machineIdOf(machine)
+}
+
+/** The name the person gave a machine, or null for one that goes by its own. */
+export function chosenMachineName(machine: MachineRef, marks: MachineMarkSettings | null | undefined): string | null {
+  const id = machineNameIdOf(machine)
+  return (id && marks?.[id]?.name) || null
 }
 
 /** The kind a machine is drawn as until a person picks another. */
@@ -282,7 +306,7 @@ export function resolveMachineIdentity(
     kind: own?.kind ?? kind,
     colour: own?.colour ?? defaultMachineColour(id),
     overridden: Boolean(own?.kind || own?.colour),
-    name: own?.name ?? null,
+    name: chosenMachineName(machine, overrides),
   }
 }
 

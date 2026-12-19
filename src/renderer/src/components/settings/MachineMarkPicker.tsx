@@ -72,7 +72,10 @@ export function MachineMarkPicker({
   const [open, setOpen] = React.useState(false)
   const id = machineIdOf(machine)
   const defaultKind = defaultMachineKind(machine)
-  if (!identity || !id || !defaultKind) return <>{children}</>
+  // A place that a paired desktop carries this one to wears that desktop's
+  // mark, so changing it here would change the desktop's. It is named there.
+  const carried = machine.kind === 'paired' && machine.carried === true
+  if (!identity || !id || !defaultKind || carried) return <>{children}</>
   // A pick that lands back on a default is stored as no override at all, so a
   // later change to the defaults reaches this machine again. The name the
   // person gave the machine is kept as it is.
