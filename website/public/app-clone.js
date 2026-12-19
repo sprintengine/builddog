@@ -1,20 +1,21 @@
 // The homepage's clone of the BuildDog window in its BuildDog Dark theme. This file
 // writes the frame: the rail, the chat list and the band over the workspace.
 // app-clone-scenes.js writes what plays inside the workspace, and
-// mb-scene.js puts it on the laptop's screen and runs the loop. The look follows the app's own components
+// mb-scene.js draws it on the homepage and runs the loop. The look follows the app's own components
 // (AppRail, WorkspaceSidebar, WorkspaceBand), with the tokens copied into
 // app-clone-tokens.css.
 
 // The chats in the list, in the flat order that shows each chat's project.
 // `hue` is the project's colour, drawn the way the app draws project marks.
-// Two chats run on this machine. The other two run on other machines
-// (`machine`), and their rows carry the app's remote-machine glyph.
+// Two chats run on this machine. The others run on other machines
+// (`machine`), and their rows carry the app's remote-machine glyph: build-box
+// is on the person's tailnet, and gpu-box is reached over SSH.
 const CHATS = [
-  { id: 'agents', project: 'orbit', hue: 190, machine: 'build-box', title: 'Ship the upload retry queue', agent: 'claude', branch: 'agent/upload-retry', pr: 'open', add: 142, del: 8, state: 'working', seat: '2m', sel: true },
-  { id: 'visual', project: 'orbit', hue: 190, title: 'Chart the frame times', agent: 'claude', branch: 'agent/soak-report', pr: 'open', add: 64, del: 2, seat: '4m' },
-  { id: 'ports', project: 'orbit', hue: 190, machine: 'build-box', title: 'Preview the soak report', agent: 'claude', branch: 'agent/soak-report', add: 64, del: 2, seat: '6m' },
-  { id: 'term', project: 'orbit', hue: 190, title: 'Budget test for frame times', agent: 'terminal', branch: 'main', seat: '14m' },
+  { id: 'perf', project: 'orbit', hue: 190, machine: 'build-box', title: 'What changed in frame times', agent: 'claude', branch: 'agent/soak-report', pr: 'open', add: 64, del: 2, state: 'working', seat: '2m', sel: true },
+  { id: 'term', project: 'orbit', hue: 190, machine: 'gpu-box', title: 'Budget test for frame times', agent: 'terminal', branch: 'main', seat: '14m' },
   { id: 'board', project: 'skyhold', hue: 40, title: 'Plan release 2.4', agent: 'claude', branch: 'main', state: 'unread', seat: '1h' },
+  { id: 'retry', project: 'orbit', hue: 190, machine: 'build-box', title: 'Ship the upload retry queue', agent: 'claude', branch: 'agent/upload-retry', pr: 'open', add: 142, del: 8, seat: '3h' },
+  { id: 'docs', project: 'site', hue: 300, title: 'Refresh the docs pages', agent: 'claude', branch: 'agent/docs', add: 31, del: 12, seat: '1d' },
 ]
 
 function railHtml() {
