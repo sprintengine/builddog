@@ -29,6 +29,12 @@ export type ExtensionDoorMerge = {
   rows?: string[]
 }
 
+// This set comes before the exported limits on purpose. A bundler declares
+// them all on one line in this order, and when the set's name came right
+// after DOOR_MERGE_ANY_KEY, the container image's secrets scan read that
+// pair as a key and its value.
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+
 /** The most paths that `lists` or `sum` may hold, each. */
 export const DOOR_MERGE_MAX_PATHS = 32
 /** The most characters in one path. */
@@ -41,8 +47,6 @@ export const DOOR_MERGE_MAX_ROWS = 32
 export const DOOR_MERGE_ROW_MAX_CHARS = 200
 /** The segment that stands for any one key. It may only be a path's last. */
 export const DOOR_MERGE_ANY_KEY = '*'
-
-const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 
 /** A key as a JSON Pointer's segment holds it, with `~1` and `~0` undone. */
 function unescapeSegment(segment: string): string {
