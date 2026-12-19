@@ -9,6 +9,7 @@ import {
   realpathSync,
   statSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -142,6 +143,18 @@ test("Claude's setup comes over, without its history, sessions, caches or login"
 
   // The global folder is only read.
   assert.deepEqual(snapshot(global), before)
+})
+
+test('a copied file keeps the time that its text was written', async () => {
+  const { ctx, global, own } = claudeHome()
+  // A whole second, which every file system keeps exactly.
+  utimesSync(join(global, 'CLAUDE.md'), 1_000_000, 1_000_000)
+  utimesSync(join(global, 'skills', 'review', 'SKILL.md'), 2_000_000, 2_000_000)
+  await importAgentSetup('claude', ctx)
+  assert.equal(statSync(join(own, 'CLAUDE.md')).mtimeMs, 1_000_000_000)
+  // A file whose paths were pointed at BuildDog's folder keeps its time too.
+  assert.notEqual(read(join(own, 'skills', 'review', 'SKILL.md')), read(join(global, 'skills', 'review', 'SKILL.md')))
+  assert.equal(statSync(join(own, 'skills', 'review', 'SKILL.md')).mtimeMs, 2_000_000_000)
 })
 
 test('full paths into the global folder point at BuildDog’s folder, and the plugin caches come with them', async () => {

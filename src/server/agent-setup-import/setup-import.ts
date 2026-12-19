@@ -11,6 +11,7 @@ import {
   rm,
   stat,
   symlink,
+  utimes,
   writeFile,
 } from 'node:fs/promises'
 import { constants, type Stats } from 'node:fs'
@@ -290,6 +291,8 @@ async function importFile(from: string, to: string, rel: string, info: Stats, jo
     if (bytes && next && next !== bytes) await writeFile(part, next, { mode })
     else await copyFile(from, part, constants.COPYFILE_FICLONE)
     await chmod(part, mode).catch(() => undefined)
+    // The copy keeps the time that its text was written, which sync reads as the age of a first version.
+    await utimes(part, info.atime, info.mtime).catch(() => undefined)
     if (await lstatOrNull(to)) return
     await rename(part, to)
   } finally {
