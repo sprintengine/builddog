@@ -305,6 +305,10 @@ test('what a machine loses to a setup that was changed apart from its own is kep
   b!.tick(60_000)
   write(join(b!.claude, 'CLAUDE.md'), 'review every change\n')
   write(join(b!.claude, 'commands', 'only-here.md'), 'only here\n')
+  // The same text on both, which names a's home: the take writes b's home in its place.
+  const run = `work in ${a!.home}/project\n`
+  write(join(a!.claude, 'commands', 'run.md'), run)
+  write(join(b!.claude, 'commands', 'run.md'), run)
   await turnOn(b!)
   await settle(a!, b!)
   assert.equal(read(join(b!.claude, 'CLAUDE.md')), 'from a\n')
@@ -313,6 +317,8 @@ test('what a machine loses to a setup that was changed apart from its own is kep
   assert.deepEqual(more, [])
   assert.equal(read(join(kept, take!, 'CLAUDE.md')), 'review every change\n')
   assert.equal(read(join(kept, take!, 'commands', 'only-here.md')), 'only here\n')
+  assert.equal(read(join(b!.claude, 'commands', 'run.md')), `work in ${b!.home}/project\n`)
+  assert.equal(read(join(kept, take!, 'commands', 'run.md')), run)
   assert.equal(existsSync(join(a!.dataDir, 'agent-sync-replaced')), false)
 
   write(join(a!.claude, 'CLAUDE.md'), 'from a, again\n')

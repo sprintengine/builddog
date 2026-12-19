@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 
 import type { AgentSyncSetupFile } from '../../../packages/studio-protocol/src/agent-sync'
 import { onDisk, type SyncRuntime } from './runtime-setups'
-import type { SetupFile } from './setup-files'
+import { rewriteHome, type SetupFile } from './setup-files'
 
 // What this machine had when another machine's setup won over an edit of its
 // own. Of two setups that were changed apart, sync takes one whole, and the
@@ -26,10 +26,15 @@ export async function keepReplacedFiles(input: {
   entry: SyncRuntime
   local: readonly SetupFile[]
   arrived: readonly AgentSyncSetupFile[]
+  /** The home folders of the machine that sent the setup and of this one: a take swaps one for the other as it writes. */
+  homes: { from: string; to: string }
   at: number
 }): Promise<string | null> {
-  const arrived = new Map(input.arrived.map((file) => [file.path, file.data]))
-  const replaced = input.local.filter((file) => arrived.get(file.path) !== Buffer.from(file.bytes).toString('base64'))
+  const { from, to } = input.homes
+  const arrived = new Map(
+    input.arrived.map((file) => [file.path, rewriteHome(Buffer.from(file.data, 'base64'), from, to)]),
+  )
+  const replaced = input.local.filter((file) => !arrived.get(file.path)?.equals(file.bytes))
   if (replaced.length === 0) return null
   const kept = join(input.dataDir, AGENT_SYNC_REPLACED_FOLDER, input.entry.folder)
   // A time that sorts by name, without the colons that Windows refuses.

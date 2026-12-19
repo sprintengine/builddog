@@ -622,6 +622,7 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
             entry,
             local: held.files,
             arrived: arrived.files,
+            homes: { from: arrived.home, to: ctx.home },
             at: now(),
           })
           if (kept) options.log?.(`Kept what ${offer.machineName} replaced of ${entry.item} in ${kept}.`)
