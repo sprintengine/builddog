@@ -4,6 +4,8 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import type { AgentSyncItemState, AgentSyncState } from '../../../../../packages/studio-protocol/src/public'
+import { machineIdOf } from '../../../../shared/machine-identity'
+import { useWorkspaceStore } from '../../store/workspaceStore'
 
 // Settings ▸ Agents, sync of the agents' setups: one switch, and one row for
 // each agent with how its sync stands. Updates are always taken, so a row has
@@ -218,4 +220,29 @@ test('a machine whose BuildDog takes no answer shows the wait in words, with not
   })
   expect(host.textContent).toContain('Choose which one to keep')
   expect([...host.querySelectorAll('button')].some((button) => button.textContent === 'Compare')).toBe(false)
+})
+
+test('a machine is called by the name that the owner gave it, and the answer still goes by its own name', async () => {
+  const id = machineIdOf({ kind: 'paired', name: 'build-box' })!
+  const { appSettings } = useWorkspaceStore.getState()
+  useWorkspaceStore.setState({ appSettings: { ...appSettings, machineMarks: { [id]: { name: 'Studio' } } } })
+  try {
+    fixtures.state = {
+      enabled: true,
+      available: true,
+      items: [item({ peers: [{ machineName: 'build-box', same: false, newer: false, waiting: 'conflict' }] })],
+    }
+    await render()
+    expect(host.textContent).toContain('Changed here and on Studio. Choose which one to keep.')
+    await act(async () => {
+      ;(host.querySelector('[aria-expanded]') as HTMLElement).click()
+    })
+    const take = [...host.querySelectorAll('button')].find((button) => button.textContent === "Take Studio's")!
+    await act(async () => {
+      take.click()
+    })
+    expect(fixtures.answers).toEqual([{ item: 'setup:claude-code', machineName: 'build-box', keep: 'theirs' }])
+  } finally {
+    useWorkspaceStore.setState({ appSettings })
+  }
 })

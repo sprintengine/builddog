@@ -8,6 +8,7 @@ import {
   agentSyncWaitingPeer,
 } from '../../../../shared/agent-sync-words'
 import { copy } from '../../../../shared/copy'
+import { useMachineNamer } from '../../hooks/useMachineIdentity'
 import { WINDOW_STUDIO_ROUTE, type EnvironmentTarget } from '../../studio/environmentStudio'
 import { holdAgentSync, type AgentSyncHold } from '../../studio/agentSync'
 import { openSetupCompareWindow } from '../auxWindows/openSetupCompareWindow'
@@ -69,6 +70,7 @@ export function AgentSyncSection({ target = THIS_MACHINE }: { target?: Environme
   const [open, setOpen] = useState<string | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [canSettle, setCanSettle] = useState(false)
+  const nameOf = useMachineNamer()
   useEffect(() => {
     let alive = true
     void hold?.canSettle().then(
@@ -120,6 +122,7 @@ export function AgentSyncSection({ target = THIS_MACHINE }: { target?: Environme
               item={item}
               syncing={state.enabled}
               there={target.name || undefined}
+              nameOf={(machineName) => nameOf({ kind: 'paired', name: machineName }, machineName)}
               expanded={open === item.item}
               onExpandedChange={(next) => setOpen(next ? item.item : null)}
               answers={
@@ -142,6 +145,7 @@ function AgentSyncRow({
   item,
   syncing,
   there,
+  nameOf,
   expanded,
   onExpandedChange,
   answers,
@@ -150,6 +154,8 @@ function AgentSyncRow({
   syncing: boolean
   /** The machine whose sync it is, when it is not this one. */
   there: string | undefined
+  /** What a paired machine is called here: the name that the owner gave it, else its own. */
+  nameOf: (machineName: string) => string
   expanded: boolean
   onExpandedChange: (next: boolean) => void
   /** How the person answers a setup that waits on them; null where that machine takes no answer. */
@@ -160,7 +166,9 @@ function AgentSyncRow({
 }): React.JSX.Element {
   const holds = agentSyncHoldsWords(item.holds)
   const empty = !holds
-  const line = agentSyncRowLine(item, syncing, there)
+  // The row names each machine as the toast and the rest of the window do. The answers still go by its own name.
+  const named = { ...item, peers: item.peers.map((peer) => ({ ...peer, machineName: nameOf(peer.machineName) })) }
+  const line = agentSyncRowLine(named, syncing, there)
   const waiting = syncing && !item.problem && !item.tooLarge ? agentSyncWaitingPeer(item) : null
   return (
     <ProviderRow
@@ -193,7 +201,7 @@ function AgentSyncRow({
               {there ? words.keepMachines(there) : words.keepThisMachines}
             </GhostButton>
             <GhostButton onClick={() => answers.settle(waiting.machineName, 'theirs')}>
-              {words.takeMachines(waiting.machineName)}
+              {words.takeMachines(nameOf(waiting.machineName))}
             </GhostButton>
             <GhostButton onClick={() => answers.compare(waiting.machineName)}>{words.compare}</GhostButton>
           </div>

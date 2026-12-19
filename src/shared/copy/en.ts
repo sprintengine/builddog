@@ -101,6 +101,7 @@ export const en = {
     // src/renderer/src/components/auxWindows/SetupCompareWindow.tsx
     setupCompareWindow: {
       title: (runtime: string, machine: string) => `${runtime}: this machine and ${machine}`,
+      titleThere: (runtime: string, there: string, machine: string) => `${runtime}: ${there} and ${machine}`,
       files: 'Files that differ',
       loading: 'Reading both setups',
       retry: 'Retry',

@@ -4,6 +4,7 @@ import type { AgentSyncCompare } from '../../../../../packages/studio-protocol/s
 import { agentSyncRuntimeName } from '../../../../shared/agent-sync-words'
 import { copy } from '../../../../shared/copy'
 import { useMonacoBaseTheme } from '../../hooks/useAppTheme'
+import { usePairedMachineName } from '../../hooks/useMachineIdentity'
 import { holdEnvironmentStudio } from '../../studio/environmentStudio'
 import { detectLanguage } from '../../utils/files'
 import { useCodeFontFamily } from '../../utils/fonts'
@@ -42,6 +43,10 @@ export default function SetupCompareWindow({ request }: { request: string }) {
   const [loaded, setLoaded] = useState<Loaded>()
   const [retry, setRetry] = useState(0)
   const [path, setPath] = useState<string | null>(null)
+  // The name that the owner gave the other machine in Settings, under Machines, else its own. The machine
+  // whose sync it is comes named already, as Settings showed it, and is empty for this machine.
+  const machine = usePairedMachineName(input?.machineName ?? null, input?.machineName ?? '')
+  const there = input?.target.name ?? ''
 
   useEffect(() => {
     let cancelled = false
@@ -71,7 +76,9 @@ export default function SetupCompareWindow({ request }: { request: string }) {
     <div className="flex h-screen flex-col bg-[color:var(--sem-color-bg-app)] text-[color:var(--sem-color-text-primary)]">
       <div style={{ paddingLeft: window.api.platform === 'darwin' ? TRAFFIC_LIGHT_INSET : undefined }}>
         <Toolbar ariaLabel={words.files} edge="rule" className="app-drag-region">
-          <span className="truncate">{input ? words.title(runtime, input.machineName) : ''}</span>
+          <span className="truncate">
+            {!input ? '' : there ? words.titleThere(runtime, there, machine) : words.title(runtime, machine)}
+          </span>
           <ToolbarSpacer />
           <WindowCloseButton onClick={() => void window.api.windowClose()} />
         </Toolbar>
