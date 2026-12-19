@@ -181,12 +181,12 @@ own spellchecker and downloads nothing.
 
 ### Agents
 
-| Key                               | Type                         | Default | What it does                                                                                                                                                                                                                                                          |
-| --------------------------------- | ---------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `limits.agents.allow`             | list of text                 | any     | The only agent CLIs that may run, by id. The ids are `antigravity`, `claude-code`, `codex`, `cursor`, `grok`, `kimi-claude`, `kimi-code`, `muse`, `opencode` and `zai`.                                                                                               |
-| `limits.agents.env`               | variables for each agent CLI | none    | Environment variables that BuildDog sets for every launch of an agent CLI, by the CLI's id. They are set last, over the person's own. For example, `CLAUDE_CODE_USE_BEDROCK` set to `1` for `claude-code` routes Claude Code through your own Amazon Bedrock account. |
-| `limits.agents.maxPermissionMode` | `manual`, `auto` or `bypass` | none    | The most that an agent may do without asking. A launch that asks for more is started at this level. A launch that leaves the level to the CLI's own configuration starts at `manual`, because the policy cannot tell how much that configuration allows. `manual` asks before every change, `auto` edits files in the workspace without asking, and `bypass` never asks.                                                   |
-| `limits.agentTelemetry.enabled`   | true or false                | true    | Whether agent CLIs may send telemetry to their vendors. When it is false, BuildDog starts every agent CLI with the switches that turn its telemetry off.                                                                                                              |
+| Key                               | Type                         | Default | What it does                                                                                                                                                                                                                                                                                                                                                             |
+| --------------------------------- | ---------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `limits.agents.allow`             | list of text                 | any     | The only agent CLIs that may run, by id. The ids are `antigravity`, `claude-code`, `codex`, `cursor`, `grok`, `kimi-claude`, `kimi-code`, `muse`, `opencode` and `zai`.                                                                                                                                                                                                  |
+| `limits.agents.env`               | variables for each agent CLI | none    | Environment variables that BuildDog sets for every launch of an agent CLI, by the CLI's id. They are set last, over the person's own. For example, `CLAUDE_CODE_USE_BEDROCK` set to `1` for `claude-code` routes Claude Code through your own Amazon Bedrock account.                                                                                                    |
+| `limits.agents.maxPermissionMode` | `manual`, `auto` or `bypass` | none    | The most that an agent may do without asking. A launch that asks for more is started at this level. A launch that leaves the level to the CLI's own configuration starts at `manual`, because the policy cannot tell how much that configuration allows. `manual` asks before every change, `auto` edits files in the workspace without asking, and `bypass` never asks. |
+| `limits.agentTelemetry.enabled`   | true or false                | true    | Whether agent CLIs may send telemetry to their vendors. When it is false, BuildDog starts every agent CLI with the switches that turn its telemetry off.                                                                                                                                                                                                                 |
 
 When `limits.agentTelemetry.enabled` is false, every agent CLI is started with
 these environment variables: `DISABLE_TELEMETRY=1`,
@@ -296,6 +296,15 @@ policy of the machine that it runs on.
   well, or switch off the features that reach them.
 - Container chats are governed by the desktop's `limits.containers.enabled`.
   When it is false, the desktop does not make or start any chat container.
+- The other agent rules do not reach container chats yet. A chat container
+  runs a BuildDog server of its own, and that server does not have the
+  desktop's policy. So in a container chat, `limits.agents.maxPermissionMode`
+  does not cap the permission mode, the variables in `limits.agents.env` are
+  not set, and `limits.agentTelemetry.enabled` does not turn the agents'
+  telemetry off. The desktop does hold `limits.agents.allow` there in one way:
+  it does not install a CLI that the policy leaves out into a container. If
+  your organisation needs any of these rules to hold, set
+  `limits.containers.enabled` to false.
 - The policy is read when BuildDog starts. A policy that you change while
   BuildDog runs applies when it next starts, and `policy show` says whether
   the running app has it yet.
