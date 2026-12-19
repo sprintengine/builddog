@@ -1,10 +1,18 @@
 import React, { useState } from 'react'
 
-import { ChipButton, CloseGlyph, FOCUS_RING_CLASS, IconButton, SegmentedControl, Tooltip } from '../ui'
+import {
+  ChipButton,
+  CloseGlyph,
+  FOCUS_RING_CLASS,
+  IconButton,
+  PullRequestGlyph,
+  SegmentedControl,
+  Tooltip,
+} from '../ui'
 import { MachineKindGlyph } from '../ui/MachineMark'
 import { ComposerPlusGlyph } from '../ui/ComposerGlyphs'
 import CliIcon from '../CliIcon'
-import { FolderTypeIcon, GitBranchGlyph } from '../AppIcons'
+import { FolderTypeIcon } from '../AppIcons'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { PROJECT_MARK_CLASS, projectColorStyle } from '../../utils/projectColor'
 import {
@@ -17,6 +25,7 @@ import {
   type ChatRowPreset,
 } from '../workspace/sidebar/chatRowLayout'
 import { copy } from '../../../../shared/copy'
+import { PULL_REQUEST_TONE_VAR, pullRequestTone } from '../../../../shared/git/pull-request'
 
 const words = copy.settings.chatRowBuilder
 
@@ -42,8 +51,9 @@ const EXAMPLE_HUE = 250
  * The person's own chat rows (owner requests 2026-12-13 and 2026-12-18): a
  * preset to start from, and an example row under it that is built from the
  * same pieces a real row draws. The folder icon, the project's name, the
- * machine's glyph, the title, the time and an agent's line with its branch
- * and changes are each drawn as they look in the list, with made-up values,
+ * machine's glyph, the title, the time and an agent's line with its pull
+ * request and its latest words are each drawn as they look in the list, with
+ * made-up values,
  * so a person moves the things they will see rather than words standing in
  * for them. The sidebar beside the page redraws as the pieces move, too.
  *
@@ -256,14 +266,12 @@ function ExamplePiece({ piece, before }: { piece: ChatRowPiece; before?: ChatRow
           <span className="flex size-icon-sm shrink-0 items-center justify-center rounded-full border border-[color:var(--border-subtle)] bg-[color:var(--bg-surface-raised)]">
             <CliIcon cli="claude-code" className="icon-xs" />
           </span>
-          <span className="flex min-w-0 items-center gap-1 font-mono text-micro">
-            <GitBranchGlyph className="icon-xs shrink-0" />
-            <span className="min-w-0 truncate">{example.branch}</span>
+          {/* The pull request as its glyph alone, where the branch used to be
+              (owner request 2026-12-18), then the agent's latest words. */}
+          <span className="inline-flex shrink-0" style={{ color: PULL_REQUEST_TONE_VAR[pullRequestTone('open')] }}>
+            <PullRequestGlyph state="open" className="icon-xs" />
           </span>
-          <span className="shrink-0 font-mono text-micro tabular-nums">
-            <span className="text-[color:var(--tone-good)]">+3</span>
-            <span className="ml-1 text-[color:var(--tone-error)]">−1</span>
-          </span>
+          <span className="min-w-0 truncate">{example.words}</span>
         </span>
       )
   }

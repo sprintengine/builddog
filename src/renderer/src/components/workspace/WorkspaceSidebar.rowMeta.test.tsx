@@ -93,7 +93,7 @@ test("a background row's line recedes with its title — nothing on it outshines
   const dim = view({ pullRequests: [pullRequest({ number: 418 })] }, { dim: true })
   assert.match(dim, /text-\[color:var\(--text-disabled\)\]/, 'the line drops a step below the dimmed title')
   assert.match(dim, /flex shrink-0 items-center opacity-60/, 'and its pull request steps back with it')
-  assert.match(dim, /#418/, 'the pull request is still there — dimmer, not gone') // design-tokens-allow: a pull request number, not a colour
+  assert.match(dim, /data-row-pull-request="[^"]*\/pull\/418"/, 'the pull request is still there — dimmer, not gone')
 })
 
 test('when the row owns the status, the line stops saying it — once per row, not twice', () => {
@@ -140,8 +140,8 @@ test('truncation is an ordered give-way: the words yield, never mark / pull requ
 })
 
 // The pull request on the line, where the branch used to be (owner request
-// 2026-12-18): its number and its state in words, with no tooltip, because
-// the row's card is its one hover surface.
+// 2026-12-18): its glyph alone, with no tooltip, because the row's card is
+// its one hover surface.
 const pullRequest = (over: Partial<BranchPullRequest> & { number: number }): BranchPullRequest => ({
   url: `https://github.com/acme/builddog/pull/${over.number}`,
   repoKey: 'github.com/acme/builddog',
@@ -155,17 +155,20 @@ const pullRequest = (over: Partial<BranchPullRequest> & { number: number }): Bra
   ...over,
 })
 
-test('a line wears its pull request: the number and whether it is open or merged', () => {
+test('a line wears its pull request as its glyph alone, and says its number and state only to a screen reader', () => {
   const open = view({ branch: 'agent/ext-icon-notification', pullRequests: [pullRequest({ number: 418 })] })
   assert.match(open, /data-row-pull-request="https:\/\/github\.com\/acme\/builddog\/pull\/418"/)
-  assert.match(open, />#418<\/span><span>open</, 'the number, then the state in words') // design-tokens-allow: a pull request number, not a colour
+  assert.doesNotMatch(open, />#418</, 'no number drawn') // design-tokens-allow: a pull request number, not a colour
+  assert.doesNotMatch(open, />open</, 'and no state word')
   assert.match(open, /aria-label="Pull request 418, open\. Open it on GitHub"/, 'said in full to a screen reader')
   assert.doesNotMatch(open, /agent\/ext-icon-notification/, 'the branch is not drawn')
 
   const merged = view({ pullRequests: [pullRequest({ number: 418, state: 'merged' })] })
-  assert.match(merged, />#418<\/span><span>merged</) // design-tokens-allow: a pull request number, not a colour
+  assert.doesNotMatch(merged, />merged</)
+  assert.match(merged, /aria-label="Pull request 418, merged\./)
   const draft = view({ pullRequests: [pullRequest({ number: 418, isDraft: true })] })
-  assert.match(draft, />#418<\/span><span>draft</) // design-tokens-allow: a pull request number, not a colour
+  assert.doesNotMatch(draft, />draft</)
+  assert.match(draft, /aria-label="Pull request 418, open, a draft\./)
 
   // The newest one still open is the one the line wears.
   const both = view({
@@ -174,14 +177,14 @@ test('a line wears its pull request: the number and whether it is open or merged
       pullRequest({ number: 420, openedAt: NOW - 3_600_000 }),
     ],
   })
-  assert.match(both, />#420<\/span><span>open</) // design-tokens-allow: a pull request number, not a colour
-  assert.doesNotMatch(both, /#418/) // design-tokens-allow: a pull request number, not a colour
+  assert.match(both, /data-row-pull-request="[^"]*\/pull\/420"/)
+  assert.doesNotMatch(both, /\/pull\/418/)
 })
 
 test('a removed directory says so in place of the pull request', () => {
   const markup = view({ removed: true, branch: null, pullRequests: [pullRequest({ number: 418 })] })
   assert.match(markup, />Removed</)
-  assert.doesNotMatch(markup, /#418/) // design-tokens-allow: a pull request number, not a colour
+  assert.doesNotMatch(markup, /data-row-pull-request/)
 })
 
 test('each scope claims exactly what its checkout supports, in FILES', () => {

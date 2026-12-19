@@ -308,8 +308,11 @@ because D8 changes where part of this lives.
 
 - **Each agent's line wears its pull request in place of its branch**
   (owner request 2026-12-18, replacing the ruling of 2026-12-10 that took the
-  mark off the row). The line shows the number and the state in words, such
-  as "#1046 open" or "#1046 merged", and pressing it opens the pull request.
+  mark off the row). The line shows the pull request's glyph alone, whose
+  shape and colour say whether it is open, merged or closed, and pressing it
+  opens the pull request. The number and the state are in the mark's
+  accessible name and on the card. (It first showed them in words, such as
+  "#1046 open". The owner took both off on the same day.)
   It has no tooltip, because the row's card is the row's one hover surface.
   The branch is named on the card only. A pull request that no line wears,
   such as one an agent that has gone opened, gets a line of its own, and a

@@ -50,7 +50,10 @@ test('the builder draws an example row, not the names of its pieces', () => {
   expect(lines()).toEqual([['machine', 'icon', 'project', 'status'], ['title'], ['agents']])
   const text = container.textContent ?? ''
   expect(text).toContain('Fix the sign-in redirect')
-  expect(text).toContain('fix/sign-in-redirect')
+  // The agent's line is drawn as the list draws it: the pull request's glyph
+  // in place of the branch, then the agent's latest words.
+  expect(text).toContain('Opened a pull request with the fix')
+  expect(text).not.toContain('fix/sign-in-redirect')
   expect(text).not.toContain('Project name')
 })
 

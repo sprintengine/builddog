@@ -7,6 +7,7 @@ import { ChevronLeftIcon, NewChatIcon } from '../AppIcons'
 import { ContextMenu, MenuItem } from '../ui/ContextMenu'
 import { RowButton } from '../ui/RowButton'
 import { GlobalSurfaceShell } from '../workspace/globalSurface/GlobalSurfaceShell'
+import { useSidebarHidden } from '../workspace/globalSurface/contextRail'
 import { useSurfaceBackNav } from '../workspace/globalSurface/surfaceBackNav'
 import { chooseDoorNavMenu, pressDoorNavCreate, pressDoorNavRow, useDoorNav } from '../../modules/door-nav'
 import { ExtensionSurfaceMount } from './ExtensionSurfaceMount'
@@ -29,6 +30,7 @@ export function ExtensionDoorPage({
   title,
   surfaceId = extensionSurfaceId(extensionKey, doorId),
   children,
+  onRail = false,
 }: {
   extensionKey: string
   doorId: string
@@ -37,14 +39,21 @@ export function ExtensionDoorPage({
   surfaceId?: string
   /** The door itself, for a door that another server runs (machine-doors.tsx); absent, this window's own. */
   children?: ReactNode
+  /** The door has a glyph on the app rail (its `railIcon`), which shows its list in the pop-out. */
+  onRail?: boolean
 }): JSX.Element {
   const { nav } = useDoorNav(surfaceId)
   const selectedLabel = nav?.items.find((item) => item.id === nav.selected)?.label
+  // With the sidebar hidden the list goes with it, rather than standing beside
+  // the page, when the door's rail glyph can show the list in its pop-out
+  // instead. A door with no glyph on the rail has nowhere else to show it, so
+  // its list still stands beside the page.
+  const listHidden = useSidebarHidden() && onRail
   return (
     <GlobalSurfaceShell
       ariaLabel={title}
       bar={{ title, ...(selectedLabel ? { crumb: selectedLabel } : {}) }}
-      rail={<DoorNavRail surfaceId={surfaceId} title={title} />}
+      {...(listHidden ? {} : { rail: <DoorNavRail surfaceId={surfaceId} title={title} /> })}
     >
       {children ?? <ExtensionSurfaceMount extensionKey={extensionKey} point="doors" id={doorId} />}
     </GlobalSurfaceShell>
@@ -194,8 +203,17 @@ export function DoorNavPeek({
   onUse: () => void
 }): JSX.Element {
   return (
-    <div aria-label={title} role="region" className="flex min-h-0 flex-col" style={{ width }}>
-      <DoorNavRail surfaceId={surfaceId} title={title} onUse={onUse} />
+    // The same two layers as the chats in the pop-out (WorkspaceSidebar): the
+    // column draws the theme's lines and the card inside it is the sidebar's
+    // card, so a door's list stands on the same ground as the chats do.
+    <div className="side-lines flex min-h-0 flex-col" style={{ width }}>
+      <div
+        aria-label={title}
+        role="region"
+        className="sidebar-card side-lines flex min-h-0 flex-1 flex-col overflow-hidden bg-[color:var(--bg-surface)]"
+      >
+        <DoorNavRail surfaceId={surfaceId} title={title} onUse={onUse} />
+      </div>
     </div>
   )
 }

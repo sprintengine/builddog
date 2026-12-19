@@ -246,6 +246,7 @@ import {
   ContextRailColumn,
   ContextRailSlotContext,
   escapeLeavesSurface,
+  SidebarHiddenContext,
   useSurfaceTriggerFocus,
 } from './globalSurface/contextRail'
 import { SurfaceExitContext, type SurfaceExit } from './globalSurface/surfaceBackNav'
@@ -1280,7 +1281,9 @@ export default function WorkspaceManager() {
   //
   // A hidden sidebar has no column to give: the door's rail then stands
   // beside its page instead, so Settings keeps its sections in reach (the rail
-  // glyph and the shortcut open Settings with the sidebar hidden too). At a
+  // glyph and the shortcut open Settings with the sidebar hidden too). An
+  // extension's door draws no rail there, because its rail glyph shows the
+  // same list in the pop-out (SidebarHiddenContext, contextRail.tsx). At a
   // phone's width the sidebar and the page show in turns, so the column is
   // still there to take.
   const surfaceLiftsRail = surfaceTakesSidebarColumn(activeGlobalSurfaceEntry) && !(sidebarCollapsed && !narrowViewport)
@@ -5378,26 +5381,28 @@ export default function WorkspaceManager() {
                         {/* The rail lifts into the app sidebar's column; the surface just
                   declares a rail and does not know which column it landed in. */}
                         <ContextRailSlotContext.Provider value={surfaceLiftsRail ? surfaceRailSlot : null}>
-                          {/* The door's bar chevron leaves through here, so it restores the
+                          <SidebarHiddenContext.Provider value={sidebarCollapsed && !narrowViewport}>
+                            {/* The door's bar chevron leaves through here, so it restores the
                   keyboard to the row that opened the door exactly as Escape does. */}
-                          <SurfaceExitContext.Provider value={surfaceExit}>
-                            {/* A door failure stays a door failure: render/import
+                            <SurfaceExitContext.Provider value={surfaceExit}>
+                              {/* A door failure stays a door failure: render/import
                   throws land in this boundary's contained fallback instead of
                   white-screening the renderer. */}
-                            <GlobalSurfaceErrorBoundary
-                              surfaceId={activeGlobalSurfaceEntry.id}
-                              surfaceLabel={surfaceLabel}
-                              onClose={closeGlobalSurface}
-                            >
-                              <React.Suspense
-                                fallback={
-                                  <SuspenseFallback label={appCopy.workspace.workspaceManager.loadingSurface} />
-                                }
+                              <GlobalSurfaceErrorBoundary
+                                surfaceId={activeGlobalSurfaceEntry.id}
+                                surfaceLabel={surfaceLabel}
+                                onClose={closeGlobalSurface}
                               >
-                                <activeGlobalSurfaceEntry.Component />
-                              </React.Suspense>
-                            </GlobalSurfaceErrorBoundary>
-                          </SurfaceExitContext.Provider>
+                                <React.Suspense
+                                  fallback={
+                                    <SuspenseFallback label={appCopy.workspace.workspaceManager.loadingSurface} />
+                                  }
+                                >
+                                  <activeGlobalSurfaceEntry.Component />
+                                </React.Suspense>
+                              </GlobalSurfaceErrorBoundary>
+                            </SurfaceExitContext.Provider>
+                          </SidebarHiddenContext.Provider>
                         </ContextRailSlotContext.Provider>
                       </GlobalSurfaceBarSlotContext.Provider>
                     </CardCover>
