@@ -280,6 +280,7 @@ function MachineDoorView({
           doorId={door.id}
           extensionName={extension.extension.name}
           client={held.client}
+          route={target.route}
           surfaceId={surfaceId}
         />
       </div>

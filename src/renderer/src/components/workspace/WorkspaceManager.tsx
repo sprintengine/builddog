@@ -167,11 +167,15 @@ import type { AgentState } from '../../../../shared/agent-state'
 import { chatAgentsOfferedIn } from './manager/chatAgentsOffered'
 import { chatHereOfRows, openChatLink } from './manager/chatLinkOpener'
 import {
+  chatOnRoute,
   chatsAtAddress,
+  environmentChatSourceViews,
   environmentChatsNow,
+  environmentIdOfRoute,
   heldChatOpenSpec,
   windowChatsRead,
 } from './otherMachines/environmentChatsNow'
+import { setWindowRouteChatOpener } from '../../modules/window-tab-focus'
 import { machineNameOfRoute } from '../panels/agentChat/paneChat'
 import { wakeOnOpening } from './otherMachines/environmentChatWake'
 import { openChatInNewWindow } from './manager/chatInNewWindow'
@@ -197,7 +201,11 @@ import { AppMenuButton, SidebarChrome } from './SidebarChrome'
 import { SidebarRevealFrame, SidebarRevealZones, useFineHover, useSidebarHoverReveal } from './sidebarHoverReveal'
 import { useStableCallback } from '../../hooks/useStableCallback'
 import { useNarrowViewport } from '../../hooks/useNarrowViewport'
-import { type RemoteSessionOpenSpec, type RemoteWindowPlace } from './otherMachines/remoteSessionsModel'
+import {
+  openSpecOfConversation,
+  type RemoteSessionOpenSpec,
+  type RemoteWindowPlace,
+} from './otherMachines/remoteSessionsModel'
 import { useSurfaceView } from './surfaceView'
 import { useDoorNav } from '../../modules/door-nav'
 import type { NewAgentPanelMode, RemoteNewChatLaunch } from './agentComposer/NewAgentPanel'
@@ -4858,6 +4866,18 @@ export default function WorkspaceManager() {
       openSettingsOverlay({ initialTab: MODULES_SETTINGS_TAB })
     })
   }, [openSettingsOverlay])
+  // A chat that a door on another machine names (SurfaceDoorPane): opened from
+  // that machine's row, as a click on it in the sidebar opens it.
+  useEffect(() => {
+    setWindowRouteChatOpener(({ route, workspaceId, agentId }) => {
+      const state = useWorkspaceStore.getState()
+      const environmentId = environmentIdOfRoute(currentEnvironments(), environmentChatSourceViews())(route)
+      const row = chatOnRoute(environmentChatsNow(state), route, environmentId, workspaceId)
+      if (!row) return Promise.resolve(false)
+      return openEnvironmentChatAt(openSpecOfConversation(row, agentId), undefined, { revealAgent: true }).landed
+    })
+    return () => setWindowRouteChatOpener(null)
+  }, [openEnvironmentChatAt])
   // A `builddog://chat/…` link main handed this window (chatLinkOpener.ts).
   // Listening only once the registry has loaded: main holds a link that
   // launched the app until then, and a store that has not loaded yet would

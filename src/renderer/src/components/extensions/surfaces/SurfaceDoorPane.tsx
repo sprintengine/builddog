@@ -5,7 +5,7 @@ import type { StudioClient } from '../../../../../../packages/client-runtime/src
 import { copy } from '../../../../../shared/copy'
 import { extensionSurfaceId } from '../../../../../shared/modules/extension-ids'
 import { attachDoorNavFrame, getDoorNav, setDoorNav } from '../../../modules/door-nav'
-import { openWindowChat, openWindowFile } from '../../../modules/window-tab-focus'
+import { openWindowChat, openWindowChatOn, openWindowFile } from '../../../modules/window-tab-focus'
 import type { InternalRendererHost } from '../../../modules/renderer-host'
 import { windowStudioClient } from '../../../studio/windowStudioClient'
 import { useOptionalConfirmDialog } from '../../ui/ConfirmDialog'
@@ -40,6 +40,7 @@ export function SurfaceDoorPane({
   host,
   extensionName,
   client,
+  route,
   surfaceId = extensionSurfaceId(extensionKey, doorId),
 }: {
   extensionKey: string
@@ -50,6 +51,8 @@ export function SurfaceDoorPane({
   extensionName?: string
   /** Another server's door: the client that the window holds to that server. Absent, the window's own Studio. */
   client?: Promise<StudioClient>
+  /** Another server's door: the route that the window reaches that server by, where its chats are opened. */
+  route?: string
   /** The id that this window keeps the door's list by; absent, the one that it gives its own doors. */
   surfaceId?: string
 }): ReactElement {
@@ -105,6 +108,9 @@ export function SurfaceDoorPane({
           // A door is in no workspace, so its press names the chat or the file's workspace. The door is left, and
           // the chat comes into this window as a chat opened from the sidebar does.
           openChat: (target) => {
+            // A chat of the server that runs the door opens as that machine's sidebar row opens it.
+            if (elsewhere && route !== undefined && target.workspaceId !== undefined)
+              return openWindowChatOn({ route, workspaceId: target.workspaceId, agentId: target.id })
             if (elsewhere) {
               warnElsewhere('openChat')
               return false
@@ -144,7 +150,7 @@ export function SurfaceDoorPane({
       closing.abort()
       made?.close()
     }
-  }, [extensionKey, extensionName, doorId, host, client])
+  }, [extensionKey, extensionName, doorId, host, client, route])
 
   useSurfaceDoorNav(surfaceId, session)
 
