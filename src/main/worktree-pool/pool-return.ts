@@ -499,7 +499,8 @@ export async function returnUnused(
  * lease needs one, or a slot parked for a chat, whose path is then kept free
  * for that chat (`evictSlot`), so opening the chat makes it there again. It
  * is kept, with the reason, while a turn, a background agent or a terminal is
- * in it, while the chat it is parked for is open on screen, and while it has
+ * in it, while a chat in it is open on screen (the one it is parked for, or
+ * one a person opened on a spare), and while it has
  * changes. Those are read first without touching the slot, so a parked slot
  * with changes stays parked for its chat rather than being held. The
  * eviction checks everything again, and more (commits no branch has, hidden
@@ -518,11 +519,11 @@ async function removeIdleSlot(
   const inSlot = (spellings: readonly string[]): boolean => insideAny(spellings, slotSpellings)
   if (facts.sessions.some(inSlot)) return kept(copy.main.worktreePool.poolIdle.aTurnOrABackground)
   if (facts.live.some(inSlot)) return kept(copy.main.worktreePool.poolIdle.aTerminalIsOpenIn)
-  if (slot.parked) {
-    if (!facts.chats) return kept(copy.main.worktreePool.poolIdle.theChatsOnRecordCould)
-    if (facts.chats.some(({ chat, folder }) => chat.open && folder !== null && inSlot(folder))) {
-      return kept(copy.main.worktreePool.poolIdle.itsChatIsOpenOn)
-    }
+  // Any idle slot, not only a parked one: a person can open a ready spare as
+  // a chat from the Worktree manager, which neither leases nor parks it.
+  if (!facts.chats) return kept(copy.main.worktreePool.poolIdle.theChatsOnRecordCould)
+  if (facts.chats.some(({ chat, folder }) => chat.open && folder !== null && inSlot(folder))) {
+    return kept(copy.main.worktreePool.poolIdle.itsChatIsOpenOn)
   }
   const status = await readSlotStatus(ctx.git, slot.path)
   if (!status.ok) return kept(copy.main.worktreePool.poolIdle.gitStatusFailed(status.message))

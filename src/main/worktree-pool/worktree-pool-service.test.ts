@@ -3645,6 +3645,26 @@ test('worktree.cleanup removes the pool’s ready spares, except one a terminal 
   assert.equal(another.created, true, 'and the pool makes a new slot when it needs one')
 })
 
+test('worktree.cleanup keeps a ready spare that a person opened as a chat which is open on screen', async () => {
+  const harness = makeService({ chats: [] })
+  const spare = await lease(harness, 'spare')
+  await returnAll(harness)
+  assert.equal((await slotAt(harness, slotIdOf(spare.path))).parked, null, 'a spare, not parked for anyone')
+  // Opened as a workspace from the Worktree manager: a chat in the detached
+  // spare, with no branch recorded and no lease.
+  harness.chats!.push(chatOn({ path: spare.path, branch: '' }, 'ws-opened', { branch: null, open: true }))
+  const cleanup = cleanupToolOf(harness, [chatInCheckout()])
+
+  const answer = await cleanup({})
+  assert.deepEqual(answer.projects[0].removed, [])
+  assert.deepEqual(
+    answer.projects[0].kept.map((entry) => [entry.path, entry.reason]),
+    [[spare.path, 'worktree pool slot: its chat is open on screen']],
+  )
+  assert.equal(await exists(join(spare.path, 'README.md')), true, 'its folder is still there')
+  assert.equal((await slotAt(harness, slotIdOf(spare.path))).state, 'idle')
+})
+
 test('worktree.cleanup removes a slot parked for a chat that is not working, keeping its path for the chat, and keeps one with changes', async () => {
   const harness = makeService({ chats: [] })
   const parked = await lease(harness, 'parked')
@@ -3704,13 +3724,11 @@ test('worktree.cleanup removes a slot parked for a chat that is not working, kee
 })
 
 test('worktree.cleanup cleans the pool of a project that no chat mentions any more', async () => {
-  // The chats on record are unknown to the pool here, so the two leases that
-  // the first sweep finds in use stay leased.
-  const harness = makeService()
+  const harness = makeService({ chats: [] })
   const spare = await lease(harness, 'spare')
   const orphaned = await lease(harness, 'orphaned')
   const unfinished = await lease(harness, 'unfinished')
-  await returnAll(harness, [orphaned.path, unfinished.path])
+  assert.equal(await harness.service.release(spare.leaseId), 'returned')
   await writeFile(join(unfinished.path, 'draft.txt'), 'not committed\n')
   harness.clock.offset += 2 * HOUR
   // No chat on record is in this project.
