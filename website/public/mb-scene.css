@@ -104,7 +104,7 @@
 
 /* On a phone the window is only the rail, the list and the chat column, and
    the view crops it to the chat column. */
-.mb-win.mb-narrow .mb-surf-chart, .mb-win.mb-narrow .mb-actions .mb-btn:not(.primary), .mb-win.mb-narrow .ac-terms .ac-term:not(.focused) { display: none; }
+.mb-win.mb-narrow .mb-actions .mb-btn:not(.primary), .mb-win.mb-narrow .ac-terms .ac-term:not(.focused) { display: none; }
 .mb-win.mb-narrow .mb-tiles span { padding: 8px; }
 
 /* The account button at the foot of the rail. Signed out, it shows the
