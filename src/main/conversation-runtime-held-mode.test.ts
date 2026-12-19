@@ -6,13 +6,17 @@ import { join } from 'node:path'
 import { test } from 'vitest'
 
 import { ConversationRuntime } from './conversation-runtime'
-import type { MockAdapterTurnInput } from './providers/conversation-provider-adapter'
+import type { MockAdapterPermissionInput, MockAdapterTurnInput } from './providers/conversation-provider-adapter'
 import { createMockConversationProvider } from './providers/mock-conversation-provider'
 
 // A chat launched in a mode stays in it, whoever sends the turn: main's sends
 // name no mode, and a window's name `default`.
 
-async function fixture(held: 'plan' | 'ask' | undefined, capabilities = {}) {
+async function fixture(
+  held: 'plan' | 'ask' | undefined,
+  capabilities = {},
+  options: { readOnlySubagent?: boolean } = {},
+) {
   const workspaceRoot = await mkdtemp(join(tmpdir(), 'conversation-held-mode-'))
   const adapter = createMockConversationProvider(capabilities)
   const modes: Array<MockAdapterTurnInput['mode']> = []
@@ -21,11 +25,27 @@ async function fixture(held: 'plan' | 'ask' | undefined, capabilities = {}) {
     modes.push(input.mode)
     return sendTurn(input)
   }
+  const presets: MockAdapterPermissionInput[] = []
+  adapter.setPermissionPreset = async (input) => {
+    presets.push(input)
+    return { ok: true }
+  }
+  // The record that `heldChatMode` and `releasableAskHold` read in the app.
+  const releases: string[] = []
   const runtime = new ConversationRuntime({
     database: testChatDatabase(),
     adapters: [adapter],
     getProviderById: () => undefined,
     heldChatMode: () => held,
+    releasableAskHold: () =>
+      held === 'ask' && !options.readOnlySubagent
+        ? {
+            release: () => {
+              releases.push('ask')
+              held = undefined
+            },
+          }
+        : null,
   })
   const started = await runtime.startSession({
     workspaceRoot,
@@ -38,6 +58,10 @@ async function fixture(held: 'plan' | 'ask' | undefined, capabilities = {}) {
   assert.ok(started.ok)
   return {
     modes,
+    presets,
+    releases,
+    setPreset: (permissionPreset: 'bypass' | 'auto' | 'manual') =>
+      runtime.setPermission({ sessionId: started.session.sessionId, permissionPreset }),
     send: (mode?: 'default' | 'plan' | 'ask') =>
       runtime.sendTurn({ sessionId: started.session.sessionId, message: 'hello', ...(mode ? { mode } : {}) }),
     cleanup: async () => {
@@ -84,6 +108,45 @@ test('a read-only mode is refused where the provider has no way to run it, never
     assert.equal(asked.ok, false)
     assert.match(!asked.ok ? asked.message : '', /does not support ask mode/)
     assert.deepEqual(f.modes, [])
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('picking a preset in the middle of a chat held in Ask ends Ask, for this turn and the next', async () => {
+  const f = await fixture('ask')
+  try {
+    await f.send()
+    assert.equal((await f.setPreset('bypass')).ok, true)
+    assert.equal(f.presets.at(-1)?.leaveAskMode, true)
+    assert.deepEqual(f.releases, ['ask'])
+    await f.send('default')
+    assert.deepEqual(f.modes, ['ask', 'default'])
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('a read-only sub-agent stays in Ask when its preset is picked', async () => {
+  const f = await fixture('ask', {}, { readOnlySubagent: true })
+  try {
+    assert.equal((await f.setPreset('manual')).ok, true)
+    assert.equal(f.presets.at(-1)?.leaveAskMode, undefined)
+    assert.deepEqual(f.releases, [])
+    await f.send('default')
+    assert.deepEqual(f.modes, ['ask'])
+  } finally {
+    await f.cleanup()
+  }
+})
+
+test('picking a preset leaves a chat held in plan mode in it, since approving the plan is its way out', async () => {
+  const f = await fixture('plan')
+  try {
+    assert.equal((await f.setPreset('bypass')).ok, true)
+    assert.equal(f.presets.at(-1)?.leaveAskMode, undefined)
+    await f.send('default')
+    assert.deepEqual(f.modes, ['plan'])
   } finally {
     await f.cleanup()
   }

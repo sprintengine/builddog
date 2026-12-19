@@ -745,6 +745,22 @@ export function createStudioCore(platform: StudioPlatform, options: StudioCoreOp
       const agent = workspaceRegistry.getRecord(workspaceId)?.agents[agentId]
       return agent?.conversationModeHeld && agent.conversationMode !== 'default' ? agent.conversationMode : undefined
     },
+    releasableAskHold: ({ workspaceId, agentId }) => {
+      const agent = workspaceRegistry.getRecord(workspaceId)?.agents[agentId]
+      if (!agent?.conversationModeHeld || agent.conversationMode !== 'ask' || agent.subagentReadOnly) return null
+      return {
+        // Through the bus that every window hears, so that a chat view's next
+        // send names the default mode rather than Ask.
+        release: () => {
+          workspaceSyncService.updateWorkspaceAgent(
+            workspaceId,
+            agentId,
+            { conversationMode: 'default', conversationModeHeld: undefined },
+            'system',
+          )
+        },
+      }
+    },
     subagentPresetCeiling: ({ workspaceId, agentId, current }) => {
       const agents = workspaceRegistry.getRecord(workspaceId)?.agents
       const agent = agents?.[agentId]

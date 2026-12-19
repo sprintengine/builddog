@@ -2271,9 +2271,16 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
       if (input.permissionMode) state.permissionMode = input.permissionMode
       else delete state.permissionMode
       state.lastActivityAt = now()
+      // A chat held in Ask mode leaves it when the person picks a preset for
+      // it, because the chat offers no other way out of Ask. The hook reads
+      // `state.mode` for every call, so the refusals stop at once. The child
+      // still runs in native plan mode, so it is moved below as for any other
+      // preset change, even when the preset itself is the one that it has.
+      const leavingAsk = state.mode === 'ask' && input.leaveAskMode === true
+      if (leavingAsk) state.mode = 'default'
       if (state.mode === 'ask' || state.mode === 'plan')
         return { ok: true, notice: copy.main.providers.claudeAgentProvider.thePermissionPresetAppliesWhen }
-      if (!state.query || childHonorsPreset(state)) return { ok: true }
+      if (!state.query || (childHonorsPreset(state) && !leavingAsk)) return { ok: true }
       const next = state.permissionPreset
       const nextMode = ownSdkMode(state)
       const target = sdkPermissionMode(state)
@@ -2306,6 +2313,10 @@ export function createClaudeAgentProvider(options: ClaudeAgentProviderOptions = 
           disposeChild(state, 'setting-changed')
           return { ok: true }
         }
+        // A child leaving Ask is still in native plan mode, which refuses
+        // changes on its own, so no preset is in force until the next turn
+        // respawns it.
+        if (leavingAsk) return { ok: true, notice: copy.main.providers.claudeAgentProvider.askModeEndsFromNextMessage }
         // A LOOSER mode is in force at once all the same: the child still
         // asks, and the runtime answers by the session's recorded mode
         // (permissionModeAllows), so the very next request the new mode covers

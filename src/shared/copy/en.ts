@@ -2608,6 +2608,7 @@ export const en = {
         theAttachedSkills: 'the attached skills',
         thePermissionPresetAppliesWhen: 'The permission preset applies when you return to the default mode.',
         theStricterPermissionsApplyFrom: 'The stricter permissions apply from your next message.',
+        askModeEndsFromNextMessage: 'Ask mode ends, and the new permissions apply, from your next message.',
         theNewModelStartsWith:
           'The new model starts with your next message — this reply finishes on the model it started with.',
         thisVersionOfClaudeCode: 'This version of Claude Code cannot answer side questions. Update it to ask one.',

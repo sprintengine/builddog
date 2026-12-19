@@ -379,6 +379,14 @@ export type ConversationRuntimeOptions = {
    */
   heldChatMode?: (chat: { workspaceId: string; agentId: string }) => 'plan' | 'ask' | undefined
   /**
+   * The Ask mode that a chat's launch holds it to, when the person picking a
+   * permission preset may end it, or null. Picking a preset is the only way
+   * out of Ask that the chat offers, so it ends Ask, but never for a sub-agent
+   * that was started read-only. `release` clears the hold on the chat's
+   * record, so that later turns run in the mode that their sender names.
+   */
+  releasableAskHold?: (chat: { workspaceId: string; agentId: string }) => { release: () => void } | null
+  /**
    * The loosest preset a chat may be switched to, for a sub-agent: its parent's,
    * or for a read-only one the preset it was started on. The cap otherwise
    * applies only when a sub-agent starts, and its record is what says it is one.
@@ -658,6 +666,7 @@ export class ConversationRuntime {
   // The knowledge-base notices each chat has been told, by its transcript.
   private readonly knowledgeNoticesSaid = new Set<string>()
   private readonly heldChatMode: ConversationRuntimeOptions['heldChatMode']
+  private readonly releasableAskHold: ConversationRuntimeOptions['releasableAskHold']
   private readonly subagentPresetCeiling: ConversationRuntimeOptions['subagentPresetCeiling']
   private readonly extensionHooks: ExtensionHooks | undefined
   private readonly chatInvoker: ConversationRuntimeOptions['chatInvoker']
@@ -796,6 +805,7 @@ export class ConversationRuntime {
     this.randomId = options.randomId ?? (() => Math.random().toString(36).slice(2, 10))
     this.resolveSkills = options.resolveSkills ?? createConversationSkillsResolver()
     this.heldChatMode = options.heldChatMode
+    this.releasableAskHold = options.releasableAskHold
     this.subagentPresetCeiling = options.subagentPresetCeiling
     this.extensionHooks = options.extensionHooks
     this.chatInvoker = options.chatInvoker
@@ -2455,12 +2465,18 @@ export class ConversationRuntime {
     })
     if (ceiling && isLooserCliPermissionPreset(input.permissionPreset, ceiling))
       return { ok: false, message: copy.main.conversationRuntime.aSubagentCannotRunWith }
+    // A chat held in Ask leaves it when the person picks a preset, or the
+    // picker would show the new preset while every tool call that is not a
+    // read is still refused.
+    const askHold = this.releasableAskHold?.({ workspaceId: session.workspaceId, agentId: session.agentId }) ?? null
     const applied = await adapter.setPermissionPreset({
       ...session,
       permissionPreset: input.permissionPreset,
       permissionMode: input.permissionMode,
+      ...(askHold ? { leaveAskMode: true as const } : {}),
     })
     if (!applied.ok) return { ok: false, message: applied.message }
+    askHold?.release()
     session.permissionPreset = input.permissionPreset
     if (input.permissionMode) session.permissionMode = input.permissionMode
     else delete session.permissionMode
