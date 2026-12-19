@@ -41,11 +41,13 @@ function countOf(enabled: boolean, listed?: { backgroundAgents?: number }): stri
 
 test("a chat of this window's own counts the background subagents in this window's list", () => {
   expect(countOf(true)).toBe('2')
+  // Its binding has a `listed` too, which carries no count.
+  expect(countOf(true, {})).toBe('2')
 })
 
 test('a chat on a paired machine counts the background subagents that its machine lists', () => {
   expect(countOf(true, { backgroundAgents: 3 })).toBe('3')
-  expect(countOf(true, {}), 'a machine that lists none').toBe('0')
+  expect(countOf(true, { backgroundAgents: 0 }), 'a machine that lists none').toBe('0')
 })
 
 test('nothing is counted while the count is not wanted', () => {
