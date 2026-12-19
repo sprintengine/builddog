@@ -7,6 +7,7 @@ import {
   type ExtensionDoorNavEventName,
   type ExtensionDoorNavEvents,
 } from '../../../../packages/extension-sdk/src/door-nav'
+import type { JoinedDoorNav } from '../../../../packages/surface-reader/src/door-nav-join'
 import { extensionSurfaceId } from '../../../shared/modules/extension-ids'
 import { onExtensionRetired } from './extension-surfaces'
 
@@ -31,7 +32,8 @@ import { onExtensionRetired } from './extension-surfaces'
 // frame's mount are far apart in the tree.
 
 type DoorNavEntry = {
-  nav: ExtensionDoorNav | null
+  /** A frame's list, or one that the window joined from several servers, whose rows may be away. */
+  nav: JoinedDoorNav | null
   /** Rises each time the person uses the list, so that a phone-width window can show the page. */
   presses: number
 }
@@ -100,7 +102,7 @@ function readStoredNav(surfaceId: string): ExtensionDoorNav | null {
   }
 }
 
-function rememberNav(surfaceId: string, nav: ExtensionDoorNav): void {
+function rememberNav(surfaceId: string, nav: JoinedDoorNav): void {
   const raw = JSON.stringify(nav)
   absent.delete(surfaceId)
   if (written.get(surfaceId) === raw) return
@@ -142,8 +144,8 @@ export function useDoorNav(surfaceId: string): DoorNavEntry {
   )
 }
 
-/** The door's frame set its list (already checked and normalized). */
-export function setDoorNav(surfaceId: string, nav: ExtensionDoorNav): void {
+/** The door's frame set its list (already checked and normalized), or the window joined one. */
+export function setDoorNav(surfaceId: string, nav: JoinedDoorNav): void {
   entries.set(surfaceId, { ...entryOf(surfaceId), nav })
   rememberNav(surfaceId, nav)
   changed()

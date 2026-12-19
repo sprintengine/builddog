@@ -219,3 +219,21 @@ test('in the rail’s pop-out the list stands on the sidebar card’s ground', a
   assert.ok(card?.classList.contains('side-lines'))
   assert.ok(card?.parentElement?.classList.contains('side-lines'))
 })
+
+test('in a joined list, a row of a machine that is away is drawn dimmed and takes no press', async () => {
+  setDoorNav(DOOR, {
+    items: [
+      { id: 'm1:b1', label: 'Roadmap', section: 'mac-mini' },
+      { id: 'm2:b1', label: 'Roadmap', section: 'dev-macbook-air', away: true },
+    ],
+    selected: null,
+  })
+  const opened: string[] = []
+  await render(<DoorNavPeek surfaceId={DOOR} title="Canvas" width={260} onUse={() => opened.push('open')} />)
+  const [here, away] = rows()
+  assert.equal(here!.disabled, false)
+  assert.equal(away!.disabled, true)
+  await act(async () => away!.click())
+  assert.deepEqual(opened, [])
+  assert.equal(getDoorNav(DOOR).nav?.selected, null)
+})
