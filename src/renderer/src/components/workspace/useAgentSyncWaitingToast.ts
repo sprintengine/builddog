@@ -82,7 +82,6 @@ export function showAgentSyncWaitingToasts(
             {
               id: 'theirs',
               label: words.takeMachines(machine),
-              primary: true,
               run: () => answer(item.item, peer.machineName, 'theirs', id),
             },
           ],

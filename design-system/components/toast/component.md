@@ -182,7 +182,10 @@ that both changed it apart get "Claude Code's setup was changed here and on
 build-box" (warn mark). The description is "Choose which one to keep. Nothing
 syncs until you do, and the other copy is saved." It carries **Compare** (ghost), which opens both texts in the app's
 diff window, **Keep this machine's** (ghost) and **Take build-box's**
-(primary). It stays until answered, like the app-update toast, because sync
+(ghost). None of the three is primary, because neither side is the safe
+default, and a filled button would nudge the person towards replacing this
+machine's setup. When the three do not fit on one line they wrap, and no
+label breaks. It stays until answered, like the app-update toast, because sync
 of that setup is stopped until it is. The first answer from either machine
 settles it for both, and the toast goes by itself on each. A pressed answer
 is busy until the machine replies. Missing it loses nothing: Settings, under

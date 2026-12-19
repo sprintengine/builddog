@@ -169,7 +169,8 @@ export function Toast({
           </details>
         ) : null}
         {showRow ? (
-          // A row of answers that does not fit on one line goes onto the next, and no label breaks.
+          // A row of answers that does not fit on one line goes onto the next, and no label breaks. The waiting
+          // sync toast needs this: its three answers do not fit in the toast's width.
           <div className="mt-2 flex flex-wrap justify-end gap-1.5">
             {tone === 'error' ? (
               <GhostButton size="xs" onClick={copyError}>
@@ -193,13 +194,17 @@ export function Toast({
                   {action.label}
                 </PrimaryButton>
               ) : (
+                // A ghost answer that was pressed is busy the same way (the waiting sync toast, whose answers
+                // are all ghost).
                 <GhostButton
                   key={action.id}
                   size="xs"
                   className="whitespace-nowrap"
                   onClick={action.run}
+                  busy={action.busy}
                   disabled={action.busy}
                 >
+                  {action.busy ? <Spinner className="icon-sm" /> : null}
                   {action.label}
                 </GhostButton>
               ),
