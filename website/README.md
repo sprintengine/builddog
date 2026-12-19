@@ -38,7 +38,7 @@ it.
   - `agents.js` and `agents.css` draw the agents section. Each harness's mark
     is extruded into a solid object that floats, tilts toward the pointer and
     can be thrown.
-  - `arch.js` and `arch.css` draw the section "BuildDog architecture". It is
+  - `arch.js` and `arch.css` draw the section "How it works". It is
     a 2.5D drawing in SVG of the devices on a floor, and it plays in five
     beats. First a server runs agents on the Mac Studio and a Linux server,
     and a MacBook Pro, Chrome and an Android phone connect to it. Then a
@@ -47,11 +47,14 @@ it.
     client connects straight to each one. Then the seat: what an agent shows
     comes to the front on the device where you sit, and an agent acts on that
     device through the BuildDog MCP. The finale is extensions, which plug
-    into the BuildDog MCP on the server while their screens appear on every
-    client. In each beat BuildDog says what is happening in a white bubble
-    that points at the thing that it is about. Dots under the drawing show
+    into the BuildDog MCP on the server while their screens open full screen
+    on every client, beside the rail. In each beat BuildDog says what is
+    happening in a white bubble that points at the thing that it is about.
+    Each bubble says what you get first, in a sentence or two, and the
+    detail of how it works is left to the docs. Dots under the drawing show
     the beat that is playing, and a dot can be clicked to jump to its beat.
-    The drawing pauses while the mouse is over it, and it plays only while
+    A pause button beside the dots stops the drawing and starts it again.
+    The drawing also pauses while the mouse is over it, and it plays only while
     it is on screen and the page is in view. At phone width it uses a tall
     layout. With reduced motion it shows the finished finale as a still,
     with nothing in it dimmed, and every sentence that the bubbles say
