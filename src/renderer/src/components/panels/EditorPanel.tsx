@@ -72,6 +72,7 @@ import { ExtensionEditorView } from '../extensions/ExtensionEditorView'
 import { EditorViewPicker } from '../extensions/EditorViewPicker'
 import { gitApi } from '../../studio/git'
 import { copy as appCopy } from '../../../../shared/copy'
+import { plainPathOf } from '../../../../shared/machine-paths'
 import { copyToClipboardWithToast } from '../../utils/copyToClipboardWithToast'
 import { usePaneFolder } from './agentChat/paneFolder'
 import { usePaneChat } from './agentChat/paneChat'
@@ -1081,7 +1082,7 @@ export default function EditorPanel({ workspaceId, filePath }: Props) {
           <MenuItem
             onClick={() => {
               setEditorMenu(null)
-              void copyToClipboardWithToast(() => activeFile.path)
+              void copyToClipboardWithToast(() => plainPathOf(activeFile.path))
             }}
           >
             {appCopy.panels.editorPanel.copyPath}

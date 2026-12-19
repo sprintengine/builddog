@@ -83,6 +83,7 @@ import { copyToClipboardWithToast } from '../../utils/copyToClipboardWithToast'
 import { useConfirmDialog } from '../ui/ConfirmDialog'
 import { isImeKey } from '../../utils/imeKey'
 import { filesApi } from '../../studio/files'
+import { plainPathOf } from '../../../../shared/machine-paths'
 import { copy as appCopy } from '../../../../shared/copy'
 
 const EMPTY_EXPANDED_PATHS: string[] = []
@@ -1551,7 +1552,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
     }
     if (command === 'copy-path' || command === 'copy-relative-path') {
       const paths = contextSelection.map((selected) =>
-        command === 'copy-path' ? selected.path : explorerRelativePath(rootPath, selected.path),
+        command === 'copy-path' ? plainPathOf(selected.path) : explorerRelativePath(rootPath, selected.path),
       )
       if (paths.length) void copyToClipboardWithToast(() => paths.join('\n'))
       return
