@@ -1,8 +1,9 @@
 // The homepage's laptop: a notched laptop that stands still under the
 // headline, with the BuildDog window from the app clone running on its
-// screen. The window plays five scenes in a loop: agents on several models,
-// an HTML visual in a reply, a forwarded port, a terminal, and an extension
-// panel that an agent drives, and then the Extensions page. As a scene
+// screen. The window plays six scenes in a loop: agents on several models,
+// an HTML visual in a reply, a forwarded port, a terminal, an extension's
+// board that an agent drives, which opens full screen from the rail, and
+// then the Extensions page. As a scene
 // plays, a white card on the screen points at the thing that matters.
 // The app is in full screen, so its window fills the laptop's screen. After
 // the scene with the chart, a phone comes up in front of the laptop with the
@@ -26,7 +27,7 @@ const TITLES = {
   board: 'Plan release 2.4',
   ext: '',
 }
-const PANES = { agents: 'subs', visual: 'viz', ports: 'browser', term: 'browser', board: 'board' }
+const PANES = { agents: 'subs', visual: 'viz', ports: 'browser', term: 'browser', board: 'plan' }
 
 // The composer as the app draws it today: the plus, the plug with its count
 // of plugins, the skills spark, the container that the chat runs in, and the
@@ -269,29 +270,63 @@ function vizPane() {
     <div class="ac-page mb-viz">${diagramHtml()}</div>
   </div>`
 }
-function boardPane() {
-  const lane = (id, name) => `<div class="mb-col" data-lane="${id}"><div class="mb-col-head">${name}<b>0</b></div><div class="mb-col-cards"></div></div>`
+// The panel beside the chat that plans the release. Its board is not here:
+// an extension opens full screen, from its glyph on the rail.
+function planPane() {
   return `
-  <div class="mb-pane" data-p="board">
-    <div class="ac-aside-strip"><span class="ac-tab"><span class="ac-tab-glyph">${ICON.extensions}</span><span class="ac-tab-title">Sprint board</span></span></div>
-    <div class="mb-board">
-      <div class="mb-board-head"><h3>Release 2.4</h3><span class="mb-badge"><span class="mb-open">0</span> open</span></div>
-      <div class="mb-progress"><i></i></div>
-      <div class="mb-cols">${lane('next', 'Up next')}${lane('doing', 'Doing')}${lane('done', 'Done')}</div>
-    </div>
+  <div class="mb-pane mb-panel" data-p="plan">
+    <header class="mb-panel-head">
+      <span class="mb-panel-icon">${ICON.claude}</span>
+      <h2>Plan release 2.4</h2>
+      <p>Claude Code · Fable 5.2 · This Mac</p>
+    </header>
+    <section class="mb-panel-sec"><h4>This chat</h4>
+      ${panelRow(ICON.folder, 'Files', '', '')}
+      ${panelRow(ICON.terminal, 'Terminal', '', '')}
+      ${panelRow(ICON.branch, 'Branch', 'main', '')}
+    </section>
   </div>`
+}
+
+// The board extension's door, which fills the window when its glyph on the
+// rail is pressed, as the app opens a door. Its list takes the sidebar's
+// place: a row back to the chats, its "New board" row, and the boards of
+// every machine that has the extension, under each machine's name. Its page
+// takes the rest of the window, under a bar that names the door and the board.
+function doorHtml() {
+  const lane = (id, name) => `<div class="mb-col" data-lane="${id}"><div class="mb-col-head">${name}<b>0</b></div><div class="mb-col-cards"></div></div>`
+  const row = (label, sel = false) => `<div class="mb-drow${sel ? ' sel' : ''}"><i></i><span>${label}</span></div>`
+  return `
+  <section class="mb-door">
+    <div class="mb-dlist">
+      <div class="ac-side-chrome"><span>${ICON.back}</span><span>${ICON.forward}</span><span>${ICON.search}</span><span>${ICON.sidebar}</span></div>
+      <div class="mb-drow">${ICON.back}<span>Chats</span></div>
+      <div class="mb-drow">${ICON.newChat}<span>New board</span></div>
+      <div class="mb-dsecs">
+        <div class="mb-dsec"><h5>build-box</h5>${row('Release 2.4', true)}${row('Release 2.3')}</div>
+        <div class="mb-dsec"><h5>This Mac</h5>${row('Website refresh')}</div>
+      </div>
+    </div>
+    <div class="mb-dpage">
+      <div class="mb-dbar"><span>Sprint board</span>${ICON.chevron}<b>Release 2.4</b></div>
+      <div class="mb-board">
+        <div class="mb-board-head"><h3>Release 2.4</h3><span class="mb-badge"><span class="mb-open">0</span> open</span></div>
+        <div class="mb-progress"><i></i></div>
+        <div class="mb-cols">${lane('next', 'Up next')}${lane('doing', 'Doing')}${lane('done', 'Done')}</div>
+      </div>
+    </div>
+  </section>`
 }
 
 // The Extensions page, which the rail's second glyph opens in the main area
 // while the list of chats stays. It lists what is installed, by kind. An
 // extension belongs to a server, so its row names the machine that it runs
-// on. Opening one shows its screen, which the server describes as data.
+// on.
 ICON.ext = { board: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="3" height="11" rx="1"/><rect x="6.5" y="2.5" width="3" height="7" rx="1"/><rect x="10.5" y="2.5" width="3" height="9" rx="1"/></svg>', notes: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2.5h8a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zM5.5 6h5M5.5 8.5h5M5.5 11h3"/></svg>', gauge: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 11.5a5.5 5.5 0 1 1 11 0M8 11.5l2.6-3.4"/></svg>' }
 function extPage() {
   const row = (id, glyph, name, line, where) => `<div class="mb-xrow" data-x="${id}"><span class="mb-xicon">${glyph}</span><span class="mb-xtext"><b>${name}</b><span>${line}</span></span><span class="mb-xwhere">${where}</span><span class="mb-xopen">Open</span></div>`
   const here = '<span class="mb-xhost">This Mac</span>'
   const mcp = (name, line, on) => `<div class="mb-xrow"><span class="mb-xicon">${ICON.mcp}</span><span class="mb-xtext"><b>${name}</b><span>${line}</span></span><i class="mb-switch${on ? ' on' : ''}"></i></div>`
-  const lane = (name, cards) => `<div class="mb-col"><div class="mb-col-head">${name}<b>${cards.length}</b></div><div class="mb-col-cards">${cards.map(([t, tag]) => `<div class="mb-card"><span>${t}</span><small><code>${tag}</code></small></div>`).join('')}</div></div>`
   return `
   <section class="mb-ext">
     <div class="mb-xpage">
@@ -304,14 +339,6 @@ function extPage() {
       <h4>MCP servers <em>2</em></h4>
       ${mcp('github', 'Connected · 34 tools', true)}
       ${mcp('linear', 'Switched off', false)}
-    </div>
-    <div class="mb-xsurface">
-      <div class="ac-aside-strip"><span class="ac-tab"><span class="ac-tab-glyph">${ICON.ext.board}</span><span class="ac-tab-title">Sprint board</span></span></div>
-      <div class="mb-board">
-        <div class="mb-board-head"><h3>Release 2.4</h3><span class="mb-badge">2 open</span><span class="mb-xhost remote"><i>${ICON.remote}</i>build-box</span></div>
-        <div class="mb-progress"><i style="width:50%"></i></div>
-        <div class="mb-cols">${lane('Up next', [['Write the release notes', 'docs']])}${lane('Doing', [['Fix the upload retry', 'orbit']])}${lane('Done', [['Run the soak test', 'qa'], ['Freeze the branch', 'release']])}</div>
-      </div>
     </div>
   </section>`
 }
@@ -326,7 +353,8 @@ function mbWindowHtml() {
       <div class="ac-band"><span class="ac-tab"><span class="ac-tab-glyph">${ICON.claude}</span><span class="ac-tab-title mb-title"></span><i class="ac-notch"></i></span><span class="ac-band-end">${ICON.sidebar}</span></div>
       ${Object.entries(scenes).map(([id, html]) => `<div class="ac-scene mb-scene" data-s="${id}">${html}</div>`).join('')}
     </section>
-    <section class="ac-aside">${subsPane()}${vizPane()}${browserPane()}${boardPane()}</section>
+    <section class="ac-aside">${subsPane()}${vizPane()}${browserPane()}${planPane()}</section>
+    ${doorHtml()}
     ${extPage()}
   </div>`
 }
@@ -356,6 +384,7 @@ function mbWindowHtml() {
   const clone = cam.querySelector('.mb-screen')
   const win = clone.querySelector('.mb-win')
   const $$ = (sel) => [...clone.querySelectorAll(sel)]
+  clone.querySelector('.ac-rail-stack').insertAdjacentHTML('beforeend', `<span class="ac-rail-btn mb-rail-door">${ICON.ext.board}</span>`)
   const sceneEl = (id) => clone.querySelector(`.mb-scene[data-s="${id}"]`)
 
   // The laptop in its own units: the screen, the thin bezel round it, and
@@ -498,16 +527,22 @@ function mbWindowHtml() {
     })
   }
 
+  // Which glyph on the rail is lit: Home, Extensions or the board's door.
+  function lightRail() {
+    const rail = $$('.ac-rail-stack .ac-rail-btn')
+    const at = win.classList.contains('mb-door-on') ? 2 : clone.dataset.scene === 'ext' ? 1 : 0
+    rail.forEach((el, n) => el.classList.toggle('sel', n === at))
+  }
+  function door(open) { win.classList.toggle('mb-door-on', open); lightRail() }
+
   function setScene(id) {
     clone.dataset.scene = id
     $$('.mb-scene').forEach((el) => el.classList.toggle('on', el.dataset.s === id))
     $$('.mb-pane').forEach((el) => el.classList.toggle('on', el.dataset.p === PANES[id]))
     $$('.ac-row').forEach((r) => r.classList.toggle('sel', r.dataset.chat === id))
     clone.querySelector('.mb-title').textContent = TITLES[id]
-    const rail = $$('.ac-rail-stack .ac-rail-btn')
-    rail[0].classList.toggle('sel', id !== 'ext'); rail[1].classList.toggle('sel', id === 'ext')
     win.classList.toggle('mb-ext-on', id === 'ext')
-    win.classList.remove('mb-ext-open')
+    door(false)
     clearCallouts()
     look('work')
   }
@@ -641,14 +676,15 @@ function mbWindowHtml() {
     await wait(600, pass)
   }
 
-  // Scene 5: the extension's board. Each tool call that the agent makes
-  // changes the board's data, and the panel draws the change.
-  const boardPaneEl = clone.querySelector('.mb-pane[data-p="board"]')
+  // Scene 5: the board extension. The agent calls the board's tools from the
+  // chat, and then the board's glyph on the rail opens it full screen, where
+  // the agent's next moves show as they happen.
+  const doorEl = clone.querySelector('.mb-door')
   const cardHtml = (c, working) => `<div class="mb-card ac-enter" data-card="${c.id}"><span>${c.title}</span><small><code>${c.tag}</code>${working ? `<span class="mb-working">${ICON.claude}${WORKING}</span>` : ''}</small></div>`
   function board(state) {
     let open = 0, total = 0
     for (const id of ['next', 'doing', 'done']) {
-      const col = boardPaneEl.querySelector(`[data-lane="${id}"]`)
+      const col = doorEl.querySelector(`[data-lane="${id}"]`)
       const ids = state[id] || []
       const box = col.querySelector('.mb-col-cards')
       const have = [...box.children].map((c) => c.dataset.card)
@@ -657,38 +693,41 @@ function mbWindowHtml() {
       total += ids.length
       if (id !== 'done') open += ids.length
     }
-    boardPaneEl.querySelector('.mb-open').textContent = open
-    boardPaneEl.querySelector('.mb-progress i').style.width = `${total ? ((total - open) / total) * 100 : 0}%`
+    doorEl.querySelector('.mb-open').textContent = open
+    doorEl.querySelector('.mb-progress i').style.width = `${total ? ((total - open) / total) * 100 : 0}%`
   }
   async function playBoard(pass, wait) {
     reset('board'); board({ done: ['freeze'] }); ci('board', 'ok')
     await wait(600, pass); show('board', 1)
     await wait(1100, pass); show('board', 2); board({ next: ['retry'], done: ['freeze'] })
-    await wait(1000, pass); look('aside'); show('board', 3); board({ next: ['retry', 'notes', 'soak'], done: ['freeze'] })
+    await wait(1000, pass); show('board', 3); board({ next: ['retry', 'notes', 'soak'], done: ['freeze'] })
     await wait(900, pass)
-    await say(pass, wait, '.mb-pane.on .mb-board', 'An extension draws this board beside the chat.', 'box', 'left', 2600)
+    await say(pass, wait, '.mb-scene.on .ac-steps', 'The agent works the board through the extension’s tools.', 'box', 'right', 2600)
+    point('.mb-rail-door')
+    await wait(1000, pass); click()
+    await wait(250, pass); door(true)
+    await wait(700, pass); cursor.classList.remove('on')
+    await say(pass, wait, '.mb-rail-door', 'Extensions open full screen, from their own place on the rail.', 'ring', 'right', 2800)
     show('board', 4); board({ next: ['notes', 'soak'], doing: ['retry'], done: ['freeze'] })
     await wait(900, pass)
-    await say(pass, wait, '.mb-pane.on [data-lane="doing"] .mb-card', 'The agent moves the cards while you watch.', 'box', 'left', 2600)
+    await say(pass, wait, '.mb-door [data-lane="doing"] .mb-card', 'The agent moves the cards while you watch.', 'box', 'right', 2600)
     show('board', 5); board({ next: ['notes'], doing: ['retry'], done: ['soak', 'freeze'] })
-    await wait(2000, pass); look('work'); show('board', 6)
-    await wait(2200, pass)
+    await wait(1000, pass)
+    await say(pass, wait, '.mb-door .mb-dsecs', 'Its list joins the boards from every machine that you own.', 'box', 'right', 3000)
+    show('board', 6)
+    await wait(1200, pass)
   }
 
   // Scene 6: the rail's second glyph opens the Extensions page in the main
-  // area, and one extension is opened from it.
+  // area, which lists what is installed and where each extension runs.
   async function playExt(pass, wait) {
     point('.ac-rail-stack .ac-rail-btn:nth-child(2)')
     await wait(1000, pass); click()
     await wait(250, pass); setScene('ext')
     await wait(900, pass)
     await say(pass, wait, '.ac-rail-stack .ac-rail-btn:nth-child(2)', 'The Extensions page lists everything that is installed.', 'ring', 'right', 2600)
-    await say(pass, wait, '.mb-xrow[data-x="board"] .mb-xhost', 'This extension runs on the server on build-box.', 'ring', 'below')
-    point('.mb-xrow[data-x="board"] .mb-xopen')
-    await wait(1000, pass); click()
-    await wait(250, pass); win.classList.add('mb-ext-open')
-    await wait(900, pass); cursor.classList.remove('on')
-    await say(pass, wait, '.mb-xsurface .mb-board-head .mb-xhost', 'Its screen is sent as data, so every device draws it.', 'ring', 'below-far', 3400)
+    cursor.classList.remove('on')
+    await say(pass, wait, '.mb-xrow[data-x="board"] .mb-xhost', 'This extension runs on the server on build-box.', 'ring', 'below', 3000)
     await wait(500, pass)
   }
 

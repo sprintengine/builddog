@@ -17,7 +17,8 @@ it.
     clone running full screen on it. `mb-scene.js` and `mb-scene.css` draw
     the laptop and play its scenes in a loop: agents on several models, an
     HTML visual in a reply, a forwarded port from a container, a terminal,
-    and an extension board that an agent drives. As a scene plays, a white
+    an extension board that an agent drives and that opens full screen from
+    its glyph on the rail, and the Extensions page. As a scene plays, a white
     card points at the thing that matters. After the chart scene, a phone
     comes up in front of the laptop with the same chat on it. With reduced
     motion the laptop shows a still of the first scene.

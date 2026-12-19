@@ -139,15 +139,10 @@
    BuildDog mark. */
 .ac-account { width: 26px; height: auto; }
 
-/* The Extensions page, over the main area. Opening an extension swaps the
-   list for that extension's screen. */
+/* The Extensions page, over the main area. */
 .mb-ext { position: absolute; left: calc(56px + var(--side)); right: 4px; top: 0; bottom: 4px; z-index: 4; border-radius: 12px; overflow: hidden; background: var(--sem-color-bg-app); box-shadow: inset 0 0 0 1px var(--sem-color-border-subtle); opacity: 0; pointer-events: none; transition: opacity 0.35s ease; }
 .mb-ext-on .mb-ext { opacity: 1; pointer-events: auto; }
-.mb-xpage, .mb-xsurface { position: absolute; inset: 0; display: flex; flex-direction: column; transition: opacity 0.35s ease; }
-.mb-xpage { padding: 44px max(28px, calc(50% - 380px)) 0; }
-.mb-xsurface { opacity: 0; }
-.mb-ext-open .mb-xpage { opacity: 0; }
-.mb-ext-open .mb-xsurface { opacity: 1; }
+.mb-xpage { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 44px max(28px, calc(50% - 380px)) 0; }
 .mb-xpage header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
 .mb-xpage h2 { font-size: 20px; font-weight: 600; color: var(--sem-color-text-primary); }
 .mb-xpage h4 { margin: 22px 0 6px; font-size: var(--sem-font-size-meta); font-weight: 600; color: var(--sem-color-text-muted); }
@@ -169,11 +164,31 @@
 .mb-switch::after { content: ''; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--sem-color-text-muted); }
 .mb-switch.on { background: var(--sem-color-accent-primary); }
 .mb-switch.on::after { left: 14px; background: var(--sem-color-text-on-accent); }
-.mb-xsurface .mb-board { padding: 8px max(20px, calc(50% - 420px)) 20px; }
-.mb-xsurface .mb-board-head .mb-xhost { margin-left: auto; }
 .mb-narrow .mb-ext { right: auto; width: var(--w); }
 .mb-narrow .mb-xpage { padding: 40px 14px 0; }
 .mb-narrow .mb-xfilters span:nth-child(n + 4), .mb-narrow .mb-xrow[data-x] .mb-xtext span, .mb-narrow .mb-xpage header .mb-xopen { display: none; }
+
+/* The board extension's door, over everything but the rail. Its list stands
+   where the chats are listed, on the sidebar's ground, and its page fills
+   the rest of the window under a bar that names the door and the board. */
+.mb-door { position: absolute; left: 56px; right: 4px; top: 0; bottom: 4px; z-index: 5; display: grid; grid-template-columns: var(--side) minmax(0, 1fr); opacity: 0; pointer-events: none; transition: opacity 0.35s ease; }
+.mb-door-on .mb-door { opacity: 1; pointer-events: auto; }
+.mb-dlist { display: flex; flex-direction: column; padding: 0 8px 0 4px; background: var(--sem-color-bg-surface); }
+.mb-drow { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border-radius: var(--sem-radius-control); font-size: var(--sem-font-size-body); color: var(--sem-color-text-default); white-space: nowrap; }
+.mb-drow svg, .mb-drow > i { flex: none; width: 16px; height: 16px; color: var(--sem-color-text-muted); }
+.mb-drow.sel { background: var(--sem-color-bg-selected); color: var(--sem-color-text-primary); }
+.mb-dsecs { display: flex; flex-direction: column; gap: 12px; padding-top: 14px; }
+.mb-dsec h5 { margin: 0; padding: 0 8px 4px; font-size: var(--sem-font-size-meta); font-weight: 500; color: var(--sem-color-text-subtle); }
+.mb-dpage { position: relative; min-width: 0; display: flex; flex-direction: column; border-radius: 12px; background: var(--sem-color-bg-app); box-shadow: inset 0 0 0 1px var(--sem-color-border-subtle); overflow: hidden; }
+.mb-dbar { height: 44px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 20px; font-size: var(--sem-font-size-body); color: var(--sem-color-text-muted); }
+.mb-dbar svg { width: 12px; height: 12px; }
+.mb-dbar b { font-weight: 600; color: var(--sem-color-text-primary); }
+.mb-dpage .mb-board { padding: 8px max(24px, calc(50% - 460px)) 24px; }
+.mb-dpage .mb-board-head h3 { font-size: 20px; }
+.mb-dpage .mb-cols { gap: 12px; }
+.mb-dpage .mb-col { padding: 10px; }
+.mb-dpage .mb-card { padding: 10px; font-size: var(--sem-font-size-body); }
+.mb-narrow .mb-door { right: auto; width: calc(var(--side) + var(--w)); }
 
 /* The pointer that clicks. */
 .mb-cursor { position: absolute; left: 0; top: 0; width: 22px; height: 24px; z-index: 7; opacity: 0; pointer-events: none; transition: transform 0.9s cubic-bezier(0.5, 0, 0.2, 1), opacity 0.3s ease; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5)); }
@@ -203,7 +218,7 @@
 .mb-call.small .mb-call-card img { width: 24px; }
 .mb-call.small .mb-call-card p { font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .mb-call.small .mb-call-line { stroke-width: 4; }
-@media (prefers-reduced-motion: reduce) { .mb-call *, .mb-cursor, .mb-ext, .mb-xpage, .mb-xsurface { transition: none !important; animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .mb-call *, .mb-cursor, .mb-ext, .mb-door { transition: none !important; animation: none !important; } }
 
 :where(.ac) :where(h1, h2, h3, p, ul) { margin: 0; padding: 0; }
 :where(.ac) *, :where(.ac) { box-sizing: border-box; }
