@@ -626,6 +626,48 @@ test('a door may list its own navigation in the sidebar', () => {
   refusedAt(base({ tier: 'ui', contributes: { panels: [panel({ sidebar: true })] } }), 'contributes.panels[0].sidebar')
 })
 
+test('a frame door may say that its worker sets its sidebar list, which a client joins across machines', () => {
+  const withWorker = (door: Record<string, unknown>) => ({
+    ...base({ tier: 'worker', contributes: { doors: [door] } }),
+    main: 'src/main.ts',
+  })
+  const manifest = accepted(withWorker(panel({ sidebar: true, sidebarFromWorker: true })))
+  const door = manifest.contributes.doors[0]!
+  assert.equal(door.ui !== 'surface' && door.sidebarFromWorker, true)
+  accepted(withWorker(panel({ sidebar: true, sidebarFromWorker: false })))
+  // A BuildDog before 0.15.0 does not know the field, so an author asks for 0.15.0, and this BuildDog reads it.
+  refusedAt(withWorker(panel({ sidebar: true, sidebarFromWorker: true })), 'engines.studio', /at least >=0\.15\.0/, {
+    authoring: true,
+  })
+  const asked = accepted(
+    { ...withWorker(panel({ sidebar: true, sidebarFromWorker: true })), engines: { studio: '>=0.15.0' } },
+    { authoring: true },
+  )
+  assert.deepEqual(studioReadsManifest(asked), { ok: true })
+
+  // The list that the worker sets is the sidebar's, so the door has one.
+  refusedAt(
+    withWorker(panel({ sidebarFromWorker: true })),
+    'contributes.doors[0].sidebarFromWorker',
+    /needs "sidebar": true/,
+  )
+  // A worker sets it.
+  refusedAt(
+    base({ tier: 'ui', contributes: { doors: [panel({ sidebar: true, sidebarFromWorker: true })] } }),
+    'contributes.doors[0].sidebarFromWorker',
+    /needs a worker/,
+  )
+  // A surface door keeps its list in its model already.
+  const { entry: _entry, ...surface } = panel({ ui: 'surface', sidebar: true, sidebarFromWorker: true })
+  refusedAt(withWorker(surface), 'contributes.doors[0].sidebarFromWorker', /only for a door with "ui": "html"/)
+  refusedAt(withWorker(panel({ sidebar: true, sidebarFromWorker: 'yes' })), 'contributes.doors[0].sidebarFromWorker')
+  // Only a door has a list in the sidebar.
+  refusedAt(
+    base({ tier: 'ui', contributes: { panels: [panel({ sidebarFromWorker: true })] } }),
+    'contributes.panels[0].sidebarFromWorker',
+  )
+})
+
 test('a surface door may say which lists a client joins and which values it adds up across machines', () => {
   const surfaceDoor = (merge: unknown) => {
     const { entry: _entry, ...rest } = panel({ ui: 'surface', sidebar: true })
@@ -713,7 +755,7 @@ test('engines.studio below the first BuildDog that reads extension.json always f
 
 test('authoring holds engines.studio to the newest “since” used; BuildDog reads up to its own version', () => {
   accepted(base(), { authoring: true })
-  accepted(base({ engines: { studio: '>=0.14.0' } }), { authoring: true })
+  accepted(base({ engines: { studio: '>=0.15.0' } }), { authoring: true })
   // Studio accepts it as a manifest, and says separately that it cannot run it.
   const newer = accepted(base({ engines: { studio: '>=99.0.0' } }))
   assert.deepEqual(studioReadsManifest(accepted(base())), { ok: true })

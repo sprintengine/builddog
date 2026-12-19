@@ -455,6 +455,7 @@ function createStudio(start: WorkerInitMessage): Record<string, unknown> {
         call: (method: unknown, params?: unknown, options?: unknown) =>
           hostCall({ host: 'hiddenPage' }, [id, method, params, options ?? {}]),
       }),
+    setDoorNav: (door: unknown, nav: unknown) => hostCall({ host: 'setDoorNav' }, [door, nav]),
     emit: (topic: unknown, payload?: unknown) =>
       fireAndForget('emit', payload === undefined ? [topic] : [topic, payload]),
   })

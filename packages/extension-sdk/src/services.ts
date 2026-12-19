@@ -313,6 +313,9 @@ export const EXTENSION_MAIN_HOST_METHODS: Readonly<Record<string, ExtensionHostR
   // no network and nothing of BuildDog's: it reaches nothing that the worker
   // could not reach itself, so it needs no permission of either side.
   hiddenPage: need(null, null, 'reject'),
+  // The sidebar list of one of its own frame doors, which every client that
+  // shows the door reads. It reaches nothing but the extension's own door.
+  setDoorNav: need(null, null, 'reject'),
 }
 
 /** What a frame's host call needs, and where it is carried out once admitted. */

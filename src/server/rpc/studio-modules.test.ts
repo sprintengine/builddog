@@ -309,6 +309,39 @@ test('a row the Studio raised while no client followed the bell is sent to the n
   )
 })
 
+test("a frame door's list is sent as its worker set it last, then each new one for that door alone", async () => {
+  const hub = createStudioModuleHub()
+  const sketch = { items: [{ id: 'b1', label: 'Sketch' }], create: { label: 'New board' } }
+  hub.setDoorNav('acme.canvas', 'boards', sketch)
+  const { client } = await clientOver(hub)
+  client.send({
+    t: 'sub',
+    id: 'boards',
+    topic: 'extension.doorNav',
+    params: { moduleId: 'acme.canvas', doorId: 'boards' },
+  })
+  const first = await client.next((frame) => frame.t === 'push' && frame.sub === 'boards')
+  assert.deepEqual(first.t === 'push' && first.payload, { nav: sketch })
+  // Another door's list is not this subscription's.
+  hub.setDoorNav('acme.canvas', 'other', { items: [] })
+  const more = { items: [...sketch.items, { id: 'b2', label: 'Plan' }] }
+  hub.setDoorNav('acme.canvas', 'boards', more)
+  const next = await client.next((frame) => frame.t === 'push' && frame.sub === 'boards')
+  assert.deepEqual(next.t === 'push' && next.payload, { nav: more })
+  // A door whose worker has set nothing yet is sent null.
+  client.send({
+    t: 'sub',
+    id: 'none',
+    topic: 'extension.doorNav',
+    params: { moduleId: 'acme.canvas', doorId: 'notes' },
+  })
+  const none = await client.next((frame) => frame.t === 'push' && frame.sub === 'none')
+  assert.deepEqual(none.t === 'push' && none.payload, { nav: null })
+  client.send({ t: 'sub', id: 'bad', topic: 'extension.doorNav', params: { moduleId: 'acme.canvas' } })
+  const failed = await client.next((frame) => frame.t === 'subFailed' && frame.sub === 'bad')
+  assert.equal(failed.t === 'subFailed' && failed.code, 'invalid_params')
+})
+
 test('a paired client needs extensions:read, and holds it only when granted', async () => {
   const hub = createStudioModuleHub()
   const without = await clientOver(hub, (started) => pairFakeClient(started.auth, 'app', ['conversation:read']))

@@ -188,6 +188,28 @@ test('a surface door’s merge reaches the client with the door', async () => {
   })
 })
 
+// A client shows one frame door for an extension whose worker sets the door's
+// sidebar list, so what `extension.contributions` answers must say so.
+test('a frame door’s sidebarFromWorker reaches the client with the door', async () => {
+  await withTempDir(async (root) => {
+    const folder = writeExtensionFolder(join(root, 'local.canvas'), {
+      manifest: extensionManifest({
+        id: 'canvas',
+        engines: { studio: '>=0.15.0' },
+        contributes: {
+          doors: [{ id: 'boards', title: 'Canvas', entry: 'dist/ui.js', sidebar: true, sidebarFromWorker: true }],
+        },
+      }),
+      files: { 'dist/ui.js': 'export function mount() {}' },
+    })
+    const { modules } = await discoverUserModules(root, grantsFor(folder))
+    const { extensions, failures } = collectExtensionContributions(modules)
+    assert.deepEqual(failures, {})
+    const door = extensions.find((extension) => extension.id === 'local.canvas')?.extension.contributes.doors[0]
+    assert.equal(door?.ui !== 'surface' && door?.sidebarFromWorker, true)
+  })
+})
+
 // An entry escaping the extension's folder is rejected with an explicit error
 // that never leaks an absolute path. Manifest validation already rejects ".."
 // and absolute paths, so this exercises the defense-in-depth containment layer

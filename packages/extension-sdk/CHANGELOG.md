@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.15.0
+
+### One frame door across machines
+
+- A frame door (`"ui": "html"`) with `"sidebar": true` may say
+  `"sidebarFromWorker": true`. Its worker then sets the door's sidebar list
+  with `studio.setDoorNav(door, nav)`, in the shape that a page hands
+  `studio.nav.set`, and the page no longer does. BuildDog keeps the last list
+  for each door and sends it to every client, so a client lists the door's
+  rows without loading its page. A client shows one door for the extension,
+  whichever machines have it, and joins every machine's list, with each
+  machine's rows under the machine's name. Choosing a row draws that
+  machine's page and tells it `nav.select`. A page that calls `studio.nav.set`
+  with `selected`, or `studio.nav.select`, says which row it shows, and the
+  client follows it. The guide's `panels` topic, section "A door's list in
+  the sidebar", describes it.
+- `sidebarFromWorker` is read from BuildDog 0.15.0, so
+  `BUILDDOG_EXTENSION_VERSION` is now `0.15.0`, and an extension that declares
+  it asks for `engines.studio` `>=0.15.0`.
+- The fake main host (`createFakeMainHost`) checks `setDoorNav` as BuildDog
+  does, and keeps each door's last list in `doorNavs`.
+
 ## 0.14.0
 
 ### One door across machines

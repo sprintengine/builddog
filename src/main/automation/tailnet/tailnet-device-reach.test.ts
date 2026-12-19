@@ -276,6 +276,8 @@ const DEVICE_TOPICS: Readonly<Record<string, readonly TailnetScope[]>> = {
   'extension.studioEvents': CHAT_READ,
   'extension.notifications': CHAT_READ,
   'extension.changed': CHAT_READ,
+  // The list that a frame door's worker set, which the phone's door joins from each server.
+  'extension.doorNav': CHAT_READ,
   'extension.settingsChanged': CHAT_READ,
   'extension.commandRuns': CHAT_READ,
   'surfaces.panel': CHAT_READ,

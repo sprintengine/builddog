@@ -1282,6 +1282,8 @@ export const en = {
         extension: (sourceModuleId: unknown, message: unknown) => `Extension "${sourceModuleId}" ${message}`,
         extensionEmittedAPayloadThat: (sourceModuleId: unknown, topic: unknown, problem: unknown) =>
           `Extension "${sourceModuleId}" emitted a "${topic}" payload that cannot be sent to a client: ${problem}.`,
+        doorNavRefused: (moduleId: unknown, why: unknown) => `Extension "${moduleId}" setDoorNav: ${why}`,
+        doorNavNamesNoDoor: 'its first argument is the id of one of its doors.',
         sidecarWasRegisteredWithoutA: (id: unknown) =>
           `Sidecar "${id}" was registered without a lifecycle and cannot be started.`,
         sidecarFailedToStart: (id: unknown) => `Sidecar "${id}" failed to start`,
@@ -16060,6 +16062,8 @@ export const en = {
       // src/server/desktop/server-modules.ts
       serverModules: {
         extensionIsNotRunningOn: (moduleId: unknown) => `Extension "${moduleId}" is not running on this BuildDog.`,
+        doorNavNotFromWorker: (doorId: unknown) =>
+          `door "${doorId}" is not a frame door that says "sidebarFromWorker": true in extension.json.`,
       },
       // src/server/desktop/chat-container-requests.ts
       chatContainerRequests: {

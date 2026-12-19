@@ -1,4 +1,5 @@
 import type {
+  StudioExtensionDoorNav,
   StudioModuleAnswer,
   StudioModuleEvent,
   StudioModuleNotification,
@@ -44,6 +45,11 @@ import { copy } from '../../shared/copy'
 // approval and uninstall, a marketplace install) is told to every connection following
 // `extension.changed` (`deliverChanged`), so its windows list and load the
 // extensions again.
+//
+// So is the sidebar list that a frame door's worker set last
+// (`studio.setDoorNav`, `setDoorNav` here): the hub keeps the last one for
+// each door, and every connection following `extension.doorNav` is sent it
+// at once and then each new one.
 //
 // Delivery is best effort per listener: one connection whose send throws does
 // not keep the row or event from the others.
@@ -104,6 +110,12 @@ export type StudioModules = {
   deliverSettingsChanged(moduleId: string): void
   /** Hear whose settings values changed; returns the unsubscriber. */
   onSettingsChanged(listener: (moduleId: string) => void): () => void
+  /** Keep the list that a frame door's worker set, and tell every listener. */
+  setDoorNav(moduleId: string, doorId: string, nav: StudioExtensionDoorNav['nav']): void
+  /** The list that a frame door's worker set last, or null before it set one. */
+  doorNav(moduleId: string, doorId: string): StudioExtensionDoorNav['nav']
+  /** Hear each list that a frame door's worker sets; returns the unsubscriber. */
+  onDoorNav(listener: (change: { moduleId: string; doorId: string } & StudioExtensionDoorNav) => void): () => void
   /** Hear each bell row from now on; returns the unsubscriber. */
   onNotification(listener: (notification: StudioModuleNotification) => void): () => void
   /** The rows the kernel still keeps, oldest first, as copies. Empty before a kernel is wired. */
@@ -127,6 +139,9 @@ export function createStudioModuleHub(options: { log?: (message: string) => void
   let lifecycle: ModuleLifecycle | null = null
   let surfaces: SurfacePanelHub | null = null
   let speech: SpeechService | null = null
+  // The last list that each frame door's worker set, by `moduleId\ndoorId`.
+  const doorNavs = new Map<string, StudioExtensionDoorNav['nav']>()
+  const doorNavListeners = new Set<(change: { moduleId: string; doorId: string } & StudioExtensionDoorNav) => void>()
 
   function each<T>(listeners: Set<(value: T) => void>, value: T, what: string): void {
     // A copy, so a listener that unsubscribes (or subscribes) while hearing does not skip another.
@@ -199,6 +214,18 @@ export function createStudioModuleHub(options: { log?: (message: string) => void
       changedListeners.add(heard)
       return () => {
         changedListeners.delete(heard)
+      }
+    },
+    setDoorNav(moduleId, doorId, nav) {
+      doorNavs.set(`${moduleId}\n${doorId}`, nav)
+      // not-copy: This names the list in a line that only reaches the server's log.
+      each(doorNavListeners, { moduleId, doorId, nav }, 'door list')
+    },
+    doorNav: (moduleId, doorId) => doorNavs.get(`${moduleId}\n${doorId}`) ?? null,
+    onDoorNav(listener) {
+      doorNavListeners.add(listener)
+      return () => {
+        doorNavListeners.delete(listener)
       }
     },
     onEvent(listener) {

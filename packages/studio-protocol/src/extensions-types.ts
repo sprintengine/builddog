@@ -92,15 +92,25 @@ export type ExtensionSurfaceContributionView = { id: string; title: string; icon
  * default). A surface door's `merge` says which lists of its data a client
  * joins, which values it adds up, and which sidebar rows belong to the whole
  * door, when several machines have the extension. A client reads it with the SDK's `readDoorMerge`.
+ * A frame door's `sidebarFromWorker` says that its worker sets its sidebar
+ * list (`extension.doorNav`), so that a client shows one door for it and joins
+ * every machine's list.
  */
 export type ExtensionDoorContributionView =
-  | (ExtensionSurfaceContributionView & { railIcon?: string; sidebar?: boolean; ui?: 'html'; merge?: undefined })
+  | (ExtensionSurfaceContributionView & {
+      railIcon?: string
+      sidebar?: boolean
+      ui?: 'html'
+      merge?: undefined
+      sidebarFromWorker?: boolean
+    })
   | (Omit<ExtensionSurfaceContributionView, 'entry'> & {
       railIcon?: string
       sidebar?: boolean
       ui: 'surface'
       entry?: undefined
       merge?: { lists?: string[]; sum?: string[]; rows?: string[] }
+      sidebarFromWorker?: undefined
     })
 /**
  * A panel: drawn by Studio from the layout and data that the extension's

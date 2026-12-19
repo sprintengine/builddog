@@ -212,5 +212,7 @@ export const WORKER_HOST_METHODS = [
   'openPanel',
   // `studio.hiddenPage(id).call(method, params, options)`, sent as one call: `[id, method, params, options]`.
   'hiddenPage',
+  // `studio.setDoorNav(door, nav)`: the sidebar list of one of its frame doors, which every client reads.
+  'setDoorNav',
 ] as const
 export type WorkerHostMethod = (typeof WORKER_HOST_METHODS)[number]
