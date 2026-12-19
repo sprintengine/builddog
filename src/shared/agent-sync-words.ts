@@ -36,14 +36,22 @@ export function agentSyncWaitingPeer(item: AgentSyncItemState): AgentSyncPeerSta
  * How a runtime's sync stands, in words, while sync is on. `there` names the
  * machine whose sync it is when that is not the one showing it.
  */
-function syncWords(item: AgentSyncItemState, there: string | undefined): string {
+function syncWords(item: AgentSyncItemState, there: string | undefined, onPhone: boolean): string {
   if (item.problem) return item.problem
   if (item.tooLarge) return words.tooLarge
   const waiting = agentSyncWaitingPeer(item)
   if (waiting?.waiting === 'source')
-    return there ? words.chooseSourceThere(there, waiting.machineName) : words.chooseSource(waiting.machineName)
+    return onPhone && there
+      ? words.chooseSourceOnDesktop(there, waiting.machineName)
+      : there
+        ? words.chooseSourceThere(there, waiting.machineName)
+        : words.chooseSource(waiting.machineName)
   if (waiting?.waiting === 'conflict')
-    return there ? words.inConflictThere(there, waiting.machineName) : words.inConflict(waiting.machineName)
+    return onPhone && there
+      ? words.inConflictOnDesktop(there, waiting.machineName)
+      : there
+        ? words.inConflictThere(there, waiting.machineName)
+        : words.inConflict(waiting.machineName)
   const newer = item.peers.find((peer) => peer.newer)
   if (newer) return words.updatingFrom(newer.machineName)
   // A runtime that has never had anything to sync has no version.
@@ -58,10 +66,12 @@ function syncWords(item: AgentSyncItemState, there: string | undefined): string 
 /**
  * A row's line: how its sync stands while sync is on, and what the setup
  * holds while it is off. `there` is the name of the machine whose sync it is,
- * when another machine or a phone shows it.
+ * when another machine or a phone shows it. A phone has no answers for a
+ * setup that waits on the person (`onPhone`), so its line says that the
+ * choice is made on a desktop.
  */
-export function agentSyncRowLine(item: AgentSyncItemState, syncing: boolean, there?: string): string {
-  if (syncing) return syncWords(item, there)
+export function agentSyncRowLine(item: AgentSyncItemState, syncing: boolean, there?: string, onPhone = false): string {
+  if (syncing) return syncWords(item, there, onPhone)
   return agentSyncHoldsWords(item.holds) || words.nothingYet
 }
 

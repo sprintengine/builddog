@@ -11027,6 +11027,11 @@ export const en = {
       inConflict: (machine: string) => `Changed here and on ${machine}. Choose which one to keep.`,
       inConflictThere: (there: string, machine: string) =>
         `Changed on ${there} and on ${machine}. Choose which one to keep.`,
+      // The phone has no answers to offer, so it says where the choice is made.
+      chooseSourceOnDesktop: (there: string, machine: string) =>
+        `Different on ${there} and on ${machine}. Choose which one to keep on either desktop.`,
+      inConflictOnDesktop: (there: string, machine: string) =>
+        `Changed on ${there} and on ${machine}. Choose which one to keep on either desktop.`,
       keepThisMachines: "Keep this machine's",
       keepMachines: (machine: string) => `Keep ${machine}'s`,
       takeMachines: (machine: string) => `Take ${machine}'s`,
