@@ -111,6 +111,18 @@ test('a toast that the person dismissed is not shown again for the same wait, an
   assert.equal(useToastStore.getState().toasts.length, 0)
 })
 
+test('a wait that ended and came back shows again, even after its toast was dismissed', () => {
+  const toasts = { showing: new Set<string>(), dismissed: new Set<string>() }
+  showAgentSyncWaitingToasts(waitingState('conflict'), toasts, () => undefined)
+  const toast = useToastStore.getState().toasts[0]!
+  toast.onDismissPressed?.()
+  useToastStore.getState().dismissToast(toast.id)
+  // The person answered in Settings, and later the setup was changed on both machines again.
+  showAgentSyncWaitingToasts(waitingState(undefined), toasts, () => undefined)
+  showAgentSyncWaitingToasts(waitingState('conflict'), toasts, () => undefined)
+  assert.equal(useToastStore.getState().toasts.length, 1)
+})
+
 test('an answer that failed leaves the toast answerable, says why, and a problem on the item does not hide it', async () => {
   sync.state = waitingState('source')
   sync.settle = async () => {

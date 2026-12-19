@@ -94,6 +94,8 @@ export function showAgentSyncWaitingToasts(
       toasts.showing.delete(id)
       useToastStore.getState().dismissToast(id)
     }
+  // A wait that the person dismissed and that has ended is forgotten, so that a later wait shows again.
+  for (const id of [...toasts.dismissed]) if (!waitingNow.has(id)) toasts.dismissed.delete(id)
 }
 
 /** Mark the answer `keep` on a waiting toast as busy, or with null make every answer on it pressable again. */
