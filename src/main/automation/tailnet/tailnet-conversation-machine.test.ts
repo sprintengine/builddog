@@ -107,6 +107,18 @@ test("a chat's pull requests carry the number, state, link and title, and no mor
   assert.equal(conversationPullRequestsOf(many).length, CONVERSATION_MAX_PULL_REQUESTS)
 })
 
+test("a chat's pull request from its current branch says so", () => {
+  assert.deepEqual(conversationPullRequestsOf([{ ...pullRequest(8), onConversationBranch: true }]), [
+    {
+      number: 8,
+      state: 'open',
+      url: 'https://github.com/acme/app/pull/8',
+      title: 'Change 8',
+      onConversationBranch: true,
+    },
+  ])
+})
+
 async function listFixture(marks: ConversationListMarks) {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'conversation-machine-'))
   const adapter = createMockConversationProvider()

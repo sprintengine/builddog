@@ -49,3 +49,13 @@ test('a listed pull request says while it is watched, and one it cannot read kee
   const [plain] = listed({ pullRequests: [pr] }).pullRequests!
   assert.equal('watch' in plain!, false)
 })
+
+test("a listed pull request says when it is from the chat's current branch", () => {
+  const pr = { number: 7, state: 'open', url: 'https://github.com/acme/app/pull/7', title: 'Fix it' }
+  const [onBranch] = listed({ pullRequests: [{ ...pr, onConversationBranch: true }] }).pullRequests!
+  assert.equal(onBranch?.onConversationBranch, true)
+  const [elsewhere] = listed({ pullRequests: [pr] }).pullRequests!
+  assert.equal('onConversationBranch' in elsewhere!, false)
+  const [unread] = listed({ pullRequests: [{ ...pr, onConversationBranch: 'yes' }] }).pullRequests!
+  assert.equal('onConversationBranch' in unread!, false, 'a value it cannot read is left out')
+})

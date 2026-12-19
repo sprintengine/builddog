@@ -489,6 +489,11 @@ function lineOfMeshPane(pane: { tabId: string; machineName: string; cli?: string
  * summary here: once the chat's own pull request is open or merged, what is
  * left uncommitted, and otherwise the branch's span. Null draws nothing, as
  * for a summary that could not be read.
+ *
+ * Only a pull request from the branch that the chat is on now counts, as in
+ * `lineDiffOf`. The chat keeps the ones that it opened on a branch it has
+ * since left, and one of those still open must not hide the work on its new
+ * branch.
  */
 export function remoteFileCountsOf(
   changes: ConversationWireChanges | null,
@@ -496,7 +501,7 @@ export function remoteFileCountsOf(
 ): { files: ChangedFileCounts; scope: TerminalDiffScope } | null {
   if (!changes) return null
   const { scope, uncommitted, ...files } = changes
-  const pullRequestScope = pullRequestDiffScope(pullRequests)
+  const pullRequestScope = pullRequestDiffScope(pullRequests.filter((pr) => pr.onSessionBranch === true))
   if (pullRequestScope && uncommitted) return { files: uncommitted, scope: pullRequestScope }
   return { files, scope: scope ?? 'branch' }
 }

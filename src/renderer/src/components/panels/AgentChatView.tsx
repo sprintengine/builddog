@@ -4437,7 +4437,7 @@ function ConversationChatBodyAt({
     [chrome, flashRowId, hydrated, replayThroughSeq, unreadRowId, pluginOfferChat, dogThread],
   )
   // Background subagents keep Dog at his laptop after the turn ends.
-  const dogBackgroundAgents = useListedBackgroundAgents(workspaceId, agentId, dogShown && viewActive)
+  const dogBackgroundAgents = useListedBackgroundAgents(workspaceId, agentId, dogShown && viewActive, binding.listed)
   // Dog, when he is turned on. A chat that nobody can see keeps no Dog, so a
   // hidden chat runs no animation; his place at the foot keeps its size.
   const chatDog = useMemo(

@@ -583,6 +583,7 @@ export function useListedChat({ workspaceId, agentId: remoteAgentId, chat, subag
       pullRequests,
       localServers: facts?.localServers ?? NO_LOCAL_SERVERS,
       folder,
+      backgroundAgents: facts?.backgroundAgents ?? 0,
     }
   }, [facts, folder])
   // An agent goes by the title that its machine lists it by (`chatAgentTitle`),

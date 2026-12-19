@@ -378,6 +378,13 @@ export type ConversationWirePullRequest = {
   url: string
   title: string
   /**
+   * Present when the pull request is from the branch that the chat's checkout
+   * is on now. A chat keeps every pull request that it opened, including ones
+   * from a branch that it has since left, and only one from its current
+   * branch says that the branch's work is in review or has landed.
+   */
+  onConversationBranch?: true
+  /**
    * Present while the chat's agent has the desktop watching the pull request
    * (it reads it every couple of minutes and wakes the chat when it needs a
    * look): what it waits on, as the desktop's last read left it.
@@ -492,6 +499,7 @@ export function parseConversationWirePullRequests(value: unknown): ConversationW
       url,
       // A title this client cannot read is none; the pull request is still its own.
       title: text(entry.title, 2_000) ? entry.title : '',
+      ...(entry.onConversationBranch === true ? { onConversationBranch: true as const } : {}),
       ...(watch ? { watch } : {}),
     })
   }

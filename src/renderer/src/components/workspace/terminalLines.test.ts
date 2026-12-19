@@ -284,10 +284,27 @@ test('terminalLines', async () => {
     assert.equal(line.changedFiles, 4)
     assert.equal(line.diffScope, 'worktree')
     assert.equal(line.worktree, true, 'the worktree its machine names')
-    const merged = { url: 'https://github.com/acme/app/pull/9', number: 9, state: 'merged', title: 'Done' }
+    const merged = {
+      url: 'https://github.com/acme/app/pull/9',
+      number: 9,
+      state: 'merged',
+      title: 'Done',
+      onSessionBranch: true,
+    }
     const landed = lineOfRemoteRow({ ...row, pullRequests: [merged] } as unknown as RemoteSessionRow)
     assert.deepEqual(landed.files, { added: 0, updated: 1, removed: 0 })
     assert.equal(landed.diffScope, 'landed')
+    const open = { ...merged, number: 10, url: 'https://github.com/acme/app/pull/10', state: 'open' }
+    const reviewing = lineOfRemoteRow({ ...row, pullRequests: [open] } as unknown as RemoteSessionRow)
+    assert.deepEqual(reviewing.files, { added: 0, updated: 1, removed: 0 })
+    assert.equal(reviewing.diffScope, 'reviewing')
+    // A pull request the chat opened on a branch it has since left says
+    // nothing about the branch it is on now: the line keeps the span, as the
+    // chat's own machine counts it.
+    const { onSessionBranch: _left, ...elsewhere } = open
+    const moved = lineOfRemoteRow({ ...row, pullRequests: [elsewhere] } as unknown as RemoteSessionRow)
+    assert.deepEqual(moved.files, { added: 1, updated: 2, removed: 1 })
+    assert.equal(moved.diffScope, 'worktree')
     const unscoped = lineOfRemoteRow({
       ...row,
       changes: { added: 1, updated: 0, removed: 0 },

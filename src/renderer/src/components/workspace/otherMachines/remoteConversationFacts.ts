@@ -48,6 +48,8 @@ export type RemoteConversationFacts = {
   changes: ConversationWireChanges | null
   /** The local servers its agents linked over there, as that machine last checked them; empty for none. */
   localServers: StudioLocalServer[]
+  /** How many background subagents the chat still runs over there, as its machine's sidebar counts them. */
+  backgroundAgents: number
 }
 
 const NO_SERVERS: StudioLocalServer[] = []
@@ -105,6 +107,7 @@ function factsOf(conversation: MeshConversation): RemoteConversationFacts {
     worktree: conversation.worktree === true,
     changes: conversation.changes ?? null,
     localServers: localServersOfWire(conversation.agentId, conversation.localServers),
+    backgroundAgents: conversation.backgroundWork?.agents ?? 0,
   }
 }
 
@@ -128,6 +131,7 @@ function sameFacts(a: RemoteConversationFacts, b: RemoteConversationFacts): bool
     a.lastTurnEndedAt !== b.lastTurnEndedAt ||
     a.branch !== b.branch ||
     a.worktree !== b.worktree ||
+    a.backgroundAgents !== b.backgroundAgents ||
     !sameChanges(a.changes, b.changes) ||
     !sameServers(a.localServers, b.localServers)
   )
@@ -135,7 +139,12 @@ function sameFacts(a: RemoteConversationFacts, b: RemoteConversationFacts): bool
   if (a.pullRequests.length !== b.pullRequests.length) return false
   return a.pullRequests.every((pr, index) => {
     const other = b.pullRequests[index]!
-    return pr.url === other.url && pr.state === other.state && pr.title === other.title
+    return (
+      pr.url === other.url &&
+      pr.state === other.state &&
+      pr.title === other.title &&
+      pr.onSessionBranch === other.onSessionBranch
+    )
   })
 }
 

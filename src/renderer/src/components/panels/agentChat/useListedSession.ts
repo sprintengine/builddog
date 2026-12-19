@@ -48,17 +48,28 @@ export function useListedSession(
  * How many background subagents a chat's listed session still runs, live, as
  * the sidebar counts them. A view's own session is adopted once and does not
  * follow this count, so Dog reads it here to stay at his laptop while they run.
+ *
+ * `listed` is the binding's `listed` for a chat that this window keeps no
+ * record of (a paired desktop's), whose sessions are not in this window's own
+ * list: its count is the one its machine lists, which the sidebar's row reads
+ * too. Absent, the chat is the window's own, read from its own list.
  */
-export function useListedBackgroundAgents(workspaceId: string, agentId: string, enabled: boolean): number {
+export function useListedBackgroundAgents(
+  workspaceId: string,
+  agentId: string,
+  enabled: boolean,
+  listed?: { backgroundAgents?: number } | null,
+): number {
   const store = conversationSessionsStore()
+  const ownList = enabled && !listed
   const subscribe = useCallback(
-    (listener: () => void) => (enabled ? store.subscribe(listener) : () => undefined),
-    [store, enabled],
+    (listener: () => void) => (ownList ? store.subscribe(listener) : () => undefined),
+    [store, ownList],
   )
-  return useSyncExternalStore(
+  const own = useSyncExternalStore(
     subscribe,
     () =>
-      enabled
+      ownList
         ? store
             .getWorkspaceSnapshot(workspaceId)
             .reduce(
@@ -71,4 +82,6 @@ export function useListedBackgroundAgents(workspaceId: string, agentId: string, 
         : 0,
     () => 0,
   )
+  if (!enabled) return 0
+  return listed ? (listed.backgroundAgents ?? 0) : own
 }

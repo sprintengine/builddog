@@ -344,6 +344,8 @@ export function branchPullRequestsOfWire(listed: readonly ConversationWirePullRe
         openedAt: 0,
         stateAt: 0,
         ...(forge === 'github' ? {} : { forge }),
+        // From the branch its chat is on now, as a local record stamps it.
+        ...(entry.onConversationBranch ? { onSessionBranch: true } : {}),
         // Watched there: the strip and the row say so, and offer Stop watching
         // where the machine takes it from here.
         ...(entry.watch ? { watch: { ...entry.watch } } : {}),
