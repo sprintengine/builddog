@@ -342,10 +342,15 @@
   // lavender piece, the extension's mark. The part with the class "nw" is what
   // an agent adds when it calls the extension's tool.
   function extFrame(w, h, body) {
-    const full = w < 100, x = full ? 0 : Math.max(11, w * 0.06), pw = w - x, top = full ? 16 : 0, u = pw / 100, H = (h - top) / u
+    // The content is drawn 100 units wide and needs about 88 units of height.
+    // It is scaled to fit both ways and centred, while the ground and the
+    // header run the full width of the screen beside the rail.
+    const full = w < 100, x = full ? 0 : Math.max(11, w * 0.06), pw = w - x, top = full ? 16 : 0
+    const u = Math.min(pw / 100, (h - top) / 88), cx = x + (pw - 100 * u) / 2, H = (h - top) / u
     return `<rect x="${x}" y="${top}" width="${pw}" height="${h - top}" fill="#f7f3ea"/><rect x="${x}" y="${top}" width="1.2" height="${h - top}" fill="#b18af8"/>
-      <g transform="translate(${x} ${top}) scale(${u})">${body(H)}
-        <rect width="100" height="14" fill="#ece5d6"/>
+      <g transform="translate(${cx} ${top}) scale(${u})">${body(H)}</g>
+      <rect x="${x}" y="${top}" width="${pw}" height="${14 * u}" fill="#ece5d6"/>
+      <g transform="translate(${x} ${top}) scale(${u})">
         <g transform="translate(8 7) scale(.55)"><path d="M-6 -6 h4 a2.5 2.5 0 0 1 5 0 h3 v4 a2.5 2.5 0 0 1 0 5 v3 h-12 z" fill="url(#ar-gLav)"/></g>
         <rect x="15" y="5.8" width="30" height="2.6" rx="1.3" fill="#190d08" opacity=".55"/></g>`
   }
