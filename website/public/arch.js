@@ -1199,7 +1199,9 @@
   hold.addEventListener('click', () => { held = !held; drawHold(); wake() })
   drawHold()
   dotsEl.appendChild(hold)
-  function go(i) { from = lastS; beat = i; t = 0; plan = null; frame(0); wake() }
+  // While the drawing is paused there is no time to blend in, so a dot draws
+  // its beat at once.
+  function go(i) { from = running() ? lastS : null; beat = i; t = 0; plan = null; frame(0); wake() }
 
   // From the drawing's units to pixels on the stage.
   function toPx(r, cam) {
