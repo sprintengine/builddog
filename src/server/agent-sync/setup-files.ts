@@ -63,7 +63,8 @@ export type SetupRead =
        * When the setup's text was last written: the newest modification time
        * of the files that it holds whole. A shaped file does not count, because
        * BuildDog and the agent rewrite it for reasons of their own. Null when it
-       * holds no such file.
+       * holds no such file, and sync then dates its first version as the oldest
+       * time there is.
        */
       writtenAt: number | null
     }

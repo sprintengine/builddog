@@ -296,6 +296,22 @@ test('a machine that joins with a text older than the shared one takes the share
   assert.equal(read(join(a!.claude, 'CLAUDE.md')), 'the shared text\n')
 })
 
+test('a machine that joins with only an old shaped file takes the shared one, since its age cannot be told', async () => {
+  const { a, b } = machines('a', 'b')
+  write(join(a!.codex, 'config.toml'), 'model = "first"\n')
+  await turnOn(a!)
+  a!.tick(10_000)
+  write(join(a!.codex, 'config.toml'), 'model = "current"\n')
+  await a!.service.snapshot()
+  b!.tick(60_000)
+  write(join(b!.codex, 'config.toml'), 'model = "stale"\n')
+  writtenAt(join(b!.codex, 'config.toml'), 10)
+  await turnOn(b!)
+  await settle(a!, b!)
+  assert.equal(read(join(a!.codex, 'config.toml')), 'model = "current"\n')
+  assert.equal(read(join(b!.codex, 'config.toml')), 'model = "current"\n')
+})
+
 test("Claude's download of the account's skills stays on each machine, and does not stop CLAUDE.md from syncing", async () => {
   const { a, b } = machines('a', 'b')
   write(join(a!.claude, 'CLAUDE.md'), 'review every change\n')

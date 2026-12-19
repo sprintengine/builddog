@@ -436,12 +436,15 @@ export function createAgentSyncService(options: AgentSyncServiceOptions): AgentS
   /**
    * When a new version is made. A first version takes the time that its text
    * was last written, never later than now, so that of two machines' first
-   * versions the newer text wins, however late sync read it. Every later
-   * version is made now.
+   * versions the newer text wins, however late sync read it. A first version
+   * whose age cannot be told (a setup that holds only shaped files) is dated
+   * as the oldest time there is, so it loses to any version with a real time.
+   * Every later version is made now.
    */
   function versionTime(known: AgentSyncVersion | null, writtenAt: number | null): number {
     const at = now()
-    return known || writtenAt === null ? at : Math.min(Math.floor(writtenAt), at)
+    if (known) return at
+    return writtenAt === null ? 0 : Math.min(Math.floor(writtenAt), at)
   }
 
   /** Read one instructions file, for an older machine, and record a new version when it changed. */
