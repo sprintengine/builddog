@@ -671,7 +671,11 @@ test('a surface door may say which lists a client joins and which values it adds
   const many = Array.from({ length: 33 }, (_, index) => `/lists/l${index}`)
   refusedAt(surfaceDoor({ lists: many }), 'contributes.doors[0].merge.lists', /at most 32/)
   accepted(surfaceDoor({ lists: many.slice(0, 32) }))
-  // It holds lists and sum, and nothing else.
+  // It names the sidebar rows that belong to the whole door by their ids.
+  accepted(surfaceDoor({ lists: ['/projects'], rows: ['*', 'all'] }))
+  refusedAt(surfaceDoor({ lists: ['/projects'], rows: [''] }), 'contributes.doors[0].merge.rows[0]')
+  refusedAt(surfaceDoor({ lists: ['/projects'], rows: ['*', '*'] }), 'contributes.doors[0].merge.rows[1]', /duplicate/)
+  // It holds lists, sum and rows, and nothing else.
   refusedAt(surfaceDoor({ lists: ['/projects'], join: ['/x'] }), 'contributes.doors[0].merge.join', /not a field/)
   refusedAt(surfaceDoor(['/projects']), 'contributes.doors[0].merge', /object/)
 })

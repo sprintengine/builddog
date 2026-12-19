@@ -47,6 +47,13 @@ test('a client reads a merge defensively: bad paths are dropped, and a merge wit
     sum: ['/view/counts/*'],
   })
   assert.deepEqual(readDoorMerge({ lists: ['/projects'] }), { lists: ['/projects'] })
+  // The door-wide rows are kept once each, and a row that is not a string with words is dropped.
+  assert.deepEqual(readDoorMerge({ lists: ['/projects'], rows: ['*', '', 7, '*', 'all'] }), {
+    lists: ['/projects'],
+    rows: ['*', 'all'],
+  })
+  // Rows alone merge nothing, so they make no merge.
+  assert.equal(readDoorMerge({ rows: ['*'] }), null)
   assert.deepEqual(readDoorMerge({ sum: ['/view/counts/*'], later: true }), { sum: ['/view/counts/*'] })
   assert.deepEqual(
     readDoorMerge({ lists: ['/projects', 'lanes', 7, '/__proto__', '/a/*/b', '/projects', null], sum: 'x' }),

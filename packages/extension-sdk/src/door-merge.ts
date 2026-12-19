@@ -3,7 +3,9 @@
 // surface session for each server that has the extension, draws the layout
 // that the lead server sends, joins the lists that the door's `merge.lists`
 // names, and adds up the values that its `merge.sum` names
-// (docs/decisions/0002-one-door-for-each-extension.md).
+// (docs/decisions/0002-one-door-for-each-extension.md). The sidebar rows that
+// `merge.rows` names belong to the whole door; every other row belongs to the
+// machine that lists it.
 //
 // Each path is a JSON Pointer into the surface's data. Only its last segment
 // may be `*`, which stands for any one key: `/lanes/*` matches `/lanes/todo`
@@ -19,6 +21,12 @@ export type ExtensionDoorMerge = {
   lists?: string[]
   /** Numbers in the data, each bound directly to a prop, that are added up across servers. */
   sum?: string[]
+  /**
+   * The ids of the sidebar rows that belong to the whole door, such as an
+   * "All projects" row: shown once, and choosing one chooses it on every
+   * server. Every other row belongs to the machine that lists it.
+   */
+  rows?: string[]
 }
 
 /** The most paths that `lists` or `sum` may hold, each. */
@@ -27,6 +35,10 @@ export const DOOR_MERGE_MAX_PATHS = 32
 export const DOOR_MERGE_PATH_MAX_CHARS = 256
 /** The most segments in one path, as a surface's data allows. */
 export const DOOR_MERGE_PATH_MAX_SEGMENTS = 32
+/** The most sidebar rows that `rows` may name. */
+export const DOOR_MERGE_MAX_ROWS = 32
+/** The longest row id, as a door's sidebar takes it. */
+export const DOOR_MERGE_ROW_MAX_CHARS = 200
 /** The segment that stands for any one key. It may only be a path's last. */
 export const DOOR_MERGE_ANY_KEY = '*'
 
@@ -87,19 +99,32 @@ function readPaths(value: unknown): string[] | undefined {
   return paths.length > 0 ? paths : undefined
 }
 
+/** The good row ids that a server sent, each once and at most the limit, or undefined for none. */
+function readRows(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const rows: string[] = []
+  for (const row of value) {
+    if (rows.length >= DOOR_MERGE_MAX_ROWS) break
+    if (typeof row !== 'string' || row === '' || row.length > DOOR_MERGE_ROW_MAX_CHARS || rows.includes(row)) continue
+    rows.push(row)
+  }
+  return rows.length > 0 ? rows : undefined
+}
+
 /**
  * A door's `merge` as a client reads it from what a server sent: the good
- * paths of `lists` and of `sum`, each once and at most
- * `DOOR_MERGE_MAX_PATHS` of each. A path that is not one is dropped, and so
- * is a key that BuildDog does not read. Null when the value is not an object
- * or when it names no good path, which a client treats as a door that
+ * paths of `lists` and of `sum`, and the good row ids of `rows`, each once
+ * and at most the limit of each. A path or an id that is not one is dropped,
+ * and so is a key that BuildDog does not read. Null when the value is not an
+ * object or when it names no good path, which a client treats as a door that
  * declares no merge.
  */
 export function readDoorMerge(value: unknown): ExtensionDoorMerge | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
-  const held = value as { lists?: unknown; sum?: unknown }
+  const held = value as { lists?: unknown; sum?: unknown; rows?: unknown }
   const lists = readPaths(Object.hasOwn(held, 'lists') ? held.lists : undefined)
   const sum = readPaths(Object.hasOwn(held, 'sum') ? held.sum : undefined)
+  const rows = readRows(Object.hasOwn(held, 'rows') ? held.rows : undefined)
   if (!lists && !sum) return null
-  return { ...(lists ? { lists } : {}), ...(sum ? { sum } : {}) }
+  return { ...(lists ? { lists } : {}), ...(sum ? { sum } : {}), ...(rows ? { rows } : {}) }
 }

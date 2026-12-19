@@ -64,6 +64,8 @@ import {
 } from './agent-contributions.js'
 import {
   DOOR_MERGE_MAX_PATHS,
+  DOOR_MERGE_MAX_ROWS,
+  DOOR_MERGE_ROW_MAX_CHARS,
   DOOR_MERGE_PATH_MAX_CHARS,
   doorMergePathProblem,
   type ExtensionDoorMerge,
@@ -386,6 +388,17 @@ const doorMergeObject = (): ObjectNode => ({
       doc: "The numbers that the client adds up across servers, such as `/view/counts/*`. Each names a number that is bound directly to a prop, such as a Lane’s `count: bind('/view/counts/todo')`, or to a Text’s `text`.",
       since: V0_14,
       example: ['/view/counts/*'],
+    },
+    rows: {
+      node: {
+        kind: 'array',
+        max: DOOR_MERGE_MAX_ROWS,
+        items: { kind: 'string', min: 1, max: DOOR_MERGE_ROW_MAX_CHARS },
+        unique: { key: (item) => String(item), label: 'row id' },
+      },
+      doc: 'The ids of the sidebar rows that belong to the whole door, such as an “All projects” row whose id is `*`. The client shows such a row once, and choosing it chooses it on every server. Every other row belongs to the machine that lists it, even when another machine lists a row with the same id: the client shows it under the machine’s name, and choosing it shows that machine’s surface alone. The client keeps every server on the row that the person chose.',
+      since: V0_14,
+      example: ['*'],
     },
   },
   // An empty merge says nothing, so it is refused as a likely typo.

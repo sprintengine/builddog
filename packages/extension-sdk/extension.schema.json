@@ -672,6 +672,22 @@
                         "/view/counts/*"
                       ]
                     ]
+                  },
+                  "rows": {
+                    "type": "array",
+                    "maxItems": 32,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "description": "The ids of the sidebar rows that belong to the whole door, such as an “All projects” row whose id is `*`. The client shows such a row once, and choosing it chooses it on every server. Every other row belongs to the machine that lists it, even when another machine lists a row with the same id: the client shows it under the machine’s name, and choosing it shows that machine’s surface alone. The client keeps every server on the row that the person chose.",
+                    "x-since": "0.14.0",
+                    "examples": [
+                      [
+                        "*"
+                      ]
+                    ]
                   }
                 },
                 "allOf": [
