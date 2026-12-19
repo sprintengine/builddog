@@ -137,28 +137,11 @@ lives in the `start` topic of `extension.guide`
 `extension.create` and `extension.guide` tell an agent to read it before it
 builds.
 
-Copies an earlier build wrote are removed:
-
-- **In a workspace**, every skill directory in a harness's skill folder whose
-  provenance marker names this plugin (`.builddog-skill.json`, source
-  `builddog`, and the directory's own name or none) is removed on
-  the next workspace pass, which runs over every known workspace at start
-  (`pruneStudioPluginSkillCopies` in `src/main/skills/studio-plugin.ts`). A
-  skill a person wrote, or one another source installed under the same name,
-  carries no such marker and stays. So does a copy the repository committed,
-  and so does a copy in a skills folder that is reached through a link,
-  because that folder lives outside the workspace. The same pass takes the
-  area skills' lines out of BuildDog's marked block in the git exclude file.
-- **In a server's own workspaces**, such as those of a server in a WSL
-  distribution, the server runs the same prune once at start and once for
-  each workspace that opens later
-  (`src/server/workspaces/retired-skill-sweep.ts`).
-- **In the app-owned launch copy** under userData, the layout number in its
-  marker went up (`AGENT_INTEGRATION_LAYOUT`), so the copy is rebuilt from a
-  template with no `skills/`, and the plugin's version went up, so older
-  version folders are pruned at start.
-- **In a WSL distribution**, the copy its BuildDog builds is replaced whole
-  when its contents change, which they did.
+Copies that an earlier build wrote are not swept up any more. The app-owned
+launch copy under userData is rebuilt from a template with no `skills/`,
+because the layout number in its marker went up (`AGENT_INTEGRATION_LAYOUT` in
+`src/main/agent-integration-home.ts`). A copy that an older build wrote into a
+workspace's skill folder stays until the person deletes it.
 
 The person's old choices file, `studio-area-skills.json` in the data folder,
 is deleted when the app or a server starts.
