@@ -174,6 +174,8 @@ export function createStudioWorktreePool(deps: StudioWorktreePoolDeps) {
     records: () => workspaceSyncService.getSnapshot().state,
     cleanup: (input) => cleanupAgentWorktreesOnce(input, { livePaths: liveWorkPaths, pool }),
     abandon: abandonAgentWorktreeCleanup,
+    // Pools of projects that no chat mentions any more, which `worktree.cleanup` covers too.
+    poolProjects: async () => (await pool.snapshots()).map((snapshot) => snapshot.repoRoot),
     markReclaimed: (workspaceIds, at) => {
       for (const workspace of workspaceSyncService.getSnapshot().state.workspaces) {
         const worktree = workspace.worktree
@@ -206,10 +208,13 @@ export function createStudioWorktreePool(deps: StudioWorktreePoolDeps) {
 
   const findWorkspace = (workspaceId: string) =>
     workspaceSyncService.getSnapshot().state.workspaces.find((workspace) => workspace.id === workspaceId) ?? null
-  // `worktree.lease` and `worktree.release`, among the gateway's own tools.
+  // `worktree.lease`, `worktree.release` and `worktree.cleanup`, among the
+  // gateway's own tools. The cleanup is the sweep above, asked for by an agent
+  // for the person, so this machine's pool is the one it cleans.
   const tools = createWorktreePoolTools({
     pool,
     findWorkspace,
+    cleanUp: (options) => sweeps.cleanUp(options),
     // The install a chat's own leased worktree gets, when the project opted in.
     installDependencies: async (request) =>
       installer.prepare({
