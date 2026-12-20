@@ -5,7 +5,15 @@ import { test } from 'vitest'
 
 import { backgroundWorkOf, hasBackgroundWork, parseBackgroundWork, quitStopsOf } from './background-work'
 
-function core(over: { upcoming?: unknown[]; watches?: unknown[]; messages?: unknown[]; notices?: unknown[] } = {}) {
+function core(
+  over: {
+    upcoming?: unknown[]
+    watches?: unknown[]
+    messages?: unknown[]
+    notices?: unknown[]
+    terminals?: unknown[] | null
+  } = {},
+) {
   return {
     scheduledAgents: { upcoming: () => over.upcoming ?? [] },
     pullRequests: {
@@ -16,13 +24,16 @@ function core(over: { upcoming?: unknown[]; watches?: unknown[]; messages?: unkn
     },
     scheduledMessages: { state: () => ({ messages: over.messages ?? [] }) },
     usageLimitResumes: { state: () => ({ autoResume: false, notices: over.notices ?? [] }) },
+    agentTerminals: over.terminals === null ? null : { list: () => over.terminals ?? [] },
   } as never
 }
 
 test('a server with nothing of its own to do has no background work', () => {
   const work = backgroundWorkOf(core())
-  assert.deepEqual(work, { schedules: [], watches: [], messages: 0, resumes: 0 })
+  assert.deepEqual(work, { schedules: [], watches: [], messages: 0, resumes: 0, terminals: 0 })
   assert.equal(hasBackgroundWork(work), false)
+  // A server that cannot run terminals (in WSL, or with no terminal module) has none.
+  assert.equal(backgroundWorkOf(core({ terminals: null })).terminals, 0)
 })
 
 test('a schedule to run, a watch, a message to send or a resume set is work, named where it can be', () => {
@@ -39,9 +50,24 @@ test('a schedule to run, a watch, a message to send or a resume set is work, nam
     watches: [{ url: 'https://github.com/acme/app/pull/7', title: 'Fix the login' }],
     messages: 1,
     resumes: 1,
+    terminals: 0,
   })
   assert.equal(hasBackgroundWork(work), true)
-  assert.equal(hasBackgroundWork({ schedules: [], watches: [], messages: 0, resumes: 1 }), true)
+  assert.equal(hasBackgroundWork({ schedules: [], watches: [], messages: 0, resumes: 1, terminals: 0 }), true)
+})
+
+test('an open shell is work, whether or not a command runs in it; an agent, or a shell that ended, is not', () => {
+  const work = backgroundWorkOf(
+    core({
+      terminals: [
+        { kind: 'terminal', processAlive: true, activity: { kind: 'idle', since: 1 } },
+        { kind: 'terminal', processAlive: false, activity: { kind: 'exited', at: 2, exitCode: 0 } },
+        { kind: 'agent', processAlive: true, activity: { kind: 'idle', since: 1 } },
+      ],
+    }),
+  )
+  assert.equal(work.terminals, 1)
+  assert.equal(hasBackgroundWork(work), true)
 })
 
 test('what another process sends is read leniently; an older build refusing the channel is none', () => {
@@ -49,7 +75,7 @@ test('what another process sends is read leniently; an older build refusing the 
   assert.equal(parseBackgroundWork('nope'), null)
   assert.deepEqual(
     parseBackgroundWork({ schedules: [{ id: 'a', title: 'A', nextRunAt: 1 }, { id: 2 }], watches: 'x', messages: -1 }),
-    { schedules: [{ id: 'a', title: 'A', nextRunAt: 1 }], watches: [], messages: 0, resumes: 0 },
+    { schedules: [{ id: 'a', title: 'A', nextRunAt: 1 }], watches: [], messages: 0, resumes: 0, terminals: 0 },
   )
 })
 
@@ -59,11 +85,12 @@ test('the quit question names this machine’s schedules and watches, and each W
     watches: [],
     messages: 0,
     resumes: 0,
+    terminals: 0,
   }
   const wsl = [
     {
       distro: 'Ubuntu',
-      work: { schedules: [], watches: [{ url: 'u', title: 'Fix the login' }], messages: 0, resumes: 0 },
+      work: { schedules: [], watches: [{ url: 'u', title: 'Fix the login' }], messages: 0, resumes: 0, terminals: 0 },
     },
   ]
   assert.deepEqual(quitStopsOf(local, wsl), {

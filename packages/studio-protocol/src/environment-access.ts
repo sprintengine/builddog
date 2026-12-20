@@ -62,7 +62,8 @@ export type StudioWindowTicketGrant = {
  * mid-turn, waiting on a person, or running background agents, shells or
  * monitors), and the work it does on its own with no client and no chat
  * working: schedules with a run to come, pull request watches, messages kept
- * to send later, resumes after a usage limit.
+ * to send later, resumes after a usage limit, and shells open in its
+ * terminals.
  */
 export type StudioEnvironmentWork = {
   working: boolean
@@ -72,6 +73,8 @@ export type StudioEnvironmentWork = {
   messages: number
   /** Chats a usage limit stopped, with a resume set for when it resets. */
   resumes: number
+  /** Shells open in its terminals, whose processes stopping it would end. */
+  terminals: number
 }
 
 /** Who a launch token proves an agent to be: the terminal agent the desktop launched. */
