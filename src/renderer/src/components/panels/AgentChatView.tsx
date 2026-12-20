@@ -17,7 +17,7 @@ import { withoutStudioNoticePrefix } from '../../../../shared/studio-notice'
 import { limitResetSendAt } from '../../../../shared/scheduled-messages'
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import type { BranchPullRequest } from '../../../../shared/git/pull-request'
+import { primaryPullRequest, type BranchPullRequest } from '../../../../shared/git/pull-request'
 import type { StudioLocalServer } from '../../../../../packages/studio-protocol/src/public'
 import {
   LegendList,
@@ -98,7 +98,11 @@ import {
 } from '../../../../../packages/conversation-protocol/src/public'
 import { EnginePickerChip } from '../workspace/agentComposer/enginePicker'
 import type { CliRuntimeOption } from '../ui/CliModelPicker'
-import { PermissionFooter, usePermissionModeOptions } from '../workspace/agentComposer/spawnFooter'
+import {
+  PermissionFooter,
+  usePermissionMenuShortcut,
+  usePermissionModeOptions,
+} from '../workspace/agentComposer/spawnFooter'
 import type { PermissionModeOption } from '../workspace/agentComposer/agentSpawnShared'
 import { labelForCliRuntime } from '../workspace/newWorkspace/cliRuntimeOptions'
 import {
@@ -227,6 +231,7 @@ import { pasteIntoComposer } from '../../utils/clipboardPasteBridge'
 
 /** ⌘⌥⏎ in the composer: send, then New chat (see the registry). */
 const SEND_AND_NEW_COMMAND = 'chat.sendAndNew'
+const EDIT_LAST_QUEUED_COMMAND = 'chat.queued.editLast'
 
 /** System Settings on Privacy & Security › Files and Folders; says so when it would not open. */
 function openMacosPrivacySettings(): void {
@@ -278,7 +283,8 @@ import { chatExportSupported, exportChatOrToast } from './agentChat/chatExport'
 import type { ChatExportAction, ChatExportSource } from '../../../../shared/chat-export'
 import { useConversationScrollRestore } from './agentChat/conversationScrollRestore'
 import { useComposerSkillReader } from './agentChat/composerSkillReader'
-import { nextConversationEffort } from './agentChat/conversationEffort'
+import { nextConversationEffort, steppedConversationEffort } from './agentChat/conversationEffort'
+import { copyToClipboardWithToast } from '../../utils/copyToClipboardWithToast'
 import {
   ATTACHABLE_IMAGE_TYPES,
   MAX_ATTACHMENTS_PER_TURN,
@@ -2219,6 +2225,9 @@ function ConversationChatBodyAt({
   // Dictation in this composer (set further down): a send pressed while it
   // records, or while its text is on the way, waits for the text.
   const dictationRef = useRef<DictationBinding | null>(null)
+  // Set further down, where what each needs is known.
+  const openPermissionMenuRef = useRef<() => void>(() => undefined)
+  const copyPullRequestNumberRef = useRef<() => void>(() => undefined)
   const commitDraft = useCallback(
     (forceQueue: boolean): boolean => {
       if (dictationRef.current && !dictationRef.current.requestSend(forceQueue ? 'queue' : 'send')) return false
@@ -2882,6 +2891,17 @@ function ConversationChatBodyAt({
     setSteeringTurnId(null)
   }, [steeringTurnId, shapeEntries])
 
+  // The first queued message, sent now as its row's Send now sends it: ⌘↵
+  // with nothing typed, and `chat.queued.sendNow`.
+  const sendFirstQueuedNow = () => {
+    if (queuedTurn) sendQueuedNow(queuedTurn)
+    // What the machine running the chat holds goes now as its row's Send
+    // now sends it: steered in, or the turn stopped where it takes no steer.
+    else sendHostQueuedNow(hostQueue?.messages.find((message) => message.failure === undefined))
+  }
+  const sendFirstQueuedNowRef = useRef(sendFirstQueuedNow)
+  sendFirstQueuedNowRef.current = sendFirstQueuedNow
+
   const sendQueuedNow = (turn: QueuedTurn) => {
     if (queuedSendNow.disabled || !operate) {
       setQueuedTurn(turn)
@@ -2938,6 +2958,32 @@ function ConversationChatBodyAt({
       takingBackRef.current.delete(message.id)
     }
   }
+  // Edit on the queued message: its words, skills, mentions, files and
+  // pictures come back into the composer, ahead of what is typed there.
+  const editQueuedTurn = (turn: QueuedTurn) => {
+    setDraft((current) => [turn.text, current].filter(Boolean).join('\n'))
+    setDraftMetadata({
+      skillIds: [...new Set([...turn.metadata.skillIds, ...draftMetadata.skillIds])],
+      mentions: [...turn.metadata.mentions, ...draftMetadata.mentions],
+      files: [...new Set([...turn.metadata.files, ...draftMetadata.files])],
+    })
+    setAttachments((current) => [...turn.attachments, ...current].slice(0, MAX_ATTACHMENTS_PER_TURN))
+    setQueuedTurn(null)
+    composerRef.current?.focus()
+  }
+  // ⌥↑ in the composer (`chat.queued.editLast`): the Edit of the last queued
+  // message, the lowest row above the field. Whether there was one to edit.
+  const editLastQueued = (): boolean => {
+    const held = operate && transport.cancelQueued ? hostQueue?.messages.at(-1) : undefined
+    if (held) {
+      void takeBackHostQueued(held)
+      return true
+    }
+    if (!queuedTurn) return false
+    editQueuedTurn(queuedTurn)
+    return true
+  }
+
   // Edit on a message that machine holds: taken back there first, so it cannot
   // go as well as come back here. One already on its way stays where it is,
   // and the refusal says so. Its words, skills and mentions come back into the
@@ -2976,10 +3022,12 @@ function ConversationChatBodyAt({
   }
 
   // ⌘↵ / Ctrl+↵ (and a Primary-click on send): the other of what Enter does
-  // while the agent works. Idle, that is an ordinary send. With Steer chosen,
-  // the draft queues. Otherwise the draft joins the queue and the queue goes
-  // at once: steered into the turn, or, where the provider cannot take it,
-  // sent once the turn is stopped. With nothing typed, the queue goes now.
+  // while the agent works. Idle, the message is sent and the window moves on
+  // to the next chat, as the chat step (`workspace.switch.next`) does, to
+  // fire off one task and go to the next. With Steer chosen, the draft queues.
+  // Otherwise the draft joins the queue and the queue goes at once: steered
+  // into the turn, or, where the provider cannot take it, sent once the turn
+  // is stopped. With nothing typed, the queue goes now.
   const commitComposerNow = () => {
     if (dictationRef.current && !dictationRef.current.requestSend('now')) return
     // A time is picked: ⌘↵ schedules, as Enter does.
@@ -2988,7 +3036,7 @@ function ConversationChatBodyAt({
       return
     }
     if (!isConversationBusy(projection.activeTurn, projection.awaitingApproval, pending) && steeringTurnId === null) {
-      submitComposer()
+      if (submitComposer()) runAppCommand('workspace.switch.next')
       return
     }
     const text = draft.trim()
@@ -3010,10 +3058,7 @@ function ConversationChatBodyAt({
       return
     }
     if (!hasDraft) {
-      if (queuedTurn) sendQueuedNow(queuedTurn)
-      // What the machine running the chat holds goes now as its row's Send
-      // now sends it: steered in, or the turn stopped where it takes no steer.
-      else sendHostQueuedNow(hostQueue?.messages.find((message) => message.failure === undefined))
+      sendFirstQueuedNow()
       return
     }
     // Held by the machine running the chat, then let go by stopping its turn.
@@ -3445,6 +3490,11 @@ function ConversationChatBodyAt({
   const cycleEffortRef = useRef(() => {})
   cycleEffortRef.current = () =>
     changeReasoningEffort(nextConversationEffort(capabilities?.reasoningEfforts ?? [], reasoningEffort))
+  const stepEffortRef = useRef<(direction: -1 | 1) => void>(() => {})
+  stepEffortRef.current = (direction) => {
+    const next = steppedConversationEffort(capabilities?.reasoningEfforts ?? [], reasoningEffort, direction)
+    if (next !== null) changeReasoningEffort(next)
+  }
   // Continue in terminal (the palette, `/terminal`, the tab's menu): main
   // stops a turn this chat is running, suspends it and opens a terminal agent
   // resuming its CLI session. A message queued behind that turn is refused
@@ -3478,6 +3528,7 @@ function ConversationChatBodyAt({
   }
   const keybindingSettings = useWorkspaceStore((s) => s.appSettings.keybindings)
   const sendAndNewKeys = getEffectiveKeybindings(SEND_AND_NEW_COMMAND, keybindingSettings)
+  const editQueuedKeys = getEffectiveKeybindings(EDIT_LAST_QUEUED_COMMAND, keybindingSettings)
   const keyPlatform = platformKeybindingsFromApiPlatform(window.api.platform)
   const toggleModelPickerRef = useRef<() => void>(() => {})
   // The picker stays reachable once the chat has started: its model is fixed
@@ -3780,6 +3831,10 @@ function ConversationChatBodyAt({
         isFocused: () => Boolean(shellRef.current?.contains(document.activeElement)),
         toggleModelPicker: () => toggleModelPickerRef.current(),
         cycleEffort: () => cycleEffortRef.current(),
+        stepEffort: (direction) => stepEffortRef.current(direction),
+        openPermissionMenu: () => openPermissionMenuRef.current(),
+        sendQueuedNow: () => sendFirstQueuedNowRef.current(),
+        copyPullRequestNumber: () => copyPullRequestNumberRef.current(),
         resumeInTerminal: () => resumeInTerminalRef.current(),
         stepTurn,
         startReplay: () => startReplayRef.current(),
@@ -4713,6 +4768,14 @@ function ConversationChatBodyAt({
   // The chat's permissions, on the engine picker's trailing row beside effort —
   // the same place a launch from New chat picks them — bound to this chat's
   // own preset, which a live session changes in place.
+  // ⌘⇧A (`chat.permissionMode.open`): the picker, then its permission menu.
+  // Nothing where this chat has no permissions to change.
+  const openModelPickerForPermissions = useCallback(() => setModelMenuOpen(true), [])
+  const openPermissionMenuFromPicker = usePermissionMenuShortcut(modelMenuOpen, openModelPickerForPermissions)
+  const permissionMenuShown = Boolean(chatCli && permissionsEditable && !dogThread)
+  openPermissionMenuRef.current = () => {
+    if (permissionMenuShown) openPermissionMenuFromPicker()
+  }
   const composerPermissions =
     chatCli && permissionsEditable
       ? () => (
@@ -4930,6 +4993,12 @@ function ConversationChatBodyAt({
   // The pull requests this conversation opened and the local servers its
   // agents started, as the chat's server lists them (`binding.listed`).
   const conversationPullRequests = binding.listed?.pullRequests ?? NO_PULL_REQUESTS
+  // ⌘⇧K (`chat.pullRequest.copyNumber`): the chat's pull request, the one its
+  // mark names, as "#123". Nothing when it has none.
+  copyPullRequestNumberRef.current = () => {
+    const pullRequest = primaryPullRequest(conversationPullRequests)
+    if (pullRequest) void copyToClipboardWithToast(`#${pullRequest.number}`)
+  }
   // The person's "Stop watching" on the strip's pull request, asked of the
   // server that keeps the watch, where this client may drive the chat; the
   // record's change comes back through the list.
@@ -5913,19 +5982,7 @@ function ConversationChatBodyAt({
                     sendNow={operate ? queuedSendNow : { ...queuedSendNow, disabled: true }}
                     shortcutLabel={sendNowShortcutLabel}
                     onSendNow={() => sendQueuedNow(queuedTurn)}
-                    onEdit={() => {
-                      setDraft((current) => [queuedTurn.text, current].filter(Boolean).join('\n'))
-                      setDraftMetadata({
-                        skillIds: [...new Set([...queuedTurn.metadata.skillIds, ...draftMetadata.skillIds])],
-                        mentions: [...queuedTurn.metadata.mentions, ...draftMetadata.mentions],
-                        files: [...new Set([...queuedTurn.metadata.files, ...draftMetadata.files])],
-                      })
-                      setAttachments((current) =>
-                        [...queuedTurn.attachments, ...current].slice(0, MAX_ATTACHMENTS_PER_TURN),
-                      )
-                      setQueuedTurn(null)
-                      composerRef.current?.focus()
-                    }}
+                    onEdit={() => editQueuedTurn(queuedTurn)}
                   />
                 ) : null}
 
@@ -6205,6 +6262,12 @@ function ConversationChatBodyAt({
                           setAttachments((current) => current.slice(0, -1))
                           return
                         }
+                      }
+                      // ⌥↑ (`chat.queued.editLast`, rebindable): the last queued message
+                      // back into the field. With nothing queued the key is the field's.
+                      if (keydownMatchesKeybindings(event, editQueuedKeys, keyPlatform) && editLastQueued()) {
+                        event.preventDefault()
+                        return
                       }
                       if (handleRecallKeyDown(event)) return
                       // Esc throws a recording away before it stops a turn.

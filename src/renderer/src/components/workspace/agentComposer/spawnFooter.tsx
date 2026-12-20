@@ -45,6 +45,7 @@ import { copy as appCopy } from '../../../../../shared/copy'
  * everything else takes the compact defaults.
  */
 export function FooterMenu({
+  menuId,
   ariaLabel,
   heading,
   label,
@@ -71,6 +72,8 @@ export function FooterMenu({
   bodyClassName?: string
   onOpenAutoFocus?: (surface: HTMLElement) => void
   children: (close: () => void) => React.ReactNode
+  /** A name on the trigger, for a shortcut that presses it (`pressPermissionMenu`). */
+  menuId?: string
 }): JSX.Element {
   const [open, setOpen] = React.useState(false)
   const surfaceRef = React.useRef<HTMLDivElement | null>(null)
@@ -101,6 +104,7 @@ export function FooterMenu({
             aria-label={ariaLabel}
             onClick={togglePopover}
             className="shrink-0"
+            {...(menuId ? { 'data-footer-menu': menuId } : {})}
             {...triggerProps}
           >
             {label}
@@ -242,6 +246,47 @@ export function useLaunchPermissionRefusals(
   }, [cli, entry, launch])
 }
 
+// The permission chip's name on its trigger, which the shortcut presses.
+const PERMISSION_MENU_ID = 'permissions'
+
+/**
+ * Press the permission chip the way a click would, the one in an open model
+ * picker first. Whether a chip was there to press.
+ */
+export function pressPermissionMenu(): boolean {
+  const selector = `[data-footer-menu="${PERMISSION_MENU_ID}"]`
+  const trigger =
+    document.querySelector<HTMLElement>(`[data-model-picker] ${selector}`) ??
+    document.querySelector<HTMLElement>(selector)
+  if (!trigger) return false
+  trigger.click()
+  return true
+}
+
+/**
+ * The permission shortcut (`chat.permissionMode.open`) for a composer whose
+ * model picker holds the permission chip: with the picker open the chip is
+ * pressed at once, and with it closed the picker opens and the chip is pressed
+ * once the picker has drawn.
+ */
+export function usePermissionMenuShortcut(pickerOpen: boolean, openPicker: () => void): () => void {
+  const pending = React.useRef(false)
+  React.useEffect(() => {
+    if (!pickerOpen || !pending.current) return
+    pending.current = false
+    const frame = requestAnimationFrame(() => void pressPermissionMenu())
+    return () => cancelAnimationFrame(frame)
+  }, [pickerOpen])
+  return React.useCallback(() => {
+    if (pickerOpen) {
+      pressPermissionMenu()
+      return
+    }
+    pending.current = true
+    openPicker()
+  }, [pickerOpen, openPicker])
+}
+
 /**
  * The permission dropdown itself, over a value the host owns. The launcher's
  * `SpawnPermissionFooter` binds it to the per-CLI memory, on the picker's
@@ -273,6 +318,7 @@ export function PermissionFooter({
 }): JSX.Element {
   return (
     <FooterMenu
+      menuId={PERMISSION_MENU_ID}
       ariaLabel={permissionAccessibleName(options, preset, mode)}
       heading={appCopy.workspace.agentComposer.spawnFooter.permissions}
       label={

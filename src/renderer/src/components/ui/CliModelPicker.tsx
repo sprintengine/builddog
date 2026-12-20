@@ -452,7 +452,7 @@ export function CliModelPopoverSurface({
   const chordModifier = quickSelectModifier()
 
   return (
-    <div className="flex w-[380px] max-w-[calc(100vw-2rem)]" onKeyDown={onSurfaceKeyDown}>
+    <div className="flex w-[380px] max-w-[calc(100vw-2rem)]" data-model-picker="" onKeyDown={onSurfaceKeyDown}>
       <div
         ref={railRef}
         // A one-of-N filter, not tabs: `tablist`/`tab` promises a tabpanel this

@@ -266,7 +266,9 @@ import {
 } from './globalSurface/extensions/extensionsSurfaceHost'
 import { isWorkspacePaneFocused, keepFocusOutOfClosedPane } from './pane/paneFocus'
 import { closePaneTabAndItsTerminal } from './pane/paneTerminals'
-import { openDiffTab } from './pane/popout/panePopOutHost'
+import { openDiffTab, showPaneTab } from './pane/popout/panePopOutHost'
+import { windowPolicyAllows } from '../../studio/policyFeatures'
+import { nextThemeInCycle } from '../../../../shared/app-theme'
 import { reopenLastClosedTab } from './manager/reopenClosedTab'
 import { terminateWorkspaceTerminals } from './workspaceTerminalTermination'
 import { clientSupports } from '../../clientCapabilities'
@@ -841,6 +843,8 @@ export default function WorkspaceManager() {
     // Opened on another machine's project ("New chat in project" on its chat
     // or header): the panel starts on that machine and project.
     remoteProject?: { route: string; workspaceId: string } | null
+    // Opened by `chat.newWithoutWorktree`: the worktree chip starts off.
+    worktreeOff?: boolean
   } | null>(null)
   const scheduledAgents = useScheduledAgents()
   const newChatPanelOpen = newChatPanelState !== null
@@ -4093,6 +4097,16 @@ export default function WorkspaceManager() {
         openSettings(false)
         return true
       }
+      if (commandId === 'app.theme.open') {
+        // The theme picker is the first thing on the appearance page.
+        openSettings(false, 'appearance')
+        return true
+      }
+      if (commandId === 'app.theme.cycle') {
+        const { appSettings, setAppearanceTheme } = useWorkspaceStore.getState()
+        setAppearanceTheme(nextThemeInCycle(appSettings.appearance))
+        return true
+      }
       if (commandId === 'app.updates.check') {
         // Updates folded into the General tab; land there and run the check.
         openSettings(true, 'general')
@@ -4137,6 +4151,13 @@ export default function WorkspaceManager() {
               ? { kind: 'general' }
               : null,
         )
+        return true
+      }
+      if (commandId === 'chat.newWithoutWorktree') {
+        // New chat as ⌘N opens it, then with its worktree chip off. The door
+        // remounts on the change, so the chip starts off rather than turning.
+        openNewChatPanel()
+        setNewChatPanelState((state) => (state ? { ...state, worktreeOff: true } : state))
         return true
       }
       if (commandId === 'chat.newWithoutProject') {
@@ -4302,6 +4323,42 @@ export default function WorkspaceManager() {
         keepFocusOutOfClosedPane(() => togglePaneMenu(windowActiveWorkspaceId), open)
         return true
       }
+      if (commandId === 'pane.maximise') {
+        // The pane on screen; behind New chat or a door there is none.
+        if (!windowActiveWorkspaceId || newChatPanelOpen || activeGlobalSurface) return false
+        const store = useWorkspaceStore.getState()
+        if (!paneOpenOf(windowActiveWorkspaceId)()) {
+          store.setPaneOpen(windowActiveWorkspaceId, true)
+          store.setWorkspacePaneMaximised(true)
+          return true
+        }
+        store.setWorkspacePaneMaximised(!store.workspacePaneMaximised)
+        return true
+      }
+      if (commandId === 'pane.browser.toggle') {
+        if (!windowActiveWorkspaceId || newChatPanelOpen || activeGlobalSurface) return false
+        const store = useWorkspaceStore.getState()
+        const pane = chatViewOfWorkspace(store, windowActiveWorkspaceId)?.paneState
+        const browserTabs = pane?.tabs.filter((tab) => tab.kind === 'browser') ?? []
+        const browser = browserTabs.find((tab) => tab.id === pane?.activeTabId) ?? browserTabs[0]
+        const showing =
+          pane?.open && !paneShowsMenu(pane) && browser && pane.activeTabId === browser.id && !browser.poppedOut
+        // Showing: away from it, closing the pane and keeping the page.
+        if (showing) {
+          keepFocusOutOfClosedPane(
+            () => store.setPaneOpen(windowActiveWorkspaceId, false),
+            paneOpenOf(windowActiveWorkspaceId),
+          )
+          return true
+        }
+        if (browser) {
+          showPaneTab(windowActiveWorkspaceId, browser.id, { focus: true })
+          return true
+        }
+        // A managed policy that turns the browser off opens none.
+        if (!windowPolicyAllows('browser')) return false
+        return store.openPaneTab(windowActiveWorkspaceId, { kind: 'browser' }) !== null
+      }
       if (commandId === 'pane.add') {
         // The pane on screen; behind New chat or a door there is none.
         if (!windowActiveWorkspaceId || newChatPanelOpen || activeGlobalSurface) return false
@@ -4339,7 +4396,7 @@ export default function WorkspaceManager() {
         openPaneTab(windowActiveWorkspaceId, { kind: 'git' })
         return true
       }
-      if (commandId === 'terminal.new') {
+      if (commandId === 'terminal.new' || commandId === 'terminal.newFromTerminal') {
         addNewTerminal()
         return true
       }
@@ -4375,7 +4432,7 @@ export default function WorkspaceManager() {
         void openAnyFile({ workspaceId: windowActiveWorkspaceId ?? '' })
         return true
       }
-      if (commandId === 'workspace.folder.reveal') {
+      if (commandId === 'workspace.folder.reveal' || commandId === 'workspace.folder.openInEditor') {
         if (!windowActiveWorkspaceId) return false
         // Routed to the identity cluster's open-in-editor control, which owns the
         // worktree resolution and the failure surface. Handling it here instead
@@ -4490,7 +4547,7 @@ export default function WorkspaceManager() {
         return
       }
       // A chord an editor or a terminal owns goes on to it (keyTargetGate.ts).
-      if (!shellTakesChordFrom(result.commandId, event.target, context.platform)) return
+      if (!shellTakesChordFrom(result.commandId, event.target, context.platform, event)) return
       if (runPersonCommand(result.commandId)) {
         event.preventDefault()
         event.stopPropagation()
@@ -5305,8 +5362,9 @@ export default function WorkspaceManager() {
                         open panel must remount; keyed on identity, so removing
                         the chip never does. */}
                             <NewAgentPanel
-                              key={`${newChatPanelState.connector?.id ?? 'plain'}:${newChatPanelState.forcedSelection?.kind ?? 'remembered'}:${newChatPanelState.mode ?? 'chat'}:${newChatPanelState.editingScheduledAgentId ?? ''}:${editingRemoteRef ? `${editingRemoteRef.route}/${editingRemoteRef.id}` : ''}:${newChatPanelState.remoteProject ? `${newChatPanelState.remoteProject.route}/${newChatPanelState.remoteProject.workspaceId}` : ''}:${newChatDraftGeneration}`}
+                              key={`${newChatPanelState.connector?.id ?? 'plain'}:${newChatPanelState.forcedSelection?.kind ?? 'remembered'}:${newChatPanelState.mode ?? 'chat'}:${newChatPanelState.editingScheduledAgentId ?? ''}:${editingRemoteRef ? `${editingRemoteRef.route}/${editingRemoteRef.id}` : ''}:${newChatPanelState.remoteProject ? `${newChatPanelState.remoteProject.route}/${newChatPanelState.remoteProject.workspaceId}` : ''}:${newChatPanelState.worktreeOff ? 'no-worktree' : ''}:${newChatDraftGeneration}`}
                               remoteProject={newChatPanelState.remoteProject ?? null}
+                              startsWithoutWorktree={newChatPanelState.worktreeOff === true}
                               initialMcpServers={newChatPanelState.connector ? [newChatPanelState.connector] : null}
                               workspaceId={windowActiveWorkspaceId ?? ''}
                               conversationWorkspaceSupported={conversationSpawnEnabled}

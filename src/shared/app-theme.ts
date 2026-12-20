@@ -200,6 +200,22 @@ export function resolveAppTheme(
   return prefersLight ? system.systemLightTheme : system.systemDarkTheme
 }
 
+/**
+ * The theme after `appearance.theme` in the light, dark and system round
+ * (`app.theme.cycle`). Light and dark are the themes picked for System's two
+ * sides. A theme of neither side's scheme, such as an extension's whose scheme
+ * is not known here, goes on to System, as a dark one does.
+ */
+export function nextThemeInCycle(
+  appearance: Pick<AppearanceSettings, 'theme' | 'systemLightTheme' | 'systemDarkTheme'>,
+): AppTheme {
+  const { theme } = appearance
+  if (theme === 'system') return appearance.systemLightTheme
+  const light =
+    theme === appearance.systemLightTheme || (isBuiltInTheme(theme) && builtInThemeScheme(theme) === 'light')
+  return light ? appearance.systemDarkTheme : 'system'
+}
+
 export function isAppTheme(value: unknown): value is AppTheme {
   return (
     (typeof value === 'string' && (APP_THEME_IDS as readonly string[]).includes(value)) || isExtensionThemeId(value)

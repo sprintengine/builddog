@@ -90,3 +90,42 @@ test('the chat step reaches the composer and a terminal, but leaves the code edi
     expect(shellTakesChordFrom(commandId, monaco, 'windows')).toBe(false)
   }
 })
+
+test('the effort steps act from a chat composer or the page, never while typing elsewhere', () => {
+  document.body.innerHTML = `
+    <div data-chat-pane><textarea id="chat-composer" data-composer-field></textarea></div>
+    <textarea id="new-chat" data-composer-field></textarea>
+    <div id="page" tabindex="0"></div>
+  `
+  const chatComposer = document.getElementById('chat-composer')
+  const newChat = document.getElementById('new-chat')
+  const page = document.getElementById('page')
+  for (const commandId of ['chat.effort.raise', 'chat.effort.lower']) {
+    expect(shellTakesChordFrom(commandId, chatComposer, 'windows')).toBe(true)
+    expect(shellTakesChordFrom(commandId, page, 'darwin')).toBe(true)
+    expect(shellTakesChordFrom(commandId, newChat, 'darwin')).toBe(false)
+  }
+})
+
+test('Ctrl+Enter sends the queued message from the composer on a Mac only, and Primary+Shift+Enter everywhere', () => {
+  document.body.innerHTML = `
+    <div data-chat-pane><textarea id="chat-composer" data-composer-field></textarea><div id="transcript" tabindex="0"></div></div>
+    <textarea id="new-chat" data-composer-field></textarea>
+  `
+  const chatComposer = document.getElementById('chat-composer')
+  const transcript = document.getElementById('transcript')
+  const newChat = document.getElementById('new-chat')
+  expect(shellTakesChordFrom('chat.queued.sendNow', chatComposer, 'darwin')).toBe(true)
+  // Off macOS Ctrl+Enter is Primary+Enter, which the composer keeps.
+  expect(shellTakesChordFrom('chat.queued.sendNow', chatComposer, 'windows')).toBe(false)
+  expect(shellTakesChordFrom('chat.queued.sendNow', chatComposer, 'linux', { shiftKey: true })).toBe(true)
+  expect(shellTakesChordFrom('chat.queued.sendNow', transcript, 'windows')).toBe(true)
+  // New chat's prompt keeps its own Primary+Enter.
+  expect(shellTakesChordFrom('chat.queued.sendNow', newChat, 'darwin')).toBe(false)
+})
+
+test('copying the pull request number leaves the code editor and the terminal their own key', () => {
+  expect(shellTakesChordFrom('chat.pullRequest.copyNumber', composer, 'darwin')).toBe(true)
+  expect(shellTakesChordFrom('chat.pullRequest.copyNumber', monaco, 'darwin')).toBe(false)
+  expect(shellTakesChordFrom('chat.pullRequest.copyNumber', terminal, 'windows')).toBe(false)
+})

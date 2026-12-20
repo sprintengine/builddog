@@ -26,6 +26,17 @@ function isChatTarget(target: EventTarget | null | undefined): boolean {
   return element.closest('[data-chat-pane]') != null
 }
 
+// A chat's own composer: a composer field inside a chat's shell, never New
+// chat's, whose field is a composer too.
+function isChatComposerTarget(target: EventTarget | null | undefined): boolean {
+  const element = target as { closest?: (selector: string) => unknown } | null | undefined
+  if (!element || typeof element.closest !== 'function') return false
+  return element.closest('[data-chat-pane] [data-composer-field]') != null
+}
+
+/** The modifier state of the press, for the one gate that tells two chords apart. */
+type GatedPress = { shiftKey?: boolean }
+
 /**
  * Whether a shell command's chord is the shell's to take from where it was
  * pressed. Most commands are settled by `allowInEditableTarget` alone; these
@@ -47,6 +58,15 @@ function isChatTarget(target: EventTarget | null | undefined): boolean {
  * - `workspace.switch.next` and `.previous` (⌘⇧], ⌘⇧[ and Ctrl+Tab among
  *   them) reach every text field and the terminal, but not the code editor,
  *   whose Ctrl+Shift+[ and ] fold and unfold on Windows and Linux.
+ * * - `chat.effort.raise` and `.lower` act from a chat's composer and from
+ *   anywhere that is not a text field, so that typing elsewhere keeps the keys.
+ * - `chat.queued.sendNow` takes Ctrl+Enter from a chat's composer only on
+ *   macOS. Elsewhere Ctrl+Enter is Primary+Enter, the composer's own key,
+ *   which sends the queue itself when nothing is typed; Primary+Shift+Enter is
+ *   taken from the composer everywhere. Outside a chat it is taken only from
+ *   where no text field has focus, so that New chat's keys stay its own.
+ * - `chat.pullRequest.copyNumber` (⌘⇧K) leaves the code editor and the
+ *   terminal their own ⌘⇧K.
  *
  * A chord the shell does not take goes on to the surface it was pressed in.
  */
@@ -54,8 +74,15 @@ export function shellTakesChordFrom(
   commandId: string,
   target: EventTarget | null | undefined,
   platform: KeybindingPlatform,
+  press: GatedPress = {},
 ): boolean {
-  if (commandId === 'chat.settle') return !isCodeSurfaceTarget(target)
+  if (commandId === 'chat.settle' || commandId === 'chat.pullRequest.copyNumber') return !isCodeSurfaceTarget(target)
+  if (commandId === 'chat.effort.raise' || commandId === 'chat.effort.lower')
+    return isChatComposerTarget(target) || !isGlobalShortcutSuppressedTarget(target)
+  if (commandId === 'chat.queued.sendNow') {
+    if (isChatComposerTarget(target)) return platform === 'darwin' || press.shiftKey === true
+    return isChatTarget(target) || !isGlobalShortcutSuppressedTarget(target)
+  }
   if (commandId === 'workspace.history.back' || commandId === 'workspace.history.forward')
     return !isCodeSurfaceTarget(target)
   if (commandId === 'workspace.switch.next' || commandId === 'workspace.switch.previous')

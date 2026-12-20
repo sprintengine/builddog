@@ -86,7 +86,8 @@ const SERVER_PROBE_TIMEOUT_MS = 1_200
 // Chords the person expects to keep working while the guest has focus. The
 // guest sees the keystroke first; exactly these are re-dispatched to the host
 // window (`browser:host-key`) so the app's own bindings — close tab, palette,
-// pane toggle, Files (Primary+Alt+F) and Git, zoom — act, and the page never
+// pane toggle, Files (Primary+Alt+F) and Git, the browser's own show-or-hide
+// (Primary+Shift+J), the pane's maximise (Primary+Alt+E), zoom — act, and the page never
 // sees them. Anything not in this table stays the page's (Cmd+P prints, Cmd+G
 // finds next).
 type Chord = { key: string; shift: boolean; alt: boolean }
@@ -97,6 +98,8 @@ const HOST_FORWARDED_CHORDS: readonly Chord[] = [
   { key: 'f', shift: false, alt: true },
   { key: 'g', shift: true, alt: false },
   { key: 'b', shift: false, alt: true },
+  { key: 'j', shift: true, alt: false },
+  { key: 'e', shift: false, alt: true },
   { key: '=', shift: false, alt: false },
   { key: '+', shift: true, alt: false },
   { key: '-', shift: false, alt: false },
