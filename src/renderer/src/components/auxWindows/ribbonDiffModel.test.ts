@@ -1,0 +1,434 @@
+import { describe, expect, it, vi } from 'vitest'
+
+import {
+  blockEdges,
+  blocksFromLineChanges,
+  type LineChangeLike,
+  type LineMeasure,
+  mapScroll,
+  RIBBON_CLASSES,
+  ribbonPath,
+  type ScrollablePane,
+  scrollAnchors,
+  sideDecorations,
+  syncScroll,
+  visibleRibbons,
+} from './ribbonDiffModel'
+
+const LINE = 20
+
+/** Every line is LINE pixels tall, as it is with word wrap off. */
+const even: LineMeasure = { top: (line) => (line - 1) * LINE, bottom: (line) => line * LINE }
+
+/** Lines whose heights are given, as they are when some lines wrap. */
+function measured(heights: number[]): LineMeasure {
+  const tops = [0]
+  for (const height of heights) tops.push(tops[tops.length - 1] + height)
+  return { top: (line) => tops[line - 1], bottom: (line) => tops[line] }
+}
+
+function change(o0: number, o1: number, m0: number, m1: number, chars?: LineChangeLike['charChanges']): LineChangeLike {
+  return {
+    originalStartLineNumber: o0,
+    originalEndLineNumber: o1,
+    modifiedStartLineNumber: m0,
+    modifiedEndLineNumber: m1,
+    charChanges: chars,
+  }
+}
+
+describe('blocksFromLineChanges', () => {
+  it('reads a change on both sides as an end-exclusive span on each', () => {
+    const [block] = blocksFromLineChanges([change(22, 24, 25, 29)])
+    expect(block.kind).toBe('changed')
+    expect(block.original).toEqual({ start: 22, end: 25 })
+    expect(block.modified).toEqual({ start: 25, end: 30 })
+  })
+
+  it('reads an insertion as an empty span before the line that follows it', () => {
+    // Monaco: two lines inserted after original line 2.
+    const [block] = blocksFromLineChanges([change(2, 0, 3, 4)])
+    expect(block.kind).toBe('added')
+    expect(block.original).toEqual({ start: 3, end: 3 })
+    expect(block.modified).toEqual({ start: 3, end: 5 })
+  })
+
+  it('reads an insertion at the top of the file as an empty span before line 1', () => {
+    const [block] = blocksFromLineChanges([change(0, 0, 1, 2)])
+    expect(block.original).toEqual({ start: 1, end: 1 })
+  })
+
+  it('reads a deletion at the end of the file as an empty span after the last line', () => {
+    // The modified file has 10 lines; original lines 11 and 12 are gone.
+    const [block] = blocksFromLineChanges([change(11, 12, 10, 0)])
+    expect(block.kind).toBe('removed')
+    expect(block.original).toEqual({ start: 11, end: 13 })
+    expect(block.modified).toEqual({ start: 11, end: 11 })
+  })
+
+  it('keeps the words that differ, and drops the empty halves of a word change', () => {
+    const [block] = blocksFromLineChanges([
+      change(5, 5, 5, 5, [
+        {
+          originalStartLineNumber: 5,
+          originalStartColumn: 10,
+          originalEndLineNumber: 5,
+          originalEndColumn: 15,
+          modifiedStartLineNumber: 5,
+          modifiedStartColumn: 10,
+          modifiedEndLineNumber: 5,
+          modifiedEndColumn: 20,
+        },
+        // A word that was only inserted: nothing on the original side.
+        {
+          originalStartLineNumber: 5,
+          originalStartColumn: 30,
+          originalEndLineNumber: 5,
+          originalEndColumn: 30,
+          modifiedStartLineNumber: 5,
+          modifiedStartColumn: 35,
+          modifiedEndLineNumber: 5,
+          modifiedEndColumn: 40,
+        },
+      ]),
+    ])
+    expect(block.originalWords).toEqual([{ startLine: 5, startColumn: 10, endLine: 5, endColumn: 15 }])
+    expect(block.modifiedWords).toEqual([
+      { startLine: 5, startColumn: 10, endLine: 5, endColumn: 20 },
+      { startLine: 5, startColumn: 35, endLine: 5, endColumn: 40 },
+    ])
+  })
+
+  it('has no words for a change on one side only', () => {
+    const [block] = blocksFromLineChanges([change(2, 0, 3, 4, [])])
+    expect(block.originalWords).toEqual([])
+    expect(block.modifiedWords).toEqual([])
+  })
+})
+
+describe('sideDecorations', () => {
+  const blocks = blocksFromLineChanges([
+    change(0, 0, 1, 1), // added at the top
+    change(2, 0, 4, 5), // added after original line 2
+    change(6, 7, 7, 0), // removed: original 6 and 7, after modified line 7
+    change(9, 9, 10, 10, [
+      {
+        originalStartLineNumber: 9,
+        originalStartColumn: 3,
+        originalEndLineNumber: 9,
+        originalEndColumn: 8,
+        modifiedStartLineNumber: 10,
+        modifiedStartColumn: 3,
+        modifiedEndLineNumber: 10,
+        modifiedEndColumn: 9,
+      },
+    ]),
+  ])
+
+  it('gives the original side its removed lines and a line in the added colour where lines were added', () => {
+    expect(sideDecorations(blocks, 'original', 12)).toEqual([
+      {
+        range: { startLine: 1, startColumn: 1, endLine: 1, endColumn: 1 },
+        wholeLine: true,
+        className: RIBBON_CLASSES.addedGapAbove,
+      },
+      {
+        range: { startLine: 2, startColumn: 1, endLine: 2, endColumn: 1 },
+        wholeLine: true,
+        className: RIBBON_CLASSES.addedGapBelow,
+      },
+      {
+        range: { startLine: 6, startColumn: 1, endLine: 7, endColumn: 1 },
+        wholeLine: true,
+        className: RIBBON_CLASSES.removedLine,
+      },
+      {
+        range: { startLine: 9, startColumn: 1, endLine: 9, endColumn: 1 },
+        wholeLine: true,
+        className: RIBBON_CLASSES.removedLine,
+      },
+      {
+        range: { startLine: 9, startColumn: 3, endLine: 9, endColumn: 8 },
+        wholeLine: false,
+        className: RIBBON_CLASSES.removedWord,
+      },
+    ])
+  })
+
+  it('gives the modified side its added lines and a line in the removed colour where lines were removed', () => {
+    expect(sideDecorations(blocks, 'modified', 12)).toEqual([
+      {
+        range: { startLine: 1, startColumn: 1, endLine: 1, endColumn: 1 },
+        wholeLine: true,
+        className: RIBBON_CLASSES.addedLine,
+      },
+      {
+        range: { startLine: 4, startColumn: 1, endLine: 5, endColumn: 1 },
+        wholeLine: true,
+        className: RIBBON_CLASSES.addedLine,
+      },
+      {
+        range: { startLine: 7, startColumn: 1, endLine: 7, endColumn: 1 },
+        wholeLine: true,
+        className: RIBBON_CLASSES.removedGapBelow,
+      },
+      {
+        range: { startLine: 10, startColumn: 1, endLine: 10, endColumn: 1 },
+        wholeLine: true,
+        className: RIBBON_CLASSES.addedLine,
+      },
+      {
+        range: { startLine: 10, startColumn: 3, endLine: 10, endColumn: 9 },
+        wholeLine: false,
+        className: RIBBON_CLASSES.addedWord,
+      },
+    ])
+  })
+
+  it('marks a deletion at the end of the file below the last line', () => {
+    const [removed] = blocksFromLineChanges([change(11, 12, 10, 0)])
+    expect(sideDecorations([removed], 'modified', 10)).toEqual([
+      {
+        range: { startLine: 10, startColumn: 1, endLine: 10, endColumn: 1 },
+        wholeLine: true,
+        className: RIBBON_CLASSES.removedGapBelow,
+      },
+    ])
+  })
+})
+
+describe('blockEdges', () => {
+  it('measures each side of a change from the top of its first line to the bottom of its last', () => {
+    const blocks = blocksFromLineChanges([change(22, 24, 25, 29)])
+    expect(blockEdges(blocks, even, even)).toEqual([
+      { originalTop: 21 * LINE, originalBottom: 24 * LINE, modifiedTop: 24 * LINE, modifiedBottom: 29 * LINE },
+    ])
+  })
+
+  it('puts an empty side on the boundary between the two lines around it', () => {
+    const blocks = blocksFromLineChanges([change(2, 0, 3, 4), change(0, 0, 1, 1)])
+    const [middle, top] = blockEdges(blocks, even, even)
+    expect(middle.originalTop).toBe(2 * LINE)
+    expect(middle.originalBottom).toBe(2 * LINE)
+    expect(top.originalTop).toBe(0)
+    expect(top.originalBottom).toBe(0)
+  })
+
+  it('follows lines of different heights, as wrapped lines are', () => {
+    const blocks = blocksFromLineChanges([change(2, 3, 2, 2)])
+    const wrapped = measured([20, 60, 40, 20])
+    expect(blockEdges(blocks, wrapped, even)).toEqual([
+      { originalTop: 20, originalBottom: 120, modifiedTop: 20, modifiedBottom: 40 },
+    ])
+  })
+})
+
+describe('mapScroll', () => {
+  // Original: 30 lines. A change replaces original lines 11 and 12 with
+  // modified lines 11 to 16, and two lines are added after original line 20.
+  const blocks = blocksFromLineChanges([change(11, 12, 11, 16), change(20, 0, 25, 26)])
+  const edges = blockEdges(blocks, even, even)
+  const anchors = scrollAnchors(edges, { original: 30 * LINE, modified: 36 * LINE })
+
+  it('keeps unchanged lines level before the first change', () => {
+    expect(mapScroll(anchors, 5 * LINE, 'original')).toBe(5 * LINE)
+    expect(mapScroll(anchors, 5 * LINE, 'modified')).toBe(5 * LINE)
+  })
+
+  it('keeps unchanged lines level between two changes', () => {
+    // Original line 15 is modified line 19.
+    expect(mapScroll(anchors, 14 * LINE, 'original')).toBe(18 * LINE)
+    expect(mapScroll(anchors, 18 * LINE, 'modified')).toBe(14 * LINE)
+  })
+
+  it('moves the other side proportionally across a change', () => {
+    // Halfway down the original's two lines is halfway down the modified's six.
+    expect(mapScroll(anchors, 11 * LINE, 'original')).toBe(13 * LINE)
+    expect(mapScroll(anchors, 13 * LINE, 'modified')).toBe(11 * LINE)
+  })
+
+  it('takes a side with no lines in a change to the end of the other side of it', () => {
+    // The insertion sits at original offset 20 lines; the lines after it are
+    // level with the modified lines after the two added ones.
+    expect(mapScroll(anchors, 20 * LINE, 'original')).toBe(26 * LINE)
+    // From inside the added lines, the original stays on the boundary.
+    expect(mapScroll(anchors, 24.5 * LINE, 'modified')).toBe(20 * LINE)
+  })
+
+  it('keeps going one to one past the end of the file', () => {
+    expect(mapScroll(anchors, 31 * LINE, 'original')).toBe(37 * LINE)
+  })
+
+  it('maps one to one when there is nothing to anchor', () => {
+    expect(mapScroll([], 123, 'original')).toBe(123)
+  })
+})
+
+describe('scrollAnchors', () => {
+  it('starts at the top, takes each change top and bottom, and ends at the end', () => {
+    const edges = [{ originalTop: 40, originalBottom: 80, modifiedTop: 40, modifiedBottom: 40 }]
+    expect(scrollAnchors(edges, { original: 200, modified: 160 })).toEqual([
+      { original: 0, modified: 0 },
+      { original: 40, modified: 40 },
+      { original: 80, modified: 40 },
+      { original: 200, modified: 160 },
+    ])
+  })
+
+  it('never runs backwards, whatever it is measured with', () => {
+    const edges = [{ originalTop: 40, originalBottom: 30, modifiedTop: 40, modifiedBottom: 60 }]
+    const anchors = scrollAnchors(edges, { original: 20, modified: 100 })
+    for (let i = 1; i < anchors.length; i++) {
+      expect(anchors[i].original).toBeGreaterThanOrEqual(anchors[i - 1].original)
+      expect(anchors[i].modified).toBeGreaterThanOrEqual(anchors[i - 1].modified)
+    }
+  })
+})
+
+describe('ribbonPath', () => {
+  it('draws a band whose two long edges curve through the middle of the gutter', () => {
+    expect(ribbonPath({ leftTop: 40, leftBottom: 100, rightTop: 60, rightBottom: 200 }, 36)).toBe(
+      'M0 40 C18 40 18 60 36 60 L36 200 C18 200 18 100 0 100 Z',
+    )
+  })
+
+  it('narrows to a point on the side that has no lines', () => {
+    expect(ribbonPath({ leftTop: 40, leftBottom: 40, rightTop: 40, rightBottom: 80 }, 34)).toBe(
+      'M0 40 C17 40 17 40 34 40 L34 80 C17 80 17 40 0 40 Z',
+    )
+  })
+
+  it('rounds to a tenth of a pixel', () => {
+    expect(ribbonPath({ leftTop: 1.234, leftBottom: 2.25, rightTop: 3.333, rightBottom: 4.06 }, 35)).toBe(
+      'M0 1.2 C17.5 1.2 17.5 3.3 35 3.3 L35 4.1 C17.5 4.1 17.5 2.3 0 2.3 Z',
+    )
+  })
+})
+
+describe('visibleRibbons', () => {
+  const blocks = blocksFromLineChanges([change(3, 3, 3, 5), change(20, 0, 23, 24), change(50, 51, 52, 0)])
+  const edges = blockEdges(blocks, even, even)
+
+  it('places each ribbon by how far each side has scrolled', () => {
+    const [first] = visibleRibbons(blocks, edges, { original: 20, modified: 40 }, 36, 400)
+    expect(first.kind).toBe('changed')
+    expect(first.d).toBe(ribbonPath({ leftTop: 20, leftBottom: 40, rightTop: 0, rightBottom: 60 }, 36))
+  })
+
+  it('leaves out the ribbons that are wholly above or below the gutter', () => {
+    const shown = visibleRibbons(blocks, edges, { original: 0, modified: 0 }, 36, 300)
+    expect(shown.map((ribbon) => ribbon.block)).toEqual([0])
+    const lower = visibleRibbons(blocks, edges, { original: 380, modified: 420 }, 36, 300)
+    expect(lower.map((ribbon) => [ribbon.block, ribbon.kind])).toEqual([[1, 'added']])
+  })
+
+  it('keeps a ribbon that one side still shows while the other has scrolled past it', () => {
+    // The left half is above the gutter; the right half is still in it.
+    const shown = visibleRibbons(blocks, edges, { original: 200, modified: 0 }, 36, 300)
+    expect(shown.map((ribbon) => ribbon.block)).toContain(0)
+  })
+})
+
+describe('syncScroll', () => {
+  type Listener = Parameters<ScrollablePane['onDidScrollChange']>[0]
+
+  /** A pane that fires its scroll event synchronously, as Monaco's editor does. */
+  function pane(): ScrollablePane & { top: number; left: number; listeners: Set<Listener>; scroll(top: number): void } {
+    const self = {
+      top: 0,
+      left: 0,
+      listeners: new Set<Listener>(),
+      getScrollTop: () => self.top,
+      setScrollTop(value: number) {
+        if (value === self.top) return
+        self.top = value
+        for (const l of [...self.listeners])
+          l({ scrollTop: value, scrollLeft: self.left, scrollTopChanged: true, scrollLeftChanged: false })
+      },
+      setScrollLeft(value: number) {
+        if (value === self.left) return
+        self.left = value
+        for (const l of [...self.listeners])
+          l({ scrollTop: self.top, scrollLeft: value, scrollTopChanged: false, scrollLeftChanged: true })
+      },
+      onDidScrollChange(listener: Listener) {
+        self.listeners.add(listener)
+        return { dispose: () => self.listeners.delete(listener) }
+      },
+      scroll(top: number) {
+        self.setScrollTop(top)
+      },
+    }
+    return self
+  }
+
+  // The modified side has four extra lines from original line 10 on.
+  const anchors = scrollAnchors(blockEdges(blocksFromLineChanges([change(9, 0, 10, 13)]), even, even), {
+    original: 40 * LINE,
+    modified: 44 * LINE,
+  })
+
+  it('moves the other pane to the level offset, and draws once both have moved', () => {
+    const original = pane()
+    const modified = pane()
+    const drawn = vi.fn(() => [original.top, modified.top])
+    syncScroll({ original, modified }, () => anchors, drawn)
+    original.scroll(20 * LINE)
+    expect(modified.top).toBe(24 * LINE)
+    expect(drawn).toHaveBeenCalledTimes(1)
+    expect(drawn.mock.results[0].value).toEqual([20 * LINE, 24 * LINE])
+    modified.scroll(30 * LINE)
+    expect(original.top).toBe(26 * LINE)
+  })
+
+  it('does not take the pane that follows for a lead', () => {
+    const original = pane()
+    const modified = pane()
+    const setOriginal = vi.spyOn(original, 'setScrollTop')
+    syncScroll(
+      { original, modified },
+      () => anchors,
+      () => undefined,
+    )
+    original.scroll(5 * LINE)
+    // Once by the test itself, and never again by the follower's echo.
+    expect(setOriginal).toHaveBeenCalledTimes(1)
+  })
+
+  it('scrolls both panes sideways together', () => {
+    const original = pane()
+    const modified = pane()
+    syncScroll(
+      { original, modified },
+      () => anchors,
+      () => undefined,
+    )
+    modified.setScrollLeft(120)
+    expect(original.left).toBe(120)
+  })
+
+  it('levels the panes again on request, from the side given', () => {
+    const original = pane()
+    const modified = pane()
+    const sync = syncScroll(
+      { original, modified },
+      () => anchors,
+      () => undefined,
+    )
+    modified.top = 30 * LINE
+    sync.resync('modified')
+    expect(original.top).toBe(26 * LINE)
+  })
+
+  it('stops following once disposed', () => {
+    const original = pane()
+    const modified = pane()
+    syncScroll(
+      { original, modified },
+      () => anchors,
+      () => undefined,
+    ).dispose()
+    original.scroll(100)
+    expect(modified.top).toBe(0)
+  })
+})

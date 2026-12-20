@@ -1,0 +1,102 @@
+/* ── The side-by-side diff with ribbons ──────────────────────────────────────
+ * RibbonDiffEditor.tsx: two read-only editors, each with its own lines, and a
+ * gutter between them in which a ribbon joins each change on the left to the
+ * same change on the right. The line and word classes are the ones Monaco
+ * hangs on its own nodes for the decorations in ribbonDiffModel.ts. Imported
+ * by index.css, and consumes only the --sem-* tokens. */
+
+.ribbon-diff {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.ribbon-diff-side {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+}
+
+.ribbon-diff-gutter {
+  /* The gutter's drawn width from the design: wide enough for a ribbon to
+     curve, narrow enough to leave the code its room. Not spacing. */
+  flex: 0 0 36px;
+  height: 100%;
+  background: var(--sem-color-bg-app);
+  border-inline: 1px solid var(--sem-color-border-subtle);
+}
+
+/* A change's lines: a soft wash of its colour, across the text and the line
+   numbers alike. */
+.monaco-editor .ribbon-diff-removed-line {
+  background: var(--sem-color-status-danger-soft);
+}
+.monaco-editor .ribbon-diff-added-line {
+  background: var(--sem-color-status-good-soft);
+}
+
+/* The words inside a changed line that differ: a stronger wash of the ink. */
+.monaco-editor .ribbon-diff-removed-word {
+  background: color-mix(in srgb, var(--sem-color-diff-removed) 30%, transparent);
+}
+.monaco-editor .ribbon-diff-added-word {
+  background: color-mix(in srgb, var(--sem-color-diff-added) 30%, transparent);
+}
+
+/* A change with no lines on this side: a line where its lines would go, in
+   the other side's colour, drawn across the boundary between two lines. */
+.monaco-editor .ribbon-diff-removed-gap-below::after,
+.monaco-editor .ribbon-diff-removed-gap-above::after,
+.monaco-editor .ribbon-diff-added-gap-below::after,
+.monaco-editor .ribbon-diff-added-gap-above::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  /* The line's drawn width from the design, not spacing. */
+  height: 2px;
+}
+.monaco-editor .ribbon-diff-removed-gap-below::after,
+.monaco-editor .ribbon-diff-added-gap-below::after {
+  bottom: -1px;
+}
+.monaco-editor .ribbon-diff-removed-gap-above::after,
+.monaco-editor .ribbon-diff-added-gap-above::after {
+  top: 0;
+}
+.monaco-editor .ribbon-diff-removed-gap-below::after,
+.monaco-editor .ribbon-diff-removed-gap-above::after {
+  background: var(--sem-color-diff-removed);
+}
+.monaco-editor .ribbon-diff-added-gap-below::after,
+.monaco-editor .ribbon-diff-added-gap-above::after {
+  background: var(--sem-color-diff-added);
+}
+
+/* The ribbons. A removed or an added change is a band of its own colour. A
+   change on both sides fades from the removed colour on the left to the
+   added colour on the right, through the gradients that the gutter defines. */
+.ribbon-diff-ribbon {
+  stroke-width: 1;
+  stroke-opacity: 0.7;
+}
+.ribbon-diff-ribbon-removed {
+  fill: var(--sem-color-status-danger-soft);
+  stroke: var(--sem-color-diff-removed);
+}
+.ribbon-diff-ribbon-added {
+  fill: var(--sem-color-status-good-soft);
+  stroke: var(--sem-color-diff-added);
+}
+.ribbon-diff-stop-removed-soft {
+  stop-color: var(--sem-color-status-danger-soft);
+}
+.ribbon-diff-stop-added-soft {
+  stop-color: var(--sem-color-status-good-soft);
+}
+.ribbon-diff-stop-removed {
+  stop-color: var(--sem-color-diff-removed);
+}
+.ribbon-diff-stop-added {
+  stop-color: var(--sem-color-diff-added);
+}
