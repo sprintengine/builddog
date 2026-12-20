@@ -94,6 +94,9 @@ export function useGitHubRepositories(
       // without `gh`: a pasted URL still clones.
       if (!listed?.ok) {
         if (page === 1) setAccount('absent')
+        // A later page refused (GitHub's rate limit, say) ends the reading:
+        // what was read stays, and it is not asked for again.
+        else setPages((current) => ({ ...current, more: false }))
         return
       }
       setRepositories((current) => (page === 1 ? listed.repositories : [...current, ...listed.repositories]))

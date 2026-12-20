@@ -212,6 +212,28 @@ test('signed in, a pasted clone command or a URL without its scheme still clones
   assert.ok(root.querySelector('input[id$="-branch"]'))
 })
 
+test('a later page that is refused is not asked for again, and what was read stays', async () => {
+  const asked: number[] = []
+  const root = await mount(
+    fakeSources({
+      listRepositories: async (page) => {
+        asked.push(page)
+        return page === 1
+          ? { ok: true, repositories: REPOS, more: true, cloneFolder: '/Users/dev/code' }
+          : { ok: false, message: 'HTTP 403: rate limited' }
+      },
+    }),
+  )
+  await type(field(root), 'nothing-of-theirs')
+  for (let round = 0; round < 5; round += 1)
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+  assert.deepEqual(asked, [1, 2], 'page 2 was asked for once')
+  await type(field(root), '')
+  assert.equal(rows(root).length, REPOS.length, 'the first page is still listed')
+})
+
 test('a machine without GitHub’s tool lists nothing and says nothing; a pasted URL still clones', async () => {
   const root = await mount(fakeSources({ githubAccount: async () => 'absent' }))
   assert.deepEqual(rows(root), [])
