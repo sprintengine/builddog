@@ -1,0 +1,247 @@
+import { meshConversationSessionId } from '../../../../../shared/tailnet-mesh'
+import { copy as appCopy } from '../../../../../shared/copy'
+import type { createEnvironmentChat } from '../../../studio/environmentDiscovery'
+import { environmentCommandId } from '../../../studio/environmentStudio'
+import {
+  recordNewEnvironmentChat,
+  recordStartingEnvironmentChat,
+  startedEnvironmentChat,
+} from '../../../studio/pendingChatChanges'
+import type { ShowToastInput } from '../../../store/toastStore'
+import { containerRoute } from '../agentComposer/ContainerMenu'
+import type { RemoteNewChatLaunch } from '../agentComposer/NewAgentPanel'
+import {
+  keepNewChatDraft,
+  newChatDraftHasContent,
+  newChatDraftTitle,
+  readNewChatDraft,
+} from '../agentComposer/newChatDraft'
+import type { RemoteSessionOpenSpec, StartingChatMessage } from '../otherMachines/remoteSessionsModel'
+
+// A chat agent started on another environment, whatever kind of machine it
+// is: it is created THERE, on that machine's Studio, by this window's own
+// client of it (`createEnvironmentChat`). The cli, prompt, model and preset
+// are forwarded verbatim, so the machine's own refusals (a scope, a CLI it
+// lacks, a folder it does not have) surface word for word, and it runs in that
+// machine's conversation runtime. What opens here is the chat by its address:
+// the same chat pane the sidebar opens for one of that machine's chats,
+// following it by workspace and agent id.
+//
+// It does not wait for that machine, which answers only once it has cut the
+// worktree and started the CLI. On Enter, New chat closes, and the chat's row
+// and a pane with the message as sent are drawn at once under the create's
+// command id (`recordStartingEnvironmentChat`, `StartingElsewhere`). The
+// answer puts the chat in the row's place and its pane in the starting one's.
+// A refusal takes the row away, hands the draft back to New chat (or to the
+// Drafts list, when the person has moved on), and says why as a toast. A
+// fresh container keeps New chat open on its setup steps until it answers.
+
+/** The chat that is starting in front of the window: what its pane draws. */
+export type StartingInFront = {
+  route: string
+  commandId: string
+  /** When the person sent it. */
+  since: number
+  message: StartingChatMessage
+}
+
+/** What starting a chat on another machine reaches of the window. */
+export type EnvironmentNewChatDeps = {
+  /** The window's New chat draft (`newChatDraft.ts`). */
+  draftKey: string
+  create: typeof createEnvironmentChat
+  /** Close New chat on purpose, which forgets its draft. */
+  closeNewChat: () => void
+  /** Draw the starting chat in front of the window. */
+  showStarting: (starting: StartingInFront) => void
+  /** Let the starting chat go, when it is still the one in front. */
+  letStartingGo: (commandId: string) => void
+  /** Whether that starting chat is the one in front of the window now. */
+  startingInFront: (commandId: string) => boolean
+  /** Open New chat again on a kept draft, and on that machine's project when there is one. */
+  reopenNewChat: (draftId: string | null, remoteProject: { route: string; workspaceId: string } | null) => void
+  /** Open the chat by its address (`openEnvironmentChatAt`), keeping the starting pane up while it lands when asked. */
+  openChat: (spec: RemoteSessionOpenSpec, options: { replacesStarting: boolean }) => { landed: Promise<boolean> }
+  toast: (toast: ShowToastInput) => void
+  now?: () => number
+  commandId?: () => string
+}
+
+export async function startEnvironmentNewChat(
+  launch: RemoteNewChatLaunch,
+  deps: EnvironmentNewChatDeps,
+): Promise<void> {
+  const now = deps.now ?? Date.now
+  const instant = !launch.container
+  const commandId = (deps.commandId ?? environmentCommandId)()
+  const sentAt = now()
+  const folder = launch.noProject ? null : (launch.folder ?? launch.remoteWorkspaceRoot)
+  // What New chat held as it was sent, for a refusal to hand back.
+  const draft = instant ? readNewChatDraft(deps.draftKey) : null
+  if (instant) {
+    deps.closeNewChat()
+    const message: StartingChatMessage = {
+      machineName: launch.machineName,
+      text: launch.prompt,
+      images: launch.images ?? [],
+      files: launch.files ?? [],
+    }
+    recordStartingEnvironmentChat({
+      route: launch.route,
+      chatId: commandId,
+      // Named as a draft is, by its first words or what it carries, until its machine names it.
+      title: newChatDraftTitle({
+        folderPath: null,
+        prompt: launch.prompt,
+        images: draft?.images ?? [],
+        files: launch.files ?? [],
+        selection: null,
+        engine: null,
+        skills: [],
+        mcpServers: [],
+      }),
+      folder,
+      createdAt: sentAt,
+      starting: message,
+    })
+    deps.showStarting({ route: launch.route, commandId, since: sentAt, message })
+  }
+  // Asked of that machine's Studio by this window itself.
+  const created = await deps.create(
+    { route: launch.route, name: launch.machineName },
+    {
+      commandId,
+      ...(launch.noProject
+        ? { noProject: true }
+        : launch.folder
+          ? { folder: launch.folder }
+          : { workspaceId: launch.remoteWorkspaceId }),
+      ...(launch.cli ? { cli: launch.cli } : {}),
+      ...(launch.prompt ? { prompt: launch.prompt } : {}),
+      ...(launch.cliModel ? { cliModel: launch.cliModel } : {}),
+      // As named, either preset: the launcher showed it, and the chat
+      // over there starts on it.
+      permissionPreset: launch.permissionPreset,
+      ...(launch.effort ? { effort: launch.effort } : {}),
+      // A worktree cut for it there, or one the project has.
+      ...(launch.worktree ? { worktree: launch.worktree } : {}),
+      // The staged images, as bytes: staged there once the chat exists, and
+      // its first message names them.
+      ...(launch.images?.length ? { images: launch.images } : {}),
+      // Files on this computer, read here and sent up with the first message.
+      ...(launch.files?.length ? { files: launch.files } : {}),
+      // That machine's skills, installed and run over there.
+      ...(launch.skills?.length ? { skills: launch.skills } : {}),
+      // A fresh container of its own, made by that machine at the place picked.
+      ...(launch.container ? { container: launch.container } : {}),
+      // Its making, step by step, which New chat shows where the greeting was.
+      ...(launch.onContainerSetup
+        ? { onContainerSetup: (steps: string[]) => launch.onContainerSetup?.({ steps }) }
+        : {}),
+    },
+  )
+  // A container that could not be set up is said in New chat, after the steps that it took.
+  if (!created.ok && launch.container && launch.onContainerSetup) {
+    launch.onContainerSetup({ steps: [], failed: created.message })
+    return
+  }
+  if (!created.ok) {
+    if (instant) {
+      startedEnvironmentChat(launch.route, commandId, null)
+      const kept = draft && newChatDraftHasContent(draft) ? keepNewChatDraft(draft) : null
+      // New chat opens again on what was sent while the person is still
+      // looking at it starting. Otherwise the draft waits in Drafts.
+      if (deps.startingInFront(commandId)) {
+        deps.letStartingGo(commandId)
+        deps.reopenNewChat(
+          kept,
+          launch.remoteWorkspaceId ? { route: launch.route, workspaceId: launch.remoteWorkspaceId } : null,
+        )
+      }
+    }
+    deps.toast({
+      tone: 'error',
+      title: appCopy.workspace.workspaceManager.couldNotStartAChat(launch.machineName),
+      description: created.message,
+    })
+    return
+  }
+  const remoteSessionId = meshConversationSessionId(created.workspaceId, created.agentId)
+  // Where the chat runs there, as that machine answered: a worktree it cut
+  // or the one picked, and its branch. A machine that cuts worktrees but
+  // does not say where (a build from before the answer named it) leaves
+  // a new one's branch unnamed rather than the checkout's, which it is not.
+  const ranIn =
+    created.worktree ??
+    (launch.worktree?.kind === 'existing'
+      ? { path: launch.worktree.path, branch: launch.branch }
+      : launch.worktree?.kind === 'new'
+        ? { path: null, branch: null }
+        : null)
+  const branch = ranIn ? ranIn.branch : launch.branch
+  const started = () =>
+    deps.toast({
+      tone: 'good',
+      title: appCopy.workspace.workspaceManager.chatStartedOn(launch.machineName),
+      description: appCopy.workspace.workspaceManager.in(
+        created.title,
+        launch.remoteWorkspaceName,
+        branch ? ` · ${branch}` : '',
+      ),
+    })
+  // The chat is that machine's, at the address it answered: opened here by
+  // it, whatever kind of machine it is (`chat_view.open`), on the agent it
+  // started with.
+  if (!instant) deps.closeNewChat()
+  // A chat in a fresh container runs in that container, reached as any
+  // saved machine is, by the machine that the answer names.
+  const route = created.container ? containerRoute(created.container.machine) : launch.route
+  // Its row is drawn as its machine answered until that machine's list names
+  // it: in the starting row's place, when there was one.
+  const made = {
+    route,
+    chatId: created.workspaceId,
+    title: created.title,
+    folder,
+    createdAt: now(),
+    ...(instant ? { sentAt } : {}),
+  }
+  if (instant) startedEnvironmentChat(launch.route, commandId, made)
+  else recordNewEnvironmentChat(made)
+  // A person who has moved on from the starting pane is left where they
+  // are: the chat is in its row for them.
+  if (instant && !deps.startingInFront(commandId)) {
+    started()
+    return
+  }
+  const { landed } = deps.openChat(
+    {
+      route,
+      machineName: launch.machineName,
+      chatId: created.workspaceId,
+      environmentId: null,
+      agent: {
+        agentId: created.agentId,
+        sessionId: remoteSessionId,
+        title: created.title,
+        cli: launch.cli ?? null,
+      },
+      agentAsked: true,
+      title: created.title,
+      workspaceName: created.title,
+      workspaceRoot: launch.remoteWorkspaceRoot,
+      repository: launch.remoteRepository,
+    },
+    { replacesStarting: instant },
+  )
+  started()
+  const opened = await landed
+  // The chat's own pane is up: the starting one gives way to it.
+  if (instant) deps.letStartingGo(commandId)
+  if (!opened)
+    deps.toast({
+      tone: 'error',
+      title: appCopy.workspace.workspaceManager.startedOnButNoPane(launch.machineName),
+      description: appCopy.workspace.workspaceManager.findItInTheSidebar(created.title),
+    })
+}

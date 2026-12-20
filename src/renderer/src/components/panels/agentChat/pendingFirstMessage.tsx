@@ -9,6 +9,7 @@
 
 import React, { useRef, useSyncExternalStore } from 'react'
 
+import type { ConversationImageAttachment } from '../../../../../shared/conversation-runtime'
 import { newChatWorktreeBranch, subscribeNewChatWorktreeAttempts } from '../../../utils/newChatWorktree'
 import { CheckIcon } from '../../AppIcons'
 import { Spinner } from '../../ui'
@@ -134,6 +135,56 @@ export function PendingFirstMessage({
         }}
       />
       {dog === undefined ? working : <TranscriptDogRow dog={dog}>{working}</TranscriptDogRow>}
+    </div>
+  )
+}
+
+/**
+ * A chat starting on another machine, before that machine has answered that
+ * it has started it (`conversation.create`): the person's message as they
+ * sent it, and one quiet line that says where it is starting. The window
+ * draws it at once, keyed by the create's command id, and the chat's own
+ * pane takes its place when the answer comes.
+ */
+export function StartingElsewhere({
+  text,
+  images,
+  files,
+  since,
+  machineName,
+}: {
+  text: string
+  images: readonly ConversationImageAttachment[]
+  /** Files attached from this computer's disk, by path. */
+  files: readonly string[]
+  /** When the person sent it: the line counts from here. */
+  since: number
+  machineName: string
+}) {
+  return (
+    <div
+      className={`chat-column-gutter h-full overflow-y-auto pt-4 ${FLOAT_CLEAR_BOTTOM_CLASS}`}
+      data-starting-elsewhere=""
+    >
+      <UserTimelineRow
+        entry={{
+          kind: 'user',
+          id: 'starting-elsewhere-message',
+          text,
+          createdAt: since,
+          ...(images.length ? { attachments: [...images] } : {}),
+          ...(files.length ? { files: files.map((path) => ({ path })) } : {}),
+        }}
+      />
+      <WorkingTimelineRow
+        row={{
+          kind: 'working',
+          id: 'starting-elsewhere-working',
+          stage: 'thinking',
+          label: copy.panels.agentChat.pendingFirstMessage.startingOn(machineName),
+          startedAt: since,
+        }}
+      />
     </div>
   )
 }

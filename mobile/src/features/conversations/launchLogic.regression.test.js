@@ -102,6 +102,37 @@ test("a started chat replaces the whole New flow, so Back returns to the list", 
   assert.deepEqual(names(routesAfterNewChat([{ name: "HomeOverview" }], chat)), ["HomeOverview", "Conversation"]);
 });
 
+test("a chat shown as starting becomes the chat when its desktop answers, with no starting screen left behind", () => {
+  const { routesAfterNewChat } = require("../../../.mobile-test-build/mobile/src/features/conversations/launchLogic.js");
+  const names = (routes) => routes.map((route) => route.name);
+  const starting = { name: "StartingChat", params: { commandId: "chat-1" } };
+  assert.deepEqual(
+    names(routesAfterNewChat([{ name: "HomeOverview" }, { name: "ChooseProject" }, { name: "NewChat" }, starting], { name: "Conversation" })),
+    ["HomeOverview", "Conversation"],
+    "the starting screen gives way to the chat, and New and the picker go with it",
+  );
+});
+
+test("a chat the desktop refused takes its starting screen away, so New is in front with the words", () => {
+  const { routesAfterRefusedStart } = require("../../../.mobile-test-build/mobile/src/features/conversations/launchLogic.js");
+  const names = (routes) => routes.map((route) => route.name);
+  const starting = (commandId) => ({ name: "StartingChat", params: { commandId } });
+  assert.deepEqual(
+    names(routesAfterRefusedStart([{ name: "HomeOverview" }, { name: "NewChat" }, starting("chat-1")], "chat-1")),
+    ["HomeOverview", "NewChat"],
+  );
+  assert.deepEqual(
+    names(routesAfterRefusedStart([{ name: "HomeOverview" }, { name: "NewChat" }], "chat-1")),
+    ["HomeOverview", "NewChat"],
+    "a person who already went back to New stays there",
+  );
+  assert.deepEqual(
+    names(routesAfterRefusedStart([{ name: "HomeOverview" }, { name: "NewChat" }, starting("chat-2")], "chat-1")),
+    ["HomeOverview", "NewChat", "StartingChat"],
+    "another chat that is starting is left alone",
+  );
+});
+
 test("a schedule made in New lands on the Scheduled list, once", () => {
   const { routesAfterSchedule } = require("../../../.mobile-test-build/mobile/src/features/conversations/launchLogic.js");
   const names = (routes) => routes.map((route) => route.name);

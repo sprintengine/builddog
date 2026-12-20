@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } fro
 
 import {
   createConversation,
+  newCommandId,
   findLaunchedThread,
   threadFromLaunch,
   type LaunchedConversation,
@@ -157,6 +158,8 @@ export function NewChatScreen({
   initialScheduled = false,
   onCancel,
   onStarted,
+  onStarting,
+  onStartRefused,
   onScheduled,
 }: {
   deviceId: string;
@@ -169,6 +172,14 @@ export function NewChatScreen({
   initialSheet?: "model";
   onCancel: () => void;
   onStarted: (deviceId: string, thread: ConversationThread, opening?: ChatOpening) => void;
+  /**
+   * The chat was sent and its desktop has not answered yet: shown at once as
+   * starting, by the create's command id. `onStarted` or `onStartRefused`
+   * follows with the same id.
+   */
+  onStarting?: (starting: { deviceId: string; commandId: string; desktopName: string; text: string }) => void;
+  /** The desktop refused the chat that `onStarting` showed: New is in front again, with the words. */
+  onStartRefused?: (commandId: string) => void;
   /** Opens as a scheduled agent, on the desktop's default repeat: New from the Scheduled list. */
   initialScheduled?: boolean;
   /** A schedule was made. Absent, the "+" offers no Schedule. */
@@ -624,14 +635,20 @@ export function NewChatScreen({
       conversation = launched.conversation;
       opening = { text, uploads: launched.uploads };
     } else {
-      const result = await createConversation(launchTarget, { ...launchInput, prompt: text });
+      // Shown as starting at once, rather than after the desktop has cut the
+      // worktree and started the CLI, which is when it answers. Pictures go
+      // the long way above: they are uploaded first, and New keeps them.
+      const commandId = newCommandId();
+      onStarting?.({ deviceId: target.deviceId, commandId, desktopName: target.desktopName, text });
+      const result = await createConversation(launchTarget, { ...launchInput, prompt: text }, { commandId });
       if (!result.ok) {
-        // Nothing was started, so the prompt stays where it is.
+        // Nothing was started, so the prompt stays where it is, and New comes back to it.
         setState({
           status: "error",
           message: [result.title, result.message].filter(Boolean).join(" "),
           ...(result.code ? { code: result.code } : {}),
         });
+        onStartRefused?.(commandId);
         return;
       }
       conversation = result.conversation;
