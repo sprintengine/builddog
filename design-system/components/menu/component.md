@@ -4,7 +4,7 @@ A list of actions, summoned onto a popover surface. Right-click a row, press a
 kebab, or open a narrowing glyph: whichever way it was asked for, what appears
 is this.
 
-Use a menu when the list is *actions*. Use [select](../select/component.md) when
+Use a menu when the list is _actions_. Use [select](../select/component.md) when
 it is a value being chosen — including when that value has to be filtered for —
 and the detail pane when the answer is something to read rather than something
 to do.
@@ -18,22 +18,22 @@ divider colour. `OverflowMenu.tsx:200` admitted the split in a comment.
 
 Measured 2026-08-05, before this ruling:
 
-| | ContextMenu | OverflowMenu | FilterMenu |
-|---|---|---|---|
-| Surface radius | 6px | 7px (popover) | 7px (popover) |
-| Surface border | `border.default` | `border.strong` | `border.strong` |
-| Surface ground | `bg.surface` | `bg.surface-raised` | `bg.surface-raised` |
-| Item type | body (13px) | meta (12px) | meta (12px) |
-| Hover fill | inset, 4px radius | full-bleed | full-bleed |
-| Divider | `border.subtle` | `border.default` | `border.subtle` |
+|                | ContextMenu       | OverflowMenu        | FilterMenu          |
+| -------------- | ----------------- | ------------------- | ------------------- |
+| Surface radius | 6px               | 7px (popover)       | 7px (popover)       |
+| Surface border | `border.default`  | `border.strong`     | `border.strong`     |
+| Surface ground | `bg.surface`      | `bg.surface-raised` | `bg.surface-raised` |
+| Item type      | body (13px)       | meta (12px)         | meta (12px)         |
+| Hover fill     | inset, 4px radius | full-bleed          | full-bleed          |
+| Divider        | `border.subtle`   | `border.default`    | `border.subtle`     |
 
 ## The rulings
 
 Decided by what the rest of the system already does, not by counting.
 
 **Surface: the popover shell, unchanged.** `popover/` is already the
-anchored-overlay engine, and its own CSS says it carries no padding *"because a
-menu wants full-bleed rows"* — the shell was written expecting this component.
+anchored-overlay engine, and its own CSS says it carries no padding _"because a
+menu wants full-bleed rows"_ — the shell was written expecting this component.
 ContextMenu is the outlier, and the only thing that actually distinguishes it is
 that it positions at a **pointer** rather than an anchor. That is a positioning
 difference. Nothing about a right-click justifies a different radius, border or
@@ -41,7 +41,7 @@ ground, and a person who opens the same actions two ways should not be able to
 tell which way they used.
 
 **Item type: `meta` (12px).** A menu item is chrome — it names an action; it is
-not prose. At 13px a menu row also sits *above* the 12px list rows it was
+not prose. At 13px a menu row also sits _above_ the 12px list rows it was
 usually summoned from, which reads as the menu mattering more than the thing it
 acts on.
 
@@ -59,8 +59,8 @@ keys as often as with the pointer, and "the row about to be activated" is one
 idea. Two highlights for it is the same class of split this spec closes.
 
 **Casing: sentence case, including a menu that stays native.** The product's
-`principles.md` rule — *"sentence case everywhere except real keyboard
-shortcuts"* — is a rule about the product's voice, so it does not stop at the
+`principles.md` rule — _"sentence case everywhere except real keyboard
+shortcuts"_ — is a rule about the product's voice, so it does not stop at the
 edge of a surface the OS draws. macOS conventionally Title-Cases its menus, and
 that convention loses here: a native menu borrows the OS's metrics and
 rendering, never its wording. "Close other editor tabs", not "Close Other
@@ -75,7 +75,7 @@ question, ruled per host under [native menus](#native-menus--the-per-host-ruling
   `radius.overlay` every other floating surface in the product uses. A menu is
   not a shape of its own.
 - **`border.default` on `bg.surface`** — ContextMenu's border/ground pair
-  described a *flat* surface. It floats, and floating chrome is already ruled:
+  described a _flat_ surface. It floats, and floating chrome is already ruled:
   the popover shell's `border.strong` on `bg.surface-raised`. The weaker border
   on the lower ground made the same menu read as nearer the page when opened by
   right-click than when opened by kebab.
@@ -84,15 +84,15 @@ question, ruled per host under [native menus](#native-menus--the-per-host-ruling
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Surface | `.ds-popover` | yes — the shared shell, `role="menu"` |
-| List | `.ds-menu` | yes — vertical padding only, so rows reach both edges |
-| Item | `.ds-menu-item` | yes — `role="menuitem"` (or `menuitemradio` / `menuitemcheckbox`) |
-| Leading slot | `.ds-menu-item-glyph` | all items in a menu, or none |
-| Trailing hint | `.ds-menu-item-hint` | no — a shortcut, or a submenu chevron |
-| Separator | `.ds-menu-separator` | no — `role="separator"` |
-| Group label | `.ds-menu-group-label` | no — the alternative to a separator, not an addition |
+| Part          | Class                  | Required                                                          |
+| ------------- | ---------------------- | ----------------------------------------------------------------- |
+| Surface       | `.ds-popover`          | yes — the shared shell, `role="menu"`                             |
+| List          | `.ds-menu`             | yes — vertical padding only, so rows reach both edges             |
+| Item          | `.ds-menu-item`        | yes — `role="menuitem"` (or `menuitemradio` / `menuitemcheckbox`) |
+| Leading slot  | `.ds-menu-item-glyph`  | all items in a menu, or none                                      |
+| Trailing hint | `.ds-menu-item-hint`   | no — a shortcut, or a submenu chevron                             |
+| Separator     | `.ds-menu-separator`   | no — `role="separator"`                                           |
+| Group label   | `.ds-menu-group-label` | no — the alternative to a separator, not an addition              |
 
 The **leading slot is all-or-nothing per menu**. Give every item a glyph or give
 none of them one: a menu where only some rows carry one ladders its own labels,
@@ -102,36 +102,36 @@ letting their labels slide left.
 
 ## Surface
 
-| Property | Token | Value |
-|---|---|---|
-| Radius | `radius.overlay` | 8px |
-| Border | `border.strong` | 1px |
-| Ground | `bg.surface-raised` | |
-| Shadow | `shadow.popover` | |
-| Padding | `space.2xs` vertical, none horizontal | 4px / 0 |
-| Layer | `z.popover`, or `z.menu` when pointer-positioned | 80 / 90 |
+| Property | Token                                            | Value   |
+| -------- | ------------------------------------------------ | ------- |
+| Radius   | `radius.overlay`                                 | 8px     |
+| Border   | `border.strong`                                  | 1px     |
+| Ground   | `bg.surface-raised`                              |         |
+| Shadow   | `shadow.popover`                                 |         |
+| Padding  | `space.2xs` vertical, none horizontal            | 4px / 0 |
+| Layer    | `z.popover`, or `z.menu` when pointer-positioned | 80 / 90 |
 
 The horizontal zero is the load-bearing part: it is what makes rows full-bleed,
 and it is what an inset fill needs in order to look wrong.
 
 A pointer-positioned menu sits one tier up, at `z.menu`, because it is summoned
-*over* whatever is already open — including an open popover. **So does a menu
+_over_ whatever is already open — including an open popover. **So does a menu
 opened from INSIDE a surface already on that tier** — a menu on a hover card's
 head line — for the same reason read the other way round: at the popover tier it
 would paint underneath the card that opened it, which is not a menu at all.
 
-A menu is never taller than the window. Opened from a button or at the pointer,
-a menu with more rows than fit is bounded to the window, less a small margin at
-each edge, and its list scrolls.
+A menu is never taller than the window. Opened from a button, at the pointer or
+as a flyout, a menu with more rows than fit is bounded to the window, less a
+small margin at each edge, and its list scrolls.
 
 ## Item
 
-| Property | Token | Value |
-|---|---|---|
-| Type | `font.size.meta` | 12px |
-| Padding | `space.xs` vertical, `space.md` horizontal | 6px / 10px |
-| Gap | `space.sm` | 8px |
-| Radius | none | full-bleed |
+| Property | Token                                      | Value      |
+| -------- | ------------------------------------------ | ---------- |
+| Type     | `font.size.meta`                           | 12px       |
+| Padding  | `space.xs` vertical, `space.md` horizontal | 6px / 10px |
+| Gap      | `space.sm`                                 | 8px        |
+| Radius   | none                                       | full-bleed |
 
 Vertical padding (6px) is deliberately what the three menus already agreed on
 before this spec. A spec that moves values which were never divergent is a spec
@@ -148,12 +148,12 @@ carry a supporting line under the name — a skill and its description, a
 connector and what it does. It shares the item's inset, gap, highlight, disabled
 state and focus ring, and differs in exactly two ways:
 
-| Property | Stacked item | Why |
-|---|---|---|
+| Property             | Stacked item          | Why                                                                                                   |
+| -------------------- | --------------------- | ----------------------------------------------------------------------------------------------------- |
 | Cross-axis alignment | `start`, not `center` | a glyph and a trailing mark belong on the FIRST line; centred, they float against the gap between two |
-| Type | none of its own | each line names its own step — `body` for the name, `meta` for the support |
+| Type                 | none of its own       | each line names its own step — `body` for the name, `meta` for the support                            |
 
-It is a *shape*, not a host's preference, and it is the only one: a menu that
+It is a _shape_, not a host's preference, and it is the only one: a menu that
 wants a third is a menu asking for a list. Nothing else about it is negotiable,
 and no host may reach for `start` alignment itself — an alignment written beside
 the item's own is resolved by stylesheet order rather than by the order the
@@ -185,7 +185,7 @@ the component could not take the attribute.
 So the item forwards, unchanged:
 
 - **`tabIndex`.** Roving focus is the menu's, so a row is not a tab stop by
-  default; a group whose *current value* must be the stop states its own.
+  default; a group whose _current value_ must be the stop states its own.
 - **`data-*`.** A host drives roving focus by querying for its own hook, and its
   tests select on the same one.
 - **The click event.** The handler receives it: the Windows/Linux application
@@ -202,7 +202,7 @@ to the item's own horizontal padding (`space.md`) so it stops where the rows'
 text stops. A divider that ran to the surface's border met the border, and a
 line touching the frame reads as the frame dividing — two panels — where a line
 floating inside it reads as a pause between groups. A group label is the
-*alternative* to a divider, not an addition to it: one or the other says "a new
+_alternative_ to a divider, not an addition to it: one or the other says "a new
 group starts here", and both together says it twice.
 
 A group label is `font.size.micro` at `text.subtle`, on the item's own
@@ -214,7 +214,7 @@ competing with them.
 
 Ink, never a fill: `status.danger` on the label (the product aliases it
 `--tone-error`), and the same `bg.hover` on hover that every other row gets. A red row among black ones is read before it is aimed
-at; a red *block* is read as something that has already happened.
+at; a red _block_ is read as something that has already happened.
 
 There is no size variant, no tone variant beyond destructive, and no "compact"
 menu. A menu that needs to be denser is a menu with too many items in it.
@@ -297,10 +297,10 @@ chat on a chat tab with no message yet reads "No messages yet".
 - **Rest** — transparent; the surface is the only ground.
 - **Hover / active** (`data-active="true"`) — `bg.hover`, ink lifts to
   `text.primary`. One state for both pointer and keyboard.
-- **Focus-visible** — the shared ring, drawn *inset*, because a full-bleed row
+- **Focus-visible** — the shared ring, drawn _inset_, because a full-bleed row
   touches the surface border and an outset ring straddles it.
 - **Disabled** — the whole row dims to 45% and the cursor says not-allowed. It
-  dims rather than re-inking because the row is label *plus* leading glyph plus
+  dims rather than re-inking because the row is label _plus_ leading glyph plus
   hint, and an ink rule reaches only the label. Kept in the list rather than
   removed: a control that vanishes when unavailable teaches nothing, and the gap
   it leaves moves every row below it.
@@ -324,12 +324,12 @@ The product also shipped a third register: **native Electron context menus**,
 drawn by the OS through `window.api.showContextMenu`. Four hosts used one, and
 after the context-menu sweep none do.
 
-| Host | Ruling |
-|---|---|
-| Editor (`EditorPanel`) | **In-app.** Monaco's own menu was already off; the native popup only returned a command id, so nothing about the clipboard actions depended on it. In-app, the rows carry the ⌘X/⌘C/⌘V/⌘A hints Monaco already binds — which a native menu built from ids, not roles, could not show. The conversion also found Paste dead: a programmatic `clipboardPasteAction` is refused by Chromium, so the row had never worked under either menu. It reads the clipboard over IPC and applies an edit instead. |
-| File tree (`FileExplorer`) | **In-app.** The richest menu in the product, and the one that looked least like it. Its submenu is `MenuFlyoutItem`, its explainer row a disabled `MenuItem`, and Delete is destructive ink for the first time. |
-| Git change rows (`GitPanel`) | **In-app.** Two menu systems lived in one panel: change rows opened an OS menu while the log rows beside them opened `OverflowMenu`. |
-| Tab strip (`WorkspaceLayout`) | **In-app.** Its colour submenu could only list the seven highlights as Title-Cased rows of their *names*; in-app it is `MenuSwatchRow`, the control the workspace sidebar already used for the same choice. |
+| Host                          | Ruling                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Editor (`EditorPanel`)        | **In-app.** Monaco's own menu was already off; the native popup only returned a command id, so nothing about the clipboard actions depended on it. In-app, the rows carry the ⌘X/⌘C/⌘V/⌘A hints Monaco already binds — which a native menu built from ids, not roles, could not show. The conversion also found Paste dead: a programmatic `clipboardPasteAction` is refused by Chromium, so the row had never worked under either menu. It reads the clipboard over IPC and applies an edit instead. |
+| File tree (`FileExplorer`)    | **In-app.** The richest menu in the product, and the one that looked least like it. Its submenu is `MenuFlyoutItem`, its explainer row a disabled `MenuItem`, and Delete is destructive ink for the first time.                                                                                                                                                                                                                                                                                       |
+| Git change rows (`GitPanel`)  | **In-app.** Two menu systems lived in one panel: change rows opened an OS menu while the log rows beside them opened `OverflowMenu`.                                                                                                                                                                                                                                                                                                                                                                  |
+| Tab strip (`WorkspaceLayout`) | **In-app.** Its colour submenu could only list the seven highlights as Title-Cased rows of their _names_; in-app it is `MenuSwatchRow`, the control the workspace sidebar already used for the same choice.                                                                                                                                                                                                                                                                                           |
 
 **Why none stayed.** A native menu can carry none of this spec: no
 `role="menu"`, no Escape-restores-focus, no roving focus, no shortcut column, no
@@ -381,6 +381,12 @@ set of boxes that each show or hide something on their own
 (`menuitemcheckbox`, such as the catalogues on Settings › Extensions). A
 group whose options say what they are takes no heading: it keeps its label as
 its accessible name, and a separator marks where it starts.
+A one-value group may also hold a flyout among its options: the shared
+`MenuFlyoutItem`, ticked while the group's value is one of the values that it
+opens, such as one commit out of a branch's on the diff window's scope filter.
+Its values are the group's values, so picking one changes the group and marks
+the glyph active the same way. An option may carry a quiet hint at the row's
+end, in the same type as `MenuItem`'s, such as a time or a short commit hash.
 
 **Reconciled 2026-08-05.** `ContextMenu` moved furthest: onto the popover shell
 (7px radius, `border.strong`, `bg.surface-raised`), vertical-only padding so its
@@ -405,11 +411,11 @@ is why 12px is right here and not there.
 Held by `ui/designSystemAxes.test.ts`, whose menu checks take **this document —
 `design-system/components/menu/component.md` — as their source of truth**, and
 which compares the three components against each other rather than each against
-itself: the divergence only ever existed *between* components, so a
+itself: the divergence only ever existed _between_ components, so a
 per-component test could not have caught it.
 
 **Reconciled 2026-08-05, again.** The class pair above had converged
-the five components the kit owns; every menu row *outside* them was still
+the five components the kit owns; every menu row _outside_ them was still
 hand-rolled — the model picker popover, both in-app menubar fallbacks, the
 account menu, the reasoning selector — each with its own inset, its own type
 step and no disabled state. Two of them were the same menu drawn at two sizes.

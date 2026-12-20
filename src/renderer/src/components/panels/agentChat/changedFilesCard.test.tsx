@@ -140,7 +140,7 @@ test('a small change set shows its tree at once, and its files open in the app d
   type DiffRequest = {
     focusPath: string
     repoRoot: string
-    reveal: { key: string; paths: string[] }
+    reveal: { key: string; paths: string[]; step?: { kind: string } }
   }
   const opened: DiffRequest[] = []
   const turnDiffs: unknown[] = []
@@ -248,6 +248,8 @@ test('a small change set shows its tree at once, and its files open in the app d
     // each is a new narrowing so "Show all" on one does not stick to the next.
     expect(opened[0].repoRoot).toBe('/workspace')
     expect(opened[0].reveal.paths).toEqual(['src/main/a.ts', 'src/main/b.ts', 'README.md'])
+    // A turn's files may be committed by now, so the card opens on the whole branch.
+    expect(opened[0].reveal.step).toEqual({ kind: 'span' })
     expect(new Set(opened.map((input) => input.reveal.key)).size).toBe(4)
   } finally {
     useWorkspaceStore.setState({ openPaneTab })

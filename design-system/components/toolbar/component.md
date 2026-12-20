@@ -11,7 +11,7 @@ list's first row.
 It **composes rather than restyles**. Every item is
 [button](../button/component.md) `--icon`: a 26px square, borderless, a 16px
 glyph, the shared focus ring, an accessible name. What this component owns is
-the *band* — its height, its rhythm, its one hairline, and the divider that
+the _band_ — its height, its rhythm, its one hairline, and the divider that
 groups the items inside it.
 
 ## The ruling this entry carries
@@ -24,7 +24,7 @@ the ceiling itself, and it is worth reading before adding a tenth item.
 **The ceiling counts pane chrome, not a region's own header.** It exists
 because chrome stacked above a region pushes the content down and makes a
 person read a row of unrelated affordances before reaching what they came for
-— which is a statement about a strip that belongs to the *window* and would be
+— which is a statement about a strip that belongs to the _window_ and would be
 there whatever the pane were showing. A band that belongs to **one** region,
 acts only on that region, and would disappear with it is that region's own
 header. The nine here are nine verbs about the changes list and nothing else:
@@ -37,7 +37,7 @@ Two conditions, both load-bearing:
    ceiling of five applies to the whole thing.
 2. **The band is grouped, not enumerated.** Nine identical squares in a row is
    a search problem; the divider is what turns it into "six about the files,
-   three about the view". A band that needs a *third* group probably needs an
+   three about the view". A band that needs a _third_ group probably needs an
    overflow menu instead.
 
 Unchanged: two stacked bands of chrome above one region is still a reject on
@@ -46,13 +46,13 @@ two chrome strips.
 
 ## Anatomy
 
-| Part | Class | Required |
-|---|---|---|
-| Band | `.ds-toolbar` | yes — `role="toolbar"` with an `aria-label` naming what it acts on |
-| Item | `.ds-button.ds-button--icon.ds-toolbar-item` | yes — the button component's icon variant, unchanged; `.ds-toolbar-item` is the hook the modifier below hangs off and adds nothing on its own |
-| Menu item | `.ds-toolbar-item--menu` | no — an item that opens a menu rather than acting |
-| Divider | `.ds-toolbar-divider` | no — the system's first vertical divider, `aria-hidden` |
-| Spacer | `.ds-toolbar-spacer` | no — pushes what follows to the trailing end |
+| Part      | Class                                        | Required                                                                                                                                      |
+| --------- | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Band      | `.ds-toolbar`                                | yes — `role="toolbar"` with an `aria-label` naming what it acts on                                                                            |
+| Item      | `.ds-button.ds-button--icon.ds-toolbar-item` | yes — the button component's icon variant, unchanged; `.ds-toolbar-item` is the hook the modifier below hangs off and adds nothing on its own |
+| Menu item | `.ds-toolbar-item--menu`                     | no — an item that opens a menu rather than acting                                                                                             |
+| Divider   | `.ds-toolbar-divider`                        | no — the system's first vertical divider, `aria-hidden`                                                                                       |
+| Spacer    | `.ds-toolbar-spacer`                         | no — pushes what follows to the trailing end                                                                                                  |
 
 Geometry: `size.control.sm` (30px) tall, `space.3xs` between items,
 `space.xs` of inline padding, and no rule of its own by default.
@@ -79,7 +79,7 @@ by one, and doubling it reads as a rendering accident rather than a boundary.
 Three decisions in it:
 
 - **16px, not the band's full 30px.** A full-height rule meets the hairline
-  below it and draws a corner, which is a table cell. This is a mark *inside*
+  below it and draws a corner, which is a table cell. This is a mark _inside_
   the band, not a wall across it.
 - **`border.default`, not `border.subtle`.** It is the one thing in the band
   that has to be seen; `subtle` is the tone of a structure a reader is meant to
@@ -108,7 +108,7 @@ hover, the shared focus ring on `:focus-visible`, `opacity` and `not-allowed`
 when disabled. This entry adds none of its own, deliberately — a toolbar item
 that hovered differently from a button would be a second button.
 
-**A disabled item stays in the band.** Which actions *exist* is information
+**A disabled item stays in the band.** Which actions _exist_ is information
 even when one is unavailable, and removing it reflows the band under the
 pointer that is reaching for its neighbour.
 
@@ -116,7 +116,7 @@ pointer that is reaching for its neighbour.
 `aria-disabled` is the item that cannot act but stays walkable, focusable and
 hoverable; the `disabled` attribute is the item the DOM will not focus at all,
 which necessarily takes it out of the walk. In a glyph-only band the tooltip is
-the *only* place a reason can be written, and a control that receives no
+the _only_ place a reason can be written, and a control that receives no
 pointer events can never open one — so a hard-disabled item here is a mute
 square, unavailable for a reason the person cannot read. Reach for `disabled`
 only when the reason needs no explanation (an action that is momentarily busy);
@@ -153,7 +153,7 @@ reader meets the name.
   holds more than `button --icon` in two places (the diff window's
   `segmented-control --icon-only` and its `pager --inline`), and each of those
   is a composite with focus rules of its own. They carry the band's
-  `.ds-toolbar-item` hook — the segmented control on its *selected* segment,
+  `.ds-toolbar-item` hook — the segmented control on its _selected_ segment,
   the pager on both chevrons — so the band stays one tab stop instead of three.
   What they do **not** give up is the key they own: Left/Right inside a
   radiogroup, a menu or a text field belong to that child, and the band stands
@@ -165,6 +165,9 @@ reader meets the name.
 - The divider is `aria-hidden`, and the corner menu mark is drawn in CSS, so
   neither is announced.
 - Glyphs inside items are `aria-hidden`; the button's `aria-label` is the name.
+- An item that is a toggle (the diff window's "collapse unchanged lines")
+  takes `pressed`: `aria-pressed`, and the icon button's thrown fill while it
+  is on. An item that acts carries no `pressed` at all.
 
 ## Shipped implementation
 

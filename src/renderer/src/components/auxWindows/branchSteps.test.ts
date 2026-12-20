@@ -48,7 +48,8 @@ test('branchSteps', async () => {
       entries.map((entry) => entry.key),
       ['span', 'uncommitted', 'aaaaaa1', 'bbbbbb2'],
     )
-    assert.equal(entries[0].label, 'All commits 2')
+    assert.equal(entries[0].label, 'All commits')
+    assert.equal(entries[0].hint, '2')
   })
 
   run('with no commits the span is still the one entry, and is operable', () => {
@@ -57,7 +58,7 @@ test('branchSteps', async () => {
       entries.map((entry) => entry.key),
       ['span'],
     )
-    assert.equal(entries[0].label, 'All changes', 'not "All commits 0"')
+    assert.equal(entries[0].label, 'All changes', 'not "All commits" over no commits')
   })
 
   run('an empty commit subject falls back to the hash rather than a blank chip', () => {

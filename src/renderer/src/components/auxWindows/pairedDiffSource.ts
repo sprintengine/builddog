@@ -3,7 +3,7 @@ import { useCallback, useMemo } from 'react'
 import type { ConversationChangedFileSide } from '../../../../../packages/conversation-protocol/src/checkoutChanges'
 import type { BranchStepSelection } from '../../../../shared/electron-api'
 import { copy } from '../../../../shared/copy'
-import { branchItemsFrom, scopeNote, stripEntriesFrom, type BranchDiffItem } from './branchSteps'
+import { branchItemsFrom, branchStepScopes, UNCOMMITTED_STEP, type BranchDiffItem } from './branchSteps'
 import type { DiffSides, DiffSource } from './diffSource'
 import type { DiffFileItem } from './diffFileList'
 import { diffSideNames } from './diffToolbarModel'
@@ -44,8 +44,6 @@ export function usePairedDiffSource(paired: DiffViewerSource, input: PairedDiffS
     onKeepStep,
     { source: paired, snapshot },
   )
-  const stripEntries = useMemo(() => stripEntriesFrom(steps.snapshot), [steps.snapshot])
-  const stepNote = useMemo(() => scopeNote(steps.snapshot), [steps.snapshot])
   const branchItems = useMemo(
     () => branchItemsFrom(steps.diff, steps.selection, steps.snapshot, paired.root, true),
     [steps.diff, steps.selection, steps.snapshot, paired.root],
@@ -70,15 +68,12 @@ export function usePairedDiffSource(paired: DiffViewerSource, input: PairedDiffS
     read,
     sides: diffSideNames,
     chatAgentId: paired.chatAgentId,
-    steps: branchSteps
-      ? {
-          entries: stripEntries,
-          selection: steps.selection,
-          select: steps.select,
-          note: stepNote,
-          loading: steps.loading,
-          showsWorktree: branchItems.some((item) => item.modifiedRev === 'worktree'),
-        }
+    scopes: branchSteps
+      ? branchStepScopes(
+          steps,
+          focusStep && revealKey ? focusStep : UNCOMMITTED_STEP,
+          branchItems.some((item) => item.modifiedRev === 'worktree'),
+        )
       : undefined,
     viewed: { probe, complete: !branchSteps },
   }

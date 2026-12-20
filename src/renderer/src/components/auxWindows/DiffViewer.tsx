@@ -6,7 +6,7 @@ import type { GitRepoState } from '../../hooks/useGitStatus'
 import { hunkKey, type GitHunkView } from '../../../../shared/git/hunks'
 import { hunkOwnerId, normalizeChangelistPath, type Changelist } from '../../../../shared/git/changelists'
 import { detectLanguage, isImageFile } from '../../utils/files'
-import { BranchStepPicker } from './BranchStepPicker'
+import { DiffScopeFilter, DiffScopeNote } from './DiffScopeFilter'
 import { DiffWindowChromeContext, type DiffWindowChrome } from './diffWindowChrome'
 import type { BranchDiffItem } from './branchSteps'
 import type { DiffViewerSource } from './diffViewerSource'
@@ -15,7 +15,7 @@ import { useGitDiffSource } from './gitDiffSource'
 import { usePairedDiffSource } from './pairedDiffSource'
 import { remeasureMonacoFontsOnLoad, useCodeFontFamily } from '../../utils/fonts'
 import { useMonacoBaseTheme } from '../../hooks/useAppTheme'
-import { findDiffFocusIndex, type DiffFileItem } from './diffFileList'
+import { findDiffFocusIndex, searchDiffFiles, type DiffFileItem } from './diffFileList'
 import {
   countViewed,
   diffViewedKey,
@@ -36,11 +36,14 @@ import {
   MenuItem,
   MicroChip,
   NextDifferenceGlyph,
+  NextFileGlyph,
   OpenInEditorGlyph,
   OutlineButton,
-  Pager,
   Popover,
   PreviousDifferenceGlyph,
+  PreviousFileGlyph,
+  CollapseUnchangedGlyph,
+  InboxSearchInput,
   SegmentedControl,
   Select,
   SideBySideGlyph,
@@ -86,7 +89,6 @@ import {
   type DiffEditorPrefs,
   type IncludeBoxState,
 } from './diffToolbarModel'
-import { formatDiffCount } from '../../utils/diffCount'
 import { DiffFileTree, DiffFileTreeColumn, FilesColumnGlyph } from './DiffFileTree'
 import {
   DEFAULT_EDITOR_TREE_PREFS,
@@ -213,14 +215,6 @@ function sameDiffContent(a: DiffContent, b: DiffContent): boolean {
   return true
 }
 
-const STATUS_LABEL: Record<DiffFileItem['status'], string> = {
-  new: appCopy.auxWindows.diffViewer.added,
-  modified: appCopy.auxWindows.diffViewer.modified,
-  deleted: appCopy.auxWindows.diffViewer.deleted,
-  renamed: appCopy.auxWindows.diffViewer.renamed,
-  conflicted: appCopy.auxWindows.diffViewer.conflicted,
-}
-
 // One file's diff as the viewer draws it: the source's two sides, in the
 // language that the file's name says. An image is never read as text.
 async function loadDiffContent(read: DiffSource['read'], item: DiffFileItem): Promise<DiffContent> {
@@ -249,9 +243,9 @@ function ShowInAppButton({ onClick }: { onClick: () => void }) {
 }
 
 /**
- * The gear: the reading options that are not worth a band item each — whether
- * unchanged regions fold away, word wrap, and whether whitespace-only changes
- * count. Grouping them keeps the
+ * The gear: the reading options that are not worth a band item each — word
+ * wrap, and whether whitespace-only changes count. Folding the unchanged lines
+ * away is a band item of its own, because it is the one that people reach for. Grouping them keeps the
  * reading controls together. `ToolbarButton menu` draws the corner triangle and says
  * `aria-haspopup`; the rows are the kit's `menuitemcheckbox`, because each one
  * is a state and not an action.
@@ -297,13 +291,6 @@ function DiffSettingsMenu({
         onKeyDown={(event) => roveMenuFocus(event, surfaceRef.current)}
       >
         {appCopy.auxWindows.diffViewer.wordWrap}
-      </MenuItem>
-      <MenuItem
-        checked={prefs.hideUnchanged}
-        onClick={() => onChange({ hideUnchanged: !prefs.hideUnchanged })}
-        onKeyDown={(event) => roveMenuFocus(event, surfaceRef.current)}
-      >
-        {appCopy.auxWindows.diffViewer.collapseUnchangedRegions}
       </MenuItem>
       <MenuItem
         checked={prefs.ignoreTrimWhitespace}
@@ -680,7 +667,7 @@ export function DiffSourceViewer({
     // tree that is harmless — the list IS the status — but a commit step holds
     // only its own files, so a Git-panel row for a file this step never touched
     // would silently move the cursor to an unrelated one. Stay put instead.
-    if (source.steps && focusPath && items[index]?.path !== focusPath) return
+    if (source.scopes && focusPath && items[index]?.path !== focusPath) return
     hunkIndexRef.current = 0
     pendingEdgeRef.current = null
     currentPathKeyRef.current = keyFor(items[index])
@@ -1044,8 +1031,11 @@ export function DiffSourceViewer({
       if (takesNavigationKey(target) && handleNavigationKey(event)) return
       // Escape inside the gear menu closes the MENU (the popover's own handler);
       // it must not also take the window down with it. Inside the file tree
-      // it means "back to the diff", which the tree does itself.
-      if (event.key === 'Escape' && !target?.closest?.('[role="menu"], [role="tree"]')) void window.api.windowClose()
+      // it means "back to the diff", which the tree does itself. A control that
+      // used the Escape itself, as the file search does to clear its text,
+      // marks it handled, and then the window stays open.
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      if (!target?.closest?.('[role="menu"], [role="tree"]')) void window.api.windowClose()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
@@ -1407,7 +1397,7 @@ export function DiffSourceViewer({
   // The files this diff holds, as the Files tree with a filter applied
   // (DiffFileTree). Its column is shown or hidden, and sized, per host: the
   // window's starts shown; the pane's starts hidden, because the pane's Diff
-  // tab is the narrow right-hand column and the Pager already steps the list
+  // tab is the narrow right-hand column and the file arrows already step the list
   // there. Kept in this host's own localStorage key — never the settings
   // envelope, which the window must not write (auxSettingsWrite.ts).
   const treePrefsKey = variant === 'window' ? DIFF_WINDOW_TREE_PREFS_KEY : DIFF_PANE_TREE_PREFS_KEY
@@ -1505,7 +1495,10 @@ export function DiffSourceViewer({
   // agent's work has all been committed. That is an ANSWER, not an empty
   // repository, so it says whose list it is and offers the one click out.
   const filteredEmpty =
-    Boolean(filterList) && items.length === 0 && repoState === 'ready' && (!source.steps || source.steps.showsWorktree)
+    Boolean(filterList) &&
+    items.length === 0 &&
+    repoState === 'ready' &&
+    (!source.scopes || source.scopes.showsWorktree)
 
   // The files column's switch: first in the band over the column it opens, the
   // same mark and place as the editor window's. With the column hidden it
@@ -1527,15 +1520,13 @@ export function DiffSourceViewer({
     </Tooltip>
   )
 
-  // What the files are chosen from: which part of the branch, and whose
-  // changes. They choose the list, so they stand over it — in the files
-  // column, or at the head of the band when the column is hidden. A playing
+  // What the files are chosen from: what is compared, and whose changes. They
+  // choose the list, so they stand over it — at the end of the search over the
+  // files, or at the head of the band when the files are hidden. A playing
   // tour steps through its own files, and its strip says which.
-  const steps = source.steps
-  const stepPicker =
-    steps && !tour.active ? (
-      <BranchStepPicker entries={steps.entries} selection={steps.selection} onSelect={steps.select} note={steps.note} />
-    ) : null
+  const scopes = source.scopes
+  const scopeFilter = scopes && !tour.active ? <DiffScopeFilter scopes={scopes} /> : null
+  const scopeNote = scopes?.note && !tour.active ? <DiffScopeNote note={scopes.note} /> : null
   // WHOSE changes you are looking at, and the one click back to all of them.
   // Only under a filter: an ordinary diff has nothing to choose between.
   const filterControl = changelists ? (
@@ -1558,16 +1549,74 @@ export function DiffSourceViewer({
       ) : null}
     </div>
   ) : null
-  const listControls = stepPicker || filterControl ? [stepPicker, filterControl] : null
 
-  // The file on screen, as the band names it: its name, then its folder, the
-  // way a tab and its tooltip do. The two sides it compares (`HEAD` and the
-  // working tree, a commit and its parent) are in the tooltip: the select over
-  // the files already says which step this is.
-  const fileFolder = relativePath ? relativePath.split('/').slice(0, -1).join('/') : ''
+  // The search over the files narrows the tree by path. It leaves the file
+  // arrows alone: they still step through every file that the diff holds.
+  const [fileQuery, setFileQuery] = useState('')
+  const treeIndices = useMemo(() => searchDiffFiles(items, fileQuery), [items, fileQuery])
+  const treeItems = useMemo(
+    () => (treeIndices ? treeIndices.map((index) => items[index]!) : items),
+    [treeIndices, items],
+  )
+  const selectTreeIndex = useCallback(
+    (index: number) => goToFileIndex(treeIndices ? (treeIndices[index] ?? -1) : index),
+    [treeIndices, goToFileIndex],
+  )
+
+  // The titles over the two sides: each side's name and the file's path, one
+  // over each side when they stand side by side, and "left → right" over one
+  // column. Monaco folds side by side into one column when the space is
+  // narrow, so what is measured is what it drew. Monaco marks two columns with
+  // a `side-by-side` class, and the left title is as wide as the left side. In
+  // one column Monaco keeps a thin strip of the left side for its line numbers,
+  // so that strip's width alone cannot tell the two apart.
   const sides = currentItem ? source.sides(currentItem) : null
-  const comparison = sides ? `${sides.base} → ${sides.current}` : null
-  const fileTitle = relativePath ? (comparison ? `${relativePath}\n${comparison}` : relativePath) : undefined
+  const [leftWidth, setLeftWidth] = useState<number | null>(null)
+  useEffect(() => {
+    const editor = mountedEditor?.editor
+    if (!editor) {
+      setLeftWidth(null)
+      return
+    }
+    const measure = () => {
+      const root = editor.getContainerDomNode()
+      const diff = root.classList.contains('monaco-diff-editor') ? root : root.querySelector('.monaco-diff-editor')
+      const right = editor.getModifiedEditor().getDomNode()
+      if (!diff || !right) return
+      const offset = right.getBoundingClientRect().left - diff.getBoundingClientRect().left
+      setLeftWidth(diff.classList.contains('side-by-side') ? Math.max(0, Math.round(offset)) : 0)
+    }
+    measure()
+    const listeners = [
+      editor.getOriginalEditor().onDidLayoutChange(measure),
+      editor.getModifiedEditor().onDidLayoutChange(measure),
+    ]
+    return () => listeners.forEach((listener) => listener.dispose())
+  }, [mountedEditor])
+  // Before Monaco has drawn, the layout that the person chose stands in.
+  const sideBySide = leftWidth === null ? diffView === 'side-by-side' : leftWidth > 0
+  const sideTitles =
+    sides && relativePath && content.state === 'ready' ? (
+      <div className="flex h-7 shrink-0 items-center text-meta">
+        {sideBySide ? (
+          <>
+            <SideTitle
+              name={sides.base}
+              path={tour.renamedFrom ?? relativePath}
+              style={leftWidth ? { width: leftWidth } : undefined}
+              className={leftWidth ? 'shrink-0' : 'w-1/2'}
+            />
+            <SideTitle name={sides.current} path={relativePath} className="min-w-0 flex-1" />
+          </>
+        ) : (
+          <SideTitle
+            name={appCopy.auxWindows.diffViewer.sidesCompared(sides.base, sides.current)}
+            path={relativePath}
+            className="min-w-0 flex-1"
+          />
+        )}
+      </div>
+    ) : null
 
   return (
     <div
@@ -1590,8 +1639,8 @@ export function DiffSourceViewer({
       {treePrefs.visible ? (
         <DiffFileTreeColumn prefs={treePrefs} onPrefsChange={updateTreePrefs}>
           <DiffFileTree
-            items={items}
-            currentIndex={currentIndex}
+            items={treeItems}
+            currentIndex={treeIndices ? treeIndices.indexOf(currentIndex) : currentIndex}
             rootPath={treeRoot}
             workspaceId={source.openInEditor ? workspaceId : null}
             workspaceWindow={variant === 'pane'}
@@ -1601,13 +1650,26 @@ export function DiffSourceViewer({
             gitStatus={include?.status ?? null}
             directoryStatus={include?.directoryStatus ?? NO_DIRECTORY_STATUS}
             refreshGitStatus={include?.refresh ?? NO_REFRESH}
-            onSelectIndex={goToFileIndex}
+            onSelectIndex={selectTreeIndex}
             onOpenFile={openPathInEditor}
             onEscape={() => diffEditorRef.current?.getModifiedEditor().focus()}
+            emptyTitle={treeIndices ? appCopy.auxWindows.diffViewer.noFilesMatch : undefined}
             bandClassName={`${TITLE_BAR_HEIGHT} pr-1.5 ${dragClass} ${chrome?.trafficLights ? TRAFFIC_LIGHT_INSET : 'pl-2'}`}
             bandLeading={filesToggle}
             belowBand={
-              listControls ? <div className="flex shrink-0 flex-col gap-1.5 px-2 pb-2">{listControls}</div> : null
+              <div className="flex shrink-0 flex-col gap-1.5 px-2 pb-2">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <InboxSearchInput
+                    value={fileQuery}
+                    onChange={setFileQuery}
+                    ariaLabel={appCopy.auxWindows.diffViewer.searchFiles}
+                    placeholder={appCopy.auxWindows.diffViewer.searchFiles}
+                    trailing={scopeFilter}
+                  />
+                  {scopeNote}
+                </div>
+                {filterControl}
+              </div>
             }
           />
         </DiffFileTreeColumn>
@@ -1615,16 +1677,21 @@ export function DiffSourceViewer({
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {/* The band over the diff, and with the files column shown, the rest of
-            the window's title bar. What you are reading on the left — the
-            change and file steppers, the file itself — and how on the right. */}
+            the window's title bar. How you move through the diff and how it is
+            drawn on the left; whether the file is in the commit or read, and
+            how many differences it has, at the right. */}
         <div
           className={`flex ${TITLE_BAR_HEIGHT} shrink-0 items-center gap-1 ${dragClass} ${
             !treePrefs.visible && chrome?.trafficLights ? TRAFFIC_LIGHT_INSET : 'pl-1.5'
           } ${chrome?.controls ? '' : 'pr-1.5'}`}
         >
           {treePrefs.visible ? null : filesToggle}
-          {!treePrefs.visible && listControls ? (
-            <div className="app-no-drag flex w-56 min-w-0 shrink items-center gap-1.5">{listControls}</div>
+          {!treePrefs.visible && (scopeFilter || filterControl) ? (
+            <div className="app-no-drag flex min-w-0 shrink items-center gap-1.5">
+              {scopeFilter}
+              {scopeNote}
+              {filterControl ? <div className="w-56 min-w-0">{filterControl}</div> : null}
+            </div>
           ) : null}
           <Toolbar ariaLabel={appCopy.auxWindows.diffViewer.diff} className="app-no-drag shrink-0 !px-0">
             {/* An agent's new tour, waiting: at the front of the band, where a
@@ -1654,104 +1721,46 @@ export function DiffSourceViewer({
               </ToolbarButton>
             </Tooltip>
             <ToolbarDivider />
-            {/* The FILE stepper, as opposed to the change stepper beside it. The
-                drawn "2/27 files" and the announced sentence are one element. */}
-            <Pager
-              inline
-              inlineNoun={items.length === 1 ? 'file' : 'files'}
-              // "0/0 files" when there are none, not "1/1".
-              page={noFiles ? 0 : currentIndex + 1}
-              pageCount={items.length}
-              rangeLabel={positionLabel}
-              // The shortcut goes on the CHEVRONS. `rangeLabel` is a live region,
-              // so a hint folded into it was read out again on every step.
-              stepHint={isMac ? '⌘↑ / ⌘↓' : appCopy.auxWindows.diffViewer.ctrlCtrl}
-              ariaLabel={appCopy.auxWindows.diffViewer.changedFilesInThisDiff}
-              onPageChange={(page) => goToFileIndex(page - 1)}
-            />
-          </Toolbar>
-
-          {/* The file on screen. It drags the window like the rest of the band:
-              only its include box takes a click. */}
-          <div className="flex min-w-0 flex-1 items-center gap-2 self-stretch px-2 text-meta">
-            {currentIncludable && currentItem ? (
-              <span className="app-no-drag inline-flex shrink-0">
-                <Checkbox
-                  checked={boxInclude.checked}
-                  indeterminate={boxInclude.indeterminate}
-                  onChange={toggleInclude}
-                  ariaLabel={
-                    listStageRef.current.list && filterList
-                      ? appCopy.auxWindows.diffViewer.includeSChangesToIn(filterList.name, currentItem.relativePath)
-                      : appCopy.auxWindows.diffViewer.includeInTheCommit(currentItem.relativePath)
-                  }
-                />
-              </span>
-            ) : null}
-            {fileName ? (
-              <span className="flex min-w-0 items-baseline gap-2" title={fileTitle}>
-                <span
-                  // A file ticked off as viewed reads quieter, so the eye goes
-                  // to what is left.
-                  className={`shrink-0 truncate font-medium ${
-                    currentViewed ? 'text-[color:var(--text-muted)]' : 'text-[color:var(--text-strong)]'
-                  }`}
-                >
-                  {fileName}
-                </span>
-                {fileFolder ? (
-                  <span className="min-w-0 truncate text-[color:var(--text-muted)]">{fileFolder}</span>
-                ) : null}
-              </span>
-            ) : null}
-            {tour.renamedFrom ? (
-              <span className="shrink-0 truncate text-micro text-[color:var(--text-subtle)]" title={tour.renamedFrom}>
-                {appCopy.auxWindows.diffViewer.renamedFrom(tour.renamedFrom)}
-              </span>
-            ) : null}
-            {currentItem ? (
-              <span className="shrink-0 whitespace-nowrap text-micro text-[color:var(--text-subtle)]">
-                {STATUS_LABEL[currentItem.status]}
-                {(currentItem.additions ?? 0) + (currentItem.deletions ?? 0) > 0 ? (
-                  /* One channel for the whole diff surface: +N/−N read --diff-*,
-                     the same tokens the body's ink and the gutter use. */
-                  <span className="ml-1 font-mono tabular-nums">
-                    <span className="text-[color:var(--diff-added)]">
-                      +{formatDiffCount(currentItem.additions ?? 0)}
-                    </span>
-                    <span className="ml-1 text-[color:var(--diff-removed)]">
-                      −{formatDiffCount(currentItem.deletions ?? 0)}
-                    </span>
-                  </span>
-                ) : null}
-              </span>
-            ) : null}
-          </div>
-
-          {/* Not a live region: the file stepper already announces every move. */}
-          {currentItem && content.state === 'ready' ? (
-            <span className="shrink-0 whitespace-nowrap px-1 text-meta tabular-nums text-[color:var(--text-muted)]">
-              {counterLabel}
-            </span>
-          ) : null}
-          {viewedEnabled && currentItem ? (
-            <span className="app-no-drag flex shrink-0 items-center gap-2 px-1 text-meta">
-              <span
-                className="whitespace-nowrap tabular-nums text-[color:var(--text-muted)]"
-                aria-label={appCopy.auxWindows.diffViewer.viewedOf(viewedCount, items.length)}
+            {/* The FILE steppers, as opposed to the change steppers beside them. */}
+            <Tooltip
+              content={appCopy.auxWindows.diffViewer.previousFile(isMac ? '⌘↑' : appCopy.auxWindows.diffViewer.ctrlUp)}
+              placement="bottom"
+            >
+              <ToolbarButton
+                ariaLabel={appCopy.auxWindows.diffViewer.previousFileName}
+                disabled={noFiles || currentIndex <= 0}
+                onClick={() => navigateWholeFile('prev')}
               >
-                {viewedCount}/{items.length}
-              </span>
-              <Checkbox
-                label={appCopy.auxWindows.diffViewer.viewed}
-                checked={currentViewed}
-                disabled={contentFingerprint === null}
-                onChange={toggleViewed}
-              />
-            </span>
-          ) : null}
-
-          <Toolbar ariaLabel={appCopy.auxWindows.diffViewer.diffView} className="app-no-drag shrink-0 !px-0">
+                <PreviousFileGlyph />
+              </ToolbarButton>
+            </Tooltip>
+            <Tooltip
+              content={appCopy.auxWindows.diffViewer.nextFile(isMac ? '⌘↓' : appCopy.auxWindows.diffViewer.ctrlDown)}
+              placement="bottom"
+            >
+              <ToolbarButton
+                ariaLabel={appCopy.auxWindows.diffViewer.nextFileName}
+                disabled={noFiles || currentIndex >= items.length - 1}
+                onClick={() => navigateWholeFile('next')}
+              >
+                <NextFileGlyph />
+              </ToolbarButton>
+            </Tooltip>
+            {/* A file that is not on this computer's disk has no editor here to open in. */}
+            {source.openInEditor ? (
+              <Tooltip content={appCopy.auxWindows.diffViewer.openInEditor} placement="bottom">
+                <ToolbarButton
+                  ariaLabel={appCopy.auxWindows.diffViewer.openInEditor}
+                  disabled={!currentItem || (variant === 'pane' && !workspaceId)}
+                  onClick={openInEditor}
+                >
+                  <OpenInEditorGlyph />
+                </ToolbarButton>
+              </Tooltip>
+            ) : null}
+            {/* The window reads this computer's checkout; a far one stays in the pane. */}
+            {variant === 'window' && handBack ? <ShowInAppButton onClick={showInApp} /> : null}
+            <ToolbarDivider />
             <SegmentedControl<DiffViewMode>
               iconOnly
               ariaLabel={appCopy.auxWindows.diffViewer.diffView}
@@ -1773,6 +1782,15 @@ export function DiffSourceViewer({
               ]}
               className="mx-1 shrink-0"
             />
+            <Tooltip content={appCopy.auxWindows.diffViewer.collapseUnchangedLines} placement="bottom">
+              <ToolbarButton
+                ariaLabel={appCopy.auxWindows.diffViewer.collapseUnchangedLines}
+                pressed={sessionPrefs.hideUnchanged}
+                onClick={() => setSessionPrefs((prefs) => ({ ...prefs, hideUnchanged: !prefs.hideUnchanged }))}
+              >
+                <CollapseUnchangedGlyph />
+              </ToolbarButton>
+            </Tooltip>
             <DiffSettingsMenu
               prefs={editorPrefs}
               onChange={(patch) => setSessionPrefs((prefs) => ({ ...prefs, ...patch }))}
@@ -1787,21 +1805,51 @@ export function DiffSourceViewer({
                 }}
               />
             ) : null}
-            {/* A file that is not on this computer's disk has no editor here to open in. */}
-            {source.openInEditor ? (
-              <Tooltip content={appCopy.auxWindows.diffViewer.openInEditor} placement="bottom">
-                <ToolbarButton
-                  ariaLabel={appCopy.auxWindows.diffViewer.openInEditor}
-                  disabled={!currentItem || (variant === 'pane' && !workspaceId)}
-                  onClick={openInEditor}
-                >
-                  <OpenInEditorGlyph />
-                </ToolbarButton>
-              </Tooltip>
-            ) : null}
-            {/* The window reads this computer's checkout; a far one stays in the pane. */}
-            {variant === 'window' && handBack ? <ShowInAppButton onClick={showInApp} /> : null}
           </Toolbar>
+          {/* The file steppers announce where they landed, as the page count beside them once did. */}
+          <span className="sr-only" aria-live="polite">
+            {positionLabel}
+          </span>
+
+          {/* The rest of the band drags the window. */}
+          <div className="min-w-0 flex-1 self-stretch" />
+
+          {currentIncludable && currentItem ? (
+            <span className="app-no-drag inline-flex shrink-0 px-1">
+              <Checkbox
+                checked={boxInclude.checked}
+                indeterminate={boxInclude.indeterminate}
+                onChange={toggleInclude}
+                ariaLabel={
+                  listStageRef.current.list && filterList
+                    ? appCopy.auxWindows.diffViewer.includeSChangesToIn(filterList.name, currentItem.relativePath)
+                    : appCopy.auxWindows.diffViewer.includeInTheCommit(currentItem.relativePath)
+                }
+              />
+            </span>
+          ) : null}
+          {viewedEnabled && currentItem ? (
+            <span className="app-no-drag flex shrink-0 items-center gap-2 px-1 text-meta">
+              <span
+                className="whitespace-nowrap tabular-nums text-[color:var(--text-muted)]"
+                aria-label={appCopy.auxWindows.diffViewer.viewedOf(viewedCount, items.length)}
+              >
+                {viewedCount}/{items.length}
+              </span>
+              <Checkbox
+                label={appCopy.auxWindows.diffViewer.viewed}
+                checked={currentViewed}
+                disabled={contentFingerprint === null}
+                onChange={toggleViewed}
+              />
+            </span>
+          ) : null}
+          {/* Not a live region: the file steppers already announce every move. */}
+          {currentItem && content.state === 'ready' ? (
+            <span className="shrink-0 whitespace-nowrap px-1 text-meta tabular-nums text-[color:var(--text-muted)]">
+              {counterLabel}
+            </span>
+          ) : null}
           {chrome?.controls ? (
             <div className="app-no-drag flex shrink-0 items-stretch self-stretch">{chrome.controls}</div>
           ) : null}
@@ -1809,6 +1857,9 @@ export function DiffSourceViewer({
 
         {/* A playing tour's strip: which stop, and the way out. */}
         {tour.strip}
+
+        {/* The names of the two sides, over the diff. */}
+        {sideTitles}
 
         {/* One band for every failure this window can report — the whole file's
             include, a single hunk's, and a hand-off back to the app that no
@@ -1867,7 +1918,7 @@ export function DiffSourceViewer({
                 onMount={handleDiffMount}
                 monacoTheme={monacoTheme}
                 options={editorOptions}
-                stepLoading={Boolean(steps?.loading)}
+                stepLoading={Boolean(scopes?.loading)}
               />
             )}
             {/* Renders nothing of its own — only portals into the widget nodes
@@ -1914,4 +1965,24 @@ function monacoStep(change: Monaco.editor.ILineChange): DiffStep {
   return change.modifiedEndLineNumber === 0
     ? { line: Math.max(1, change.originalStartLineNumber), side: 'original' }
     : { line: Math.max(1, change.modifiedStartLineNumber), side: 'modified' }
+}
+
+/** One side's title over the diff: its name, and the file's path beside it. */
+function SideTitle({
+  name,
+  path,
+  className,
+  style,
+}: {
+  name: string
+  path: string
+  className: string
+  style?: React.CSSProperties
+}) {
+  return (
+    <span className={`flex items-baseline gap-2 overflow-hidden px-3 ${className}`} style={style} title={path}>
+      <span className="shrink-0 font-medium text-[color:var(--text-strong)]">{name}</span>
+      <span className="min-w-0 truncate text-[color:var(--text-muted)]">{path}</span>
+    </span>
+  )
 }

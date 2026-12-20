@@ -5,13 +5,14 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { copy } from '../../../../shared/copy'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { ConfirmDialogProvider } from '../ui/ConfirmDialog'
 import type { DiffSource } from './diffSource'
 import type { DiffFileItem } from './diffFileList'
 import { DiffSourceViewer } from './DiffViewer'
 
 // The viewer draws what its source offers. A source that is not a git
 // checkout gives files, their two sides and the sides' names, and the viewer
-// draws the diff with none of git's controls: no steps, no changelists, no
+// draws the diff with none of git's controls: no scopes, no changelists, no
 // include boxes, no viewed marks, no tours and nothing that opens a folder.
 
 vi.mock('../editor/MonacoEditor', () => ({
@@ -65,13 +66,15 @@ function plainSource(files: DiffFileItem[] = [SETTINGS, HOOKS]): DiffSource & { 
 let root: Root | null = null
 let host: HTMLElement
 
-async function render(source: DiffSource) {
+async function render(source: DiffSource, variant: 'pane' | 'window' = 'pane') {
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
   await act(async () =>
     root!.render(
-      <DiffSourceViewer source={source} focusPath={null} focusKind={null} workspaceId={WS} variant="pane" />,
+      <ConfirmDialogProvider>
+        <DiffSourceViewer source={source} focusPath={null} focusKind={null} workspaceId={WS} variant={variant} />
+      </ConfirmDialogProvider>,
     ),
   )
   await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
@@ -102,15 +105,16 @@ test('a source with no git capabilities draws its diff and none of git’s contr
   expect(source.reads).toEqual(['settings.json'])
   expect(editor()?.dataset.original).toBe('{ "a": 1 }\n')
   expect(editor()?.dataset.modified).toBe('{ "a": 2 }\n')
-  // The band names the file, the source's names for its two sides, and its line counts.
-  const titles = [...host.querySelectorAll('[title]')].map((element) => element.getAttribute('title'))
-  expect(titles).toContain('settings.json\nThis computer → build-box')
-  expect(host.textContent).toContain('+2')
-  expect(host.textContent).toContain('−1')
+  // The titles over the two sides: the source's names for them, and the file's path over each.
+  const titles = [...host.querySelectorAll('[title="settings.json"]')].map((element) => element.textContent)
+  expect(titles).toEqual(['This computersettings.json', 'build-boxsettings.json'])
+  // The file arrows: the first file has no file before it.
+  expect(labelled(labels.previousFileName)?.hasAttribute('disabled')).toBe(true)
+  expect(labelled(labels.nextFileName)?.hasAttribute('disabled')).toBe(false)
 
   // No include box and no viewed mark: the band has no checkbox at all.
   expect(checkboxes()).toHaveLength(0)
-  expect(labelled(copy.auxWindows.branchStepPicker.branchSteps)).toBeNull()
+  expect(labelled(copy.auxWindows.diffScopeFilter.whatToCompare)).toBeNull()
   expect(labelled(labels.showOneChangelist)).toBeNull()
   expect(labelled(labels.openInEditor)).toBeNull()
   expect(labelled('Tours')).toBeNull()
@@ -122,12 +126,10 @@ test('the same source draws each control once it offers that capability', async 
   const source: DiffSource = {
     ...plainSource([unstaged]),
     read: async () => ({ state: 'ready', original: 'a\n', modified: 'b\n' }),
-    steps: {
-      entries: [
-        { key: 'span', label: 'All changes', selection: { kind: 'span' } },
-        { key: 'uncommitted', label: 'Uncommitted', selection: { kind: 'uncommitted' } },
-      ],
-      selection: { kind: 'span' },
+    scopes: {
+      groups: [{ label: 'What to compare', items: [{ id: 'uncommitted', label: 'Uncommitted' }] }],
+      selected: 'uncommitted',
+      initial: 'uncommitted',
       select: () => undefined,
       note: null,
       loading: false,
@@ -150,7 +152,7 @@ test('the same source draws each control once it offers that capability', async 
   expect(labelled(labels.includeInTheCommit('settings.json'))).not.toBeNull()
   expect(host.textContent).toContain(labels.viewed)
   expect(checkboxes()).toHaveLength(2)
-  expect(labelled(copy.auxWindows.branchStepPicker.branchSteps)).not.toBeNull()
+  expect(labelled(copy.auxWindows.diffScopeFilter.whatToCompare)).not.toBeNull()
   expect(labelled(labels.showOneChangelist)).not.toBeNull()
   expect(labelled(labels.openInEditor)).not.toBeNull()
 })
@@ -159,4 +161,26 @@ test('a source’s failure is drawn in its own words in place of the diff', asyn
   await render({ ...plainSource(), state: 'error', failure: 'build-box cannot be reached.' })
   expect(host.textContent).toContain('build-box cannot be reached.')
   expect(editor()).toBeNull()
+})
+
+test('Escape in the file search clears it and leaves the window open; a second Escape closes it', async () => {
+  const windowClose = vi.fn(async () => undefined)
+  Object.assign(window, { api: { platform: 'darwin', windowClose } })
+  await render(plainSource(), 'window')
+  const search = host.querySelector<HTMLInputElement>(`input[aria-label="${labels.searchFiles}"]`)!
+  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+  await act(async () => {
+    setValue.call(search, 'hooks')
+    search.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  expect(search.value).toBe('hooks')
+
+  const escape = () =>
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+  await act(async () => escape())
+  expect(search.value).toBe('')
+  expect(windowClose).not.toHaveBeenCalled()
+
+  await act(async () => escape())
+  expect(windowClose).toHaveBeenCalledTimes(1)
 })

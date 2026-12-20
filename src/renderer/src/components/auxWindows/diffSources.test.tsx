@@ -134,8 +134,8 @@ test('the working tree lists the staged files and then the unstaged ones, withou
   expect(source!.root).toBe(ROOT)
   expect(source!.revision).toBe(3)
   expect(source!.sides(source!.files[0]!)).toEqual({ base: 'New file', current: 'Staged version' })
-  // This computer's checkout offers everything but the steps, which the window does not ask for.
-  expect(source!.steps).toBeUndefined()
+  // This computer's checkout offers everything but the scopes, which the window does not ask for.
+  expect(source!.scopes).toBeUndefined()
   expect(source!.changelists).toBeUndefined()
   expect(source!.include).toBeDefined()
   expect(source!.viewed?.complete).toBe(true)
@@ -144,21 +144,42 @@ test('the working tree lists the staged files and then the unstaged ones, withou
   expect(source!.showInApp).toBeDefined()
 })
 
-test('the branch steps list a step’s files between its two revisions', async () => {
+const SCOPE_GROUPS = [
+  {
+    label: 'What to compare',
+    items: [
+      { id: 'uncommitted', label: 'Uncommitted' },
+      { id: 'span', label: 'All commits', hint: '1' },
+    ],
+  },
+  {
+    label: 'Commits',
+    items: [
+      {
+        kind: 'flyout',
+        id: 'commits',
+        label: 'Commit',
+        scopes: [{ id: `commit:${'c'.repeat(40)}`, label: 'Count the weeks', hint: 'ccccccc' }],
+      },
+    ],
+  },
+]
+
+test('the branch opens on what is not committed yet, and offers the whole branch and each commit', async () => {
   await mount(createElement(GitProbe, { input: gitInput({ branchSteps: true, workspaceId: null }) }))
-  const span = { kind: 'span' }
+  const uncommitted = { kind: 'uncommitted' }
   expect(source!.files).toEqual([
     {
       path: `${ROOT}/src/calendar.ts`,
       relativePath: 'src/calendar.ts',
       status: 'modified',
       kind: 'branch',
-      originalRev: 'b'.repeat(40),
+      originalRev: 'HEAD',
       modifiedRev: 'worktree',
       additions: 1,
       deletions: 0,
-      selection: span,
-      againstHead: false,
+      selection: uncommitted,
+      againstHead: true,
     },
     {
       path: `${ROOT}/notes.md`,
@@ -169,12 +190,19 @@ test('the branch steps list a step’s files between its two revisions', async (
       modifiedRev: 'worktree',
       additions: 1,
       deletions: 0,
-      selection: span,
-      againstHead: false,
+      selection: uncommitted,
+      againstHead: true,
     },
   ])
-  expect(source!.steps?.entries.map((entry) => entry.key)).toEqual(['span', 'uncommitted', 'c'.repeat(40)])
-  expect(source!.steps?.showsWorktree).toBe(true)
+  expect(source!.scopes?.groups).toEqual(SCOPE_GROUPS)
+  expect(source!.scopes?.selected).toBe('uncommitted')
+  expect(source!.scopes?.initial).toBe('uncommitted')
+  expect(source!.scopes?.showsWorktree).toBe(true)
+  // Choosing a commit reads that commit's files.
+  await act(async () => source!.scopes!.select(`commit:${'c'.repeat(40)}`))
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+  expect(source!.scopes?.selected).toBe(`commit:${'c'.repeat(40)}`)
+  expect(source!.files[0]).toMatchObject({ originalRev: `${'c'.repeat(40)}^`, modifiedRev: 'c'.repeat(40) })
   expect(source!.viewed?.complete).toBe(false)
   // Without a workspace there is no Diff tab to hand the diff back to.
   expect(source!.showInApp).toBeUndefined()
@@ -208,18 +236,18 @@ test('a paired chat lists the same step’s files, read from its machine, and of
   await act(async () => tell?.({ state: 'ready', revision: 'rev-1', snapshot: SNAPSHOT }))
   await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
 
-  const span = { kind: 'span' }
+  const uncommitted = { kind: 'uncommitted' }
   expect(source!.files).toEqual([
     {
       path: `${paired.root}/src/calendar.ts`,
       relativePath: 'src/calendar.ts',
       status: 'modified',
       kind: 'branch',
-      originalRev: 'b'.repeat(40),
+      originalRev: 'HEAD',
       modifiedRev: 'worktree',
       additions: 1,
       deletions: 0,
-      selection: span,
+      selection: uncommitted,
       againstHead: false,
     },
     {
@@ -231,7 +259,7 @@ test('a paired chat lists the same step’s files, read from its machine, and of
       modifiedRev: 'worktree',
       additions: 1,
       deletions: 0,
-      selection: span,
+      selection: uncommitted,
       againstHead: false,
     },
   ])
@@ -239,8 +267,9 @@ test('a paired chat lists the same step’s files, read from its machine, and of
   expect(source!.root).toBe(paired.root)
   expect(source!.chatAgentId).toBe('far-chat')
   expect(await source!.read(source!.files[1]!)).toEqual({ state: 'ready', original: '', modified: 'first\n' })
-  expect(reads).toEqual(['diff:span', 'file:span:notes.md'])
-  expect(source!.steps?.entries.map((entry) => entry.key)).toEqual(['span', 'uncommitted', 'c'.repeat(40)])
+  expect(reads).toEqual(['diff:uncommitted', 'file:uncommitted:notes.md'])
+  expect(source!.scopes?.groups).toEqual(SCOPE_GROUPS)
+  expect(source!.scopes?.selected).toBe('uncommitted')
   expect(source!.viewed).toBeDefined()
   expect(source!.include).toBeUndefined()
   expect(source!.changelists).toBeUndefined()

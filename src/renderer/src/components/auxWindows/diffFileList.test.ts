@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 import type { GitStatusSnapshot } from '../../../../shared/electron-api'
 import type { Changelist } from '../../../../shared/git/changelists'
-import { buildDiffFileList, findDiffFocusIndex } from './diffFileList'
+import { buildDiffFileList, findDiffFocusIndex, searchDiffFiles, type DiffFileItem } from './diffFileList'
 import { test } from 'vitest'
 
 test('diffFileList', async () => {
@@ -125,4 +125,17 @@ test('diffFileList', async () => {
     assert.deepEqual(buildDiffFileList(threeFiles(), { changelist: null }), all)
     assert.equal(all.length, 4)
   }
+})
+
+test('the search over the files keeps those whose path holds the query, in any case', () => {
+  const items: DiffFileItem[] = [
+    { path: '/Users/dev/app/src/api/client.ts', relativePath: 'src/api/client.ts', status: 'modified', kind: 'branch' },
+    { path: '/Users/dev/app/docs/api.md', relativePath: 'docs/api.md', status: 'new', kind: 'branch' },
+    { path: '/Users/dev/app/README.md', relativePath: 'README.md', status: 'modified', kind: 'branch' },
+  ]
+  assert.equal(searchDiffFiles(items, ''), null, 'no query keeps every file')
+  assert.equal(searchDiffFiles(items, '   '), null)
+  assert.deepEqual(searchDiffFiles(items, 'API'), [0, 1])
+  assert.deepEqual(searchDiffFiles(items, 'readme'), [2])
+  assert.deepEqual(searchDiffFiles(items, 'nothing'), [])
 })
