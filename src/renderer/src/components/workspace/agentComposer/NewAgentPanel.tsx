@@ -98,7 +98,7 @@ import { AttachmentChip } from '../../ui/AttachmentChip'
 import { ExtensionIcon } from '../../ui/ExtensionIcon'
 import { mcpIconSlug } from '../../ui/mcpIconSlug'
 import { CliInstallCta } from '../cliInstallRoute'
-import { SpawnPermissionFooter } from './spawnFooter'
+import { SpawnPermissionFooter, usePermissionMenuShortcut } from './spawnFooter'
 import { EnginePickerChip } from './enginePicker'
 import { ProjectScopePicker } from './ProjectScopePicker'
 import {
@@ -208,7 +208,11 @@ import { dictationUnsupportedReason, newChatDictationTarget } from '../../panels
 import { useDictation, type DictationBinding, type DictationHome } from '../../panels/agentChat/dictation/useDictation'
 import { useEnvironmentConversationTransport } from '../../panels/agentChat/environmentChat'
 import { localConversationTransport } from '../../panels/agentChat/conversationTransport'
-import { DICTATE_COMMAND, registerNewChatComposer } from '../../panels/agentChat/mountedChatViews'
+import {
+  DICTATE_COMMAND,
+  PERMISSION_MENU_COMMAND,
+  registerNewChatComposer,
+} from '../../panels/agentChat/mountedChatViews'
 import { isImeKey } from '../../../utils/imeKey'
 import { preloadAgentPanelChunks } from '../../panels/agentPanelChunks'
 import { filesApi } from '../../../studio/files'
@@ -369,6 +373,12 @@ export type NewAgentPanelProps = {
    * remembered machine is; absent, the door opens as it always does.
    */
   remoteProject?: { route: string; workspaceId: string } | null
+  /**
+   * Opened by New chat without a worktree (`chat.newWithoutWorktree`): the
+   * worktree chip starts off, whatever the project remembers, and stays as the
+   * person then sets it.
+   */
+  startsWithoutWorktree?: boolean
   /**
    * Door-only: clone a repository for the project selector's Import-from-Git
    * source. The HOST runs the clone so a finish after the selector closed
@@ -551,6 +561,8 @@ const MACHINE_FOLDER_SETTLE_MS = 400
 
 /** ⌘⏎ in the prompt: start the chat and stay on New chat (see the registry). */
 const LAUNCH_IN_BACKGROUND_COMMAND = 'chat.new.launchInBackground'
+const MACHINE_PICKER_COMMAND = 'chat.new.machinePicker.open'
+const WORKTREE_TOGGLE_COMMAND = 'chat.new.worktree.toggle'
 
 /**
  * A folder this computer names that is another machine's, not one it hosts
@@ -600,6 +612,7 @@ export default function NewAgentPanel({
   showCloseButton = false,
   onLaunchRemote,
   remoteProject = null,
+  startsWithoutWorktree = false,
   onCloneProject,
   draftKey,
   initialMode = 'chat',
@@ -770,7 +783,7 @@ export default function NewAgentPanel({
   // where they turned it or typed a name, with how they left it there, or
   // everywhere for a draft that keeps its own position.
   const ownWorktree = React.useRef<{ everywhere: boolean; places: Map<string, string | null> }>({
-    everywhere: draftKeepsWorktree,
+    everywhere: draftKeepsWorktree || startsWithoutWorktree,
     places: new Map(),
   })
   // The place the switch was last set for, so coming back to a place sets it
@@ -803,7 +816,7 @@ export default function NewAgentPanel({
     // opens on and moves when that machine answers.
     initialWorktreeName: editing
       ? (editing.worktree?.name ?? null)
-      : worktreeDoor
+      : worktreeDoor && !startsWithoutWorktree
         ? draftKeepsWorktree
           ? (draft?.worktreeName ?? '')
           : newChatWorktreeName(worktreeMemory.remembered ?? true)
@@ -1563,6 +1576,16 @@ export default function NewAgentPanel({
   // opens the same picker, with the rail narrowed to the CLIs that have a chat
   // runtime (`composer.optionsFor`).
   const launchCli: AgentCli | null = selection.kind === 'terminal' ? null : composer.selectionCli
+  // The permission menu from the keyboard (`chat.permissionMode.open`): opens
+  // the engine picker when it is shut and presses its permission chip. A plain
+  // shell has no permissions to pick. The ref lets the composer's one-time
+  // registration reach the current opener.
+  const permissionShortcut = usePermissionMenuShortcut(enginePopoverOpen, () => setEnginePopoverOpen(true))
+  const openPermissionMenu = React.useCallback(() => {
+    if (launchCli) permissionShortcut()
+  }, [launchCli, permissionShortcut])
+  const openPermissionMenuRef = React.useRef(openPermissionMenu)
+  openPermissionMenuRef.current = openPermissionMenu
   const pickerOptions = composer.optionsFor(selection)
   // No installed CLI can run as a chat: the Chat agent choice has nothing to
   // start, and says so with the install route rather than a dead chip.
@@ -2693,6 +2716,9 @@ export default function NewAgentPanel({
   const launchInBackgroundKeys = getEffectiveKeybindings(LAUNCH_IN_BACKGROUND_COMMAND, keybindingSettings)
   const withoutProjectKeys = getEffectiveKeybindings('chat.newWithoutProject', keybindingSettings)
   const dictateKeys = getEffectiveKeybindings(DICTATE_COMMAND, keybindingSettings)
+  const machinePickerKeys = getEffectiveKeybindings(MACHINE_PICKER_COMMAND, keybindingSettings)
+  const worktreeToggleKeys = getEffectiveKeybindings(WORKTREE_TOGGLE_COMMAND, keybindingSettings)
+  const permissionMenuKeys = getEffectiveKeybindings(PERMISSION_MENU_COMMAND, keybindingSettings)
   // ⌘S sets the prompt aside, or on an empty box lists what was set aside —
   // the same stash the chat composer keeps (agentChat/promptStashPicker.tsx).
   // A picture comes back as a file of its own, saved again: the copy the
@@ -2796,6 +2822,32 @@ export default function NewAgentPanel({
       }
     }
     if (stashPicker.handleKeyDown(event)) return
+    // The strip's pickers from the keyboard (`chat.new.machinePicker.open`,
+    // `chat.new.worktree.toggle`, rebindable), each only while its control is
+    // shown. The permission menu's key is the window dispatcher's wherever a
+    // workspace is open; with none open yet the field takes it here.
+    if (keydownMatchesKeybindings(event, machinePickerKeys, keyPlatform)) {
+      const trigger = rootRef.current?.querySelector<HTMLElement>('[data-machine-trigger]')
+      if (trigger) {
+        event.preventDefault()
+        trigger.click()
+        return
+      }
+    }
+    if (worktreeOffered && keydownMatchesKeybindings(event, worktreeToggleKeys, keyPlatform)) {
+      event.preventDefault()
+      changeWorktree(composer.worktreeName === null ? '' : null)
+      return
+    }
+    if (
+      !event.nativeEvent.defaultPrevented &&
+      launchCli &&
+      keydownMatchesKeybindings(event, permissionMenuKeys, keyPlatform)
+    ) {
+      event.preventDefault()
+      openPermissionMenu()
+      return
+    }
     // ⌘⏎ (or whatever the Shortcuts tab bound it to) starts the chat and
     // stays here. Resolved in this handler rather than by the window's
     // dispatcher so the menus above and an input method keep the key first.
@@ -3125,6 +3177,7 @@ export default function NewAgentPanel({
           return root.checkVisibility?.({ visibilityProperty: true }) !== false
         },
         toggleDictation: () => dictationRef.current?.pressFromShortcut(),
+        openPermissionMenu: () => openPermissionMenuRef.current(),
       }),
     [],
   )

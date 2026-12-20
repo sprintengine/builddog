@@ -22,6 +22,9 @@ export type CommandDispatcherKeyEvent = {
   // construction; the modifier keys keep their own names throughout, so the
   // keyup path has to check.
   isComposing?: boolean
+  // AltGr, which Windows reports as Ctrl and Alt held together. A key typed
+  // with it is a character (€, ~, ę), never a shortcut.
+  getModifierState?(key: 'AltGraph'): boolean
 }
 
 export type CommandDispatcherContext = {
@@ -430,6 +433,12 @@ export class RendererCommandDispatcher {
     // Shift tap followed by ordinary typing can complete the double tap.
     this.modifierDown = null
     this.modifierTap = null
+    // Off macOS a key typed with AltGr would otherwise read as Primary+Alt and
+    // fire that command instead of typing its character.
+    if (context.platform !== 'darwin' && event.getModifierState?.('AltGraph') === true) {
+      this.pending = null
+      return { kind: 'unmatched', preventDefault: false }
+    }
 
     const chordPending = this.pending !== null && now - this.pending.startedAt <= this.chordTimeoutMs
     // The fast path for ordinary typing. When no chord is waiting for its

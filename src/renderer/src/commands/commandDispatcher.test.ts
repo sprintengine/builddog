@@ -105,25 +105,64 @@ test('commandDispatcher', async () => {
   assert.equal(result.kind, 'matched')
   assert.equal(result.kind === 'matched' ? result.commandId : null, 'workspace.switch.next')
 
-  // Agent tabs are usually focused inside a terminal, editor, or composer —
-  // all targets the shell normally suppresses. Physical Control+Tab must cross
-  // that guard on macOS (where Primary means Command), in both directions.
+  // Physical Control+Tab steps through the chats, and crosses the guard that
+  // keeps most chords out of a terminal, an editor or a composer, which is
+  // where the person usually is. On macOS Primary means Command, so Ctrl+Tab
+  // is the physical Control key there too.
   result = dispatcher.resolve(key({ key: 'Tab', code: 'Tab', ctrlKey: true }), {
-    activeScopes: ['global'],
+    activeScopes: ['global', 'workspace', 'workspace-navigation'],
     platform: 'darwin',
+    availability: { activeWorkspace: true },
     isSuppressedTarget: () => true,
     now: 26,
   })
   assert.equal(result.kind, 'matched')
-  assert.equal(result.kind === 'matched' ? result.commandId : null, 'layout.tab.next')
+  assert.equal(result.kind === 'matched' ? result.commandId : null, 'workspace.switch.next')
 
   result = dispatcher.resolve(key({ key: 'Tab', code: 'Tab', ctrlKey: true, shiftKey: true }), {
-    activeScopes: ['global'],
+    activeScopes: ['global', 'workspace', 'workspace-navigation'],
     platform: 'darwin',
+    availability: { activeWorkspace: true },
     isSuppressedTarget: () => true,
     now: 27,
   })
   assert.equal(result.kind, 'matched')
+  assert.equal(result.kind === 'matched' ? result.commandId : null, 'workspace.switch.previous')
+
+  // ⌘⇧] steps through the chats, but inside a terminal on a Mac it steps
+  // through the pane's tabs: the terminal scope outranks the chat step.
+  result = dispatcher.resolve(key({ key: ']', code: 'BracketRight', metaKey: true, shiftKey: true }), {
+    activeScopes: ['global', 'workspace', 'workspace-navigation'],
+    platform: 'darwin',
+    availability: { activeWorkspace: true },
+    now: 28,
+  })
+  assert.equal(result.kind === 'matched' ? result.commandId : null, 'workspace.switch.next')
+  result = dispatcher.resolve(key({ key: ']', code: 'BracketRight', metaKey: true, shiftKey: true }), {
+    activeScopes: ['global', 'workspace', 'workspace-navigation', 'terminal'],
+    platform: 'darwin',
+    availability: { activeWorkspace: true },
+    isSuppressedTarget: () => true,
+    now: 29,
+  })
+  assert.equal(result.kind === 'matched' ? result.commandId : null, 'terminal.tab.next')
+  // On Windows and Linux Ctrl+Shift+] stays the chat step in a terminal, and
+  // the tab step there is Ctrl+Alt+], the tab step's own key.
+  result = dispatcher.resolve(key({ key: ']', code: 'BracketRight', ctrlKey: true, shiftKey: true }), {
+    activeScopes: ['global', 'workspace', 'workspace-navigation', 'terminal'],
+    platform: 'windows',
+    availability: { activeWorkspace: true },
+    isSuppressedTarget: () => true,
+    now: 29.5,
+  })
+  assert.equal(result.kind === 'matched' ? result.commandId : null, 'workspace.switch.next')
+  result = dispatcher.resolve(key({ key: '[', code: 'BracketLeft', ctrlKey: true, altKey: true }), {
+    activeScopes: ['global', 'workspace', 'workspace-navigation', 'terminal'],
+    platform: 'windows',
+    availability: { activeWorkspace: true },
+    isSuppressedTarget: () => true,
+    now: 29.7,
+  })
   assert.equal(result.kind === 'matched' ? result.commandId : null, 'layout.tab.previous')
 
   result = dispatcher.resolve(key({ key: ',', code: 'Comma', ctrlKey: true }), {
@@ -414,11 +453,11 @@ test('commandDispatcher', async () => {
   assert.equal(result.kind, 'unmatched', 'disabling the module removes its key dispatch')
 
   // User override persisted by command id re-attaches when the module returns.
-  result = moduleDispatcher.resolve(key({ key: 'j', code: 'KeyJ', ctrlKey: true, altKey: true }), {
+  result = moduleDispatcher.resolve(key({ key: 'y', code: 'KeyY', ctrlKey: true, altKey: true }), {
     activeScopes: ['global'],
     platform: 'linux',
     commands: enabledCommands,
-    keybindingOverrides: { 'demo-module.hello': ['Primary+Alt+J'] },
+    keybindingOverrides: { 'demo-module.hello': ['Primary+Alt+Y'] },
     now: 5200,
   })
   assert.equal(result.kind, 'matched')
@@ -737,4 +776,26 @@ test('the parsed bindings are rebuilt when the overrides change', () => {
   const second = { ...base, keybindingOverrides: { 'commandPalette.open': ['Primary+Alt+Shift+F8'] } }
   assert.equal(dispatcher.resolve(pressF9, { ...second, now: 10 }).kind, 'unmatched', 'the old binding is gone')
   assert.equal(dispatcher.resolve(pressF8, { ...second, now: 20 }).kind, 'matched', 'the new binding fires')
+})
+
+test('a key typed with AltGr off macOS is a character, not Primary+Alt', () => {
+  const context = {
+    activeScopes: ['global', 'workspace'] as const,
+    platform: 'windows' as const,
+    availability: { activeWorkspace: true },
+    moduleContext: {} as never,
+  }
+  const dispatcher = new RendererCommandDispatcher()
+  // Windows reports AltGr as Ctrl and Alt held together.
+  const altGr = (key: string, code: string) => ({
+    key,
+    code,
+    ctrlKey: true,
+    altKey: true,
+    getModifierState: (modifier: string) => modifier === 'AltGraph',
+  })
+  assert.equal(dispatcher.resolve(altGr('€', 'KeyE'), { ...context, now: 0 }).kind, 'unmatched')
+  assert.equal(dispatcher.resolve(altGr('~', 'BracketRight'), { ...context, now: 10 }).kind, 'unmatched')
+  const pressed = dispatcher.resolve({ key: 'e', code: 'KeyE', ctrlKey: true, altKey: true }, { ...context, now: 20 })
+  assert.equal(pressed.kind === 'matched' ? pressed.commandId : null, 'pane.maximise', 'Ctrl+Alt+E still maximises')
 })

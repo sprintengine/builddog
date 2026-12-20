@@ -10,12 +10,40 @@ export function isCodeSurfaceTarget(target: EventTarget | null | undefined): boo
   return element.closest('.monaco-editor, .xterm, [data-terminal-surface], [data-suppress-shortcuts]') != null
 }
 
+// The code editor alone, without the terminal: its bracket keys fold and
+// indent, where a terminal's mean nothing that the chat step would take.
+function isCodeEditorTarget(target: EventTarget | null | undefined): boolean {
+  const element = target as { closest?: (selector: string) => unknown } | null | undefined
+  if (!element || typeof element.closest !== 'function') return false
+  return element.closest('.monaco-editor') != null
+}
+
 // A chat view's shell carries `data-chat-pane` (AgentChatView's ChatShell):
 // its transcript, its composer and its find bar are all inside it.
 function isChatTarget(target: EventTarget | null | undefined): boolean {
   const element = target as { closest?: (selector: string) => unknown } | null | undefined
   if (!element || typeof element.closest !== 'function') return false
   return element.closest('[data-chat-pane]') != null
+}
+
+// A chat's own composer: a composer field inside a chat's shell, never New
+// chat's, whose field is a composer too.
+function isChatComposerTarget(target: EventTarget | null | undefined): boolean {
+  const element = target as { closest?: (selector: string) => unknown } | null | undefined
+  if (!element || typeof element.closest !== 'function') return false
+  return element.closest('[data-chat-pane] [data-composer-field]') != null
+}
+
+/** The parts of the press that the gates read to tell two chords apart. */
+type GatedPress = { shiftKey?: boolean; metaKey?: boolean; altKey?: boolean; key?: string; code?: string }
+
+// A bracket key, read by its physical key as well, since Shift turns ] into }.
+function isBracketPress(press: GatedPress): boolean {
+  return (
+    press.code === 'BracketLeft' ||
+    press.code === 'BracketRight' ||
+    (press.key !== undefined && ['[', ']', '{', '}'].includes(press.key))
+  )
 }
 
 /**
@@ -33,6 +61,25 @@ function isChatTarget(target: EventTarget | null | undefined): boolean {
  *   to the surface — Monaco's find, a terminal's (which outranks it on its own
  *   scope anyway) — or to nothing, and a press there must not open a find in
  *   some chat the person is not looking at.
+ * - `workspace.history.back` and `.forward` (⌘[ and ⌘]) reach the composer,
+ *   but never a terminal, where Ctrl+[ is Escape, nor the code editor, where
+ *   they indent and outdent.
+ * - `workspace.switch.next` and `.previous` (⌘⇧], ⌘⇧[ and Ctrl+Tab among
+ *   them) reach every text field and the terminal. In the code editor off
+ *   macOS they leave it the bracket keys, because there Ctrl+Shift+[ and ]
+ *   fold and unfold. Ctrl+Tab and the chat step's other keys still act there.
+ * - `layout.tab.next` and `.previous` (⌘⌥] and ⌘⌥[) leave the code editor
+ *   on macOS its own ⌘⌥[ and ], which fold and unfold. Any other key that
+ *   they are bound to still acts there.
+ * - `chat.effort.raise` and `.lower` act from a chat's composer and from
+ *   anywhere that is not a text field, so that typing elsewhere keeps the keys.
+ * - `chat.queued.sendNow` takes Ctrl+Enter from a chat's composer only on
+ *   macOS. Elsewhere Ctrl+Enter is Primary+Enter, the composer's own key,
+ *   which sends the queue itself when nothing is typed; Primary+Shift+Enter is
+ *   taken from the composer everywhere. Outside a chat it is taken only from
+ *   where no text field has focus, so that New chat's keys stay its own.
+ * - `chat.pullRequest.copyNumber` (⌘⇧K) leaves the code editor and the
+ *   terminal their own ⌘⇧K.
  *
  * A chord the shell does not take goes on to the surface it was pressed in.
  */
@@ -40,8 +87,25 @@ export function shellTakesChordFrom(
   commandId: string,
   target: EventTarget | null | undefined,
   platform: KeybindingPlatform,
+  press: GatedPress = {},
 ): boolean {
-  if (commandId === 'chat.settle') return !isCodeSurfaceTarget(target)
+  if (commandId === 'chat.settle' || commandId === 'chat.pullRequest.copyNumber') return !isCodeSurfaceTarget(target)
+  if (commandId === 'chat.effort.raise' || commandId === 'chat.effort.lower')
+    return isChatComposerTarget(target) || !isGlobalShortcutSuppressedTarget(target)
+  if (commandId === 'chat.queued.sendNow') {
+    if (isChatComposerTarget(target)) return platform === 'darwin' || press.shiftKey === true
+    return isChatTarget(target) || !isGlobalShortcutSuppressedTarget(target)
+  }
+  if (commandId === 'workspace.history.back' || commandId === 'workspace.history.forward')
+    return !isCodeSurfaceTarget(target)
+  if (commandId === 'workspace.switch.next' || commandId === 'workspace.switch.previous')
+    return platform === 'darwin' || !isCodeEditorTarget(target) || !isBracketPress(press)
+  if (commandId === 'layout.tab.next' || commandId === 'layout.tab.previous')
+    return (
+      platform !== 'darwin' ||
+      !isCodeEditorTarget(target) ||
+      !(press.metaKey === true && press.altKey === true && isBracketPress(press))
+    )
   if (commandId === 'chat.find') return isChatTarget(target) && !isCodeSurfaceTarget(target)
   if (commandId === 'pane.add') {
     if (isCodeSurfaceTarget(target)) return false
