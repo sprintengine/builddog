@@ -23,10 +23,7 @@ const summary: ConversationSessionSummary = {
   promptCache: { ttl: '5m', expiresAt: NOW + 30_000, recacheTokens: 221_000 },
 }
 
-function wired(
-  record: { autoCompactEnabled?: boolean | null; settledAt?: number | null } | null,
-  minTokens?: number,
-) {
+function wired(record: { autoCompactEnabled?: boolean | null; settledAt?: number | null } | null, minTokens?: number) {
   const listeners: Array<(event: ConversationEvent) => void> = []
   const timers: Array<() => void> = []
   const commands: Array<{ origin: unknown; clientId: string; command: unknown }> = []
