@@ -1031,8 +1031,11 @@ export function DiffSourceViewer({
       if (takesNavigationKey(target) && handleNavigationKey(event)) return
       // Escape inside the gear menu closes the MENU (the popover's own handler);
       // it must not also take the window down with it. Inside the file tree
-      // it means "back to the diff", which the tree does itself.
-      if (event.key === 'Escape' && !target?.closest?.('[role="menu"], [role="tree"]')) void window.api.windowClose()
+      // it means "back to the diff", which the tree does itself. A control that
+      // used the Escape itself, as the file search does to clear its text,
+      // marks it handled, and then the window stays open.
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      if (!target?.closest?.('[role="menu"], [role="tree"]')) void window.api.windowClose()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)

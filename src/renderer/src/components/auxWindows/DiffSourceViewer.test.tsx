@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { copy } from '../../../../shared/copy'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { ConfirmDialogProvider } from '../ui/ConfirmDialog'
 import type { DiffSource } from './diffSource'
 import type { DiffFileItem } from './diffFileList'
 import { DiffSourceViewer } from './DiffViewer'
@@ -65,13 +66,15 @@ function plainSource(files: DiffFileItem[] = [SETTINGS, HOOKS]): DiffSource & { 
 let root: Root | null = null
 let host: HTMLElement
 
-async function render(source: DiffSource) {
+async function render(source: DiffSource, variant: 'pane' | 'window' = 'pane') {
   host = document.createElement('div')
   document.body.append(host)
   root = createRoot(host)
   await act(async () =>
     root!.render(
-      <DiffSourceViewer source={source} focusPath={null} focusKind={null} workspaceId={WS} variant="pane" />,
+      <ConfirmDialogProvider>
+        <DiffSourceViewer source={source} focusPath={null} focusKind={null} workspaceId={WS} variant={variant} />
+      </ConfirmDialogProvider>,
     ),
   )
   await act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
@@ -158,4 +161,26 @@ test('a source’s failure is drawn in its own words in place of the diff', asyn
   await render({ ...plainSource(), state: 'error', failure: 'build-box cannot be reached.' })
   expect(host.textContent).toContain('build-box cannot be reached.')
   expect(editor()).toBeNull()
+})
+
+test('Escape in the file search clears it and leaves the window open; a second Escape closes it', async () => {
+  const windowClose = vi.fn(async () => undefined)
+  Object.assign(window, { api: { platform: 'darwin', windowClose } })
+  await render(plainSource(), 'window')
+  const search = host.querySelector<HTMLInputElement>(`input[aria-label="${labels.searchFiles}"]`)!
+  const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+  await act(async () => {
+    setValue.call(search, 'hooks')
+    search.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  expect(search.value).toBe('hooks')
+
+  const escape = () =>
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+  await act(async () => escape())
+  expect(search.value).toBe('')
+  expect(windowClose).not.toHaveBeenCalled()
+
+  await act(async () => escape())
+  expect(windowClose).toHaveBeenCalledTimes(1)
 })
