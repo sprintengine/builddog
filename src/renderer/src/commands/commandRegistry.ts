@@ -689,6 +689,30 @@ export const COMMAND_REGISTRY = [
       },
     })
   }),
+  // F6 moves the keyboard to the next area of the window (the sidebar, the
+  // chat, the pane, and round again), skipping one that is not shown, and
+  // Shift+F6 to the previous one. It reaches every text field and the
+  // terminal, because that is where the keyboard usually is when a person
+  // wants out. ⌘F6 and ⌘⇧F6 are the same, for a browser that keeps the plain
+  // keys.
+  command({
+    id: 'focus.area.next',
+    title: appCopy.commands.commandRegistry.focusNextArea,
+    category: 'workspace',
+    scopes: ['global'],
+    defaultKeybindings: ['F6', 'Primary+F6'],
+    allowInEditableTarget: true,
+    handlerPath: { kind: 'workspace-manager', handler: 'moveFocusToAdjacentArea(1)' },
+  }),
+  command({
+    id: 'focus.area.previous',
+    title: appCopy.commands.commandRegistry.focusPreviousArea,
+    category: 'workspace',
+    scopes: ['global'],
+    defaultKeybindings: ['Shift+F6', 'Primary+Shift+F6'],
+    allowInEditableTarget: true,
+    handlerPath: { kind: 'workspace-manager', handler: 'moveFocusToAdjacentArea(-1)' },
+  }),
   command({
     id: 'workspace.sidebar.toggle',
     title: appCopy.commands.commandRegistry.toggleSidebar,

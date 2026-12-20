@@ -266,6 +266,7 @@ import {
   type ExtensionsSurfaceHostPorts,
 } from './globalSurface/extensions/extensionsSurfaceHost'
 import { isWorkspacePaneFocused, keepFocusOutOfClosedPane, WORKSPACE_PANE_DATA_ATTRIBUTE } from './pane/paneFocus'
+import { FOCUS_AREA_ATTRIBUTE, moveFocusToAdjacentArea } from './focusAreas'
 import { closePaneTabAndItsTerminal } from './pane/paneTerminals'
 import { openDiffTab, showPaneTab } from './pane/popout/panePopOutHost'
 import { windowPolicyAllows } from '../../studio/policyFeatures'
@@ -4165,6 +4166,11 @@ export default function WorkspaceManager() {
         void openNewChatWithoutProject()
         return true
       }
+      if (commandId === 'focus.area.next' || commandId === 'focus.area.previous') {
+        moveFocusToAdjacentArea(commandId === 'focus.area.next' ? 1 : -1)
+        // Taken even where no other area is shown, so the press goes nowhere else.
+        return true
+      }
       if (commandId === 'workspace.sidebar.toggle') {
         // Collapsing snaps (the rail is display:none, not a narrowed width), so
         // the terminals beside it fit once at the new size straight away. A
@@ -5286,7 +5292,9 @@ export default function WorkspaceManager() {
                     : 'mr-[var(--shell-card-gap)] rounded-b-[var(--shell-card-radius)]'
                 }`}
               >
-                <div className="relative min-h-0 flex-1">
+                {/* The chat, New chat and a door: the middle of the areas that F6
+                    moves between (focusAreas.ts). */}
+                <div className="relative min-h-0 flex-1" {...{ [FOCUS_AREA_ATTRIBUTE]: 'chat' }}>
                   <div
                     className="absolute inset-0"
                     // A door or New chat has the card: the strips in the band go

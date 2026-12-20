@@ -10,6 +10,7 @@ import {
 import { pairedScheduledAgentAction } from '../../studio/pairedSchedules'
 import { ChatGlyph, NewChatIcon, RemoteMachineGlyph, ScheduleGlyph, resolveEnabledWorkspaceType } from '../AppIcons'
 import CliIcon from '../CliIcon'
+import { FOCUS_AREA_ATTRIBUTE } from './focusAreas'
 import { PromptCacheMark } from './PromptCacheMark'
 import { chatCompactsByItself, usePairedAutoCompactStore } from './chatAutoCompact'
 import type { ConversationSessionSummary } from '../../../../shared/conversation-runtime'
@@ -4071,6 +4072,8 @@ function WorkspaceSidebar({
     <aside
       ref={sidebarRef}
       aria-label={appCopy.workspace.workspaceSidebar.workspaces}
+      // The first of the areas that F6 moves between (focusAreas.ts).
+      {...{ [FOCUS_AREA_ATTRIBUTE]: 'sidebar' }}
       // The shell's LEADING list, so `primary` rather than `auto`
       // (assets/index.css, "Selection tiers"). `auto` rests on anything that is
       // not `:focus-within`, and the pane beside this one is a terminal or a

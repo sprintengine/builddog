@@ -371,6 +371,8 @@ export const en = {
       goForwardRecentWorkspace: 'Go forward (recent workspace)',
       switchToWorkspace: (workspaceNumber: unknown) => `Switch to workspace ${workspaceNumber}`,
       toggleSidebar: 'Toggle sidebar',
+      focusNextArea: 'Focus next area',
+      focusPreviousArea: 'Focus previous area',
       nextTab: 'Next tab',
       previousTab: 'Previous tab',
       closeLayoutTab: 'Close layout tab',
