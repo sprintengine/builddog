@@ -8,6 +8,7 @@ import { TabNode, Actions, type Model, TabSetNode } from 'flexlayout-react'
 import { useWorkspaceStore } from '../../../store/workspaceStore'
 import { rememberClosedLayoutTab } from '../../../utils/recentlyClosedTabs'
 import { closeTerminal } from '../../../studio/terminals'
+import { paneTerminalsNow } from '../../panels/agentChat/paneChat'
 
 // Where a spawn should land, and what it should start with. From the tab
 // strip's "+", `tabId` names that tab's node and `prompt` is what was typed on
@@ -121,8 +122,10 @@ export function killTerminalForLayoutTab(
           session.kind === 'terminal' && session.workspaceId === workspaceId && session.terminalId === terminalId,
       )
       .forEach((session) => sessionIds.add(session.sessionId))
+    // A shell tab's pty is on its chat's machine: a paired desktop's is ended there.
+    const terminals = paneTerminalsNow(workspaceId)
     sessionIds.forEach((sessionId) => {
-      void closeTerminal(sessionId).catch(() => {})
+      void terminals.closeTerminal(sessionId).catch(() => {})
     })
   }
 }

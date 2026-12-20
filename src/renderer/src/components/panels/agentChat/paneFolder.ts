@@ -91,3 +91,33 @@ export function usePaneFolder(workspaceId: string): PaneFolder {
     return { found, folderPath, ...(worktree ? { worktree } : {}) }
   }, [text])
 }
+
+/** A chat's folder on its own machine, as that machine's list says it: whether the list has said, and the folder. */
+export type ChatFolderThere = { known: boolean; folderPath: string | null }
+
+const UNKNOWN_THERE = JSON.stringify([false, null])
+
+/** A listed chat's folder as its machine spells it, as one string (stable for a store read). */
+export function chatFolderThereOf(snapshot: Pick<EnvironmentChatsSnapshot, 'rows'>, chatId: string): string {
+  const row = snapshot.rows.browse?.workspaces.find((workspace) => workspace.id === chatId)
+  return row ? JSON.stringify([true, row.folderPath ?? null]) : UNKNOWN_THERE
+}
+
+/**
+ * The folder of a chat on another machine as that machine spells it, for its
+ * own server to start a shell in: the chat's worktree when it has one, since
+ * that is the folder its list names, else its project folder. Never read as a
+ * path of this computer's. Unknown until that machine's list names the chat.
+ */
+export function useChatFolderThere(server: { target: EnvironmentTarget; chatId: string } | undefined): ChatFolderThere {
+  const route = server?.target.route ?? null
+  const name = server?.target.name ?? null
+  const chatId = server?.chatId ?? null
+  const source = useMemo(() => (route ? environmentChatSourceFor({ route, name: name ?? route }) : null), [route, name])
+  const read = () => (source && chatId ? chatFolderThereOf(source.snapshot(), chatId) : UNKNOWN_THERE)
+  const text = useSyncExternalStore((listener) => (source ? source.subscribe(listener) : () => undefined), read, read)
+  return useMemo(() => {
+    const [known, folderPath] = JSON.parse(text) as [boolean, string | null]
+    return { known, folderPath }
+  }, [text])
+}

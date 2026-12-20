@@ -155,12 +155,13 @@ test('on a paired machine what this computer cannot open says so, and nothing of
       }),
     ),
   )
-  for (const name of ['Changes', 'Files', 'Terminal', 'Branch'])
+  for (const name of ['Changes', 'Files', 'Branch'])
     expect(row(name)?.getAttribute('data-panel-row'), name).toBe('fact')
   // No environment list in this test: the machine is named by its route.
   expect(row('Files')?.textContent).toContain('On tailnet:connection-1')
-  expect(row('Terminal')?.textContent).toContain('On tailnet:connection-1')
   expect(row('Branch')?.textContent).toContain('agent/calendar')
+  // A terminal opens on that machine, through its own server.
+  expect(row('Terminal')?.getAttribute('data-panel-row')).toBe('action')
   expect(row('Library')?.getAttribute('data-panel-row')).toBe('action')
 })
 
