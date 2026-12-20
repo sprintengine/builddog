@@ -314,6 +314,14 @@ describe('scrollAnchors', () => {
     ])
   })
 
+  it('takes the anchors of a 200,000-line file without running out of stack', () => {
+    const lines = Array.from({ length: 200_000 }, (_, i) => ({ original: i * LINE, modified: i * LINE }))
+    const ends = { original: 200_000 * LINE, modified: 200_000 * LINE }
+    const anchors = scrollAnchors([], ends, lines)
+    expect(anchors).toHaveLength(200_002)
+    expect(mapScroll(anchors, 123_456 * LINE, 'original')).toBe(123_456 * LINE)
+  })
+
   it('never runs backwards, whatever it is measured with', () => {
     const edges = [{ originalTop: 40, originalBottom: 30, modifiedTop: 40, modifiedBottom: 60 }]
     const anchors = scrollAnchors(edges, { original: 20, modified: 100 })

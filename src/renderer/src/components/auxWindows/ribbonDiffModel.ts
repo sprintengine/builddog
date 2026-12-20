@@ -215,7 +215,7 @@ export function scrollAnchors(
     anchors.push({ original: edge.originalBottom, modified: edge.modifiedBottom })
   }
   if (lines.length > 0) {
-    anchors.push(...lines)
+    for (const line of lines) anchors.push(line)
     // Both lists run down the file, so ordering them by both offsets puts
     // each unchanged line between the changes around it.
     anchors.sort((a, b) => a.original - b.original || a.modified - b.modified)
