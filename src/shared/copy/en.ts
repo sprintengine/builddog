@@ -15923,7 +15923,6 @@ export const en = {
         thePictureIsNoLonger: (name: unknown) => `The picture ${name} is no longer on this machine.`,
         aFileThisMessageCarried: 'A file this message carried is no longer on this machine as it was.',
         aConversationSendIsAlready: 'A conversation send is already in progress.',
-        imageSendsAreBusyPlease: 'Image sends are busy. Please retry shortly.',
         thisChatHasNoAgent2: 'This chat has no agent running. Your next message starts one.',
         reasoningEffortAppliesFromThe: 'Reasoning effort applies from the next turn.',
         soItIsQueuedAnd: (replace: unknown) => `${replace}, so it is queued and goes when this turn ends.`,
