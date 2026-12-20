@@ -727,6 +727,9 @@ export const COMMAND_REGISTRY = [
       action: 'cycleActiveLayoutTab(windowActiveWorkspaceId, -1)',
     },
   }),
+  // ⌘W closes the tab in front. It reaches a terminal on macOS, where a ⌘W
+  // that nothing took would close the whole window, and nowhere else that
+  // types: off macOS Ctrl+W is a terminal's delete-a-word (`shellTakesChordFrom`).
   command({
     id: 'layout.tab.close',
     title: appCopy.commands.commandRegistry.closeLayoutTab,
@@ -734,6 +737,7 @@ export const COMMAND_REGISTRY = [
     scopes: ['workspace'],
     defaultKeybindings: ['Primary+W'],
     availability: ['activeWorkspace'],
+    allowInEditableTarget: true,
     // not-copy: a handler path names the code that runs the command, for developers, and nothing shows it.
     handlerPath: {
       kind: 'context-bound',

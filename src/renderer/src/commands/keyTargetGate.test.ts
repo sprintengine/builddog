@@ -145,3 +145,18 @@ test('copying the pull request number leaves the code editor and the terminal th
   expect(shellTakesChordFrom('chat.pullRequest.copyNumber', monaco, 'darwin')).toBe(false)
   expect(shellTakesChordFrom('chat.pullRequest.copyNumber', terminal, 'windows')).toBe(false)
 })
+
+test('closing the tab reaches a terminal on a Mac only, and never a text field or the code editor', () => {
+  const close = { metaKey: true, key: 'w', code: 'KeyW' }
+  expect(shellTakesChordFrom('layout.tab.close', terminal, 'darwin', close)).toBe(true)
+  expect(shellTakesChordFrom('layout.tab.close', plain, 'darwin', close)).toBe(true)
+  // Off a Mac, Ctrl+W in a terminal deletes a word in the shell.
+  expect(shellTakesChordFrom('layout.tab.close', terminal, 'windows', { key: 'w' })).toBe(false)
+  expect(shellTakesChordFrom('layout.tab.close', terminal, 'linux', { key: 'w' })).toBe(false)
+  // A Control key that the person bound it to on a Mac stays the shell's too.
+  expect(shellTakesChordFrom('layout.tab.close', terminal, 'darwin', { key: 'w' })).toBe(false)
+  for (const platform of ['darwin', 'windows'] as const) {
+    expect(shellTakesChordFrom('layout.tab.close', composer, platform, close)).toBe(false)
+    expect(shellTakesChordFrom('layout.tab.close', monaco, platform, close)).toBe(false)
+  }
+})

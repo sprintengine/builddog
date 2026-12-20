@@ -1,4 +1,4 @@
-import { isGlobalShortcutSuppressedTarget } from '../utils/keyboard'
+import { isGlobalShortcutSuppressedTarget, isTerminalKeyTarget } from '../utils/keyboard'
 import type { KeybindingPlatform } from './keybindings'
 
 // A code surface owns its keys: Monaco and a terminal bind ⌘⇧S (Save As) and
@@ -80,6 +80,11 @@ function isBracketPress(press: GatedPress): boolean {
  *   where no text field has focus, so that New chat's keys stay its own.
  * - `chat.pullRequest.copyNumber` (⌘⇧K) leaves the code editor and the
  *   terminal their own ⌘⇧K.
+ * - `layout.tab.close` (⌘W) stays out of text fields and the code editor, but
+ *   on macOS a terminal gives up ⌘W, so that it closes the terminal's tab and
+ *   not the whole window, which is what the app menu's Close Window does with
+ *   a key that nothing took. Off macOS Ctrl+W in a terminal stays the shell's,
+ *   where it deletes a word.
  *
  * A chord the shell does not take goes on to the surface it was pressed in.
  */
@@ -105,6 +110,11 @@ export function shellTakesChordFrom(
       platform !== 'darwin' ||
       !isCodeEditorTarget(target) ||
       !(press.metaKey === true && press.altKey === true && isBracketPress(press))
+    )
+  if (commandId === 'layout.tab.close')
+    return (
+      !isGlobalShortcutSuppressedTarget(target) ||
+      (platform === 'darwin' && press.metaKey === true && isTerminalKeyTarget(target))
     )
   if (commandId === 'chat.find') return isChatTarget(target) && !isCodeSurfaceTarget(target)
   if (commandId === 'pane.add') {
