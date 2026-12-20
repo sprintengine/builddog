@@ -32,13 +32,15 @@ import {
   stepsLineCounts,
 } from '../../../../../../../packages/conversation-timeline/src/editLineCounts'
 import { InlineDiff } from '../../../ui/InlineDiff'
-import { openCheckpointDiffWindow } from '../../../auxWindows/openCheckpointDiffWindow'
+import { openEditDiffWindow, type EditDiffRequest } from '../../../auxWindows/openEditDiffWindow'
 import { useLiveRowMotion } from '../liveVisibility'
 import { formatMessageDateTime, formatMessageTime, LiveElapsed } from '../liveElapsed'
 import { useClockFormat } from '../../../../utils/clockFormat'
 import { formatStepDuration } from '../stepDuration'
 import { useConversationTransport } from '../conversationTransport'
 import { useShellReach } from '../shellReach'
+import { useRemoteChat } from '../remoteChatRegistry'
+import { pairedRoute } from '../../../../studio/environmentStudio'
 import { isPreviewableImagePath, useToolImage } from '../useLocalImage'
 import { treeRelativePath } from '../../../../utils/fileTreeEntries'
 import { revealLabel } from '../../../../utils/revealLabel'
@@ -485,8 +487,20 @@ function EditBody({
   subject: string
 }) {
   const context = useConversationLinkContext()
-  // The diff window reads the window's Studio's checkpoints; another machine's edit has none there.
-  const openable = useShellReach().openDocument
+  // The diff window reads the tool call from the chat's machine: the window's
+  // own Studio, or the machine that a chat drawn here from another one runs on.
+  const here = useShellReach().openDocument
+  const remote = useRemoteChat(context?.workspaceId ?? '', context?.agentId ?? null)
+  const far: EditDiffRequest['far'] =
+    remote && context?.agentId
+      ? {
+          route: remote.route ?? pairedRoute(remote.key.connectionId),
+          name: remote.machineName,
+          workspaceId: remote.key.workspaceId,
+          agentId: context.agentId,
+        }
+      : undefined
+  const openable = here || far !== undefined
   const edits = useMemo(() => deriveEditHunks(input).map(withoutNoNewlineMarkers), [input])
   return (
     <>
@@ -500,7 +514,7 @@ function EditBody({
             onOpen={
               context?.agentId && openable
                 ? () =>
-                    void openCheckpointDiffWindow({
+                    void openEditDiffWindow({
                       key: {
                         workspaceId: context.workspaceId,
                         workspaceRoot: context.workspaceRoot,
@@ -509,6 +523,7 @@ function EditBody({
                       toolUseId,
                       editIndex: index,
                       path: edit.path,
+                      ...(far ? { far } : {}),
                     })
                 : undefined
             }

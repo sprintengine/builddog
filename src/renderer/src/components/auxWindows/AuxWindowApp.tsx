@@ -16,8 +16,10 @@ import { copy as appCopy } from '../../../../shared/copy'
 // window's first paint (utils/monacoLoader.ts), and an editor holds its place
 // until it is there.
 const DiffViewerWindow = lazy(() => import('./DiffViewerWindow'))
-const CheckpointDiffWindow = lazy(() => import('./CheckpointDiffWindow'))
-const SetupCompareWindow = lazy(() => import('./SetupCompareWindow'))
+const SetupCompareDiffWindow = lazy(() =>
+  import('./SourceDiffWindows').then((module) => ({ default: module.SetupCompareDiffWindow })),
+)
+const EditDiffWindow = lazy(() => import('./SourceDiffWindows').then((module) => ({ default: module.EditDiffWindow })))
 const ExternalEditorWindow = lazy(() => import('./ExternalEditorWindow'))
 const PanePopOutWindow = lazy(() => import('../workspace/pane/popout/PanePopOutWindow'))
 
@@ -135,13 +137,13 @@ export default function AuxWindowApp() {
     if (params.setupCompare)
       return (
         <Suspense fallback={<AuxLoading />}>
-          <SetupCompareWindow request={params.setupCompare} nonce={retargetNonce} />
+          <SetupCompareDiffWindow request={params.setupCompare} nonce={retargetNonce} />
         </Suspense>
       )
-    if (params.checkpoint)
+    if (params.editDiff)
       return (
         <Suspense fallback={<AuxLoading />}>
-          <CheckpointDiffWindow request={params.checkpoint} />
+          <EditDiffWindow request={params.editDiff} />
         </Suspense>
       )
     const focusKind = params.scope === 'staged' ? 'staged' : params.scope === 'unstaged' ? 'unstaged' : null

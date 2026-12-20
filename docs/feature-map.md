@@ -725,6 +725,21 @@ window's button and ⌘O, and the palette's `file.open`): `src/renderer/src/util
 `src/renderer/src/components/auxWindows/ExternalEditorWindow.diskSync.test.tsx`,
 `src/renderer/src/components/auxWindows/EditorFileTree.test.tsx`, `src/renderer/src/utils/openAnyFile.test.ts`.
 
+**Diff viewer** (a diff in the Diff tab, or in a window of its own): `src/renderer/src/components/auxWindows/DiffViewer.tsx`,
+which shows what a diff source holds (`src/renderer/src/components/auxWindows/diffSource.ts`) and draws only the
+controls that the source offers. Side by side is `src/renderer/src/components/auxWindows/RibbonDiffEditor.tsx`. A
+checkout here is read through git (`src/renderer/src/components/auxWindows/gitDiffSource.ts`), and a chat's checkout on
+a paired machine is read from that machine (`src/renderer/src/components/auxWindows/pairedDiffSource.ts`). Two diffs
+are read once (`src/renderer/src/components/auxWindows/staticDiffSource.ts`) and open in the diff window
+(`src/renderer/src/components/auxWindows/SourceDiffWindows.tsx`). One is a synced agent setup beside the same setup on
+a paired machine, opened by Compare in Settings and in the sync toast
+(`src/renderer/src/components/auxWindows/setupCompareSource.ts`), where Accept Left keeps this machine's setup and
+Accept Right takes the other machine's. The other is one edit of an agent's tool call, opened from the edit's preview
+in the chat (`src/renderer/src/components/auxWindows/editDiffSource.ts`). Tests:
+`src/renderer/src/components/auxWindows/DiffSourceViewer.test.tsx`,
+`src/renderer/src/components/auxWindows/SourceDiffWindows.test.tsx`,
+`src/renderer/src/components/auxWindows/RibbonDiffEditor.test.tsx`.
+
 **Workspace pane** (tabs, browser, documents): `src/renderer/src/components/workspace/pane/WorkspacePane.tsx`.
 
 **Browser pane**: `src/main/browser/`, agents' tools in `src/main/automation/browser-tools.ts`.

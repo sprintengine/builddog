@@ -97,27 +97,16 @@ export const en = {
       noBranchToMeasureSo:
         'No branch to measure, so this is what is uncommitted in the folder — not this chat’s work alone.',
     },
-    // src/renderer/src/components/auxWindows/SetupCompareWindow.tsx
-    setupCompareWindow: {
-      title: (runtime: string, machine: string) => `${runtime}: this machine and ${machine}`,
-      titleThere: (runtime: string, there: string, machine: string) => `${runtime}: ${there} and ${machine}`,
-      files: 'Files that differ',
-      loading: 'Reading both setups',
-      retry: 'Retry',
-      same: 'The two setups are the same now.',
-      notText: 'This file is not text, so it cannot be shown side by side.',
+    // src/renderer/src/components/auxWindows/setupCompareSource.ts
+    setupCompareSource: {
+      thisMachine: 'This machine',
     },
-    // src/renderer/src/components/auxWindows/CheckpointDiffWindow.tsx
-    checkpointDiffWindow: {
+    // src/renderer/src/components/auxWindows/editDiffSource.ts
+    editDiffSource: {
       onlyPartOfThisEdit: 'Only part of this edit was saved.',
-      theToolEditCouldNot: "Could not display this edit's diff.",
-      invalidCheckpointDiffRequest: 'Invalid checkpoint diff request.',
-      checkpointDiff: 'Checkpoint diff',
-      loadingCheckpointDiff: 'Loading checkpoint diff',
-      retry: 'Retry',
-      turnChanges: 'Turn changes',
-      recordedEditAndSurroundingContext: 'Recorded edit and surrounding context',
-      beforeAfterTurn: 'Before / after turn',
+      couldNotShowThisEdit: 'This edit cannot be shown.',
+      before: 'Before',
+      after: 'After',
     },
     // src/renderer/src/components/auxWindows/DiffChatToolbar.tsx
     diffChatToolbar: {
@@ -142,6 +131,8 @@ export const en = {
     },
     // src/renderer/src/components/auxWindows/DiffViewer.tsx
     diffViewer: {
+      acceptLeft: 'Accept Left',
+      acceptRight: 'Accept Right',
       thisFileCannotBeRead: 'This file cannot be read from here.',
       showInTheApp: 'Show in the app',
       diffSettings: 'Diff settings',
