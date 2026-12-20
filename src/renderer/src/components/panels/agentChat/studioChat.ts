@@ -686,6 +686,13 @@ export function createStudioConversationParts(
         const { ok: _ok, ...diff } = read
         return { ok: true as const, ...diff }
       }),
+    conversationDiff: (input) =>
+      outcome(async () => {
+        const read = await (await client()).conversations.conversationDiff(refOf(input.key), input.path)
+        if (!read.ok) return { ok: false as const, message: read.message }
+        const { ok: _ok, ...diff } = read
+        return { ok: true as const, ...diff }
+      }),
     send: (input) => outcome(() => send(input)),
     interrupt: (input) =>
       outcome(() =>

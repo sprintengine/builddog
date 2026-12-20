@@ -140,7 +140,12 @@ test('a small change set shows its tree at once, and its files open in the app d
   type DiffRequest = {
     focusPath: string
     repoRoot: string
-    reveal: { key: string; paths: string[]; step?: { kind: string } }
+    reveal: {
+      key: string
+      paths?: string[]
+      step?: { kind: string; turnSeq?: number }
+      chat?: { agentId: string; workspaceRoot: string }
+    }
   }
   const opened: DiffRequest[] = []
   const turnDiffs: unknown[] = []
@@ -244,12 +249,13 @@ test('a small change set shows its tree at once, and its files open in the app d
       '/workspace/README.md',
       '/workspace/src/main/a.ts',
     ])
-    // Each opens on the repository, narrowed to exactly the turn's files, and
-    // each is a new narrowing so "Show all" on one does not stick to the next.
+    // Each opens on the repository, on the card's own turn, which lists the
+    // turn's files. No narrowing is added, so another scope shows all its files.
     expect(opened[0].repoRoot).toBe('/workspace')
-    expect(opened[0].reveal.paths).toEqual(['src/main/a.ts', 'src/main/b.ts', 'README.md'])
-    // A turn's files may be committed by now, so the card opens on the whole branch.
-    expect(opened[0].reveal.step).toEqual({ kind: 'span' })
+    expect(opened[0].reveal.paths).toBeUndefined()
+    expect(opened[0].reveal.step).toEqual({ kind: 'turn', turnSeq: 2 })
+    // It names its chat, so the viewer offers this chat's turns and no other's.
+    expect(opened[0].reveal.chat).toEqual({ agentId: 'agent', workspaceRoot: '/workspace/app' })
     expect(new Set(opened.map((input) => input.reveal.key)).size).toBe(4)
   } finally {
     useWorkspaceStore.setState({ openPaneTab })

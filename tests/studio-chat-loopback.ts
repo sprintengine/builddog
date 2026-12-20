@@ -55,6 +55,7 @@ function conversationsOver(api: Api): StudioConversationBackend {
     toolDetail: (key, toolUseId) => call(api, 'conversationToolDetail', { ...key, toolUseId }),
     event: (key, seq, id) => call(api, 'conversationEvent', { ...key, seq, id }),
     turnDiff: (key, turnSeq, path) => call(api, 'conversationTurnDiff', { key, turnSeq, path }),
+    conversationDiff: (key, path) => call(api, 'conversationConversationDiff', { key, path }),
     // A keyed command (a held or scheduled message, a resume) reaches the
     // test's `conversationCommand` where it stubs one.
     command: async (key, _clientId, commandId, command) =>

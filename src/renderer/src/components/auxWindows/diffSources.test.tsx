@@ -8,6 +8,7 @@ import type { DiffSource } from './diffSource'
 import type { DiffSourceReading, DiffViewerSource } from './diffViewerSource'
 import { useGitDiffSource, type GitDiffSourceInput } from './gitDiffSource'
 import { usePairedDiffSource } from './pairedDiffSource'
+import { turnTime, type TurnCheckpointReader } from './turnScopes'
 
 // This computer's checkout and a paired machine's chat, as the two diff
 // sources that the viewer's hosts open. Each gives the same files that the
@@ -280,4 +281,190 @@ test('a paired chat lists the same step’s files, read from its machine, and of
   await act(async () => tell?.({ state: 'error', message: 'mac-mini cannot be reached.' }))
   expect(source!.state).toBe('error')
   expect(source!.failure).toBe('mac-mini cannot be reached.')
+})
+
+// A chat whose agent changed files in two turns, as its checkpoints say. The
+// person's messages are events 4 and 12 in its log.
+const TURNS = [
+  { turnSeq: 4, at: Date.UTC(2026, 11, 20, 9, 0) },
+  { turnSeq: 12, at: Date.UTC(2026, 11, 20, 9, 30) },
+]
+function turnReader(): TurnCheckpointReader & { reads: string[] } {
+  const reads: string[] = []
+  return {
+    reads,
+    async conversation(path) {
+      reads.push(`conversation:${path ?? ''}`)
+      return {
+        ok: true,
+        turns: TURNS,
+        diff: {
+          submodulesExcluded: true,
+          files: [
+            { path: 'src/a.ts', status: 'modified', addedLines: 2, removedLines: 1, binary: false },
+            { path: 'notes.md', status: 'added', addedLines: 1, removedLines: 0, binary: false },
+          ],
+        },
+        ...(path ? { original: 'before\n', modified: 'after\n' } : {}),
+      }
+    },
+    async turn(turnSeq, path) {
+      reads.push(`turn:${turnSeq}:${path ?? ''}`)
+      return {
+        ok: true,
+        diff: {
+          submodulesExcluded: true,
+          files: [{ path: 'notes.md', status: 'added', addedLines: 1, removedLines: 0, binary: false }],
+        },
+        ...(path ? { original: '', modified: 'turn three\n' } : {}),
+      }
+    },
+  }
+}
+const idsOf = (source: DiffSource) =>
+  source.scopes!.groups.map((group) =>
+    group.items.map((item) => ('kind' in item ? [item.id, item.scopes.map((scope) => scope.id)] : item.id)),
+  )
+const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)))
+
+test('a chat’s diff offers its turns beside the branch, and the turn card opens it on its own turn', async () => {
+  const reader = turnReader()
+  await mount(
+    createElement(GitProbe, {
+      input: gitInput({
+        branchSteps: true,
+        turns: reader,
+        focusStep: { kind: 'turn', turnSeq: 12 },
+        revealKey: 'turn-changes:12:1',
+      }),
+    }),
+  )
+  await settle()
+  expect(idsOf(source!)).toEqual([
+    ['uncommitted', 'conversation', 'latest-turn', 'span'],
+    [
+      ['turns', ['turn:12', 'turn:4']],
+      ['commits', [`commit:${'c'.repeat(40)}`]],
+    ],
+  ])
+  expect(source!.scopes?.selected).toBe('turn:12')
+  expect(source!.scopes?.initial).toBe('turn:12')
+  const flyout = source!.scopes!.groups[1]!.items[0]!
+  // Each turn by when it started, newest first.
+  expect('kind' in flyout && flyout.scopes.map((scope) => scope.label)).toEqual([
+    turnTime(TURNS[1]!.at),
+    turnTime(TURNS[0]!.at),
+  ])
+  expect(source!.files.map((file) => file.relativePath)).toEqual(['notes.md'])
+  expect(source!.sides(source!.files[0]!)).toEqual({
+    base: 'New file',
+    current: `After the turn at ${turnTime(TURNS[1]!.at)}`,
+  })
+  expect(await source!.read(source!.files[0]!)).toEqual({ state: 'ready', original: '', modified: 'turn three\n' })
+
+  // The whole conversation runs from before its first turn to after its last.
+  await act(async () => source!.scopes!.select('conversation'))
+  await settle()
+  expect(source!.files.map((file) => file.relativePath)).toEqual(['notes.md', 'src/a.ts'])
+  expect(source!.sides(source!.files[1]!)).toEqual({ base: 'Before the first turn', current: 'After the latest turn' })
+  expect(await source!.read(source!.files[1]!)).toEqual({ state: 'ready', original: 'before\n', modified: 'after\n' })
+  expect(reader.reads).toContain('conversation:src/a.ts')
+
+  // And back to git's own scopes.
+  await act(async () => source!.scopes!.select('uncommitted'))
+  await settle()
+  expect(source!.files.map((file) => file.kind)).toEqual(['branch', 'branch'])
+})
+
+test('a chat without checkpoints offers no turns, and a turn that was asked for opens on Uncommitted', async () => {
+  const reader: TurnCheckpointReader = {
+    conversation: async () => ({ ok: false, message: 'Not a git repository.' }),
+    turn: async () => ({ ok: false, message: 'Not a git repository.' }),
+  }
+  await mount(
+    createElement(GitProbe, {
+      input: gitInput({ branchSteps: true, turns: reader, focusStep: { kind: 'turn', turnSeq: 2 }, revealKey: 'r' }),
+    }),
+  )
+  await settle()
+  expect(source!.scopes?.groups).toEqual(SCOPE_GROUPS)
+  expect(source!.scopes?.selected).toBe('uncommitted')
+  expect(source!.files.map((file) => file.relativePath)).toEqual(['src/calendar.ts', 'notes.md'])
+})
+
+test('a paired chat offers the same turns, read from its machine', async () => {
+  const reader = turnReader()
+  let tell: ((reading: DiffSourceReading) => void) | null = null
+  const paired: DiffViewerSource = {
+    root: 'paired:connection-1/far-workspace/far-chat',
+    machineName: 'mac-mini',
+    chatAgentId: 'far-chat',
+    watch(listener) {
+      tell = listener
+      return () => {
+        tell = null
+      }
+    },
+    stepDiff: async () => STEP_DIFF,
+    file: async () => ({ original: { kind: 'absent' }, modified: { kind: 'absent' } }),
+    turns: reader,
+  }
+  await mount(createElement(PairedProbe, { paired }))
+  await act(async () => tell?.({ state: 'ready', revision: 'rev-1', snapshot: SNAPSHOT }))
+  await settle()
+  expect(idsOf(source!)[0]).toEqual(['uncommitted', 'conversation', 'latest-turn', 'span'])
+  await act(async () => source!.scopes!.select('latest-turn'))
+  await settle()
+  expect(source!.files.map((file) => file.path)).toEqual([`${paired.root}/notes.md`])
+  expect(reader.reads).toContain('turn:12:')
+})
+
+test('a card from another chat opens on its own turn, though the tab still holds the first chat’s turns', async () => {
+  const first = turnReader()
+  await mount(
+    createElement(GitProbe, {
+      input: gitInput({ branchSteps: true, turns: first, focusStep: { kind: 'turn', turnSeq: 12 }, revealKey: 'a:12' }),
+    }),
+  )
+  await settle()
+  expect(source!.scopes?.selected).toBe('turn:12')
+
+  // The second chat's turns arrive only after its card has asked for one of them.
+  let answer: (() => void) | null = null
+  const second: TurnCheckpointReader = {
+    conversation: () =>
+      new Promise((resolve) => {
+        answer = () =>
+          resolve({
+            ok: true,
+            turns: [{ turnSeq: 30, at: Date.UTC(2026, 11, 20, 10, 0) }],
+            diff: { submodulesExcluded: true, files: [] },
+          })
+      }),
+    turn: async () => ({
+      ok: true,
+      diff: {
+        submodulesExcluded: true,
+        files: [{ path: 'later.ts', status: 'added', addedLines: 1, removedLines: 0, binary: false }],
+      },
+    }),
+  }
+  await act(async () =>
+    root!.render(
+      createElement(GitProbe, {
+        input: gitInput({
+          branchSteps: true,
+          turns: second,
+          focusStep: { kind: 'turn', turnSeq: 30 },
+          revealKey: 'b:30',
+        }),
+      }),
+    ),
+  )
+  await settle()
+  expect(source!.scopes?.selected).toBe('turn:30')
+  await act(async () => answer?.())
+  await settle()
+  expect(source!.scopes?.selected).toBe('turn:30')
+  expect(source!.files.map((file) => file.relativePath)).toEqual(['later.ts'])
 })

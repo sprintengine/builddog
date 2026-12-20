@@ -266,6 +266,7 @@ export function createStudioConversationBackend(deps: StudioConversationBackendD
     toolDetail: (key, toolUseId) => host.getToolDetail(key, toolUseId),
     event: (key, seq, id) => host.getEvent(key, seq, id),
     turnDiff: (key, turnSeq, path) => host.getTurnDiff(key, turnSeq, path),
+    conversationDiff: (key, path) => host.getConversationDiff(key, path),
     command: (key, clientId, commandId, command, fingerprint, limit) =>
       host.command(key, clientId, commandId, command, fingerprint, limit ? { limit } : undefined),
     // The newest live session, as a send reaches it, through the receipts.

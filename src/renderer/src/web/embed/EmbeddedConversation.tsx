@@ -77,6 +77,7 @@ function embedTransport(client: StudioClient): ConversationTransport {
     toolDetail: (input) => parts.toolDetail({ ...input, workspaceRoot: noFolder }),
     readEvent: (input) => parts.readEvent({ ...input, workspaceRoot: noFolder }),
     turnDiff: (input) => parts.turnDiff(keyed(input)),
+    conversationDiff: (input) => parts.conversationDiff(keyed(input)),
     send: refused,
     interrupt: refused,
     respond: refused,

@@ -10,6 +10,9 @@ import type {
   ConversationCheckpointDiff,
   ConversationTurnDiffInput,
   ConversationTurnDiffResult,
+  ConversationDiffInput,
+  ConversationDiffResult,
+  ConversationTurnCheckpoint,
   ConversationRevertInput,
   ConversationRevertResult,
 } from '../shared/conversation-runtime'
@@ -17,10 +20,14 @@ import { errorMessage } from '../shared/errors'
 import { copy } from '../shared/copy'
 
 const CHECKPOINT_FAILED = copy.main.conversationCheckpoints.checkpointOperationFailed
+// How many finished turns' file lists are kept at once (`turnPaths`).
+const TURN_PATHS_KEPT = 2_000
 
 export type ConversationCheckpointResult = { ok: true; ref: string } | { ok: false; message: string; skipped?: boolean }
 
-const PREFIX = 'refs/builddog/checkpoints/'
+/** Where every chat's turn snapshots are kept in a repository, one folder of refs for each chat. */
+export const CHECKPOINT_REFS_PREFIX = 'refs/builddog/checkpoints/'
+const PREFIX = CHECKPOINT_REFS_PREFIX
 // Where checkpoints were kept before the app was renamed BuildDog. A turn from
 // then is looked up under PREFIX like any other, so its refs are moved there
 // the first time a repository is used (`adoptRenamedRefs`). Without the move,
@@ -105,6 +112,11 @@ export class ConversationCheckpoints {
   // Per repository root, the move of its checkpoints from before the rename,
   // started once and awaited by every operation that reads or writes refs.
   private readonly adopted = new Map<string, Promise<void>>()
+
+  // The files that each finished turn changed, by the object ids of its two
+  // snapshots. A finished turn's snapshots never change, so the list of a
+  // conversation's turns is read again without diffing every turn again.
+  private readonly turnPaths = new Map<string, string[]>()
 
   constructor(private readonly limits = { bytes: 200 * 1024 * 1024, files: 50_000 }) {}
 
@@ -226,6 +238,87 @@ export class ConversationCheckpoints {
     } catch (error) {
       return { ok: false, message: errorMessage(error, CHECKPOINT_FAILED) }
     }
+  }
+
+  /**
+   * The whole conversation's changes: from before its first turn that changed
+   * files to after its last one, limited to the files that its turns changed,
+   * as `getTurnDiff` limits each turn. A turn that is still running has no
+   * snapshot after it yet, and is left out.
+   */
+  async getConversationDiff(input: ConversationDiffInput): Promise<ConversationDiffResult> {
+    try {
+      const root = await this.repository(input.key.workspaceRoot)
+      const turns: ConversationTurnCheckpoint[] = []
+      const paths = new Set<string>()
+      for (const turn of await this.finishedTurns(root, input.key)) {
+        const changed = await this.changedPaths(root, turn)
+        if (changed.length === 0) continue
+        turns.push({ turnSeq: turn.turnSeq, at: turn.at })
+        for (const path of changed) paths.add(path)
+      }
+      const first = turns[0]
+      const last = turns.at(-1)
+      if (!first || !last) return { ok: true, turns, diff: { submodulesExcluded: true, files: [] } }
+      const before = this.ref(input.key, first.turnSeq, 'pre')
+      const after = this.ref(input.key, last.turnSeq, 'post')
+      const diff = await this.diff(root, before, after, [...paths].sort())
+      if (input.path === undefined) return { ok: true, turns, diff }
+      const file = diff.files.find((each) => each.path === input.path)
+      if (!file) return { ok: false, message: copy.main.conversationCheckpoints.fileIsNotPartOf }
+      if (file.binary) return { ok: false, message: copy.main.conversationCheckpoints.binaryCheckpointFilesCannotBe }
+      const original = file.status === 'added' ? '' : await this.readText(root, before, input.path)
+      const modified = file.status === 'deleted' ? '' : await this.readText(root, after, input.path)
+      return { ok: true, turns, diff, original, modified }
+    } catch (error) {
+      return { ok: false, message: errorMessage(error, CHECKPOINT_FAILED) }
+    }
+  }
+
+  /** The conversation's turns that have a snapshot before and after them, oldest first, with when each started. */
+  private async finishedTurns(
+    root: string,
+    key: ConversationKey,
+  ): Promise<Array<{ turnSeq: number; at: number; pre: string; post: string }>> {
+    const prefix = `${PREFIX}${this.identity(key)}/`
+    const listed = await this.git(root, [
+      'for-each-ref',
+      '--format=%(refname) %(objectname) %(committerdate:unix)',
+      prefix,
+    ])
+    const turns = new Map<number, { pre?: string; post?: string; at: number }>()
+    for (const line of listed.split('\n')) {
+      const [ref, oid, time] = line.split(' ')
+      const match = ref ? new RegExp(`^${prefix}(\\d+)-(pre|post)$`, 'u').exec(ref) : null
+      if (!match || !oid) continue
+      const turnSeq = Number(match[1])
+      const turn = turns.get(turnSeq) ?? { at: 0 }
+      if (match[2] === 'pre') {
+        turn.pre = oid
+        turn.at = (Number(time) || 0) * 1000
+      } else turn.post = oid
+      turns.set(turnSeq, turn)
+    }
+    return [...turns.entries()]
+      .filter((entry): entry is [number, { pre: string; post: string; at: number }] =>
+        Boolean(entry[1].pre && entry[1].post),
+      )
+      .map(([turnSeq, turn]) => ({ turnSeq, ...turn }))
+      .sort((a, b) => a.turnSeq - b.turnSeq)
+  }
+
+  /** The files that one finished turn changed, as `getTurnDiff` lists them. */
+  private async changedPaths(root: string, turn: { pre: string; post: string }): Promise<string[]> {
+    const cacheKey = `${root}\0${turn.pre}\0${turn.post}`
+    const cached = this.turnPaths.get(cacheKey)
+    if (cached) return cached
+    const authored = await this.authoredPaths(root, turn.pre, turn.post)
+    const { files } = await this.diff(root, turn.pre, turn.post, authored ?? undefined)
+    const paths = files.map((file) => file.path)
+    // Bounded: a long-lived app can see many conversations' turns.
+    if (this.turnPaths.size >= TURN_PATHS_KEPT) this.turnPaths.delete(this.turnPaths.keys().next().value!)
+    this.turnPaths.set(cacheKey, paths)
+    return paths
   }
 
   async revert(input: ConversationRevertInput): Promise<ConversationRevertResult> {

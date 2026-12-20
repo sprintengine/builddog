@@ -179,6 +179,11 @@ export type StudioConversationService = ConversationService & {
     turnSeq: number,
     path?: string,
   ): Promise<ConversationResult<StudioMethodResult<'conversation.turnDiff'>>>
+  /** The whole chat's changes and the turns that made them; with a path, that file's two sides. */
+  conversationDiff(
+    ref: ConversationRef,
+    path?: string,
+  ): Promise<ConversationResult<StudioMethodResult<'conversation.conversationDiff'>>>
 }
 
 /** What a push stream hears: each payload as its topic defines it, and why it ended if it did. */
@@ -1154,6 +1159,8 @@ export async function connect(options: ConnectOptions): Promise<StudioClient> {
     event: (ref, seq, id) => result('conversation.event', { key: key(ref), seq, id }),
     turnDiff: (ref, turnSeq, path) =>
       result('conversation.turnDiff', { key: key(ref), turnSeq, ...(path === undefined ? {} : { path }) }),
+    conversationDiff: (ref, path) =>
+      result('conversation.conversationDiff', { key: key(ref), ...(path === undefined ? {} : { path }) }),
   }
 
   return {
